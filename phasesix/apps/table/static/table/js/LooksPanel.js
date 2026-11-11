@@ -1,4 +1,5 @@
 // @ts-check
+import { setTokenTrailStyle, tokenTrailStyle, TOKEN_TRAIL_STYLES } from "./effectSettings.js";
 import { fetchJson, SessionExpiredError } from "./http.js";
 import { t } from "./i18n.js";
 import { previewToken, readFrame, TOKEN_FRAMES } from "./objects/tokenFrames.js";
@@ -19,8 +20,8 @@ import { automaticColor, isUserColor, PALETTE, userColor } from "./userColors.js
 /**
  * The "Appearance" tab of the settings dialog: how the user's things look for everyone at the
  * table, saved on the server (`table:prefs`). Collapsible sections by importance: the colour
- * (open), the token frame, the cursor (added by CursorSection with `addSection`) and the ping
- * style. Each has a one-line hint and a grid of uniform radio tiles; its summary names the
+ * (open), the token frame, the cursor (added by CursorSection with `addSection`), the ping
+ * style and the trail behind moving tokens (this device only, `effectSettings.js`). Each has a one-line hint and a grid of uniform radio tiles; its summary names the
  * current choice. Each change is saved right away; a failed save shows its error and puts the
  * choice back.
  */
@@ -51,6 +52,8 @@ export class LooksPanel {
     this.frameInputs = new Map();
     /** @type {Map<PingStyle, HTMLInputElement>} */
     this.pingInputs = new Map();
+    /** @type {Map<string, HTMLInputElement>} */
+    this.trailInputs = new Map();
     /** What the added sections show of the preferences (see `addSection`). */
     /** @type {((prefs: TablePreferences) => void)[]} */
     this._sectionShows = [];
@@ -61,7 +64,10 @@ export class LooksPanel {
     this.colorSection = this._buildColors();
     this.frameSection = this._buildFrames();
     this.pingSection = this._buildPings();
-    this.element.append(this.colorSection.element, this.frameSection.element, this.pingSection.element, this.status);
+    this.trailSection = this._buildTrails();
+    this.element.append(
+      this.colorSection.element, this.frameSection.element, this.pingSection.element, this.trailSection.element, this.status,
+    );
   }
 
   /** Called when the section is shown: fresh values. */
@@ -194,6 +200,36 @@ export class LooksPanel {
     );
   }
 
+  /**
+   * The trail behind tokens moving on this screen. A choice of this device, not of the user:
+   * it is stored at once in this browser and never sent.
+   */
+  _buildTrails() {
+    const section = this.section("trail", t("trail.title"), t("trail.hint"));
+    const grid = this.tiles(t("trail.title"));
+    for (const style of TOKEN_TRAIL_STYLES) {
+      const { tile, input, pic } = this.tile("table-trail-style", style, label(`trail.${style}`, style), trailPreview(style), () => {
+        setTokenTrailStyle(style);
+        this._showTrail();
+        playTrail(pic);
+      });
+      grid.append(tile);
+      this.trailInputs.set(style, input);
+    }
+    section.body.append(grid);
+    return section;
+  }
+
+  /** The device's trail choice, with the previews in the user's current colour. */
+  _showTrail() {
+    const style = tokenTrailStyle();
+    for (const [name, input] of this.trailInputs) {
+      input.checked = name === style;
+      input.closest(".table-looks__tile")?.querySelector(".table-looks__trail")?.style.setProperty("--trail-player-color", userColor(this.userId()));
+    }
+    this.trailSection.current.textContent = label(`trail.${style}`, style);
+  }
+
   /** Repaint the still ping pictures in the user's current colour. */
   _recolorPings() {
     const color = userColor(this.userId());
@@ -279,6 +315,7 @@ export class LooksPanel {
     this.pingSection.current.textContent = label(`ping.style.${prefs.ping_style}`, prefs.ping_style);
     this._showColor(prefs.color);
     this._recolorPings();
+    this._showTrail();
     for (const show of this._sectionShows) show(prefs);
   }
 
@@ -372,6 +409,44 @@ function normalise(value) {
 function label(key, fallback) {
   const text = t(/** @type {any} */ (key));
   return text === key ? fallback : text;
+}
+
+/** How many marks a trail preview shows, left to right behind its token. */
+const TRAIL_PREVIEW_MARKS = 5;
+
+/**
+ * A still trail of `style` behind a small token, drawn with the table's own mark classes.
+ * @param {string} style
+ */
+function trailPreview(style) {
+  const preview = element("span", "table-looks__trail");
+  preview.dataset.style = style;
+  if (style !== "none") {
+    for (let index = 0; index < TRAIL_PREVIEW_MARKS; index++) {
+      const mark = element("span", `table-token-trail table-token-trail--${style}`);
+      mark.style.left = `${8 + index * 13}%`;
+      mark.style.setProperty("--trail-index", String(index));
+      mark.style.setProperty("--trail-side", index % 2 ? "-1" : "1");
+      mark.style.setProperty("--trail-dx", "0px");
+      mark.style.setProperty("--trail-dy", `${[0, -3, 2, -2, 3][index]}px`);
+      if (style === "rainbow") mark.style.setProperty("--trail-color", `hsl(${index * 55} 90% 65%)`);
+      preview.append(mark);
+    }
+  }
+  preview.append(element("span", "table-looks__trail-token"));
+  return preview;
+}
+
+/** Let a trail preview's token run once over its marks; still pictures stay with reduced motion. */
+/** @param {HTMLElement} pic */
+function playTrail(pic) {
+  const preview = pic.querySelector(".table-looks__trail");
+  if (!preview) return;
+  preview.classList.remove("is-playing");
+  void (/** @type {HTMLElement} */ (preview)).offsetWidth;
+  preview.classList.add("is-playing");
+  window.clearTimeout(Number(pic.dataset.timer));
+  pic.dataset.timer = String(window.setTimeout(() => preview.classList.remove("is-playing"), 2000));
 }
 
 /** @param {string} name */

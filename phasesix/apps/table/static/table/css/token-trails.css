@@ -1,4 +1,10 @@
-/* Transient world-space marks under tokens. The world camera pans and zooms this layer. */
+/*
+ * Short-lived marks behind gliding tokens (TokenTrailRenderer.js). They lie in the camera-moved
+ * world above the objects layer and below the tokens. Each mark keeps its screen size at every
+ * zoom (`--trail-scale`), points along the movement (`--trail-angle`), alternates sides
+ * (`--trail-side`) and may scatter a little (`--trail-dx`/`--trail-dy`, screen px). Colours come
+ * from the mover (`--trail-player-color`; rainbow cycles `--trail-color`) or the theme accent.
+ */
 .table-token-trail-layer {
   position: absolute;
   top: 0;
@@ -8,14 +14,14 @@
 }
 
 .table-token-trail {
+  --trail-mark-color: var(--trail-player-color, var(--table-accent));
   position: absolute;
   display: block;
-  width: 20px;
-  height: 20px;
-  margin: -10px 0 0 -10px;
-  color: var(--trail-color, var(--table-accent));
-  transform: scale(calc(1 / var(--trail-scale, 1)));
-  transform-origin: center;
+  width: 0;
+  height: 0;
+  color: var(--trail-mark-color);
+  transform: scale(calc(1 / var(--trail-scale, 1))) translate(var(--trail-dx, 0px), var(--trail-dy, 0px))
+    rotate(var(--trail-angle, 0deg));
   pointer-events: none;
   animation-name: table-token-trail-fade;
   animation-timing-function: ease-out;
@@ -29,75 +35,170 @@
   content: "";
 }
 
+/* Footsteps: one print per mark, left and right of the path: the ball of the foot ahead, the heel behind. */
 .table-token-trail--steps::before,
 .table-token-trail--steps::after {
-  width: 7px;
-  height: 11px;
-  border-radius: 60% 45% 50% 50%;
-  background: var(--trail-player-color, var(--table-accent));
-  box-shadow: 0 0 5px var(--trail-player-color, var(--table-accent));
+  background: var(--trail-mark-color);
+  box-shadow: 0 0 3px rgba(var(--table-black-rgb, 0, 0, 0), 0.5);
+  opacity: 0.8;
 }
-.table-token-trail--steps::before { top: 2px; left: 2px; transform: rotate(-32deg); }
-.table-token-trail--steps::after { top: 8px; right: 2px; transform: rotate(32deg); }
+.table-token-trail--steps::before {
+  top: calc(var(--trail-side, 1) * 6px - 3.5px);
+  left: -1px;
+  width: 9px;
+  height: 7px;
+  border-radius: 40% 60% 60% 40% / 50%;
+}
+.table-token-trail--steps::after {
+  top: calc(var(--trail-side, 1) * 6px - 2.5px);
+  left: -8px;
+  width: 6px;
+  height: 5px;
+  border-radius: 50%;
+}
 
+/* Stars: small five-pointed stars that twinkle and turn as they fade. */
 .table-token-trail--stars::before {
-  inset: 0;
-  background: var(--trail-color, var(--table-accent));
+  top: -7px;
+  left: -7px;
+  width: 14px;
+  height: 14px;
+  background: var(--trail-mark-color);
   clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 95%, 50% 72%, 21% 95%, 32% 57%, 2% 35%, 39% 35%);
-  filter: drop-shadow(0 0 4px var(--trail-color, var(--table-accent)));
+  filter: drop-shadow(0 0 3px var(--trail-mark-color));
+  animation-name: table-token-trail-twinkle;
+  animation-duration: inherit;
+  animation-delay: inherit;
+  animation-timing-function: ease-out;
+  animation-fill-mode: both;
 }
 .table-token-trail--stars::after {
-  inset: 7px;
+  top: -1.5px;
+  left: -1.5px;
+  width: 3px;
+  height: 3px;
   border-radius: 50%;
-  background: rgba(var(--table-white-rgb, 255, 255, 255), 0.8);
+  background: rgba(var(--table-white-rgb, 255, 255, 255), 0.85);
 }
 
+/* Sparks: glowing dots that drift off sideways and burn out. */
 .table-token-trail--sparks::before {
-  inset: 0;
-  background: var(--trail-color, var(--table-accent));
-  clip-path: polygon(50% 0, 59% 40%, 100% 50%, 59% 60%, 50% 100%, 41% 60%, 0 50%, 41% 40%);
-  filter: drop-shadow(0 0 5px var(--trail-color, var(--table-accent)));
-}
-.table-token-trail--sparks::after {
-  inset: 8px;
+  top: -3px;
+  left: -3px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: rgba(var(--table-white-rgb, 255, 255, 255), 0.9);
+  background: rgba(var(--table-white-rgb, 255, 255, 255), 0.95);
+  box-shadow: 0 0 3px 2px var(--trail-mark-color), 0 0 10px 3px var(--trail-mark-color);
+  animation-name: table-token-trail-drift;
+  animation-duration: inherit;
+  animation-delay: inherit;
+  animation-timing-function: ease-out;
+  animation-fill-mode: both;
 }
 
-.table-token-trail--rainbow::before,
-.table-token-trail--rainbow::after {
-  width: 17px;
-  height: 10px;
-  border-radius: 50% 50% 0 0;
-  transform: rotate(-20deg);
+/* Rainbow: thin bands across the path that join into a ribbon of shifting colour. */
+.table-token-trail--rainbow {
+  --trail-mark-color: var(--trail-color, var(--table-accent));
 }
 .table-token-trail--rainbow::before {
-  top: 3px;
-  left: 1px;
-  border-top: 4px solid var(--trail-color, var(--table-accent));
-  border-left: 2px solid transparent;
-  border-right: 2px solid transparent;
-  filter: drop-shadow(0 0 3px var(--trail-color, var(--table-accent)));
-}
-.table-token-trail--rainbow::after {
-  top: 8px;
-  left: 2px;
-  width: 14px;
-  height: 7px;
-  border-top: 3px solid var(--trail-player-color, var(--table-accent));
+  top: -5px;
+  left: -3px;
+  width: 7px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--trail-mark-color);
+  box-shadow: 0 0 6px var(--trail-mark-color);
+  opacity: 0.5;
 }
 
 @keyframes table-token-trail-fade {
   0% { opacity: 0; }
-  15% { opacity: 0.95; }
-  55% { opacity: 0.72; }
+  12% { opacity: 1; }
+  60% { opacity: 0.75; }
   100% { opacity: 0; }
 }
 
+@keyframes table-token-trail-twinkle {
+  0% { transform: scale(0.4) rotate(0deg); }
+  25% { transform: scale(1.1) rotate(25deg); }
+  100% { transform: scale(0.55) rotate(80deg); }
+}
+
+@keyframes table-token-trail-drift {
+  0% { transform: translate(0, 0) scale(1); }
+  100% { transform: translate(calc(var(--trail-dx, 0px) * 2.2), calc(var(--trail-dy, 0px) * 2.2 - 8px)) scale(0.25); }
+}
+
+/* A dragged token's translucent copy (TokenObject.setGhost); the token stays put until the drop. */
+.table-object--ghost {
+  opacity: 0.55;
+  filter: drop-shadow(0 6px 10px rgba(var(--table-black-rgb, 0, 0, 0), 0.45));
+  pointer-events: none;
+}
+
+.table-object--ghost * {
+  pointer-events: none !important;
+}
+
 /* The JavaScript gate also clears existing marks when these preferences change. */
-body.table-effect-off--image-effects .table-token-trail-layer,
+body.table-effect-off--token-motion .table-token-trail-layer,
 .table-root.is-effects-reduced .table-token-trail-layer { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .table-token-trail-layer { display: none; }
+}
+
+/* The trail tiles under "Appearance": a still trail behind a small token, played once on choice. */
+.table-looks__trail {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  --trail-scale: 1;
+  --trail-angle: 0deg;
+}
+
+.table-looks__trail .table-token-trail {
+  top: 50%;
+  animation: none;
+  opacity: calc(0.35 + var(--trail-index, 0) * 0.15);
+}
+
+.table-looks__trail .table-token-trail::before {
+  animation: none;
+}
+
+.table-looks__trail-token {
+  position: absolute;
+  top: calc(50% - 8px);
+  left: calc(86% - 8px);
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--trail-player-color, var(--table-accent));
+  border-radius: 50%;
+  background: rgb(var(--table-panel-rgb, 22, 26, 34));
+}
+
+.table-looks__trail[data-style="none"] .table-looks__trail-token {
+  left: calc(50% - 8px);
+}
+
+.table-looks__trail.is-playing .table-looks__trail-token {
+  animation: table-looks-trail-run 1s ease-out both;
+}
+
+.table-looks__trail.is-playing .table-token-trail {
+  animation: table-token-trail-fade 1.2s ease-out both;
+  animation-delay: calc(var(--trail-index, 0) * 0.16s);
+}
+
+@keyframes table-looks-trail-run {
+  from { transform: translateX(-60px); }
+  to { transform: translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table-looks__trail.is-playing .table-looks__trail-token,
+  .table-looks__trail.is-playing .table-token-trail { animation: none; }
 }

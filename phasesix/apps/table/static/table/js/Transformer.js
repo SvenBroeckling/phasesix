@@ -50,6 +50,7 @@ const TOKEN_TOGGLE_GAP = 28;
  * @property {Map<string, string>} startGrids  JSON of each object's grid at the start
  * @property {Map<string, string>} startNodes  JSON of each path's nodes at the start
  * @property {(event: PointerEvent) => void} move  computes and applies the new transforms
+ * @property {boolean} [drag]  a move of the selection (not a resize or rotation), see `onDrag`
  */
 
 /**
@@ -63,9 +64,11 @@ export class Transformer {
    *   canEditContent?: (object: TableObject) => boolean,
    *   snap?: (object: TableObject, box: Transform, free?: boolean) => {x: number, y: number} | null,
    *   trail?: (from: {x: number, y: number} | null, to?: {x: number, y: number}, radius?: number) => void,
-   *   onPathNode?: (id: string, index: number) => void}} options
+   *   onPathNode?: (id: string, index: number) => void,
+   *   onDrag?: {started: (ids: string[]) => void, ended: (cancelled: boolean) => void}}} options
+   *   `onDrag`: a move of the selection starts and ends (the token ghosts, TokenMotionController)
    */
-  constructor({ overlay, camera, store, selection, sync, canEdit, canEditContent, snap, trail, onPathNode }) {
+  constructor({ overlay, camera, store, selection, sync, canEdit, canEditContent, snap, trail, onPathNode, onDrag }) {
     this.overlay = overlay;
     this.camera = camera;
     this.store = store;
@@ -78,6 +81,7 @@ export class Transformer {
     this.snap = snap || (() => null);
     /** Shows how far a dragged token went from its start on a battlemap; null ends it. */
     this.trail = trail || (() => {});
+    this.onDrag = onDrag || { started: () => {}, ended: () => {} };
     /** A node handle of a path in edit mode was pressed: it becomes the selected node. */
     this.onPathNode = onPathNode || (() => {});
     /** @type {Map<string, HTMLElement>} */
@@ -260,6 +264,11 @@ export class Transformer {
         return startMaps.has(id) ? { x, y, width, height } : { x, y };
       };
     });
+    const gesture = this._gesture;
+    if (gesture) {
+      gesture.drag = true;
+      this.onDrag.started([...gesture.start.keys()]);
+    }
   }
 
   /**
@@ -531,7 +540,13 @@ export class Transformer {
     const gesture = this._gesture;
     if (!gesture || gesture.pointerId !== pointerId || gesture.started) return false;
     this._teardown(gesture);
+    if (gesture.drag) this.onDrag.ended(true);
     return true;
+  }
+
+  /** Put everything back as before the gesture (Escape): nothing is saved. */
+  cancel() {
+    if (this._gesture) this._end(this._gesture, true);
   }
 
   /**
@@ -578,13 +593,19 @@ export class Transformer {
    */
   _end(gesture, cancelled) {
     this._teardown(gesture);
-    if (!gesture.started) return;
+    if (!gesture.started) {
+      if (gesture.drag) this.onDrag.ended(true);
+      return;
+    }
+    if (gesture.drag) this.onDrag.ended(cancelled);
     if (cancelled) for (const id of gesture.carried.keys()) this.store.revert(id);
     for (const [id, before] of gesture.start) {
       const object = this.store.get(id);
       if (!object) continue;
       if (cancelled) {
         this.store.revert(id);
+        // The others saw the previews: show them the object back where it was.
+        this.sync.preview(id, before);
         continue;
       }
       // A reshaped path: the box re-fits the curve, which stays where it is.
@@ -638,7 +659,7 @@ export class Transformer {
 
   /** Place the control outside the rotated token's visible bounds, at a reachable viewport edge. */
   _placeTokenToggle(object) {
-    const { x, y, width, height, rotation } = object.serializeTransform();
+    const { x, y, width, height, rotation } = shownTransform(object);
     const center = this.camera.worldToScreen(x + width / 2, y + height / 2);
     const angle = (rotation * Math.PI) / 180;
     const w = width * this.camera.scale;
@@ -672,7 +693,7 @@ export class Transformer {
    * @param {TableObject} object
    */
   _placeFrame(frame, object) {
-    const { x, y, width, height, rotation } = object.serializeTransform();
+    const { x, y, width, height, rotation } = shownTransform(object);
     const scale = this.camera.scale;
     const center = this.camera.worldToScreen(x + width / 2, y + height / 2);
     const w = width * scale;
@@ -691,6 +712,20 @@ export class Transformer {
       /** @type {HTMLElement} */ (handle).style.cursor = RESIZE_CURSORS[index];
     }
   }
+}
+
+/**
+ * Where the object is shown: a token gliding to a new place is drawn at its eased point
+ * (`TokenObject.visualPoint`), and its frame follows it there.
+ * @param {TableObject} object
+ * @returns {Transform}
+ */
+function shownTransform(object) {
+  const transform = object.serializeTransform();
+  const token = /** @type {{visualPoint?: {x: number, y: number} | null, ghostElement?: HTMLElement | null}} */ (object);
+  // While a ghost shows the drag, the frame is the ghost's: the store has its position.
+  if (token.ghostElement || !token.visualPoint) return transform;
+  return { ...transform, x: token.visualPoint.x, y: token.visualPoint.y };
 }
 
 /** @param {number} value */

@@ -115,6 +115,42 @@ export class TokenObject extends TableObject {
     this.element.style.transform = `translate(${x}px, ${y}px) rotate(${this.data.rotation}deg)`;
   }
 
+  /**
+   * A translucent copy of the token at `point` while someone drags it; the token itself stays
+   * where it is shown until the drop. Null removes the copy. The copy takes no input, has no
+   * object id and is hidden from assistive technology.
+   * @param {{x: number, y: number} | null} point
+   */
+  setGhost(point) {
+    if (!point) {
+      this.ghostElement?.remove();
+      /** @type {HTMLElement | null} */
+      this.ghostElement = null;
+      return;
+    }
+    if (!this.ghostElement) {
+      const ghost = /** @type {HTMLElement} */ (this.element.cloneNode(true));
+      delete ghost.dataset.objectId;
+      for (const node of ghost.querySelectorAll("[id]")) node.removeAttribute("id");
+      ghost.classList.remove("is-selected", "is-appearing", "is-vanishing", "is-stepping");
+      ghost.classList.add("table-object--ghost");
+      ghost.setAttribute("aria-hidden", "true");
+      ghost.inert = true;
+      this.element.after(ghost);
+      this.ghostElement = ghost;
+    }
+    const style = this.ghostElement.style;
+    style.width = `${this.data.width}px`;
+    style.height = `${this.data.height}px`;
+    style.transform = `translate(${point.x}px, ${point.y}px) rotate(${this.data.rotation}deg)`;
+  }
+
+  /** @param {boolean} [fade] */
+  destroy(fade = false) {
+    this.setGhost(null);
+    super.destroy(fade);
+  }
+
   get minSize() {
     return 24;
   }

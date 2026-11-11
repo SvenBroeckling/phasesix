@@ -613,11 +613,10 @@ def table_labels() -> dict[str, str]:
         "perm.props": pgettext("table", "3D props"),
         "settings.saveError": pgettext("table", "Could not save: {message}"),
         "perf.title": pgettext("table", "Performance"),
-        "trail.title": pgettext("table", "Token trails"),
-        "trail.style": pgettext("table", "Trail style"),
+        "trail.title": pgettext("table", "Movement trail"),
         "trail.hint": pgettext(
             "table",
-            "Only on this device; reduced motion or disabled image effects hide trails.",
+            "What tokens leave behind as they glide to a new place. Only on this device.",
         ),
         "trail.none": pgettext("table", "None"),
         "trail.steps": pgettext("table", "Footsteps"),
@@ -679,6 +678,10 @@ def table_labels() -> dict[str, str]:
         "perf.dice.hint": pgettext(
             "table",
             "Off: a still glow instead of sparks and shakes. The dice still roll.",
+        ),
+        "perf.token-motion": pgettext("table", "Gliding tokens"),
+        "perf.token-motion.hint": pgettext(
+            "table", "Off: moved tokens jump to their new place, without a trail."
         ),
         "perf.cloth-pattern": pgettext("table", "Cloth pattern"),
         "perf.cloth-pattern.hint": pgettext(

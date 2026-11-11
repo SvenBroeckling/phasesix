@@ -135,3 +135,14 @@ selection.set(["a", "image"]);
 transformer.update();
 assert.equal(frame("a").classList.contains("has-handles"), false);
 assert.equal(frame("image").classList.contains("has-handles"), false);
+
+// A token gliding to another participant's move takes its frame and toggle along.
+selection.set(["a"]);
+a.visualPoint = { x: 10, y: 20 };
+transformer.update();
+assert.equal(frame("a").style.transform, "translate(10px, 20px) rotate(0deg)");
+const glidingLeft = Number.parseFloat(transformer.tokenToggle.style.left);
+a.visualPoint = null;
+transformer.update();
+assert.equal(frame("a").style.transform, "translate(100px, 100px) rotate(0deg)");
+assert.equal(Number.parseFloat(transformer.tokenToggle.style.left) - glidingLeft, 90);

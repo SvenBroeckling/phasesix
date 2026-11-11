@@ -1,4 +1,4 @@
-"""Pure token interpolation, trail events and device style preference."""
+"""Token glides, trail marks, their renderer and the device trail setting (node)."""
 
 import shutil
 import subprocess
@@ -13,7 +13,8 @@ SCRIPT = Path(__file__).with_name("token_motion_client.mjs")
 
 @skipUnless(NODE, "node is not installed")
 class TokenMotionClientTests(SimpleTestCase):
-    def test_bounded_remote_motion_direct_local_drag_and_trail_settings(self):
-        subprocess.run(
-            [NODE, str(SCRIPT)], capture_output=True, text=True, timeout=30, check=True
+    def test_glide_trail_marks_renderer_and_settings(self):
+        result = subprocess.run(
+            [NODE, str(SCRIPT)], capture_output=True, text=True, timeout=30
         )
+        self.assertEqual(result.returncode, 0, result.stderr)

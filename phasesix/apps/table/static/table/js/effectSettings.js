@@ -20,6 +20,8 @@ export const REDUCE_EFFECTS_KEY = "table.reduceEffects";
 export const EFFECTS_OFF_KEY = "table.effectsOff";
 export const TOKEN_TRAIL_STYLE_KEY = "table.tokenTrailStyle";
 export const TOKEN_TRAIL_STYLES = Object.freeze(["none", "steps", "stars", "sparks", "rainbow"]);
+/** Footsteps in the mover's colour: quiet, and the "token-motion" switch or "reduce effects" still hide them. */
+export const DEFAULT_TOKEN_TRAIL_STYLE = "steps";
 /** Dispatched on `window` when "reduce effects" or any effect switch changes on this page. */
 export const EFFECTS_EVENT = "table-reduce-effects";
 
@@ -58,6 +60,8 @@ export const PERFORMANCE_EFFECTS = [
   { key: "cursors", cost: { blink: "low", gecko: "high" }, reduced: false },
   { key: "pings", cost: { blink: "low", gecko: "medium" }, reduced: true },
   { key: "dice", cost: { blink: "low", gecko: "low" }, reduced: true },
+  // Others' tokens gliding to their new place, with the trail chosen under "Appearance".
+  { key: "token-motion", cost: { blink: "low", gecko: "medium" }, reduced: true },
   // A still picture, so "reduce effects" leaves it; its switch hides it.
   { key: "cloth-pattern", cost: { blink: "low", gecko: "low" }, reduced: false },
 ];
@@ -65,8 +69,8 @@ const REDUCED = new Set(PERFORMANCE_EFFECTS.filter((effect) => effect.reduced).m
 
 /** Keys of `PERFORMANCE_EFFECTS`, most expensive first, per engine. */
 const RANK = {
-  blink: ["path-motions", "token-frames", "image-effects", "prop-lights", "table-effect", "cursors", "pings", "image-frames", "fog-styles", "panel-blur", "cloth-pattern", "dice"],
-  gecko: ["table-effect", "panel-blur", "cursors", "image-effects", "fog-styles", "prop-lights", "path-motions", "token-frames", "pings", "image-frames", "cloth-pattern", "dice"],
+  blink: ["path-motions", "token-frames", "image-effects", "prop-lights", "table-effect", "cursors", "pings", "image-frames", "fog-styles", "panel-blur", "cloth-pattern", "token-motion", "dice"],
+  gecko: ["table-effect", "panel-blur", "cursors", "image-effects", "fog-styles", "prop-lights", "path-motions", "token-frames", "pings", "token-motion", "image-frames", "cloth-pattern", "dice"],
 };
 
 /** @returns {BrowserEngine} */
@@ -114,22 +118,22 @@ export function effectEnabled(key) {
   return !switchedOff().has(key) && !(REDUCED.has(key) && effectsReduced());
 }
 
-/** The local token trail choice; missing or obsolete values mean no trail. */
+/** The local token trail choice; missing or obsolete values mean the default. */
 export function tokenTrailStyle() {
   if (trailStyleCache === null) {
     try {
       const saved = window.localStorage.getItem(TOKEN_TRAIL_STYLE_KEY);
-      trailStyleCache = typeof saved === "string" && TOKEN_TRAIL_STYLES.includes(saved) ? saved : "none";
+      trailStyleCache = typeof saved === "string" && TOKEN_TRAIL_STYLES.includes(saved) ? saved : DEFAULT_TOKEN_TRAIL_STYLE;
     } catch {
-      trailStyleCache = "none";
+      trailStyleCache = DEFAULT_TOKEN_TRAIL_STYLE;
     }
   }
   return trailStyleCache;
 }
 
-/** Image-effects is the existing performance switch for moving token artwork. */
+/** The trail to draw now: none while token motion is off (its switch, "reduce effects"). */
 export function activeTokenTrailStyle() {
-  return effectEnabled("image-effects") ? tokenTrailStyle() : "none";
+  return effectEnabled("token-motion") ? tokenTrailStyle() : "none";
 }
 
 /** @param {string} style */
@@ -137,7 +141,7 @@ export function setTokenTrailStyle(style) {
   if (!TOKEN_TRAIL_STYLES.includes(style)) throw new RangeError("unknown token trail style");
   trailStyleCache = style;
   try {
-    if (style === "none") window.localStorage.removeItem(TOKEN_TRAIL_STYLE_KEY);
+    if (style === DEFAULT_TOKEN_TRAIL_STYLE) window.localStorage.removeItem(TOKEN_TRAIL_STYLE_KEY);
     else window.localStorage.setItem(TOKEN_TRAIL_STYLE_KEY, style);
   } catch {
     // Storage blocked: the choice lasts for this page only.

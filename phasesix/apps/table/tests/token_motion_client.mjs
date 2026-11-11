@@ -1,10 +1,34 @@
+// Token motion core: the device settings, the glide, the trail marks and their renderer.
 import assert from "node:assert/strict";
+
+class Element {
+  constructor(tag) {
+    this.tagName = tag;
+    this.children = [];
+    this.attributes = {};
+    this.style = { values: {}, setProperty: (key, value) => { this.style.values[key] = value; } };
+    this.parent = null;
+  }
+  append(child) { child.parent = this; this.children.push(child); }
+  remove() {
+    if (this.parent) this.parent.children = this.parent.children.filter((child) => child !== this);
+    this.parent = null;
+  }
+  setAttribute(key, value) { this.attributes[key] = value; }
+}
 
 const storage = new Map();
 const listeners = new Map();
+const timers = new Map();
+let nextTimer = 0;
 let osReduced = false;
-let events = 0;
+globalThis.setTimeout = (callback, delay) => {
+  timers.set(++nextTimer, { callback, delay });
+  return nextTimer;
+};
+globalThis.clearTimeout = (id) => timers.delete(id);
 globalThis.CustomEvent = class { constructor(type) { this.type = type; } };
+globalThis.document = { createElement: (tag) => new Element(tag) };
 globalThis.window = {
   localStorage: {
     getItem: (key) => storage.get(key) ?? null,
@@ -13,90 +37,114 @@ globalThis.window = {
   },
   matchMedia: () => ({ matches: osReduced }),
   addEventListener: (type, callback) => listeners.set(type, callback),
-  dispatchEvent: (event) => { events++; listeners.get(event.type)?.(event); },
+  dispatchEvent: (event) => listeners.get(event.type)?.(event),
 };
 
 const settings = await import("../static/table/js/effectSettings.js");
 const { TokenMotion, TokenTrails } = await import("../static/table/js/tokenMotion.js");
+const { TokenTrailRenderer } = await import("../static/table/js/TokenTrailRenderer.js");
 const { automaticColor } = await import("../static/table/js/userColors.js");
 const { isTrailPlayerColor } = await import("../static/table/js/trailColors.js");
+
+// The trail is a device choice with a quiet default; "token-motion" and reduce effects hide it.
 assert.deepEqual(settings.TOKEN_TRAIL_STYLES, ["none", "steps", "stars", "sparks", "rainbow"]);
-assert.equal(settings.tokenTrailStyle(), "none");
-for (const style of settings.TOKEN_TRAIL_STYLES.slice(1)) {
+assert.equal(settings.tokenTrailStyle(), "steps");
+for (const style of ["none", "stars", "sparks", "rainbow"]) {
   settings.setTokenTrailStyle(style);
   assert.equal(settings.tokenTrailStyle(), style);
-  assert.equal(storage.get(settings.TOKEN_TRAIL_STYLE_KEY), style);
+  assert.equal(storage.get(settings.TOKEN_TRAIL_STYLE_KEY), style, "a choice other than the default is stored");
 }
-assert.throws(() => settings.setTokenTrailStyle("invalid"), RangeError);
 settings.setTokenTrailStyle("steps");
+assert.equal(storage.has(settings.TOKEN_TRAIL_STYLE_KEY), false);
+assert.throws(() => settings.setTokenTrailStyle("invalid"), RangeError);
 assert.equal(settings.activeTokenTrailStyle(), "steps");
-settings.setEffectSwitch("image-effects", false);
-assert.equal(settings.activeTokenTrailStyle(), "none");
-settings.setEffectSwitch("image-effects", true);
-settings.setReduceEffects(true);
-assert.equal(settings.activeTokenTrailStyle(), "none");
-settings.setReduceEffects(false);
-osReduced = true;
-assert.equal(settings.activeTokenTrailStyle(), "none");
-osReduced = false;
-assert.equal(settings.activeTokenTrailStyle(), "steps");
+for (const [off, on] of [
+  [() => settings.setEffectSwitch("token-motion", false), () => settings.setEffectSwitch("token-motion", true)],
+  [() => settings.setReduceEffects(true), () => settings.setReduceEffects(false)],
+  [() => { osReduced = true; }, () => { osReduced = false; }],
+]) {
+  off();
+  assert.equal(settings.activeTokenTrailStyle(), "none");
+  assert.equal(settings.effectEnabled("token-motion"), false);
+  on();
+  assert.equal(settings.activeTokenTrailStyle(), "steps");
+}
 storage.set(settings.TOKEN_TRAIL_STYLE_KEY, "stars");
 listeners.get("storage")();
-assert.equal(settings.tokenTrailStyle(), "stars");
+assert.equal(settings.tokenTrailStyle(), "stars", "another tab's choice applies");
 storage.set(settings.TOKEN_TRAIL_STYLE_KEY, "obsolete");
 listeners.get("storage")();
-assert.equal(settings.tokenTrailStyle(), "none");
-settings.setTokenTrailStyle("none");
-assert.equal(storage.has(settings.TOKEN_TRAIL_STYLE_KEY), false);
-assert.ok(events >= 9);
+assert.equal(settings.tokenTrailStyle(), "steps");
 
+// A remote move glides with an ease-out; the duration grows with the distance, within bounds.
 const motion = new TokenMotion();
 assert.equal(motion.sample("a", 0), null);
-assert.deepEqual(motion.setRemote("a", { x: 0, y: 0 }, 0), { x: 0, y: 0 });
-assert.deepEqual(motion.setRemote("a", { x: 100, y: 0 }, 100), { x: 0, y: 0 });
-const mid = motion.sample("a", 150);
-assert.ok(mid.x > 0 && mid.x < 100);
-assert.deepEqual(motion.setRemote("a", { x: 150, y: 0 }, 150), mid, "rapid updates start from the displayed point");
-assert.deepEqual(motion.sample("a", 330), { x: 150, y: 0 }, "latest target is reached within the cap");
-motion.setRemote("a", { x: 200, y: 0 }, 2000);
-assert.deepEqual(motion.sample("a", 2180), { x: 200, y: 0 }, "a slow connection cannot stretch the animation");
-assert.deepEqual(motion.setRemote("a", { x: 1000, y: 0 }, 2200), { x: 1000, y: 0 }, "teleports snap");
-assert.deepEqual(motion.setLocal("a", { x: 35, y: 60 }, 2210), { x: 35, y: 60 });
-assert.deepEqual(motion.sample("a", 2210), { x: 35, y: 60 }, "own drag position is direct");
-motion.clear("a");
-assert.equal(motion.sample("a", 2300), null);
-motion.setRemote("rapid", { x: 0, y: 0 }, 0);
-for (let i = 1; i <= 100; i++) {
-  motion.setRemote("rapid", { x: i * 8, y: 0 }, i * 16);
-  assert.ok(i * 8 - motion.sample("rapid", i * 16).x < 80, "rapid updates cannot build unbounded visual lag");
+assert.deepEqual(motion.setRemote("a", { x: 0, y: 0 }, 0), { x: 0, y: 0 }, "an unknown token is placed at once");
+const durations = [];
+for (const distance of [10, 400, 3000]) {
+  motion.setLocal("a", { x: 0, y: 0 }, 0);
+  assert.deepEqual(motion.setRemote("a", { x: distance, y: 0 }, 0), { x: 0, y: 0 });
+  let at = 0;
+  while (!motion.settled("a", at)) at += 10;
+  durations.push(at);
+  assert.deepEqual(motion.sample("a", at), { x: distance, y: 0 });
 }
-assert.deepEqual(motion.sample("rapid", 1780), { x: 800, y: 0 });
+assert.ok(durations[0] >= 300 && durations[0] < durations[1] && durations[1] < durations[2] && durations[2] <= 900, String(durations));
+motion.setLocal("a", { x: 0, y: 0 }, 0);
+motion.setRemote("a", { x: 100, y: 0 }, 0);
+assert.ok(motion.sample("a", 100).x > 50, "ease-out: more than half the way after a quarter of the time");
+const shown = motion.sample("a", 100);
+assert.deepEqual(motion.setRemote("a", { x: 150, y: 0 }, 100), shown, "a new target starts from the shown point");
+assert.deepEqual(motion.setRemote("a", { x: 9000, y: 0 }, 120), { x: 9000, y: 0 }, "a far jump is shown at once");
+assert.deepEqual(motion.setLocal("a", { x: 35, y: 60 }, 130), { x: 35, y: 60 });
+assert.equal(motion.settled("a", 130), true, "own moves are direct");
+// A drag's previews (every 50 ms) are followed smoothly with a bounded lag.
+motion.setLocal("drag", { x: 0, y: 0 }, 0);
+let lastX = 0;
+for (let i = 1; i <= 40; i++) {
+  motion.setRemote("drag", { x: i * 25, y: 0 }, i * 50);
+  for (let at = i * 50; at < (i + 1) * 50; at += 16) {
+    const x = motion.sample("drag", at).x;
+    assert.ok(x >= lastX, "the shown position never runs backwards");
+    lastX = x;
+  }
+  assert.ok(i * 25 - motion.sample("drag", i * 50).x < 200, "the lag stays bounded");
+}
+motion.clear("drag");
+assert.equal(motion.sample("drag", 5000), null);
 
+// Trail marks: spaced in screen px, pointing along the path, steps alternate sides.
 const trails = new TokenTrails();
-const args = { color: "#a1b2c3", at: 100 };
-assert.deepEqual(trails.emit("a", { x: 0, y: 0 }, { x: 100, y: 0 }, { ...args, style: "none" }), []);
-const steps = trails.emit("a", { x: 0, y: 0 }, { x: 100, y: 0 }, { ...args, style: "steps" });
+const at = 100;
+assert.deepEqual(trails.emit("a", { x: 0, y: 0 }, { x: 100, y: 0 }, { style: "none", color: "#a1b2c3", at }), []);
+const steps = trails.emit("a", { x: 0, y: 0 }, { x: 100, y: 0 }, { style: "steps", color: "#a1b2c3", at });
 assert.equal(steps.length, 4);
-assert.ok(steps.every((event) => event.color === "#a1b2c3" && event.playerColor === "#a1b2c3"));
-assert.ok(steps.every((event) => event.expiresAt === 750 && event.createdAt === 100));
-assert.deepEqual(trails.emit("a", { x: 100, y: 0 }, { x: 120, y: 0 }, { ...args, style: "steps", at: 110 }), []);
+assert.deepEqual(steps.map((event) => event.side), [1, -1, 1, -1]);
+assert.ok(steps.every((event) => event.angle === 0 && event.color === "#a1b2c3" && event.playerColor === "#a1b2c3"));
+assert.ok(steps.every((event) => event.createdAt === at && event.expiresAt > at + 600));
+assert.deepEqual(trails.emit("a", { x: 100, y: 0 }, { x: 100, y: 10 }, { style: "steps", color: null, at: at + 16 }), [],
+  "below the spacing nothing is added; the distance carries over");
+const down = trails.emit("a", { x: 100, y: 10 }, { x: 96, y: 40 }, { style: "steps", color: null, at: at + 32 });
+assert.equal(down.length, 1);
+assert.equal(down[0].angle, 90, "the mark points along the turn");
+assert.equal(down[0].color, "var(--table-accent)");
+trails.clear("a");
+assert.equal(trails.emit("a", { x: 0, y: 0 }, { x: 100, y: 0 }, { style: "steps", color: null, at, scale: 2 }).length, 8,
+  "zoomed in, the marks keep their screen spacing");
 for (const style of ["stars", "sparks", "rainbow"]) {
   trails.clear("a");
   const emitted = trails.emit("a", { x: 0, y: 0 }, { x: 60, y: 0 }, { style, color: "#a1b2c3", at: 200 });
-  assert.equal(emitted.length, 3);
+  assert.ok(emitted.length >= 2);
   assert.equal(emitted[0].style, style);
   assert.equal(emitted[0].playerColor, "#a1b2c3");
   assert.equal(emitted[0].color.startsWith("hsl("), style === "rainbow");
 }
 trails.clear("a");
-assert.deepEqual(trails.emit("a", { x: 0, y: 0 }, { x: 1000, y: 0 }, { style: "stars", color: null, at: 300 }), []);
-const fallback = trails.emit("a", { x: 1000, y: 0 }, { x: 1050, y: 0 }, { style: "stars", color: "bad", at: 400 });
-assert.equal(fallback[0].color, "var(--table-accent)");
+assert.ok(trails.emit("a", { x: 0, y: 0 }, { x: 4000, y: 0 }, { style: "rainbow", color: null, at }).length <= 24, "a burst is capped");
+trails.clear("a");
+assert.deepEqual(trails.emit("a", { x: 0, y: 0 }, { x: 5000, y: 0 }, { style: "stars", color: null, at }), [], "a jump leaves no trail");
 const automatic = automaticColor(1);
 assert.equal(isTrailPlayerColor(automatic), true);
-trails.clear("a");
-const autoEvents = trails.emit("a", { x: 0, y: 0 }, { x: 60, y: 0 }, { style: "steps", color: automatic, at: 500 });
-assert.ok(autoEvents.every((event) => event.color === automatic && event.playerColor === automatic));
 assert.equal(isTrailPlayerColor("hsl(360 85% 62%)"), true, "rounded automatic hue may reach 360");
 for (const invalid of ["hsl(361 85% 62%)", "hsl(137 85% 63%)", "hsl(calc(1) 85% 62%)",
   "hsl(137 85% 62%);color:red", "url(javascript:bad)", "#fff"]) {
@@ -105,3 +153,53 @@ for (const invalid of ["hsl(361 85% 62%)", "hsl(137 85% 63%)", "hsl(calc(1) 85% 
   const events = trails.emit("a", { x: 0, y: 0 }, { x: 60, y: 0 }, { style: "steps", color: invalid, at: 600 });
   assert.ok(events.every((event) => event.color === "var(--table-accent)"));
 }
+
+// The renderer: capped marks with validated values, one expiry timer, gone with the effect switch.
+const world = new Element("div");
+let now = 100;
+const renderer = new TokenTrailRenderer({ world, limit: 5, now: () => now });
+assert.equal(world.children[0], renderer.layer);
+assert.equal(renderer.layer.attributes["aria-hidden"], "true");
+renderer.setScale(2.5);
+renderer.setScale(0);
+assert.equal(renderer.layer.style.values["--trail-scale"], "2.5");
+const emit = (style, color = "#a1b2c3") => {
+  trails.clear("r");
+  return trails.emit("r", { x: 0, y: 0 }, { x: 100, y: 0 }, { style, color, at: now });
+};
+assert.equal(renderer.add(emit("steps")), 4);
+const mark = renderer.layer.children[0];
+assert.equal(mark.className, "table-token-trail table-token-trail--steps");
+assert.equal(mark.style.left, "24px");
+assert.equal(mark.style.values["--trail-player-color"], "#a1b2c3");
+assert.equal(mark.style.values["--trail-angle"], "0deg");
+assert.equal(mark.style.values["--trail-side"], "1");
+assert.equal(mark.style.animationDelay, "0ms");
+now = 150;
+renderer.add(emit("rainbow"));
+assert.equal(renderer.layer.children.length, 5, "the oldest marks go at the cap");
+assert.ok(renderer.layer.children.at(-1).style.values["--trail-color"].startsWith("hsl("));
+assert.equal(renderer.add([{ ...emit("stars")[0], x: Infinity }]), 0);
+const unsafe = { ...emit("sparks")[0], color: "url(javascript:bad)", dx: 1e9, angle: "90deg;color:red",
+  playerColor: "hsl(137 85% 62%);background:url(javascript:bad)" };
+assert.equal(renderer.add([unsafe]), 1);
+const last = renderer.layer.children.at(-1).style.values;
+assert.equal(last["--trail-color"], "var(--table-accent)");
+assert.equal(last["--trail-player-color"], "var(--table-accent)");
+assert.equal(last["--trail-dx"], "24px");
+assert.equal(last["--trail-angle"], "0deg");
+renderer.add(emit("steps"), "hsl(137 85% 62%)");
+assert.equal(renderer.layer.children.at(-1).style.values["--trail-player-color"], "hsl(137 85% 62%)");
+now = 5000;
+assert.equal(timers.size, 1, "one expiry timer for the live marks");
+const [[expiryId, expiry]] = timers;
+timers.delete(expiryId);
+expiry.callback();
+assert.equal(renderer.layer.children.length, 0);
+settings.setEffectSwitch("token-motion", false);
+assert.equal(renderer.add(emit("stars")), 0);
+settings.setEffectSwitch("token-motion", true);
+renderer.add(emit("stars"));
+renderer.destroy();
+assert.equal(world.children.length, 0);
+assert.equal(timers.size, 0);
