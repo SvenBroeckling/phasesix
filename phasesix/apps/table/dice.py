@@ -62,6 +62,15 @@ SKINS = (
     "kintsugi",
     "circuit",
     "pixel",
+    "seaglass",
+    "driftwood",
+    "doubloon",
+    "scrimshaw",
+    "krakenink",
+    "coralreef",
+    "barnacle",
+    "seachart",
+    "jollyroger",
 )
 EFFECTS = (
     "none",
@@ -81,6 +90,9 @@ EFFECTS = (
     "halo",
     "tendrils",
     "petals",
+    "tidalwave",
+    "cannonfire",
+    "doubloons",
 )
 EVENTS = ("one", "six", "explode", "crit", "megacrit")
 # The colour of the effects: each event's own, or the roller's player colour
