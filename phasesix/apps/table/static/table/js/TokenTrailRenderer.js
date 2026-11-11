@@ -1,21 +1,25 @@
 // @ts-check
-import { effectEnabled, EFFECTS_EVENT } from "./effectSettings.js";
+import { effectEnabled } from "./effectSettings.js";
 import { isTrailPlayerColor } from "./trailColors.js";
 
 /** @typedef {"steps" | "stars" | "sparks" | "rainbow"} TrailStyle */
 /** @typedef {{x: number, y: number, style: TrailStyle, color: string, playerColor: string,
- *   createdAt: number, expiresAt: number}} TrailEvent */
+ *   createdAt: number, expiresAt: number, angle?: number, side?: number, dx?: number, dy?: number}} TrailEvent */
 
 const STYLES = new Set(["steps", "stars", "sparks", "rainbow"]);
 const RAINBOW_COLOR = /^hsl\((?:[0-9]|[1-9][0-9]|[12][0-9][0-9]|3[0-5][0-9]) 90% 65%\)$/;
 const FALLBACK = "var(--table-accent)";
-const DEFAULT_LIMIT = 64;
+const DEFAULT_LIMIT = 160;
 
-/** Short-lived, visual-only marks in the camera-transformed world. No socket or model writes. */
+/**
+ * Short-lived, visual-only marks in the camera-transformed world. No socket or model writes.
+ * Each mark is one element with a CSS animation; at most `limit` exist at once. The owner
+ * (`TokenMotionController`) clears them when the device settings change.
+ */
 export class TokenTrailRenderer {
   /** @param {{world: HTMLElement, limit?: number, now?: () => number,
    *   enabled?: () => boolean}} options */
-  constructor({ world, limit = DEFAULT_LIMIT, now = () => performance.now(), enabled = () => effectEnabled("image-effects") }) {
+  constructor({ world, limit = DEFAULT_LIMIT, now = () => performance.now(), enabled = () => effectEnabled("token-motion") }) {
     this.world = world;
     this.limit = Number.isFinite(limit) ? Math.max(1, Math.floor(limit)) : DEFAULT_LIMIT;
     this.now = now;
@@ -28,12 +32,6 @@ export class TokenTrailRenderer {
     this.layer.className = "table-token-trail-layer";
     this.layer.setAttribute("aria-hidden", "true");
     world.append(this.layer);
-
-    this.refresh = this.refresh.bind(this);
-    window.addEventListener(EFFECTS_EVENT, this.refresh);
-    window.addEventListener("storage", this.refresh);
-    this.motionQuery = window.matchMedia?.("(prefers-reduced-motion: reduce)") || null;
-    this.motionQuery?.addEventListener?.("change", this.refresh);
   }
 
   /** Add events returned by `TokenTrails.emit`; expired or invalid events are ignored.
@@ -65,6 +63,10 @@ export class TokenTrailRenderer {
         ? event.color : playerColor;
       mark.style.setProperty("--trail-color", color);
       mark.style.setProperty("--trail-player-color", playerColor);
+      mark.style.setProperty("--trail-angle", `${finite(event.angle)}deg`);
+      mark.style.setProperty("--trail-side", String(Math.sign(finite(event.side))));
+      mark.style.setProperty("--trail-dx", `${clampScatter(event.dx)}px`);
+      mark.style.setProperty("--trail-dy", `${clampScatter(event.dy)}px`);
       mark.style.animationDuration = `${event.expiresAt - event.createdAt}ms`;
       mark.style.animationDelay = `${event.createdAt - now}ms`;
       this.layer.append(mark);
@@ -108,12 +110,9 @@ export class TokenTrailRenderer {
     this.active = [];
   }
 
-  /** Remove the layer and device-setting listeners when the table closes. */
+  /** Remove the layer when the table closes. */
   destroy() {
     this.clear();
-    window.removeEventListener(EFFECTS_EVENT, this.refresh);
-    window.removeEventListener("storage", this.refresh);
-    this.motionQuery?.removeEventListener?.("change", this.refresh);
     this.layer.remove();
   }
 
@@ -128,4 +127,15 @@ export class TokenTrailRenderer {
       this.prune();
     }, Math.max(1, next - now));
   }
+}
+
+/** @param {unknown} value */
+function finite(value) {
+  return typeof value === "number" && Number.isFinite(value) ? value : 0;
+}
+
+/** A mark's sideways scatter in screen px, kept small whatever the event says. */
+/** @param {unknown} value */
+function clampScatter(value) {
+  return Math.max(-24, Math.min(24, finite(value)));
 }

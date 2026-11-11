@@ -8,9 +8,6 @@ import {
   motionReduced,
   setEffectSwitch,
   setReduceEffects,
-  setTokenTrailStyle,
-  tokenTrailStyle,
-  TOKEN_TRAIL_STYLES,
 } from "./effectSettings.js";
 import { t } from "./i18n.js";
 
@@ -30,20 +27,6 @@ export class PerformancePanel {
     this.reduce.addEventListener("change", () => setReduceEffects(this.reduce.checked));
     const reduce = element("label", "table-perf__switch is-master");
     reduce.append(this.reduce, element("span", "table-perf__name", t("dice.reduce")));
-
-    this.trailSelect = document.createElement("select");
-    for (const style of TOKEN_TRAIL_STYLES) {
-      const option = document.createElement("option");
-      option.value = style;
-      option.textContent = t(`trail.${style}`);
-      this.trailSelect.append(option);
-    }
-    this.trailSelect.addEventListener("change", () => setTokenTrailStyle(this.trailSelect.value));
-    const trailField = element("label", "table-panel__field");
-    trailField.append(element("span", "", t("trail.style")), this.trailSelect);
-    const trailHint = element("p", "table-panel__muted table-settings__hint", t("trail.hint"));
-    trailHint.id = "table-perf-trail-hint";
-    this.trailSelect.setAttribute("aria-describedby", trailHint.id);
 
     const engine = browserEngine();
     /** @type {Map<string, {input: HTMLInputElement, row: HTMLElement, reduced: boolean}>} */
@@ -71,7 +54,6 @@ export class PerformancePanel {
     this.element.append(
       element("p", "table-panel__muted table-settings__hint", t("perf.intro")),
       group(t("perf.master"), reduce, this.reduceHint),
-      group(t("trail.title"), trailField, trailHint),
       group(t("perf.list"), element("p", "table-panel__muted table-settings__hint", t("perf.listHint")), list),
     );
     this.show();
@@ -89,7 +71,6 @@ export class PerformancePanel {
     // The system's setting can't be overruled here.
     this.reduce.disabled = system;
     this.reduceHint.textContent = t(system ? "perf.reduceSystem" : "perf.reduceHint");
-    this.trailSelect.value = tokenTrailStyle();
     for (const [key, { input, row, reduced: covered }] of this.switches) {
       const held = covered && reduced;
       input.checked = effectSwitchedOn(key) && !held;
