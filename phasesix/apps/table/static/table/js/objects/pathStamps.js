@@ -111,6 +111,51 @@ function tentacle() {
   return outline.map(([px, py], index) => `${index ? "L" : "M"}${round(px)} ${round(py)}`).join("") + "z" + circles(...suckers.map(([cx, cy, r]) => /** @type {[number, number, number]} */ ([round(cx), round(cy), round(r)])));
 }
 
+/**
+ * A closed band between two point lists, the left one in order, the right one back.
+ * @param {[number, number][]} left
+ * @param {[number, number][]} right
+ */
+function ribbon(left, right) {
+  return [...left, ...right.slice().reverse()].map(([x, y], index) => `${index ? "L" : "M"}${round(x)} ${round(y)}`).join("") + "z";
+}
+
+/** A wavy arrow pointing up: a sea current. */
+function currentArrow() {
+  /** @type {[number, number][]} */
+  const left = [];
+  /** @type {[number, number][]} */
+  const right = [];
+  const sway = (/** @type {number} */ t) => 12 + Math.sin(t * Math.PI * 1.6) * 2.2;
+  for (let step = 0; step <= 10; step++) {
+    const t = step / 10;
+    const y = 22 - t * 13;
+    const half = 0.8 + t * 0.6;
+    left.push([sway(t) - half, y]);
+    right.push([sway(t) + half, y]);
+  }
+  const x = sway(1);
+  return ribbon(left, right) + `M${round(x - 5)} 9.8L${round(x)} 2.2L${round(x + 5)} 9.8L${round(x)} 7.9z`;
+}
+
+/** A kelp frond growing up from the bottom: a ruffled blade on a stalk, two floats at its base. */
+function kelpFrond() {
+  /** @type {[number, number][]} */
+  const left = [];
+  /** @type {[number, number][]} */
+  const right = [];
+  for (let step = 0; step <= 16; step++) {
+    const t = step / 16;
+    const x = 12 + Math.sin(t * Math.PI * 1.2) * 1.8;
+    const y = 23 - t * 21;
+    // Narrow at the stalk and the tip, ruffled along the blade.
+    const half = Math.max(0.35, 2.9 * Math.sin(Math.PI * Math.min(1, t * 1.1)) ** 0.6 * (1 + 0.16 * Math.sin(t * 19)));
+    left.push([x - half, y]);
+    right.push([x + half * 0.9, y]);
+  }
+  return ribbon(left, right) + circles([9.6, 19.8, 1.5], [14.3, 16.4, 1.3]);
+}
+
 /** @param {number} value */
 function round(value) {
   return Math.round(value * 100) / 100;
@@ -300,6 +345,31 @@ export const STAMPS = {
   },
   flag: {
     d: "M6.5 2.5h1.7v19.5H6.5zM8.2 3.2h11L16.4 7.4l2.8 4.2h-11z",
+  },
+  // A peg leg's print: a round ring with its tip pressed in the middle.
+  peg: { d: circles([12, 12, 3.6], [12, 12, 2.3], [12, 12, 1.2]), evenOdd: true },
+  // A drifting current: a wavy arrow.
+  currentArrow: { d: currentArrow() },
+  kelp: { d: kelpFrond() },
+  // A galleon from the side, bow to the right, standing upright (drawn with angle 0): hull,
+  // bowsprit, three masts with bellied sails and a pennant.
+  ship: {
+    d:
+      "M1.6 15.4h20.8l-2.9 5.3H5.1zM22 15.4l1.9-2.9.6.4-1.6 2.5z" +
+      "M7.2 5.6h.8v9.8h-.8zM12.1 2.4h.8v13h-.8zM16.8 4.8h.8v10.6h-.8z" +
+      "M7.6 6.2 4.6 14h3.2z" +
+      "M9.7 4.1h5.6c.7 1.5.7 3 0 4.4H9.7c.7-1.4.7-2.9 0-4.4zM9.4 9.1h6.2c.8 1.6.8 3.2 0 4.8H9.4c.8-1.6.8-3.2 0-4.8z" +
+      "M15 6.1h4.4c.6 1.2.6 2.3 0 3.5H15c.6-1.2.6-2.3 0-3.5zM14.8 10.2h5c.7 1.3.7 2.6 0 3.8h-5c.7-1.2.7-2.5 0-3.8z" +
+      "M12.9 2.4h3.4l-1.2.8 1.2.8h-3.4z",
+  },
+  // An upright anchor: ring, stock, shank and curved arms with flukes.
+  anchor: {
+    d:
+      circles([12, 3.6, 2.4], [12, 3.6, 1.2]) +
+      // Even-odd: the parts only touch, never overlap, or the overlap would show as a hole.
+      "M11.1 6h1.8v12.4h-1.8zM7 6.9h4.1v1.6H7zM12.9 6.9H17v1.6h-4.1z" +
+      "M3.4 13.3l2.5-1 .5 1.2c.9 3.1 3 4.9 5.6 4.9s4.7-1.8 5.6-4.9l.5-1.2 2.5 1-2.2.9C17.3 18.2 14.9 21 12 21s-5.3-2.8-6.4-6.8z",
+    evenOdd: true,
   },
 };
 

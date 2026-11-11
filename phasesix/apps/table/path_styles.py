@@ -43,6 +43,13 @@ PATH_STYLES = (
     "tentacles",
     "railway",
     "torches",
+    "wake",
+    "pegleg",
+    "rhumbline",
+    "current",
+    "kelp",
+    "net",
+    "shipsroute",
 )
 
 PATH_MARKERS = (
@@ -51,6 +58,7 @@ PATH_MARKERS = (
     "dot",
     "cross",
     "flag",
+    "anchor",
 )
 
 PATH_MOTIONS = (
@@ -71,4 +79,7 @@ PATH_MOTIONS = (
     "sparkle",
     "ripple",
     "rise",
+    "bob",
+    "tide",
+    "gust",
 )

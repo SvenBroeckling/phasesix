@@ -7,8 +7,8 @@
  * the looks themselves are in table.css (`.table-note[data-note-style]`).
  */
 
-/** @typedef {"sticky" | "parchment" | "tablet" | "slate" | "index" | "letter" | "typewriter" | "hologram"} NoteStyle */
-/** @typedef {"default" | "hand" | "serif" | "fantasy" | "typewriter" | "chalk" | "sans" | "tech"} NoteFont */
+/** @typedef {"sticky" | "parchment" | "tablet" | "slate" | "index" | "letter" | "typewriter" | "hologram" | "wanted" | "logbook"} NoteStyle */
+/** @typedef {"default" | "hand" | "serif" | "fantasy" | "typewriter" | "chalk" | "sans" | "tech" | "pirate" | "oldprint"} NoteFont */
 /** @typedef {"s" | "m" | "l" | "xl"} NoteSize */
 /** @typedef {"left" | "center" | "right" | "justify"} NoteAlign */
 /** @typedef {import("../i18n.js").LabelKey} LabelKey */
@@ -26,6 +26,8 @@ export const NOTE_STYLES = {
   letter: { label: "note.style.letter", font: "hand" },
   typewriter: { label: "note.style.typewriter", font: "typewriter" },
   hologram: { label: "note.style.hologram", font: "tech" },
+  wanted: { label: "note.style.wanted", font: "pirate" },
+  logbook: { label: "note.style.logbook", font: "oldprint" },
 };
 
 /** @type {Record<NoteFont, LabelKey>} */
@@ -38,6 +40,8 @@ export const NOTE_FONTS = {
   chalk: "note.font.chalk",
   sans: "note.font.sans",
   tech: "note.font.tech",
+  pirate: "note.font.pirate",
+  oldprint: "note.font.oldprint",
 };
 
 /**

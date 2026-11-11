@@ -105,7 +105,7 @@ picker.color = "#aabbcc";
 assert.equal(picker.chooseGroup("toString"), false);
 picker.grid.children[1].click();
 assert.equal(picker.stage, "style");
-assert.equal(picker.grid.children.length, 11);
+assert.equal(picker.grid.children.length, MARKER_STYLES.effect.length);
 assert.deepEqual(picker.grid.children.map((button) => button.dataset.style), MARKER_STYLES.effect);
 // Effects preview their area art (effectArt) on a dark tile, one per style.
 assert.ok(picker.grid.children.every((button) => {

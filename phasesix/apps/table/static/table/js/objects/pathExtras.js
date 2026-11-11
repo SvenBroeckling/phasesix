@@ -66,6 +66,14 @@ export const PATH_MARKERS = {
       placeStamps(ctx, [{ name: "flag", x: at.x + size * 0.13, y: at.y - size * 0.42, angle: 0, size }], ctx.group, { still: true });
     },
   },
+  anchor: {
+    label: "path.marker.anchor",
+    render(ctx, at) {
+      // Upright, dropped where the voyage ends: its arms rest on the end of the curve.
+      const size = markerSize(ctx, 4.4, 20);
+      placeStamps(ctx, [{ name: "anchor", x: at.x, y: at.y - size * 0.3, angle: 0, size }], ctx.group, { still: true });
+    },
+  },
 };
 
 /**

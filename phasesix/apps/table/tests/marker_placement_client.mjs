@@ -112,7 +112,7 @@ const rendered = { kind: "marker", data: { data: { group: "effect", style: "magi
 table.markerTool.label(rendered);
 assert.equal(rendered.element.attributes["aria-label"], "Marker: Magic circle");
 assert.equal(rendered.element.title, "Marker: Magic circle");
-assert.equal(Object.values(MARKER_STYLES).flat().length, 21);
+assert.equal(Object.values(MARKER_STYLES).flat().length, 25);
 
 let shortcutRan = false;
 table.markerPicker.pending = Promise.resolve(null);

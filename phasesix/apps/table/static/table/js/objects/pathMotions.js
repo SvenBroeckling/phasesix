@@ -14,6 +14,8 @@ import { serverClock } from "../ServerClock.js";
  * - **March** and **heartbeat** work on both too: stamps, or dashes along a line, chase like
  *   marquee lights; stamps thump together, a line beats as a whole. **Sparkle**, **ripple** and
  *   **rise** add small sparkles, rings or motes along any path.
+ * - **Bob** rocks like a buoy: each stamp on its own, or a line as a whole. **Tide** washes a
+ *   lighter band up the path and back. **Gust** bends the stamps in gusts that sweep along.
  * - **The style's own** is the animation a style was made with (a river's flow, embers).
  *
  * Everything is CSS: opacity, transforms of a stamp's own wrapper, `stroke-dashoffset` of a
@@ -54,13 +56,16 @@ export const PATH_MOTIONS = {
   sparkle: { label: "path.motion.sparkle", scope: "any", group: "along" },
   ripple: { label: "path.motion.ripple", scope: "any", group: "along" },
   rise: { label: "path.motion.rise", scope: "any", group: "along" },
+  bob: { label: "path.motion.bob", scope: "any", group: "move" },
+  tide: { label: "path.motion.tide", scope: "any", group: "along" },
+  gust: { label: "path.motion.gust", scope: "stamps", group: "move" },
 };
 
 /** The motion menu's groups, in order (i18n `path.motionGroup.<id>`). */
 export const MOTION_GROUPS = ["move", "light", "along"];
 
 /** Motions a style made of stamps plays per stamp. */
-const PER_STAMP = new Set(["trail", "wave", "sway", "pulse", "flicker", "spin", "turbulence", "march", "heartbeat"]);
+const PER_STAMP = new Set(["trail", "wave", "sway", "pulse", "flicker", "spin", "turbulence", "march", "heartbeat", "bob", "gust"]);
 
 /**
  * "Draw" in DRAW_PIECES steps: a cycle has DRAW_SLOTS slots, pieces switch on in slots 0–15, the
@@ -186,6 +191,14 @@ export function stampMotion(ctx, index, count) {
       return { animation: "march", ...synced(0.9, speed, -(index % 3) / 3), phase: index % 3 };
     case "heartbeat":
       return { animation: "heartbeat", ...synced(1.5, speed) };
+    case "bob":
+      // Each stamp a buoy: up and down with a little roll, out of step with its neighbours.
+      return { animation: "bob", ...cycle(2.6 + phase * 1.2) };
+    case "gust": {
+      // A gust sweeps along the path: each stamp bends a moment after the one before it.
+      const duration = 3.2 / speed;
+      return { animation: "gust", duration, delay: ((index * 0.09) / speed) % duration - duration };
+    }
     default:
       return null;
   }
@@ -277,6 +290,28 @@ export function applyPathMotion(ctx) {
     case "rise":
       extras(ctx, motion.id, speed);
       break;
+    case "bob":
+      // The whole path rides a swell: up and down, rolling a hair.
+      wrapper.style.setProperty("--path-float", `${-round(Math.max(3, data.width * 0.8))}px`);
+      animate(wrapper, "bob-line", 4.4);
+      break;
+    case "tide": {
+      // A lighter band of water washes up the path and back, like a tide coming in and out.
+      const band = clamp((data.width * 22) / Math.max(1, sampler.length), 0.08, 0.6);
+      const wash = element(ctx.group, "path", {
+        d: ctx.d,
+        fill: "none",
+        stroke: glintColor(data.color),
+        "stroke-width": Math.max(4, data.width * 1.8),
+        "stroke-linecap": "round",
+        pathLength: 1,
+        "stroke-dasharray": `${round(band, 4)} 2`,
+        class: "table-path-tide",
+      });
+      wash.style.setProperty("--tide-from", String(round(band, 4)));
+      play(wash, "tide", synced(clamp(sampler.length / 160, 4, 12), speed));
+      break;
+    }
     case "glint": {
       // A bead of light runs along the path now and then.
       const bead = clamp((data.width * 4) / Math.max(1, sampler.length), 0.01, 0.3);

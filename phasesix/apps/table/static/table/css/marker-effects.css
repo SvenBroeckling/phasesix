@@ -376,6 +376,114 @@
 .table-effect--clouds .table-effect__cloud:nth-of-type(3) { top: 56%; left: 8%; width: 52%; opacity: 0.6; }
 .table-effect--clouds .table-effect__cloud:nth-of-type(4) { top: 62%; left: 50%; width: 46%; height: 30%; opacity: 0.55; }
 
+/* Whirlpool: a funnel of dark water with foam streaks curling into its eye, turning slowly. */
+.table-effect--whirlpool .table-effect__water {
+  inset: 2%;
+  background:
+    radial-gradient(closest-side, rgba(4, 18, 28, 0.95) 0 14%, rgba(12, 46, 62, 0.85) 30%, color-mix(in srgb, rgba(36, 104, 122, 0.6) 82%, var(--fx)) 62%, rgba(80, 150, 162, 0.22) 88%, transparent);
+  border-radius: 50%;
+  animation: table-fx-breathe 6s ease-in-out infinite alternate;
+}
+
+.table-effect--whirlpool .table-effect__eye {
+  inset: 38%;
+  background: radial-gradient(closest-side, rgba(0, 6, 10, 0.95), rgba(0, 10, 16, 0.6) 60%, transparent);
+  border-radius: 50%;
+}
+
+.table-effect--whirlpool .table-effect__swirl {
+  transform-origin: 50% 50%;
+  animation: table-fx-turn-back 16s linear infinite;
+}
+
+.table-effect--whirlpool .table-effect__swirl--inner {
+  animation-duration: 7s;
+}
+
+.table-effect--whirlpool .table-effect__foam-line {
+  fill: none;
+  stroke: color-mix(in srgb, rgba(236, 248, 250, 0.85) 85%, var(--fx));
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-dasharray: 26 10 8 12;
+  opacity: 0.8;
+}
+
+.table-effect--whirlpool .table-effect__swirl--inner .table-effect__foam-line {
+  stroke-width: 1.4;
+  opacity: 0.6;
+}
+
+/* Sea spray: surf crashing on rocks, a band of foam surging up, droplets bursting from it and a
+   drifting veil of spray. */
+.table-effect--seaspray .table-effect__surge {
+  inset: 30% 0 0;
+  background:
+    radial-gradient(ellipse 56% 34% at 50% 64%, color-mix(in srgb, rgba(40, 110, 128, 0.62) 85%, var(--fx)), transparent),
+    radial-gradient(ellipse 70% 18% at 50% 76%, rgba(16, 52, 64, 0.5), transparent);
+}
+
+.table-effect--seaspray .table-effect__foam {
+  bottom: 12%;
+  left: calc(4% + var(--i) * 28%);
+  width: 40%;
+  height: 64%;
+  background:
+    radial-gradient(ellipse 50% 40% at 50% 80%, rgba(252, 254, 255, 0.92), rgba(232, 244, 248, 0.5) 55%, transparent 75%),
+    radial-gradient(ellipse 30% 30% at 42% 46%, rgba(248, 252, 255, 0.75), transparent 70%),
+    radial-gradient(ellipse 26% 24% at 62% 30%, color-mix(in srgb, rgba(240, 250, 252, 0.6) 85%, var(--fx)), transparent 70%);
+  transform-origin: 50% 100%;
+  animation: table-fx-surge calc(3.2s + var(--i) * 0.5s) ease-in-out infinite;
+  animation-delay: calc(var(--i) * -1.1s);
+}
+
+.table-effect--seaspray .table-effect__drop {
+  bottom: 36%;
+  left: calc(14% + var(--i) * 8%);
+  width: 6cqmin;
+  height: 6cqmin;
+  background: radial-gradient(circle at 40% 35%, #fff, rgba(220, 242, 248, 0.85) 45%, rgba(200, 232, 240, 0) 72%);
+  border-radius: 50%;
+  /* At rest: a burst of droplets above the foam. */
+  transform: translate(calc((var(--i) - 4) * 1.2cqw), calc(-14cqh - (4 - var(--i)) * (4 - var(--i)) * -0.8cqh));
+  animation: table-fx-spray calc(2.2s + var(--i) * 0.13s) ease-out infinite;
+  animation-delay: calc(var(--i) * -0.37s);
+}
+
+.table-effect--seaspray .table-effect__mist {
+  inset: 6% 0 30%;
+  background:
+    radial-gradient(ellipse 40% 38% at 35% 60%, rgba(240, 248, 252, 0.4), transparent 70%),
+    radial-gradient(ellipse 34% 30% at 66% 46%, rgba(236, 246, 250, 0.32), transparent 70%);
+  animation: table-fx-drift 7s ease-in-out infinite alternate;
+}
+
+.table-effect--seaspray .table-effect__rock { fill: #3b4046; }
+.table-effect--seaspray .table-effect__rock-edge { fill: none; stroke: rgba(150, 160, 170, 0.75); stroke-width: 1.2; stroke-linejoin: round; }
+
+.table-effect--seaspray .table-effect__lace {
+  fill: none;
+  stroke: rgba(246, 252, 255, 0.85);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+@keyframes table-fx-turn-back {
+  to { transform: rotate(-360deg); }
+}
+
+@keyframes table-fx-surge {
+  0%, 100% { opacity: 0.7; transform: scale(0.82, 0.55); }
+  45% { opacity: 1; transform: scale(1.06, 1.12); }
+  70% { opacity: 0.86; transform: scale(0.96, 0.86); }
+}
+
+@keyframes table-fx-spray {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.5); }
+  12% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc((var(--i) - 4) * 3cqw), -42cqh) scale(1.1); }
+}
+
 @keyframes table-fx-breathe {
   from { opacity: 0.72; transform: scale(0.96); }
   to { opacity: 1; transform: scale(1.04); }

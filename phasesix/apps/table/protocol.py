@@ -109,6 +109,8 @@ NOTE_STYLES = (
     "letter",
     "typewriter",
     "hologram",
+    "wanted",
+    "logbook",
 )
 NOTE_FONTS = (
     "default",
@@ -119,6 +121,8 @@ NOTE_FONTS = (
     "chalk",
     "sans",
     "tech",
+    "pirate",
+    "oldprint",
 )
 NOTE_SIZES = ("s", "m", "l", "xl")
 NOTE_ALIGNS = ("left", "center", "right", "justify")
@@ -134,6 +138,8 @@ MARKER_STYLES = {
         "treasure",
         "waypoint",
         "warning",
+        "anchor",
+        "jollyroger",
     ),
     "effect": (
         "fire",
@@ -147,6 +153,8 @@ MARKER_STYLES = {
         "lightning",
         "portal",
         "clouds",
+        "whirlpool",
+        "seaspray",
     ),
 }
 

@@ -4,8 +4,8 @@ import { userColor } from "../userColors.js";
 
 /** Marker IDs mirror protocol.MARKER_STYLES; the server owns validation. */
 export const MARKER_STYLES = Object.freeze({
-  position: Object.freeze(["pin", "bone", "ground-arrow", "banner", "footprint", "target", "exclamation", "treasure", "waypoint", "warning"]),
-  effect: Object.freeze(["fire", "light", "smoke", "sparks", "magic-circle", "mist", "poison", "frost", "lightning", "portal", "clouds"]),
+  position: Object.freeze(["pin", "bone", "ground-arrow", "banner", "footprint", "target", "exclamation", "treasure", "waypoint", "warning", "anchor", "jollyroger"]),
+  effect: Object.freeze(["fire", "light", "smoke", "sparks", "magic-circle", "mist", "poison", "frost", "lightning", "portal", "clouds", "whirlpool", "seaspray"]),
 });
 
 /**
@@ -40,6 +40,26 @@ const ell = (cx, cy, rx, ry) => `M${cx - rx} ${cy}a${rx} ${ry} 0 1 0 ${rx * 2} 0
 /** A foot: sole and four toes, its heel at (x, y). @param {number} x @param {number} y */
 const foot = (x, y) => [ell(x, y - 10, 7.5, 11.5), ell(x - 6, y - 26, 2.8, 3.6), ell(x - 1.4, y - 29.5, 3, 3.8),
   ell(x + 3.8, y - 28.8, 2.7, 3.5), ell(x + 7.8, y - 25.2, 2.4, 3.1)].join("");
+
+/**
+ * A ring with a hole: the inner circle runs the other way round, so it stays empty under the
+ * default fill rule.
+ * @param {number} cx @param {number} cy @param {number} r @param {number} hole
+ */
+const ring = (cx, cy, r, hole) =>
+  `${circ(cx, cy, r)}M${cx - hole} ${cy}a${hole} ${hole} 0 1 1 ${hole * 2} 0a${hole} ${hole} 0 1 1 ${-hole * 2} 0Z`;
+/** An anchor's outline: ring, shank, stock, curved arms with flukes. */
+const ANCHOR =
+  ring(32, 9.5, 5.6, 3) +
+  "M29.6 14.5h4.8V51h-4.8Z" +
+  "M17 18.6h30a2.3 2.3 0 0 1 0 4.6H17a2.3 2.3 0 0 1 0-4.6Z" +
+  "M8.6 33.6 15 31l1.4 3.4c2.4 8.2 8 12.6 15.6 12.6s13.2-4.4 15.6-12.6L49 31l6.4 2.6-5.6 2.2C47 47 40.4 54 32 54s-15-7-17.8-18.2Z";
+/** A skull and crossbones for the Jolly Roger, centred on (41, 21). */
+const SKULL =
+  "M41 12.4c4.6 0 7.4 3 7.4 6.8 0 2.4-1.2 4-2.6 4.8v2.4h-9.6V24c-1.4-.8-2.6-2.4-2.6-4.8 0-3.8 2.8-6.8 7.4-6.8Z" +
+  "M31.6 27.2 33 25.8l16.8 7.6-1.4 1.4ZM50.4 27.2 49 25.8l-16.8 7.6 1.4 1.4Z";
+/** The skull's eyes and nose, cut in ink. */
+const SKULL_FACE = `${ell(38.6, 19.4, 1.7, 1.9)}${ell(43.4, 19.4, 1.7, 1.9)}M41 21.6l1 1.8h-2Z`;
 
 /** Lying on the ground: the shape seen from a little above, squashed into the lower part. */
 const GROUND = "matrix(1 0 0 0.62 0 21)";
@@ -151,6 +171,29 @@ const POSITION_ART = {
       ["mk-dd", "M32 26h17L32 54Z"],
       ["mk-outline", "M32 4 49 26 32 54 15 26Z"],
       ["mk-s mk-soft", "M29 9 20 22h5Z"],
+    ],
+  },
+  anchor: {
+    motion: "sway",
+    parts: [
+      ["mk-d mk-o", ANCHOR, DEPTH],
+      ["mk-m", ANCHOR],
+      ["mk-l mk-soft", "M29.6 14.5h1.8V51h-1.8ZM17 18.6h30v1.4H17ZM15 31l1.4 3.4c1.4 4.8 4 8.4 7.6 10.4l-1 1.4c-4.4-2.6-7.4-6.8-9.2-12.8Z"],
+      ["mk-s mk-soft", ell(29.6, 7.4, 1.8, 1.2)],
+    ],
+  },
+  jollyroger: {
+    motion: "sway",
+    parts: [
+      ["mk-metal-d mk-o", "M22 8h3.6v48H22Z"],
+      ["mk-metal", "M22 8h1.4v48H22Z"],
+      ["mk-m mk-o", circ(23.8, 6.6, 3.2)],
+      ["mk-l mk-soft", circ(22.8, 5.6, 1.2)],
+      ["mk-dd mk-o", "M25.6 10.4c9-3 18 3 30 0l-2.6 13 2.6 12.6c-12 3-21-3-30 0Z", DEPTH],
+      ["mk-ink", "M25.6 10.4c9-3 18 3 30 0l-2.6 13 2.6 12.6c-12 3-21-3-30 0Z"],
+      ["mk-bone", SKULL],
+      ["mk-ink", SKULL_FACE],
+      ["mk-m mk-soft", "M25.6 34.4c9-3 18 3 30 0l.4 1.6c-12 3-21-3-30 0Z"],
     ],
   },
   warning: {
