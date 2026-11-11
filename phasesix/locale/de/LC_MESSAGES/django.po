@@ -4577,7 +4577,7 @@ msgstr "Ist Vertrauter"
 #: apps/characters/templates/characters/fragments/description.html:275
 #: apps/characters/templates/characters/fragments/description.html:278
 msgid "Edit pet"
-msgstr "Begleiter editieren"
+msgstr "Begleiter bearbeiten"
 
 #: apps/characters/templates/characters/fragments/description.html:302
 #: apps/characters/templates/characters/fragments/description.html:304
@@ -14931,7 +14931,7 @@ msgstr ""
 #: apps/table/operations.py:166
 msgid "markers cannot link to token sources"
 msgstr ""
-"Markierungen können nicht mit einer Vorlage für Spielfiguren verknüpft "
+"Markierungen können nicht mit einem Charakter, NSC oder Gegner verknüpft "
 "werden."
 
 #: apps/table/operations.py:197
