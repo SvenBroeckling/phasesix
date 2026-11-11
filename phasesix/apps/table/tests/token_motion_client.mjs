@@ -18,6 +18,8 @@ globalThis.window = {
 
 const settings = await import("../static/table/js/effectSettings.js");
 const { TokenMotion, TokenTrails } = await import("../static/table/js/tokenMotion.js");
+const { automaticColor } = await import("../static/table/js/userColors.js");
+const { isTrailPlayerColor } = await import("../static/table/js/trailColors.js");
 assert.deepEqual(settings.TOKEN_TRAIL_STYLES, ["none", "steps", "stars", "sparks", "rainbow"]);
 assert.equal(settings.tokenTrailStyle(), "none");
 for (const style of settings.TOKEN_TRAIL_STYLES.slice(1)) {
@@ -90,3 +92,16 @@ trails.clear("a");
 assert.deepEqual(trails.emit("a", { x: 0, y: 0 }, { x: 1000, y: 0 }, { style: "stars", color: null, at: 300 }), []);
 const fallback = trails.emit("a", { x: 1000, y: 0 }, { x: 1050, y: 0 }, { style: "stars", color: "bad", at: 400 });
 assert.equal(fallback[0].color, "var(--table-accent)");
+const automatic = automaticColor(1);
+assert.equal(isTrailPlayerColor(automatic), true);
+trails.clear("a");
+const autoEvents = trails.emit("a", { x: 0, y: 0 }, { x: 60, y: 0 }, { style: "steps", color: automatic, at: 500 });
+assert.ok(autoEvents.every((event) => event.color === automatic && event.playerColor === automatic));
+assert.equal(isTrailPlayerColor("hsl(360 85% 62%)"), true, "rounded automatic hue may reach 360");
+for (const invalid of ["hsl(361 85% 62%)", "hsl(137 85% 63%)", "hsl(calc(1) 85% 62%)",
+  "hsl(137 85% 62%);color:red", "url(javascript:bad)", "#fff"]) {
+  assert.equal(isTrailPlayerColor(invalid), false);
+  trails.clear("a");
+  const events = trails.emit("a", { x: 0, y: 0 }, { x: 60, y: 0 }, { style: "steps", color: invalid, at: 600 });
+  assert.ok(events.every((event) => event.color === "var(--table-accent)"));
+}
