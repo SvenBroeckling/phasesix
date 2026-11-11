@@ -449,7 +449,8 @@ export class Table {
           foeUrlTemplate: foePanelUrl,
           petUrlTemplate: petPanelUrl,
           onClose: () => this._syncCharacterButton(),
-          onPortrait: (characterId) => this.showPrivatePortrait(characterId),
+          onPortrait: (characterId, portrait) =>
+            portrait ? this.showPanelPortrait(characterId, portrait) : this.showPrivatePortrait(characterId),
           onNotice: (message) => this.hud.notify(message, "error"),
         })
       : null;
@@ -889,6 +890,17 @@ export class Table {
       name: token?.data.name || own?.name || "",
       image_url: image || token?.data.url || own?.image_url || null,
     });
+  }
+
+  /**
+   * The portrait the character panel shows, large and only here; the GM can show it to everyone
+   * with the table's showcase (`showcaseSource`, checked by the server again).
+   * @param {number} characterId
+   * @param {{name: string, image_url: string | null}} portrait
+   */
+  showPanelPortrait(characterId, portrait) {
+    const share = this.store.me.is_gm ? () => this.showcaseSource({ kind: "character", id: characterId }) : null;
+    this.showcase.openPrivate(portrait, share);
   }
 
   /**

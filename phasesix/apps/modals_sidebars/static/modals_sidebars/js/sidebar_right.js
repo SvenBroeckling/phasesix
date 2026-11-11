@@ -1,4 +1,4 @@
-import { dispatch } from "./common.js";
+import { dispatch, sameOriginUrl } from "./common.js";
 
 // How long an iframe in the sidebar may take (load and fonts) before it is shown anyway.
 const FRAME_REVEAL_TIMEOUT = 8000;
@@ -123,13 +123,25 @@ class SidebarRight {
         });
 
         // A page embedded in the sidebar (the table's character panel, panel_embed.js) forwards
-        // Escape, which never reaches this window from inside the iframe.
+        // Escape, which never reaches this window from inside the iframe, and its portrait clicks.
         window.addEventListener("message", (event) => {
             if (event.origin !== window.location.origin) return;
             const frames = [...this.sidebarElement.querySelectorAll("iframe")];
             if (!frames.some((frame) => frame.contentWindow === event.source)) return;
             if (event.data?.type === "table-panel-key" && event.data.key === "Escape") {
                 this.offcanvas.hide();
+            }
+            // Its portrait opens large in this page's site modal (a URL on this site only).
+            const modal = event.data?.type === "table-panel-portrait" ? event.data.modal : null;
+            const modalUrl = modal ? sameOriginUrl(modal.modalUrl) : null;
+            if (modalUrl) {
+                document.dispatchEvent(new CustomEvent("modal-fetch-and-show", {
+                    detail: {
+                        modalUrl,
+                        modalTitle: String(modal.modalTitle || ""),
+                        modalSizeClass: modal.modalSizeClass === "modal-xl" ? "modal-xl" : "modal-lg",
+                    },
+                }));
             }
         });
 

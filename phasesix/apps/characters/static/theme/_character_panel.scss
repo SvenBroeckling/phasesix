@@ -19,13 +19,69 @@
   margin-bottom: .75rem;
 }
 
+// The portrait (240 px thumbnail, focal crop) is large enough to recognise the character; a click
+// opens it whole (panel_embed.js).
 .character-panel-portrait {
-  width: 3rem;
-  height: 3rem;
+  display: block;
+  width: 7rem;
+  height: 7rem;
   flex: none;
   object-fit: cover;
   border: 1px solid rgba(var(--bs-primary-rgb), .5);
-  border-radius: 50%;
+  border-radius: var(--bs-border-radius-lg);
+  box-shadow: 0 .25rem .75rem rgba(var(--bs-black-rgb), .35);
+}
+
+// The portrait as a button: no button look, a primary ring on hover and focus, a zoom cursor.
+.character-panel-portrait-button,
+.character-portrait-trigger {
+  flex: none;
+  padding: 0;
+  color: inherit;
+  cursor: zoom-in;
+  background: none;
+  border: 0;
+  border-radius: var(--bs-border-radius-lg);
+
+  &:hover img,
+  &:focus-visible img {
+    border-color: var(--bs-primary);
+    box-shadow: 0 0 0 .2rem rgba(var(--bs-primary-rgb), .35);
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+.character-portrait-trigger {
+  display: block;
+  width: 100%;
+
+  img {
+    border: 1px solid transparent;
+  }
+}
+
+// The portrait large in the site modal (campaigns/sidebar/character_portrait.html).
+.character-portrait-lightbox {
+  margin: 0;
+  text-align: center;
+}
+
+.character-portrait-lightbox-image {
+  max-width: 100%;
+  height: auto;
+  max-height: 75vh;
+  object-fit: contain;
+  border: 1px solid rgba(var(--bs-primary-rgb), .3);
+  border-radius: var(--bs-border-radius-lg);
+}
+
+.character-portrait-lightbox-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 1rem;
 }
 
 .character-panel-heading {

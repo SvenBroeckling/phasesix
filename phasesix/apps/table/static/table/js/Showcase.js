@@ -46,9 +46,18 @@ export class Showcase {
 
     const controls = document.createElement("div");
     controls.className = "table-showcase__controls";
+    /** @type {(() => void) | null} shows the open private portrait to everyone (GM only) */
+    this._share = null;
+    this.shareButton = button(t("showcase.showAll"), () => {
+      const share = this._share;
+      // The shared showcase the server sends next replaces the private view.
+      this.close();
+      share?.();
+    });
+    this.shareButton.hidden = true;
     this.hideAllButton = button(t("showcase.hideAll"), () => onHideAll());
     this.closeButton = button(t("showcase.close"), () => this.close());
-    controls.append(this.hideAllButton, this.closeButton);
+    controls.append(this.shareButton, this.hideAllButton, this.closeButton);
 
     this.element.append(this.stage, controls);
     root.append(this.element);
@@ -102,6 +111,8 @@ export class Showcase {
     if (previous && previous.key === showcase.key && this.isOpen && this.shown?.key === showcase.key) return;
     this.dismissedKey = "";
     this.returnFocus = null;
+    this._share = null;
+    this.shareButton.hidden = true;
     this.hideAllButton.hidden = !this.isGm();
     this.element.removeAttribute("aria-modal");
     this.element.setAttribute("aria-label", showcase.name);
@@ -110,9 +121,13 @@ export class Showcase {
   }
 
   /** Open one authorized character portrait locally, without sending a table message.
+   * `share`, for the GM, shows it to everyone through the table's showcase ("Show to players").
    * @param {{name: string, image_url: string | null}} portrait
+   * @param {(() => void) | null} [share]
    */
-  openPrivate(portrait) {
+  openPrivate(portrait, share = null) {
+    this._share = share;
+    this.shareButton.hidden = !share;
     this.returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const showcase = {
       key: `private-${++this.privateNumber}`,
@@ -130,6 +145,8 @@ export class Showcase {
 
   /** Close it for this viewer only. */
   close() {
+    this._share = null;
+    this.shareButton.hidden = true;
     if (this.privatePortrait) {
       this.privatePortrait = null;
       const shared = this.current;

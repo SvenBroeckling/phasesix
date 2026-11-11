@@ -512,6 +512,7 @@ def table_labels() -> dict[str, str]:
         "menu.showcase": pgettext("table", "Show image to everyone"),
         "showcase.close": pgettext("table", "Close"),
         "showcase.hideAll": pgettext("table", "Hide for everyone"),
+        "showcase.showAll": pgettext("table", "Show to players"),
         "add.fromAdventure": pgettext("table", "From adventure"),
         "adventure.title": pgettext("table", "Add from the adventure"),
         "adventure.locations": pgettext("table", "Locations"),

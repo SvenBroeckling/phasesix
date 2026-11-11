@@ -1,0 +1,26 @@
+{% load i18n thumbnail static %}
+{% comment %}
+  A character's portrait, large, in the site modal (XhrCharacterSidebarView with sidebar_template="character_portrait",
+  so the character sidebar's permissions apply). Opened from the portrait of the GM's character panel and of the
+  players' character sidebar. The game master gets the campaign's existing "Show to players" (show_npc over the
+  campaign socket, campaign_socket.js), under the same conditions as in the sidebar.
+{% endcomment %}
+<figure class="character-portrait-lightbox">
+  {% if object.image %}
+    {% thumbnail object.image "1600x1600" upscale=False quality=90 as large %}
+      <img class="character-portrait-lightbox-image" src="{{ large.url }}" alt="{{ object.name }}">
+    {% endthumbnail %}
+  {% else %}
+    <img class="character-portrait-lightbox-image" src="{% static 'img/silhuette.png' %}" alt="{{ object.name }}">
+  {% endif %}
+  {% if may_edit and object.image %}
+    <figcaption class="character-portrait-lightbox-actions">
+      <button type="button" class="btn btn-primary show-to-players"
+              data-show-command="show_npc"
+              data-show-campaign="{{ campaign.id }}"
+              data-show-item="{{ object.id }}">
+        <i class="fas fa-eye fa-fw" aria-hidden="true"></i> {% trans 'Show to players' %}
+      </button>
+    </figcaption>
+  {% endif %}
+</figure>

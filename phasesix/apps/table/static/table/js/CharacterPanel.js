@@ -9,6 +9,23 @@ const COVERS_TABLE = 0.6;
 /** Message type the embedded panel pages post for keys meant for the table (panel_embed.js). */
 const KEY_MESSAGE = "table-panel-key";
 const NOTICE_MESSAGE = "table-panel-notice";
+const PORTRAIT_MESSAGE = "table-panel-portrait";
+
+/**
+ * `value` if it is an http(s) URL, absolute or relative to this page (the panel sends sorl's URL,
+ * absolute where MEDIA_URL is), else null: no `javascript:` or `data:` into an image.
+ * @param {unknown} value
+ * @returns {string | null}
+ */
+export function webImageUrl(value) {
+  if (typeof value !== "string" || !value) return null;
+  try {
+    const { protocol } = new URL(value, window.location.href);
+    return protocol === "http:" || protocol === "https:" ? value : null;
+  } catch {
+    return null;
+  }
+}
 /** A page that loads faster than this shows no loading hint at all. */
 const HINT_DELAY_MS = 300;
 /** Longest wait for the page's fonts after its load event before it is shown anyway. */
@@ -29,7 +46,8 @@ const FONTS_TIMEOUT_MS = 1500;
 export class CharacterPanel {
   /**
    * @param {{root: HTMLElement, urlTemplate: string, foeUrlTemplate?: string, petUrlTemplate?: string,
-   *   onClose?: () => void, onPortrait?: (characterId: number) => void,
+   *   onClose?: () => void,
+   *   onPortrait?: (characterId: number, portrait?: {name: string, image_url: string | null}) => void,
    *   onNotice?: (message: string) => void}} options
    *   the templates contain `{id}` for the character id or the foe/pet token uuid
    */
@@ -116,6 +134,12 @@ export class CharacterPanel {
       const data = event.data;
       if (data?.type === NOTICE_MESSAGE && typeof data.message === "string") {
         this.onNotice?.(data.message.slice(0, 300));
+        return;
+      }
+      // The panel's portrait button (panel_embed.js): the page was served to this user, so its
+      // portrait is theirs to see.
+      if (data?.type === PORTRAIT_MESSAGE && Number.isInteger(data.characterId)) {
+        this.onPortrait?.(data.characterId, { name: String(data.name || "").slice(0, 200), image_url: webImageUrl(data.imageUrl) });
         return;
       }
       if (!data || data.type !== KEY_MESSAGE || data.key !== "Escape") return;
