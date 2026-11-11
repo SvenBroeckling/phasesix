@@ -317,6 +317,7 @@ def table_labels() -> dict[str, str]:
         "marker.style.portal": pgettext("table", "Portal"),
         "marker.style.clouds": pgettext("table", "Clouds"),
         "marker.changeStyle": pgettext("table", "Change marker style: {name}…"),
+        "marker.navigation": pgettext("table", "Show in navigation"),
         "marker.accessible": pgettext("table", "Marker: {name}"),
         "marker.placed": pgettext("table", "Placed marker: {name}"),
         "add.open": pgettext("table", "Add"),

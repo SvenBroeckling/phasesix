@@ -272,6 +272,7 @@ const ENGLISH = {
   "marker.style.portal": "Portal",
   "marker.style.clouds": "Clouds",
   "marker.changeStyle": "Change marker style: {name}…",
+  "marker.navigation": "Show in navigation",
   "marker.accessible": "Marker: {name}",
   "marker.placed": "Placed marker: {name}",
   "add.open": "Add",

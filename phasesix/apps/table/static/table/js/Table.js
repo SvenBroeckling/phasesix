@@ -1042,9 +1042,10 @@ export class Table {
     if (this.canEdit(marker)) this.selection.set([id]);
   }
 
-  /** The markers the user sees (the store holds only those), for the saved views popup. */
+  /** The markers the user sees (the store holds only those) that are shown in navigation
+   * (`data.navigation`), for the saved views popup. */
   _markerEntries() {
-    return this.store.all().filter((object) => object.kind === "marker").map((object) => {
+    return this.store.all().filter((object) => object.kind === "marker" && object.data.data?.navigation === true).map((object) => {
       const { group = "position", style = "" } = object.data.data || {};
       return {
         id: object.id,
@@ -2111,6 +2112,13 @@ export class Table {
     if (object.kind === "marker" && this.canEdit(object)) {
       const name = t(`marker.style.${object.data.data.style}`);
       items.push({ label: t("marker.changeStyle", { name }), action: () => this.restyleMarker(object) });
+      // Listed in the saved views menu or not; the table shows it either way.
+      const navigation = object.data.data?.navigation === true;
+      items.push({
+        label: t("marker.navigation"),
+        checked: navigation,
+        action: () => this.sync.update(object.id, { data: { navigation: !navigation } }),
+      });
     }
     return items;
   }

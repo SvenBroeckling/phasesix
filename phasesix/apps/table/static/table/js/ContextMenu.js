@@ -6,6 +6,7 @@
  * @property {() => void} action
  * @property {boolean} [danger]  destructive action, shown in the danger colour
  * @property {boolean} [separator]  draw a line above the item
+ * @property {boolean} [checked]  an option that is on or off (a checkable item showing its state)
  */
 
 /**
@@ -63,7 +64,8 @@ export class ContextMenu {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "table-menu__item";
-      button.setAttribute("role", "menuitem");
+      button.setAttribute("role", item.checked === undefined ? "menuitem" : "menuitemcheckbox");
+      if (item.checked !== undefined) button.setAttribute("aria-checked", String(item.checked));
       button.classList.toggle("is-danger", !!item.danger);
       button.textContent = item.label;
       button.addEventListener("click", () => {

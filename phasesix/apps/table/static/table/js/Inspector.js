@@ -115,6 +115,13 @@ export class Inspector {
     this.hiddenInput.addEventListener("change", () => this.actions.setHidden(this._ids(), this.hiddenInput.checked));
     this.lockedInput = input("checkbox");
     this.lockedInput.addEventListener("change", () => this.actions.setLocked(this._ids(), this.lockedInput.checked));
+    /** Markers: listed in the saved views menu (`data.navigation`). */
+    this.navigationInput = input("checkbox");
+    this.navigationInput.addEventListener("change", () => {
+      const navigation = this.navigationInput.checked;
+      this.actions.apply(this._markerIds(), (object) =>
+        object.data.data?.navigation === navigation ? null : { data: { navigation } });
+    });
 
     this.layerSelect = select(LAYERS.map((layer) => [layer, t(`layer.${layer}`)]));
     this.layerField = field(t("inspector.layer"), this.layerSelect);
@@ -276,12 +283,14 @@ export class Inspector {
     // Visibility, lock, layer and controllers stay the GM's (`is-editor` hides them).
     const hiddenField = field(t("inspector.hidden"), this.hiddenInput, "is-check");
     const lockedField = field(t("inspector.locked"), this.lockedInput, "is-check");
+    this.navigationField = field(t("marker.navigation"), this.navigationInput, "is-check");
     for (const gmOnly of [hiddenField, lockedField, this.layerField]) gmOnly.classList.add("table-inspector__gm");
     this.element.append(
       head,
       this.nameField,
       hiddenField,
       lockedField,
+      this.navigationField,
       this.layerField,
       stack,
       this.arrangeGroup,
@@ -416,6 +425,10 @@ export class Inspector {
     if (audio) setValue(this.audioMixInput, String(Math.round(readPlayback(audio.data.data.playback).volume * 100)));
     setCheck(this.hiddenInput, objects.map((object) => object.data.hidden));
     setCheck(this.lockedInput, objects.map((object) => object.data.locked));
+    // Only for a selection of markers alone.
+    const markers = objects.every((object) => object.kind === "marker");
+    this.navigationField.hidden = !markers;
+    if (markers) setCheck(this.navigationInput, objects.map((object) => object.data.data?.navigation === true));
     const layers = new Set(objects.map((object) => object.data.layer));
     // Measures always lie on the objects layer.
     this.layerField.hidden = objects.some((object) => object.kind === "measure");
@@ -539,6 +552,10 @@ export class Inspector {
 
   _ids() {
     return this.objects.map((object) => object.id);
+  }
+
+  _markerIds() {
+    return this.objects.filter((object) => object.kind === "marker").map((object) => object.id);
   }
 
   _noteIds() {
