@@ -19,6 +19,7 @@ const TRAIL_STYLES = {
   stars: { spacing: 26, lifetime: 1000, scatter: 8 },
   sparks: { spacing: 9, lifetime: 800, scatter: 6 },
   rainbow: { spacing: 7, lifetime: 900, scatter: 0 },
+  wake: { spacing: 22, lifetime: 1700, scatter: 1.5 },
 };
 /** Most marks one call may add, whatever the distance covered since the last one. */
 const TRAIL_BURST = 24;

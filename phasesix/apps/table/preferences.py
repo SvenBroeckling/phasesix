@@ -48,6 +48,11 @@ TOKEN_FRAMES = (
     "lightning",
     "radiant",
     "web",
+    "helm",
+    "porthole",
+    "lifebuoy",
+    "compassrose",
+    "waves",
 )
 PING_STYLES = (
     "ripple",
@@ -65,6 +70,9 @@ PING_STYLES = (
     "bell",
     "eye",
     "feather",
+    "anchor",
+    "cannonball",
+    "spyglass",
 )
 # The client's ghost cursor styles (cursorStyles.js CURSOR_STYLES).
 CURSOR_STYLES = (
@@ -83,6 +91,9 @@ CURSOR_STYLES = (
     "lantern",
     "wisp",
     "eye",
+    "cutlass",
+    "spyglass",
+    "hook",
 )
 DEFAULT_TOKEN_FRAME = "classic"
 DEFAULT_PING_STYLE = "ripple"

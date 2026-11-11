@@ -47,9 +47,9 @@ const { automaticColor } = await import("../static/table/js/userColors.js");
 const { isTrailPlayerColor } = await import("../static/table/js/trailColors.js");
 
 // The trail is a device choice with a quiet default; "token-motion" and reduce effects hide it.
-assert.deepEqual(settings.TOKEN_TRAIL_STYLES, ["none", "steps", "stars", "sparks", "rainbow"]);
+assert.deepEqual(settings.TOKEN_TRAIL_STYLES, ["none", "steps", "stars", "sparks", "rainbow", "wake"]);
 assert.equal(settings.tokenTrailStyle(), "steps");
-for (const style of ["none", "stars", "sparks", "rainbow", "steps"]) {
+for (const style of ["none", "stars", "sparks", "rainbow", "wake", "steps"]) {
   settings.setTokenTrailStyle(style);
   assert.equal(settings.tokenTrailStyle(), style);
   assert.equal(storage.get(settings.TOKEN_TRAIL_STYLE_KEY), style, "every choice is stored, the default too");
@@ -129,7 +129,7 @@ assert.equal(down[0].color, "var(--table-accent)");
 trails.clear("a");
 assert.equal(trails.emit("a", { x: 0, y: 0 }, { x: 100, y: 0 }, { style: "steps", color: null, at, scale: 2 }).length, 8,
   "zoomed in, the marks keep their screen spacing");
-for (const style of ["stars", "sparks", "rainbow"]) {
+for (const style of ["stars", "sparks", "rainbow", "wake"]) {
   trails.clear("a");
   const emitted = trails.emit("a", { x: 0, y: 0 }, { x: 60, y: 0 }, { style, color: "#a1b2c3", at: 200 });
   assert.ok(emitted.length >= 2);
