@@ -324,33 +324,40 @@ const CREST_ANGLE = 0.42;
 const CREST_STEP = 40;
 
 /**
+ * A repeatable pseudo-random number in [0, 1) for an integer: the same sparkle every frame.
+ * @param {number} n
+ */
+function noise(n) {
+  const x = Math.sin(n * 12.9898) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+/**
  * Glowing plankton in a dark sea: countless faint green-blue sparks drifting on the currents,
  * lighting up along the waves that roll through and in rings where a fish darts away.
  * @returns {TableEffect}
  */
 function bioluminescence() {
   const dots = PLANKTON_RGB.map((rgb) => softSprite(10, rgb, 0.18));
-  // A piece of crest: a soft glow across it with a bright core, fading at both ends so that
-  // pieces overlapping by half join into an even line. Stamping these costs far less than
-  // stroking a wide line.
-  const piece = sprite(64, 48, (ctx) => {
-    const across = ctx.createLinearGradient(0, 0, 0, 48);
-    across.addColorStop(0, "rgba(110, 255, 220, 0)");
-    across.addColorStop(0.35, "rgba(110, 255, 220, 0.22)");
-    across.addColorStop(0.47, "rgba(170, 255, 236, 0.75)");
-    across.addColorStop(0.5, "rgba(220, 255, 246, 1)");
-    across.addColorStop(0.53, "rgba(170, 255, 236, 0.75)");
-    across.addColorStop(0.65, "rgba(110, 255, 220, 0.22)");
-    across.addColorStop(1, "rgba(110, 255, 220, 0)");
+  // A piece of a swell: a broad, soft glow across it, brightest a little behind the crest and
+  // fading at both ends, so pieces overlapping by half join into an even band. Stamping these
+  // costs far less than stroking a wide line. No bright core: the crest shows as sparkles.
+  const piece = sprite(64, 96, (ctx) => {
+    const across = ctx.createLinearGradient(0, 0, 0, 96);
+    across.addColorStop(0, "rgba(70, 200, 190, 0)");
+    across.addColorStop(0.45, "rgba(80, 220, 200, 0.45)");
+    across.addColorStop(0.62, "rgba(96, 236, 214, 0.6)");
+    across.addColorStop(0.7, "rgba(80, 220, 200, 0.25)");
+    across.addColorStop(1, "rgba(70, 200, 190, 0)");
     ctx.fillStyle = across;
-    ctx.fillRect(0, 0, 64, 48);
+    ctx.fillRect(0, 0, 64, 96);
     ctx.globalCompositeOperation = "destination-in";
     const along = ctx.createLinearGradient(0, 0, 64, 0);
     along.addColorStop(0, "rgba(0, 0, 0, 0)");
     along.addColorStop(0.5, "rgba(0, 0, 0, 1)");
     along.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = along;
-    ctx.fillRect(0, 0, 64, 48);
+    ctx.fillRect(0, 0, 64, 96);
   });
   const dirX = Math.cos(CREST_ANGLE);
   const dirY = Math.sin(CREST_ANGLE);
@@ -393,7 +400,8 @@ function bioluminescence() {
     const crossY = dirX;
     const reach = Math.ceil(diagonal / CREST_GAP) + 1;
     const half = diagonal / 2 + 40;
-    ctx.globalAlpha = 0.4 * strength;
+    /** @type {number[]} */
+    const sparks = [];
     for (let k = -reach; k <= reach; k++) {
       const along = wrap(time * CREST_SPEED + offset - centre, CREST_GAP) + k * CREST_GAP;
       if (Math.abs(along) > diagonal / 2 + 60) continue;
@@ -410,13 +418,33 @@ function bioluminescence() {
           ctx.setTransform(base);
           ctx.translate((x + px) / 2, (y + py) / 2);
           ctx.rotate(Math.atan2(y - py, x - px));
-          ctx.drawImage(piece, -CREST_STEP, -24, CREST_STEP * 2, 48);
+          ctx.globalAlpha = 0.2 * strength;
+          ctx.drawImage(piece, -CREST_STEP, -60, CREST_STEP * 2, 96);
+          // Sparkles where the wave breaks: a few per piece, each sea-fixed to its crest, strewn
+          // just behind the crest and twinkling.
+          for (let n = 0; n < 3; n++) {
+            const seed = crest * 7919 + Math.round(s / CREST_STEP) * 31 + n * 7;
+            const behind = noise(seed) ** 2 * 70;
+            const sideways = (noise(seed + 1) - 0.5) * CREST_STEP;
+            sparks.push(
+              x - dirX * behind + crossX * sideways,
+              y - dirY * behind + crossY * sideways,
+              (0.45 + 0.55 * Math.sin(time * (1.5 + noise(seed + 2) * 2) + noise(seed + 3) * 6.28) ** 2) * (1 - behind / 90),
+              noise(seed + 4) < 0.75 ? 0 : 1,
+            );
+          }
         }
         px = x;
         py = y;
       }
     }
     ctx.setTransform(base);
+    for (let i = 0; i < sparks.length; i += 4) {
+      const alpha = sparks[i + 2] * strength;
+      if (alpha < 0.04) continue;
+      ctx.globalAlpha = alpha;
+      stamp(ctx, dots[sparks[i + 3]], sparks[i], sparks[i + 1], 2.4 + alpha * 3);
+    }
     for (let i = 0; i < plankton.length; i++) {
       const item = plankton[i];
       const [x, y] = anchored(item.x, item.y, view);
@@ -447,7 +475,7 @@ function bioluminescence() {
     resize(view) {
       const width = view.width + PAD * 2;
       const height = view.height + PAD * 2;
-      const count = particleCount(480, view, 60);
+      const count = particleCount(380, view, 50);
       plankton.length = 0;
       for (let i = 0; i < count; i++) {
         plankton.push({
@@ -733,7 +761,7 @@ function gustSprite(bend) {
     gradient.addColorStop(1, "rgba(245, 250, 252, 0)");
     ctx.strokeStyle = gradient;
     ctx.lineCap = "round";
-    ctx.lineWidth = 1.8;
+    ctx.lineWidth = 2.3;
     ctx.beginPath();
     ctx.moveTo(4, 12);
     ctx.bezierCurveTo(70, 12 - bend, 150, 12 + bend, 236, 12 - bend * 0.3);
@@ -806,17 +834,17 @@ function tradewinds() {
       const t = still ? 0.5 : line.age / line.life;
       const alpha = Math.sin(Math.PI * Math.min(1, t)) * gust;
       if (alpha <= 0.02) continue;
-      ctx.globalAlpha = alpha * (above ? 0.6 : 0.7) * (0.5 + view.intensity * 0.5);
+      ctx.globalAlpha = alpha * (above ? 0.75 : 0.85) * (0.5 + view.intensity * 0.5);
       ctx.setTransform(base);
       ctx.translate(line.x, line.y);
       ctx.rotate(TRADE_WIND + Math.sin(time * 0.8 + line.length) * 0.04);
       ctx.drawImage(gusts[line.sprite], -line.length / 2, -12, line.length, 24);
     }
     ctx.setTransform(base);
-    ctx.globalAlpha = 0.55 * (0.5 + view.intensity * 0.5);
+    ctx.globalAlpha = 0.7 * (0.5 + view.intensity * 0.5);
     for (const speck of specks) {
       const [x, y] = anchored(speck.x, speck.y, view);
-      stamp(ctx, spray, x, y + Math.sin(time * 3 + speck.phase) * 2, 1.6 + Math.sin(time * 2 + speck.phase));
+      stamp(ctx, spray, x, y + Math.sin(time * 3 + speck.phase) * 2, 2.2 + Math.sin(time * 2 + speck.phase));
     }
     ctx.globalCompositeOperation = "source-over";
     ctx.globalAlpha = 1;
@@ -834,11 +862,11 @@ function tradewinds() {
           y: between(0, height),
           size: between(520, 980),
           sprite: i % clouds.length,
-          alpha: between(0.32, 0.5),
+          alpha: between(0.42, 0.62),
         });
       }
       lines.length = 0;
-      const lineCount = particleCount(34, view, 5);
+      const lineCount = particleCount(44, view, 6);
       for (let i = 0; i < lineCount; i++) {
         const line = createLine(view);
         line.age = between(0, line.life);
@@ -890,8 +918,9 @@ export const SEA = {
     group: "water",
     resolution: 0.5,
     fps: 30,
-    // The night sea: dark enough below the objects for the glow to carry, a thin veil above.
-    tint: (intensity, layer) => `rgba(2, 14, 26, ${(layer === "above" ? 0.12 + intensity * 0.2 : 0.38 + intensity * 0.3).toFixed(3)})`,
+    // The night sea: dark enough below the objects for the glow to carry, and above them a veil
+    // of dark water that makes any map read as sea at night.
+    tint: (intensity, layer) => `rgba(3, 18, 32, ${(layer === "above" ? 0.2 + intensity * 0.26 : 0.4 + intensity * 0.3).toFixed(3)})`,
     create: bioluminescence,
   },
   shallows: {

@@ -148,21 +148,23 @@ function renderWanted(/** @type {HTMLElement} */ layer, /** @type {FrameBox} */ 
   const rand = seeded("wanted", box);
   const p = frameIdPrefix(layer);
   const edge = polyPath(torn(around(0, 0, a.width, a.height, Math.max(2, t * 0.35)), t * 0.14, rand, a.width / 2, a.height / 2, a.width, a.height));
-  const title = translate("imageFrame.wanted.title").toLocaleUpperCase();
-  const subtitle = translate("imageFrame.wanted.subtitle").toLocaleUpperCase();
+  // Pirata One's capitals are blackletter, hard to read all in a row: the words keep their case.
+  const title = translate("imageFrame.wanted.title");
+  const subtitle = translate("imageFrame.wanted.subtitle");
   /**
-   * A line of type, spaced out to its width but never wider than the sheet.
+   * A line of type, letter-spaced out to its width but never wider than the sheet; the glyphs
+   * keep their shape. The estimate is a little wider than Pirata One's letters.
    * @param {string} text
    * @param {number} y  baseline
    * @param {number} size  font size
    * @param {string} className
    */
   const type = (text, y, size, className) => {
-    const natural = size * 0.72 * text.length;
-    const length = Math.min(a.w * 0.92, natural * 1.25);
+    const natural = size * 0.48 * text.length;
+    const length = Math.min(a.w * 0.92, natural * 1.3);
     return (
       `<text class="${className}" x="${f(a.width / 2)}" y="${f(y)}" font-size="${f(size)}" text-anchor="middle" ` +
-      `textLength="${f(length)}" lengthAdjust="spacingAndGlyphs">${escapeXml(text)}</text>`
+      `textLength="${f(length)}" lengthAdjust="spacing">${escapeXml(text)}</text>`
     );
   };
   let stains = "";
@@ -193,8 +195,8 @@ function renderWanted(/** @type {HTMLElement} */ layer, /** @type {FrameBox} */ 
         `<g clip-path="url(#${p}sheet)"><g class="if-wa-stains">${stains}</g>` +
         `<path class="if-wa-crease" fill="none" stroke-width="${f(Math.max(0.4, t * 0.03))}" d="${crease}"/></g>` +
         `<path class="if-wa-rule" fill="none" stroke-width="${f(Math.max(0.5, t * 0.06))}" d="${rectPath(a.x - t * 0.14, a.y - t * 0.14, a.w + t * 0.28, a.h + t * 0.28)}"/>` +
-        type(title, t * 0.78, t * 0.66, "if-wa-title") +
-        type(subtitle, a.height - t * 0.3, t * 0.34, "if-wa-subtitle") +
+        type(title, t * 0.8, t * 0.74, "if-wa-title") +
+        type(subtitle, a.height - t * 0.28, t * 0.42, "if-wa-subtitle") +
         nail(t * 0.5, t * 0.45) +
         nail(a.width - t * 0.5, t * 0.45),
     ),

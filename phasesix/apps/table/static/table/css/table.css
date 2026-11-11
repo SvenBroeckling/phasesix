@@ -643,6 +643,19 @@
   font-display: swap;
 }
 
+/* Pirata One and IM Fell English: OFL, from Google Fonts (licences next to the files). */
+@font-face {
+  font-family: "Table Pirata One";
+  src: url("../fonts/pirata-one-latin.woff2") format("woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Table IM Fell English";
+  src: url("../fonts/im-fell-english-latin.woff2") format("woff2");
+  font-display: swap;
+}
+
 .table-note[data-note-font="hand"] {
   --note-font-scale: 1.25;
 
@@ -678,6 +691,19 @@
 
   font-family: "Table Oxanium", system-ui, sans-serif;
   letter-spacing: 0.02em;
+}
+
+.table-note[data-note-font="pirate"] {
+  --note-font-scale: 1.1;
+
+  font-family: "Table Pirata One", "Table MetaMorphous", Georgia, serif;
+  letter-spacing: 0.02em;
+}
+
+.table-note[data-note-font="oldprint"] {
+  --note-font-scale: 1.05;
+
+  font-family: "Table IM Fell English", "Table Playfair", Georgia, serif;
 }
 
 /* Parchment: warm, uneven skin with darkened, worn edges. */
@@ -816,6 +842,73 @@
     repeating-linear-gradient(transparent 0 3px, rgba(0, 0, 0, 0.018) 3px 4px),
     linear-gradient(#fdfdf8, #f1efe6);
   border-radius: 1px;
+}
+
+/* Wanted poster: coarse, sun-bleached paper with torn edges, stains and a nail at each top corner. */
+.table-note[data-note-style="wanted"] {
+  --note-py: 26;
+  --note-px: 22;
+
+  color: #2b1d10;
+  background:
+    radial-gradient(ellipse at 50% 45%, transparent 50%, rgba(110, 72, 30, 0.38) 100%),
+    radial-gradient(circle at 78% 22%, rgba(120, 80, 30, 0.16), transparent 18%),
+    radial-gradient(circle at 18% 78%, rgba(120, 80, 30, 0.13), transparent 22%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 0.4 0 0 0 0 0.27 0 0 0 0 0.1 0 0 0 0.2 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    #e6d3a6;
+  border-radius: 0;
+  /* A torn edge all round. */
+  clip-path: polygon(0 2%, 6% 0, 13% 1.5%, 21% 0, 30% 1%, 41% 0, 52% 1.6%, 63% 0.2%, 74% 1.2%, 86% 0, 94% 1.4%, 100% 0.4%, 99% 12%, 100% 26%, 98.8% 41%, 100% 57%, 99.2% 73%, 100% 88%, 98.6% 100%, 87% 98.6%, 75% 100%, 62% 98.8%, 49% 100%, 37% 98.6%, 24% 100%, 12% 98.8%, 1% 100%, 0.4% 86%, 1.2% 70%, 0 54%, 1% 38%, 0 22%);
+  /* The torn edge clips the outer shadow away: the poster lies flat on the table. */
+  box-shadow: inset 0 0 22px rgba(110, 70, 25, 0.45);
+}
+
+/* The nails: a dark head with a glint, at each top corner. */
+.table-note[data-note-style="wanted"]::before {
+  position: absolute;
+  inset: 8px 10px auto;
+  height: 9px;
+  content: "";
+  background:
+    radial-gradient(circle at 4.5px 4.5px, #f4efe2 0 1px, #4a4740 1.6px 3.6px, rgba(0, 0, 0, 0.35) 4.2px, transparent 4.6px) left / 9px 9px no-repeat,
+    radial-gradient(circle at 4.5px 4.5px, #f4efe2 0 1px, #4a4740 1.6px 3.6px, rgba(0, 0, 0, 0.35) 4.2px, transparent 4.6px) right / 9px 9px no-repeat;
+  pointer-events: none;
+}
+
+/* Captain's log: a yellowed ledger page bound in leather, ruled with a red double margin. */
+.table-note[data-note-style="logbook"] {
+  --note-py: 16;
+  --note-px: 16;
+  --note-pl: 30;
+  --note-frame: 0;
+
+  color: #2a1e14;
+  background:
+    linear-gradient(90deg, #4a2e1a 0 10px, #6b4428 10px 12px, transparent 12px),
+    linear-gradient(90deg, transparent 22px, rgba(170, 50, 40, 0.55) 22px 23px, transparent 23px 25px, rgba(170, 50, 40, 0.55) 25px 26px, transparent 26px),
+    radial-gradient(ellipse at 70% 30%, rgba(255, 248, 225, 0.5), transparent 60%),
+    linear-gradient(180deg, #efe1bd, #e2cf9f);
+  border-radius: 2px 4px 4px 2px;
+  box-shadow:
+    inset 12px 0 10px -6px rgba(40, 22, 8, 0.45),
+    inset -6px 0 14px rgba(110, 72, 30, 0.25),
+    0 2px 4px rgba(var(--table-black-rgb), 0.35),
+    0 10px 28px rgba(var(--table-black-rgb), 0.45);
+}
+
+/* Stitches on the leather spine. */
+.table-note[data-note-style="logbook"]::before {
+  position: absolute;
+  inset: 6px auto 6px 4px;
+  width: 2px;
+  content: "";
+  background: repeating-linear-gradient(180deg, rgba(232, 214, 170, 0.75) 0 5px, transparent 5px 10px);
+  pointer-events: none;
+}
+
+.table-note[data-note-style="logbook"] .table-note__text {
+  background: repeating-linear-gradient(transparent 0 calc(1lh - 1px), rgba(90, 110, 150, 0.32) calc(1lh - 1px) 1lh);
+  background-attachment: local;
 }
 
 /* Hologram: a translucent cyan projection with scan lines. */
@@ -9880,6 +9973,88 @@ button.table-adventure-picker__thumb:focus-visible {
   }
 }
 
+/* "Bob": a buoy riding the swell. A stamp rocks on its own; a line rides as a whole. */
+.table-path-anim--bob {
+  animation-name: table-path-bob;
+}
+
+@keyframes table-path-bob {
+  0%,
+  100% {
+    transform: translateY(8%) rotate(-7deg);
+  }
+
+  50% {
+    transform: translateY(-12%) rotate(7deg);
+  }
+}
+
+.table-path-anim--bob-line {
+  animation-name: table-path-bob-line;
+}
+
+@keyframes table-path-bob-line {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-0.25deg);
+  }
+
+  50% {
+    transform: translateY(var(--path-float, -4px)) rotate(0.25deg);
+  }
+}
+
+/* "Tide": a lighter band washes up the path and back. */
+.table-path-tide {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.table-path-anim--tide {
+  animation-name: table-path-tide;
+}
+
+@keyframes table-path-tide {
+  0%,
+  100% {
+    opacity: 0.1;
+    stroke-dashoffset: var(--tide-from, 0.2);
+  }
+
+  50% {
+    opacity: 0.55;
+    stroke-dashoffset: calc(var(--tide-from, 0.2) - 1);
+  }
+}
+
+/* "Gust": stamps bend in a gust, then spring back. */
+.table-path-anim--gust {
+  animation-name: table-path-gust;
+}
+
+@keyframes table-path-gust {
+  0%,
+  100% {
+    transform: rotate(0deg) skewX(0deg);
+  }
+
+  12% {
+    transform: rotate(16deg) skewX(-6deg);
+  }
+
+  30% {
+    transform: rotate(5deg) skewX(-2deg);
+  }
+
+  42% {
+    transform: rotate(11deg) skewX(-4deg);
+  }
+
+  70% {
+    transform: rotate(0deg) skewX(0deg);
+  }
+}
+
 /* "March": marching ants. One in three stamps (or dashes along a line) is bright, the bright
    one jumps forward every third of the cycle. Stepped, so nothing repaints between the steps. */
 .table-path-anim--march {
@@ -11343,14 +11518,12 @@ button.table-adventure-picker__thumb:focus-visible {
 .if-wanted .if-wa-crease { stroke: rgba(255, 250, 236, 0.35); }
 .if-wanted .if-wa-rule { stroke: var(--if-wa-ink); }
 
+/* The poster's type: Pirata One, the bundled note font (its @font-face is above). */
 .if-wanted .if-wa-title,
 .if-wanted .if-wa-subtitle {
   fill: var(--if-wa-ink);
-  font-family: Rockwell, "Roboto Slab", "Courier New", Georgia, serif;
-  font-weight: 700;
+  font-family: "Table Pirata One", Rockwell, Georgia, serif;
 }
-
-.if-wanted .if-wa-subtitle { font-weight: 600; }
 .if-wanted .if-wa-nail { fill: #3b3a36; }
 .if-wanted .if-wa-nail-shadow { fill: rgba(0, 0, 0, 0.35); }
 .if-wanted .if-wa-nail-shine { fill: rgba(255, 255, 255, 0.45); }

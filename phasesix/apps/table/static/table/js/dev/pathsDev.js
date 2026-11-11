@@ -61,7 +61,7 @@ for (const [id, style] of Object.entries(PATH_STYLES)) {
       data: {
         motion: params.get("motion") || "none",
         motion_speed: Number(params.get("speed")) || 1,
-        ...(extras ? { start: "dot", end: zoom === 1 ? "cross" : zoom === 2 ? "flag" : "arrow", label: "To the old mill", label_side: zoom === 1 ? "below" : "above" } : {}),
+        ...(extras ? { start: "dot", end: params.get("end") || (zoom === 1 ? "cross" : zoom === 2 ? "flag" : "arrow"), label: "To the old mill", label_side: zoom === 1 ? "below" : "above" } : {}),
       },
       render: extras ? renderPathExtras : undefined,
     });

@@ -10,7 +10,7 @@ import { MARKER_STYLES } from "./markerStyles.js";
  * The marker's colour always comes from `--marker-color` on an ancestor (the marker object or a
  * picker swatch), never from the art itself: MarkerObject does not redraw on a colour change, it
  * only sets that variable. Fire, frost, poison, smoke, mist and clouds keep natural colours and
- * use it as a light accent only.
+ * use it as a light accent only, and so do the whirlpool and the sea spray.
  */
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -32,6 +32,8 @@ const LAYERS = {
   lightning: [["storm", 1], ["flash", 1]],
   portal: [["glow", 1], ["core", 1]],
   clouds: [["cloud", 4]],
+  whirlpool: [["water", 1], ["eye", 1]],
+  seaspray: [["surge", 1], ["foam", 3], ["drop", 9], ["mist", 1]],
 };
 
 /** Inline SVG drawn over the layers, in a 100×100 box that keeps its aspect ratio. */
@@ -62,6 +64,34 @@ const DRAWINGS = {
       crystals.append(snowflake(x, y, size, turn));
     }
     svg.append(crystals);
+    return svg;
+  },
+  whirlpool: () => {
+    const svg = svgRoot("table-effect__drawing", "xMidYMid meet");
+    // Streaks of foam curling into the eye, an outer and a faster inner set.
+    for (const [className, arms, reach] of [["table-effect__swirl", 5, 47], ["table-effect__swirl table-effect__swirl--inner", 4, 30]]) {
+      const swirl = group(className);
+      for (let arm = 0; arm < arms; arm++) {
+        const turn = (arm * 360) / arms + (className.includes("inner") ? 20 : 0);
+        swirl.append(path(spiralArm(50, 50, reach, turn, 260), "table-effect__foam-line"));
+      }
+      svg.append(swirl);
+    }
+    return svg;
+  },
+  seaspray: () => {
+    // Rocks in front, the surf bursting up behind them, foam lacing their feet.
+    const svg = svgRoot("table-effect__drawing", "xMidYMax meet");
+    for (const [d, top] of [
+      ["M4 100 10 81 21 72 31 75 38 87 42 100Z", "M10 81 21 72 31 75"],
+      ["M33 100 41 78 53 64 66 69 74 83 79 100Z", "M41 78 53 64 66 69"],
+      ["M70 100 75 87 85 81 94 89 97 100Z", "M75 87 85 81 94 89"],
+    ]) {
+      svg.append(path(d, "table-effect__rock"), path(top, "table-effect__rock-edge"));
+    }
+    svg.append(path("M2 99c6-4 10 1 16-2s9-3 15 0 10 2 16-1 11-2 17 1 10 1 16-2 9-2 16 1", "table-effect__lace"));
+    // Lifted off the bottom edge, so the scene ends in water, not in a cut.
+    for (const part of svg.children) part.setAttribute("transform", "translate(0 -9)");
     return svg;
   },
   portal: () => {
@@ -183,17 +213,18 @@ function path(d, className) {
 }
 
 /**
- * One arm of a spiral: from `reach` out at angle `turn` (degrees) curling half a turn inward to
- * near the centre, as smooth line segments.
+ * One arm of a spiral: from `reach` out at angle `turn` (degrees) curling `sweep` degrees inward
+ * to near the centre, as smooth line segments.
  * @param {number} cx @param {number} cy @param {number} reach @param {number} turn
+ * @param {number} [sweep]
  */
-function spiralArm(cx, cy, reach, turn) {
+function spiralArm(cx, cy, reach, turn, sweep = 200) {
   const steps = 12;
   let d = "";
   for (let step = 0; step <= steps; step++) {
     const along = step / steps;
     const radius = reach * (1 - along * 0.82);
-    const angle = ((turn + along * 200) * Math.PI) / 180;
+    const angle = ((turn + along * sweep) * Math.PI) / 180;
     d += `${step ? "L" : "M"}${(cx + radius * Math.cos(angle)).toFixed(1)} ${(cy + radius * Math.sin(angle)).toFixed(1)}`;
   }
   return d;
