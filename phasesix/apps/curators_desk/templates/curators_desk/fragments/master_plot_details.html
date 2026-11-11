@@ -1,5 +1,5 @@
 {% load django_bootstrap5 i18n portal_extras %}
-{# "Edit details" of a master (MasterPlotDetailsView): its setting, language, image and backdrop, saved together. #}
+{# "Edit details" of a master (MasterPlotDetailsView): its setting, scope, language, image and backdrop, saved together. #}
 <form method="post"
       enctype="multipart/form-data"
       action="{% url 'curators_desk:master_plot_details' pk=plot.id %}"
@@ -22,6 +22,20 @@
     <div class="master-plot-details-extensions">
       {% bootstrap_field form.extensions %}
     </div>
+  </fieldset>
+
+  <fieldset class="master-plot-details-group">
+    <legend>{% trans "Scope" %}</legend>
+    <p class="text-body-secondary small">
+      {% trans "How demanding the plot is and how many sessions it takes. Leave “to” empty for a single number." %}
+      {% with chapters=plot.chapter_count %}
+        <span class="text-nowrap" data-master-plot-chapters>
+          <i class="fas fa-book-open" aria-hidden="true"></i>
+          {% blocktrans count counter=chapters %}{{ counter }} chapter so far{% plural %}{{ counter }} chapters so far{% endblocktrans %}
+        </span>
+      {% endwith %}
+    </p>
+    {% include 'plots/includes/_plot_scope_fields.html' %}
   </fieldset>
 
   <fieldset class="master-plot-details-group">

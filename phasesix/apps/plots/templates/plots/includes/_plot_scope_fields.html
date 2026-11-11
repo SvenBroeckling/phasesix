@@ -1,0 +1,7 @@
+{% load django_bootstrap5 %}
+{# The scope inputs of a master plot form (MasterPlotCreateForm and its settings form): complexity, sessions from and to. #}
+<div class="row g-md-3 plot-scope-fields">
+  <div class="col-12">{% bootstrap_field form.complexity layout="floating" %}</div>
+  <div class="col-6">{% bootstrap_field form.sessions_min layout="floating" %}</div>
+  <div class="col-6">{% bootstrap_field form.sessions_max layout="floating" %}</div>
+</div>

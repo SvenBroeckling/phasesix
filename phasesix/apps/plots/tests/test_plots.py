@@ -3461,3 +3461,118 @@ class PlotWikiLinkTests(OwnPlotTestCase):
                     )
                 )
                 self.assertContains(response, f"{self.link}Asgoran</a>")
+
+
+class PlotScopeTests(TestCase):
+    """A plot's complexity and session range (``Plot.clean``, the length bands)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import User
+
+        from apps.rules.models import Extension
+
+        cls.staff = User.objects.create_user("scope-staff", is_staff=True)
+        cls.world = Extension.objects.create(
+            name_de="Weite", identifier="scope-world", type="w"
+        )
+        cls.epoch = Extension.objects.create(
+            name_de="Zeit", identifier="scope-epoch", type="e"
+        )
+
+    def plot(self, name="Scope", **fields):
+        return Plot.objects.create(
+            name=name,
+            player_abstract="Abstract",
+            gm_description="Description",
+            world_extension=self.world,
+            epoch_extension=self.epoch,
+            created_by=self.staff,
+            **fields,
+        )
+
+    def test_the_session_range_is_validated_and_a_single_count_fills_both(self):
+        from django.core.exceptions import ValidationError
+
+        plot = self.plot()
+        plot.sessions_min = 4
+        plot.full_clean()
+        self.assertEqual(plot.sessions_max, 4)
+        self.assertEqual(plot.sessions_label, "about 4 sessions")
+
+        for fields, error_field in (
+            ({"sessions_min": None, "sessions_max": 3}, "sessions_min"),
+            ({"sessions_min": 5, "sessions_max": 3}, "sessions_max"),
+            ({"sessions_min": 0, "sessions_max": 2}, "sessions_min"),
+            ({"sessions_min": 1, "sessions_max": 100}, "sessions_max"),
+            ({"complexity": 4}, "complexity"),
+        ):
+            with self.subTest(fields=fields):
+                plot = self.plot(**{"sessions_min": None, "sessions_max": None})
+                for name, value in fields.items():
+                    setattr(plot, name, value)
+                with self.assertRaises(ValidationError) as raised:
+                    plot.full_clean()
+                self.assertIn(error_field, raised.exception.message_dict)
+
+        # The curators desk form takes the same rules.
+        from apps.plots.forms import MasterPlotSettingsForm
+
+        plot = self.plot()
+        data = {
+            "world_extension": self.world.pk,
+            "epoch_extension": self.epoch.pk,
+            "language": "en",
+            "complexity": "3",
+            "sessions_min": "1",
+            "sessions_max": "",
+        }
+        form = MasterPlotSettingsForm(data, instance=plot)
+        self.assertTrue(form.is_valid(), form.errors)
+        form.save()
+        plot.refresh_from_db()
+        self.assertEqual(
+            (plot.complexity, plot.sessions_min, plot.sessions_max), (3, 1, 1)
+        )
+        self.assertEqual(plot.sessions_label, "1 session (one-shot)")
+        form = MasterPlotSettingsForm(
+            {**data, "sessions_min": "6", "sessions_max": "2"}, instance=plot
+        )
+        self.assertFalse(form.is_valid())
+        self.assertIn("sessions_max", form.errors)
+
+    def test_length_bands_and_complexity_filter_plots_and_clones_keep_them(self):
+        ranges = {
+            "one": (1, 1),
+            "two": (2, 3),
+            "three-five": (3, 5),
+            "four-eight": (4, 8),
+            "eight-nine": (8, 9),
+            "long": (9, 20),
+        }
+        plots = {
+            name: self.plot(name, sessions_min=low, sessions_max=high, complexity=2)
+            for name, (low, high) in ranges.items()
+        }
+        self.plot("unset")
+        expected = {
+            "oneshot": {"one"},
+            "short": {"two"},
+            "medium": {"three-five", "four-eight"},
+            "long": {"eight-nine", "long"},
+        }
+        for band, names in expected.items():
+            with self.subTest(band=band):
+                self.assertEqual(
+                    {plot.name for plot in Plot.objects.of_length(band)}, names
+                )
+                for name in names:
+                    self.assertEqual(plots[name].length_band, band)
+        self.assertEqual(plots["three-five"].sessions_label, "3–5 sessions")
+        self.assertEqual(Plot.objects.of_complexity(2).count(), len(ranges))
+        self.assertFalse(Plot.objects.of_complexity(1).exists())
+
+        clone = plots["three-five"].clone(master=True)
+        self.assertEqual(
+            (clone.complexity, clone.sessions_min, clone.sessions_max), (2, 3, 5)
+        )

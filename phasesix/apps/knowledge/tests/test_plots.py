@@ -120,6 +120,61 @@ class PlotDocsTest(KnowledgeTestCase):
         npcs = self.as_user(self.player, "read", path=self.path("/npcs/index.md"))
         self.assertNotIn("/characters/", npcs)
 
+    def test_a_plots_scope_is_written_range_checked_and_read(self):
+        path = f"/plots/{self.master.pk}.md"
+        self.as_user(
+            self.staff,
+            "write",
+            path=path,
+            fields={"complexity": 2, "sessions_min": 3, "sessions_max": 5},
+        )
+        text = self.as_user(self.staff, "read", path=path)
+        for line in ("complexity: 2", "sessions_min: 3", "sessions_max: 5"):
+            self.assertIn(line, text)
+
+        # A single count is a range from and to it; null clears.
+        self.as_user(
+            self.staff,
+            "write",
+            path=path,
+            fields={"sessions_min": 4, "sessions_max": None},
+        )
+        self.master.refresh_from_db()
+        self.assertEqual((self.master.sessions_min, self.master.sessions_max), (4, 4))
+        self.as_user(
+            self.staff,
+            "write",
+            path=path,
+            fields={"complexity": None, "sessions_min": None, "sessions_max": None},
+        )
+        self.master.refresh_from_db()
+        self.assertIsNone(self.master.complexity)
+        self.assertNotIn("complexity:", self.as_user(self.staff, "read", path=path))
+
+        for fields, name in (
+            ({"complexity": 4}, "complexity"),
+            ({"complexity": 0}, "complexity"),
+            ({"complexity": True}, "complexity"),
+            ({"sessions_min": 0, "sessions_max": 2}, "sessions_min"),
+            ({"sessions_min": 1, "sessions_max": 100}, "sessions_max"),
+            ({"sessions_min": 5, "sessions_max": 3}, "sessions_max"),
+            ({"sessions_max": 3}, "sessions_min"),
+        ):
+            with self.subTest(fields=fields):
+                error = self.as_user(
+                    self.staff, "write", True, path=path, fields=fields
+                )
+                self.assertIn(name, error)
+        self.master.refresh_from_db()
+        self.assertEqual(
+            (
+                self.master.complexity,
+                self.master.sessions_min,
+                self.master.sessions_max,
+            ),
+            (None, None, None),
+        )
+
     def test_creating_an_element_starts_hidden_and_can_be_reparented(self):
         for path in (self.element_path(self.chapter), self.path("/elements/")):
             self.as_user(self.player, "write", True, path=path, fields={"name": "X"})

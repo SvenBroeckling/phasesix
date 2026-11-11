@@ -22,6 +22,10 @@
   </div>
   {% bootstrap_field form.language layout="floating" %}
   {% bootstrap_field form.extensions %}
+  <fieldset class="mb-3">
+    <legend class="fs-6">{% trans "Scope" %} <span class="text-body-secondary small fw-normal">{% trans "(optional)" %}</span></legend>
+    {% include 'plots/includes/_plot_scope_fields.html' %}
+  </fieldset>
   <div class="d-flex align-items-center gap-2">
     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
     <button type="submit" class="btn btn-primary">

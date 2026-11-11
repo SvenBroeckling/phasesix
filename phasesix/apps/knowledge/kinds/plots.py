@@ -31,6 +31,7 @@ from apps.knowledge.docs import (
     Entry,
     assign,
     bullet,
+    check_ranges,
     document,
     image_url,
     index,
@@ -43,6 +44,7 @@ from apps.knowledge.kinds.tables import plot_tables_path
 from apps.knowledge.kinds.world import image_prompt_path, readable_worlds
 from apps.plots.forms import QuickNpcForm
 from apps.plots.models import (
+    MAX_SESSIONS,
     PLOT_ELEMENT_LINKS,
     Handout,
     Location,
@@ -81,12 +83,30 @@ campaign's homebrew; every adopting campaign gets its own copies. Give foes \
 and items a German and English text and an image. Elements cannot link \
 items, so name them in the element's text. Keep names, places and history \
 consistent with the world's wiki and the campaign's characters. Plot texts \
-may link the plot world's wiki pages with [[slug|Label]]."""
+may link the plot world's wiki pages with [[slug|Label]]. When you write a \
+master plot, also set its scope in /plots/<id>.md. complexity: 1 \
+straightforward (linear, a clear goal, few NPCs, good for new groups and new \
+game masters), 2 involved (several threads, investigation or choices that \
+matter, some preparation), 3 intricate (branching, intrigue, many factions \
+and NPCs, needs a prepared game master). sessions_min and sessions_max: how \
+many sessions it takes, the same number twice for an \
+exact count (1 and 1 is a one-shot)."""
 
 PLOT_FIELDS = {
     "name": "The plot's title.",
     "player_abstract": "Markdown: what players know about the plot.",
     "gm_description": "Markdown for the game master only.",
+    "complexity": "1 straightforward, 2 involved, 3 intricate, or null "
+    "(see the plot notes).",
+    "sessions_min": "Sessions the plot takes, at least (1 to 99), or null.",
+    "sessions_max": "Sessions at most (sessions_min to 99); null with a "
+    "sessions_min means exactly that many.",
+}
+# Writable integer fields of a plot: (lowest, highest).
+PLOT_RANGES = {
+    "complexity": (1, 3),
+    "sessions_min": (1, MAX_SESSIONS),
+    "sessions_max": (1, MAX_SESSIONS),
 }
 ELEMENT_FIELDS = {
     "name": "Title of the chapter or scene.",
@@ -474,6 +494,9 @@ class PlotConcept(PlotDoc):
             # Read before making any image for the plot.
             image_prompt=image_prompt_path(world),
             is_master=plot.is_master,
+            complexity=plot.complexity,
+            sessions_min=plot.sessions_min,
+            sessions_max=plot.sessions_max,
             tables=plot_tables_path(plot) if view.is_gm else None,
             **view.lore_lists(),
             **view.image(plot),
@@ -481,8 +504,12 @@ class PlotConcept(PlotDoc):
 
     def write(self, fields):
         self.view.require_edit()
-        assign(self.view.plot, fields, list(PLOT_FIELDS))
-        self.view.plot.save()
+        plot = self.view.plot
+        assign(plot, fields, list(PLOT_FIELDS))
+        check_ranges(plot, fields, PLOT_RANGES)
+        # A single session count, and "to" not below "from" (Plot.clean).
+        plot.clean()
+        plot.save()
         return self.path
 
     def upload_image(self, image, *, slot="main", caption="", **copyright):
