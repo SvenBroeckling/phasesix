@@ -8187,7 +8187,7 @@ msgstr "Vielschichtig"
 
 #: apps/plots/models.py:140
 msgid "Intricate"
-msgstr "Verwickelt"
+msgstr "Komplex"
 
 #: apps/plots/models.py:152
 msgid "abstract for players"
