@@ -8,6 +8,7 @@ import { Cloth } from "./Cloth.js";
 import { ClothPattern } from "./ClothPattern.js";
 import { CombatTracker, mayControl } from "./CombatTracker.js";
 import { ContextMenu } from "./ContextMenu.js";
+import { DiceLog } from "./DiceLog.js";
 import { DicePanel } from "./DicePanel.js";
 import { DiceTray } from "./DiceTray.js";
 import { CursorSection } from "./CursorSection.js";
@@ -138,7 +139,7 @@ export class Table {
   /**
    * @param {HTMLElement} root
    * @param {{sync: Sync, players?: Player[], maxUploadMb?: number, characterPanelUrl?: string, foePanelUrl?: string, petPanelUrl?: string,
-   *   myCharacters?: OwnCharacter[], dicePrefs?: DicePrefsConfig | null,
+   *   myCharacters?: OwnCharacter[], dicePrefs?: DicePrefsConfig | null, diceLogUrl?: string,
    *   tablePrefs?: import("./types.js").TablePrefsConfig | null,
    *   role?: import("./types.js").ConfigMe["role"], loginUrl?: string | null, backUrl?: string | null}} options
    */
@@ -151,6 +152,7 @@ export class Table {
     petPanelUrl,
     myCharacters = [],
     dicePrefs = null,
+    diceLogUrl,
     tablePrefs = null,
     role,
     loginUrl = null,
@@ -516,6 +518,9 @@ export class Table {
     /** @type {{text: string, at: {x: number, y: number}, count: number} | null} */
     this._lastPaste = null;
     this.dice = new DiceTray({ root, viewport: this.viewport, camera: this.camera, store: this.store, players });
+    // The server supplies this URL only to users allowed to read campaign rolls.
+    // Without it there is no panel or live-roll cache, but DiceTray still animates.
+    this.diceLog = diceLogUrl ? new DiceLog({ root, url: diceLogUrl, players, store: this.store, myCharacters }) : null;
     /** The user's dice preferences (settings dialog), when the page has the endpoint. */
     this.dicePanel = dicePrefs
       ? new DicePanel({
@@ -1146,6 +1151,7 @@ export class Table {
    * @param {import("./types.js").TableInfo} table
    */
   _applyTable(table) {
+    this.diceLog?.setEnabled(!table.master && this.store.me.user_id != null);
     this.cloth.apply(table);
     this.clothPattern.apply(table);
     this.effects.apply(table.effect);
@@ -2095,6 +2101,7 @@ export class Table {
 
   /** @param {import("./types.js").DiceRoll} roll */
   _onDiceRolled(roll) {
+    this.diceLog?.addLive(roll);
     // On a phone the panel of the rolling character covers the dice: it steps aside meanwhile.
     const restore = this.characterPanel?.stepAsideFor(roll) || null;
     this.dice

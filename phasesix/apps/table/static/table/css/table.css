@@ -4632,6 +4632,111 @@ body.is-transforming .table-step-arrows {
 
 /* ---- Panels ------------------------------------------------------------------------------ */
 
+/* Read-only campaign roll history. It stays at the edge, away from the table's bottom controls. */
+.table-dice-log {
+  position: absolute;
+  right: 16px;
+  bottom: 64px;
+  z-index: var(--table-z-panel);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(270px, calc(100% - 32px));
+  max-height: min(45vh, 390px);
+  overflow: hidden;
+  color: var(--table-text);
+  background: rgba(var(--table-panel-rgb), 0.94);
+  border: 1px solid rgba(var(--table-accent-rgb), 0.35);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(var(--table-black-rgb), 0.45);
+  backdrop-filter: blur(6px);
+}
+
+.table-dice-log[hidden],
+.table-dice-log [hidden] { display: none !important; }
+
+.table-dice-log__toggle,
+.table-dice-log__older {
+  color: var(--table-text);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.table-dice-log__toggle {
+  flex: none;
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 12px;
+  text-align: left;
+  font-weight: 600;
+}
+
+.table-dice-log__toggle::after {
+  content: "⌄";
+  float: right;
+  color: var(--table-accent);
+}
+
+.table-dice-log.is-open .table-dice-log__toggle::after { transform: rotate(180deg); }
+.table-dice-log__toggle:hover,
+.table-dice-log__older:hover { background: rgba(var(--table-accent-rgb), 0.12); }
+.table-dice-log__toggle:focus-visible,
+.table-dice-log__older:focus-visible { outline: 2px solid var(--table-accent); outline-offset: -2px; }
+
+.table-dice-log__body { min-height: 0; overflow: auto; border-top: 1px solid rgba(var(--table-accent-rgb), 0.2); }
+.table-dice-log__status { margin: 8px 12px; color: var(--table-muted); font-size: 12px; }
+.table-dice-log__list { margin: 0; padding: 0; list-style: none; }
+.table-dice-log__row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  padding: 8px 12px 8px 15px;
+  font-size: 12px;
+  border-bottom: 1px solid rgba(var(--table-white-rgb), 0.09);
+}
+.table-dice-log__row::before {
+  content: "";
+  position: absolute;
+  inset: 8px auto 8px 6px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--roll-color, var(--table-accent));
+}
+.table-dice-log__head { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 8px; }
+.table-dice-log__head strong,
+.table-dice-log__label { overflow-wrap: anywhere; }
+.table-dice-log__head time,
+.table-dice-log__detail,
+.table-dice-log__row small { color: var(--table-muted); }
+.table-dice-log__head time { white-space: nowrap; font-size: 11px; }
+.table-dice-log__detail { min-width: 0; overflow-wrap: anywhere; }
+.table-dice-log__total { align-self: center; font-size: 16px; color: var(--table-accent); }
+.table-dice-log__row small { grid-column: 1 / -1; }
+.table-dice-log__older { width: 100%; min-height: 36px; padding: 6px 12px; font-size: 12px; }
+.table-dice-log__older:disabled { cursor: wait; opacity: 0.65; }
+.table-dice-log__announce {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 576px) {
+  .table-dice-log {
+    right: 16px;
+    left: 16px;
+    bottom: 64px;
+    width: auto;
+    max-height: min(42dvh, 330px);
+    border-radius: 12px 12px 8px 8px;
+  }
+  .table-dice-log__toggle { min-height: 44px; }
+}
+
 /* Switched off in the Performance tab (effectSettings.js): panels and bars no longer blur what
    lies behind them. Their backgrounds are opaque enough to read on their own. */
 .table-effect-off--panel-blur * {

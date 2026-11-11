@@ -303,6 +303,7 @@
  * @property {string} [pet_panel_url]  a companion's panel, `{id}` stands for the pet token's id
  * @property {OwnCharacter[]} [my_characters]  the user's own player characters in the campaign
  * @property {string} [dice_prefs_url]  the user's dice preferences (GET, POST a partial update)
+ * @property {string} [dice_log_url]  authorized, paginated campaign roll history (GET)
  * @property {DicePreferences} [dice_prefs]  their current value
  * @property {string} [prefs_url]  the user's table preferences (GET, POST a partial update)
  * @property {TablePreferences} [prefs]  their current value
