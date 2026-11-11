@@ -27,17 +27,17 @@ const table = fakeTable({
   actions,
   hud: { notify: (...parts) => notices.push(parts) },
 });
-const gatherItem = () => table._tableMenuItems(50, 20).find((item) => item.label === "Bring character tokens here");
+const gatherItem = () => table.tableMenu.tableItems(50, 20).find((item) => item.label === "Bring character tokens here");
 const gather = gatherItem();
 assert.equal(gather.separator, true);
-assert.equal(table._tableMenuItems(50, 20).filter((item) => item.separator).length, 1, "one separator before the GM's gather and pull");
+assert.equal(table.tableMenu.tableItems(50, 20).filter((item) => item.separator).length, 1, "one separator before the GM's gather and pull");
 gather.action();
 assert.deepEqual(sent, [{ x: 125, y: -90 }]);
 assert.equal(notices.length, 0);
 
 table.store.me.is_gm = false;
 assert.equal(gatherItem(), undefined);
-assert.equal(table._menuAt(null, 50, 20).items[0].label, "Place a marker here…");
+assert.equal(table.tableMenu.menuAt(null, 50, 20).items[0].label, "Place a marker here…");
 table.store.me.is_gm = true;
 table.store.table = { master: true };
 assert.equal(gatherItem(), undefined, "a master table has no players to gather");

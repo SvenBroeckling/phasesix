@@ -14,6 +14,8 @@ const { ObjectStore } = await import("../../static/table/js/ObjectStore.js");
 const { Selection } = await import("../../static/table/js/Selection.js");
 const { readPermissions } = await import("../../static/table/js/permissions.js");
 const { readPingStyle } = await import("../../static/table/js/Ping.js");
+const { TableMenu } = await import("../../static/table/js/TableMenu.js");
+const { MarkerTool } = await import("../../static/table/js/MarkerTool.js");
 
 export { Table };
 
@@ -68,7 +70,7 @@ export const TABLE_FIELDS = Object.freeze([
   "world", "layers", "overlay", "marquee", "pings", "_glideTarget", "camera",
   "cloth", "clothPattern", "effects", "ghostCursors", "cursorsOn", "_online", "cursorShare", "store",
   "tokenMotion", "imageEffects", "offscreen", "propLayer", "rulers", "measureLabels", "selection",
-  "transformer", "stepArrows", "menu", "uploader", "looks", "actions", "inspector", "measureBar",
+  "transformer", "stepArrows", "menu", "tableMenu", "markerTool", "uploader", "looks", "actions", "inspector", "measureBar",
   "pathBar", "rulerTool", "pathTool", "dice", "dicePanel", "diceLog", "looksPanel", "settings",
   "combat", "initiativePrompt", "characterPanel", "showcase", "hud", "addMenu", "savedViewsMenu",
   "tokenPicker", "propPicker", "markerPicker", "adventurePicker", "worldPicker", "mapPanel",
@@ -105,6 +107,9 @@ export function fakeTable(overrides = {}) {
     selection: new Selection(),
     actions: new GmActions(store, sync, () => {}, { canArrange: (object) => table.canEdit(object) }),
     permissions: readPermissions(null),
+    // Real, as they only act through the table.
+    tableMenu: new TableMenu(table),
+    markerTool: new MarkerTool(table),
     savedViews: [],
     pingStyle: readPingStyle(undefined),
     _queuedNotice: false,

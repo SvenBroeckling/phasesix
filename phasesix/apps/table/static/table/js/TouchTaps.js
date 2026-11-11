@@ -101,7 +101,7 @@ export class TouchTaps {
     this.pressFired = false;
     const touch = isTouch(event);
     // A finger without a menu here holds for nothing: no ring.
-    if (touch && !table._menuAt(object, event.clientX, event.clientY)) return;
+    if (touch && !table.tableMenu.menuAt(object, event.clientX, event.clientY)) return;
     /** @type {LongPress} */
     const press = {
       pointerId: event.pointerId,

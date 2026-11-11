@@ -142,7 +142,7 @@ assert.equal(preview.modeLabel.textContent, "Tokens");
 const menuTable = fakeTable({ store: fakeStore({ me: { is_gm: true }, table: { master: true }, objects: [a, b, c] }) });
 const labelsFor = (selected) => {
   menuTable.selection.set(selected.map((object) => object.id));
-  return menuTable._menuAt(a, 0, 0).items.map((item) => item.label);
+  return menuTable.tableMenu.menuAt(a, 0, 0).items.map((item) => item.label);
 };
 let labels = labelsFor([a, b]);
 assert.ok(labels.includes("Align left edges"));
