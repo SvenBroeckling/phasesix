@@ -11,7 +11,7 @@ class Element {
     this.properties = {};
     this.style = { setProperty: (key, value) => { this.properties[key] = value; } };
     this.classList = {
-      add: (name) => this.classes.add(name),
+      add: (...names) => names.forEach((name) => this.classes.add(name)),
       contains: (name) => this.classes.has(name),
       toggle: (name, on) => (on ? this.classes.add(name) : this.classes.delete(name)),
     };
@@ -65,8 +65,12 @@ for (const [group, styles] of Object.entries(MARKER_STYLES)) {
       assert.equal(art.dataset.effect, style);
       assert.equal(art.properties?.["--marker-color"], undefined);
     } else {
+      // A layered pseudo-3D drawing tinted only through the mk-* classes, with an idle motion.
       assert.equal(art.tag, "svg");
-      paths.add(art.children[0].attributes.d);
+      assert.ok([...art.classes].some((name) => /^table-marker__glyph--(bob|sway|breathe)$/.test(name)), style);
+      assert.ok(art.children.length >= 4, style);
+      assert.ok(art.children.every((part) => /\bmk-/.test(part.attributes.class) && !("fill" in part.attributes)), style);
+      paths.add(art.children.map((part) => part.attributes.d).join(""));
     }
   }
 }
