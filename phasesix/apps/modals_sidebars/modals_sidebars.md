@@ -168,7 +168,9 @@ element, but there is currently only a `SidebarRight` known. A sidebar on the le
 * `data-sidebar-right-iframe="true"`: If set, the content of the sidebar is loaded into an `iframe` and **not** via `fetch()`.
   A fetched sidebar may also contain its own `iframe` (the GM's character sidebar embeds the table's character
   panel). A page in such an iframe that posts `{type: "table-panel-key", key: "Escape"}` (`table/js/panel_embed.js`)
-  closes the sidebar.
+  closes the sidebar. One that posts `{type: "table-panel-portrait", modal: {modalUrl, modalTitle, modalSizeClass}}`
+  (the panel's portrait button) opens that URL in the site modal of the page, as `modal-fetch-and-show` would; only a
+  path on this site is accepted.
 * `data-sidebar-right-size-class`: A class for the sidebar element that sets its width (e.g.
   `sidebar-right-character`, the width of the character panel). It is set before the content arrives, so the
   sidebar keeps its width while it loads; the next trigger replaces it.

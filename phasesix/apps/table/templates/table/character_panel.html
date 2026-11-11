@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load i18n static thumbnail table_assets compress %}
+{% load i18n static thumbnail table_assets compress portal_extras %}
 
 {% block title %}{{ object }} - {{ block.super }}{% endblock %}
 {% block body_attributes %} class="character-panel-page"{% if not show_roll_toasts %} data-embedded="table"{% endif %}{% endblock %}
@@ -22,7 +22,27 @@
 
   <div data-app="characters" class="character-sheet character-sheet-content character-panel">
     <header class="character-panel-header">
-      <img class="character-panel-portrait" src="{{ object.get_image_url }}" alt="" aria-hidden="true">
+      {% if object.image %}
+        {# The portrait opens large: on the table in its private portrait viewer, in a campaign sidebar in the site modal (panel_embed.js). #}
+        {% thumbnail object.image "1600x1600" upscale=False quality=90 as large %}
+          {% blocktrans with name=object.name asvar portrait_label %}View portrait of {{ name }}{% endblocktrans %}
+          <button type="button" class="character-panel-portrait-button"
+                  data-panel-portrait
+                  data-character-id="{{ object.pk }}"
+                  data-portrait-name="{{ object.name }}"
+                  data-portrait-image="{{ large.url }}"
+                  data-modal-url="{% url 'campaigns:xhr_character_sidebar' pk=object.pk sidebar_template='character_portrait' %}"
+                  data-modal-title="{{ object.name }}"
+                  data-modal-size-class="modal-lg"
+                  title="{{ portrait_label }}"
+                  aria-label="{{ portrait_label }}">
+            <img class="character-panel-portrait" src="{% image_url object geometry="240x240" crop="center" %}" alt="" width="240" height="240"
+                 {% focal_image_attrs object editor=False image_url="240x240" %}>
+          </button>
+        {% endthumbnail %}
+      {% else %}
+        <img class="character-panel-portrait" src="{{ object.get_image_url }}" alt="" aria-hidden="true">
+      {% endif %}
       <div class="character-panel-heading">
         <h1 class="h5 mb-0">{{ object }}</h1>
         <div class="small text-body-secondary">{{ object.lineage }}</div>

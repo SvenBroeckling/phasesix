@@ -92,6 +92,8 @@ assert.equal(showcase.element.attributes["aria-modal"], "true");
 assert.equal(showcase.stage.children[0].querySelector("img").src, "/media/zora-full.png");
 assert.equal(document.activeElement, showcase.closeButton);
 assert.equal(broadcasts, 0);
+// Without a share callback (players, the HUD's own portrait) there is no "Show to players".
+assert.equal(showcase.shareButton.hidden, true);
 
 let prevented = false;
 keys[0]({ key: "Escape", preventDefault() { prevented = true; }, stopPropagation() {} });
@@ -122,6 +124,21 @@ showcase.close();
 assert.equal(showcase.isOpen, false);
 assert.equal(showcase.dismissedKey, "shared");
 assert.equal(broadcasts, 0);
+
+// The GM's panel portrait offers "Show to players": it closes the private view and asks the
+// table to showcase it; a shared showcase and closing take the button away again.
+let shared = 0;
+showcase.openPrivate({ name: "Zora", image_url: "/media/zora-full.png" }, () => shared++);
+assert.equal(showcase.shareButton.hidden, false);
+showcase.shareButton.listeners.get("click")();
+assert.equal(shared, 1);
+assert.equal(showcase.isModal, false);
+assert.equal(showcase.shareButton.hidden, true);
+showcase.openPrivate({ name: "Zora", image_url: "/media/zora-full.png" }, () => shared++);
+showcase.set({ key: "shared-share", kind: "character", name: "Zora", image_url: null });
+assert.equal(showcase.shareButton.hidden, true);
+showcase.close();
+assert.equal(shared, 1);
 
 // A reconnect's state brings the same shared showcase again: an open private portrait stays;
 // closing it brings the shared one back.

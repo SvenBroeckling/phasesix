@@ -1473,7 +1473,12 @@ class CampaignPlotInlineEditingTests(TestCase):
             "campaigns:xhr_character_sidebar",
             kwargs={"pk": self.npc.pk, "sidebar_template": "character"},
         )
-        for sidebar in (location_sidebar, npc_sidebar):
+        # The NPC's large portrait (the modal of its sidebar and panel) has the same rules.
+        npc_portrait = reverse(
+            "campaigns:xhr_character_sidebar",
+            kwargs={"pk": self.npc.pk, "sidebar_template": "character_portrait"},
+        )
+        for sidebar in (location_sidebar, npc_sidebar, npc_portrait):
             with self.subTest(sidebar=sidebar):
                 self.assertEqual(self.client.get(sidebar).status_code, 200)
                 self.assertIn(

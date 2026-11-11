@@ -455,6 +455,7 @@ const ENGLISH = {
   "menu.showcase": "Show image to everyone",
   "showcase.close": "Close",
   "showcase.hideAll": "Hide for everyone",
+  "showcase.showAll": "Show to players",
   "adventure.title": "Add from the adventure",
   "adventure.locations": "Locations",
   "adventure.handouts": "Handouts",

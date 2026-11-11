@@ -123,13 +123,24 @@ class SidebarRight {
         });
 
         // A page embedded in the sidebar (the table's character panel, panel_embed.js) forwards
-        // Escape, which never reaches this window from inside the iframe.
+        // Escape, which never reaches this window from inside the iframe, and its portrait clicks.
         window.addEventListener("message", (event) => {
             if (event.origin !== window.location.origin) return;
             const frames = [...this.sidebarElement.querySelectorAll("iframe")];
             if (!frames.some((frame) => frame.contentWindow === event.source)) return;
             if (event.data?.type === "table-panel-key" && event.data.key === "Escape") {
                 this.offcanvas.hide();
+            }
+            // Its portrait opens large in this page's site modal (a same-site path only).
+            const modal = event.data?.type === "table-panel-portrait" ? event.data.modal : null;
+            if (modal && typeof modal.modalUrl === "string" && /^\/(?!\/)/.test(modal.modalUrl)) {
+                document.dispatchEvent(new CustomEvent("modal-fetch-and-show", {
+                    detail: {
+                        modalUrl: modal.modalUrl,
+                        modalTitle: String(modal.modalTitle || ""),
+                        modalSizeClass: modal.modalSizeClass === "modal-xl" ? "modal-xl" : "modal-lg",
+                    },
+                }));
             }
         });
 
