@@ -23,7 +23,7 @@
          data-caption="{{ object.origin }}"
          aria-label="{% trans "Open image" %}">
         {% thumbnail object.origin.image "400x400" crop=crop as thumb %}
-          <img src="{{ thumb.url }}" alt="{{ object.origin }}" width="400" height="400">
+          <img src="{{ thumb.url }}" alt="{{ object.origin }}" width="400" height="400" {% focal_image_attrs object.origin editor=False thumbnail="400x400" %}>
         {% endthumbnail %}
       </a>
     {% endthumbnail %}

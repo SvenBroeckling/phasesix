@@ -13,7 +13,7 @@
           <img src="{% image_url character "80x80" crop="center" %}"
                alt="{{ character.name }}"
                style="width: 80px; height: 80px;"
-               class="object-fit-cover">
+               class="object-fit-cover" {% focal_image_attrs character editor=False image_url="80x80" %}>
           <div class="card-body">
             <div class="fw-semibold text-body">{{ character.name }}</div>
           </div>

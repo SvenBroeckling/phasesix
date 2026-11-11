@@ -26,7 +26,7 @@
             {% if plot.image %}
               {% focal_crop plot as image_crop %}
               {% thumbnail plot.image "800x450" crop=image_crop as thumb %}
-                <img src="{{ thumb.url }}" alt="" loading="lazy" {% focal_image_attrs plot %}>
+                <img src="{{ thumb.url }}" alt="" loading="lazy" {% focal_image_attrs plot thumbnail="800x450" %}>
               {% endthumbnail %}
             {% else %}
               <span class="catalog-card-sigil" aria-hidden="true"><i class="gi gi-delapouite-scroll-quill"></i></span>

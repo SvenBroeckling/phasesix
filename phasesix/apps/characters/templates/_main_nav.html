@@ -169,7 +169,7 @@
                         {% image_url character "50x50" as image %}
                         <img width="25" height="25" class="rounded"
                              src="{{ image }}"
-                             alt="{% trans "Character image" %}">
+                             alt="{% trans "Character image" %}" {% focal_image_attrs character editor=False image_url="50x50" %}>
                         <span class="user-menu-item-name" title="{{ character }}">{{ character }}</span>
                       </a>
                     </li>
@@ -193,7 +193,7 @@
                         {% image_url campaign "50x50" as image %}
                         <img width="25" height="25" class="rounded"
                              src="{{ image }}"
-                             alt="{% trans "Campaign image" %}">
+                             alt="{% trans "Campaign image" %}" {% focal_image_attrs campaign editor=False image_url="50x50" %}>
                         <span class="user-menu-item-name" title="{{ campaign }}">{{ campaign }}</span>
                       </a>
                     </li>

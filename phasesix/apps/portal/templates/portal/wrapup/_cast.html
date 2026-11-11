@@ -18,7 +18,7 @@
               <article class="catalog-card wrapup-cast-card">
                 <div class="catalog-card-visual">
                   {% if character.image %}
-                    <img src="{% image_url character "400x400" %}" alt="" loading="lazy" {% focal_image_attrs character %}>
+                    <img src="{% image_url character "400x400" %}" alt="" loading="lazy" {% focal_image_attrs character image_url="400x400" %}>
                   {% else %}
                     <div class="catalog-card-sigil" aria-hidden="true"><i class="gi gi-delapouite-person"></i></div>
                   {% endif %}

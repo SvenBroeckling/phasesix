@@ -35,6 +35,10 @@ from apps.plots.visibility import players_see_campaign_plot
 from apps.portal.email import activation_url, email_brand_context, send_templated_email
 from apps.portal.forms import ProfileSettingsForm
 from apps.portal.models import Profile
+from apps.portal.templatetags.portal_extras import (
+    focal_source_url,
+    parse_focal_source,
+)
 from apps.portal.wrapup import (
     WRAPUP_FIRST_YEAR,
     banner_wrapup_year,
@@ -223,6 +227,12 @@ class RegistrationCompleteView(TemplateView):
 
 
 class UpdateImageFocalPointView(View):
+    """Staff set the focal point of a picture; the response has the new URLs
+    of the picture's server-cropped renderings the page asked for."""
+
+    # More different renderings of one picture than any page shows.
+    MAX_SOURCES = 20
+
     def post(self, request, *args, **kwargs):
         if not request.user.is_staff:
             raise PermissionDenied()
@@ -253,11 +263,21 @@ class UpdateImageFocalPointView(View):
             return JsonResponse({"error": "Unsupported image field."}, status=400)
         if not 0 <= x <= 100 or not 0 <= y <= 100:
             return JsonResponse({"error": "Invalid focal point."}, status=400)
+        # The pictures of this image the page shows, to render them anew
+        # (focal_image_attrs).
+        sources = set(request.POST.getlist("source"))
+        parsed = {source: parse_focal_source(source) for source in sources}
+        if len(sources) > self.MAX_SOURCES or None in parsed.values():
+            return JsonResponse({"error": "Invalid image source."}, status=400)
 
         setattr(obj, f"{field_name}_focal_x", x)
         setattr(obj, f"{field_name}_focal_y", y)
         obj.save(update_fields=[f"{field_name}_focal_x", f"{field_name}_focal_y"])
-        return JsonResponse({"x": x, "y": y})
+        urls = {
+            source: focal_source_url(obj, field_name, *parsed[source])
+            for source in sorted(sources)
+        }
+        return JsonResponse({"x": x, "y": y, "sources": urls})
 
 
 class IndexView(TemplateView):

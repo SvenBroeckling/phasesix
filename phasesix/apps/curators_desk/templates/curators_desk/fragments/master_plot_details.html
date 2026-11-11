@@ -44,7 +44,7 @@
     </p>
     <div class="master-plot-details-image">
       {% if plot.backdrop_image %}
-        <img src="{% backdrop_image_url plot "320x90" %}" alt="" width="160" height="45" class="rounded object-fit-cover">
+        <img src="{% backdrop_image_url plot "320x90" %}" alt="" width="160" height="45" class="rounded object-fit-cover" {% focal_image_attrs plot "backdrop_image" editor=False backdrop_image_url="320x90" %}>
       {% endif %}
       <div class="flex-grow-1">{% bootstrap_field form.backdrop_image show_label=False %}</div>
     </div>

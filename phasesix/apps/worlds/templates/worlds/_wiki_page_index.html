@@ -17,7 +17,7 @@
             {% if page.image %}
               {% focal_crop page as image_crop %}
               {% thumbnail page.image "800x450" crop=image_crop as im %}
-                <img src="{{ im.url }}" alt="{{ page }}" {% focal_image_attrs page %}>
+                <img src="{{ im.url }}" alt="{{ page }}" {% focal_image_attrs page thumbnail="800x450" %}>
               {% endthumbnail %}
             {% else %}
               <span class="wiki-page-index-sigil" aria-hidden="true">

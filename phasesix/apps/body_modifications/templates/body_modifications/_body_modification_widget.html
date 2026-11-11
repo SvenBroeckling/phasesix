@@ -7,7 +7,7 @@
     {% if body_modification.image %}
       {% focal_crop body_modification as image_crop %}
       {% thumbnail body_modification.image "800x450" crop=image_crop as thumb %}
-        <img src="{{ thumb.url }}" alt="{{ body_modification }}" {% focal_image_attrs body_modification %}>
+        <img src="{{ thumb.url }}" alt="{{ body_modification }}" {% focal_image_attrs body_modification thumbnail="800x450" %}>
       {% endthumbnail %}
     {% else %}
       <span class="body-modification-card-sigil" aria-hidden="true">

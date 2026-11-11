@@ -17,7 +17,7 @@
             {% if plot.image %}
               {% focal_crop plot as image_crop %}
               {% thumbnail plot.image "800x450" crop=image_crop as im %}
-                <img src="{{ im.url }}" alt="" {% focal_image_attrs plot %}>
+                <img src="{{ im.url }}" alt="" {% focal_image_attrs plot thumbnail="800x450" %}>
               {% endthumbnail %}
             {% else %}
               <span class="wiki-page-index-sigil" aria-hidden="true">

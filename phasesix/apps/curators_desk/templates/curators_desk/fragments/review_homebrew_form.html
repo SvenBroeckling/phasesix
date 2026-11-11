@@ -38,7 +38,7 @@
             {% if object.image %}
               {% focal_crop object as image_crop %}
               {% thumbnail object.image "480x480" crop=image_crop as thumb %}
-                <img src="{{ thumb.url }}" alt="{% blocktrans with name=object %}Image of {{ name }}{% endblocktrans %}">
+                <img src="{{ thumb.url }}" alt="{% blocktrans with name=object %}Image of {{ name }}{% endblocktrans %}" {% focal_image_attrs object editor=False thumbnail="480x480" %}>
               {% endthumbnail %}
             {% else %}
               <span class="homebrew-review-image-sigil" aria-hidden="true"><i class="gi {{ object.sigil }}"></i></span>

@@ -3,7 +3,7 @@
 {% if plot.image %}
   {% focal_crop plot as image_crop %}
   {% thumbnail plot.image "320x180" crop=image_crop as im %}
-    <img class="plot-thumbnail" src="{{ im.url }}" alt="">
+    <img class="plot-thumbnail" src="{{ im.url }}" alt="" {% focal_image_attrs plot editor=False thumbnail="320x180" %}>
   {% endthumbnail %}
 {% else %}
   <span class="plot-thumbnail plot-thumbnail-sigil"><i class="gi gi-delapouite-scroll-quill" aria-hidden="true"></i></span>

@@ -24,7 +24,7 @@
             {% focal_crop item as image_crop %}
             {% thumbnail item.image "800x450" crop=image_crop as im %}
               <a class="toggle-lightbox" href="{{ item.image.url }}" data-gallery="chronicle-{{ gallery }}" data-caption="{{ item.name }}">
-                <img class="card-img-top chronicle-material-image" src="{{ im.url }}" alt="{{ item.name }}" {% focal_image_attrs item %}>
+                <img class="card-img-top chronicle-material-image" src="{{ im.url }}" alt="{{ item.name }}" {% focal_image_attrs item thumbnail="800x450" %}>
               </a>
             {% endthumbnail %}
           {% endif %}

@@ -70,7 +70,9 @@
 {% site_modal %}
 {% sidebar_right %}
 {% if user.is_staff %}
-  <div class="modal fade" id="image-focus-modal" tabindex="-1" aria-labelledby="image-focus-modal-title" aria-hidden="true">
+  <div class="modal fade" id="image-focus-modal" tabindex="-1" aria-labelledby="image-focus-modal-title" aria-hidden="true"
+       data-error-title="{% trans 'Image focus not saved' %}"
+       data-error-message="{% trans 'The image focus could not be saved. Please try again.' %}">
     <div class="modal-dialog modal-xl modal-dialog-centered">
       <div class="modal-content atmospheric-modal">
         <div class="modal-header">
@@ -101,12 +103,12 @@
       {% if object.backdrop_image %}
         <div class="in-page-header-backdrop"
              style="background-image: url('{{ backdrop_image }}'); background-position: {% focal_position object 'backdrop_image' %}"
-             {% focal_image_attrs object "backdrop_image" %}
+             {% focal_image_attrs object "backdrop_image" backdrop_image_url="1900x600" %}
              aria-hidden="true"></div>
       {% else %}
         <div class="in-page-header-backdrop"
              style="background-image: url('{{ backdrop_image }}'); background-position: {% focal_position object %}"
-             {% focal_image_attrs object %}
+             {% focal_image_attrs object backdrop_image_url="1900x600" %}
              aria-hidden="true"></div>
       {% endif %}
   {% else %}
@@ -126,7 +128,7 @@
              href="{% image_url object "1400" %}"
              data-caption="{{ object|default:brand_name }}"
              aria-label="{% trans "Open image" %}">
-            <img src="{{ image }}" alt="{{ object|default:brand_name }}" {% focal_image_attrs object %}>
+            <img src="{{ image }}" alt="{{ object|default:brand_name }}" {% focal_image_attrs object image_url="600x600" %}>
           </a>
         {% endif %}
       </div>

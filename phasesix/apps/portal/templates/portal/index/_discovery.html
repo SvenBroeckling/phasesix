@@ -18,7 +18,7 @@
               {% if wiki_page.image %}
                 {% focal_crop wiki_page as image_crop %}
                 {% thumbnail wiki_page.image "800x450" crop=image_crop as im %}
-                  <img src="{{ im.url }}" alt="" class="card-img-top" {% focal_image_attrs wiki_page %} loading="lazy" decoding="async">
+                  <img src="{{ im.url }}" alt="" class="card-img-top" {% focal_image_attrs wiki_page thumbnail="800x450" %} loading="lazy" decoding="async">
                 {% endthumbnail %}
               {% else %}
                 <div class="index-lore-sigil" aria-hidden="true">
@@ -45,7 +45,7 @@
               {% if world.image %}
                 {% focal_crop world as image_crop %}
                 {% thumbnail world.image "800x450" crop=image_crop as im %}
-                  <img src="{{ im.url }}" alt="" class="card-img-top" {% focal_image_attrs world %} loading="lazy" decoding="async">
+                  <img src="{{ im.url }}" alt="" class="card-img-top" {% focal_image_attrs world thumbnail="800x450" %} loading="lazy" decoding="async">
                 {% endthumbnail %}
               {% else %}
                 <div class="index-lore-sigil" aria-hidden="true">

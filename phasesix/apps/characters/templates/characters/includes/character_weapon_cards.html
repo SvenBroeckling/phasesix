@@ -13,7 +13,7 @@
         {% if character_weapon.weapon.image %}
           {% focal_crop character_weapon.weapon as image_crop %}
           {% thumbnail character_weapon.weapon.image "800x450" crop=image_crop as thumb %}
-            <img src="{{ thumb.url }}" alt="{{ character_weapon.weapon }}" {% focal_image_attrs character_weapon.weapon %}>
+            <img src="{{ thumb.url }}" alt="{{ character_weapon.weapon }}" {% focal_image_attrs character_weapon.weapon thumbnail="800x450" %}>
           {% endthumbnail %}
         {% else %}
           <span class="catalog-card-sigil" aria-hidden="true"><i class="gi gi-delapouite-axe-sword"></i></span>

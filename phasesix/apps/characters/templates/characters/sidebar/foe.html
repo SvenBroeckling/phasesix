@@ -38,7 +38,7 @@
   <div class="col-12 mb-3 mt-2">
     <img class="rounded img-fluid" width="600" height="600"
          src="{% image_url object geometry="600x600" crop="center" %}"
-         alt="{{ object }}">
+         alt="{{ object }}" {% focal_image_attrs object editor=False image_url="600x600" %}>
   </div>
   <div class="col-12 mt-2">
     {% include "rules/_foe_stat_block.html" with foe=object.foe show_description=True %}

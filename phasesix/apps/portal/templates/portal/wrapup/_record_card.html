@@ -11,7 +11,7 @@
   <article class="wrapup-record{% if worst %} is-worst{% endif %}">
     <div class="wrapup-record-portrait">
       {% if character.image and roll.character_id not in deleted_character_ids %}
-        <img src="{% image_url character "160x160" %}" alt="" loading="lazy">
+        <img src="{% image_url character "160x160" %}" alt="" loading="lazy" {% focal_image_attrs character editor=False image_url="160x160" %}>
       {% else %}
         <span class="wrapup-record-sigil" aria-hidden="true"><i class="gi {% if worst %}gi-lorc-skull-crack{% else %}gi-delapouite-dice-twenty-faces-twenty{% endif %}"></i></span>
       {% endif %}
