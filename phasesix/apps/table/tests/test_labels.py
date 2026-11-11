@@ -63,6 +63,10 @@ class TableLabelsTest(SimpleTestCase):
         self.assertEqual(labels["table.aria"], "Spieltisch")
         self.assertEqual(labels["status.open"], "Verbunden")
         self.assertEqual(labels["map.title"], "Kampfkarte")
+        self.assertEqual(labels["diceLog.roll"], "Wurf")
+        self.assertEqual(labels["initiative.roll"], "Würfeln")
+        self.assertEqual(labels["marker.style.light"], "Licht")
+        self.assertEqual(labels["dice.skin.light"], "Hell")
         self.assertEqual(
             labels["upload.unsupported"], "Nicht unterstützter Dateityp: {type}"
         )
@@ -103,5 +107,9 @@ class TableLabelsTest(SimpleTestCase):
                 "imageFrame.vignette",
                 "presence.ms",
                 "fog.style.frost",
+                "marker.group.position",
+                "marker.style.banner",
+                "marker.style.frost",
+                "marker.style.portal",
             },
         )
