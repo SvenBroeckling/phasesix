@@ -1,5 +1,6 @@
 // @ts-check
 import { isTrailPlayerColor } from "../trailColors.js";
+import { userColor } from "../userColors.js";
 
 /** Marker IDs mirror protocol.MARKER_STYLES; the server owns validation. */
 export const MARKER_STYLES = Object.freeze({
@@ -7,9 +8,16 @@ export const MARKER_STYLES = Object.freeze({
   effect: Object.freeze(["fire", "light", "smoke", "sparks", "magic-circle", "mist", "poison", "frost", "lightning", "portal"]),
 });
 
-/** Server marker colours use the same strict hex/automatic HSL forms as trails. */
-export function markerColor(value) {
-  return isTrailPlayerColor(value) ? value : "var(--table-accent)";
+/**
+ * A marker's colour: the one it keeps (strict hex or automatic HSL, as for trails), else, when it
+ * keeps none (`null`: its creator had no colour of their own), the creator's colour now, like the
+ * dice tint. Anything else falls back to the accent.
+ * @param {unknown} value
+ * @param {number | null} [createdById]
+ */
+export function markerColor(value, createdById = null) {
+  if (isTrailPlayerColor(value)) return value;
+  return value == null && createdById != null ? userColor(createdById) : "var(--table-accent)";
 }
 
 const SVG = "http://www.w3.org/2000/svg";

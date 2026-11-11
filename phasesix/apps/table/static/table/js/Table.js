@@ -27,7 +27,7 @@ import { MeasureBar } from "./MeasureBar.js";
 import { MeasureLabels } from "./MeasureLabels.js";
 import { battlemapAt, snapDrop, snapMove } from "./objects/grid.js";
 import { audioMasterVolume } from "./objects/AudioMasterVolume.js";
-import { MARKER_STYLES } from "./objects/markerStyles.js";
+import { MARKER_STYLES, markerColor } from "./objects/markerStyles.js";
 import { icon } from "./objects/icons.js";
 import { COLORS, LINE_HEIGHT, lineBox, MEASURE_KIND, MIN_EXTENT, newMeasureBox } from "./objects/measure.js";
 import { ObjectStore } from "./ObjectStore.js";
@@ -1936,7 +1936,7 @@ export class Table {
   async restyleMarker(object) {
     if (object.kind !== "marker" || !this.canEdit(object) || this.markerPicker.pending) return;
     if (this.menu?.element?.contains(document.activeElement)) this.viewport.focus({ preventScroll: true });
-    this.markerPicker.color = object.data.data?.color || userColor(this.store.me.user_id);
+    this.markerPicker.color = markerColor(object.data.data?.color, object.data.created_by_id);
     const choice = await this.markerPicker.open();
     // The marker may have changed or gone while the picker was open.
     const current = this.store.get(object.id);

@@ -158,6 +158,15 @@ def get_object(table, object_id, queryset=None, include_hidden=True):
     return obj
 
 
+def marker_patch(patch):
+    """A new marker: never linked to a token source, its group and style
+    checked. Its colour is the creator's, set by the caller (``check``)."""
+    if any(patch.get(link) is not None for link in protocol.SOURCE_LINKS):
+        raise ProtocolError(_("markers cannot link to token sources"))
+    patch["data"] = protocol.marker_data({}, patch.get("data", {}))
+    return patch
+
+
 def next_z(table):
     """The ``z`` that puts a new object on top of everything."""
     top = table.tableobject_set.aggregate(top=Max("z"))["top"]
@@ -191,6 +200,8 @@ def create_object(
             patch["data"] = protocol.path_data({}, patch.get("data", {}))
         if kind == TableObject.KIND_NOTE and "data" in patch:
             patch["data"] = protocol.note_data(patch["data"])
+        if kind == TableObject.KIND_MARKER:
+            patch = marker_patch(patch)
         if check is not None:
             check(patch)
         # Saved through apply_patch, which also bounds the size of data.
@@ -666,6 +677,8 @@ def clean_object_patch(table, obj, patch, fields):
         patch["data"] = props.prop_data(table, obj.data, patch["data"])
     if obj.kind == TableObject.KIND_NOTE and "data" in patch:
         patch["data"] = protocol.note_data(patch["data"])
+    if obj.kind == TableObject.KIND_MARKER and "data" in patch:
+        patch["data"] = protocol.marker_data(obj.data, patch["data"])
     return patch
 
 

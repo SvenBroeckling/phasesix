@@ -534,18 +534,17 @@ def note_data(patch):
 
 
 def marker_color(user):
-    """Snapshot the user's chosen colour, or the same automatic hue as userColors.js."""
+    """The colour a new marker of ``user`` keeps: their chosen one (#rrggbb),
+    else None, and every client derives their automatic hue from the
+    marker's ``created_by_id`` (userColors.js), like the dice tint."""
     from apps.table.preferences import preferences
 
-    chosen = preferences(user)["color"]
-    if chosen:
-        return chosen
-    hue = math.floor(((user.pk or 0) * 137.508) % 360 + 0.5)
-    return f"hsl({hue} 85% 62%)"
+    return preferences(user)["color"] or None
 
 
-def marker_data(current, patch, *, color=None):
-    """Validate a marker's group/style; only the server supplies its saved colour."""
+def marker_data(current, patch):
+    """A marker's group and style, validated; the client never sends its
+    colour (``marker_color``)."""
     if not isinstance(patch, dict):
         raise ProtocolError(_("data must be an object"))
     unknown = set(patch) - {"group", "style"}
@@ -560,10 +559,7 @@ def marker_data(current, patch, *, color=None):
     style = patch.get("style", default_style or MARKER_STYLES[group][0])
     if not isinstance(style, str) or style not in MARKER_STYLES[group]:
         raise ProtocolError(_("unknown marker style"))
-    data = {"group": group, "style": style}
-    if color is not None:
-        data["color"] = color
-    return data
+    return {"group": group, "style": style}
 
 
 def _database_id(field, value):

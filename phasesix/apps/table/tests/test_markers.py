@@ -2,7 +2,6 @@
 
 from channels.db import database_sync_to_async
 from channels.routing import URLRouter
-from django.contrib.auth.models import User
 from django.test import SimpleTestCase, TransactionTestCase, override_settings
 
 from apps.table import protocol
@@ -37,10 +36,9 @@ class MarkerStyleTests(SimpleTestCase):
                         style,
                     )
         self.assertEqual(
-            protocol.marker_data(
-                {}, {"group": "effect", "style": "portal"}, color="#123456"
-            ),
-            {"group": "effect", "style": "portal", "color": "#123456"},
+            protocol.marker_data({"color": "#123456"}, {"group": "effect"}),
+            {"group": "effect", "style": "fire"},
+            "the colour is never the client's to send back",
         )
         for patch in (
             {"group": "other"},
@@ -88,16 +86,6 @@ class MarkerSocketTests(TransactionTestCase):
     @database_sync_to_async
     def stored(self, marker_id):
         return TableObject.objects.get(pk=marker_id)
-
-    @database_sync_to_async
-    def hue_360_owner(self):
-        owner = User.objects.create_user("marker-hue-360", id=610)
-        character = self.character
-        character.pk = None
-        character.name = "Hue-360 character"
-        character.created_by = owner
-        character.save()
-        return owner
 
     async def test_player_creates_marker_with_saved_colour_and_reload_keeps_it(self):
         await database_sync_to_async(TablePreferences.objects.create)(
@@ -240,33 +228,21 @@ class MarkerSocketTests(TransactionTestCase):
         self.assertEqual((copied.x, copied.y), (188, 148))
         self.assertEqual((await self.stored(original["id"])).data["color"], "#4fb3ff")
 
-    async def test_default_colour_is_saved_even_without_a_preference(self):
+    async def test_automatic_colour_is_null_through_restyle_and_reload(self):
+        # Without a colour of their own, every client shows the creator's
+        # automatic colour (userColors.js), like the dice tint.
         owner, _state = await self.join(self.player)
-        marker = (await self.create(owner))["object"]
+        marker = (await self.create(owner, data={"style": "pin"}))["object"]
         self.assertEqual(
-            marker["data"]["color"],
-            await database_sync_to_async(protocol.marker_color)(self.player),
+            marker["data"], {"group": "position", "style": "pin", "color": None}
         )
-        self.assertTrue(marker["data"]["color"].startswith("hsl("))
-
-    async def test_rounded_hue_360_survives_restyle_and_reload(self):
-        owner = await self.hue_360_owner()
-        self.assertEqual(
-            await database_sync_to_async(protocol.marker_color)(owner),
-            "hsl(360 85% 62%)",
-        )
-        socket, _state = await self.join(owner)
-        marker = (await self.create(socket, data={"style": "pin"}))["object"]
-        self.assertEqual(marker["data"]["color"], "hsl(360 85% 62%)")
         changed = await self.update(
-            socket,
-            marker["id"],
-            {"data": {"group": "effect", "style": "portal"}},
+            owner, marker["id"], {"data": {"group": "effect", "style": "portal"}}
         )
         self.assertEqual(
             changed["object"]["data"],
-            {"group": "effect", "style": "portal", "color": "hsl(360 85% 62%)"},
+            {"group": "effect", "style": "portal", "color": None},
         )
-        _other_socket, state = await self.join(owner)
+        _other_socket, state = await self.join(self.player)
         reloaded = next(obj for obj in state["objects"] if obj["id"] == marker["id"])
         self.assertEqual(reloaded["data"], changed["object"]["data"])

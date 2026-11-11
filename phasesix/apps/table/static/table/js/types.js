@@ -25,6 +25,7 @@
  * @property {boolean} locked
  * @property {string | null} url
  * @property {string | null} [full_image_url]  whole character portrait when this token may be seen
+ * @property {number | null} [created_by_id]  a marker's creator (whose colour it shows when it keeps none)
  * @property {number[]} controlled_by
  * @property {number | null} character_id
  * @property {number | null} foe_id  a foe (rules.Foe) of the campaign plot; the token keeps its own health

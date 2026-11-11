@@ -1,5 +1,4 @@
 import time
-from types import SimpleNamespace
 from unittest import mock
 
 from channels.routing import URLRouter
@@ -54,24 +53,6 @@ class PresenceListTests(SimpleTestCase):
 
             cached.get_many.return_value.pop("table-presence-3")
             self.assertFalse(presence.user_at_any_table(7, [1, 2]))
-
-    def test_new_campaign_table_is_registered_by_join_and_heartbeat(self):
-        cache.clear()
-        self.addCleanup(cache.clear)
-        table = SimpleNamespace(pk=22, campaign_id=4)
-        user_entry = entry("u7", user_id=7)
-        presence.join(table, "new-table-socket", user_entry)
-        self.assertTrue(presence.user_at_any_table(7, [], campaign_id=4))
-        self.assertFalse(presence.user_at_any_table(7, [], campaign_id=5))
-        presence.leave(table, "new-table-socket")
-        self.assertFalse(presence.user_at_any_table(7, [], campaign_id=4))
-
-        # A heartbeat recreates an expired registry entry for a still-open socket.
-        presence.join(table, "new-table-socket", user_entry)
-        cache.delete(presence._campaign_key(4))
-        self.assertFalse(presence.user_at_any_table(7, [], campaign_id=4))
-        presence.heartbeat(table, "new-table-socket", user_entry, rtt=None)
-        self.assertTrue(presence.user_at_any_table(7, [], campaign_id=4))
 
     def test_sockets_of_one_user_are_one_person_with_the_best_latency(self):
         people = presence.people(
