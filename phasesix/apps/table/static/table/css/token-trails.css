@@ -112,36 +112,32 @@
   opacity: 0.5;
 }
 
-/* Wake: the ship's wake behind the token, a bow of foam that spreads to both sides and smooths
-   out, with a few bubbles thrown off on alternating sides. */
+/* Wake: a ship's wake, a V opening behind the token. Each mark holds two short foam arms, one to
+   each side, that drift apart as the mark ages; since older marks lie farther back, the arms join
+   into two lines diverging from the token. The mark itself is a soft churned patch in the middle. */
 .table-token-trail--wake {
-  --trail-foam: color-mix(in srgb, var(--trail-mark-color) 30%, #e9fbff);
+  --trail-foam: color-mix(in srgb, var(--trail-mark-color) 25%, #effcff);
+  box-shadow: 0 0 6px 4px color-mix(in srgb, var(--trail-foam) 30%, transparent);
 }
-.table-token-trail--wake::before {
-  top: -14px;
-  left: -7px;
-  width: 14px;
-  height: 28px;
-  border: 2.5px solid transparent;
-  border-left-color: var(--trail-foam);
-  border-radius: 50%;
-  filter: drop-shadow(0 0 2px color-mix(in srgb, var(--trail-mark-color) 60%, transparent)) drop-shadow(0 1px 1px rgba(var(--table-black-rgb, 0, 0, 0), 0.45));
+.table-token-trail--wake::before,
+.table-token-trail--wake::after {
+  top: -1.75px;
+  left: -8px;
+  width: 16px;
+  height: 3.5px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--trail-foam) 25%, var(--trail-foam) 75%, transparent);
+  box-shadow:
+    0 0 2px 0.5px color-mix(in srgb, var(--trail-mark-color) 70%, transparent),
+    0 0.5px 1px rgba(var(--table-black-rgb, 0, 0, 0), 0.3);
   animation-name: table-token-trail-wake;
   animation-duration: inherit;
   animation-delay: inherit;
-  animation-timing-function: ease-out;
+  animation-timing-function: linear;
   animation-fill-mode: both;
 }
-.table-token-trail--wake::after {
-  top: calc(var(--trail-side, 1) * 7px - 1.5px);
-  left: -3px;
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: var(--trail-foam);
-  box-shadow: 3px calc(var(--trail-side, 1) * 3px) 0 -0.5px var(--trail-foam);
-  opacity: 0.85;
-}
+.table-token-trail--wake::before { --arm: -1; }
+.table-token-trail--wake::after { --arm: 1; }
 
 @keyframes table-token-trail-fade {
   0% { opacity: 0; }
@@ -150,10 +146,11 @@
   100% { opacity: 0; }
 }
 
+/* An arm moves out from the middle and lies slanted, its front end nearer the path. */
 @keyframes table-token-trail-wake {
-  0% { transform: scale(0.6, 0.4); }
-  35% { transform: scale(1.2, 1.9); }
-  100% { transform: scale(1.7, 3.4); }
+  0% { transform: translateY(calc(var(--arm) * 1px)) rotate(calc(var(--arm) * -18deg)) scaleX(0.6); }
+  18% { transform: translateY(calc(var(--arm) * 11px)) rotate(calc(var(--arm) * -16deg)) scaleX(0.9); }
+  100% { transform: translateY(calc(var(--arm) * 40px)) rotate(calc(var(--arm) * -12deg)) scaleX(1.2); }
 }
 
 @keyframes table-token-trail-twinkle {
@@ -204,6 +201,16 @@ body.table-effect-off--token-motion .table-token-trail-layer,
 
 .table-looks__trail .table-token-trail::before {
   animation: none;
+}
+
+.table-looks__trail .table-token-trail--wake {
+  --trail-dy: 0px !important;
+}
+
+.table-looks__trail .table-token-trail--wake::before,
+.table-looks__trail .table-token-trail--wake::after {
+  animation: none;
+  transform: translateY(calc(var(--arm) * (14px - var(--trail-index, 0) * 3px))) rotate(calc(var(--arm) * -14deg));
 }
 
 .table-looks__trail-token {
