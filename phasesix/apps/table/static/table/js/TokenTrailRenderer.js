@@ -1,12 +1,12 @@
 // @ts-check
-import { effectEnabled } from "./effectSettings.js";
+import { TRAIL_STYLE_NAMES } from "./tokenMotion.js";
 import { isTrailPlayerColor } from "./trailColors.js";
 
-/** @typedef {"steps" | "stars" | "sparks" | "rainbow"} TrailStyle */
+/** @typedef {import("./tokenMotion.js").TrailStyle} TrailStyle */
 /** @typedef {{x: number, y: number, style: TrailStyle, color: string, playerColor: string,
  *   createdAt: number, expiresAt: number, angle?: number, side?: number, dx?: number, dy?: number}} TrailEvent */
 
-const STYLES = new Set(["steps", "stars", "sparks", "rainbow"]);
+const STYLES = new Set(TRAIL_STYLE_NAMES);
 const RAINBOW_COLOR = /^hsl\((?:[0-9]|[1-9][0-9]|[12][0-9][0-9]|3[0-5][0-9]) 90% 65%\)$/;
 const FALLBACK = "var(--table-accent)";
 const DEFAULT_LIMIT = 160;
@@ -14,16 +14,15 @@ const DEFAULT_LIMIT = 160;
 /**
  * Short-lived, visual-only marks in the camera-transformed world. No socket or model writes.
  * Each mark is one element with a CSS animation; at most `limit` exist at once. The owner
- * (`TokenMotionController`) clears them when the device settings change.
+ * (`TokenMotionController`) decides whether marks are drawn at all and clears them when the
+ * device settings change.
  */
 export class TokenTrailRenderer {
-  /** @param {{world: HTMLElement, limit?: number, now?: () => number,
-   *   enabled?: () => boolean}} options */
-  constructor({ world, limit = DEFAULT_LIMIT, now = () => performance.now(), enabled = () => effectEnabled("token-motion") }) {
+  /** @param {{world: HTMLElement, limit?: number, now?: () => number}} options */
+  constructor({ world, limit = DEFAULT_LIMIT, now = () => performance.now() }) {
     this.world = world;
     this.limit = Number.isFinite(limit) ? Math.max(1, Math.floor(limit)) : DEFAULT_LIMIT;
     this.now = now;
-    this.enabled = enabled;
     /** @type {{element: HTMLElement, expiresAt: number}[]} */
     this.active = [];
     /** @type {ReturnType<typeof setTimeout> | null} */
@@ -34,20 +33,14 @@ export class TokenTrailRenderer {
     world.append(this.layer);
   }
 
-  /** Add events returned by `TokenTrails.emit`; expired or invalid events are ignored.
-   * An optional current player colour can override the event's colour. Both are
-   * validated before CSS use.
+  /** Add events returned by `TokenTrails.emit`; expired or invalid events are ignored, and
+   * colours are validated before CSS use.
    * @param {TrailEvent[]} events
-   * @param {string | null} [colorOverride]
    * @returns {number} number of marks added
    */
-  add(events, colorOverride = null) {
+  add(events) {
     const now = this.now();
-    this.prune(now);
-    if (!this.enabled()) {
-      this.clear();
-      return 0;
-    }
+    this._dropExpired(now);
     let added = 0;
     for (const event of events) {
       if (!STYLES.has(event.style) || !Number.isFinite(event.x) || !Number.isFinite(event.y)
@@ -57,8 +50,7 @@ export class TokenTrailRenderer {
       mark.className = `table-token-trail table-token-trail--${event.style}`;
       mark.style.left = `${event.x}px`;
       mark.style.top = `${event.y}px`;
-      const playerColor = isTrailPlayerColor(colorOverride) ? colorOverride
-        : isTrailPlayerColor(event.playerColor) ? event.playerColor : FALLBACK;
+      const playerColor = isTrailPlayerColor(event.playerColor) ? event.playerColor : FALLBACK;
       const color = event.style === "rainbow" && RAINBOW_COLOR.test(event.color)
         ? event.color : playerColor;
       mark.style.setProperty("--trail-color", color);
@@ -87,19 +79,20 @@ export class TokenTrailRenderer {
   /** Remove marks whose lifetime has ended; returns the number removed. */
   /** @param {number} [now] */
   prune(now = this.now()) {
+    const removed = this._dropExpired(now);
+    this._schedule(now);
+    return removed;
+  }
+
+  /** @param {number} now @returns {number} */
+  _dropExpired(now) {
     const before = this.active.length;
     this.active = this.active.filter((item) => {
       if (item.expiresAt > now) return true;
       item.element.remove();
       return false;
     });
-    this._schedule(now);
     return before - this.active.length;
-  }
-
-  /** Called when the device effect or reduced-motion setting changes. */
-  refresh() {
-    if (!this.enabled()) this.clear();
   }
 
   /** Stop pending expiry work and discard all marks. Safe before a new table state. */

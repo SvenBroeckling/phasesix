@@ -127,6 +127,18 @@ const top = Number.parseFloat(transformer.tokenToggle.style.top);
 assert.ok(left >= 132 + rotatedHalf + 10 || left + 36 <= 132 - rotatedHalf - 10 || top + 36 <= 132 - rotatedHalf - 10 || top >= 132 + rotatedHalf + 10);
 a.serializeTransform = unrotated;
 
+// On touch the step arrows (44 px, 8 px from each side) surround the token: the toggle goes to a
+// corner and covers none of them.
+transformer.stepArrows = () => 22;
+transformer.update();
+const toggle = { left: Number.parseFloat(transformer.tokenToggle.style.left), top: Number.parseFloat(transformer.tokenToggle.style.top) };
+const arrows = [[110, 48], [110, 172], [48, 110], [172, 110]];
+for (const [x, y] of arrows) {
+  const apart = toggle.left >= x + 44 || toggle.left + 36 <= x || toggle.top >= y + 44 || toggle.top + 36 <= y;
+  assert.ok(apart, `the toggle at ${JSON.stringify(toggle)} covers the arrow at ${x},${y}`);
+}
+transformer.stepArrows = () => 0;
+
 // Zoomed in until the token is larger than the view: no side fits, the toggle stays reachable in it.
 Object.assign(camera, { scale: 14, x: 400 - 132 * 14, y: 300 - 132 * 14 });
 transformer.update();

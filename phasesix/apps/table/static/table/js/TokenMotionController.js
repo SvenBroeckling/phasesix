@@ -15,6 +15,8 @@ import { userColor } from "./userColors.js";
 const ARRIVED = 0.25;
 /** A remote drag that sends nothing for this long is dropped (the mover's connection broke). */
 const GHOST_TIMEOUT_MS = 5000;
+/** How long the local user's own moves count as theirs when the server echoes them back. */
+const OWN_ECHO_MS = 3000;
 
 /** @param {Point} a @param {Point} b */
 function near(a, b) {
@@ -65,6 +67,12 @@ export class TokenMotionController {
     /** The tokens the local user drags right now (`dragStarted`). */
     /** @type {Set<string>} */
     this.dragging = new Set();
+    /** Tokens a battlemap the local user drags carries along: moved directly, without trails. */
+    /** @type {Set<string>} */
+    this.carried = new Set();
+    /** The local user's recent own positions per token (steps, arranging), to know their echoes. */
+    /** @type {Map<string, {points: Point[], at: number}>} */
+    this.ownMoves = new Map();
     this.frame = 0;
     this.destroyed = false;
     /** While a server message is applied: the object it moves, who moved it, and how. */
@@ -92,8 +100,9 @@ export class TokenMotionController {
    * @param {ServerMessage} message
    */
   applyServerMessage(message) {
-    const me = this.store.me.user_id;
-    const preview = message.type === "object.preview" && message.by !== me;
+    // The server sends no preview back to its sender, so one from the user's own id comes from
+    // their other tab: a remote drag like anyone else's.
+    const preview = message.type === "object.preview";
     this.applying = {
       id: preview ? message.id : message.type === "object.upserted" ? message.object.id : null,
       by: message.type === "object.preview" ? message.by ?? null : null,
@@ -109,10 +118,22 @@ export class TokenMotionController {
 
   /**
    * The local user starts dragging these objects (`Transformer.startMove`); its tokens get ghosts.
+   * A token someone else was dragging becomes the local user's drag: its ghost is ours now and
+   * no longer times out.
    * @param {string[]} ids
+   * @param {string[]} [carried]  tokens on a dragged battlemap, which move along directly
    */
-  dragStarted(ids) {
+  dragStarted(ids, carried = []) {
     this.dragging = new Set(ids.filter((id) => this.store.get(id) instanceof TokenObject));
+    this.carried = new Set(carried);
+    for (const id of this.dragging) {
+      const ghost = this.ghosts.get(id);
+      if (!ghost) continue;
+      if (ghost.timer) clearTimeout(ghost.timer);
+      ghost.timer = 0;
+      ghost.local = true;
+      this.lastMover.delete(id);
+    }
   }
 
   /**
@@ -123,6 +144,7 @@ export class TokenMotionController {
   dragEnded(cancelled) {
     const dragged = this.dragging;
     this.dragging = new Set();
+    this.carried = new Set();
     const now = performance.now();
     const me = this.store.me.user_id;
     for (const id of dragged) {
@@ -168,6 +190,14 @@ export class TokenMotionController {
       this._ghost(object, !remote, now);
       return;
     }
+    if (remote && !this.applying?.preview && this._ownEcho(id, point, now)) {
+      // The server echoes the local user's own step or arrangement: it is shown already. An
+      // older echo arriving after a newer step shows directly too, instead of gliding back.
+      this._dropGhost(object);
+      this.motion.setLocal(id, point, now);
+      this._stop(object);
+      return;
+    }
     if (remote) {
       // A drop, or a move by the server: the ghost goes, the token glides to the new place.
       const by = this.applying?.by ?? this.lastMover.get(id)
@@ -184,10 +214,34 @@ export class TokenMotionController {
     const hadGhost = this._dropGhost(object);
     this.motion.setLocal(id, point, now);
     this._stop(object);
+    // Carried along by a dragged battlemap: no footsteps on every pointer move.
+    if (this.carried.has(id)) return;
+    if (!this.applying) this._rememberOwn(id, point, now);
     if (!this.applying && !hadGhost && before && this.trailStyle !== "none") {
       const me = this.store.me.user_id;
       this._trail(object, before, point, me == null ? null : userColor(me), now);
     }
+  }
+
+  /** @param {string} id @param {Point} point @param {number} now */
+  _rememberOwn(id, point, now) {
+    const own = this.ownMoves.get(id);
+    const points = own && now - own.at < OWN_ECHO_MS ? own.points.slice(-7) : [];
+    this.ownMoves.set(id, { points: [...points, point], at: now });
+  }
+
+  /**
+   * Whether a server position is one the local user just moved this token to themselves.
+   * @param {string} id @param {Point} point @param {number} now
+   */
+  _ownEcho(id, point, now) {
+    const own = this.ownMoves.get(id);
+    if (!own) return false;
+    if (now - own.at >= OWN_ECHO_MS) {
+      this.ownMoves.delete(id);
+      return false;
+    }
+    return own.points.some((mine) => near(mine, point));
   }
 
   /** One animation frame: shown positions and trail marks only, no store patch or message. */
@@ -263,12 +317,15 @@ export class TokenMotionController {
     this.moving.clear();
     this.colors.clear();
     this.lastMover.clear();
-    // Every token stays known at its real position, so the next remote move glides from there.
+    // Every token stays known at its real position, so the next remote move glides from there;
+    // a token dragged right now rests where the server has it, not at the pointer.
     for (const id of [...this.motion.states.keys()]) {
       const object = this.store.get(id);
-      if (object instanceof TokenObject) this.motion.setLocal(id, object.data, now);
-      else this.motion.clear(id);
+      if (object instanceof TokenObject) {
+        this.motion.setLocal(id, (this.dragging.has(id) && this._confirmed(object)) || object.data, now);
+      } else this.motion.clear(id);
     }
+    this.ownMoves.clear();
     this.trails.clearAll();
     this.renderer.clear();
     if (shown.size) this.onFrame([...shown]);
@@ -287,6 +344,7 @@ export class TokenMotionController {
 
   /** @param {string} id */
   forget(id) {
+    this.ownMoves.delete(id);
     this.motion.clear(id);
     this.trails.clear(id);
     this.moving.delete(id);
@@ -330,7 +388,7 @@ export class TokenMotionController {
   _abandon(id) {
     const object = this.store.get(id);
     const ghost = this.ghosts.get(id);
-    if (!(object instanceof TokenObject) || !ghost || ghost.local) return;
+    if (!(object instanceof TokenObject) || !ghost || ghost.local || this.dragging.has(id)) return;
     ghost.timer = 0;
     this.lastMover.delete(id);
     if (this.store.revert && this._confirmed(object)) this.store.revert(id);

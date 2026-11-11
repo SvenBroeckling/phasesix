@@ -97,3 +97,14 @@ export function allowedLook(permissions, kind, look) {
     Object.fromEntries(Object.entries(look).filter(([key]) => guard[key] && playerMay(permissions, kind, guard[key])))
   );
 }
+
+/**
+ * Whether the user sees the object: the GM everything, players and viewers only what is neither
+ * hidden by the GM nor in unexplored fog. The server sends players no such objects; the client's
+ * own checks (editing, selecting, portraits, guides) ask this one rule.
+ * @param {{data: {hidden?: boolean, fogged?: boolean}}} object
+ * @param {{is_gm?: boolean} | null | undefined} me
+ */
+export function visibleTo(object, me) {
+  return !!me?.is_gm || (!object.data.hidden && !object.data.fogged);
+}

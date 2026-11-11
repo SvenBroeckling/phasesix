@@ -53,8 +53,15 @@ export class Showcase {
     this.element.append(this.stage, controls);
     root.append(this.element);
 
-    window.addEventListener("keydown", (event) => {
-      if (event.key === "Tab" && this.privatePortrait && this.isOpen) {
+    // On `document`, so a dialog above (the marker picker, capturing on `window`) handles its
+    // keys first and stops them: one Escape closes one layer.
+    document.addEventListener("keydown", (event) => {
+      if (event.defaultPrevented) return;
+      // A key inside another modal dialog (settings, pickers) is that dialog's.
+      const target = /** @type {Element | null} */ (event.target);
+      const modal = typeof target?.closest === "function" ? target.closest('[aria-modal="true"]') : null;
+      if (modal && !this.element.contains(modal)) return;
+      if (event.key === "Tab" && this.isModal) {
         event.preventDefault();
         this.closeButton.focus({ preventScroll: true });
       }
@@ -71,6 +78,11 @@ export class Showcase {
     return !this.element.hidden && this.element.classList.contains("is-open");
   }
 
+  /** A private portrait is open: it is modal, the table's keys wait. */
+  get isModal() {
+    return this.isOpen && !!this.privatePortrait;
+  }
+
   /**
    * Show the server's current showcase, or hide it with null.
    * @param {ShowcaseData | null} showcase
@@ -83,6 +95,9 @@ export class Showcase {
       return;
     }
     if (showcase.key === this.dismissedKey) return;
+    // The same showcase again (a reconnect's state) leaves an open private portrait alone;
+    // closing the portrait brings the shared one back.
+    if (this.privatePortrait && this.isOpen && previous?.key === showcase.key) return;
     this.privatePortrait = null;
     if (previous && previous.key === showcase.key && this.isOpen && this.shown?.key === showcase.key) return;
     this.dismissedKey = "";

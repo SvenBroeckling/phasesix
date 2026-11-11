@@ -23,6 +23,11 @@ class Element {
   getAttribute(name) { return this.attributes[name] ?? null; }
   removeAttribute(name) { delete this.attributes[name]; }
   addEventListener(name, callback) { this.listeners.set(name, callback); }
+  contains(node) { return node === this || this.children.some((child) => child.contains?.(node)); }
+  closest(selector) {
+    for (let node = this; node; node = node.parent) if (selector === '[aria-modal="true"]' && node.attributes["aria-modal"] === "true") return node;
+    return null;
+  }
   append(...children) {
     for (const child of children) {
       child.parent = this;
@@ -50,13 +55,15 @@ class Element {
 }
 
 globalThis.HTMLElement = Element;
+const keys = [];
 globalThis.document = {
   documentElement: { lang: "en" },
   activeElement: null,
   createElement: (tag) => new Element(tag),
   createElementNS: (_ns, tag) => new Element(tag),
+  // The showcase listens on `document`, below the dialogs capturing on `window`.
+  addEventListener: (type, listener) => { if (type === "keydown") keys.push(listener); },
 };
-const keys = [];
 globalThis.window = {
   location: { origin: "http://table.test" },
   addEventListener: (type, listener) => { if (type === "keydown") keys.push(listener); },
@@ -115,6 +122,25 @@ assert.equal(showcase.isOpen, false);
 assert.equal(showcase.dismissedKey, "shared");
 assert.equal(broadcasts, 0);
 
+// A reconnect's state brings the same shared showcase again: an open private portrait stays;
+// closing it brings the shared one back.
+showcase.set({ key: "shared-2", kind: "npc", name: "Smith", image_url: null });
+showcase.openPrivate({ name: "Zora", image_url: "/media/zora-full.png" });
+showcase.set({ key: "shared-2", kind: "npc", name: "Smith", image_url: null });
+assert.equal(showcase.isModal, true);
+showcase.close();
+assert.equal(showcase.shown.key, "shared-2");
+assert.equal(showcase.isModal, false);
+// Escape inside another modal dialog, or one a dialog above already handled, is not the showcase's.
+const settingsDialog = new Element("section");
+settingsDialog.setAttribute("aria-modal", "true");
+const settingsButton = new Element("button");
+settingsDialog.append(settingsButton);
+keys[0]({ key: "Escape", target: settingsButton, preventDefault() {}, stopPropagation() {} });
+keys[0]({ key: "Escape", defaultPrevented: true, preventDefault() {}, stopPropagation() {} });
+assert.equal(showcase.isOpen, true);
+showcase.close();
+
 // Another character's whole portrait is fetched for a token the user sees; their own comes with
 // the page; without a whole portrait the token image shows.
 const portraits = [];
@@ -149,6 +175,37 @@ table.store.me.is_gm = false;
 table.sync.fetchPortrait = async () => { tokens[0].data.hidden = true; return "/media/wren-full.png"; };
 await Table.prototype.showPrivatePortrait.call(table, 2);
 assert.equal(portraits.length, 4);
+// Two portraits asked for in a row: only the later one opens, whatever answers first.
+tokens[0].data.hidden = false;
+const answers = [];
+table.sync.fetchPortrait = (id) => new Promise((resolve) => answers.push(() => resolve(`/media/${id}-full.png`)));
+const slower = Table.prototype.showPrivatePortrait.call(table, 2);
+const later = Table.prototype.showPrivatePortrait.call(table, 4);
+answers[1]();
+await later;
+answers[0]();
+await slower;
+assert.deepEqual(portraits.slice(4), [{ name: "Blank", image_url: "/media/blank-full.png" }]);
+
+// While the portrait is open (modal), no table key acts behind it; Delete belongs to the table
+// only, not to a focused panel control.
+const { fakeTable } = await import("./js/fakes.mjs");
+const keyed = fakeTable({ showcase, pathTool: { drawing: false, editing: null } });
+let deletes = 0;
+keyed.deleteSelection = () => deletes++;
+keyed.selection.set(["wren"]);
+const key = (name, target) => keyed._onKeyDown({ key: name, code: name, target, preventDefault() {} });
+showcase.openPrivate({ name: "Zora", image_url: "/media/zora-full.png" });
+key("Delete");
+key("Backspace");
+assert.equal(deletes, 0);
+showcase.close();
+key("Delete");
+assert.equal(deletes, 1);
+globalThis.Node = Element;
+key("Backspace", new Element("button"));
+assert.equal(deletes, 1, "a focused Inspector or settings control keeps its Backspace");
+delete globalThis.Node;
 
 const selected = [];
 const panel = new CharacterPanel({

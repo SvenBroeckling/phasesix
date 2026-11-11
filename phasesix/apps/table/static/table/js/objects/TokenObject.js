@@ -122,6 +122,8 @@ export class TokenObject extends TableObject {
    * @param {{x: number, y: number} | null} point
    */
   setGhost(point) {
+    /** @type {{x: number, y: number} | null} */
+    this.ghostPoint = point;
     if (!point) {
       this.ghostElement?.remove();
       /** @type {HTMLElement | null} */
@@ -143,6 +145,16 @@ export class TokenObject extends TableObject {
     style.width = `${this.data.width}px`;
     style.height = `${this.data.height}px`;
     style.transform = `translate(${point.x}px, ${point.y}px) rotate(${this.data.rotation}deg)`;
+  }
+
+  /** A re-render (another image, the turn ring, the layer) shows in the ghost too: it is cloned anew. */
+  render() {
+    super.render();
+    const point = this.ghostPoint;
+    if (this.ghostElement && point) {
+      this.setGhost(null);
+      this.setGhost(point);
+    }
   }
 
   /** @param {boolean} [fade] */

@@ -275,6 +275,45 @@ settings.setTokenTrailStyle("sparks");
 assert.ok(renderer.clears > beforeStyle);
 runFrames(now + 1000);
 
+// Late echoes of the local user's own steps show directly: no glide back, no trail.
+now += 1000;
+const stepStart = token.data.x;
+localMove(stepStart + 64);
+localMove(stepStart + 128);
+const stepMarks = marks.length;
+upsert(stepStart + 64);
+assert.equal(token.visualPoint, null, "the older echo after the newer step does not glide back");
+upsert(stepStart + 128);
+assert.equal(token.visualPoint, null);
+assert.equal(frames.size, 0);
+assert.equal(marks.length, stepMarks);
+
+// Grabbing a token someone else drags: the ghost becomes ours and no longer times out.
+now += 1000;
+const timersBefore = timers.size;
+preview(token.data.x + 300);
+assert.equal(timers.size, timersBefore + 1);
+controller.dragStarted(["t"]);
+assert.equal(timers.size, timersBefore, "the remote drag's timeout is gone");
+localMove(token.data.x + 20);
+controller.dragEnded(false);
+assert.equal(token.ghostElement, null, "the drop removes the taken-over ghost");
+runFrames(now + 2000);
+upsert(token.data.x);
+
+// Tokens a dragged battlemap carries move directly and leave no trail on every pointer move.
+now += 1000;
+const carriedMarks = marks.length;
+controller.dragStarted(["map"], ["t"]);
+localMove(token.data.x + 40);
+localMove(token.data.x + 40);
+assert.equal(token.ghostElement, null);
+assert.equal(token.visualPoint, null);
+assert.equal(marks.length, carriedMarks);
+controller.dragEnded(false);
+upsert(token.data.x);
+assert.equal(token.visualPoint, null, "the carried position's echo is shown already");
+
 // A removed token is forgotten; destroy() stops everything and removes the listeners.
 preview(token.data.x + 100);
 controller.removed(token);
