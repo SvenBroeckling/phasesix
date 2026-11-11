@@ -1,0 +1,52 @@
+"""Every ``.mjs`` client test below this directory, run with node.
+
+New scripts are picked up automatically. ``test_*.mjs`` files use ``node:test`` and run
+under ``node --test``; the other scripts assert on their own and exit non-zero on failure.
+A failure shows node's stderr. Without node the tests are skipped.
+"""
+
+import json
+import shutil
+import subprocess
+from pathlib import Path
+from unittest import skipUnless
+
+from django.test import SimpleTestCase
+
+from apps.table.protocol import MARKER_STYLES
+
+NODE = shutil.which("node")
+TESTS = Path(__file__).parent
+SCRIPTS = sorted(TESTS.rglob("*.mjs"))
+# Scripts whose stdout must match a server constant: name -> expected JSON value.
+EXPECTED_STDOUT = {
+    "marker_client.mjs": lambda: {
+        group: list(styles) for group, styles in MARKER_STYLES.items()
+    },
+}
+
+
+@skipUnless(NODE, "node is not installed")
+class JsClientTests(SimpleTestCase):
+    def test_every_client_script_passes(self):
+        self.assertTrue(SCRIPTS, "no .mjs client tests found")
+        for script in SCRIPTS:
+            name = str(script.relative_to(TESTS))
+            with self.subTest(script=name):
+                command = [NODE, str(script)]
+                if script.name.startswith("test_"):
+                    command.insert(1, "--test")
+                result = subprocess.run(
+                    command, capture_output=True, text=True, timeout=60
+                )
+                self.assertEqual(
+                    result.returncode,
+                    0,
+                    f"{name} failed:\n{result.stderr or result.stdout}",
+                )
+                if expected := EXPECTED_STDOUT.get(name):
+                    self.assertEqual(json.loads(result.stdout), expected())
+
+    def test_every_expected_output_has_a_script(self):
+        names = {str(script.relative_to(TESTS)) for script in SCRIPTS}
+        self.assertLessEqual(set(EXPECTED_STDOUT), names)

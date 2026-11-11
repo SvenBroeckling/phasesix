@@ -20,6 +20,17 @@ export function markerColor(value, createdById = null) {
   return value == null && createdById != null ? userColor(createdById) : "var(--table-accent)";
 }
 
+/**
+ * The colour of a marker as the server sends it. A copy from another table (a plot's or a
+ * campaign's) names whose colour it shows in `data.color_user_id`, since its creator is the copier.
+ * @param {{data?: Record<string, any>, created_by_id?: number | null}} object
+ */
+export function objectMarkerColor(object) {
+  const data = object.data || {};
+  const userId = Object.hasOwn(data, "color_user_id") ? data.color_user_id : object.created_by_id;
+  return markerColor(data.color, typeof userId === "number" ? userId : null);
+}
+
 const SVG = "http://www.w3.org/2000/svg";
 /** Every glyph is a small, visible outline even when animations are disabled. */
 const GLYPHS = {

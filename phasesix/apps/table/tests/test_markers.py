@@ -5,6 +5,8 @@ from channels.routing import URLRouter
 from django.test import SimpleTestCase, TransactionTestCase, override_settings
 
 from apps.table import protocol
+from apps.table.cloning import clone_table
+from apps.table.labels import table_labels
 from apps.table.models import TableObject, TablePreferences
 from apps.table.routing import websocket_urlpatterns
 from apps.table.tests.utils import (
@@ -18,7 +20,8 @@ from apps.table.tests.utils import (
 
 
 class MarkerStyleTests(SimpleTestCase):
-    def test_twenty_styles_have_a_group_and_unknown_styles_are_refused(self):
+    def test_twenty_styles_have_a_group_a_name_and_unknown_styles_are_refused(self):
+        labels = table_labels()
         self.assertEqual(set(protocol.MARKER_STYLES), {"position", "effect"})
         self.assertEqual(
             [len(styles) for styles in protocol.MARKER_STYLES.values()], [10, 10]
@@ -35,6 +38,7 @@ class MarkerStyleTests(SimpleTestCase):
                         ],
                         style,
                     )
+                    self.assertTrue(labels[f"marker.style.{style}"].strip())
         self.assertEqual(
             protocol.marker_data({"color": "#123456"}, {"group": "effect"}),
             {"group": "effect", "style": "fire"},
@@ -228,7 +232,7 @@ class MarkerSocketTests(TransactionTestCase):
         self.assertEqual((copied.x, copied.y), (188, 148))
         self.assertEqual((await self.stored(original["id"])).data["color"], "#4fb3ff")
 
-    async def test_automatic_colour_is_null_through_restyle_and_reload(self):
+    async def test_automatic_colour_is_null_through_restyle_reload_and_copies(self):
         # Without a colour of their own, every client shows the creator's
         # automatic colour (userColors.js), like the dice tint.
         owner, _state = await self.join(self.player)
@@ -246,3 +250,26 @@ class MarkerSocketTests(TransactionTestCase):
         _other_socket, state = await self.join(self.player)
         reloaded = next(obj for obj in state["objects"] if obj["id"] == marker["id"])
         self.assertEqual(reloaded["data"], changed["object"]["data"])
+
+        # A table copy (master plot, adoption) is the copier's, but its markers
+        # keep showing their creator's colour, through further copies too.
+        @database_sync_to_async
+        def copied_twice():
+            plot = self.campaign.get_or_create_plot()
+            first = clone_table(self.table, plot=plot, created_by=self.gm)
+            second = clone_table(first, campaign=self.campaign, created_by=self.gm)
+            return [
+                table.tableobject_set.get(kind="marker") for table in (first, second)
+            ]
+
+        for copied in await copied_twice():
+            self.assertEqual(copied.created_by_id, self.gm.pk)
+            self.assertEqual(
+                copied.data,
+                {
+                    "group": "effect",
+                    "style": "portal",
+                    "color": None,
+                    "color_user_id": self.player.pk,
+                },
+            )

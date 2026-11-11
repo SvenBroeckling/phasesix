@@ -6,7 +6,8 @@ has its own files and none of the campaign's players: tokens of player
 characters and pets are left out, controllers are cleared and no combat is
 copied. Tokens of the plot's NPCs follow the NPC copies of the plot clone.
 Battlemaps keep their fog of war settings but start unexplored, so what lies
-on them is fogged.
+on them is fogged. A marker without a colour of its own keeps showing its
+creator's (``data.color_user_id``), since its copy is ``created_by``'s.
 """
 
 import copy
@@ -71,6 +72,14 @@ def clone_table(
                     continue
             if source.character_foe_id:
                 continue
+            data = copy.deepcopy(source.data)
+            if (
+                source.kind == TableObject.KIND_MARKER
+                and data.get("color") is None
+                and "color_user_id" not in data
+            ):
+                # The copy is ``created_by``'s; it keeps its creator's colour.
+                data["color_user_id"] = source.created_by_id
             obj = TableObject(
                 table=clone,
                 kind=source.kind,
@@ -86,7 +95,7 @@ def clone_table(
                 locked=source.locked,
                 character_id=character_id,
                 foe_id=source.foe_id,
-                data=copy.deepcopy(source.data),
+                data=data,
                 created_by=created_by,
             )
             if source.file:
