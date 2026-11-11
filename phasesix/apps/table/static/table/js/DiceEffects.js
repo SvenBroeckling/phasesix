@@ -8,7 +8,8 @@ import { effectEnabled } from "./effectSettings.js";
  * `registerDiceEffect`.
  *
  * With `prefers-reduced-motion`, the local "reduce effects" setting or the dice switch of the
- * Performance tab (effectSettings.js), moving effects (all but glow) fall back to a still glow.
+ * Performance tab (effectSettings.js), moving effects (all but glow) fall back to a still glow;
+ * the seafaring ones show a still picture of themselves instead (foam, smoke, coins).
  * Every effect is over within about 1.5 s and adds at most a few dozen small elements that
  * only animate transform and opacity.
  *
@@ -138,6 +139,24 @@ const EFFECTS = {
     context.glowDie(0.8, 1000);
     petals(context);
   },
+  // A breaker rolls in, rears over the die and crashes onto it in foam and spray.
+  tidalwave: (context) => {
+    context.glowDie(1, 1000);
+    if (context.reduced) return tidalWaveStill(context);
+    tidalWave(context);
+  },
+  // A cannon's muzzle flash and recoil, burning powder and a billow of smoke.
+  cannonfire: (context) => {
+    context.glowDie(1.5, 500);
+    if (context.reduced) return cannonFireStill(context);
+    cannonFire(context);
+  },
+  // A fountain of gold coins spins up off the die and rains down round it, glinting.
+  doubloons: (context) => {
+    context.glowDie(1.1, 1000);
+    if (context.reduced) return doubloonsStill(context);
+    doubloons(context);
+  },
 };
 
 /**
@@ -150,6 +169,7 @@ export const DICE_EFFECT_GROUPS = [
   ["impact", ["burst", "shake", "shockwave", "crack", "lightning"]],
   ["magic", ["runes", "vortex", "tendrils", "frostbloom", "embers"]],
   ["festive", ["confetti", "petals"]],
+  ["seafaring", ["tidalwave", "cannonfire", "doubloons"]],
 ];
 
 /** Names of the registered effects. */
@@ -1068,4 +1088,380 @@ function petals(context) {
     duration: 900,
     easing: "ease-out",
   });
+}
+
+/**
+ * Fade a still element in, hold it and fade it out: the reduced form of the seafaring effects,
+ * which keeps their picture but drops the motion.
+ * @param {Element} element
+ * @param {number} [delay]
+ */
+function still(element, delay = 0) {
+  play(element, [{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], {
+    duration: 1400,
+    delay,
+    easing: "ease-out",
+    fill: "backwards",
+  });
+}
+
+/**
+ * The water's three tones, top to bottom: the sea's own blues, or the roller's colour.
+ * @param {EffectContext} context
+ */
+function waterTones(context) {
+  return context.tinted
+    ? [mixColor(context.color, 0.65), context.color, mixColor(context.color, -0.5)]
+    : ["#8fe3f2", "#1f93bd", "#0a4566"];
+}
+
+/**
+ * A ring of foam blobs in a 100×100 box, round the die.
+ * @param {string} rim  colour of the blobs' faint rim
+ */
+function foamRing(rim) {
+  let blobs = "";
+  for (let index = 0; index < 22; index++) {
+    const angle = (index / 22) * Math.PI * 2 + Math.random() * 0.2;
+    const radius = 34 + Math.random() * 6;
+    const [x, y] = polar(angle, radius);
+    blobs += `<circle cx="${(50 + x).toFixed(1)}" cy="${(50 + y).toFixed(1)}" r="${(3 + Math.random() * 4).toFixed(1)}"/>`;
+  }
+  return (
+    `<g fill="#ffffff" fill-opacity="0.85" stroke="${rim}" stroke-opacity="0.5" stroke-width="0.8">${blobs}</g>` +
+    `<circle cx="50" cy="50" r="37" fill="none" stroke="#ffffff" stroke-opacity="0.6" stroke-width="2.4" stroke-dasharray="6 3 2 3"/>`
+  );
+}
+
+/**
+ * Spray: drops thrown up and out of the crash, falling back under their weight.
+ * @param {EffectContext} context
+ * @param {string} color
+ * @param {number} delay  ms
+ */
+function spray(context, color, delay) {
+  for (let index = 0; index < 16; index++) {
+    const drop = fxElement(context, "dice-fx");
+    const dot = Math.max(3, context.size * (0.07 + Math.random() * 0.07));
+    Object.assign(drop.style, {
+      left: `${context.x}px`,
+      top: `${context.y}px`,
+      width: `${dot}px`,
+      height: `${dot}px`,
+      borderRadius: "50%",
+      background: `radial-gradient(circle at 35% 30%, #ffffff 0, ${color} 75%)`,
+      boxShadow: `0 0 ${Math.round(dot * 0.6)}px rgba(255, 255, 255, 0.6)`,
+    });
+    const angle = -Math.PI / 2 + (Math.random() - 0.5) * 2.6;
+    const speed = context.size * (1.4 + Math.random() * 1.2);
+    /** @type {Keyframe[]} */
+    const frames = [];
+    for (let step = 0; step <= 5; step++) {
+      const t = step / 5;
+      const x = Math.cos(angle) * speed * t;
+      const y = Math.sin(angle) * speed * t + context.size * 1.8 * t * t;
+      frames.push({ transform: `translate(-50%, -50%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${(1 - t * 0.5).toFixed(2)})`, opacity: t < 0.6 ? 1 : (1 - t) * 2.5 });
+    }
+    play(drop, frames, { duration: 700 + Math.random() * 300, delay: delay + Math.random() * 120, easing: "linear", fill: "backwards" });
+  }
+}
+
+/** @param {EffectContext} context */
+function tidalWave(context) {
+  const [light, middle, deep] = waterTones(context);
+  const water = gradientId("water");
+  const size = context.size * 5;
+  // A breaker in a 100×100 box, rolling to the right, its lip curling over.
+  const breaker =
+    `<defs><linearGradient id="${water}" x1="0" y1="0" x2="0" y2="1">` +
+    `<stop offset="0" stop-color="${light}"/><stop offset="0.45" stop-color="${middle}"/><stop offset="1" stop-color="${deep}"/></linearGradient></defs>` +
+    `<path d="M0 78 C14 77 30 70 44 56 C56 44 68 36 80 38 C92 40 94 52 86 56 C80 58 76 53 80 49 C72 52 66 62 70 78 Z" fill="url(#${water})"/>` +
+    `<path d="M20 70 C32 66 40 60 48 52 C58 42 68 36 80 38 C92 40 94 52 86 56 C80 58 76 53 80 49" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-opacity="0.95"/>` +
+    `<path d="M30 70 C40 64 48 58 54 52" fill="none" stroke="#ffffff" stroke-width="1" stroke-linecap="round" stroke-opacity="0.6"/>` +
+    `<g fill="#ffffff">` +
+    `<circle cx="84" cy="34" r="1.6"/><circle cx="90" cy="38" r="1.1"/><circle cx="76" cy="33" r="1.2"/><circle cx="93" cy="45" r="0.9"/></g>`;
+  const wave = centredSvg(context, size, breaker);
+  // Shadowed below, so it reads on a light table, and rimmed in the event's colour.
+  wave.style.filter = `drop-shadow(0 ${Math.round(context.size * 0.06)}px ${Math.round(context.size * 0.06)}px rgba(0, 30, 50, 0.45)) drop-shadow(0 0 ${Math.max(2, Math.round(context.size * 0.06))}px ${context.color})`;
+  // It comes in from the left or the right, rears up over the die and breaks onto it.
+  const from = Math.random() < 0.5 ? -1 : 1;
+  const flip = from < 0 ? 1 : -1;
+  const lift = context.size * 0.6;
+  play(
+    wave,
+    [
+      { opacity: 0, transform: `translate(${from * context.size * 1.4}px, ${lift}px) scale(${flip * 0.7}, 0.35)` },
+      { opacity: 1, transform: `translate(${from * context.size * 0.7}px, ${lift * 0.5}px) scale(${flip * 0.9}, 0.8)`, offset: 0.25 },
+      { opacity: 1, transform: `translate(${from * context.size * 0.15}px, 0px) scale(${flip}, 1.05)`, offset: 0.45 },
+      { opacity: 0.6, transform: `translate(${-from * context.size * 0.3}px, ${lift * 0.4}px) scale(${flip * 1.1}, 0.55)`, offset: 0.62 },
+      { opacity: 0, transform: `translate(${-from * context.size * 0.5}px, ${lift * 0.6}px) scale(${flip * 1.15}, 0.3)` },
+    ],
+    { duration: 1100, easing: "cubic-bezier(0.4, 0, 0.6, 1)" },
+  );
+  // The crash: a ring of foam spreading from the die, and the spray.
+  const foam = centredSvg(context, context.size * 2.4, foamRing(context.color));
+  play(
+    foam,
+    [
+      { opacity: 0, transform: "scale(0.45) rotate(0deg)" },
+      { opacity: 1, transform: "scale(0.8) rotate(8deg)", offset: 0.25 },
+      { opacity: 0, transform: "scale(1.5) rotate(20deg)" },
+    ],
+    { duration: 950, delay: 520, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)", fill: "backwards" },
+  );
+  spray(context, middle, 520);
+}
+
+/** @param {EffectContext} context */
+function tidalWaveStill(context) {
+  const [, middle] = waterTones(context);
+  const foam = centredSvg(context, context.size * 2.2, foamRing(context.color));
+  foam.style.filter = `drop-shadow(0 0 ${Math.max(2, Math.round(context.size * 0.06))}px ${middle})`;
+  still(foam);
+  // A few drops resting round the ring.
+  for (let index = 0; index < 7; index++) {
+    const drop = fxElement(context, "dice-fx");
+    const dot = Math.max(3, context.size * 0.08);
+    const [dx, dy] = polar((index / 7) * Math.PI * 2 + 0.4, context.size * 1.25);
+    Object.assign(drop.style, {
+      left: `${context.x + dx - dot / 2}px`,
+      top: `${context.y + dy - dot / 2}px`,
+      width: `${dot}px`,
+      height: `${dot}px`,
+      borderRadius: "50%",
+      background: `radial-gradient(circle at 35% 30%, #ffffff 0, ${middle} 75%)`,
+    });
+    still(drop);
+  }
+}
+
+/**
+ * The flame of a muzzle flash: a ragged star of spikes in a 100×100 box.
+ * @param {string} fill
+ */
+function flashStar(fill) {
+  const spikes = 14;
+  let points = "";
+  for (let index = 0; index < spikes * 2; index++) {
+    const angle = (index / (spikes * 2)) * Math.PI * 2;
+    const radius = index % 2 ? 14 + Math.random() * 6 : 30 + Math.random() * 18;
+    const [x, y] = polar(angle, radius);
+    points += `${(50 + x).toFixed(1)},${(50 + y).toFixed(1)} `;
+  }
+  return `<polygon points="${points.trim()}" fill="${fill}"/>`;
+}
+
+/**
+ * A puff of powder smoke: light grey with a darker underside, so it reads on any table.
+ * @param {EffectContext} context
+ * @param {number} size  px
+ * @param {number} x  centre in layer coordinates
+ * @param {number} y
+ */
+function smokePuff(context, size, x, y) {
+  const puff = fxElement(context, "dice-fx");
+  Object.assign(puff.style, {
+    left: `${x - size / 2}px`,
+    top: `${y - size / 2}px`,
+    width: `${size}px`,
+    height: `${size}px`,
+    borderRadius: "50%",
+    background:
+      "radial-gradient(circle at 38% 32%, rgba(246, 244, 238, 0.95) 0, rgba(206, 202, 194, 0.85) 38%, rgba(128, 124, 118, 0.6) 62%, rgba(90, 88, 84, 0) 72%)",
+  });
+  return puff;
+}
+
+/** @param {EffectContext} context */
+function cannonFire(context) {
+  const fire = context.tinted ? mixColor(context.color, 0.2) : "#ff7a1a";
+  const blaze = gradientId("blaze");
+  // The flash: a white-hot core in a ragged star of flame.
+  const flash = centredSvg(
+    context,
+    context.size * 3,
+    `<defs><radialGradient id="${blaze}"><stop offset="0" stop-color="#ffffff"/><stop offset="0.3" stop-color="#ffe27a"/>` +
+      `<stop offset="0.65" stop-color="${fire}"/><stop offset="1" stop-color="${fire}" stop-opacity="0"/></radialGradient></defs>` +
+      flashStar(`url(#${blaze})`),
+  );
+  flash.style.filter = `drop-shadow(0 0 ${Math.round(context.size * 0.15)}px ${context.color})`;
+  play(
+    flash,
+    [
+      { opacity: 1, transform: "scale(0.25) rotate(0deg)" },
+      { opacity: 1, transform: "scale(1.1) rotate(10deg)", offset: 0.35 },
+      { opacity: 0, transform: "scale(1.3) rotate(14deg)" },
+    ],
+    { duration: 320, easing: "ease-out" },
+  );
+  ring(context, 420);
+  // The recoil.
+  context.shakeTarget.animate(
+    [0, 8, -6, 4, -2, 0].map((dy, index) => ({ transform: `translate(${index % 2 ? -2 : 2}px, ${dy}px)` })),
+    { duration: 360, easing: "ease-out" },
+  );
+  // Burning powder flung out.
+  for (let index = 0; index < 10; index++) {
+    const spark = fxElement(context, "dice-fx");
+    const dot = Math.max(2, context.size * 0.05);
+    const angle = Math.random() * Math.PI * 2;
+    const distance = context.size * (1.3 + Math.random() * 1.2);
+    Object.assign(spark.style, {
+      left: `${context.x}px`,
+      top: `${context.y}px`,
+      width: `${dot}px`,
+      height: `${dot}px`,
+      borderRadius: "50%",
+      background: "#fff1b0",
+      boxShadow: `0 0 ${Math.round(dot * 2)}px ${fire}`,
+    });
+    play(
+      spark,
+      [
+        { transform: "translate(-50%, -50%)", opacity: 1 },
+        { transform: `translate(calc(-50% + ${(Math.cos(angle) * distance).toFixed(1)}px), calc(-50% + ${(Math.sin(angle) * distance + context.size * 0.4).toFixed(1)}px)) scale(0.3)`, opacity: 0 },
+      ],
+      { duration: 450 + Math.random() * 250, easing: "cubic-bezier(0.1, 0.7, 0.3, 1)" },
+    );
+  }
+  // Smoke billowing out and drifting off with the wind, growing as it thins.
+  const wind = (Math.random() < 0.5 ? -1 : 1) * context.size * 0.6;
+  for (let index = 0; index < 9; index++) {
+    const size = context.size * (0.8 + Math.random() * 0.5);
+    const puff = smokePuff(context, size, context.x, context.y);
+    const [dx, dy] = polar((index / 9) * Math.PI * 2 + Math.random() * 0.5, context.size * (0.7 + Math.random() * 0.5));
+    const grow = 1.6 + Math.random() * 0.7;
+    play(
+      puff,
+      [
+        { opacity: 0, transform: "scale(0.3)" },
+        { opacity: 0.95, transform: `translate(${(dx * 0.6).toFixed(1)}px, ${(dy * 0.6).toFixed(1)}px) scale(1)`, offset: 0.2 },
+        { opacity: 0.7, transform: `translate(${(dx + wind * 0.5).toFixed(1)}px, ${(dy - context.size * 0.4).toFixed(1)}px) scale(${(grow * 0.8).toFixed(2)})`, offset: 0.6 },
+        { opacity: 0, transform: `translate(${(dx + wind).toFixed(1)}px, ${(dy - context.size * 0.9).toFixed(1)}px) scale(${grow.toFixed(2)})` },
+      ],
+      { duration: 1300 + Math.random() * 300, delay: 60 + Math.random() * 120, easing: "cubic-bezier(0.2, 0.6, 0.4, 1)", fill: "backwards" },
+    );
+  }
+}
+
+/** @param {EffectContext} context */
+function cannonFireStill(context) {
+  const glow = centred(context, "dice-fx", context.size * 2);
+  Object.assign(glow.style, {
+    borderRadius: "50%",
+    background: `radial-gradient(circle, #fff1b0 0, ${context.tinted ? context.color : "#ff9b3d"} 30%, transparent 68%)`,
+  });
+  still(glow);
+  // A still wreath of smoke round the die.
+  for (let index = 0; index < 7; index++) {
+    const size = context.size * (0.8 + (index % 3) * 0.15);
+    const [dx, dy] = polar((index / 7) * Math.PI * 2 + 0.3, context.size * 1.05);
+    still(smokePuff(context, size, context.x + dx, context.y + dy - context.size * 0.1));
+  }
+}
+
+/**
+ * A gold coin (or one in the roller's colour), seen from above.
+ * @param {EffectContext} context
+ * @param {number} size  px
+ */
+function coin(context, size) {
+  const element = fxElement(context, "dice-fx");
+  const [shine, metal, dark] = context.tinted
+    ? [mixColor(context.color, 0.75), mixColor(context.color, 0.25), mixColor(context.color, -0.45)]
+    : ["#fff4c4", "#e9bd4f", "#8a5d14"];
+  Object.assign(element.style, {
+    width: `${size}px`,
+    height: `${size}px`,
+    borderRadius: "50%",
+    background: `radial-gradient(circle at 34% 30%, ${shine} 0, ${metal} 38%, ${dark} 100%)`,
+    // The milled rim, the ring of beads inside it and a shadow on the table.
+    boxShadow: `inset 0 0 0 ${Math.max(1, size * 0.07).toFixed(1)}px ${dark}, inset 0 0 0 ${Math.max(2, size * 0.14).toFixed(1)}px ${shine}, 0 ${Math.max(1, size * 0.08).toFixed(1)}px ${Math.max(1, size * 0.12).toFixed(1)}px rgba(0, 0, 0, 0.45)`,
+  });
+  return element;
+}
+
+/**
+ * A glint: a four-pointed white star.
+ * @param {EffectContext} context
+ * @param {number} x  centre in layer coordinates
+ * @param {number} y
+ * @param {number} size  px
+ */
+function glint(context, x, y, size) {
+  const element = fxElement(context, "dice-fx");
+  Object.assign(element.style, {
+    left: `${x - size / 2}px`,
+    top: `${y - size / 2}px`,
+    width: `${size}px`,
+    height: `${size}px`,
+    filter: `drop-shadow(0 0 3px ${context.color})`,
+  });
+  element.innerHTML = `<svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true"><path d="${STAR_PATH}" fill="#ffffff"/></svg>`;
+  return element;
+}
+
+/** @param {EffectContext} context */
+function doubloons(context) {
+  ring(context, 420);
+  const count = 16;
+  for (let index = 0; index < count; index++) {
+    const size = context.size * (0.38 + Math.random() * 0.14);
+    const piece = coin(context, size);
+    Object.assign(piece.style, { left: `${context.x - size / 2}px`, top: `${context.y - size / 2}px` });
+    // A fountain: up and out, landing round the die, one small bounce, then lying there.
+    const angle = (index / count) * Math.PI * 2 + Math.random() * 0.4;
+    const [landX, landY] = polar(angle, context.size * (1 + Math.random() * 0.9));
+    const height = context.size * (1.4 + Math.random() * 1.1);
+    const flips = 3 + Math.floor(Math.random() * 3);
+    const spin = (Math.random() - 0.5) * 120;
+    /** @type {Keyframe[]} */
+    const frames = [];
+    for (let step = 0; step <= 7; step++) {
+      const u = step / 7;
+      const x = landX * u;
+      const y = landY * u - height * 4 * u * (1 - u);
+      // The coin turns over and over, showing its edge now and then.
+      const turn = Math.cos(u * Math.PI * flips).toFixed(2);
+      frames.push({ transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${(spin * u).toFixed(0)}deg) scaleX(${turn})`, opacity: 1, offset: u * 0.6 });
+    }
+    const flat = `translate(${landX.toFixed(1)}px, ${landY.toFixed(1)}px) rotate(${spin.toFixed(0)}deg)`;
+    frames.push(
+      { transform: `${flat} translateY(${(-context.size * 0.12).toFixed(1)}px) scaleX(0.6)`, opacity: 1, offset: 0.68 },
+      { transform: `${flat} scaleX(1)`, opacity: 1, offset: 0.76 },
+      { transform: `${flat} scaleX(1)`, opacity: 1, offset: 0.88 },
+      { transform: `${flat} scaleX(1)`, opacity: 0 },
+    );
+    play(piece, frames, { duration: 1500, delay: Math.random() * 120, easing: "linear", fill: "backwards" });
+  }
+  // Glints on the gold where it has come to rest.
+  for (let index = 0; index < 6; index++) {
+    const [dx, dy] = polar(Math.random() * Math.PI * 2, context.size * (0.9 + Math.random() * 0.8));
+    const twinkle = glint(context, context.x + dx, context.y + dy, context.size * (0.3 + Math.random() * 0.2));
+    play(
+      twinkle,
+      [
+        { opacity: 0, transform: "scale(0) rotate(0deg)" },
+        { opacity: 1, transform: "scale(1) rotate(45deg)", offset: 0.4 },
+        { opacity: 0, transform: "scale(0.2) rotate(90deg)" },
+      ],
+      { duration: 500, delay: 950 + index * 90 + Math.random() * 80, easing: "ease-out", fill: "backwards" },
+    );
+  }
+}
+
+/** @param {EffectContext} context */
+function doubloonsStill(context) {
+  // A still scatter of coins round the die, and a few glints on them.
+  for (let index = 0; index < 8; index++) {
+    const size = context.size * (0.4 + (index % 3) * 0.05);
+    const [dx, dy] = polar((index / 8) * Math.PI * 2 + 0.2, context.size * (1.05 + (index % 2) * 0.35));
+    const piece = coin(context, size);
+    Object.assign(piece.style, { left: `${context.x + dx - size / 2}px`, top: `${context.y + dy - size / 2}px` });
+    still(piece);
+  }
+  for (let index = 0; index < 3; index++) {
+    const [dx, dy] = polar((index / 3) * Math.PI * 2 + 0.9, context.size * 1.15);
+    still(glint(context, context.x + dx, context.y + dy, context.size * 0.35));
+  }
 }
