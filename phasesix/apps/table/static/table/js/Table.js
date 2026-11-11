@@ -28,7 +28,6 @@ import { MeasureLabels } from "./MeasureLabels.js";
 import { battlemapAt, snapDrop, snapMove } from "./objects/grid.js";
 import { audioMasterVolume } from "./objects/AudioMasterVolume.js";
 import { MARKER_STYLES, objectMarkerColor } from "./objects/markerStyles.js";
-import { icon } from "./objects/icons.js";
 import { COLORS, LINE_HEIGHT, lineBox, MEASURE_KIND, MIN_EXTENT, newMeasureBox } from "./objects/measure.js";
 import { ObjectStore } from "./ObjectStore.js";
 import { OffscreenObjects } from "./OffscreenObjects.js";
@@ -315,6 +314,13 @@ export class Table {
       canEditContent: (object) => this.canEditContent(object),
       snap: (object, box, free) => this._snap(object, box, free),
       onPathNode: (id, index) => this.pathTool.selectNode(id, index),
+      // The private viewer's button beside a selected or hovered character token.
+      portrait: {
+        allowed: (object) => this._portraitAllowed(object),
+        open: (object) => {
+          if (object.data.character_id != null) this.showPrivatePortrait(object.data.character_id, object);
+        },
+      },
       // Dragged tokens stay put under a ghost and glide to the drop (TokenMotionController).
       onDrag: {
         started: (ids) => this.tokenMotion.dragStarted(ids),
@@ -884,20 +890,40 @@ export class Table {
     this._syncCharacterButton();
   }
 
-  /** Show an already visible character image locally, without a showcase socket message.
-   * @param {number} characterId
+  /** Whether the private viewer may show this token's character portrait: a character token the
+   * user sees.
+   * @param {TableObject} object
    */
-  showPrivatePortrait(characterId) {
+  _portraitAllowed(object) {
+    return object.kind === "token" && object.data.character_id != null &&
+      (this.store.me.is_gm || (!object.data.hidden && !object.data.fogged));
+  }
+
+  /** Show an already visible character image locally, without a showcase socket message. The
+   * user's own characters bring their whole portrait in the page config; another character's is
+   * fetched for a token the user sees (`Sync.fetchPortrait`), else its token image is shown.
+   * @param {number} characterId
+   * @param {TableObject} [token]  the character's token, when known
+   */
+  async showPrivatePortrait(characterId, token) {
     const own = this.myCharacters.find((character) => character.id === characterId);
-    const token = this.store.all().find((object) =>
-      object.kind === "token" && object.data.character_id === characterId &&
-      (this.store.me.is_gm || (!object.data.hidden && !object.data.fogged))
-    );
+    token ??= this.store.all().find((object) => object.data.character_id === characterId && this._portraitAllowed(object));
     if (!own && !token) return;
+    let image = own?.full_image_url || null;
+    if (!own && token && this.sync.fetchPortrait) {
+      try {
+        image = await this.sync.fetchPortrait(token.id);
+      } catch (error) {
+        console.warn("table: portrait", error);
+      }
+      // Hidden or removed meanwhile: the portrait is no longer the user's to see.
+      const current = this.store.get(token.id);
+      if (!current || !this._portraitAllowed(current)) return;
+      token = current;
+    }
     this.showcase.openPrivate({
       name: token?.data.name || own?.name || "",
-      image_url: token?.data.full_image_url || own?.full_image_url ||
-        token?.data.url || own?.image_url || null,
+      image_url: image || token?.data.url || own?.image_url || null,
     });
   }
 
@@ -1311,7 +1337,6 @@ export class Table {
       canEditContent: this.canEditContent(object),
     });
     if (object.kind === "marker") this._labelMarker(object);
-    this._syncPortraitAction(object);
   }
 
   /** Give stored markers a localized, nonvisual name even after a reload or copy. */
@@ -1323,32 +1348,6 @@ export class Table {
     object.element.setAttribute("role", "img");
     object.element.setAttribute("aria-label", label);
     object.element.title = label;
-  }
-
-  /** Keep a keyboard-accessible portrait action on visible character tokens only.
-   * @param {TableObject} object
-   */
-  _syncPortraitAction(object) {
-    if (object.kind !== "token") return;
-    const allowed = object.data.character_id != null &&
-      (this.store.me.is_gm || (!object.data.hidden && !object.data.fogged));
-    /** @type {HTMLButtonElement | null} */
-    let action = object.content.querySelector(".table-token__portrait-action");
-    if (!action && !allowed) return;
-    if (!action) {
-      action = document.createElement("button");
-      action.type = "button";
-      action.className = "table-token__portrait-action";
-      action.append(icon("image"));
-      action.addEventListener("click", (event) => {
-        event.stopPropagation();
-        if (object.data.character_id != null) this.showPrivatePortrait(object.data.character_id);
-      });
-      object.content.append(action);
-    }
-    action.hidden = !allowed;
-    action.title = t("character.viewPortrait", { name: object.data.name });
-    action.setAttribute("aria-label", action.title);
   }
 
   /**
@@ -1402,6 +1401,14 @@ export class Table {
       this._onTouchPanEnd(event, true);
     });
     viewport.addEventListener("contextmenu", (event) => this._onContextMenu(event));
+    // A hovered token shows its portrait button (Transformer), for the mouse only.
+    viewport.addEventListener("pointerover", (event) => {
+      if (event.pointerType !== "mouse") return;
+      const element = /** @type {HTMLElement} */ (event.target).closest?.("[data-object-id]");
+      const object = element ? this.store.get(/** @type {HTMLElement} */ (element).dataset.objectId || "") : undefined;
+      this.transformer.hover(object?.kind === "token" ? object.id : null);
+    });
+    viewport.addEventListener("pointerleave", () => this.transformer.hover(null));
     // The middle button only pans: no autoscroll, no paste, no link opened in a new tab.
     for (const type of ["mousedown", "auxclick"]) {
       viewport.addEventListener(type, (event) => {

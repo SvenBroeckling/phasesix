@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { Selection } from "../static/table/js/Selection.js";
+import { guideSnap, rotatedBounds } from "../static/table/js/selectionGeometry.js";
 import { Transformer } from "../static/table/js/Transformer.js";
 
 class Element {
@@ -39,11 +40,14 @@ const viewport = new Element();
 viewport.setPointerCapture = () => {};
 const camera = {
   scale: 1,
+  x: 0,
+  y: 0,
   rect: { width: 800, height: 600 },
   viewport,
   on() {},
-  worldToScreen(x, y) { return { x: x * this.scale, y: y * this.scale }; },
-  screenToWorld(x, y) { return { x: x / this.scale, y: y / this.scale }; },
+  worldToScreen(x, y) { return { x: x * this.scale + this.x, y: y * this.scale + this.y }; },
+  screenToWorld(x, y) { return { x: (x - this.x) / this.scale, y: (y - this.y) / this.scale }; },
+  viewRect() { return { x: -this.x / this.scale, y: -this.y / this.scale, width: 800 / this.scale, height: 600 / this.scale }; },
 };
 const token = (id) => ({
   id, kind: "token", data: { id, kind: "token", layer: "tokens", data: {} }, minSize: 1,
@@ -72,7 +76,9 @@ transformer.update();
 assert.equal(frame("a").classList.contains("has-handles"), false);
 assert.equal(transformer.tokenToggle.hidden, false);
 assert.equal(transformer.tokenToggle.attributes["aria-pressed"], "false");
-assert.ok(Number.parseFloat(transformer.tokenToggle.style.left) >= 164 + 28);
+// 10 px beside the token's right edge, centred on it.
+assert.equal(Number.parseFloat(transformer.tokenToggle.style.left), 164 + 10);
+assert.equal(Number.parseFloat(transformer.tokenToggle.style.top), 132 - 18);
 const resize = frame("a").children[0];
 const event = { pointerId: 1, pointerType: "mouse", clientX: 100, clientY: 100, preventDefault() {} };
 transformer.startHandle(event, resize);
@@ -109,7 +115,7 @@ for (const scale of [0.1, 6]) {
   const half = 32 * scale;
   const left = Number.parseFloat(transformer.tokenToggle.style.left);
   const top = Number.parseFloat(transformer.tokenToggle.style.top);
-  assert.ok(left >= centre + half + 28 || left + 36 <= centre - half - 28 || top + 36 <= centre - half - 28 || top >= centre + half + 28);
+  assert.ok(left >= centre + half + 10 || left + 36 <= centre - half - 10 || top + 36 <= centre - half - 10 || top >= centre + half + 10);
 }
 camera.scale = 1;
 const unrotated = a.serializeTransform;
@@ -118,8 +124,17 @@ transformer.update();
 const rotatedHalf = 32 * Math.SQRT2;
 const left = Number.parseFloat(transformer.tokenToggle.style.left);
 const top = Number.parseFloat(transformer.tokenToggle.style.top);
-assert.ok(left >= 132 + rotatedHalf + 28 || left + 36 <= 132 - rotatedHalf - 28 || top + 36 <= 132 - rotatedHalf - 28 || top >= 132 + rotatedHalf + 28);
+assert.ok(left >= 132 + rotatedHalf + 10 || left + 36 <= 132 - rotatedHalf - 10 || top + 36 <= 132 - rotatedHalf - 10 || top >= 132 + rotatedHalf + 10);
 a.serializeTransform = unrotated;
+
+// Zoomed in until the token is larger than the view: no side fits, the toggle stays reachable in it.
+Object.assign(camera, { scale: 14, x: 400 - 132 * 14, y: 300 - 132 * 14 });
+transformer.update();
+assert.equal(transformer.tokenToggle.hidden, false);
+const zoomedLeft = Number.parseFloat(transformer.tokenToggle.style.left);
+const zoomedTop = Number.parseFloat(transformer.tokenToggle.style.top);
+assert.ok(zoomedLeft >= 4 && zoomedLeft + 36 <= 796 && zoomedTop >= 4 && zoomedTop + 36 <= 596);
+Object.assign(camera, { scale: 1, x: 0, y: 0 });
 
 selection.set(["b"]);
 transformer.update();
@@ -147,3 +162,67 @@ a.visualPoint = null;
 transformer.update();
 assert.equal(frame("a").style.transform, "translate(100px, 100px) rotate(0deg)");
 assert.equal(Number.parseFloat(transformer.tokenToggle.style.left) - glidingLeft, 90);
+
+// The portrait button: below the toggle of the selected character token, beside a token the
+// user can't edit, or beside a hovered one; never on the token itself.
+const portraits = [];
+transformer.portrait = { allowed: (object) => object.data.character_id != null, open: (object) => portraits.push(object.id) };
+a.data.character_id = 7;
+b.data.character_id = 8;
+transformer.update();
+assert.equal(transformer.portraitAction.hidden, false);
+assert.equal(transformer.portraitAction.style.left, transformer.tokenToggle.style.left);
+assert.equal(Number.parseFloat(transformer.portraitAction.style.top), Number.parseFloat(transformer.tokenToggle.style.top) + 42);
+editable = false;
+transformer.update();
+assert.equal(transformer.tokenToggle.hidden, true);
+assert.equal(Number.parseFloat(transformer.portraitAction.style.left), 164 + 10);
+editable = true;
+selection.clear();
+transformer.update();
+assert.equal(transformer.portraitAction.hidden, true);
+transformer.hover("b");
+transformer.update();
+assert.equal(transformer.portraitAction.hidden, false);
+assert.equal(transformer.portraitAction.dataset.portraitFor, "b");
+transformer.portraitAction.listeners.get("click")();
+assert.deepEqual(portraits, ["b"]);
+transformer.hover("image");
+transformer.update();
+assert.equal(transformer.portraitAction.hidden, true);
+
+// Drag guides: edges meet edges against nearby objects in view only, drawn between both objects.
+objects.clear();
+const box = (id, x, y, extra = {}) => ({
+  id, kind: "image", data: { id, kind: "image", layer: "objects", data: {}, ...extra }, minSize: 1,
+  serializeTransform: () => ({ x, y, width: 64, height: 64, rotation: 0 }),
+});
+const map = box("map", 600, 100.5, { layer: "map" });
+const path = { ...box("path", 600, 100.5), kind: "path" };
+for (const object of [a, box("near", 300, 101), map, path, box("far", 5000, 100.2)]) objects.set(object.id, object);
+selection.set(["a"]);
+patches.length = 0;
+transformer.startMove({ ...event, pointerId: 3 }, "a");
+transformer._onMove({ ...event, pointerId: 3, clientX: 110 });
+assert.deepEqual(patches.at(-1).patch, { x: 110, y: 101, width: 64, height: 64 });
+assert.equal(transformer.guideY.hidden, false);
+assert.equal(transformer.guideX.hidden, true);
+assert.equal(transformer.guideY.style.transform, "translate(110px, 101px)");
+assert.equal(transformer.guideY.style.width, "254px");
+// Alt moves freely, and a grid snap wins over the guides.
+transformer._onMove({ ...event, pointerId: 3, clientX: 110, altKey: true });
+assert.deepEqual([patches.at(-1).patch.y, transformer.guideY.hidden], [100, true]);
+transformer.snap = () => ({ x: 120, y: 120 });
+transformer._onMove({ ...event, pointerId: 3, clientX: 110 });
+assert.deepEqual([patches.at(-1).patch.y, transformer.guideY.hidden], [120, true]);
+transformer.snap = () => null;
+transformer.finish();
+assert.equal(transformer.guideY.hidden, true);
+
+// Only the nearest references across the axis count, and centres meet centres only.
+const moved = { x: 0, y: 0, width: 10, height: 10, rotation: 0 };
+const bounds = (x, y, width = 10) => rotatedBounds({ x, y, width, height: 10, rotation: 0 });
+assert.equal(guideSnap(moved, [bounds(1, 400), bounds(-2, 30)], 3, { nearest: 1 }).guideX.at, -2);
+assert.equal(guideSnap(moved, [bounds(1, 400)], 3, { band: 100 }), null);
+// An edge 1 px from the moved centre is no match.
+assert.equal(guideSnap(moved, [bounds(4, 30, 30)], 3), null);

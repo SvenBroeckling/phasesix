@@ -377,10 +377,6 @@ class TableObject(PhaseSixModel):
             ),
             "data": self.data,
         }
-        if self.kind == self.KIND_TOKEN and self.character_id:
-            from apps.table.sources import character_full_image_url
-
-            shape["full_image_url"] = character_full_image_url(self.character)
         if self.kind == self.KIND_NOTE:
             text = self.data.get("text") if isinstance(self.data, dict) else None
             shape["html"] = note_html(text)

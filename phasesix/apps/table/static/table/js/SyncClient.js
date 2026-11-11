@@ -436,6 +436,17 @@ export class SyncClient extends Emitter {
   }
 
   /**
+   * The whole portrait of a character token the user sees, for the private viewer.
+   * @param {string} tokenId
+   * @returns {Promise<string | null>}
+   */
+  async fetchPortrait(tokenId) {
+    if (!this.config.portrait_url) return null;
+    const json = await fetchJson(this.config.portrait_url.replace("{id}", encodeURIComponent(tokenId)));
+    return typeof json.image_url === "string" ? json.image_url : null;
+  }
+
+  /**
    * Campaign characters, NPCs and foes that can become tokens (GM only).
    * @returns {Promise<TokenSource[]>}
    */
