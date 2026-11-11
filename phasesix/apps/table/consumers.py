@@ -596,7 +596,11 @@ class TableConsumer(WebsocketConsumer):
                     # A copy is the copier's marker, in their colour.
                     data = protocol.marker_data(
                         {},
-                        {key: data[key] for key in ("group", "style") if key in data},
+                        {
+                            key: data[key]
+                            for key in ("group", "style", "navigation")
+                            if key in data
+                        },
                     )
                     data["color"] = protocol.marker_color(self.user)
                 obj = TableObject(

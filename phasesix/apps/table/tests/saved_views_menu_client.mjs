@@ -51,16 +51,17 @@ const coGms = markerGroups([entry("x", "A", 1), entry("y", "B", 7)], players, co
 assert.deepEqual(coGms.map((group) => [group.key, group.color, group.markers.length]), [["gm", null, 2]]);
 assert.deepEqual(markerGroups([], players, colors, gms), []);
 
-// The table lists what its store holds (only what the user sees), named or by style, and a click
-// flies there, selecting the marker only for someone who may change it.
-const marker = (id, createdBy, name = "") => ({
+// The table lists the markers its store holds (only what the user sees) that are shown in
+// navigation, named or by style, and a click flies there, selecting the marker only for someone
+// who may change it.
+const marker = (id, createdBy, name = "", navigation = true) => ({
   id, kind: "marker",
   data: { id, kind: "marker", name, x: 100, y: 200, width: 64, height: 64, rotation: 0, locked: false, hidden: false,
-    fogged: false, controlled_by: [], created_by_id: createdBy, data: { group: "effect", style: "fire" } },
+    fogged: false, controlled_by: [], created_by_id: createdBy, data: { group: "effect", style: "fire", navigation } },
 });
 const glides = [];
 const table = fakeTable({
-  store: fakeStore({ me: { user_id: 7, is_gm: false }, objects: [marker("own", 7, "Campfire"), marker("gm", 1)] }),
+  store: fakeStore({ me: { user_id: 7, is_gm: false }, objects: [marker("own", 7, "Campfire"), marker("gm", 1), marker("off", 7, "", false)] }),
   glideTo: (box) => glides.push([box.x, box.y]),
 });
 assert.deepEqual(table._markerEntries().map(({ id, label, ownerId }) => [id, label, ownerId]), [
@@ -71,3 +72,13 @@ table.goToMarker("own");
 table.goToMarker("gm");
 assert.deepEqual(glides, [[100, 200], [100, 200]]);
 assert.deepEqual([...table.selection.ids], ["own"], "another's marker is shown, not selected");
+
+// Whoever may change a marker switches "Show in navigation" in its menu, a checkable item.
+const updates = [];
+table.sync = { update: (id, patch) => updates.push([id, patch]) };
+const own = table.store.get("off");
+const item = table._markerItems(own, 0, 0).find((entry) => entry.label === "Show in navigation");
+assert.equal(item.checked, false);
+item.action();
+assert.deepEqual(updates, [["off", { data: { navigation: true } }]]);
+assert.equal(table._markerItems(table.store.get("gm"), 0, 0).some((entry) => entry.label === "Show in navigation"), false);

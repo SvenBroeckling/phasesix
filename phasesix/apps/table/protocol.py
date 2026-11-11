@@ -550,11 +550,13 @@ def marker_color(user):
 
 
 def marker_data(current, patch):
-    """A marker's group and style, validated; the client never sends its
-    colour (``marker_color``)."""
+    """A marker's group and style, validated, and ``navigation`` if the patch
+    sets it: whether the saved views menu lists the marker (a boolean, off
+    when missing; the same for everyone). The client never sends its colour
+    (``marker_color``)."""
     if not isinstance(patch, dict):
         raise ProtocolError(_("data must be an object"))
-    unknown = set(patch) - {"group", "style"}
+    unknown = set(patch) - {"group", "style", "navigation"}
     if unknown:
         raise ProtocolError(
             _("unknown marker field %(field)s") % {"field": sorted(unknown)[0]}
@@ -566,7 +568,14 @@ def marker_data(current, patch):
     style = patch.get("style", default_style or MARKER_STYLES[group][0])
     if not isinstance(style, str) or style not in MARKER_STYLES[group]:
         raise ProtocolError(_("unknown marker style"))
-    return {"group": group, "style": style}
+    data = {"group": group, "style": style}
+    if "navigation" in patch:
+        if not isinstance(patch["navigation"], bool):
+            raise ProtocolError(
+                _("%(field)s must be a boolean") % {"field": "navigation"}
+            )
+        data["navigation"] = patch["navigation"]
+    return data
 
 
 def marker_group(current, patch):

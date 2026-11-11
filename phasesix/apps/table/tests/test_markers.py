@@ -52,6 +52,23 @@ class MarkerStyleTests(SimpleTestCase):
             with self.subTest(patch=patch), self.assertRaises(protocol.ProtocolError):
                 protocol.marker_data({}, patch)
 
+    def test_show_in_navigation_is_an_optional_boolean(self):
+        current = {"group": "position", "style": "pin"}
+        # Missing means off, and a restyle keeps a stored value (data merges).
+        self.assertNotIn("navigation", protocol.marker_data(current, {"style": "bone"}))
+        for value in (True, False):
+            with self.subTest(value=value):
+                self.assertIs(
+                    protocol.marker_data(current, {"navigation": value})["navigation"],
+                    value,
+                )
+        for value in (1, "yes", None):
+            with (
+                self.subTest(value=value),
+                self.assertRaises(protocol.ProtocolError),
+            ):
+                protocol.marker_data(current, {"navigation": value})
+
     def test_the_client_uses_the_servers_marker_sizes(self):
         source = (JS / "objects" / "markerSize.js").read_text(encoding="utf-8")
         for name in ("MARKER_SIZE", "MARKER_EFFECT_MIN", "MARKER_EFFECT_MAX"):

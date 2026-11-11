@@ -5335,6 +5335,24 @@ body.is-transforming .table-step-arrows {
   outline: none;
 }
 
+/* A checkable option: a box in front, filled while it is on (drawn, not a font glyph). */
+.table-menu__item[role="menuitemcheckbox"]::before {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 8px;
+  vertical-align: -1px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--table-accent);
+  border-radius: 3px;
+  content: "";
+}
+
+.table-menu__item[aria-checked="true"]::before {
+  background: var(--table-accent);
+  box-shadow: inset 0 0 0 2px rgb(var(--table-panel-rgb));
+}
+
 /* Add menu entries lead with an icon. */
 .table-menu__item.has-icon {
   display: flex;
