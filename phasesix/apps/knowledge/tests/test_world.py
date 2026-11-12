@@ -409,6 +409,7 @@ class ImageUploadTest(WorldTestCase):
         self.upload_tool(
             "/worlds/welt/wiki/river.md", slot="additional", caption="Harbour"
         )
+        self.upload_tool("/worlds/welt/wiki/river.md", slot="backdrop", copyright="Ada")
         self.river.refresh_from_db()
         extra = WikiPageImage.objects.get()
         versions = Version.objects.get_for_object(self.river)
@@ -416,7 +417,9 @@ class ImageUploadTest(WorldTestCase):
             {(v.revision.user, v.revision.comment) for v in versions},
             {(self.owner, "Image uploaded via LLM access")},
         )
-        self.assertEqual(versions.count(), 2)
+        self.assertEqual(versions.count(), 3)
+        self.assertEqual(self.river.backdrop_copyright, "Ada")
+        self.assertNotEqual(self.river.backdrop_image.name, self.river.image.name)
 
         owner = self.call(
             "read", token=self.owner_token, path="/worlds/welt/wiki/river.md"
@@ -429,15 +432,16 @@ class ImageUploadTest(WorldTestCase):
         )
         for text in (owner, reader):
             self.assertIn(f'image: "{image_url(self.river.image)}"', text)
+            self.assertIn(f'backdrop: "{image_url(self.river.backdrop_image)}"', text)
             self.assertIn(images, text)
-        self.assertIn('image_slots: ["main", "additional"]', owner)
+        self.assertIn('image_slots: ["main", "backdrop", "additional"]', owner)
         self.assertNotIn("image_slots", reader)
         city = self.call("read", path="/worlds/welt/wiki/city.md")
         self.assertIn("images: []", city)
         self.assertNotIn("image:", city)
 
     def test_readers_cannot_upload_page_images(self):
-        for slot in ("main", "additional"):
+        for slot in ("main", "backdrop", "additional"):
             with self.subTest(slot=slot):
                 text = self.upload_tool(
                     "/worlds/welt/wiki/river.md",
@@ -458,6 +462,7 @@ class ImageUploadTest(WorldTestCase):
         self.assertFalse(Version.objects.get_for_object(self.river).exists())
         self.river.refresh_from_db()
         self.assertFalse(self.river.image)
+        self.assertFalse(self.river.backdrop_image)
         self.assertFalse(WikiPageImage.objects.exists())
 
     def test_unreadable_pages_and_worlds_are_not_found(self):
@@ -472,15 +477,15 @@ class ImageUploadTest(WorldTestCase):
 
     def test_unknown_slots_name_the_valid_ones(self):
         for path, slots in (
-            ("worlds/welt/wiki/river.md", "main, additional"),
+            ("worlds/welt/wiki/river.md", "main, backdrop, additional"),
             ("worlds/welt.md", "main"),
         ):
             with self.subTest(path=path):
-                text = self.upload_tool(f"/{path}", slot="backdrop", expect_error=True)
+                text = self.upload_tool(f"/{path}", slot="cover", expect_error=True)
                 self.assertEqual(
-                    text, f"Unknown image slot 'backdrop'; image_slots: {slots}."
+                    text, f"Unknown image slot 'cover'; image_slots: {slots}."
                 )
-                response = self.upload(path, token=self.owner_token, slot="backdrop")
+                response = self.upload(path, token=self.owner_token, slot="cover")
                 self.assertEqual(response.status_code, 400)
         self.assertFalse(WikiPageImage.objects.exists())
 

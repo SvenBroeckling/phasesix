@@ -49,6 +49,34 @@
   </div>
 
   <div class="col-12">
+    <button
+      data-bs-toggle="collapse"
+      data-bs-target="#backdrop-upload-collapse"
+      class="btn btn-primary w-100 mt-1">{% trans 'Upload backdrop image' %}</button>
+  </div>
+  <div class="col-12 mb-4 collapse pt-2" id="backdrop-upload-collapse">
+    <div class="card">
+      <div class="card-body">
+        <p class="small text-body-secondary">{% trans "A wide picture for the header background. Without one the page shows its parent page's backdrop or the world's image." %}</p>
+        <form action="{% url 'worlds:xhr_upload_image' slug=object.slug kind="backdrop_image" %}"
+              class="form-control"
+              method="post"
+              enctype="multipart/form-data"
+              data-fetch-form-event-after="sidebar-right-refresh"
+              data-fetch-form="true">
+          <input type="file" name="file" class="mb-1" required>
+          <input class="form-control mb-1" type="text" name="copyright" placeholder="{% trans 'Copyright' %}"
+                 value="{{ image_copyright_default|default_if_none:"" }}">
+          <input class="form-control mb-1" type="text" name="copyright-url"
+                 value="{{ image_copyright_url_default|default_if_none:"" }}"
+                 placeholder="{% trans 'Copyright URL' %}">
+          <button class="btn btn-primary w-100 mt-1">{% trans 'Upload' %}</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12">
     <button data-bs-toggle="collapse"
             data-bs-target="#additional-upload-collapse"
             id="upload-collapse-button"
@@ -86,6 +114,28 @@
         {% thumbnail object.image "300x300" as im %}
           <img class="card-img-top" src="{{ im.url }}" alt="{{ object.title }}"/>
         {% endthumbnail %}
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row">
+  <div class="col-12">
+    {% if object.backdrop_image %}
+      <div class="card mt-3">
+        <div class="card-header">{% trans "Backdrop image" %}</div>
+        {% thumbnail object.backdrop_image "300x100" crop="center" as im %}
+          <img class="card-img-top" src="{{ im.url }}" alt=""/>
+        {% endthumbnail %}
+        <div class="card-body p-2">
+          <form action="{% url 'worlds:xhr_upload_image' slug=object.slug kind="backdrop_image" %}"
+                method="post"
+                data-fetch-form-event-after="sidebar-right-refresh"
+                data-fetch-form="true">
+            <input type="hidden" name="clear" value="1">
+            <button class="btn btn-outline-danger btn-sm w-100">{% trans 'Remove backdrop image' %}</button>
+          </form>
+        </div>
       </div>
     {% endif %}
   </div>

@@ -476,6 +476,26 @@ class WikiPage(ModelWithImage, PhaseSixModel, metaclass=TransMeta):
     is_active = models.BooleanField(_("is active"), default=True)
     ordering = models.IntegerField(_("ordering"), default=100)
 
+    backdrop_image = models.ImageField(
+        _("backdrop image"),
+        help_text=_(
+            "The header background. Without one the page shows its nearest "
+            "parent page's backdrop, else the world's image."
+        ),
+        upload_to="wiki_page_backdrop_images",
+        max_length=256,
+        blank=True,
+        null=True,
+    )
+    backdrop_copyright = models.CharField(
+        _("image copyright"), max_length=40, blank=True, null=True
+    )
+    backdrop_copyright_url = models.CharField(
+        _("image copyright url"), max_length=150, blank=True, null=True
+    )
+    backdrop_image_focal_x = models.PositiveSmallIntegerField(default=50)
+    backdrop_image_focal_y = models.PositiveSmallIntegerField(default=50)
+
     class Meta:
         ordering = ("ordering",)
         translate = ("name", "short_name", "text")
@@ -522,12 +542,31 @@ class WikiPage(ModelWithImage, PhaseSixModel, metaclass=TransMeta):
             crop=crop,
         )
 
-    def get_backdrop_image_url(self, geometry="1800x500", crop="center"):
-        if self.image:
-            return get_thumbnail(
-                self.image, geometry, crop=self.get_image_crop(crop), quality=99
-            ).url
+    def get_backdrop_image_source(self):
+        """The (object, image field) the header backdrop shows: the page's own
+        backdrop, else the nearest parent page's, else the world's image; None
+        without any. Never the page's own image, which the header shows already."""
+        page, seen = self, set()
+        while page is not None and page.pk not in seen:
+            if page.backdrop_image:
+                return page, "backdrop_image"
+            seen.add(page.pk)
+            page = page.parent
+        if self.world.image:
+            return self.world, "image"
         return None
+
+    def get_backdrop_image_url(self, geometry="1800x500", crop="center"):
+        source = self.get_backdrop_image_source()
+        if source is None:
+            return None
+        obj, field_name = source
+        return get_thumbnail(
+            getattr(obj, field_name),
+            geometry,
+            crop=obj.get_image_crop(crop, field_name),
+            quality=99,
+        ).url
 
     def get_image(self):
         if self.image:
