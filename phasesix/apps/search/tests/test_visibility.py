@@ -1,25 +1,36 @@
 """What each kind shows to whom: the search must find exactly what the user
 could open on the brand, never homebrew, inactive or private content."""
 
+import re
+
 from django.contrib.auth.models import AnonymousUser, User
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.utils import translation
 
 from apps.armory.models import CurrencyMap, Item, ItemType
 from apps.campaigns.models import Campaign
+from apps.characters.models import Character, Pronoun
+from apps.forum.models import Board, Thread
 from apps.magic.models import BaseSpell, SpellType, SpellVariant
 from apps.pantheon.models import Entity, EntityCategory
+from apps.plots.models import Plot
+from apps.rulebook.models import Book, Chapter, WorldBook, markdown_sections
+from apps.rulebook.templatetags.rulebook_extras import heading_anchors
 from apps.rules.models import (
     Attribute,
     Extension,
     Foe,
     FoeType,
+    Lineage,
     Template,
     TemplateCategory,
 )
+from apps.rules.templatetags.rules_extras import resolve_rulebook_chapter_links
 from apps.search.service import rebuild, search
 from apps.search.tests.utils import found
 from apps.worlds.models import WikiPage, World
+from phasesix.utils import markup_html
 
 
 class SearchVisibilityTests(TestCase):
@@ -169,4 +180,203 @@ class SearchVisibilityTests(TestCase):
 
         self.assertEqual(
             found("drach", AnonymousUser(), kinds=["foe"]), {("foe", "Drachling")}
+        )
+
+
+class PeopleAndRulebookVisibilityTests(TestCase):
+    """Characters, campaigns, master plots, forum threads, profiles and the
+    rulebook, for anonymous visitors, a player, the owner and staff."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.owner = User.objects.create_user("owner")
+        cls.reader = User.objects.create_user("reader")
+        cls.staff = User.objects.create_user("staff", is_staff=True)
+        User.objects.create_user("drachenfan")
+        User.objects.create_user("drachenalt", is_active=False)
+
+        epoch = Extension.objects.create(name_en="Epoch", identifier="epoch", type="e")
+        tirakan_ext = Extension.objects.create(
+            name_en="Tirakan", identifier="tirakan", type="w"
+        )
+        cls.secret_ext = secret_ext = Extension.objects.create(
+            name_en="Secret", identifier="secret", type="w"
+        )
+        cls.tirakan = World.objects.create(
+            name_en="Tirakan", slug="tirakan", extension=tirakan_ext, is_core=True
+        )
+        World.objects.create(
+            name_de="Secret", slug="secret", extension=secret_ext, created_by=cls.owner
+        )
+        coins = CurrencyMap.objects.create(name="Coins")
+
+        def campaign(name, visibility):
+            return Campaign.objects.create(
+                name=name,
+                slug=name.lower(),
+                created_by=cls.owner,
+                world=cls.tirakan,
+                world_extension=tirakan_ext,
+                epoch_extension=epoch,
+                currency_map=coins,
+                visibility=visibility,
+            )
+
+        campaign("Drachentafel", Campaign.Visibility.PUBLIC)
+        closed = campaign("Drachenrunde", Campaign.Visibility.PARTICIPANTS)
+
+        def plot(name, extension, **fields):
+            return Plot.objects.create(
+                name=name,
+                player_abstract=f"{name} für alle",
+                gm_description="Drachengeheimnis des Spielleiters",
+                world_extension=extension,
+                epoch_extension=epoch,
+                **fields,
+            )
+
+        plot("Drachenjagd", tirakan_ext, created_by=cls.staff)
+        plot("Drachenpakt", tirakan_ext, created_by=cls.owner, is_homebrew=True)
+        # A master of a private world: only for who may view the world.
+        plot("Drachenfluch", secret_ext, created_by=cls.owner)
+        master = plot("Drachenfest", tirakan_ext, created_by=cls.staff)
+        campaign_plot = plot(
+            "Runde", tirakan_ext, campaign=closed, created_by=cls.owner
+        )
+
+        lineage = Lineage.objects.create(name_de="Mensch")
+        pronoun = Pronoun.objects.create(nominative_de="sie", dative_de="ihr")
+
+        def character(name, **fields):
+            return Character.objects.create(
+                name=name,
+                currency_map=coins,
+                lineage=lineage,
+                pronoun=pronoun,
+                **fields,
+            )
+
+        # A player character of a participants-only campaign: its sheet is public.
+        character("Drachenreiter", created_by=cls.owner, campaign=closed)
+        character("Drachenwirt", created_by=cls.owner, plot=campaign_plot)
+        character("Drachenhüter", created_by=cls.staff, plot=master)
+        character("Drachenkind")  # without an account: not indexed
+
+        board = Board.objects.create(name="Allgemein", language="de")
+        staff_board = Board.objects.create(
+            name="Intern", language="de", is_staff_only=True
+        )
+        for name, on_board in [
+            ("Drachenfragen", board),
+            ("Drachenplanung", staff_board),
+        ]:
+            thread = Thread.objects.create(board=on_board, name=name)
+            thread.post_set.create(text=f"{name}?", created_by=cls.reader)
+
+        book = Book.objects.create(name_de="Regelwerk")
+
+        def chapter(identifier, text, **fields):
+            return Chapter.objects.create(
+                book=book,
+                identifier=identifier,
+                name_de=identifier.title(),
+                fa_icon_class="fas fa-book",
+                rules_file_de=SimpleUploadedFile(f"{identifier}.md", text.encode()),
+                **fields,
+            )
+
+        rules = chapter(
+            "regeln",
+            "Einleitung.\n\n# Drachenkunde\n\nÜber Drachen.\n\n"
+            "## Drachenzähmung\n\nDrachen zähmen.\n\n## Drachenflug\n\nFliegen.",
+        )
+        chapter("geheim", "# Drachenlore\n\nNur für die Runde.", is_homebrew=True)
+        world_book = WorldBook.objects.create(world=cls.tirakan, book=book)
+        cls.disabled = chapter("anhang", "# Drachenanhang\n\nNicht auf Tirakan.")
+        world_book.disabled_chapters.add(cls.disabled)
+        cls.rules = rules
+        rebuild()
+
+    def setUp(self):
+        self.enterContext(translation.override("de"))
+
+    def test_each_kind_finds_what_its_page_shows(self):
+        public = {
+            ("character", "Drachenreiter"),
+            ("campaign", "Drachentafel"),
+            ("plot", "Drachenjagd"),
+            ("plot", "Drachenfest"),
+            ("thread", "Drachenfragen"),
+            ("profile", "drachenfan"),
+            ("rulebook", "Regeln › Drachenkunde"),
+            ("rulebook", "Regeln › Drachenzähmung"),
+            ("rulebook", "Anhang › Drachenanhang"),
+        }
+        owner = {
+            ("character", "Drachenwirt"),
+            ("campaign", "Drachenrunde"),
+            ("plot", "Drachenpakt"),
+            ("plot", "Drachenfluch"),
+        }
+        staff = {
+            ("character", "Drachenhüter"),
+            ("plot", "Drachenpakt"),
+            ("thread", "Drachenplanung"),
+        }
+        on_tirakan = public - {
+            ("rulebook", "Anhang › Drachenanhang"),
+        }
+        for user, world, expected in [
+            (AnonymousUser(), None, public),
+            (self.reader, None, public),
+            (self.owner, None, public | owner),
+            (self.staff, None, public | staff),
+            # The brand's rulebook disables a chapter; its library shows only
+            # its own world's masters.
+            (self.owner, self.tirakan, on_tirakan | owner - {("plot", "Drachenfluch")}),
+        ]:
+            with self.subTest(user=str(user), world=world):
+                # Never: GM texts, character notes, characters without an
+                # account, homebrew chapters, inactive users' profiles; at most
+                # two sections of one chapter.
+                self.assertEqual(found("drach", user, world=world), expected)
+
+    def test_mine_holds_the_users_own_characters_campaigns_and_masters(self):
+        self.assertEqual(
+            found("drach", self.owner, mine=True),
+            {
+                ("character", "Drachenreiter"),
+                ("character", "Drachenwirt"),
+                ("campaign", "Drachentafel"),
+                ("campaign", "Drachenrunde"),
+                ("plot", "Drachenpakt"),
+                ("plot", "Drachenfluch"),
+            },
+        )
+        self.assertEqual(found("drach", AnonymousUser(), mine=True), set())
+
+    def test_the_world_facet_names_only_worlds_the_user_may_view(self):
+        # The owner's public character belongs to the owner's private world.
+        Character.objects.get(name="Drachenreiter").extensions.add(self.secret_ext)
+        rebuild(["character"])
+        facets = {
+            user.username or "anonymous": {
+                w.name for w in search("drachenreiter", user=user).worlds
+            }
+            for user in (AnonymousUser(), self.owner)
+        }
+        self.assertEqual(facets, {"anonymous": set(), "owner": {"Secret"}})
+
+    def test_rulebook_hits_link_to_the_heading_ids_of_the_chapter_page(self):
+        (hit,) = search("drachenzahmung", user=AnonymousUser()).hits
+        self.assertEqual(hit.url, f"{self.rules.get_absolute_url()}#drachenzahmung")
+        # The chapter page numbers its headings like the index, duplicates too.
+        text = "# Ä & Ö\n\nx\n\n## [[regeln|Kampf]]\n\ny\n\n## Kampf\n\nz"
+        page_ids = re.findall(
+            r'id="([^"]+)"',
+            heading_anchors(resolve_rulebook_chapter_links(markup_html(text))),
+        )
+        self.assertEqual(page_ids, ["a-o", "kampf", "kampf-2"])
+        self.assertEqual(
+            [anchor for anchor, _title, _body in markdown_sections(text)][1:], page_ids
         )

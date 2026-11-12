@@ -43,8 +43,32 @@ def deleted(sender, instance, **kwargs):
     transaction.on_commit(partial(_remove, sender, instance.pk))
 
 
+def _sync(provider, ids):
+    try:
+        service.sync(provider, ids)
+    except Exception:
+        logger.exception("Search index update of %s %s failed", provider.kind, ids)
+
+
+def related_changed(sender, instance, raw=False, **kwargs):
+    """A save or delete of a model some provider shows (a thread's post)."""
+    if raw:
+        return
+    for provider in registry.providers():
+        ids_of = provider.related.get(sender)
+        if ids_of is not None:
+            # The ids now: after a delete the instance is gone on commit.
+            ids = [pk for pk in ids_of(instance) if pk is not None]
+            transaction.on_commit(partial(_sync, provider, ids))
+
+
 def connect():
     for model in {provider.model for provider in registry.providers()}:
         uid = f"search-{model._meta.label_lower}"
         post_save.connect(saved, sender=model, dispatch_uid=f"{uid}-save")
         post_delete.connect(deleted, sender=model, dispatch_uid=f"{uid}-delete")
+    related = {model for p in registry.providers() for model in p.related}
+    for model in related:
+        uid = f"search-related-{model._meta.label_lower}"
+        post_save.connect(related_changed, sender=model, dispatch_uid=f"{uid}-save")
+        post_delete.connect(related_changed, sender=model, dispatch_uid=f"{uid}-delete")

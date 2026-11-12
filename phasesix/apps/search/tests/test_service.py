@@ -6,7 +6,8 @@ from django.test import TestCase
 from django.utils import translation
 
 from apps.armory.models import Item, ItemType
-from apps.rules.models import Extension, Foe, FoeType
+from apps.forum.models import Board, Thread
+from apps.rules.models import Extension, Foe, FoeAction, FoeType
 from apps.search.models import SearchDocument
 from apps.search.service import rebuild, search
 from apps.search.tests.utils import found
@@ -118,6 +119,20 @@ class SearchServiceTests(TestCase):
         self.assertFalse(
             SearchDocument.objects.filter(kind="foe", twin_page__isnull=False).exists()
         )
+
+    def test_a_new_post_or_foe_action_reindexes_its_thread_or_foe(self):
+        thread = Thread.objects.create(
+            board=Board.objects.create(name="Allgemein", language="de"), name="Frage"
+        )
+        foe = Foe.objects.create(
+            name_de="Moorhexe", type=FoeType.objects.create(name_de="Hexen")
+        )
+        foe.extensions.add(self.core)
+        with self.captureOnCommitCallbacks(execute=True):
+            thread.post_set.create(text="Wie zähme ich einen Greif?")
+            FoeAction.objects.create(foe=foe, name_de="Flüche", effect_de="Verflucht.")
+        self.assertEqual(found("greif", AnonymousUser()), {("thread", "Frage")})
+        self.assertEqual(found("verflucht", AnonymousUser()), {("foe", "Moorhexe")})
 
     def test_plain_text_drops_markup_and_wiki_tags(self):
         self.assertEqual(

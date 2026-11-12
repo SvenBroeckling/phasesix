@@ -26,6 +26,8 @@ class SearchDocument(models.Model):
     lead = models.TextField(blank=True)
     body = models.TextField(blank=True)
     context = models.CharField(max_length=255, blank=True)
+    # Several documents of one object differ by anchor (rulebook sections).
+    anchor = models.CharField(max_length=255, blank=True, default="")
     url = models.CharField(max_length=500)
     image = models.CharField(max_length=255, blank=True)
     # SET_NULL, not CASCADE: deleting a world or page must never remove the
@@ -45,7 +47,8 @@ class SearchDocument(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields=["kind", "object_id", "lang"], name="search_document_unique"
+                fields=["kind", "object_id", "lang", "anchor"],
+                name="search_document_unique",
             )
         ]
         indexes = [
