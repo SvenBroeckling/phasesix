@@ -1,5 +1,6 @@
 """Small helpers shared by several apps."""
 
+import html
 import os
 import re
 import threading
@@ -9,6 +10,7 @@ import bleach
 import markdown
 from django.conf import settings
 from django.contrib.staticfiles import finders
+from django.utils.html import strip_tags
 from PIL import Image
 
 
@@ -171,6 +173,18 @@ def strip_wiki_tags(value):
         return value
     value = WIKI_LINK_RE.sub(lambda m: m.group(2) or m.group(1), value)
     return WIKI_IMAGE_RE.sub("", value)
+
+
+def plain_text(value):
+    """Markdown with wiki tags as plain text, for search and other plain-text consumers.
+
+    Wiki links become their labels, wiki images and all markup go, entities are
+    decoded and whitespace is collapsed to single spaces.
+    """
+    if not value:
+        return ""
+    html_text = markup_html(strip_wiki_tags(value), strip=True)
+    return " ".join(html.unescape(strip_tags(html_text)).split())
 
 
 def static_thumbnail(image_file, geometry_string, crop="center", quality=99):

@@ -1,0 +1,128 @@
+from io import StringIO
+
+from django.contrib.auth.models import AnonymousUser
+from django.core.management import call_command
+from django.test import TestCase
+from django.utils import translation
+
+from apps.armory.models import Item, ItemType
+from apps.rules.models import Extension, Foe, FoeType
+from apps.search.models import SearchDocument
+from apps.search.service import rebuild, search
+from apps.search.tests.utils import found
+from apps.worlds.models import WikiPage, World
+from phasesix.utils import plain_text
+
+
+class SearchServiceTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.core = Extension.objects.create(
+            name_en="Core", identifier="core", is_mandatory=True
+        )
+        cls.world = World.objects.create(
+            name_de="Tirakan", slug="tirakan", is_core=True
+        )
+        cls.realm = WikiPage.objects.create(
+            name_de="Das Reich", slug="reich", world=cls.world, text_de="Ein Reich."
+        )
+        cls.orchid = WikiPage.objects.create(
+            name_de="Die Silberorchidee",
+            name_en="The silver orchid",
+            slug="silberorchidee",
+            world=cls.world,
+            parent=cls.realm,
+            text_de="Eine **seltene** Blume aus [[reich|dem Reich]].\n\nSie lockt Dämonen an.",
+        )
+        cls.item_type = ItemType.objects.create(name_de="Zutaten")
+        cls.item = cls.add_item("Silberorchideenblatt", "Ein Blatt.")
+        call_command("rebuild_search_index", stdout=StringIO())
+
+    def setUp(self):
+        # search() uses the active language; other tests may leave English active.
+        self.enterContext(translation.override("de"))
+
+    @classmethod
+    def add_item(cls, name, description, **fields):
+        item = Item.objects.create(
+            name_de=name,
+            description_de=description,
+            type=cls.item_type,
+            weight=1,
+            price=1,
+            **fields,
+        )
+        item.extensions.add(cls.core)
+        return item
+
+    def test_finds_prefixes_typos_and_umlauts_and_ranks_titles_first(self):
+        anonymous = AnonymousUser()
+        for query in ("silberorch", "Silberorchide", "die silberorchidee"):
+            with self.subTest(query=query):
+                results = search(query, user=anonymous)
+                self.assertEqual(
+                    [hit.title for hit in results.hits],
+                    ["Die Silberorchidee", "Silberorchideenblatt"],
+                )
+        # "dämon" and "damon" match "Dämonen" in the body; the snippet is plain text.
+        for query in ("dämon", "damon"):
+            with self.subTest(query=query):
+                (hit,) = search(query, user=anonymous).hits
+                self.assertEqual(hit.context, "Tirakan › Das Reich")
+                self.assertEqual(
+                    hit.snippet,
+                    "Eine seltene Blume aus dem Reich. Sie lockt Dämonen an.",
+                )
+        self.assertEqual(
+            found("silver orchid", anonymous, lang="en"),
+            {("wiki", "The silver orchid")},
+        )
+        results = search("orchideenblat", user=anonymous, syntax="websearch")
+        self.assertEqual(results.total, 1)
+        self.assertEqual(search("xyzzy", user=anonymous).total, 0)
+
+    def test_saves_and_deletes_keep_the_index_up_to_date(self):
+        anonymous = AnonymousUser()
+        with self.captureOnCommitCallbacks(execute=True):
+            item = self.add_item("Mondkraut", "Leuchtet.")
+        self.assertEqual(found("mondkraut", anonymous), {("item", "Mondkraut")})
+
+        with self.captureOnCommitCallbacks(execute=True):
+            item.is_homebrew = True
+            item.save()
+        self.assertFalse(SearchDocument.objects.filter(kind="item", object_id=item.pk))
+
+        # A renamed parent renames the context of its children.
+        with self.captureOnCommitCallbacks(execute=True):
+            self.realm.name_de = "Das Kaiserreich"
+            self.realm.save()
+        (hit,) = search("silberorchidee", user=anonymous, kinds=["wiki"]).hits
+        self.assertEqual(hit.context, "Tirakan › Das Kaiserreich")
+
+        # A foe whose wiki page is deleted is found on its own (Foe.wiki_page
+        # is set to NULL without a save, so its documents must survive).
+        foe = Foe.objects.create(
+            name_de="Orchideenwächter",
+            type=FoeType.objects.create(name_de="Pflanzen"),
+            wiki_page=self.orchid,
+        )
+        foe.extensions.add(self.core)
+        rebuild(["foe"])
+        self.assertTrue(SearchDocument.objects.filter(twin_page=self.orchid).exists())
+        with self.captureOnCommitCallbacks(execute=True):
+            self.orchid.delete()
+        self.assertEqual(found("silberorchidee", anonymous, kinds=["wiki"]), set())
+        self.assertEqual(
+            found("orchideenwachter", anonymous), {("foe", "Orchideenwächter")}
+        )
+        self.assertFalse(
+            SearchDocument.objects.filter(kind="foe", twin_page__isnull=False).exists()
+        )
+
+    def test_plain_text_drops_markup_and_wiki_tags(self):
+        self.assertEqual(
+            plain_text(
+                "# Titel\n\n**Fett** und [[seite|Label]] {{bild|float-end}} &amp; mehr"
+            ),
+            "Titel Fett und Label & mehr",
+        )
