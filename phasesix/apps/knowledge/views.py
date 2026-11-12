@@ -75,6 +75,15 @@ def snippets(token):
             "text": f'curl -H "Authorization: Bearer {token}" {index_url}',
         },
         {
+            "title": _("Search"),
+            "hint": _(
+                "Search everything you may see on the site, as JSON; add "
+                "type=wiki,spell or world=<slug> to narrow it."
+            ),
+            "text": f'curl -H "Authorization: Bearer {token}" '
+            f'"{absolute_url(reverse("knowledge:search"))}?q=dragon"',
+        },
+        {
             "title": _("Image upload"),
             "hint": _(
                 "Upload an image to a document you may edit, here a character "

@@ -178,6 +178,7 @@ class Hit:
     lead: str
     #: Plain text around the first matching word of lead or body.
     snippet: str
+    #: The world, only if the user may view it (else None).
     world_id: int | None
     score: float
     is_own: bool = False
@@ -385,7 +386,9 @@ def search(
     if kinds:
         rows = [row for row in rows if row.kind in kinds]
     if worlds:
-        rows = [row for row in rows if row.world_id in worlds]
+        # Only worlds the user may view: nobody learns which public objects
+        # belong to a private world by filtering for its id.
+        rows = [row for row in rows if row.world_id in worlds and row.world_id in names]
     rows = _collapse_twins(rows)
     rows.sort(key=lambda r: (-r.is_own if own_first else 0, -r.score, r.title, r.id))
     results.total = len(rows)
@@ -393,6 +396,10 @@ def search(
     page = rows[offset : offset + limit]
     docs = SearchDocument.objects.in_bulk([row.id for row in page])
     results.hits = [_hit(docs[row.id], row, terms) for row in page]
+    for hit in results.hits:
+        # A public character or campaign may belong to a private world.
+        if hit.world_id not in names:
+            hit.world_id = None
     _attach_twins(results.hits, documents, user, world)
     if not results.total and suggest:
         results.suggestion = _suggestion(documents, key, user, world)

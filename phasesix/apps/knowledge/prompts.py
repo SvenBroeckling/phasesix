@@ -53,8 +53,12 @@ explored yet. Only the game master reads and builds it; the frontmatter \
 Working:
 - Start at /index.md. Files named index.md are lists of links; follow them \
 instead of guessing paths.
-- Tools: read(path) returns a document; search(query, path) finds documents \
-below a path; write(path, fields) changes a document, and a path ending in \
+- Tools: read(path) returns a document; search(query, path) searches by \
+relevance what you may see on the site (wiki, rules material, spells, foes, \
+the rulebook, characters, campaigns, master plots, the forum) and your plots, \
+your own content first, below a path if you give one; hits without a \
+document path are web pages you cannot read here. write(path, fields) \
+changes a document, and a path ending in \
 "/" or "index.md" creates a new one in that list; delete(path) removes one; \
 image_upload_url(path, slot) and upload_image(path, data) attach images; \
 table_upload_url(path, fields) puts a map, image, audio or video file on a \

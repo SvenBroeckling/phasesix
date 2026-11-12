@@ -40,6 +40,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django_ratelimit.core import is_ratelimited
 
 from apps.knowledge import docs
+from apps.knowledge import search as site_search
 from apps.knowledge.docs import (
     LANGUAGES,
     PATHS_URLCONF,
@@ -71,6 +72,8 @@ logger = logging.getLogger(__name__)
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-11-25")
 RATE = "120/m"
 SEARCH_LIMIT = 30
+# Site search hits the search tool lists before its own searchers' results.
+SITE_FIRST = 20
 # Room for the multipart framing around a file of the largest size.
 MULTIPART_OVERHEAD_BYTES = 64 * 1024
 
@@ -132,7 +135,12 @@ TOOLS = [
     },
     {
         "name": "search",
-        "description": "Find documents whose title or text contains the query.",
+        "description": (
+            "Search the site by relevance: wiki pages, worlds, rules material, "
+            "spells, foes, the rulebook, characters, campaigns, master plots, "
+            "the forum, and your plots' contents. Your own content comes first. "
+            "Hits with a document path can be read; the others are web pages."
+        ),
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -318,29 +326,55 @@ def tool_read(ctx, args):
     return open_doc(ctx, _string(args, "path")).read()
 
 
+def _round_robin(iterators):
+    """One item of each iterator in turn, until all are exhausted."""
+    iterators = list(iterators)
+    while iterators:
+        for iterator in list(iterators):
+            item = next(iterator, None)
+            if item is None:
+                iterators.remove(iterator)
+            else:
+                yield item
+
+
 def tool_search(ctx, args):
+    """The site search (ranked, own content first, public content too) and this
+    server's own searchers, which find what the site search leaves out: plot
+    internals as far as ``PlotView`` shows them, the homebrew of the user's
+    campaigns, own unpublished pages."""
     query = _string(args, "query").strip()
     scope = normalize(args.get("path") or "/").removesuffix(".md")
     scope = scope.removesuffix("/index")
-    results = [
-        (
-            entry
-            for entry in search(ctx, query)
-            if entry.path == scope + ".md" or entry.path.startswith(scope + "/")
-        )
-        for search in docs.SEARCHERS
+
+    def in_scope(entry):
+        return entry.path == scope + ".md" or entry.path.startswith(scope + "/")
+
+    site = [
+        entry
+        for entry in site_search.tool_entries(ctx, query, scope or "/", SEARCH_LIMIT)
+        if not entry.path.startswith("/") or in_scope(entry)
     ]
     # One result per searcher in turn, so a kind with many hits leaves room
     # for the best hits of the others.
+    own = _round_robin(
+        (entry for entry in search(ctx, query) if in_scope(entry))
+        for search in docs.SEARCHERS
+    )
     entries, seen = [], set()
-    while results and len(entries) < SEARCH_LIMIT:
-        for found in list(results):
-            entry = next(found, None)
-            if entry is None:
-                results.remove(found)
-            elif entry.path not in seen and len(entries) < SEARCH_LIMIT:
+
+    def add(entries_to_add):
+        for entry in entries_to_add:
+            if len(entries) >= SEARCH_LIMIT:
+                return
+            if entry.path not in seen:
                 seen.add(entry.path)
                 entries.append(entry)
+
+    # The best site hits first, then this server's, then the other site hits.
+    add(site[:SITE_FIRST])
+    add(own)
+    add(site[SITE_FIRST:])
     if not entries:
         return f"# Search: {query}\n\nNo matches.\n"
     return index(f"Search: {query}", {"Results": entries})
@@ -733,6 +767,40 @@ class MirrorView(TokenAuthMixin, View):
         return JsonResponse({"path": mirror_path(path), "image": url})
 
     post = put
+
+
+class SearchView(TokenAuthMixin, View):
+    """``GET /llm/search?q=…``: the site search as JSON for the token's user.
+
+    Parameters: ``q``, ``type`` (comma-separated kinds), ``world`` (slug),
+    ``lang``, ``limit`` (at most 50) and ``cursor`` (the previous ``next``).
+    ``GET /llm/search.md?q=…&path=…`` returns the ``search`` tool's Markdown.
+    """
+
+    http_method_names = ["get"]
+    markdown = False
+
+    def get(self, request):
+        lang = preferred_language(
+            self.user, request.GET.get("lang"), *accepted_languages(request)
+        )
+        if self.markdown:
+            ctx = Context(self.user, lang, self.access_token)
+            arguments = {
+                "query": request.GET.get("q", ""),
+                "path": request.GET.get("path") or "/",
+            }
+            try:
+                text = run_tool(ctx, "search", arguments)
+            except ToolError as error:
+                return plain_text(error)
+            text = mirror_paths(text, reverse("knowledge:mirror-root"))
+            return HttpResponse(text, content_type="text/markdown; charset=utf-8")
+        with translation.override(lang):
+            payload, status = site_search.search_json(self.user, lang, request.GET)
+        return JsonResponse(
+            payload, status=status, json_dumps_params={"ensure_ascii": False}
+        )
 
 
 def plain_text(error):

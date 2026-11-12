@@ -366,6 +366,15 @@ class PeopleAndRulebookVisibilityTests(TestCase):
             for user in (AnonymousUser(), self.owner)
         }
         self.assertEqual(facets, {"anonymous": set(), "owner": {"Secret"}})
+        secret = World.objects.get(slug="secret").pk
+        for user, world_id in [(AnonymousUser(), None), (self.owner, secret)]:
+            with self.subTest(user=str(user)):
+                (hit,) = search("drachenreiter", user=user).hits
+                self.assertEqual(hit.world_id, world_id)
+                self.assertEqual(
+                    len(search("drachenreiter", user=user, worlds=[secret]).hits),
+                    1 if world_id else 0,
+                )
 
     def test_rulebook_hits_link_to_the_heading_ids_of_the_chapter_page(self):
         (hit,) = search("drachenzahmung", user=AnonymousUser()).hits
