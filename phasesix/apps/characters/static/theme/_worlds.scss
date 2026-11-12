@@ -243,13 +243,75 @@
     }
   }
 
-  .world-article-image,
   .image-start img,
   .image-end img {
     border: 1px solid rgba(var(--bs-primary-rgb), 0.38);
     border-radius: 0 !important;
     filter: saturate(0.78) contrast(1.08);
     box-shadow: 0 0.75rem 2rem rgba(var(--bs-black-rgb), 0.3);
+  }
+
+  /* Article image: the figure takes a width by orientation and the frame hugs the image,
+     so landscape, square and portrait images all sit flush in their border. */
+  .world-article-figure {
+    width: 100%;
+    margin: 0 auto 1.5rem;
+
+    &.is-square {
+      max-width: 26rem;
+    }
+
+    &.is-portrait {
+      max-width: 20rem;
+    }
+  }
+
+  .world-article-frame {
+    display: block;
+    padding: 0.3rem;
+    border: 1px solid rgba(var(--bs-primary-rgb), 0.38);
+    background:
+      linear-gradient(145deg, rgba(var(--bs-primary-rgb), 0.12), transparent 55%),
+      var(--bs-tertiary-bg);
+    box-shadow: 0 0.75rem 2rem rgba(var(--bs-black-rgb), 0.3);
+    transition: border-color 0.2s ease;
+
+    &:hover,
+    &:focus-visible {
+      border-color: rgba(var(--bs-primary-rgb), 0.7);
+    }
+  }
+
+  .world-article-image {
+    display: block;
+    width: 100%;
+    height: auto;
+    filter: saturate(0.78) contrast(1.08);
+  }
+
+  @include media-breakpoint-up(md) {
+    .world-article-figure {
+      float: left;
+      margin: 0.35rem 1.75rem 1rem 0;
+
+      &.is-landscape {
+        width: 46%;
+      }
+
+      &.is-square {
+        width: 36%;
+      }
+
+      &.is-portrait {
+        width: 29%;
+      }
+    }
+
+    // A markdown heading next to the image would sit indented while its section wraps
+    // below the image: start every heading of the article below the image instead.
+    .world-article-figure ~ .clearfix :is(h1, h2, h3, h4, h5, h6) {
+      clear: left;
+    }
   }
 
   .world-lore-panel,
