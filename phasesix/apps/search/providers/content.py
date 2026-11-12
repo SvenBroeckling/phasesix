@@ -83,7 +83,7 @@ class WorldProvider(Provider):
     model = World
     label = _("World")
     label_plural = _("Worlds")
-    icon = "gi-delapouite-globe"
+    icon = "gi-lorc-globe"
     boost = 0.3
 
     def index_queryset(self):

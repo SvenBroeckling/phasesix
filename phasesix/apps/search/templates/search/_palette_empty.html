@@ -1,0 +1,20 @@
+{% load i18n %}
+{# Before typing: recent searches (filled from this browser's storage) and places to browse. #}
+<div class="search-palette-empty">
+  <div class="search-palette-recent-block" data-search-recent hidden>
+    <div class="search-palette-group-label">{% translate "Recent searches" %}</div>
+    <ul class="search-palette-recent list-unstyled"></ul>
+  </div>
+  <div class="search-palette-group-label">{% translate "Browse" %}</div>
+  <div class="search-palette-browse">
+    {% if request.world %}
+      <a href="{{ request.world.get_absolute_url }}"><i class="gi gi-lorc-scroll-unfurled" aria-hidden="true"></i>{{ request.world.name }}</a>
+    {% else %}
+      <a href="{% url 'worlds:list' %}"><i class="gi gi-lorc-globe" aria-hidden="true"></i>{% translate "Worlds" %}</a>
+    {% endif %}
+    <a href="{% url 'rulebook:download' %}"><i class="gi gi-delapouite-book-cover" aria-hidden="true"></i>{% translate "Rules" %}</a>
+    <a href="{% url 'magic:spell_origin_list' %}"><i class="gi gi-lorc-magic-swirl" aria-hidden="true"></i>{% translate "Spells" %}</a>
+    <a href="{% url 'rules:foe_list' %}"><i class="gi gi-lorc-monster-grasp" aria-hidden="true"></i>{% translate "Foes" %}</a>
+    <a href="{% url 'armory:material_overview' %}"><i class="gi gi-delapouite-axe-sword" aria-hidden="true"></i>{% translate "Material" %}</a>
+  </div>
+</div>

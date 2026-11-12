@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% load i18n thumbnail search_tags %}
+
+{% block title %}{% translate "Search" %}{% if query %}: {{ query }}{% endif %} - {{ block.super }}{% endblock %}
+{% block in_page_title %}{% translate "Search" %}{% endblock %}
+{% block in_page_subtitle %}{% if request.world %}{{ request.world.name }}{% else %}{% translate "Worlds, rules and material" %}{% endif %}{% endblock %}
+{% block opengraph %}{% endblock %}
+
+{% block content %}
+  <div class="search-page">
+    <form class="search-page-form" role="search" method="get" action="{% url 'search:results' %}">
+      <i class="fas fa-search" aria-hidden="true"></i>
+      <label for="search-page-input" class="visually-hidden">{% translate "Search" %}</label>
+      <input id="search-page-input" type="search" name="q" value="{{ query }}" class="form-control form-control-lg"
+             autocomplete="off" enterkeyhint="search" {% if not query %}autofocus{% endif %}
+             placeholder="{% translate 'What are you looking for?' %}">
+      <button class="btn btn-primary" type="submit">{% translate "Search" %}</button>
+    </form>
+
+    {% if not query %}
+      <div class="search-page-empty">
+        <i class="gi gi-lorc-crystal-ball" aria-hidden="true"></i>
+        <p>{% translate "Search the wiki, the rules, spells, foes and all material at once." %}</p>
+        <p class="text-body-secondary small">
+          {% blocktranslate %}Put words in quotes for an exact phrase, or a minus before a word to leave it out. Press <kbd>Ctrl</kbd> <kbd>K</kbd> on any page to search as you type.{% endblocktranslate %}
+        </p>
+        {% include "search/_palette_empty.html" %}
+      </div>
+    {% else %}
+      <div class="search-page-layout{% if not show_facets %} search-page-layout-plain{% endif %}">
+        {% if show_facets %}
+        <nav class="search-facets" aria-label="{% translate 'Filter results' %}">
+          <div class="search-facets-label d-none d-lg-block">{% translate "Type" %}</div>
+          <ul class="list-unstyled search-facet-list">
+            <li>
+              <a href="{% querystring type=None mine=None offset=None %}" class="search-facet{% if not active_kind and not mine %} active{% endif %}"{% if not active_kind and not mine %} aria-current="true"{% endif %}>
+                <i class="fas fa-layer-group" aria-hidden="true"></i><span>{% translate "All" %}</span>
+                {% if all_count is not None and not mine %}<span class="search-facet-count">{{ all_count }}</span>{% endif %}
+              </a>
+            </li>
+            {% if user.is_authenticated %}
+              <li>
+                <a href="{% querystring type=None mine=1 offset=None %}" class="search-facet{% if mine %} active{% endif %}"{% if mine %} aria-current="true"{% endif %}>
+                  <i class="fas fa-user" aria-hidden="true"></i><span>{% translate "Mine" %}</span>
+                </a>
+              </li>
+            {% endif %}
+            {% for facet in facets %}
+              <li>
+                <a href="{% querystring type=facet.kind.key mine=None offset=None %}" class="search-facet{% if facet.kind.key == active_kind %} active{% endif %}"{% if facet.kind.key == active_kind %} aria-current="true"{% endif %}>
+                  <i class="gi {{ facet.kind.icon }}" aria-hidden="true"></i><span>{{ facet.kind.label_plural }}</span><span class="search-facet-count">{{ facet.count }}</span>
+                </a>
+              </li>
+            {% endfor %}
+          </ul>
+          {% if world_facets|length > 1 or active_world %}
+            <div class="search-facets-label">{% translate "World" %}</div>
+            <ul class="list-unstyled search-facet-list search-facet-worlds">
+              <li>
+                <a href="{% querystring world=None offset=None %}" class="search-facet{% if not active_world %} active{% endif %}"{% if not active_world %} aria-current="true"{% endif %}>
+                  <i class="fas fa-globe-europe" aria-hidden="true"></i><span>{% translate "All worlds" %}</span>
+                </a>
+              </li>
+              {% for world in world_facets %}
+                <li>
+                  <a href="{% querystring world=world.id offset=None %}" class="search-facet{% if world.id == active_world %} active{% endif %}"{% if world.id == active_world %} aria-current="true"{% endif %}>
+                    <i class="fas fa-spa" aria-hidden="true"></i><span>{{ world.name }}</span><span class="search-facet-count">{{ world.count }}</span>
+                  </a>
+                </li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+        </nav>
+        {% endif %}
+
+        <div class="search-results-main">
+          {% if results.total %}
+            <p class="search-results-summary" role="status">{% blocktranslate count counter=results.total %}{{ counter }} result for “{{ query }}”{% plural %}{{ counter }} results for “{{ query }}”{% endblocktranslate %}</p>
+            {% if best %}
+              <a class="search-best" href="{{ best.url }}">
+                <span class="search-best-visual" aria-hidden="true">
+                  {% if best.image %}{% thumbnail best.image "640x360" crop="center" as im %}<img src="{{ im.url }}" alt="">{% empty %}<i class="gi {{ best.icon }}"></i>{% endthumbnail %}{% else %}<i class="gi {{ best.icon }}"></i>{% endif %}
+                </span>
+                <span class="search-best-body">
+                  <span class="search-hit-type"><i class="gi {{ best.icon }}" aria-hidden="true"></i>{{ best.label }}{% if best.context %} · {{ best.context }}{% endif %}{% if best.is_own %} · {% translate "Yours" %}{% endif %}</span>
+                  <span class="search-best-title">{{ best.title|highlight:results.terms }}</span>
+                  <span class="search-best-text">{{ best.lead|default:best.snippet }}</span>
+                  {% if best.also %}
+                    <span class="search-hit-also">{% translate "Also" %}: {% for twin in best.also %}{{ twin.label }}{% if twin.title != best.title %} · {{ twin.title }}{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</span>
+                  {% endif %}
+                </span>
+              </a>
+            {% endif %}
+            <ol class="list-unstyled search-result-list" id="search-result-list">
+              {% include "search/_result_rows.html" %}
+            </ol>
+          {% else %}
+            <div class="search-page-none" role="status">
+              <i class="gi gi-lorc-crystal-ball" aria-hidden="true"></i>
+              <p class="lead">{% blocktranslate %}Nothing found for “{{ query }}”.{% endblocktranslate %}</p>
+              {% if results.suggestion %}
+                <p>{% translate "Did you mean" %} <a href="{% querystring q=results.suggestion offset=None %}">{{ results.suggestion }}</a>?</p>
+              {% endif %}
+              {% if active_kind or active_world or mine %}
+                <p><a href="{% querystring type=None world=None mine=None offset=None %}">{% translate "Search everything instead" %}</a></p>
+              {% else %}
+                <p class="text-body-secondary small">{% translate "Check the spelling, use fewer words or try a shorter word." %}</p>
+              {% endif %}
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
+  </div>
+{% endblock %}

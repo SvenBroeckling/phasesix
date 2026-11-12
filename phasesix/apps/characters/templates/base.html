@@ -69,6 +69,7 @@
 {% block main_nav %}{% include '_main_nav.html' %}{% endblock %}
 
 {% site_modal %}
+{% include "search/palette.html" %}
 {% sidebar_right %}
 {% if user.is_staff %}
   <div class="modal fade" id="image-focus-modal" tabindex="-1" aria-labelledby="image-focus-modal-title" aria-hidden="true"
@@ -213,6 +214,7 @@
   <script src="{% static 'js/portal.js' %}"></script>
   <script src="{% static 'js/page_toolbar.js' %}"></script>
   <script src="{% static 'js/image_focus_editor.js' %}"></script>
+  <script src="{% static 'search/search_palette.js' %}"></script>
 {% endcompress %}
 
 {% modals_sidebars_javascript %} {# uses type="module" - don't compress #}

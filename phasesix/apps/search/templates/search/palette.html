@@ -1,0 +1,41 @@
+{% load i18n %}
+{# The search palette: Ctrl/Cmd+K or any [data-search-palette] opens it (search/search_palette.js). #}
+<div class="modal fade search-palette" id="search-palette" tabindex="-1" aria-labelledby="search-palette-label" aria-hidden="true"
+     data-recent-label="{% translate 'Recent searches' %}">
+  <div class="modal-dialog modal-fullscreen-md-down search-palette-dialog">
+    <div class="modal-content atmospheric-modal">
+      <form class="search-palette-head" action="{% url 'search:results' %}" method="get" role="search">
+        <label for="search-palette-input" id="search-palette-label" class="visually-hidden">{% translate "Search" %}</label>
+        <i class="fas fa-search search-palette-icon" aria-hidden="true"></i>
+        {% if request.world %}
+          {% blocktranslate with world=request.world.name asvar placeholder %}Search {{ world }}: wiki, spells, foes, items …{% endblocktranslate %}
+        {% else %}
+          {% translate "Search worlds, rules, spells, foes, items …" as placeholder %}
+        {% endif %}
+        <input id="search-palette-input" class="search-palette-input" name="q" type="search"
+               role="combobox" aria-expanded="false" aria-controls="search-palette-list" aria-autocomplete="list"
+               autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="{{ placeholder }}"
+               hx-get="{% url 'search:palette' %}" hx-trigger="input changed delay:150ms, search"
+               hx-target="#search-palette-results" hx-sync="this:replace">
+        {% if request.world %}
+          <span class="search-scope-chip" title="{% translate 'Results from this world come first' %}">
+            <i class="fas fa-globe-europe" aria-hidden="true"></i>{{ request.world.name }}
+          </span>
+        {% endif %}
+        <button type="button" class="btn-close d-md-none" data-bs-dismiss="modal" aria-label="{% translate 'Close' %}"></button>
+        <kbd class="search-palette-esc d-none d-md-inline">Esc</kbd>
+      </form>
+      <div id="search-palette-results" class="search-palette-results">
+        {% include "search/_palette_empty.html" %}
+      </div>
+      <div class="search-palette-foot">
+        <span class="d-none d-md-inline"><kbd>↑</kbd><kbd>↓</kbd> {% translate "select" context "search palette" %}</span>
+        <span class="d-none d-md-inline"><kbd>↵</kbd> {% translate "open" context "search palette" %}</span>
+        <span class="d-none d-md-inline"><kbd data-search-modifier>Ctrl</kbd><kbd>↵</kbd> {% translate "all results" %}</span>
+        <a class="ms-md-auto search-palette-all" href="{% url 'search:results' %}" data-search-all>
+          {% translate "All results" %} <i class="fas fa-arrow-right" aria-hidden="true"></i>
+        </a>
+      </div>
+    </div>
+  </div>
+</div>

@@ -44,6 +44,7 @@ urlpatterns = [
     path("plots/", include("apps.plots.urls", namespace="plots")),
     path("table/", include("apps.table.urls", namespace="table")),
     path("llm/", include("apps.knowledge.urls", namespace="knowledge")),
+    path("search/", include("apps.search.urls", namespace="search")),
     path(
         "accounts/password_reset/",
         PasswordResetView.as_view(),

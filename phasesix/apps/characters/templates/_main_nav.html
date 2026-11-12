@@ -80,11 +80,13 @@
         {% endif %}
 
         <li class="nav-item">
-          <a class="nav-link pointer d-md-flex flex-md-column align-items-center justify-content-center"
-             data-sidebar-right-url="{% url 'portal:search' %}"
-             data-sidebar-right-title="{% trans 'Search' %}"
-             accesskey="k">
-            <i class="fas fa-search fa-fw"></i>
+          {% active_if_url_name_matches "search:results" as active %}
+          <a class="nav-link {{ active }} d-md-flex flex-md-column align-items-center justify-content-center"
+             href="{% url 'search:results' %}"
+             data-search-palette
+             aria-keyshortcuts="Control+K Meta+K"
+             title="{% trans 'Search' %} (Ctrl+K)">
+            <i class="fas fa-search fa-fw" aria-hidden="true"></i>
             <span class="d-none d-md-inline">{% trans "Search" %}</span>
           </a>
         </li>
