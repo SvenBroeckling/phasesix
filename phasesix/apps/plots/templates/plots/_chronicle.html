@@ -1,7 +1,8 @@
 {% load i18n rules_extras thumbnail %}
 {% comment %}
   A master plot told as a story to read: needs ``plot``, ``chronicle`` (apps.plots.chronicle.Chronicle) and
-  ``wiki_links``. The abstract opens it, the chapters follow with their scenes as prose, then the cast, the places
+  ``wiki_links``. The abstract opens it, the chapters follow with their scenes as prose, then the predefined
+  characters (for everyone), the cast, the places
   and the handouts, in one reading column. With ``gm_view`` (see chronicle.may_see_spoilers) the GM texts sit sealed
   right below the passage they belong to (plots/_chronicle_spoiler.html). The table of contents
   (plots/_chronicle_toc.html) stands beside the column on wide screens and follows the reading; on narrow ones it
@@ -40,6 +41,7 @@
       </section>
     {% endfor %}
 
+    {% include "plots/_chronicle_pregens.html" %}
     {% include "plots/_chronicle_npcs.html" %}
 
     {% if chronicle.locations %}

@@ -17,10 +17,11 @@
       <span class="creation-choice-card-type">{{ plot.world_extension }}{% if plot.epoch_extension %} · {{ plot.epoch_extension }}{% endif %}</span>
     {% endif %}
     <h3 class="creation-choice-card-title dramaturgy-choice-title">{{ plot.name }}</h3>
-    {% if plot.is_homebrew or has_table or plot.scope_change %}
+    {% if plot.is_homebrew or has_table or plot.has_pregens or plot.scope_change %}
       <div class="plot-choice-card-badges">
         {% if plot.is_homebrew %}{% include 'plots/includes/_private_badge.html' %}{% endif %}
         {% if has_table %}{% include 'plots/includes/_table_badge.html' %}{% endif %}
+        {% if plot.has_pregens %}{% include 'plots/includes/_pregen_badge.html' %}{% endif %}
         {% if plot.scope_change %}
           {# Adopting this master switches the campaign (and its player characters) to its rules. #}
           <span class="dramaturgy-choice-scope">

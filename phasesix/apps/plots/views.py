@@ -840,6 +840,7 @@ def campaign_masters(plot):
     return (
         Plot.objects.templates()
         .filter(homebrew_campaign_id=plot.campaign_id)
+        .with_has_pregens()
         .order_by("-created_at")
     )
 

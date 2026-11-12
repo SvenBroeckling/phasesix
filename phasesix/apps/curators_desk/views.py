@@ -981,6 +981,7 @@ class MasterPlotsView(TemplateView):
             )
             .prefetch_related("extensions", "tables")
             .annotate(adoption_count=Count("plot", distinct=True))
+            .with_has_pregens()
             .order_by("name")
         )
         for master in masters:

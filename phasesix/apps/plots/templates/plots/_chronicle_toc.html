@@ -1,6 +1,6 @@
 {% load i18n %}
 {% comment %}
-  The table of contents of a chronicle (plots/_chronicle.html): its chapters with their scenes, then the cast, the
+  The table of contents of a chronicle (plots/_chronicle.html): its chapters with their scenes, then the predefined characters, the cast, the
   places and the handouts. On wide screens it stands sticky beside the reading column, marks the passage being read and
   lists only that chapter's scenes (plots/js/chronicle_toc.js); on narrow screens it is folded above the story. With ``gm_view`` it repeats the button that opens every spoiler.
 {% endcomment %}
@@ -25,6 +25,9 @@
           </div>
         {% endif %}
       {% endfor %}
+      {% if chronicle.pregens %}
+        <a class="list-group-item list-group-item-action story-toc-appendix" href="#story-pregens">{% trans "Predefined characters" %}</a>
+      {% endif %}
       {% if gm_view %}
         {% if chronicle.npcs or chronicle.foes %}
           <a class="list-group-item list-group-item-action story-toc-appendix" href="#story-cast">{% trans "Dramatis Personae" %}</a>

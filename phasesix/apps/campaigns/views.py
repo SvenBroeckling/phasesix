@@ -105,7 +105,7 @@ class CreateCampaignView(TemplateView):
             plots = plots.filter(world_extension=world_extension)
             if world_extension.fixed_epoch:
                 plots = plots.filter(epoch_extension=world_extension.fixed_epoch)
-        context["plots"] = plots.order_by("name")
+        context["plots"] = plots.with_has_pregens().order_by("name")
         context["world_extension"] = world_extension
         if world_extension:
             if world_extension.fixed_epoch:
@@ -460,6 +460,7 @@ class XhrCampaignFragmentView(DetailView):
                 available_plots = list(
                     Plot.objects.available_to(self.request.user)
                     .filter(world_extension=self.object.world_extension)
+                    .with_has_pregens()
                     .select_related("epoch_extension")
                     .order_by("name")
                 )
@@ -1180,7 +1181,10 @@ def delete_campaign_summary(campaign):
             element_count=plot.plotelement_set.exclude(
                 parent=None, name=HOLDING_ELEMENT_NAME
             ).count(),
-            npc_count=plot.plot_npc_set.filter(campaign__isnull=True).count(),
+            npc_count=plot.plot_npc_set.filter(
+                campaign__isnull=True, is_pregen=False
+            ).count(),
+            pregen_count=plot.pregens().count(),
         )
     return summary
 

@@ -319,6 +319,111 @@ class PlotDocsTest(KnowledgeTestCase):
             self.gm, "write", True, path=self.path("/npcs/"), fields={"name": "Mira"}
         )
 
+    def test_predefined_characters_are_created_listed_and_switched(self):
+        pregens_path = self.path("/pregens/index.md")
+        # Created in their list or in the NPC list with pregen; no element
+        # links them, and the NPC list leaves them out.
+        self.as_user(self.gm, "write", path=pregens_path, fields={"name": "Ada"})
+        self.as_user(
+            self.gm,
+            "write",
+            path=self.path("/npcs/"),
+            fields={"name": "Bo", "pregen": True},
+        )
+        error = self.as_user(
+            self.gm,
+            "write",
+            True,
+            path=self.path("/npcs/"),
+            fields={
+                "name": "Cy",
+                "pregen": True,
+                "element": self.element_path(self.scene),
+            },
+        )
+        self.assertIn("no element links a predefined character", error)
+        ada, bo = Character.objects.filter(name__in=["Ada", "Bo"]).order_by("name")
+        self.assertEqual(list(self.plot.pregens().order_by("name")), [ada, bo])
+        self.assertFalse(ada.plotelement_set.exists() or bo.plotelement_set.exists())
+        pregens = self.as_user(self.gm, "read", path=pregens_path)
+        self.assertIn(f"/characters/{ada.slug}.md", pregens)
+        npcs = self.as_user(self.gm, "read", path=self.path("/npcs/index.md"))
+        self.assertNotIn("Ada", npcs)
+        register = self.as_user(self.gm, "read", path=self.path("/index.md"))
+        self.assertIn(
+            f"[Ada](/characters/{ada.slug}.md) - Human predefined character", register
+        )
+        characters = self.as_user(self.gm, "read", path="/characters/index.md")
+        self.assertIn("Human predefined character in Saga", characters)
+
+        # A plot NPC becomes one and back through its character document,
+        # for who may edit the plot.
+        mira = f"/characters/{self.npc.slug}.md"
+        self.assertIn('"is_pregen"', self.as_user(self.gm, "read", path=mira))
+        self.as_user(self.player, "write", True, path=mira, fields={"is_pregen": True})
+        self.as_user(self.gm, "write", path=mira, fields={"is_pregen": True})
+        self.npc.refresh_from_db()
+        self.assertTrue(self.npc.is_unclaimed_pregen)
+        self.assertFalse(self.npc.plotelement_set.exists())
+        self.as_user(self.gm, "write", path=mira, fields={"is_pregen": False})
+        self.npc.refresh_from_db()
+        self.assertTrue(self.npc.is_plot_npc)
+
+        # Player characters and taken predefined characters are refused.
+        pc = self.plot.campaign.character_set.get()
+        Character.objects.filter(pk=bo.pk).update(
+            campaign=self.plot.campaign, plot=None, created_by=self.player
+        )
+        for character, message in (
+            (pc, "this is a player character"),
+            (bo, "a player took this predefined character"),
+        ):
+            with self.subTest(character=character.name):
+                error = self.as_user(
+                    self.gm,
+                    "write",
+                    True,
+                    path=f"/characters/{character.slug}.md",
+                    fields={"is_pregen": True},
+                )
+                self.assertIn(message, error)
+
+        # Whether players may also create their own: on the plot and the
+        # campaign; the campaign lists the free predefined characters.
+        self.as_user(
+            self.gm,
+            "write",
+            path=self.path(".md"),
+            fields={"custom_characters_allowed": False},
+        )
+        campaign_path = f"/campaigns/{self.plot.campaign.slug}.md"
+        self.as_user(
+            self.gm,
+            "write",
+            path=campaign_path,
+            fields={"custom_characters_allowed": False},
+        )
+        self.plot.refresh_from_db()
+        self.plot.campaign.refresh_from_db()
+        self.assertFalse(self.plot.custom_characters_allowed)
+        self.assertFalse(self.plot.campaign.custom_characters_allowed)
+        self.assertIn(
+            "Players may not create a character of their own.",
+            self.as_user(self.gm, "read", path=pregens_path),
+        )
+        campaign = self.as_user(self.player, "read", path=campaign_path)
+        self.assertIn("custom_characters_allowed: false", campaign)
+        self.assertIn("## Predefined characters", campaign)
+        self.assertIn("* [Ada](/characters/ada.md)", campaign)
+        self.assertNotIn("Bo", campaign.split("## Predefined characters")[1])
+        self.as_user(
+            self.player,
+            "write",
+            True,
+            path=campaign_path,
+            fields={"custom_characters_allowed": True},
+        )
+
     def test_only_leaf_elements_can_be_deleted(self):
         self.as_user(self.gm, "delete", True, path=self.element_path(self.chapter))
         self.as_user(self.player, "delete", True, path=self.element_path(self.scene))

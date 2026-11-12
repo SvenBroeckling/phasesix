@@ -1,7 +1,7 @@
-{% load i18n portal_extras rules_extras thumbnail %}
+{% load i18n %}
 {% comment %}
   The cast of a chronicle, only with ``gm_view`` (chronicle.may_see_spoilers): the plot's NPCs as a dramatis personae
-  (portrait, name, description and public notes, the private notes sealed), and its foes in one seal.
+  (plots/_chronicle_cast_member.html), and its foes in one seal.
 {% endcomment %}
 {% if gm_view %}
   {% if chronicle.npcs or chronicle.foes %}
@@ -10,46 +10,7 @@
       {% if chronicle.npcs %}
         <ul class="story-cast-list">
           {% for npc in chronicle.npcs %}
-            <li class="story-cast-member">
-              {% if npc.image %}
-                {% focal_crop npc as image_crop %}
-                {% thumbnail npc.image "240x300" crop=image_crop as im %}
-                  <a class="story-cast-portrait toggle-lightbox" href="{{ npc.image.url }}" data-gallery="chronicle-npcs" data-caption="{{ npc.name }}">
-                    <img src="{{ im.url }}" alt="{{ npc.name }}" loading="lazy" {% focal_image_attrs npc thumbnail="240x300" %}>
-                  </a>
-                {% endthumbnail %}
-              {% else %}
-                <span class="story-cast-portrait story-cast-sigil" aria-hidden="true"><i class="gi gi-delapouite-person"></i></span>
-              {% endif %}
-              <div class="story-cast-entry">
-                <h3 class="story-cast-name">{{ npc.name }}</h3>
-                {% if npc.description %}
-                  <div class="story-prose">{{ npc.description|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
-                {% endif %}
-                {% for note in npc.public_notes %}
-                  <div class="story-prose story-cast-note">
-                    {% if note.subject %}<h4 class="story-cast-note-title">{{ note.subject }}</h4>{% endif %}
-                    {{ note.text|phasesix_markup|resolve_wiki_links:wiki_links }}
-                  </div>
-                {% endfor %}
-                {% if npc.gm_notes %}
-                  <details class="story-seal" data-chronicle-spoiler>
-                    <summary class="story-seal-toggle">
-                      <span class="story-seal-mark" aria-hidden="true"><i class="fas fa-user-secret"></i></span>
-                      <span class="story-seal-label">{% trans "GM notes" %}</span>
-                      <span class="story-seal-tag">{% trans "Spoiler" %}</span>
-                      <i class="fas fa-chevron-down story-seal-chevron" aria-hidden="true"></i>
-                    </summary>
-                    <div class="story-seal-body story-prose">
-                      {% for note in npc.gm_notes %}
-                        {% if note.subject and npc.gm_notes|length > 1 %}<h4 class="story-cast-note-title">{{ note.subject }}</h4>{% endif %}
-                        {{ note.text|phasesix_markup|resolve_wiki_links:wiki_links }}
-                      {% endfor %}
-                    </div>
-                  </details>
-                {% endif %}
-              </div>
-            </li>
+            {% include "plots/_chronicle_cast_member.html" with character=npc gallery="chronicle-npcs" %}
           {% endfor %}
         </ul>
       {% endif %}

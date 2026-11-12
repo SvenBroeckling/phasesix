@@ -3325,6 +3325,13 @@ class PregenTests(PlotNpcTestCase):
         self.assertEqual(list(self.plot.pregens()), [self.pregen])
         self.assertTrue(self.plot.has_pregens)
         self.assertTrue(self.campaign.has_pregens)
+        # Lists annotate it, without a query per plot.
+        plots = list(Plot.objects.with_has_pregens().order_by("pk"))
+        with self.assertNumQueries(0):
+            self.assertEqual(
+                {plot.pk: plot.has_pregens for plot in plots},
+                {plot.pk: plot.pk == self.plot.pk for plot in plots},
+            )
         self.assertTrue(self.pregen.is_plot_character)
         self.assertFalse(self.pregen.is_plot_npc)
         self.assertTrue(self.pregen.is_unclaimed_pregen)
@@ -3362,6 +3369,9 @@ class PregenTests(PlotNpcTestCase):
             campaign=self.campaign, plot=None, created_by=self.player
         )
         self.assertFalse(Plot.objects.get(pk=self.plot.pk).has_pregens)
+        self.assertFalse(
+            Plot.objects.with_has_pregens().get(pk=self.plot.pk).has_pregens
+        )
         self.assertFalse(self.plot.clone(owner=self.game_master).pregens().exists())
 
     def test_the_game_master_creates_a_pregen_from_the_register(self):

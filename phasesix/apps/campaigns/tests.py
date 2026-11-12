@@ -1753,6 +1753,15 @@ class CampaignDeletionTests(TestCase):
         )
         cls.scene.npc.add(cls.npc)
         cls.npc.characteritem_set.create(item=cls.unused_item, quantity=1)
+        cls.pregen = Character.objects.create(
+            name="Plot pregen",
+            created_by=cls.game_master,
+            plot=cls.plot,
+            is_pregen=True,
+            pronoun=pronoun,
+            lineage=cls.npc.lineage,
+            currency_map=cls.currency,
+        )
 
         # Masters published from the campaign record it in homebrew_campaign.
         cls.master = cls.create_master("Published master", is_homebrew=False)
@@ -1843,13 +1852,14 @@ class CampaignDeletionTests(TestCase):
                 modal.context["plot"],
                 modal.context["element_count"],
                 modal.context["npc_count"],
+                modal.context["pregen_count"],
                 modal.context["homebrew_count"],
                 modal.context["table_count"],
                 modal.context["roll_count"],
                 modal.context["player_characters"],
             ),
             # Unused item, template and foe; the PC's lineage and item stay.
-            (self.plot, 2, 1, 3, 1, 1, [self.pc]),
+            (self.plot, 2, 1, 1, 3, 1, 1, [self.pc]),
         )
         # The modal counts in a rolled-back run of the deletion.
         self.assertTrue(Item.objects.filter(pk=self.unused_item.pk).exists())
@@ -1866,7 +1876,9 @@ class CampaignDeletionTests(TestCase):
         self.assertFalse(Campaign.objects.filter(pk=self.campaign.pk).exists())
         self.assertFalse(Plot.objects.filter(pk=self.plot.pk).exists())
         self.assertFalse(PlotElement.objects.filter(pk=self.scene.pk).exists())
-        self.assertFalse(Character.objects.filter(pk=self.npc.pk).exists())
+        self.assertFalse(
+            Character.objects.filter(pk__in=[self.npc.pk, self.pregen.pk]).exists()
+        )
         self.assertFalse(Handout.objects.filter(pk=self.handout.pk).exists())
         self.assertFalse(Location.objects.filter(pk=self.location.pk).exists())
         self.assertFalse(Table.objects.filter(pk=self.table.pk).exists())

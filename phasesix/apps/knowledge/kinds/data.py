@@ -26,6 +26,7 @@ from apps.knowledge.docs import (
     Doc,
     Entry,
     assign,
+    bullet,
     check_range,
     check_ranges,
     document,
@@ -60,7 +61,13 @@ Adding follows the sheet's rules (reputation, costs, free slots). Where \
 without it the gear is free. Health, arcana, stress and other counters stay \
 on the sheet.
 
-As game master you can write a campaign's name and abstract.
+A plot's predefined characters wait for players to pick one when they \
+join; `is_pregen` in a plot character's document turns a plot NPC into one \
+and back.
+
+As game master you can write a campaign's name and abstract, and \
+`custom_characters_allowed`: whether players who join may also create a \
+character of their own instead of taking a free predefined one.
 
 Characters (including plot NPCs) and campaigns have two image slots: `main` \
 (the portrait or cover, frontmatter `image`) and `backdrop` (a wide banner \
@@ -164,7 +171,12 @@ def listed_characters(user):
 def character_entry(character, viewable_campaign_ids=frozenset()):
     """The character's index entry; it names the campaign only when its id is in
     ``viewable_campaign_ids`` (``CharacterQuerySet.viewable_campaign_ids``)."""
-    kind = "NPC" if character.is_plot_npc else "player character"
+    if character.is_plot_npc:
+        kind = "NPC"
+    elif character.is_unclaimed_pregen:
+        kind = "predefined character"
+    else:
+        kind = "player character"
     description = f"{character.lineage.name} {kind}"
     campaign = character.pc_or_npc_campaign
     if campaign and campaign.pk in viewable_campaign_ids:
@@ -188,7 +200,7 @@ def visible_notes(character, user):
 
 class CharactersIndex(Doc):
     def read(self):
-        own, players, npcs = [], [], []
+        own, players, npcs, pregens = [], [], [], []
         characters = listed_characters(self.user).select_related(
             "lineage", "campaign", "plot__campaign"
         )
@@ -198,12 +210,15 @@ class CharactersIndex(Doc):
                 own.append(character_entry(character, viewable))
             elif character.is_plot_npc:
                 npcs.append(character_entry(character, viewable))
+            elif character.is_unclaimed_pregen:
+                pregens.append(character_entry(character, viewable))
             else:
                 players.append(character_entry(character, viewable))
         sections = {
             "Your characters": own,
             "Characters of your campaigns": players,
             "NPCs of your plots": npcs,
+            "Predefined characters of your plots": pregens,
         }
         return index("Characters", sections)
 
@@ -277,10 +292,44 @@ def body_value(name, value):
     return None if value is None else check_range(name, value, *BODY_RANGES[name])
 
 
+IS_PREGEN_HINT = (
+    "true makes this plot NPC a predefined character players pick when they "
+    "join (no element links it then); false makes it an NPC again."
+)
+
+
+def may_switch_pregen(character, user):
+    """Whether ``user`` may turn ``character`` from a plot NPC into a
+    predefined character and back: a plot character, and they edit its plot."""
+    return character.is_plot_character and character.plot.may_edit(user)
+
+
+def switch_pregen(character, value, user):
+    """Write ``is_pregen`` through ``Character.set_pregen``, as the plot
+    editor's switch does; PCs and taken predefined characters are refused."""
+    if not isinstance(value, bool):
+        raise ValidationError("is_pregen: expected true or false")
+    if character.is_pregen and not character.is_plot_character:
+        raise ValidationError(
+            "is_pregen: a player took this predefined character, so it is their "
+            "player character now. Only the game master can give it back to "
+            "the plot, in PhaseSix."
+        )
+    if not character.is_plot_character:
+        raise ValidationError(
+            "is_pregen: this is a player character. Only a plot's NPCs and "
+            "predefined characters switch."
+        )
+    if not character.plot.may_edit(user):
+        raise PermissionDenied("Only who may edit the plot may switch its characters.")
+    character.set_pregen(value)
+
+
 class CharacterDoc(Doc):
     """A character; relation lists (templates, ...) link to their own documents.
 
-    Lineage is read-only: the sheet sets it only at creation.
+    Lineage is read-only: the sheet sets it only at creation. ``is_pregen``
+    is writable on a plot character for who may edit the plot.
     """
 
     fields = {
@@ -302,6 +351,10 @@ class CharacterDoc(Doc):
 
         character = readable_character(self.user, self.slug)
         editable = character.may_edit(self.user)
+        fields = self.field_hints() if editable else {}
+        if may_switch_pregen(character, self.user):
+            editable = True
+            fields["is_pregen"] = IS_PREGEN_HINT
         relations = ", ".join(relation.name for relation in RELATIONS)
         campaign = character.viewable_campaign(self.user)
         notes = "\n\n".join(
@@ -329,8 +382,8 @@ class CharacterDoc(Doc):
             ).description,
             resource=character.get_absolute_url(),
             editable=editable,
-            fields=self.field_hints() if editable else {},
-            **_images(character, editable),
+            fields=fields,
+            **_images(character, character.may_edit(self.user)),
             lang=self.ctx.lang,
             campaign=_campaign_ref(campaign, self.user),
             plot=_plot_ref(character.plot, self.user),
@@ -342,6 +395,7 @@ class CharacterDoc(Doc):
             weight=character.weight,
             date_of_birth=character.date_of_birth,
             is_npc=character.is_plot_npc,
+            is_pregen=character.is_pregen,
             notes=link("notes", character=character.slug),
             **relation_links(character),
             homebrew_items=link("character-homebrew-items", character=character.slug),
@@ -349,14 +403,22 @@ class CharacterDoc(Doc):
 
     def write(self, fields):
         character = readable_character(self.user, self.slug)
-        if not character.may_edit(self.user):
-            raise PermissionDenied("You may not edit this character.")
         fields = dict(fields)
-        if "pronoun" in fields:
-            character.pronoun = choose_pronoun(fields.pop("pronoun"))
-        assign(character, fields, tuple(self.fields))
-        check_ranges(character, fields, BODY_RANGES)
-        character.save()
+        switch = "is_pregen" in fields
+        is_pregen = fields.pop("is_pregen", None)
+        only_switch = switch and not fields
+        if not character.may_edit(self.user) and not (
+            only_switch and may_switch_pregen(character, self.user)
+        ):
+            raise PermissionDenied("You may not edit this character.")
+        if switch:
+            switch_pregen(character, is_pregen, self.user)
+        if fields:
+            if "pronoun" in fields:
+                character.pronoun = choose_pronoun(fields.pop("pronoun"))
+            assign(character, fields, (*self.fields, "is_pregen"))
+            check_ranges(character, fields, BODY_RANGES)
+            character.save()
         return link("character", slug=character.slug)
 
     def upload_image(
@@ -513,10 +575,30 @@ class CampaignsIndex(Doc):
         return index("Campaigns", {"Game master": game_master, "Player": player})
 
 
+def free_pregens(plot, user):
+    """Entries of the predefined characters of the campaign's ``plot`` that no
+    player has taken; a sheet ``user`` may not open is named without a path."""
+    if plot is None:
+        return []
+    return [
+        Entry(
+            link("character", slug=pregen.slug)
+            if pregen.may_view_sheet(user)
+            else None,
+            pregen.name,
+            _short(pregen.description, 100),
+        )
+        for pregen in plot.pregens().order_by("name")
+    ]
+
+
 class CampaignDoc(Doc):
     fields = {
         "name": "The campaign's name.",
         "abstract": "What the campaign is about, shown to its players, as Markdown.",
+        "custom_characters_allowed": "true: players who join may also create a "
+        "character of their own instead of taking one of the plot's free "
+        "predefined characters.",
     }
 
     def get_campaign(self):
@@ -539,13 +621,19 @@ class CampaignDoc(Doc):
             for c in campaign.player_characters().order_by("name")
         ]
         pc_lines = "\n".join(f"* [{pc.title}]({pc.path})" for pc in pcs)
-        body = "\n\n".join(
-            [
-                campaign.abstract or "",
-                "## Player characters\n\n" + (pc_lines or "None yet."),
-            ]
-        )
-        plot = Plot.objects.select_related("campaign").filter(campaign=campaign)
+        sections = [
+            campaign.abstract or "",
+            "## Player characters\n\n" + (pc_lines or "None yet."),
+        ]
+        plot = Plot.objects.select_related("campaign").filter(campaign=campaign).first()
+        plot_path = _plot_ref(plot, self.user)
+        pregens = free_pregens(plot, self.user)
+        if pregens:
+            sections.append(
+                "## Predefined characters\n\nFree for players who join:\n\n"
+                + "\n".join(bullet(entry) for entry in pregens)
+            )
+        body = "\n\n".join(sections)
         return document(
             "campaign",
             campaign.name,
@@ -556,7 +644,9 @@ class CampaignDoc(Doc):
             fields=self.fields if editable else {},
             **_images(campaign, editable),
             role=role,
-            plot=_plot_ref(plot.first(), self.user),
+            plot=plot_path,
+            custom_characters_allowed=campaign.custom_characters_allowed,
+            pregens=link("pregens", plot=plot.pk) if plot_path else None,
             world=(world := _world_path(resolve.campaign_world(campaign), self.user)),
             # Read before making any image for the campaign.
             image_prompt=image_prompt_path(world),

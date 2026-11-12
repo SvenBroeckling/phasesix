@@ -32,6 +32,7 @@
             <p class="chronicle-index-epoch">
               {{ plot.epoch_extension }}
               {% if plot.is_homebrew %}{% include 'plots/includes/_private_badge.html' %}{% endif %}
+              {% if plot.has_pregens %}{% include 'plots/includes/_pregen_badge.html' %}{% endif %}
             </p>
             {% if plot.player_abstract %}
               <p>{{ plot.player_abstract|strip_wiki_tags|striptags|truncatewords:32 }}</p>

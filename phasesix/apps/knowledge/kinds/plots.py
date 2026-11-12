@@ -1,5 +1,5 @@
 """Plots as documents: the plot, its register, its elements, handouts,
-locations and NPCs.
+locations, NPCs and predefined characters.
 
 What a reader sees comes from ``campaign_plot_context`` and ``PlotContent``:
 the game master (``Plot.may_edit``, staff for a master plot) everything,
@@ -13,6 +13,11 @@ A master plot's own foes and items are its plot lore, listed for its
 editors in ``/plots/<id>/foes/`` and ``/plots/<id>/items/`` (``LoreList``;
 the lists live in the foes and items kinds). Its elements link the world's
 foes and its lore foes; a campaign plot's link the campaign's foes.
+
+Predefined characters (``Character.is_pregen``) belong to the plot like its
+NPCs, but no element links them and they are no NPCs: players pick one when
+they join. ``/plots/<id>/pregens/index.md`` lists and creates them; the
+character document's ``is_pregen`` turns a plot NPC into one and back.
 """
 
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -71,7 +76,13 @@ link lists as complete lists of paths: what you leave out is unlinked. \
 Anything you create or link is hidden from players until the game master \
 reveals it in PhaseSix. Create NPCs through /plots/<id>/npcs/index.md, \
 with the pronoun, size, weight and languages that fit them (its intro lists \
-the pronoun ids), then link them to elements. Where a plot's own foes and \
+the pronoun ids), then link them to elements. Predefined characters are \
+characters players pick when they join a campaign with the plot; no element \
+links them. Create them in /plots/<id>/pregens/index.md (or with `pregen: \
+true` in the NPC list), and turn a plot NPC into one or back with \
+`is_pregen` in its character document. The plot's \
+`custom_characters_allowed` says whether players may also create a \
+character of their own. Where a plot's own foes and \
 items go depends on the plot. A campaign plot links the campaign's foes; as \
 game master, create a missing foe as campaign homebrew in \
 /campaigns/<slug>/foes/, and items the party can find, such as treasure, keys \
@@ -101,6 +112,9 @@ PLOT_FIELDS = {
     "sessions_min": "Sessions the plot takes, at least (1 to 99), or null.",
     "sessions_max": "Sessions at most (sessions_min to 99); null with a "
     "sessions_min means exactly that many.",
+    "custom_characters_allowed": "true: players who join may also create a "
+    "character of their own instead of taking a predefined one "
+    "(/plots/<id>/pregens/index.md). An adopting campaign copies it.",
 }
 # Writable integer fields of a plot: (lowest, highest).
 PLOT_RANGES = {
@@ -323,6 +337,18 @@ class PlotView:
         ]
         return entries
 
+    def pregen_entries(self):
+        """The plot's predefined characters no player has taken yet; a sheet
+        the reader may not open is named without a path."""
+        return [
+            Entry(
+                self.item_path("npc", pregen),
+                pregen.name,
+                f"{pregen.lineage.name} predefined character",
+            )
+            for pregen in self.plot.pregens().select_related("lineage").order_by("name")
+        ]
+
     def search(self, query):
         """``(name matches, text matches)`` among what the viewer sees.
 
@@ -497,6 +523,8 @@ class PlotConcept(PlotDoc):
             complexity=plot.complexity,
             sessions_min=plot.sessions_min,
             sessions_max=plot.sessions_max,
+            custom_characters_allowed=plot.custom_characters_allowed,
+            pregens=link("pregens", plot=plot.pk),
             tables=plot_tables_path(plot) if view.is_gm else None,
             **view.lore_lists(),
             **view.image(plot),
@@ -528,6 +556,7 @@ class PlotIndex(PlotDoc):
                 ("handouts", "Handouts", "Create new handouts."),
                 ("locations", "Locations", "Create new locations."),
                 ("npcs", "NPCs", "Create new NPCs."),
+                ("pregens", "Predefined characters", "Create new ones."),
             )
         ] + view.homebrew_entries()
         content = view.content
@@ -538,6 +567,7 @@ class PlotIndex(PlotDoc):
             "Handouts": view.material_entries("handout"),
             "Locations": view.material_entries("location"),
             "NPCs": view.npc_entries(),
+            "Predefined characters": view.pregen_entries(),
             "Foes": [
                 Entry(foe_path(foe), foe.name, describe("", foe.is_visible, view))
                 for foe in content.foes
@@ -814,32 +844,44 @@ def lineage_choices(plot):
 
 
 class NpcList(PlotDoc):
-    """``/plots/<id>/npcs/index.md``; writing creates a quick NPC.
+    """``/plots/<id>/npcs/index.md``; writing creates a quick NPC, or with
+    ``pregen: true`` a predefined character (``PregenList``).
 
     The character helpers are imported where they are used, as ``data``
     imports this module.
     """
 
-    def read(self):
+    #: Whether a write creates a predefined character unless ``pregen`` says.
+    pregen = False
+
+    def field_intro(self):
+        """The fields a write takes, for the list's intro."""
         from apps.knowledge.kinds.data import pronoun_choices
 
+        plot = self.view.plot
+        return (
+            "fields: name, role, note (Markdown), pronoun (an id: "
+            f"{pronoun_choices()}), lineage (an id: {lineage_choices(plot)}), "
+            "size (height in cm, 1 to 1000), weight (in kg, 1 to 10000), "
+            "languages (a list of language names or ids of the plot's world; a "
+            "wrong one is refused with the choices), create_anyway (true to "
+            "create one although a character of the plot has that name)"
+        )
+
+    def read(self):
         intro = ""
         if self.view.is_gm:
+            plot = self.view.plot
             intro = (
-                "Write to this list to create an NPC; fields: name, role, note "
-                "(Markdown), pronoun (an id: "
-                f"{pronoun_choices()}), lineage (an id: "
-                f"{lineage_choices(self.view.plot)}), size (height in cm, 1 to "
-                "1000), weight (in kg, 1 to 10000), languages (a list of "
-                "language names or ids of the plot's world; a wrong one is "
-                "refused with the choices), element (the path of the element to "
-                "link it to; default: the plot's register element), "
-                "create_anyway (true to create one although an NPC of that name "
-                "exists). Set the pronoun, lineage, size, weight and languages "
-                f"that fit the NPC; without a pronoun it gets {default_pronoun()}, "
-                f"without a lineage {default_lineage(self.view.plot)}. NPC-only "
-                "lineages are for NPCs like this one. Its link starts hidden "
-                "from players."
+                f"Write to this list to create an NPC; {self.field_intro()}, "
+                "element (the path of the element to link it to; default: the "
+                "plot's register element), pregen (true creates a predefined "
+                "character for players to pick instead, which no element links; "
+                f"see {link('pregens', plot=plot.pk)}). Set the pronoun, "
+                "lineage, size, weight and languages that fit the NPC; without "
+                f"a pronoun it gets {default_pronoun()}, without a lineage "
+                f"{default_lineage(plot)}. NPC-only lineages are for NPCs like "
+                "this one. Its link starts hidden from players."
             )
         sections = {"NPCs": self.view.npc_entries()}
         return index(f"{self.view.plot.name}: NPCs", sections, intro)
@@ -852,17 +894,27 @@ class NpcList(PlotDoc):
         view = self.view
         view.require_edit()
         fields = dict(fields)
+        pregen = fields.pop("pregen", self.pregen)
+        if not isinstance(pregen, bool):
+            raise ValidationError("pregen: expected true or false")
         value = fields.pop("element", None)
+        if pregen and value is not None:
+            raise ValidationError(
+                "element: no element links a predefined character; leave it out."
+            )
         element = (
-            register_add_target(view.plot)
+            None
+            if pregen
+            else register_add_target(view.plot)
             if value is None
             else view.resolve_element(value, "element")
         )
         allowed = (*NPC_FIELDS, "create_anyway")
         unknown = sorted(set(fields) - set(allowed))
         if unknown:
+            extra = "pregen" if self.pregen else "element, pregen"
             raise ValidationError(
-                f"unknown field '{unknown[0]}'; writable: {', '.join(allowed)}, element"
+                f"unknown field '{unknown[0]}'; writable: {', '.join(allowed)}, {extra}"
             )
         details = {}
         if "pronoun" in fields:
@@ -880,7 +932,7 @@ class NpcList(PlotDoc):
         languages = fields.pop("languages", [])
         if not isinstance(languages, list):
             raise ValidationError("languages: expected a list of language ids or names")
-        form = QuickNpcForm(fields, plot=view.plot)
+        form = QuickNpcForm(fields, plot=view.plot, pregen=pregen)
         if not form.is_valid():
             raise ValidationError(form.errors.as_data())
         relation = LanguagesRelation()
@@ -894,11 +946,42 @@ class NpcList(PlotDoc):
                 role=form.cleaned_data["role"],
                 note=form.cleaned_data["note"],
                 element=element,
+                is_pregen=pregen,
                 **details,
             )
             for language in relation.choose(npc, languages):
                 relation.add(npc, language, {}, check_slots=False)
         return character_path(npc)
+
+
+class PregenList(NpcList):
+    """``/plots/<id>/pregens/index.md``: the predefined characters no player
+    has taken yet; writing creates one. Players of the campaign read the list
+    too, with a path where they may open the sheet."""
+
+    pregen = True
+
+    def read(self):
+        view = self.view
+        intro = (
+            "Players choose one of these characters when they join a campaign "
+            "with this plot. "
+            + (
+                "Players may also create a character of their own."
+                if view.plot.custom_characters_allowed
+                else "Players may not create a character of their own."
+            )
+        )
+        if view.is_gm:
+            intro += (
+                f" Write to this list to create one; {self.field_intro()}. No "
+                "element links it. Without a lineage it gets "
+                f"{default_lineage(view.plot)}. To turn a plot NPC into one, or "
+                "back, write is_pregen in its character document. Players see "
+                "it as soon as they may join."
+            )
+        sections = {"Predefined characters": view.pregen_entries()}
+        return index(f"{view.plot.name}: predefined characters", sections, intro)
 
 
 def may_match(query):
@@ -981,4 +1064,5 @@ patterns = [
         name="location",
     ),
     path("plots/<int:plot>/npcs/index.md", NpcList, name="npcs"),
+    path("plots/<int:plot>/pregens/index.md", PregenList, name="pregens"),
 ]
