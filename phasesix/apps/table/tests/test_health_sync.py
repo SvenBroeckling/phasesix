@@ -11,6 +11,16 @@ from apps.table.models import Table, TableObject
 from apps.table.tests.utils import create_table_world
 
 
+def table_callbacks(callbacks):
+    """The on-commit callbacks without the search index's (``apps.search.signals``),
+    which every character save queues as well."""
+    return [
+        c
+        for c in callbacks
+        if getattr(getattr(c, "func", c), "__module__", "") != "apps.search.signals"
+    ]
+
+
 class TokenHealthSyncTests(TestCase):
     """Token health follows the linked character; a foe token keeps its own."""
 
@@ -56,19 +66,19 @@ class TokenHealthSyncTests(TestCase):
             self.captureOnCommitCallbacks() as callbacks,
         ):
             self.character.save()
-        self.assertEqual(len(callbacks), 1)
+        (sync,) = table_callbacks(callbacks)
         with self.assertNumQueries(1):
-            callbacks[0]()
+            sync()
         group_send.assert_not_called()
 
         # Update fields without health are ignored; saved, a change is noticed.
         self.character.health = 2
         with self.captureOnCommitCallbacks() as callbacks:
             self.character.save(update_fields=["description"])
-        self.assertEqual(callbacks, [])
+        self.assertEqual(table_callbacks(callbacks), [])
         with self.captureOnCommitCallbacks() as callbacks:
             self.character.save(update_fields=["health"])
-        self.assertEqual(len(callbacks), 1)
+        self.assertEqual(len(table_callbacks(callbacks)), 1)
 
         # Foe tokens keep their own health.
         foe_token = self.add_token(foe=self.foe, health={"value": 4, "max": 6})
@@ -90,7 +100,7 @@ class TokenHealthSyncTests(TestCase):
             CaptureQueriesContext(connection) as queries,
         ):
             self.character.save()
-        self.assertEqual(callbacks, [])
+        self.assertEqual(table_callbacks(callbacks), [])
         self.assertFalse(
             [q for q in queries.captured_queries if "table_tableobject" in q["sql"]]
         )
