@@ -1447,7 +1447,6 @@ class PlotLibraryView(TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["navigation"] = "plot_library"
         plots = library_plots(self.request.user, self.request.world)
         selected = self.selected_filters()
         if "length" in selected:
@@ -1476,6 +1475,5 @@ class PlotLibraryDetailView(DetailView):
         world = resolve.plot_world(self.object)
         if world is not None and not world.may_view(self.request.user):
             world = None
-        context["navigation"] = "plot_library"
         context.update(chronicle_context(self.object, self.request.user, world))
         return context

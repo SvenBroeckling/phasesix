@@ -34,7 +34,6 @@ class BodyModificationDetailTests(MaterialWorldMixin, TestCase):
             '<meta property="og:description" content="Sieht im Dunkeln."/>',
             html=False,
         )
-        self.assertEqual(response.context["navigation"], "body_modification_type_list")
 
     def test_list_page_links_cards_to_detail_pages(self):
         response = self.client.get(

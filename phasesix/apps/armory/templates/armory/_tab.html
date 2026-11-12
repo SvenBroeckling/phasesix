@@ -1,0 +1,14 @@
+{% load portal_extras %}
+{% comment %}
+  One tab of the Material section (armory/_tabs.html): tab (a key of
+  apps.portal.navigation.MATERIAL_TABS), icon and label. Active on all the
+  tab's pages, the current page on its list.
+{% endcomment %}
+{% material_tab tab as state %}
+<li class="nav-item">
+  <a class="nav-link{% if state.active %} active{% endif %}" href="{% url state.url_name %}"
+     {% if state.current %}aria-current="{{ state.current }}"{% endif %}>
+    <i class="{{ icon }}" aria-hidden="true"></i>
+    <span>{{ label }}</span>
+  </a>
+</li>

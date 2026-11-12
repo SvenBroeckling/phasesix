@@ -59,7 +59,6 @@ class BaseSpellDetailViewTests(TestCase):
         response = self.client.get(self.spell.get_absolute_url())
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.context["navigation"], "spell_origin_list")
         self.assertContains(response, "Ein Ball aus Feuer.")
         self.assertContains(response, '<meta property="og:title" content="Feuerball"/>')
         self.assertContains(

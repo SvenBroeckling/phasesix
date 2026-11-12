@@ -147,7 +147,6 @@ class RiotGearDetailTests(MaterialWorldMixin, TestCase):
             '<meta property="og:description" content="Klirrende Ringe."/>',
             html=False,
         )
-        self.assertEqual(response.context["navigation"], "riot_gear_list")
 
     def test_list_page_links_cards_to_detail_pages(self):
         response = self.get_world(reverse("armory:riot_gear_list"))
@@ -223,4 +222,3 @@ class ItemDetailTests(MaterialWorldMixin, TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, '<meta property="og:title" content="Seil"/>')
         self.assertContains(response, "Zehn Meter Hanf.")
-        self.assertEqual(response.context["navigation"], "item_list")

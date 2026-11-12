@@ -297,7 +297,6 @@ class RulesDetailViewTests(TestCase):
     def test_foe_detail_offers_no_rolls(self):
         response = self.get(self.foe)
 
-        self.assertEqual(response.context["navigation"], "foe_list")
         self.assertEqual(list(response.context["related_objects"]), [self.other_foe])
         self.assertContains(response, "Treten")
         self.assertNotContains(response, "dice-roll")
