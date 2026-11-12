@@ -1,5 +1,11 @@
 from django.contrib import messages
-from django.http import HttpResponseForbidden, HttpResponseRedirect, JsonResponse
+from django.http import (
+    Http404,
+    HttpResponseForbidden,
+    HttpResponseRedirect,
+    JsonResponse,
+)
+from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from django.views import View
@@ -129,24 +135,42 @@ class RawPostTextView(DetailView):
 
 
 class SubscribeView(View):
+    """Turns the user's subscription to a thread or a board on or off.
+
+    Only for users who may read it: subscribing to a staff-only board or one of
+    its threads needs staff rights, or the notification emails would hand its
+    posts to everyone. Unsubscribing is always allowed.
+    """
+
+    models = {"thread": Thread, "board": Board}
+
     def post(self, request, *args, **kwargs):
-        if kwargs["mode"] == "thread":
-            if request.POST.get("value", "") == "true":
-                request.user.threadsubscription_set.create(
-                    thread=Thread.objects.get(id=request.POST.get("object"))
-                )
-            else:
-                request.user.threadsubscription_set.filter(
-                    thread__id=request.POST.get("object")
-                ).delete()
+        if not request.user.is_authenticated:
+            return HttpResponseForbidden()
+        model = self.models.get(kwargs["mode"])
+        if model is None:
+            raise Http404
+        try:
+            pk = int(request.POST.get("object", ""))
+        except ValueError:
+            raise Http404 from None
+        obj = get_object_or_404(model, pk=pk)
+        if model is Thread:
+            board = obj.board
+            subscriptions = request.user.threadsubscription_set
+            lookup = {"thread": obj}
         else:
-            if request.POST.get("value", "") == "true":
-                request.user.boardsubscription_set.create(
-                    board=Board.objects.get(id=request.POST.get("object"))
-                )
-            else:
-                request.user.boardsubscription_set.filter(
-                    board__id=request.POST.get("object")
-                ).delete()
+            board = obj
+            subscriptions = request.user.boardsubscription_set
+            lookup = {"board": obj}
+
+        if request.POST.get("value", "") == "true":
+            if board.is_staff_only and not request.user.is_staff:
+                return HttpResponseForbidden()
+            # Older subscriptions may be duplicated, so no get_or_create().
+            if not subscriptions.filter(**lookup).exists():
+                subscriptions.create(**lookup)
+        else:
+            subscriptions.filter(**lookup).delete()
 
         return JsonResponse({"status": "ok"})

@@ -1,5 +1,7 @@
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.db import models
+from django.db.models import Q
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
@@ -77,10 +79,28 @@ class Thread(models.Model):
     def latest_post(self):
         return self.post_set.latest("created_at")
 
+    def subscriber_emails(self):
+        """Emails of the active users subscribed to this thread or its board.
+
+        A staff-only board's posts go to staff only: a subscription a user
+        made before losing staff rights (or through an older, unchecked
+        subscribe request) must not mail them its posts.
+        """
+        users = (
+            get_user_model()
+            .objects.filter(
+                Q(pk__in=self.threadsubscription_set.values("user"))
+                | Q(pk__in=self.board.boardsubscription_set.values("user")),
+                is_active=True,
+            )
+            .exclude(email="")
+        )
+        if self.board.is_staff_only:
+            users = users.filter(is_staff=True)
+        return set(users.values_list("email", flat=True))
+
     def notify_subscribers(self, post, request=None):
-        subscribers = [s.user.email for s in self.threadsubscription_set.all()]
-        subscribers += [s.user.email for s in self.board.boardsubscription_set.all()]
-        subscribers = {s for s in subscribers if s}
+        subscribers = self.subscriber_emails()
         context = {"post": post}
         if request is not None:
             context.update(email_brand_context(request))

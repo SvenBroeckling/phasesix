@@ -260,8 +260,8 @@ class DumpApiViewWorldScopingTests(TestCase):
 
 class UploadRulebooksViewTests(TestCase):
     def setUp(self):
-        user = User.objects.create_user(username="upload-user")
-        Profile.objects.filter(user=user).update(api_key="secret")
+        self.user = User.objects.create_user(username="upload-user", is_staff=True)
+        Profile.objects.filter(user=self.user).update(api_key="secret")
         extension = Extension.objects.create(
             name_en="Tirakan", identifier="tirakan", type="w"
         )
@@ -307,3 +307,16 @@ class UploadRulebooksViewTests(TestCase):
 
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()["error"], "Missing field: variant")
+
+    def test_only_an_active_staff_members_key_may_upload(self):
+        for change in ({"is_staff": False}, {"is_active": False}):
+            with self.subTest(**change):
+                User.objects.filter(pk=self.user.pk).update(
+                    **{"is_staff": True, "is_active": True, **change}
+                )
+
+                response = self.upload(document="character_sheet")
+
+                self.assertEqual(response.status_code, 403)
+                self.world_book.refresh_from_db()
+                self.assertFalse(self.world_book.character_sheet_pdf_de)
