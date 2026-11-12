@@ -3,7 +3,8 @@
 {% load rulebook_extras %}
 {% load static %}
 {% load bootyprint %}
-<html lang="de">
+{% get_current_language as LANGUAGE_CODE %}
+<html lang="{{ LANGUAGE_CODE }}">
 <head>
   <title>{{ object.name }}</title>
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.9.0/css/all.min.css" type="text/css"

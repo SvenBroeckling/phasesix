@@ -1,7 +1,9 @@
 {% load bootyprint %}
 {% load rules_extras %}
 {% load rulebook_extras %}
-<html lang="de">
+{% load i18n %}
+{% get_current_language as LANGUAGE_CODE %}
+<html lang="{{ LANGUAGE_CODE }}">
 <head>
   <title>{{ world_book.book_title }}</title>
 
