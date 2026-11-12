@@ -11,7 +11,7 @@ from apps.armory.models import Item, RiotGear, Weapon
 from apps.body_modifications.models import BodyModification
 from apps.magic.models import BaseSpell
 from apps.pantheon.models import Entity
-from apps.rules.models import Extension, Foe, Template
+from apps.rules.models import Extension, Foe, FoeAction, Template
 from apps.search.registry import Provider, get, register
 from apps.worlds.models import WikiPage, World
 from phasesix.utils import plain_text
@@ -210,6 +210,7 @@ class FoeProvider(MaterialProvider):
     label_plural = _("Foes")
     icon = "gi-lorc-monster-grasp"
     text_fields = ("short_description",)
+    related = {FoeAction: lambda action: [action.foe_id]}
 
     def index_queryset(self):
         return super().index_queryset().prefetch_related("foeaction_set")

@@ -26,6 +26,12 @@ class Provider:
     icon = ""
     #: Added to the score of every hit of this kind.
     boost = 0.0
+    #: At most this many hits per object (rulebook sections of one chapter);
+    #: None for no limit.
+    max_hits_per_object = None
+    #: ``{model: function(instance) -> ids of this provider's objects}``: saves
+    #: and deletes of these models reindex those objects (a thread's posts).
+    related = {}
 
     def index_queryset(self):
         """The objects to index. Never homebrew, plot lore or private text."""
@@ -35,11 +41,12 @@ class Provider:
         """The searchable data of ``obj`` in the active language, a dict with
         ``title`` and ``url`` and optionally ``keywords``, ``lead``, ``body``
         (plain text), ``context``, ``image`` (a file field or name), ``world``
-        (an id) and ``twin_page`` (an id). None leaves ``obj`` out."""
+        (an id), ``twin_page`` (an id) and ``anchor``. None leaves ``obj`` out."""
         raise NotImplementedError
 
     def documents(self, obj):
-        """``document`` for each language, as ``(lang, data)`` pairs."""
+        """``document`` for each language, as ``(lang, data)`` pairs. Override
+        it to give several documents per language; they differ by ``anchor``."""
         for lang in LANGUAGES:
             with translation.override(lang):
                 data = self.document(obj)

@@ -1,9 +1,11 @@
 import io
+import re
 
 from django.conf import settings
 from django.db import models
 from django.template.loader import render_to_string
 from django.urls import reverse
+from django.utils.text import slugify
 from django.utils.translation import activate
 from django.utils.translation import gettext_lazy as gt
 from pdf2image import convert_from_path
@@ -15,6 +17,43 @@ from weasyprint.text.fonts import FontConfiguration
 from apps.homebrew.models import HomebrewModel
 from apps.rulebook.font_utils import get_font_choices
 from phasesix.models import ModelWithImage, PhaseSixModel
+
+HEADING_RE = re.compile(r"^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$")
+FENCE_RE = re.compile(r"^\s*(```|~~~)")
+
+
+def heading_anchor(title, seen):
+    """The id of a heading titled ``title`` (plain text), unique in ``seen``.
+
+    The chapter page (``heading_anchors`` filter) and the search index
+    (``markdown_sections``) number the headings alike, so search hits link to
+    the section.
+    """
+    base = slugify(title) or "section"
+    anchor, number = base, 2
+    while anchor in seen:
+        anchor, number = f"{base}-{number}", number + 1
+    seen.add(anchor)
+    return anchor
+
+
+def markdown_sections(text):
+    """``text`` split at its Markdown headings: ``(anchor, title, body)`` per
+    section, the part before the first heading with an empty anchor and title."""
+    from phasesix.utils import plain_text
+
+    sections, seen = [["", "", []]], set()
+    in_fence = False
+    for line in (text or "").splitlines():
+        if FENCE_RE.match(line):
+            in_fence = not in_fence
+        heading = None if in_fence else HEADING_RE.match(line)
+        if heading:
+            title = plain_text(heading.group(2))
+            sections.append([heading_anchor(title, seen), title, []])
+        else:
+            sections[-1][2].append(line)
+    return [(anchor, title, "\n".join(body)) for anchor, title, body in sections]
 
 
 class ModelWithCreationInfo(PhaseSixModel):
@@ -264,3 +303,24 @@ class Chapter(
     def text(self):
         with open(self.rules_file.path) as f:
             return f.read()
+
+    def sections(self, world_book=None):
+        """The chapter's text in the active language, rendered for
+        ``world_book`` (the default world's when None, as on the generic site)
+        and split at its headings (``markdown_sections``). Empty without a
+        readable file."""
+        from django.template import Context, Template, TemplateSyntaxError
+
+        if not self.rules_file:
+            return []
+        try:
+            text = self.text
+        except OSError:
+            return []
+        if world_book is None:
+            world_book = WorldBook.objects.filter(world__is_default=True).first()
+        try:
+            text = Template(text).render(Context({"world_book": world_book}))
+        except TemplateSyntaxError:
+            pass
+        return markdown_sections(text)

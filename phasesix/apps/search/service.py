@@ -53,6 +53,7 @@ def _documents(provider, obj):
             lead=data.get("lead") or "",
             body=data.get("body") or "",
             context=(data.get("context") or "")[:255],
+            anchor=(data.get("anchor") or "")[:255],
             url=data["url"],
             image=getattr(image, "name", image) or "",
             world_id=data.get("world"),
@@ -355,21 +356,28 @@ def search(
         row.is_own = row.object_id in owned.get(row.kind, ())
     if mine:
         rows = [row for row in rows if row.is_own]
+    rows.sort(key=lambda r: (-r.score, r.title, r.id))
+    rows = _cap_per_object(rows)
     # Facet counts: what each facet shows when chosen (see _collapse_twins).
     results.kind_counts = dict(Counter(row.kind for row in rows))
     world_rows = defaultdict(list)
     for row in rows:
         if row.world_id:
             world_rows[row.world_id].append(row)
+    # Only worlds the user may view: a public character may belong to a
+    # private world, whose name must not show as a facet.
     with translation.override(lang):
         names = {
             w.pk: w.name
-            for w in registry.get("world").model.objects.filter(pk__in=world_rows)
+            for w in registry.get("world")
+            .visible(user, world)
+            .filter(pk__in=world_rows)
         }
     results.worlds = sorted(
         (
-            FacetWorld(pk, names.get(pk) or "", len(_collapse_twins(in_world)))
+            FacetWorld(pk, names[pk], len(_collapse_twins(in_world)))
             for pk, in_world in world_rows.items()
+            if pk in names
         ),
         key=lambda w: (-w.count, w.name),
     )
@@ -389,6 +397,18 @@ def search(
     if not results.total and suggest:
         results.suggestion = _suggestion(documents, key, user, world)
     return results
+
+
+def _cap_per_object(rows):
+    """``rows`` (best first) with at most ``max_hits_per_object`` per object."""
+    seen = Counter()
+    kept = []
+    for row in rows:
+        cap = registry.get(row.kind).max_hits_per_object
+        seen[row.kind, row.object_id] += 1
+        if cap is None or seen[row.kind, row.object_id] <= cap:
+            kept.append(row)
+    return kept
 
 
 def _collapse_twins(rows):
