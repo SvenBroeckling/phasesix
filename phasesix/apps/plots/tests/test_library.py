@@ -115,10 +115,12 @@ class PlotLibraryTests(TestCase):
         return reverse("plots:library_plot", kwargs={"pk": plot.pk})
 
     def test_a_world_lists_only_its_own_masters(self):
-        # The generic site lists the published masters of every world.
+        # The generic site lists the published masters of every world the
+        # visitor may view.
+        self.client.force_login(self.gm)
         response = self.client.get(reverse("plots:library"))
         self.assertCountEqual(
-            response.context["plots"], [self.master, self.hidden_master]
+            response.context["plots"], [self.master, self.hidden_master, self.private]
         )
 
         response = self.client.get(reverse("plots:library"), HTTP_HOST=WORLD_HOST)
@@ -132,7 +134,11 @@ class PlotLibraryTests(TestCase):
 
     def test_filters_narrow_the_library_and_keep_each_other(self):
         # The master is medium (3–5 sessions) and involved; the hidden one a
-        # straightforward one-shot. Unset values drop out under a filter.
+        # straightforward one-shot. Unset values drop out under a filter. Its
+        # world is public here, so anonymous visitors see both.
+        World.objects.filter(slug="verborgene-welt").update(
+            visibility=World.Visibility.PUBLIC
+        )
         Plot.objects.filter(pk=self.master.pk).update(
             complexity=Plot.Complexity.INVOLVED, sessions_min=3, sessions_max=5
         )
@@ -190,8 +196,11 @@ class PlotLibraryTests(TestCase):
         self.assertEqual(self.client.get(self.plot_url(self.private)).status_code, 200)
 
         # The masters of a private master world are adopted only by its
-        # creator and members; others see the button disabled.
-        World.objects.filter(slug="verborgene-welt").update(is_master_world=True)
+        # creator and members; others, who see the world through a public
+        # campaign in it, see the button disabled.
+        hidden_world = World.objects.get(slug="verborgene-welt")
+        World.objects.filter(pk=hidden_world.pk).update(is_master_world=True)
+        Campaign.objects.filter(name="Laufend").update(world=hidden_world)
         adopt_url = self.hidden_master.get_adopt_url()
         for user, may_adopt in ((self.stranger, False), (self.gm, True)):
             with self.subTest(user=user.username):
@@ -226,9 +235,26 @@ class PlotLibraryTests(TestCase):
         )
         self.assertNotContains(response, "GM-VERSTECK")
 
-        response = self.client.get(self.plot_url(self.hidden_master))
-        self.assertNotContains(response, "verborgene-welt/gruft")
-        self.assertContains(response, "Unter der Gruft.")
+    def test_masters_of_a_world_the_user_may_not_view_are_hidden(self):
+        """A master of a world that is (or became) private is hidden with it,
+        in the library and on its page (user decision, 2026-11-12)."""
+        for user, visible in ((None, False), (self.stranger, False), (self.gm, True)):
+            with self.subTest(user=user):
+                self.client.logout()
+                if user is not None:
+                    self.client.force_login(user)
+                plots = self.client.get(reverse("plots:library")).context["plots"]
+                self.assertEqual(self.hidden_master in plots, visible)
+                status = self.client.get(self.plot_url(self.hidden_master)).status_code
+                self.assertEqual(status, 200 if visible else 404)
+
+        self.client.force_login(self.stranger)
+        World.objects.filter(slug="verborgene-welt").update(
+            visibility=World.Visibility.PUBLIC
+        )
+        self.assertEqual(
+            self.client.get(self.plot_url(self.hidden_master)).status_code, 200
+        )
 
     def test_the_material_page_leads_to_the_plots(self):
         library_url = reverse("plots:library")
