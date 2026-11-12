@@ -1,0 +1,10 @@
+// Tirakan-only presentation overrides, imported by tirakan.scss after the shared partials.
+
+// The wiki lead opens with an initial in the heading font. Only for a text that starts with a
+// letter (``has-initial``): ::first-letter would take a leading quote along.
+.wiki-text.has-initial > p:first-child::first-letter {
+    initial-letter: 2;
+    margin-right: 0.35rem;
+    font-family: $headings-font-family;
+    color: var(--bs-primary);
+}

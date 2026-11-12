@@ -1,3 +1,4 @@
+import html
 import secrets
 
 import reversion
@@ -7,6 +8,7 @@ from django.db import models
 from django.db.models import Count, Prefetch, Q
 from django.templatetags.static import static
 from django.urls import reverse
+from django.utils.html import strip_tags
 from django.utils.translation import gettext_lazy as _
 from sorl.thumbnail import get_thumbnail
 from transmeta import TransMeta
@@ -19,7 +21,7 @@ from phasesix.models import (
     PhaseSixModel,
     image_upload_path,
 )
-from phasesix.utils import static_thumbnail
+from phasesix.utils import markup_html, static_thumbnail, strip_wiki_tags
 
 
 class WorldQuerySet(models.QuerySet):
@@ -499,6 +501,34 @@ class WikiPage(ModelWithImage, PhaseSixModel, metaclass=TransMeta):
     def may_edit(self, user):
         """Who may edit the world edits its pages."""
         return self.world.may_edit(user)
+
+    # Below this many characters of text (without wiki markup) the article image
+    # takes less width, so the text is not much shorter than the image beside it.
+    SHORT_TEXT_CHARACTERS = 1000
+
+    @property
+    def has_short_text(self):
+        return (
+            len(strip_wiki_tags(self.text or "").strip()) < self.SHORT_TEXT_CHARACTERS
+        )
+
+    @property
+    def text_starts_with_letter(self):
+        """Whether the text opens with a letter, not a quote, markup or punctuation.
+
+        Only then does the lead paragraph get a decorative initial.
+        """
+        return strip_wiki_tags(self.text or "").lstrip()[:1].isalpha()
+
+    @property
+    def lead_text(self):
+        """The first paragraph as plain text for page descriptions.
+
+        Not marked safe: templates escape it, quotes included.
+        """
+        lines = (self.text or "").splitlines()
+        lead = markup_html(strip_wiki_tags(lines[0])) if lines else ""
+        return html.unescape(strip_tags(lead)).strip()
 
     def get_wiki_link_text(self):
         if self.short_name:
