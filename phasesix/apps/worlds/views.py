@@ -438,20 +438,28 @@ class XhrUpdateItemSortOrderView(View):
         return JsonResponse({"status": "ok"})
 
 
+# A page name is at most 120 characters.
+MAX_LINK_QUERY_LENGTH = 120
+
+
 class XhrSearchLinksView(TemplateView):
+    """The links sidebar's page list: the world's pages the user may view whose
+    name contains ``q``, all of them without one."""
+
     template_name = "worlds/sidebar/_search_links.html"
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["query"] = self.request.GET.get("q")
-        context["pages"] = (
-            WikiPage.objects.visible_to(self.request.user)
-            .filter(world__slug=self.kwargs["world_slug"])
-            .filter(
-                Q(name_de__icontains=context["query"])
-                | Q(name_en__icontains=context["query"])
-            )
+        query = (self.request.GET.get("q") or "").strip()[:MAX_LINK_QUERY_LENGTH]
+        pages = WikiPage.objects.visible_to(self.request.user).filter(
+            world__slug=self.kwargs["world_slug"]
         )
+        if query:
+            pages = pages.filter(
+                Q(name_de__icontains=query) | Q(name_en__icontains=query)
+            )
+        context["query"] = query
+        context["pages"] = pages
         return context
 
 

@@ -26,6 +26,8 @@ from apps.search.models import SEARCH_CONFIGS, SearchDocument
 from apps.search.text import prefix_tsquery, query_terms, snippet, title_key
 
 MAX_LIMIT = 100
+MAX_QUERY_LENGTH = 200
+MAX_TERMS = 10
 # Score bonuses, see report-SR1.md §2.4.
 TITLE_SIMILARITY_WEIGHT = 2.0
 TITLE_PREFIX_BONUS = 1.0
@@ -326,7 +328,10 @@ def search(
     queryset as its detail page.
     """
     lang = search_language(lang)
-    terms = query_terms(query)
+    # Every word costs a tsquery term and a trigram comparison: long input
+    # from a form or an LLM is cut, not refused.
+    query = (query or "").strip()[:MAX_QUERY_LENGTH]
+    terms = query_terms(query)[:MAX_TERMS]
     results = Results(query, terms, [], 0, {}, [])
     if not terms:
         return results

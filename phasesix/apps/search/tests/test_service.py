@@ -81,6 +81,11 @@ class SearchServiceTests(TestCase):
         results = search("orchideenblat", user=anonymous, syntax="websearch")
         self.assertEqual(results.total, 1)
         self.assertEqual(search("xyzzy", user=anonymous).total, 0)
+        # Long input is cut to MAX_QUERY_LENGTH characters and MAX_TERMS words.
+        flood = search(
+            "silberorch " + " ".join(f"w{i}" for i in range(80)), user=anonymous
+        )
+        self.assertEqual((len(flood.query), len(flood.terms)), (200, 10))
 
     def test_saves_and_deletes_keep_the_index_up_to_date(self):
         anonymous = AnonymousUser()

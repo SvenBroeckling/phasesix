@@ -20,13 +20,14 @@ $(function () {
     }
 
     body.on('keyup', '.search-objects-input', function (e) {
-        let q = $(this).val()
+        // Plain text, not a pattern: "(" or "+" in a name must not break the filter.
+        let q = $(this).val().trim().toLowerCase()
 
         if (timer) clearTimeout(timer)
 
         timer = setTimeout(function () {
             $('.searchable-object-card').each(function (index) {
-                if ($(this).text().toLowerCase().search(q.toLowerCase()) > -1) {
+                if ($(this).text().toLowerCase().includes(q)) {
                     $(this).removeClass('d-none')
                 } else {
                     $(this).addClass('d-none')

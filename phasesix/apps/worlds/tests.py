@@ -795,12 +795,23 @@ class OwnWorldTests(TestCase):
         self.assertFalse(world.needs_kickoff)
         self.assertEqual(self.client.post(kickoff, {"name": "X"}).status_code, 409)
 
-    def test_search_leaves_out_pages_of_hidden_worlds(self):
+    def test_link_search_lists_pages_of_visible_worlds_with_or_without_a_query(self):
         self.client.force_login(self.stranger)
-        response = self.client.get(reverse("portal:xhr_search_results"), {"q": "a"})
-
-        self.assertContains(response, "Markt")
-        self.assertNotContains(response, "Hafen")
+        for world, query, expected in [
+            ("fremdwelt", None, {"Markt"}),
+            ("fremdwelt", "mar", {"Markt"}),
+            ("fremdwelt", "xyz", set()),
+            # The game master's own world is hidden from the stranger.
+            ("eigenwelt", None, set()),
+        ]:
+            with self.subTest(world=world, query=query):
+                response = self.client.get(
+                    reverse("worlds:xhr_search_links", args=[world]),
+                    {"q": query} if query else {},
+                )
+                self.assertEqual(
+                    {page.name for page in response.context["pages"]}, expected
+                )
 
     def test_campaigns_plots_and_characters_resolve_their_world(self):
         from apps.worlds import resolve
