@@ -309,6 +309,11 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.search.tasks.rebuild_search_index",
         "schedule": crontab(hour=4, minute=15),
     },
+    # After the anonymous character cleanup, whose images it then finds unused.
+    "clear-unused-images": {
+        "task": "apps.portal.tasks.clear_unused_images",
+        "schedule": crontab(hour=4, minute=30),
+    },
 }
 
 USE_I18N = True

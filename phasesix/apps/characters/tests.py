@@ -7,7 +7,7 @@ from base64 import b64encode
 from decimal import Decimal
 from io import BytesIO
 from types import SimpleNamespace
-from unittest.mock import Mock, PropertyMock, patch
+from unittest.mock import Mock, PropertyMock, call, patch
 from urllib.parse import urlencode
 from uuid import uuid4
 
@@ -934,25 +934,30 @@ class DeleteAnonymousCharactersTests(TestCase):
 class ScheduledTasksTests(SimpleTestCase):
     """The beat schedule's tasks run their commands, eagerly and without a broker."""
 
-    def test_the_beat_schedule_runs_the_cleanup_and_the_search_rebuild(self):
+    def test_the_beat_schedule_runs_its_tasks_commands(self):
         from django.conf import settings
 
         from apps.characters.tasks import delete_anonymous_characters
+        from apps.portal.tasks import clear_unused_images
         from apps.search.tasks import rebuild_search_index
 
         schedule = {
             entry["task"]: entry["schedule"]
             for entry in settings.CELERY_BEAT_SCHEDULE.values()
         }
-        for task, command in (
-            (delete_anonymous_characters, "delete_anonymous_characters"),
-            (rebuild_search_index, "rebuild_search_index"),
+        for task, commands in (
+            (delete_anonymous_characters, [call("delete_anonymous_characters")]),
+            (rebuild_search_index, [call("rebuild_search_index")]),
+            (
+                clear_unused_images,
+                [call("clear_unused_images", "--delete"), call("thumbnail", "cleanup")],
+            ),
         ):
             with self.subTest(task=task.name):
                 self.assertIn(task.name, schedule)
-                with patch(f"{task.__module__}.call_command") as call:
+                with patch(f"{task.__module__}.call_command") as call_command:
                     task.delay()
-                call.assert_called_once_with(command)
+                self.assertEqual(call_command.call_args_list, commands)
 
 
 class AdminFeedTests(TestCase):
