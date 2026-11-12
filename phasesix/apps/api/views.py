@@ -28,12 +28,22 @@ from phasesix.utils import strip_wiki_tags
 
 
 class ApiKeyView(View):
+    """Authenticates with a profile's API key in the ``Authorization`` header.
+
+    The key's user must be active, and staff where ``staff_only`` is set.
+    """
+
+    staff_only = False
+
     @method_decorator(csrf_exempt)
     def dispatch(self, request, *args, **kwargs):
         api_key = request.headers.get("Authorization")
-        if not Profile.objects.filter(
-            Q(api_key=api_key) & Q(api_key__isnull=False)
-        ).exists():
+        profiles = Profile.objects.filter(
+            Q(api_key=api_key) & Q(api_key__isnull=False), user__is_active=True
+        )
+        if self.staff_only:
+            profiles = profiles.filter(user__is_staff=True)
+        if not api_key or not profiles.exists():
             raise PermissionDenied()
         # override() restores the previous language, so it does not leak past the request.
         with override(request.headers.get("Accept-Language") or "en"):
@@ -95,8 +105,11 @@ class UploadRulebooksView(ApiKeyView):
     """Store a PDF built by the rulebook project on the world's WorldBook.
 
     ``document`` is ``rulebook`` (the default; needs ``variant``) or
-    ``character_sheet`` (one sheet per language, no variant).
+    ``character_sheet`` (one sheet per language, no variant). It replaces
+    files the whole site serves, so only a staff member's key may upload.
     """
+
+    staff_only = True
 
     @method_decorator(csrf_exempt)
     def post(self, request, *args, **kwargs):
