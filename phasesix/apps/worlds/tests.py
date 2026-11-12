@@ -78,6 +78,87 @@ class WikiPageQueryTests(TestCase):
         self.assertEqual(self.page_queries(), baseline)
 
 
+def png_upload(name):
+    buffer = BytesIO()
+    Image.new("RGB", (40, 30), "red").save(buffer, format="PNG")
+    return SimpleUploadedFile(name, buffer.getvalue())
+
+
+class WikiPageBackdropTests(TestCase):
+    def setUp(self):
+        self.world = World.objects.create(
+            is_core=True, name_de="Backdrop", brand_name_de="Backdrop", slug="bd"
+        )
+        # Every page has an image of its own; the header backdrop never shows it.
+        self.parent = WikiPage.objects.create(
+            name_de="Parent",
+            slug="bd-parent",
+            world=self.world,
+            image=png_upload("p.png"),
+        )
+        self.child = WikiPage.objects.create(
+            name_de="Child",
+            slug="bd-child",
+            world=self.world,
+            parent=self.parent,
+            image=png_upload("c.png"),
+        )
+        self.grandchild = WikiPage.objects.create(
+            name_de="Grandchild",
+            slug="bd-grandchild",
+            world=self.world,
+            parent=self.child,
+            image=png_upload("g.png"),
+        )
+
+    def test_backdrop_falls_back_to_ancestors_then_the_world_never_the_own_image(self):
+        self.assertIsNone(self.grandchild.get_backdrop_image_source())
+        self.assertIsNone(self.grandchild.get_backdrop_image_url())
+
+        self.world.image = png_upload("w.png")
+        self.world.save()
+        self.assertEqual(
+            self.grandchild.get_backdrop_image_source(), (self.world, "image")
+        )
+
+        self.parent.backdrop_image = png_upload("pb.png")
+        self.parent.save()
+        self.grandchild.refresh_from_db()
+        self.assertEqual(
+            self.grandchild.get_backdrop_image_source(),
+            (self.parent, "backdrop_image"),
+        )
+
+        self.grandchild.backdrop_image = png_upload("gb.png")
+        self.grandchild.save()
+        self.assertEqual(
+            self.grandchild.get_backdrop_image_source(),
+            (self.grandchild, "backdrop_image"),
+        )
+        self.assertIsNotNone(self.grandchild.get_backdrop_image_url())
+
+    def test_editors_upload_and_remove_the_backdrop_others_may_not(self):
+        url = reverse(
+            "worlds:xhr_upload_image",
+            kwargs={"slug": self.child.slug, "kind": "backdrop_image"},
+        )
+        self.client.force_login(User.objects.create_user("bd-visitor"))
+        self.assertEqual(
+            self.client.post(url, {"file": png_upload("x.png")}).status_code, 403
+        )
+
+        self.client.force_login(User.objects.create_user("bd-staff", is_staff=True))
+        self.client.post(url, {"file": png_upload("b.png"), "copyright": "Ada"})
+        self.child.refresh_from_db()
+        self.assertEqual(self.child.backdrop_copyright, "Ada")
+        self.assertNotEqual(self.child.backdrop_image.name, self.child.image.name)
+
+        self.client.post(url, {"clear": "1"})
+        self.child.refresh_from_db()
+        self.assertFalse(self.child.backdrop_image)
+        self.assertTrue(self.child.image)
+
+
 class WikiPageOpenGraphImageTests(TestCase):
     def setUp(self):
         self.world = World.objects.create(

@@ -7,7 +7,13 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db.models import Case, F, Q, Value, When
 from django.db.models.functions import Coalesce, Lower, NullIf
-from django.http import Http404, HttpResponse, HttpResponseRedirect, JsonResponse
+from django.http import (
+    Http404,
+    HttpResponse,
+    HttpResponseBadRequest,
+    HttpResponseRedirect,
+    JsonResponse,
+)
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse_lazy
 from django.utils.translation import get_language, ngettext
@@ -577,7 +583,24 @@ class XhrUploadImageView(View):
         if not wiki_page.may_edit(request.user):
             raise PermissionDenied()
 
-        if self.kwargs["kind"] == "additional_image":
+        if self.kwargs["kind"] == "backdrop_image":
+            if request.POST.get("clear"):
+                wiki_page.backdrop_image = None
+                wiki_page.backdrop_copyright = None
+                wiki_page.backdrop_copyright_url = None
+                wiki_page.backdrop_image_focal_x = 50
+                wiki_page.backdrop_image_focal_y = 50
+                wiki_page.save()
+                return HttpResponseRedirect(wiki_page.get_absolute_url())
+            upload = request.FILES.get("file")
+            if not upload:
+                return HttpResponseBadRequest()
+            wiki_page.backdrop_copyright = request.POST.get("copyright")
+            wiki_page.backdrop_copyright_url = request.POST.get("copyright-url")
+            wiki_page.backdrop_image_focal_x = 50
+            wiki_page.backdrop_image_focal_y = 50
+            wiki_page.backdrop_image.save(upload.name, upload)
+        elif self.kwargs["kind"] == "additional_image":
             wiki_page.wikipageimage_set.create(
                 image=request.FILES.get("file"),
                 created_by=request.user,

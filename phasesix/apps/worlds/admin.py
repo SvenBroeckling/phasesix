@@ -189,6 +189,17 @@ class WikiPageAdmin(ModelAdmin):
                 "classes": ("collapse",),
             },
         ),
+        (
+            _("Backdrop image"),
+            {
+                "fields": (
+                    "backdrop_image",
+                    ("backdrop_copyright", "backdrop_copyright_url"),
+                    ("backdrop_image_focal_x", "backdrop_image_focal_y"),
+                ),
+                "classes": ("collapse",),
+            },
+        ),
         (_("Ownership"), {"fields": ("created_by",), "classes": ("collapse",)}),
     ]
 

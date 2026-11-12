@@ -54,7 +54,9 @@ path; its last part is the slug.
 - A page created in English gets the English name as its German name too.
 - Pages cannot be deleted. Every change is kept in the page history.
 - Image slot "main" sets the image at the top of a page (or the world's \
-image). Slot "additional" adds an image that shows only where its tag is in \
+image). Slot "backdrop" sets a page's wide header background (frontmatter \
+"backdrop"); without one a page shows its parent page's backdrop, else the \
+world's image. Slot "additional" adds an image that shows only where its tag is in \
 the text: read the page again after the upload, "images" lists each image's \
 url, caption and tag. Put a tag like {{harbour-at-dusk|image-end}} on a line \
 of its own; image-end floats the image right, image-start left.
@@ -81,7 +83,7 @@ IMAGE_PROMPT_FIELDS = {
         "(style, palette, mood, recurring motifs). Empty removes it."
     ),
 }
-WIKI_SLOTS = ["main", "additional"]
+WIKI_SLOTS = ["main", "backdrop", "additional"]
 WORLD_TRANSLATED = ("name", "brand_claim", *(f"description_{n}" for n in (1, 2, 3)))
 REVISION_COMMENT = "Edited via LLM access"
 # The core shows at most 30 search results.
@@ -440,6 +442,7 @@ class WikiConcept(WorldDoc):
                 for child in children
             ],
             image=image_url(page.image),
+            backdrop=image_url(page.backdrop_image),
             image_slots=WIKI_SLOTS if editable else None,
             images=[
                 {
@@ -473,6 +476,15 @@ class WikiConcept(WorldDoc):
                     page, image, copyright=copyright, copyright_url=copyright_url
                 )
                 file = page.image
+            elif slot == "backdrop":
+                save_image(
+                    page,
+                    image,
+                    field="backdrop_image",
+                    copyright=copyright,
+                    copyright_url=copyright_url,
+                )
+                file = page.backdrop_image
             else:
                 file = add_page_image(
                     page, image, self.user, caption, copyright, copyright_url
