@@ -181,3 +181,26 @@ class ChronicleNpcTests(TestCase):
                         for note in npc.gm_notes
                     ],
                 )
+
+    def test_a_pregen_links_its_sheet_for_who_may_open_it(self):
+        # A published master's predefined characters are open to everyone who
+        # sees the master; a private master's only to its editors.
+        from django.contrib.auth.models import AnonymousUser
+
+        player = User.objects.create_user("pregen-player")
+        staff = User.objects.get(username="npc-staff")
+        url = self.pregen.get_absolute_url()
+        for is_homebrew, user, sheet_url in (
+            (False, AnonymousUser(), url),
+            (False, player, url),
+            (True, player, None),
+            (True, staff, url),
+        ):
+            with self.subTest(is_homebrew=is_homebrew, user=user):
+                Plot.objects.filter(pk=self.master.pk).update(is_homebrew=is_homebrew)
+                master = Plot.objects.get(pk=self.master.pk)
+                context = chronicle_context(master, user, self.world)
+                self.assertEqual(
+                    [pregen.sheet_url for pregen in context["chronicle"].pregens],
+                    [sheet_url],
+                )

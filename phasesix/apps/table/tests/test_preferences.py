@@ -341,6 +341,29 @@ class PlayerChangeLooksTests(TestCase):
             Character.objects.get(created_by=self.other_player).delete()
         self.assertEqual(self.sent_tables(group_send), groups)
 
+    def test_a_character_changing_hands_resends_its_tokens(self, group_send):
+        from apps.table.models import TableObject
+
+        token = TableObject.objects.create(
+            table=self.table,
+            kind=TableObject.KIND_TOKEN,
+            layer="tokens",
+            name="Hero",
+            character=self.character,
+        )
+        character = Character.objects.get(pk=self.character.pk)
+        with self.captureOnCommitCallbacks(execute=True):
+            character.change_player(self.other_player)
+        upserted = [
+            call.args[1]["object"]
+            for call in group_send.call_args_list
+            if call.args[1]["type"] == "object.upserted"
+        ]
+        self.assertEqual(
+            {(entry["id"], tuple(entry["controlled_by"])) for entry in upserted},
+            {(str(token.pk), (self.other_player.pk,))},
+        )
+
 
 class FrameRegistryTest(SimpleTestCase):
     def test_server_and_client_know_the_same_frames(self):
