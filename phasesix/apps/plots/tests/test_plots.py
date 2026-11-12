@@ -3299,6 +3299,149 @@ class DeleteUnassignedNpcTests(PlotNpcTestCase):
         self.assertTrue(self.Character.objects.filter(pk=self.npc.pk).exists())
 
 
+class PregenTests(PlotNpcTestCase):
+    """Predefined characters belong to the plot like NPCs, but are no NPCs."""
+
+    def setUp(self):
+        super().setUp()
+        self.pregen = self.make_npc("Wanderer")
+        self.Character.objects.filter(pk=self.pregen.pk).update(is_pregen=True)
+        self.pregen.refresh_from_db()
+
+    def switch_urls(self, character, to):
+        kwargs = {"plot_pk": self.plot.pk, "pk": character.pk}
+        return (
+            reverse("plots:switch_pregen_modal", kwargs=kwargs),
+            reverse("plots:switch_pregen", kwargs=kwargs) + f"?to={to}",
+        )
+
+    def test_pregens_are_listed_apart_from_npcs(self):
+        from apps.plots.chronicle import Chronicle
+        from apps.plots.visibility import PlotContent
+        from apps.table.sources import npcs as table_npcs
+
+        Character = self.Character
+        self.assertEqual(list(Character.objects.pregens()), [self.pregen])
+        self.assertEqual(list(self.plot.pregens()), [self.pregen])
+        self.assertTrue(self.plot.has_pregens)
+        self.assertTrue(self.campaign.has_pregens)
+        self.assertTrue(self.pregen.is_plot_character)
+        self.assertFalse(self.pregen.is_plot_npc)
+        self.assertTrue(self.pregen.is_unclaimed_pregen)
+        self.assertIn(self.pregen, Character.objects.plot_characters_of(self.campaign))
+        for npcs in (
+            Character.objects.npc(),
+            Character.objects.npcs_of(self.campaign),
+            Character.objects.pc(),
+            Character.objects.without_plot_npcs(),
+            self.plot.unassigned_npcs(),
+            table_npcs(self.campaign),
+        ):
+            with self.subTest(npcs=npcs.query):
+                self.assertNotIn(self.pregen, npcs)
+        # Not even a part that still links one lists it as an NPC.
+        self.element.is_visible = True
+        self.element.save()
+        self.element.npc.add(self.pregen, through_defaults={"is_visible": True})
+        content = PlotContent(self.plot, self.campaign, self.game_master)
+        self.assertEqual(content.npcs, [self.npc])
+        self.assertEqual(content.unassigned_npcs, [])
+        self.assertEqual(content.pregens, [self.pregen])
+        self.assertNotIn(self.pregen, Chronicle(self.plot).npcs)
+        # Players do not see them in the register (they choose on joining).
+        self.assertEqual(PlotContent(self.plot, self.campaign, self.player).pregens, [])
+        self.assertEqual(self.register().context["content"].pregens, [self.pregen])
+
+        # A copy of the plot keeps its unclaimed predefined characters.
+        copy = self.plot.clone(campaign=None, owner=self.game_master)
+        self.assertEqual(
+            [(npc.name, npc.is_pregen) for npc in copy.pregens()], [("Wanderer", True)]
+        )
+        # A claimed one is a PC of the campaign: it stays behind.
+        self.Character.objects.filter(pk=self.pregen.pk).update(
+            campaign=self.campaign, plot=None, created_by=self.player
+        )
+        self.assertFalse(Plot.objects.get(pk=self.plot.pk).has_pregens)
+        self.assertFalse(self.plot.clone(owner=self.game_master).pregens().exists())
+
+    def test_the_game_master_creates_a_pregen_from_the_register(self):
+        url = reverse("plots:create_pregen", kwargs={"plot_pk": self.plot.pk})
+        for user in (self.player, self.stranger):
+            self.client.force_login(user)
+            with self.subTest(user=user.username):
+                self.assertEqual(self.client.get(url).status_code, 403)
+                self.assertEqual(
+                    self.client.post(url, {"name": "Thief"}).status_code, 403
+                )
+        self.client.force_login(self.game_master)
+        self.assertTrue(self.client.get(url).context["form"].pregen)
+
+        response = self.client.post(
+            url, {"name": "Thief", "role": "Rogue"}, HTTP_ACCEPT_LANGUAGE="en"
+        )
+
+        self.assertEqual(response.status_code, 302)
+        thief = self.Character.objects.get(name="Thief")
+        self.assertEqual(response["X-Object-Id"], str(thief.pk))
+        self.assertEqual(
+            (thief.plot, thief.campaign, thief.is_pregen, thief.created_by),
+            (self.plot, None, True, self.game_master),
+        )
+        self.assertFalse(thief.plotelement_set.exists())
+        # A taken name needs "Create anyway", as for NPCs.
+        response = self.client.post(url, {"name": "thief"}, HTTP_ACCEPT_LANGUAGE="en")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["form"].has_error("name"))
+
+    def test_the_game_master_switches_npcs_and_pregens(self):
+        modal_url, to_pregen = self.switch_urls(self.npc, "pregen")
+        for user in (self.player, self.stranger, self.staff):
+            self.client.force_login(user)
+            with self.subTest(user=user.username):
+                self.assertEqual(self.client.get(modal_url).status_code, 403)
+                self.assertEqual(self.client.post(to_pregen).status_code, 403)
+        self.client.force_login(self.game_master)
+        # Only the plot's own characters switch, not its PCs.
+        _modal, hero_url = self.switch_urls(self.hero, "pregen")
+        self.assertEqual(self.client.post(hero_url).status_code, 404)
+        with self.assertRaises(ValueError):
+            self.hero.set_pregen(True)
+        self.assertEqual(self.client.post(to_pregen[:-6] + "nobody").status_code, 400)
+        self.assertEqual(self.client.get(modal_url).context["link_count"], 1)
+
+        # The NPC leaves the parts that link it; a second click changes nothing.
+        for _click in range(2):
+            response = self.client.post(to_pregen)
+            self.assertEqual(response.json(), {"status": "ok", "is_pregen": True})
+        self.npc.refresh_from_db()
+        self.assertTrue(self.npc.is_pregen)
+        self.assertFalse(self.element.npc.exists())
+        # A predefined character is in no part: the NPC picker neither offers
+        # nor links it.
+        picker = self.client.get(
+            reverse("plots:select_plot_npc", kwargs={"pk": self.element.pk})
+        )
+        for group in ("assigned_characters", "unassigned_characters", "characters"):
+            self.assertNotIn(self.npc, picker.context[group])
+        assign_url = reverse(
+            "plots:assign_plot_npc",
+            kwargs={"pk": self.element.pk, "character_pk": self.npc.pk},
+        )
+        self.assertEqual(self.client.post(assign_url).status_code, 403)
+
+        _modal, to_npc = self.switch_urls(self.npc, "npc")
+        self.client.post(to_npc)
+        self.assertEqual(list(self.plot.unassigned_npcs()), [self.npc])
+        self.assertEqual(list(self.plot.pregens()), [self.pregen])
+
+        # A PC made from a predefined character becomes a plain NPC.
+        self.pregen.campaign, self.pregen.plot = self.campaign, None
+        self.pregen.save()
+        self.pregen.switch_pc_npc_campaign()
+        self.assertFalse(self.pregen.is_pregen)
+        self.assertIn(self.pregen, self.Character.objects.npcs_of(self.campaign))
+
+
 class PlotWikiLinkTests(OwnPlotTestCase):
     """Plot texts link ``[[slug|Label]]`` to the wiki pages of the plot's world."""
 

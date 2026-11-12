@@ -13,13 +13,20 @@
       {% trans "No player has joined yet." as empty_text %}
       {% include 'campaigns/plot/_register_group.html' with kind="pc" items=content.pcs title=title %}
     {% endif %}
+    {# Predefined characters: always on a master, on a campaign plot once it has some. #}
+    {% if can_edit and plot and not campaign or content.pregens %}
+      {% trans "Predefined characters" as title %}
+      {% trans "Players choose one of these when they join a campaign with this plot." as pregen_hint %}
+      {% trans "No predefined characters yet." as empty_text %}
+      {% include 'campaigns/plot/_register_group.html' with kind="pregen" items=content.pregens title=title hint=pregen_hint add_pregen=True switch_to="npc" %}
+    {% endif %}
     {% trans "NPCs" as title %}
     {% trans "No NPCs in this plot yet." as empty_text %}
-    {% include 'campaigns/plot/_register_group.html' with kind="npc" items=content.npcs title=title %}
+    {% include 'campaigns/plot/_register_group.html' with kind="npc" items=content.npcs title=title switch_to="pregen" %}
     {# The game master's NPCs that no part links any more; the NPC picker links them again. #}
     {% trans "Unassigned" as title %}
     {% trans "No part links these NPCs. Add them to a part from its NPC picker." as unassigned_hint %}
-    {% include 'campaigns/plot/_register_group.html' with kind="npc" group_id="npc-unassigned" items=content.unassigned_npcs title=title hint=unassigned_hint empty_text="" delete_unassigned=True %}
+    {% include 'campaigns/plot/_register_group.html' with kind="npc" group_id="npc-unassigned" items=content.unassigned_npcs title=title hint=unassigned_hint empty_text="" delete_unassigned=True switch_to="pregen" %}
     {% trans "Foes" as title %}
     {% include 'campaigns/plot/_register_group.html' with kind="foe" items=content.foes title=title empty_text="" %}
     {% trans "Locations" as title %}

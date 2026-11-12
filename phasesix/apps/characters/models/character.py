@@ -134,21 +134,34 @@ class CharacterQuerySet(models.QuerySet):
         )
 
     def npc(self):
-        """NPCs of a campaign: characters of a campaign plot, not its PCs."""
+        """NPCs of a campaign: characters of a campaign plot, not its PCs and
+        not its predefined characters."""
         return self.filter(
-            plot__campaign__isnull=False, campaign__isnull=True
+            plot__campaign__isnull=False, campaign__isnull=True, is_pregen=False
         ).select_related("plot__campaign")
 
     def npcs_of(self, campaign):
-        """The NPCs of this campaign: characters of its plot that are no PCs."""
+        """The NPCs of this campaign: characters of its plot that are no PCs
+        and no predefined characters."""
+        return self.plot_characters_of(campaign).filter(is_pregen=False)
+
+    def plot_characters_of(self, campaign):
+        """Every character the campaign's plot owns: its NPCs and its unclaimed
+        predefined characters (see ``Character.is_plot_character``)."""
         return self.filter(plot__campaign=campaign, campaign__isnull=True)
 
+    def pregens(self):
+        """Unclaimed predefined characters: they belong to a plot and wait for
+        a player (see ``Character.is_pregen``)."""
+        return self.filter(is_pregen=True, campaign__isnull=True, plot__isnull=False)
+
     def pc(self):
-        """Player characters: no NPCs of a plot."""
+        """Player characters: no characters of a plot."""
         return self.filter(plot__isnull=True)
 
     def without_plot_npcs(self):
-        """Every character but the NPCs of a plot (see ``Character.is_plot_npc``)."""
+        """Every character but those a plot owns: its NPCs and its unclaimed
+        predefined characters (see ``Character.is_plot_character``)."""
         return self.exclude(campaign__isnull=True, plot__isnull=False)
 
 
@@ -272,6 +285,11 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
         on_delete=models.SET_NULL,
     )
 
+    # A predefined character ("pregen"): without a campaign it belongs to its
+    # plot and waits for a player (``CharacterQuerySet.pregens``); once a player
+    # took it, it is their PC and the flag lets the GM put it back.
+    is_pregen = models.BooleanField(_("predefined character"), default=False)
+
     reputation = models.IntegerField(_("reputation"), default=0)
 
     health = models.IntegerField(_("health"), default=6)
@@ -321,19 +339,31 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
         if self.campaign_id is None and self.plot_id and self.plot.is_master:
             if self.plot.may_edit(user):
                 return True
-        if not self.created_by and not self.is_plot_npc:
+        if not self.created_by and not self.is_plot_character:
             return True
         return False
 
     @property
-    def is_plot_npc(self):
-        """An NPC of a plot: it has a plot but no campaign of its own."""
+    def is_plot_character(self):
+        """The plot owns it: it has a plot but no campaign of its own. That is
+        a plot NPC or an unclaimed predefined character."""
         return self.campaign_id is None and self.plot_id is not None
 
+    @property
+    def is_plot_npc(self):
+        """An NPC of a plot: a plot character that is no predefined character."""
+        return self.is_plot_character and not self.is_pregen
+
+    @property
+    def is_unclaimed_pregen(self):
+        """A predefined character no player has taken yet."""
+        return self.is_plot_character and self.is_pregen
+
     def may_view_sheet(self, user):
-        """Everyone may open a PC's sheet. A plot NPC's sheet is only for its
-        creator, the GM of the plot's campaign and the plot's editors."""
-        if not self.is_plot_npc:
+        """Everyone may open a PC's sheet. A plot character's sheet (an NPC's or
+        an unclaimed predefined character's) is only for its creator, the GM of
+        the plot's campaign and the plot's editors."""
+        if not self.is_plot_character:
             return True
         return self.may_edit(user) or self.plot.may_edit(user)
 
@@ -386,7 +416,8 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
             quality=99,
         ).url
 
-    def clone(self, new_campaign=None, plot=None, created_by=None):
+    def clone(self, new_campaign=None, plot=None, created_by=None, is_pregen=None):
+        """Copy the character; ``is_pregen`` defaults to this one's flag."""
         with transaction.atomic():
             clone = Character(
                 name=self.name,
@@ -415,6 +446,7 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
                 currency_map=self.currency_map,
                 campaign=new_campaign,
                 plot=plot,
+                is_pregen=self.is_pregen if is_pregen is None else is_pregen,
                 reputation=self.reputation,
                 health=self.health,
                 boost=self.boost,
@@ -669,13 +701,15 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
     def switch_pc_npc_campaign(self):
         """Turn a PC into an NPC of its campaign's plot, or an NPC into a PC.
 
-        A new NPC waits in the plot's GM-only holding element.
+        A new NPC waits in the plot's GM-only holding element; a predefined
+        character the PC came from becomes an NPC like any other.
         """
         with transaction.atomic():
             if self.campaign is not None:
                 plot = self.campaign.get_or_create_plot()
                 self.campaign = None
                 self.plot = plot
+                self.is_pregen = False
                 self.save()
                 plot.get_or_create_holding_element().npc.add(self)
             else:
@@ -683,6 +717,27 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
                 self._leave_plot()
                 self.campaign = campaign
                 self.save()
+
+    def set_pregen(self, is_pregen):
+        """Make a plot NPC a predefined character of its plot (``True``), or an
+        unclaimed predefined character an NPC again (``False``).
+
+        Only the plot's own characters switch: PCs and predefined characters a
+        player took raise ``ValueError``. A predefined character is in no part
+        of the plot, so the plot's elements stop linking it; an NPC made from
+        one waits under "Unassigned" in the register.
+        """
+        if not self.is_plot_character:
+            raise ValueError("Only a plot's own characters switch.")
+        if self.is_pregen == is_pregen:
+            return
+        with transaction.atomic():
+            if is_pregen:
+                self.plotelement_set.through.objects.filter(
+                    character=self, plotelement__plot_id=self.plot_id
+                ).delete()
+            self.is_pregen = is_pregen
+            self.save(update_fields=["is_pregen"])
 
     def remove_from_campaign(self):
         """A PC leaves its campaign; an NPC leaves the campaign plot."""

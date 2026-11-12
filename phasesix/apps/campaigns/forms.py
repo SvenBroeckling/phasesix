@@ -50,6 +50,7 @@ class CampaignSettingsGameForm(forms.ModelForm):
             "image",
             "backdrop_image",
             "visibility",
+            "custom_characters_allowed",
         )
         widgets = {
             "extensions": forms.CheckboxSelectMultiple,
@@ -72,6 +73,9 @@ class CampaignSettingsGameForm(forms.ModelForm):
             del self.fields["epoch_extension"]
         if world.fixed_extensions.exists():
             del self.fields["extensions"]
+        # Only asked while the campaign has predefined characters.
+        if not self.instance.has_pregens:
+            del self.fields["custom_characters_allowed"]
 
     @property
     def changed_character_fields(self):

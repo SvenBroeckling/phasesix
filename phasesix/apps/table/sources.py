@@ -123,7 +123,7 @@ def player_characters(campaign):
 def npcs(campaign):
     """The NPCs of the campaign plot, or of the master plot."""
     if is_master(campaign):
-        return campaign.plot_npc_set.filter(campaign__isnull=True)
+        return campaign.plot_npc_set.filter(campaign__isnull=True, is_pregen=False)
     return Character.objects.npcs_of(campaign)
 
 

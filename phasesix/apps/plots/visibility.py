@@ -158,8 +158,15 @@ class PlotContent:
     def queryset(self, kind):
         """The visible objects of ``kind`` as a queryset, for detail lookups.
 
-        The game master's NPCs include the unassigned ones.
+        The game master's NPCs include the unassigned ones. ``"pregens"`` are
+        the plot's unclaimed predefined characters, for the game master.
         """
+        if kind == "pregens":
+            from apps.characters.models import Character
+
+            if self.plot is None or not self.may_edit:
+                return Character.objects.none()
+            return self.plot.pregens()
         links, through = self._links(kind)
         model = through._meta.get_field(through.item_field).related_model
         if self.plot is None:
@@ -186,7 +193,11 @@ class PlotContent:
             visible[object_id] = visible[object_id] or is_visible
 
         model = through._meta.get_field(through.item_field).related_model
-        items = list(model.objects.filter(id__in=element_ids))
+        items = model.objects.filter(id__in=element_ids)
+        if kind == "npcs":
+            # Predefined characters are no NPCs, even if a part still links one.
+            items = items.exclude(id__in=self.plot.pregens().values("id"))
+        items = list(items)
         for item in items:
             item.element_ids = sorted(element_ids[item.id])
             item.is_visible = visible[item.id]
@@ -217,6 +228,16 @@ class PlotContent:
         for npc in npcs:
             npc.element_ids = []
             npc.is_visible = False
+        return npcs
+
+    @cached_property
+    def pregens(self):
+        """The plot's unclaimed predefined characters, for the game master alone."""
+        npcs = list(self.queryset("pregens").order_by("name"))
+        for npc in npcs:
+            npc.element_ids = []
+            # Players see them when they join; no part shows or hides them.
+            npc.is_visible = True
         return npcs
 
     @cached_property

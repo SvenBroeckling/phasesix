@@ -75,9 +75,12 @@ def type_order(model):
 
 
 def plot_npcs(plot):
-    """The characters ``Plot.clone`` copies: linked by an element, or unassigned."""
+    """The characters ``Plot.clone`` copies: linked by an element, unassigned,
+    or the plot's unclaimed predefined characters."""
     return Character.objects.filter(
-        Q(plotelement__plot=plot) | Q(pk__in=plot.unassigned_npcs().values("pk"))
+        Q(plotelement__plot=plot)
+        | Q(pk__in=plot.unassigned_npcs().values("pk"))
+        | Q(pk__in=plot.pregens().values("pk"))
     ).distinct()
 
 

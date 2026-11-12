@@ -171,7 +171,7 @@ class Chronicle:
         ``public_notes`` and ``gm_notes`` (the private ones, GM-only)."""
         npcs = list(
             self._linked(Character)
-            .filter(plot=self.plot, campaign__isnull=True)
+            .filter(plot=self.plot, campaign__isnull=True, is_pregen=False)
             .prefetch_related("characternote_set")
         )
         for npc in npcs:

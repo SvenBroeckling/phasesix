@@ -10,6 +10,7 @@ from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.db import models, transaction
 from django.urls import reverse
+from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
 from sorl.thumbnail import get_thumbnail
 
@@ -216,6 +217,15 @@ class Campaign(ModelWithImage):
             "master and the players; the invite link still works."
         ),
     )
+    # Copied from the plot on adoption; only asked while there are pregens.
+    custom_characters_allowed = models.BooleanField(
+        _("Players may also create their own characters"),
+        default=True,
+        help_text=_(
+            "Players who join pick one of the predefined characters. With this "
+            "option they may also create a character of their own instead."
+        ),
+    )
     # The game master closed the getting-started checklist on the plot page.
     getting_started_hidden = models.BooleanField(
         _("getting started checklist hidden"), default=False
@@ -251,6 +261,16 @@ class Campaign(ModelWithImage):
             models.Q(campaign=self)
             | models.Q(plot__campaign=self, campaign__isnull=True)
         )
+
+    @cached_property
+    def has_pregens(self):
+        """Whether the campaign has predefined characters: free ones in its
+        plot, or ones players have taken."""
+        return self.character_set.model.objects.filter(
+            models.Q(campaign=self)
+            | models.Q(plot__campaign=self, campaign__isnull=True),
+            is_pregen=True,
+        ).exists()
 
     def is_player(self, user):
         if not user or not user.is_authenticated:
@@ -473,6 +493,7 @@ class Campaign(ModelWithImage):
                 discord_webhook_url=self.discord_webhook_url,
                 currency_map=self.currency_map,
                 seed_money=self.seed_money,
+                custom_characters_allowed=self.custom_characters_allowed,
                 cloned_from=self,
             )
             clone.slug = None

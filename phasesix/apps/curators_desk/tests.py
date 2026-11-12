@@ -936,6 +936,43 @@ class MasterPlotCuratorsDeskTests(TestCase):
             reverse("table:create_master_table", kwargs={"pk": self.master.pk}),
         )
 
+    def test_staff_keep_pregens_on_a_master(self):
+        from apps.plots.visibility import PlotContent
+
+        register_url = reverse(
+            "plots:xhr_master_plot_register", kwargs={"plot_pk": self.master.pk}
+        )
+        # An empty group invites the first one.
+        self.assertEqual(self.client.get(register_url).context["content"].pregens, [])
+        create_url = reverse("plots:create_pregen", kwargs={"plot_pk": self.master.pk})
+        response = self.client.post(create_url, {"name": "Wanderer"})
+        self.assertEqual(response.status_code, 302)
+        pregen = self.master.pregens().get()
+        npc = self.master_element.npc.get()
+        switch_url = reverse(
+            "plots:switch_pregen", kwargs={"plot_pk": self.master.pk, "pk": npc.pk}
+        )
+        self.client.force_login(self.other_curator)
+        self.assertEqual(self.client.post(f"{switch_url}?to=pregen").status_code, 200)
+
+        self.assertEqual(
+            PlotContent(self.master, None, self.curator).pregens, [npc, pregen]
+        )
+        sidebar = reverse(
+            "plots:xhr_master_plot_sidebar",
+            kwargs={"plot_pk": self.master.pk, "kind": "pregen", "pk": pregen.pk},
+        )
+        self.assertEqual(self.client.get(sidebar).status_code, 200)
+        self.client.force_login(self.player)
+        for url, method in (
+            (create_url, self.client.post),
+            (sidebar, self.client.get),
+            (f"{switch_url}?to=npc", self.client.post),
+        ):
+            with self.subTest(url=url):
+                self.assertIn(method(url).status_code, (403, 404))
+        self.assertTrue(Character.objects.get(pk=npc.pk).is_pregen)
+
     def test_other_staff_manage_the_npcs_of_a_master(self):
         from apps.rules.models import Foe, FoeType
 
@@ -1316,6 +1353,31 @@ class MasterPlotHeaderTests(TestCase):
         self.assertContains(response, 'type="checkbox"', count=2)
         self.assertContains(response, 'type="file"', count=2)
         self.assertNotContains(response, '<option value="">---------</option>')
+
+    def test_details_ask_for_own_characters_only_with_pregens(self):
+        form = self.get("master_plot_details").context["form"]
+        self.assertNotIn("custom_characters_allowed", form.fields)
+        Character.objects.create(
+            name="Wanderer",
+            created_by=self.curator,
+            plot=self.master,
+            is_pregen=True,
+            pronoun=self.pronoun,
+            lineage=self.lineage,
+            currency_map=self.currency,
+        )
+        self.assertIn(
+            "custom_characters_allowed",
+            self.get("master_plot_details").context["form"].fields,
+        )
+
+        response = self.client.post(
+            self.url("master_plot_details"), self.details_data()
+        )
+
+        self.assertRedirects(response, self.url("master_plot"))
+        self.master.refresh_from_db()
+        self.assertFalse(self.master.custom_characters_allowed)
 
     def test_details_apply_the_worlds_fixed_epoch_and_extensions(self):
         self.other_world.fixed_epoch = self.other_epoch

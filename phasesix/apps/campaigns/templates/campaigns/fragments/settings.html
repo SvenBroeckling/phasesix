@@ -99,6 +99,21 @@
         </dt>
         <dd>{{ object.starting_template_points }}</dd>
       </div>
+      {% if object.has_pregens %}
+        <div class="campaign-settings-row">
+          <dt>
+            {% trans "Own characters" %}
+            <span>{% trans "Players may also create their own characters instead of a predefined one" %}</span>
+          </dt>
+          <dd>
+            {% if object.custom_characters_allowed %}
+              <i class="fas fa-check text-success me-1" aria-hidden="true"></i>{% trans "On" %}
+            {% else %}
+              <span class="text-body-secondary">{% trans "Off" %}</span>
+            {% endif %}
+          </dd>
+        </div>
+      {% endif %}
     </dl>
   </section>
 

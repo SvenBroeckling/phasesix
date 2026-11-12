@@ -184,7 +184,8 @@
     max-width: 14rem;
   }
 
-  .dramaturgy-register-group.is-empty .dramaturgy-register-hint {
+  // A hint would stretch its group across the strip.
+  .dramaturgy-register-group .dramaturgy-register-hint {
     display: none;
   }
 }
