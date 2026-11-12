@@ -38,6 +38,13 @@
     {% include 'plots/includes/_plot_scope_fields.html' %}
   </fieldset>
 
+  {% if form.custom_characters_allowed %}
+    <fieldset class="master-plot-details-group">
+      <legend>{% trans "Predefined characters" %}</legend>
+      {% bootstrap_field form.custom_characters_allowed %}
+    </fieldset>
+  {% endif %}
+
   <fieldset class="master-plot-details-group">
     <legend>{% trans "Language" %}</legend>
     {% bootstrap_field form.language show_label=False %}

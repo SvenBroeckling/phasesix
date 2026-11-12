@@ -1302,6 +1302,67 @@ class CampaignPlotTemplateTests(TestCase):
         self.author_campaign.refresh_from_db()
         self.assertEqual(self.author_campaign.plot.cloned_from, self.private_master)
 
+    def test_adopting_a_master_copies_its_pregens_and_setting(self):
+        from apps.characters.models import Character
+
+        master = self.published_master
+        master.custom_characters_allowed = False
+        master.save()
+        pregen = Character.objects.create(
+            name="Wanderer",
+            created_by=self.author,
+            plot=master,
+            is_pregen=True,
+            pronoun=self.npc.pronoun,
+            lineage=self.npc.lineage,
+            currency_map=self.currency,
+        )
+        url = reverse(
+            "campaigns:create_data",
+            kwargs={"world_pk": self.world.pk, "epoch_pk": self.epoch.pk},
+        )
+
+        adopted = self.post("xhr_assign_plot", pk=self.campaign.pk, plot_pk=master.pk)
+        created = self.client.post(
+            f"{url}?plot_pk={master.pk}",
+            {
+                "name": "From master",
+                "currency_map": self.currency.pk,
+                "starting_template_points": 0,
+            },
+        )
+
+        self.assertEqual(adopted.status_code, 200)
+        self.assertEqual(created.status_code, 302)
+        for campaign in (
+            Campaign.objects.get(pk=self.campaign.pk),
+            Campaign.objects.get(name="From master"),
+        ):
+            with self.subTest(campaign=campaign.name):
+                copy = campaign.plot.pregens().get()
+                self.assertEqual(
+                    (copy.name, copy.cloned_from, copy.created_by),
+                    ("Wanderer", pregen, self.game_master),
+                )
+                self.assertFalse(campaign.custom_characters_allowed)
+                self.assertTrue(campaign.has_pregens)
+                self.assertFalse(Character.objects.npcs_of(campaign).exists())
+
+        # A copy of the campaign keeps both; a master made from its plot takes
+        # the campaign's setting, which the GM may have changed.
+        campaign = Campaign.objects.get(pk=self.campaign.pk)
+        campaign.custom_characters_allowed = True
+        campaign.save()
+        clone = campaign.clone()
+        self.assertTrue(clone.custom_characters_allowed)
+        self.assertEqual(clone.plot.pregens().get().name, "Wanderer")
+        Campaign.objects.filter(pk=clone.pk).update(custom_characters_allowed=False)
+        new_master = Campaign.objects.get(pk=clone.pk).plot.make_master(
+            self.author, name="Again"
+        )
+        self.assertFalse(new_master.custom_characters_allowed)
+        self.assertEqual(new_master.pregens().get().name, "Wanderer")
+
     def test_removing_the_plot_deletes_its_npcs(self):
         from apps.characters.models import Character
         from apps.plots.models import Handout, Plot
@@ -2076,6 +2137,26 @@ class CampaignSettingsTests(TestCase):
 
         self.assertNotIn("epoch_extension", form.fields)
         self.assertNotIn("extensions", form.fields)
+
+    def test_game_form_asks_for_own_characters_only_with_pregens(self):
+        from apps.campaigns.forms import CampaignSettingsGameForm
+
+        form = CampaignSettingsGameForm(instance=self.campaign)
+        self.assertNotIn("custom_characters_allowed", form.fields)
+        Character.objects.filter(pk=self.npc.pk).update(is_pregen=True)
+        self.client.force_login(self.game_master)
+
+        response = self.client.post(self.settings_url(), self.game_data())
+
+        self.assertEqual(response.status_code, 302)
+        campaign = Campaign.objects.get(pk=self.campaign.pk)
+        # An unticked checkbox: players may only take a predefined character.
+        self.assertFalse(campaign.custom_characters_allowed)
+        self.client.post(
+            self.settings_url(), self.game_data(custom_characters_allowed="on")
+        )
+        campaign.refresh_from_db()
+        self.assertTrue(campaign.custom_characters_allowed)
 
     def test_game_form_sets_the_visibility(self):
         self.client.force_login(self.game_master)

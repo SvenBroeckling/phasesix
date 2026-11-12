@@ -1,5 +1,6 @@
 import os
 import uuid
+from itertools import chain
 from urllib.parse import urlencode
 
 from django.apps import apps as django_apps
@@ -11,6 +12,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
 from django.db.models import F, Q
 from django.urls import reverse
+from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 from sorl.thumbnail import get_thumbnail
@@ -230,6 +232,14 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         validators=[MinValueValidator(1), MaxValueValidator(MAX_SESSIONS)],
         help_text=_("At most; leave empty for a single number."),
     )
+    custom_characters_allowed = models.BooleanField(
+        _("Players may also create their own characters"),
+        default=True,
+        help_text=_(
+            "Players who join pick one of the predefined characters. With this "
+            "option they may also create a character of their own instead."
+        ),
+    )
     created_by = models.ForeignKey(
         "auth.User", verbose_name=_("created by"), on_delete=models.CASCADE
     )
@@ -384,9 +394,18 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         Unlinking keeps them; the game master finds them in the register and
         can link them again from the NPC picker.
         """
-        return self.plot_npc_set.filter(campaign__isnull=True).exclude(
+        return self.plot_npc_set.filter(campaign__isnull=True, is_pregen=False).exclude(
             plotelement__plot=self
         )
+
+    def pregens(self):
+        """The plot's predefined characters no player has taken yet."""
+        return self.plot_npc_set.pregens()
+
+    @cached_property
+    def has_pregens(self):
+        """Whether players can pick one of the plot's predefined characters."""
+        return self.pregens().exists()
 
     @property
     def root_elements(self):
@@ -421,6 +440,12 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         npc_map = {} if npc_map is None else npc_map
         lore_map = {} if lore_map is None else lore_map
         owner = owner or self.created_by
+        # A campaign's setting wins over its plot's: the GM changes it there.
+        custom_characters_allowed = (
+            self.campaign.custom_characters_allowed
+            if self.campaign_id
+            else self.custom_characters_allowed
+        )
         with transaction.atomic():
             clone = Plot.objects.create(
                 name=name or self.name,
@@ -438,6 +463,7 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                 complexity=self.complexity,
                 sessions_min=self.sessions_min,
                 sessions_max=self.sessions_max,
+                custom_characters_allowed=custom_characters_allowed,
                 cloned_from=None if master else self,
                 created_by=owner,
                 campaign=campaign,
@@ -495,7 +521,11 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                 )
 
             def copy_npc(npc):
-                return npc.clone(plot=clone, created_by=owner)
+                # A player's character the plot links (a taken predefined
+                # one, say) becomes an NPC of the copy.
+                return npc.clone(
+                    plot=clone, created_by=owner, is_pregen=npc.is_unclaimed_pregen
+                )
 
             # Through model -> copies of its linked objects by id, and how
             # to copy one; foes are rules content and are linked as they are.
@@ -529,10 +559,16 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                         )
             for through, new_links in links.items():
                 through.objects.bulk_create(new_links)
-            # NPCs no element links come along, unassigned in the copy too.
-            for npc in self.unassigned_npcs():
+            # NPCs no element links come along, unassigned in the copy too, and
+            # so do the predefined characters no player has taken.
+            for npc in chain(self.unassigned_npcs(), self.pregens()):
                 if npc.id not in npc_map:
                     npc_map[npc.id] = copy_npc(npc)
+            if campaign is not None and self.is_master:
+                # An adopting campaign takes over whether players may also
+                # create their own characters.
+                campaign.custom_characters_allowed = custom_characters_allowed
+                campaign.save(update_fields=["custom_characters_allowed"])
 
             if master:
                 clone.plot_npc_set.update(may_appear_on_start_page=False)

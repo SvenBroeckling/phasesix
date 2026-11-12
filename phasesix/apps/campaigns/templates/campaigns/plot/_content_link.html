@@ -9,7 +9,7 @@
 {% if not campaign %}
   {# A master plot: read-only sidebars without campaign actions. #}
   {% spine_url 'plots:xhr_master_plot_sidebar' plot_pk=plot.id kind=kind pk=item.id as sidebar_url %}
-{% elif kind == "pc" or kind == "npc" %}
+{% elif kind == "pc" or kind == "npc" or kind == "pregen" %}
   {% spine_url 'campaigns:xhr_character_sidebar' pk=item.id sidebar_template="character" as sidebar_url %}
 {% elif kind == "foe" %}
   {% spine_url 'campaigns:xhr_plot_foe_sidebar' campaign_pk=campaign.id pk=item.id as sidebar_url %}
@@ -25,7 +25,7 @@
 <button type="button"
         class="dramaturgy-{{ variant }}{% if may_edit and not visible %} is-veiled{% endif %}"
         data-sidebar-right-title="{{ item }}"
-        {% if kind == "pc" or kind == "npc" %}data-sidebar-right-size-class="sidebar-right-character"{% endif %}
+        {% if kind == "pc" or kind == "npc" or kind == "pregen" %}data-sidebar-right-size-class="sidebar-right-character"{% endif %}
         data-sidebar-right-url="{{ sidebar_url }}{% if as_player %}?as_player=1{% endif %}"
         {% if variant == "entry" %}
           data-plot-register-entry

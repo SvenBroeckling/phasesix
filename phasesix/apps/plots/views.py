@@ -308,6 +308,7 @@ class XhrMasterPlotSidebarView(MasterPlotMixin, DetailView):
 
     templates = {
         "npc": "campaigns/sidebar/character.html",
+        "pregen": "campaigns/sidebar/character.html",
         "foe": "campaigns/sidebar/plot_foe.html",
         "location": "campaigns/sidebar/location.html",
         "handout": "campaigns/sidebar/handout.html",
@@ -317,6 +318,7 @@ class XhrMasterPlotSidebarView(MasterPlotMixin, DetailView):
         if self.kwargs["kind"] not in self.templates:
             raise Http404()
         kinds = {kind: register for register, kind in PLOT_CONTENT_KINDS.items()}
+        kinds["pregen"] = "pregens"
         return PlotContent(self.plot, None, self.request.user).queryset(
             kinds[self.kwargs["kind"]]
         )
@@ -334,7 +336,7 @@ class XhrMasterPlotSidebarView(MasterPlotMixin, DetailView):
                 "wiki_links": WikiLinks.for_plot(self.plot),
             }
         )
-        if self.kwargs["kind"] == "npc":
+        if self.kwargs["kind"] in ("npc", "pregen"):
             # The master's editors may open the NPC's sheet, so they get its game
             # values. The curators desk has no campaign socket: the panel shows
             # its own rolls.
@@ -531,6 +533,89 @@ class DeleteUnassignedPlotNpcView(UnassignedPlotNpcMixin, View):
     def post(self, request, *args, **kwargs):
         self.get_npc().delete()
         return JsonResponse({"status": "ok"})
+
+
+class XhrCreatePregenView(PlotEditMixin, View):
+    """A new predefined character of the plot, made like a quick NPC (sidebar)."""
+
+    template_name = "plots/sidebar/create_pregen.html"
+
+    def render_form(self, form):
+        return render(
+            self.request,
+            self.template_name,
+            {
+                "plot": self.plot,
+                "form": form,
+                "role_suggestions": NPC_ROLE_SUGGESTIONS,
+            },
+        )
+
+    def get(self, request, *args, **kwargs):
+        return self.render_form(QuickNpcForm(plot=self.plot, pregen=True))
+
+    def post(self, request, *args, **kwargs):
+        form = QuickNpcForm(request.POST, plot=self.plot, pregen=True)
+        if not form.is_valid():
+            return self.render_form(form)
+        pregen = create_quick_npc(
+            self.plot,
+            request.user,
+            form.cleaned_data["name"],
+            role=form.cleaned_data["role"],
+            note=form.cleaned_data["note"],
+            lineage=form.cleaned_data["lineage"],
+            is_pregen=True,
+        )
+        response = HttpResponseRedirect(self.plot.get_editor_url())
+        response["X-Object-Id"] = str(pregen.id)
+        return response
+
+
+class PlotCharacterSwitchMixin(PlotEditMixin):
+    """Turning one of the plot's own NPCs into a predefined character, or back
+    (``Character.set_pregen``)."""
+
+    def get_character(self):
+        character = get_object_or_404(
+            self.plot.plot_npc_set.filter(campaign__isnull=True), id=self.kwargs["pk"]
+        )
+        if not may_manage_plot_npc(self.request.user, self.plot, character):
+            raise PermissionDenied()
+        return character
+
+
+class XhrSwitchPregenModalView(PlotCharacterSwitchMixin, View):
+    """Says what the switch does before it is done."""
+
+    def get(self, request, *args, **kwargs):
+        character = self.get_character()
+        return render(
+            request,
+            "plots/xhr_switch_pregen_modal.html",
+            {
+                "plot": self.plot,
+                "character": character,
+                "link_count": character.plotelement_set.filter(plot=self.plot)
+                .values("id")
+                .distinct()
+                .count(),
+            },
+        )
+
+
+class SwitchPregenView(PlotCharacterSwitchMixin, View):
+    """``?to=pregen`` or ``?to=npc``: the target, so a second click changes nothing."""
+
+    targets = {"pregen": True, "npc": False}
+
+    def post(self, request, *args, **kwargs):
+        target = request.GET.get("to")
+        if target not in self.targets:
+            return HttpResponseBadRequest()
+        character = self.get_character()
+        character.set_pregen(self.targets[target])
+        return JsonResponse({"status": "ok", "is_pregen": character.is_pregen})
 
 
 class XhrQuickCreatePlotElementView(PlotEditMixin, View):
@@ -1100,6 +1185,7 @@ def npc_picker_context(element, user, form=None):
         .exclude(id__in=current.all())
         .exclude(id__in=assigned_characters.values_list("id", flat=True))
         .exclude(id__in=unassigned_characters.values_list("id", flat=True))
+        .exclude(id__in=plot.pregens().values_list("id", flat=True))
         .select_related("campaign", "plot__campaign")
         .order_by("name")
     )
@@ -1198,7 +1284,8 @@ class AddPlotNpcView(PlotElementEditMixin, View):
             raise PermissionDenied()
         plot = self.plot
 
-        clone = character.clone(plot=plot)
+        # The copy is an NPC, even of a predefined character.
+        clone = character.clone(plot=plot, is_pregen=False)
         plot_element.npc.add(clone)
         return JsonResponse({"status": "ok"})
 
@@ -1211,7 +1298,8 @@ class AssignPlotNpcView(PlotElementEditMixin, View):
         character = get_object_or_404(Character, id=kwargs["character_pk"])
 
         plot = plot_element.plot
-        if character.plot_id != plot.id:
+        # A predefined character is in no part; make it an NPC first.
+        if character.plot_id != plot.id or character.is_unclaimed_pregen:
             raise PermissionDenied()
         if not may_manage_plot_npc(request.user, plot, character):
             raise PermissionDenied()

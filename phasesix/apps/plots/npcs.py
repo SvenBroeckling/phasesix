@@ -84,8 +84,12 @@ def create_quick_npc(
     size=None,
     weight=None,
     lineage=None,
+    is_pregen=False,
 ):
     """Create a bare NPC that belongs to ``plot``, and link it to ``element``.
+
+    With ``is_pregen`` it is one of the plot's predefined characters instead,
+    which no element links.
 
     Follows character creation (``CreateCharacterDataView.form_valid``) with
     defaults for what a quick NPC does not ask for: the first playable lineage
@@ -108,6 +112,7 @@ def create_quick_npc(
         currency_map=currency_map,
         created_by=created_by,
         plot=plot,
+        is_pregen=is_pregen,
         may_appear_on_start_page=False,
     )
     npc.extensions.add(*extensions)
@@ -125,6 +130,6 @@ def create_quick_npc(
     )
     if lineage.template is not None:
         npc.add_template(lineage.template)
-    if element is not None:
+    if element is not None and not is_pregen:
         element.npc.add(npc)
     return npc

@@ -92,7 +92,7 @@ def _move_campaign(campaign, extension):
     if extension.fixed_extensions.exists():
         campaign.extensions.set(extension.fixed_extensions.all())
     campaign.apply_settings_to_characters(rules=True, currency=False)
-    for npc in Character.objects.npcs_of(campaign):
+    for npc in Character.objects.plot_characters_of(campaign):
         npc.extensions.remove(old)
         npc.extensions.add(extension)
     campaign.sync_plot_scope()

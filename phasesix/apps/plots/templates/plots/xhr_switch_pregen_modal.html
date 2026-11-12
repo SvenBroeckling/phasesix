@@ -1,0 +1,41 @@
+{% load i18n %}
+{# Asks before a plot NPC becomes a predefined character or back (Character.set_pregen); styled like the remove-link modal. #}
+<div class="plot-link-remove">
+  <p class="plot-link-remove-intro">
+    {% if character.is_pregen %}
+      {% blocktrans with name=character.name %}Make “{{ name }}” an NPC of the plot again?{% endblocktrans %}
+    {% else %}
+      {% blocktrans with name=character.name %}Make “{{ name }}” a predefined character?{% endblocktrans %}
+    {% endif %}
+  </p>
+  <div class="plot-link-remove-options">
+    <button type="button"
+            class="plot-link-remove-option"
+            data-action-trigger-url="{% url 'plots:switch_pregen' plot_pk=plot.id pk=character.id %}?to={% if character.is_pregen %}npc{% else %}pregen{% endif %}"
+            data-action-trigger-event-after="modal-hide,refresh-plot-register,refresh-campaign-plot">
+      {% if character.is_pregen %}
+        <span class="plot-link-remove-option-title">
+          <i class="fas fa-user fa-fw" aria-hidden="true"></i>
+          {% trans "Make NPC" %}
+        </span>
+        <span class="plot-link-remove-option-text">
+          {% trans "Players can no longer choose this character. It waits under “Unassigned” until you add it to a part of the plot." %}
+        </span>
+      {% else %}
+        <span class="plot-link-remove-option-title">
+          <i class="fas fa-user-check fa-fw" aria-hidden="true"></i>
+          {% trans "Make predefined character" %}
+        </span>
+        <span class="plot-link-remove-option-text">
+          {% trans "Players can choose this character when they join a campaign with this plot." %}
+          {% if link_count %}
+            {% blocktrans count counter=link_count %}It is removed from the part of the plot that links it.{% plural %}It is removed from the {{ counter }} parts of the plot that link it.{% endblocktrans %}
+          {% endif %}
+        </span>
+      {% endif %}
+    </button>
+  </div>
+  <div class="plot-link-remove-actions">
+    <button type="button" class="btn btn-link btn-sm" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
+  </div>
+</div>

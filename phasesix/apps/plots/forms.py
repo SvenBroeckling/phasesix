@@ -153,11 +153,15 @@ class MasterPlotSettingsForm(MasterPlotCreateForm):
             "complexity",
             "sessions_min",
             "sessions_max",
+            "custom_characters_allowed",
         )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         plot = self.instance
+        # Only asked while players have predefined characters to choose from.
+        if not (plot.pk and plot.has_pregens):
+            del self.fields["custom_characters_allowed"]
         # The world's choices already keep the current one.
         field = self.fields["epoch_extension"]
         if plot.epoch_extension_id:
@@ -241,9 +245,11 @@ class QuickNpcForm(forms.Form):
         label=_("Create anyway"), required=False, widget=forms.HiddenInput
     )
 
-    def __init__(self, *args, plot=None, **kwargs):
+    def __init__(self, *args, plot=None, pregen=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.plot = plot
+        # A predefined character's form has no "Choose" to pick the clash from.
+        self.pregen = pregen
         if plot is not None:
             self.fields["lineage"].queryset = plot_lineages(plot).order_by(
                 f"name_{get_language()}"
@@ -271,7 +277,12 @@ class QuickNpcForm(forms.Form):
         existing = self.existing_npc(name)
         if existing is not None:
             self.fields["create_anyway"].widget = forms.CheckboxInput()
-            if self.plot.unassigned_npcs().filter(id=existing.id).exists():
+            if self.pregen:
+                message = _(
+                    "“%(name)s” is already in this plot. Tick “Create anyway” "
+                    "to add another one."
+                )
+            elif self.plot.unassigned_npcs().filter(id=existing.id).exists():
                 message = _(
                     "“%(name)s” is already in this plot, under “Unassigned”. "
                     "Pick it under “Choose”, or tick “Create anyway”."

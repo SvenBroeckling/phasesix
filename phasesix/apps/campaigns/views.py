@@ -909,7 +909,7 @@ class XhrCharacterSidebarView(BaseSidebarView):
                         self.request.user,
                         as_player=as_player,
                     )
-                    .queryset("npcs")
+                    .queryset("pregens" if self.object.is_pregen else "npcs")
                     .filter(pk=self.object.pk)
                     .exists()
                 )
@@ -921,9 +921,10 @@ class XhrCharacterSidebarView(BaseSidebarView):
             # Without a campaign, get_object let only those through who may
             # see the character page.
             context["may_view"] = True
-        # A plot NPC's sheet is only for its editors, not in the player preview.
+        # A plot character's sheet is only for its editors, not in the player
+        # preview.
         context["may_open_sheet"] = context["may_view"] and (
-            not self.object.is_plot_npc
+            not self.object.is_plot_character
             or (not as_player and self.object.may_view_sheet(self.request.user))
         )
         # Game values (the table's character panel) are for the GM only.
