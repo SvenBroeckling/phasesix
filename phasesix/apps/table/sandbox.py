@@ -29,7 +29,9 @@ from apps.table.sources import (
     token_image_url,
 )
 
-# The battlemap (static/table/sandbox/battlemap.svg): 20 × 14 cells of 64 px, centred.
+# The battlemap (static/table/sandbox/battlemap.jpg): 20 × 14 cells of 64 px, centred.
+# It is a 2× raster of battlemap.svg (`rsvg-convert -z 2`, JPG q88). The SVG's noise
+# filters were re-rasterised on every zoom step and made zooming stutter.
 CELL = 64
 MAP_COLUMNS = 20
 MAP_ROWS = 14
@@ -314,7 +316,7 @@ def scene(heroes, foes):
             0,
             layer="map",
             locked=True,
-            url=static("table/sandbox/battlemap.svg"),
+            url=static("table/sandbox/battlemap.jpg"),
             data={
                 "grid": {
                     "enabled": True,
