@@ -17,7 +17,6 @@ class TemplateListView(ListView):
 
     def get_context_data(self, *, object_list=None, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["navigation"] = "template_list"
         context["character_object"] = TemplateObject(self.request, character=None)
         return context
 
@@ -27,14 +26,12 @@ class FoeListView(ListView):
 
     def get_context_data(self, *, object_list=None, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["navigation"] = "foe_list"
         context["character_object"] = FoeObject(self.request, character=None)
         return context
 
 
 class FoeDetailView(MaterialDetailView):
     model = Foe
-    navigation = "foe_list"
     list_url_name = "rules:foe_list"
     list_title = _("Foes")
 
@@ -49,7 +46,6 @@ class FoeDetailView(MaterialDetailView):
 
 class TemplateDetailView(MaterialDetailView):
     model = Template
-    navigation = "template_list"
     list_url_name = "rules:template_list"
     list_title = _("Character Templates")
     related_field = "category"

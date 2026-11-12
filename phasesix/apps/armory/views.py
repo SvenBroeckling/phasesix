@@ -12,7 +12,6 @@ class WeaponListView(TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["navigation"] = "weapon_list"
         context["title"] = _("Weapons")
         context["sub_title"] = _("Weapons and their properties")
         context["character_object"] = WeaponObject(self.request, character=None)
@@ -24,7 +23,6 @@ class RiotGearListView(TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["navigation"] = "riot_gear_list"
         context["title"] = _("Armor")
         context["sub_title"] = _("Protective gear and accessories")
         context["character_object"] = RiotGearObject(self.request, character=None)
@@ -36,7 +34,6 @@ class ItemListView(TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["navigation"] = "item_list"
         context["title"] = _("Items")
         context["sub_title"] = _("All sorts of useful things")
         context["character_object"] = ItemObject(self.request, character=None)
@@ -45,7 +42,6 @@ class ItemListView(TemplateView):
 
 class WeaponDetailView(MaterialDetailView):
     model = Weapon
-    navigation = "weapon_list"
     list_url_name = "armory:weapon_list"
     list_title = _("Weapons")
 
@@ -64,13 +60,11 @@ class WeaponDetailView(MaterialDetailView):
 
 class RiotGearDetailView(MaterialDetailView):
     model = RiotGear
-    navigation = "riot_gear_list"
     list_url_name = "armory:riot_gear_list"
     list_title = _("Armor")
 
 
 class ItemDetailView(MaterialDetailView):
     model = Item
-    navigation = "item_list"
     list_url_name = "armory:item_list"
     list_title = _("Items")

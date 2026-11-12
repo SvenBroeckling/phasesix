@@ -3,7 +3,12 @@ from django.template import Context, Template, TemplateSyntaxError
 from django.test import RequestFactory, TestCase
 from django.urls import resolve, reverse
 
-from apps.portal.navigation import MAIN_NAV_SECTIONS, main_nav_section
+from apps.portal.navigation import (
+    MAIN_NAV_SECTIONS,
+    MATERIAL_TABS,
+    main_nav_section,
+    material_tab_state,
+)
 
 
 class MainNavSectionTests(TestCase):
@@ -89,6 +94,69 @@ class MainNavSectionTests(TestCase):
         ):
             with self.subTest(url=url, user=user):
                 self.assertEqual(main_nav_section(self.request(url, user)), section)
+        # A user without a profile row does not break the navigation.
+        self.user.profile.delete()
+        user = User.objects.get(pk=self.user.pk)
+        self.assertIsNone(main_nav_section(self.request(own, user)))
+
+    def test_each_material_tab_is_active_on_its_list_and_detail_pages(self):
+        pages = {
+            "foes": (
+                reverse("rules:foe_list"),
+                reverse("rules:foe_detail", kwargs={"slug": "wolf"}),
+            ),
+            "templates": (
+                reverse("rules:template_list"),
+                reverse("rules:template_detail", args=[1]),
+            ),
+            "plots": (
+                reverse("plots:library"),
+                reverse("plots:library_plot", args=[1]),
+            ),
+            "items": (
+                reverse("armory:item_list"),
+                reverse("armory:item_detail", args=[1]),
+            ),
+            "weapons": (
+                reverse("armory:weapon_list"),
+                reverse("armory:weapon_detail", args=[1]),
+            ),
+            "armour": (
+                reverse("armory:riot_gear_list"),
+                reverse("armory:riot_gear_detail", args=[1]),
+            ),
+            "spells": (
+                reverse("magic:spell_origin_list"),
+                reverse("magic:basespell_detail", args=[1]),
+            ),
+            "body_modifications": (
+                reverse("body_modifications:body_modification_type_list"),
+                reverse("body_modifications:body_modification_detail", args=[1]),
+            ),
+        }
+        self.assertEqual(set(pages), set(MATERIAL_TABS))
+        for tab, (list_url, detail_url) in pages.items():
+            for url, current in ((list_url, "page"), (detail_url, "true")):
+                with self.subTest(tab=tab, url=url):
+                    request = self.request(url)
+                    states = {
+                        key: material_tab_state(request, key) for key in MATERIAL_TABS
+                    }
+                    self.assertEqual(
+                        states[tab],
+                        {
+                            "url_name": MATERIAL_TABS[tab].list_url_name,
+                            "active": True,
+                            "current": current,
+                        },
+                    )
+                    # Only this tab.
+                    self.assertEqual(
+                        [key for key, state in states.items() if state["active"]], [tab]
+                    )
+        self.assertFalse(
+            material_tab_state(self.request(reverse("index")), "foes")["active"]
+        )
 
     def test_the_tag_marks_the_pages_section(self):
         request = self.request(reverse("armory:item_detail", args=[1]))

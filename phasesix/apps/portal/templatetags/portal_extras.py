@@ -6,7 +6,12 @@ from django.utils.html import format_html, format_html_join
 from sorl.thumbnail import get_thumbnail
 
 from apps.characters.utils import phasesix_character_creation_url
-from apps.portal.navigation import MAIN_NAV_SECTIONS, main_nav_section
+from apps.portal.navigation import (
+    MAIN_NAV_SECTIONS,
+    MATERIAL_TABS,
+    main_nav_section,
+    material_tab_state,
+)
 
 register = Library()
 
@@ -220,6 +225,15 @@ def main_nav_active(context, section):
     if request is None:
         return ""
     return "active" if main_nav_section(request) == section else ""
+
+
+@register.simple_tag(takes_context=True)
+def material_tab(context, tab):
+    """The state of a Material tab on this page (``url_name``, ``active``,
+    ``current``), see ``apps.portal.navigation.MATERIAL_TABS``."""
+    if tab not in MATERIAL_TABS:
+        raise TemplateSyntaxError(f"material_tab: unknown tab {tab!r}")
+    return material_tab_state(context.get("request"), tab)
 
 
 @register.simple_tag(takes_context=True)

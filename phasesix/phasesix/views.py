@@ -9,11 +9,11 @@ class MaterialDetailView(DetailView):
     """Full page for one material object, scoped like its list page.
 
     Only content of the current world's extensions is shown, never homebrew.
-    Subclasses set ``model``, ``navigation`` (highlighted toolbar tab), ``list_url_name``
-    and ``list_title``. Templates extend ``shared/material_detail.html``.
+    Subclasses set ``model``, ``list_url_name`` and ``list_title``; the
+    Material tabs know their pages (``apps.portal.navigation.MATERIAL_TABS``).
+    Templates extend ``shared/material_detail.html``.
     """
 
-    navigation = None
     list_url_name = None
     list_title = None
     related_field = "type"
@@ -44,7 +44,6 @@ class MaterialDetailView(DetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         opts = self.object._meta
-        context["navigation"] = self.navigation
         context["list_url"] = reverse(self.list_url_name)
         context["list_title"] = self.list_title
         context["related_objects"] = self.get_related_objects()

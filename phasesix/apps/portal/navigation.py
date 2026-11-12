@@ -89,4 +89,60 @@ def is_own_profile(request, match):
     """Whether a profile page shows the viewer's own profile: other users'
     profiles belong to no section."""
     user = request.user
-    return user.is_authenticated and match.kwargs.get("slug") == user.profile.slug
+    profile = getattr(user, "profile", None)
+    return (
+        user.is_authenticated
+        and profile is not None
+        and match.kwargs.get("slug") == profile.slug
+    )
+
+
+@dataclass(frozen=True)
+class MaterialTab:
+    #: The tab's list page: the tab links there and is the current page on it.
+    list_url_name: str
+    #: The other pages of the tab, its detail pages.
+    detail_url_names: frozenset = field(default_factory=frozenset)
+
+
+# The tabs of the Material section (armory/_tabs.html), by the URL names of
+# their pages; the template asks with ``{% material_tab "<tab>" as tab %}``.
+MATERIAL_TABS = {
+    "foes": MaterialTab("rules:foe_list", frozenset({"rules:foe_detail"})),
+    "templates": MaterialTab(
+        "rules:template_list", frozenset({"rules:template_detail"})
+    ),
+    "plots": MaterialTab("plots:library", frozenset({"plots:library_plot"})),
+    "items": MaterialTab("armory:item_list", frozenset({"armory:item_detail"})),
+    "weapons": MaterialTab("armory:weapon_list", frozenset({"armory:weapon_detail"})),
+    "armour": MaterialTab(
+        "armory:riot_gear_list", frozenset({"armory:riot_gear_detail"})
+    ),
+    "spells": MaterialTab(
+        "magic:spell_origin_list", frozenset({"magic:basespell_detail"})
+    ),
+    "body_modifications": MaterialTab(
+        "body_modifications:body_modification_type_list",
+        frozenset({"body_modifications:body_modification_detail"}),
+    ),
+}
+
+
+def material_tab_state(request, tab):
+    """How the Material tab ``tab`` shows on the requested page: ``active`` on
+    all its pages, ``current`` (for aria-current) ``"page"`` on its list and
+    ``"true"`` on its detail pages, else ``""``."""
+    tab = MATERIAL_TABS[tab]
+    match = getattr(request, "resolver_match", None)
+    url_name = None
+    if match is not None and match.url_name is not None:
+        url_name = (
+            f"{match.app_name}:{match.url_name}" if match.app_name else match.url_name
+        )
+    if url_name == tab.list_url_name:
+        current = "page"
+    elif url_name in tab.detail_url_names:
+        current = "true"
+    else:
+        current = ""
+    return {"url_name": tab.list_url_name, "active": bool(current), "current": current}
