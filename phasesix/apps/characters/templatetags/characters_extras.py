@@ -256,6 +256,12 @@ def character_notes(character, user):
 
 
 @register.simple_tag
+def viewable_campaign(character, user):
+    """``Character.viewable_campaign``: the campaign only for those who may view it."""
+    return character.viewable_campaign(user)
+
+
+@register.simple_tag
 def character_wiki_links(character):
     """The ``WikiLinks`` of the character's world, for its notes."""
     return WikiLinks.for_character(character)

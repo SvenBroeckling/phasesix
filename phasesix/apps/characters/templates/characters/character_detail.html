@@ -6,8 +6,9 @@
 {% block in_page_title %}{{ object }}{% endblock %}
 {% block in_page_subtitle %}
   {{ object.lineage }} - {% template_category_string object 3 %}
-  {% if object.pc_or_npc_campaign %}
-    <a href="{{ object.pc_or_npc_campaign.get_absolute_url }}">{{ object.pc_or_npc_campaign }}</a>
+  {% viewable_campaign object user as campaign %}
+  {% if campaign %}
+    <a href="{{ campaign.get_absolute_url }}">{{ campaign }}</a>
   {% endif %}
   {% if object.plot %}
     <br>{% trans 'Plot NPC' %}: {{ object.plot }}

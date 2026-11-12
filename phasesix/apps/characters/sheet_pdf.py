@@ -72,7 +72,7 @@ def _join(values, separator=", "):
     return separator.join(str(v) for v in values if v not in (None, ""))
 
 
-def _character_values(character):
+def _character_values(character, user):
     values = {
         "name": character.name,
         "lineage": character.lineage,
@@ -83,7 +83,7 @@ def _character_values(character):
             ).select_related("template")
         ),
         "player": character.created_by.username if character.created_by else "",
-        "campaign": character.pc_or_npc_campaign or "",
+        "campaign": character.viewable_campaign(user) or "",
         "reputation": character.reputation,
         "free-reputation": character.reputation_available,
         "actions": character.actions,
@@ -281,15 +281,16 @@ def _extension_values(character):
     return values
 
 
-def character_sheet_values(character, language):
-    """Return ``{field name: value}`` for the character sheet in ``language``.
+def character_sheet_values(character, language, user):
+    """Return ``{field name: value}`` for the character sheet in ``language``, as
+    ``user`` may see it (the campaign only if they may view it).
 
     Line groups (``items-left-1`` ...) and table cells may list more entries than
     the sheet has fields; ``fill_character_sheet`` drops the extra ones.
     """
     with override(language):
         return {
-            **_character_values(character),
+            **_character_values(character, user),
             **_gear_values(character),
             **_extension_values(character),
         }
@@ -374,8 +375,9 @@ def fill_character_sheet(sheet_file, values):
     return output.getvalue()
 
 
-def render_character_sheet(character, language):
-    """Return the filled character sheet PDF as bytes, or None if none is uploaded."""
+def render_character_sheet(character, language, user):
+    """Return the filled character sheet PDF as bytes for ``user``, or None if none is
+    uploaded."""
     world_book = character_sheet_world_book(character)
     if world_book is None:
         return None
@@ -384,5 +386,6 @@ def render_character_sheet(character, language):
         return None
     with sheet.open("rb") as sheet_file:
         return fill_character_sheet(
-            io.BytesIO(sheet_file.read()), character_sheet_values(character, language)
+            io.BytesIO(sheet_file.read()),
+            character_sheet_values(character, language, user),
         )
