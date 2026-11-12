@@ -1,0 +1,1 @@
+{% load thumbnail %}<span class="search-hit-visual" aria-hidden="true">{% if hit.image %}{% thumbnail hit.image size crop="center" as im %}<img src="{{ im.url }}" alt="" loading="lazy">{% empty %}<i class="gi {{ hit.icon }}"></i>{% endthumbnail %}{% else %}<i class="gi {{ hit.icon }}"></i>{% endif %}</span>

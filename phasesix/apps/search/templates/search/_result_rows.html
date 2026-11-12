@@ -1,0 +1,25 @@
+{% load i18n search_tags %}
+{# Rows of the results page; "Load more" replaces itself with the next rows (HTMX). #}
+{% for hit in hits %}
+  <li class="search-result">
+    <a href="{{ hit.url }}">
+      {% include "search/_hit_visual.html" with size="120x120" %}
+      <span class="search-result-body">
+        <span class="search-hit-type"><i class="gi {{ hit.icon }}" aria-hidden="true"></i>{{ hit.label }}{% if hit.context %} · {{ hit.context }}{% endif %}{% if hit.is_own %} · {% translate "Yours" %}{% endif %}</span>
+        <span class="search-result-title">{{ hit.title|highlight:results.terms }}</span>
+        {% if hit.snippet %}<span class="search-result-snippet">{{ hit.snippet|highlight:results.terms }}</span>{% endif %}
+        {% if hit.also %}
+          <span class="search-hit-also">{% translate "Also" %}: {% for twin in hit.also %}{{ twin.label }}{% if twin.title != hit.title %} · {{ twin.title }}{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</span>
+        {% endif %}
+      </span>
+    </a>
+  </li>
+{% endfor %}
+{% if next_offset is not None %}
+  <li class="search-load-more">
+    <a class="btn btn-outline-primary" href="{% querystring offset=next_offset %}"
+       hx-get="{% querystring offset=next_offset %}" hx-target="closest li" hx-swap="outerHTML">
+      {% translate "Load more" %}
+    </a>
+  </li>
+{% endif %}

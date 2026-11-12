@@ -1,0 +1,63 @@
+{% load i18n thumbnail search_tags %}
+{% if too_short %}
+  {% include "search/_palette_empty.html" %}
+{% elif not groups %}
+  <div class="search-palette-none" role="status">
+    <i class="gi gi-lorc-crystal-ball" aria-hidden="true"></i>
+    <p>{% blocktranslate %}Nothing found for “{{ query }}”.{% endblocktranslate %}</p>
+    {% if results.suggestion %}
+      <p>{% translate "Did you mean" %}
+        <button type="button" class="btn btn-link p-0 align-baseline" data-search-suggestion="{{ results.suggestion }}">{{ results.suggestion }}</button>?</p>
+    {% else %}
+      <p class="text-body-secondary small">{% translate "Check the spelling or try a shorter word." %}</p>
+    {% endif %}
+  </div>
+{% else %}
+  <p class="visually-hidden" role="status">{% blocktranslate count counter=results.total %}{{ counter }} result{% plural %}{{ counter }} results{% endblocktranslate %}</p>
+  <div class="search-palette-split">
+    <ul class="search-palette-list list-unstyled" id="search-palette-list" role="listbox" aria-label="{% translate 'Results' %}">
+      {% for group in groups %}
+        <li class="search-palette-group" role="presentation">
+          <div class="search-palette-group-label" role="presentation">
+            {% if group.key == "mine" %}<i class="fas fa-user" aria-hidden="true"></i>{% translate "Mine" %}{% else %}<i class="gi {{ group.icon }}" aria-hidden="true"></i>{{ group.label }}{% endif %}
+          </div>
+          <ul class="list-unstyled" role="group">
+            {% for hit in group.hits %}
+              <li role="option" id="search-hit-{{ hit.kind }}-{{ hit.object_id }}" class="search-hit{% if hit == preview %} active{% endif %}"
+                  aria-selected="{% if hit == preview %}true{% else %}false{% endif %}" data-preview="search-preview-{{ hit.kind }}-{{ hit.object_id }}">
+                <a href="{{ hit.url }}" tabindex="-1">
+                  {% include "search/_hit_visual.html" with size="80x80" %}
+                  <span class="search-hit-text">
+                    <span class="search-hit-title">{{ hit.title|highlight:results.terms }}</span>
+                    <span class="search-hit-meta">{% if group.key == "mine" %}{{ hit.label }}{% if hit.context %} · {% endif %}{% endif %}{{ hit.context|default:hit.label }}</span>
+                  </span>
+                  <i class="fas fa-level-down-alt fa-rotate-90 search-hit-enter" aria-hidden="true"></i>
+                </a>
+              </li>
+            {% endfor %}
+          </ul>
+        </li>
+      {% endfor %}
+    </ul>
+    <div class="search-palette-preview d-none d-lg-block" aria-hidden="true">
+      {% for group in groups %}{% for hit in group.hits %}
+        <article id="search-preview-{{ hit.kind }}-{{ hit.object_id }}" class="search-preview"{% if hit != preview %} hidden{% endif %}>
+          <div class="search-preview-visual">
+            {% if hit.image %}
+              {% thumbnail hit.image "560x315" crop="center" as im %}<img src="{{ im.url }}" alt="" loading="lazy">{% empty %}<i class="gi {{ hit.icon }}"></i>{% endthumbnail %}
+            {% else %}
+              <i class="gi {{ hit.icon }}"></i>
+            {% endif %}
+            <span class="search-preview-type"><i class="gi {{ hit.icon }}"></i>{{ hit.label }}</span>
+          </div>
+          <h3 class="search-preview-title">{{ hit.title }}</h3>
+          {% if hit.context %}<div class="search-preview-context">{{ hit.context }}</div>{% endif %}
+          <p class="search-preview-text">{{ hit.lead|default:hit.snippet }}</p>
+          {% if hit.also %}
+            <div class="search-preview-also">{% translate "Also" %}: {% for twin in hit.also %}{{ twin.label }}{% if twin.title != hit.title %} · {{ twin.title }}{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</div>
+          {% endif %}
+        </article>
+      {% endfor %}{% endfor %}
+    </div>
+  </div>
+{% endif %}
