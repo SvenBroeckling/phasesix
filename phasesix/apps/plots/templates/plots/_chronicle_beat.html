@@ -1,7 +1,7 @@
 {% load rules_extras %}
-{# One passage of a chronicle: the player text of a chapter or scene (``element``) as prose, and its GM notes sealed beside it (in the margin on wide screens). #}
+{# One passage of a chronicle: the player text of a chapter or scene (``element``) as prose, its GM notes sealed right below it. Without player text it is "quiet": the seal follows the title closely. #}
 {% if element.player_summary or gm_view and element.gm_notes %}
-  <div class="story-beat{% if gm_view and element.gm_notes %} has-seal{% endif %}">
+  <div class="story-beat{% if not element.player_summary %} story-beat--quiet{% endif %}">
     {% if element.player_summary %}
       <div class="story-prose">{{ element.player_summary|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
     {% endif %}

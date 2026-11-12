@@ -5,8 +5,8 @@
 {% endcomment %}
 {% if gm_view %}
   {% if chronicle.npcs or chronicle.foes %}
-    <section class="story-appendix story-cast" aria-labelledby="story-cast">
-      <h2 class="story-section-title" id="story-cast">{% trans "Dramatis Personae" %}</h2>
+    <section class="story-appendix story-cast" id="story-cast" aria-labelledby="story-cast-title">
+      <h2 class="story-section-title" id="story-cast-title">{% trans "Dramatis Personae" %}</h2>
       {% if chronicle.npcs %}
         <ul class="story-cast-list">
           {% for npc in chronicle.npcs %}
