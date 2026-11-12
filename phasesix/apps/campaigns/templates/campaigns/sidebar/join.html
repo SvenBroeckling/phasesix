@@ -34,7 +34,9 @@
                     <form method="post" action="{{ pregen.claim_url }}">
                       {% csrf_token %}
                       <button type="submit" class="btn btn-sm btn-primary">
-                        {% trans "Play this character" %}<span class="visually-hidden"> ({{ pregen.name }})</span>
+                        {# A short label keeps the names readable on phones; screen readers hear the name. #}
+                        <span aria-hidden="true">{% translate "Play" context "join with a predefined character" %}</span>
+                        <span class="visually-hidden">{% blocktranslate with name=pregen.name %}Play {{ name }}{% endblocktranslate %}</span>
                       </button>
                     </form>
                   {% endif %}

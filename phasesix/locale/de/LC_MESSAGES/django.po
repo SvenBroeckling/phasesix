@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-12 22:45+0000\n"
+"POT-Creation-Date: 2026-11-12 23:01+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -3244,7 +3244,7 @@ msgstr "Spielerzusammenfassung"
 #: apps/plots/templates/plots/_chronicle_cast_member.html:36
 #: apps/plots/templates/plots/_chronicle_spoiler.html:12
 msgid "GM notes"
-msgstr "SL Notizen"
+msgstr "SL-Notizen"
 
 #: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:202
 msgid "Add GM notes…"
@@ -3322,7 +3322,7 @@ msgid ""
 "      "
 msgstr ""
 "\n"
-"                %(t_gm)s hat dich eingeladen der Kampagne %(t_campaign)s "
+"                %(t_gm)s hat dich eingeladen, der Kampagne %(t_campaign)s "
 "beizutreten.\n"
 "            "
 
@@ -3339,11 +3339,17 @@ msgstr "Die Spielleitung hat diese Charaktere für die Kampagne vorbereitet."
 msgid "View %(name)s"
 msgstr "%(name)s ansehen"
 
-#: apps/campaigns/templates/campaigns/sidebar/join.html:37
-msgid "Play this character"
-msgstr "Diesen Charakter spielen"
+#: apps/campaigns/templates/campaigns/sidebar/join.html:38
+msgctxt "join with a predefined character"
+msgid "Play"
+msgstr "Spielen"
 
-#: apps/campaigns/templates/campaigns/sidebar/join.html:49
+#: apps/campaigns/templates/campaigns/sidebar/join.html:39
+#, python-format
+msgid "Play %(name)s"
+msgstr "%(name)s spielen"
+
+#: apps/campaigns/templates/campaigns/sidebar/join.html:51
 #, python-format
 msgid ""
 "All predefined characters of this campaign are taken, and players may not "
@@ -3353,11 +3359,11 @@ msgstr ""
 "Charaktere dürfen Spieler hier nicht erstellen. Bitte %(t_gm)s, einen "
 "weiteren hinzuzufügen."
 
-#: apps/campaigns/templates/campaigns/sidebar/join.html:56
+#: apps/campaigns/templates/campaigns/sidebar/join.html:58
 msgid "Create a new character"
 msgstr "Erstelle einen neuen Charakter"
 
-#: apps/campaigns/templates/campaigns/sidebar/join.html:60
+#: apps/campaigns/templates/campaigns/sidebar/join.html:62
 #, python-format
 msgid ""
 "\n"
@@ -18639,6 +18645,9 @@ msgstr "Bereiche"
 #: templates/shared/page_toolbar.html:41
 msgid "Page actions"
 msgstr "Seitenaktionen"
+
+#~ msgid "Play this character"
+#~ msgstr "Diesen Charakter spielen"
 
 #~ msgid "Characters, Worlds etc.."
 #~ msgstr "Charaktere, Welten etc.."
