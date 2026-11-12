@@ -15,6 +15,7 @@ from django.test import (
     TransactionTestCase,
     override_settings,
 )
+from django.test.utils import CaptureQueriesContext
 from django.urls import Resolver404, resolve, reverse
 from django.utils.translation import gettext, ngettext
 
@@ -635,6 +636,215 @@ class CampaignPermissionTests(TestCase):
         self.player_character.refresh_from_db()
         self.assertEqual(self.player_character.campaign, self.other_campaign)
         self.assertIsNone(self.player_character.npc_campaign)
+
+
+class PregenJoinTests(TestCase):
+    """Joining players pick a free predefined character; the game master
+    hands characters to other players or back to the plot."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import User
+
+        from apps.armory.models import CurrencyMap
+        from apps.characters.models import Pronoun
+        from apps.rules.models import Extension, Lineage
+
+        cls.game_master = User.objects.create_user("pregen-gm")
+        cls.player = User.objects.create_user("pregen-player")
+        cls.newcomer = User.objects.create_user("pregen-newcomer")
+        cls.late = User.objects.create_user("pregen-late")
+        currency = CurrencyMap.objects.create(name="Coins")
+        cls.campaign = Campaign.objects.create(
+            name="Pregen campaign",
+            created_by=cls.game_master,
+            world_extension=Extension.objects.create(
+                name_de="World", identifier="pregen-world", type="w"
+            ),
+            epoch_extension=Extension.objects.create(
+                name_de="Epoch", identifier="pregen-epoch", type="e"
+            ),
+            currency_map=currency,
+        )
+        cls.plot = cls.campaign.get_or_create_plot()
+        fields = {
+            "pronoun": Pronoun.objects.create(nominative_de="they", dative_de="them"),
+            "lineage": Lineage.objects.create(name_de="Human"),
+            "currency_map": currency,
+        }
+        cls.hero = Character.objects.create(
+            name="Hero", created_by=cls.player, campaign=cls.campaign, **fields
+        )
+        cls.wanderer, cls.thief = (
+            Character.objects.create(
+                name=name,
+                created_by=cls.game_master,
+                plot=cls.plot,
+                is_pregen=True,
+                **fields,
+            )
+            for name in ("Wanderer", "Thief")
+        )
+
+    def join(self):
+        return self.client.get(
+            reverse(
+                "campaigns:xhr_sidebar",
+                kwargs={"pk": self.campaign.pk, "sidebar_template": "join"},
+            )
+        )
+
+    def claim_url(self, pregen, invite=None):
+        return reverse(
+            "campaigns:claim_pregen",
+            kwargs={
+                "pk": self.campaign.pk,
+                "character_pk": pregen.pk,
+                "hash": invite or self.campaign.campaign_hash,
+            },
+        )
+
+    def change_url(self, character):
+        return reverse(
+            "campaigns:xhr_change_player",
+            kwargs={"pk": self.campaign.pk, "character_pk": character.pk},
+        )
+
+    def test_the_join_dialog_offers_free_pregens_and_creation_per_setting(self):
+        self.client.force_login(self.newcomer)
+        context = self.join().context
+        self.assertEqual(context["free_pregens"], [self.thief, self.wanderer])
+        self.assertEqual(
+            context["free_pregens"][0].claim_url, self.claim_url(self.thief)
+        )
+        self.assertTrue(context["may_create_character"])
+
+        Campaign.objects.filter(pk=self.campaign.pk).update(
+            custom_characters_allowed=False
+        )
+        self.assertFalse(self.join().context["may_create_character"])
+        # All taken: nothing to choose and nothing to create (the dialog says
+        # to ask the game master).
+        self.thief.claim(self.player)
+        self.wanderer.claim(self.player)
+        context = self.join().context
+        self.assertEqual(context["free_pregens"], [])
+        self.assertFalse(context["may_create_character"])
+        # Without any predefined character the setting does not count.
+        Character.objects.filter(is_pregen=True).update(is_pregen=False)
+        self.assertTrue(self.join().context["may_create_character"])
+
+    def test_claiming_checks_the_invite_and_refuses_taken_pregens(self):
+        url = self.claim_url(self.wanderer)
+        response = self.client.post(url)
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(str(settings.LOGIN_URL), response["Location"])
+        self.client.force_login(self.newcomer)
+        self.assertEqual(
+            self.client.post(self.claim_url(self.wanderer, "renewed")).status_code,
+            403,
+        )
+        self.assertEqual(self.client.get(url).status_code, 405)
+
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.post(url)
+
+        # The row is locked while it is taken, so two players cannot both get it.
+        self.assertTrue(
+            any(
+                "FOR UPDATE" in query["sql"] and "characters_character" in query["sql"]
+                for query in queries
+            )
+        )
+        self.wanderer.refresh_from_db()
+        self.assertRedirects(
+            response, self.wanderer.get_absolute_url(), fetch_redirect_response=False
+        )
+        self.assertEqual(
+            (self.wanderer.campaign, self.wanderer.plot, self.wanderer.created_by),
+            (self.campaign, None, self.newcomer),
+        )
+        self.assertTrue(self.campaign.is_player(self.newcomer))
+        self.assertNotIn(self.wanderer, self.campaign.free_pregens())
+
+        # Too late: someone else has it.
+        self.client.force_login(self.late)
+        response = self.client.post(url)
+        self.assertRedirects(
+            response,
+            reverse(
+                "campaigns:detail",
+                kwargs={
+                    "slug": self.campaign.slug,
+                    "hash": self.campaign.campaign_hash,
+                },
+            ),
+            fetch_redirect_response=False,
+        )
+        self.wanderer.refresh_from_db()
+        self.assertEqual(self.wanderer.created_by, self.newcomer)
+
+    def test_only_the_game_master_changes_the_player(self):
+        self.wanderer.claim(self.newcomer)
+        url = self.change_url(self.wanderer)
+        for user in (self.player, self.newcomer):
+            self.client.force_login(user)
+            with self.subTest(user=user.username):
+                self.assertEqual(self.client.get(url).status_code, 403)
+                self.assertEqual(
+                    self.client.post(url, {"player": user.pk}).status_code, 403
+                )
+        self.client.force_login(self.game_master)
+        choices = dict(self.client.get(url).context["form"].fields["player"].choices)
+        self.assertEqual(
+            set(choices),
+            {
+                str(self.player.pk),
+                str(self.newcomer.pk),
+                str(self.game_master.pk),
+                "nobody",
+            },
+        )
+
+        # A PC goes to another player, as it is.
+        response = self.client.post(url, {"player": self.player.pk})
+        self.assertEqual(response.status_code, 302)
+        self.wanderer.refresh_from_db()
+        self.assertEqual(self.wanderer.created_by, self.player)
+        # A predefined character goes back to the plot, owned by the GM.
+        self.client.post(url, {"player": "nobody"})
+        self.wanderer.refresh_from_db()
+        self.assertEqual(
+            (self.wanderer.campaign, self.wanderer.plot, self.wanderer.created_by),
+            (None, self.plot, self.game_master),
+        )
+        self.assertIn(self.wanderer, self.campaign.free_pregens())
+        # Another PC cannot go there.
+        response = self.client.post(self.change_url(self.hero), {"player": "nobody"})
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["form"].has_error("player"))
+        # A free one goes straight to a player (register row action).
+        self.client.post(self.change_url(self.thief), {"player": self.player.pk})
+        self.thief.refresh_from_db()
+        self.assertEqual(
+            (self.thief.campaign, self.thief.created_by), (self.campaign, self.player)
+        )
+        # A free predefined character is no NPC to switch.
+        switch = reverse(
+            "campaigns:xhr_switch_npc",
+            kwargs={"pk": self.campaign.pk, "character_pk": self.wanderer.pk},
+        )
+        self.assertEqual(self.client.post(switch).status_code, 404)
+        # Characters of other campaigns are not the GM's to hand on.
+        other = Campaign.objects.create(
+            name="Other",
+            created_by=self.player,
+            world_extension=self.campaign.world_extension,
+            epoch_extension=self.campaign.epoch_extension,
+            currency_map=self.campaign.currency_map,
+        )
+        Character.objects.filter(pk=self.hero.pk).update(campaign=other)
+        self.assertEqual(self.client.get(self.change_url(self.hero)).status_code, 404)
 
 
 class WebsocketRoomTests(TestCase):

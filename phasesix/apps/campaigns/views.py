@@ -5,6 +5,7 @@ from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.db.models import Q
 from django.http import (
     Http404,
     HttpResponse,
@@ -38,6 +39,7 @@ from apps.campaigns.forms import (
     ApplyCampaignSettingsForm,
     CampaignSettingsGameForm,
     CampaignSettingsIntegrationForm,
+    ChangePlayerForm,
     DeleteCampaignForm,
 )
 from apps.campaigns.homebrew import (
@@ -711,10 +713,46 @@ class XhrSwitchCharacterNPCView(View):
         campaign = Campaign.objects.get(id=kwargs["pk"])
         if campaign.may_edit(request.user):
             character = get_object_or_404(
-                campaign.characters(), id=kwargs["character_pk"]
+                # A free predefined character changes player instead.
+                campaign.characters().exclude(
+                    id__in=campaign.free_pregens().values("id")
+                ),
+                id=kwargs["character_pk"],
             )
             character.switch_pc_npc_campaign()
         return JsonResponse({"status": "ok"})
+
+
+class ClaimPregenView(LoginRequiredMixin, View):
+    """A joining player takes one of the campaign plot's free predefined
+    characters (join dialog). The invite hash must be the campaign's current
+    one; the row is locked, so a character already taken is refused."""
+
+    def post(self, request, *args, **kwargs):
+        campaign = get_object_or_404(Campaign, pk=kwargs["pk"])
+        if not valid_invite(campaign, kwargs["hash"]):
+            raise PermissionDenied()
+        with transaction.atomic():
+            pregen = (
+                campaign.free_pregens()
+                .select_for_update(of=("self",))
+                .filter(pk=kwargs["character_pk"])
+                .first()
+            )
+            if pregen is not None:
+                pregen.claim(request.user)
+        if pregen is None:
+            messages.error(
+                request,
+                _("Someone else has already taken this character. Choose another one."),
+            )
+            return HttpResponseRedirect(
+                reverse(
+                    "campaigns:detail",
+                    kwargs={"slug": campaign.slug, "hash": kwargs["hash"]},
+                )
+            )
+        return HttpResponseRedirect(pregen.get_absolute_url())
 
 
 class XhrRemoveCharacterView(View):
@@ -825,6 +863,30 @@ class XhrApplyCampaignSettingsView(View):
         return HttpResponseRedirect(campaign.get_absolute_url())
 
 
+def join_context(request, campaign):
+    """What the join dialog offers: the free predefined characters, each with
+    its claim URL (carrying the invite hash), and whether players may create
+    their own character."""
+    pregens = list(campaign.free_pregens().order_by("name"))
+    for pregen in pregens:
+        pregen.claim_url = reverse(
+            "campaigns:claim_pregen",
+            kwargs={
+                "pk": campaign.pk,
+                "character_pk": pregen.pk,
+                "hash": campaign.campaign_hash,
+            },
+        )
+    return {
+        "free_pregens": pregens,
+        "may_create_character": campaign.allows_custom_characters,
+        "invite_url": reverse(
+            "campaigns:detail",
+            kwargs={"slug": campaign.slug, "hash": campaign.campaign_hash},
+        ),
+    }
+
+
 class BaseSidebarView(DetailView):
     def get_template_names(self):
         return ["campaigns/sidebar/" + self.kwargs["sidebar_template"] + ".html"]
@@ -840,7 +902,16 @@ class BaseSidebarView(DetailView):
         if isinstance(self.object, Campaign):
             creation_url = campaign_character_creation_url(self.object)
             context["campaign_character_creation_url"] = creation_url
-            next_query = urlencode({"next": creation_url})
+            if self.kwargs.get("sidebar_template") == "join":
+                context.update(join_context(self.request, self.object))
+            # With predefined characters to choose from, the invite page (which
+            # opens this dialog again) is the way back after logging in.
+            next_url = (
+                context.get("invite_url")
+                if context.get("free_pregens")
+                else creation_url
+            )
+            next_query = urlencode({"next": next_url})
             context["campaign_character_login_url"] = f"{reverse('login')}?{next_query}"
             context["campaign_character_registration_url"] = (
                 f"{reverse('django_registration_register')}?{next_query}"
@@ -1145,3 +1216,41 @@ class XhrDeleteCampaignView(GameMasterCampaignMixin, View):
         if request.htmx:
             return HttpResponseClientRedirect(url)
         return HttpResponseRedirect(url)
+
+
+class XhrChangePlayerView(GameMasterCampaignMixin, View):
+    """The game master hands a PC or a free predefined character to another
+    player, or puts a predefined character back (modal form)."""
+
+    template_name = "campaigns/modals/change_player.html"
+
+    def get_character(self):
+        campaign = self.campaign
+        return get_object_or_404(
+            Character.objects.filter(
+                Q(campaign=campaign) | Q(pk__in=campaign.free_pregens().values("pk"))
+            ),
+            pk=self.kwargs["character_pk"],
+        )
+
+    def render_form(self, form, character):
+        return render(
+            self.request,
+            self.template_name,
+            {"campaign": self.campaign, "character": character, "form": form},
+        )
+
+    def get(self, request, *args, **kwargs):
+        character = self.get_character()
+        form = ChangePlayerForm(campaign=self.campaign, character=character)
+        return self.render_form(form, character)
+
+    def post(self, request, *args, **kwargs):
+        character = self.get_character()
+        form = ChangePlayerForm(
+            request.POST, campaign=self.campaign, character=character
+        )
+        if not form.is_valid():
+            return self.render_form(form, character)
+        character.change_player(form.selected_user())
+        return HttpResponseRedirect(self.campaign.get_absolute_url())

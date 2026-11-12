@@ -1,4 +1,9 @@
-{% load i18n django_bootstrap5 %}
+{% load i18n portal_extras rules_extras %}
+{% comment %}
+  The join dialog (invite link): the campaign plot's free predefined characters
+  to pick from, and "Create a new character" while the campaign allows it
+  (apps.campaigns.views.join_context).
+{% endcomment %}
 <div class="row">
   <div class="col-12">
     <p>
@@ -7,10 +12,50 @@
       {% endblocktrans %}
     </p>
 
+    {% if free_pregens %}
+      <section class="plot-picker mb-3" aria-labelledby="join-pregens">
+        <div>
+          <h3 class="plot-picker-title" id="join-pregens">{% trans "Choose a predefined character" %}</h3>
+          <p class="plot-picker-hint">{% trans "The game master has prepared these characters for the campaign." %}</p>
+          <ul class="plot-picker-list">
+            {% for pregen in free_pregens %}
+              <li class="plot-picker-row">
+                {% include "plots/sidebar/_picker_avatar.html" with item=pregen kind="npc" %}
+                <span class="plot-picker-text">
+                  {# The name opens the read-only sheet in a new tab. #}
+                  <a class="plot-picker-name" href="{{ pregen.get_absolute_url }}" target="_blank" rel="noopener"
+                     title="{% blocktrans with name=pregen.name %}View {{ name }}{% endblocktrans %}">{{ pregen.name }}</a>
+                  {% if pregen.description %}
+                    <span class="plot-picker-meta">{{ pregen.description|phasesix_markup|striptags|truncatechars:90 }}</span>
+                  {% endif %}
+                </span>
+                <span class="plot-picker-action">
+                  {% if user.is_authenticated %}
+                    <form method="post" action="{{ pregen.claim_url }}">
+                      {% csrf_token %}
+                      <button type="submit" class="btn btn-sm btn-primary">
+                        {% trans "Play this character" %}<span class="visually-hidden"> ({{ pregen.name }})</span>
+                      </button>
+                    </form>
+                  {% endif %}
+                </span>
+              </li>
+            {% endfor %}
+          </ul>
+        </div>
+      </section>
+    {% elif not may_create_character %}
+      <p class="alert alert-warning">
+        {% blocktrans with t_gm=object.created_by %}All predefined characters of this campaign are taken, and players may not create their own. Ask {{ t_gm }} to add one.{% endblocktrans %}
+      </p>
+    {% endif %}
+
     {% if user.is_authenticated %}
-      <a href="{{ campaign_character_creation_url }}"
-         class="btn btn-primary">{% trans 'Create a new character' %}</a>
-    {% else %}
+      {% if may_create_character %}
+        <a href="{{ campaign_character_creation_url }}"
+           class="btn {% if free_pregens %}btn-outline-primary{% else %}btn-primary{% endif %}">{% trans 'Create a new character' %}</a>
+      {% endif %}
+    {% elif free_pregens or may_create_character %}
       <p>
         {% blocktrans with t_login=campaign_character_login_url t_register=campaign_character_registration_url %}
           You have to be logged in to join a campaign. <a href="{{ t_login }}">Login</a> or

@@ -9,6 +9,7 @@ from django.http import Http404, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.template.loader import render_to_string
 from django.urls import reverse
+from django.utils.functional import cached_property
 from django.utils.translation import gettext
 from django.views.generic import DetailView, FormView, TemplateView
 
@@ -74,12 +75,16 @@ class CreateCharacterDataView(FormView):
             raise Http404
         return super().dispatch(request, *args, **kwargs)
 
-    @property
+    @cached_property
     def campaign_to_join(self):
+        """The campaign of a valid invite link. A campaign whose players pick
+        a predefined character and may not create their own refuses (403)."""
         campaign_pk = self.kwargs.get("campaign_pk", None)
         if campaign_pk is not None:
             campaign = Campaign.objects.get(id=campaign_pk)
             if campaign.campaign_hash == self.kwargs.get("hash", ""):
+                if not campaign.allows_custom_characters:
+                    raise PermissionDenied()
                 return campaign
         return None
 

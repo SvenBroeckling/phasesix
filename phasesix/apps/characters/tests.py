@@ -1156,6 +1156,15 @@ class CharacterCreationDataTests(TestCase):
         self.assertEqual(character.characterattribute_set.count(), self.attribute_count)
         self.assertEqual(character.charactercurrency_set.get().quantity, 300)
 
+        # A campaign whose players pick a predefined character refuses new
+        # ones once it says so.
+        character.is_pregen = True
+        character.campaign, character.plot = None, campaign.get_or_create_plot()
+        character.save()
+        Campaign.objects.filter(pk=campaign.pk).update(custom_characters_allowed=False)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.client.post(url, data).status_code, 403)
+
     def campaign_plot_element(self, game_master):
         from apps.campaigns.models import Campaign
         from apps.plots.models import Plot, PlotElement
@@ -2005,6 +2014,50 @@ class PlotNpcSheetAccessTests(TestCase):
             ):
                 with self.subTest(user=user, npc="master", url=url):
                     self.assertEqual(self.get_as(user, url).status_code, status)
+
+    def test_free_pregens_are_open_to_who_may_pick_them(self):
+        from apps.campaigns.access import INVITES_SESSION_KEY
+        from apps.plots.models import Plot
+
+        Character.objects.filter(pk__in=[self.npc.pk, self.master_npc.pk]).update(
+            is_pregen=True
+        )
+        pregen = Character.objects.get(pk=self.npc.pk)
+        url = reverse("characters:detail", kwargs={"slug": pregen.slug})
+        # A campaign plot's: for the campaign's participants, read only.
+        for user, status in (
+            (self.player, 200),
+            (self.stranger, 403),
+            (self.staff, 403),
+            (None, 403),
+        ):
+            with self.subTest(user=user, pregen="campaign"):
+                response = self.get_as(user, url)
+                self.assertEqual(response.status_code, status)
+                if status == 200:
+                    self.assertFalse(response.context["may_edit"])
+        # And for visitors whose session holds the current invite.
+        for invite, status in (("outdated", 403), (self.campaign.campaign_hash, 200)):
+            session = self.client.session
+            session[INVITES_SESSION_KEY] = {str(self.campaign.pk): invite}
+            session.save()
+            with self.subTest(invite=invite):
+                self.assertEqual(self.client.get(url).status_code, status)
+        # A master's: for whoever may see the master, while it is published.
+        url = reverse("characters:detail", kwargs={"slug": self.master_npc.slug})
+        for is_homebrew, status in ((False, 200), (True, 403)):
+            Plot.objects.filter(pk=self.master.pk).update(is_homebrew=is_homebrew)
+            for user in (self.stranger, None):
+                with self.subTest(user=user, private=is_homebrew):
+                    self.assertEqual(self.get_as(user, url).status_code, status)
+        # A taken one is a PC like any other.
+        pregen.claim(self.stranger)
+        self.assertEqual(
+            (pregen.campaign, pregen.plot, pregen.created_by),
+            (self.campaign, None, self.stranger),
+        )
+        self.assertFalse(pregen.plotelement_set.exists())
+        self.assertTrue(pregen.may_view_sheet(None))
 
     def test_the_sidebar_card_follows_the_page_without_a_campaign(self):
         from django.contrib.auth.models import AnonymousUser

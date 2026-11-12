@@ -32,13 +32,20 @@ def remember_invite(request, campaign):
         request.session[INVITES_SESSION_KEY] = invites
 
 
+def has_remembered_invite(request, campaign):
+    """Whether this session opened ``campaign`` through its current invite link."""
+    if request is None:
+        return False
+    invites = request.session.get(INVITES_SESSION_KEY, {})
+    return valid_invite(campaign, invites.get(str(campaign.pk)))
+
+
 def campaign_visible_to(request, campaign):
     """Whether the request may see ``campaign``'s content: it ``may_view`` the
     campaign, or opened it through its current invite link in this session."""
     if campaign.may_view(request.user):
         return True
-    invites = request.session.get(INVITES_SESSION_KEY, {})
-    return valid_invite(campaign, invites.get(str(campaign.pk)))
+    return has_remembered_invite(request, campaign)
 
 
 def require_campaign_visible(request, campaign):

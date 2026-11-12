@@ -110,6 +110,16 @@ urlpatterns = [
         name="xhr_remove_character",
     ),
     path(
+        "<int:pk>/claim/<int:character_pk>/<hash>",
+        views.ClaimPregenView.as_view(),
+        name="claim_pregen",
+    ),
+    path(
+        "<int:pk>/change_player/<int:character_pk>",
+        login_required(views.XhrChangePlayerView.as_view()),
+        name="xhr_change_player",
+    ),
+    path(
         "switch_npc/<int:pk>/<int:character_pk>",
         views.XhrSwitchCharacterNPCView.as_view(),
         name="xhr_switch_npc",

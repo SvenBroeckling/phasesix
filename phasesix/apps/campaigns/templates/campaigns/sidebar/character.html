@@ -19,14 +19,22 @@
             <i class="fas fa-eye fa-fw" aria-hidden="true"></i> {% trans 'Show to players' %}
           </button>
         {% endif %}
-        {% if object.plot_id %}
+        {% if campaign and object.campaign_id or campaign and object.is_unclaimed_pregen %}
+          <button type="button"
+                  class="btn btn-outline-primary btn-sm"
+                  data-modal-url="{% url 'campaigns:xhr_change_player' pk=campaign.id character_pk=object.id %}"
+                  data-modal-title="{% blocktrans with name=object.name %}Change player of {{ name }}{% endblocktrans %}">
+            <i class="fas fa-user-tag fa-fw" aria-hidden="true"></i> {% trans 'Change player' %}
+          </button>
+        {% endif %}
+        {% if object.plot_id and not object.is_pregen %}
           <button class="btn btn-outline-primary btn-sm"
                   hx-post="{% url 'campaigns:xhr_add_npc_to_player_contacts' campaign_pk=campaign.id character_pk=object.id %}"
                   hx-swap="outerHTML">
             <i class="fas fa-user-plus fa-fw" aria-hidden="true"></i> {% trans 'Add to player contacts' %}
           </button>
         {% endif %}
-        {% if object.pc_or_npc_campaign %}
+        {% if object.pc_or_npc_campaign and not object.is_unclaimed_pregen %}
           <button class="btn btn-warning btn-sm"
                   data-message="{% trans 'Switch character NPC status?' %}"
                   data-action-trigger-event-after="sidebar-right-refresh"

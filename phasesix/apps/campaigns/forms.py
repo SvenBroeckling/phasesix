@@ -131,3 +131,38 @@ class DeleteCampaignForm(forms.Form):
                 _("Type the campaign name exactly as shown to delete it.")
             )
         return name
+
+
+class ChangePlayerForm(forms.Form):
+    """Who plays a PC or a free predefined character of the campaign: one of its
+    players or its game master, or, for a predefined character, nobody (back
+    among the plot's free ones)."""
+
+    NOBODY = "nobody"
+
+    player = forms.ChoiceField(label=_("Player"))
+
+    def __init__(self, *args, campaign, character, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.users = {str(user.pk): user for user in campaign.players()}
+        self.users.setdefault(str(campaign.created_by_id), campaign.created_by)
+        choices = [
+            (
+                pk,
+                _("%(name)s (game master)") % {"name": user.username}
+                if user.pk == campaign.created_by_id
+                else user.username,
+            )
+            for pk, user in self.users.items()
+        ]
+        if character.is_pregen and character.campaign_id:
+            choices.append(
+                (self.NOBODY, _("Nobody (back to the predefined characters)"))
+            )
+        self.fields["player"].choices = choices
+        if character.campaign_id and character.created_by_id:
+            self.fields["player"].initial = str(character.created_by_id)
+
+    def selected_user(self):
+        """The chosen user, or None for "nobody"."""
+        return self.users.get(self.cleaned_data["player"])

@@ -1,0 +1,24 @@
+{% load i18n django_bootstrap5 %}
+{# "Change player" (XhrChangePlayerView): who plays a PC or a free predefined character of the campaign. #}
+<form method="post"
+      action="{% url 'campaigns:xhr_change_player' pk=campaign.id character_pk=character.id %}"
+      data-fetch-form="true"
+      data-fetch-form-close="modal"
+      data-fetch-form-event-after="sidebar-right-refresh,refresh-plot-register">
+  {% csrf_token %}
+  <p class="text-body-secondary small">
+    {% if character.campaign_id %}
+      {% blocktrans with name=character.name %}{{ name }} keeps everything on its sheet; only who plays it changes.{% endblocktrans %}
+    {% else %}
+      {% blocktrans with name=character.name %}{{ name }} becomes this player's character and leaves the predefined characters.{% endblocktrans %}
+    {% endif %}
+  </p>
+  {% bootstrap_field form.player %}
+  <div class="d-flex align-items-center gap-2">
+    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
+    <button type="submit" class="btn btn-primary">
+      <span class="form-submit-spinner spinner-border spinner-border-sm me-1 d-none" role="status" aria-hidden="true"></span>
+      {% trans "Change player" %}
+    </button>
+  </div>
+</form>
