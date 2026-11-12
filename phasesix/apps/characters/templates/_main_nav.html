@@ -45,8 +45,9 @@
         </li>
 
         <li class="nav-item">
-          {% active_if_url_name_matches "rules:foe_list" as active %}
-          <a href="{% url "armory:material_overview" %}"
+          {# Every page of the Material section (its tabs, armory/_tabs.html) sets ``navigation``. #}
+          {% material_navigation_active as active %}
+          <a href="{% url "rules:foe_list" %}"
              class="nav-link {{ active }} d-md-flex flex-md-column align-items-center justify-content-center">
             <i class="fas fa-cat mb-0"></i>
             <span class="d-none d-md-inline">{% trans "Material" %}</span>

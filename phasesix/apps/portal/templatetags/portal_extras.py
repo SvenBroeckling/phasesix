@@ -209,6 +209,28 @@ def genitive_ending(value):
     return f"{value}s"
 
 
+# The ``navigation`` of every page of the Material section (the tabs of
+# armory/_tabs.html, lists and detail pages alike).
+MATERIAL_NAVIGATION = frozenset(
+    {
+        "foe_list",
+        "template_list",
+        "plot_library",
+        "item_list",
+        "weapon_list",
+        "riot_gear_list",
+        "spell_origin_list",
+        "body_modification_type_list",
+    }
+)
+
+
+@register.simple_tag(takes_context=True)
+def material_navigation_active(context):
+    """``"active"`` on a page of the Material section, for the main navigation."""
+    return "active" if context.get("navigation") in MATERIAL_NAVIGATION else ""
+
+
 @register.simple_tag(takes_context=True)
 def active_if_url_name_matches(context, url_name_list, **kwargs):
     resolver_match = context["request"].resolver_match

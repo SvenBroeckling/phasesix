@@ -12,7 +12,7 @@ $font-family-sans-serif:
 $headings-font-family: $font-family-sans-serif;
 $headings-font-weight: 650;
 
-// Theme build marker: 2026-11-12 T17 predefined characters gallery and notice badge
+// Theme build marker: 2026-11-13 T20 material overview styles removed
 
 // Noble blue: a deep, desaturated primary. As text it keeps WCAG AA (4.5:1) on
 // every dark surface; filled surfaces that carry white text (buttons, active
@@ -88,7 +88,7 @@ a {
 $phasesix-panel-cards:
     ".catalog-card", ".item-card", ".foe-card", ".wiki-page-index-card",
     ".world-card", ".rulebook-volume", ".body-modification-card",
-    ".material-overview-card", ".index-step", ".index-create-card",
+    ".index-step", ".index-create-card",
     ".index-lore-card",
     ".profile-sheet-content .character-list-widget-container",
     ".profile-sheet-content .campaign-list-widget-container",

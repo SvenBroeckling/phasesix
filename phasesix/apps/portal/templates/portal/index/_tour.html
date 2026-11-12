@@ -4,7 +4,7 @@
   {% url "table:detail" pk=showcase_campaign.newest_table_id as showcase_table_url %}
 {% endif %}
 {% url "worlds:list" as worlds_url %}
-{% url "armory:material_overview" as material_url %}
+{% url "rules:foe_list" as material_url %}
 {% firstof showcase_campaign.get_absolute_url campaign_create_url as campaign_card_url %}
 {% firstof sandbox_url showcase_table_url campaign_create_url as table_card_url %}
 {% firstof world.get_absolute_url worlds_url as worlds_card_url %}
@@ -132,9 +132,6 @@
               </a>
               <a class="btn btn-sm btn-outline-primary" href="{{ material_url }}">
                 <i class="gi gi-lorc-crossed-swords" aria-hidden="true"></i> {% translate "Material" %}
-              </a>
-              <a class="btn btn-sm btn-outline-primary" href="{% url "rules:foe_list" %}">
-                <i class="gi gi-lorc-dragon-head" aria-hidden="true"></i> {% translate "Foes" %}
               </a>
             </div>
           </div>

@@ -43,10 +43,6 @@ class ItemListView(TemplateView):
         return context
 
 
-class MaterialOverviewView(TemplateView):
-    template_name = "armory/material_overview.html"
-
-
 class WeaponDetailView(MaterialDetailView):
     model = Weapon
     navigation = "weapon_list"

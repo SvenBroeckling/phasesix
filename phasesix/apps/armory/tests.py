@@ -206,6 +206,28 @@ class ItemDetailTests(MaterialWorldMixin, TestCase):
         )
         self.item.extensions.add(self.world_extension)
 
+    def test_material_opens_the_foe_list_and_marks_every_section(self):
+        import re
+
+        foes_url = reverse("rules:foe_list")
+        response = self.client.get("/armory/marterial/")
+        self.assertRedirects(
+            response, foes_url, status_code=301, fetch_redirect_response=False
+        )
+        # The main navigation's "Material" link leads to the foe list and is
+        # marked on every page of the section, the index is no such page.
+        material = re.compile(
+            rf'<a href="{re.escape(foes_url)}"\s+class="nav-link active'
+        )
+        for url, marked in (
+            (foes_url, True),
+            (self.item.get_absolute_url(), True),
+            (reverse("index"), False),
+        ):
+            with self.subTest(url=url):
+                html = self.get_world(url).content.decode()
+                self.assertEqual(bool(material.search(html)), marked)
+
     def test_detail_page_shows_visible_item(self):
         response = self.get_world(self.item.get_absolute_url())
 
