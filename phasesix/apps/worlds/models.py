@@ -526,8 +526,10 @@ class WikiPage(ModelWithImage, PhaseSixModel, metaclass=TransMeta):
 
         Not marked safe: templates escape it, quotes included.
         """
-        lines = (self.text or "").splitlines()
-        lead = markup_html(strip_wiki_tags(lines[0])) if lines else ""
+        first = next(
+            (line for line in (self.text or "").splitlines() if line.strip()), ""
+        )
+        lead = markup_html(strip_wiki_tags(first)) if first else ""
         return html.unescape(strip_tags(lead)).strip()
 
     def get_wiki_link_text(self):

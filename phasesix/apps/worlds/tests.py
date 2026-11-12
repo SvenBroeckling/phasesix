@@ -138,6 +138,11 @@ class WikiPageLeadTests(TestCase):
                 self.assertEqual(page.has_short_text, short)
                 self.assertEqual(page.text_starts_with_letter, initial)
 
+    def test_the_lead_text_is_the_first_paragraph_as_plain_text(self):
+        page = WikiPage(text_de="\n  \n**Lead** with [[slug|a link]]\n\nBody")
+
+        self.assertEqual(page.lead_text, "Lead with a link")
+
 
 class WikiPageImageTagEscapingTests(TestCase):
     def setUp(self):
