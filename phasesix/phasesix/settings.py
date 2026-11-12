@@ -1,5 +1,6 @@
 import os
 
+from celery.schedules import crontab
 from django.templatetags.static import static
 from django.urls import reverse_lazy
 from django.utils.translation import gettext_lazy as _
@@ -265,6 +266,51 @@ EMAIL_PORT = int(os.environ["EMAIL_PORT"])
 EMAIL_USE_TLS = os.environ["EMAIL_USE_TLS"] == "True"
 
 TIME_ZONE = "UTC"
+
+# Celery (phasesix/celery.py): background tasks and the beat schedule. A worker
+# (`celery -A phasesix worker`) runs the tasks, one beat (`celery -A phasesix beat`)
+# enqueues the scheduled ones. Conventions for tasks: AGENTS.md, "Background tasks".
+# Broker and results live in their own Redis database (1), apart from the cache and
+# the channel layer (0).
+CELERY_BROKER_URL = os.environ.get(
+    "CELERY_BROKER_URL", f"redis://{REDIS_HOST}:{REDIS_PORT}/1"
+)
+CELERY_RESULT_BACKEND = os.environ.get("CELERY_RESULT_BACKEND", CELERY_BROKER_URL)
+# Fire and forget by default; a task that needs its result sets ignore_result=False.
+CELERY_TASK_IGNORE_RESULT = True
+CELERY_RESULT_EXPIRES = 60 * 60 * 24
+CELERY_ACCEPT_CONTENT = ["json"]
+CELERY_TASK_SERIALIZER = "json"
+CELERY_RESULT_SERIALIZER = "json"
+# A task is acknowledged when it finished, so a crashed worker's task runs again:
+# tasks must be idempotent. One task at a time per worker process.
+CELERY_TASK_ACKS_LATE = True
+CELERY_TASK_REJECT_ON_WORKER_LOST = True
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+CELERY_TASK_SOFT_TIME_LIMIT = 10 * 60
+CELERY_TASK_TIME_LIMIT = 15 * 60
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+CELERY_WORKER_SEND_TASK_EVENTS = True
+CELERY_TASK_SEND_SENT_EVENT = True
+# Without a worker (the dev server), tasks run inline in the request; DEBUG on means
+# eager unless CELERY_TASK_ALWAYS_EAGER=False. The test runner always runs them eagerly.
+CELERY_TASK_ALWAYS_EAGER = (
+    os.environ.get("CELERY_TASK_ALWAYS_EAGER", str(DEBUG)) == "True"
+)
+CELERY_TASK_EAGER_PROPAGATES = True
+# Beat times are Berlin time, whatever TIME_ZONE says.
+CELERY_TIMEZONE = "Europe/Berlin"
+CELERY_BEAT_SCHEDULE = {
+    "delete-anonymous-characters": {
+        "task": "apps.characters.tasks.delete_anonymous_characters",
+        "schedule": crontab(hour=4, minute=0),
+    },
+    "rebuild-search-index": {
+        "task": "apps.search.tasks.rebuild_search_index",
+        "schedule": crontab(hour=4, minute=15),
+    },
+}
+
 USE_I18N = True
 USE_TZ = True
 

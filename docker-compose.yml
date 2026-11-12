@@ -26,3 +26,22 @@ services:
     depends_on:
       - db
       - redis
+  # Background tasks (phasesix/celery.py); scale it as needed.
+  celery_worker:
+    build: .
+    command: /app/.venv/bin/celery -A phasesix worker --concurrency 2 -l info
+    volumes:
+      - media-files:/app/media_files
+    env_file:
+      - .env.docker
+    depends_on:
+      - db
+      - redis
+  # The schedule (CELERY_BEAT_SCHEDULE): exactly one.
+  celery_beat:
+    build: .
+    command: /app/.venv/bin/celery -A phasesix beat -l info --schedule /tmp/celerybeat-schedule
+    env_file:
+      - .env.docker
+    depends_on:
+      - redis
