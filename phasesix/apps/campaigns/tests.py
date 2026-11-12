@@ -784,6 +784,57 @@ class PregenJoinTests(TestCase):
         self.wanderer.refresh_from_db()
         self.assertEqual(self.wanderer.created_by, self.newcomer)
 
+    def test_table_tokens_change_hands_with_the_character(self):
+        from apps.rules.models import Foe, FoeType
+        from apps.table.models import Table, TableObject
+
+        table = Table.objects.create(campaign=self.campaign, name="Harbour")
+        pet = self.wanderer.characterfoe_set.create(
+            foe=Foe.objects.create(
+                name_de="Hound", type=FoeType.objects.create(name_de="Beasts")
+            )
+        )
+        tokens = [
+            TableObject.objects.create(
+                table=table,
+                kind=TableObject.KIND_TOKEN,
+                layer="tokens",
+                name=name,
+                **fields,
+            )
+            for name, fields in (
+                ("Wanderer", {"character": self.wanderer}),
+                ("Hound", {"character_foe": pet}),
+            )
+        ]
+        for token in tokens:
+            # Seeded for the GM who owned it; "late" was added by hand.
+            token.controlled_by.add(self.game_master, self.late)
+
+        def controllers():
+            return [
+                TableObject.objects.get(pk=token.pk).controller_ids()
+                for token in tokens
+            ]
+
+        def controls(user):
+            return [
+                TableObject.objects.get(pk=token.pk).is_controlled_by(user)
+                for token in tokens
+            ]
+
+        self.client.force_login(self.newcomer)
+        self.client.post(self.claim_url(self.wanderer))
+        self.assertEqual(controllers(), [sorted([self.newcomer.pk, self.late.pk])] * 2)
+        self.wanderer.refresh_from_db()
+        self.wanderer.change_player(self.player)
+        self.assertEqual(controllers(), [sorted([self.player.pk, self.late.pk])] * 2)
+        self.assertEqual(controls(self.newcomer), [False, False])
+        self.assertEqual(controls(self.player), [True, True])
+        self.wanderer.change_player(None)
+        self.assertEqual(controllers(), [[self.late.pk]] * 2)
+        self.assertEqual(controls(self.player), [False, False])
+
     def test_only_the_game_master_changes_the_player(self):
         self.wanderer.claim(self.newcomer)
         url = self.change_url(self.wanderer)

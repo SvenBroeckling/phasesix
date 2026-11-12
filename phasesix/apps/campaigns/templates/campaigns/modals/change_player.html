@@ -8,7 +8,7 @@
   {% csrf_token %}
   <p class="text-body-secondary small">
     {% if character.campaign_id %}
-      {% blocktrans with name=character.name %}{{ name }} keeps everything on its sheet; only who plays it changes.{% endblocktrans %}
+      {% blocktrans with name=character.name %}{{ name }} keeps everything on its sheet, private notes included; only who plays it changes.{% endblocktrans %}
     {% else %}
       {% blocktrans with name=character.name %}{{ name }} becomes this player's character and leaves the predefined characters.{% endblocktrans %}
     {% endif %}

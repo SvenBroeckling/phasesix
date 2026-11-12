@@ -779,13 +779,17 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
 
         ``None`` puts a predefined character back among the plot's free ones,
         owned by the game master; other characters raise ``ValueError``.
+        The table tokens of the character and its pets change hands with it
+        (``_hand_tokens_over``).
         """
         campaign = self.pc_or_npc_campaign
         if campaign is None or not (self.campaign_id or self.is_unclaimed_pregen):
             raise ValueError("Only PCs and free predefined characters change player.")
         if user is None and not self.is_pregen:
             raise ValueError("Only predefined characters go back to the plot.")
+        previous_owner_id = self.created_by_id
         with transaction.atomic():
+            self._hand_tokens_over(previous_owner_id, user)
             if user is None:
                 plot = campaign.get_or_create_plot()
                 # A free predefined character is in no part of the plot.
@@ -800,6 +804,32 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
                 self.campaign = campaign
                 self.created_by = user
             self.save()
+
+    def _hand_tokens_over(self, previous_owner_id, user):
+        """The table tokens of this character and of its pets: the previous
+        owner no longer controls them, ``user`` (a new player; None when the
+        character goes back to the plot) does. Controllers the game master
+        added by hand stay."""
+        from apps.table.models import TableObject
+
+        tokens = TableObject.objects.filter(
+            models.Q(character=self) | models.Q(character_foe__character=self)
+        ).values_list("pk", flat=True)
+        controllers = TableObject.controlled_by.through.objects
+        if previous_owner_id is not None:
+            controllers.filter(
+                tableobject_id__in=tokens, user_id=previous_owner_id
+            ).delete()
+        if user is not None:
+            controllers.bulk_create(
+                (
+                    TableObject.controlled_by.through(
+                        tableobject_id=token, user_id=user.pk
+                    )
+                    for token in tokens
+                ),
+                ignore_conflicts=True,
+            )
 
     def remove_from_campaign(self):
         """A PC leaves its campaign; an NPC leaves the campaign plot."""
