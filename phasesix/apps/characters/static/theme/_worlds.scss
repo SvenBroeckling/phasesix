@@ -30,6 +30,14 @@
   text-align: justify;
 }
 
+// Justified text leaves wide gaps between words in a narrow column.
+@include media-breakpoint-down(md) {
+  .wiki-page p,
+  .wiki-page ul li {
+    text-align: start;
+  }
+}
+
 .wiki-page pre {
   line-height: 1.5;
   font-size: larger;
@@ -312,6 +320,39 @@
     .world-article-figure ~ .clearfix :is(h1, h2, h3, h4, h5, h6) {
       clear: left;
     }
+
+    // A short text ends long before a large image does: the image takes less width.
+    .world-article-figure.is-beside-short-text {
+      &.is-landscape {
+        width: 34%;
+      }
+
+      &.is-square {
+        width: 26%;
+      }
+
+      &.is-portrait {
+        width: 21%;
+      }
+    }
+  }
+
+  .world-article-figure.is-beside-short-text {
+    &.is-square {
+      max-width: 18rem;
+    }
+
+    &.is-portrait {
+      max-width: 14rem;
+    }
+  }
+
+  // The first paragraph is the article's lead (the page header shows no subtitle).
+  .wiki-text > p:first-child {
+    font-size: 1.3em;
+    line-height: 1.55;
+    color: var(--bs-emphasis-color);
+    text-align: start;
   }
 
   .world-lore-panel,

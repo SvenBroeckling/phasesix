@@ -200,6 +200,31 @@ class WikiPageOpenGraphImageTests(TestCase):
                 self.assertEqual(url.count("://"), 1)
 
 
+class WikiPageLeadTests(TestCase):
+    def test_short_text_and_initial_follow_the_text_without_wiki_markup(self):
+        long_link = "[[a-very-long-slug-" + "x" * 1000 + "|Label]]"
+        for text, short, initial in (
+            ("", True, False),
+            ("Die Astrale Magie", True, True),
+            # A wiki link counts as its label only and opens with that label.
+            (long_link + " text", True, True),
+            ("x" * 1000, False, True),
+            ('"Es ist nun der zwoelfte Monat"', True, False),
+            ("> A quoted line", True, False),
+            ("**Bold** start", True, False),
+        ):
+            with self.subTest(text=text[:30]):
+                page = WikiPage(name_de="Page", text_de=text)
+
+                self.assertEqual(page.has_short_text, short)
+                self.assertEqual(page.text_starts_with_letter, initial)
+
+    def test_the_lead_text_is_the_first_paragraph_as_plain_text(self):
+        page = WikiPage(text_de="\n  \n**Lead** with [[slug|a link]]\n\nBody")
+
+        self.assertEqual(page.lead_text, "Lead with a link")
+
+
 class WikiPageImageTagEscapingTests(TestCase):
     def setUp(self):
         self.world = World.objects.create(
@@ -210,7 +235,7 @@ class WikiPageImageTagEscapingTests(TestCase):
             slug="escape-page",
             world=self.world,
             text_de=(
-                'First <b onclick="alert(2)">line</b> {{evil|image-end}}\n\n'
+                'First "quoted" & <b onclick="alert(2)">line</b> {{evil|image-end}}\n\n'
                 'Body {{evil|image-start,x" onload="alert(3)}}'
             ),
         )
@@ -232,11 +257,14 @@ class WikiPageImageTagEscapingTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        # The first tag in the subtitle and in the body, the second in the body.
-        self.assertContains(response, 'alt="x&quot; onerror=&quot;alert(1)"', count=3)
-        self.assertContains(response, 'class="img-fluid image-end"', count=2)
+        self.assertContains(response, 'alt="x&quot; onerror=&quot;alert(1)"', count=2)
+        self.assertContains(response, 'class="img-fluid image-end"', count=1)
         self.assertContains(response, 'class="img-fluid image-start"', count=1)
-        self.assertContains(response, "First &lt;b onclick=&quot;alert(2)&quot;&gt;")
+        # The description is the lead as plain text, without markup or image tags.
+        self.assertContains(
+            response,
+            '<meta property="og:description" content="First &quot;quoted&quot; &amp; line"/>',
+        )
         for unsafe in ('onerror="', "onload", 'onclick="'):
             self.assertNotContains(response, unsafe)
 

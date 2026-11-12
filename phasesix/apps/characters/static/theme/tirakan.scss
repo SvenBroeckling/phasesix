@@ -11,7 +11,7 @@ $font-family-sans-serif:
     sans-serif !default;
 $headings-font-family: "Morris Roman", system-ui;
 
-// Theme build marker: 2026-11-12 wiki headings clear the article image
+// Theme build marker: 2026-11-12 wiki lead initial only with initial-letter support
 
 $primary: #9f784f;
 $secondary: #66615b;
@@ -36,6 +36,7 @@ $link-hover-color-dark: #d6b98f;
 
 @import "../vendor/bootstrap/scss/bootstrap.scss";
 @import "generic";
+@import "tirakan_brand";
 
 .lightbox {
     --lightbox-control-radius: 1.5rem 0.35rem;

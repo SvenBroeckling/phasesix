@@ -4,7 +4,8 @@
 
 {% block title %}{{ object }} - {{ block.super }}{% endblock %}
 {% block in_page_title %}{{ object }}{% endblock %}
-{% block in_page_subtitle %}{{ object.text|to_first_linebreak|force_escape|replace_wiki_tags:object.world }}{% endblock %}
+{# The first paragraph opens the article as its lead, so the header shows no subtitle. #}
+{% block in_page_subtitle %}{% endblock %}
 
 {% block page_actions %}
   {% trans "World sections" as toolbar_label %}
@@ -14,9 +15,9 @@
 {% block opengraph %}
   {% if object.image %}
     {% image_url object "1200x630" as image %}
-    {% include "shared/opengraph.html" with og_title=object og_description=object.text|to_first_linebreak|default:brand_description|striptags|truncatechars:200 og_image_path=image %}
+    {% include "shared/opengraph.html" with og_title=object og_description=object.lead_text|default:brand_description|truncatechars:200 og_image_path=image %}
   {% else %}
-    {% include "shared/opengraph.html" with og_title=object og_description=object.text|to_first_linebreak|default:brand_description|striptags|truncatechars:200 %}
+    {% include "shared/opengraph.html" with og_title=object og_description=object.lead_text|default:brand_description|truncatechars:200 %}
   {% endif %}
 {% endblock %}
 
@@ -35,7 +36,7 @@
         {% if img %}
           {% thumbnail img.image '1024' as im %}
             {% widthratio im.height im.width 100 as image_ratio %}
-            <figure class="world-article-figure {% if image_ratio|add:0 < 90 %}is-landscape{% elif image_ratio|add:0 > 110 %}is-portrait{% else %}is-square{% endif %}">
+            <figure class="world-article-figure {% if image_ratio|add:0 < 90 %}is-landscape{% elif image_ratio|add:0 > 110 %}is-portrait{% else %}is-square{% endif %}{% if object.has_short_text %} is-beside-short-text{% endif %}">
               <a class="world-article-frame toggle-lightbox"
                  href="{{ img.image.url }}"
                  data-gallery="{{ object.slug }}"
@@ -74,7 +75,9 @@
           </div>
         {% endif %}
 
-        {{ object.text|phasesix_markup|replace_wiki_tags:object.world }}
+        <div class="wiki-text{% if object.text_starts_with_letter %} has-initial{% endif %}">
+          {{ object.text|phasesix_markup|replace_wiki_tags:object.world }}
+        </div>
       </div>
 
       {% with embeddings=object.wikipageembedding_set.all %}

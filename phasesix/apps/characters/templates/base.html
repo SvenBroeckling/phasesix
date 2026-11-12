@@ -114,9 +114,7 @@
       <div class="container in-page-header-container">
         <div class="in-page-header-content">
           <h1>{% block in_page_title %}{{ brand_name }}{% endblock %}</h1>
-          <div class="in-page-header-subtitle">
-            {% block in_page_subtitle %}{% trans "Free online pen and paper rpg" %}{% endblock %}
-          </div>
+          <div class="in-page-header-subtitle">{% block in_page_subtitle %}{% trans "Free online pen and paper rpg" %}{% endblock %}</div>
         </div>
 
         {% if image %}
