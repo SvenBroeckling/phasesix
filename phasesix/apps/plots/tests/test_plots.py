@@ -3374,7 +3374,24 @@ class PregenTests(PlotNpcTestCase):
                     self.client.post(url, {"name": "Thief"}).status_code, 403
                 )
         self.client.force_login(self.game_master)
-        self.assertTrue(self.client.get(url).context["form"].pregen)
+        from apps.plots.forms import QuickNpcForm
+        from apps.rules.models import Lineage
+
+        ghoul = Lineage.objects.create(name_en="Ghoul", npc_only=True)
+        ghoul.extensions.add(self.world)
+        self.assertIn(ghoul, QuickNpcForm(plot=self.plot).fields["lineage"].queryset)
+        form = self.client.get(url).context["form"]
+        self.assertTrue(form.pregen)
+        # Players take them over: no NPC-only lineages.
+        self.assertNotIn(ghoul, form.fields["lineage"].queryset)
+        # An NPC named like a predefined character is not offered to "Choose".
+        response = self.client.post(
+            reverse("plots:create_plot_npc", kwargs={"pk": self.element.pk}),
+            {"name": "wanderer"},
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+        errors = response.context["form"].errors
+        self.assertIn("predefined characters", errors["name"][0])
 
         response = self.client.post(
             url, {"name": "Thief", "role": "Rogue"}, HTTP_ACCEPT_LANGUAGE="en"

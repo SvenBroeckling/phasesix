@@ -359,13 +359,39 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
         """A predefined character no player has taken yet."""
         return self.is_plot_character and self.is_pregen
 
-    def may_view_sheet(self, user):
-        """Everyone may open a PC's sheet. A plot character's sheet (an NPC's or
-        an unclaimed predefined character's) is only for its creator, the GM of
-        the plot's campaign and the plot's editors."""
+    def may_view_sheet(self, user, request=None):
+        """Everyone may open a PC's sheet. A plot NPC's sheet is only for its
+        creator, the GM of the plot's campaign and the plot's editors.
+
+        An unclaimed predefined character's sheet is also for whoever may pick
+        it (``may_pick``), read only.
+        """
         if not self.is_plot_character:
             return True
-        return self.may_edit(user) or self.plot.may_edit(user)
+        if self.may_edit(user) or self.plot.may_edit(user):
+            return True
+        return self.is_pregen and self.may_pick(user, request)
+
+    def may_pick(self, user, request=None):
+        """Whether ``user`` may look at this unclaimed predefined character to
+        choose it: a master's, whoever may see the master
+        (``PlotQuerySet.available_to``); a campaign plot's, the campaign's
+        participants and visitors whose session holds its valid invite
+        (``request``, see ``apps.campaigns.access``)."""
+        from apps.campaigns.access import has_remembered_invite
+        from apps.plots.models import Plot
+
+        if not self.is_unclaimed_pregen:
+            return False
+        plot = self.plot
+        if plot.campaign_id:
+            campaign = plot.campaign
+            return campaign.is_participant(user) or has_remembered_invite(
+                request, campaign
+            )
+        if plot.is_master:
+            return Plot.objects.available_to(user).filter(pk=plot.pk).exists()
+        return False
 
     def may_view_card(self, user):
         """Whether ``user`` may see the character's card in a campaign sidebar
@@ -738,6 +764,72 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
                 ).delete()
             self.is_pregen = is_pregen
             self.save(update_fields=["is_pregen"])
+
+    def claim(self, user):
+        """``user`` takes this unclaimed predefined character of a campaign
+        plot: it becomes their PC in that campaign. The caller locks the row
+        (``select_for_update``) so two players cannot take the same one."""
+        if not self.is_unclaimed_pregen or not self.plot.campaign_id:
+            raise ValueError("Only a campaign plot's free predefined characters.")
+        self.change_player(user)
+
+    def change_player(self, user):
+        """Hand a PC, or an unclaimed predefined character of a campaign plot,
+        to ``user`` as their PC in that campaign.
+
+        ``None`` puts a predefined character back among the plot's free ones,
+        owned by the game master; other characters raise ``ValueError``.
+        The table tokens of the character and its pets change hands with it
+        (``_hand_tokens_over``).
+        """
+        campaign = self.pc_or_npc_campaign
+        if campaign is None or not (self.campaign_id or self.is_unclaimed_pregen):
+            raise ValueError("Only PCs and free predefined characters change player.")
+        if user is None and not self.is_pregen:
+            raise ValueError("Only predefined characters go back to the plot.")
+        previous_owner_id = self.created_by_id
+        with transaction.atomic():
+            self._hand_tokens_over(previous_owner_id, user)
+            if user is None:
+                plot = campaign.get_or_create_plot()
+                # A free predefined character is in no part of the plot.
+                self.plotelement_set.through.objects.filter(
+                    character=self, plotelement__plot=plot
+                ).delete()
+                self.campaign = None
+                self.plot = plot
+                self.created_by = campaign.created_by
+            else:
+                self._leave_plot()
+                self.campaign = campaign
+                self.created_by = user
+            self.save()
+
+    def _hand_tokens_over(self, previous_owner_id, user):
+        """The table tokens of this character and of its pets: the previous
+        owner no longer controls them, ``user`` (a new player; None when the
+        character goes back to the plot) does. Controllers the game master
+        added by hand stay."""
+        from apps.table.models import TableObject
+
+        tokens = TableObject.objects.filter(
+            models.Q(character=self) | models.Q(character_foe__character=self)
+        ).values_list("pk", flat=True)
+        controllers = TableObject.controlled_by.through.objects
+        if previous_owner_id is not None:
+            controllers.filter(
+                tableobject_id__in=tokens, user_id=previous_owner_id
+            ).delete()
+        if user is not None:
+            controllers.bulk_create(
+                (
+                    TableObject.controlled_by.through(
+                        tableobject_id=token, user_id=user.pk
+                    )
+                    for token in tokens
+                ),
+                ignore_conflicts=True,
+            )
 
     def remove_from_campaign(self):
         """A PC leaves its campaign; an NPC leaves the campaign plot."""

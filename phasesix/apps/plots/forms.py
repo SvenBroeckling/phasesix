@@ -251,7 +251,11 @@ class QuickNpcForm(forms.Form):
         # A predefined character's form has no "Choose" to pick the clash from.
         self.pregen = pregen
         if plot is not None:
-            self.fields["lineage"].queryset = plot_lineages(plot).order_by(
+            lineages = plot_lineages(plot)
+            if pregen:
+                # A player takes it over: no NPC-only lineages.
+                lineages = lineages.playable()
+            self.fields["lineage"].queryset = lineages.order_by(
                 f"name_{get_language()}"
             )
             self.fields["lineage"].initial = default_lineage(plot)
@@ -281,6 +285,11 @@ class QuickNpcForm(forms.Form):
                 message = _(
                     "“%(name)s” is already in this plot. Tick “Create anyway” "
                     "to add another one."
+                )
+            elif existing.is_unclaimed_pregen:
+                message = _(
+                    "“%(name)s” is already one of this plot's predefined "
+                    "characters. Tick “Create anyway” to add an NPC of that name."
                 )
             elif self.plot.unassigned_npcs().filter(id=existing.id).exists():
                 message = _(

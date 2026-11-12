@@ -53,7 +53,9 @@ class CharacterSheetAccessMixin:
         character = (
             obj if isinstance(obj, Character) else getattr(obj, "character", None)
         )
-        if character is not None and not character.may_view_sheet(self.request.user):
+        if character is not None and not character.may_view_sheet(
+            self.request.user, self.request
+        ):
             raise PermissionDenied()
         return obj
 
@@ -76,7 +78,9 @@ class CharacterDetailView(CharacterSheetAccessMixin, DetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["may_edit"] = self.object.may_edit(self.request.user)
-        context["may_view_sheet"] = self.object.may_view_sheet(self.request.user)
+        context["may_view_sheet"] = self.object.may_view_sheet(
+            self.request.user, self.request
+        )
         context.update(sheet_section_context(self.object))
         if self.request.user.is_superuser:
             context["start_page_lead_images"] = list(
@@ -199,7 +203,7 @@ class XhrDiceLogView(ListView):
 
     def get_queryset(self):
         character = get_object_or_404(Character, id=self.kwargs["pk"])
-        if not character.may_view_sheet(self.request.user):
+        if not character.may_view_sheet(self.request.user, self.request):
             raise PermissionDenied()
         if character.campaign:
             return Roll.objects.filter(campaign=character.campaign)

@@ -272,6 +272,26 @@ class Campaign(ModelWithImage):
             is_pregen=True,
         ).exists()
 
+    def free_pregens(self):
+        """The predefined characters of the campaign plot no player took yet."""
+        return self.character_set.model.objects.pregens().filter(plot__campaign=self)
+
+    @property
+    def allows_custom_characters(self):
+        """Whether joining players may create a character of their own. The
+        setting only counts while the campaign has predefined characters: it
+        is not even asked otherwise."""
+        return self.custom_characters_allowed or not self.has_pregens
+
+    def players(self):
+        """The users who own a PC in this campaign."""
+        return (
+            apps.get_model("auth", "User")
+            .objects.filter(character__campaign=self)
+            .distinct()
+            .order_by("username")
+        )
+
     def is_player(self, user):
         if not user or not user.is_authenticated:
             return False
