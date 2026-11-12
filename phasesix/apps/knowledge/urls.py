@@ -3,6 +3,7 @@ from django.urls import path
 from apps.knowledge.mcp import (
     McpView,
     MirrorView,
+    SearchView,
     TableUploadUrlView,
     UploadUrlView,
 )
@@ -20,6 +21,8 @@ urlpatterns = [
         TableUploadUrlView.as_view(),
         name="table-upload",
     ),
+    path("search", SearchView.as_view(), name="search"),
+    path("search.md", SearchView.as_view(markdown=True), name="search-markdown"),
     path("", MirrorView.as_view(), name="mirror-root"),
     path("<path:path>", MirrorView.as_view(), name="mirror"),
 ]
