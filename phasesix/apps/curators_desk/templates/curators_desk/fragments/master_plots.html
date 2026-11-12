@@ -42,6 +42,7 @@
               <span class="badge text-bg-success">{% trans "Published" %}</span>
             {% endif %}
             {% if master.tables.all %}{% include 'plots/includes/_table_badge.html' %}{% endif %}
+            {% if master.has_pregens %}{% include 'plots/includes/_pregen_badge.html' %}{% endif %}
           </div>
           <dl class="small mb-2">
             {% with extensions=master.extensions.all %}

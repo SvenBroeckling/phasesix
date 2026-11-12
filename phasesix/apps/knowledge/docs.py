@@ -49,6 +49,7 @@ Shared route names and kwargs (``link(name, **kwargs)``)::
     locations    /plots/<int:plot>/locations/index.md             plots
     location     /plots/<int:plot>/locations/<int:id>.md          plots
     npcs         /plots/<int:plot>/npcs/index.md                  plots
+    pregens      /plots/<int:plot>/pregens/index.md               plots
     characters   /characters/index.md                             data
     character    /characters/<slug:slug>.md                       data
     notes        /characters/<slug:character>/notes/index.md      data

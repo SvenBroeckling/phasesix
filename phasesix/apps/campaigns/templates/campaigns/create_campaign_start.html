@@ -45,10 +45,11 @@
         <span class="creation-choice-card-body">
           <span class="creation-choice-card-type">{{ plot.world_extension }} · {{ plot.epoch_extension }}</span>
           <span class="creation-choice-card-title">{{ plot.name }}</span>
-          {% if plot.is_homebrew or plot.has_table %}
+          {% if plot.is_homebrew or plot.has_table or plot.has_pregens %}
             <span class="plot-choice-card-badges">
               {% if plot.is_homebrew %}{% include 'plots/includes/_private_badge.html' %}{% endif %}
               {% if plot.has_table %}{% include 'plots/includes/_table_badge.html' %}{% endif %}
+              {% if plot.has_pregens %}{% include 'plots/includes/_pregen_badge.html' %}{% endif %}
             </span>
           {% endif %}
           {% if plot.complexity or plot.sessions_min %}

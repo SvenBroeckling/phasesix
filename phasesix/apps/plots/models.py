@@ -10,7 +10,7 @@ from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
-from django.db.models import F, Q
+from django.db.models import Exists, F, OuterRef, Q
 from django.urls import reverse
 from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
@@ -122,6 +122,14 @@ class PlotQuerySet(models.QuerySet):
     def of_complexity(self, complexity):
         """Plots of a ``Plot.Complexity``; plots without one drop out."""
         return self.filter(complexity=complexity)
+
+    def with_has_pregens(self):
+        """Annotate ``has_pregens`` (see ``Plot.has_pregens``), for lists that
+        show the predefined characters badge without a query per plot."""
+        Character = django_apps.get_model("characters", "Character")
+        return self.annotate(
+            has_pregens=Exists(Character.objects.pregens().filter(plot=OuterRef("pk")))
+        )
 
     def for_campaign(self, campaign):
         return self.filter(

@@ -1,0 +1,46 @@
+{% load i18n portal_extras rules_extras thumbnail %}
+{% comment %}
+  One character of a chronicle's cast (plots/_chronicle_npcs.html, plots/_chronicle_pregens.html): portrait, name,
+  description and public notes, the private notes sealed. Needs ``character`` (with ``public_notes`` and ``gm_notes``,
+  see chronicle.with_split_notes), ``gallery`` (the lightbox gallery) and ``wiki_links``.
+{% endcomment %}
+<li class="story-cast-member">
+  {% if character.image %}
+    {% focal_crop character as image_crop %}
+    {% thumbnail character.image "240x300" crop=image_crop as im %}
+      <a class="story-cast-portrait toggle-lightbox" href="{{ character.image.url }}" data-gallery="{{ gallery }}" data-caption="{{ character.name }}">
+        <img src="{{ im.url }}" alt="{{ character.name }}" loading="lazy" {% focal_image_attrs character thumbnail="240x300" %}>
+      </a>
+    {% endthumbnail %}
+  {% else %}
+    <span class="story-cast-portrait story-cast-sigil" aria-hidden="true"><i class="gi gi-delapouite-person"></i></span>
+  {% endif %}
+  <div class="story-cast-entry">
+    <h3 class="story-cast-name">{{ character.name }}</h3>
+    {% if character.description %}
+      <div class="story-prose">{{ character.description|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
+    {% endif %}
+    {% for note in character.public_notes %}
+      <div class="story-prose story-cast-note">
+        {% if note.subject %}<h4 class="story-cast-note-title">{{ note.subject }}</h4>{% endif %}
+        {{ note.text|phasesix_markup|resolve_wiki_links:wiki_links }}
+      </div>
+    {% endfor %}
+    {% if character.gm_notes %}
+      <details class="story-seal" data-chronicle-spoiler>
+        <summary class="story-seal-toggle">
+          <span class="story-seal-mark" aria-hidden="true"><i class="fas fa-user-secret"></i></span>
+          <span class="story-seal-label">{% trans "GM notes" %}</span>
+          <span class="story-seal-tag">{% trans "Spoiler" %}</span>
+          <i class="fas fa-chevron-down story-seal-chevron" aria-hidden="true"></i>
+        </summary>
+        <div class="story-seal-body story-prose">
+          {% for note in character.gm_notes %}
+            {% if note.subject and character.gm_notes|length > 1 %}<h4 class="story-cast-note-title">{{ note.subject }}</h4>{% endif %}
+            {{ note.text|phasesix_markup|resolve_wiki_links:wiki_links }}
+          {% endfor %}
+        </div>
+      </details>
+    {% endif %}
+  </div>
+</li>

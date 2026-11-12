@@ -26,6 +26,7 @@
           <span class="badge text-bg-success"><i class="fas fa-eye" aria-hidden="true"></i> {% trans "Published" %}</span>
         {% endif %}
         {% if plot.table_url %}{% include 'plots/includes/_table_badge.html' %}{% endif %}
+        {% if plot.has_pregens %}{% include 'plots/includes/_pregen_badge.html' %}{% endif %}
         <span class="master-plot-meta-line">
           {% if plot.homebrew_campaign %}
             {% trans "Source campaign" %}: <a href="{{ plot.homebrew_campaign.get_absolute_url }}">{{ plot.homebrew_campaign }}</a> ·

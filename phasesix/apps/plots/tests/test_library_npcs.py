@@ -77,7 +77,17 @@ class ChronicleNpcTests(TestCase):
         stranger = Character.objects.create(
             name="FREMDER-NSC", plot=other_plot, **character
         )
-        scene.npc.add(cls.innkeeper, cls.guard, stranger)
+        # Predefined characters: for everyone, never among the NPCs, even
+        # while a part still links one.
+        cls.pregen = Character.objects.create(
+            name="Söldnerin Ada", plot=cls.master, is_pregen=True, **character
+        )
+        cls.pregen.characternote_set.create(text="Sucht ihren Bruder.")
+        cls.pregen.characternote_set.create(text="ADA-GEHEIMNIS", is_private=True)
+        Character.objects.create(
+            name="FREMDE-VORGABE", plot=other_plot, is_pregen=True, **character
+        )
+        scene.npc.add(cls.innkeeper, cls.guard, stranger, cls.pregen)
         chapter.npc.add(cls.innkeeper)
         holding.npc.add(hidden)
         cls.handout = Handout.objects.create(name="Speisekarte", description="Brot.")
@@ -115,6 +125,20 @@ class ChronicleNpcTests(TestCase):
         innkeeper = npcs[1]
         self.assertEqual([n.text for n in innkeeper.public_notes], ["Kennt jeden."])
         self.assertEqual([n.text for n in innkeeper.gm_notes], ["HELLA-GEHEIMNIS"])
+
+    def test_pregens_are_the_plots_free_ones_with_notes_split(self):
+        # The predefined characters and their notes, in two queries.
+        with self.assertNumQueries(2):
+            pregens = Chronicle(self.master).pregens
+
+        self.assertEqual(pregens, [self.pregen])
+        self.assertEqual(
+            (
+                [n.text for n in pregens[0].public_notes],
+                [n.text for n in pregens[0].gm_notes],
+            ),
+            (["Sucht ihren Bruder."], ["ADA-GEHEIMNIS"]),
+        )
 
     def test_only_a_long_opening_gets_a_drop_cap(self):
         long_text = "Der Wirt [[hella|Hella]] *kennt* jeden Gast. " * 5

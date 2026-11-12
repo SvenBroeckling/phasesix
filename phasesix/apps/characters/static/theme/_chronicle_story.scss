@@ -445,6 +445,14 @@
   }
 }
 
+// A line under a section title, such as who picks the predefined characters.
+.story .story-section-intro {
+  margin: -0.75rem 0 1.75rem;
+  color: var(--bs-secondary-color);
+  font-size: 1rem;
+  text-align: start;
+}
+
 // Dramatis personae: a cast list with small portraits, two columns on mid-sized screens.
 .story-cast-list {
   display: grid;

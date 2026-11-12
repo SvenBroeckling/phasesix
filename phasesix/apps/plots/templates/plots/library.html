@@ -54,8 +54,11 @@
           </div>
 
           <div class="catalog-card-body">
-            {% if plot.is_homebrew %}
-              <div class="mb-2">{% include 'plots/includes/_private_badge.html' %}</div>
+            {% if plot.is_homebrew or plot.has_pregens %}
+              <div class="d-flex flex-wrap gap-1 mb-2">
+                {% if plot.is_homebrew %}{% include 'plots/includes/_private_badge.html' %}{% endif %}
+                {% if plot.has_pregens %}{% include 'plots/includes/_pregen_badge.html' %}{% endif %}
+              </div>
             {% endif %}
             {% if plot.player_abstract %}
               <div class="catalog-card-description">

@@ -32,6 +32,15 @@
               {{ counter }} NPCs of the plot, and the handouts and locations only the plot uses
             {% endblocktrans %}
           </li>
+          {% if pregen_count %}
+            <li>
+              {% blocktrans trimmed count counter=pregen_count %}
+                {{ counter }} predefined character no player has taken
+              {% plural %}
+                {{ counter }} predefined characters no player has taken
+              {% endblocktrans %}
+            </li>
+          {% endif %}
         {% endif %}
         <li>
           {% blocktrans trimmed count counter=homebrew_count %}

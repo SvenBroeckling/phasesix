@@ -11,7 +11,8 @@ Two pages tell a chronicle, the world's chronicle page
 both through ``chronicle_context`` and ``plots/_chronicle_page.html``. Its GM
 content (the GM description, the chapters' and scenes' GM notes, the NPCs
 with their notes and the foes) follows in collapsed spoiler blocks for who
-``may_see_spoilers``: every visitor.
+``may_see_spoilers``: every visitor. The plot's predefined characters are
+for everyone too, above the NPCs, with their private notes sealed as well.
 """
 
 import re
@@ -45,6 +46,7 @@ def library_plots(user, world=None):
         return world_chronicles(world, user)
     return (
         Plot.objects.available_to(user)
+        .with_has_pregens()
         .select_related("world_extension", "epoch_extension")
         .order_by("-created_at", "-pk")
     )
@@ -169,13 +171,25 @@ class Chronicle:
         """The plot's own NPCs that the shown elements link, shown with
         ``gm_view``. Each carries its notes split into
         ``public_notes`` and ``gm_notes`` (the private ones, GM-only)."""
-        npcs = list(
-            self._linked(Character)
-            .filter(plot=self.plot, campaign__isnull=True, is_pregen=False)
-            .prefetch_related("characternote_set")
+        return with_split_notes(
+            self._linked(Character).filter(
+                plot=self.plot, campaign__isnull=True, is_pregen=False
+            )
         )
-        for npc in npcs:
-            notes = npc.characternote_set.all()
-            npc.public_notes = [note for note in notes if not note.is_private]
-            npc.gm_notes = [note for note in notes if note.is_private]
-        return npcs
+
+    @cached_property
+    def pregens(self):
+        """The plot's predefined characters, shown to everyone: players pick
+        one when they join. Their notes are split like the NPCs' (``npcs``)."""
+        return with_split_notes(self.plot.pregens().order_by("name", "pk"))
+
+
+def with_split_notes(characters):
+    """``characters`` as a list, each with its notes split into
+    ``public_notes`` and ``gm_notes`` (the private ones)."""
+    characters = list(characters.prefetch_related("characternote_set"))
+    for character in characters:
+        notes = character.characternote_set.all()
+        character.public_notes = [note for note in notes if not note.is_private]
+        character.gm_notes = [note for note in notes if note.is_private]
+    return characters
