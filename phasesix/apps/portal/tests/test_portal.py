@@ -1,15 +1,20 @@
+import os
 import shutil
 import tempfile
+import time
+import unicodedata
 from io import StringIO
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+import reversion
 from django.contrib.auth.models import User
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.core import mail, signing
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -17,7 +22,9 @@ from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 from django_registration.backends.activation import REGISTRATION_SALT
 from sorl.thumbnail import get_thumbnail
+from sorl.thumbnail.models import KVStore
 
+from apps.forum.models import Board, Post, Thread
 from apps.portal.email import activation_url, email_brand_context
 from apps.portal.models import Profile
 from apps.portal.templatetags.portal_extras import (
@@ -383,14 +390,32 @@ class ClearUnusedImagesTests(TestCase):
             book_title_image="rulebook_title_images/title.png",
             pdf_print_en="rulebook_pdf/print_en.pdf",
         )
-        page = WikiPage.objects.create(
-            name_de="Page",
-            slug="media-page",
-            world=world,
-            image="wiki_page_images/page.png",
-        )
+        # The page's earlier image is only named in its revision history.
+        with reversion.create_revision():
+            page = WikiPage.objects.create(
+                name_de="Page",
+                slug="media-page",
+                world=world,
+                image="wiki_page_images/history.png",
+            )
+        page.image = "wiki_page_images/page.png"
+        page.save()
+        self.page = page
         WikiPageImage.objects.create(
             wiki_page=page, image="wiki_page_images/gallery.png"
+        )
+
+        # Only linked from a forum post, without a ForumImage row.
+        Post.objects.create(
+            thread=Thread.objects.create(
+                board=Board.objects.create(name="General", language="de"), name="Map"
+            ),
+            text="![Map](https://phasesix.org/media/forum_images/linked.png)",
+        )
+        # The thumbnail index names files without keeping them in use.
+        KVStore.objects.create(
+            key="sorl-thumbnail||image||orphan",
+            value='{"name": "wiki_page_images/orphan.png", "size": [1, 1]}',
         )
 
         for path in (
@@ -398,16 +423,21 @@ class ClearUnusedImagesTests(TestCase):
             "rulebook_pdf/orphan.pdf",
             "wiki_page_images/page.png",
             "wiki_page_images/gallery.png",
+            "wiki_page_images/history.png",
             "wiki_page_images/orphan.png",
+            "forum_images/linked.png",
+            "table/7/orphan.png",
             "cache/ab/cd/thumbnail.jpg",
             "legacy_images/old.png",
         ):
             self.write_file(path)
 
-    def write_file(self, path):
+    def write_file(self, path, age_hours=72):
         full_path = Path(self.media_root, path)
         full_path.parent.mkdir(parents=True, exist_ok=True)
         full_path.write_bytes(b"data")
+        mtime = time.time() - age_hours * 3600
+        os.utime(full_path, (mtime, mtime))
 
     def exists(self, path):
         return Path(self.media_root, path).exists()
@@ -440,6 +470,12 @@ class ClearUnusedImagesTests(TestCase):
         self.assertTrue(self.exists("rulebook_pdf/print_en.pdf"))
         self.assertTrue(self.exists("wiki_page_images/page.png"))
         self.assertTrue(self.exists("wiki_page_images/gallery.png"))
+        # Files named in text or JSON fields stay: a forum post's image link, an
+        # image in revision history. The table's per-table directories are
+        # scanned too.
+        self.assertTrue(self.exists("forum_images/linked.png"))
+        self.assertTrue(self.exists("wiki_page_images/history.png"))
+        self.assertFalse(self.exists("table/7/orphan.png"))
         # Thumbnail caches and directories no field owns are left alone.
 
         self.assertTrue(self.exists("cache/ab/cd/thumbnail.jpg"))
@@ -447,6 +483,35 @@ class ClearUnusedImagesTests(TestCase):
         self.assertNotIn("thumbnail.jpg", output)
         self.assertNotIn("old.png", output)
         self.assertIn("legacy_images", output)
+
+    def test_delete_keeps_young_files_and_matches_decomposed_names(self):
+        self.write_file("wiki_page_images/fresh.png", age_hours=1)
+        # Saved as "Mühle" (NFC), stored by the file system decomposed (NFD).
+        self.page.image = "wiki_page_images/Mühle.png"
+        self.page.save()
+        self.write_file(unicodedata.normalize("NFD", "wiki_page_images/Mühle.png"))
+
+        self.run_command("--delete")
+
+        self.assertTrue(self.exists("wiki_page_images/fresh.png"))
+        self.assertTrue(
+            self.exists(unicodedata.normalize("NFD", "wiki_page_images/Mühle.png"))
+        )
+        self.run_command("--delete", "--min-age", "0")
+        self.assertFalse(self.exists("wiki_page_images/fresh.png"))
+
+    def test_the_brake_stops_a_run_that_would_delete_too_much(self):
+        for number in range(60):
+            self.write_file(f"wiki_page_images/stray-{number}.png")
+
+        with self.assertRaisesMessage(CommandError, "Nothing was deleted"):
+            self.run_command("--delete")
+        self.assertTrue(self.exists("wiki_page_images/stray-0.png"))
+        self.assertIn("--delete would refuse to run", self.run_command())
+
+        self.run_command("--delete", "--max-share", "1")
+        self.assertFalse(self.exists("wiki_page_images/stray-0.png"))
+        self.assertTrue(self.exists("wiki_page_images/page.png"))
 
 
 class AbsoluteUrlFilterTests(SimpleTestCase):
