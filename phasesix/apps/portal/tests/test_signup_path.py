@@ -19,26 +19,22 @@ def navigation(response):
 
 
 class NavigationTests(TestCase):
-    def test_sign_up_is_a_nav_link_marked_active_on_the_registration_page(self):
+    def test_sign_up_is_a_nav_link(self):
+        # Which page marks it: apps.portal.tests.test_navigation.
         register = reverse("django_registration_register")
-        for url, active in ((reverse("contact"), False), (register, True)):
-            with self.subTest(url=url):
-                nav = navigation(self.client.get(url, headers=ENGLISH))
+        nav = navigation(self.client.get(reverse("contact"), headers=ENGLISH))
 
-                link = re.search(
-                    rf'<a href="{re.escape(register)}"\s+class="([^"]*)">(.*?)</a>',
-                    nav,
-                    re.DOTALL,
-                )
-                classes = link.group(1).split()
-                self.assertIn("nav-link", classes)
-                self.assertIn("main-nav-signup", classes)
-                self.assertNotIn("btn", classes)
-                self.assertEqual("active" in classes, active)
-                self.assertIn(
-                    'class="fas fa-id-card mb-0" aria-hidden="true"', link.group(2)
-                )
-                self.assertIn("<span>Sign up</span>", link.group(2))
+        link = re.search(
+            rf'<a href="{re.escape(register)}"\s+class="([^"]*)">(.*?)</a>',
+            nav,
+            re.DOTALL,
+        )
+        classes = link.group(1).split()
+        self.assertIn("nav-link", classes)
+        self.assertIn("main-nav-signup", classes)
+        self.assertNotIn("btn", classes)
+        self.assertIn('class="fas fa-id-card mb-0" aria-hidden="true"', link.group(2))
+        self.assertIn("<span>Sign up</span>", link.group(2))
 
 
 class ActivationCompleteTests(TestCase):
