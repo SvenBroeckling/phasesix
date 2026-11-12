@@ -65,6 +65,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.humanize",
+    "django.contrib.postgres",
     "daphne",
     "channels",
     "django.contrib.staticfiles",
@@ -99,6 +100,7 @@ INSTALLED_APPS = [
     "apps.api",
     "apps.table",
     "apps.knowledge",
+    "apps.search",
 ]
 
 MIDDLEWARE = [

@@ -1,0 +1,280 @@
+"""Providers of wiki pages, worlds, rules material, spells and pantheon entities.
+
+Each ``visible`` is the queryset of the kind's detail view, so the search finds
+exactly what the user could open. Material without its own detail page
+(quirks, potions, lineages, ...) is left out.
+"""
+
+from django.utils.translation import gettext_lazy as _
+
+from apps.armory.models import Item, RiotGear, Weapon
+from apps.body_modifications.models import BodyModification
+from apps.magic.models import BaseSpell
+from apps.pantheon.models import Entity
+from apps.rules.models import Extension, Foe, Template
+from apps.search.registry import Provider, get, register
+from apps.worlds.models import WikiPage, World
+from phasesix.utils import plain_text
+
+
+def first_paragraph(text):
+    """The first non-blank line of Markdown ``text`` as plain text."""
+    first = next((line for line in (text or "").splitlines() if line.strip()), "")
+    return plain_text(first)
+
+
+def joined(*parts):
+    return " ".join(part for part in parts if part)
+
+
+def visible_pages(user):
+    """Active pages of the worlds ``user`` may view; inactive pages are never found."""
+    return WikiPage.objects.visible_to(user).filter(is_active=True)
+
+
+@register
+class WikiPageProvider(Provider):
+    kind = "wiki"
+    model = WikiPage
+    label = _("Wiki page")
+    label_plural = _("Wiki")
+    icon = "gi-lorc-scroll-unfurled"
+    boost = 0.3
+
+    def index_queryset(self):
+        return (
+            WikiPage.objects.exclude(world__slug=None)
+            .exclude(world__slug="")
+            .select_related("world", "parent")
+        )
+
+    def document(self, page):
+        image = page.get_image()
+        context = page.world.name
+        if page.parent_id:
+            context = f"{context} › {page.parent.name}"
+        return {
+            "title": page.name,
+            "keywords": page.short_name or "",
+            "lead": page.lead_text,
+            "body": plain_text(page.text),
+            "context": context,
+            "url": page.get_absolute_url(),
+            "image": image["image"] if image else "",
+            "world": page.world_id,
+        }
+
+    def visible(self, user, world):
+        return visible_pages(user)
+
+    def dependents(self, page):
+        # Children show the parent's name and may show its image; entities
+        # link to the page.
+        entities = get("entity")
+        return [
+            (self, self.index_queryset().filter(parent=page)),
+            (entities, entities.index_queryset().filter(wiki_page=page)),
+        ]
+
+
+@register
+class WorldProvider(Provider):
+    kind = "world"
+    model = World
+    label = _("World")
+    label_plural = _("Worlds")
+    icon = "gi-delapouite-globe"
+    boost = 0.3
+
+    def index_queryset(self):
+        return World.objects.exclude(slug=None).exclude(slug="")
+
+    def document(self, world):
+        return {
+            "title": world.name,
+            "keywords": joined(world.brand_name, world.brand_claim),
+            "lead": plain_text(world.description_1),
+            "body": plain_text(joined(world.description_2, world.description_3)),
+            "url": world.get_absolute_url(),
+            "image": world.image,
+            "world": world.pk,
+        }
+
+    def visible(self, user, world):
+        return World.objects.visible_to(user)
+
+    def dependents(self, world):
+        # Its pages name the world and may fall back to its image.
+        pages = get("wiki")
+        return [(pages, pages.index_queryset().filter(world=world))]
+
+
+def brand_extensions(world):
+    """The extensions a brand's material detail pages show (``MaterialDetailView``)."""
+    if world is not None and world.extension_id is None:
+        world = None
+    return Extension.objects.for_world(world)
+
+
+class MaterialProvider(Provider):
+    """Rules material with a ``MaterialDetailView``: no homebrew, only the
+    brand's extensions and the core."""
+
+    text_fields = ("description",)
+    context_field = "type"
+
+    def index_queryset(self):
+        return self.model.objects.without_homebrew().select_related(self.context_field)
+
+    def text(self, obj):
+        return joined(*(getattr(obj, field) for field in self.text_fields))
+
+    def document(self, obj):
+        text = self.text(obj)
+        return {
+            "title": obj.name,
+            "lead": first_paragraph(text),
+            "body": plain_text(text),
+            "context": str(getattr(obj, self.context_field) or ""),
+            "url": obj.get_absolute_url(),
+            "image": getattr(obj, "image", "") or "",
+        }
+
+    def visible(self, user, world):
+        return self.model.objects.without_homebrew().for_extensions(
+            brand_extensions(world)
+        )
+
+
+@register
+class ItemProvider(MaterialProvider):
+    kind = "item"
+    model = Item
+    label = _("Item")
+    label_plural = _("Items")
+    icon = "gi-delapouite-holy-hand-grenade"
+
+
+@register
+class WeaponProvider(MaterialProvider):
+    kind = "weapon"
+    model = Weapon
+    label = _("Weapon")
+    label_plural = _("Weapons")
+    icon = "gi-delapouite-axe-sword"
+
+
+@register
+class ArmorProvider(MaterialProvider):
+    kind = "armor"
+    model = RiotGear
+    label = _("Armor")
+    label_plural = _("Armor")
+    icon = "gi-lorc-checked-shield"
+
+
+@register
+class BodyModificationProvider(MaterialProvider):
+    kind = "body_modification"
+    model = BodyModification
+    label = _("Body modification")
+    label_plural = _("Body modifications")
+    icon = "gi-lorc-mechanical-arm"
+    text_fields = ("description", "rules", "quote")
+
+
+@register
+class TemplateProvider(MaterialProvider):
+    kind = "template"
+    model = Template
+    label = _("Character template")
+    label_plural = _("Character templates")
+    icon = "gi-lorc-flat-star"
+    text_fields = ("rules", "quote")
+    context_field = "category"
+
+    def index_queryset(self):
+        return super().index_queryset().filter(category__allow_for_reputation=True)
+
+    def visible(self, user, world):
+        # Like the template list: categories that are not for reputation
+        # (lineage templates and the like) are not listed.
+        return super().visible(user, world).filter(category__allow_for_reputation=True)
+
+
+@register
+class FoeProvider(MaterialProvider):
+    kind = "foe"
+    model = Foe
+    label = _("Foe")
+    label_plural = _("Foes")
+    icon = "gi-lorc-monster-grasp"
+    text_fields = ("short_description",)
+
+    def index_queryset(self):
+        return super().index_queryset().prefetch_related("foeaction_set")
+
+    def text(self, foe):
+        actions = (
+            joined(action.name, action.effect)
+            for action in foe.foeaction_set.all()
+            if not action.is_homebrew
+        )
+        return joined(super().text(foe), *actions)
+
+    def document(self, foe):
+        data = super().document(foe)
+        data["lead"] = plain_text(foe.short_description)
+        data["twin_page"] = foe.wiki_page_id
+        return data
+
+
+@register
+class SpellProvider(MaterialProvider):
+    kind = "spell"
+    model = BaseSpell
+    label = _("Spell")
+    label_plural = _("Spells")
+    icon = "gi-lorc-magic-swirl"
+    text_fields = ("rules", "quote")
+    context_field = "origin"
+
+    def visible(self, user, world):
+        # Spells have no extensions: every brand shows them (BaseSpellDetailView).
+        return BaseSpell.objects.without_homebrew()
+
+
+@register
+class EntityProvider(Provider):
+    """Gods and patrons: they have no page of their own and are found as the
+    wiki page that describes them."""
+
+    kind = "entity"
+    model = Entity
+    label = _("Pantheon")
+    label_plural = _("Pantheon")
+    icon = "gi-lorc-holy-symbol"
+
+    def index_queryset(self):
+        return Entity.objects.filter(
+            is_homebrew=False, wiki_page__isnull=False
+        ).select_related("wiki_page__world")
+
+    def document(self, entity):
+        page = entity.wiki_page
+        return {
+            "title": entity.name,
+            "keywords": entity.short_name or "",
+            "lead": first_paragraph(entity.description),
+            "body": plain_text(entity.description),
+            "context": page.world.name,
+            "url": page.get_absolute_url(),
+            "image": entity.image or "",
+            "world": page.world_id,
+            "twin_page": page.pk,
+        }
+
+    def visible(self, user, world):
+        return Entity.objects.filter(
+            is_homebrew=False, wiki_page__in=visible_pages(user)
+        )
