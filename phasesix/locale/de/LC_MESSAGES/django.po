@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-12 23:01+0000\n"
+"POT-Creation-Date: 2026-11-12 23:18+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -24,8 +24,8 @@ msgstr ""
 #: apps/horror/admin.py:45 apps/magic/admin.py:79 apps/pantheon/admin.py:47
 #: apps/pantheon/admin.py:84 apps/plots/admin.py:126
 #: apps/portal/templates/portal/_searchable_object_card_list.html:64
-#: apps/portal/templates/portal/index/_tour.html:148
-#: apps/portal/templates/portal/index/_tour.html:161 apps/potions/admin.py:74
+#: apps/portal/templates/portal/index/_tour.html:145
+#: apps/portal/templates/portal/index/_tour.html:158 apps/potions/admin.py:74
 #: apps/rulebook/admin.py:45 apps/rules/admin.py:165 apps/rules/admin.py:313
 #: apps/rules/admin.py:425 apps/vehicles/admin.py:18 apps/worlds/admin.py:302
 msgid "Homebrew"
@@ -680,50 +680,26 @@ msgstr "Belastung"
 msgid "Cover"
 msgstr "Deckung"
 
-#: apps/armory/templates/armory/_tabs.html:5
-#: apps/armory/templates/armory/material_overview.html:5
-#: apps/armory/templates/armory/material_overview.html:6
-#: apps/armory/templates/armory/material_overview.html:14
-#: apps/characters/templates/_main_nav.html:52
-#: apps/characters/templates/base.html:168
-#: apps/characters/templates/characters/character_object_list.html:15
-#: apps/plots/templates/plots/library.html:15
-#: apps/plots/templates/plots/library_plot.html:9
-#: apps/portal/templates/portal/index/_tour.html:134
-#: apps/rules/templates/rules/foetype_list.html:18
-#: apps/rules/templates/rules/templatecategory_list.html:18
-#: apps/search/templates/search/_palette_empty.html:18
-#: templates/shared/material_detail.html:61
-msgid "Material"
-msgstr "Material"
-
-#: apps/armory/templates/armory/_tabs.html:13
-#: apps/armory/templates/armory/material_overview.html:30
-#: apps/campaigns/homebrew.py:47
+#: apps/armory/templates/armory/_tabs.html:6 apps/campaigns/homebrew.py:47
 #: apps/campaigns/templates/campaigns/plot/_register.html:30
 #: apps/characters/templates/base.html:162 apps/curators_desk/views.py:511
 #: apps/plots/templates/plots/_chronicle_npcs.html:22
-#: apps/portal/templates/portal/index/_tour.html:137
 #: apps/rulebook/appendixes.py:125
 #: apps/rules/templates/rules/foetype_list.html:7
 #: apps/rules/templates/rules/foetype_list.html:8
 #: apps/rules/templates/rules/foetype_list.html:12 apps/rules/views.py:39
-#: apps/search/providers/content.py:210
-#: apps/search/templates/search/_palette_empty.html:17
-#: phasesix/admin_dashboard.py:26 phasesix/settings.py:426
+#: apps/search/providers/content.py:210 phasesix/admin_dashboard.py:26
+#: phasesix/settings.py:426
 msgid "Foes"
 msgstr "Gegner"
 
-#: apps/armory/templates/armory/_tabs.html:21
-#: apps/armory/templates/armory/material_overview.html:45
-#: apps/campaigns/homebrew.py:35 apps/characters/templates/base.html:170
-#: apps/curators_desk/views.py:504
+#: apps/armory/templates/armory/_tabs.html:14 apps/campaigns/homebrew.py:35
+#: apps/characters/templates/base.html:170 apps/curators_desk/views.py:504
 #: apps/rules/templates/rules/templatecategory_list.html:8
 msgid "Templates"
 msgstr "Schablonen"
 
-#: apps/armory/templates/armory/_tabs.html:29
-#: apps/armory/templates/armory/material_overview.html:60
+#: apps/armory/templates/armory/_tabs.html:22
 #: apps/knowledge/tests/test_mcp.py:912
 #: apps/plots/templates/plots/library.html:4
 #: apps/plots/templates/plots/library.html:5
@@ -732,10 +708,9 @@ msgstr "Schablonen"
 msgid "Plots"
 msgstr "Abenteuer"
 
-#: apps/armory/templates/armory/_tabs.html:37
-#: apps/armory/templates/armory/material_overview.html:75
-#: apps/armory/views.py:40 apps/armory/views.py:80
-#: apps/campaigns/homebrew.py:10 apps/characters/templates/base.html:172
+#: apps/armory/templates/armory/_tabs.html:30 apps/armory/views.py:40
+#: apps/armory/views.py:76 apps/campaigns/homebrew.py:10
+#: apps/characters/templates/base.html:172
 #: apps/characters/templates/characters/fragments/gear.html:36
 #: apps/curators_desk/views.py:507 apps/rulebook/appendixes.py:80
 #: apps/search/providers/content.py:154 phasesix/admin_dashboard.py:21
@@ -743,10 +718,9 @@ msgstr "Abenteuer"
 msgid "Items"
 msgstr "Gegenstände"
 
-#: apps/armory/templates/armory/_tabs.html:45
-#: apps/armory/templates/armory/material_overview.html:90
-#: apps/armory/views.py:16 apps/armory/views.py:54
-#: apps/campaigns/homebrew.py:14 apps/characters/templates/base.html:171
+#: apps/armory/templates/armory/_tabs.html:38 apps/armory/views.py:16
+#: apps/armory/views.py:50 apps/campaigns/homebrew.py:14
+#: apps/characters/templates/base.html:171
 #: apps/characters/templates/characters/fragments/gear.html:20
 #: apps/curators_desk/views.py:252 apps/curators_desk/views.py:508
 #: apps/rulebook/appendixes.py:51 apps/search/providers/content.py:163
@@ -754,27 +728,23 @@ msgstr "Gegenstände"
 msgid "Weapons"
 msgstr "Waffen"
 
-#: apps/armory/templates/armory/_tabs.html:53
-#: apps/armory/templates/armory/material_overview.html:105
+#: apps/armory/templates/armory/_tabs.html:46
 #: apps/characters/templates/base.html:174
 #: apps/characters/templates/characters/pdf/cards/gear/armour.html:5
 msgid "Armour"
 msgstr "Rüstung"
 
-#: apps/armory/templates/armory/_tabs.html:63
-#: apps/armory/templates/armory/material_overview.html:121
-#: apps/campaigns/homebrew.py:28 apps/characters/templates/base.html:173
-#: apps/curators_desk/views.py:253 apps/rulebook/appendixes.py:89
-#: apps/search/providers/content.py:238
+#: apps/armory/templates/armory/_tabs.html:56 apps/campaigns/homebrew.py:28
+#: apps/characters/templates/base.html:173 apps/curators_desk/views.py:253
+#: apps/rulebook/appendixes.py:89 apps/search/providers/content.py:238
 #: apps/search/templates/search/_palette_empty.html:16
 #: apps/worlds/templates/worlds/wiki_page_detail.html:99
 msgid "Spells"
 msgstr "Zauber"
 
-#: apps/armory/templates/armory/_tabs.html:74
-#: apps/armory/templates/armory/material_overview.html:138
-#: apps/body_modifications/apps.py:8 apps/body_modifications/apps.py:9
-#: apps/body_modifications/views.py:15 apps/body_modifications/views.py:27
+#: apps/armory/templates/armory/_tabs.html:67 apps/body_modifications/apps.py:8
+#: apps/body_modifications/apps.py:9 apps/body_modifications/views.py:15
+#: apps/body_modifications/views.py:27
 #: apps/characters/templates/characters/_tabs.html:58
 #: apps/characters/templates/characters/fragments/body_modifications.html:17
 #: apps/characters/templates/characters/includes/character_panel_sections.html:72
@@ -868,68 +838,6 @@ msgstr "Ladungen"
 msgid "Brewing effects"
 msgstr "Braueffekte"
 
-#: apps/armory/templates/armory/material_overview.html:8
-msgid ""
-"\n"
-"    Weapons, Armour, Foes and more\n"
-"  "
-msgstr ""
-"\n"
-"Waffen, Rüstung, Gegner und mehr\n"
-"  "
-
-#: apps/armory/templates/armory/material_overview.html:15
-msgid "Weapons, armour, foes, templates, items, and more."
-msgstr "Waffen, Rüstungen, Gegner, Vorlagen, Gegenstände und mehr."
-
-#: apps/armory/templates/armory/material_overview.html:29
-msgid "Bestiary"
-msgstr "Tierlexikon"
-
-#: apps/armory/templates/armory/material_overview.html:44
-msgid "Character options"
-msgstr "Charakteroptionen"
-
-#: apps/armory/templates/armory/material_overview.html:59
-msgid "Ready to play"
-msgstr "Bereit zum Spielen"
-
-#: apps/armory/templates/armory/material_overview.html:74
-msgid "Equipment"
-msgstr "Ausrüstung"
-
-#: apps/armory/templates/armory/material_overview.html:89
-msgid "Armory"
-msgstr "Rüstkammer"
-
-#: apps/armory/templates/armory/material_overview.html:104
-#: apps/characters/templates/characters/fragments/status.html:12
-#: apps/characters/templates/characters/fragments/status.html:14
-#: apps/characters/templates/characters/pdf/cards/gear/armour.html:8
-#: apps/characters/templates/characters/pdf/cards/overview/protection.html:4
-#: apps/characters/templates/characters/sidebar/riot_gear.html:90
-#: apps/rulebook/templates/rulebook/pdf/appendix/riot_gear.html:23
-msgid "Protection"
-msgstr "Schutz"
-
-#: apps/armory/templates/armory/material_overview.html:120
-#: apps/characters/templates/characters/fragments/magic.html:11
-#: apps/characters/templates/characters/includes/character_spell_cards.html:29
-#: apps/characters/templates/characters/modals/rest.html:29
-#: apps/characters/templates/characters/pdf/cards/magic/spells.html:18
-#: apps/characters/templates/characters/pdf/cards/overview/arcana.html:4
-#: apps/characters/templates/characters/sidebar/magic.html:35
-#: apps/characters/templates/characters/sidebar/spell.html:40
-#: apps/magic/models.py:18 apps/magic/templates/magic/_basespell_widget.html:31
-#: apps/magic/templates/magic/basespell_detail.html:44
-#: apps/rulebook/templates/rulebook/pdf/appendix/spells.html:22
-msgid "Arcana"
-msgstr "Arkana"
-
-#: apps/armory/templates/armory/material_overview.html:137
-msgid "Augmentation"
-msgstr "Augmentation"
-
 #: apps/armory/templates/armory/riotgear_detail.html:30
 #: apps/body_modifications/templates/body_modifications/bodymodification_detail.html:65
 #: apps/curators_desk/views.py:326 apps/vehicles/admin.py:320
@@ -973,7 +881,7 @@ msgstr "Waffenmodifikationen"
 msgid "Weapons and their properties"
 msgstr "Waffen und ihre Eigenschaften"
 
-#: apps/armory/views.py:28 apps/armory/views.py:73
+#: apps/armory/views.py:28 apps/armory/views.py:69
 #: apps/campaigns/homebrew.py:21 apps/campaigns/homebrew.py:22
 #: apps/characters/templates/characters/fragments/gear.html:6
 #: apps/curators_desk/forms.py:30 apps/rulebook/appendixes.py:71
@@ -1581,7 +1489,7 @@ msgstr "Einstiegs-Checkliste ausgeblendet"
 msgid "Campaign"
 msgstr "Kampagne"
 
-#: apps/campaigns/models.py:236 apps/characters/templates/_main_nav.html:189
+#: apps/campaigns/models.py:236 apps/characters/templates/_main_nav.html:190
 #: apps/portal/templates/portal/_tabs.html:25
 #: apps/search/providers/people.py:91 phasesix/admin_dashboard.py:95
 #: phasesix/settings.py:399
@@ -1842,7 +1750,7 @@ msgid "Starting resources"
 msgstr "Startressourcen"
 
 #: apps/campaigns/templates/campaigns/campaign_form.html:59
-#: apps/characters/templates/_main_nav.html:152
+#: apps/characters/templates/_main_nav.html:153
 #: apps/portal/templates/portal/index/_own_campaigns.html:56
 #: apps/portal/templates/portal/index/_tour.html:69
 #: apps/portal/templates/portal/index/_tour.html:97
@@ -2387,7 +2295,7 @@ msgid "Day"
 msgstr "Tag"
 
 #: apps/campaigns/templates/campaigns/fragments/statistics.html:82
-#: apps/characters/templates/_main_nav.html:165
+#: apps/characters/templates/_main_nav.html:166
 #: apps/portal/templates/portal/_tabs.html:7
 #: apps/portal/templates/portal/index/_tour.html:31
 #: apps/search/providers/people.py:40 phasesix/admin_dashboard.py:84
@@ -3909,15 +3817,28 @@ msgstr "Home"
 msgid "Worlds"
 msgstr "Welten"
 
-#: apps/characters/templates/_main_nav.html:61
+#: apps/characters/templates/_main_nav.html:53
+#: apps/characters/templates/base.html:168
+#: apps/characters/templates/characters/character_object_list.html:15
+#: apps/plots/templates/plots/library.html:15
+#: apps/plots/templates/plots/library_plot.html:9
+#: apps/portal/templates/portal/index/_tour.html:134
+#: apps/rules/templates/rules/foetype_list.html:18
+#: apps/rules/templates/rules/templatecategory_list.html:18
+#: apps/search/templates/search/_palette_empty.html:17
+#: templates/shared/material_detail.html:61
+msgid "Material"
+msgstr "Material"
+
+#: apps/characters/templates/_main_nav.html:62
 #: apps/search/providers/people.py:157
 msgid "Forum"
 msgstr "Forum"
 
-#: apps/characters/templates/_main_nav.html:74
 #: apps/characters/templates/_main_nav.html:75
-#: apps/characters/templates/_main_nav.html:77
-#: apps/characters/templates/_main_nav.html:144
+#: apps/characters/templates/_main_nav.html:76
+#: apps/characters/templates/_main_nav.html:78
+#: apps/characters/templates/_main_nav.html:145
 #: apps/portal/templates/portal/index/_hero.html:11
 #: apps/portal/templates/portal/index/_newcomers.html:24
 #: apps/portal/templates/portal/index/_own_characters.html:37
@@ -3927,8 +3848,8 @@ msgstr "Forum"
 msgid "Create character"
 msgstr "Charakter erstellen"
 
-#: apps/characters/templates/_main_nav.html:88
-#: apps/characters/templates/_main_nav.html:90 apps/knowledge/views.py:78
+#: apps/characters/templates/_main_nav.html:89
+#: apps/characters/templates/_main_nav.html:91 apps/knowledge/views.py:78
 #: apps/portal/templates/portal/_searchable_object_card_list.html:40
 #: apps/search/templates/search/palette.html:8
 #: apps/search/templates/search/results.html:4
@@ -3943,42 +3864,42 @@ msgstr "Charakter erstellen"
 msgid "Search"
 msgstr "Suchen"
 
-#: apps/characters/templates/_main_nav.html:129
+#: apps/characters/templates/_main_nav.html:130
 msgid "Show profile"
 msgstr "Profil anzeigen"
 
-#: apps/characters/templates/_main_nav.html:174
+#: apps/characters/templates/_main_nav.html:175
 msgid "Character image"
 msgstr "Charakterbild"
 
-#: apps/characters/templates/_main_nav.html:198
+#: apps/characters/templates/_main_nav.html:199
 msgid "Campaign image"
 msgstr "Kampagnenbild"
 
-#: apps/characters/templates/_main_nav.html:211
+#: apps/characters/templates/_main_nav.html:212
 msgid "Staff tools"
 msgstr "Verwaltungswerkzeuge"
 
-#: apps/characters/templates/_main_nav.html:217
+#: apps/characters/templates/_main_nav.html:218
 #: apps/worlds/templates/worlds/_actions.html:89
 msgid "Admin"
 msgstr "Admin"
 
-#: apps/characters/templates/_main_nav.html:224
+#: apps/characters/templates/_main_nav.html:225
 msgid "Curators Desk"
 msgstr "Kuratorschreibtisch"
 
-#: apps/characters/templates/_main_nav.html:239
+#: apps/characters/templates/_main_nav.html:240
 msgid "Logout"
 msgstr "Abmelden"
 
-#: apps/characters/templates/_main_nav.html:247
+#: apps/characters/templates/_main_nav.html:248
 #: templates/registration/login.html:4 templates/registration/login.html:5
 #: templates/registration/login.html:9 templates/registration/login.html:23
 msgid "Login"
 msgstr "Anmelden"
 
-#: apps/characters/templates/_main_nav.html:259
+#: apps/characters/templates/_main_nav.html:260
 msgctxt "short navigation button"
 msgid "Sign up"
 msgstr "Registrieren"
@@ -4877,6 +4798,19 @@ msgstr ""
 msgid "Choose Quirk"
 msgstr "Eigenart wählen"
 
+#: apps/characters/templates/characters/fragments/magic.html:11
+#: apps/characters/templates/characters/includes/character_spell_cards.html:29
+#: apps/characters/templates/characters/modals/rest.html:29
+#: apps/characters/templates/characters/pdf/cards/magic/spells.html:18
+#: apps/characters/templates/characters/pdf/cards/overview/arcana.html:4
+#: apps/characters/templates/characters/sidebar/magic.html:35
+#: apps/characters/templates/characters/sidebar/spell.html:40
+#: apps/magic/models.py:18 apps/magic/templates/magic/_basespell_widget.html:31
+#: apps/magic/templates/magic/basespell_detail.html:44
+#: apps/rulebook/templates/rulebook/pdf/appendix/spells.html:22
+msgid "Arcana"
+msgstr "Arkana"
+
 #: apps/characters/templates/characters/fragments/magic.html:35
 msgid "Learn a spell"
 msgstr "Zauber lernen"
@@ -5008,6 +4942,15 @@ msgstr "Rezepte sind für diesen Charakter nicht aktiviert."
 #: apps/table/templates/table/pet_panel.html:33
 msgid "Wounds"
 msgstr "Wunden"
+
+#: apps/characters/templates/characters/fragments/status.html:12
+#: apps/characters/templates/characters/fragments/status.html:14
+#: apps/characters/templates/characters/pdf/cards/gear/armour.html:8
+#: apps/characters/templates/characters/pdf/cards/overview/protection.html:4
+#: apps/characters/templates/characters/sidebar/riot_gear.html:90
+#: apps/rulebook/templates/rulebook/pdf/appendix/riot_gear.html:23
+msgid "Protection"
+msgstr "Schutz"
 
 #: apps/characters/templates/characters/fragments/status.html:21
 msgid "The amount of actions you can use in combat."
@@ -9729,13 +9672,13 @@ msgstr ""
 msgid "Rulebook (PDF)"
 msgstr "Regelbuch (PDF)"
 
-#: apps/portal/templates/portal/index/_tour.html:148
-#: apps/portal/templates/portal/index/_tour.html:161
+#: apps/portal/templates/portal/index/_tour.html:145
+#: apps/portal/templates/portal/index/_tour.html:158
 msgid "Make it your own"
 msgstr "Dein eigenes Material"
 
-#: apps/portal/templates/portal/index/_tour.html:151
-#: apps/portal/templates/portal/index/_tour.html:164
+#: apps/portal/templates/portal/index/_tour.html:148
+#: apps/portal/templates/portal/index/_tour.html:161
 msgid ""
 "Add your own lineages, gear, spells and foes to a campaign. They stay in "
 "that campaign, next to the official material."
@@ -9743,11 +9686,11 @@ msgstr ""
 "Füge einer Kampagne eigene Abstammungen, Ausrüstung, Zauber und Gegner "
 "hinzu. Sie gelten nur in dieser Kampagne, neben dem offiziellen Material."
 
-#: apps/portal/templates/portal/index/_tour.html:155
+#: apps/portal/templates/portal/index/_tour.html:152
 msgid "See a campaign's homebrew"
 msgstr "Homebrew einer Kampagne ansehen"
 
-#: apps/portal/templates/portal/index/_tour.html:168
+#: apps/portal/templates/portal/index/_tour.html:165
 msgid "Browse the material"
 msgstr "Material durchstöbern"
 
@@ -18645,6 +18588,36 @@ msgstr "Bereiche"
 #: templates/shared/page_toolbar.html:41
 msgid "Page actions"
 msgstr "Seitenaktionen"
+
+#~ msgid ""
+#~ "\n"
+#~ "    Weapons, Armour, Foes and more\n"
+#~ "  "
+#~ msgstr ""
+#~ "\n"
+#~ "Waffen, Rüstung, Gegner und mehr\n"
+#~ "  "
+
+#~ msgid "Weapons, armour, foes, templates, items, and more."
+#~ msgstr "Waffen, Rüstungen, Gegner, Vorlagen, Gegenstände und mehr."
+
+#~ msgid "Bestiary"
+#~ msgstr "Tierlexikon"
+
+#~ msgid "Character options"
+#~ msgstr "Charakteroptionen"
+
+#~ msgid "Ready to play"
+#~ msgstr "Bereit zum Spielen"
+
+#~ msgid "Equipment"
+#~ msgstr "Ausrüstung"
+
+#~ msgid "Armory"
+#~ msgstr "Rüstkammer"
+
+#~ msgid "Augmentation"
+#~ msgstr "Augmentation"
 
 #~ msgid "Play this character"
 #~ msgstr "Diesen Charakter spielen"

@@ -256,10 +256,9 @@ class PlotLibraryTests(TestCase):
             self.client.get(self.plot_url(self.hidden_master)).status_code, 200
         )
 
-    def test_the_material_page_leads_to_the_plots(self):
+    def test_the_material_tabs_lead_to_the_plots(self):
         library_url = reverse("plots:library")
 
-        self.assertContains(
-            self.client.get(reverse("armory:material_overview")), library_url
-        )
+        # Material opens the foe list; its tabs (armory/_tabs.html) lead on.
+        self.assertContains(self.client.get(reverse("rules:foe_list")), library_url)
         self.assertContains(self.client.get(self.plot_url(self.master)), library_url)
