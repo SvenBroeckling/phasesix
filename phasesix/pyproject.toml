@@ -33,6 +33,7 @@ dependencies = [
     "openai>=2.14.0",
     "django-ratelimit>=4.1.0",
     "pypdf>=6.19.0",
+    "celery[redis]>=5.7.0",
 ]
 
 [dependency-groups]

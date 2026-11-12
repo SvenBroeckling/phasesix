@@ -155,6 +155,26 @@ After UI style changes, compile all three active themes:
 - `uv run python -c "import sass; sass.compile(filename='apps/characters/static/theme/phasesix.scss', include_paths=['apps/characters/static/theme'])"`
 - `uv run python -c "import sass; sass.compile(filename='apps/characters/static/theme/nexus.scss', include_paths=['apps/characters/static/theme'])"`
 
+## Background Tasks (Celery)
+
+Work that is slow, scheduled or may fail and retry runs as a Celery task, not in the request
+(`phasesix/celery.py`, settings `CELERY_*` in `phasesix/settings.py`).
+
+- Put tasks in `apps/<app>/tasks.py` as `@shared_task` functions; `autodiscover_tasks()` finds
+  them. Keep them thin: call a model method, service function or management command that is
+  also usable and testable without Celery.
+- Enqueue after the transaction commits, so the worker sees the data:
+  `transaction.on_commit(lambda: my_task.delay(obj.pk))`.
+- Pass ids and plain JSON values, never model instances (the serializer is JSON), and load
+  the object in the task; it may be gone by then.
+- Make tasks idempotent: with `acks_late` a task whose worker died runs again. Results are
+  ignored by default; set `ignore_result=False` only on a task whose result is read.
+- Long jobs stay below the time limits (soft 10, hard 15 minutes) or set their own.
+- Scheduled jobs are entries in `CELERY_BEAT_SCHEDULE` (Berlin time) pointing to a task.
+- Tests need no broker: the test runner runs tasks eagerly, so `my_task.delay(...)` runs
+  inline. Test the task's command or function directly, and that the schedule names the task.
+  With `DEBUG=True` the dev server runs tasks inline too; see the README for a real worker.
+
 ## Testing Guidelines
 
 Tests use Django's test runner. An app with one test module keeps it in

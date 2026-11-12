@@ -82,6 +82,21 @@ To run the local development server, just run the following management command:
 
 A single threaded server will be available at http://localhost:8000. Note that this server is not suitable for production deployment. There are many ways to [deploy a django project](https://docs.djangoproject.com/en/6.1/howto/deployment/).
 
+#### Background tasks (Celery)
+
+With `DEBUG=True` the dev server runs Celery tasks inline, so it needs no worker. To try the real thing, set
+`CELERY_TASK_ALWAYS_EAGER=False` in `.env` and start a worker and the beat next to `runserver`:
+
+```shell
+(venv) $ celery -A phasesix worker -l info
+(venv) $ celery -A phasesix beat -l info --schedule /tmp/celerybeat-schedule
+(venv) $ celery -A phasesix inspect ping    # is a worker alive?
+```
+
+Broker and results use Redis database 1 (`CELERY_BROKER_URL` overrides it). The schedule is
+`CELERY_BEAT_SCHEDULE` in `phasesix/settings.py`: `delete_anonymous_characters` at 04:00 and
+`rebuild_search_index` at 04:15, Berlin time.
+
 ### Deployment
 
 #### Production setup of phasesix.org
@@ -104,8 +119,11 @@ The public sites (phasesix.org, tirakans-reiche.de, division-v.de) run as a Dock
   ETag/Last-Modified and supports Range requests (audio/video seeking).
 - `migrate`: runs `entrypoints/migrate.sh` on deploy (migrations, `collectstatic` without the virtual table's
   offline dev harness, stylesheet compression).
-- PostgreSQL behind pgbouncer, and Redis for the cache and the Channels layer. Because of the Redis
-  Channels layer, broadcasts reach clients on any process.
+- `celery_worker` (any number of replicas) and `celery_beat` (exactly one): the same image, started as
+  `celery -A phasesix worker` and `celery -A phasesix beat`. They run background tasks and the nightly jobs
+  (`CELERY_BEAT_SCHEDULE`).
+- PostgreSQL behind pgbouncer, and Redis for the cache, the Channels layer and the Celery broker. Because of
+  the Redis Channels layer, broadcasts reach clients on any process.
 
 Recommended for any static/media host: `Cache-Control: no-cache` for `/static/table/` (the table's
 modules have no hashed file names, so browsers must revalidate them after a deploy), `Vary: Origin` when

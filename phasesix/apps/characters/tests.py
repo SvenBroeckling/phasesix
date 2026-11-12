@@ -850,6 +850,111 @@ class CharacterEditPermissionTests(TestCase):
         self.assertTrue(other.contact_set.filter(pk=contact.pk).exists())
 
 
+class DeleteAnonymousCharactersTests(TestCase):
+    """The daily cleanup deletes only old characters of visitors without an account."""
+
+    def test_only_old_anonymous_characters_nothing_holds_on_to_go(self):
+        from datetime import timedelta
+        from io import StringIO
+
+        from django.core.management import call_command
+        from django.utils import timezone
+
+        from apps.campaigns.models import Campaign
+        from apps.plots.models import Plot
+        from apps.worlds.models import WikiPage, WikiPageEmbedding
+
+        owner = User.objects.create_user("cleanup-owner")
+        world = Extension.objects.create(
+            name_de="World", identifier="cleanup-world", type="w"
+        )
+        epoch = Extension.objects.create(
+            name_de="Epoch", identifier="cleanup-epoch", type="e"
+        )
+        campaign = Campaign.objects.create(
+            name="Cleanup campaign",
+            created_by=owner,
+            world_extension=world,
+            epoch_extension=epoch,
+            currency_map=CurrencyMap.objects.create(name="Cleanup coins"),
+        )
+        plot = Plot.objects.create(
+            name="Cleanup plot",
+            player_abstract="",
+            gm_description="",
+            world_extension=world,
+            epoch_extension=epoch,
+            created_by=owner,
+            campaign=campaign,
+        )
+        old_visitor = make_character(None, name="Old visitor")
+        fresh_visitor = make_character(None, name="Fresh visitor")
+        kept = {
+            "owned": make_character(owner, name="Owned"),
+            "plot npc": make_character(None, name="NPC", plot=plot),
+            "in a campaign": make_character(None, name="Player", campaign=campaign),
+            "start page": make_character(
+                None, name="Showcase", may_appear_on_start_page=True
+            ),
+            "wiki embedding": make_character(None, name="Embedded"),
+        }
+        WikiPageEmbedding.objects.create(
+            wiki_page=WikiPage.objects.create(
+                name_de="Page",
+                slug="cleanup-page",
+                world=World.objects.create(name_de="W", slug="cleanup-w"),
+            ),
+            character=kept["wiki embedding"],
+        )
+        day_ago = timezone.now() - timedelta(hours=25)
+        Character.objects.exclude(pk=fresh_visitor.pk).update(created_at=day_ago)
+
+        out = StringIO()
+        call_command("delete_anonymous_characters", "--dry-run", stdout=out)
+        self.assertIn("Would delete 1", out.getvalue())
+        self.assertTrue(Character.objects.filter(pk=old_visitor.pk).exists())
+
+        call_command("delete_anonymous_characters", stdout=StringIO())
+
+        self.assertFalse(Character.objects.filter(pk=old_visitor.pk).exists())
+        self.assertTrue(Character.objects.filter(pk=fresh_visitor.pk).exists())
+        for reason, character in kept.items():
+            with self.subTest(kept=reason):
+                self.assertTrue(Character.objects.filter(pk=character.pk).exists())
+        # The fresh one goes once it is old enough for a shorter limit.
+        Character.objects.filter(pk=fresh_visitor.pk).update(
+            created_at=timezone.now() - timedelta(hours=2)
+        )
+        call_command(
+            "delete_anonymous_characters", "--older-than", "1", stdout=StringIO()
+        )
+        self.assertFalse(Character.objects.filter(pk=fresh_visitor.pk).exists())
+
+
+class ScheduledTasksTests(SimpleTestCase):
+    """The beat schedule's tasks run their commands, eagerly and without a broker."""
+
+    def test_the_beat_schedule_runs_the_cleanup_and_the_search_rebuild(self):
+        from django.conf import settings
+
+        from apps.characters.tasks import delete_anonymous_characters
+        from apps.search.tasks import rebuild_search_index
+
+        schedule = {
+            entry["task"]: entry["schedule"]
+            for entry in settings.CELERY_BEAT_SCHEDULE.values()
+        }
+        for task, command in (
+            (delete_anonymous_characters, "delete_anonymous_characters"),
+            (rebuild_search_index, "rebuild_search_index"),
+        ):
+            with self.subTest(task=task.name):
+                self.assertIn(task.name, schedule)
+                with patch(f"{task.__module__}.call_command") as call:
+                    task.delay()
+                call.assert_called_once_with(command)
+
+
 class AdminFeedTests(TestCase):
     def test_the_admin_feeds_are_for_staff_only(self):
         staff = User.objects.create_user("feed-staff", is_staff=True)

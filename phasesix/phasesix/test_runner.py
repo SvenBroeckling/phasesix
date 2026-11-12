@@ -10,6 +10,8 @@ from django.test.runner import DiscoverRunner, ParallelTestSuite
 from django.utils.log import configure_logging
 from django_libsass import SassCompiler
 
+from phasesix.celery import app as celery_app
+
 _compiled_css = {}
 
 
@@ -52,6 +54,13 @@ def isolation_settings(media_root):
     )
 
 
+def run_tasks_eagerly():
+    """Celery tasks run inline and raise their errors: no test needs a broker.
+    Set on the app, which reads its configuration from the settings only once."""
+    celery_app.conf.task_always_eager = True
+    celery_app.conf.task_eager_propagates = True
+
+
 class PhaseSixParallelTestSuite(ParallelTestSuite):
     def process_setup(media_root):
         """Isolate each worker process like the main process.
@@ -67,6 +76,7 @@ class PhaseSixParallelTestSuite(ParallelTestSuite):
         # Runs before the worker's own django.setup(), which then is a no-op.
         django.setup()
         isolation_settings(tempfile.mkdtemp(dir=media_root)).enable()
+        run_tasks_eagerly()
         cachalot_settings.reload()
 
 
@@ -87,6 +97,7 @@ class PhaseSixTestRunner(DiscoverRunner):
         self._media_root = tempfile.mkdtemp(prefix="phasesix-test-media-")
         self._override = isolation_settings(self._media_root)
         self._override.enable()
+        run_tasks_eagerly()
         cachalot_settings.reload()
         # django.setup() configured logging before the override.
         configure_logging(settings.LOGGING_CONFIG, settings.LOGGING)

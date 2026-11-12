@@ -66,6 +66,11 @@ the Channels layer both use Redis, so a local Redis server is expected.
 - **Realtime:** The app runs under ASGI/daphne (`phasesix/asgi.py`). Campaign WebSockets are in `apps/campaigns/consumers.py`
   and `apps/campaigns/routing.py`. Campaign and character room names carry an HMAC token (`apps/campaigns/ws_rooms.py`) so
   rooms stay anonymous but unguessable.
+- **Background tasks:** Celery (`phasesix/celery.py`, `CELERY_*` settings) with a Redis broker on database 1, apart
+  from the cache and the Channels layer (0). Production runs a `celery_worker` service (scalable) and exactly one
+  `celery_beat` for `CELERY_BEAT_SCHEDULE` (nightly `delete_anonymous_characters` and `rebuild_search_index`). Tasks
+  live in `apps/<app>/tasks.py` and run eagerly in tests and, with `DEBUG=True`, in the dev server. Conventions:
+  AGENTS.md, "Background Tasks".
 - **Styles:** SCSS is compiled by `django-compressor` + `django-libsass`. Compression is enabled only when
   `DEBUG=False`. The theme entrypoints and partials are in `apps/characters/static/theme/`.
 - **Retired app:** `apps.essential_characters` stays in `INSTALLED_APPS` only so its migrations keep working. Do not add
