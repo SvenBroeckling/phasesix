@@ -384,9 +384,11 @@
 }
 
 @media (min-width: 1200px) {
+  // The reading column (as wide as the prose, --story-measure) and the contents, centred together.
   .story-reader {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--story-toc-width);
+    grid-template-columns: minmax(0, 64ch) var(--story-toc-width);
+    justify-content: center;
     column-gap: 3rem;
     align-items: start;
   }
@@ -443,7 +445,7 @@
   }
 }
 
-// Dramatis personae: a cast list with small portraits, two columns on wide screens.
+// Dramatis personae: a cast list with small portraits, two columns on mid-sized screens.
 .story-cast-list {
   display: grid;
   gap: 2rem 3rem;
@@ -451,7 +453,9 @@
   padding: 0;
   list-style: none;
 
-  @media (min-width: 992px) {
+  // Two columns only while the story has the page's full width; beside the contents its
+  // column is as narrow as the prose.
+  @media (min-width: 992px) and (max-width: 1199.98px) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
