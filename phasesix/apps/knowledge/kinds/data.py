@@ -131,12 +131,11 @@ def _upload(obj, image, slot, copyright, copyright_url):
 
 
 def _campaign_ref(campaign, user):
-    """The campaign's path if ``user`` may read it, otherwise its name."""
-    if campaign is None:
+    """The campaign's path if ``user`` may read it, otherwise None: a
+    participants-only campaign is not even named to others."""
+    if campaign is None or not campaign.may_view(user):
         return None
-    if campaign.may_view(user):
-        return link("campaign", slug=campaign.slug)
-    return campaign.name
+    return link("campaign", slug=campaign.slug)
 
 
 # Characters
@@ -162,11 +161,13 @@ def listed_characters(user):
     ).distinct()
 
 
-def character_entry(character):
+def character_entry(character, viewable_campaign_ids=frozenset()):
+    """The character's index entry; it names the campaign only when its id is in
+    ``viewable_campaign_ids`` (``CharacterQuerySet.viewable_campaign_ids``)."""
     kind = "NPC" if character.is_plot_npc else "player character"
     description = f"{character.lineage.name} {kind}"
     campaign = character.pc_or_npc_campaign
-    if campaign:
+    if campaign and campaign.pk in viewable_campaign_ids:
         description += f" in {campaign.name}"
     return Entry(link("character", slug=character.slug), character.name, description)
 
@@ -191,13 +192,14 @@ class CharactersIndex(Doc):
         characters = listed_characters(self.user).select_related(
             "lineage", "campaign", "plot__campaign"
         )
+        viewable = characters.viewable_campaign_ids(self.user)
         for character in characters.order_by("name"):
             if character.created_by_id == self.user.pk:
-                own.append(character_entry(character))
+                own.append(character_entry(character, viewable))
             elif character.is_plot_npc:
-                npcs.append(character_entry(character))
+                npcs.append(character_entry(character, viewable))
             else:
-                players.append(character_entry(character))
+                players.append(character_entry(character, viewable))
         sections = {
             "Your characters": own,
             "Characters of your campaigns": players,
@@ -301,7 +303,7 @@ class CharacterDoc(Doc):
         character = readable_character(self.user, self.slug)
         editable = character.may_edit(self.user)
         relations = ", ".join(relation.name for relation in RELATIONS)
-        campaign = character.pc_or_npc_campaign
+        campaign = character.viewable_campaign(self.user)
         notes = "\n\n".join(
             f"### [{note.subject or 'Note'}]"
             f"({link('note', character=character.slug, id=note.pk)})"
@@ -322,7 +324,9 @@ class CharacterDoc(Doc):
             "character",
             character.name,
             body,
-            description=character_entry(character).description,
+            description=character_entry(
+                character, {campaign.pk} if campaign else ()
+            ).description,
             resource=character.get_absolute_url(),
             editable=editable,
             fields=self.field_hints() if editable else {},
@@ -594,14 +598,16 @@ def search_data(ctx, query):
     then matches in the description.
     """
     user = ctx.user
+    characters = listed_characters(user).select_related(
+        "lineage", "campaign", "plot__campaign"
+    )
+    viewable = characters.viewable_campaign_ids(user)
     kinds = [
         (
-            listed_characters(user).select_related(
-                "lineage", "campaign", "plot__campaign"
-            ),
+            characters,
             ["name"],
             ["description"],
-            character_entry,
+            lambda character: character_entry(character, viewable),
         ),
         (participated_campaigns(user), ["name"], ["abstract"], campaign_entry),
         (

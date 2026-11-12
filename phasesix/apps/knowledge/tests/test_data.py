@@ -80,9 +80,9 @@ class CharacterTest(DataTestCase):
         self.assertEqual(self.mirror(npc).status_code, 403)
         self.assertIn("is_npc: true", self.call("read", token=self.gm_token, path=npc))
 
-    def test_campaign_is_linked_only_when_readable(self):
+    def test_campaign_is_named_only_when_readable(self):
         text = self.call("read", path=f"/characters/{self.other_pc.slug}.md")
-        self.assertIn('campaign: "Secret"', text)
+        self.assertNotIn("Secret", text)
         self.assertNotIn("/campaigns/", text)
 
     def test_read_lists_attributes_and_skills(self):

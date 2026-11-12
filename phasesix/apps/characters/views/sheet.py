@@ -378,7 +378,7 @@ class CharacterPDFView(CharacterSheetAccessMixin, DetailView):
         language = get_language()
         if language not in language_codes:
             language = settings.LANGUAGE_CODE
-        pdf = render_character_sheet(character, language)
+        pdf = render_character_sheet(character, language, request.user)
         if pdf is None:
             raise Http404("No character sheet PDF has been uploaded.")
         response = HttpResponse(pdf, content_type="application/pdf")

@@ -697,6 +697,14 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
     def pc_or_npc_campaign(self):
         return self.campaign or self.npc_campaign
 
+    def viewable_campaign(self, user):
+        """``pc_or_npc_campaign`` if ``user`` may view it (``Campaign.may_view``),
+        else None: a participants-only campaign is named only to its participants."""
+        campaign = self.pc_or_npc_campaign
+        if campaign is not None and campaign.may_view(user):
+            return campaign
+        return None
+
     @property
     def ws_room_name(self) -> str:
         """Websocket room name"""

@@ -1749,7 +1749,7 @@ class CharacterPDFViewTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "application/pdf")
-        values.assert_called_once_with(self.character, "en")
+        values.assert_called_once_with(self.character, "en", response.wsgi_request.user)
         fields = PdfReader(BytesIO(response.content)).get_fields()
         self.assertEqual(fields["name"]["/V"], "Grimm")
 
@@ -1844,6 +1844,7 @@ class PlotNpcSheetAccessTests(TestCase):
         from django.contrib.auth.models import AnonymousUser
 
         from apps.campaigns.models import Campaign
+        from apps.characters.sheet_pdf import character_sheet_values
         from apps.characters.templatetags.characters_extras import viewable_campaign
 
         Campaign.objects.filter(pk=self.campaign.pk).update(
@@ -1856,8 +1857,15 @@ class PlotNpcSheetAccessTests(TestCase):
             (self.stranger, None),
             (AnonymousUser(), None),
         ):
-            with self.subTest(user=user):
+            with self.subTest(user=user, path="page"):
                 self.assertEqual(viewable_campaign(pc, user), expected)
+            # The test character has no attributes: only the campaign matters here.
+            with (
+                self.subTest(user=user, path="pdf"),
+                patch.object(Character, "get_attribute_value", return_value=0),
+            ):
+                values = character_sheet_values(pc, "en", user)
+                self.assertEqual(values["campaign"], expected or "")
         Campaign.objects.filter(pk=self.campaign.pk).update(
             visibility=Campaign.Visibility.PUBLIC
         )

@@ -257,12 +257,8 @@ def character_notes(character, user):
 
 @register.simple_tag
 def viewable_campaign(character, user):
-    """The character's campaign (as PC or NPC) if ``user`` may view it, else None:
-    a participants-only campaign is named only to its participants."""
-    campaign = character.pc_or_npc_campaign
-    if campaign is not None and campaign.may_view(user):
-        return campaign
-    return None
+    """``Character.viewable_campaign``: the campaign only for those who may view it."""
+    return character.viewable_campaign(user)
 
 
 @register.simple_tag
