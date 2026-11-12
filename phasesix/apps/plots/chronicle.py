@@ -65,9 +65,18 @@ def may_see_spoilers(plot, user):
 
 def chronicle_context(plot, user, world):
     """The context of ``plots/_chronicle_page.html`` for ``plot`` and ``user``;
-    ``world`` resolves its wiki links (None: they stay plain text)."""
+    ``world`` resolves its wiki links (None: they stay plain text).
+
+    Each predefined character gets ``sheet_url``, the read-only sheet if
+    ``user`` may open it (``Character.may_view_sheet``), else None.
+    """
+    chronicle = Chronicle(plot)
+    for pregen in chronicle.pregens:
+        pregen.sheet_url = (
+            pregen.get_absolute_url() if pregen.may_view_sheet(user) else None
+        )
     return {
-        "chronicle": Chronicle(plot),
+        "chronicle": chronicle,
         "gm_view": may_see_spoilers(plot, user),
         "wiki_links": WikiLinks(world),
         "may_edit_plot": plot.may_edit(user),

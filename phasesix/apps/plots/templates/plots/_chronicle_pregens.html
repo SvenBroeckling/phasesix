@@ -1,8 +1,8 @@
 {% load i18n %}
 {% comment %}
   The plot's predefined characters (chronicle.pregens) for everyone, not only with ``gm_view``: players pick one when
-  they join a campaign with this plot. The cards are the cast's (plots/_chronicle_cast_member.html), with the private
-  notes sealed. Says so when players may not create characters of their own (``plot.custom_characters_allowed``).
+  they join a campaign with this plot. The cards are the cast's (plots/_chronicle_cast_member.html): the private notes
+  sealed with ``gm_view``, the name linked to the sheet where the viewer may open it. Says so when players may not create characters of their own (``plot.custom_characters_allowed``).
 {% endcomment %}
 {% if chronicle.pregens %}
   <section class="story-appendix story-cast" id="story-pregens" aria-labelledby="story-pregens-title">

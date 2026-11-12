@@ -14,12 +14,15 @@ source's health alone (a new description, boost, ...) never touch the tokens.
 A character that joins or leaves a campaign, or turns from a player character
 into an NPC or back, changes whose token frame its tokens show: the tables of
 the campaigns involved get fresh ``looks`` (``preferences.table_looks``).
+A character that changes hands (``Character.change_player``) also has its
+tokens and its pets' tokens sent again, with their new controllers.
 
 Deleted tables and objects also delete their stored files, whichever way they
 are deleted (with their campaign or master plot, in the admin, ...).
 """
 
 from django.db import transaction
+from django.db.models import Q
 from django.db.models.signals import post_delete, post_init, post_save
 from django.dispatch import receiver
 
@@ -166,6 +169,33 @@ def player_saved(sender, instance, created, **kwargs):
             using=kwargs["using"],
             robust=True,
         )
+    if not created and before and before[2] != after[2]:
+        transaction.on_commit(
+            lambda: broadcast_controllers(instance.pk),
+            using=kwargs["using"],
+            robust=True,
+        )
+
+
+def broadcast_controllers(character_id):
+    """Send the campaign table tokens of a character and of its pets again,
+    after it changed hands: their ``controlled_by`` changed with it."""
+    tokens = (
+        TableObject.objects.filter(
+            Q(character_id=character_id) | Q(character_foe__character_id=character_id),
+            table__campaign__isnull=False,
+        )
+        .select_related(
+            "table",
+            "character",
+            "foe",
+            "character_foe__foe",
+            "character_foe__character",
+        )
+        .prefetch_related("controlled_by")
+    )
+    for token in tokens:
+        broadcast_upserted(token, was_hidden=token.hidden_from_players)
 
 
 @receiver(post_delete, sender=Character)

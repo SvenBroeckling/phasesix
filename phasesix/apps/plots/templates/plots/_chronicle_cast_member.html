@@ -1,8 +1,9 @@
 {% load i18n portal_extras rules_extras thumbnail %}
 {% comment %}
   One character of a chronicle's cast (plots/_chronicle_npcs.html, plots/_chronicle_pregens.html): portrait, name,
-  description and public notes, the private notes sealed. Needs ``character`` (with ``public_notes`` and ``gm_notes``,
-  see chronicle.with_split_notes), ``gallery`` (the lightbox gallery) and ``wiki_links``.
+  description and public notes, the private notes sealed with ``gm_view``. Needs ``character`` (with ``public_notes``
+  and ``gm_notes``, see chronicle.with_split_notes; ``sheet_url``, if set, links the name), ``gallery`` (the lightbox
+  gallery) and ``wiki_links``.
 {% endcomment %}
 <li class="story-cast-member">
   {% if character.image %}
@@ -16,7 +17,9 @@
     <span class="story-cast-portrait story-cast-sigil" aria-hidden="true"><i class="gi gi-delapouite-person"></i></span>
   {% endif %}
   <div class="story-cast-entry">
-    <h3 class="story-cast-name">{{ character.name }}</h3>
+    <h3 class="story-cast-name">
+      {% if character.sheet_url %}<a href="{{ character.sheet_url }}">{{ character.name }}</a>{% else %}{{ character.name }}{% endif %}
+    </h3>
     {% if character.description %}
       <div class="story-prose">{{ character.description|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
     {% endif %}
@@ -26,7 +29,7 @@
         {{ note.text|phasesix_markup|resolve_wiki_links:wiki_links }}
       </div>
     {% endfor %}
-    {% if character.gm_notes %}
+    {% if gm_view and character.gm_notes %}
       <details class="story-seal" data-chronicle-spoiler>
         <summary class="story-seal-toggle">
           <span class="story-seal-mark" aria-hidden="true"><i class="fas fa-user-secret"></i></span>
