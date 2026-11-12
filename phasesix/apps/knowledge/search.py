@@ -162,7 +162,7 @@ def tool_entries(ctx, query, scope, limit):
 
 def search_json(user, lang, params):
     """The ``GET /llm/search`` payload, or ``(error, status)``."""
-    query = (params.get("q") or "").strip()
+    query = (params.get("q") or "").strip()[: service.MAX_QUERY_LENGTH]
     if not query:
         return {"error": "Missing parameter: q"}, 400
     known = {kind.key for kind in service.kinds()}

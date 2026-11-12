@@ -68,10 +68,16 @@
   font-size: 0.8rem;
   white-space: nowrap;
 
+  // Narrow screens: the globe only, the name stays for screen readers and in
+  // the tooltip (long names were cut off).
   @include media-breakpoint-down(md) {
-    max-width: 7.5rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    padding: 0.3rem 0.45rem;
+  }
+}
+
+.search-scope-chip-name {
+  @include media-breakpoint-down(md) {
+    @include visually-hidden;
   }
 }
 

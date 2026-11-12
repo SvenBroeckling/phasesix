@@ -2122,18 +2122,29 @@ class MasterPlotLoreTests(TestCase):
         self.assertContains(tab, "AI translation is not enabled for your account.")
 
     def test_make_world_canon_refuses_what_is_not_this_masters_lore(self):
+        from apps.homebrew.models import make_lore
+
         campaign_foe = Foe.objects.create(
             name_de="Lagergeist",
             type=self.foe_type,
             is_homebrew=True,
             homebrew_campaign=self.campaign,
         )
+        # A lore foe whose pk is no lore item's of this master: the pks of
+        # different tables may coincide (as with lore_foe and lore_item), and
+        # the item would then be found.
+        lore_item_pks = set(Item.objects.lore(self.master).values_list("pk", flat=True))
+        foe_not_item = self.lore_foe
+        while foe_not_item.pk in lore_item_pks:
+            foe_not_item = make_lore(
+                Foe.objects.create(name_de="Radgeist", type=self.foe_type), self.master
+            )
         urls = [
             self.canon_url(self.foreign_lore_foe),
             self.canon_url(self.canon_foe),
             self.canon_url(campaign_foe),
             # The pk of a lore foe, but as an item.
-            self.canon_url(self.lore_foe, "item"),
+            self.canon_url(foe_not_item, "item"),
             self.canon_url(self.lore_foe, "nonsense"),
             reverse(
                 "curators_desk:make_master_plot_lore_canon",

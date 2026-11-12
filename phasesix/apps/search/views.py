@@ -4,7 +4,7 @@ only returns what the user may see; nothing here filters for permissions."""
 
 from django.views.generic import TemplateView
 
-from apps.search.service import kinds, search
+from apps.search.service import MAX_QUERY_LENGTH, kinds, search
 
 #: Fewer characters find too much to be useful while typing.
 MIN_QUERY_LENGTH = 2
@@ -55,7 +55,7 @@ class PaletteResultsView(TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        query = self.request.GET.get("q", "").strip()
+        query = self.request.GET.get("q", "").strip()[:MAX_QUERY_LENGTH]
         context["query"] = query
         if len(query) < MIN_QUERY_LENGTH:
             context["too_short"] = True
@@ -96,7 +96,7 @@ class SearchView(TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        query = self.request.GET.get("q", "").strip()
+        query = self.request.GET.get("q", "").strip()[:MAX_QUERY_LENGTH]
         info = kind_info()
         kind = self.request.GET.get("type", "")
         if kind not in info:

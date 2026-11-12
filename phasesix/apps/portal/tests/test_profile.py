@@ -201,45 +201,6 @@ class ProfileVisibilityTests(ProfileTestCase):
                 # "NPC" is translated, so match the campaign part.
                 self.assertContains(response, ": Foreign</small>", count=int(foreign))
 
-    def search(self, viewer, query):
-        self.client.logout()
-        if viewer is not ANONYMOUS:
-            self.client.force_login(viewer)
-        response = self.client.get(
-            reverse("portal:xhr_search_results"),
-            {"q": query, "search_descriptions": "on"},
-        )
-        self.assertEqual(response.status_code, 200)
-        return (
-            {c.name for c in response.context["characters"]},
-            {c.name for c in response.context["campaigns"]},
-        )
-
-    def test_search_lists_what_the_viewer_may_open(self):
-        expected = {
-            "owner": (self.user, True),
-            "other user": (self.other, False),
-            "anonymous": (ANONYMOUS, False),
-            "staff": (self.staff, False),
-            "campaign member": (self.member, True),
-            "gm of the npc's campaign": (self.other_gm, False),
-        }
-        for label, (viewer, secret) in expected.items():
-            with self.subTest(viewer=label):
-                self.assertEqual(
-                    self.search(viewer, "Secret")[1], {"Secret"} if secret else set()
-                )
-                self.assertEqual(self.search(viewer, "Saga")[1], {"Saga"})
-                # PC sheets are public, plot NPC sheets never searchable.
-                self.assertEqual(self.search(viewer, "Spy")[0], {"Spy"})
-                self.assertEqual(self.search(viewer, "plot NPC")[0], set())
-                self.assertEqual(
-                    self.search(viewer, "Foreign")[1],
-                    {"Foreign"}
-                    if label in ("campaign member", "gm of the npc's campaign")
-                    else set(),
-                )
-
 
 class CharacterListWidgetHelperTests(TestCase):
     @classmethod

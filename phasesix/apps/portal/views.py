@@ -434,57 +434,6 @@ class IndexView(TemplateView):
         return context
 
 
-class SidebarSearchView(TemplateView):
-    template_name = "portal/sidebar/search.html"
-
-
-class XhrSearchResultsView(TemplateView):
-    template_name = "portal/sidebar/search_results.html"
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        query = self.request.GET.get("q", "")
-        search_descriptions = self.request.GET.get("search_descriptions", "off")
-
-        if query:
-            if search_descriptions == "on":
-                characters = Character.objects.filter(
-                    Q(name__icontains=query) | Q(description__icontains=query)
-                )
-                campaigns = Campaign.objects.filter(
-                    Q(name__icontains=query) | Q(abstract__icontains=query)
-                )
-                wiki_pages = WikiPage.objects.filter(
-                    Q(name_en__icontains=query)
-                    | Q(name_de__icontains=query)
-                    | Q(text_en__icontains=query)
-                    | Q(text_de__icontains=query)
-                )
-            else:
-                characters = Character.objects.filter(Q(name__icontains=query))
-                campaigns = Campaign.objects.filter(Q(name__icontains=query))
-                wiki_pages = WikiPage.objects.filter(
-                    Q(name_de__icontains=query) | Q(name_en__icontains=query)
-                )
-
-            # Plot NPCs belong to the game master; their sheets are not public.
-            characters = characters.without_plot_npcs()
-            wiki_pages = wiki_pages.visible_to(self.request.user)
-            if self.request.world:
-                wiki_pages = wiki_pages.filter(Q(world=self.request.world))
-                characters = characters.filter(extensions=self.request.world.extension)
-                campaigns = campaigns.filter(
-                    world_extension=self.request.world.extension
-                )
-            campaigns = campaigns.viewable_by(self.request.user)
-
-            context["wiki_pages"] = wiki_pages
-            context["characters"] = characters
-            context["campaigns"] = campaigns
-
-        return context
-
-
 class ProfileView(DetailView):
     template_name = "portal/profile.html"
     model = Profile
