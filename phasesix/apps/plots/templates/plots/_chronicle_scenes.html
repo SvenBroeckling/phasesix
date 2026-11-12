@@ -1,10 +1,10 @@
-{# The scenes below a chapter or scene of a chronicle, all levels deep: each one a passage of the story, set apart by a quiet ornament (deeper ones by a smaller one). #}
+{# The scenes below a chapter or scene of a chronicle, all levels deep: each one a passage of the story, set apart from the prose before it by a quiet ornament (deeper ones by a smaller one). Scenes without player text are "quiet": no ornament around them and a tight rhythm, so a run of GM-only passages does not leave gaps. #}
 {% for scene in scenes %}
-  <section class="story-scene{% if nested %} story-scene--nested{% endif %}" aria-labelledby="story-scene-{{ scene.pk }}">
+  <section class="story-scene{% if nested %} story-scene--nested{% endif %}{% if not scene.player_summary %} story-scene--quiet{% endif %}" id="story-scene-{{ scene.pk }}" aria-labelledby="story-scene-{{ scene.pk }}-title">
     {% if nested %}
-      <h4 class="story-scene-title" id="story-scene-{{ scene.pk }}">{{ scene.name }}</h4>
+      <h4 class="story-scene-title" id="story-scene-{{ scene.pk }}-title">{{ scene.name }}</h4>
     {% else %}
-      <h3 class="story-scene-title" id="story-scene-{{ scene.pk }}">{{ scene.name }}</h3>
+      <h3 class="story-scene-title" id="story-scene-{{ scene.pk }}-title">{{ scene.name }}</h3>
     {% endif %}
     {% include "plots/_chronicle_beat.html" with element=scene %}
     {% include "plots/_chronicle_scenes.html" with scenes=scene.scenes nested=True %}

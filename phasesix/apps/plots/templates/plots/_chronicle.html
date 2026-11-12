@@ -2,53 +2,58 @@
 {% comment %}
   A master plot told as a story to read: needs ``plot``, ``chronicle`` (apps.plots.chronicle.Chronicle) and
   ``wiki_links``. The abstract opens it, the chapters follow with their scenes as prose, then the cast, the places
-  and the handouts. With ``gm_view`` (see chronicle.may_see_spoilers) the GM texts sit sealed next to the passage
-  they belong to (plots/_chronicle_spoiler.html): in the margin on wide screens, inline below it on narrow ones.
+  and the handouts, in one reading column. With ``gm_view`` (see chronicle.may_see_spoilers) the GM texts sit sealed
+  right below the passage they belong to (plots/_chronicle_spoiler.html). The table of contents
+  (plots/_chronicle_toc.html) stands beside the column on wide screens and follows the reading; on narrow ones it
+  folds up above the story.
 {% endcomment %}
-<article class="story">
-  <header class="story-opening">
-    {% if plot.image %}
-      {% thumbnail plot.image '1024' as im %}
-        <figure class="story-frontispiece">
-          <a class="toggle-lightbox" href="{{ plot.image.url }}" data-gallery="chronicle" data-caption="{{ plot }}">
-            <img src="{{ im.url }}" alt="{{ plot }}">
-          </a>
-        </figure>
-      {% endthumbnail %}
-    {% endif %}
-    {% trans "GM description" as gm_description_label %}
-    <div class="story-beat{% if gm_view and plot.gm_description %} has-seal{% endif %}">
-      {% if plot.player_abstract %}
-        <div class="story-prose story-abstract{% if chronicle.opening_drop_cap %} has-drop-cap{% endif %}">{{ plot.player_abstract|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
+<div class="story-reader">
+  {% include "plots/_chronicle_toc.html" %}
+  <article class="story">
+    <header class="story-opening">
+      {% if plot.image %}
+        {% thumbnail plot.image '1024' as im %}
+          <figure class="story-frontispiece">
+            <a class="toggle-lightbox" href="{{ plot.image.url }}" data-gallery="chronicle" data-caption="{{ plot }}">
+              <img src="{{ im.url }}" alt="{{ plot }}">
+            </a>
+          </figure>
+        {% endthumbnail %}
       {% endif %}
-      {% include "plots/_chronicle_spoiler.html" with text=plot.gm_description label=gm_description_label %}
-    </div>
-  </header>
+      {% trans "GM description" as gm_description_label %}
+      <div class="story-beat{% if not plot.player_abstract %} story-beat--quiet{% endif %}">
+        {% if plot.player_abstract %}
+          <div class="story-prose story-abstract{% if chronicle.opening_drop_cap %} has-drop-cap{% endif %}">{{ plot.player_abstract|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
+        {% endif %}
+        {% include "plots/_chronicle_spoiler.html" with text=plot.gm_description label=gm_description_label %}
+      </div>
+    </header>
 
-  {% for chapter in chronicle.chapters %}
-    <section class="story-chapter" aria-labelledby="story-chapter-{{ chapter.pk }}">
-      <h2 class="story-chapter-title" id="story-chapter-{{ chapter.pk }}">
-        <span class="story-chapter-numeral">{{ chapter.chapter_numeral }}</span>
-        <span class="story-chapter-name">{{ chapter.name }}</span>
-      </h2>
-      {% include "plots/_chronicle_beat.html" with element=chapter %}
-      {% include "plots/_chronicle_scenes.html" with scenes=chapter.scenes %}
-    </section>
-  {% endfor %}
+    {% for chapter in chronicle.chapters %}
+      <section class="story-chapter{% if not chapter.player_summary %} story-chapter--quiet{% endif %}" id="story-chapter-{{ chapter.pk }}" aria-labelledby="story-chapter-{{ chapter.pk }}-title">
+        <h2 class="story-chapter-title" id="story-chapter-{{ chapter.pk }}-title">
+          <span class="story-chapter-numeral">{{ chapter.chapter_numeral }}</span>
+          <span class="story-chapter-name">{{ chapter.name }}</span>
+        </h2>
+        {% include "plots/_chronicle_beat.html" with element=chapter %}
+        {% include "plots/_chronicle_scenes.html" with scenes=chapter.scenes %}
+      </section>
+    {% endfor %}
 
-  {% include "plots/_chronicle_npcs.html" %}
+    {% include "plots/_chronicle_npcs.html" %}
 
-  {% if chronicle.locations %}
-    <section class="story-appendix" aria-labelledby="story-locations">
-      <h2 class="story-section-title" id="story-locations">{% trans "Locations" %}</h2>
-      {% include "plots/_chronicle_material.html" with items=chronicle.locations gallery="locations" %}
-    </section>
-  {% endif %}
+    {% if chronicle.locations %}
+      <section class="story-appendix" id="story-locations" aria-labelledby="story-locations-title">
+        <h2 class="story-section-title" id="story-locations-title">{% trans "Locations" %}</h2>
+        {% include "plots/_chronicle_material.html" with items=chronicle.locations gallery="locations" %}
+      </section>
+    {% endif %}
 
-  {% if chronicle.handouts %}
-    <section class="story-appendix" aria-labelledby="story-handouts">
-      <h2 class="story-section-title" id="story-handouts">{% trans "Handouts" %}</h2>
-      {% include "plots/_chronicle_material.html" with items=chronicle.handouts gallery="handouts" %}
-    </section>
-  {% endif %}
-</article>
+    {% if chronicle.handouts %}
+      <section class="story-appendix" id="story-handouts" aria-labelledby="story-handouts-title">
+        <h2 class="story-section-title" id="story-handouts-title">{% trans "Handouts" %}</h2>
+        {% include "plots/_chronicle_material.html" with items=chronicle.handouts gallery="handouts" %}
+      </section>
+    {% endif %}
+  </article>
+</div>

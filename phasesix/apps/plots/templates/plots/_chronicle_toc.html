@@ -1,0 +1,51 @@
+{% load i18n %}
+{% comment %}
+  The table of contents of a chronicle (plots/_chronicle.html): its chapters with their scenes, then the cast, the
+  places and the handouts. On wide screens it stands sticky beside the reading column, marks the passage being read and
+  lists only that chapter's scenes (plots/js/chronicle_toc.js); on narrow screens it is folded above the story. With ``gm_view`` it repeats the button that opens every spoiler.
+{% endcomment %}
+<nav class="story-toc" aria-label="{% trans 'Contents' %}">
+  <button type="button" class="btn btn-outline-primary btn-sm story-toc-toggle d-xl-none" data-bs-toggle="collapse" data-bs-target="#story-toc" aria-expanded="false" aria-controls="story-toc">
+    <i class="fas fa-list" aria-hidden="true"></i>
+    {% trans "Contents" %}
+  </button>
+  <div class="collapse" id="story-toc" data-chronicle-toc>
+    <p class="story-toc-heading d-none d-xl-block" aria-hidden="true">{% trans "Contents" %}</p>
+    <div class="list-group atmospheric-navigation story-toc-list">
+      {% for chapter in chronicle.chapters %}
+        <a class="list-group-item list-group-item-action story-toc-chapter" href="#story-chapter-{{ chapter.pk }}">
+          <span class="story-toc-numeral">{{ chapter.chapter_numeral }}</span>
+          <span>{{ chapter.name }}</span>
+        </a>
+        {% if chapter.scenes %}
+          <div class="list-group story-toc-scenes">
+            {% for scene in chapter.scenes %}
+              <a class="list-group-item list-group-item-action" href="#story-scene-{{ scene.pk }}">{{ scene.name }}</a>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endfor %}
+      {% if gm_view %}
+        {% if chronicle.npcs or chronicle.foes %}
+          <a class="list-group-item list-group-item-action story-toc-appendix" href="#story-cast">{% trans "Dramatis Personae" %}</a>
+        {% endif %}
+      {% endif %}
+      {% if chronicle.locations %}
+        <a class="list-group-item list-group-item-action story-toc-appendix" href="#story-locations">{% trans "Locations" %}</a>
+      {% endif %}
+      {% if chronicle.handouts %}
+        <a class="list-group-item list-group-item-action story-toc-appendix" href="#story-handouts">{% trans "Handouts" %}</a>
+      {% endif %}
+    </div>
+    {% if gm_view %}
+      <button type="button" class="btn btn-outline-primary btn-sm story-toc-spoilers d-none"
+              data-chronicle-spoilers-toggle
+              data-label-open="{% trans 'Show all spoilers' %}"
+              data-label-close="{% trans 'Hide all spoilers' %}"
+              aria-pressed="false">
+        <i class="fas fa-eye" aria-hidden="true"></i>
+        <span data-chronicle-spoilers-toggle-label>{% trans "Show all spoilers" %}</span>
+      </button>
+    {% endif %}
+  </div>
+</nav>

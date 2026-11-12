@@ -1,20 +1,30 @@
 // A master plot told as a story to read (plots/_chronicle.html and its partials), on the world's
 // chronicle page and the library page.
 //
-// One reading column at a book's line length; chapters and scenes as prose under titles in the
-// brand's heading font, scenes set apart by a quiet ornament instead of boxes; the GM material
-// sealed beside the passage it belongs to: in the margin on wide screens, folded inline below the
-// passage on narrow ones. Colours only through Bootstrap's variables, so every brand dresses it.
+// One reading column at a book's line length, like a story reader; chapters and scenes as prose
+// under titles in the brand's heading font, scenes set apart by a quiet ornament instead of boxes;
+// the GM material sealed right below the passage it belongs to, opening into a boxed aside as wide
+// as the column. Passages without player text keep a tight rhythm. The table of contents stands
+// sticky beside the column on wide screens and folds up above it on narrow ones. Colours only
+// through Bootstrap's variables, so every brand dresses it.
+
+.story-reader {
+  // Below the sticky page toolbar when jumping to a passage or keeping the contents in view.
+  --story-sticky-top: 4.5rem;
+  --story-toc-width: 15rem;
+  --story-rule: rgba(var(--bs-primary-rgb), 0.3);
+}
 
 .story {
   // The wiki page justifies its text; a story's titles and notes stay ragged.
   text-align: start;
 
   --story-measure: 64ch;
-  --story-margin: 16.5rem;
-  --story-gap: 2.75rem;
-  --story-rule: rgba(var(--bs-primary-rgb), 0.3);
   --story-ink: var(--bs-body-color);
+
+  :is(.story-chapter, .story-scene, .story-appendix) {
+    scroll-margin-top: var(--story-sticky-top);
+  }
 }
 
 // Prose: the player text of the abstract, chapters, scenes and the cast.
@@ -145,17 +155,56 @@
   font-size: 1.18rem;
 }
 
+// Passages without player text: the seal follows the title closely, no ornament around them, so a
+// run of GM-only chapters and scenes reads as a compact list rather than a page of gaps. The
+// ornament stays between passages of prose.
+.story-chapter--quiet > .story-chapter-title {
+  margin-bottom: 0.75rem;
+}
+
+.story-scene--quiet {
+  margin-top: 1.6rem;
+
+  > .story-scene-title {
+    margin-bottom: 0.35rem;
+  }
+}
+
+.story-scene--quiet::before,
+:is(.story-chapter-title, .story-scene-title, .story-beat--quiet, .story-scene--quiet) + .story-scene::before {
+  display: none;
+}
+
+:is(.story-chapter-title, .story-scene-title, .story-beat--quiet, .story-scene--quiet) + .story-scene:not(.story-scene--quiet) {
+  margin-top: 2rem;
+}
+
+.story-beat--quiet > .story-seal {
+  margin-top: 0;
+}
+
 // A passage and its sealed GM text.
 .story-beat + .story-beat {
   margin-top: 1rem;
 }
 
-// The seal: a quiet marginal note with a wax-seal mark, closed by default (plots/_chronicle_spoiler.html).
+// The seal: a quiet note with a wax-seal mark below its passage, closed by default
+// (plots/_chronicle_spoiler.html). Open, it becomes a boxed GM aside as wide as the reading column,
+// like the boxed text of a printed adventure.
 .story-seal {
   max-width: var(--story-measure);
   margin: 0.9rem 0 0.4rem;
   padding-left: 0.85rem;
   border-left: 2px solid rgba(var(--bs-primary-rgb), 0.45);
+
+  &[open] {
+    padding: 0.35rem 1.35rem 1.15rem 1.1rem;
+    border-left-color: var(--bs-primary);
+    background:
+      linear-gradient(90deg, rgba(var(--bs-primary-rgb), 0.07), transparent 55%),
+      var(--bs-tertiary-bg);
+    box-shadow: inset 0 0 0 1px rgba(var(--bs-primary-rgb), 0.14), 0 0.5rem 1.25rem rgba(var(--bs-black-rgb), 0.18);
+  }
 }
 
 // The seal is a native <details>; its <summary> is the toggle, without the browser's marker.
@@ -227,14 +276,13 @@
 }
 
 .story .story-seal-body {
-  margin: 0.45rem 0 0.5rem;
-  padding: 0.85rem 1rem;
-  border: 1px dashed rgba(var(--bs-primary-rgb), 0.32);
-  background: rgba(var(--bs-black-rgb), 0.16);
+  margin: 0.35rem 0 0;
+  padding: 0.85rem 0 0;
+  border-top: 1px solid rgba(var(--bs-primary-rgb), 0.2);
 
   :is(p, li) {
-    font-size: 0.98rem;
-    line-height: 1.65;
+    font-size: 1.04rem;
+    line-height: 1.7;
   }
 
   :is(h2, h3, h4) {
@@ -253,29 +301,124 @@
   }
 }
 
-// Wide screens: the seal moves into the margin beside its passage.
+// The table of contents (plots/_chronicle_toc.html): folded above the story on narrow screens,
+// sticky beside the reading column on wide ones, where only the chapter being read lists its scenes.
+.story-toc {
+  margin-bottom: 2rem;
+  text-align: start;
+}
+
+.story-toc-list {
+  margin-top: 0.75rem;
+  font-size: 0.9rem;
+
+  > .list-group-item {
+    padding: 0.4rem 0.75rem;
+    line-height: 1.3;
+  }
+}
+
+.story-toc-chapter {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+
+.story-toc-numeral {
+  flex: 0 0 1.6rem;
+  color: var(--bs-primary);
+  font-family: $headings-font-family;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+}
+
+.list-group-item.active .story-toc-numeral {
+  color: inherit;
+}
+
+.story-toc-appendix {
+  font-style: italic;
+}
+
+// The scenes of a chapter, indented under it with a thin rule instead of their own boxes.
+.story-toc-scenes {
+  margin: 0 0 0.35rem 1.35rem;
+  border-left: 1px solid rgba(var(--bs-primary-rgb), 0.22);
+  border-radius: 0;
+
+  > .list-group-item {
+    margin-left: -1px;
+    padding: 0.22rem 0.6rem;
+    border: 0;
+    border-left: 2px solid transparent;
+    border-radius: 0;
+    background: none;
+    color: var(--bs-secondary-color);
+    font-size: 0.85rem;
+    line-height: 1.3;
+
+    &:hover,
+    &:focus-visible {
+      background: rgba(var(--bs-primary-rgb), 0.08);
+      color: var(--bs-body-color);
+    }
+
+    &.active {
+      border-left-color: var(--bs-primary);
+      background: rgba(var(--bs-primary-rgb), 0.1);
+      color: var(--bs-body-color);
+    }
+  }
+}
+
+.story-toc-heading {
+  margin: 0;
+  color: var(--bs-secondary-color);
+  font-family: $headings-font-family;
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+}
+
+.story-toc-spoilers {
+  margin-top: 0.75rem;
+}
+
 @media (min-width: 1200px) {
-  .story-beat.has-seal {
+  .story-reader {
     display: grid;
-    grid-template-columns: minmax(0, var(--story-measure)) var(--story-margin);
-    column-gap: var(--story-gap);
+    grid-template-columns: minmax(0, 1fr) var(--story-toc-width);
+    column-gap: 3rem;
     align-items: start;
+  }
 
-    > .story-prose {
-      grid-row: 1;
-      grid-column: 1;
-    }
+  .story {
+    grid-row: 1;
+    grid-column: 1;
+  }
 
-    > .story-seal {
-      grid-row: 1;
-      grid-column: 2;
-      margin-top: 0.2rem;
-    }
+  .story-toc {
+    position: sticky;
+    top: var(--story-sticky-top);
+    grid-row: 1;
+    grid-column: 2;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - var(--story-sticky-top) - 1rem);
+    margin-bottom: 0;
 
-    > .story-seal .story-seal-body :is(p, li) {
-      font-size: 0.92rem;
-      line-height: 1.6;
+    // Always open here; it scrolls on its own when longer than the window.
+    > .collapse {
+      display: block !important;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
     }
+  }
+
+  // While the script follows the reading (plots/js/chronicle_toc.js), only the marked chapter lists its scenes.
+  .is-following .story-toc-chapter:not(.active) + .story-toc-scenes {
+    display: none;
   }
 }
 
