@@ -328,40 +328,43 @@ class WikiPageEditTextView(VisibleMixin, DetailView):
 
 
 class XhrCreateWikiPageView(CreateView):
+    """A new page of a world, optionally below a page of the same world. Only
+    the world's editors open the form; to others the world and the parent page
+    are not found, so their names never leave the server."""
+
     template_name = "worlds/modals/create_wiki_page.html"
     model = WikiPage
     form_class = WikiPageForm
 
+    def dispatch(self, request, *args, **kwargs):
+        self.world = get_object_or_404(World, id=kwargs["world_pk"])
+        if not self.world.may_edit(request.user):
+            raise Http404()
+        self.parent = None
+        if "parent_pk" in kwargs:
+            self.parent = get_object_or_404(
+                WikiPage, id=kwargs["parent_pk"], world=self.world
+            )
+        return super().dispatch(request, *args, **kwargs)
+
     def get_success_url(self):
-        world = get_object_or_404(World, id=self.kwargs["world_pk"])
         return reverse_lazy(
             "worlds:wiki_page",
-            kwargs={"world_slug": world.slug, "slug": self.object.slug},
+            kwargs={"world_slug": self.world.slug, "slug": self.object.slug},
         )
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["world"] = get_object_or_404(World, id=self.kwargs["world_pk"])
-        if "parent_pk" in self.kwargs:
-            context["parent"] = get_object_or_404(WikiPage, id=self.kwargs["parent_pk"])
+        context["world"] = self.world
+        if self.parent is not None:
+            context["parent"] = self.parent
         return context
 
     def form_valid(self, form):
-        world = get_object_or_404(World, id=self.kwargs["world_pk"])
-        if not world.may_edit(self.request.user):
-            messages.error(
-                self.request, _("You do not have permission to edit this world.")
-            )
-            return HttpResponseRedirect(world.get_absolute_url())
-
-        parent = None
-        if "parent_pk" in self.kwargs:
-            parent = get_object_or_404(WikiPage, id=self.kwargs["parent_pk"])
-
         self.object = form.save(commit=False)
         self.object.created_by = self.request.user
-        self.object.world = world
-        self.object.parent = parent
+        self.object.world = self.world
+        self.object.parent = self.parent
         self.object.save()
         return HttpResponseRedirect(self.get_success_url())
 
@@ -369,6 +372,8 @@ class XhrCreateWikiPageView(CreateView):
 class XhrSidebarView(VisibleMixin, DetailView):
     model = WikiPage
     slug_field = "slug"
+    # The sidebars this view may render; the URL names one of them.
+    sidebar_templates = {"images", "links"}
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -385,11 +390,15 @@ class XhrSidebarView(VisibleMixin, DetailView):
         return context
 
     def get_template_names(self):
-        return ["worlds/sidebar/" + self.kwargs["sidebar_template"] + ".html"]
+        sidebar_template = self.kwargs["sidebar_template"]
+        if sidebar_template not in self.sidebar_templates:
+            raise Http404("Invalid sidebar template")
+        return [f"worlds/sidebar/{sidebar_template}.html"]
 
 
 class XhrWorldSortSubPagesSidebarView(XhrSidebarView):
     model = World
+    sidebar_templates = {"sort_sub_pages"}
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -400,6 +409,7 @@ class XhrWorldSortSubPagesSidebarView(XhrSidebarView):
 
 class XhrWikiPageSortSubPagesSidebarView(XhrSidebarView):
     model = WikiPage
+    sidebar_templates = {"sort_sub_pages"}
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

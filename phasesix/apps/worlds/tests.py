@@ -23,15 +23,56 @@ class WikiPagePermissionTests(TestCase):
             "worlds:xhr_create_wiki_page", kwargs={"world_pk": self.world.pk}
         )
 
-    def test_non_editor_cannot_create_wiki_page(self):
-        self.client.force_login(User.objects.create_user("visitor"))
-
-        response = self.client.post(self.url, {"name_de": "Page", "name_en": "Page"})
-
-        self.assertRedirects(
-            response, self.world.get_absolute_url(), fetch_redirect_response=False
+    def test_only_editors_open_the_new_page_form(self):
+        """Others don't even learn the names of the world or the parent page."""
+        parent = WikiPage.objects.create(
+            name_de="Parent", slug="parent", world=self.world
         )
-        self.assertFalse(WikiPage.objects.filter(world=self.world).exists())
+        child_url = reverse(
+            "worlds:xhr_create_wiki_page",
+            kwargs={"world_pk": self.world.pk, "parent_pk": parent.pk},
+        )
+        visitor = User.objects.create_user("visitor")
+        for user in (visitor, None):
+            for url in (self.url, child_url):
+                with self.subTest(user=user, url=url):
+                    self.client.logout()
+                    if user is not None:
+                        self.client.force_login(user)
+                    self.assertEqual(self.client.get(url).status_code, 404)
+                    response = self.client.post(url, {"name_de": "Page"})
+                    self.assertEqual(response.status_code, 404)
+        self.assertEqual(WikiPage.objects.filter(world=self.world).count(), 1)
+
+        self.client.force_login(self.owner)
+        response = self.client.get(child_url)
+        self.assertEqual(response.context["parent"], parent)
+        # A parent page of another world is not found.
+        other = World.objects.create(
+            name_de="Other", brand_name_de="Other", slug="other"
+        )
+        foreign = WikiPage.objects.create(
+            name_de="Foreign", slug="foreign", world=other
+        )
+        foreign_url = reverse(
+            "worlds:xhr_create_wiki_page",
+            kwargs={"world_pk": self.world.pk, "parent_pk": foreign.pk},
+        )
+        self.assertEqual(self.client.get(foreign_url).status_code, 404)
+
+    def test_sidebars_render_only_their_own_templates(self):
+        page = WikiPage.objects.create(name_de="Page", slug="page", world=self.world)
+        self.client.force_login(self.owner)
+        for name, slug, template, status in (
+            ("worlds:xhr_sidebar", page.slug, "images", 200),
+            ("worlds:xhr_sidebar", page.slug, "world_settings", 404),
+            ("worlds:xhr_sidebar", page.slug, "_search_links", 404),
+            ("worlds:xhr_world_sort_sidebar", self.world.slug, "sort_sub_pages", 200),
+            ("worlds:xhr_world_sort_sidebar", self.world.slug, "images", 404),
+        ):
+            with self.subTest(view=name, template=template):
+                url = reverse(name, kwargs={"slug": slug, "sidebar_template": template})
+                self.assertEqual(self.client.get(url).status_code, status)
 
 
 class WikiPageQueryTests(TestCase):

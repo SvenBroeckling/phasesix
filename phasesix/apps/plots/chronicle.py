@@ -17,12 +17,14 @@ with their notes and the foes) follows in collapsed spoiler blocks for who
 import re
 from collections import defaultdict
 
+from django.db.models import Q
 from django.utils.functional import cached_property
 
 from apps.characters.models import Character
 from apps.plots.models import HOLDING_ELEMENT_NAME, Handout, Location, Plot
 from apps.plots.visibility import roman_numeral
 from apps.rules.models import Foe
+from apps.worlds.models import World
 from apps.worlds.wiki_links import WikiLinks
 
 
@@ -44,9 +46,21 @@ def library_plots(user, world=None):
     if world is not None:
         return world_chronicles(world, user)
     return (
-        Plot.objects.available_to(user)
+        of_visible_worlds(Plot.objects.available_to(user), user)
         .select_related("world_extension", "epoch_extension")
         .order_by("-created_at", "-pk")
+    )
+
+
+def of_visible_worlds(plots, user):
+    """``plots`` without the masters of worlds ``user`` may not view: a master
+    of a world that became private is hidden with it (user decision,
+    2026-11-12). A master whose world extension belongs to no world, or to at
+    least one world ``user`` may view, stays."""
+    worlds = World.objects.filter(extension__isnull=False)
+    return plots.filter(
+        ~Q(world_extension__in=worlds.values("extension"))
+        | Q(world_extension__in=worlds.visible_to(user).values("extension"))
     )
 
 
