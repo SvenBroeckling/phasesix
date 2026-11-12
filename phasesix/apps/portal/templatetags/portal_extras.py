@@ -6,6 +6,7 @@ from django.utils.html import format_html, format_html_join
 from sorl.thumbnail import get_thumbnail
 
 from apps.characters.utils import phasesix_character_creation_url
+from apps.portal.navigation import MAIN_NAV_SECTIONS, main_nav_section
 
 register = Library()
 
@@ -209,46 +210,16 @@ def genitive_ending(value):
     return f"{value}s"
 
 
-# The ``navigation`` of every page of the Material section (the tabs of
-# armory/_tabs.html, lists and detail pages alike).
-MATERIAL_NAVIGATION = frozenset(
-    {
-        "foe_list",
-        "template_list",
-        "plot_library",
-        "item_list",
-        "weapon_list",
-        "riot_gear_list",
-        "spell_origin_list",
-        "body_modification_type_list",
-    }
-)
-
-
 @register.simple_tag(takes_context=True)
-def material_navigation_active(context):
-    """``"active"`` on a page of the Material section, for the main navigation."""
-    return "active" if context.get("navigation") in MATERIAL_NAVIGATION else ""
-
-
-@register.simple_tag(takes_context=True)
-def active_if_url_name_matches(context, url_name_list, **kwargs):
-    resolver_match = context["request"].resolver_match
-
-    for url_name in url_name_list.split(","):
-        try:
-            app_name, name = url_name.split(":")
-        except ValueError:
-            if resolver_match.url_name == url_name:
-                if kwargs is not None and resolver_match.kwargs != kwargs:
-                    return ""
-                return "active"
-        else:
-            if app_name in resolver_match.app_name and resolver_match.url_name == name:
-                if kwargs and resolver_match.kwargs != kwargs:
-                    return ""
-                return "active"
-    return ""
+def main_nav_active(context, section):
+    """``"active"`` on every page of ``section`` of the main navigation, see
+    ``apps.portal.navigation.MAIN_NAV_SECTIONS``."""
+    if section not in MAIN_NAV_SECTIONS:
+        raise TemplateSyntaxError(f"main_nav_active: unknown section {section!r}")
+    request = context.get("request")
+    if request is None:
+        return ""
+    return "active" if main_nav_section(request) == section else ""
 
 
 @register.simple_tag(takes_context=True)
