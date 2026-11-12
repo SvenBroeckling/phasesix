@@ -6,10 +6,16 @@ from django.db import migrations, models
 
 CONFIGS = (("search_german", "german"), ("search_english", "english"))
 
+# There is no CREATE TEXT SEARCH CONFIGURATION IF NOT EXISTS: skip a config a
+# superuser created beforehand (see .claude-herdr/report-SR2.md, deploy).
 CREATE_CONFIGS = "".join(
-    f"CREATE TEXT SEARCH CONFIGURATION {name} (COPY = pg_catalog.{base});"
-    f"ALTER TEXT SEARCH CONFIGURATION {name} ALTER MAPPING FOR hword, hword_part, "
-    f"word WITH unaccent, {base}_stem;"
+    f"""DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_ts_config WHERE cfgname = '{name}') THEN
+        CREATE TEXT SEARCH CONFIGURATION {name} (COPY = pg_catalog.{base});
+        ALTER TEXT SEARCH CONFIGURATION {name}
+            ALTER MAPPING FOR hword, hword_part, word WITH unaccent, {base}_stem;
+    END IF;
+END $$;"""
     for name, base in CONFIGS
 )
 DROP_CONFIGS = "".join(
@@ -60,7 +66,7 @@ class Migration(migrations.Migration):
                     "twin_page",
                     models.ForeignKey(
                         null=True,
-                        on_delete=django.db.models.deletion.CASCADE,
+                        on_delete=django.db.models.deletion.SET_NULL,
                         related_name="+",
                         to="worlds.wikipage",
                     ),
@@ -69,7 +75,7 @@ class Migration(migrations.Migration):
                     "world",
                     models.ForeignKey(
                         null=True,
-                        on_delete=django.db.models.deletion.CASCADE,
+                        on_delete=django.db.models.deletion.SET_NULL,
                         related_name="+",
                         to="worlds.world",
                     ),

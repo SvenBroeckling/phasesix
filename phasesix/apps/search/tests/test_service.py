@@ -6,9 +6,9 @@ from django.test import TestCase
 from django.utils import translation
 
 from apps.armory.models import Item, ItemType
-from apps.rules.models import Extension
+from apps.rules.models import Extension, Foe, FoeType
 from apps.search.models import SearchDocument
-from apps.search.service import search
+from apps.search.service import rebuild, search
 from apps.search.tests.utils import found
 from apps.worlds.models import WikiPage, World
 from phasesix.utils import plain_text
@@ -99,9 +99,25 @@ class SearchServiceTests(TestCase):
         (hit,) = search("silberorchidee", user=anonymous, kinds=["wiki"]).hits
         self.assertEqual(hit.context, "Tirakan › Das Kaiserreich")
 
+        # A foe whose wiki page is deleted is found on its own (Foe.wiki_page
+        # is set to NULL without a save, so its documents must survive).
+        foe = Foe.objects.create(
+            name_de="Orchideenwächter",
+            type=FoeType.objects.create(name_de="Pflanzen"),
+            wiki_page=self.orchid,
+        )
+        foe.extensions.add(self.core)
+        rebuild(["foe"])
+        self.assertTrue(SearchDocument.objects.filter(twin_page=self.orchid).exists())
         with self.captureOnCommitCallbacks(execute=True):
             self.orchid.delete()
         self.assertEqual(found("silberorchidee", anonymous, kinds=["wiki"]), set())
+        self.assertEqual(
+            found("orchideenwachter", anonymous), {("foe", "Orchideenwächter")}
+        )
+        self.assertFalse(
+            SearchDocument.objects.filter(kind="foe", twin_page__isnull=False).exists()
+        )
 
     def test_plain_text_drops_markup_and_wiki_tags(self):
         self.assertEqual(

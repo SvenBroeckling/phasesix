@@ -28,13 +28,16 @@ class SearchDocument(models.Model):
     context = models.CharField(max_length=255, blank=True)
     url = models.CharField(max_length=500)
     image = models.CharField(max_length=255, blank=True)
+    # SET_NULL, not CASCADE: deleting a world or page must never remove the
+    # documents of another object (a foe whose page goes stays findable). The
+    # documents of deleted objects go through their own post_delete.
     world = models.ForeignKey(
-        "worlds.World", null=True, on_delete=models.CASCADE, related_name="+"
+        "worlds.World", null=True, on_delete=models.SET_NULL, related_name="+"
     )
     # The wiki page that describes the same thing (a foe's or a pantheon
     # entity's page): shown as one hit with it.
     twin_page = models.ForeignKey(
-        "worlds.WikiPage", null=True, on_delete=models.CASCADE, related_name="+"
+        "worlds.WikiPage", null=True, on_delete=models.SET_NULL, related_name="+"
     )
     vector = SearchVectorField(null=True)
     updated_at = models.DateTimeField(auto_now=True)
