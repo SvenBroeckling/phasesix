@@ -850,6 +850,19 @@ class CharacterEditPermissionTests(TestCase):
         self.assertTrue(other.contact_set.filter(pk=contact.pk).exists())
 
 
+class AdminFeedTests(TestCase):
+    def test_the_admin_feeds_are_for_staff_only(self):
+        staff = User.objects.create_user("feed-staff", is_staff=True)
+        stranger = User.objects.create_user("feed-stranger")
+        for path in ("/feeds/new_admin/", "/feeds/modified_admin/"):
+            for user, status in ((None, 404), (stranger, 404), (staff, 200)):
+                with self.subTest(path=path, user=user):
+                    self.client.logout()
+                    if user is not None:
+                        self.client.force_login(user)
+                    self.assertEqual(self.client.get(path).status_code, status)
+
+
 class CharacterCurrencyTests(TestCase):
     def setUp(self):
         self.character = make_character(User.objects.create_user("owner"))
@@ -1827,6 +1840,30 @@ class PlotNpcSheetAccessTests(TestCase):
                 with self.subTest(user=user, view=name):
                     self.assertEqual(self.get_as(user, url).status_code, 403)
 
+    def test_the_page_names_a_participants_only_campaign_only_to_participants(self):
+        from django.contrib.auth.models import AnonymousUser
+
+        from apps.campaigns.models import Campaign
+        from apps.characters.templatetags.characters_extras import viewable_campaign
+
+        Campaign.objects.filter(pk=self.campaign.pk).update(
+            visibility=Campaign.Visibility.PARTICIPANTS
+        )
+        pc = Character.objects.get(pk=self.pc.pk)
+        for user, expected in (
+            (self.player, self.campaign),
+            (self.game_master, self.campaign),
+            (self.stranger, None),
+            (AnonymousUser(), None),
+        ):
+            with self.subTest(user=user):
+                self.assertEqual(viewable_campaign(pc, user), expected)
+        Campaign.objects.filter(pk=self.campaign.pk).update(
+            visibility=Campaign.Visibility.PUBLIC
+        )
+        pc = Character.objects.get(pk=self.pc.pk)
+        self.assertEqual(viewable_campaign(pc, AnonymousUser()), self.campaign)
+
     def test_game_master_and_creator_may_open_the_sheet(self):
         for user in (self.game_master, self.creator):
             for name, url in self.sheet_urls(self.npc).items():
@@ -2179,6 +2216,23 @@ class CharacterNoteWikiLinkTests(TestCase):
 
         self.assertContains(response, self.link)
         self.assertNotContains(response, "data-wiki-links-url")
+
+    def test_a_private_note_opens_only_for_its_editors(self):
+        secret = self.character.characternote_set.create(
+            subject="Secret", text="Plan", is_private=True
+        )
+        url = reverse(
+            "characters:xhr_sidebar",
+            kwargs={"pk": secret.pk, "sidebar_template": "note"},
+        )
+        for user in (self.viewer, None):
+            with self.subTest(user=user):
+                self.client.logout()
+                if user is not None:
+                    self.client.force_login(user)
+                self.assertEqual(self.client.get(url).status_code, 404)
+        response = self.sidebar(self.owner, "note", secret.pk)
+        self.assertEqual(response.context["object"], secret)
 
     def test_without_a_world_links_show_their_label_and_no_suggestions(self):
         loner = make_character(self.owner, name="Loner")

@@ -262,6 +262,17 @@ class XhrSidebarView(CharacterSheetAccessMixin, DetailView):
     def get_queryset(self):
         return self.get_model().objects.all()
 
+    def get_object(self, queryset=None):
+        obj = super().get_object(queryset)
+        # Like the sheet's notes (character_notes): a private note only for its editors.
+        if (
+            isinstance(obj, CharacterNote)
+            and obj.is_private
+            and not obj.may_edit(self.request.user)
+        ):
+            raise Http404()
+        return obj
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         sidebar_template = self.kwargs.get("sidebar_template")

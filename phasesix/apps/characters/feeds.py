@@ -1,6 +1,7 @@
 import itertools
 
 from django.contrib.syndication.views import Feed
+from django.http import Http404
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
@@ -21,7 +22,15 @@ from apps.worlds.models import Language
 
 
 class LatestNewAdmin(Feed):
+    """Recent rule content with links into the admin, for staff only: the models
+    include homebrew and the extensions and foes of private user worlds."""
+
     link = "/"
+
+    def __call__(self, request, *args, **kwargs):
+        if not request.user.is_staff:
+            raise Http404()
+        return super().__call__(request, *args, **kwargs)
 
     def title(self):
         return _("Phase Six latest additions")

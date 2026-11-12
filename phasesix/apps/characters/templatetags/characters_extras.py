@@ -256,6 +256,16 @@ def character_notes(character, user):
 
 
 @register.simple_tag
+def viewable_campaign(character, user):
+    """The character's campaign (as PC or NPC) if ``user`` may view it, else None:
+    a participants-only campaign is named only to its participants."""
+    campaign = character.pc_or_npc_campaign
+    if campaign is not None and campaign.may_view(user):
+        return campaign
+    return None
+
+
+@register.simple_tag
 def character_wiki_links(character):
     """The ``WikiLinks`` of the character's world, for its notes."""
     return WikiLinks.for_character(character)
