@@ -83,13 +83,28 @@ class PlotQuerySet(models.QuerySet):
         return self.filter(campaign__isnull=True, cloned_from__isnull=True)
 
     def available_to(self, user):
-        """Templates the user may see: published ones, own masters, all for staff."""
-        templates = self.templates()
+        """Templates the user may see and adopt: published ones, own masters,
+        all for staff; in every case only those of worlds ``user`` may view
+        (``of_visible_worlds``)."""
+        templates = self.templates().of_visible_worlds(user)
         if user.is_staff:
             return templates
         if not user.is_authenticated:
             return templates.filter(is_homebrew=False)
         return templates.filter(Q(is_homebrew=False) | Q(created_by=user))
+
+    def of_visible_worlds(self, user):
+        """Without the plots of worlds ``user`` may not view: a master of a world
+        that became private is hidden with it (user decision, 2026-11-12). A plot
+        whose world extension belongs to no world, or to at least one world
+        ``user`` may view, stays. The default world never hides its plots: it
+        is inactive, and its generic extension is everyone's."""
+        World = django_apps.get_model("worlds", "World")
+        worlds = World.objects.filter(extension__isnull=False, is_default=False)
+        return self.filter(
+            ~Q(world_extension__in=worlds.values("extension"))
+            | Q(world_extension__in=worlds.visible_to(user).values("extension"))
+        )
 
     def of_length(self, band):
         """Plots in a ``LENGTH_BANDS`` band; plots without a session range drop out."""

@@ -1254,6 +1254,26 @@ class CampaignPlotTemplateTests(TestCase):
         self.campaign.refresh_from_db()
         self.assertEqual(self.campaign.plot, self.campaign_plot)
 
+        # Nor is a published master of a world the GM may not view: it is
+        # neither offered on the start page nor adopted by id.
+        world = World.objects.create(
+            name_de="Private world",
+            brand_name_de="Private",
+            slug="adopt-private-world",
+            extension=self.world,
+            created_by=self.author,
+        )
+        self.assertNotIn(
+            self.published_master,
+            self.client.get(reverse("campaigns:create")).context["plots"],
+        )
+        adopt = self.post(
+            "xhr_assign_plot", pk=self.campaign.pk, plot_pk=self.published_master.pk
+        )
+        self.assertEqual(adopt.status_code, 403)
+        world.visibility = World.Visibility.PUBLIC
+        world.save()
+
         # A published master replaces the plot, with its NPCs and material.
         response = self.post(
             "xhr_assign_plot", pk=self.campaign.pk, plot_pk=self.published_master.pk
