@@ -8511,12 +8511,18 @@ body:has(.table-root) {
   inset: 0;
   width: 40%;
   background: linear-gradient(90deg, transparent, rgba(var(--table-accent-rgb), 0.8), transparent);
-  animation: table-panel-loading 1.1s ease-in-out infinite;
+  animation: table-panel-loading 1.1s ease-in-out infinite paused;
   content: "";
 }
 
 .table-character-panel.is-loading .table-character-panel__loading {
   opacity: 1;
+}
+
+/* The line sweeps only while a page loads. Paused, it costs nothing between loads, and as it
+   fades out it rests where it was instead of jumping back. */
+.table-character-panel.is-loading .table-character-panel__loading::before {
+  animation-play-state: running;
 }
 
 @keyframes table-panel-loading {
