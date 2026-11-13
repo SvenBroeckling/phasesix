@@ -26,7 +26,7 @@ export class Hud {
    * @param {{onZoomIn: () => void, onZoomOut: () => void, onFit: () => void,
    *   onEnableSound: () => void, onToggleCharacter: () => void, onPortrait?: () => void,
    *   onToggleRuler: () => void, onViews: () => void, onToggleDiceLog?: () => void,
-   *   onToggleSelectionMode?: () => void}} actions
+   *   onToggleSelectionMode?: () => void, onGmSearch?: () => void}} actions
    */
   constructor(root, actions) {
     this.element = document.createElement("div");
@@ -60,6 +60,10 @@ export class Hud {
     this.views = iconButton("viewfinder", t("views.title"), actions.onViews);
     this.views.classList.add("table-hud__views");
     this.views.hidden = true;
+    /** The GM's search over the table's GM info (GmInfoSearch, Ctrl/⌘+K). */
+    this.gmSearch = iconButton("note", t("gmSearch.title"), () => actions.onGmSearch?.());
+    this.gmSearch.classList.add("table-hud__gm-search");
+    this.gmSearch.hidden = true;
     /**
      * A player's "my character" badge, like a game's player frame: portrait with a health ring,
      * name and health; it opens their sheet in the character panel.
@@ -148,6 +152,7 @@ export class Hud {
       this.diceLog,
       this.selectionMode,
       this.ruler,
+      this.gmSearch,
       this.views,
       button("−", t("zoom.out"), actions.onZoomOut),
       this.zoom,
@@ -251,6 +256,11 @@ export class Hud {
     } else {
       delete this.character.dataset.level;
     }
+  }
+
+  /** @param {boolean} visible  the GM info search button: the GM only */
+  setGmSearch(visible) {
+    this.gmSearch.hidden = !visible;
   }
 
   /** @param {boolean} visible  only those who may upload add objects */

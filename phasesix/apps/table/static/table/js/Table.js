@@ -15,6 +15,7 @@ import { CursorSection } from "./CursorSection.js";
 import { applyEffectClasses, effectEnabled, effectsReduced, EFFECTS_EVENT } from "./effectSettings.js";
 import { CursorShare, GhostCursors, shareCursor } from "./GhostCursors.js";
 import { GmActions } from "./GmActions.js";
+import { GmInfoSearch } from "./GmInfoSearch.js";
 import { Hud } from "./Hud.js";
 import { t } from "./i18n.js";
 import { ImageEffects } from "./ImageEffects.js";
@@ -75,6 +76,8 @@ import { allowedLook, playerMay, readPermissions, visibleTo } from "./permission
 
 /** Layers from bottom to top. */
 const ZOOM_STEP = 1.25;
+/** The least zoom a GM info search flies to, so the pin and its card are readable. */
+const GMINFO_FOCUS_SCALE = 0.6;
 /** Arrow keys, WASD and hjkl pan this fast (screen px/s), with Shift `KEY_PAN_FAST`. */
 const KEY_PAN_SPEED = 600;
 const KEY_PAN_FAST = 1800;
@@ -265,6 +268,7 @@ export class Table {
       onViews: () => (this.savedViewsMenu.enabled ? this.savedViewsMenu.toggle() : this.goToStartView()),
       onToggleDiceLog: () => this.diceLog?.toggle(),
       onToggleSelectionMode: () => this.selection.setMode(this.selection.mode === "tokens" ? "all" : "tokens"),
+      onGmSearch: () => this.gmSearch.toggle(),
     });
     this.selection.on("mode", () => this._showSelectionMode());
     this._showSelectionMode();
@@ -282,6 +286,22 @@ export class Table {
       markers: () => markerGroups(this._markerEntries(), this.playerNames, userColor,
         new Set([...gmUserIds, ...(this.store.me?.is_gm && this.store.me.user_id != null ? [this.store.me.user_id] : [])])),
       goToMarker: (id) => this.goToMarker(id),
+    });
+    /**
+     * The GM info pins and cards: `focus(id)` flies to a pin and opens its card, `setShown`
+     * shows or hides the pins. A stand-in until GI2's pins land.
+     */
+    this.gmInfos = {
+      focus: (/** @type {string} */ id) => this._focusGmInfo(id),
+      setShown: (/** @type {boolean} */ _shown) => {},
+    };
+    /** The GM's search over the GM info (Ctrl/⌘+K or the HUD button). */
+    this.gmSearch = new GmInfoSearch(root, this.hud.gmSearch, {
+      objects: () => this.store.all().map((object) => object.data).sort((a, b) => a.z - b.z),
+      viewRect: () => this.camera.viewRect(),
+      focus: (id) => this.gmInfos.focus(id),
+      setShown: (shown) => this.gmInfos.setShown(shown),
+      tableId: () => this.store.table?.id,
     });
     /** What players may create and change (`table.player_permissions`). */
     this.permissions = readPermissions(null);
@@ -1166,6 +1186,11 @@ export class Table {
       store.on(event, (object) => { if (object.kind === "marker") this.savedViewsMenu.refreshMarkers(); });
     }
     store.on("state", () => this.savedViewsMenu.refreshMarkers());
+    // An open GM info search follows the table (and the camera, for "In view").
+    for (const event of /** @type {const} */ (["added", "changed", "removed", "moved", "state"])) {
+      store.on(event, () => this.gmSearch.refresh());
+    }
+    this.camera.on("settle", () => this.gmSearch.refresh());
     store.on("added", (object) => {
       this._place(object);
       this.tokenMotion.added(object);
@@ -1200,6 +1225,10 @@ export class Table {
       // Players add measures only; the other entries follow the paste/drop rule.
       if (!this.addMenu.hasEntries) this.addMenu.close();
       this.hud.setAdd(this.addMenu.hasEntries);
+      const gm = !!this.store.me.is_gm && !this.isViewer;
+      this.gmSearch.setEnabled(gm);
+      this.hud.setGmSearch(gm);
+      if (gm) this.gmSearch.restoreShown();
       if (this.isViewer) this._applyViewer();
       if (first) {
         if (this.startView) this.goToStartView(0);
@@ -1616,6 +1645,26 @@ export class Table {
   }
 
   /**
+   * Stand-in for GI2's `gmInfos.focus`: fly to a GM info so its pin is readable (at least
+   * `GMINFO_FOCUS_SCALE`) and select it.
+   * @param {string} id
+   */
+  _focusGmInfo(id) {
+    const object = this.store.get(id);
+    if (!object) return;
+    const { x, y, width, height } = object.data;
+    const rect = this.camera.rect;
+    const scale = Math.max(this.camera.scale, GMINFO_FOCUS_SCALE);
+    const view = { width: rect.width / scale, height: rect.height / scale };
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    this.camera.flyTo(
+      { x: x + width / 2 - view.width / 2, y: y + height / 2 - view.height / 2, ...view },
+      reduced ? 0 : undefined,
+    );
+    this.selection.set([id]);
+  }
+
+  /**
    * Move the camera smoothly so the box is in view, zooming out only if it doesn't fit.
    * @param {{x: number, y: number, width: number, height: number}} box  world coordinates
    */
@@ -1821,6 +1870,12 @@ export class Table {
     if (this._modalOpen()) return;
     if (event.key === "Shift") this._setKeyPanFast(true);
     if (isEditable(event.target)) return;
+    // Ctrl/⌘+K: the GM info search (bare letters pan the table).
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k" && this.gmSearch.enabled) {
+      event.preventDefault();
+      this.gmSearch.toggle();
+      return;
+    }
     if (this._onPathKey(event)) return;
     if (event.code in KEY_PAN_DIRECTIONS) {
       // Menus, pickers and tabs move their focus with the arrows themselves; panels scroll.
