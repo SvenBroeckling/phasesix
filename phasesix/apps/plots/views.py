@@ -608,6 +608,7 @@ class XhrCreatePregenView(PlotEditMixin, View):
             self.template_name,
             {
                 "plot": self.plot,
+                "pregen": self.pregen,
                 "form": form,
                 "role_suggestions": NPC_ROLE_SUGGESTIONS,
                 "post_url": reverse(self.url_name, kwargs={"plot_pk": self.plot.pk}),
@@ -666,6 +667,7 @@ class XhrCreateUnassignedMaterialView(PlotEditMixin, CreateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["kind"] = self.kind
+        context["plot"] = self.plot
         context["post_url"] = reverse(
             f"plots:create_unassigned_{self.kind}", kwargs={"plot_pk": self.plot.pk}
         )

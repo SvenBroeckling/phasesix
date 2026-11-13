@@ -35,6 +35,8 @@
           {% trans "Add location" as add_label %}
         {% elif kind == "handout" %}
           {% trans "Add handout" as add_label %}
+        {% elif campaign %}
+          {% trans "Add item" as add_label %}
         {% else %}
           {% trans "New plot item" as add_label %}
         {% endif %}
@@ -43,8 +45,14 @@
                 {% if create_in == "modal" or not create_in and kind == "item" %}
                   data-modal-url="{{ create_url }}"
                   data-modal-title="{{ add_label }}"
-                  data-modal-size-class="modal-lg"
-                  data-modal-event-after="refresh-plot-register"
+                  {% if kind == "item" and campaign %}
+                    {# The homebrew tab's item form: its tab reloads too, the spine stays. #}
+                    data-modal-size-class="modal-xl"
+                    data-modal-event-after="refresh-plot-register,refresh-campaign-homebrew"
+                  {% else %}
+                    data-modal-size-class="modal-lg"
+                    data-modal-event-after="refresh-plot-register"
+                  {% endif %}
                 {% else %}
                   data-sidebar-right-url="{{ create_url }}"
                   data-sidebar-right-title="{{ add_label }}"

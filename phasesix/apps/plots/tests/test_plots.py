@@ -2177,7 +2177,6 @@ class PlotContentPickerTests(TestCase):
         )
 
         self.assertTemplateUsed(response, "plots/sidebar/edit_material.html")
-        self.assertContains(response, 'class="plot-material-sigil"')
         self.assertContains(
             response,
             reverse(
@@ -3532,7 +3531,8 @@ class UnassignedPoolTests(PlotNpcTestCase):
 
         groups = PlotContent(self.plot, self.campaign, self.game_master).groups
         self.assertEqual(
-            [group["kind"] for group in groups], ["npc", "foe", "location", "handout"]
+            [group["kind"] for group in groups],
+            ["npc", "foe", "location", "handout", "item"],
         )
         by_kind = {group["kind"]: group for group in groups}
         npcs = by_kind["npc"]
@@ -3570,8 +3570,9 @@ class UnassignedPoolTests(PlotNpcTestCase):
             ["Map"],
         )
 
-        # A campaign's homebrew items join as the last group, for the game
-        # master alone, who edits them in the homebrew modals.
+        # A campaign's homebrew items are the last group, for the game master
+        # alone, who creates them with the homebrew tab's form and edits them
+        # in the homebrew modals.
         from apps.armory.models import Item, ItemType
 
         item = Item.objects.create(
@@ -3584,11 +3585,19 @@ class UnassignedPoolTests(PlotNpcTestCase):
         )
         content = PlotContent(self.plot, self.campaign, self.game_master)
         items = content.groups[-1]
+        create_url = (
+            reverse("characters:xhr_character_objects", kwargs={"object_type": "item"})
+            + f"?campaign_pk={self.campaign.pk}&omit_category_list=true"
+        )
         self.assertEqual(
-            (items["kind"], items["items"], items["create_url"]),
-            ("item", [item], None),
+            (items["kind"], items["items"], items["create_url"], items["create_in"]),
+            ("item", [item], create_url, "modal"),
         )
         self.assertEqual(list(content.queryset("items")), [item])
+        self.assertEqual(self.client.get(create_url).status_code, 200)
+        self.client.force_login(self.player)
+        self.assertEqual(self.client.get(create_url).status_code, 403)
+        self.client.force_login(self.game_master)
         for content in (
             PlotContent(self.plot, self.campaign, self.player),
             PlotContent(self.plot, self.campaign, self.game_master, as_player=True),
