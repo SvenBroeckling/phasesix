@@ -433,20 +433,71 @@
 .dramaturgy-register {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 1rem;
   padding: 1rem;
   border: 1px solid rgba(var(--bs-primary-rgb), 0.18);
   background: rgba(var(--bs-primary-rgb), 0.035);
 }
 
-.dramaturgy-register-title {
+// A group's title row: the fold toggle with its count, then the game master's "+".
+.dramaturgy-register-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 0.4rem;
-  margin: 0 0 0.4rem;
+  margin: 0 0 0.35rem;
+}
+
+.dramaturgy-register-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
   font-family: $font-family-sans-serif;
   font-size: 0.95rem;
   font-weight: 650;
+}
+
+.dramaturgy-register-toggle {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  width: 100%;
+  padding: 0.1rem 0;
+  border: 0;
+  border-radius: var(--bs-border-radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+
+  &:hover .dramaturgy-register-name {
+    color: var(--bs-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(var(--bs-primary-rgb), 0.7);
+    outline-offset: 2px;
+  }
+}
+
+.dramaturgy-register-chevron,
+.dramaturgy-register-toggle .svg-inline--fa {
+  flex: none;
+  align-self: center;
+  width: 0.7rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.7rem;
+  transition: transform 140ms ease;
+}
+
+.dramaturgy-register-group.is-collapsed {
+  .dramaturgy-register-chevron,
+  .dramaturgy-register-toggle .svg-inline--fa {
+    transform: rotate(-90deg);
+  }
+}
+
+.dramaturgy-register:not(.is-segmented) .dramaturgy-register-group.is-collapsed .dramaturgy-register-body {
+  display: none;
 }
 
 .dramaturgy-register-count {
@@ -457,13 +508,70 @@
   font-variant-numeric: tabular-nums;
 }
 
+// The game master's "+": a small round button at lg, a labelled pill below lg.
+.dramaturgy-register-add {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  width: 1.6rem;
+  height: 1.6rem;
+  padding: 0;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.35);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--bs-primary);
+  font-size: 0.72rem;
+
+  &:hover,
+  &:focus-visible {
+    border-color: var(--bs-primary);
+    background: rgba(var(--bs-primary-rgb), 0.14);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(var(--bs-primary-rgb), 0.7);
+    outline-offset: 2px;
+  }
+}
+
+.dramaturgy-register-add-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
 .dramaturgy-register-list {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-// An entry with a tool after it (the delete button of unassigned NPCs).
+// The entries no scene uses, under a quiet line.
+.dramaturgy-register-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.55rem 0 0.2rem 0.4rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.75rem;
+
+  &::after {
+    flex: 1 1 auto;
+    border-top: 1px solid rgba(var(--bs-primary-rgb), 0.16);
+    content: "";
+  }
+}
+
+.dramaturgy-register-group.is-filtering .dramaturgy-register-divider {
+  display: none;
+}
+
+// An entry with its row tools (switch, give, edit, delete).
 .dramaturgy-register-row {
   display: flex;
   align-items: center;
@@ -499,6 +607,54 @@
   }
 }
 
+// A lore item: no scene links, so nothing to open or mark.
+.dramaturgy-entry.is-static {
+  &:hover {
+    border-color: transparent;
+    background: transparent;
+  }
+}
+
+// Below lg: one chip per group, one group shown at a time (campaign_plot.js).
+// They wrap, so every group and its count is in sight.
+.dramaturgy-register-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.dramaturgy-register-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: baseline;
+  gap: 0.35rem;
+  padding: 0.25rem 0.7rem;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.25);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--bs-body-color);
+  font-size: 0.825rem;
+
+  &.is-empty {
+    color: var(--bs-secondary-color);
+  }
+
+  &[aria-selected="true"] {
+    border-color: var(--bs-primary);
+    background: rgba(var(--bs-primary-rgb), 0.16);
+    color: var(--bs-emphasis-color);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(var(--bs-primary-rgb), 0.7);
+    outline-offset: 2px;
+  }
+}
+
 @media (min-width: 992px) {
   .dramaturgy-register {
     position: sticky;
@@ -507,50 +663,56 @@
     overflow-y: auto;
     scrollbar-width: thin;
   }
-}
 
-// Below lg the rail becomes one horizontal strip above the plot.
-@media (max-width: 991.98px) {
-  .dramaturgy-register {
-    // Keeps the absolutely positioned visually-hidden labels inside the strip.
-    position: relative;
-    flex-direction: row;
-    gap: 1.5rem;
-    padding: 0.75rem 1rem;
-    overflow-x: auto;
-    border-inline: 0;
-    scroll-snap-type: x proximity;
-    scrollbar-width: thin;
-  }
-
-  // Every group is one row of entries, so no group is taller than the others
-  // and the strip has no empty band; the strip itself scrolls sideways.
-  .dramaturgy-register {
-    align-items: flex-start;
-  }
-
-  .dramaturgy-register-group {
-    flex: none;
-    scroll-snap-align: start;
-  }
-
-  .dramaturgy-register-list {
-    display: flex;
-    gap: 0.25rem;
-  }
-
-  .dramaturgy-register-group .is-overflow {
-    display: block !important;
-  }
-
-  .dramaturgy-register-filter,
-  .dramaturgy-register-more {
+  .dramaturgy-register-chips {
     display: none !important;
   }
+}
 
-  .dramaturgy-entry {
-    width: auto;
-    max-width: 11rem;
+@media (max-width: 991.98px) {
+  .dramaturgy-register {
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-inline: 0;
+  }
+
+  // The chip names the shown group; its row keeps only the labelled "+".
+  .dramaturgy-register.is-segmented {
+    .dramaturgy-register-title {
+      display: none;
+    }
+
+    .dramaturgy-register-head {
+      margin-bottom: 0.5rem;
+
+      &:not(:has(.dramaturgy-register-add)) {
+        display: none;
+      }
+    }
+
+    .dramaturgy-register-add {
+      width: auto;
+      height: auto;
+      padding: 0.2rem 0.7rem;
+      font-size: 0.8rem;
+    }
+
+    .dramaturgy-register-add-label {
+      position: static;
+      width: auto;
+      height: auto;
+      overflow: visible;
+      clip: auto;
+    }
+  }
+
+  // Wider phones and tablets: the entries in columns.
+  @media (min-width: 576px) {
+    .dramaturgy-register.is-segmented .dramaturgy-register-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+      column-gap: 0.75rem;
+    }
   }
 
   .campaign-dramaturgy {
@@ -1360,7 +1522,9 @@ article.dramaturgy-choice:hover {
   .spine-collapse-toggle i,
   .spine-collapse-toggle .svg-inline--fa,
   .dramaturgy-chip,
-  .dramaturgy-entry {
+  .dramaturgy-entry,
+  .dramaturgy-register-chevron,
+  .dramaturgy-register-toggle .svg-inline--fa {
     transition: none;
   }
 }

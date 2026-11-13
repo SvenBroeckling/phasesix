@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n plot_register %}
 <div class="dramaturgy-register-wrap"
      {% if plot and can_edit %}
        hx-get="{% if campaign %}{% url 'plots:xhr_campaign_plot_register' campaign_pk=campaign.id plot_pk=plot.id %}{% if as_player %}?as_player=1{% endif %}{% else %}{% url 'plots:xhr_master_plot_register' plot_pk=plot.id %}{% endif %}"
@@ -7,34 +7,29 @@
      {% endif %}>
 {# The game master always sees the groups, empty ones with a way to fill them; players only see what there is. #}
 {% if can_edit or not content.is_empty %}
-  <aside class="dramaturgy-register" aria-label="{% trans 'Cast and material' %}">
+  {# TEMPORARY adapter until PlotContent.groups exists (templatetags/plot_register.py). #}
+  {% register_groups as groups %}
+  {% trans "Players" as pc_title %}
+  <aside class="dramaturgy-register"
+         aria-label="{% trans 'Cast and material' %}"
+         data-register="{% if plot %}{{ plot.id }}{% else %}campaign-{{ campaign.id }}{% endif %}">
+    {# Below lg: one chip per group, showing one group at a time (campaign_plot.js unhides it). #}
+    <div class="dramaturgy-register-chips" role="tablist" aria-label="{% trans 'Cast and material' %}" data-register-chips hidden>
+      {% if campaign and content.pcs or campaign and can_edit %}
+        {% include 'campaigns/plot/_register_chip.html' with kind="pc" title=pc_title count=content.pcs|length %}
+      {% endif %}
+      {% for group in groups %}
+        {% if group.count or can_edit %}
+          {% include 'campaigns/plot/_register_chip.html' with kind=group.kind title=group.title count=group.count %}
+        {% endif %}
+      {% endfor %}
+    </div>
     {% if campaign %}
-      {% trans "Players" as title %}
-      {% trans "No player has joined yet." as empty_text %}
-      {% include 'campaigns/plot/_register_group.html' with kind="pc" items=content.pcs title=title %}
+      {% include 'campaigns/plot/_register_group.html' with kind="pc" title=pc_title items=content.pcs unassigned=None count=content.pcs|length create_url=None create_in=None hint=None %}
     {% endif %}
-    {# Predefined characters: always on a master, on a campaign plot once it has some. #}
-    {% if can_edit and plot and not campaign or content.pregens %}
-      {% trans "Predefined characters" as title %}
-      {% trans "Players choose one of these when they join a campaign with this plot." as pregen_hint %}
-      {% trans "No predefined characters yet." as empty_text %}
-      {% include 'campaigns/plot/_register_group.html' with kind="pregen" items=content.pregens title=title hint=pregen_hint add_pregen=True switch_to="npc" %}
-    {% endif %}
-    {% trans "NPCs" as title %}
-    {% trans "No NPCs in this plot yet." as empty_text %}
-    {% include 'campaigns/plot/_register_group.html' with kind="npc" items=content.npcs title=title switch_to="pregen" %}
-    {# The game master's NPCs that no part links any more; the NPC picker links them again. #}
-    {% trans "Unassigned" as title %}
-    {% trans "No part links these NPCs. Add them to a part from its NPC picker." as unassigned_hint %}
-    {% include 'campaigns/plot/_register_group.html' with kind="npc" group_id="npc-unassigned" items=content.unassigned_npcs title=title hint=unassigned_hint empty_text="" delete_unassigned=True switch_to="pregen" %}
-    {% trans "Foes" as title %}
-    {% include 'campaigns/plot/_register_group.html' with kind="foe" items=content.foes title=title empty_text="" %}
-    {% trans "Locations" as title %}
-    {% trans "No locations in this plot yet." as empty_text %}
-    {% include 'campaigns/plot/_register_group.html' with kind="location" items=content.locations title=title %}
-    {% trans "Handouts" as title %}
-    {% trans "No handouts in this plot yet." as empty_text %}
-    {% include 'campaigns/plot/_register_group.html' with kind="handout" items=content.handouts title=title %}
+    {% for group in groups %}
+      {% include 'campaigns/plot/_register_group.html' with kind=group.kind title=group.title items=group.items unassigned=group.unassigned count=group.count create_url=group.create_url create_in=group.create_in hint=group.hint %}
+    {% endfor %}
   </aside>
 {% endif %}
 </div>
