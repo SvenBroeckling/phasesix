@@ -402,7 +402,8 @@ export class Inspector {
       const row = control.closest("label");
       if (row) row.hidden = !gm && !editor && !this.playerMay(what);
     }
-    this.element.hidden = !(gm || editor || playerNotes) || !objects.length;
+    // GM info is edited in its card (GmInfos), which knows its rules (always hidden, no layer).
+    this.element.hidden = !(gm || editor || playerNotes) || !objects.length || objects.some((object) => object.kind === "gminfo");
     if (this.element.hidden) {
       this._revealed = "";
       return;

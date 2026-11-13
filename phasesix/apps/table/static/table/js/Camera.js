@@ -38,6 +38,8 @@ const CAM_SCALE_SELECTOR = [
   ".table-path__control",
   ".table-object.is-selected .table-path__drawing",
   ".table-object.is-selected .table-prop",
+  ".table-gminfo__pin",
+  ".table-gminfo-cluster",
 ].join(", ");
 /**
  * Elements whose animations pause while the camera moves (`.is-camera-moving` in table.css): image

@@ -231,10 +231,12 @@ export class Transformer {
   /** Synchronise the frames with the selection, the objects and the camera. */
   update() {
     this._frame = 0;
-    // Measures, and paths in edit mode, draw their own handles instead of a frame.
+    // Measures, and paths in edit mode, draw their own handles instead of a frame; GM info's pin
+    // shows its selection itself (`noFrame`).
     const ids = [...this.selection.ids].filter((id) => {
       const object = this.store.get(id);
-      return object && object.kind !== MEASURE_KIND && !(object.kind === PATH_KIND && /** @type {any} */ (object).editing);
+      return object && object.kind !== MEASURE_KIND && !(object.kind === PATH_KIND && /** @type {any} */ (object).editing) &&
+        /** @type {{noFrame?: boolean}} */ (object).noFrame !== true;
     });
     for (const [id, frame] of this._frames) {
       if (!ids.includes(id)) {

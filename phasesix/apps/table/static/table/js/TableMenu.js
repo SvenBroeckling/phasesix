@@ -1,6 +1,7 @@
 // @ts-check
 import { mayControl } from "./CombatTracker.js";
 import { t } from "./i18n.js";
+import { GM_INFO_KIND } from "./objects/GmInfoObject.js";
 import { MEASURE_KIND } from "./objects/measure.js";
 import { PATH_KIND } from "./objects/PathObject.js";
 import { showCredits } from "./props/credits.js";
@@ -78,12 +79,16 @@ export class TableMenu {
       return { items, select: object.kind === "marker" && this.table.canEdit(object) && !this.table.selection.has(object.id) ? [object.id] : null };
     }
     if (!object) return { items: this.tableItems(clientX, clientY), select: null };
+    if (object.kind === GM_INFO_KIND) return { items: this.gmInfoItems(object), select: [object.id] };
     const selected = this.table.selection.has(object.id);
     const objects = selected ? this.table._selectedObjects() : [object];
     const ids = objects.map((o) => o.id);
-    const allHidden = objects.every((o) => o.data.hidden);
+    // GM info in the selection stays hidden and on its layer: those entries leave it out.
+    const visible = objects.filter((o) => o.kind !== GM_INFO_KIND);
+    const visibleIds = visible.map((o) => o.id);
+    const allHidden = visible.every((o) => o.data.hidden);
     const allLocked = objects.every((o) => o.data.locked);
-    const layers = new Set(objects.map((o) => o.data.layer));
+    const layers = new Set(visible.map((o) => o.data.layer));
     const actions = this.table.actions;
     // The marker entries form their own group, between the sheet and the visibility entries.
     const markerItems = this.markerItems(object, clientX, clientY);
@@ -94,7 +99,7 @@ export class TableMenu {
       ...markerItems,
       {
         label: t(allHidden ? "menu.show" : "menu.hide"),
-        action: () => actions.setHidden(ids, !allHidden),
+        action: () => actions.setHidden(visibleIds, !allHidden),
         separator: !!openCharacter || markerItems.length > 0,
       },
       { label: t(allLocked ? "menu.unlock" : "menu.lock"), action: () => actions.setLocked(ids, !allLocked) },
@@ -106,7 +111,7 @@ export class TableMenu {
     LAYERS.filter((layer) => !hasMeasure && !(layers.size === 1 && layers.has(layer))).forEach((layer, index) =>
       items.push({
         label: t("menu.toLayer", { layer: t(`layer.${layer}`) }),
-        action: () => actions.setLayer(ids, layer),
+        action: () => actions.setLayer(visibleIds, layer),
         separator: index === 0,
       }),
     );
@@ -150,9 +155,47 @@ export class TableMenu {
     /** @type {MenuItem[]} */
     const items = [{ label: t("marker.addHere"), action: () => this.table.markerTool.add(at) }];
     if (this.table.store.me.is_gm) items.push({ label: t("menu.addNote"), action: () => this.table.addNote(at) });
+    if (this.table.store.me.is_gm) items.push({ label: t("gminfo.addHere"), action: () => this.table.gmInfos.add(at) });
     if (this.table.store.me.is_gm && !this.table.isMaster) items.push(this.gatherItem(at));
     if (this.table.store.me.is_gm && !this.table.isMaster) items.push({ label: t("menu.pull"), action: () => this.table.pullPlayers(at) });
     return items;
+  }
+
+  /**
+   * The GM's menu of a GM info: open or edit its card, make it a section, copy it as a note,
+   * lock it and delete it. It has no visibility or layer entries: it is always hidden.
+   * @param {TableObject} object
+   * @returns {MenuItem[]}
+   */
+  gmInfoItems(object) {
+    const gmInfos = this.table.gmInfos;
+    const actions = this.table.actions;
+    const section = object.data.data?.section === true;
+    const info = /** @type {import("./objects/GmInfoObject.js").GmInfoObject} */ (object);
+    return [
+      { label: t("gminfo.open"), action: () => gmInfos.open(object.id) },
+      { label: t("gminfo.edit"), action: () => gmInfos.edit(object.id) },
+      {
+        label: t("gminfo.section"),
+        checked: section,
+        action: () => {
+          const patch = { data: { section: !section } };
+          this.table.store.patchLocal(object.id, patch);
+          this.table.sync.update(object.id, patch);
+        },
+      },
+      { label: t("gminfo.copyAsNote"), action: () => gmInfos.copyAsNote(info) },
+      { label: t(object.data.locked ? "menu.unlock" : "menu.lock"), action: () => actions.setLocked([object.id], !object.data.locked), separator: true },
+      {
+        label: t("menu.delete"),
+        danger: true,
+        separator: true,
+        action: () => {
+          actions.delete([object.id]);
+          this.table.selection.remove(object.id);
+        },
+      },
+    ];
   }
 
   /**

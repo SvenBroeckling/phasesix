@@ -5,6 +5,7 @@ import { t } from "./i18n.js";
 import { OfflineCombat } from "./OfflineCombat.js";
 import { activeFog, emptyMask, encodeMask, isFogged, maskSize, revealCapsule, revealRangePx, revealsFog } from "./objects/fog.js";
 import { battlemapAt, carriedPatch, carryChange, keptOnGridChange, readGridDefaults, toLocal, tokensOn } from "./objects/grid.js";
+import { GM_INFO_KIND, GM_INFO_SIZE } from "./objects/GmInfoObject.js";
 import { DEFAULT_BORDER } from "./objects/token.js";
 import { playerMay, readPermissions } from "./permissions.js";
 import { readEffect } from "./TableEffects.js";
@@ -202,11 +203,22 @@ export class OfflineSync extends Emitter {
       this._reply({ type: "error", message: "Unknown object", id });
       return;
     }
+    if (object.kind === GM_INFO_KIND && patch.hidden === false) {
+      this._reply({ type: "error", message: "GM info is never shown to players", id });
+      return;
+    }
     const visibility = this._visibility();
     const before = structuredClone(object);
     const { data, ...rest } = patch;
     Object.assign(object, rest);
     if (data) object.data = { ...object.data, ...data };
+    if (object.kind === GM_INFO_KIND) {
+      // Like the server (protocol.fixed_box): a square around the anchor, upright.
+      const cx = object.x + object.width / 2;
+      const cy = object.y + object.height / 2;
+      Object.assign(object, { x: cx - GM_INFO_SIZE / 2, y: cy - GM_INFO_SIZE / 2, width: GM_INFO_SIZE, height: GM_INFO_SIZE, rotation: 0 });
+      if (data && "text" in data) delete object.html;
+    }
     const changed = [object.id];
     // Like the consumer: a battlemap whose box or grid size changed carries its tokens.
     const change = carryChange(before, object);
@@ -355,6 +367,7 @@ export class OfflineSync extends Emitter {
   _create(kind, props) {
     if (kind === "token") return this._createToken(props);
     if (kind === "prop") return this._createProp(props);
+    if (kind === GM_INFO_KIND) return this._createGmInfo(props);
     /** @type {Record<string, any>} */
     let extra = {};
     const permissions = readPermissions(this.table.player_permissions);
@@ -566,8 +579,12 @@ export class OfflineSync extends Emitter {
         what === "location_text" ? entry.locations.find((candidate) => candidate.id === id)
         : what === "handout_text" ? entry.handouts.find((candidate) => candidate.id === id)
         : null;
-      const name = item ? item.name : what === "gm_notes" ? `${entry.name} (GM)` : entry.name;
-      props = { kind: "note", name, hidden: what === "gm_notes", width: 320, height: 240, data: { text } };
+      const name = item ? item.name : entry.name;
+      // An element's GM notes become GM info, like on the server (plot_items.create_gminfo).
+      props =
+        what === "gm_notes"
+          ? { kind: GM_INFO_KIND, name, hidden: true, width: GM_INFO_SIZE, height: GM_INFO_SIZE, data: { text, icon: "info", section: false } }
+          : { kind: "note", name, width: 320, height: 240, data: { text } };
     }
     const width = /** @type {number} */ (props.width);
     const height = /** @type {number} */ (props.height);
@@ -746,9 +763,33 @@ export class OfflineSync extends Emitter {
     this._publish([...ids, ...this._refreshFogged()], visibility);
   }
 
-  /** Whether this client receives an object: players get no hidden or fogged ones. */
+  /** Whether this client receives an object: players get no hidden or fogged ones, and no GM info. */
   _visible(/** @type {ObjectData} */ object) {
-    return this.me.is_gm || (!object.hidden && !object.fogged);
+    return this.me.is_gm || (!object.hidden && !object.fogged && object.kind !== GM_INFO_KIND);
+  }
+
+  /**
+   * Like the consumer's GM info: the GM's alone, always hidden, a fixed square centred on x/y.
+   * @param {Record<string, any>} props
+   */
+  _createGmInfo(props) {
+    if (!this.me.is_gm) {
+      this._reply({ type: "error", message: "only the game master may do this" });
+      return null;
+    }
+    const object = this._complete({
+      name: typeof props.name === "string" ? props.name : "",
+      kind: GM_INFO_KIND,
+      x: (props.x ?? 0) - GM_INFO_SIZE / 2,
+      y: (props.y ?? 0) - GM_INFO_SIZE / 2,
+      width: GM_INFO_SIZE,
+      height: GM_INFO_SIZE,
+      hidden: true,
+      locked: !!props.locked,
+      data: { text: "", icon: "info", section: false, ...(props.data || {}) },
+    });
+    this._insert(object);
+    return object.id;
   }
 
   /** Who sees what before a change, for `_publish`. */

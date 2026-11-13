@@ -15,6 +15,7 @@ import { CursorSection } from "./CursorSection.js";
 import { applyEffectClasses, effectEnabled, effectsReduced, EFFECTS_EVENT } from "./effectSettings.js";
 import { CursorShare, GhostCursors, shareCursor } from "./GhostCursors.js";
 import { GmActions } from "./GmActions.js";
+import { GmInfos } from "./GmInfos.js";
 import { Hud } from "./Hud.js";
 import { t } from "./i18n.js";
 import { ImageEffects } from "./ImageEffects.js";
@@ -29,6 +30,7 @@ import { MeasureBar } from "./MeasureBar.js";
 import { MeasureLabels } from "./MeasureLabels.js";
 import { battlemapAt, snapDrop, snapMove } from "./objects/grid.js";
 import { audioMasterVolume } from "./objects/AudioMasterVolume.js";
+import { GM_INFO_KIND } from "./objects/GmInfoObject.js";
 import { MARKER_STYLES, objectMarkerColor } from "./objects/markerStyles.js";
 import { COLORS, LINE_HEIGHT, lineBox, MEASURE_KIND, MIN_EXTENT, newMeasureBox } from "./objects/measure.js";
 import { ObjectStore } from "./ObjectStore.js";
@@ -419,6 +421,8 @@ export class Table {
     this.tableMenu = new TableMenu(this);
     /** Placing and restyling markers. */
     this.markerTool = new MarkerTool(this);
+    /** The GM's GM info: its pins, card and layout; `focus(id)` and `setShown(on)` for the search. */
+    this.gmInfos = new GmInfos(this);
     this.markerPicker = new MarkerStylePicker({
       root,
       labels: {
@@ -1282,7 +1286,8 @@ export class Table {
    * @param {TableObject} object
    */
   _place(object) {
-    const layer = this.layers[object.data.layer] || this.layers.objects;
+    // GM info has its own layer above the tokens.
+    const layer = object.kind === GM_INFO_KIND ? this.gmInfos.layer : this.layers[object.data.layer] || this.layers.objects;
     if (object.element.parentElement === layer) return;
     layer.append(object.element);
     // A dragged token's ghost moves to the new layer with it.
@@ -1311,6 +1316,8 @@ export class Table {
     if (free && this.store.me.is_gm) return null;
     // An effect covers an area freely; only position markers sit in a cell.
     if (object.kind === "marker" && object.data.data?.group === "effect") return null;
+    // GM info marks a point; it never snaps.
+    if (object.kind === GM_INFO_KIND) return null;
     return snapMove(this.store.all().map((other) => other.data), object.data, box);
   }
 
@@ -1513,6 +1520,7 @@ export class Table {
       { id: "props", label: "add.props", icon: "cube", group: "tokens", when: () => this.store.me.is_gm, run: () => this.openPicker("props") },
       { id: "media", label: "add.media", icon: "image", group: "table", when: gm, run: () => this.addMenu.chooseFiles() },
       { id: "note", label: "add.note", icon: "note", group: "table", when: () => this.may("note", "create"), run: () => this.addNote(this.camera.center()) },
+      { id: "gminfo", label: "gminfo.add", icon: "gmInfo", group: "table", when: () => this.store.me.is_gm, run: () => this.gmInfos.add(this.camera.center()) },
       { id: "measure", label: "add.measure", icon: "measureLine", group: "table", when: () => this.may("measure", "create"), run: () => this.addMeasure(this.camera.center()) },
       { id: "marker", label: "marker.add", group: "table", when: () => !this.isViewer && this.store.me.user_id != null, run: () => this.markerTool.add(this.camera.center()) },
       {
@@ -1852,7 +1860,7 @@ export class Table {
         else if (this.rulerTool.isMeasuring) this.rulerTool.cancel();
         else if (this.rulerTool.active) this.setRulerMode(false);
         else if (this.mapPanel.fitting) this.mapPanel.cancelFit();
-        else this.selection.clear();
+        else if (!this.gmInfos.close()) this.selection.clear();
         break;
       case "Home":
         event.preventDefault();

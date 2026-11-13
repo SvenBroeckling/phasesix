@@ -4,7 +4,7 @@
  */
 
 /**
- * @typedef {"image" | "map" | "token" | "audio" | "video" | "note" | "measure" | "prop" | string} ObjectKind
+ * @typedef {"image" | "map" | "token" | "audio" | "video" | "note" | "measure" | "prop" | "gminfo" | string} ObjectKind
  * @typedef {"map" | "objects" | "tokens"} Layer
  */
 

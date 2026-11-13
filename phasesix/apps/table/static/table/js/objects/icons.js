@@ -69,10 +69,45 @@ const PATHS = {
   resize: "M13 3h8v8h-2V6.4l-4.3 4.3-1.4-1.4L17.6 5H13zM3 13h2v4.6l4.3-4.3 1.4 1.4L6.4 19H11v2H3z",
   // Four tiles: every kind of object (the marquee's "all objects" mode).
   objects: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  // GM info (`gmInfoIcon`): a page of text (info), a key (clue), a person, an eye (secret), a paw
+  // (creature), a warning triangle (danger) and a bookmark (a section).
+  gmInfo: "M6 2.5h12a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2zm1.8 4.2v1.7h8.4V6.7zm0 3.8v1.7h8.4v-1.7zm0 3.8V16h5.6v-1.7z",
+  clue: "M15 2.5a6.5 6.5 0 1 1-2.3 12.6L10.8 17H8.5v2.3H6.2v2.2H2.5v-3.7l7.4-7.4A6.5 6.5 0 0 1 15 2.5zm1.5 3.2a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6z",
+  person: "M12 3a4.2 4.2 0 1 1 0 8.4A4.2 4.2 0 0 1 12 3zM3.8 21a8.2 8.2 0 0 1 16.4 0z",
+  secret: "M12 5c5 0 8.7 3.4 10 7-1.3 3.6-5 7-10 7S3.3 15.6 2 12c1.3-3.6 5-7 10-7zm0 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm0 2.2a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6z",
+  creature:
+    "M4.1 10a2.1 2.7 0 1 0 4.2 0a2.1 2.7 0 1 0-4.2 0zM7.9 5.8a2.1 2.8 0 1 0 4.2 0a2.1 2.8 0 1 0-4.2 0zM12.3 5.8a2.1 2.8 0 1 0 4.2 0a2.1 2.8 0 1 0-4.2 0zM16 10a2.1 2.7 0 1 0 4.2 0a2.1 2.7 0 1 0-4.2 0zM12.2 11.2c2.6 0 5.6 4.3 5.6 6.6 0 2.4-2.2 2.6-3.4 2.2-.9-.3-1.4-.6-2.2-.6s-1.3.3-2.2.6c-1.2.4-3.4.2-3.4-2.2 0-2.3 3-6.6 5.6-6.6z",
+  danger: "M12 2.6l10.4 18.4H1.6zM10.9 9v6.2h2.2V9zm0 7.6V19h2.2v-2.4z",
+  section: "M5.5 2.5h13v19L12 17.2l-6.5 4.3z",
+  // A magnifier over lines of text: search the GM info.
+  search: "M10.5 3a7.5 7.5 0 0 1 6 12l4.7 4.7-1.5 1.5-4.7-4.7A7.5 7.5 0 1 1 10.5 3zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11zM8 8h5v1.5H8zm0 3h3.5v1.5H8z",
+  // A paper plane: fly the camera there.
+  fly: "M21.5 2.5L2.5 10.4l7.7 3.4 3.4 7.7z",
 };
 
 /** Icons whose inner shapes are holes. */
-const EVEN_ODD = new Set(["ruler", "dice", "camera", "starOutline", "pencil"]);
+const EVEN_ODD = new Set(["ruler", "dice", "camera", "starOutline", "pencil", "gmInfo", "clue", "secret", "danger", "search"]);
+
+/** The icon of each GM info `data.icon` (protocol.GMINFO_ICONS). */
+const GM_INFO_ICONS = /** @type {const} */ ({
+  info: "gmInfo",
+  clue: "clue",
+  person: "person",
+  secret: "secret",
+  creature: "creature",
+  danger: "danger",
+});
+
+/**
+ * The icon of a GM info: a bookmark for a section, else its `icon`'s (an unknown one shows `gmInfo`).
+ * @param {{icon?: unknown, section?: unknown} | null | undefined} data  the object's `data`
+ * @returns {IconName}
+ */
+export function gmInfoIcon(data) {
+  if (data?.section === true) return "section";
+  const name = typeof data?.icon === "string" ? data.icon : "";
+  return Object.hasOwn(GM_INFO_ICONS, name) ? GM_INFO_ICONS[/** @type {keyof typeof GM_INFO_ICONS} */ (name)] : "gmInfo";
+}
 
 /** @typedef {keyof typeof PATHS} IconName */
 

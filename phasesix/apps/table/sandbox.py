@@ -53,7 +53,10 @@ HIDDEN_FOES = 1
 FOE_ID_OFFSET = 100
 FALLBACK_HERO_HEALTH = 8
 TRY_NOTE = (360, 490)
-GM_NOTE = (360, 190)
+# GM info: a square around its anchor (protocol.GMINFO_SIZE). The section heads the map; the
+# entry sits beside the hidden foe, in cells.
+GM_INFO_SIZE = 32
+GM_INFO_CELL = (12.6, 1.5)
 # A PhaseSix roll: every die of at least 5 is a success, a 6 explodes.
 ROLL_DICE = 4
 ROLL_MINIMUM = 5
@@ -292,17 +295,44 @@ def try_note_text():
     )
 
 
-def gm_note_text():
+def gm_info(object_id, name, text, at, z, icon="info", section=False):
+    """GM info anchored at the world point ``at``: always hidden, players never get it."""
+    x, y = at
+    return table_object(
+        object_id,
+        "gminfo",
+        name,
+        x - GM_INFO_SIZE / 2,
+        y - GM_INFO_SIZE / 2,
+        GM_INFO_SIZE,
+        GM_INFO_SIZE,
+        z,
+        hidden=True,
+        data={"text": text, "icon": icon, "section": section},
+        html=note_html(text),
+    )
+
+
+def gm_info_text():
     return _(
-        "**Only you see this note.**\n\n"
-        "Hidden objects, like this note and a lurking foe, stay invisible to players "
-        "until you right-click them and choose **Show to players**."
+        "**Only you see this.** GM info holds what your players must not know: "
+        "secrets, background, what happens next. Click a pin to read it, double-click "
+        "it to edit it.\n\n"
+        "The foe in this corner is hidden too: right-click it and choose "
+        "**Show to players** when it appears."
+    )
+
+
+def section_text():
+    return _(
+        "The heroes reach the outpost at dusk. Sections head a part of the table and "
+        "stay readable when you zoom out."
     )
 
 
 def scene(heroes, foes):
     """The demo scene: the battlemap, the heroes at its entrance, foes inside, candles,
-    a measured area and two notes; and where the notes go on a portrait screen."""
+    a measured area, a note and GM info; and where the note goes on a portrait screen."""
     map_width, map_height = MAP_COLUMNS * CELL, MAP_ROWS * CELL
     objects = [
         table_object(
@@ -344,13 +374,23 @@ def scene(heroes, foes):
         )
     )
     objects.append(
-        note(
-            "sandbox-note-gm",
-            _("Game master"),
-            gm_note_text(),
-            (notes_left, MAP_TOP + TRY_NOTE[1] + GAP, *GM_NOTE),
+        gm_info(
+            "sandbox-gminfo-section",
+            _("Abandoned outpost"),
+            section_text(),
+            (MAP_LEFT + GM_INFO_SIZE / 2, MAP_TOP - GAP),
             2,
-            hidden=True,
+            section=True,
+        )
+    )
+    objects.append(
+        gm_info(
+            "sandbox-gminfo-secret",
+            _("What waits in the corner"),
+            gm_info_text(),
+            (MAP_LEFT + GM_INFO_CELL[0] * CELL, MAP_TOP + GM_INFO_CELL[1] * CELL),
+            2,
+            icon="secret",
         )
     )
     area = 4 * CELL
@@ -387,14 +427,13 @@ def scene(heroes, foes):
     for index, (source, (column, row)) in enumerate(zip(foes, FOE_CELLS, strict=False)):
         objects.append(token(source, column, row, z, hidden=index >= visible))
         z += 1
-    # Portrait screens: both notes side by side above the map, and a start view that fits
-    # notes and map to the screen's width (showing everything keeps wide margins).
-    notes_top = MAP_TOP - GAP - TRY_NOTE[1]
+    # Portrait screens: the note above the map (above the section), and a start view that fits
+    # note and map to the screen's width (showing everything keeps wide margins).
+    notes_top = MAP_TOP - 2 * GAP - TRY_NOTE[1]
     map_bottom = MAP_TOP + map_height
     portrait = {
         "objects": {
             "sandbox-note-try": {"x": MAP_LEFT, "y": notes_top},
-            "sandbox-note-gm": {"x": MAP_LEFT + TRY_NOTE[0] + GAP, "y": notes_top},
         },
         "view": {
             "x": 0,
@@ -413,8 +452,11 @@ def sandbox_config(request, as_player):
     foes = foe_sources(world)
     objects, portrait = scene(heroes, foes)
     if as_player:
-        # Like the server: players never receive hidden objects.
-        objects = [obj for obj in objects if not obj["hidden"]]
+        # Like the server: players never receive hidden objects, nor GM info whatever its
+        # hidden flag says (``TableObject.visible_to_players``).
+        objects = [
+            obj for obj in objects if not obj["hidden"] and obj["kind"] != "gminfo"
+        ]
     looks = preferences.preferences(request.user)
     hero_names = ", ".join(hero["name"] for hero in heroes)
     return {
