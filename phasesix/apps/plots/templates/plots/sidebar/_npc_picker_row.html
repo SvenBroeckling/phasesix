@@ -1,0 +1,33 @@
+{% load i18n %}
+{% comment %}
+  A character for the part (object): group.action "assign" links one of the
+  plot's NPCs, "copy" copies one of the user's characters into the plot.
+{% endcomment %}
+<li class="plot-picker-row">
+  {% include "plots/sidebar/_picker_avatar.html" with kind="npc" %}
+  <span class="plot-picker-text">
+    <span class="plot-picker-name">{{ item.name }}</span>
+    {% if group.action == "copy" and item.pc_or_npc_campaign %}
+      <span class="plot-picker-meta">{{ item.pc_or_npc_campaign }}</span>
+    {% endif %}
+  </span>
+  {% if group.action == "copy" %}
+    <button type="button"
+            class="btn btn-sm btn-outline-primary plot-picker-action"
+            data-action-trigger-url="{% url 'plots:add_plot_npc' pk=object.id character_pk=item.id %}"
+            data-action-trigger-event-after="refresh-campaign-plot-element-{{ object.id }},sidebar-right-hide"
+            {% if focus and forloop.first %}autofocus{% endif %}
+            aria-label="{% blocktrans with name=item.name %}Copy {{ name }} into the plot{% endblocktrans %}">
+      <i class="fas fa-clone" aria-hidden="true"></i> {% trans "Copy in" %}
+    </button>
+  {% else %}
+    <button type="button"
+            class="btn btn-sm btn-outline-primary plot-picker-action"
+            data-action-trigger-url="{% url 'plots:assign_plot_npc' pk=object.id character_pk=item.id %}"
+            data-action-trigger-event-after="refresh-campaign-plot-element-{{ object.id }},sidebar-right-hide"
+            {% if focus and forloop.first %}autofocus{% endif %}
+            aria-label="{% blocktrans with name=item.name %}Add {{ name }}{% endblocktrans %}">
+      <i class="fas fa-plus" aria-hidden="true"></i> {% trans "Add" %}
+    </button>
+  {% endif %}
+</li>

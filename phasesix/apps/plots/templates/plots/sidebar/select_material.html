@@ -1,53 +1,23 @@
 {% load i18n django_bootstrap5 %}
 {% comment %}
   Locations and handouts: "Choose" one this plot already has, or "Create new".
-  Context: kind ("location" or "handout"), plot_element, existing, form, post_url, create_first.
+  Context: see apps.plots.views.material_picker_context, plus form and
+  post_url. The rows are searched and paged on the server (apps.plots.pickers).
 {% endcomment %}
-<div class="plot-picker"
-     x-data="{ q: '', matches(name) { const query = this.q.toLowerCase().trim(); return !query || (name || '').toLowerCase().includes(query); } }">
-  {% with element_pk=plot_element.pk|stringformat:"s" prefix="picker-"|add:kind|add:"-" %}{% with picker_id=prefix|add:element_pk %}
-    {% include "plots/sidebar/_picker_tabs.html" with count=existing|length %}
+<div class="plot-picker">
+  {% with picker_id=picker.picker_id %}
+    {% include "plots/sidebar/_picker_header.html" %}
+    {% include "plots/sidebar/_picker_tabs.html" with count=picker.total %}
 
     <div class="tab-content">
       <div class="tab-pane fade{% if not create_first %} show active{% endif %}"
            id="{{ picker_id }}-choose" role="tabpanel" aria-labelledby="{{ picker_id }}-choose-tab" tabindex="0">
-        {% if existing|length > 6 %}
-          {% include "plots/sidebar/_picker_search.html" with picker_id=plot_element.pk %}
+        {% if picker.has_search %}
+          {% include "plots/sidebar/_picker_search.html" %}
         {% endif %}
-
-        <section class="plot-picker-group" aria-labelledby="{{ picker_id }}-existing">
-          <h3 class="plot-picker-title" id="{{ picker_id }}-existing">
-            {% if kind == "location" %}{% trans "Locations of this plot" %}{% else %}{% trans "Handouts of this plot" %}{% endif %}
-          </h3>
-          {% if existing %}
-            <ul class="plot-picker-list">
-              {% for item in existing %}
-                <li class="plot-picker-row" data-picker-name="{{ item.name }}" x-show="matches($el.dataset.pickerName)">
-                  {% include "plots/sidebar/_picker_avatar.html" %}
-                  <span class="plot-picker-text">
-                    <span class="plot-picker-name">{{ item.name }}</span>
-                    {% if item.description %}<span class="plot-picker-meta">{{ item.description|truncatechars:70 }}</span>{% endif %}
-                  </span>
-                  <button type="button"
-                          class="btn btn-sm btn-outline-primary plot-picker-action"
-                          {% if kind == "location" %}
-                            data-action-trigger-url="{% url 'plots:assign_location' plot_element_pk=plot_element.id location_pk=item.id %}"
-                          {% else %}
-                            data-action-trigger-url="{% url 'plots:assign_handout' plot_element_pk=plot_element.id handout_pk=item.id %}"
-                          {% endif %}
-                          data-action-trigger-event-after="refresh-campaign-plot-element-{{ plot_element.id }},sidebar-right-hide"
-                          aria-label="{% blocktrans with name=item.name %}Add {{ name }}{% endblocktrans %}">
-                    <i class="fas fa-plus" aria-hidden="true"></i> {% trans "Add" %}
-                  </button>
-                </li>
-              {% endfor %}
-            </ul>
-          {% else %}
-            <p class="plot-picker-empty">
-              {% if kind == "location" %}{% trans "No other locations in this plot yet." %}{% else %}{% trans "No other handouts in this plot yet." %}{% endif %}
-            </p>
-          {% endif %}
-        </section>
+        <div class="plot-picker-results" id="{{ picker_id }}-results" aria-live="polite">
+          {% include "plots/sidebar/_picker_results.html" %}
+        </div>
       </div>
 
       <div class="tab-pane fade{% if create_first %} show active{% endif %}"
@@ -68,5 +38,5 @@
         </form>
       </div>
     </div>
-  {% endwith %}{% endwith %}
+  {% endwith %}
 </div>

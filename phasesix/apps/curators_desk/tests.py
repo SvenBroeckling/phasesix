@@ -2290,9 +2290,10 @@ class MasterPlotLoreTests(TestCase):
             HTTP_ACCEPT_LANGUAGE="en",
         )
 
-        self.assertEqual(response.context["lore_foes"], [self.lore_foe])
-        self.assertIn(self.canon_foe, response.context["foes"])
-        self.assertNotIn(self.foreign_lore_foe, response.context["foes"])
+        picker = response.context["picker"]
+        self.assertEqual(list(picker.group("lore").all), [self.lore_foe])
+        self.assertIn(self.canon_foe, picker.group("foes").all)
+        self.assertNotIn(self.foreign_lore_foe, picker.group("foes").all)
         url = self.url("create_master_plot_lore", object_type="foe")
         self.assertContains(response, f"{url}?element={self.element.pk}")
 

@@ -2091,6 +2091,57 @@ class PlotContentPickerTests(TestCase):
         self.assertContains(response, 'class="plot-picker-avatar"', count=7)
         self.assertNotContains(response, "silhouette")
 
+    def test_npc_picker_searches_and_pages_on_the_server(self):
+        from django.contrib.auth.models import User
+
+        from apps.characters.models import Character
+
+        url = reverse("plots:select_plot_npc", kwargs={"pk": self.chapter.pk})
+        stranger = User.objects.create_user("picker-stranger")
+        Character.objects.create(
+            name="Hero of a stranger",
+            pronoun=self.own_characters[0].pronoun,
+            lineage=self.own_characters[0].lineage,
+            currency_map=self.own_characters[0].currency_map,
+            created_by=stranger,
+        )
+        with patch("apps.plots.pickers.PAGE_SIZE", 4):
+            # The first page of each group, and a way to the next one.
+            response = self.client.get(url)
+            own = response.context["picker"].group("own-characters")
+            self.assertEqual(
+                [character.name for character in own.page.rows],
+                ["Hero 0", "Hero 1", "Hero 2", "Hero 3"],
+            )
+            self.assertContains(response, "group=own-characters&amp;offset=4")
+            self.assertEqual(response.context["picker"].total, 7)
+
+            response = self.client.get(url, {"group": "own-characters", "offset": 4})
+
+            self.assertTemplateUsed(response, "plots/sidebar/_picker_rows.html")
+            page = response.context["page"]
+            self.assertEqual(
+                [character.name for character in page.rows], ["Hero 4", "Hero 5"]
+            )
+            self.assertFalse(page.has_more)
+            self.assertEqual(self.client.get(url, {"group": "spells"}).status_code, 404)
+
+        # The search answers with the results only, beyond the first page and
+        # never with other users' characters.
+        for query, names in (
+            ("hero 5", ["Hero 5"]),
+            ("HERO", [f"Hero {n}" for n in range(6)]),
+            ("inn", ["Innkeeper"]),
+            ("stranger", []),
+        ):
+            with self.subTest(query=query):
+                response = self.client.get(url, {"q": query})
+                self.assertTemplateUsed(response, "plots/sidebar/_picker_results.html")
+                picker = response.context["picker"]
+                found = [row.name for group in picker.groups for row in group.page.rows]
+                self.assertEqual(found, names)
+                self.assertEqual(picker.match_count, len(names))
+
     def test_material_sidebars_assign_create_and_edit(self):
         create_location = reverse(
             "plots:create_location", kwargs={"plot_element_pk": self.chapter.pk}
@@ -2693,7 +2744,7 @@ class PlotFoeScopeTests(OwnPlotTestCase):
             reverse("plots:select_plot_foe", kwargs={"pk": element.pk})
         )
         self.assertEqual(response.status_code, 200)
-        return set(response.context["foes"])
+        return set(response.context["picker"].group("foes").all)
 
     def assign(self, element, foe):
         return self.client.post(
@@ -2708,6 +2759,14 @@ class PlotFoeScopeTests(OwnPlotTestCase):
             self.picker(self.element),
             {*self.canon, self.own_homebrew, self.linked_homebrew},
         )
+        # The search finds only foes in scope.
+        url = reverse("plots:select_plot_foe", kwargs={"pk": self.element.pk})
+        for query, found in (("wolf", ["Wolf"]), ("fen witch", []), ("sand", [])):
+            with self.subTest(query=query):
+                picker = self.client.get(url, {"q": query}).context["picker"]
+                self.assertEqual(
+                    [foe.name for foe in picker.group("foes").page.rows], found
+                )
         # Foreign homebrew is refused by id.
         self.assertEqual(
             self.assign(self.element, self.foreign_homebrew).status_code, 404
@@ -3279,8 +3338,9 @@ class KeepUnlinkedMaterialTests(PlotNpcTestCase):
             reverse("plots:select_plot_npc", kwargs={"pk": self.element.pk}),
             HTTP_ACCEPT_LANGUAGE="en",
         )
-        self.assertEqual(response.context["unassigned_characters"], [ghost])
-        self.assertNotIn(ghost, response.context["characters"])
+        picker = response.context["picker"]
+        self.assertEqual(list(picker.group("unassigned-npcs").all), [ghost])
+        self.assertNotIn(ghost, picker.group("own-characters").all)
         count = self.Character.objects.count()
         assign_url = reverse(
             "plots:assign_plot_npc",
@@ -3393,7 +3453,7 @@ class UnassignedPoolTests(PlotNpcTestCase):
         response = self.client.get(reverse("plots:select_unassigned_foe", kwargs=plot))
         self.assertEqual(response.status_code, 200)
         self.assertIsNone(response.context["object"])
-        self.assertIn(self.foe, response.context["foes"])
+        self.assertIn(self.foe, response.context["picker"].group("foes").all)
         response = self.client.post(
             reverse("plots:add_unassigned_foe", kwargs={**plot, "foe_pk": self.foe.pk})
         )
@@ -3401,7 +3461,7 @@ class UnassignedPoolTests(PlotNpcTestCase):
         self.assertEqual(list(self.plot.unassigned_foes()), [self.foe])
         # Then the picker no longer offers it.
         response = self.client.get(reverse("plots:select_unassigned_foe", kwargs=plot))
-        self.assertNotIn(self.foe, response.context["foes"])
+        self.assertNotIn(self.foe, response.context["picker"].group("foes").all)
 
         self.client.force_login(self.player)
         for url_name in (
@@ -3824,8 +3884,8 @@ class PregenTests(PlotNpcTestCase):
         picker = self.client.get(
             reverse("plots:select_plot_npc", kwargs={"pk": self.element.pk})
         )
-        for group in ("assigned_characters", "unassigned_characters", "characters"):
-            self.assertNotIn(self.npc, picker.context[group])
+        for group in picker.context["picker"].groups:
+            self.assertNotIn(self.npc, group.all)
         assign_url = reverse(
             "plots:assign_plot_npc",
             kwargs={"pk": self.element.pk, "character_pk": self.npc.pk},

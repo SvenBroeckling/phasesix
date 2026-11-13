@@ -1,0 +1,31 @@
+{% load i18n %}
+{% comment %}
+  The groups of a content picker with their first page of rows, the whole
+  answer to a search. Without a search, empty groups say what is missing;
+  while searching, only groups with matches show. Context: picker, and what
+  the row templates need (object, plot, kind).
+{% endcomment %}
+{% for group in picker.groups %}
+  {% if group.count or not picker.q and group.empty_text %}
+    <section class="plot-picker-group" aria-labelledby="{{ picker.picker_id }}-{{ group.key }}">
+      <h3 class="plot-picker-title" id="{{ picker.picker_id }}-{{ group.key }}">
+        {{ group.title }}
+        {% if group.count %}<span class="plot-picker-count">{{ group.count }}</span>{% endif %}
+      </h3>
+      {% if group.hint and not picker.q %}<p class="plot-picker-hint">{{ group.hint }}</p>{% endif %}
+      {% if group.count %}
+        <ul class="plot-picker-list">
+          {% include "plots/sidebar/_picker_rows.html" with page=group.page %}
+        </ul>
+      {% else %}
+        <p class="plot-picker-empty">{{ group.empty_text }}</p>
+      {% endif %}
+    </section>
+  {% endif %}
+{% endfor %}
+{% if picker.q and not picker.match_count %}
+  <p class="plot-picker-empty plot-picker-no-match">
+    <i class="fas fa-search" aria-hidden="true"></i>
+    {% blocktrans with query=picker.q %}Nothing matches “{{ query }}”.{% endblocktrans %}
+  </p>
+{% endif %}

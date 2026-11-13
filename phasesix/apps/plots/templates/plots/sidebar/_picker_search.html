@@ -1,12 +1,24 @@
 {% load i18n %}
-{% comment %}Filter input of a content picker; the picker's x-data holds q and matches().{% endcomment %}
-<div class="plot-picker-search">
+{% comment %}
+  The search of a content picker: the server answers with the matching rows
+  of every group (apps.plots.pickers), which replace the results below.
+  Context: picker.
+{% endcomment %}
+<div class="plot-picker-search" role="search">
   <i class="fas fa-search" aria-hidden="true"></i>
-  <label class="visually-hidden" for="plot-picker-search-{{ picker_id }}">{% trans "Filter by name" %}</label>
+  <label class="visually-hidden" for="{{ picker.picker_id }}-search">{% trans "Search" %}</label>
   <input type="search"
-         class="form-control form-control-sm"
-         id="plot-picker-search-{{ picker_id }}"
-         placeholder="{% trans 'Filter by name' %}"
+         class="form-control"
+         id="{{ picker.picker_id }}-search"
+         name="q"
+         value="{{ picker.q }}"
+         placeholder="{% trans 'Search by name…' %}"
          autocomplete="off"
-         x-model="q">
+         hx-get="{{ picker.url }}"
+         hx-trigger="input changed delay:250ms, search"
+         hx-target="#{{ picker.picker_id }}-results"
+         hx-sync="this:replace"
+         hx-indicator="closest .plot-picker-search"
+         aria-controls="{{ picker.picker_id }}-results">
+  <span class="spinner-border spinner-border-sm plot-picker-search-spinner" aria-hidden="true"></span>
 </div>
