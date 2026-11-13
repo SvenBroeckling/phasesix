@@ -316,8 +316,13 @@ class PlotContent:
         if plot is None or not self.may_edit:
             return None
         if kind == "item":
-            # A campaign's items are made on its homebrew tab.
-            if self.campaign is not None or not plot.is_master:
+            if self.campaign is not None:
+                # The homebrew tab's item creation, as homebrew of the campaign.
+                url = reverse(
+                    "characters:xhr_character_objects", kwargs={"object_type": "item"}
+                )
+                return f"{url}?campaign_pk={self.campaign.pk}&omit_category_list=true"
+            if not plot.is_master:
                 return None
             return reverse(
                 "curators_desk:create_master_plot_lore",
@@ -345,7 +350,7 @@ class PlotContent:
         ``empty_text``. Items also carry ``edit_url`` and ``delete_url``
         (modals). Predefined characters show on a master, and on a campaign
         plot once it has some; items, for the game master, on a master and on
-        a campaign plot once the campaign has homebrew items.
+        a campaign plot (the campaign's homebrew items).
         """
         if self.plot is None:
             return []
@@ -414,12 +419,13 @@ class PlotContent:
                 hint=_("Plot lore: every campaign that adopts the master gets a copy."),
                 empty_text=_("No plot items yet."),
             )
-        elif self.campaign is not None and self.items:
+        elif self.campaign is not None and self.may_edit:
             add(
                 "item",
                 _("Items"),
                 self.items,
                 hint=_("The campaign's homebrew items, also on its Homebrew tab."),
+                empty_text=_("No items."),
             )
         return groups
 

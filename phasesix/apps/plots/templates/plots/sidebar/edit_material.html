@@ -1,42 +1,40 @@
-{% load i18n django_bootstrap5 portal_extras thumbnail %}
+{% load i18n django_bootstrap5 %}
 {% comment %}
-  Edit or delete a location or handout of a plot part.
+  Edit or remove a location or handout of a plot part.
   Context: kind, object, plot_element, form, post_url, delete_url.
 {% endcomment %}
-<div class="plot-material-editor">
-  <figure class="plot-material-preview">
-    {% if object.image %}
-      {% focal_crop object as image_crop %}
-      {% thumbnail object.image "800x450" crop=image_crop as im %}
-        <img src="{{ im.url }}" alt="{{ object.name }}" {% focal_image_attrs object editor=False thumbnail="800x450" %}>
-      {% endthumbnail %}
-    {% else %}
-      <span class="plot-material-sigil" aria-hidden="true">
-        <i class="gi {% if kind == 'location' %}gi-delapouite-position-marker{% else %}gi-delapouite-scroll-quill{% endif %}"></i>
-      </span>
-    {% endif %}
-  </figure>
-
-  <form action="{{ post_url }}"
-        data-fetch-form="true"
-        data-fetch-form-close="sidebar"
-        data-fetch-form-event-after="refresh-campaign-plot-element-{{ plot_element.id }}"
-        method="post"
-        enctype="multipart/form-data">
-    {% csrf_token %}
-    {% bootstrap_form form size="sm" %}
-    <div class="plot-material-actions">
-      <button type="submit" class="btn btn-primary btn-sm">
-        <span class="form-submit-spinner spinner-border spinner-border-sm me-1 d-none" role="status" aria-hidden="true"></span>
-        {% trans "Save" %}
-      </button>
-      <button type="button"
-              class="btn btn-outline-danger btn-sm"
-              data-action-trigger-url="{{ delete_url }}"
-              data-action-trigger-confirm="{% blocktrans with name=object.name %}Remove {{ name }} from this part? If it is used nowhere else in the plot, it is deleted.{% endblocktrans %}"
-              data-action-trigger-event-after="refresh-campaign-plot-element-{{ plot_element.id }},sidebar-right-hide">
-        <i class="fas fa-trash-alt me-1" aria-hidden="true"></i>{% trans "Remove from this part" %}
-      </button>
-    </div>
-  </form>
-</div>
+{% if kind == "location" %}
+  {% firstof "gi-delapouite-position-marker" as icon %}
+{% else %}
+  {% firstof "gi-delapouite-scroll-quill" as icon %}
+{% endif %}
+<form class="plot-form"
+      action="{{ post_url }}"
+      data-fetch-form="true"
+      data-fetch-form-close="sidebar"
+      data-fetch-form-event-after="refresh-campaign-plot-element-{{ plot_element.id }}"
+      method="post"
+      enctype="multipart/form-data">
+  {% csrf_token %}
+  {% include "plots/sidebar/_form_head.html" with target=plot_element.name target_icon="fa-sitemap" %}
+  {% bootstrap_form_errors form type="non_fields" %}
+  <div class="plot-form-fields">
+    {% bootstrap_field form.name size="sm" %}
+    {% include "plots/sidebar/_form_image.html" with field=form.image %}
+    {% bootstrap_field form.description size="sm" %}
+  </div>
+  <footer class="plot-form-footer">
+    <button type="button"
+            class="btn btn-outline-danger btn-sm plot-form-footer-aside"
+            data-action-trigger-url="{{ delete_url }}"
+            data-action-trigger-confirm="{% blocktrans with name=object.name %}Remove {{ name }} from this part? If it is used nowhere else in the plot, it is deleted.{% endblocktrans %}"
+            data-action-trigger-event-after="refresh-campaign-plot-element-{{ plot_element.id }},sidebar-right-hide">
+      <i class="fas fa-trash-alt me-1" aria-hidden="true"></i>{% trans "Remove from this part" %}
+    </button>
+    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="offcanvas">{% trans "Cancel" %}</button>
+    <button type="submit" class="btn btn-primary btn-sm">
+      <span class="form-submit-spinner spinner-border spinner-border-sm me-1 d-none" role="status" aria-hidden="true"></span>
+      {% trans "Save" %}
+    </button>
+  </footer>
+</form>

@@ -3,24 +3,46 @@
   A new predefined character of the plot (a quick NPC that players can pick
   when they join), or a new NPC that no scene links yet
   (apps.plots.views.XhrCreatePregenView, XhrCreateUnassignedNpcView).
-  Context: plot, form, role_suggestions, post_url, hint.
+  Context: plot, pregen, form, role_suggestions, post_url, hint.
 {% endcomment %}
-<div class="plot-picker">
-  <p class="plot-picker-hint">{{ hint }}</p>
-  <form class="plot-picker-create"
-        action="{{ post_url }}"
-        data-fetch-form="true"
-        data-fetch-form-close="sidebar"
-        data-fetch-form-event-after="refresh-plot-register"
-        method="post">
-    {% csrf_token %}
-    <datalist id="plot-npc-roles">
-      {% for role in role_suggestions %}<option value="{{ role }}"></option>{% endfor %}
-    </datalist>
-    {% bootstrap_form form size="sm" %}
+<form class="plot-form"
+      action="{{ post_url }}"
+      data-fetch-form="true"
+      data-fetch-form-close="sidebar"
+      data-fetch-form-event-after="refresh-plot-register"
+      method="post">
+  {% csrf_token %}
+  {% if pregen %}
+    {% include "plots/sidebar/_form_head.html" with icon="gi-delapouite-meeple" target=plot.name target_icon="fa-book-open" target_label=_("Plot") %}
+  {% else %}
+    {% include "plots/sidebar/_form_head.html" with icon="gi-lorc-cowled" target=plot.name target_icon="fa-book-open" target_label=_("Plot") %}
+  {% endif %}
+  {% bootstrap_form_errors form type="non_fields" %}
+  <datalist id="plot-npc-roles">
+    {% for role in role_suggestions %}<option value="{{ role }}"></option>{% endfor %}
+  </datalist>
+  <div class="plot-form-fields">
+    {% bootstrap_field form.name size="sm" %}
+    <div class="plot-form-row">
+      <div>
+        {% bootstrap_field form.role size="sm" %}
+        {# A click puts the suggestion into the field (plot_forms.js). #}
+        <div class="plot-form-suggestions" role="group" aria-label="{{ form.role.label }}">
+          {% for role in role_suggestions %}
+            <button type="button" class="plot-form-suggestion" data-plot-form-fill="{{ form.role.id_for_label }}" data-value="{{ role }}">{{ role }}</button>
+          {% endfor %}
+        </div>
+      </div>
+      {% bootstrap_field form.lineage size="sm" %}
+    </div>
+    {% bootstrap_field form.note size="sm" %}
+    {% bootstrap_field form.create_anyway size="sm" %}
+  </div>
+  <footer class="plot-form-footer">
+    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="offcanvas">{% trans "Cancel" %}</button>
     <button type="submit" class="btn btn-primary btn-sm">
       <span class="form-submit-spinner spinner-border spinner-border-sm me-1 d-none" role="status" aria-hidden="true"></span>
       {% trans "Create" %}
     </button>
-  </form>
-</div>
+  </footer>
+</form>
