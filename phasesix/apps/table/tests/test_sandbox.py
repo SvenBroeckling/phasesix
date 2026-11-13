@@ -271,8 +271,8 @@ class SandboxImportMapTest(SimpleTestCase):
     module comes from the dev harness, which collectstatic leaves out."""
 
     def setUp(self):
-        importmap._versions = None
-        self.addCleanup(setattr, importmap, "_versions", None)
+        importmap.MODULES.reset()
+        self.addCleanup(importmap.MODULES.reset)
 
     def test_every_import_of_the_sandbox_is_in_the_import_map(self):
         versions = importmap.module_versions()
