@@ -252,8 +252,12 @@ class CreateCampaignDataView(LoginRequiredMixin, CreateView):
     @cached_property
     def currency_map(self):
         """The preselected currency map (``default_currency_map``); on the
-        Tirakan site, which does not ask, the campaign's."""
-        return default_currency_map(self.world, self.epoch, self.plot)
+        Tirakan site, which does not ask, the campaign's: there it falls back
+        to the site's world, as a campaign needs one."""
+        currency_map = default_currency_map(self.world, self.epoch, self.plot)
+        if currency_map is None and is_tirakan_world(self.request.world):
+            currency_map = self.request.world.extension.currency_map
+        return currency_map
 
     @cached_property
     def gets_own_world(self):

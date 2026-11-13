@@ -469,6 +469,38 @@ class CampaignCharacterIntegrationTests(TestCase):
                     self.assertNotContains(response, "Tirakan Essential")
                     self.assertNotContains(response, "/new/ruleset/")
 
+    def test_the_tirakan_site_falls_back_to_its_own_currency(self):
+        # The field is hidden there; a world and epoch without a map (a crafted
+        # URL) still give the campaign Tirakan's currency.
+        from apps.rules.models import Extension
+
+        bare_world, bare_epoch = (
+            Extension.objects.create(name_de=name, identifier=name, type=kind)
+            for name, kind in (("bare-world", "w"), ("bare-epoch", "e"))
+        )
+        World.objects.create(
+            name_de="Bare",
+            slug="bare",
+            brand_name_de="Bare",
+            extension=bare_world,
+            is_core=True,
+        )
+        self.client.force_login(self.owner)
+        url = reverse(
+            "campaigns:create_data",
+            kwargs={"world_pk": bare_world.pk, "epoch_pk": bare_epoch.pk},
+        )
+        response = self.client.post(
+            url,
+            {"name": "Fallback", "starting_template_points": 0},
+            headers={"host": "tr.test"},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            Campaign.objects.get(name="Fallback").currency_map,
+            self.world_extension.currency_map,
+        )
+
     def test_npc_sidebar_follows_the_link_visibility(self):
         from apps.campaigns.views import XhrSidebarView
 
@@ -1586,7 +1618,15 @@ class CampaignPlotTemplateTests(TestCase):
             kwargs={"world_pk": self.world.pk, "epoch_pk": self.epoch.pk},
         )
 
+        # Assigned to an existing campaign, a master leaves its career points
+        # alone: they feed the reputation of the characters already there.
+        master.starting_template_points = 9
+        master.save()
+        Campaign.objects.filter(pk=self.campaign.pk).update(starting_template_points=4)
         adopted = self.post("xhr_assign_plot", pk=self.campaign.pk, plot_pk=master.pk)
+        self.assertEqual(
+            Campaign.objects.get(pk=self.campaign.pk).starting_template_points, 4
+        )
         created = self.client.post(
             f"{url}?plot_pk={master.pk}",
             {
