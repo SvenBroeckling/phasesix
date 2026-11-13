@@ -617,9 +617,13 @@ On the client (GM only, since nothing else ever receives it):
   context menu of the empty table; the new one opens with its form. Its own context menu offers
   open, edit, section, copy as note, lock and delete; in a mixed selection, hide/show and the
   layer entries leave GM info out, and the inspector does not open for it.
-- **For the search** (GI3): `table.gmInfos.focus(id)` flies to a pin (at least 80 % zoom), selects
-  it and opens its card; `table.gmInfos.setShown(on)` shows or hides all pins on this device,
-  remembered per table (localStorage `table.gminfo.shown.<id>`); `table.gmInfos.shown` reads it.
+- **Search** (`GmInfoSearch.js`, `css/gminfo-search.css`): Ctrl/⌘+K or the HUD's search button
+  (GM only) opens a palette over all GM info: title and text, accents and case ignored, grouped by
+  the battlemap under each anchor, "whole table" or "in view". Enter calls
+  `table.gmInfos.focus(id)`, which flies to the pin (at least 80 % zoom), selects it and opens its
+  card. Its "Show on the table" switch calls `table.gmInfos.setShown(on)` and shows
+  `table.gmInfos.shown`: `GmInfos` alone shows or hides the pins and remembers the choice per
+  table on this device (localStorage `table.gminfo.shown.<id>`).
 - `OfflineSync` (dev harness, sandbox) follows the server: the GM alone creates GM info, always
   hidden and centred, never fogged, players never get it, and the adventure's GM notes become GM
   info. The sandbox shows a section above the map and a GM info beside the hidden foe; its player

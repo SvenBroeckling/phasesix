@@ -16,6 +16,7 @@ import { applyEffectClasses, effectEnabled, effectsReduced, EFFECTS_EVENT } from
 import { CursorShare, GhostCursors, shareCursor } from "./GhostCursors.js";
 import { GmActions } from "./GmActions.js";
 import { GmInfos } from "./GmInfos.js";
+import { GmInfoSearch } from "./GmInfoSearch.js";
 import { Hud } from "./Hud.js";
 import { t } from "./i18n.js";
 import { ImageEffects } from "./ImageEffects.js";
@@ -267,6 +268,7 @@ export class Table {
       onViews: () => (this.savedViewsMenu.enabled ? this.savedViewsMenu.toggle() : this.goToStartView()),
       onToggleDiceLog: () => this.diceLog?.toggle(),
       onToggleSelectionMode: () => this.selection.setMode(this.selection.mode === "tokens" ? "all" : "tokens"),
+      onGmSearch: () => this.gmSearch.toggle(),
     });
     this.selection.on("mode", () => this._showSelectionMode());
     this._showSelectionMode();
@@ -284,6 +286,14 @@ export class Table {
       markers: () => markerGroups(this._markerEntries(), this.playerNames, userColor,
         new Set([...gmUserIds, ...(this.store.me?.is_gm && this.store.me.user_id != null ? [this.store.me.user_id] : [])])),
       goToMarker: (id) => this.goToMarker(id),
+    });
+    /** The GM's search over the GM info (Ctrl/⌘+K or the HUD button); `gmInfos` comes later. */
+    this.gmSearch = new GmInfoSearch(root, this.hud.gmSearch, {
+      objects: () => this.store.all().map((object) => object.data).sort((a, b) => a.z - b.z),
+      viewRect: () => this.camera.viewRect(),
+      focus: (id) => this.gmInfos.focus(id),
+      shown: () => this.gmInfos.shown,
+      setShown: (shown) => this.gmInfos.setShown(shown),
     });
     /** What players may create and change (`table.player_permissions`). */
     this.permissions = readPermissions(null);
@@ -1170,6 +1180,11 @@ export class Table {
       store.on(event, (object) => { if (object.kind === "marker") this.savedViewsMenu.refreshMarkers(); });
     }
     store.on("state", () => this.savedViewsMenu.refreshMarkers());
+    // An open GM info search follows the table (and the camera, for "In view").
+    for (const event of /** @type {const} */ (["added", "changed", "removed", "moved", "state"])) {
+      store.on(event, () => this.gmSearch.refresh());
+    }
+    this.camera.on("settle", () => this.gmSearch.refresh());
     store.on("added", (object) => {
       this._place(object);
       this.tokenMotion.added(object);
@@ -1204,6 +1219,9 @@ export class Table {
       // Players add measures only; the other entries follow the paste/drop rule.
       if (!this.addMenu.hasEntries) this.addMenu.close();
       this.hud.setAdd(this.addMenu.hasEntries);
+      const gm = !!this.store.me.is_gm && !this.isViewer;
+      this.gmSearch.setEnabled(gm);
+      this.hud.setGmSearch(gm);
       if (this.isViewer) this._applyViewer();
       if (first) {
         if (this.startView) this.goToStartView(0);
@@ -1829,6 +1847,12 @@ export class Table {
     if (this._modalOpen()) return;
     if (event.key === "Shift") this._setKeyPanFast(true);
     if (isEditable(event.target)) return;
+    // Ctrl/⌘+K: the GM info search (bare letters pan the table).
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k" && this.gmSearch.enabled) {
+      event.preventDefault();
+      this.gmSearch.toggle();
+      return;
+    }
     if (this._onPathKey(event)) return;
     if (event.code in KEY_PAN_DIRECTIONS) {
       // Menus, pickers and tabs move their focus with the arrows themselves; panels scroll.

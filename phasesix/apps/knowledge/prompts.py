@@ -45,8 +45,8 @@ list offers them; homebrew items are listed per campaign \
 (/campaigns/<slug>/items/), per character \
 (/characters/<slug>/homebrew-items/) and per master plot \
 (/plots/<id>/items/, its plot lore).
-- A virtual table (/tables/<id>.md) is where the group plays: maps, tokens \
-and notes on a grid; a battlemap's fog of war can hide what the party hasn't \
+- A virtual table (/tables/<id>.md) is where the group plays: maps, tokens, \
+notes and GM info (text only the game master sees) on a grid; a battlemap's fog of war can hide what the party hasn't \
 explored yet. Only the game master reads and builds it; the frontmatter \
 "tables" of a campaign or master plot lists them.
 
@@ -432,6 +432,8 @@ def plot_prompt(plot, user):
     if tables_path:
         parts.append(
             f"Its virtual tables are listed at {tables_path}. Before you build "
-            "on one, read the table, its sources.md and its object list's intro."
+            "on one, read the table, its sources.md and its object list's intro. "
+            "Text only the game master needs goes on a table as GM info, not as "
+            "hidden notes."
         )
     return "\n\n".join(parts)

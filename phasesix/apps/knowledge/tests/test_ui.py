@@ -226,6 +226,7 @@ class PlotPromptTest(KnowledgeTestCase):
             "/tables/index.md.",
             text,
         )
+        self.assertIn("goes on a table as GM info, not as hidden notes", text)
         self.assertIn(f"{settings.BASE_URL.rstrip('/')}/llm/mcp", text)
         self.assertIn(f"{self.user.profile.get_absolute_url()}#settings", text)
 

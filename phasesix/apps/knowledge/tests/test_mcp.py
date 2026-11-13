@@ -200,6 +200,7 @@ class ProtocolTest(KnowledgeTestCase):
             "available.md",
             "table_upload_url(path, fields)",
             "A virtual table (/tables/<id>.md)",
+            "notes and GM info (text only the game master sees)",
             'then write the same path with lang="en"',
         ):
             self.assertIn(text, INSTRUCTIONS)
@@ -254,6 +255,9 @@ class ProtocolTest(KnowledgeTestCase):
             "table_upload_url(path, fields)",
             '"hidden": true',
             "gm_notes",
+            '"kind": "gminfo"',
+            '"section": true',
+            "Notes are for text the players will read",
             '{"on": "<map id>", "col": c, "row": r}',
             "never land on a map",
             "props and paths sparingly",

@@ -12,7 +12,8 @@ table's ``grid_defaults.size`` px (the grid new battlemaps get), with cell
 0, 0 at x 0, y 0, and always in world px as well. An object's cell is the
 one holding its top-left corner. An object lying on a battlemap also shows
 the cell of the map's own grid (``protocol.battlemap_at``, as the table's
-token rule finds it). ``table_creators`` creates objects through the object
+token rule finds it). GM info (``gminfo``: a pin with a heading and a
+Markdown text, never sent to players) is listed apart from the layers. ``table_creators`` creates objects through the object
 list, ``table_placement`` turns a ``position`` into a box.
 
 Writes go through ``apps.table.operations``, so they are checked like the
@@ -94,7 +95,14 @@ KIND_TITLES = {
     TableObject.KIND_AUDIO: "Audio",
     TableObject.KIND_VIDEO: "Video",
     TableObject.KIND_MEASURE: "Measures",
+    TableObject.KIND_MARKER: "Markers",
+    TableObject.KIND_GMINFO: "GM info",
 }
+# The kinds whose ``data.text`` is the object document's body.
+TEXT_KINDS = (TableObject.KIND_NOTE, TableObject.KIND_GMINFO)
+# The object fields GM info takes: the server keeps it hidden, on the objects
+# layer and at its fixed size (``operations.gminfo_patch``).
+GMINFO_FIXED = ("hidden", "layer", "width", "height", "rotation")
 # The table document lists at most this many objects; the object list has all.
 OVERVIEW_LIMIT = 300
 MAX_TABLE_NAME = Table._meta.get_field("name").max_length
@@ -231,6 +239,13 @@ DATA_KEYS = {
     TableObject.KIND_VIDEO: {
         "playback": "{playing, loop, volume, position}: the shared playback",
     },
+    TableObject.KIND_GMINFO: {
+        "text": "the Markdown text the game master reads when opening it, up to "
+        f"{protocol.GMINFO_MAX_TEXT} characters",
+        "icon": f"its sigil: {choices(protocol.GMINFO_ICONS)}",
+        "section": "true makes it the heading of a part of the table (a chapter, "
+        "a map) that stays readable zoomed out",
+    },
 }
 
 
@@ -320,6 +335,11 @@ class Layout:
         )
         if obj.rotation:
             place += f", turned {px(obj.rotation)}°"
+        if obj.kind == TableObject.KIND_GMINFO:
+            data = obj.data if isinstance(obj.data, dict) else {}
+            if data.get("section"):
+                parts.append("section")
+            parts.append(f"icon {data.get('icon', 'info')}")
         parts.append(place)
         on_map = self.map_cell(obj)
         if on_map:
@@ -595,20 +615,35 @@ class TableDoc(Doc):
         ]
         overview = []
         shown = 0
-        for layer, title in LAYER_TITLES.items():
-            objects = [o for o in layout.objects if o.layer == layer]
+        gm_infos = [o for o in layout.objects if o.kind == TableObject.KIND_GMINFO]
+        groups = [
+            (
+                title,
+                [
+                    o
+                    for o in layout.objects
+                    if o.layer == layer and o.kind != TableObject.KIND_GMINFO
+                ],
+                "Nothing on this layer.",
+            )
+            for layer, title in LAYER_TITLES.items()
+        ]
+        # Pins of GM info in reading order, top to bottom and left to right.
+        gm_infos.sort(key=lambda o: (o.y, o.x))
+        groups.append(("GM info", gm_infos, "No GM info yet."))
+        for title, objects, empty in groups:
             lines = [bullet(layout.entry(o)) for o in objects[: OVERVIEW_LIMIT - shown]]
             shown += len(lines)
             if len(lines) < len(objects):
                 lines.append(f"* … {len(objects) - len(lines)} more in the object list")
             overview.append(
-                f"### {title} ({len(objects)})\n\n"
-                + ("\n".join(lines) or "Nothing on this layer.")
+                f"### {title} ({len(objects)})\n\n" + ("\n".join(lines) or empty)
             )
         body.append(
             "## Objects\n\nBottom to top: the map layer, the objects layer, the "
-            "tokens layer; inside a layer by stacking order.\n\n"
-            + "\n\n".join(overview)
+            "tokens layer; inside a layer by stacking order. Then the GM info "
+            "(headings and texts only the game master sees, pinned to a point), "
+            "top to bottom.\n\n" + "\n\n".join(overview)
         )
         scope = (
             {"campaign": link("campaign", slug=table.campaign.slug)}
@@ -736,8 +771,8 @@ class ObjectDoc(Doc):
         on_map = layout.map_cell(obj)
         data = dict(obj.data) if isinstance(obj.data, dict) else {}
         body = ""
-        if obj.kind == TableObject.KIND_NOTE:
-            # The note's text is the body.
+        if obj.kind in TEXT_KINDS:
+            # The text of a note or GM info is the body.
             body = data.pop("text", None) or ""
         return document(
             "table object",
@@ -815,9 +850,18 @@ def object_fields(kind):
     data = "Changes of the object's data, merged key by key: " + "; ".join(
         f"{key}: {hint}" for key, hint in keys.items()
     )
-    if kind == TableObject.KIND_NOTE:
+    if kind in TEXT_KINDS:
         data += ". The text is the document's body."
     fields = {**OBJECT_FIELDS, "data": data}
+    if kind == TableObject.KIND_GMINFO:
+        # Always hidden, never resized: its centre is the point it is pinned to.
+        for name in GMINFO_FIXED:
+            del fields[name]
+        fields["position"] = (
+            "Moves the pin. Like every object, its box's top-left corner goes "
+            f"to the position; the pin marks the centre of its {protocol.GMINFO_SIZE} "
+            "px box. " + POSITION_HINT
+        )
     if kind in (TableObject.KIND_MAP, TableObject.KIND_IMAGE):
         fields["reset_fog"] = RESET_FOG_HINT
         fields["remove_battlemap"] = REMOVE_BATTLEMAP_HINT
@@ -890,16 +934,22 @@ def object_data(obj, data):
             f"writable: {', '.join(keys) or 'none'}"
         )
     if "text" in data:
+        limit = (
+            protocol.GMINFO_MAX_TEXT
+            if obj.kind == TableObject.KIND_GMINFO
+            else MAX_NOTE_CHARACTERS
+        )
         if not isinstance(data["text"], str):
             raise ValidationError("data.text: expected a string")
-        if len(data["text"]) > MAX_NOTE_CHARACTERS:
-            raise ValidationError(
-                f"data.text: at most {MAX_NOTE_CHARACTERS} characters"
-            )
+        if len(data["text"]) > limit:
+            raise ValidationError(f"data.text: at most {limit} characters")
     if "color" in data and not (
         isinstance(data["color"], str) and COLOR_RE.fullmatch(data["color"])
     ):
         raise ValidationError(f"data.color: expected {COLOR_HINT}")
+    if obj.kind == TableObject.KIND_GMINFO and "icon" in data:
+        if data["icon"] not in protocol.GMINFO_ICONS:
+            raise ValidationError(f"data.icon: one of {choices(protocol.GMINFO_ICONS)}")
     if obj.kind == TableObject.KIND_TOKEN and "shape" in data:
         if data["shape"] not in ("round", "square"):
             raise ValidationError("data.shape: round or square")
@@ -959,13 +1009,20 @@ document; tokens need that grid to go "on" it.
 - A battlemap with a grid can hide what the party hasn't explored yet: write \
 "data": {"fog": {"enabled": true}} (with "range" and "style" if you like) \
 on its object document. Player characters' tokens reveal it as they move; \
-foes, NPCs and the game master's notes in unexplored fog stay hidden from \
-the players until a character comes near (pets and what players control \
+foes, NPCs and notes the game master controls in unexplored fog stay \
+hidden from the players until a character comes near (pets and what players control \
 stay in sight). "reset_fog": true explores a map afresh, and \
 "remove_battlemap": true makes it a plain image again.
-- Hide what the players should discover ("hidden": true) until the game \
-master reveals it. Notes for the game master, such as an element's \
-gm_notes, stay hidden.
+- Write what only the game master needs, such as secrets, background, scene \
+notes and reminders, as GM info ("kind": "gminfo": its name is the heading, \
+its "text" Markdown, its "icon" a sigil), pinned where it applies, such as \
+the room it describes on a battlemap. Give each chapter or map a heading: GM \
+info with "section": true, which stays readable zoomed out. Players never \
+see GM info, so don't write such text as hidden notes; an element's gm_notes \
+("kind": "plot_item", "show": "gm_notes") become GM info too.
+- Notes are for text the players will read, such as handouts, letters or \
+what a scene shows them. Hide them ("hidden": true), like whatever the \
+players should discover, until the game master reveals it.
 - Tokens ("kind": "token", "source" from sources.md) go onto a map with \
 "position": {"on": "<map id>", "col": c, "row": r}; "auto" and "near" take a \
 spot that covers nothing, so they never land on a map. Keep foes and secret \
