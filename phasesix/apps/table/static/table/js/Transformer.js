@@ -81,7 +81,7 @@ export class Transformer {
    *   portrait?: {allowed: (object: TableObject) => boolean, open: (object: TableObject) => void},
    *   stepArrows?: (object: TableObject) => number}} options
    *   `onDrag`: a move of the selection starts and ends (the token ghosts, TokenMotionController);
-   *   `portrait`: whose character portrait the user may open from a selected or hovered token;
+   *   `portrait`: whose portrait (character, foe or pet) the user may open from a selected or hovered token;
    *   `stepArrows`: half the width of the touch step arrows around an object (0: none), which its
    *   controls keep clear of
    */
@@ -125,7 +125,7 @@ export class Transformer {
       this.update();
     });
     this.overlay.append(this.tokenToggle);
-    // The private portrait viewer, beside the selected or hovered character token.
+    // The private portrait viewer, beside the selected or hovered character, foe or pet token.
     this.portraitAction = document.createElement("button");
     this.portraitAction.type = "button";
     this.portraitAction.className = "table-token-portrait-action";
@@ -208,7 +208,7 @@ export class Transformer {
   }
 
   /**
-   * The token under the mouse (null: none). A hovered character token shows its portrait button;
+   * The token under the mouse (null: none). A hovered character, foe or pet token shows its portrait button;
    * after the pointer left it, the button stays a moment so the pointer can reach it.
    * @param {string | null} id
    */

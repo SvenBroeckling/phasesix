@@ -87,15 +87,29 @@ def showcase_image_url(obj):
     ).url
 
 
+def pet_image_owner(pet):
+    """The pet itself if it has an image, else its foe template."""
+    return pet if pet.image else pet.foe
+
+
+def token_portrait_url(token):
+    """Whole image of a token's character, foe or pet (else its foe), or None."""
+    if token.character_id:
+        return showcase_image_url(token.character)
+    if token.foe_id:
+        return showcase_image_url(token.foe)
+    if token.character_foe_id:
+        return showcase_image_url(pet_image_owner(token.character_foe))
+    return None
+
+
 def showcase(source_kind, obj):
     """What the GM's image showcase shows of a source from ``resolve_source``.
 
     ``key`` is new for every showcase, so clients can tell a new one (cross
     fade, shown again after a local close) from the same one again.
     """
-    image_owner = obj
-    if source_kind == KIND_PET and not obj.image:
-        image_owner = obj.foe
+    image_owner = pet_image_owner(obj) if source_kind == KIND_PET else obj
     return {
         "key": uuid.uuid4().hex,
         "kind": source_kind,

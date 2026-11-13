@@ -436,7 +436,7 @@ export class SyncClient extends Emitter {
   }
 
   /**
-   * The whole portrait of a character token the user sees, for the private viewer.
+   * The whole image of a character, foe or pet token the user sees, for the private viewer.
    * @param {string} tokenId
    * @returns {Promise<string | null>}
    */

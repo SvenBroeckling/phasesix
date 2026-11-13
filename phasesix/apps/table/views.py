@@ -43,6 +43,7 @@ from apps.table.models import Table, TableObject
 from apps.table.sources import (
     showcase_image_url,
     token_image_url,
+    token_portrait_url,
     token_sources,
     world_foe_listing,
 )
@@ -597,7 +598,7 @@ class TableDiceLogView(View):
 
 
 class TablePortraitView(View):
-    """The whole portrait of a character token's character, for the private viewer.
+    """The whole image of a character, foe or pet token, for the private viewer.
 
     GET returns {image_url: url|null}. It is fetched when the viewer opens,
     not sent with every token (``TableObject.as_dict``). Whoever may see the
@@ -615,14 +616,21 @@ class TablePortraitView(View):
         if role == Table.ROLE_DENIED:
             raise PermissionDenied
         tokens = table.tableobject_set.filter(
-            kind=TableObject.KIND_TOKEN, character__isnull=False
+            Q(character__isnull=False)
+            | Q(foe__isnull=False)
+            | Q(character_foe__isnull=False),
+            kind=TableObject.KIND_TOKEN,
         )
         if role != Table.ROLE_GM:
             tokens = tokens.visible_to_players()
-        token = tokens.select_related("character").filter(pk=object_id).first()
+        token = (
+            tokens.select_related("character", "foe", "character_foe__foe")
+            .filter(pk=object_id)
+            .first()
+        )
         if token is None:
             return JsonResponse({"error": _("Token not found.")}, status=404)
-        return JsonResponse({"image_url": showcase_image_url(token.character)})
+        return JsonResponse({"image_url": token_portrait_url(token)})
 
 
 class TableSourcesView(View):
