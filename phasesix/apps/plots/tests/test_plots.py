@@ -3504,10 +3504,10 @@ class DeleteUnassignedNpcTests(PlotNpcTestCase):
         self.ghost = self.make_npc("Ghost of the moor")
 
     def urls(self, npc=None):
-        kwargs = {"plot_pk": self.plot.pk, "pk": (npc or self.ghost).pk}
+        kwargs = {"plot_pk": self.plot.pk, "kind": "npc", "pk": (npc or self.ghost).pk}
         return (
-            reverse("plots:delete_unassigned_npc_modal", kwargs=kwargs),
-            reverse("plots:delete_unassigned_npc", kwargs=kwargs),
+            reverse("plots:delete_unassigned_modal", kwargs=kwargs),
+            reverse("plots:delete_unassigned", kwargs=kwargs),
         )
 
     def test_game_master_deletes_after_confirming(self):

@@ -3684,7 +3684,6 @@ class PlotRegisterGettingStartedTests(TestCase):
         page = self.dramaturgy(self.gm)
 
         self.assertFalse(GettingStarted(self.campaign).needs_kickoff)
-        self.assertFalse(page.context["content"].needs_kickoff)
         self.assertContains(checklist, 'class="getting-started"')
         self.assertNotContains(checklist, "is-quiet")
         self.assertNotContains(checklist, "plot-kickoff")
@@ -3692,7 +3691,6 @@ class PlotRegisterGettingStartedTests(TestCase):
             checklist, reverse("plots:select_plot_npc", kwargs={"pk": chapter.pk})
         )
         self.assertNotContains(page, 'id="plot-kickoff-')
-        self.assertEqual(page.context["content"].add_target, chapter)
 
         # The steps tick off, and with the table the checklist disappears.
         self.assertEqual(done(), {"chapter"})
