@@ -5,15 +5,16 @@ from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django.db import connection
+from django.template.loader import render_to_string
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import translation
-from django.utils.html import strip_tags
 from PIL import Image
 
 from apps.armory.models import Item, ItemType
 from apps.characters.models import Character, Pronoun
+from apps.curators_desk.lore import master_canon_groups
 from apps.plots.canon import flatten, plot_homebrew, plot_npcs
 from apps.plots.models import Plot, PlotElement
 from apps.plots.tests.test_canon import TRANSLATOR, CanonTestCase, echo_english
@@ -1360,9 +1361,6 @@ class MasterPlotHeaderTests(TestCase):
         self.assertContains(
             response, 'id="master-plot-actions" class="dropdown" hx-swap-oob="true"'
         )
-        self.assertContains(
-            response, "refresh-curators-desk-master-plot-lore from:document"
-        )
         self.assertNotContains(response, "dramaturgy-spine")
         self.assertIsNone(response.context["unshared_world"])
 
@@ -2114,8 +2112,13 @@ class MasterPlotLoreTests(TestCase):
                     "actions-0-DELETE": "on",
                 },
             ),
+            HTTP_HX_REQUEST="true",
         )
-        self.assertEqual(response.status_code, 302)
+        # Saved: the lore tab comes back out of band and the modal closes.
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["HX-Reswap"], "none")
+        self.assertIn("modal-hide", response["HX-Trigger-After-Settle"])
+        self.assertEqual(response.context["lore_count"], 2)
         self.lore_foe.refresh_from_db()
         self.assertEqual(self.lore_foe.name_en, "Miller's ghost")
         self.assertTrue(self.lore_foe.is_lore)
@@ -2127,52 +2130,21 @@ class MasterPlotLoreTests(TestCase):
         )
 
         modal = self.client.get(url, HTTP_ACCEPT_LANGUAGE="en")
-        response = self.client.post(url)
+        response = self.client.post(url, HTTP_HX_REQUEST="true")
 
         self.assertContains(modal, "Campaigns that adopted the master keep")
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.status_code, 200)
         self.assertFalse(Foe.objects.filter(pk=self.lore_foe.pk).exists())
         self.assertFalse(self.element.foes.exists())
+        # The lore tab and its count without it, at once; the plot tab reloads.
+        self.assertEqual(response.context["lore_count"], 1)
+        self.assertNotIn("with_canon", response.context)
+        self.assertIn("refresh-campaign-plot", response["HX-Trigger-After-Settle"])
 
     def canon_url(self, obj, object_type="foe"):
         return self.url(
             "make_master_plot_lore_canon", object_type=object_type, lore_pk=obj.pk
         )
-
-    def confirm_url(self, obj, object_type="foe"):
-        return self.url(
-            "confirm_master_plot_lore_canon", object_type=object_type, lore_pk=obj.pk
-        )
-
-    def test_lore_tab_offers_make_world_canon_with_a_confirmation(self):
-        tab = self.client.get(self.url("master_plot_lore"), HTTP_ACCEPT_LANGUAGE="en")
-
-        self.assertContains(tab, "Make world canon")
-        self.assertContains(tab, self.confirm_url(self.lore_foe))
-        self.assertContains(tab, self.confirm_url(self.lore_item, "item"))
-
-        modal = self.client.get(
-            self.confirm_url(self.lore_foe), HTTP_ACCEPT_LANGUAGE="en"
-        )
-
-        self.assertContains(modal, self.canon_url(self.lore_foe))
-        self.assertContains(modal, "canon content of the world Welt")
-        self.assertContains(modal, "keep their own copies")
-        # The lore foe lacks English and the curator may not use AI.
-        self.assertContains(modal, "AI translation is not enabled")
-
-        self.curator.profile.may_use_ai = True
-        self.curator.profile.save()
-        modal = self.client.get(
-            self.confirm_url(self.lore_foe), HTTP_ACCEPT_LANGUAGE="en"
-        )
-        self.assertContains(modal, "translated by AI first")
-        self.lore_foe.name_en = "Miller's ghost"
-        self.lore_foe.save()
-        modal = self.client.get(
-            self.confirm_url(self.lore_foe), HTTP_ACCEPT_LANGUAGE="en"
-        )
-        self.assertNotContains(modal, "data-lore-canon-english")
 
     def test_make_world_canon_promotes_the_lore_in_place(self):
         self.curator.profile.may_use_ai = True
@@ -2185,10 +2157,12 @@ class MasterPlotLoreTests(TestCase):
 
         with patch(TRANSLATOR, side_effect=echo_english) as translator:
             response = self.client.post(
-                self.canon_url(self.lore_foe), HTTP_ACCEPT_LANGUAGE="en"
+                self.canon_url(self.lore_foe),
+                HTTP_ACCEPT_LANGUAGE="en",
+                HTTP_HX_REQUEST="true",
             )
 
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.status_code, 200)
         translator.assert_called_once()
         self.lore_foe.refresh_from_db()
         self.assertFalse(self.lore_foe.is_homebrew)
@@ -2200,16 +2174,29 @@ class MasterPlotLoreTests(TestCase):
         self.assertEqual(self.lore_foe.foeaction_set.get().name_en, "EN Heulen")
         self.assertIn(self.lore_foe, self.element.foes.all())
         self.assertNotIn(self.lore_foe, Foe.objects.lore(self.master))
-        # The lore tab loads again without it and tells what happened.
-        tab = self.client.get(self.url("master_plot_lore"), HTTP_ACCEPT_LANGUAGE="en")
-        self.assertNotContains(tab, "Müllergeist")
-        self.assertContains(tab, "1 homebrew object became canon content.")
-        self.assertNotContains(tab, "Still without English")
+        # The answer is the lore tab without it, telling what happened.
+        lore = [
+            obj
+            for section in response.context["lore_sections"]
+            for obj in section["objects"]
+        ]
+        self.assertNotIn(self.lore_foe, lore)
+        self.assertEqual(response.context["lore_count"], len(lore))
+        self.assertEqual(
+            [note.level for note in response.context["lore_notes"]],
+            ["success", "info"],
+        )
+        self.assertIn(
+            "canon content of the world Welt", response.context["lore_notes"][0].text
+        )
+        self.assertIn("refresh-campaign-plot", response["HX-Trigger-After-Settle"])
 
     def test_make_world_canon_without_ai_leaves_english_empty(self):
         with patch(TRANSLATOR) as translator:
-            self.client.post(
-                self.canon_url(self.lore_item, "item"), HTTP_ACCEPT_LANGUAGE="en"
+            response = self.client.post(
+                self.canon_url(self.lore_item, "item"),
+                HTTP_ACCEPT_LANGUAGE="en",
+                HTTP_HX_REQUEST="true",
             )
 
         translator.assert_not_called()
@@ -2217,9 +2204,9 @@ class MasterPlotLoreTests(TestCase):
         self.assertFalse(self.lore_item.is_homebrew)
         self.assertEqual(list(self.lore_item.extensions.all()), [self.world])
         self.assertFalse(self.lore_item.name_en)
-        tab = self.client.get(self.url("master_plot_lore"), HTTP_ACCEPT_LANGUAGE="en")
-        self.assertContains(tab, "Still without English: Mühlstein.")
-        self.assertContains(tab, "AI translation is not enabled for your account.")
+        warning = response.context["lore_notes"][-1]
+        self.assertEqual(warning.level, "warning")
+        self.assertIn("AI translation is not enabled for your account.", warning.text)
 
     def test_make_world_canon_refuses_what_is_not_this_masters_lore(self):
         from apps.homebrew.models import make_lore
@@ -2258,8 +2245,6 @@ class MasterPlotLoreTests(TestCase):
         for url in urls:
             with self.subTest(url=url):
                 self.assertEqual(self.client.post(url).status_code, 404)
-                confirm = url.replace("/canon/", "/canon/confirm/")
-                self.assertEqual(self.client.get(confirm).status_code, 404)
         for foe in (self.foreign_lore_foe, campaign_foe, self.lore_foe):
             foe.refresh_from_db()
             self.assertTrue(foe.is_homebrew)
@@ -2275,12 +2260,10 @@ class MasterPlotLoreTests(TestCase):
         player = User.objects.create_user("lore-player")
         self.client.force_login(player)
 
-        for response in (
-            self.client.get(self.confirm_url(self.lore_foe)),
-            self.client.post(self.canon_url(self.lore_foe)),
-        ):
-            self.assertEqual(response.status_code, 302)
-            self.assertIn(reverse("admin:login"), response["Location"])
+        response = self.client.post(self.canon_url(self.lore_foe))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse("admin:login"), response["Location"])
         self.lore_foe.refresh_from_db()
         self.assertTrue(self.lore_foe.is_lore)
 
@@ -2383,7 +2366,7 @@ class MasterPlotCanonPanelTests(CanonTestCase):
     def setUp(self):
         self.client.force_login(self.game_master)
 
-    def confirm_url(self):
+    def convert_url(self):
         return reverse(
             "curators_desk:master_plot_canon_to_lore", kwargs={"pk": self.master.pk}
         )
@@ -2397,18 +2380,13 @@ class MasterPlotCanonPanelTests(CanonTestCase):
         self.assertContains(response, "data-master-canon-panel")
         self.assertContains(response, "Canon from this plot")
         self.assertContains(response, 'data-hash="canon"')
-        # A card per object, which can be selected or turned into lore alone.
+        # A card per object, each turned into lore with one click.
         sections = {
             section["key"]: section["objects"]
             for section in response.context["canon_groups"]
         }
         self.assertIn(self.foe, sections["rules-foe"])
         self.assertIn(self.item, sections["armory-item"])
-        self.assertContains(response, f'value="rules.foe:{self.foe.pk}"')
-        self.assertContains(
-            response, f"{self.confirm_url()}?object=rules.foe%3A{self.foe.pk}"
-        )
-        self.assertContains(response, "curators_desk/js/canon_to_lore.js")
 
     def add_canon(self, count):
         """``count`` canon foes and items of the source campaign the master uses."""
@@ -2429,8 +2407,15 @@ class MasterPlotCanonPanelTests(CanonTestCase):
             npc.characteritem_set.create(item=item)
         return npc
 
+    def render_canon_panel(self):
+        groups = master_canon_groups(self.master)
+        html = render_to_string(
+            "curators_desk/fragments/master_plot_canon.html",
+            {"plot": self.master, "canon_groups": groups, "user": self.game_master},
+        )
+        return sum(len(group["objects"]) for group in groups), html
+
     def test_canon_panel_queries_do_not_grow_with_canon_objects(self):
-        url = reverse("curators_desk:master_plot_canon", kwargs={"pk": self.master.pk})
         npc = self.add_canon(1)
         # A lineage has no object_widget: it gets a plain card.
         lineage = Lineage.objects.create(
@@ -2440,48 +2425,70 @@ class MasterPlotCanonPanelTests(CanonTestCase):
         )
         Character.objects.filter(pk=npc.pk).update(lineage=lineage)
         with CaptureQueriesContext(connection) as one:
-            count = self.client.get(url).context["canon_count"]
+            count, _html = self.render_canon_panel()
         self.add_canon(3)
 
         with CaptureQueriesContext(connection) as four:
-            response = self.client.get(url, HTTP_ACCEPT_LANGUAGE="en")
+            more, html = self.render_canon_panel()
 
-        self.assertEqual(response.context["canon_count"], count + 6)
+        self.assertEqual(more, count + 6)
         self.assertEqual(len(four), len(one))
-        self.assertContains(response, "Leben im Nebel.")
+        self.assertIn("Leben im Nebel.", html)
 
-    def test_the_confirm_modal_names_the_adopting_campaigns(self):
+    def test_one_click_turns_the_canon_into_lore_and_answers_both_tabs(self):
         adopter = self.create_campaign("Lanterns in the Fog", self.game_master)
         self.master.clone(campaign=adopter)
-
-        response = self.client.get(
-            f"{self.confirm_url()}?object=rules.foe:{self.foe.pk}"
-            f"&object=rules.foe:{self.unused_foe.pk}",
-            HTTP_ACCEPT_LANGUAGE="en",
+        before = sum(
+            len(group["objects"]) for group in master_canon_groups(self.master)
         )
 
-        self.assertIn(
-            "Adopting campaigns: Lanterns in the Fog",
-            " ".join(strip_tags(response.content.decode()).split()),
-        )
-        # Only the master's canon counts.
-        self.assertContains(response, "data-canon-to-lore-object", count=1)
-
-    def test_posting_turns_the_canon_into_lore(self):
+        # Only the master's canon counts: the unused foe is ignored.
         response = self.client.post(
-            self.confirm_url(), {"object": [f"rules.foe:{self.foe.pk}"]}
+            self.convert_url(),
+            {"object": [f"rules.foe:{self.foe.pk}", f"rules.foe:{self.unused_foe.pk}"]},
+            HTTP_ACCEPT_LANGUAGE="en",
+            HTTP_HX_REQUEST="true",
         )
 
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.status_code, 200)
         lore = self.master.lore()[Foe].get()
         self.assertEqual(lore.copied_from, self.foe)
         self.foe.refresh_from_db()
         self.assertTrue(self.foe.is_homebrew)
+        # Both tabs and their counts come back out of band, at once.
+        self.assertEqual(response["HX-Reswap"], "none")
+        self.assertEqual(response.context["canon_count"], before - 1)
+        self.assertEqual(response.context["lore_count"], 1)
+        self.assertEqual(
+            [(note.level, note.text) for note in response.context["canon_notes"]],
+            [
+                ("success", "“EN Moorgeist” is plot lore of this master now."),
+                ("info", "The campaign that adopted the master got its own copy."),
+                (
+                    "info",
+                    "The original of “EN Moorgeist” is homebrew of Source campaign again.",
+                ),
+            ],
+        )
+        self.assertIn("refresh-campaign-plot", response["HX-Trigger-After-Settle"])
+
+    def test_without_htmx_the_editor_loads_again(self):
+        response = self.client.post(
+            self.convert_url(), {"object": [f"rules.foe:{self.foe.pk}"]}
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("curators_desk:master_plot", kwargs={"pk": self.master.pk}),
+            fetch_redirect_response=False,
+        )
+        self.assertTrue(self.master.lore()[Foe].exists())
 
     def test_unknown_objects_change_nothing(self):
         response = self.client.post(
-            self.confirm_url(), {"object": [f"rules.foe:{self.canon_foe.pk}", "x"]}
+            self.convert_url(), {"object": [f"rules.foe:{self.canon_foe.pk}", "x"]}
         )
 
         self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.client.get(self.convert_url()).status_code, 405)
         self.assertFalse(self.master.lore()[Foe].exists())

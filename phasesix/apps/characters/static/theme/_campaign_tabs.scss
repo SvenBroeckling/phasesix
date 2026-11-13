@@ -10,6 +10,26 @@
   margin-bottom: 1.75rem;
 }
 
+// Title, buttons and intro as direct children (master plot lore and canon tabs): the buttons
+// share the title's row and wrap below it on narrow screens, the intro takes a row of its own
+// (its lead keeps its measure).
+.campaign-tab-header {
+  > .campaign-tab-title {
+    margin-bottom: 0;
+  }
+}
+
+.campaign-tab-intro {
+  flex-basis: 100%;
+}
+
+.campaign-tab-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-self: center;
+  gap: 0.5rem;
+}
+
 .campaign-tab-title {
   margin-bottom: 0.6rem;
   font-family: $headings-font-family;

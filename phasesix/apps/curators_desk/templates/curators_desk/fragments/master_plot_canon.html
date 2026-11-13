@@ -1,9 +1,9 @@
 {% load i18n %}
-{# "Canon from this plot": canon the master took from its source campaign, which can become plot lore one by one or several at once (canon_to_lore.js). #}
-<div class="campaign-homebrew" data-master-canon-panel data-canon-to-lore-form>
+{# "Canon from this plot": canon the master took from its source campaign, which becomes plot lore with one click on its card. #}
+<div class="campaign-homebrew" data-master-canon-panel>
   <header class="campaign-tab-header">
-    <div>
-      <h2 class="campaign-tab-title">{% trans "Canon from this plot" %}</h2>
+    <h2 class="campaign-tab-title">{% trans "Canon from this plot" %}</h2>
+    <div class="campaign-tab-intro">
       <p class="campaign-tab-lead">
         {% if plot.homebrew_campaign %}
           {% blocktrans trimmed with campaign=plot.homebrew_campaign %}
@@ -15,18 +15,9 @@
         {% endif %}
       </p>
     </div>
-    {% if canon_groups %}
-      <div class="d-flex flex-wrap gap-2">
-        <button type="button"
-                class="btn btn-outline-primary btn-sm"
-                disabled
-                data-canon-to-lore-url="{% url 'curators_desk:master_plot_canon_to_lore' pk=plot.id %}"
-                data-canon-to-lore-title="{% trans 'Turn into plot lore' %}">
-          <i class="fas fa-book-open me-1" aria-hidden="true"></i>{% trans "Turn selected into plot lore" %}
-        </button>
-      </div>
-    {% endif %}
   </header>
+
+  {% include "curators_desk/fragments/_master_plot_notes.html" with notes=canon_notes %}
 
   {% for section in canon_groups %}
     {% include "curators_desk/fragments/_master_plot_section.html" with prefix="canon" actions="curators_desk/fragments/_master_plot_canon_actions.html" %}
@@ -35,6 +26,3 @@
     <p class="text-body-secondary small mb-0" data-master-canon-empty>{% trans "None." %}</p>
   {% endfor %}
 </div>
-{% if oob %}
-  <span hx-swap-oob="innerHTML:[data-master-plot-canon-count]">{{ canon_count }}</span>
-{% endif %}

@@ -5,13 +5,14 @@
 {% else %}
   {% url 'curators_desk:create_master_plot_lore' pk=plot.id object_type=object_type as action_url %}
 {% endif %}
+{# htmx: errors render the form again in place; on success the answer swaps the plot lore tab out of band and closes the modal (master_panels_response). #}
 <form method="post"
       enctype="multipart/form-data"
       action="{{ action_url }}{% if element %}?element={{ element.pk }}{% endif %}"
-      data-fetch-form="true"
-      data-fetch-form-close="modal"
-      {# Items are in no part of the plot: only the register changes, the spine stays as it is. #}
-      data-fetch-form-event-after="refresh-curators-desk-master-plot-lore,{% if object_type == "item" %}refresh-plot-register{% else %}refresh-campaign-plot{% endif %}">
+      hx-post="{{ action_url }}{% if element %}?element={{ element.pk }}{% endif %}"
+      hx-target="this"
+      hx-swap="outerHTML"
+      hx-disabled-elt="find button[type='submit']">
   {% csrf_token %}
   <p class="text-body-secondary small">
     {% if element %}
@@ -55,8 +56,8 @@
   <div class="d-flex align-items-center gap-2">
     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
     <button type="submit" class="btn btn-primary">
-      <span class="form-submit-spinner spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
       {% if lore_object %}{% trans "Save" %}{% else %}{% trans "Create" %}{% endif %}
+      <span class="htmx-indicator spinner-border spinner-border-sm ms-1" role="status" aria-hidden="true"></span>
     </button>
   </div>
 </form>

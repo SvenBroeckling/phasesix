@@ -1,17 +1,10 @@
 {% load i18n %}
+{# One click: the card moves to the plot lore tab (MasterPlotCanonToLoreView answers with both tabs out of band). #}
 <button type="button"
         class="btn btn-sm btn-outline-primary"
-        data-modal-url="{% url 'curators_desk:master_plot_canon_to_lore' pk=plot.id %}?object={{ obj.canon_key|urlencode }}"
-        data-modal-title="{% blocktrans with name=obj %}Turn {{ name }} into plot lore{% endblocktrans %}">
+        hx-post="{% url 'curators_desk:master_plot_canon_to_lore' pk=plot.id %}"
+        hx-vals='{"object": "{{ obj.canon_key|escapejs }}"}'
+        hx-disabled-elt="this">
   <i class="fas fa-book-open me-1" aria-hidden="true"></i>{% trans "Turn into plot lore" %}
+  <span class="htmx-indicator spinner-border spinner-border-sm ms-1" role="status" aria-hidden="true"></span>
 </button>
-<div class="form-check ms-auto mb-0 small">
-  <input class="form-check-input"
-         type="checkbox"
-         name="object"
-         value="{{ obj.canon_key }}"
-         id="canon-{{ obj.canon_key|slugify }}">
-  <label class="form-check-label" for="canon-{{ obj.canon_key|slugify }}">
-    {% trans "Select" %}<span class="visually-hidden">: {{ obj }}</span>
-  </label>
-</div>

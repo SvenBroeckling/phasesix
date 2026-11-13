@@ -1,0 +1,11 @@
+{# Both tabs of a master's editor and their counts after an action on a card (master_panels_response), all out of band. #}
+<div hx-swap-oob="innerHTML:#master-plot-lore">
+  {% include "curators_desk/fragments/master_plot_lore.html" %}
+</div>
+<span hx-swap-oob="innerHTML:[data-master-plot-lore-count]">{{ lore_count }}</span>
+{% if with_canon %}
+  <div hx-swap-oob="innerHTML:#master-plot-canon">
+    {% include "curators_desk/fragments/master_plot_canon.html" %}
+  </div>
+  <span hx-swap-oob="innerHTML:[data-master-plot-canon-count]">{{ canon_count }}</span>
+{% endif %}

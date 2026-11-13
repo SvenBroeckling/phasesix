@@ -12,7 +12,6 @@
 
 {% block javascript %}
   <script src="{% static 'campaigns/js/campaign_plot.js' %}"></script>
-  <script src="{% static 'curators_desk/js/canon_to_lore.js' %}"></script>
   <script src="{% static 'plots/js/plot_forms.js' %}"></script>
 {% endblock %}
 
@@ -36,7 +35,7 @@
         <section id="master-plot-lore"
                  data-pane-loader
                  hx-get="{% url 'curators_desk:master_plot_lore' pk=plot.id %}"
-                 hx-trigger="pane-shown, refresh-curators-desk-master-plot-lore from:document"
+                 hx-trigger="pane-shown"
                  hx-swap="innerHTML">
           {% include "curators_desk/_pane_loading.html" %}
         </section>
@@ -44,10 +43,8 @@
 
       {% if canon_count %}
         <div class="tab-pane fade" id="v-master-plot-canon" role="tabpanel" aria-labelledby="tab-master-plot-canon" tabindex="0">
-          <section id="master-plot-canon"
-                   hx-get="{% url 'curators_desk:master_plot_canon' pk=plot.id %}"
-                   hx-trigger="refresh-curators-desk-master-plot-lore from:document"
-                   hx-swap="innerHTML">
+          {# Actions on its cards swap it and the lore tab out of band (master_panels_response). #}
+          <section id="master-plot-canon">
             {% include 'curators_desk/fragments/master_plot_canon.html' %}
           </section>
         </div>
