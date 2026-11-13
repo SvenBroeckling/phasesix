@@ -2768,12 +2768,12 @@ msgstr "Handout"
 #: apps/campaigns/templates/campaigns/plot/_content_link.html:58
 #: apps/campaigns/templates/campaigns/plot/_content_link.html:61
 msgid "Visible to players: click to hide"
-msgstr "Für Spieler sichtbar – zum Verbergen klicken"
+msgstr "Für Spieler sichtbar: Klicke, um es zu verbergen"
 
 #: apps/campaigns/templates/campaigns/plot/_content_link.html:59
 #: apps/campaigns/templates/campaigns/plot/_content_link.html:61
 msgid "Hidden from players: click to show"
-msgstr "Vor Spielern verborgen – zum Zeigen klicken"
+msgstr "Vor Spielern verborgen: Klicke, um es zu zeigen"
 
 #: apps/campaigns/templates/campaigns/plot/_content_link.html:63
 #: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:64
