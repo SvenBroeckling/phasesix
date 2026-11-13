@@ -1,0 +1,22 @@
+{% load i18n %}
+{% comment %}
+  One page of a group's rows and, if there are more, the button that loads
+  the next page in its place (the first new row's action takes the focus).
+  Context: picker, group, page, and what the row template needs.
+{% endcomment %}
+{% for item in page.rows %}
+  {% include group.row_template with focus=page.offset %}
+{% endfor %}
+{% if page.has_more %}
+  <li class="plot-picker-more-row">
+    <button type="button"
+            class="btn btn-sm plot-picker-more"
+            hx-get="{{ picker.url }}?group={{ group.key }}&amp;offset={{ page.next_offset }}{% if picker.q %}&amp;q={{ picker.q|urlencode }}{% endif %}"
+            hx-target="closest li"
+            hx-swap="outerHTML">
+      <i class="fas fa-chevron-down" aria-hidden="true"></i>
+      {% trans "Show more" %}
+      <span class="plot-picker-count">{{ page.next_offset }} / {{ group.count }}</span>
+    </button>
+  </li>
+{% endif %}

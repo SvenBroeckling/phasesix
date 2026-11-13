@@ -5,7 +5,7 @@ from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, Q
 from django.forms import modelform_factory
 from django.http import (
     Http404,
@@ -65,6 +65,7 @@ from apps.plots.models import (
 )
 from apps.plots.npcs import NPC_ROLE_SUGGESTIONS, create_quick_npc
 from apps.plots.openai import PlotOpenAIService
+from apps.plots.pickers import Picker, PickerGroup, render_picker
 from apps.plots.visibility import (
     PLOT_CONTENT_KINDS,
     PlotContent,
@@ -1131,15 +1132,15 @@ class XhrCreateHandoutView(PlotElementEditMixin, CreateView):
         context["post_url"] = reverse(
             "plots:create_handout", kwargs={"plot_element_pk": plot_element.pk}
         )
-        context["plot_element"] = plot_element
-        context["existing"] = plot_element.plot.handouts.exclude(
-            id__in=plot_element.handouts.all()
-        ).order_by("name")
-        context["kind"] = "handout"
-        context["create_first"] = picker_starts_on_create(
-            context["existing"], context["form"]
+        context.update(
+            material_picker_context(
+                self.request, plot_element, "handout", context["form"]
+            )
         )
         return context
+
+    def render_to_response(self, context, **response_kwargs):
+        return render_picker(self.request, self.template_name, context)
 
     def form_valid(self, form):
         plot_element = self.plot_element
@@ -1215,15 +1216,15 @@ class XhrCreateLocationView(PlotElementEditMixin, CreateView):
         context["post_url"] = reverse(
             "plots:create_location", kwargs={"plot_element_pk": plot_element.pk}
         )
-        context["plot_element"] = plot_element
-        context["existing"] = plot_element.plot.locations.exclude(
-            id__in=plot_element.locations.all()
-        ).order_by("name")
-        context["kind"] = "location"
-        context["create_first"] = picker_starts_on_create(
-            context["existing"], context["form"]
+        context.update(
+            material_picker_context(
+                self.request, plot_element, "location", context["form"]
+            )
         )
         return context
+
+    def render_to_response(self, context, **response_kwargs):
+        return render_picker(self.request, self.template_name, context)
 
     def form_valid(self, form):
         plot_element = self.plot_element
@@ -1288,57 +1289,121 @@ class AssignLocationView(PlotElementEditMixin, View):
         return JsonResponse({"status": "ok"})
 
 
+def material_picker_context(request, plot_element, kind, form):
+    """The location or handout sidebar: the plot's others to choose, a new one."""
+    plot = plot_element.plot
+    if kind == "location":
+        existing = plot.locations.exclude(id__in=plot_element.locations.all())
+        title = _("Locations of this plot")
+        empty_text = _("No other locations in this plot yet.")
+    else:
+        existing = plot.handouts.exclude(id__in=plot_element.handouts.all())
+        title = _("Handouts of this plot")
+        empty_text = _("No other handouts in this plot yet.")
+    existing = existing.order_by("name")
+    picker = Picker(
+        request,
+        [
+            PickerGroup(
+                "existing",
+                title,
+                existing,
+                "plots/sidebar/_material_picker_row.html",
+                search_fields=("name", "description"),
+                empty_text=empty_text,
+            )
+        ],
+        f"picker-{kind}-{plot_element.pk}",
+    )
+    return {
+        "plot_element": plot_element,
+        "object": plot_element,
+        "plot": plot,
+        "kind": kind,
+        "existing": existing,
+        "picker": picker,
+        "create_first": picker_starts_on_create(picker.total, form),
+    }
+
+
 def picker_starts_on_create(choices, form):
     """A picker sidebar opens on "Create new" when there is nothing to choose
     or its form came back with errors, else on "Choose"."""
     return not choices or bool(form.errors)
 
 
-def npc_picker_context(element, user, form=None):
+def npc_picker_context(request, element, form=None):
     """The NPC sidebar: the plot's other NPCs, its unassigned ones (linked
-    again, not copied), the user's characters, a new NPC."""
+    again, not copied), the user's characters (copied in), a new NPC."""
     plot = element.plot
-    current = element.npc
+    current = element.npc.all()
     assigned_characters = (
         Character.objects.filter(plotelement__plot=plot)
         .distinct()
-        .exclude(id__in=current.all())
+        .exclude(id__in=current)
     )
     unassigned_characters = plot.unassigned_npcs()
     characters = (
-        Character.objects.filter(created_by=user)
-        .exclude(id__in=current.all())
-        .exclude(id__in=assigned_characters.values_list("id", flat=True))
-        .exclude(id__in=unassigned_characters.values_list("id", flat=True))
-        .exclude(id__in=plot.pregens().values_list("id", flat=True))
+        Character.objects.filter(created_by=request.user)
+        .exclude(id__in=current)
+        .exclude(id__in=assigned_characters.values("id"))
+        .exclude(id__in=unassigned_characters.values("id"))
+        .exclude(id__in=plot.pregens().values("id"))
         .select_related("campaign", "plot__campaign")
-        .order_by("name")
     )
-    context = {
+    row = "plots/sidebar/_npc_picker_row.html"
+    picker = Picker(
+        request,
+        [
+            PickerGroup(
+                "plot-npcs",
+                _("Already in this plot"),
+                assigned_characters.order_by("name"),
+                row,
+                action="assign",
+            ),
+            PickerGroup(
+                "unassigned-npcs",
+                _("Unassigned"),
+                unassigned_characters.order_by("name"),
+                row,
+                hint=_("NPCs of this plot that no part links any more."),
+                action="assign",
+            ),
+            PickerGroup(
+                "own-characters",
+                _("Copy in one of your characters"),
+                characters.order_by("name"),
+                row,
+                hint=_(
+                    "The plot gets its own copy as an NPC; your character stays as it is."
+                ),
+                empty_text=_("You have no other characters yet."),
+                action="copy",
+            ),
+        ],
+        f"picker-npc-{element.pk}",
+    )
+    form = form or QuickNpcForm(plot=plot)
+    return {
         "object": element,
-        "assigned_characters": list(assigned_characters.order_by("name")),
-        "unassigned_characters": list(unassigned_characters.order_by("name")),
-        "characters": list(characters),
-        "form": form or QuickNpcForm(plot=plot),
+        "plot": plot,
+        "kind": "npc",
+        "picker": picker,
+        "form": form,
         "role_suggestions": NPC_ROLE_SUGGESTIONS,
+        "create_first": picker_starts_on_create(picker.total, form),
     }
-    context["total"] = (
-        len(context["assigned_characters"])
-        + len(context["unassigned_characters"])
-        + len(context["characters"])
-    )
-    context["create_first"] = picker_starts_on_create(context["total"], context["form"])
-    return context
 
 
 class XhrSelectPlotNpcView(PlotElementEditMixin, View):
     plot_element_kwarg = "pk"
 
     def get(self, request, *args, **kwargs):
-        return render(
+        return render_picker(
             request,
             "plots/sidebar/select_npc.html",
-            npc_picker_context(self.plot_element, request.user),
+            npc_picker_context(request, self.plot_element),
         )
 
 
@@ -1353,7 +1418,7 @@ class XhrCreatePlotNpcView(PlotElementEditMixin, View):
             return render(
                 request,
                 "plots/sidebar/select_npc.html",
-                npc_picker_context(self.plot_element, request.user, form),
+                npc_picker_context(request, self.plot_element, form),
             )
         npc = create_quick_npc(
             self.plot,
@@ -1369,27 +1434,57 @@ class XhrCreatePlotNpcView(PlotElementEditMixin, View):
         return response
 
 
-def foe_picker_context(plot, element=None):
+def foe_picker_context(request, plot, element=None):
     """The foe sidebar: the foes ``plot`` offers, for ``element`` (without the
     ones it links) or, without one, for the plot's pool (without the pool)."""
     taken = element.foes.all() if element is not None else plot.foes.all()
-    foes = list(
+    foes = (
         Foe.objects.for_plot(plot)
         .exclude(id__in=taken)
         .select_related("type")
         .order_by("name_de")
     )
+    lore = Q(is_homebrew=True, homebrew_plot__isnull=False)
+    row = "plots/sidebar/_foe_picker_row.html"
+    search_fields = ("name_de", "name_en")
+    groups = []
+    master = plot if plot.is_master else None
     # A master lists its plot lore apart; new lore foes are made in the
     # curators desk's lore form, campaign homebrew in the homebrew editor.
+    if master:
+        groups.append(
+            PickerGroup(
+                "lore",
+                _("Plot lore"),
+                foes.filter(lore),
+                row,
+                search_fields=search_fields,
+                empty_text=_("No plot lore foes yet."),
+            )
+        )
+    groups.append(
+        PickerGroup(
+            "foes",
+            _("Foes of this world"),
+            foes.exclude(lore),
+            row,
+            search_fields=search_fields,
+            empty_text=_("No foes available."),
+        )
+    )
+    picker = Picker(
+        request,
+        groups,
+        f"picker-foe-{element.pk if element is not None else 'plot'}",
+    )
     return {
         "object": element,
         "plot": plot,
-        "lore_foes": [foe for foe in foes if foe.is_lore],
-        "foes": [foe for foe in foes if not foe.is_lore],
+        "kind": "foe",
+        "picker": picker,
         "campaign": plot.campaign,
-        "master": plot if plot.is_master else None,
-        "choose_count": len(foes),
-        "create_first": not foes,
+        "master": master,
+        "create_first": not foes.exists(),
     }
 
 
@@ -1397,8 +1492,10 @@ class XhrSelectUnassignedFoeView(PlotEditMixin, View):
     """Register "+": pick a foe into the plot's pool, in no scene yet."""
 
     def get(self, request, *args, **kwargs):
-        return render(
-            request, "plots/sidebar/select_foe.html", foe_picker_context(self.plot)
+        return render_picker(
+            request,
+            "plots/sidebar/select_foe.html",
+            foe_picker_context(request, self.plot),
         )
 
 
@@ -1413,18 +1510,15 @@ class AddUnassignedFoeView(PlotEditMixin, View):
         return JsonResponse({"status": "ok"})
 
 
-class XhrSelectPlotFoeView(PlotElementEditMixin, DetailView):
-    model = PlotElement
-    template_name = "plots/sidebar/select_foe.html"
+class XhrSelectPlotFoeView(PlotElementEditMixin, View):
     plot_element_kwarg = "pk"
 
-    def get_object(self, queryset=None):
-        return self.plot_element
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        context.update(foe_picker_context(self.object.plot, self.object))
-        return context
+    def get(self, request, *args, **kwargs):
+        return render_picker(
+            request,
+            "plots/sidebar/select_foe.html",
+            foe_picker_context(request, self.plot, self.plot_element),
+        )
 
 
 class AddPlotNpcView(PlotElementEditMixin, View):

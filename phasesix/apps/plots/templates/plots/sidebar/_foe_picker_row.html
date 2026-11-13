@@ -1,20 +1,25 @@
 {% load i18n %}
-<li class="plot-picker-row" data-picker-name="{{ foe.name }}" x-show="matches($el.dataset.pickerName)">
-  {% include "plots/sidebar/_picker_avatar.html" with item=foe kind="foe" %}
+{# A foe to add to the part (object) or, without one, to the plot's pool. #}
+<li class="plot-picker-row">
+  {% include "plots/sidebar/_picker_avatar.html" with kind="foe" %}
   <span class="plot-picker-text">
-    <span class="plot-picker-name">{{ foe.name }}</span>
-    {% if foe.type %}<span class="plot-picker-meta">{{ foe.type }}</span>{% endif %}
+    <span class="plot-picker-name">{{ item.name }}</span>
+    <span class="plot-picker-meta">
+      {% if item.is_homebrew %}<span class="plot-picker-tag">{% if item.homebrew_plot_id %}{% trans "Plot lore" %}{% else %}{% trans "Homebrew" %}{% endif %}</span>{% endif %}
+      {{ item.type }}
+    </span>
   </span>
   <button type="button"
           class="btn btn-sm btn-outline-primary plot-picker-action"
           {% if object %}
-            data-action-trigger-url="{% url 'plots:assign_plot_foe' pk=object.id foe_pk=foe.id %}"
+            data-action-trigger-url="{% url 'plots:assign_plot_foe' pk=object.id foe_pk=item.id %}"
             data-action-trigger-event-after="refresh-campaign-plot-element-{{ object.id }},sidebar-right-hide"
           {% else %}
-            data-action-trigger-url="{% url 'plots:add_unassigned_foe' plot_pk=plot.id foe_pk=foe.id %}"
+            data-action-trigger-url="{% url 'plots:add_unassigned_foe' plot_pk=plot.id foe_pk=item.id %}"
             data-action-trigger-event-after="refresh-plot-register,sidebar-right-hide"
           {% endif %}
-          aria-label="{% blocktrans with name=foe.name %}Add {{ name }}{% endblocktrans %}">
+          {% if focus and forloop.first %}autofocus{% endif %}
+          aria-label="{% blocktrans with name=item.name %}Add {{ name }}{% endblocktrans %}">
     <i class="fas fa-plus" aria-hidden="true"></i> {% trans "Add" %}
   </button>
 </li>

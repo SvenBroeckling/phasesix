@@ -1,0 +1,21 @@
+{% load i18n rules_extras %}
+{# A location or handout (kind) of the plot to add to the part (object). #}
+<li class="plot-picker-row">
+  {% include "plots/sidebar/_picker_avatar.html" %}
+  <span class="plot-picker-text">
+    <span class="plot-picker-name">{{ item.name }}</span>
+    {% if item.description %}<span class="plot-picker-meta">{{ item.description|strip_wiki_tags|striptags|truncatechars:70 }}</span>{% endif %}
+  </span>
+  <button type="button"
+          class="btn btn-sm btn-outline-primary plot-picker-action"
+          {% if kind == "location" %}
+            data-action-trigger-url="{% url 'plots:assign_location' plot_element_pk=object.id location_pk=item.id %}"
+          {% else %}
+            data-action-trigger-url="{% url 'plots:assign_handout' plot_element_pk=object.id handout_pk=item.id %}"
+          {% endif %}
+          data-action-trigger-event-after="refresh-campaign-plot-element-{{ object.id }},sidebar-right-hide"
+          {% if focus and forloop.first %}autofocus{% endif %}
+          aria-label="{% blocktrans with name=item.name %}Add {{ name }}{% endblocktrans %}">
+    <i class="fas fa-plus" aria-hidden="true"></i> {% trans "Add" %}
+  </button>
+</li>

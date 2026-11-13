@@ -1,105 +1,24 @@
-{% load i18n portal_extras django_bootstrap5 %}
+{% load i18n django_bootstrap5 %}
 {% comment %}
   NPCs: "Choose" one of the plot's other NPCs, link an unassigned one again or
   copy in one of your characters, or "Create new" a quick NPC.
-  Context: see apps.plots.views.npc_picker_context.
+  Context: see apps.plots.views.npc_picker_context. The rows are searched
+  and paged on the server (apps.plots.pickers).
 {% endcomment %}
-<div class="plot-picker"
-     x-data="{ q: '', matches(name) { const query = this.q.toLowerCase().trim(); return !query || (name || '').toLowerCase().includes(query); } }">
-  {% with element_pk=object.pk|stringformat:"s" %}{% with picker_id="picker-npc-"|add:element_pk %}
-    {% include "plots/sidebar/_picker_tabs.html" with count=total %}
+<div class="plot-picker">
+  {% with picker_id=picker.picker_id %}
+    {% include "plots/sidebar/_picker_header.html" %}
+    {% include "plots/sidebar/_picker_tabs.html" with count=picker.total %}
 
     <div class="tab-content">
       <div class="tab-pane fade{% if not create_first %} show active{% endif %}"
            id="{{ picker_id }}-choose" role="tabpanel" aria-labelledby="{{ picker_id }}-choose-tab" tabindex="0">
-        {% if total > 6 %}
-          {% include "plots/sidebar/_picker_search.html" with picker_id=object.pk %}
+        {% if picker.has_search %}
+          {% include "plots/sidebar/_picker_search.html" %}
         {% endif %}
-
-        {% if assigned_characters %}
-          <section class="plot-picker-group" aria-labelledby="{{ picker_id }}-plot-npcs">
-            <h3 class="plot-picker-title" id="{{ picker_id }}-plot-npcs">
-              {% trans "Already in this plot" %}
-              <span class="plot-picker-count">{{ assigned_characters|length }}</span>
-            </h3>
-            <ul class="plot-picker-list">
-              {% for character in assigned_characters %}
-                <li class="plot-picker-row" data-picker-name="{{ character.name }}" x-show="matches($el.dataset.pickerName)">
-                  {% include "plots/sidebar/_picker_avatar.html" with item=character kind="npc" %}
-                  <span class="plot-picker-text">
-                    <span class="plot-picker-name">{{ character.name }}</span>
-                  </span>
-                  <button type="button"
-                          class="btn btn-sm btn-outline-primary plot-picker-action"
-                          data-action-trigger-url="{% url 'plots:assign_plot_npc' pk=object.id character_pk=character.id %}"
-                          data-action-trigger-event-after="refresh-campaign-plot-element-{{ object.id }},sidebar-right-hide"
-                          aria-label="{% blocktrans with name=character.name %}Add {{ name }}{% endblocktrans %}">
-                    <i class="fas fa-plus" aria-hidden="true"></i> {% trans "Add" %}
-                  </button>
-                </li>
-              {% endfor %}
-            </ul>
-          </section>
-        {% endif %}
-
-        {% if unassigned_characters %}
-          <section class="plot-picker-group" aria-labelledby="{{ picker_id }}-unassigned-npcs">
-            <h3 class="plot-picker-title" id="{{ picker_id }}-unassigned-npcs">
-              {% trans "Unassigned" %}
-              <span class="plot-picker-count">{{ unassigned_characters|length }}</span>
-            </h3>
-            <p class="plot-picker-hint">{% trans "NPCs of this plot that no part links any more." %}</p>
-            <ul class="plot-picker-list">
-              {% for character in unassigned_characters %}
-                <li class="plot-picker-row" data-picker-name="{{ character.name }}" x-show="matches($el.dataset.pickerName)">
-                  {% include "plots/sidebar/_picker_avatar.html" with item=character kind="npc" %}
-                  <span class="plot-picker-text">
-                    <span class="plot-picker-name">{{ character.name }}</span>
-                  </span>
-                  <button type="button"
-                          class="btn btn-sm btn-outline-primary plot-picker-action"
-                          data-action-trigger-url="{% url 'plots:assign_plot_npc' pk=object.id character_pk=character.id %}"
-                          data-action-trigger-event-after="refresh-campaign-plot-element-{{ object.id }},sidebar-right-hide"
-                          aria-label="{% blocktrans with name=character.name %}Add {{ name }}{% endblocktrans %}">
-                    <i class="fas fa-plus" aria-hidden="true"></i> {% trans "Add" %}
-                  </button>
-                </li>
-              {% endfor %}
-            </ul>
-          </section>
-        {% endif %}
-
-        <section class="plot-picker-group" aria-labelledby="{{ picker_id }}-own-characters">
-          <h3 class="plot-picker-title" id="{{ picker_id }}-own-characters">
-            {% trans "Copy in one of your characters" %}
-            {% if characters %}<span class="plot-picker-count">{{ characters|length }}</span>{% endif %}
-          </h3>
-          <p class="plot-picker-hint">{% trans "The plot gets its own copy as an NPC; your character stays as it is." %}</p>
-          {% if characters %}
-            <ul class="plot-picker-list">
-              {% for character in characters %}
-                <li class="plot-picker-row" data-picker-name="{{ character.name }}" x-show="matches($el.dataset.pickerName)">
-                  {% include "plots/sidebar/_picker_avatar.html" with item=character kind="npc" %}
-                  <span class="plot-picker-text">
-                    <span class="plot-picker-name">{{ character.name }}</span>
-                    {% if character.pc_or_npc_campaign %}
-                      <span class="plot-picker-meta">{{ character.pc_or_npc_campaign }}</span>
-                    {% endif %}
-                  </span>
-                  <button type="button"
-                          class="btn btn-sm btn-outline-primary plot-picker-action"
-                          data-action-trigger-url="{% url 'plots:add_plot_npc' pk=object.id character_pk=character.id %}"
-                          data-action-trigger-event-after="refresh-campaign-plot-element-{{ object.id }},sidebar-right-hide"
-                          aria-label="{% blocktrans with name=character.name %}Copy {{ name }} into the plot{% endblocktrans %}">
-                    <i class="fas fa-clone" aria-hidden="true"></i> {% trans "Copy in" %}
-                  </button>
-                </li>
-              {% endfor %}
-            </ul>
-          {% else %}
-            <p class="plot-picker-empty">{% trans "You have no other characters yet." %}</p>
-          {% endif %}
-        </section>
+        <div class="plot-picker-results" id="{{ picker_id }}-results" aria-live="polite">
+          {% include "plots/sidebar/_picker_results.html" %}
+        </div>
       </div>
 
       {# A quick NPC: name, role and a note; the full sheet can be filled in later. #}
@@ -123,5 +42,5 @@
         </form>
       </div>
     </div>
-  {% endwith %}{% endwith %}
+  {% endwith %}
 </div>

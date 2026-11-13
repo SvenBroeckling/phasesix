@@ -1,0 +1,23 @@
+{% load i18n %}
+{% comment %}
+  What a picker adds and where to: the part (or, without one, the plot's
+  pool) under the plot's name. Context: kind, object (the part or None), plot.
+{% endcomment %}
+<header class="plot-picker-head">
+  <span class="plot-picker-head-sigil" aria-hidden="true">
+    {% if kind == "npc" %}
+      <i class="gi gi-lorc-cowled"></i>
+    {% elif kind == "foe" %}
+      <i class="gi gi-lorc-wolf-head"></i>
+    {% elif kind == "location" %}
+      <i class="gi gi-delapouite-position-marker"></i>
+    {% else %}
+      <i class="gi gi-delapouite-scroll-quill"></i>
+    {% endif %}
+  </span>
+  <span class="plot-picker-head-text">
+    <span class="plot-picker-head-label">{% if object %}{% trans "Adding to" %}{% else %}{% trans "Adding to the plot, in no scene yet" %}{% endif %}</span>
+    <span class="plot-picker-head-target">{% if object %}{{ object.name }}{% else %}{{ plot.name }}{% endif %}</span>
+    {% if object %}<span class="plot-picker-head-plot">{{ plot.name }}</span>{% endif %}
+  </span>
+</header>

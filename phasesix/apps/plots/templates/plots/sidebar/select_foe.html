@@ -3,49 +3,25 @@
   Foes: "Choose" one of the world's or the campaign's own foes. A campaign plot
   can also "Create new" homebrew foes in the campaign's homebrew editor; a master
   plot lists its plot lore first and creates new lore foes on the curators desk.
-  Context: object (the part; None: the foe goes into the plot's pool, in no scene), plot,
-  foes, lore_foes, choose_count, campaign, master, create_first.
+  Context: see apps.plots.views.foe_picker_context (object: the part; None:
+  the foe goes into the plot's pool, in no scene). The rows are searched and
+  paged on the server (apps.plots.pickers).
 {% endcomment %}
-<div class="plot-picker"
-     x-data="{ q: '', matches(name) { const query = this.q.toLowerCase().trim(); return !query || (name || '').toLowerCase().includes(query); } }">
-  {% with element_pk=object.pk|default:"plot"|stringformat:"s" %}{% with picker_id="picker-foe-"|add:element_pk %}
+<div class="plot-picker">
+  {% with picker_id=picker.picker_id %}
+    {% include "plots/sidebar/_picker_header.html" %}
     {% if campaign or master %}
-      {% include "plots/sidebar/_picker_tabs.html" with count=choose_count %}
+      {% include "plots/sidebar/_picker_tabs.html" with count=picker.total %}
     {% endif %}
 
     <div class="{% if campaign or master %}tab-content{% endif %}">
       <div {% if campaign or master %}class="tab-pane fade{% if not create_first %} show active{% endif %}" id="{{ picker_id }}-choose" role="tabpanel" aria-labelledby="{{ picker_id }}-choose-tab" tabindex="0"{% endif %}>
-        {% if choose_count > 6 %}
-          {% include "plots/sidebar/_picker_search.html" with picker_id=element_pk %}
+        {% if picker.has_search %}
+          {% include "plots/sidebar/_picker_search.html" %}
         {% endif %}
-
-        {% if master %}
-          <section class="plot-picker-group" aria-labelledby="{{ picker_id }}-lore">
-            <h3 class="plot-picker-title" id="{{ picker_id }}-lore">{% trans "Plot lore" %}</h3>
-            {% if lore_foes %}
-              <ul class="plot-picker-list">
-                {% for foe in lore_foes %}
-                  {% include "plots/sidebar/_foe_picker_row.html" %}
-                {% endfor %}
-              </ul>
-            {% else %}
-              <p class="plot-picker-empty">{% trans "No plot lore foes yet." %}</p>
-            {% endif %}
-          </section>
-        {% endif %}
-
-        <section class="plot-picker-group" aria-labelledby="{{ picker_id }}-foes">
-          <h3 class="plot-picker-title" id="{{ picker_id }}-foes">{% trans "Foes of this world" %}</h3>
-          {% if foes %}
-            <ul class="plot-picker-list">
-              {% for foe in foes %}
-                {% include "plots/sidebar/_foe_picker_row.html" %}
-              {% endfor %}
-            </ul>
-          {% else %}
-            <p class="plot-picker-empty">{% trans "No foes available." %}</p>
-          {% endif %}
-        </section>
+        <div class="plot-picker-results" id="{{ picker_id }}-results" aria-live="polite">
+          {% include "plots/sidebar/_picker_results.html" %}
+        </div>
       </div>
 
       {% if campaign %}
@@ -89,5 +65,5 @@
         </div>
       {% endif %}
     </div>
-  {% endwith %}{% endwith %}
+  {% endwith %}
 </div>

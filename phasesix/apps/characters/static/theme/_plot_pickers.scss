@@ -1,0 +1,199 @@
+// The plot's content pickers (plots/sidebar/select_*.html): what is added where, a sticky
+// search answered by the server, paged rows. The base rows and tabs are in _plot_picker.scss.
+
+// What the picker adds, and to which part of which plot.
+.plot-picker-head {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.22);
+  border-radius: var(--bs-border-radius);
+  background:
+    linear-gradient(115deg, rgba(var(--bs-primary-rgb), 0.12), transparent 70%),
+    rgba(var(--bs-body-bg-rgb), 0.5);
+}
+
+.plot-picker-head-sigil {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.45);
+  border-radius: 50%;
+  color: var(--bs-primary);
+  font-size: 1.45rem;
+  background: rgba(var(--bs-primary-rgb), 0.1);
+  box-shadow: 0 0 0.9rem rgba(var(--bs-primary-rgb), 0.18);
+}
+
+.plot-picker-head-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.plot-picker-head-label {
+  color: var(--bs-secondary-color);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.plot-picker-head-target {
+  overflow: hidden;
+  font-size: 1.05rem;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plot-picker-head-plot {
+  overflow: hidden;
+  color: var(--bs-secondary-color);
+  font-size: 0.8rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// The search stays in reach while the rows scroll below it.
+.plot-picker .plot-picker-search {
+  position: sticky;
+  top: calc(-1 * var(--bs-offcanvas-padding-y, 1rem));
+  z-index: 2;
+  margin-inline: -0.25rem;
+  padding: 0.5rem 0.25rem;
+  background: var(--bs-body-bg);
+  box-shadow: 0 0.6rem 0.8rem -0.8rem rgba(var(--bs-black-rgb), 0.6);
+
+  > .fa-search,
+  > svg {
+    left: 0.95rem;
+  }
+
+  .form-control {
+    padding-right: 2.25rem;
+    padding-left: 2.2rem;
+    border-color: rgba(var(--bs-primary-rgb), 0.35);
+    background-color: rgba(var(--bs-primary-rgb), 0.04);
+
+    &:focus {
+      border-color: var(--bs-primary);
+      box-shadow: 0 0 0 0.2rem rgba(var(--bs-primary-rgb), 0.2);
+    }
+  }
+}
+
+// Shown while the server answers a search (htmx's request class).
+.plot-picker-search-spinner {
+  position: absolute;
+  top: 50%;
+  right: 0.95rem;
+  margin-top: -0.5rem;
+  color: var(--bs-primary);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+
+  .htmx-request > & {
+    opacity: 1;
+  }
+}
+
+.plot-picker:has(.plot-picker-search.htmx-request) .plot-picker-results {
+  opacity: 0.6;
+  transition: opacity 0.15s ease 0.1s;
+}
+
+.plot-picker-results {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.plot-picker-group .plot-picker-title {
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid rgba(var(--bs-primary-rgb), 0.3);
+}
+
+.plot-picker-row {
+  border-radius: var(--bs-border-radius-sm);
+
+  // The add button stays quiet until its row is looked at.
+  .plot-picker-action {
+    border-color: rgba(var(--bs-primary-rgb), 0.35);
+  }
+
+  &:hover .plot-picker-action,
+  .plot-picker-action:focus-visible {
+    border-color: var(--bs-primary);
+  }
+}
+
+// Homebrew and plot lore foes, before the foe type.
+.plot-picker-tag {
+  display: inline-block;
+  margin-right: 0.3rem;
+  padding: 0 0.35rem;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.35);
+  border-radius: var(--bs-border-radius-sm);
+  color: var(--bs-primary);
+  font-size: 0.7rem;
+  line-height: 1.35;
+}
+
+// "Show more": one more page in place of the button.
+.plot-picker-more-row {
+  padding-top: 0.5rem;
+  list-style: none;
+}
+
+.plot-picker-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  border: 1px dashed rgba(var(--bs-primary-rgb), 0.4);
+  color: var(--bs-primary);
+  background: transparent;
+
+  &:hover,
+  &:focus-visible {
+    border-style: solid;
+    color: var(--bs-primary);
+    background: rgba(var(--bs-primary-rgb), 0.08);
+  }
+
+  &.htmx-request {
+    opacity: 0.6;
+  }
+}
+
+.plot-picker-no-match {
+  padding: 1.5rem 0.5rem;
+  text-align: center;
+
+  .fa-search,
+  svg {
+    display: block;
+    margin: 0 auto 0.5rem;
+    color: rgba(var(--bs-primary-rgb), 0.6);
+    font-size: 1.25rem;
+  }
+}
+
+@media (max-width: 575.98px) {
+  // Below sm the add buttons show only their icon.
+  .plot-picker-row .plot-picker-action {
+    font-size: 0;
+    gap: 0;
+
+    > i,
+    > svg {
+      font-size: 0.875rem;
+    }
+  }
+}
