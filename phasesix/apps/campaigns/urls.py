@@ -155,6 +155,11 @@ urlpatterns = [
         name="xhr_location_sidebar",
     ),
     path(
+        "sidebar/plot/item/<int:campaign_pk>/<int:pk>",
+        views.XhrPlotItemSidebarView.as_view(),
+        name="xhr_item_sidebar",
+    ),
+    path(
         "sidebar/plot/foe/<int:campaign_pk>/<int:pk>",
         views.XhrPlotFoeSidebarView.as_view(),
         name="xhr_plot_foe_sidebar",

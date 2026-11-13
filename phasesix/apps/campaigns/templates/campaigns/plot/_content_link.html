@@ -15,6 +15,8 @@
   {% spine_url 'campaigns:xhr_plot_foe_sidebar' campaign_pk=campaign.id pk=item.id as sidebar_url %}
 {% elif kind == "location" %}
   {% spine_url 'campaigns:xhr_location_sidebar' campaign_pk=campaign.id pk=item.id as sidebar_url %}
+{% elif kind == "item" %}
+  {% spine_url 'campaigns:xhr_item_sidebar' campaign_pk=campaign.id pk=item.id as sidebar_url %}
 {% else %}
   {% spine_url 'campaigns:xhr_handout_sidebar' campaign_pk=campaign.id pk=item.id as sidebar_url %}
 {% endif %}
@@ -27,12 +29,7 @@
         data-sidebar-right-title="{{ item }}"
         {% if kind == "pc" or kind == "npc" or kind == "pregen" %}data-sidebar-right-size-class="sidebar-right-character"{% endif %}
         data-sidebar-right-url="{{ sidebar_url }}{% if as_player %}?as_player=1{% endif %}"
-        {% if variant == "entry" %}
-          data-plot-register-entry
-          data-plot-register-item="{{ kind }}-{{ item.id }}"
-          data-plot-register-elements="{{ item.element_ids|join:' ' }}"
-          aria-pressed="false"
-        {% endif %}>
+        {% if variant == "entry" %}data-plot-register-item="{{ kind }}-{{ item.id }}"{% endif %}>
   {% include 'campaigns/plot/_content_avatar.html' %}
   <span class="dramaturgy-{{ variant }}-name">{{ item }}</span>
   {% if variant == "entry" and can_edit %}

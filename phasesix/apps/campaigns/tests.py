@@ -292,10 +292,58 @@ class CampaignDramaturgyFragmentTests(TestCase):
         self.assertContains(response, "spine-node-controls")
         self.assertNotContains(response, "data-plot-mode-toggle")
         self.assertContains(response, ">I</span>")
-        self.assertContains(
-            response,
-            f'data-plot-register-elements="{self.secret_location.plotelement_set.get().pk}"',
+
+    def test_item_sidebar_shows_only_the_campaigns_items(self):
+        from django.contrib.auth.models import User
+
+        from apps.armory.models import Item, ItemType
+
+        fields = {"type": ItemType.objects.create(name_de="Relic"), "weight": 1}
+        item = Item.objects.create(
+            name_de="Bell clapper",
+            price=3,
+            is_homebrew=True,
+            homebrew_campaign=self.campaign,
+            **fields,
         )
+        foreign = Item.objects.create(
+            name_de="Other clapper",
+            price=3,
+            is_homebrew=True,
+            homebrew_campaign=self.empty_campaign,
+            **fields,
+        )
+        canon = Item.objects.create(name_de="Rope", price=1, **fields)
+
+        def sidebar(pk, **params):
+            url = reverse(
+                "campaigns:xhr_item_sidebar",
+                kwargs={"campaign_pk": self.campaign.pk, "pk": pk},
+            )
+            return self.client.get(url, params)
+
+        for user, params in (
+            (self.game_master, {}),
+            (self.game_master, {"as_player": "1"}),
+            (self.player, {}),
+        ):
+            with self.subTest(user=user.username, params=params):
+                self.client.force_login(user)
+                response = sidebar(item.pk, **params)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.context["object"], item)
+                self.assertEqual(
+                    response.context["may_edit"],
+                    user == self.game_master and not params,
+                )
+                for other in (foreign, canon):
+                    self.assertEqual(sidebar(other.pk).status_code, 404)
+        # A participants-only campaign keeps its items from strangers.
+        Campaign.objects.filter(pk=self.campaign.pk).update(
+            visibility=Campaign.Visibility.PARTICIPANTS
+        )
+        self.client.force_login(User.objects.create_user("dramaturgy-stranger"))
+        self.assertEqual(sidebar(item.pk).status_code, 403)
 
     def foe_sidebar(self, user, **params):
         self.client.force_login(user)

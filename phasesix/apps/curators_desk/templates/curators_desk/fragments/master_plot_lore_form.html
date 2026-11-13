@@ -10,7 +10,8 @@
       action="{{ action_url }}{% if element %}?element={{ element.pk }}{% endif %}"
       data-fetch-form="true"
       data-fetch-form-close="modal"
-      data-fetch-form-event-after="refresh-curators-desk-master-plot-lore,refresh-campaign-plot">
+      {# Items are in no part of the plot: only the register changes, the spine stays as it is. #}
+      data-fetch-form-event-after="refresh-curators-desk-master-plot-lore,{% if object_type == "item" %}refresh-plot-register{% else %}refresh-campaign-plot{% endif %}">
   {% csrf_token %}
   <p class="text-body-secondary small">
     {% if element %}

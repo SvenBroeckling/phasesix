@@ -12,7 +12,8 @@
     <button type="button"
             class="plot-link-remove-option"
             data-action-trigger-url="{% url 'plots:switch_pregen' plot_pk=plot.id pk=character.id %}?to={% if character.is_pregen %}npc{% else %}pregen{% endif %}"
-            data-action-trigger-event-after="modal-hide,refresh-plot-register,refresh-campaign-plot">
+            data-action-trigger-response-event="plot-pregen-switched"
+            data-action-trigger-event-after="modal-hide,refresh-plot-register">
       {% if character.is_pregen %}
         <span class="plot-link-remove-option-title">
           <i class="fas fa-user fa-fw" aria-hidden="true"></i>
