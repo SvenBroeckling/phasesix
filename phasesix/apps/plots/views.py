@@ -72,6 +72,7 @@ from apps.plots.visibility import (
     find_display_element,
     is_player_preview,
     part_states,
+    parts_states,
 )
 from apps.portal.models import user_may_use_ai
 from apps.rules.models import Foe
@@ -416,6 +417,44 @@ class XhrTogglePlotElementLinkVisibilityView(PlotElementLinkMixin, View):
                     is_visible=True,
                     **{f"{field}_id": self.kwargs["object_pk"]},
                 ).exists(),
+            }
+        )
+
+
+class XhrTogglePlotObjectVisibilityView(PlotEditMixin, View):
+    """Show or hide an NPC, foe, location or handout in every part of the
+    plot that links it: the register's switch.
+
+    Players see the object if any of its links is visible (``PlotContent``),
+    so a visible object is hidden everywhere and a hidden one shown
+    everywhere. Objects no part of the plot links have no links to switch
+    (404).
+    """
+
+    def post(self, request, *args, **kwargs):
+        kind = kwargs["kind"]
+        if kind not in PLOT_ELEMENT_LINKS:
+            raise Http404()
+        through = PLOT_ELEMENT_LINKS[kind][1]
+        object_pk = kwargs["object_pk"]
+        links = through.objects.filter(
+            plotelement__plot=self.plot, **{f"{through.item_field}_id": object_pk}
+        )
+        rows = list(links.values_list("plotelement_id", "is_visible"))
+        if not rows:
+            raise Http404()
+        is_visible = not any(visible for _element_id, visible in rows)
+        links.update(is_visible=is_visible)
+        element_ids = sorted({element_id for element_id, _visible in rows})
+        return JsonResponse(
+            {
+                "status": "ok",
+                "kind": kind,
+                "object_id": object_pk,
+                "is_visible": is_visible,
+                "element_ids": element_ids,
+                # The parts and their ancestors, for patching the spine in place.
+                "parts": parts_states(self.plot.pk, element_ids),
             }
         )
 

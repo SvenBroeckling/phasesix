@@ -782,6 +782,25 @@
         }
     }
 
+    // The register's switch of an object and its entry: shown as visible
+    // when players see any of its links.
+    function applyRegisterSwitch(root, kind, objectId, visible) {
+        const button = root.querySelector(
+            '[data-register-visibility="' + kind + "-" + objectId + '"]',
+        );
+        if (!button) {
+            return;
+        }
+        button.setAttribute("aria-pressed", visible ? "true" : "false");
+        button.title = visible ? button.dataset.titleVisible : button.dataset.titleHidden;
+        setIcon(button, visible ? "fa-eye" : "fa-eye-slash");
+        const row = button.closest(".dramaturgy-register-row");
+        const entry = row && row.querySelector(".dramaturgy-entry");
+        if (entry) {
+            entry.classList.toggle("is-veiled", !visible);
+        }
+    }
+
     function applyLinkState(root, data) {
         const key = data.element_id + "-" + data.kind + "-" + data.object_id;
         const group = root.querySelector('[data-plot-link="' + key + '"]');
@@ -808,6 +827,7 @@
                 mark.hidden = data.register_visible;
             }
         }
+        applyRegisterSwitch(root, data.kind, data.object_id, data.register_visible);
     }
 
     document.addEventListener("plot-visibility-toggled", function (event) {
@@ -835,6 +855,38 @@
                 focusItem(main, trigger);
             } else {
                 trigger.focus();
+            }
+        });
+    });
+
+    // The register's switch showed or hid an object in every part that links
+    // it: its chips, the eyes of their parts and the register entry follow in
+    // place.
+    document.addEventListener("plot-object-visibility-toggled", function (event) {
+        const data = event.detail && event.detail.data;
+        const trigger = event.detail && event.detail.trigger;
+        const root = trigger && trigger.closest("[data-dramaturgy]");
+        if (!data || !root) {
+            return;
+        }
+        (data.element_ids || []).forEach(function (elementId) {
+            applyLinkState(root, {
+                element_id: elementId,
+                kind: data.kind,
+                object_id: data.object_id,
+                is_visible: data.is_visible,
+                register_visible: data.is_visible,
+            });
+        });
+        Object.keys(data.parts || {}).forEach(function (elementId) {
+            applyPartState(root, elementId, data.parts[elementId]);
+        });
+        // The trigger is disabled while its request runs, which may drop
+        // focus. Nothing here may scroll, fold or re-render the spine.
+        setTimeout(function () {
+            const active = document.activeElement;
+            if (!active || active === document.body) {
+                trigger.focus({ preventScroll: true });
             }
         });
     });

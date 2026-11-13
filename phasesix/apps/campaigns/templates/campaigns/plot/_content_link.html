@@ -36,8 +36,10 @@
   {% include 'campaigns/plot/_content_avatar.html' %}
   <span class="dramaturgy-{{ variant }}-name">{{ item }}</span>
   {% if variant == "entry" and can_edit %}
-    {# Kept hidden when visible, so a link toggle can show it again in place. #}
-    {% include 'campaigns/plot/_visibility_mark.html' with always_mark=True %}
+    {# The register row's switch shows it instead (item.visibility_url). Kept hidden when visible, so a link toggle can show it again in place. #}
+    {% if not item.visibility_url %}
+      {% include 'campaigns/plot/_visibility_mark.html' with always_mark=True %}
+    {% endif %}
   {% elif variant != "chip" or not can_edit %}
     {% include 'campaigns/plot/_visibility_mark.html' %}
   {% endif %}

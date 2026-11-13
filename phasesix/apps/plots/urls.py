@@ -49,6 +49,7 @@ from .views import (
     XhrSwitchPregenModalView,
     XhrToggleMasterPublishedView,
     XhrTogglePlotElementLinkVisibilityView,
+    XhrTogglePlotObjectVisibilityView,
     XhrUpdateHandoutView,
     XhrUpdateLocationView,
     XhrUpdatePlotFoeView,
@@ -129,6 +130,11 @@ urlpatterns = [
         "plot_element/<int:pk>/link/<str:kind>/<int:object_pk>/visibility",
         XhrTogglePlotElementLinkVisibilityView.as_view(),
         name="plot_element_link_visibility",
+    ),
+    path(
+        "<int:plot_pk>/link/<str:kind>/<int:object_pk>/visibility",
+        XhrTogglePlotObjectVisibilityView.as_view(),
+        name="plot_object_visibility",
     ),
     path(
         "plot_element/<int:pk>/link/<str:kind>/<int:object_pk>/remove",

@@ -133,8 +133,9 @@ class PlotContent:
     ``locations`` and ``handouts`` come from the plot elements' links:
     players see an object if one of its links is visible. Every item carries
     ``element_ids`` (the elements it is visibly linked from) and
-    ``is_visible``, so the game master can tell veiled content. The game
-    master also gets what is on the plot but in no scene
+    ``is_visible``, so the game master can tell veiled content, and for the
+    game master a ``visibility_url`` that shows or hides it in every part
+    (``XhrTogglePlotObjectVisibilityView``). The game master also gets what is on the plot but in no scene
     (``unassigned_<kind>``) and, for the register, ``groups``.
     """
 
@@ -196,9 +197,20 @@ class PlotContent:
             # Predefined characters are no NPCs, even if a part still links one.
             items = items.exclude(id__in=self.plot.pregens().values("id"))
         items = list(items)
+        link_kind = PLOT_CONTENT_KINDS[kind]
         for item in items:
             item.element_ids = sorted(element_ids[item.id])
             item.is_visible = visible[item.id]
+            if self.may_edit:
+                # The register's switch: show or hide it in every part at once.
+                item.visibility_url = reverse(
+                    "plots:plot_object_visibility",
+                    kwargs={
+                        "plot_pk": self.plot.pk,
+                        "kind": link_kind,
+                        "object_pk": item.pk,
+                    },
+                )
         # What players can see first, then the GM's own material.
         return sorted(
             items, key=lambda item: (not item.is_visible, str(item).casefold())
@@ -469,7 +481,12 @@ def part_states(element):
     descendant) or ``hidden``, as ``prepare_campaign_plot_elements`` decides it.
     Toggling a part or one of its links can change only these parts.
     """
-    rows = PlotElement.objects.filter(plot_id=element.plot_id).values_list(
+    return parts_states(element.plot_id, [element.id])
+
+
+def parts_states(plot_id, element_ids):
+    """``part_states`` of several elements of one plot, merged, in one pass."""
+    rows = PlotElement.objects.filter(plot_id=plot_id).values_list(
         "id", "parent_id", "is_visible"
     )
     parents = {}
@@ -483,7 +500,7 @@ def part_states(element):
     for _relation, through in PLOT_ELEMENT_LINKS.values():
         with_visible_links.update(
             through.objects.filter(
-                plotelement__plot_id=element.plot_id, is_visible=True
+                plotelement__plot_id=plot_id, is_visible=True
             ).values_list("plotelement_id", flat=True)
         )
 
@@ -496,15 +513,15 @@ def part_states(element):
         )
 
     states = {}
-    element_id = element.id
-    while element_id is not None:
-        if is_visible[element_id]:
-            states[element_id] = "visible"
-        elif shown(element_id):
-            states[element_id] = "title-only"
-        else:
-            states[element_id] = "hidden"
-        element_id = parents[element_id]
+    for element_id in element_ids:
+        while element_id is not None and element_id not in states:
+            if is_visible[element_id]:
+                states[element_id] = "visible"
+            elif shown(element_id):
+                states[element_id] = "title-only"
+            else:
+                states[element_id] = "hidden"
+            element_id = parents[element_id]
     return states
 
 
