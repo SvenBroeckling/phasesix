@@ -271,28 +271,25 @@ class PlotContent:
     def _item_queryset(self):
         from apps.armory.models import Item
 
-        if self.plot is None:
+        if self.plot is None or not self.may_edit:
             return Item.objects.none()
         if self.campaign is not None:
             # Lore copies of an adopted master are campaign homebrew too.
             return Item.objects.homebrew(campaign=self.campaign)
-        if self.may_edit and self.plot.is_master:
+        if self.plot.is_master:
             return Item.objects.lore(self.plot)
         return Item.objects.none()
 
     @cached_property
     def items(self):
-        """The plot's items by name: a master's plot lore, for whoever may
-        edit it, or a campaign's homebrew items, for everyone who sees the
-        campaign (as on its homebrew tab). For the game master each carries
-        the ``edit_url`` and ``delete_url`` of its form (modals)."""
+        """The plot's items by name, for the game master alone: a master's
+        plot lore or a campaign's homebrew items. Each carries the
+        ``edit_url`` and ``delete_url`` of its form (modals)."""
         items = list(self.queryset("items").select_related("type"))
         for item in items:
             item.element_ids = []
             # No scene shows or hides items.
             item.is_visible = True
-            if not self.may_edit:
-                continue
             if self.campaign is None:
                 kwargs = {"pk": self.plot.pk, "object_type": "item", "lore_pk": item.pk}
                 edit, delete = (
@@ -347,8 +344,8 @@ class PlotContent:
         not add any), ``create_in`` ("sidebar" or "modal"), ``hint`` and
         ``empty_text``. Items also carry ``edit_url`` and ``delete_url``
         (modals). Predefined characters show on a master, and on a campaign
-        plot once it has some; items on a master, and on a campaign plot once
-        the campaign has homebrew items.
+        plot once it has some; items, for the game master, on a master and on
+        a campaign plot once the campaign has homebrew items.
         """
         if self.plot is None:
             return []
@@ -409,7 +406,7 @@ class PlotContent:
             self.unassigned_handouts,
             empty_text=_("No handouts in this plot yet."),
         )
-        if self.campaign is None and self.may_edit and self.plot.is_master:
+        if self.campaign is None and self.plot.is_master and self.may_edit:
             add(
                 "item",
                 _("Items"),
@@ -457,7 +454,6 @@ class PlotContent:
                 self.foes,
                 self.locations,
                 self.handouts,
-                self.campaign is not None and self.items,
             )
         )
 

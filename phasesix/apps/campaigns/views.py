@@ -1128,13 +1128,15 @@ class XhrPlotLocationSidebarView(DetailView):
 
 
 class XhrPlotItemSidebarView(DetailView):
-    """One of the campaign's items (``PlotContent.items``) in the sidebar."""
+    """One of the campaign's items (``PlotContent.items``) in the sidebar, for
+    the game master alone (403 for everyone else; none in the player preview)."""
 
     template_name = "campaigns/sidebar/item.html"
 
     def get_queryset(self):
         campaign = get_object_or_404(Campaign, id=self.kwargs["campaign_pk"])
-        require_campaign_visible(self.request, campaign)
+        if not campaign.may_edit(self.request.user):
+            raise PermissionDenied()
         plot = Plot.objects.filter(campaign=campaign).first()
         return (
             PlotContent(

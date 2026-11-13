@@ -430,7 +430,8 @@ class XhrTogglePlotObjectVisibilityView(PlotEditMixin, View):
     Players see the object if any of its links is visible (``PlotContent``),
     so a visible object is hidden everywhere and a hidden one shown
     everywhere. Objects no part of the plot links have no links to switch
-    (404).
+    (404), and neither have predefined characters: the register lists them
+    apart, without the switch.
     """
 
     def post(self, request, *args, **kwargs):
@@ -442,11 +443,20 @@ class XhrTogglePlotObjectVisibilityView(PlotEditMixin, View):
         links = through.objects.filter(
             plotelement__plot=self.plot, **{f"{through.item_field}_id": object_pk}
         )
-        rows = list(links.values_list("plotelement_id", "is_visible"))
-        if not rows:
-            raise Http404()
-        is_visible = not any(visible for _element_id, visible in rows)
-        links.update(is_visible=is_visible)
+        if kind == "npc":
+            # As in PlotContent: a predefined character is no NPC, even if linked.
+            links = links.exclude(character__in=self.plot.pregens())
+        with transaction.atomic():
+            # Locked, so a chip toggled meanwhile cannot interleave.
+            rows = list(
+                links.select_for_update(of=("self",)).values_list(
+                    "plotelement_id", "is_visible"
+                )
+            )
+            if not rows:
+                raise Http404()
+            is_visible = not any(visible for _element_id, visible in rows)
+            links.update(is_visible=is_visible)
         element_ids = sorted({element_id for element_id, _visible in rows})
         return JsonResponse(
             {

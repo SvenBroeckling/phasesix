@@ -70,17 +70,19 @@ class ModuleSet:
             self._versions = self._find()
         return self._versions
 
-    def url(self, path):
-        """The versioned static URL of a module (unversioned if it is unknown)."""
+    def url(self, path, versions=None):
+        """The versioned static URL of a module (unversioned if it is unknown).
+        ``versions`` reuses one ``versions()`` result for several URLs of a render."""
         url = static(path)
-        version = self.versions().get(path)
+        version = (versions if versions is not None else self.versions()).get(path)
         return f"{url}?v={version}" if version else url
 
-    def imports(self):
+    def imports(self, versions=None):
         """The import map entries: each module's static URL to its versioned URL."""
+        versions = versions if versions is not None else self.versions()
         return {
             static(path): f"{static(path)}?v={version}"
-            for path, version in sorted(self.versions().items())
+            for path, version in sorted(versions.items())
         }
 
     def reset(self):
