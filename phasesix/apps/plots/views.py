@@ -1303,6 +1303,7 @@ def material_picker_context(request, plot_element, kind, form):
     existing = existing.order_by("name")
     picker = Picker(
         request,
+        reverse(f"plots:create_{kind}", kwargs={"plot_element_pk": plot_element.pk}),
         [
             PickerGroup(
                 "existing",
@@ -1354,6 +1355,7 @@ def npc_picker_context(request, element, form=None):
     row = "plots/sidebar/_npc_picker_row.html"
     picker = Picker(
         request,
+        reverse("plots:select_plot_npc", kwargs={"pk": element.pk}),
         [
             PickerGroup(
                 "plot-npcs",
@@ -1472,8 +1474,13 @@ def foe_picker_context(request, plot, element=None):
             empty_text=_("No foes available."),
         )
     )
+    if element is not None:
+        url = reverse("plots:select_plot_foe", kwargs={"pk": element.pk})
+    else:
+        url = reverse("plots:select_unassigned_foe", kwargs={"plot_pk": plot.pk})
     picker = Picker(
         request,
+        url,
         groups,
         f"picker-foe-{element.pk if element is not None else 'plot'}",
     )

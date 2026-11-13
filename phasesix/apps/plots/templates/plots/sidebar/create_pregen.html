@@ -22,10 +22,10 @@
     {% for role in role_suggestions %}<option value="{{ role }}"></option>{% endfor %}
   </datalist>
   <div class="plot-form-fields">
-    {% bootstrap_field form.name size="sm" %}
+    {% bootstrap_field form.name size="sm" wrapper_class="plot-form-field" %}
     <div class="plot-form-row">
       <div>
-        {% bootstrap_field form.role size="sm" %}
+        {% bootstrap_field form.role size="sm" wrapper_class="plot-form-field" %}
         {# A click puts the suggestion into the field (plot_forms.js). #}
         <div class="plot-form-suggestions" role="group" aria-label="{{ form.role.label }}">
           {% for role in role_suggestions %}
@@ -33,10 +33,10 @@
           {% endfor %}
         </div>
       </div>
-      {% bootstrap_field form.lineage size="sm" %}
+      {% bootstrap_field form.lineage size="sm" wrapper_class="plot-form-field" %}
     </div>
-    {% bootstrap_field form.note size="sm" %}
-    {% bootstrap_field form.create_anyway size="sm" %}
+    {% bootstrap_field form.note size="sm" wrapper_class="plot-form-field" %}
+    {% bootstrap_field form.create_anyway size="sm" wrapper_class="plot-form-field" %}
   </div>
   <footer class="plot-form-footer">
     <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="offcanvas">{% trans "Cancel" %}</button>

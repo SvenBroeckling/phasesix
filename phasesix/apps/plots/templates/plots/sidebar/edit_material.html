@@ -19,9 +19,9 @@
   {% include "plots/sidebar/_form_head.html" with target=plot_element.name target_icon="fa-sitemap" %}
   {% bootstrap_form_errors form type="non_fields" %}
   <div class="plot-form-fields">
-    {% bootstrap_field form.name size="sm" %}
+    {% bootstrap_field form.name size="sm" wrapper_class="plot-form-field" %}
     {% include "plots/sidebar/_form_image.html" with field=form.image %}
-    {% bootstrap_field form.description size="sm" %}
+    {% bootstrap_field form.description size="sm" wrapper_class="plot-form-field" %}
   </div>
   <footer class="plot-form-footer">
     <button type="button"

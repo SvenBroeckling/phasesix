@@ -96,10 +96,15 @@ class PickerGroup:
 
 
 class Picker:
-    """The groups of one picker sidebar, searched with ``request.GET["q"]``."""
+    """The groups of one picker sidebar, searched with ``request.GET["q"]``.
 
-    def __init__(self, request, groups, picker_id):
-        self.url = request.path
+    ``url`` answers the search and "Show more" (GET). It is the picker's own
+    URL, not ``request.path``: a form error re-renders the picker from the
+    create view, which may accept POST only.
+    """
+
+    def __init__(self, request, url, groups, picker_id):
+        self.url = url
         self.q = request.GET.get("q", "").strip()[:100]
         self.groups = [group.search(self.q) for group in groups]
         self.picker_id = picker_id
