@@ -1557,6 +1557,72 @@ class CampaignPlotInlineEditingTests(TestCase):
         self.assertTrue(self.client.post(url).json()["register_visible"])
         self.assertFalse(self.client.post(url).json()["register_visible"])
 
+    def object_visibility_url(self, kind, object_pk):
+        return reverse(
+            "plots:plot_object_visibility",
+            kwargs={"plot_pk": self.plot.pk, "kind": kind, "object_pk": object_pk},
+        )
+
+    def test_register_switch_shows_or_hides_every_link_of_an_object(self):
+        from apps.plots.visibility import PlotContent
+
+        PlotElement.objects.filter(pk=self.chapter.pk).update(is_visible=False)
+        self.chapter.npc.add(self.npc)
+        url = self.object_visibility_url("npc", self.npc.pk)
+        # The game master's register entries carry the switch; players' do not.
+        gm_npc = PlotContent(self.plot, self.campaign, self.game_master).npcs[0]
+        self.assertEqual(gm_npc.visibility_url, url)
+        self.assertFalse(hasattr(gm_npc, "delete_url"))
+        self.secret.plotelementnpc_set.update(is_visible=True)
+        player_npc = PlotContent(self.plot, self.campaign, self.player).npcs[0]
+        self.assertFalse(hasattr(player_npc, "visibility_url"))
+        self.client.force_login(self.game_master)
+
+        # One visible link: players see it, so the switch hides every link.
+        hidden = self.client.post(url).json()
+
+        self.assertFalse(hidden["is_visible"])
+        self.assertEqual(hidden["element_ids"], [self.chapter.pk, self.secret.pk])
+        self.assertEqual(
+            hidden["parts"],
+            {str(self.chapter.pk): "hidden", str(self.secret.pk): "hidden"},
+        )
+        self.assertFalse(self.npc.plotelementnpc_set.filter(is_visible=True).exists())
+        self.assertEqual(PlotContent(self.plot, self.campaign, self.player).npcs, [])
+
+        shown = self.client.post(url).json()
+
+        self.assertTrue(shown["is_visible"])
+        self.assertEqual(
+            shown["parts"],
+            {str(self.chapter.pk): "title-only", str(self.secret.pk): "title-only"},
+        )
+        self.assertFalse(self.npc.plotelementnpc_set.filter(is_visible=False).exists())
+        self.assertEqual(
+            PlotContent(self.plot, self.campaign, self.player).npcs, [self.npc]
+        )
+
+        # Only objects some part of this plot links; unassigned ones have no links.
+        unassigned = Location.objects.create(plot=self.plot, name="Ruin")
+        other_plot = Plot.objects.create(
+            name="Other plot",
+            epoch_extension=self.plot.epoch_extension,
+            world_extension=self.plot.world_extension,
+            created_by=self.game_master,
+        )
+        PlotElement.objects.create(plot=other_plot, name="Elsewhere").foes.add(self.foe)
+        for kind, object_pk in (
+            ("location", unassigned.pk),
+            ("foe", self.foe.pk),
+            ("castle", self.location.pk),
+        ):
+            with self.subTest(kind=kind):
+                response = self.client.post(self.object_visibility_url(kind, object_pk))
+                self.assertEqual(response.status_code, 404)
+        self.assertFalse(
+            other_plot.plotelement_set.get().plotelementfoe_set.get().is_visible
+        )
+
     def test_game_master_notes_are_never_shown_to_players(self):
         from apps.plots.visibility import campaign_plot_context
 
@@ -1861,6 +1927,7 @@ class CampaignPlotInlineEditingTests(TestCase):
             self.link_url(
                 "plots:remove_plot_element_link", "npc", self.npc.pk, self.secret
             ),
+            self.object_visibility_url("npc", self.npc.pk),
         )
         for url in urls:
             for user in (self.player, self.stranger):
