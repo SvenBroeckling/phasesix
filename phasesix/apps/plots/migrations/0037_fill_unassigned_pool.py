@@ -22,7 +22,9 @@ def _give_plots(model, through, item_field, report):
         model.objects.filter(pk=item_id).update(plot_id=plot_id)
     shared = sorted(item_id for item_id, ids in plots.items() if len(ids) > 1)
     orphans = list(
-        model.objects.filter(plot__isnull=True).order_by("pk").values_list("pk", flat=True)
+        model.objects.filter(plot__isnull=True)
+        .order_by("pk")
+        .values_list("pk", flat=True)
     )
     model.objects.filter(pk__in=orphans).delete()
     name = model._meta.model_name
@@ -37,10 +39,12 @@ def fill_unassigned_pool(apps, schema_editor):
 
     Handouts and locations get their plot from their links. The foe pool gets
     every foe an element links and the plot lore foes of masters. Holding
-    elements ("NPCs and foes") lose their links to their plot's NPCs and to
-    foes, handouts and locations, which stay on the plot unassigned; one with
-    nothing left (no parts, no texts, no other links) is deleted, any other is
-    renamed "Notes" and kept as a chapter.
+    elements ("NPCs and foes") lose their hidden links to their plot's NPCs
+    and to foes, handouts and locations, which stay on the plot unassigned.
+    Links players see are kept: players see an item through any visible link,
+    and an unassigned one only the game master sees. A holding element with
+    nothing left (no parts, no texts, no links) is deleted, any other is
+    renamed "Notes" and kept as a chapter, visible or not as before.
     """
     Foe = apps.get_model("rules", "Foe")
     Handout = apps.get_model("plots", "Handout")
@@ -73,21 +77,32 @@ def fill_unassigned_pool(apps, schema_editor):
     )
 
     renamed = []
+    kept_visible = []
+    throughs = (PlotElementFoe, PlotElementHandout, PlotElementLocation, PlotElementNpc)
     holding = PlotElement.objects.filter(parent=None, name=HOLDING_ELEMENT_NAME)
     for element in holding.order_by("pk"):
-        PlotElementFoe.objects.filter(plotelement=element).delete()
-        PlotElementHandout.objects.filter(plotelement=element).delete()
-        PlotElementLocation.objects.filter(plotelement=element).delete()
+        hidden = {"plotelement": element, "is_visible": False}
+        PlotElementFoe.objects.filter(**hidden).delete()
+        PlotElementHandout.objects.filter(**hidden).delete()
+        PlotElementLocation.objects.filter(**hidden).delete()
         # The plot's own NPCs stay on it, unassigned; another plot's NPC or a
         # player character keeps the link, so the element keeps it too.
         PlotElementNpc.objects.filter(
-            plotelement=element, character__plot_id=element.plot_id
+            **hidden, character__plot_id=element.plot_id
         ).delete()
+        if any(
+            through.objects.filter(plotelement=element, is_visible=True).exists()
+            for through in throughs
+        ):
+            kept_visible.append(element.plot_id)
         empty = not (
             (element.gm_notes or "").strip()
             or (element.player_summary or "").strip()
             or PlotElement.objects.filter(parent=element).exists()
-            or PlotElementNpc.objects.filter(plotelement=element).exists()
+            or any(
+                through.objects.filter(plotelement=element).exists()
+                for through in throughs
+            )
         )
         if empty:
             element.delete()
@@ -96,7 +111,13 @@ def fill_unassigned_pool(apps, schema_editor):
             element.save(update_fields=["name"])
             renamed.append(element.plot_id)
     if renamed:
-        report.append(f'plots whose "{HOLDING_ELEMENT_NAME}" became "{NOTES_NAME}": {renamed}')
+        report.append(
+            f'plots whose "{HOLDING_ELEMENT_NAME}" became "{NOTES_NAME}": {renamed}'
+        )
+    if kept_visible:
+        report.append(
+            f"plots whose holding element kept links players see: {kept_visible}"
+        )
     for line in report:
         print(f"\n  plots.0037: {line}", end="")
 
