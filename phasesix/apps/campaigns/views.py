@@ -1127,6 +1127,32 @@ class XhrPlotLocationSidebarView(DetailView):
         )
 
 
+class XhrPlotItemSidebarView(DetailView):
+    """One of the campaign's items (``PlotContent.items``) in the sidebar."""
+
+    template_name = "campaigns/sidebar/item.html"
+
+    def get_queryset(self):
+        campaign = get_object_or_404(Campaign, id=self.kwargs["campaign_pk"])
+        require_campaign_visible(self.request, campaign)
+        plot = Plot.objects.filter(campaign=campaign).first()
+        return (
+            PlotContent(
+                plot,
+                campaign,
+                self.request.user,
+                as_player=is_player_preview(self.request, campaign),
+            )
+            .queryset("items")
+            .select_related("type", "attribute", "skill", "knowledge")
+        )
+
+    def get_context_data(self, **kwargs):
+        return plot_sidebar_context(
+            super().get_context_data(**kwargs), self.request, self.kwargs
+        )
+
+
 class XhrPlotFoeSidebarView(DetailView):
     model = Foe
     template_name = "campaigns/sidebar/plot_foe.html"

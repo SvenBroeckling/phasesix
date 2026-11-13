@@ -299,7 +299,7 @@ class XhrMasterPlotElementView(MasterPlotMixin, View):
 
 
 class XhrMasterPlotSidebarView(MasterPlotMixin, DetailView):
-    """A master's NPC, foe, location or handout in the sidebar, read only.
+    """A master's NPC, foe, location, handout or lore item in the sidebar, read only.
 
     The campaign sidebars show campaign actions (show to players, roll
     initiative); a master has no players, so none of them apply.
@@ -311,6 +311,7 @@ class XhrMasterPlotSidebarView(MasterPlotMixin, DetailView):
         "foe": "campaigns/sidebar/plot_foe.html",
         "location": "campaigns/sidebar/location.html",
         "handout": "campaigns/sidebar/handout.html",
+        "item": "campaigns/sidebar/item.html",
     }
 
     def get_queryset(self):
@@ -318,6 +319,7 @@ class XhrMasterPlotSidebarView(MasterPlotMixin, DetailView):
             raise Http404()
         kinds = {kind: register for register, kind in PLOT_CONTENT_KINDS.items()}
         kinds["pregen"] = "pregens"
+        kinds["item"] = "items"
         return PlotContent(self.plot, None, self.request.user).queryset(
             kinds[self.kwargs["kind"]]
         )
@@ -709,7 +711,12 @@ class XhrSwitchPregenModalView(PlotCharacterSwitchMixin, View):
 
 
 class SwitchPregenView(PlotCharacterSwitchMixin, View):
-    """``?to=pregen`` or ``?to=npc``: the target, so a second click changes nothing."""
+    """``?to=pregen`` or ``?to=npc``: the target, so a second click changes nothing.
+
+    A new predefined character leaves the parts that linked it: ``unlinked``
+    lists them and ``parts`` what players now see of them and their
+    ancestors, so the spine updates just those parts in place.
+    """
 
     targets = {"pregen": True, "npc": False}
 
@@ -718,8 +725,25 @@ class SwitchPregenView(PlotCharacterSwitchMixin, View):
         if target not in self.targets:
             return HttpResponseBadRequest()
         character = self.get_character()
+        unlinked = []
+        if self.targets[target] and not character.is_pregen:
+            unlinked = list(
+                character.plotelement_set.filter(plot=self.plot)
+                .order_by("id")
+                .distinct()
+            )
         character.set_pregen(self.targets[target])
-        return JsonResponse({"status": "ok", "is_pregen": character.is_pregen})
+        parts = {}
+        for element in unlinked:
+            parts.update(part_states(element))
+        return JsonResponse(
+            {
+                "status": "ok",
+                "is_pregen": character.is_pregen,
+                "unlinked": [element.id for element in unlinked],
+                "parts": parts,
+            }
+        )
 
 
 class XhrQuickCreatePlotElementView(PlotEditMixin, View):

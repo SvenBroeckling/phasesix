@@ -795,8 +795,18 @@ class MasterPlotCuratorsDeskTests(TestCase):
         cls.Plot = Plot
 
     def setUp(self):
+        from apps.armory.models import Item, ItemType
+
         self.master = self.plot.make_master(self.curator, name="Manor master")
         self.master_element = self.master.plotelement_set.get()
+        self.lore_item = Item.objects.create(
+            name_de="Manor key",
+            type=ItemType.objects.create(name_de="Keys"),
+            weight=0,
+            price=0,
+            is_homebrew=True,
+            homebrew_plot=self.master,
+        )
         self.client.force_login(self.curator)
 
     def master_urls(self):
@@ -819,6 +829,10 @@ class MasterPlotCuratorsDeskTests(TestCase):
             (
                 "plots:xhr_master_plot_sidebar",
                 {"plot_pk": self.master.pk, "kind": "npc", "pk": npc.pk},
+            ),
+            (
+                "plots:xhr_master_plot_sidebar",
+                {"plot_pk": self.master.pk, "kind": "item", "pk": self.lore_item.pk},
             ),
         ]
 
@@ -861,6 +875,22 @@ class MasterPlotCuratorsDeskTests(TestCase):
                     kwargs={"pk": npc.pk, "fragment_template": fragment},
                 )
                 self.assertEqual(self.client.get(url).status_code, 200)
+        # The item sidebar opens the master's own lore only.
+        from apps.armory.models import Item
+
+        foreign = Item.objects.create(
+            name_de="Campaign key",
+            type=self.lore_item.type,
+            weight=0,
+            price=0,
+            is_homebrew=True,
+            homebrew_campaign=self.campaign,
+        )
+        url = reverse(
+            "plots:xhr_master_plot_sidebar",
+            kwargs={"plot_pk": self.master.pk, "kind": "item", "pk": foreign.pk},
+        )
+        self.assertEqual(self.client.get(url).status_code, 404)
         # Master URLs do not open campaign plots.
         for name in ("curators_desk:master_plot", "plots:xhr_master_plot_view"):
             key = "pk" if name.startswith("curators") else "plot_pk"

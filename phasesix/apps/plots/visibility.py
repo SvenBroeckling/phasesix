@@ -135,8 +135,9 @@ class PlotContent:
     ``element_ids`` (the elements it is visibly linked from) and
     ``is_visible``, so the game master can tell veiled content, and for the
     game master a ``visibility_url`` that shows or hides it in every part
-    (``XhrTogglePlotObjectVisibilityView``). The game master also gets what is on the plot but in no scene
-    (``unassigned_<kind>``) and, for the register, ``groups``.
+    (``XhrTogglePlotObjectVisibilityView``). The game master also gets what
+    is on the plot but in no scene (``unassigned_<kind>``) and, for the
+    register, ``groups``. ``items`` are the plot's items: no scene links them.
     """
 
     def __init__(self, plot, campaign, user, role=None, as_player=False):
@@ -159,8 +160,11 @@ class PlotContent:
         """The visible objects of ``kind`` as a queryset, for detail lookups.
 
         The game master's NPCs include the unassigned ones. ``"pregens"`` are
-        the plot's unclaimed predefined characters, for the game master.
+        the plot's unclaimed predefined characters, for the game master;
+        ``"items"`` are the plot's ``items``.
         """
+        if kind == "items":
+            return self._item_queryset()
         if kind == "pregens":
             from apps.characters.models import Character
 
@@ -264,27 +268,49 @@ class PlotContent:
     def unassigned_handouts(self):
         return self._unassigned("handouts")
 
-    @cached_property
-    def lore_items(self):
-        """A master's plot lore items for whoever may edit it, each with the
-        ``edit_url`` and ``delete_url`` of its lore form (modals)."""
-        if self.plot is None or not self.may_edit or not self.plot.is_master:
-            return []
-        from apps.curators_desk.lore import lore_type
+    def _item_queryset(self):
+        from apps.armory.models import Item
 
-        model = lore_type("item")[0]
-        items = list(model.objects.lore(self.plot).order_by("pk"))
+        if self.plot is None:
+            return Item.objects.none()
+        if self.campaign is not None:
+            # Lore copies of an adopted master are campaign homebrew too.
+            return Item.objects.homebrew(campaign=self.campaign)
+        if self.may_edit and self.plot.is_master:
+            return Item.objects.lore(self.plot)
+        return Item.objects.none()
+
+    @cached_property
+    def items(self):
+        """The plot's items by name: a master's plot lore, for whoever may
+        edit it, or a campaign's homebrew items, for everyone who sees the
+        campaign (as on its homebrew tab). For the game master each carries
+        the ``edit_url`` and ``delete_url`` of its form (modals)."""
+        items = list(self.queryset("items").select_related("type"))
         for item in items:
-            kwargs = {"pk": self.plot.pk, "object_type": "item", "lore_pk": item.pk}
             item.element_ids = []
-            # No scene shows or hides plot lore.
+            # No scene shows or hides items.
             item.is_visible = True
-            item.edit_url = reverse(
-                "curators_desk:update_master_plot_lore", kwargs=kwargs
-            )
-            item.delete_url = reverse(
-                "curators_desk:delete_master_plot_lore", kwargs=kwargs
-            )
+            if not self.may_edit:
+                continue
+            if self.campaign is None:
+                kwargs = {"pk": self.plot.pk, "object_type": "item", "lore_pk": item.pk}
+                edit, delete = (
+                    "curators_desk:update_master_plot_lore",
+                    "curators_desk:delete_master_plot_lore",
+                )
+            else:
+                kwargs = {
+                    "pk": self.campaign.pk,
+                    "object_type": "item",
+                    "homebrew_pk": item.pk,
+                }
+                edit, delete = (
+                    "campaigns:xhr_update_homebrew",
+                    "campaigns:xhr_delete_homebrew",
+                )
+            item.edit_url = reverse(edit, kwargs=kwargs)
+            item.delete_url = reverse(delete, kwargs=kwargs)
         return sorted(items, key=lambda item: str(item).casefold())
 
     def _create_url(self, kind):
@@ -293,6 +319,9 @@ class PlotContent:
         if plot is None or not self.may_edit:
             return None
         if kind == "item":
+            # A campaign's items are made on its homebrew tab.
+            if self.campaign is not None or not plot.is_master:
+                return None
             return reverse(
                 "curators_desk:create_master_plot_lore",
                 kwargs={"pk": plot.pk, "object_type": "item"},
@@ -311,14 +340,15 @@ class PlotContent:
         """The register's groups after the players, in order (T27/T28 contract).
 
         Each is a dict: ``kind`` (npc, pregen, foe, location, handout, item),
-        ``title``, ``items`` (linked by a scene, as players may see them; a
-        master's lore items for "item"), ``unassigned`` (on the plot but in no
+        ``title``, ``items`` (linked by a scene, as players may see them;
+        ``PlotContent.items`` for "item"), ``unassigned`` (on the plot but in no
         scene: the game master's alone, every entry with a modal
         ``delete_url``), ``count``, ``create_url`` (None when the viewer may
         not add any), ``create_in`` ("sidebar" or "modal"), ``hint`` and
-        ``empty_text``. Lore items also carry ``edit_url`` and ``delete_url``
+        ``empty_text``. Items also carry ``edit_url`` and ``delete_url``
         (modals). Predefined characters show on a master, and on a campaign
-        plot once it has some; items only on a master.
+        plot once it has some; items on a master, and on a campaign plot once
+        the campaign has homebrew items.
         """
         if self.plot is None:
             return []
@@ -379,13 +409,20 @@ class PlotContent:
             self.unassigned_handouts,
             empty_text=_("No handouts in this plot yet."),
         )
-        if self.may_edit and self.plot.is_master:
+        if self.campaign is None and self.may_edit and self.plot.is_master:
             add(
                 "item",
                 _("Items"),
-                self.lore_items,
+                self.items,
                 hint=_("Plot lore: every campaign that adopts the master gets a copy."),
                 empty_text=_("No plot items yet."),
+            )
+        elif self.campaign is not None and self.items:
+            add(
+                "item",
+                _("Items"),
+                self.items,
+                hint=_("The campaign's homebrew items, also on its Homebrew tab."),
             )
         return groups
 
@@ -413,7 +450,16 @@ class PlotContent:
 
     @property
     def is_empty(self):
-        return not any((self.pcs, self.npcs, self.foes, self.locations, self.handouts))
+        return not any(
+            (
+                self.pcs,
+                self.npcs,
+                self.foes,
+                self.locations,
+                self.handouts,
+                self.campaign is not None and self.items,
+            )
+        )
 
 
 _ROMAN_NUMERALS = (

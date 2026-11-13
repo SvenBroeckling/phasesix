@@ -1,6 +1,6 @@
-// Campaign dramaturgy: collapsible plot spine and the register that marks
-// where its cast and material appear. The fragment is swapped in by HTMX, so
-// every handler is delegated and state is restored after each swap.
+// Campaign dramaturgy: collapsible plot spine and the register of its cast
+// and material. The fragment is swapped in by HTMX, so every handler is
+// delegated and state is restored after each swap.
 (function () {
     // Parts are rendered collapsed. The viewer's choices are stored per node
     // as { "<id>": true (open) | false (collapsed) }, so both directions stick.
@@ -103,55 +103,6 @@
         }
     }
 
-    function clearMarks(root) {
-        root.querySelectorAll(".spine-node.is-marked").forEach(function (node) {
-            node.classList.remove("is-marked");
-        });
-        root.querySelectorAll("[data-plot-register-entry]").forEach(function (entry) {
-            entry.setAttribute("aria-pressed", "false");
-        });
-    }
-
-    function mark(root, entry) {
-        const wasPressed = entry.getAttribute("aria-pressed") === "true";
-        clearMarks(root);
-        if (wasPressed) {
-            return;
-        }
-        entry.setAttribute("aria-pressed", "true");
-
-        const ids = (entry.dataset.plotRegisterElements || "")
-            .split(" ")
-            .filter(Boolean);
-        let first = null;
-        ids.forEach(function (id) {
-            const node = root.querySelector('[data-spine-node="' + id + '"]');
-            if (!node) {
-                return;
-            }
-            node.classList.add("is-marked");
-            first = first || node;
-            // Open the node and every node above it so the mark is visible.
-            setNodeOpen(node, true);
-            openAncestors(node);
-        });
-        saveState(root);
-        clampAll();
-
-        if (first) {
-            const rect = first.getBoundingClientRect();
-            if (rect.top < 0 || rect.bottom > window.innerHeight) {
-                first.scrollIntoView({
-                    block: "center",
-                    behavior: window.matchMedia("(prefers-reduced-motion: reduce)")
-                        .matches
-                        ? "auto"
-                        : "smooth",
-                });
-            }
-        }
-    }
-
     document.addEventListener("click", function (event) {
         const collapseToggle = event.target.closest("[data-spine-collapse]");
         if (collapseToggle) {
@@ -164,20 +115,12 @@
             clampAll();
             return;
         }
-        const entry = event.target.closest("[data-plot-register-entry]");
+        // Register entries open their sidebar (sidebar_right.js); the spine stays put.
         const expand = event.target.closest("[data-dramaturgy-expand-all]");
         const collapse = event.target.closest("[data-dramaturgy-collapse-all]");
-        const trigger = entry || expand || collapse;
-        if (!trigger) {
-            return;
-        }
-        const root = trigger.closest("[data-dramaturgy]");
-        if (!root) {
-            return;
-        }
-        if (entry) {
-            mark(root, entry);
-        } else {
+        const trigger = expand || collapse;
+        const root = trigger && trigger.closest("[data-dramaturgy]");
+        if (root) {
             setAll(root, Boolean(expand));
         }
     });
@@ -909,6 +852,23 @@
         document.dispatchEvent(new CustomEvent("refresh-campaign-plot"));
     });
 
+    // A plot NPC made a predefined character leaves the parts that linked it:
+    // only those parts are fetched again, and their ancestors' eyes updated.
+    // The spine keeps its folds and scroll position.
+    document.addEventListener("plot-pregen-switched", function (event) {
+        const data = event.detail && event.detail.data;
+        const root = document.querySelector("[data-dramaturgy]");
+        if (!data || !root) {
+            return;
+        }
+        (data.unlinked || []).forEach(function (elementId) {
+            document.dispatchEvent(new CustomEvent("refresh-campaign-plot-element-" + elementId));
+        });
+        Object.keys(data.parts || {}).forEach(function (elementId) {
+            applyPartState(root, elementId, data.parts[elementId]);
+        });
+    });
+
     // An editor reopened after a refresh may sit in a part that was rendered
     // collapsed; open it so the editor is visible and can take focus.
     document.addEventListener("inline-edit:opened", function (event) {
@@ -962,11 +922,29 @@
         });
     });
 
+    // Whether a swap put new spine content on the page: the plot, or one of
+    // its nodes. The register, its getting-started box and the sidebars are
+    // swapped often; the spine stays exactly as it is for them.
+    function swappedSpine(element) {
+        if (!element || !element.closest || !element.isConnected) {
+            return false;
+        }
+        if (element.closest("[data-dramaturgy-aside]")) {
+            return false;
+        }
+        return Boolean(
+            element.closest("[data-dramaturgy]") || element.querySelector("[data-dramaturgy]"),
+        );
+    }
+
     document.addEventListener("htmx:afterSettle", function (event) {
+        setupRegisters();
+        if (!swappedSpine(event.target)) {
+            return;
+        }
         restoreAll();
         clampAll();
         initRoving();
-        setupRegisters();
         const root = document.querySelector("[data-dramaturgy]");
         if (!root) {
             return;

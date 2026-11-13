@@ -1,6 +1,6 @@
 {% load plot_spine portal_extras %}
 <span class="dramaturgy-avatar" aria-hidden="true">
-  {% if kind == "location" or kind == "handout" %}
+  {% if kind == "location" or kind == "handout" or kind == "item" %}
     {% if item.image %}
       {% spine_thumbnail_url item "96x96" as thumbnail_url %}
       {% if thumbnail_url %}
@@ -8,11 +8,11 @@
       {% endif %}
     {% elif kind == "location" %}
       <i class="gi gi-delapouite-position-marker"></i>
+    {% elif kind == "item" %}
+      <i class="gi gi-lorc-swap-bag"></i>
     {% else %}
       <i class="gi gi-delapouite-scroll-quill"></i>
     {% endif %}
-  {% elif kind == "item" %}
-    <i class="gi gi-lorc-swap-bag"></i>
   {% else %}
     <img src="{% spine_avatar_url item "96x96" %}" alt="" loading="lazy" {% focal_image_attrs item editor=False image_url="96x96" %}>
   {% endif %}

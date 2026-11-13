@@ -3506,6 +3506,42 @@ class UnassignedPoolTests(PlotNpcTestCase):
             ["Map"],
         )
 
+        # A campaign's homebrew items join as the last group, for everyone who
+        # sees the campaign; the game master edits them in the homebrew modals.
+        from apps.armory.models import Item, ItemType
+
+        item = Item.objects.create(
+            name_de="Bog lantern",
+            type=ItemType.objects.create(name_de="Gear"),
+            weight=1,
+            price=1,
+            is_homebrew=True,
+            homebrew_campaign=self.campaign,
+        )
+        for user in (self.game_master, self.player):
+            with self.subTest(items=user.username):
+                content = PlotContent(self.plot, self.campaign, user)
+                items = content.groups[-1]
+                self.assertEqual(
+                    (items["kind"], items["items"], items["create_url"]),
+                    ("item", [item], None),
+                )
+                self.assertEqual(list(content.queryset("items")), [item])
+        entry = PlotContent(self.plot, self.campaign, self.game_master).items[0]
+        kwargs = {"pk": self.campaign.pk, "object_type": "item", "homebrew_pk": item.pk}
+        self.assertEqual(
+            (entry.edit_url, entry.delete_url),
+            (
+                reverse("campaigns:xhr_update_homebrew", kwargs=kwargs),
+                reverse("campaigns:xhr_delete_homebrew", kwargs=kwargs),
+            ),
+        )
+        self.assertFalse(
+            hasattr(
+                PlotContent(self.plot, self.campaign, self.player).items[0], "edit_url"
+            )
+        )
+
     def test_a_master_lists_predefined_characters_and_its_lore_items(self):
         from apps.armory.models import Item, ItemType
         from apps.plots.visibility import PlotContent
@@ -3761,9 +3797,21 @@ class PregenTests(PlotNpcTestCase):
         self.assertEqual(self.client.get(modal_url).context["link_count"], 1)
 
         # The NPC leaves the parts that link it; a second click changes nothing.
-        for _click in range(2):
-            response = self.client.post(to_pregen)
-            self.assertEqual(response.json(), {"status": "ok", "is_pregen": True})
+        # The response names those parts, so the spine updates just them.
+        from apps.plots.visibility import part_states
+
+        states = part_states(self.element)
+        response = self.client.post(to_pregen)
+        self.assertEqual(response.json()["unlinked"], [self.element.pk])
+        self.assertEqual(
+            response.json()["parts"],
+            {str(pk): state for pk, state in states.items()},
+        )
+        response = self.client.post(to_pregen)
+        self.assertEqual(
+            response.json(),
+            {"status": "ok", "is_pregen": True, "unlinked": [], "parts": {}},
+        )
         self.npc.refresh_from_db()
         self.assertTrue(self.npc.is_pregen)
         self.assertFalse(self.element.npc.exists())

@@ -120,12 +120,6 @@
   letter-spacing: 0.02em;
 }
 
-.spine-node.is-marked > .spine-node-main > .spine-node-marker {
-  background: var(--bs-primary);
-  box-shadow: 0 0 0 0.3rem rgba(var(--bs-primary-rgb), 0.22);
-  color: var(--bs-body-bg);
-}
-
 .spine-node-body {
   min-width: 0;
 }
@@ -600,19 +594,22 @@
   .dramaturgy-mark {
     margin-left: auto;
   }
+}
 
-  &[aria-pressed="true"] {
-    border-color: var(--bs-primary);
-    background: rgba(var(--bs-primary-rgb), 0.14);
+// A register item in the right sidebar: the inventory card, without the lift
+// it has in a card grid.
+.dramaturgy-item-sidebar {
+  &:hover {
+    transform: none;
+  }
+
+  .item-card-description p + p {
+    margin-top: 0.75rem;
   }
 }
 
-// A lore item: no scene links, so nothing to open or mark.
-.dramaturgy-entry.is-static {
-  &:hover {
-    border-color: transparent;
-    background: transparent;
-  }
+.dramaturgy-item-sidebar-stats {
+  margin: 1rem 0;
 }
 
 // Below lg: one chip per group, one group shown at a time (campaign_plot.js).
@@ -1425,8 +1422,8 @@ article.dramaturgy-choice:hover {
   }
 }
 
-// The marker gets a second ring and a tint, unlike a marked (filled) node.
-.spine-node.is-collapsed:not(.is-marked) > .spine-node-main > .spine-node-marker {
+// A collapsed node's marker gets a second ring and a tint.
+.spine-node.is-collapsed > .spine-node-main > .spine-node-marker {
   background: rgba(var(--bs-primary-rgb), 0.18);
   box-shadow:
     0 0 0 2px var(--bs-body-bg),

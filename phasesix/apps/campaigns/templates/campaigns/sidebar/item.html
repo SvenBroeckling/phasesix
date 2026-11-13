@@ -1,0 +1,56 @@
+{% load i18n portal_extras rules_extras thumbnail %}
+{% comment %}
+  A plot register's item in the right sidebar: a master's plot lore or a
+  campaign's homebrew item (PlotContent.items). The game master edits it from
+  its register entry.
+{% endcomment %}
+<article class="item-card dramaturgy-item-sidebar">
+  <div class="item-card-visual">
+    {% if object.image %}
+      {% focal_crop object as image_crop %}
+      {% thumbnail object.image "800x450" crop=image_crop as thumb %}
+        <img src="{{ thumb.url }}" alt="{{ object }}" {% focal_image_attrs object editor=False thumbnail="800x450" %}>
+      {% endthumbnail %}
+    {% else %}
+      <span class="item-card-sigil" aria-hidden="true">
+        <i class="gi gi-lorc-swap-bag"></i>
+      </span>
+    {% endif %}
+    <span class="item-card-shade"></span>
+    <div class="item-card-heading">
+      <span class="item-card-type">{{ object.type }}</span>
+      <h3>{{ object }}</h3>
+    </div>
+  </div>
+
+  <div class="item-card-body">
+    {% if object.description %}
+      <div class="item-card-description">{{ object.description|phasesix_markup|resolve_wiki_links:wiki_links }}</div>
+    {% endif %}
+    <div class="item-card-meta">
+      <span title="{% trans 'Rarity' %}">
+        <i class="gi gi-lorc-gem-pendant" aria-hidden="true"></i>
+        {{ object.get_rarity_display }}
+      </span>
+      {% if object.is_container %}
+        <span><i class="fas fa-box-open" aria-hidden="true"></i>{% trans "Container" %}</span>
+      {% endif %}
+      {% if object.usable_in_combat %}
+        <span><i class="gi gi-lorc-crossed-swords" aria-hidden="true"></i>{% trans "Usable in combat" %}</span>
+      {% endif %}
+    </div>
+  </div>
+</article>
+
+<div class="material-detail-stats dramaturgy-item-sidebar-stats">
+  {% trans "Weight" as label %}{% include "shared/_material_stat.html" with label=label value=object.weight|floatformat:-2 icon="fas fa-weight-hanging" %}
+  {% trans "Price" as label %}{% include "shared/_material_stat.html" with label=label value=object.price|floatformat:0 icon="fas fa-coins" %}
+  {% if object.concealment %}
+    {% trans "Concealment" as label %}{% include "shared/_material_stat.html" with label=label value=object.concealment icon="fas fa-eye-slash" %}
+  {% endif %}
+  {% if object.charges %}
+    {% trans "Charges" as label %}{% include "shared/_material_stat.html" with label=label value=object.charges icon="gi gi-lorc-bolt-shield" %}
+  {% endif %}
+</div>
+
+{% include "armory/_usage_card.html" %}
