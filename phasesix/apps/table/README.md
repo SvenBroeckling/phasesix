@@ -1073,7 +1073,7 @@ server or other people at the table, and every change applies at once.
 
   Image effects, flickering prop lights, image frames and dice weren't on the measured table: image
   effects redraw a canvas per image every frame (like the table effect before its 30 fps cap), lit
-  props render the 3D canvas every frame, image frames animate on the compositor, and dice effects
+  props render the 3D canvas 12 times a second, image frames animate on the compositor, and dice effects
   last about 1.5 s per roll; they are ranked by that. Fog of war styles weren't on it either:
   they were measured on their own against an image effect (see "Fog of war" under "Client"),
   which puts `fog-styles` high in Firefox and low in Chrome.
@@ -1486,8 +1486,14 @@ logged in or not, play a demo scene without an account. It runs entirely in the 
   fitted into the box and leaning back a little so they read from above. A lit prop adds a
   point light and a light pool on the maps (a DOM element, `mix-blend-mode: screen`) of its
   radius in metres on the grid under it. It renders on demand; only while a flickering light is
-  on screen does it run every frame (never with reduced motion / "reduce effects", the
+  on screen does it run a loop (never with reduced motion / "reduce effects", the
   prop lights' Performance switch or a hidden page), with the device pixel ratio capped at 2.
+  The flicker changes 12 times a second (`FLICKER_STEPS_PER_SECOND`, like the fog styles'
+  steps), and nothing is drawn in the frames between: every frame cost the sandbox's three
+  candles a full-screen 3D render (T24: idle on the GPU thread 373 → 163 ms/s, main thread
+  160 → 77 ms/s, 1920×1080 @ 2, headless Chrome with the GPU). The pool's flicker is its
+  glow's opacity (`--light-flicker` on `::before`), not the pool's own, whose fade for hidden
+  props would otherwise restart on every step.
   three.js loads on the first prop only.
 - **`PropPicker`** is the GM's Objects drawer (the token picker's place; a bottom sheet on
   phones): preview tiles (`preview_url`, else rendered by `PropLayer.thumbnail`), click to place

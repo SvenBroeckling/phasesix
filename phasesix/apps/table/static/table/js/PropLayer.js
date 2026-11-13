@@ -24,6 +24,12 @@ const MAX_DPR = 2;
 const THUMB_SIZE = 96;
 /** Light radius scale off the battlemaps: a cell of the default grid (64 px) is a metre. */
 const DEFAULT_PX_PER_METRE = 64;
+/**
+ * Flickering lights change this often a second (like the fog styles' steps), on one grid of the
+ * page's clock: in the frames between two steps the canvas stays as it is. Every frame was a
+ * full-screen 3D render and a repaint of the lit maps (T24).
+ */
+const FLICKER_STEPS_PER_SECOND = 12;
 
 /**
  * @typedef {Object} Built
@@ -55,7 +61,8 @@ const DEFAULT_PX_PER_METRE = 64;
  * soft light pool on the map (a DOM element below the objects layer).
  *
  * It renders on demand (a change, a camera move); only while a visible flickering light is on
- * does it run every frame, and never while the page is hidden or effects are reduced.
+ * does it run a loop, in steps of `FLICKER_STEPS_PER_SECOND`, and never while the page is hidden
+ * or effects are reduced.
  */
 export class PropLayer {
   /**
@@ -85,7 +92,9 @@ export class PropLayer {
     /** @type {Map<string, Promise<string>>} thumbnails per identifier */
     this._thumbs = new Map();
     this._frame = 0;
-    this._loop = 0;
+    /** The flicker loop while it runs: the frame or the timer that waits for the next step. */
+    /** @type {{frame: number, timer: number, step: number} | null} */
+    this._loop = null;
     /** Frames drawn, for performance checks. */
     this.renders = 0;
     this.size = { width: 0, height: 0 };
@@ -426,20 +435,33 @@ export class PropLayer {
   _updateLoop() {
     const needed = this._needsLoop();
     if (needed && !this._loop) {
+      const loop = { frame: 0, timer: 0, step: -1 };
       const tick = (/** @type {number} */ time) => {
+        loop.frame = 0;
         if (!this._needsLoop()) {
-          this._loop = 0;
+          this._loop = null;
           this._still();
           return;
         }
-        this._flicker(time / 1000);
-        this._render();
-        this._loop = requestAnimationFrame(tick);
+        const step = Math.floor((time * FLICKER_STEPS_PER_SECOND) / 1000);
+        if (step !== loop.step) {
+          loop.step = step;
+          this._flicker(step / FLICKER_STEPS_PER_SECOND);
+          this._render();
+        }
+        // Wake up for the frame of the next step; nothing is drawn in between.
+        const wait = ((step + 1) * 1000) / FLICKER_STEPS_PER_SECOND - performance.now();
+        loop.timer = window.setTimeout(() => {
+          loop.timer = 0;
+          loop.frame = requestAnimationFrame(tick);
+        }, Math.max(0, wait - 4));
       };
-      this._loop = requestAnimationFrame(tick);
+      loop.frame = requestAnimationFrame(tick);
+      this._loop = loop;
     } else if (!needed && this._loop) {
-      cancelAnimationFrame(this._loop);
-      this._loop = 0;
+      cancelAnimationFrame(this._loop.frame);
+      window.clearTimeout(this._loop.timer);
+      this._loop = null;
       this._still();
     }
   }
@@ -451,7 +473,9 @@ export class PropLayer {
       const n = noise(seconds * 1.7 + entry.phase);
       entry.light.intensity = entry.light.userData.base * (0.86 + n * 0.14);
       entry.built?.flicker(n);
-      if (entry.pool) entry.pool.style.opacity = String(0.88 + n * 0.12);
+      // Not the pool's own opacity: that one fades (hidden props), and a fade restarted on every
+      // step would animate the pool in every frame.
+      if (entry.pool) entry.pool.style.setProperty("--light-flicker", String(0.88 + n * 0.12));
     }
   }
 
@@ -460,7 +484,7 @@ export class PropLayer {
     for (const entry of this.entries.values()) {
       entry.built?.flicker(0);
       if (entry.light) entry.light.intensity = entry.light.userData.base;
-      if (entry.pool) entry.pool.style.opacity = "";
+      if (entry.pool) entry.pool.style.removeProperty("--light-flicker");
     }
     this.invalidate();
   }

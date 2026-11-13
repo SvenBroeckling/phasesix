@@ -364,6 +364,16 @@
   top: 0;
   left: 0;
   border-radius: 50%;
+  mix-blend-mode: screen;
+}
+
+/* The glow; a flickering light (PropLayer) sets --light-flicker in steps, without the pool's fade. */
+.table-prop-light::before {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  content: "";
+  opacity: var(--light-flicker, 1);
   background: radial-gradient(
     circle,
     color-mix(in srgb, var(--light-color) calc(var(--light-strength) * 52%), transparent) 0%,
@@ -371,7 +381,6 @@
     color-mix(in srgb, var(--light-color) calc(var(--light-strength) * 8%), transparent) 50%,
     transparent 70%
   );
-  mix-blend-mode: screen;
 }
 
 .table-prop-light.is-hidden {
