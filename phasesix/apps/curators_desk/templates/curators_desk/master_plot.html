@@ -43,9 +43,13 @@
 
       {% if canon_count %}
         <div class="tab-pane fade" id="v-master-plot-canon" role="tabpanel" aria-labelledby="tab-master-plot-canon" tabindex="0">
-          {# Actions on its cards swap it and the lore tab out of band (master_panels_response). #}
-          <section id="master-plot-canon">
-            {% include 'curators_desk/fragments/master_plot_canon.html' %}
+          {# Loads when its tab is first shown; actions on its cards swap it and the lore tab out of band (master_panels_response). #}
+          <section id="master-plot-canon"
+                   data-pane-loader
+                   hx-get="{% url 'curators_desk:master_plot_canon' pk=plot.id %}"
+                   hx-trigger="pane-shown"
+                   hx-swap="innerHTML">
+            {% include "curators_desk/_pane_loading.html" %}
           </section>
         </div>
       {% endif %}
