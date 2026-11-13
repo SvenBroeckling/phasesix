@@ -1717,7 +1717,7 @@ class CampaignPlotInlineEditingTests(TestCase):
         response = self.plot_view(self.game_master)
 
         self.assertContains(response, "data-register-more", count=1)
-        self.assertContains(response, 'class="is-overflow"', count=3)
+        self.assertContains(response, ' is-overflow"', count=3)
         self.assertNotContains(response, "data-register-filter")
 
     def register(self, user, as_player=False):

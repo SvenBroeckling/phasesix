@@ -347,6 +347,189 @@
         more.textContent = open ? more.dataset.lessLabel : more.dataset.moreLabel;
     });
 
+    // Register groups ----------------------------------------------------
+    //
+    // At lg every group folds on its title; the folded groups are stored per
+    // plot. Below lg a row of chips (a tab list) shows one group at a time;
+    // the chosen chip is stored too. Both survive the register's HTMX refresh.
+
+    const SEGMENTED = window.matchMedia("(max-width: 991.98px)");
+
+    function registerKey(register) {
+        return "plot-register:" + register.dataset.register;
+    }
+
+    function readRegisterState(register) {
+        try {
+            const stored = JSON.parse(localStorage.getItem(registerKey(register)));
+            if (stored && typeof stored === "object") {
+                return {
+                    collapsed: Array.isArray(stored.collapsed) ? stored.collapsed : [],
+                    tab: typeof stored.tab === "string" ? stored.tab : "",
+                };
+            }
+        } catch (e) {
+            // Unreadable or unavailable storage: start with every group open.
+        }
+        return { collapsed: [], tab: "" };
+    }
+
+    function writeRegisterState(register, state) {
+        try {
+            localStorage.setItem(registerKey(register), JSON.stringify(state));
+        } catch (e) {
+            // Storage may be unavailable (private mode); the register still works.
+        }
+    }
+
+    function registerGroups(register) {
+        return Array.from(register.querySelectorAll("[data-register-group]"));
+    }
+
+    function registerChips(register) {
+        return Array.from(register.querySelectorAll("[data-register-chip]"));
+    }
+
+    function setGroupOpen(group, open) {
+        group.classList.toggle("is-collapsed", !open);
+        const toggle = group.querySelector("[data-register-toggle]");
+        if (toggle) {
+            toggle.setAttribute("aria-expanded", open ? "true" : "false");
+        }
+    }
+
+    function selectChip(register, chip, focus) {
+        registerChips(register).forEach(function (other) {
+            const selected = other === chip;
+            other.setAttribute("aria-selected", selected ? "true" : "false");
+            other.tabIndex = selected ? 0 : -1;
+        });
+        registerGroups(register).forEach(function (group) {
+            group.hidden =
+                register.classList.contains("is-segmented") &&
+                group.dataset.registerGroup !== chip.dataset.registerChip;
+        });
+        if (focus) {
+            chip.focus();
+        }
+    }
+
+    // The stored chip, else the first group with entries, else the first one.
+    function initialChip(register) {
+        const chips = registerChips(register);
+        const stored = readRegisterState(register).tab;
+        return (
+            chips.find(function (chip) {
+                return chip.dataset.registerChip === stored;
+            }) ||
+            chips.find(function (chip) {
+                return !chip.classList.contains("is-empty");
+            }) ||
+            chips[0]
+        );
+    }
+
+    function applyRegisterMode(register) {
+        const segmented = SEGMENTED.matches;
+        register.classList.toggle("is-segmented", segmented);
+        registerGroups(register).forEach(function (group) {
+            const kind = group.dataset.registerGroup;
+            if (segmented) {
+                group.setAttribute("role", "tabpanel");
+                group.setAttribute("aria-labelledby", "register-chip-" + kind);
+            } else {
+                group.removeAttribute("role");
+                group.setAttribute("aria-labelledby", "register-" + kind);
+                group.hidden = false;
+            }
+        });
+        const selected =
+            register.querySelector('[data-register-chip][aria-selected="true"]') ||
+            initialChip(register);
+        if (selected) {
+            selectChip(register, selected, false);
+        }
+    }
+
+    function setupRegister(register) {
+        if (register.dataset.registerReady) {
+            return;
+        }
+        register.dataset.registerReady = "1";
+        const collapsed = readRegisterState(register).collapsed;
+        registerGroups(register).forEach(function (group) {
+            setGroupOpen(group, !collapsed.includes(group.dataset.registerGroup));
+        });
+        const chips = register.querySelector("[data-register-chips]");
+        if (chips && registerChips(register).length) {
+            chips.hidden = false;
+        }
+        applyRegisterMode(register);
+    }
+
+    function setupRegisters() {
+        document.querySelectorAll("[data-register]").forEach(setupRegister);
+    }
+
+    SEGMENTED.addEventListener("change", function () {
+        document.querySelectorAll("[data-register]").forEach(applyRegisterMode);
+    });
+
+    document.addEventListener("click", function (event) {
+        const toggle = event.target.closest("[data-register-toggle]");
+        const chip = event.target.closest("[data-register-chip]");
+        const register = (toggle || chip) && (toggle || chip).closest("[data-register]");
+        if (!register) {
+            return;
+        }
+        const state = readRegisterState(register);
+        if (toggle) {
+            const group = toggle.closest("[data-register-group]");
+            const kind = group.dataset.registerGroup;
+            const open = group.classList.contains("is-collapsed");
+            setGroupOpen(group, open);
+            state.collapsed = state.collapsed.filter(function (other) {
+                return other !== kind;
+            });
+            if (!open) {
+                state.collapsed.push(kind);
+            }
+        } else {
+            selectChip(register, chip, false);
+            state.tab = chip.dataset.registerChip;
+        }
+        writeRegisterState(register, state);
+    });
+
+    // The chips are one tab stop: the arrow keys, Home and End choose a group.
+    document.addEventListener("keydown", function (event) {
+        const chip = event.target.closest && event.target.closest("[data-register-chip]");
+        if (!chip) {
+            return;
+        }
+        const register = chip.closest("[data-register]");
+        const chips = registerChips(register);
+        const index = chips.indexOf(chip);
+        let next = null;
+        if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+            next = chips[(index + 1) % chips.length];
+        } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+            next = chips[(index - 1 + chips.length) % chips.length];
+        } else if (event.key === "Home") {
+            next = chips[0];
+        } else if (event.key === "End") {
+            next = chips[chips.length - 1];
+        }
+        if (!next) {
+            return;
+        }
+        event.preventDefault();
+        selectChip(register, next, true);
+        const state = readRegisterState(register);
+        state.tab = next.dataset.registerChip;
+        writeRegisterState(register, state);
+    });
+
     // Game master editing ------------------------------------------------
 
     function csrfToken() {
@@ -731,6 +914,7 @@
         restoreAll();
         clampAll();
         initRoving();
+        setupRegisters();
         const root = document.querySelector("[data-dramaturgy]");
         if (!root) {
             return;
@@ -762,5 +946,6 @@
         restoreAll();
         clampAll();
         initRoving();
+        setupRegisters();
     });
 })();

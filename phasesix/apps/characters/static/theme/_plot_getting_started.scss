@@ -178,18 +178,6 @@
   margin: 0.4rem 0 0;
 }
 
-// Below lg the register is one sideways strip: keep empty groups narrow.
-@media (max-width: 991.98px) {
-  .dramaturgy-register-group.is-empty {
-    max-width: 14rem;
-  }
-
-  // A hint would stretch its group across the strip.
-  .dramaturgy-register-group .dramaturgy-register-hint {
-    display: none;
-  }
-}
-
 // The wizard is the target of the checklist's and register's "Set up your plot"
 // links: clear of the sticky page toolbar, briefly marked when they focus it.
 .plot-kickoff {
