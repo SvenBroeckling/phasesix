@@ -1622,6 +1622,10 @@ class CampaignPlotInlineEditingTests(TestCase):
         self.assertFalse(
             other_plot.plotelement_set.get().plotelementfoe_set.get().is_visible
         )
+        # Nor predefined characters, even if a part still links one.
+        type(self.npc).objects.filter(pk=self.npc.pk).update(is_pregen=True)
+        self.assertEqual(self.client.post(url).status_code, 404)
+        self.assertFalse(self.npc.plotelementnpc_set.filter(is_visible=False).exists())
 
     def test_game_master_notes_are_never_shown_to_players(self):
         from apps.plots.visibility import campaign_plot_context
@@ -3506,8 +3510,8 @@ class UnassignedPoolTests(PlotNpcTestCase):
             ["Map"],
         )
 
-        # A campaign's homebrew items join as the last group, for everyone who
-        # sees the campaign; the game master edits them in the homebrew modals.
+        # A campaign's homebrew items join as the last group, for the game
+        # master alone, who edits them in the homebrew modals.
         from apps.armory.models import Item, ItemType
 
         item = Item.objects.create(
@@ -3518,15 +3522,20 @@ class UnassignedPoolTests(PlotNpcTestCase):
             is_homebrew=True,
             homebrew_campaign=self.campaign,
         )
-        for user in (self.game_master, self.player):
-            with self.subTest(items=user.username):
-                content = PlotContent(self.plot, self.campaign, user)
-                items = content.groups[-1]
-                self.assertEqual(
-                    (items["kind"], items["items"], items["create_url"]),
-                    ("item", [item], None),
-                )
-                self.assertEqual(list(content.queryset("items")), [item])
+        content = PlotContent(self.plot, self.campaign, self.game_master)
+        items = content.groups[-1]
+        self.assertEqual(
+            (items["kind"], items["items"], items["create_url"]),
+            ("item", [item], None),
+        )
+        self.assertEqual(list(content.queryset("items")), [item])
+        for content in (
+            PlotContent(self.plot, self.campaign, self.player),
+            PlotContent(self.plot, self.campaign, self.game_master, as_player=True),
+        ):
+            with self.subTest(may_edit=content.may_edit):
+                self.assertNotIn("item", [group["kind"] for group in content.groups])
+                self.assertFalse(content.queryset("items").exists())
         entry = PlotContent(self.plot, self.campaign, self.game_master).items[0]
         kwargs = {"pk": self.campaign.pk, "object_type": "item", "homebrew_pk": item.pk}
         self.assertEqual(
@@ -3535,11 +3544,6 @@ class UnassignedPoolTests(PlotNpcTestCase):
                 reverse("campaigns:xhr_update_homebrew", kwargs=kwargs),
                 reverse("campaigns:xhr_delete_homebrew", kwargs=kwargs),
             ),
-        )
-        self.assertFalse(
-            hasattr(
-                PlotContent(self.plot, self.campaign, self.player).items[0], "edit_url"
-            )
         )
 
     def test_a_master_lists_predefined_characters_and_its_lore_items(self):

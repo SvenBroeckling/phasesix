@@ -44,11 +44,16 @@ def modals_sidebars_javascript():
         },
         "inline-edit-labels",
     )
+    # One finder walk per render (with DEBUG every versions() call walks and hashes).
+    versions = MODULES.versions()
     return mark_safe(
         "\n".join(
-            [inline_edit_labels, import_map_script({"imports": MODULES.imports()})]
+            [
+                inline_edit_labels,
+                import_map_script({"imports": MODULES.imports(versions)}),
+            ]
             + [
-                f'<script type="module" src="{MODULES.url(path)}"></script>'
+                f'<script type="module" src="{MODULES.url(path, versions)}"></script>'
                 for path in ENTRY_MODULES
             ]
         )

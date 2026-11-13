@@ -725,8 +725,8 @@
         }
     }
 
-    // The register's switch of an object and its entry: shown as visible
-    // when players see any of its links.
+    // The register's switch of an object: shown as visible when players see
+    // any of its links. Its entry is veiled by applyLinkState.
     function applyRegisterSwitch(root, kind, objectId, visible) {
         const button = root.querySelector(
             '[data-register-visibility="' + kind + "-" + objectId + '"]',
@@ -737,11 +737,6 @@
         button.setAttribute("aria-pressed", visible ? "true" : "false");
         button.title = visible ? button.dataset.titleVisible : button.dataset.titleHidden;
         setIcon(button, visible ? "fa-eye" : "fa-eye-slash");
-        const row = button.closest(".dramaturgy-register-row");
-        const entry = row && row.querySelector(".dramaturgy-entry");
-        if (entry) {
-            entry.classList.toggle("is-veiled", !visible);
-        }
     }
 
     function applyLinkState(root, data) {
