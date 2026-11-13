@@ -1,0 +1,20 @@
+{% load i18n %}
+<button type="button"
+        class="btn btn-sm btn-outline-primary"
+        data-modal-url="{% url 'curators_desk:update_master_plot_lore' pk=plot.id object_type=section.key lore_pk=obj.pk %}"
+        data-modal-size-class="modal-lg"
+        data-modal-title="{% blocktrans with name=obj %}Edit {{ name }}{% endblocktrans %}">
+  <i class="fas fa-pen me-1" aria-hidden="true"></i>{% trans "Edit" %}
+</button>
+<button type="button"
+        class="btn btn-sm btn-outline-primary"
+        data-modal-url="{% url 'curators_desk:confirm_master_plot_lore_canon' pk=plot.id object_type=section.key lore_pk=obj.pk %}"
+        data-modal-title="{% blocktrans with name=obj %}Make {{ name }} world canon{% endblocktrans %}">
+  <i class="fas fa-landmark me-1" aria-hidden="true"></i>{% trans "Make world canon" %}
+</button>
+<button type="button"
+        class="btn btn-sm btn-outline-danger ms-auto"
+        data-modal-url="{% url 'curators_desk:delete_master_plot_lore' pk=plot.id object_type=section.key lore_pk=obj.pk %}"
+        data-modal-title="{% blocktrans with name=obj %}Delete {{ name }}{% endblocktrans %}">
+  <i class="fas fa-trash me-1" aria-hidden="true"></i>{% trans "Delete" %}
+</button>

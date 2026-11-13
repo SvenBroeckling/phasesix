@@ -1,0 +1,29 @@
+{% load armory_extras portal_extras rules_extras thumbnail %}
+{# The object's card (object_widget); types without one (lineages, entities) get a plain card with image or sigil. #}
+{% object_widget obj as card %}
+{% if card %}
+  {{ card }}
+{% else %}
+  <article class="catalog-card mb-3">
+    <div class="catalog-card-visual">
+      {% if obj.image %}
+        {% focal_crop obj as image_crop %}
+        {% thumbnail obj.image "800x450" crop=image_crop as thumb %}
+          <img src="{{ thumb.url }}" alt="{{ obj }}" {% focal_image_attrs obj thumbnail="800x450" %}>
+        {% endthumbnail %}
+      {% else %}
+        <span class="catalog-card-sigil" aria-hidden="true"><i class="gi {{ section.icon }}"></i></span>
+      {% endif %}
+      <span class="catalog-card-shade"></span>
+      <div class="catalog-card-heading">
+        <span class="catalog-card-type">{{ section.type_label }}</span>
+        <h3>{{ obj }}</h3>
+      </div>
+    </div>
+    {% if obj.description %}
+      <div class="catalog-card-body">
+        <div class="catalog-card-description">{{ obj.description|to_first_linebreak|phasesix_markup }}</div>
+      </div>
+    {% endif %}
+  </article>
+{% endif %}

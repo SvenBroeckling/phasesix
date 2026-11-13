@@ -14,7 +14,7 @@ from PIL import Image
 
 from apps.armory.models import Item, ItemType
 from apps.characters.models import Character, Pronoun
-from apps.plots.canon import flatten, plot_homebrew
+from apps.plots.canon import flatten, plot_homebrew, plot_npcs
 from apps.plots.models import Plot, PlotElement
 from apps.plots.tests.test_canon import TRANSLATOR, CanonTestCase, echo_english
 from apps.rules.models import (
@@ -2397,8 +2397,58 @@ class MasterPlotCanonPanelTests(CanonTestCase):
         self.assertContains(response, "data-master-canon-panel")
         self.assertContains(response, "Canon from this plot")
         self.assertContains(response, 'data-hash="canon"')
+        # A card per object, which can be selected or turned into lore alone.
+        sections = {
+            section["key"]: section["objects"]
+            for section in response.context["canon_groups"]
+        }
+        self.assertIn(self.foe, sections["rules-foe"])
+        self.assertIn(self.item, sections["armory-item"])
         self.assertContains(response, f'value="rules.foe:{self.foe.pk}"')
+        self.assertContains(
+            response, f"{self.confirm_url()}?object=rules.foe%3A{self.foe.pk}"
+        )
         self.assertContains(response, "curators_desk/js/canon_to_lore.js")
+
+    def add_canon(self, count):
+        """``count`` canon foes and items of the source campaign the master uses."""
+        npc = plot_npcs(self.master).first()
+        for number in range(count):
+            foe = self.brew_foe(f"Canon foe {number}")
+            Foe.objects.filter(pk=foe.pk).update(is_homebrew=False)
+            self.master.foes.add(foe)
+            item = Item.objects.create(
+                name_de=f"Canon item {number}",
+                type=self.item.type,
+                weight=1,
+                price=1,
+                created_by=self.game_master,
+                homebrew_campaign=self.campaign,
+            )
+            item.extensions.add(self.world)
+            npc.characteritem_set.create(item=item)
+        return npc
+
+    def test_canon_panel_queries_do_not_grow_with_canon_objects(self):
+        url = reverse("curators_desk:master_plot_canon", kwargs={"pk": self.master.pk})
+        npc = self.add_canon(1)
+        # A lineage has no object_widget: it gets a plain card.
+        lineage = Lineage.objects.create(
+            name_de="Moorvolk",
+            description_de="Leben im Nebel.",
+            homebrew_campaign=self.campaign,
+        )
+        Character.objects.filter(pk=npc.pk).update(lineage=lineage)
+        with CaptureQueriesContext(connection) as one:
+            count = self.client.get(url).context["canon_count"]
+        self.add_canon(3)
+
+        with CaptureQueriesContext(connection) as four:
+            response = self.client.get(url, HTTP_ACCEPT_LANGUAGE="en")
+
+        self.assertEqual(response.context["canon_count"], count + 6)
+        self.assertEqual(len(four), len(one))
+        self.assertContains(response, "Leben im Nebel.")
 
     def test_the_confirm_modal_names_the_adopting_campaigns(self):
         adopter = self.create_campaign("Lanterns in the Fog", self.game_master)

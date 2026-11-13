@@ -1,0 +1,25 @@
+{% load i18n %}
+{# One type of a master's plot lore or canon: heading with count and a card per object, each with the buttons of the template ``actions``. ``prefix`` names the data attributes and heading ids. #}
+<section class="campaign-homebrew-section" aria-labelledby="{{ prefix }}-{{ section.key }}" data-{{ prefix }}-section="{{ section.key }}">
+  <header class="campaign-homebrew-heading">
+    <h3 class="campaign-tab-section-title" id="{{ prefix }}-{{ section.key }}">
+      <i class="gi {{ section.icon }}" aria-hidden="true"></i>
+      {{ section.title }}
+      <span class="campaign-tab-count">{{ section.objects|length }}</span>
+    </h3>
+  </header>
+  {% if section.objects %}
+    <div class="column-container column-layout-3">
+      {% for obj in section.objects %}
+        <div class="campaign-homebrew-entry" data-{{ prefix }}-object="{{ obj.pk }}">
+          {% include "curators_desk/fragments/_master_plot_card.html" %}
+          <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+            {% include actions %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="text-body-secondary small mb-0">{% trans "None yet." %}</p>
+  {% endif %}
+</section>
