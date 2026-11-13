@@ -6,20 +6,25 @@ from pathlib import Path
 from unittest import mock
 from urllib.parse import urljoin
 
+from django.contrib.staticfiles import finders
 from django.template import Context, Template
 from django.test import SimpleTestCase, override_settings
 
+from apps.modals_sidebars.templatetags.modals_sidebars import (
+    modals_sidebars_javascript,
+)
 from apps.table import importmap
+from phasesix import importmap as shared
 
 VERSIONED = re.compile(r"^(?P<url>.+\.js)\?v=[0-9a-f]{12}$")
 
 
 class ImportMapTest(SimpleTestCase):
     def setUp(self):
-        importmap._versions = None
-        importmap._asset_versions.clear()
-        self.addCleanup(setattr, importmap, "_versions", None)
-        self.addCleanup(importmap._asset_versions.clear)
+        importmap.MODULES.reset()
+        shared.reset_asset_versions()
+        self.addCleanup(importmap.MODULES.reset)
+        self.addCleanup(shared.reset_asset_versions)
 
     def imports(self):
         return importmap.import_map()["imports"]
@@ -34,14 +39,14 @@ class ImportMapTest(SimpleTestCase):
                 module.write_text("export const a = 2;\n")
                 # Cached per process without DEBUG.
                 self.assertEqual(importmap.module_url("table/js/probe.js"), first)
-                importmap._versions = None
+                importmap.MODULES.reset()
                 second = importmap.module_url("table/js/probe.js")
                 with override_settings(DEBUG=True):
                     module.write_text("export const a = 3;\n")
                     third = importmap.module_url("table/js/probe.js")
         self.assertRegex(first, VERSIONED)
         self.assertEqual(len({first, second, third}), 3)
-        importmap._versions = None
+        importmap.MODULES.reset()
         self.assertNotIn("?v=", importmap.module_url("table/js/missing.js"))
 
         # Every module maps to its versioned url.
@@ -80,6 +85,24 @@ class ImportMapTest(SimpleTestCase):
         self.assertEqual(json.loads(payload), import_map)
         self.assertLess(html.index("importmap"), html.index(f'src="{main}"'))
 
+        # The site's modals and sidebars (base.html) are versioned the same way: a cached old
+        # common.js can no longer break sidebar_right.js, which imports a newer export from it.
+        with override_settings(STATIC_URL="https://public.example.org/static/"):
+            html = modals_sidebars_javascript()
+        payload = re.search(r'<script type="importmap">(.*?)</script>', html).group(1)
+        site_imports = json.loads(payload)["imports"]
+        entry = re.search(
+            r'<script type="module" src="([^"]+sidebar_right\.js[^"]*)"', html
+        )
+        self.assertRegex(entry.group(1), VERSIONED)
+        # `import "./common.js"` resolves against the entry's URL to a key of the map, whose
+        # value carries common.js's content hash.
+        common = urljoin(entry.group(1), "./common.js")
+        with open(finders.find("modals_sidebars/js/common.js"), "rb") as file:
+            digest = hashlib.sha256(file.read()).hexdigest()[:12]
+        self.assertEqual(site_imports[common], f"{common}?v={digest}")
+        self.assertLess(html.index("importmap"), html.index('type="module"'))
+
         # The JSON cannot close the script element.
         evil = {"imports": {"/x/</script><b>.js": "/x/&.js"}}
         with mock.patch.object(importmap, "import_map", return_value=evil):
@@ -98,8 +121,8 @@ class AssetUrlTest(SimpleTestCase):
     """Non-module assets (the stylesheet) get the same content version as the modules."""
 
     def setUp(self):
-        importmap._asset_versions.clear()
-        self.addCleanup(importmap._asset_versions.clear)
+        shared.reset_asset_versions()
+        self.addCleanup(shared.reset_asset_versions)
 
     def test_version_follows_the_asset_content(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -111,7 +134,7 @@ class AssetUrlTest(SimpleTestCase):
                 asset.write_text("a { color: blue; }\n")
                 # Cached per process without DEBUG.
                 self.assertEqual(importmap.asset_url("table/css/probe.css"), first)
-                importmap._asset_versions.clear()
+                shared.reset_asset_versions()
                 second = importmap.asset_url("table/css/probe.css")
                 with override_settings(DEBUG=True):
                     asset.write_text("a { color: green; }\n")
@@ -123,8 +146,6 @@ class AssetUrlTest(SimpleTestCase):
         self.assertNotIn("?v=", importmap.asset_url("table/css/missing.css"))
 
         # The stylesheet's URL carries its content hash, also in the tag.
-        from django.contrib.staticfiles import finders
-
         with open(finders.find("table/css/table.css"), "rb") as file:
             digest = hashlib.sha256(file.read()).hexdigest()[:12]
         with override_settings(STATIC_URL="https://public.example.org/static/"):

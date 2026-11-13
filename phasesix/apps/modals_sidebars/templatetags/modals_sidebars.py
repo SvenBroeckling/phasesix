@@ -1,10 +1,22 @@
 from django.template import Library
-from django.templatetags.static import static
 from django.utils.html import json_script
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext
 
+from phasesix.importmap import ModuleSet, import_map_script
+
 register = Library()
+
+# The modules import each other (``./common.js``); their versioned URLs keep a browser from
+# combining a cached old module with a new one (see ``phasesix.importmap``).
+MODULES = ModuleSet("modals_sidebars/js/")
+ENTRY_MODULES = (
+    "modals_sidebars/js/sidebar_right.js",
+    "modals_sidebars/js/fetch_form.js",
+    "modals_sidebars/js/modals.js",
+    "modals_sidebars/js/action_trigger.js",
+    "modals_sidebars/js/inline_edit.js",
+)
 
 
 @register.inclusion_tag("modals_sidebars/site_modal.html")
@@ -19,13 +31,8 @@ def sidebar_right():
 
 @register.simple_tag
 def modals_sidebars_javascript():
-    js_modules = [
-        static("modals_sidebars/js/sidebar_right.js"),
-        static("modals_sidebars/js/fetch_form.js"),
-        static("modals_sidebars/js/modals.js"),
-        static("modals_sidebars/js/action_trigger.js"),
-        static("modals_sidebars/js/inline_edit.js"),
-    ]
+    """The page's import map and the modules. Renders the only import map of a page, so it must
+    come before every other module script of the page."""
     # inline_edit.js reads its status texts from here.
     inline_edit_labels = json_script(
         {
@@ -39,7 +46,10 @@ def modals_sidebars_javascript():
     )
     return mark_safe(
         "\n".join(
-            [inline_edit_labels]
-            + [f'<script type="module" src="{js}"></script>' for js in js_modules]
+            [inline_edit_labels, import_map_script({"imports": MODULES.imports()})]
+            + [
+                f'<script type="module" src="{MODULES.url(path)}"></script>'
+                for path in ENTRY_MODULES
+            ]
         )
     )
