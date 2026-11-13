@@ -6,6 +6,15 @@ from apps.campaigns.models import Campaign
 from apps.rules.models import Extension
 
 
+def label_currency_map(field):
+    """Label a campaign's ``currency_map`` field as the campaign settings name
+    it: the model field has no verbose name, and Django's empty choice label
+    is not translated."""
+    field.label = _("Currency")
+    field.help_text = _("The money system characters pay with")
+    field.empty_label = _("Choose a currency")
+
+
 class CreateCampaignExtensionsForm(forms.Form):
     extensions = forms.ModelMultipleChoiceField(
         queryset=Extension.objects.filter(
@@ -69,6 +78,7 @@ class CampaignSettingsGameForm(forms.ModelForm):
         self.fields["extensions"].help_text = _(
             "Additional rule sets enabled for this campaign."
         )
+        label_currency_map(self.fields["currency_map"])
         if world.fixed_epoch_id:
             del self.fields["epoch_extension"]
         if world.fixed_extensions.exists():

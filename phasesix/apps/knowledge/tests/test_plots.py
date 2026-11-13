@@ -126,10 +126,20 @@ class PlotDocsTest(KnowledgeTestCase):
             self.staff,
             "write",
             path=path,
-            fields={"complexity": 2, "sessions_min": 3, "sessions_max": 5},
+            fields={
+                "complexity": 2,
+                "sessions_min": 3,
+                "sessions_max": 5,
+                "starting_template_points": 15,
+            },
         )
         text = self.as_user(self.staff, "read", path=path)
-        for line in ("complexity: 2", "sessions_min: 3", "sessions_max: 5"):
+        for line in (
+            "complexity: 2",
+            "sessions_min: 3",
+            "sessions_max: 5",
+            "starting_template_points: 15",
+        ):
             self.assertIn(line, text)
 
         # A single count is a range from and to it; null clears.
@@ -159,6 +169,8 @@ class PlotDocsTest(KnowledgeTestCase):
             ({"sessions_min": 1, "sessions_max": 100}, "sessions_max"),
             ({"sessions_min": 5, "sessions_max": 3}, "sessions_max"),
             ({"sessions_max": 3}, "sessions_min"),
+            ({"starting_template_points": -1}, "starting_template_points"),
+            ({"starting_template_points": 1001}, "starting_template_points"),
         ):
             with self.subTest(fields=fields):
                 error = self.as_user(

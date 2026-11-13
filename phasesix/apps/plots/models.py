@@ -50,6 +50,8 @@ STUB_PLOT_MARKER = "Created automatically from the campaign's NPCs and foes."
 
 # The most sessions a plot may name (``Plot.sessions_min``/``sessions_max``).
 MAX_SESSIONS = 99
+# The most additional starting career points a master may give.
+MAX_STARTING_TEMPLATE_POINTS = 1000
 # Length bands for labels and filters, by the middle of a plot's session range:
 # band -> (lowest, highest) sum of ``sessions_min + sessions_max``, so that
 # 1 session is a one-shot, 2–3 short, 4–8 medium and 9 or more long, and a
@@ -239,6 +241,16 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         null=True,
         validators=[MinValueValidator(1), MaxValueValidator(MAX_SESSIONS)],
         help_text=_("At most; leave empty for a single number."),
+    )
+    # A new campaign started from a master takes it over (the creation form's
+    # initial value); adopting into an existing campaign leaves the campaign's.
+    starting_template_points = models.IntegerField(
+        _("additional starting career points"),
+        default=0,
+        validators=[
+            MinValueValidator(0),
+            MaxValueValidator(MAX_STARTING_TEMPLATE_POINTS),
+        ],
     )
     custom_characters_allowed = models.BooleanField(
         _("Players may also create their own characters"),
@@ -454,6 +466,13 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
             if self.campaign_id
             else self.custom_characters_allowed
         )
+        # Likewise the additional starting career points: a master made from a
+        # campaign plot takes the campaign's.
+        starting_template_points = (
+            self.campaign.starting_template_points
+            if self.campaign_id
+            else self.starting_template_points
+        )
         with transaction.atomic():
             clone = Plot.objects.create(
                 name=name or self.name,
@@ -472,6 +491,7 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                 sessions_min=self.sessions_min,
                 sessions_max=self.sessions_max,
                 custom_characters_allowed=custom_characters_allowed,
+                starting_template_points=starting_template_points,
                 cloned_from=None if master else self,
                 created_by=owner,
                 campaign=campaign,

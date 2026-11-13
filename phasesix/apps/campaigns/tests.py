@@ -85,7 +85,10 @@ class CampaignCreationTests(SimpleTestCase):
         form_class = modelform_factory(Campaign, fields=CreateCampaignDataView.fields)
 
         # A core world: no own world to choose, and no database here.
-        with patch.object(CreateCampaignDataView, "gets_own_world", False):
+        with (
+            patch.object(CreateCampaignDataView, "gets_own_world", False),
+            patch.object(CreateCampaignDataView, "currency_map", None),
+        ):
             form = view.get_form(form_class)
 
         self.assertNotIn("currency_map", form.fields)
@@ -465,6 +468,38 @@ class CampaignCharacterIntegrationTests(TestCase):
                     self.assertEqual(response.status_code, 200)
                     self.assertNotContains(response, "Tirakan Essential")
                     self.assertNotContains(response, "/new/ruleset/")
+
+    def test_the_tirakan_site_falls_back_to_its_own_currency(self):
+        # The field is hidden there; a world and epoch without a map (a crafted
+        # URL) still give the campaign Tirakan's currency.
+        from apps.rules.models import Extension
+
+        bare_world, bare_epoch = (
+            Extension.objects.create(name_de=name, identifier=name, type=kind)
+            for name, kind in (("bare-world", "w"), ("bare-epoch", "e"))
+        )
+        World.objects.create(
+            name_de="Bare",
+            slug="bare",
+            brand_name_de="Bare",
+            extension=bare_world,
+            is_core=True,
+        )
+        self.client.force_login(self.owner)
+        url = reverse(
+            "campaigns:create_data",
+            kwargs={"world_pk": bare_world.pk, "epoch_pk": bare_epoch.pk},
+        )
+        response = self.client.post(
+            url,
+            {"name": "Fallback", "starting_template_points": 0},
+            headers={"host": "tr.test"},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            Campaign.objects.get(name="Fallback").currency_map,
+            self.world_extension.currency_map,
+        )
 
     def test_npc_sidebar_follows_the_link_visibility(self):
         from apps.campaigns.views import XhrSidebarView
@@ -1583,7 +1618,15 @@ class CampaignPlotTemplateTests(TestCase):
             kwargs={"world_pk": self.world.pk, "epoch_pk": self.epoch.pk},
         )
 
+        # Assigned to an existing campaign, a master leaves its career points
+        # alone: they feed the reputation of the characters already there.
+        master.starting_template_points = 9
+        master.save()
+        Campaign.objects.filter(pk=self.campaign.pk).update(starting_template_points=4)
         adopted = self.post("xhr_assign_plot", pk=self.campaign.pk, plot_pk=master.pk)
+        self.assertEqual(
+            Campaign.objects.get(pk=self.campaign.pk).starting_template_points, 4
+        )
         created = self.client.post(
             f"{url}?plot_pk={master.pk}",
             {
@@ -4048,6 +4091,56 @@ class CampaignOwnWorldTests(TestCase):
 
         self.assertEqual(campaign.world, mine)
         self.assertFalse(World.objects.filter(name_de="Moorlicht").exists())
+
+    def test_the_master_or_the_world_preselects_currency_and_career_points(self):
+        from apps.armory.models import CurrencyMap
+        from apps.plots.models import Plot
+        from apps.rules.models import Extension
+
+        world_coins, epoch_coins = (
+            CurrencyMap.objects.create(name=name) for name in ("Crowns", "Shards")
+        )
+        Extension.objects.filter(pk=self.epoch.pk).update(currency_map=epoch_coins)
+        master = Plot.objects.create(
+            name="Kernfahrt",
+            player_abstract="",
+            gm_description="",
+            epoch_extension=self.epoch,
+            world_extension=self.core_extension,
+            created_by=self.other_gm,
+            starting_template_points=12,
+        )
+        url = reverse(
+            "campaigns:create_data",
+            kwargs={"world_pk": self.core_extension.pk, "epoch_pk": self.epoch.pk},
+        )
+        for case, world_map, query, currency_map, points in (
+            (
+                "master, its world's map",
+                world_coins,
+                f"?plot_pk={master.pk}",
+                world_coins,
+                12,
+            ),
+            (
+                "master, only an epoch map",
+                None,
+                f"?plot_pk={master.pk}",
+                epoch_coins,
+                12,
+            ),
+            ("no master, the world's map", world_coins, "", world_coins, None),
+        ):
+            with self.subTest(case):
+                Extension.objects.filter(pk=self.core_extension.pk).update(
+                    currency_map=world_map
+                )
+                form = self.client.get(url + query).context["form"]
+                self.assertEqual(form.initial["currency_map"], currency_map)
+                self.assertEqual(form.initial.get("starting_template_points"), points)
+                # Still the game master's choice, under the settings' name.
+                self.assertFalse(form.fields["currency_map"].disabled)
+                self.assertEqual(form.fields["currency_map"].label, "Currency")
 
     def test_a_core_world_campaign_has_no_world_of_its_own(self):
         url = reverse(

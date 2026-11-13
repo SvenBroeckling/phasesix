@@ -1,5 +1,5 @@
 {% load django_bootstrap5 i18n portal_extras %}
-{# "Edit details" of a master (MasterPlotDetailsView): its setting, scope, language, image and backdrop, saved together. #}
+{# "Edit details" of a master (MasterPlotDetailsView): its setting, scope, player characters, language, image and backdrop, saved together. #}
 <form method="post"
       enctype="multipart/form-data"
       action="{% url 'curators_desk:master_plot_details' pk=plot.id %}"
@@ -38,12 +38,14 @@
     {% include 'plots/includes/_plot_scope_fields.html' %}
   </fieldset>
 
-  {% if form.custom_characters_allowed %}
-    <fieldset class="master-plot-details-group">
-      <legend>{% trans "Predefined characters" %}</legend>
-      {% bootstrap_field form.custom_characters_allowed %}
-    </fieldset>
-  {% endif %}
+  {# The characters a campaign started from this master begins with. #}
+  <fieldset class="master-plot-details-group">
+    <legend>{% trans "Player characters" %}</legend>
+    <div class="row g-md-3">
+      <div class="col-md-6">{% bootstrap_field form.starting_template_points layout="floating" %}</div>
+    </div>
+    {% if form.custom_characters_allowed %}{% bootstrap_field form.custom_characters_allowed %}{% endif %}
+  </fieldset>
 
   <fieldset class="master-plot-details-group">
     <legend>{% trans "Language" %}</legend>
