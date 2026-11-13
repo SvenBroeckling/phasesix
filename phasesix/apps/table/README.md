@@ -1099,9 +1099,15 @@ A pattern over the cloth's colour, stored as `Table.settings["pattern"]` and alw
   strip an SVG whose viewBox shows only that strip, so no task runs long), filled with the colour
   in a canvas. A first bitmap at the limit's size is made as soon as a look shows (page load, a
   new pattern or colour), so even the first zoom never falls back to the SVG. While the camera
-  moves the nearest bitmap is scaled; a look keeps at most three (the least recently shown are
-  revoked, and all of them on a new look), and none are made while the pattern is switched off in
-  the Performance tab. Chrome draws the SVG off the main thread and keeps it. A `null` colour is
+  moves the nearest bitmap is scaled. Every other tile shows as a bitmap in Firefox too, but only
+  while the camera moves: a wheel zoom lays the layer out again every one or two notches (beyond
+  ×1.25), and each new tile size drew the SVG again with its colour filter on the main thread
+  (T26, Firefox 160 with hardware WebRender at a device pixel ratio of 1.4: about 130 ms of
+  `Image Paint` per second of zooming with linen). When the camera settles, bitmaps are made at
+  the tile's size and twice that; at rest the SVG shows as before. A look keeps at most four
+  (the least recently shown are revoked, and all of them on a new look), and none are made while
+  the pattern is switched off in the Performance tab. Chrome draws the SVG off the main thread
+  and keeps it. A `null` colour is
   derived from the background colour (lighter on a dark cloth, darker on a light one). The layer
   sits above the colour and a cover image;
 - `image`: the uploaded cloth image repeated on the table (`Cloth.js` "tile"), in its own

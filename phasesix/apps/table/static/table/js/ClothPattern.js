@@ -33,11 +33,18 @@ const MAX_TILE_PX = 1800;
  * step of 2^(1 / `BITMAP_STEPS`) (at most `MAX_BITMAP_PX`): scaled down further, the noise would
  * lose contrast. While the camera moves (or the right one is being made) the nearest one shows,
  * scaled; a first one at the limit's size, made as soon as the look shows (at any zoom), means
- * even the first zoom never falls back to the slow SVG. A look keeps at most `KEEP_BITMAPS` of them.
+ * even the first zoom never falls back to the slow SVG.
+ *
+ * Every other tile in Firefox too, while the camera moves: a zoom lays the layer out again every
+ * few steps (beyond `MAX_FACTOR`), and each new tile size drew the SVG again with its colour filter
+ * on the main thread (T26: about 130 ms per second of wheel zoom at a device pixel ratio of 1.4,
+ * a third fewer frames). So when the camera settles, bitmaps are made at the tile's size and at
+ * twice that (zooming in stays crisp), and a layout while the camera moves shows the nearest one;
+ * at rest the SVG shows as before. A look keeps at most `KEEP_BITMAPS` of them.
  */
 const MAX_BITMAP_PX = 2048;
 const BITMAP_STEPS = 8;
-const KEEP_BITMAPS = 3;
+const KEEP_BITMAPS = 4;
 
 /**
  * A bundled pattern on the table cloth: one layer whose background repeats the pattern's tile in
@@ -52,8 +59,9 @@ const KEEP_BITMAPS = 3;
  * leaves that range. At rest its transform is none, so it looks exactly like a viewport-sized
  * layer. Tiles larger than `MAX_TILE_PX` on screen (a large pattern scale, zoomed in far) keep a
  * viewport-sized layer whose tiles follow the camera. Small features on screen fade out (see
- * `FADE_START`), so a zoomed-out table stays calm. In Firefox, larger noise tiles show as bitmaps
- * (see `MAX_BITMAP_PX`); switched off in the Performance tab, none are made.
+ * `FADE_START`), so a zoomed-out table stays calm. In Firefox, larger noise tiles show as bitmaps,
+ * and so does every tile while the camera moves (see `MAX_BITMAP_PX`); switched off in the
+ * Performance tab, none are made.
  */
 export class ClothPattern {
   /**
@@ -91,6 +99,8 @@ export class ClothPattern {
     this._baking = null;
     /** The tile's longer side on screen in device px, at the last layout. */
     this.size = 0;
+    /** The last layout was made while the camera moved (not settled). */
+    this.moving = false;
     this.gecko = browserEngine() === "gecko";
     camera.on("change", () => this._follow(false));
     camera.on("settle", () => this._follow(true));
@@ -192,6 +202,7 @@ export class ClothPattern {
     style.backgroundSize = `${tileWidth}px ${tileHeight}px`;
     style.backgroundPosition = `${mod(x, tileWidth)}px ${mod(y, tileHeight)}px`;
     this.size = Math.max(tileWidth, tileHeight) * (window.devicePixelRatio || 1);
+    this.moving = !settled;
     this._show();
     if (settled) this._bake();
   }
@@ -205,11 +216,14 @@ export class ClothPattern {
     this._baking = null;
   }
 
-  /** Show the look's tile image for the current size: the SVG, or a noise tile's bitmap in Firefox. */
+  /**
+   * Show the look's tile image for the current size: the SVG, or in Firefox a bitmap for a large
+   * noise tile and for any tile while the camera moves (bitmaps exist only in Firefox).
+   */
   _show() {
     let image = this.vector;
     const noise = this.look?.noise;
-    if (noise && this.size > noise && this.bitmaps.size) {
+    if (this.bitmaps.size && ((noise && this.size > noise) || this.moving)) {
       // The bitmap closest in size, preferring one at least as large as the tile.
       const sizes = [...this.bitmaps.keys()].sort((a, b) => a - b);
       const size = sizes.find((size) => size >= this.size) ?? sizes[sizes.length - 1];
@@ -233,20 +247,24 @@ export class ClothPattern {
   }
 
   /**
-   * Make the bitmaps a noise tile needs in Firefox, unless the pattern is switched off: a first one
-   * at the limit's size as soon as the look shows (so the first zoom already has one), and when
-   * the camera settles with the tile above the limit, one for that size. Drawn in small tasks
+   * Make the bitmaps a tile needs in Firefox, unless the pattern is switched off. A noise tile: a
+   * first one at the limit's size as soon as the look shows (so the first zoom already has one),
+   * and when the camera settles with the tile above the limit, one for that size. Any other tile:
+   * when the camera settles (the look's first layout too), one at the tile's size and one at twice
+   * that, for the layouts of the next camera move (see `MAX_BITMAP_PX`). Drawn in small tasks
    * (`bakePattern`); a new look, the switch or a newer settle stops it, and the next settle asks
    * again.
    */
   async _bake() {
     const look = this.look;
-    if (!look?.noise || !this.gecko || !effectSwitchedOn("cloth-pattern")) return;
+    if (!look || !this.gecko || !effectSwitchedOn("cloth-pattern")) return;
     /** @type {number[]} */
     const wanted = [];
-    if (!this.bitmaps.size) wanted.push(look.noise);
-    if (this.size > look.noise) {
-      wanted.push(Math.min(MAX_BITMAP_PX, Math.ceil(2 ** (Math.ceil(Math.log2(this.size) * BITMAP_STEPS) / BITMAP_STEPS))));
+    if (look.noise) {
+      if (!this.bitmaps.size) wanted.push(look.noise);
+      if (this.size > look.noise) wanted.push(bitmapSize(this.size));
+    } else if (this.size) {
+      wanted.push(bitmapSize(this.size), bitmapSize(this.size * 2));
     }
     const missing = wanted.filter((size, index) => !this.bitmaps.has(size) && wanted.indexOf(size) === index);
     // Already being made: let it finish.
@@ -276,6 +294,15 @@ export class ClothPattern {
       if (this._baking === token) this._baking = null;
     }
   }
+}
+
+/**
+ * The size of the bitmap made for a tile of `size` device px: rounded up to a step of
+ * 2^(1 / `BITMAP_STEPS`), at most `MAX_BITMAP_PX`.
+ * @param {number} size
+ */
+function bitmapSize(size) {
+  return Math.min(MAX_BITMAP_PX, Math.ceil(2 ** (Math.ceil(Math.log2(size) * BITMAP_STEPS) / BITMAP_STEPS)));
 }
 
 /**
