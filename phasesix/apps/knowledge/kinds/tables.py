@@ -13,8 +13,10 @@ table's ``grid_defaults.size`` px (the grid new battlemaps get), with cell
 one holding its top-left corner. An object lying on a battlemap also shows
 the cell of the map's own grid (``protocol.battlemap_at``, as the table's
 token rule finds it). GM info (``gminfo``: a pin with a heading and a
-Markdown text, never sent to players) is listed apart from the layers. ``table_creators`` creates objects through the object
-list, ``table_placement`` turns a ``position`` into a box.
+Markdown text, never sent to players) is listed apart from the layers.
+``table_creators`` creates objects through the object list,
+``table_placement`` turns a ``position`` into a box. ``convert_to`` turns a
+note into GM info and back (``apps.table.convert``).
 
 Writes go through ``apps.table.operations``, so they are checked like the
 websocket's messages and reach open tables (after the commit): writing a
@@ -60,7 +62,7 @@ from apps.knowledge.kinds.table_placement import (
 )
 from apps.knowledge.kinds.world import readable_worlds
 from apps.plots.models import Plot
-from apps.table import fog, operations, protocol
+from apps.table import convert, fog, operations, protocol
 from apps.table.models import Table, TableObject
 from apps.table.path_styles import PATH_MARKERS, PATH_MOTIONS, PATH_STYLES
 from apps.table.permissions import player_permissions
@@ -183,6 +185,14 @@ REMOVE_BATTLEMAP_HINT = (
     "objects layer and loses its grid, its fog of war and the explored part; the "
     "tokens on it stay where they are."
 )
+CONVERT_HINTS = {
+    TableObject.KIND_NOTE: '"gminfo" turns the note into GM info pinned 24 px '
+    "into it: its name without a trailing (GM) or (SL) is the heading, the "
+    "text stays, its look and size go. Write it alone.",
+    TableObject.KIND_GMINFO: '"note" turns it into a hidden note whose '
+    "top-left corner lies 24 px left of and above the pin, sized for the "
+    "text; icon and section go. Write it alone.",
+}
 # Row write fields that act instead of changing a value, in the order they run.
 ACTION_FIELDS = ("reset_fog", "remove_battlemap")
 IMAGE_DATA = {
@@ -810,6 +820,8 @@ class ObjectDoc(Doc):
         table = gm_table(self.user, self.table)
         obj = get_table_object(table, self.id)
         fields = dict(fields) if isinstance(fields, dict) else fields
+        if isinstance(fields, dict) and "convert_to" in fields:
+            return self.convert(table, obj, fields)
         actions = set()
         for name in ACTION_FIELDS:
             if isinstance(fields, dict) and name in fields:
@@ -837,6 +849,21 @@ class ObjectDoc(Doc):
             answer += "; it is a plain image now"
         return answer
 
+    def convert(self, table, obj, fields):
+        """``convert_to``: a note becomes GM info, GM info a hidden note."""
+        refuse_unknown(fields, object_fields(obj.kind))
+        if len(fields) > 1:
+            raise ValidationError(
+                "convert_to: write it alone, then change the converted object"
+            )
+        target = convert.TARGETS[obj.kind]
+        if fields["convert_to"] != target:
+            raise ValidationError(f'convert_to: "{target}" for a {obj.kind}')
+        with operation_errors():
+            convert.convert_objects(table, [obj.pk], target)
+        what = "GM info" if target == TableObject.KIND_GMINFO else "a hidden note"
+        return f"{object_path(obj)}; it is {what} now"
+
     def delete(self):
         table = gm_table(self.user, self.table)
         obj = get_table_object(table, self.id)
@@ -862,6 +889,8 @@ def object_fields(kind):
             f"to the position; the pin marks the centre of its {protocol.GMINFO_SIZE} "
             "px box. " + POSITION_HINT
         )
+    if kind in CONVERT_HINTS:
+        fields["convert_to"] = CONVERT_HINTS[kind]
     if kind in (TableObject.KIND_MAP, TableObject.KIND_IMAGE):
         fields["reset_fog"] = RESET_FOG_HINT
         fields["remove_battlemap"] = REMOVE_BATTLEMAP_HINT
@@ -1021,8 +1050,11 @@ info with "section": true, which stays readable zoomed out. Players never \
 see GM info, so don't write such text as hidden notes; an element's gm_notes \
 ("kind": "plot_item", "show": "gm_notes") become GM info too.
 - Notes are for text the players will read, such as handouts, letters or \
-what a scene shows them. Hide them ("hidden": true), like whatever the \
-players should discover, until the game master reveals it.
+what a scene shows them. Hide those the players should discover later \
+("hidden": true) until the game master reveals them, like foes and secret \
+NPCs; a sign they see at once stays visible. Old tables may still hold GM \
+text as hidden notes: write "convert_to": "gminfo" on such a note's \
+document to turn it into GM info.
 - Tokens ("kind": "token", "source" from sources.md) go onto a map with \
 "position": {"on": "<map id>", "col": c, "row": r}; "auto" and "near" take a \
 spot that covers nothing, so they never land on a map. Keep foes and secret \

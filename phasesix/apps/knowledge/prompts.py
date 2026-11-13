@@ -46,8 +46,8 @@ list offers them; homebrew items are listed per campaign \
 (/characters/<slug>/homebrew-items/) and per master plot \
 (/plots/<id>/items/, its plot lore).
 - A virtual table (/tables/<id>.md) is where the group plays: maps, tokens, \
-notes and GM info (text only the game master sees) on a grid; a battlemap's fog of war can hide what the party hasn't \
-explored yet. Only the game master reads and builds it; the frontmatter \
+notes and GM info (text only the game master sees) on a grid; a \
+battlemap's fog of war can hide what the party hasn't explored yet. Only the game master reads and builds it; the frontmatter \
 "tables" of a campaign or master plot lists them.
 
 Working:

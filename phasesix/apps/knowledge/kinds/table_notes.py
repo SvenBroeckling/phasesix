@@ -2,10 +2,11 @@
 
 A note is sized for its text like the notes the adventure picker adds
 (``plot_items.note_height``). GM info is a pin of a fixed size; the server
-keeps it hidden (``operations.gminfo_patch``). A path's ``nodes`` give its shape in cells of
-the table grid or in px; the shape keeps its proportions and its box's
-top-left corner goes to ``position`` like any object's. Both are made with
-``operations.create_object``, which checks their data like the websocket.
+keeps it hidden (``operations.gminfo_patch``). A path's ``nodes`` give its
+shape in cells of the table grid or in px; the shape keeps its proportions
+and its box's top-left corner goes to ``position`` like any object's. All
+are made with ``operations.create_object``, which checks their data like
+the websocket.
 """
 
 import math
@@ -86,9 +87,9 @@ class GmInfoCreator(Creator):
     description = (
         "GM info: text only the game master sees, such as secrets, background, "
         "scene notes or reminders, as a pin with its name as the heading; a "
-        "click opens its text. It is always hidden from the players (hidden "
-        "true or false makes no difference), lies on the objects layer and "
-        "marks the centre of its box."
+        "click opens its text. Leave out hidden: it is always hidden from the "
+        "players, and its document doesn't take hidden either. It lies on the "
+        "objects layer and marks the centre of its box."
     )
     fields = {
         "text": f"The Markdown text, up to {protocol.GMINFO_MAX_TEXT} characters.",

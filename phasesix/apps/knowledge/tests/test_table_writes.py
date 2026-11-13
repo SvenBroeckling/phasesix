@@ -525,6 +525,36 @@ class NoteAndPathCreatorTest(TableWriteCase):
             with self.subTest(fields=fields):
                 self.assertIn(message, self.write(path, fields, expect_error=True))
 
+        # convert_to turns it into a hidden note and the note back.
+        self.assertEqual(
+            self.write(path, {"convert_to": "note"}), f"{path}; it is a hidden note now"
+        )
+        obj.refresh_from_db()
+        self.assertEqual(
+            (obj.kind, obj.x, obj.width, obj.hidden), ("note", -8, 360, True)
+        )
+        self.assertIn("convert_to", read_frontmatter(self.read(path))["fields"])
+        for fields, message in (
+            ({"convert_to": "note"}, 'convert_to: "gminfo" for a note'),
+            ({"convert_to": "gminfo", "name": "X"}, "convert_to: write it alone"),
+            (
+                {"convert_to": "gminfo", "position": "auto"},
+                "convert_to: write it alone",
+            ),
+        ):
+            with self.subTest(fields=fields):
+                self.assertIn(message, self.write(path, fields, expect_error=True))
+        self.write(path, {"convert_to": "gminfo"})
+        obj.refresh_from_db()
+        self.assertEqual((obj.kind, obj.x, obj.width), ("gminfo", 0, 32))
+        self.assertIn(
+            "unknown field 'convert_to'",
+            self.write(
+                self.object_path(self.map), {"convert_to": "note"}, expect_error=True
+            ),
+        )
+        self.assertEqual(sent(group_send, self.table.players_group), [])
+
     def test_a_path_takes_its_shape_from_cells_and_its_place_from_position(
         self, group_send
     ):
