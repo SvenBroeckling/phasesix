@@ -649,6 +649,8 @@ class TablePromptNamesTest(TableFixture):
             names |= set(creator.fields)
         # A battlemap's object document and the keys of its data.fog.
         names |= {*object_fields(TableObject.KIND_MAP), *FOG_KEYS}
+        # A value of plot_item's show, checked below.
+        names.add("gm_notes")
         for path in (
             f"/campaigns/{self.campaign.slug}.md",
             f"/plots/{self.plot.pk}.md",

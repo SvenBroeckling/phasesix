@@ -1,7 +1,8 @@
-"""Creators of the table objects drawn by hand: notes and paths.
+"""Creators of the table objects drawn by hand: notes, GM info and paths.
 
 A note is sized for its text like the notes the adventure picker adds
-(``plot_items.note_height``). A path's ``nodes`` give its shape in cells of
+(``plot_items.note_height``). GM info is a pin of a fixed size; the server
+keeps it hidden (``operations.gminfo_patch``). A path's ``nodes`` give its shape in cells of
 the table grid or in px; the shape keeps its proportions and its box's
 top-left corner goes to ``position`` like any object's. Both are made with
 ``operations.create_object``, which checks their data like the websocket.
@@ -11,7 +12,7 @@ import math
 
 from django.core.exceptions import ValidationError
 
-from apps.knowledge.kinds.table_creators import Creator, register
+from apps.knowledge.kinds.table_creators import Creator, centred, register
 from apps.knowledge.kinds.tables import DATA_KEYS, choices
 from apps.table import operations, protocol
 from apps.table.models import TableObject
@@ -76,6 +77,47 @@ class NoteCreator(Creator):
             data["color"] = _color(fields)
         return operations.create_object(
             table, user, self.kind, {**values, "data": data}
+        )
+
+
+@register
+class GmInfoCreator(Creator):
+    kind = TableObject.KIND_GMINFO
+    description = (
+        "GM info: text only the game master sees, such as secrets, background, "
+        "scene notes or reminders, as a pin with its name as the heading; a "
+        "click opens its text. It is always hidden from the players (hidden "
+        "true or false makes no difference), lies on the objects layer and "
+        "marks the centre of its box."
+    )
+    fields = {
+        "text": f"The Markdown text, up to {protocol.GMINFO_MAX_TEXT} characters.",
+        "icon": f"Its sigil: {choices(protocol.GMINFO_ICONS)} (default info).",
+        "section": "true makes it the heading of a part of the table, such as a "
+        "chapter or a map, that stays readable zoomed out (default false).",
+    }
+
+    def size(self, table, fields, position):
+        return protocol.GMINFO_SIZE, protocol.GMINFO_SIZE
+
+    def create(self, table, user, fields, values):
+        text = fields.get("text", "")
+        if not isinstance(text, str):
+            raise ValidationError("text: expected a string")
+        if len(text) > protocol.GMINFO_MAX_TEXT:
+            raise ValidationError(
+                f"text: at most {protocol.GMINFO_MAX_TEXT} characters"
+            )
+        data = {"text": text.strip()}
+        if "icon" in fields:
+            data["icon"] = _choice(fields, "icon", protocol.GMINFO_ICONS)
+        if "section" in fields:
+            if not isinstance(fields["section"], bool):
+                raise ValidationError("section: expected true or false")
+            data["section"] = fields["section"]
+        # The operation takes the anchor (the box's centre), like for tokens.
+        return operations.create_object(
+            table, user, self.kind, {**centred(values), "data": data}
         )
 
 

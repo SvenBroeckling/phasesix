@@ -2,7 +2,7 @@ from unittest.mock import patch
 
 from apps.knowledge.docs import read_frontmatter
 from apps.knowledge.tests.test_tables import TableFixture
-from apps.table import fog
+from apps.table import fog, protocol
 from apps.table.models import Table, TableObject
 
 
@@ -457,6 +457,74 @@ class NoteAndPathCreatorTest(TableWriteCase):
         self.assertEqual((obj.width, obj.height), (360, 200))
         self.assertEqual(obj.data, {"text": ""})
 
+    def test_gm_info_is_a_hidden_pin_whose_text_is_its_body(self, group_send):
+        path = self.create(
+            kind="gminfo",
+            name="Chapter 1: The gate",
+            text="  **Guards** change at dusk. ",
+            icon="clue",
+            section=True,
+            hidden=False,
+            position={"col": 2, "row": 1},
+        )
+
+        obj = self.table.tableobject_set.get(name="Chapter 1: The gate")
+        self.assertEqual(path, self.object_path(obj))
+        self.assertEqual((obj.kind, obj.x, obj.y, obj.width), ("gminfo", 100, 50, 32))
+        self.assertEqual((obj.hidden, obj.layer), (True, TableObject.LAYER_OBJECTS))
+        self.assertEqual(
+            obj.data,
+            {"text": "**Guards** change at dusk.", "icon": "clue", "section": True},
+        )
+        self.assertEqual(len(sent(group_send, self.table.gm_group)), 1)
+        self.assertEqual(sent(group_send, self.table.players_group), [])
+        self.create(kind="gminfo", name="Reminder", position={"col": 0, "row": -3})
+        reminder = self.table.tableobject_set.get(name="Reminder")
+        self.assertEqual(reminder.data, protocol.GMINFO_DEFAULTS)
+
+        doc = self.read(path)
+        values = read_frontmatter(doc)
+        self.assertTrue(
+            doc.endswith("# Chapter 1: The gate\n\n**Guards** change at dusk.\n")
+        )
+        self.assertEqual(values["data"], {"icon": "clue", "section": True})
+        self.assertTrue(
+            values["description"].startswith("gminfo, section, icon clue, cell 2,1")
+        )
+        self.assertNotIn("hidden", values["fields"])
+        # The table lists GM info apart from the layers, top to bottom.
+        table = self.read(f"/tables/{self.table.pk}.md")
+        layers = table[: table.index("### GM info (2)")]
+        self.assertNotIn("Chapter 1", layers)
+        gm_info = table[table.index("### GM info (2)") :]
+        self.assertLess(gm_info.index("[Reminder]"), gm_info.index("[Chapter 1"))
+        self.assertIn(
+            "## GM info\n\n* [Chapter 1",
+            self.read(f"/tables/{self.table.pk}/objects/index.md"),
+        )
+
+        group_send.reset_mock()
+        self.write(
+            path,
+            {
+                "data": {"text": "Moved", "icon": "danger"},
+                "position": {"col": 0, "row": 0},
+            },
+        )
+        obj.refresh_from_db()
+        self.assertEqual((obj.x, obj.y, obj.width, obj.hidden), (0, 0, 32, True))
+        self.assertEqual(obj.data, {"text": "Moved", "icon": "danger", "section": True})
+        self.assertEqual(sent(group_send, self.table.players_group), [])
+        for fields, message in (
+            ({"hidden": False}, "unknown field 'hidden'"),
+            ({"width": 300}, "unknown field 'width'"),
+            ({"data": {"icon": "skull"}}, "data.icon: one of info"),
+            ({"data": {"section": "yes"}}, "section must be a boolean"),
+            ({"data": {"style": "paper"}}, "unknown key 'style' for a gminfo"),
+        ):
+            with self.subTest(fields=fields):
+                self.assertIn(message, self.write(path, fields, expect_error=True))
+
     def test_a_path_takes_its_shape_from_cells_and_its_place_from_position(
         self, group_send
     ):
@@ -508,6 +576,9 @@ class NoteAndPathCreatorTest(TableWriteCase):
             ({"kind": "note", "style": "papyrus"}, "style: one of sticky"),
             ({"kind": "note", "text": 5}, "text: expected a string"),
             ({"kind": "note", "color": "blue"}, "color: expected a colour"),
+            ({"kind": "gminfo", "icon": "skull"}, "icon: one of info"),
+            ({"kind": "gminfo", "section": "yes"}, "section: expected true or false"),
+            ({"kind": "gminfo", "layer": "tokens"}, "GM info lies on the objects"),
             ({"kind": "path"}, "nodes: required for a path"),
             ({"kind": "path", "nodes": [{"x": 0, "y": 0}]}, "nodes: a list of 2"),
             (
