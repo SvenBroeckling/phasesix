@@ -87,12 +87,19 @@
         });
     }
 
+    // Expand/collapse all: every node, and every "Read more" text in it. Texts
+    // that only became visible are measured first (clampAll), then opened.
     function setAll(root, open) {
         collapsibleNodes(root).forEach(function (node) {
             setNodeOpen(node, open);
         });
         saveState(root);
         clampAll();
+        root.querySelectorAll("[data-spine-clamp]").forEach(function (clamp) {
+            if (clampToggle(clamp)) {
+                setClampOpen(clamp, open);
+            }
+        });
     }
 
     function openAncestors(node) {
@@ -231,6 +238,21 @@
 
     // Long texts and long register groups ------------------------------
 
+    // The "Read more" button clampAll() put after a clamped text, or null.
+    function clampToggle(clamp) {
+        const toggle = clamp.nextElementSibling;
+        return toggle && toggle.matches(".spine-clamp-toggle") ? toggle : null;
+    }
+
+    function setClampOpen(clamp, open) {
+        clamp.classList.toggle("is-expanded", open);
+        const toggle = clampToggle(clamp);
+        if (toggle) {
+            toggle.setAttribute("aria-expanded", open ? "true" : "false");
+            toggle.textContent = open ? clamp.dataset.lessLabel : clamp.dataset.moreLabel;
+        }
+    }
+
     function clampAll() {
         document.querySelectorAll("[data-spine-clamp]").forEach(function (clamp) {
             // A clamp being edited is measured once its editor closes.
@@ -254,11 +276,7 @@
             // Reached with the arrow keys inside its node, not with Tab.
             toggle.tabIndex = -1;
             toggle.addEventListener("click", function () {
-                const open = clamp.classList.toggle("is-expanded");
-                toggle.setAttribute("aria-expanded", open ? "true" : "false");
-                toggle.textContent = open
-                    ? clamp.dataset.lessLabel
-                    : clamp.dataset.moreLabel;
+                setClampOpen(clamp, !clamp.classList.contains("is-expanded"));
             });
             clamp.after(toggle);
         });
@@ -888,8 +906,8 @@
         }
         delete clamp.dataset.clampReady;
         clamp.classList.remove("is-short", "is-expanded");
-        const toggle = clamp.nextElementSibling;
-        if (toggle && toggle.matches(".spine-clamp-toggle")) {
+        const toggle = clampToggle(clamp);
+        if (toggle) {
             toggle.remove();
         }
         clampAll();
