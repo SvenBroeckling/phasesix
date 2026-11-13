@@ -358,15 +358,11 @@ class DiceConsumer(WebsocketConsumer):
 
         model = self.reveal_models[message_type]
         try:
-            item = (
-                model.objects.filter(
-                    Q(plotelement__plot__campaign=campaign)
-                    | Q(**{self.reveal_on_plot[model]: campaign}),
-                    id=data.get("item"),
-                )
-                .distinct()
-                .first()
-            )
+            item = model.objects.filter(
+                Q(plotelement__plot__campaign=campaign)
+                | Q(**{self.reveal_on_plot[model]: campaign}),
+                id=data.get("item"),
+            ).first()
         except (TypeError, ValueError):
             return
         if item is None or not item.image:
