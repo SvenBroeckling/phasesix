@@ -50,6 +50,7 @@ from apps.knowledge.kinds.world import image_prompt_path, readable_worlds
 from apps.plots.forms import QuickNpcForm
 from apps.plots.models import (
     MAX_SESSIONS,
+    MAX_STARTING_TEMPLATE_POINTS,
     PLOT_ELEMENT_LINKS,
     Handout,
     Location,
@@ -112,6 +113,9 @@ PLOT_FIELDS = {
     "sessions_min": "Sessions the plot takes, at least (1 to 99), or null.",
     "sessions_max": "Sessions at most (sessions_min to 99); null with a "
     "sessions_min means exactly that many.",
+    "starting_template_points": "Additional starting career points (0 to "
+    f"{MAX_STARTING_TEMPLATE_POINTS}) a new campaign started from this master "
+    "gives its characters; campaigns that adopt it later keep their own.",
     "custom_characters_allowed": "true: players who join may also create a "
     "character of their own instead of taking a predefined one "
     "(/plots/<id>/pregens/index.md). An adopting campaign copies it.",
@@ -121,6 +125,7 @@ PLOT_RANGES = {
     "complexity": (1, 3),
     "sessions_min": (1, MAX_SESSIONS),
     "sessions_max": (1, MAX_SESSIONS),
+    "starting_template_points": (0, MAX_STARTING_TEMPLATE_POINTS),
 }
 ELEMENT_FIELDS = {
     "name": "Title of the chapter or scene.",
@@ -524,6 +529,7 @@ class PlotConcept(PlotDoc):
             sessions_min=plot.sessions_min,
             sessions_max=plot.sessions_max,
             custom_characters_allowed=plot.custom_characters_allowed,
+            starting_template_points=plot.starting_template_points,
             pregens=link("pregens", plot=plot.pk),
             tables=plot_tables_path(plot) if view.is_gm else None,
             **view.lore_lists(),

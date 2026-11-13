@@ -153,6 +153,7 @@ class MasterPlotSettingsForm(MasterPlotCreateForm):
             "complexity",
             "sessions_min",
             "sessions_max",
+            "starting_template_points",
             "custom_characters_allowed",
         )
 
@@ -162,6 +163,8 @@ class MasterPlotSettingsForm(MasterPlotCreateForm):
         # Only asked while players have predefined characters to choose from.
         if not (plot.pk and plot.has_pregens):
             del self.fields["custom_characters_allowed"]
+        # Left empty, a master gives no additional career points.
+        self.fields["starting_template_points"].required = False
         # The world's choices already keep the current one.
         field = self.fields["epoch_extension"]
         if plot.epoch_extension_id:
@@ -173,6 +176,9 @@ class MasterPlotSettingsForm(MasterPlotCreateForm):
         if plot.pk:
             field = self.fields["extensions"]
             field.queryset = (field.queryset | plot.extensions.all()).distinct()
+
+    def clean_starting_template_points(self):
+        return self.cleaned_data.get("starting_template_points") or 0
 
 
 class PlotElementForm(forms.ModelForm):

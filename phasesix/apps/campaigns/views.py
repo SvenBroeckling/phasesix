@@ -41,6 +41,7 @@ from apps.campaigns.forms import (
     CampaignSettingsIntegrationForm,
     ChangePlayerForm,
     DeleteCampaignForm,
+    label_currency_map,
 )
 from apps.campaigns.homebrew import (
     campaign_homebrew,
@@ -188,6 +189,23 @@ class CreateCampaignExtensionsView(FormView):
         return context
 
 
+def default_currency_map(world, epoch, plot=None):
+    """The currency map a new campaign starts with: a master plot's world's,
+    else its epoch's; without a plot, the chosen world's, else the epoch's.
+    None when none of them has one."""
+    extensions = (
+        (plot.world_extension, plot.epoch_extension) if plot else (world, epoch)
+    )
+    return next(
+        (
+            extension.currency_map
+            for extension in extensions
+            if extension is not None and extension.currency_map_id
+        ),
+        None,
+    )
+
+
 class CreateCampaignDataView(LoginRequiredMixin, CreateView):
     """The last wizard step: the campaign's data, then the campaign.
 
@@ -228,6 +246,16 @@ class CreateCampaignDataView(LoginRequiredMixin, CreateView):
         return get_object_or_404(Extension, pk=self.kwargs["world_pk"])
 
     @cached_property
+    def epoch(self):
+        return get_object_or_404(Extension, pk=self.kwargs["epoch_pk"])
+
+    @cached_property
+    def currency_map(self):
+        """The preselected currency map (``default_currency_map``); on the
+        Tirakan site, which does not ask, the campaign's."""
+        return default_currency_map(self.world, self.epoch, self.plot)
+
+    @cached_property
     def gets_own_world(self):
         """Whether the campaign is set in a world of its own, not a core world."""
         return own_worlds.is_own_world_extension(self.world)
@@ -257,6 +285,8 @@ class CreateCampaignDataView(LoginRequiredMixin, CreateView):
         form = super().get_form(form_class)
         if is_tirakan_world(self.request.world):
             form.fields.pop("currency_map", None)
+        else:
+            label_currency_map(form.fields["currency_map"])
         if self.gets_own_world and self.fixed_world is None:
             choices = own_worlds.own_worlds(self.request.user)
             if choices.exists():
@@ -288,7 +318,7 @@ class CreateCampaignDataView(LoginRequiredMixin, CreateView):
         )
         context["creation_summary"] = {
             "world": world,
-            "epoch": get_object_or_404(Extension, pk=self.kwargs["epoch_pk"]),
+            "epoch": self.epoch,
             "extensions": self.selected_extensions(),
             "plot": self.plot,
         }
@@ -297,10 +327,10 @@ class CreateCampaignDataView(LoginRequiredMixin, CreateView):
     def form_valid(self, form):
         obj = form.save(commit=False)
         obj.created_by = self.request.user
-        obj.epoch_extension = Extension.objects.get(pk=self.kwargs["epoch_pk"])
-        obj.world_extension = Extension.objects.get(pk=self.kwargs["world_pk"])
+        obj.epoch_extension = self.epoch
+        obj.world_extension = self.world
         if is_tirakan_world(self.request.world):
-            obj.currency_map = self.request.world.extension.currency_map
+            obj.currency_map = self.currency_map
         plot = self.plot
         if plot:
             if (
@@ -352,10 +382,13 @@ class CreateCampaignDataView(LoginRequiredMixin, CreateView):
 
     def get_initial(self):
         initial = super().get_initial()
+        if self.currency_map is not None:
+            initial["currency_map"] = self.currency_map
         plot = self.plot
         if plot is None:
             return initial
         initial.setdefault("name", plot.name)
+        initial.setdefault("starting_template_points", plot.starting_template_points)
         if plot.player_abstract:
             initial.setdefault("abstract", plot.player_abstract)
         elif plot.gm_description:
