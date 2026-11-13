@@ -1,0 +1,17 @@
+{% comment %}
+  Head of a plot create/edit sidebar (_plot_forms.scss): a Game Icon sigil,
+  where the object goes (the plot, or the part being edited) and a hint.
+  Context: icon (Game Icon class), target, target_icon (Font Awesome class),
+  target_label (visually hidden, optional), hint (optional).
+{% endcomment %}
+<header class="plot-form-head">
+  <span class="plot-form-sigil" aria-hidden="true"><i class="gi {{ icon }}"></i></span>
+  <div class="plot-form-head-text">
+    <p class="plot-form-target">
+      <i class="fas {{ target_icon }}" aria-hidden="true"></i>
+      {% if target_label %}<span class="visually-hidden">{{ target_label }}:</span>{% endif %}
+      <span class="plot-form-target-name">{{ target }}</span>
+    </p>
+    {% if hint %}<p class="plot-form-hint">{{ hint }}</p>{% endif %}
+  </div>
+</header>

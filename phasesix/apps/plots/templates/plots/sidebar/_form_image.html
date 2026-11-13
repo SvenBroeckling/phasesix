@@ -1,0 +1,36 @@
+{% load i18n portal_extras thumbnail %}
+{% comment %}
+  The image field of a plot form: a preview (the current image, the chosen
+  file or the kind's sigil) above the file input, and "Remove image" for a
+  saved one. plot_forms.js shows a chosen file in the preview.
+  Context: field (the bound image field), object (or None), icon.
+{% endcomment %}
+<div class="plot-form-image" data-plot-form-image>
+  <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+  {# A second, wordless label: a click on the preview opens the file dialog too. #}
+  <label class="plot-form-image-preview" for="{{ field.id_for_label }}" aria-hidden="true">
+    {% if object.image %}
+      {% focal_crop object as image_crop %}
+      {% thumbnail object.image "800x450" crop=image_crop as im %}
+        <img src="{{ im.url }}" alt="" {% focal_image_attrs object editor=False thumbnail="800x450" %} data-plot-form-image-preview>
+      {% endthumbnail %}
+    {% else %}
+      <img alt="" hidden data-plot-form-image-preview>
+      <span class="plot-form-image-sigil" aria-hidden="true" data-plot-form-image-sigil><i class="gi {{ icon }}"></i></span>
+    {% endif %}
+  </label>
+  <div class="plot-form-image-controls">
+    <input type="file"
+           class="form-control form-control-sm{% if field.errors %} is-invalid{% endif %}"
+           name="{{ field.html_name }}"
+           id="{{ field.id_for_label }}"
+           accept="image/*">
+    {% if object.image %}
+      <div class="form-check">
+        <input class="form-check-input" type="checkbox" name="{{ field.html_name }}-clear" id="{{ field.id_for_label }}-clear">
+        <label class="form-check-label" for="{{ field.id_for_label }}-clear">{% trans "Remove image" %}</label>
+      </div>
+    {% endif %}
+    {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+  </div>
+</div>

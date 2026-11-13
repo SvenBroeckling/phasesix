@@ -1,0 +1,247 @@
+/* Plot create/edit sidebars ---------------------------------------------------
+ * plots/sidebar/create_material.html, edit_material.html, create_pregen.html:
+ * a head saying what goes where, grouped fields, an image preview and a footer
+ * that stays at the bottom of the sidebar while the fields scroll.
+ */
+
+// The form pads itself, so its footer can reach the sidebar's edges.
+.offcanvas-body:has(> .plot-form) {
+  padding: 0;
+}
+
+.plot-form {
+  --plot-form-pad: 1rem;
+
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  min-height: 100%;
+  padding: var(--plot-form-pad) var(--plot-form-pad) 0;
+}
+
+.plot-form-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.85rem;
+  align-items: start;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid rgba(var(--bs-primary-rgb), 0.18);
+}
+
+.plot-form-sigil {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.45);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 30% 25%, rgba(var(--bs-primary-rgb), 0.22), transparent 70%),
+    var(--bs-tertiary-bg);
+  box-shadow: 0 0 0 3px rgba(var(--bs-primary-rgb), 0.08);
+  color: var(--bs-primary);
+  font-size: 1.45rem;
+}
+
+.plot-form-head-text {
+  min-width: 0;
+}
+
+.plot-form-target {
+  display: flex;
+  gap: 0.45rem;
+  align-items: baseline;
+  margin: 0.15rem 0 0;
+  color: var(--bs-secondary-color);
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+
+  > i,
+  > .svg-inline--fa {
+    flex: none;
+    color: rgba(var(--bs-primary-rgb), 0.85);
+  }
+}
+
+.plot-form-target-name {
+  overflow: hidden;
+  color: var(--bs-emphasis-color);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plot-form-hint {
+  margin: 0.4rem 0 0;
+  color: var(--bs-secondary-color);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.plot-form-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+
+  // django-bootstrap5 wraps each field in a .mb-3 group; the gap spaces them.
+  > .mb-3,
+  .plot-form-row .mb-3 {
+    margin-bottom: 0 !important;
+  }
+
+  .form-label {
+    margin-bottom: 0.3rem;
+    color: var(--bs-secondary-color);
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+
+  .form-text {
+    font-size: 0.78rem;
+  }
+
+  textarea {
+    min-height: 6rem;
+  }
+}
+
+// Fields side by side while the sidebar is wide enough, stacked otherwise.
+.plot-form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 1rem 0.75rem;
+  align-items: start;
+}
+
+.plot-form-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.45rem;
+}
+
+.plot-form-suggestion {
+  padding: 0.1rem 0.55rem;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.28);
+  border-radius: 999px;
+  background: rgba(var(--bs-primary-rgb), 0.06);
+  color: var(--bs-secondary-color);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+
+  &:hover,
+  &:focus-visible {
+    border-color: rgba(var(--bs-primary-rgb), 0.65);
+    background: rgba(var(--bs-primary-rgb), 0.14);
+    color: var(--bs-body-color);
+  }
+}
+
+// The image: a framed preview that opens the file dialog, the input below it.
+.plot-form-image {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.plot-form-image-preview {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  margin: 0;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.28);
+  border-radius: var(--bs-border-radius);
+  background:
+    radial-gradient(circle, rgba(var(--bs-primary-rgb), 0.12), transparent 60%),
+    linear-gradient(135deg, var(--bs-tertiary-bg), var(--bs-body-bg));
+  cursor: pointer;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+
+  &:hover,
+  &:has(+ .plot-form-image-controls input[type="file"]:focus-visible) {
+    border-color: rgba(var(--bs-primary-rgb), 0.7);
+    box-shadow: 0 0 0 3px rgba(var(--bs-primary-rgb), 0.12);
+  }
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+}
+
+.plot-form-image-sigil {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: rgba(var(--bs-primary-rgb), 0.45);
+  font-size: 3.5rem;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.plot-form-image-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+
+  .form-check {
+    margin: 0;
+    font-size: 0.85rem;
+  }
+}
+
+// Sticks to the bottom of the sidebar body, edge to edge, above the fields.
+.plot-form-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: flex-end;
+  margin: auto calc(-1 * var(--plot-form-pad)) 0;
+  padding: 0.75rem var(--plot-form-pad);
+  border-top: 1px solid rgba(var(--bs-primary-rgb), 0.22);
+  background: rgba(var(--bs-body-bg-rgb), 0.94);
+  box-shadow: 0 -0.75rem 1.5rem rgba(var(--bs-black-rgb), 0.18);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+// A destructive action keeps to the other side of the footer.
+.plot-form-footer-aside {
+  margin-right: auto;
+}
+
+@media (max-width: 575.98px) {
+  .plot-form {
+    --plot-form-pad: 0.75rem;
+  }
+}
+
+@media (max-width: 420px) {
+  .plot-form-footer-aside {
+    flex-basis: 100%;
+    margin-right: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plot-form-suggestion,
+  .plot-form-image-preview {
+    transition: none;
+  }
+}
