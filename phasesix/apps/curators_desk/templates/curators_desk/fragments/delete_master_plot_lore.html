@@ -1,10 +1,9 @@
 {% load i18n %}
+{# htmx: the answer swaps the plot lore tab out of band and closes the modal (master_panels_response). #}
 <form method="post"
       action="{% url 'curators_desk:delete_master_plot_lore' pk=plot.id object_type=object_type lore_pk=lore_object.pk %}"
-      data-fetch-form="true"
-      data-fetch-form-close="modal"
-      {# Items are in no part of the plot: only the register changes, the spine stays as it is. #}
-      data-fetch-form-event-after="refresh-curators-desk-master-plot-lore,{% if object_type == "item" %}refresh-plot-register{% else %}refresh-campaign-plot{% endif %}">
+      hx-post="{% url 'curators_desk:delete_master_plot_lore' pk=plot.id object_type=object_type lore_pk=lore_object.pk %}"
+      hx-disabled-elt="find button[type='submit']">
   {% csrf_token %}
   <div class="mb-3">
     <div class="fw-semibold">{% blocktrans with name=lore_object %}Delete the plot lore “{{ name }}”?{% endblocktrans %}</div>
@@ -16,8 +15,8 @@
   <div class="d-flex align-items-center gap-2">
     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
     <button type="submit" class="btn btn-danger">
-      <span class="form-submit-spinner spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
       {% trans "Delete" %}
+      <span class="htmx-indicator spinner-border spinner-border-sm ms-1" role="status" aria-hidden="true"></span>
     </button>
   </div>
 </form>

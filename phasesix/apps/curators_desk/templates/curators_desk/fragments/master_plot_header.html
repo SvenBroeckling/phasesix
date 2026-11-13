@@ -3,7 +3,7 @@
 <div id="master-plot-header"
      class="master-plot-header"
      hx-get="{% url 'curators_desk:master_plot_header' pk=plot.id %}"
-     hx-trigger="refresh-curators-desk-master-plot from:document, refresh-curators-desk-master-plot-lore from:document"
+     hx-trigger="refresh-curators-desk-master-plot from:document"
      hx-swap="outerHTML">
   <a class="master-plot-back" href="{% url 'curators_desk:dashboard' %}#master-plots">
     <i class="fas fa-arrow-left me-1" aria-hidden="true"></i>{% trans "All master plots" %}

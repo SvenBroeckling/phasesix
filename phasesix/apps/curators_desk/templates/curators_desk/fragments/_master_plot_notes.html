@@ -1,0 +1,4 @@
+{# What the last action on a card of this tab did (curators_desk.lore.Note), above its sections. #}
+{% for note in notes %}
+  <div class="alert alert-{{ note.level }} small" role="status" data-master-plot-note>{{ note.text }}</div>
+{% endfor %}

@@ -2,7 +2,6 @@ import logging
 
 from django import forms
 from django.conf import settings
-from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.core.files.base import ContentFile
 from django.db import transaction
@@ -19,7 +18,11 @@ from django.utils.text import capfirst
 from django.utils.translation import gettext_lazy as _
 from django.views import View
 from django.views.generic import FormView, TemplateView
-from django_htmx.http import HttpResponseClientRedirect
+from django_htmx.http import (
+    HttpResponseClientRedirect,
+    reswap,
+    trigger_client_event,
+)
 
 from apps.armory.models import Item, RiotGear, Weapon, WeaponModification
 from apps.campaigns.models import Roll
@@ -28,7 +31,10 @@ from apps.curators_desk.forms import get_homebrew_review_form_class
 from apps.curators_desk.lore import (
     CREATE_TYPES,
     DELETE_HINT,
+    Note,
+    canon_to_lore_notes,
     field_rows,
+    lore_canon_notes,
     lore_count,
     lore_form,
     lore_formset,
@@ -48,14 +54,10 @@ from apps.curators_desk.utils import (
     translation_issues,
     with_translation_status,
 )
-from apps.homebrew.canon import missing_english
 from apps.homebrew.models import has_lore
 from apps.magic.models import BaseSpell
-from apps.plots.canon import report_messages
 from apps.plots.forms import MasterPlotCreateForm, MasterPlotSettingsForm
 from apps.plots.lore import (
-    canon_to_lore_plan,
-    object_key,
     objects_by_key,
     turn_canon_into_lore,
 )
@@ -1116,6 +1118,49 @@ class CreateMasterPlotView(FormView):
         return HttpResponseRedirect(url)
 
 
+def master_panels_response(request, master, *, lore=(), canon=None, events=()):
+    """Both tabs of a master's editor after an action on a card, out of band.
+
+    The plot lore tab (with ``lore`` notes above its sections) and its count
+    always; the "Canon from this plot" tab and its count when ``canon`` (its
+    notes) is given. ``events`` are dispatched once the panels are swapped
+    (the Plot tab reloads on them). Without htmx the editor is loaded again.
+    """
+    if not request.htmx:
+        return HttpResponseRedirect(
+            reverse("curators_desk:master_plot", kwargs={"pk": master.pk})
+        )
+    sections = lore_sections(master)
+    context = {
+        "plot": master,
+        "lore_sections": sections,
+        "lore_count": sum(len(section["objects"]) for section in sections),
+        "lore_notes": lore,
+    }
+    if canon is not None:
+        groups = master_canon_groups(master)
+        context.update(
+            with_canon=True,
+            canon_groups=groups,
+            canon_count=sum(len(group["objects"]) for group in groups),
+            canon_notes=canon,
+        )
+    response = render(
+        request, "curators_desk/fragments/master_plot_panels.html", context
+    )
+    reswap(response, "none")
+    for event in events:
+        trigger_client_event(response, event, after="settle")
+    return response
+
+
+def plot_tab_event(object_type):
+    """The Plot tab's refresh event after lore of ``object_type`` changed.
+
+    Items are in no part of the plot: only the register changes."""
+    return "refresh-plot-register" if object_type == "item" else "refresh-campaign-plot"
+
+
 class MasterPlotLoreView(TemplateView):
     """The plot lore section of a master's editor, by type."""
 
@@ -1208,13 +1253,16 @@ class MasterPlotLoreFormView(MasterPlotLoreMixin, View):
             if element is not None:
                 # Hidden from players, as every new link; adopted copies keep it.
                 element.foes.add(obj, through_defaults={"is_visible": False})
-        return HttpResponseRedirect(
-            reverse("curators_desk:master_plot", kwargs={"pk": self.master.pk})
+        return master_panels_response(
+            request,
+            self.master,
+            lore=[Note("success", _("“%(name)s” is saved.") % {"name": obj})],
+            events=["modal-hide", plot_tab_event(self.object_type)],
         )
 
 
 class DeleteMasterPlotLoreView(MasterPlotLoreMixin, View):
-    """Ask before deleting a lore object (GET), delete it (POST)."""
+    """Ask before deleting a lore object (GET, modal), delete it (POST)."""
 
     def get(self, request, *args, **kwargs):
         return render(
@@ -1224,102 +1272,58 @@ class DeleteMasterPlotLoreView(MasterPlotLoreMixin, View):
         )
 
     def post(self, request, *args, **kwargs):
+        name = str(self.object)
         self.object.delete()
-        return HttpResponseRedirect(
-            reverse("curators_desk:master_plot", kwargs={"pk": self.master.pk})
-        )
-
-
-class ConfirmMasterPlotLoreCanonView(MasterPlotLoreMixin, View):
-    """Ask before making a lore object world canon (modal)."""
-
-    def get(self, request, *args, **kwargs):
-        return render(
+        return master_panels_response(
             request,
-            "curators_desk/fragments/make_master_plot_lore_canon.html",
-            self.context(
-                lacks_english=bool(missing_english([self.object])),
-                may_use_ai=user_may_use_ai(request.user),
-            ),
+            self.master,
+            lore=[Note("success", _("“%(name)s” is deleted.") % {"name": name})],
+            events=["modal-hide", plot_tab_event(self.object_type)],
         )
 
 
 class MakeMasterPlotLoreCanonView(MasterPlotLoreMixin, View):
     """Make one lore object of a master canon content of its world (POST only).
 
-    ``ConfirmMasterPlotLoreCanonView`` asks first; the lore tab shows the
-    outcome as messages when it loads again, as mastering does.
+    One click on its card; the lore tab tells what it did (``lore_canon_notes``).
     """
+
+    http_method_names = ["post"]
 
     def post(self, request, *args, **kwargs):
         report = make_lore_canon(self.master, self.object, request.user)
-        for level, text in report_messages([report]):
-            messages.add_message(request, level, text)
-        return HttpResponseRedirect(
-            reverse("curators_desk:master_plot", kwargs={"pk": self.master.pk})
+        return master_panels_response(
+            request,
+            self.master,
+            lore=lore_canon_notes(self.object, self.master, report),
+            events=["refresh-campaign-plot"],
         )
-
-
-class MasterPlotCanonView(TemplateView):
-    """The "Canon from this plot" panel of a master's editor.
-
-    Canon content the master took from its source campaign, which staff can
-    turn into plot lore (``apps.plots.lore.turn_canon_into_lore``).
-    """
-
-    template_name = "curators_desk/fragments/master_plot_canon.html"
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        plot = get_object_or_404(
-            Plot.objects.templates().select_related("homebrew_campaign"),
-            pk=self.kwargs["pk"],
-        )
-        canon_groups = master_canon_groups(plot)
-        context.update(
-            plot=plot,
-            canon_groups=canon_groups,
-            canon_count=sum(len(group["objects"]) for group in canon_groups),
-            oob=True,
-        )
-        return context
 
 
 class MasterPlotCanonToLoreView(View):
-    """Ask what turning the chosen canon into plot lore does (GET), do it (POST).
+    """Turn canon of the master into plot lore (POST only, one click on a card).
 
-    The objects come as ``object=<app.model:pk>`` from the panel; only canon
-    of ``canon_from_plot`` counts, anything else is ignored.
+    The objects come as ``object=<app.model:pk>``; only canon of
+    ``canon_from_plot`` counts, anything else is ignored. The canon tab tells
+    what it did (``canon_to_lore_notes``).
     """
 
-    template_name = "curators_desk/fragments/master_plot_canon_to_lore.html"
+    http_method_names = ["post"]
 
-    def dispatch(self, request, *args, **kwargs):
-        self.master = get_object_or_404(
+    def post(self, request, *args, **kwargs):
+        master = get_object_or_404(
             Plot.objects.templates().select_related("homebrew_campaign"),
             pk=kwargs["pk"],
         )
-        return super().dispatch(request, *args, **kwargs)
-
-    def objects(self, data):
-        return objects_by_key(self.master, data.getlist("object"))
-
-    def get(self, request, *args, **kwargs):
-        objects = self.objects(request.GET)
-        plan = canon_to_lore_plan(self.master, objects) if objects else None
-        return render(
-            request,
-            self.template_name,
-            {"plot": self.master, "plan": plan, "keys": map(object_key, objects)},
-        )
-
-    def post(self, request, *args, **kwargs):
-        objects = self.objects(request.POST)
+        objects = objects_by_key(master, request.POST.getlist("object"))
         if not objects:
             return HttpResponseBadRequest("No canon of this master chosen")
-        turn_canon_into_lore(self.master, objects)
-        return HttpResponseRedirect(
-            reverse("curators_desk:master_plot", kwargs={"pk": self.master.pk})
+        plan = turn_canon_into_lore(master, objects)
+        return master_panels_response(
+            request,
+            master,
+            canon=canon_to_lore_notes(plan),
+            events=["refresh-campaign-plot", "refresh-plot-register"],
         )
 
 

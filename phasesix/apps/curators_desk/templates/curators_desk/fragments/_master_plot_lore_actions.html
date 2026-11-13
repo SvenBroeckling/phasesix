@@ -6,11 +6,14 @@
         data-modal-title="{% blocktrans with name=obj %}Edit {{ name }}{% endblocktrans %}">
   <i class="fas fa-pen me-1" aria-hidden="true"></i>{% trans "Edit" %}
 </button>
+{# One click: the card leaves the tab (MakeMasterPlotLoreCanonView answers with the tab out of band). #}
 <button type="button"
         class="btn btn-sm btn-outline-primary"
-        data-modal-url="{% url 'curators_desk:confirm_master_plot_lore_canon' pk=plot.id object_type=section.key lore_pk=obj.pk %}"
-        data-modal-title="{% blocktrans with name=obj %}Make {{ name }} world canon{% endblocktrans %}">
+        hx-post="{% url 'curators_desk:make_master_plot_lore_canon' pk=plot.id object_type=section.key lore_pk=obj.pk %}"
+        hx-disabled-elt="this"
+        title="{% blocktrans with world=plot.world_extension %}Make it canon content of the world {{ world }}. Missing English texts are translated by AI first if your account may use it.{% endblocktrans %}">
   <i class="fas fa-landmark me-1" aria-hidden="true"></i>{% trans "Make world canon" %}
+  <span class="htmx-indicator spinner-border spinner-border-sm ms-1" role="status" aria-hidden="true"></span>
 </button>
 <button type="button"
         class="btn btn-sm btn-outline-danger ms-auto"

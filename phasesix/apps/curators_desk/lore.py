@@ -5,12 +5,15 @@ create foes and items here and edit or delete any lore with a German/English
 form built from the homebrew create forms (``get_homebrew_review_form_class``).
 """
 
+from collections import namedtuple
+
 from django import forms
 from django.core.exceptions import FieldDoesNotExist
 from django.db import transaction
 from django.db.models import prefetch_related_objects
 from django.http import Http404
 from django.utils.text import capfirst
+from django.utils.translation import gettext, ngettext
 from django.utils.translation import gettext_lazy as _
 
 from apps.campaigns.homebrew import HOMEBREW_TYPES
@@ -299,6 +302,76 @@ def master_canon_groups(master):
         group["type_label"] = capfirst(model._meta.verbose_name)
         group["icon"] = CANON_ICONS.get(model._meta.label_lower, group["icon"])
     return groups
+
+
+#: A status line shown above a tab's sections after an action on one of its
+#: cards: ``level`` is a Bootstrap alert colour (success, info, warning).
+Note = namedtuple("Note", "level text")
+
+
+def lore_canon_notes(obj, master, report):
+    """What making the lore object ``obj`` world canon did (``make_lore_canon``)."""
+    notes = [
+        Note(
+            "success",
+            gettext(
+                "“%(name)s” is canon content of the world %(world)s now. The master "
+                "keeps using it; campaigns that adopted it keep their own copies."
+            )
+            % {"name": obj, "world": master.world_extension},
+        )
+    ]
+    if report.translated:
+        notes.append(Note("info", gettext("AI translated its missing English texts.")))
+    if report.untranslated:
+        reason = f" {report.reason}" if report.reason else ""
+        notes.append(
+            Note("warning", gettext("It is still without English texts.") + reason)
+        )
+    return notes
+
+
+def canon_to_lore_notes(plan):
+    """What turning canon into plot lore did (``turn_canon_into_lore``'s plan)."""
+    entries = plan["objects"]
+    names = ", ".join(f"“{entry['object']}”" for entry in entries)
+    notes = [
+        Note(
+            "success",
+            ngettext(
+                "%(names)s is plot lore of this master now.",
+                "%(names)s are plot lore of this master now.",
+                len(entries),
+            )
+            % {"names": names},
+        )
+    ]
+    adopters = len(plan["adopters"])
+    if adopters:
+        notes.append(
+            Note(
+                "info",
+                ngettext(
+                    "The campaign that adopted the master got its own copy.",
+                    "The %(count)d campaigns that adopted the master got their own copies.",
+                    adopters,
+                )
+                % {"count": adopters},
+            )
+        )
+    for entry in entries:
+        if entry["stays_canon"]:
+            text = gettext(
+                "“%(name)s” stays world canon as well: others outside these "
+                "campaigns use it."
+            ) % {"name": entry["object"]}
+            notes.append(Note("warning", text))
+        else:
+            text = gettext(
+                "The original of “%(name)s” is homebrew of %(campaign)s again."
+            ) % {"name": entry["object"], "campaign": plan["source"]}
+            notes.append(Note("info", text))
+    return notes
 
 
 DELETE_HINT = _(

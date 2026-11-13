@@ -2,13 +2,8 @@
 {# The master's plot lore: its own foes, items, ... Campaigns that adopt it get copies. #}
 <div class="campaign-homebrew">
   <header class="campaign-tab-header">
-    <div>
-      <h2 class="campaign-tab-title">{% trans "Plot lore" %}</h2>
-      <p class="campaign-tab-lead">
-        {% trans "Foes, items and more that belong to this master alone. They are not world canon; every campaign that adopts the master gets its own copy." %}
-      </p>
-    </div>
-    <div class="d-flex flex-wrap gap-2">
+    <h2 class="campaign-tab-title">{% trans "Plot lore" %}</h2>
+    <div class="campaign-tab-actions">
       {% for section in lore_sections %}
         {% if section.create_button %}
           <button type="button"
@@ -21,12 +16,14 @@
         {% endif %}
       {% endfor %}
     </div>
+    <div class="campaign-tab-intro">
+      <p class="campaign-tab-lead">
+        {% trans "Foes, items and more that belong to this master alone. They are not world canon; every campaign that adopts the master gets its own copy." %}
+      </p>
+    </div>
   </header>
 
-  {# What "Make world canon" did (MakeMasterPlotLoreCanonView), shown when the tab loads again. #}
-  {% for message in messages %}
-    <div class="alert alert-{{ message.level_tag }} small" role="status" data-lore-message>{{ message }}</div>
-  {% endfor %}
+  {% include "curators_desk/fragments/_master_plot_notes.html" with notes=lore_notes %}
 
   {% for section in lore_sections %}
     {% include "curators_desk/fragments/_master_plot_section.html" with prefix="lore" actions="curators_desk/fragments/_master_plot_lore_actions.html" %}
