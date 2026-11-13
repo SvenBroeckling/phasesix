@@ -256,8 +256,10 @@ class CampaignFoesTest(FoeEditTestCase):
         self.assertEqual(foe.created_by, self.gm)
         self.assertEqual(list(foe.extensions.all()), [self.extra])
         self.assertEqual(list(foe.weaknesses.all()), [self.silver])
-        holding = self.campaign.get_or_create_plot().get_or_create_holding_element()
-        self.assertTrue(holding.foes.filter(pk=foe.pk).exists())
+        # On the campaign's plot, in no scene yet.
+        plot = self.campaign.get_or_create_plot()
+        self.assertIn(foe, plot.unassigned_foes())
+        self.assertFalse(plot.plotelement_set.exists())
 
         # The creator edits it and adds actions.
         self.write(path, {"mind": 4}, token=self.gm_token)

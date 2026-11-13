@@ -13,18 +13,21 @@ from apps.plots.models import (
     PlotElementHandout,
     PlotElementLocation,
     PlotElementNpc,
+    PlotFoe,
 )
 
 
 @admin.register(Location)
 class LocationAdmin(ModelAdmin):
-    list_display = ("name", "description")
+    list_display = ("name", "plot")
     search_fields = ("name", "description")
+    autocomplete_fields = ("plot",)
     fieldsets = [
         (
             None,
             {
                 "fields": (
+                    "plot",
                     "name",
                     "description",
                     "image",
@@ -37,13 +40,15 @@ class LocationAdmin(ModelAdmin):
 
 @admin.register(Handout)
 class HandoutAdmin(ModelAdmin):
-    list_display = ("name", "description")
+    list_display = ("name", "plot")
     search_fields = ("name", "description")
+    autocomplete_fields = ("plot",)
     fieldsets = [
         (
             None,
             {
                 "fields": (
+                    "plot",
                     "name",
                     "description",
                     "image",
@@ -79,6 +84,14 @@ class PlotElementInline(StackedInline):
     model = PlotElement
 
 
+class PlotFoeInline(TabularInline):
+    """The plot's foe pool, linked by an element or not."""
+
+    model = PlotFoe
+    autocomplete_fields = ("foe",)
+    extra = 0
+
+
 @admin.register(Plot)
 class PlotAdmin(ModelAdmin):
     list_display = ["name", "kind", "world_extension", "cloned_from", "campaign"]
@@ -92,7 +105,7 @@ class PlotAdmin(ModelAdmin):
     )
     actions = ("publish_masters", "make_private", "make_masters", "make_homebrew_canon")
     search_fields = ("name", "player_abstract", "gm_description")
-    inlines = [PlotElementInline]
+    inlines = [PlotFoeInline, PlotElementInline]
     filter_horizontal = ("extensions",)
     fieldsets = [
         (

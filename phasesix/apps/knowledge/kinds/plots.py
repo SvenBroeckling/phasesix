@@ -56,7 +56,6 @@ from apps.plots.models import (
     Location,
     Plot,
     PlotElement,
-    keep_if_unlinked,
     may_delete_linked,
 )
 from apps.plots.npcs import (
@@ -65,7 +64,7 @@ from apps.plots.npcs import (
     default_pronoun,
     plot_lineages,
 )
-from apps.plots.visibility import campaign_plot_context, register_add_target
+from apps.plots.visibility import campaign_plot_context
 from apps.rules.models import Extension, Foe
 from apps.table.sources import campaign_foes
 from apps.worlds import resolve
@@ -75,7 +74,9 @@ A plot is a tree of elements (chapters at the top, scenes and parts below \
 them). Elements link NPCs, foes, handouts and locations. Write an element's \
 link lists as complete lists of paths: what you leave out is unlinked. \
 Anything you create or link is hidden from players until the game master \
-reveals it in PhaseSix. Create NPCs through /plots/<id>/npcs/index.md, \
+reveals it in PhaseSix. NPCs, foes, handouts and locations can also be on the \
+plot without any element ("not in any scene"): create them without an \
+`element` and link them later. Create NPCs through /plots/<id>/npcs/index.md, \
 with the pronoun, size, weight and languages that fit them (its intro lists \
 the pronoun ids), then link them to elements. Predefined characters are \
 characters players pick when they join a campaign with the plot; no element \
@@ -151,6 +152,7 @@ MATERIAL_FIELDS = {
     "description": "Markdown players read once a link to it is revealed.",
 }
 HIDDEN = "hidden from players"
+UNASSIGNED = "not in any scene, " + HIDDEN
 IMAGE_SLOTS = ["main"]
 
 
@@ -318,7 +320,9 @@ class PlotView:
         return entries
 
     def material_entries(self, kind):
-        return [
+        """The handouts or locations the viewer sees, then (the game master)
+        those in no scene."""
+        entries = [
             Entry(
                 self.material_path(kind, item),
                 item.name,
@@ -326,6 +330,47 @@ class PlotView:
             )
             for item in getattr(self.content, f"{kind}s")
         ]
+        entries += [
+            Entry(self.material_path(kind, item), item.name, UNASSIGNED)
+            for item in getattr(self.content, f"unassigned_{kind}s")
+        ]
+        return entries
+
+    def foe_entries(self):
+        entries = [
+            Entry(foe_path(foe), foe.name, describe("", foe.is_visible, self))
+            for foe in self.content.foes
+        ]
+        entries += [
+            Entry(foe_path(foe), foe.name, UNASSIGNED)
+            for foe in self.content.unassigned_foes
+        ]
+        return entries
+
+    def unassigned_lines(self):
+        """The game master's "Not in any scene" lines per kind, for the plot document."""
+        content = self.content
+        lines = []
+        for title, items, path_of in (
+            ("NPCs", content.unassigned_npcs, character_path),
+            ("Foes", content.unassigned_foes, foe_path),
+            (
+                "Handouts",
+                content.unassigned_handouts,
+                lambda item: self.material_path("handout", item),
+            ),
+            (
+                "Locations",
+                content.unassigned_locations,
+                lambda item: self.material_path("location", item),
+            ),
+        ):
+            if items:
+                lines.append(
+                    f"{title}: "
+                    + ", ".join(f"[{item.name}]({path_of(item)})" for item in items)
+                )
+        return lines
 
     def npc_entries(self):
         entries = [
@@ -337,7 +382,7 @@ class PlotView:
             for npc in self.content.npcs
         ]
         entries += [
-            Entry(character_path(npc), npc.name, "unassigned, " + HIDDEN)
+            Entry(character_path(npc), npc.name, UNASSIGNED)
             for npc in self.content.unassigned_npcs
         ]
         return entries
@@ -416,7 +461,7 @@ class PlotView:
                 return campaign_foes(plot) | Foe.objects.lore(plot), "slug"
             return campaign_foes(plot.campaign or plot), "slug"
         model = Handout if kind == "handout" else Location
-        return model.objects.filter(plotelement__plot=plot).distinct(), "pk"
+        return model.objects.filter(plot=plot), "pk"
 
     def resolve_items(self, field, values):
         if not isinstance(values, list):
@@ -437,17 +482,11 @@ class PlotView:
     def set_links(self, element, kind, items):
         """Link exactly ``items``; kept links keep their visibility, new ones are hidden."""
         relation, through = PLOT_ELEMENT_LINKS[kind]
-        stale = through.objects.filter(plotelement=element).exclude(
+        # What is unlinked stays on the plot, unassigned.
+        through.objects.filter(plotelement=element).exclude(
             **{f"{through.item_field}__in": items}
-        )
-        removed = [
-            element_link.item
-            for element_link in stale.select_related(through.item_field)
-        ]
-        stale.delete()
+        ).delete()
         getattr(element, relation).add(*items, through_defaults={"is_visible": False})
-        for item in removed:
-            keep_if_unlinked(kind, item, self.plot)
 
     def save_element(self, element, fields):
         fields = dict(fields)
@@ -476,14 +515,12 @@ class PlotView:
         return self.element_path(element.pk)
 
     def target_element(self, fields):
-        """The element new material is linked to: ``element`` or the register's."""
+        """The element new material is linked to; None without ``element``:
+        then it is on the plot in no scene (unassigned)."""
         value = fields.pop("element", None)
         if value is not None:
             return self.resolve_element(value, "element")
-        element = register_add_target(self.plot)
-        if element is None:
-            raise ValidationError("This plot has no element yet; create one first.")
-        return element
+        return None
 
 
 class PlotDoc(Doc):
@@ -509,6 +546,14 @@ class PlotConcept(PlotDoc):
         if view.is_gm:
             body.append(f"## GM description\n\n{plot.gm_description}")
         body.append("## Outline\n\n" + ("\n".join(outline) or "No elements yet."))
+        if view.is_gm:
+            unassigned = view.unassigned_lines()
+            if unassigned:
+                body.append(
+                    "## Not in any scene\n\nOn the plot, linked by no element "
+                    "yet; hidden from players.\n\n"
+                    + "\n".join(f"- {line}" for line in unassigned)
+                )
         body.append(f"Everything in this plot: {link('plot-index', plot=plot.pk)}")
         world = plot_world(plot, self.user)
         return document(
@@ -574,10 +619,7 @@ class PlotIndex(PlotDoc):
             "Locations": view.material_entries("location"),
             "NPCs": view.npc_entries(),
             "Predefined characters": view.pregen_entries(),
-            "Foes": [
-                Entry(foe_path(foe), foe.name, describe("", foe.is_visible, view))
-                for foe in content.foes
-            ],
+            "Foes": view.foe_entries(),
             "Player characters": [
                 Entry(character_path(pc), pc.name, "") for pc in content.pcs
             ],
@@ -715,14 +757,8 @@ class ElementConcept(PlotDoc):
                 "Only an element without parts can be deleted; move or delete "
                 "its parts first."
             )
-        material = [
-            (kind, item)
-            for kind in ("handout", "location")
-            for item in getattr(element, PLOT_ELEMENT_LINKS[kind][0]).all()
-        ]
+        # What only it linked stays on the plot, unassigned.
         element.delete()
-        for kind, item in material:
-            keep_if_unlinked(kind, item, self.view.plot)
 
 
 class MaterialDoc(PlotDoc):
@@ -748,8 +784,8 @@ class MaterialList(MaterialDoc):
             intro = (
                 f"Write to this list to create a {self.kind}; fields: name, "
                 "description, element (the path of the element to link it to; "
-                "default: the plot's register element). It starts hidden "
-                "from players."
+                "without one it is on the plot in no scene, to link later). It "
+                "starts hidden from players."
             )
         title = f"{self.kind.capitalize()}s"
         sections = {title: view.material_entries(self.kind)}
@@ -759,11 +795,12 @@ class MaterialList(MaterialDoc):
         self.view.require_edit()
         fields = dict(fields)
         element = self.view.target_element(fields)
-        item = self.model()
+        item = self.model(plot=self.view.plot)
         assign(item, {"name": "", "description": "", **fields}, list(MATERIAL_FIELDS))
         item.save()
-        relation = PLOT_ELEMENT_LINKS[self.kind][0]
-        getattr(element, relation).add(item, through_defaults={"is_visible": False})
+        if element is not None:
+            relation = PLOT_ELEMENT_LINKS[self.kind][0]
+            getattr(element, relation).add(item, through_defaults={"is_visible": False})
         return self.view.material_path(self.kind, item)
 
 
@@ -880,8 +917,8 @@ class NpcList(PlotDoc):
             plot = self.view.plot
             intro = (
                 f"Write to this list to create an NPC; {self.field_intro()}, "
-                "element (the path of the element to link it to; default: the "
-                "plot's register element), pregen (true creates a predefined "
+                "element (the path of the element to link it to; without one "
+                "the NPC is on the plot in no scene, to link later), pregen (true creates a predefined "
                 "character for players to pick instead, which no element links; "
                 f"see {link('pregens', plot=plot.pk)}). Set the pronoun, "
                 "lineage, size, weight and languages that fit the NPC; without "
@@ -908,13 +945,7 @@ class NpcList(PlotDoc):
             raise ValidationError(
                 "element: no element links a predefined character; leave it out."
             )
-        element = (
-            None
-            if pregen
-            else register_add_target(view.plot)
-            if value is None
-            else view.resolve_element(value, "element")
-        )
+        element = None if value is None else view.resolve_element(value, "element")
         allowed = (*NPC_FIELDS, "create_anyway")
         unknown = sorted(set(fields) - set(allowed))
         if unknown:
@@ -1006,13 +1037,9 @@ def may_match(query):
     )
     match = contains("name", "player_abstract", "gm_description")
     match |= Q(pk__in=elements.values("plot"))
-    for kind in ("handout", "location"):
-        through = PLOT_ELEMENT_LINKS[kind][1]
-        field = through.item_field
-        links = through.objects.filter(
-            contains(f"{field}__name", f"{field}__description")
-        )
-        match |= Q(pk__in=links.values("plotelement__plot"))
+    for model in (Handout, Location):
+        material = model.objects.filter(contains("name", "description"))
+        match |= Q(pk__in=material.values("plot"))
     return match
 
 

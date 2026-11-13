@@ -53,7 +53,6 @@ from apps.plots.kickoff import (
     needs_kickoff,
 )
 from apps.plots.models import (
-    HOLDING_ELEMENT_NAME,
     LENGTH_BAND_LABELS,
     LENGTH_BANDS,
     PLOT_ELEMENT_LINKS,
@@ -61,7 +60,6 @@ from apps.plots.models import (
     Location,
     Plot,
     PlotElement,
-    keep_if_unlinked,
     may_delete_linked,
     unlinked_fate,
 )
@@ -426,8 +424,9 @@ class XhrRemovePlotElementLinkView(PlotElementLinkMixin, View):
     """Remove a link from this part (``scope=here``), from every part of the
     plot (``plot``), or delete the linked object completely (``delete``).
 
-    Unlinking never deletes: what no element links any more is kept, see
-    ``keep_if_unlinked``.
+    Unlinking never deletes: what no element links any more stays on the plot,
+    unassigned (``unlinked_fate``). A foe removed from every part also leaves
+    the plot's foe pool.
     """
 
     scopes = ("here", "plot", "delete")
@@ -454,7 +453,8 @@ class XhrRemovePlotElementLinkView(PlotElementLinkMixin, View):
                 else:
                     links = links.filter(plotelement__plot=plot)
                 links.delete()
-                keep_if_unlinked(self.kind, item, plot)
+                if scope == "plot" and self.kind == "foe":
+                    plot.foes.remove(item)
         return JsonResponse({"status": "ok", "scope": scope})
 
 
@@ -472,33 +472,69 @@ class XhrRemovePlotElementLinkModalView(PlotElementLinkMixin, View):
             .distinct()
             .count()
         )
-        # Mirrors keep_if_unlinked: what another plot still links is no orphan.
-        fate = (
-            None
-            if links.exclude(plotelement__plot=plot).exists()
-            else unlinked_fate(self.kind, item, plot)
-        )
-        element = self.plot_element
-        in_holding_element = (
-            element.parent_id is None and element.name == HOLDING_ELEMENT_NAME
-        )
         return render(
             request,
             "plots/xhr_remove_plot_element_link_modal.html",
             {
-                "element": element,
+                "element": self.plot_element,
                 "kind": self.kind,
                 "item": item,
                 "other_parts": other_parts,
-                "fate": fate,
-                "holding_element_name": HOLDING_ELEMENT_NAME,
-                # Unlinked from the holding element alone, it would come back.
-                "offer_here": bool(other_parts)
-                or not (fate == "holding" and in_holding_element),
-                "offer_plot": bool(other_parts),
+                "fate": unlinked_fate(self.kind, item, plot),
+                "offer_here": True,
+                # A foe leaves the plot's pool this way, even from its only part.
+                "offer_plot": bool(other_parts) or self.kind == "foe",
                 "offer_delete": may_delete_linked(self.kind, item, plot),
             },
         )
+
+
+class UnassignedPlotContentMixin(PlotEditMixin):
+    """One of the plot's unassigned NPCs, foes, locations or handouts
+    (``Plot.unassigned_<kind>s``), to delete from the register.
+
+    NPCs follow the rules of ``scope=delete`` (``may_delete_linked``): only
+    the plot's own, never player characters. A foe is rules content: it only
+    leaves the plot's pool. Handouts and locations are deleted.
+    """
+
+    kinds = ("npc", "foe", "location", "handout")
+
+    def get_item(self):
+        kind = self.kwargs["kind"]
+        if kind not in self.kinds:
+            raise Http404()
+        item = get_object_or_404(
+            getattr(self.plot, f"unassigned_{kind}s")(), id=self.kwargs["pk"]
+        )
+        if kind == "npc" and not (
+            may_manage_plot_npc(self.request.user, self.plot, item)
+            and may_delete_linked("npc", item, self.plot)
+        ):
+            raise PermissionDenied()
+        return item
+
+
+class XhrDeleteUnassignedModalView(UnassignedPlotContentMixin, View):
+    """Asks before an unassigned entry of the register is deleted (or, a foe,
+    removed from the plot)."""
+
+    def get(self, request, *args, **kwargs):
+        return render(
+            request,
+            "plots/xhr_delete_unassigned_modal.html",
+            {"plot": self.plot, "kind": self.kwargs["kind"], "item": self.get_item()},
+        )
+
+
+class DeleteUnassignedView(UnassignedPlotContentMixin, View):
+    def post(self, request, *args, **kwargs):
+        item = self.get_item()
+        if self.kwargs["kind"] == "foe":
+            self.plot.foes.remove(item)
+        else:
+            item.delete()
+        return JsonResponse({"status": "ok"})
 
 
 class UnassignedPlotNpcMixin(PlotEditMixin):
@@ -539,6 +575,14 @@ class XhrCreatePregenView(PlotEditMixin, View):
     """A new predefined character of the plot, made like a quick NPC (sidebar)."""
 
     template_name = "plots/sidebar/create_pregen.html"
+    pregen = True
+    url_name = "plots:create_pregen"
+
+    def hint(self):
+        return _(
+            "Players choose one of these when they join a campaign with this "
+            "plot. Fill in the full sheet later."
+        )
 
     def render_form(self, form):
         return render(
@@ -548,28 +592,83 @@ class XhrCreatePregenView(PlotEditMixin, View):
                 "plot": self.plot,
                 "form": form,
                 "role_suggestions": NPC_ROLE_SUGGESTIONS,
+                "post_url": reverse(self.url_name, kwargs={"plot_pk": self.plot.pk}),
+                "hint": self.hint(),
             },
         )
 
     def get(self, request, *args, **kwargs):
-        return self.render_form(QuickNpcForm(plot=self.plot, pregen=True))
+        return self.render_form(QuickNpcForm(plot=self.plot, pregen=self.pregen))
 
     def post(self, request, *args, **kwargs):
-        form = QuickNpcForm(request.POST, plot=self.plot, pregen=True)
+        form = QuickNpcForm(request.POST, plot=self.plot, pregen=self.pregen)
         if not form.is_valid():
             return self.render_form(form)
-        pregen = create_quick_npc(
+        character = create_quick_npc(
             self.plot,
             request.user,
             form.cleaned_data["name"],
             role=form.cleaned_data["role"],
             note=form.cleaned_data["note"],
             lineage=form.cleaned_data["lineage"],
-            is_pregen=True,
+            is_pregen=self.pregen,
         )
         response = HttpResponseRedirect(self.plot.get_editor_url())
-        response["X-Object-Id"] = str(pregen.id)
+        response["X-Object-Id"] = str(character.id)
         return response
+
+
+class XhrCreateUnassignedNpcView(XhrCreatePregenView):
+    """A new NPC of the plot that no scene links yet (register "+", sidebar)."""
+
+    pregen = False
+    url_name = "plots:create_unassigned_npc"
+
+    def hint(self):
+        return _(
+            "The NPC waits under “Not in any scene” until you add it to a part. "
+            "Fill in the full sheet later."
+        )
+
+
+class XhrCreateUnassignedMaterialView(PlotEditMixin, CreateView):
+    """A new location or handout of the plot that no scene links yet
+    (register "+", sidebar)."""
+
+    template_name = "plots/sidebar/create_material.html"
+    kind = None
+
+    @property
+    def model(self):
+        return Location if self.kind == "location" else Handout
+
+    def get_form_class(self):
+        return LocationForm if self.kind == "location" else HandoutForm
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["kind"] = self.kind
+        context["post_url"] = reverse(
+            f"plots:create_unassigned_{self.kind}", kwargs={"plot_pk": self.plot.pk}
+        )
+        return context
+
+    def form_valid(self, form):
+        form.instance.plot = self.plot
+        response = super().form_valid(form)
+        response["X-Object-Id"] = str(self.object.id)
+        return response
+
+    def get_success_url(self):
+        return self.plot.get_editor_url()
+
+
+class XhrCreateUnassignedLocationView(XhrCreateUnassignedMaterialView):
+    kind = "location"
+
+
+class XhrCreateUnassignedHandoutView(XhrCreateUnassignedMaterialView):
+    kind = "handout"
 
 
 class PlotCharacterSwitchMixin(PlotEditMixin):
@@ -939,8 +1038,7 @@ class XhrToggleMasterPublishedView(LoginRequiredMixin, View):
 class DeletePlotElementView(PlotElementEditMixin, View):
     """Delete a part; its children move up, its material is kept.
 
-    Handouts and locations only it linked move to the holding element (see
-    ``keep_if_unlinked``), the plot's NPCs only it linked become unassigned.
+    What only it linked stays on the plot, unassigned (``unlinked_fate``).
     """
 
     plot_element_kwarg = "pk"
@@ -948,11 +1046,6 @@ class DeletePlotElementView(PlotElementEditMixin, View):
     def post(self, request, *args, **kwargs):
         plot_element = self.plot_element
         new_parent = plot_element.parent
-        material = [
-            (kind, item)
-            for kind in ("handout", "location")
-            for item in getattr(plot_element, PLOT_ELEMENT_LINKS[kind][0]).all()
-        ]
 
         if new_parent is None:
             sibling_qs = PlotElement.objects.filter(
@@ -980,8 +1073,6 @@ class DeletePlotElementView(PlotElementEditMixin, View):
                 child.save(update_fields=["parent", "ordering"])
 
             plot_element.delete()
-            for kind, item in material:
-                keep_if_unlinked(kind, item, self.plot)
 
         return JsonResponse({"status": "ok"})
 
@@ -1000,12 +1091,9 @@ class XhrCreateHandoutView(PlotElementEditMixin, CreateView):
             "plots:create_handout", kwargs={"plot_element_pk": plot_element.pk}
         )
         context["plot_element"] = plot_element
-        context["existing"] = (
-            Handout.objects.filter(plotelement__plot=plot_element.plot)
-            .distinct()
-            .exclude(id__in=plot_element.handouts.all())
-            .order_by("name")
-        )
+        context["existing"] = plot_element.plot.handouts.exclude(
+            id__in=plot_element.handouts.all()
+        ).order_by("name")
         context["kind"] = "handout"
         context["create_first"] = picker_starts_on_create(
             context["existing"], context["form"]
@@ -1014,6 +1102,7 @@ class XhrCreateHandoutView(PlotElementEditMixin, CreateView):
 
     def form_valid(self, form):
         plot_element = self.plot_element
+        form.instance.plot = plot_element.plot
         plot_element.handouts.add(form.save())
         response = super().form_valid(form)
         response["X-Object-Id"] = str(self.object.id)
@@ -1058,18 +1147,15 @@ class DeleteHandoutView(PlotElementEditMixin, View):
     def post(self, request, *args, **kwargs):
         plot_element = self.plot_element
         handout = get_object_or_404(plot_element.handouts, id=self.kwargs["pk"])
+        # It stays on the plot, unassigned.
         plot_element.handouts.remove(handout)
-        keep_if_unlinked("handout", handout, plot_element.plot)
         return JsonResponse({"status": "ok"})
 
 
 class AssignHandoutView(PlotElementEditMixin, View):
     def post(self, request, *args, **kwargs):
         plot_element = self.plot_element
-        handout = get_object_or_404(
-            Handout.objects.filter(plotelement__plot=plot_element.plot).distinct(),
-            id=kwargs["handout_pk"],
-        )
+        handout = get_object_or_404(plot_element.plot.handouts, id=kwargs["handout_pk"])
 
         plot_element.handouts.add(handout)
         return JsonResponse({"status": "ok"})
@@ -1089,12 +1175,9 @@ class XhrCreateLocationView(PlotElementEditMixin, CreateView):
             "plots:create_location", kwargs={"plot_element_pk": plot_element.pk}
         )
         context["plot_element"] = plot_element
-        context["existing"] = (
-            Location.objects.filter(plotelement__plot=plot_element.plot)
-            .distinct()
-            .exclude(id__in=plot_element.locations.all())
-            .order_by("name")
-        )
+        context["existing"] = plot_element.plot.locations.exclude(
+            id__in=plot_element.locations.all()
+        ).order_by("name")
         context["kind"] = "location"
         context["create_first"] = picker_starts_on_create(
             context["existing"], context["form"]
@@ -1103,6 +1186,7 @@ class XhrCreateLocationView(PlotElementEditMixin, CreateView):
 
     def form_valid(self, form):
         plot_element = self.plot_element
+        form.instance.plot = plot_element.plot
         plot_element.locations.add(form.save())
         response = super().form_valid(form)
         response["X-Object-Id"] = str(self.object.id)
@@ -1147,8 +1231,8 @@ class DeleteLocationView(PlotElementEditMixin, View):
     def post(self, request, *args, **kwargs):
         plot_element = self.plot_element
         location = get_object_or_404(plot_element.locations, id=self.kwargs["pk"])
+        # It stays on the plot, unassigned.
         plot_element.locations.remove(location)
-        keep_if_unlinked("location", location, plot_element.plot)
         return JsonResponse({"status": "ok"})
 
 
@@ -1156,8 +1240,7 @@ class AssignLocationView(PlotElementEditMixin, View):
     def post(self, request, *args, **kwargs):
         plot_element = self.plot_element
         location = get_object_or_404(
-            Location.objects.filter(plotelement__plot=plot_element.plot).distinct(),
-            id=kwargs["location_pk"],
+            plot_element.plot.locations, id=kwargs["location_pk"]
         )
 
         plot_element.locations.add(location)
@@ -1245,6 +1328,50 @@ class XhrCreatePlotNpcView(PlotElementEditMixin, View):
         return response
 
 
+def foe_picker_context(plot, element=None):
+    """The foe sidebar: the foes ``plot`` offers, for ``element`` (without the
+    ones it links) or, without one, for the plot's pool (without the pool)."""
+    taken = element.foes.all() if element is not None else plot.foes.all()
+    foes = list(
+        Foe.objects.for_plot(plot)
+        .exclude(id__in=taken)
+        .select_related("type")
+        .order_by("name_de")
+    )
+    # A master lists its plot lore apart; new lore foes are made in the
+    # curators desk's lore form, campaign homebrew in the homebrew editor.
+    return {
+        "object": element,
+        "plot": plot,
+        "lore_foes": [foe for foe in foes if foe.is_lore],
+        "foes": [foe for foe in foes if not foe.is_lore],
+        "campaign": plot.campaign,
+        "master": plot if plot.is_master else None,
+        "choose_count": len(foes),
+        "create_first": not foes,
+    }
+
+
+class XhrSelectUnassignedFoeView(PlotEditMixin, View):
+    """Register "+": pick a foe into the plot's pool, in no scene yet."""
+
+    def get(self, request, *args, **kwargs):
+        return render(
+            request, "plots/sidebar/select_foe.html", foe_picker_context(self.plot)
+        )
+
+
+class AddUnassignedFoeView(PlotEditMixin, View):
+    """Put a foe the plot may link into its pool, unassigned."""
+
+    def post(self, request, *args, **kwargs):
+        foe = get_object_or_404(
+            Foe.objects.linkable_by_plot(self.plot), id=kwargs["foe_pk"]
+        )
+        self.plot.foes.add(foe)
+        return JsonResponse({"status": "ok"})
+
+
 class XhrSelectPlotFoeView(PlotElementEditMixin, DetailView):
     model = PlotElement
     template_name = "plots/sidebar/select_foe.html"
@@ -1255,21 +1382,7 @@ class XhrSelectPlotFoeView(PlotElementEditMixin, DetailView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        plot = self.object.plot
-        foes = list(
-            Foe.objects.for_plot(plot)
-            .exclude(id__in=self.object.foes.all())
-            .select_related("type")
-            .order_by("name_de")
-        )
-        # A master lists its plot lore apart; new lore foes are made in the
-        # curators desk's lore form, campaign homebrew in the homebrew editor.
-        context["lore_foes"] = [foe for foe in foes if foe.is_lore]
-        context["foes"] = [foe for foe in foes if not foe.is_lore]
-        context["campaign"] = plot.campaign
-        context["master"] = plot if plot.is_master else None
-        context["choose_count"] = len(foes)
-        context["create_first"] = not foes
+        context.update(foe_picker_context(self.object.plot, self.object))
         return context
 
 

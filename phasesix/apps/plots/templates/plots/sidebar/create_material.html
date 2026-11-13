@@ -1,0 +1,28 @@
+{% load i18n django_bootstrap5 %}
+{% comment %}
+  A new location or handout of the plot that no scene links yet (register "+",
+  apps.plots.views.XhrCreateUnassignedMaterialView). Context: kind, form, post_url.
+{% endcomment %}
+<div class="plot-picker">
+  <p class="plot-picker-hint">
+    {% if kind == "location" %}
+      {% trans "The location waits under “Not in any scene” until you add it to a part." %}
+    {% else %}
+      {% trans "The handout waits under “Not in any scene” until you add it to a part." %}
+    {% endif %}
+  </p>
+  <form class="plot-picker-create"
+        action="{{ post_url }}"
+        data-fetch-form="true"
+        data-fetch-form-close="sidebar"
+        data-fetch-form-event-after="refresh-plot-register"
+        method="post"
+        enctype="multipart/form-data">
+    {% csrf_token %}
+    {% bootstrap_form form size="sm" %}
+    <button type="submit" class="btn btn-primary btn-sm">
+      <span class="form-submit-spinner spinner-border spinner-border-sm me-1 d-none" role="status" aria-hidden="true"></span>
+      {% trans "Create" %}
+    </button>
+  </form>
+</div>

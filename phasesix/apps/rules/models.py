@@ -886,7 +886,7 @@ class FoeQuerySet(HomebrewQuerySet, ExtensionSelectQuerySet):
         return self._scoped(
             extensions,
             plot.campaign,
-            self.filter(plotelement__plot=plot),
+            self.filter(plots=plot),
             master=plot if plot.is_master else None,
         )
 
@@ -894,12 +894,13 @@ class FoeQuerySet(HomebrewQuerySet, ExtensionSelectQuerySet):
         return self._scoped(
             campaign.rule_extensions() if in_scope else None,
             campaign,
-            self.filter(plotelement__plot__campaign=campaign),
+            self.filter(plots__campaign=campaign),
         )
 
     def _scoped(self, extensions, campaign, linked, master=None):
         """Canon foes of ``extensions`` (any canon foe for None), the homebrew
-        of ``campaign``, the plot lore of ``master`` and the ``linked`` foes."""
+        of ``campaign``, the plot lore of ``master`` and the ``linked`` foes
+        (those of the plot's pool)."""
         canon = Q(is_homebrew=False)
         if extensions is not None:
             canon = Q(

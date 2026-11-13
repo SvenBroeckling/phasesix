@@ -97,9 +97,13 @@ class TableFixture(KnowledgeTestCase):
             plot=cls.plot, name="Gate", gm_notes="Guards", player_summary="Arrive"
         )
         cls.element.foes.set([cls.wolf])
-        cls.cellar = Location.objects.create(name="Cellar", description="Dark")
+        cls.cellar = Location.objects.create(
+            plot=cls.element.plot, name="Cellar", description="Dark"
+        )
         cls.element.locations.set([cls.cellar])
-        cls.letter = Handout.objects.create(name="Letter", description="Sealed")
+        cls.letter = Handout.objects.create(
+            plot=cls.element.plot, name="Letter", description="Sealed"
+        )
         cls.element.handouts.set([cls.letter])
         cls.lantern = TableProp.objects.create(
             identifier="lantern",

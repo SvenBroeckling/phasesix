@@ -2,7 +2,7 @@
 
 Every step is read from data the campaign already has, so it ticks itself
 off: a player character, a chapter of the plot, an NPC, a location or
-handout linked into the plot, a first wiki page of the campaign's own world
+handout on the plot (in a scene or not), a first wiki page of the campaign's own world
 (only for a world without rules of its own) and a table. The template
 (``campaigns/plot/_getting_started.html``) knows each step's action.
 """
@@ -13,12 +13,7 @@ from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
 
 from apps.plots.kickoff import needs_kickoff
-from apps.plots.models import (
-    Plot,
-    PlotElementHandout,
-    PlotElementLocation,
-    PlotElementNpc,
-)
+from apps.plots.models import Plot, PlotElementNpc
 from apps.plots.visibility import register_add_target
 
 
@@ -35,13 +30,21 @@ class GettingStarted:
         self.plot = plot or Plot.objects.filter(campaign=campaign).first()
         self.steps = self._steps()
 
-    def _linked(self, *throughs):
+    def _has_npc(self):
+        """An NPC of the plot's own, or any character a part of it links."""
         if self.plot is None:
             return False
-        return any(
-            through.objects.filter(plotelement__plot=self.plot).exists()
-            for through in throughs
+        return (
+            self.plot.plot_npc_set.filter(
+                campaign__isnull=True, is_pregen=False
+            ).exists()
+            or PlotElementNpc.objects.filter(plotelement__plot=self.plot).exists()
         )
+
+    def _has_material(self):
+        if self.plot is None:
+            return False
+        return self.plot.locations.exists() or self.plot.handouts.exists()
 
     def _steps(self):
         has_chapter = self.plot is not None and not self.needs_kickoff
@@ -52,12 +55,8 @@ class GettingStarted:
                 self.campaign.character_set.exists(),
             ),
             Step("chapter", _("Create the first chapter"), has_chapter),
-            Step("npc", _("Add an NPC"), self._linked(PlotElementNpc)),
-            Step(
-                "material",
-                _("Add a location or handout"),
-                self._linked(PlotElementLocation, PlotElementHandout),
-            ),
+            Step("npc", _("Add an NPC"), self._has_npc()),
+            Step("material", _("Add a location or handout"), self._has_material()),
             *self._world_steps(),
             # Opening the table for the first time creates it.
             Step("table", _("Open the table"), self.campaign.table_set.exists()),

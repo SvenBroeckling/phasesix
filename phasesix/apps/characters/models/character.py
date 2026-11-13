@@ -727,8 +727,8 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
     def switch_pc_npc_campaign(self):
         """Turn a PC into an NPC of its campaign's plot, or an NPC into a PC.
 
-        A new NPC waits in the plot's GM-only holding element; a predefined
-        character the PC came from becomes an NPC like any other.
+        A new NPC waits on the plot, in no scene yet (unassigned); a
+        predefined character the PC came from becomes an NPC like any other.
         """
         with transaction.atomic():
             if self.campaign is not None:
@@ -737,7 +737,6 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
                 self.plot = plot
                 self.is_pregen = False
                 self.save()
-                plot.get_or_create_holding_element().npc.add(self)
             else:
                 campaign = self.npc_campaign
                 self._leave_plot()
@@ -751,7 +750,7 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
         Only the plot's own characters switch: PCs and predefined characters a
         player took raise ``ValueError``. A predefined character is in no part
         of the plot, so the plot's elements stop linking it; an NPC made from
-        one waits under "Unassigned" in the register.
+        one waits under "Not in any scene" in the register.
         """
         if not self.is_plot_character:
             raise ValueError("Only a plot's own characters switch.")

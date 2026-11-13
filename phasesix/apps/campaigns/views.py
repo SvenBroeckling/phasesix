@@ -57,7 +57,6 @@ from apps.characters.utils import is_tirakan_world
 from apps.curators_desk.lore import field_rows, lore_form, lore_formset
 from apps.plots.kickoff import create_own_plot
 from apps.plots.models import (
-    HOLDING_ELEMENT_NAME,
     Handout,
     Location,
     Plot,
@@ -812,7 +811,8 @@ class XhrAddFoeToCampaignView(View):
         foe = get_object_or_404(
             Foe.objects.linkable_by_campaign(campaign), id=kwargs["foe_pk"]
         )
-        campaign.get_or_create_plot().get_or_create_holding_element().foes.add(foe)
+        # On the campaign's plot, in no scene yet.
+        campaign.get_or_create_plot().foes.add(foe)
         return JsonResponse({"status": "ok"})
 
 
@@ -1051,9 +1051,12 @@ class XhrAddNpcToPlayerContactsView(View):
         if not campaign.may_edit(request.user):
             raise PermissionDenied()
 
+        # A character a part links, or one of the plot's own NPCs in no scene.
         npc = get_object_or_404(
             Character.objects.filter(
-                id=kwargs["character_pk"], plotelement__plot__campaign=campaign
+                Q(plotelement__plot__campaign=campaign)
+                | Q(plot__campaign=campaign, campaign__isnull=True),
+                id=kwargs["character_pk"],
             ).distinct()
         )
         for character in campaign.character_set.all():
@@ -1215,9 +1218,7 @@ def delete_campaign_summary(campaign):
     }
     if plot is not None:
         summary.update(
-            element_count=plot.plotelement_set.exclude(
-                parent=None, name=HOLDING_ELEMENT_NAME
-            ).count(),
+            element_count=plot.plotelement_set.count(),
             npc_count=plot.plot_npc_set.filter(
                 campaign__isnull=True, is_pregen=False
             ).count(),

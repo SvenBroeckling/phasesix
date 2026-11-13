@@ -35,6 +35,7 @@ class SourceCreatorTest(TableFixture):
             character=cls.pc, foe=cls.wolf, health=4, max_health=6
         )
         cls.tower = Location.objects.create(
+            plot=cls.element.plot,
             name="Tower",
             description="Tall",
             image=SimpleUploadedFile(
@@ -66,7 +67,9 @@ class SourceCreatorTest(TableFixture):
         cls.other_element = PlotElement.objects.create(
             plot=other_plot, name="Far gate", gm_notes="Far secret"
         )
-        cls.other_location = Location.objects.create(name="Far", description="Away")
+        cls.other_location = Location.objects.create(
+            plot=cls.other_element.plot, name="Far", description="Away"
+        )
         cls.other_element.locations.set([cls.other_location])
         far_world = World.objects.create(
             name_en="Farwelt",

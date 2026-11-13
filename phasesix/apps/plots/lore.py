@@ -226,14 +226,14 @@ def repoint(mapping, *, plot=None, npcs=None, tables=(), campaign=None):
     """Point what ``plot``, ``npcs``, ``tables`` and ``campaign`` link at the copies.
 
     ``mapping`` is ``{original: copy}`` from ``copy_homebrew``. That covers
-    the foes of ``plot``'s elements, every relation of ``NPC_RELATIONS`` of
+    the foes of ``plot``'s elements and of its pool, every relation of ``NPC_RELATIONS`` of
     the ``npcs`` (a queryset or ids of characters; their lineage, gear,
     spells, pets, contacts' occupations, ...), the foe tokens of ``tables``
     and the campaign's own links: its recipes and forbidden templates.
     ``inside_q`` must match exactly these relations.
     """
     from apps.campaigns.models import CampaignRecipe
-    from apps.plots.models import PlotElementFoe
+    from apps.plots.models import PlotElementFoe, PlotFoe
     from apps.potions.models import Recipe
     from apps.rules.models import Foe, Template
     from apps.table.models import TableObject
@@ -247,6 +247,17 @@ def repoint(mapping, *, plot=None, npcs=None, tables=(), campaign=None):
             _update(
                 PlotElementFoe.objects.filter(plotelement__plot=plot), "foe_id", foes
             )
+            # An original whose copy is already in the pool goes; the copy stays once.
+            pool = set(
+                PlotFoe.objects.filter(plot=plot).values_list("foe_id", flat=True)
+            )
+            PlotFoe.objects.filter(
+                plot=plot,
+                foe_id__in=[
+                    old for old, new in foes.items() if old in pool and new in pool
+                ],
+            ).delete()
+            _update(PlotFoe.objects.filter(plot=plot), "foe_id", foes)
         if npcs is not None:
             npc_ids = list(
                 npcs.values_list("pk", flat=True)
@@ -414,7 +425,7 @@ def inside_q(relation, campaign_ids, plot_ids):
     would leave them linked to the source campaign's homebrew.
     """
     from apps.campaigns.models import Campaign, CampaignRecipe
-    from apps.plots.models import PlotElement, PlotElementFoe
+    from apps.plots.models import Plot, PlotElement, PlotElementFoe, PlotFoe
     from apps.table.models import TableObject
 
     model, name = relation.related_model, relation.field.name
@@ -434,6 +445,8 @@ def inside_q(relation, campaign_ids, plot_ids):
     covered = {
         (PlotElementFoe, "foe"): Q(plotelement__plot__in=plot_ids),
         (PlotElement, "foes"): Q(plot__in=plot_ids),
+        (PlotFoe, "foe"): Q(plot__in=plot_ids),
+        (Plot, "foes"): Q(pk__in=plot_ids),
         (TableObject, "foe"): Q(table__campaign__in=campaign_ids)
         | Q(table__plot__in=plot_ids),
         (CampaignRecipe, "recipe"): Q(campaign__in=campaign_ids),

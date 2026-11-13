@@ -128,10 +128,11 @@ def npcs(campaign):
 
 
 def plot_foes(campaign):
-    """The foes of the campaign plot's (or master plot's) elements, each once."""
+    """The foes on the campaign plot (or master plot), each once: its pool,
+    whether a scene links them or not."""
     if is_master(campaign):
-        return Foe.objects.filter(plotelement__plot=campaign).distinct()
-    return Foe.objects.filter(plotelement__plot__campaign=campaign).distinct()
+        return Foe.objects.filter(plots=campaign).distinct()
+    return Foe.objects.filter(plots__campaign=campaign).distinct()
 
 
 def campaign_foes(campaign):

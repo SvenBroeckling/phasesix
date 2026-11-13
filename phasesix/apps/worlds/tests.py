@@ -840,7 +840,6 @@ class ChronicleTests(TestCase):
         from apps.campaigns.models import Campaign
         from apps.characters.models import Character, Pronoun
         from apps.plots.models import (
-            HOLDING_ELEMENT_NAME,
             Handout,
             Location,
             Plot,
@@ -918,15 +917,17 @@ class ChronicleTests(TestCase):
             player_summary="SPIELER-SZENE",
             gm_notes="GM-NOTIZ-SZENE",
         )
-        holding = cls.master.plotelement_set.create(
-            name=HOLDING_ELEMENT_NAME, ordering=1
-        )
         chapter.locations.add(
-            Location.objects.create(name="Leuchtturm", description="Hoch und weiß.")
+            Location.objects.create(
+                plot=cls.master, name="Leuchtturm", description="Hoch und weiß."
+            )
         )
-        scene.handouts.add(Handout.objects.create(name="Brief", description="Siegel."))
-        holding.locations.add(
-            Location.objects.create(name="GM-VERSTECK", description="Nur für GMs.")
+        scene.handouts.add(
+            Handout.objects.create(plot=cls.master, name="Brief", description="Siegel.")
+        )
+        # A location in no scene.
+        Location.objects.create(
+            plot=cls.master, name="GM-VERSTECK", description="Nur für GMs."
         )
         currency_map = CurrencyMap.objects.create(name="Chronicle coins")
         npc = Character.objects.create(

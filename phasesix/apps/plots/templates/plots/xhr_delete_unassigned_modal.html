@@ -1,0 +1,38 @@
+{% load i18n %}
+{% comment %}
+  Asks before an unassigned NPC, location or handout is deleted from the register, or an
+  unassigned foe is removed from the plot (apps.plots.views.XhrDeleteUnassignedModalView).
+  Styled like the remove-link modal. Context: plot, kind, item.
+{% endcomment %}
+<div class="plot-link-remove">
+  <p class="plot-link-remove-intro">
+    {% if kind == "foe" %}
+      {% blocktrans with name=item %}No part of the plot links “{{ name }}”. Remove this foe from the plot?{% endblocktrans %}
+    {% else %}
+      {% blocktrans with name=item %}No part of the plot links “{{ name }}”. Delete it?{% endblocktrans %}
+    {% endif %}
+  </p>
+  <div class="plot-link-remove-options">
+    <button type="button"
+            class="plot-link-remove-option is-destructive"
+            data-action-trigger-url="{% url 'plots:delete_unassigned' plot_pk=plot.id kind=kind pk=item.id %}"
+            data-action-trigger-event-after="modal-hide,refresh-plot-register">
+      <span class="plot-link-remove-option-title">
+        <i class="fas {% if kind == "foe" %}fa-unlink{% else %}fa-trash{% endif %} fa-fw" aria-hidden="true"></i>
+        {% if kind == "foe" %}{% trans "Remove from the plot" %}{% else %}{% trans "Delete completely" %}{% endif %}
+      </span>
+      <span class="plot-link-remove-option-text">
+        {% if kind == "npc" %}
+          {% trans "Deletes the NPC with its character sheet. This cannot be undone." %}
+        {% elif kind == "foe" %}
+          {% trans "The foe itself is not deleted; you can add it to the plot again." %}
+        {% else %}
+          {% trans "This cannot be undone." %}
+        {% endif %}
+      </span>
+    </button>
+  </div>
+  <div class="plot-link-remove-actions">
+    <button type="button" class="btn btn-link btn-sm" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
+  </div>
+</div>

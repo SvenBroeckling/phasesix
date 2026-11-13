@@ -158,6 +158,11 @@ DELETE_EFFECTS = {
         "It is taken out of %(count)s plot parts.",
         "count",
     ),
+    ("plots.PlotFoe", "foe"): ngettext_lazy(
+        "It is taken out of %(count)s plot.",
+        "It is taken out of %(count)s plots.",
+        "count",
+    ),
     ("table.TableObject", "foe"): ngettext_lazy(
         "%(count)s table token is no longer linked to it.",
         "%(count)s table tokens are no longer linked to it.",

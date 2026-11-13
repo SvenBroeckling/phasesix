@@ -87,7 +87,7 @@ def plot_npcs(plot):
 def _uses(plot, table):
     """``{model: Q}`` matching what ``plot`` (and ``table``) link, by model.
 
-    That is the foes of its elements (the holding element's too), the foes of
+    That is the foes of its pool (linked by an element or not), the foes of
     the tokens on the plot's own tables (a master's) and on ``table``, a
     campaign table mastered with it, and what the plot's NPCs carry
     (``NPC_RELATIONS``), their pets' foes included. Pet tokens don't count:
@@ -102,7 +102,7 @@ def _uses(plot, table):
         tables |= Q(table=table)
     sources.setdefault(Foe, []).extend(
         [
-            Foe.objects.filter(plotelement__plot=plot).values("pk"),
+            Foe.objects.filter(plots=plot).values("pk"),
             TableObject.objects.filter(tables, character_foe__isnull=True).values(
                 "foe"
             ),

@@ -5,7 +5,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from apps.campaigns.models import Campaign
-from apps.plots.models import HOLDING_ELEMENT_NAME, Location, Plot
+from apps.plots.models import Location, Plot
 from apps.rules.models import Extension
 from apps.worlds.models import WikiPage, World
 
@@ -64,7 +64,9 @@ class PlotLibraryTests(TestCase):
             gm_notes="GM-NOTIZ",
         )
         chapter.locations.add(
-            Location.objects.create(name="Leuchtturm", description="Hoch und weiß.")
+            Location.objects.create(
+                plot=cls.master, name="Leuchtturm", description="Hoch und weiß."
+            )
         )
         # A scene told only to the GM, and one without any GM notes.
         cls.master.plotelement_set.create(
@@ -75,10 +77,9 @@ class PlotLibraryTests(TestCase):
         cls.master.plotelement_set.create(
             name="Am Kai", parent=chapter, player_summary="SPIELER-SZENE"
         )
-        cls.master.plotelement_set.create(
-            name=HOLDING_ELEMENT_NAME, ordering=1
-        ).locations.add(
-            Location.objects.create(name="GM-VERSTECK", description="Nur für GMs.")
+        # A location in no scene: only the game master sees it.
+        Location.objects.create(
+            plot=cls.master, name="GM-VERSTECK", description="Nur für GMs."
         )
         cls.hidden_master = Plot.objects.create(
             name="Fremde Gruft",

@@ -7,6 +7,7 @@ from asgiref.sync import async_to_sync
 from channels.generic.websocket import WebsocketConsumer
 from channels.layers import get_channel_layer
 from django.contrib.auth.models import AnonymousUser
+from django.db.models import Q
 from django.template.loader import render_to_string
 from django.utils.translation import gettext as _
 
@@ -225,6 +226,15 @@ class DiceConsumer(WebsocketConsumer):
         "show_location": Location,
         "show_foe": Foe,
     }
+    # How each revealed model belongs to the campaign's plot: linked by an
+    # element, or on the plot in no scene (its own NPCs, handouts, locations,
+    # the foes of its pool).
+    reveal_on_plot = {
+        Character: "plot__campaign",
+        Handout: "plot__campaign",
+        Location: "plot__campaign",
+        Foe: "plots__campaign",
+    }
     # What the table's image showcase calls the revealed item.
     showcase_kinds = {
         "show_npc": sources.KIND_NPC,
@@ -349,7 +359,9 @@ class DiceConsumer(WebsocketConsumer):
         model = self.reveal_models[message_type]
         try:
             item = model.objects.filter(
-                id=data.get("item"), plotelement__plot__campaign=campaign
+                Q(plotelement__plot__campaign=campaign)
+                | Q(**{self.reveal_on_plot[model]: campaign}),
+                id=data.get("item"),
             ).first()
         except (TypeError, ValueError):
             return

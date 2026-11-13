@@ -47,8 +47,12 @@ class PlotDocsTest(KnowledgeTestCase):
         cls.scene = PlotElement.objects.create(
             plot=cls.plot, parent=cls.chapter, name="Ambush", gm_notes="Wolves."
         )
-        cls.map = Handout.objects.create(name="Vault map", description="Lines.")
-        cls.letter = Handout.objects.create(name="Secret letter", description="Ink.")
+        cls.map = Handout.objects.create(
+            plot=cls.chapter.plot, name="Vault map", description="Lines."
+        )
+        cls.letter = Handout.objects.create(
+            plot=cls.chapter.plot, name="Secret letter", description="Ink."
+        )
         cls.chapter.handouts.add(cls.map, through_defaults={"is_visible": True})
         cls.chapter.handouts.add(cls.letter)
         cls.npc = create_quick_npc(cls.plot, cls.gm, "Mira", element=cls.chapter)
@@ -56,7 +60,9 @@ class PlotDocsTest(KnowledgeTestCase):
         other = create_campaign("Other", cls.gm)
         other_plot = create_plot("Elsewhere", cls.gm, other)
         other_element = PlotElement.objects.create(plot=other_plot, name="Far")
-        cls.foreign_handout = Handout.objects.create(name="Far note", description="")
+        cls.foreign_handout = Handout.objects.create(
+            plot=other_element.plot, name="Far note", description=""
+        )
         other_element.handouts.add(cls.foreign_handout)
         cls.foreign_npc = create_quick_npc(other_plot, cls.gm, "Stranger")
 
@@ -274,8 +280,8 @@ class PlotDocsTest(KnowledgeTestCase):
         kept = PlotElementHandout.objects.get(plotelement=self.chapter)
         self.assertEqual(kept.handout, self.map)
         self.assertTrue(kept.is_visible)
-        # The unlinked letter is kept in the plot's holding element.
-        self.assertTrue(self.letter.plotelement_set.filter(plot=self.plot).exists())
+        # The unlinked letter stays on the plot, in no scene.
+        self.assertIn(self.letter, self.plot.unassigned_handouts())
 
         # NPCs linked through the web UI can be written back.
         own = Character.objects.create(
@@ -297,7 +303,7 @@ class PlotDocsTest(KnowledgeTestCase):
         )
         self.assertEqual(set(self.scene.npc.all()), {self.npc, own})
 
-    def test_creating_a_handout_links_it_hidden_to_the_register_element(self):
+    def test_creating_a_handout_without_an_element_leaves_it_unassigned(self):
         text = self.as_user(
             self.gm,
             "write",
@@ -306,7 +312,27 @@ class PlotDocsTest(KnowledgeTestCase):
         )
         handout = Handout.objects.get(name="Ledger")
         self.assertEqual(text, f"Saved {self.handout_path(handout)}")
-        link = PlotElementHandout.objects.get(handout=handout)
+        self.assertEqual(handout.plot, self.plot)
+        self.assertFalse(handout.plotelement_set.exists())
+        # The game master finds it in the plot document and the index.
+        concept = self.as_user(self.gm, "read", path=self.path(".md"))
+        self.assertIn("## Not in any scene", concept)
+        self.assertIn(f"[Ledger]({self.handout_path(handout)})", concept)
+        index = self.as_user(self.gm, "read", path=self.path("/index.md"))
+        self.assertIn("not in any scene", index)
+
+        # With an element it is linked there, hidden.
+        self.as_user(
+            self.gm,
+            "write",
+            path=self.path("/handouts/"),
+            fields={
+                "name": "Map",
+                "description": "Lines.",
+                "element": self.element_path(self.chapter),
+            },
+        )
+        link = PlotElementHandout.objects.get(handout__name="Map")
         self.assertEqual(link.plotelement, self.chapter)
         self.assertFalse(link.is_visible)
 
@@ -473,7 +499,9 @@ class PlotDocsTest(KnowledgeTestCase):
         hall = PlotElement.objects.create(
             plot=self.plot, name="Hall", gm_notes="A zebra hide hangs here."
         )
-        hide = Handout.objects.create(name="Zebra hide", description="")
+        hide = Handout.objects.create(
+            plot=self.chapter.plot, name="Zebra hide", description=""
+        )
         self.chapter.handouts.add(hide)
         text = self.as_user(self.gm, "search", query="zebra")
         self.assertLess(
@@ -510,7 +538,9 @@ class PlotDocsTest(KnowledgeTestCase):
         for name in ("Third", "Fourth"):
             plot = create_plot(name, self.gm, create_campaign(name, self.gm))
             element = PlotElement.objects.create(plot=plot, name="Scene")
-            element.handouts.add(Handout.objects.create(name="Map", description=""))
+            element.handouts.add(
+                Handout.objects.create(plot=element.plot, name="Map", description="")
+            )
         self.assertEqual(search(), before)
 
     # Images.

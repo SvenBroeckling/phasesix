@@ -7,8 +7,13 @@
   </span>
   <button type="button"
           class="btn btn-sm btn-outline-primary plot-picker-action"
-          data-action-trigger-url="{% url 'plots:assign_plot_foe' pk=object.id foe_pk=foe.id %}"
-          data-action-trigger-event-after="refresh-campaign-plot-element-{{ object.id }},sidebar-right-hide"
+          {% if object %}
+            data-action-trigger-url="{% url 'plots:assign_plot_foe' pk=object.id foe_pk=foe.id %}"
+            data-action-trigger-event-after="refresh-campaign-plot-element-{{ object.id }},sidebar-right-hide"
+          {% else %}
+            data-action-trigger-url="{% url 'plots:add_unassigned_foe' plot_pk=plot.id foe_pk=foe.id %}"
+            data-action-trigger-event-after="refresh-plot-register,sidebar-right-hide"
+          {% endif %}
           aria-label="{% blocktrans with name=foe.name %}Add {{ name }}{% endblocktrans %}">
     <i class="fas fa-plus" aria-hidden="true"></i> {% trans "Add" %}
   </button>

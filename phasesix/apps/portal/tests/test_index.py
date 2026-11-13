@@ -211,14 +211,14 @@ class AnonymousIndexTests(IndexTestData):
         # Without visible plots, campaigns with a table come first.
         self.campaign("Tableless moor", self.gm, may_appear_on_start_page=True)
         hidden = self.plot_part(self.public_campaign, visible=False)
-        hidden.locations.add(Location.objects.create(name="Crypt"))
+        hidden.locations.add(Location.objects.create(plot=hidden.plot, name="Crypt"))
         self.assertEqual(showcases(), {self.public_campaign})
 
         # A visible link of a hidden part shows visitors the plot.
         linked = self.campaign("Linked moor", self.gm, may_appear_on_start_page=True)
         part = self.plot_part(linked, visible=False)
         part.locations.add(
-            Location.objects.create(name="Gate"),
+            Location.objects.create(plot=part.plot, name="Gate"),
             through_defaults={"is_visible": True},
         )
         self.assertEqual(showcases(), {linked})

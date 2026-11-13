@@ -281,7 +281,10 @@ class PlotItemCreator(ItemCreator):
                 .first()
             )
             if element is None:
-                raise ValidationError(f"item: no {kind} {pk} in the table's plot")
+                if not getattr(plot, f"unassigned_{kind}s")().filter(pk=pk).exists():
+                    raise ValidationError(f"item: no {kind} {pk} in the table's plot")
+                # On the plot but in no scene.
+                element = plot_items.UNASSIGNED_ELEMENT_ID
             item = plot_items.ITEM_MODELS[kind].objects.get(pk=pk)
             show = _show(fields, ITEM_SHOWS, "image" if item.image else "text")
             what = kind if show == "image" else f"{kind}_text"

@@ -2,6 +2,7 @@ from django.urls import path
 
 from .views import (
     AddPlotNpcView,
+    AddUnassignedFoeView,
     AssignHandoutView,
     AssignLocationView,
     AssignPlotFoeView,
@@ -12,6 +13,7 @@ from .views import (
     DeletePlotFoeView,
     DeletePlotNpcView,
     DeleteUnassignedPlotNpcView,
+    DeleteUnassignedView,
     PlotLibraryDetailView,
     PlotLibraryView,
     SwitchPregenView,
@@ -24,6 +26,10 @@ from .views import (
     XhrCreatePlotFromDescriptionView,
     XhrCreatePlotNpcView,
     XhrCreatePregenView,
+    XhrCreateUnassignedHandoutView,
+    XhrCreateUnassignedLocationView,
+    XhrCreateUnassignedNpcView,
+    XhrDeleteUnassignedModalView,
     XhrDeleteUnassignedPlotNpcModalView,
     XhrMasterPlotElementView,
     XhrMasterPlotRegisterView,
@@ -41,6 +47,7 @@ from .views import (
     XhrReorderPlotElementView,
     XhrSelectPlotFoeView,
     XhrSelectPlotNpcView,
+    XhrSelectUnassignedFoeView,
     XhrSwitchPregenModalView,
     XhrToggleMasterPublishedView,
     XhrTogglePlotElementLinkVisibilityView,
@@ -149,6 +156,42 @@ urlpatterns = [
         "<int:plot_pk>/pregen/create",
         XhrCreatePregenView.as_view(),
         name="create_pregen",
+    ),
+    # The register's "+": new content of the plot that no scene links yet.
+    path(
+        "<int:plot_pk>/unassigned/npc/create",
+        XhrCreateUnassignedNpcView.as_view(),
+        name="create_unassigned_npc",
+    ),
+    path(
+        "<int:plot_pk>/unassigned/location/create",
+        XhrCreateUnassignedLocationView.as_view(),
+        name="create_unassigned_location",
+    ),
+    path(
+        "<int:plot_pk>/unassigned/handout/create",
+        XhrCreateUnassignedHandoutView.as_view(),
+        name="create_unassigned_handout",
+    ),
+    path(
+        "<int:plot_pk>/unassigned/foe/select",
+        XhrSelectUnassignedFoeView.as_view(),
+        name="select_unassigned_foe",
+    ),
+    path(
+        "<int:plot_pk>/unassigned/foe/<int:foe_pk>/add",
+        AddUnassignedFoeView.as_view(),
+        name="add_unassigned_foe",
+    ),
+    path(
+        "<int:plot_pk>/unassigned/<str:kind>/<int:pk>/delete-confirm",
+        XhrDeleteUnassignedModalView.as_view(),
+        name="delete_unassigned_modal",
+    ),
+    path(
+        "<int:plot_pk>/unassigned/<str:kind>/<int:pk>/delete",
+        DeleteUnassignedView.as_view(),
+        name="delete_unassigned",
     ),
     path(
         "<int:plot_pk>/character/<int:pk>/switch-pregen-confirm",

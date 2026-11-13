@@ -46,23 +46,30 @@ def create_plot_world(test):
         player_summary="You enter a smoky tavern.",
     )
     test.tavern = Location.objects.create(
+        plot=test.tavern_element.plot,
         name="Tavern",
         description="Smoky",
         image=SimpleUploadedFile("tavern.png", image_bytes((400, 200)), "image/png"),
     )
-    test.cellar = Location.objects.create(name="Cellar", description="Dark")
+    test.cellar = Location.objects.create(
+        plot=test.tavern_element.plot, name="Cellar", description="Dark"
+    )
     test.tavern_element.locations.set([test.tavern, test.cellar])
     test.letter = Handout.objects.create(
+        plot=test.tavern_element.plot,
         name="Letter",
         description="Sealed",
         image=SimpleUploadedFile("letter.png", image_bytes((2048, 512)), "image/png"),
     )
     test.map = Handout.objects.create(
+        plot=test.tavern_element.plot,
         name="Map",
         description="",
         image=SimpleUploadedFile("map.png", image_bytes((100, 100)), "image/png"),
     )
-    test.rumour = Handout.objects.create(name="Rumour", description="  ")
+    test.rumour = Handout.objects.create(
+        plot=test.tavern_element.plot, name="Rumour", description="  "
+    )
     test.tavern_element.handouts.set([test.letter, test.map, test.rumour])
 
 
@@ -356,6 +363,7 @@ class PlotAddViewTests(TestCase):
             player_summary="Far away",
         )
         foreign_location = Location.objects.create(
+            plot=foreign_element.plot,
             name="Far",
             description="Distant",
             image=SimpleUploadedFile("far.png", image_bytes((10, 10)), "image/png"),
