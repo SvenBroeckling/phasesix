@@ -317,7 +317,7 @@
  * @property {Player[]} [players]  campaign players, for `controlled_by`
  * @property {number[]} [gm_user_ids]  the users whose role here is GM (whose markers are the GM's)
  * @property {string} [sources_url]  token sources (GET, GM only)
- * @property {string} [portrait_url]  a visible character token's whole portrait (GET, `{id}` is the
+ * @property {string} [portrait_url]  a visible character, foe or pet token's whole image (GET, `{id}` is the
  *   token's id)
  * @property {string} [props_url]  the campaign's 3D props (GET, GM only)
  * @property {string} [cloth_url]  the table cloth's image (POST file or clear=1, GM only)

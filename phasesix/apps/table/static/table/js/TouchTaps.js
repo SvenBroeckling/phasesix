@@ -214,7 +214,7 @@ export class TouchTaps {
   }
 
   /**
-   * A viewer can't select, and a finger doesn't hover: a tap on a character token they see shows
+   * A viewer can't select, and a finger doesn't hover: a tap on a character, foe or pet token they see shows
    * its portrait button (Transformer), a tap elsewhere hides it again.
    * @param {number} clientX
    * @param {number} clientY

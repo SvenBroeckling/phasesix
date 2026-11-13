@@ -15,7 +15,7 @@ from django.urls import reverse
 from PIL import Image
 
 from apps.campaigns.models import Campaign
-from apps.characters.models import Character
+from apps.characters.models import Character, CharacterFoe
 from apps.rules.models import Foe, FoeType
 from apps.table import presence, protocol
 from apps.table.models import Table, TableObject
@@ -88,9 +88,9 @@ class ShowcaseTests(TransactionTestCase):
         return socket, state
 
     def test_full_portrait_follows_token_visibility(self):
-        """The private viewer's whole portrait is fetched for a token the user
-        sees: the GM every token, a player only visible ones; tokens never
-        carry it."""
+        """The private viewer's whole portrait is fetched for a character, foe
+        or pet token the user sees: the GM every token, a player only visible
+        ones; tokens never carry it."""
         visible = TableObject.objects.create(
             table=self.table, kind="token", name="Innkeeper", character=self.npc
         )
@@ -101,8 +101,31 @@ class ShowcaseTests(TransactionTestCase):
             character=self.npc,
             hidden=True,
         )
+        self.foe.image = SimpleUploadedFile(
+            "wolf.png", image_bytes((200, 100)), "image/png"
+        )
+        self.foe.save()
         foe = TableObject.objects.create(
             table=self.table, kind="token", name="Wolf", foe=self.foe
+        )
+        hidden_foe = TableObject.objects.create(
+            table=self.table,
+            kind="token",
+            name="Hidden wolf",
+            foe=self.foe,
+            hidden=True,
+        )
+        # A pet without its own image shows its foe's.
+        pet = TableObject.objects.create(
+            table=self.table,
+            kind="token",
+            name="Rex",
+            character_foe=CharacterFoe.objects.create(
+                character=self.character, foe=self.foe, name="Rex"
+            ),
+        )
+        plain = TableObject.objects.create(
+            table=self.table, kind="token", name="Lantern"
         )
         self.assertNotIn("full_image_url", visible.as_dict())
 
@@ -121,6 +144,12 @@ class ShowcaseTests(TransactionTestCase):
             with Image.open(stored) as image:
                 self.assertEqual(image.size, (300, 100))
         self.assertEqual(portrait(self.gm, hidden).json()["image_url"], full_url)
+        foe_url = portrait(self.player, foe).json()["image_url"]
+        with default_storage.open(foe_url.removeprefix(settings.MEDIA_URL)) as stored:
+            with Image.open(stored) as image:
+                self.assertEqual(image.size, (200, 100))
+        self.assertEqual(portrait(self.player, pet).json()["image_url"], foe_url)
+        self.assertEqual(portrait(self.gm, hidden_foe).json()["image_url"], foe_url)
         # A token of another table is unknown here.
         other = TableObject.objects.create(
             table=Table.objects.create(campaign=self.campaign, name="Other"),
@@ -133,7 +162,8 @@ class ShowcaseTests(TransactionTestCase):
         for user, token, status in (
             (self.gm, other, 404),
             (self.player, hidden, 404),
-            (self.player, foe, 404),
+            (self.player, hidden_foe, 404),
+            (self.gm, plain, 404),
             (self.stranger, visible, 200),
             (self.stranger, hidden, 404),
         ):

@@ -295,12 +295,10 @@ export class Table {
       canEditContent: (object) => this.canEditContent(object),
       snap: (object, box, free) => this._snap(object, box, free),
       onPathNode: (id, index) => this.pathTool.selectNode(id, index),
-      // The private viewer's button beside a selected or hovered character token.
+      // The private viewer's button beside a selected or hovered character, foe or pet token.
       portrait: {
         allowed: (object) => this._portraitAllowed(object),
-        open: (object) => {
-          if (object.data.character_id != null) this.showPrivatePortrait(object.data.character_id, object);
-        },
+        open: (object) => this.showPrivatePortrait(object.data.character_id ?? null, object),
       },
       // On touch, the step arrows sit beside a selected token; its controls go to the corners.
       stepArrows: (object) => this.stepArrows?.crossFor(object) ?? 0,
@@ -853,23 +851,27 @@ export class Table {
     this._syncCharacterButton();
   }
 
-  /** Whether the private viewer may show this token's character portrait: a character token the
-   * user sees.
+  /** Whether the private viewer may show this token's portrait: a character, foe or pet token
+   * the user sees.
    * @param {TableObject} object
    */
   _portraitAllowed(object) {
-    return object.kind === "token" && object.data.character_id != null && visibleTo(object, this.store.me);
+    const { character_id: characterId, foe_id: foeId, character_foe_id: petId } = object.data;
+    return object.kind === "token" && (characterId != null || foeId != null || petId != null) && visibleTo(object, this.store.me);
   }
 
-  /** Show an already visible character image locally, without a showcase socket message. The
-   * user's own characters bring their whole portrait in the page config; another character's is
-   * fetched for a token the user sees (`Sync.fetchPortrait`), else its token image is shown.
-   * @param {number} characterId
-   * @param {TableObject} [token]  the character's token, when known
+  /** Show an already visible character, foe or pet image locally, without a showcase socket
+   * message. The user's own characters bring their whole portrait in the page config; another
+   * token's whole image is fetched for a token the user sees (`Sync.fetchPortrait`), else its
+   * token image is shown.
+   * @param {number | null} characterId  null for a foe or pet token
+   * @param {TableObject} [token]  the character's token, when known; a foe or pet token always
    */
   async showPrivatePortrait(characterId, token) {
-    const own = this.myCharacters.find((character) => character.id === characterId);
-    token ??= this.store.all().find((object) => object.data.character_id === characterId && this._portraitAllowed(object));
+    const own = characterId == null ? undefined : this.myCharacters.find((character) => character.id === characterId);
+    if (!token && characterId != null) {
+      token = this.store.all().find((object) => object.data.character_id === characterId && this._portraitAllowed(object));
+    }
     if (!own && !token) return;
     // Only the latest request opens: a slower earlier answer would show the wrong portrait.
     const request = (this._portraitRequest = (this._portraitRequest || 0) + 1);
@@ -1413,7 +1415,7 @@ export class Table {
       return;
     }
     // A finger may tap (and tap twice): on the table and its objects, not on its controls. A
-    // viewer's tap only shows a character token's portrait button (`TouchTaps.viewerTap`).
+    // viewer's tap only shows a character, foe or pet token's portrait button (`TouchTaps.viewerTap`).
     if (isTouch(event)) this.taps.trackTap(event, event.isPrimary && !this.rulerTool.active && !target.closest(INTERACTIVE));
     // While drawing a path, presses add its nodes (Space still pans).
     if (this.pathTool.drawing && !this._spaceHeld && this.pathTool.handlePointerDown(event)) return;

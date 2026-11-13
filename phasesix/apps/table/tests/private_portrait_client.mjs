@@ -167,6 +167,7 @@ const tokens = [
   { id: "wren", kind: "token", data: { character_id: 2, name: "Wren", url: "/media/wren-thumb.png" } },
   { id: "secret", kind: "token", data: { character_id: 3, name: "Secret", hidden: true } },
   { id: "blank", kind: "token", data: { character_id: 4, name: "Blank", url: "/media/blank-thumb.png" } },
+  { id: "wolf", kind: "token", data: { character_id: null, foe_id: 9, name: "Wolf", url: "/media/wolf-thumb.png" } },
 ];
 const table = {
   myCharacters: [{ id: 1, name: "Zora", image_url: "/media/zora-thumb.png", full_image_url: "/media/zora-full.png" }],
@@ -179,12 +180,15 @@ const table = {
   _portraitAllowed: Table.prototype._portraitAllowed,
 };
 for (const id of [1, 2, 3, 4]) await Table.prototype.showPrivatePortrait.call(table, id);
+// A foe token (no character) is fetched by its token too.
+await Table.prototype.showPrivatePortrait.call(table, null, tokens[3]);
+assert.deepEqual(portraits.splice(3), [{ name: "Wolf", image_url: "/media/wolf-thumb.png" }]);
 assert.deepEqual(portraits, [
   { name: "Zora", image_url: "/media/zora-full.png" },
   { name: "Wren", image_url: "/media/wren-full.png" },
   { name: "Blank", image_url: "/media/blank-thumb.png" },
 ]);
-assert.deepEqual(fetched, ["wren", "blank"]);
+assert.deepEqual(fetched, ["wren", "blank", "wolf"]);
 table.store.me.is_gm = true;
 await Table.prototype.showPrivatePortrait.call(table, 3);
 assert.deepEqual(portraits.at(-1), { name: "Secret", image_url: null });
@@ -331,8 +335,8 @@ hud.characterPortraitButton.listeners.get("click")();
 assert.equal(badgeOpens, 1);
 assert.equal(badgePortraits, 1);
 
-// A viewer on a touch screen neither selects nor hovers: a tap on a visible character token shows
-// its portrait button beside it, a tap elsewhere hides it.
+// A viewer on a touch screen neither selects nor hovers: a tap on a visible character or foe token
+// shows its portrait button beside it, a tap elsewhere hides it.
 globalThis.requestAnimationFrame = () => 1;
 const viewerTokens = [
   { id: "hero", kind: "token", data: { character_id: 5, name: "Hero", x: 100, y: 100, width: 64, height: 64, rotation: 0 } },
@@ -380,11 +384,12 @@ viewerTransformer.portraitAction.listeners.get("click")();
 assert.deepEqual(viewerOpened, ["hero"]);
 tap(140, 300, true);
 assert.equal(viewerTransformer.portraitAction.hidden, false);
-for (const [x, y] of [[432, 132], [600, 500]]) {
-  tap(132, 132);
-  tap(x, y);
-  assert.equal(viewerTransformer.portraitAction.hidden, true);
-}
+tap(432, 132);
+assert.equal(viewerTransformer.portraitAction.hidden, false);
+assert.equal(viewerTransformer.portraitAction.dataset.portraitFor, "wolf");
+tap(132, 132);
+tap(600, 500);
+assert.equal(viewerTransformer.portraitAction.hidden, true);
 tap(132, 132);
 viewerTokens[0].data.fogged = true;
 viewerTransformer.update();
