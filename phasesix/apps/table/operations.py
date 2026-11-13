@@ -30,9 +30,9 @@ for an invalid table name.
 - ``get_object(table, object_id)``: one object of the table.
 - ``create_object(table, user, kind, values)``: an ``object.create`` message
   without its ``type``: a note, token (from ``character_id``,
-  ``character_foe_id`` or ``foe_id``), map, measure, prop or path, centred on
-  ``x``/``y`` where the kind is (tokens, props), on top of everything unless
-  ``z`` is given.
+  ``character_foe_id`` or ``foe_id``), map, measure, prop, path, marker or GM
+  info, centred on ``x``/``y`` where the kind is (tokens, props, GM info), on
+  top of everything unless ``z`` is given.
 - ``create_file_object(table, user, content, content_type, x, y, ...)``: an
   image, map, audio or video object from an uploaded file or bytes, centred on
   ``x``/``y`` (``TableUploadView``); the MCP adds size, layer, lock and grid.
@@ -174,6 +174,39 @@ def marker_patch(patch):
     return protocol.marker_box(defaults, patch, patch["data"]["group"])
 
 
+def gminfo_patch(patch):
+    """New GM info: hidden whatever the patch says, on the objects layer,
+    without controllers or token sources, its data checked and completed
+    (``protocol.gminfo_data``) and its box ``GMINFO_SIZE`` square, centred on
+    ``x``/``y`` (its anchor)."""
+    if any(patch.get(link) is not None for link in protocol.SOURCE_LINKS):
+        raise ProtocolError(_("GM info cannot link to token sources"))
+    check_gminfo_fields(patch)
+    patch["hidden"] = True
+    patch["data"] = protocol.gminfo_data(None, patch.get("data", {}))
+    size = protocol.GMINFO_SIZE
+    x, y = patch.get("x", 0.0), patch.get("y", 0.0)
+    patch.update(
+        x=protocol.clamp(round(x - size / 2, 2)),
+        y=protocol.clamp(round(y - size / 2, 2)),
+        width=size,
+        height=size,
+        rotation=0,
+    )
+    return patch
+
+
+def check_gminfo_fields(patch):
+    """Refuse what GM info can't be: on another layer than the objects layer,
+    or controlled by anyone. ``hidden: false`` is refused by updates only
+    (``clean_object_patch``); a new one is hidden anyway."""
+    if patch.get("layer", TableObject.LAYER_OBJECTS) != TableObject.LAYER_OBJECTS:
+        raise ProtocolError(_("GM info lies on the objects layer"))
+    if patch.get("controlled_by"):
+        raise ProtocolError(_("GM info has no controllers"))
+    patch.pop("controlled_by", None)
+
+
 def next_z(table):
     """The ``z`` that puts a new object on top of everything."""
     top = table.tableobject_set.aggregate(top=Max("z"))["top"]
@@ -209,6 +242,8 @@ def create_object(
             patch["data"] = protocol.note_data(patch["data"])
         if kind == TableObject.KIND_MARKER:
             patch = marker_patch(patch)
+        if kind == TableObject.KIND_GMINFO:
+            patch = gminfo_patch(patch)
         if check is not None:
             check(patch)
         # Saved through apply_patch, which also bounds the size of data.
@@ -689,6 +724,14 @@ def clean_object_patch(table, obj, patch, fields):
             patch["data"] = protocol.marker_data(obj.data, patch["data"])
         box = {key: getattr(obj, key) for key in protocol.TRANSFORM_FIELDS}
         patch = protocol.marker_box(box, patch, protocol.marker_group(obj.data, patch))
+    if obj.kind == TableObject.KIND_GMINFO:
+        if patch.get("hidden") is False:
+            raise ProtocolError(_("GM info is never shown to players"))
+        check_gminfo_fields(patch)
+        if "data" in patch:
+            patch["data"] = protocol.gminfo_data(obj.data, patch["data"])
+        box = {key: getattr(obj, key) for key in protocol.TRANSFORM_FIELDS}
+        patch = protocol.fixed_box(box, patch, protocol.GMINFO_SIZE)
     return patch
 
 

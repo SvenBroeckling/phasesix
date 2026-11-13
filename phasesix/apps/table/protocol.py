@@ -40,6 +40,7 @@ CREATE_KINDS = (
     TableObject.KIND_PROP,
     TableObject.KIND_PATH,
     TableObject.KIND_MARKER,
+    TableObject.KIND_GMINFO,
 )
 # Players create measures, notes and paths as the table's ``permissions``
 # allow, and may change the content of those they control; hidden, locked,
@@ -194,6 +195,11 @@ CREATE_DEFAULTS = {
         "height": 64,
         "layer": TableObject.LAYER_OBJECTS,
     },
+    TableObject.KIND_GMINFO: {
+        "width": 32,
+        "height": 32,
+        "layer": TableObject.LAYER_OBJECTS,
+    },
 }
 # A position marker has this fixed size; an effect marker covers an area its
 # creator or the GM resizes within these bounds (``marker_box``).
@@ -213,6 +219,16 @@ MAX_Z = 1_000_000_000
 MAX_DATA_BYTES = 64 * 1024
 MAX_DATA_DEPTH = 16
 MAX_ID = 2_147_483_647
+# GM info (``gminfo_data``, ``gminfo_patch``): a fixed box around its anchor
+# (the box's centre), always hidden, on the objects layer, without
+# controllers. ``icon`` picks its sigil, ``section`` makes it a heading for a
+# part of the table that stays readable zoomed out.
+GMINFO_SIZE = 32
+GMINFO_ICONS = ("info", "clue", "person", "secret", "creature", "danger")
+GMINFO_DEFAULTS = {"text": "", "icon": "info", "section": False}
+# Four bytes per character at most, like a note from the adventure picker.
+GMINFO_MAX_TEXT = MAX_DATA_BYTES // 4 - 256
+
 MAX_MEDIA_SECONDS = 1_000_000
 PLAYBACK_FLAGS = ("playing", "loop")
 LAYERS = {layer for layer, _label in TableObject.LAYER_CHOICES}
@@ -608,27 +624,63 @@ def marker_box(box, patch, group):
     have been. An effect's width and height are clamped to
     ``MARKER_EFFECT_MIN``..``MARKER_EFFECT_MAX``.
     """
-    after = {key: patch.get(key, box[key]) for key in TRANSFORM_FIELDS}
     if group == "position":
-        if (after["width"], after["height"], after["rotation"]) != (
-            MARKER_SIZE,
-            MARKER_SIZE,
-            0,
-        ):
-            cx = after["x"] + after["width"] / 2
-            cy = after["y"] + after["height"] / 2
-            patch.update(
-                x=clamp(round(cx - MARKER_SIZE / 2, 2)),
-                y=clamp(round(cy - MARKER_SIZE / 2, 2)),
-                width=MARKER_SIZE,
-                height=MARKER_SIZE,
-                rotation=0,
-            )
-        return patch
+        return fixed_box(box, patch, MARKER_SIZE)
     for key in ("width", "height"):
         if key in patch:
             patch[key] = effect_extent(patch[key])
     return patch
+
+
+def fixed_box(box, patch, size):
+    """``patch`` with the box kept ``size`` square and unrotated.
+
+    ``box`` holds the object's x, y, width, height and rotation before the
+    patch. A patch that would change the size or rotation is put back to
+    them, centred where the object would have been.
+    """
+    after = {key: patch.get(key, box[key]) for key in TRANSFORM_FIELDS}
+    if (after["width"], after["height"], after["rotation"]) != (size, size, 0):
+        cx = after["x"] + after["width"] / 2
+        cy = after["y"] + after["height"] / 2
+        patch.update(
+            x=clamp(round(cx - size / 2, 2)),
+            y=clamp(round(cy - size / 2, 2)),
+            width=size,
+            height=size,
+            rotation=0,
+        )
+    return patch
+
+
+def gminfo_data(current, patch):
+    """GM info's ``data`` patch, checked: ``text`` (Markdown, at most
+    ``GMINFO_MAX_TEXT`` characters), ``icon`` (one of ``GMINFO_ICONS``) and
+    ``section`` (a boolean). Unknown keys are refused. With ``current`` None
+    (a new one) the missing keys get ``GMINFO_DEFAULTS``.
+    """
+    if not isinstance(patch, dict):
+        raise ProtocolError(_("data must be an object"))
+    unknown = set(patch) - set(GMINFO_DEFAULTS)
+    if unknown:
+        raise ProtocolError(
+            _("unknown GM info field %(field)s") % {"field": sorted(unknown)[0]}
+        )
+    if "text" in patch:
+        if not isinstance(patch["text"], str):
+            raise ProtocolError(_("%(field)s must be a string") % {"field": "text"})
+        if len(patch["text"]) > GMINFO_MAX_TEXT:
+            raise ProtocolError(
+                _("the text may have at most %(count)s characters")
+                % {"count": GMINFO_MAX_TEXT}
+            )
+    if "icon" in patch:
+        _choice("icon", patch["icon"], GMINFO_ICONS)
+    if "section" in patch and not isinstance(patch["section"], bool):
+        raise ProtocolError(_("%(field)s must be a boolean") % {"field": "section"})
+    if current is None:
+        return {**GMINFO_DEFAULTS, **patch}
+    return dict(patch)
 
 
 def effect_extent(value):

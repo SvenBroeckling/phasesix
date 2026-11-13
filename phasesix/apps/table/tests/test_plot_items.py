@@ -14,7 +14,7 @@ from PIL import Image
 
 from apps.campaigns.models import Campaign
 from apps.plots.models import Handout, Location, Plot, PlotElement
-from apps.table import placement, plot_items
+from apps.table import placement, plot_items, protocol
 from apps.table.models import TableObject
 from apps.table.routing import websocket_urlpatterns
 from apps.table.tests.utils import (
@@ -272,7 +272,6 @@ class PlotAddViewTests(TestCase):
         for what, item, name, text, hidden in (
             ("location_text", self.cellar, "Cellar", "Dark", False),
             ("handout_text", self.letter, "Letter", "Sealed", False),
-            ("gm_notes", None, "At the tavern (GM)", "The innkeeper lies.", True),
             (
                 "player_summary",
                 None,
@@ -300,13 +299,16 @@ class PlotAddViewTests(TestCase):
             with self.subTest(what=what):
                 self.assertTrue(self.added(what, item, hidden="1").hidden)
                 self.assertFalse(self.added(what, item, hidden="0").hidden)
-        self.assertTrue(self.added("gm_notes", hidden="0").hidden)
-        response = self.client.post(
-            self.add_url,
-            {"element": self.tavern_element.pk, "what": "gm_notes", "x": 0, "y": 0},
-            HTTP_ACCEPT_LANGUAGE="de",
+        # An element's GM notes become GM info, hidden whatever "hidden" says.
+        gm_info = self.added("gm_notes", hidden="0")
+        self.assertEqual(
+            (gm_info.kind, gm_info.name, gm_info.hidden, gm_info.width),
+            ("gminfo", "At the tavern", True, protocol.GMINFO_SIZE),
         )
-        self.assertEqual(response.json()["name"], "At the tavern (SL)")
+        self.assertEqual(
+            gm_info.data,
+            {"text": "The innkeeper lies.", "icon": "info", "section": False},
+        )
 
         self.tavern_element.player_summary = "# Arrival\n\nA **smoky** tavern."
         self.tavern_element.save()

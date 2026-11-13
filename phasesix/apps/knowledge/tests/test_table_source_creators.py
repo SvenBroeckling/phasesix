@@ -271,7 +271,7 @@ class SourceCreatorTest(TableFixture):
                 self.assertEqual(obj.width, 360)
                 self.assertFalse(obj.hidden)
 
-        # GM notes are always hidden.
+        # GM notes become GM info, which players never get.
         self.group_send.reset_mock()
         obj = self.create(
             kind="plot_item",
@@ -279,7 +279,9 @@ class SourceCreatorTest(TableFixture):
             show="gm_notes",
             hidden=False,
         )
-        self.assertEqual((obj.name, obj.data["text"]), ("Gate (GM)", "Guards"))
+        self.assertEqual(
+            (obj.kind, obj.name, obj.data["text"]), ("gminfo", "Gate", "Guards")
+        )
         self.assertTrue(obj.hidden)
         self.assertEqual(sent(self.group_send, self.table.players_group), [])
         self.assertEqual(len(sent(self.group_send, self.table.gm_group)), 1)

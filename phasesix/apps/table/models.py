@@ -208,8 +208,11 @@ def table_object_upload_path(instance, filename):
 
 class TableObjectQuerySet(models.QuerySet):
     def visible_to_players(self):
-        """What players may see: neither hidden by the GM nor in unexplored fog."""
-        return self.filter(hidden=False, fogged=False)
+        """What players may see: neither hidden by the GM nor in unexplored
+        fog, and never GM info (whatever its ``hidden`` says)."""
+        return self.filter(hidden=False, fogged=False).exclude(
+            kind=TableObject.KIND_GMINFO
+        )
 
 
 class TableObject(PhaseSixModel):
@@ -223,6 +226,9 @@ class TableObject(PhaseSixModel):
     KIND_PROP = "prop"
     KIND_PATH = "path"
     KIND_MARKER = "marker"
+    # Text for the game master alone, anchored at a point (see the README's
+    # "GM info"); always hidden from players.
+    KIND_GMINFO = "gminfo"
     KIND_CHOICES = (
         (KIND_IMAGE, _("image")),
         (KIND_MAP, _("map")),
@@ -234,6 +240,7 @@ class TableObject(PhaseSixModel):
         (KIND_PROP, _("prop")),
         (KIND_PATH, _("path")),
         (KIND_MARKER, _("marker")),
+        (KIND_GMINFO, _("GM info")),
     )
 
     LAYER_MAP = "map"
@@ -323,8 +330,9 @@ class TableObject(PhaseSixModel):
 
     @property
     def hidden_from_players(self):
-        """Hidden by the GM or in unexplored fog: players neither see nor change it."""
-        return self.hidden or self.fogged
+        """Hidden by the GM, in unexplored fog or GM info: players neither see
+        nor change it."""
+        return self.hidden or self.fogged or self.kind == self.KIND_GMINFO
 
     def controller_ids(self):
         return sorted(user.pk for user in self.controlled_by.all())
@@ -360,8 +368,8 @@ class TableObject(PhaseSixModel):
     def as_dict(self):
         """The only shape of a table object the client ever sees.
 
-        A note also carries ``html``, its text rendered by the server: it is
-        outside ``data``, so no client can write it. A map-layer object (and
+        A note and GM info also carry ``html``, their text rendered by the
+        server: it is outside ``data``, so no client can write it. A map-layer object (and
         any object with explored fog) carries ``fog``, its explored fog of war
         or None (``fog.wire``).
         """
@@ -390,7 +398,7 @@ class TableObject(PhaseSixModel):
             ),
             "data": self.data,
         }
-        if self.kind == self.KIND_NOTE:
+        if self.kind in (self.KIND_NOTE, self.KIND_GMINFO):
             text = self.data.get("text") if isinstance(self.data, dict) else None
             shape["html"] = note_html(text)
         if self.kind == self.KIND_MARKER:

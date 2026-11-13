@@ -476,6 +476,9 @@ class TableConsumer(WebsocketConsumer):
         # Players may create measures and markers (and, if the GM allows, notes
         # and paths, or every kind). The marker's creator owns it; the other
         # kinds use controllers and ``permissions.check_create`` below.
+        if kind == TableObject.KIND_GMINFO:
+            # Never a player's, not even while they edit everything.
+            self.require_gm()
         allowed = None if self.is_gm else permissions.current_permissions(self.table)
         edits_all = allowed is not None and permissions.edits_all(allowed)
         if allowed is not None and not (

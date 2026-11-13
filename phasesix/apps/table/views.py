@@ -851,9 +851,9 @@ class TablePlotAddView(TableUploadView):
     POST ``element`` of the campaign plot, ``what`` (``location`` or
     ``handout`` with ``id`` for its image, ``location_text`` or
     ``handout_text`` with ``id`` for its description as a note,
-    ``gm_notes`` for a note, ``player_summary`` for the element's summary),
+    ``gm_notes`` for GM info, ``player_summary`` for the element's summary),
     ``x``/``y``, the table point to centre on, and ``hidden=1`` to add it
-    hidden from the players; GM notes are always hidden. The nearest spot
+    hidden from the players; GM info is always hidden. The nearest spot
     where it covers nothing is taken. Images go through the upload checks.
     Answers 201 with the object, which is broadcast like any new object.
     """
@@ -891,6 +891,10 @@ class TablePlotAddView(TableUploadView):
                 obj = plot_items.create_image(
                     table, request.user, item.name, x, y, image, hidden=hidden
                 )
+        elif addition[0] == "gminfo":
+            _kind, name, text, _hidden = addition
+            with transaction.atomic():
+                obj = plot_items.create_gminfo(table, request.user, name, text, x, y)
         else:
             _kind, name, text, always_hidden = addition
             with transaction.atomic():
