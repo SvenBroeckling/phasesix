@@ -1,21 +1,62 @@
 {% load i18n campaign_extras %}
 {% comment %}
-  One register group. Context: kind, items, title, empty_text; optional
-  group_id (when two groups share a kind), hint (a line below the title),
-  delete_unassigned (a delete button per entry, for unassigned NPCs),
-  switch_to ("pregen" or "npc": a button per entry of the plot's own
-  characters that turns it into the other) and add_pregen (an "Add
-  predefined character" button below the list).
+  One register group, collapsible at lg and a tab panel of the chips below lg
+  (campaign_plot.js). Context: kind, title, items (the entries used in scenes),
+  unassigned (the game master's entries no scene uses), count, create_url and
+  create_in ("sidebar" or "modal": where the "+" opens), hint. Players see a
+  group only when it has entries.
 {% endcomment %}
-{% if items %}
-  {% with count=items|length group_id=group_id|default:kind %}
-    <section class="dramaturgy-register-group"
-             aria-labelledby="register-{{ group_id }}"
-             data-register-group>
-      <h3 class="dramaturgy-register-title" id="register-{{ group_id }}">
-        {{ title }} <span class="dramaturgy-register-count">{{ count }}</span>
+{% if count or can_edit %}
+  <section class="dramaturgy-register-group{% if not count %} is-empty{% endif %}"
+           id="register-group-{{ kind }}"
+           aria-labelledby="register-{{ kind }}"
+           data-register-group="{{ kind }}">
+    <header class="dramaturgy-register-head">
+      <h3 class="dramaturgy-register-title" id="register-{{ kind }}">
+        <button type="button"
+                class="dramaturgy-register-toggle"
+                aria-expanded="true"
+                aria-controls="register-body-{{ kind }}"
+                data-register-toggle>
+          <i class="fas fa-chevron-down dramaturgy-register-chevron" aria-hidden="true"></i>
+          <span class="dramaturgy-register-name">{{ title }}</span>
+          <span class="dramaturgy-register-count">{{ count }}</span>
+        </button>
       </h3>
-      {% if hint %}<p class="dramaturgy-register-hint">{{ hint }}</p>{% endif %}
+      {% if can_edit and create_url %}
+        {% if kind == "pregen" %}
+          {% trans "Add predefined character" as add_label %}
+        {% elif kind == "npc" %}
+          {% trans "Add NPC" as add_label %}
+        {% elif kind == "foe" %}
+          {% trans "Add foe" as add_label %}
+        {% elif kind == "location" %}
+          {% trans "Add location" as add_label %}
+        {% elif kind == "handout" %}
+          {% trans "Add handout" as add_label %}
+        {% else %}
+          {% trans "New plot item" as add_label %}
+        {% endif %}
+        <button type="button"
+                class="dramaturgy-register-add dramaturgy-register-action"
+                {% if create_in == "modal" or not create_in and kind == "item" %}
+                  data-modal-url="{{ create_url }}"
+                  data-modal-title="{{ add_label }}"
+                  data-modal-size-class="modal-lg"
+                  data-modal-event-after="refresh-plot-register"
+                {% else %}
+                  data-sidebar-right-url="{{ create_url }}"
+                  data-sidebar-right-title="{{ add_label }}"
+                  data-sidebar-right-event-after="refresh-plot-register"
+                {% endif %}
+                title="{{ add_label }}">
+          <i class="fas fa-plus" aria-hidden="true"></i>
+          <span class="dramaturgy-register-add-label">{{ add_label }}</span>
+        </button>
+      {% endif %}
+    </header>
+    <div class="dramaturgy-register-body" id="register-body-{{ kind }}">
+      {% if hint and can_edit %}<p class="dramaturgy-register-hint">{{ hint }}</p>{% endif %}
       {% if count > 12 %}
         <input type="search"
                class="form-control form-control-sm dramaturgy-register-filter"
@@ -23,53 +64,25 @@
                aria-label="{% blocktrans with group=title %}Filter {{ group }} by name{% endblocktrans %}"
                data-register-filter>
       {% endif %}
-      <ul class="dramaturgy-register-list">
-        {% for item in items %}
-          {% if delete_unassigned or switch_to %}
-            <li class="dramaturgy-register-row{% if forloop.counter > 8 %} is-overflow{% endif %}" data-register-name="{{ item|lower }}">
-          {% else %}
-            <li{% if forloop.counter > 8 %} class="is-overflow"{% endif %} data-register-name="{{ item|lower }}">
-          {% endif %}
-            {% include 'campaigns/plot/_content_link.html' with variant="entry" visible=item.is_visible %}
-            {% if switch_to and can_edit and item.plot_id == plot.id and not item.campaign_id %}
-              {% if switch_to == "pregen" %}
-                {% blocktrans with name=item asvar switch_label %}Make {{ name }} a predefined character{% endblocktrans %}
-              {% else %}
-                {% blocktrans with name=item asvar switch_label %}Make {{ name }} an NPC{% endblocktrans %}
-              {% endif %}
-              <button type="button"
-                      class="dramaturgy-chip-tool"
-                      data-modal-url="{% url 'plots:switch_pregen_modal' plot_pk=plot.id pk=item.id %}"
-                      data-modal-title="{{ switch_label }}"
-                      title="{{ switch_label }}">
-                <i class="fas {% if switch_to == "pregen" %}fa-user-tag{% else %}fa-user{% endif %}" aria-hidden="true"></i>
-                <span class="visually-hidden">{{ switch_label }}</span>
-              </button>
-            {% endif %}
-            {% if kind == "pregen" and campaign and can_edit %}
-              {% blocktrans with name=item asvar give_label %}Give {{ name }} to a player{% endblocktrans %}
-              <button type="button"
-                      class="dramaturgy-chip-tool"
-                      data-modal-url="{% url 'campaigns:xhr_change_player' pk=campaign.id character_pk=item.id %}"
-                      data-modal-title="{{ give_label }}"
-                      title="{{ give_label }}">
-                <i class="fas fa-hand-holding" aria-hidden="true"></i>
-                <span class="visually-hidden">{{ give_label }}</span>
-              </button>
-            {% endif %}
-            {% if delete_unassigned %}
-              <button type="button"
-                      class="dramaturgy-chip-tool is-remove"
-                      data-modal-url="{% url 'plots:delete_unassigned_npc_modal' plot_pk=plot.id pk=item.id %}"
-                      data-modal-title="{% blocktrans with name=item %}Delete {{ name }}{% endblocktrans %}"
-                      title="{% trans 'Delete' %}">
-                <i class="fas fa-trash" aria-hidden="true"></i>
-                <span class="visually-hidden">{% blocktrans with name=item %}Delete {{ name }}{% endblocktrans %}</span>
-              </button>
-            {% endif %}
-          </li>
-        {% endfor %}
-      </ul>
+      {% with linked=items|length %}
+        {% if items %}
+          <ul class="dramaturgy-register-list">
+            {% for item in items %}
+              {% include 'campaigns/plot/_register_row.html' with overflow=forloop.counter %}
+            {% endfor %}
+          </ul>
+        {% endif %}
+        {% if unassigned and can_edit %}
+          <p class="dramaturgy-register-divider" id="register-{{ kind }}-unassigned">
+            <span>{% trans "Not in any scene" %}</span>
+          </p>
+          <ul class="dramaturgy-register-list is-unassigned" aria-labelledby="register-{{ kind }}-unassigned">
+            {% for item in unassigned %}
+              {% include 'campaigns/plot/_register_row.html' with overflow=forloop.counter|add:linked %}
+            {% endfor %}
+          </ul>
+        {% endif %}
+      {% endwith %}
       {% if count > 8 %}
         <button type="button"
                 class="dramaturgy-register-more"
@@ -78,59 +91,44 @@
                 data-more-label="{% blocktrans %}Show all {{ count }}{% endblocktrans %}"
                 data-less-label="{% trans 'Show fewer' %}">{% blocktrans %}Show all {{ count }}{% endblocktrans %}</button>
       {% endif %}
-      {% if add_pregen and can_edit %}
-        {% include 'campaigns/plot/_add_pregen_button.html' %}
-      {% endif %}
-    </section>
-  {% endwith %}
-{% elif can_edit and empty_text %}
-  {# An empty group for the game master: what is missing and how to add it. Without a plot only the players. #}
-  {% if kind == "pc" or plot %}
-  <section class="dramaturgy-register-group is-empty" aria-labelledby="register-{{ kind }}" data-register-group>
-    <h3 class="dramaturgy-register-title" id="register-{{ kind }}">{{ title }}</h3>
-    {% if hint and add_pregen %}<p class="dramaturgy-register-hint">{{ hint }}</p>{% endif %}
-    <p class="dramaturgy-register-empty">{{ empty_text }}</p>
-    {% if add_pregen %}
-      {% include 'campaigns/plot/_add_pregen_button.html' %}
-    {% elif kind == "pc" %}
-      {# campaign_detail.js copies the link, like "Invite Player" in the action bar. #}
-      <a href="{% invite_url campaign %}"
-         class="btn btn-outline-primary btn-sm campaign-link dramaturgy-register-action"
-         data-title="{% trans 'Invite players' %}"
-         data-msg="{% trans 'Invite link copied' %}">
-        <i class="fas fa-user-plus invite-icon" aria-hidden="true"></i>
-        <span class="invite-text">{% trans "Invite players" %}</span>
-      </a>
-    {% elif content.add_target %}
-      {% with target=content.add_target %}
-        {% if kind == "npc" %}
-          {% url 'plots:select_plot_npc' pk=target.id as add_url %}
-          {% trans "Add NPC" as add_label %}
-        {% elif kind == "location" %}
-          {% url 'plots:create_location' plot_element_pk=target.id as add_url %}
-          {% trans "Add location" as add_label %}
-        {% else %}
-          {% url 'plots:create_handout' plot_element_pk=target.id as add_url %}
-          {% trans "Add handout" as add_label %}
-        {% endif %}
-        <button type="button"
-                class="btn btn-outline-primary btn-sm dramaturgy-register-action"
-                data-sidebar-right-url="{{ add_url }}"
-                data-sidebar-right-title="{{ add_label }}"
-                data-sidebar-right-event-after="refresh-plot-register">
-          <i class="fas fa-plus" aria-hidden="true"></i> {{ add_label }}
-        </button>
-        <p class="dramaturgy-register-hint">
-          {% blocktrans with element=target.name %}It is linked to “{{ element }}”; link it to more parts of the plot as you go.{% endblocktrans %}
+      {% if not count %}
+        {# An empty group for the game master: what is missing and how to add it. #}
+        <p class="dramaturgy-register-empty">
+          {% if kind == "pc" %}
+            {% trans "No player has joined yet." %}
+          {% elif kind == "pregen" %}
+            {% trans "No predefined characters yet." %}
+          {% elif kind == "npc" %}
+            {% trans "No NPCs in this plot yet." %}
+          {% elif kind == "foe" %}
+            {% trans "No foes in this plot yet." %}
+          {% elif kind == "location" %}
+            {% trans "No locations in this plot yet." %}
+          {% elif kind == "handout" %}
+            {% trans "No handouts in this plot yet." %}
+          {% else %}
+            {% trans "No plot items yet." %}
+          {% endif %}
         </p>
-      {% endwith %}
-    {% elif content.needs_kickoff %}
-      <p class="dramaturgy-register-hint">
-        {% blocktrans with anchor=plot.id %}Add the first ones in <a href="#plot-kickoff-{{ anchor }}">“Set up your plot”</a>.{% endblocktrans %}
-      </p>
-    {% else %}
-      <p class="dramaturgy-register-hint">{% trans "Add a chapter first, then link it there." %}</p>
-    {% endif %}
+        {% if kind == "pc" %}
+          {# campaign_detail.js copies the link, like "Invite Player" in the action bar. #}
+          <a href="{% invite_url campaign %}"
+             class="btn btn-outline-primary btn-sm campaign-link dramaturgy-register-action dramaturgy-register-invite"
+             data-title="{% trans 'Invite players' %}"
+             data-msg="{% trans 'Invite link copied' %}">
+            <i class="fas fa-user-plus invite-icon" aria-hidden="true"></i>
+            <span class="invite-text">{% trans "Invite players" %}</span>
+          </a>
+        {% elif not create_url %}
+          {% if content.needs_kickoff %}
+            <p class="dramaturgy-register-hint">
+              {% blocktrans with anchor=plot.id %}Add the first ones in <a href="#plot-kickoff-{{ anchor }}">“Set up your plot”</a>.{% endblocktrans %}
+            </p>
+          {% else %}
+            <p class="dramaturgy-register-hint">{% trans "Add a chapter first, then link it there." %}</p>
+          {% endif %}
+        {% endif %}
+      {% endif %}
+    </div>
   </section>
-  {% endif %}
 {% endif %}

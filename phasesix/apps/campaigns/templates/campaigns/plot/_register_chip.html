@@ -1,0 +1,12 @@
+{# One chip of the register's segmented control below lg (campaign_plot.js selects it). Context: kind, title, count. #}
+<button type="button"
+        class="dramaturgy-register-chip{% if not count %} is-empty{% endif %}"
+        role="tab"
+        id="register-chip-{{ kind }}"
+        aria-controls="register-group-{{ kind }}"
+        aria-selected="false"
+        tabindex="-1"
+        data-register-chip="{{ kind }}">
+  <span class="dramaturgy-register-chip-title">{{ title }}</span>
+  <span class="dramaturgy-register-count">{{ count }}</span>
+</button>

@@ -1,0 +1,70 @@
+{% load i18n %}
+{% comment %}
+  One register entry with its row tools. Context: item, kind, overflow (its
+  place in the group: past 8 it waits for "Show all"). Lore items (kind
+  "item") have no scene links, only Edit; entries with a delete_url (the
+  unassigned ones, lore items) get a delete button.
+{% endcomment %}
+<li class="dramaturgy-register-row{% if overflow > 8 %} is-overflow{% endif %}" data-register-name="{{ item|lower }}">
+  {% if kind == "item" %}
+    <span class="dramaturgy-entry is-static">
+      {% include 'campaigns/plot/_content_avatar.html' %}
+      <span class="dramaturgy-entry-name">{{ item }}</span>
+    </span>
+    {% if can_edit and item.edit_url %}
+      {% blocktrans with name=item asvar edit_label %}Edit {{ name }}{% endblocktrans %}
+      <button type="button"
+              class="dramaturgy-chip-tool"
+              data-modal-url="{{ item.edit_url }}"
+              data-modal-size-class="modal-lg"
+              data-modal-title="{{ edit_label }}"
+              data-modal-event-after="refresh-plot-register"
+              title="{% trans 'Edit' %}">
+        <i class="fas fa-pen" aria-hidden="true"></i>
+        <span class="visually-hidden">{{ edit_label }}</span>
+      </button>
+    {% endif %}
+  {% else %}
+    {% include 'campaigns/plot/_content_link.html' with variant="entry" visible=item.is_visible %}
+  {% endif %}
+  {% if can_edit and kind == "npc" or can_edit and kind == "pregen" %}
+    {% if item.plot_id == plot.id and not item.campaign_id %}
+      {% if kind == "npc" %}
+        {% blocktrans with name=item asvar switch_label %}Make {{ name }} a predefined character{% endblocktrans %}
+      {% else %}
+        {% blocktrans with name=item asvar switch_label %}Make {{ name }} an NPC{% endblocktrans %}
+      {% endif %}
+      <button type="button"
+              class="dramaturgy-chip-tool"
+              data-modal-url="{% url 'plots:switch_pregen_modal' plot_pk=plot.id pk=item.id %}"
+              data-modal-title="{{ switch_label }}"
+              title="{{ switch_label }}">
+        <i class="fas {% if kind == "npc" %}fa-user-tag{% else %}fa-user{% endif %}" aria-hidden="true"></i>
+        <span class="visually-hidden">{{ switch_label }}</span>
+      </button>
+    {% endif %}
+  {% endif %}
+  {% if kind == "pregen" and campaign and can_edit %}
+    {% blocktrans with name=item asvar give_label %}Give {{ name }} to a player{% endblocktrans %}
+    <button type="button"
+            class="dramaturgy-chip-tool"
+            data-modal-url="{% url 'campaigns:xhr_change_player' pk=campaign.id character_pk=item.id %}"
+            data-modal-title="{{ give_label }}"
+            title="{{ give_label }}">
+      <i class="fas fa-hand-holding" aria-hidden="true"></i>
+      <span class="visually-hidden">{{ give_label }}</span>
+    </button>
+  {% endif %}
+  {% if can_edit and item.delete_url %}
+    {% blocktrans with name=item asvar delete_label %}Delete {{ name }}{% endblocktrans %}
+    <button type="button"
+            class="dramaturgy-chip-tool is-remove"
+            data-modal-url="{{ item.delete_url }}"
+            data-modal-title="{{ delete_label }}"
+            data-modal-event-after="refresh-plot-register"
+            title="{% trans 'Delete' %}">
+      <i class="fas fa-trash" aria-hidden="true"></i>
+      <span class="visually-hidden">{{ delete_label }}</span>
+    </button>
+  {% endif %}
+</li>
