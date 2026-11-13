@@ -3,7 +3,7 @@ from django.test import TestCase
 from django.utils import translation
 
 from apps.plots.chronicle import Chronicle, chronicle_context, opening_paragraph
-from apps.plots.models import HOLDING_ELEMENT_NAME, Handout, Plot
+from apps.plots.models import Handout, Plot
 from apps.rules.models import Extension
 from apps.worlds.models import World
 
@@ -50,9 +50,6 @@ class ChronicleNpcTests(TestCase):
         )
         chapter = cls.master.plotelement_set.create(name="Ankunft")
         scene = cls.master.plotelement_set.create(name="Der Wirt", parent=chapter)
-        holding = cls.master.plotelement_set.create(
-            name=HOLDING_ELEMENT_NAME, ordering=1
-        )
         character = {
             "pronoun": Pronoun.objects.create(nominative_de="they", dative_de="them"),
             "lineage": Lineage.objects.create(name_de="Human"),
@@ -71,9 +68,8 @@ class ChronicleNpcTests(TestCase):
         cls.guard = Character.objects.create(
             name="Wache Bort", plot=cls.master, **character
         )
-        hidden = Character.objects.create(
-            name="VERSTECKTER-NSC", plot=cls.master, **character
-        )
+        # The plot's NPC in no scene.
+        Character.objects.create(name="VERSTECKTER-NSC", plot=cls.master, **character)
         stranger = Character.objects.create(
             name="FREMDER-NSC", plot=other_plot, **character
         )
@@ -89,11 +85,12 @@ class ChronicleNpcTests(TestCase):
         )
         scene.npc.add(cls.innkeeper, cls.guard, stranger, cls.pregen)
         chapter.npc.add(cls.innkeeper)
-        holding.npc.add(hidden)
-        cls.handout = Handout.objects.create(name="Speisekarte", description="Brot.")
+        cls.handout = Handout.objects.create(
+            plot=cls.master, name="Speisekarte", description="Brot."
+        )
         scene.handouts.add(cls.handout)
         # Foes: a rules foe, the plot's own homebrew foe, another owner's
-        # homebrew foe and one only the holding element holds.
+        # homebrew foe and one only in the plot's pool, in no scene.
         from apps.rules.models import Foe, FoeType
 
         foe_type = FoeType.objects.create(name_en="Beast")
@@ -112,15 +109,14 @@ class ChronicleNpcTests(TestCase):
         )
         held = Foe.objects.create(name_en="VERSTECKTER-GEGNER", type=foe_type)
         scene.foes.add(cls.wolf, cls.own_foe, foreign)
-        holding.foes.add(held)
+        cls.master.foes.add(held)
 
     def test_npcs_are_the_plots_own_linked_ones_with_notes_split(self):
         # The elements, the NPCs and their notes, without a query per NPC.
         with self.assertNumQueries(3):
             npcs = Chronicle(self.master).npcs
 
-        # Left out: the NPC only the GM-only holding element holds, and the
-        # NPC of another plot.
+        # Left out: the plot's NPC in no scene, and the NPC of another plot.
         self.assertEqual(npcs, [self.guard, self.innkeeper])
         innkeeper = npcs[1]
         self.assertEqual([n.text for n in innkeeper.public_notes], ["Kennt jeden."])
@@ -155,8 +151,8 @@ class ChronicleNpcTests(TestCase):
         self.assertEqual(opening_paragraph("[[hella|Hella]] *lacht*."), "Hella lacht.")
 
     def test_the_foes_are_the_rules_ones_and_the_plots_own(self):
-        # Never another owner's homebrew foe, nor one only the holding
-        # element holds; sorted by name.
+        # Never another owner's homebrew foe, nor one in no scene; sorted by
+        # name.
         with translation.override("en"):
             self.assertEqual(Chronicle(self.master).foes, [self.own_foe, self.wolf])
 

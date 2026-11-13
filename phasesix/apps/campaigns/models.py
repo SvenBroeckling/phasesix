@@ -372,7 +372,7 @@ class Campaign(ModelWithImage):
         Foe = apps.get_model("rules", "Foe")
         Template = apps.get_model("rules", "Template")
         extensions = self.rule_extensions()
-        plot_foes = Foe.objects.filter(plotelement__plot__campaign=self).distinct()
+        plot_foes = Foe.objects.filter(plots__campaign=self).distinct()
         templates = self.forbidden_templates.all()
         return {
             "foes": plot_foes.exclude(

@@ -21,7 +21,7 @@ from collections import defaultdict
 from django.utils.functional import cached_property
 
 from apps.characters.models import Character
-from apps.plots.models import HOLDING_ELEMENT_NAME, Handout, Location, Plot
+from apps.plots.models import Handout, Location, Plot
 from apps.plots.visibility import roman_numeral
 from apps.rules.models import Foe
 from apps.worlds.wiki_links import WikiLinks
@@ -117,11 +117,7 @@ class Chronicle:
         children = defaultdict(list)
         for element in elements:
             children[element.parent_id].append(element)
-        roots = [
-            element
-            for element in children[None]
-            if element.name != HOLDING_ELEMENT_NAME
-        ]
+        roots = children[None]
         shown = []
 
         def attach(element):

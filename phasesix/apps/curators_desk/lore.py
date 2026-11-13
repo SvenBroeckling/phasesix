@@ -163,6 +163,9 @@ def save_lore(form, formset, master, user):
     form.save_m2m()
     if created and hasattr(obj, "extensions"):
         obj.extensions.set(master_extensions(master))
+    if created and isinstance(obj, Foe):
+        # A lore foe is on the master from the start, unassigned until a part links it.
+        master.foes.add(obj)
     if formset is not None:
         formset.instance = obj
         formset.save()

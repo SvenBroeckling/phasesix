@@ -777,8 +777,12 @@ class MasterPlotCuratorsDeskTests(TestCase):
             campaign=cls.campaign,
         )
         element = PlotElement.objects.create(plot=cls.plot, name="Arrival")
-        element.handouts.add(Handout.objects.create(name="Letter", description="."))
-        element.locations.add(Location.objects.create(name="Hall", description="."))
+        element.handouts.add(
+            Handout.objects.create(plot=element.plot, name="Letter", description=".")
+        )
+        element.locations.add(
+            Location.objects.create(plot=element.plot, name="Hall", description=".")
+        )
         npc = Character.objects.create(
             name="Butler",
             created_by=cls.curator,
@@ -1284,10 +1288,14 @@ class MasterPlotHeaderTests(TestCase):
                 Foe.objects.create(name_de=f"Foe {number}", type=self.foe_type)
             )
             element.locations.add(
-                Location.objects.create(name=f"Place {number}", description=".")
+                Location.objects.create(
+                    plot=element.plot, name=f"Place {number}", description="."
+                )
             )
             element.handouts.add(
-                Handout.objects.create(name=f"Letter {number}", description=".")
+                Handout.objects.create(
+                    plot=element.plot, name=f"Letter {number}", description="."
+                )
             )
 
     def add_lore_foes(self, count):

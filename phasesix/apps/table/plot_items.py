@@ -33,6 +33,9 @@ NOTE_LINE_HEIGHT = 22
 MAX_NOTE_CHARACTERS = MAX_DATA_BYTES // 4 - 256
 # The plot items the picker offers, by their ``what``.
 ITEM_MODELS = {"location": Location, "handout": Handout}
+# The listing's last entry, after the elements: the plot's locations and
+# handouts that no element links (``Plot.unassigned_locations``, ...).
+UNASSIGNED_ELEMENT_ID = 0
 WHATS = (
     "location",
     "handout",
@@ -83,7 +86,9 @@ def plot_listing(campaign):
     """The campaign plot's elements in tree order with what they offer, or None.
 
     Every element is listed, so the tree stays whole; locations and
-    handouts only when they have an image or a description.
+    handouts only when they have an image or a description. Those no
+    element links follow as a last top-level entry, "Not in any scene"
+    (``UNASSIGNED_ELEMENT_ID``), when there are any to offer.
     """
     plot = campaign_plot(campaign)
     if plot is None:
@@ -115,6 +120,21 @@ def plot_listing(campaign):
             walk(element.id, depth + 1)
 
     walk(None, 0)
+    unassigned = {
+        "locations": _items(plot.unassigned_locations().order_by("pk")),
+        "handouts": _items(plot.unassigned_handouts().order_by("pk")),
+    }
+    if unassigned["locations"] or unassigned["handouts"]:
+        listing.append(
+            {
+                "id": UNASSIGNED_ELEMENT_ID,
+                "name": str(_("Not in any scene")),
+                "depth": 0,
+                "has_gm_notes": False,
+                "has_player_summary": False,
+                **unassigned,
+            }
+        )
     return {"name": plot.name, "elements": listing}
 
 
@@ -131,9 +151,16 @@ def get_plot_addition(campaign, element_id, what, item_id=None):
     if plot is None:
         raise LookupError("The campaign has no plot.")
     try:
-        element = plot.plotelement_set.get(pk=int(element_id))
+        element_id = int(element_id)
+        element = (
+            None
+            if element_id == UNASSIGNED_ELEMENT_ID
+            else plot.plotelement_set.get(pk=element_id)
+        )
     except (TypeError, ValueError, PlotElement.DoesNotExist) as e:
         raise LookupError("Unknown plot element.") from e
+    if element is None and what in ("gm_notes", "player_summary"):
+        raise LookupError("Unknown plot element.")
     if what == "gm_notes":
         if not _has_text(element.gm_notes):
             raise LookupError("The element has no GM notes.")
@@ -144,8 +171,13 @@ def get_plot_addition(campaign, element_id, what, item_id=None):
             raise LookupError("The element has no player summary.")
         return "note", element.name, element.player_summary, False
     field = what.removesuffix("_text")
+    items = (
+        getattr(plot, f"unassigned_{field}s")()
+        if element is None
+        else getattr(element, f"{field}s")
+    )
     try:
-        item = getattr(element, f"{field}s").get(pk=int(item_id))
+        item = items.get(pk=int(item_id))
     except (TypeError, ValueError, ITEM_MODELS[field].DoesNotExist) as e:
         raise LookupError(f"Unknown {field}.") from e
     if what == field:

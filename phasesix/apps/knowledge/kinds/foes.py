@@ -377,8 +377,9 @@ class CampaignFoesIndex(Doc):
             intro += (
                 " Write here to create one with the fields of a foe document "
                 "(name and type required; "
-                f"types: {_names(FoeType.objects.all())}). It is kept in the "
-                "campaign plot's holding element, not revealed in the plot; "
+                f"types: {_names(FoeType.objects.all())}). It is on the "
+                "campaign plot in no scene, hidden from players, until an "
+                "element links it; "
                 "the players still see the campaign's homebrew foes here and "
                 "on the campaign page. Add its actions afterwards in its "
                 "actions list."
@@ -403,7 +404,8 @@ class CampaignFoesIndex(Doc):
         foe.save()
         foe.extensions.set(campaign.extensions.all())
         _set_relations(foe, relations)
-        campaign.get_or_create_plot().get_or_create_holding_element().foes.add(foe)
+        # On the campaign's plot, in no scene yet.
+        campaign.get_or_create_plot().foes.add(foe)
         return link("foe", slug=foe.slug)
 
 
@@ -425,8 +427,9 @@ class PlotFoesIndex(LoreList):
             "own copies. Write here to create one with the fields of a foe "
             "document (name and type required; "
             f"types: {_names(FoeType.objects.all())}) and optionally element "
-            "(the path of an element to link it to, hidden from players). "
-            "Elements of this plot can link it. Add its actions afterwards in "
+            "(the path of an element to link it to, hidden from players; "
+            "without one it is on the plot in no scene). Elements of this plot "
+            "can link it. Add its actions afterwards in "
             "its actions list."
         )
         return index(f"{plot.name}: plot foes", {"Foes": entries}, intro=intro)
@@ -447,6 +450,7 @@ class PlotFoesIndex(LoreList):
             foe.save()
             foe.extensions.set(lore_extensions(plot))
             _set_relations(foe, relations)
+            plot.foes.add(foe)
             if element is not None:
                 element.foes.add(foe, through_defaults={"is_visible": False})
         return link("foe", slug=foe.slug)

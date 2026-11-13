@@ -364,10 +364,8 @@ class CreateFoeForm(CreateHomebrewForm):
                 foe=foe, health=foe.health, max_health=foe.health, name=foe.name_de
             )
         if self.campaign is not None:
-            holding_element = (
-                self.campaign.get_or_create_plot().get_or_create_holding_element()
-            )
-            holding_element.foes.add(foe)
+            # On the campaign's plot, in no scene yet.
+            self.campaign.get_or_create_plot().foes.add(foe)
         return foe
 
 

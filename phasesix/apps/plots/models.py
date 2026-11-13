@@ -41,10 +41,9 @@ def _copy_field_file(field_file):
     return default_storage.save(new_path, ContentFile(file_data))
 
 
-# A campaign's NPCs and foes that have no scene yet wait in a GM-only root
-# element of this name; a plot made only to hold them carries the marker as its
-# GM description. plots/0027 keeps its own copies of both.
-HOLDING_ELEMENT_NAME = "NPCs and foes"
+# A plot made only to hold a campaign's NPCs and foes (plots/0027) carries this
+# marker as its GM description. 0027 and 0037 keep their own copies of it and of
+# the name of the former holding element.
 STUB_PLOT_MARKER = "Created automatically from the campaign's NPCs and foes."
 
 
@@ -260,6 +259,15 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
             "option they may also create a character of their own instead."
         ),
     )
+    # The plot's foe pool: every foe on the plot, whether an element links it
+    # or not (see ``PlotFoe``).
+    foes = models.ManyToManyField(
+        "rules.Foe",
+        verbose_name=_("foes"),
+        blank=True,
+        through="PlotFoe",
+        related_name="plots",
+    )
     created_by = models.ForeignKey(
         "auth.User", verbose_name=_("created by"), on_delete=models.CASCADE
     )
@@ -339,12 +347,8 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         return _("%(low)d–%(high)d sessions") % {"low": low, "high": high}
 
     def chapter_count(self):
-        """The plot's chapters: its top-level elements without the holding element."""
-        return (
-            self.plotelement_set.filter(parent__isnull=True)
-            .exclude(name=HOLDING_ELEMENT_NAME)
-            .count()
-        )
+        """The plot's chapters: its top-level elements."""
+        return self.plotelement_set.filter(parent__isnull=True).count()
 
     def may_edit(self, user):
         """A campaign plot belongs to the campaign's game master, a template to staff."""
@@ -394,20 +398,6 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
 
         return PlotContent(self, campaign, user)
 
-    def get_or_create_holding_element(self):
-        """The GM-only root element for NPCs and foes without a scene."""
-        element = self.plotelement_set.filter(
-            parent=None, name=HOLDING_ELEMENT_NAME
-        ).first()
-        if element is None:
-            last = self.plotelement_set.filter(parent=None).aggregate(
-                models.Max("ordering")
-            )["ordering__max"]
-            element = self.plotelement_set.create(
-                name=HOLDING_ELEMENT_NAME, ordering=0 if last is None else last + 1
-            )
-        return element
-
     def unassigned_npcs(self):
         """The plot's own NPCs that no element of it links (any more).
 
@@ -417,6 +407,18 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         return self.plot_npc_set.filter(campaign__isnull=True, is_pregen=False).exclude(
             plotelement__plot=self
         )
+
+    def unassigned_foes(self):
+        """The foes of the plot's pool (``foes``) that no element of it links."""
+        return self.foes.exclude(plotelement__plot=self)
+
+    def unassigned_handouts(self):
+        """The plot's handouts that no element of it links."""
+        return self.handouts.exclude(plotelement__plot=self)
+
+    def unassigned_locations(self):
+        """The plot's locations that no element of it links."""
+        return self.locations.exclude(plotelement__plot=self)
 
     def pregens(self):
         """The plot's predefined characters no player has taken yet."""
@@ -532,6 +534,7 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
 
             def copy_handout(handout):
                 return Handout.objects.create(
+                    plot=clone,
                     name=handout.name,
                     description=handout.description,
                     image=_copy_field_file(handout.image),
@@ -541,6 +544,7 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
 
             def copy_location(location):
                 return Location.objects.create(
+                    plot=clone,
                     name=location.name,
                     description=location.description,
                     image=_copy_field_file(location.image),
@@ -557,9 +561,11 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
 
             # Through model -> copies of its linked objects by id, and how
             # to copy one; foes are rules content and are linked as they are.
+            handout_map = {}
+            location_map = {}
             copies = {
-                PlotElementHandout: ({}, copy_handout),
-                PlotElementLocation: ({}, copy_location),
+                PlotElementHandout: (handout_map, copy_handout),
+                PlotElementLocation: (location_map, copy_location),
                 PlotElementNpc: (npc_map, copy_npc),
                 PlotElementFoe: (None, None),
             }
@@ -587,11 +593,23 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                         )
             for through, new_links in links.items():
                 through.objects.bulk_create(new_links)
-            # NPCs no element links come along, unassigned in the copy too, and
-            # so do the predefined characters no player has taken.
+            # NPCs, handouts and locations no element links come along,
+            # unassigned in the copy too, and so do the predefined characters
+            # no player has taken. The foe pool is copied as it is (foes are
+            # rules content); adopted lore foes are repointed below.
             for npc in chain(self.unassigned_npcs(), self.pregens()):
                 if npc.id not in npc_map:
                     npc_map[npc.id] = copy_npc(npc)
+            for handout in self.unassigned_handouts():
+                if handout.id not in handout_map:
+                    handout_map[handout.id] = copy_handout(handout)
+            for location in self.unassigned_locations():
+                if location.id not in location_map:
+                    location_map[location.id] = copy_location(location)
+            PlotFoe.objects.bulk_create(
+                PlotFoe(plot=clone, foe_id=foe_id)
+                for foe_id in self.foes.values_list("pk", flat=True)
+            )
             if campaign is not None and self.is_master:
                 # An adopting campaign takes over whether players may also
                 # create their own characters.
@@ -721,27 +739,25 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         return self.tables.exists()
 
     def delete_with_content(self):
-        """Delete the plot with its NPCs, own handouts and locations, and table.
+        """Delete the plot with its NPCs, handouts, locations, foe pool and table.
 
         The plot's NPCs are its private copies and go with it; a player
         character that is also listed as one of them only loses the plot.
-        Handouts and locations that elements of another plot also use are
-        kept. A master's plot lore goes with it (``homebrew_plot`` cascades).
+        Handouts and locations belong to the plot (``plot`` cascades), and so
+        does the pool; the foes themselves are rules content and stay. A
+        master's plot lore goes with it (``homebrew_plot`` cascades).
         """
         with transaction.atomic():
-            other_elements = PlotElement.objects.exclude(plot=self)
-            Handout.objects.filter(plotelement__plot=self).exclude(
-                plotelement__in=other_elements
-            ).delete()
-            Location.objects.filter(plotelement__plot=self).exclude(
-                plotelement__in=other_elements
-            ).delete()
             self.plot_npc_set.filter(campaign__isnull=True).delete()
             self.plot_npc_set.update(plot=None)
             self.delete()
 
 
 class Location(ImageFocalPointMixin, metaclass=TransMeta):
+    # A plot's location; it is unassigned while no element of the plot links it.
+    plot = models.ForeignKey(
+        Plot, verbose_name=_("plot"), on_delete=models.CASCADE, related_name="locations"
+    )
     name = models.CharField(_("name"), max_length=128)
     description = models.TextField(_("description"))
     image = models.ImageField(
@@ -757,6 +773,10 @@ class Location(ImageFocalPointMixin, metaclass=TransMeta):
 
 
 class Handout(ImageFocalPointMixin, metaclass=TransMeta):
+    # A plot's handout; it is unassigned while no element of the plot links it.
+    plot = models.ForeignKey(
+        Plot, verbose_name=_("plot"), on_delete=models.CASCADE, related_name="handouts"
+    )
     name = models.CharField(_("name"), max_length=128)
     description = models.TextField(_("description"))
     image = models.ImageField(
@@ -769,6 +789,24 @@ class Handout(ImageFocalPointMixin, metaclass=TransMeta):
 
     def __str__(self):
         return self.name
+
+
+class PlotFoe(models.Model):
+    """A foe in a plot's pool (``Plot.foes``): every foe on the plot, linked by
+    an element or unassigned. Linking a foe to an element adds it (see
+    ``apps.plots.signals``); unlinking keeps it, removing it from the plot
+    deletes the row."""
+
+    plot = models.ForeignKey(Plot, on_delete=models.CASCADE)
+    foe = models.ForeignKey("rules.Foe", on_delete=models.CASCADE)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["plot", "foe"], name="plot_foe_unique")
+        ]
+
+    def __str__(self):
+        return f"{self.plot}: {self.foe}"
 
 
 class PlotElement(models.Model, metaclass=TransMeta):
@@ -868,43 +906,28 @@ PLOT_ELEMENT_LINKS = {
 
 
 def unlinked_fate(kind, item, plot):
-    """What becomes of ``item`` once no element links it any more.
+    """What becomes of ``item`` once no element of ``plot`` links it any more.
 
-    ``"holding"``: a handout or location moves to the plot's GM-only holding
-    element (see ``keep_if_unlinked``); ``"unassigned"``: the plot's own NPC
-    keeps its plot and waits under "Unassigned" in the register; ``None``:
-    foes, player characters and other plots' NPCs just lose the link.
+    ``"unassigned"``: it stays on the plot, in the register's "not in any
+    scene" list: the plot's handouts and locations, the foes of its pool and
+    its own NPCs. ``None``: player characters and other plots' NPCs just lose
+    the link.
     """
-    if kind in ("handout", "location"):
-        return "holding"
+    if kind in ("handout", "location", "foe"):
+        return "unassigned"
     if kind == "npc" and item.plot_id == plot.id and item.campaign_id is None:
         return "unassigned"
     return None
-
-
-def keep_if_unlinked(kind, item, plot):
-    """Keep a handout or location that no element links any more.
-
-    It is linked, hidden from players, to the plot's holding element. NPCs
-    need nothing: they keep their ``plot`` and show up as unassigned. Nothing
-    is deleted here; only removing with ``scope=delete`` deletes.
-    """
-    if unlinked_fate(kind, item, plot) != "holding":
-        return
-    if item.plotelement_set.exists():
-        return
-    relation = PLOT_ELEMENT_LINKS[kind][0]
-    getattr(plot.get_or_create_holding_element(), relation).add(item)
 
 
 def may_delete_linked(kind, item, plot):
     """Whether removing a link may delete the linked object completely.
 
     Foes are rules content; of NPCs only the plot's own copies may go, and
-    handouts and locations only if no other plot links them.
+    handouts and locations only the plot's own.
     """
     if kind == "foe":
         return False
     if kind == "npc":
         return item.plot_id == plot.id and item.campaign_id is None
-    return not item.plotelement_set.exclude(plot=plot).exists()
+    return item.plot_id == plot.id

@@ -142,10 +142,7 @@ class PlotOpenAIService:
 
     def _existing_attachment_cache(self, model):
         cache = {}
-        if model is Handout:
-            qs = Handout.objects.filter(plotelement__plot=self.plot).distinct()
-        else:
-            qs = Location.objects.filter(plotelement__plot=self.plot).distinct()
+        qs = self.plot.handouts.all() if model is Handout else self.plot.locations.all()
         for obj in qs:
             key = (obj.name.strip().lower(), obj.description.strip().lower())
             cache[key] = obj
@@ -159,7 +156,7 @@ class PlotOpenAIService:
         key = (name.lower(), description.lower())
         if key in cache:
             return cache[key]
-        obj = model.objects.create(name=name, description=description)
+        obj = model.objects.create(plot=self.plot, name=name, description=description)
         cache[key] = obj
         return obj
 

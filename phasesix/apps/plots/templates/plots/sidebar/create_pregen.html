@@ -1,12 +1,14 @@
 {% load i18n django_bootstrap5 %}
 {% comment %}
-  A new predefined character of the plot: a quick NPC that players can pick
-  when they join (apps.plots.views.XhrCreatePregenView).
+  A new predefined character of the plot (a quick NPC that players can pick
+  when they join), or a new NPC that no scene links yet
+  (apps.plots.views.XhrCreatePregenView, XhrCreateUnassignedNpcView).
+  Context: plot, form, role_suggestions, post_url, hint.
 {% endcomment %}
 <div class="plot-picker">
-  <p class="plot-picker-hint">{% trans "Players choose one of these when they join a campaign with this plot. Fill in the full sheet later." %}</p>
+  <p class="plot-picker-hint">{{ hint }}</p>
   <form class="plot-picker-create"
-        action="{% url 'plots:create_pregen' plot_pk=plot.pk %}"
+        action="{{ post_url }}"
         data-fetch-form="true"
         data-fetch-form-close="sidebar"
         data-fetch-form-event-after="refresh-plot-register"

@@ -2,9 +2,11 @@ from collections import defaultdict
 from functools import cache
 
 from django.db.models import Exists, prefetch_related_objects
+from django.urls import reverse
 from django.utils.functional import cached_property
+from django.utils.translation import gettext_lazy as _
 
-from apps.plots.models import HOLDING_ELEMENT_NAME, PLOT_ELEMENT_LINKS, PlotElement
+from apps.plots.models import PLOT_ELEMENT_LINKS, PlotElement
 from apps.worlds.wiki_links import WikiLinks
 
 # Link kind -> an element's accessor for its links of that kind.
@@ -109,15 +111,10 @@ def players_see_campaign_plot(campaign):
 
 
 def register_add_target(plot):
-    """The element that NPCs, locations and handouts added outside the spine
-    (register, getting-started checklist) are linked to: the GM-only holding
-    element, where NPCs and foes without a scene already wait, else the first
-    chapter; None while the plot has no element."""
-    roots = plot.plotelement_set.filter(parent=None)
-    return (
-        roots.filter(name=HOLDING_ELEMENT_NAME).first()
-        or roots.order_by("ordering", "id").first()
-    )
+    """The element the register's old add buttons link new NPCs, locations and
+    handouts to: the first chapter; None while the plot has no element. The
+    groups' ``create_url`` (``PlotContent.groups``) adds them unassigned."""
+    return plot.plotelement_set.filter(parent=None).order_by("ordering", "id").first()
 
 
 # Register kind -> link kind.
@@ -136,7 +133,9 @@ class PlotContent:
     ``locations`` and ``handouts`` come from the plot elements' links:
     players see an object if one of its links is visible. Every item carries
     ``element_ids`` (the elements it is visibly linked from) and
-    ``is_visible``, so the game master can tell veiled content.
+    ``is_visible``, so the game master can tell veiled content. The game
+    master also gets what is on the plot but in no scene
+    (``unassigned_<kind>``) and, for the register, ``groups``.
     """
 
     def __init__(self, plot, campaign, user, role=None, as_player=False):
@@ -172,10 +171,9 @@ class PlotContent:
         if self.plot is None:
             return model.objects.none()
         objects = model.objects.filter(id__in=links.values(f"{through.item_field}_id"))
-        if kind == "npcs" and self.may_edit:
-            objects = objects | model.objects.filter(
-                id__in=self.plot.unassigned_npcs().values("id")
-            )
+        if self.may_edit:
+            unassigned = getattr(self.plot, f"unassigned_{kind}")()
+            objects = objects | model.objects.filter(id__in=unassigned.values("id"))
         return objects
 
     def _items(self, kind):
@@ -219,16 +217,165 @@ class PlotContent:
     def npcs(self):
         return self._items("npcs")
 
+    def _unassigned(self, kind):
+        """What is on the plot but in no scene (``Plot.unassigned_<kind>``),
+        for the game master alone, by name, each with its ``delete_url``."""
+        if self.plot is None or not self.may_edit:
+            return []
+        items = getattr(self.plot, f"unassigned_{kind}")()
+        items = sorted(items, key=lambda item: str(item).casefold())
+        link_kind = PLOT_CONTENT_KINDS[kind]
+        for item in items:
+            item.element_ids = []
+            item.is_visible = False
+            item.delete_url = reverse(
+                "plots:delete_unassigned_modal",
+                kwargs={"plot_pk": self.plot.pk, "kind": link_kind, "pk": item.pk},
+            )
+        return items
+
     @cached_property
     def unassigned_npcs(self):
         """The plot's own NPCs that no element links, for the game master alone."""
-        if self.plot is None or not self.may_edit:
+        return self._unassigned("npcs")
+
+    @cached_property
+    def unassigned_foes(self):
+        """The foes of the plot's pool that no element links (game master)."""
+        return self._unassigned("foes")
+
+    @cached_property
+    def unassigned_locations(self):
+        return self._unassigned("locations")
+
+    @cached_property
+    def unassigned_handouts(self):
+        return self._unassigned("handouts")
+
+    @cached_property
+    def lore_items(self):
+        """A master's plot lore items for whoever may edit it, each with the
+        ``edit_url`` and ``delete_url`` of its lore form (modals)."""
+        if self.plot is None or not self.may_edit or not self.plot.is_master:
             return []
-        npcs = list(self.plot.unassigned_npcs().order_by("name"))
-        for npc in npcs:
-            npc.element_ids = []
-            npc.is_visible = False
-        return npcs
+        from apps.curators_desk.lore import lore_type
+
+        model = lore_type("item")[0]
+        items = list(model.objects.lore(self.plot).order_by("pk"))
+        for item in items:
+            kwargs = {"pk": self.plot.pk, "object_type": "item", "lore_pk": item.pk}
+            item.element_ids = []
+            # No scene shows or hides plot lore.
+            item.is_visible = True
+            item.edit_url = reverse(
+                "curators_desk:update_master_plot_lore", kwargs=kwargs
+            )
+            item.delete_url = reverse(
+                "curators_desk:delete_master_plot_lore", kwargs=kwargs
+            )
+        return sorted(items, key=lambda item: str(item).casefold())
+
+    def _create_url(self, kind):
+        """Where the game master adds one of ``kind`` to the plot, unassigned."""
+        plot = self.plot
+        if plot is None or not self.may_edit:
+            return None
+        if kind == "item":
+            return reverse(
+                "curators_desk:create_master_plot_lore",
+                kwargs={"pk": plot.pk, "object_type": "item"},
+            )
+        name = {
+            "pregen": "plots:create_pregen",
+            "npc": "plots:create_unassigned_npc",
+            "foe": "plots:select_unassigned_foe",
+            "location": "plots:create_unassigned_location",
+            "handout": "plots:create_unassigned_handout",
+        }[kind]
+        return reverse(name, kwargs={"plot_pk": plot.pk})
+
+    @cached_property
+    def groups(self):
+        """The register's groups after the players, in order (T27/T28 contract).
+
+        Each is a dict: ``kind`` (npc, pregen, foe, location, handout, item),
+        ``title``, ``items`` (linked by a scene, as players may see them; a
+        master's lore items for "item"), ``unassigned`` (on the plot but in no
+        scene: the game master's alone, every entry with a modal
+        ``delete_url``), ``count``, ``create_url`` (None when the viewer may
+        not add any), ``create_in`` ("sidebar" or "modal"), ``hint`` and
+        ``empty_text``. Lore items also carry ``edit_url`` and ``delete_url``
+        (modals). Predefined characters show on a master, and on a campaign
+        plot once it has some; items only on a master.
+        """
+        if self.plot is None:
+            return []
+        groups = []
+
+        def add(kind, title, items, unassigned=(), hint=None, empty_text=None):
+            unassigned = list(unassigned)
+            groups.append(
+                {
+                    "kind": kind,
+                    "title": title,
+                    "items": items,
+                    "unassigned": unassigned,
+                    "count": len(items) + len(unassigned),
+                    "create_url": self._create_url(kind),
+                    "create_in": "modal" if kind == "item" else "sidebar",
+                    "hint": hint,
+                    "empty_text": empty_text,
+                }
+            )
+
+        if (self.may_edit and self.campaign is None) or self.pregens:
+            add(
+                "pregen",
+                _("Predefined characters"),
+                self.pregens,
+                hint=_(
+                    "Players choose one of these when they join a campaign with "
+                    "this plot."
+                ),
+                empty_text=_("No predefined characters yet."),
+            )
+        add(
+            "npc",
+            _("NPCs"),
+            self.npcs,
+            self.unassigned_npcs,
+            empty_text=_("No NPCs in this plot yet."),
+        )
+        add(
+            "foe",
+            _("Foes"),
+            self.foes,
+            self.unassigned_foes,
+            empty_text=_("No foes in this plot yet."),
+        )
+        add(
+            "location",
+            _("Locations"),
+            self.locations,
+            self.unassigned_locations,
+            empty_text=_("No locations in this plot yet."),
+        )
+        add(
+            "handout",
+            _("Handouts"),
+            self.handouts,
+            self.unassigned_handouts,
+            empty_text=_("No handouts in this plot yet."),
+        )
+        if self.may_edit and self.plot.is_master:
+            add(
+                "item",
+                _("Items"),
+                self.lore_items,
+                hint=_("Plot lore: every campaign that adopts the master gets a copy."),
+                empty_text=_("No plot items yet."),
+            )
+        return groups
 
     @cached_property
     def pregens(self):

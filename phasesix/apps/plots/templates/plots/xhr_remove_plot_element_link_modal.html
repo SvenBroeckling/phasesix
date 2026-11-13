@@ -17,10 +17,8 @@
         <span class="plot-link-remove-option-text">
           {% if other_parts %}
             {% blocktrans count counter=other_parts %}It stays linked to {{ counter }} other part.{% plural %}It stays linked to {{ counter }} other parts.{% endblocktrans %}
-          {% elif fate == "holding" %}
-            {% blocktrans with holding=holding_element_name %}It is kept in “{{ holding }}”, hidden from players.{% endblocktrans %}
           {% elif fate == "unassigned" %}
-            {% trans "It stays in the plot and is listed under “Unassigned” in the register." %}
+            {% trans "It stays in the plot and is listed under “Not in any scene” in the register." %}
           {% else %}
             {% trans "It is not deleted." %}
           {% endif %}
@@ -34,13 +32,13 @@
               data-action-trigger-event-after="modal-hide,refresh-campaign-plot">
         <span class="plot-link-remove-option-title">
           <i class="fas fa-unlink fa-fw" aria-hidden="true"></i>
-          {% trans "Remove from all parts of this plot" %}
+          {% if kind == "foe" %}{% trans "Remove from the plot" %}{% else %}{% trans "Remove from all parts of this plot" %}{% endif %}
         </span>
         <span class="plot-link-remove-option-text">
-          {% if fate == "holding" %}
-            {% blocktrans count counter=other_parts|add:1 with holding=holding_element_name %}Unlinks it from {{ counter }} part. It is kept in “{{ holding }}”, hidden from players.{% plural %}Unlinks it from {{ counter }} parts. It is kept in “{{ holding }}”, hidden from players.{% endblocktrans %}
+          {% if kind == "foe" %}
+            {% blocktrans count counter=other_parts|add:1 %}Unlinks it from {{ counter }} part and removes it from the plot. The foe itself is not deleted.{% plural %}Unlinks it from {{ counter }} parts and removes it from the plot. The foe itself is not deleted.{% endblocktrans %}
           {% elif fate == "unassigned" %}
-            {% blocktrans count counter=other_parts|add:1 %}Unlinks it from {{ counter }} part. It stays in the plot under “Unassigned”.{% plural %}Unlinks it from {{ counter }} parts. It stays in the plot under “Unassigned”.{% endblocktrans %}
+            {% blocktrans count counter=other_parts|add:1 %}Unlinks it from {{ counter }} part. It stays in the plot under “Not in any scene”.{% plural %}Unlinks it from {{ counter }} parts. It stays in the plot under “Not in any scene”.{% endblocktrans %}
           {% else %}
             {% blocktrans count counter=other_parts|add:1 %}Unlinks it from {{ counter }} part. It is not deleted.{% plural %}Unlinks it from {{ counter }} parts. It is not deleted.{% endblocktrans %}
           {% endif %}

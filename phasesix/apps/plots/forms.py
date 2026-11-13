@@ -299,7 +299,7 @@ class QuickNpcForm(forms.Form):
                 )
             elif self.plot.unassigned_npcs().filter(id=existing.id).exists():
                 message = _(
-                    "“%(name)s” is already in this plot, under “Unassigned”. "
+                    "“%(name)s” is already in this plot, under “Not in any scene”. "
                     "Pick it under “Choose”, or tick “Create anyway”."
                 )
             else:

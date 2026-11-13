@@ -525,11 +525,13 @@ def shown_in_plot(user, foe):
     """Whether a plot of ``user``'s campaigns shows ``foe`` to them.
 
     This reaches homebrew foes of other campaigns that a plot links, e.g.
-    through a master plot copy; players only see the foes revealed to them.
+    through a master plot copy; players only see the foes revealed to them,
+    the game master also those in the plot's pool that no scene links.
     """
     plots = (
         Plot.objects.filter(
-            campaign__in=participated_campaigns(user), plotelement__foes=foe
+            Q(plotelement__foes=foe) | Q(foes=foe),
+            campaign__in=participated_campaigns(user),
         )
         .select_related("campaign")
         .distinct()

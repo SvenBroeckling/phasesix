@@ -242,11 +242,15 @@ class CampaignDramaturgyFragmentTests(TestCase):
                 effect_de=effect,
                 effect_en=effect,
             )
-        cls.location = Location.objects.create(name="Sunken abbey", description="-")
-        cls.secret_location = Location.objects.create(
-            name="Abbot's crypt", description="-"
+        cls.location = Location.objects.create(
+            plot=plot, name="Sunken abbey", description="-"
         )
-        cls.handout = Handout.objects.create(name="Fisher's letter", description="-")
+        cls.secret_location = Location.objects.create(
+            plot=plot, name="Abbot's crypt", description="-"
+        )
+        cls.handout = Handout.objects.create(
+            plot=plot, name="Fisher's letter", description="-"
+        )
 
         chapter = PlotElement.objects.create(
             plot=plot,
@@ -1468,7 +1472,9 @@ class CampaignPlotTemplateTests(TestCase):
             campaign=cls.campaign,
         )
         element = PlotElement.objects.create(plot=cls.campaign_plot, name="Start")
-        cls.handout = Handout.objects.create(name="Map", description="")
+        cls.handout = Handout.objects.create(
+            plot=element.plot, name="Map", description=""
+        )
         element.handouts.add(cls.handout)
         cls.npc = Character.objects.create(
             name="Old guide",
@@ -1782,8 +1788,12 @@ class CampaignDeletionTests(TestCase):
         cls.scene = PlotElement.objects.create(
             plot=cls.plot, parent=chapter, name="Scene"
         )
-        cls.handout = Handout.objects.create(name="Letter", description="")
-        cls.location = Location.objects.create(name="Tower", description="")
+        cls.handout = Handout.objects.create(
+            plot=cls.scene.plot, name="Letter", description=""
+        )
+        cls.location = Location.objects.create(
+            plot=cls.scene.plot, name="Tower", description=""
+        )
         cls.scene.handouts.add(cls.handout)
         cls.scene.locations.add(cls.location)
         cls.npc = Character.objects.create(
@@ -2195,12 +2205,8 @@ class CampaignPlotContentEntryPointTests(TestCase):
 
         self.assertFalse(Plot.objects.filter(campaign=self.campaign).exists())
 
-    def test_game_master_adds_foes_into_the_holding_element(self):
-        from apps.plots.models import (
-            HOLDING_ELEMENT_NAME,
-            STUB_PLOT_MARKER,
-            PlotElement,
-        )
+    def test_game_master_adds_foes_to_the_plots_pool(self):
+        from apps.plots.models import STUB_PLOT_MARKER, PlotElement
         from apps.rules.models import Extension, Foe
 
         # The campaign gets its stub plot once.
@@ -2237,19 +2243,16 @@ class CampaignPlotContentEntryPointTests(TestCase):
             with self.subTest(foe=foe.name):
                 self.assertEqual(self.add_foe(self.game_master, foe).status_code, 200)
 
-        # A GM-only root after the others.
-        element = plot.get_or_create_holding_element()
-        self.assertEqual(
-            (element.name, element.parent, element.ordering, element.is_visible),
-            (HOLDING_ELEMENT_NAME, None, 5, False),
-        )
-        self.assertEqual(set(element.foes.all()), {self.wolf, alien, own, linked})
+        # On the plot, in no scene; the linked one stays where it is.
+        self.assertEqual(set(plot.foes.all()), {self.wolf, alien, own, linked})
+        self.assertEqual(set(plot.unassigned_foes()), {self.wolf, alien, own})
+        self.assertEqual(plot.plotelement_set.count(), 1)
         # The campaign's own homebrew is never out of scope.
         self.assertEqual(
             set(self.campaign.out_of_scope_content()["foes"]), {alien, linked}
         )
 
-    def test_campaign_homebrew_foe_goes_into_the_holding_element(self):
+    def test_campaign_homebrew_foe_goes_into_the_plots_pool(self):
         from types import SimpleNamespace
 
         from apps.homebrew.forms import CreateFoeForm
@@ -2275,8 +2278,7 @@ class CampaignPlotContentEntryPointTests(TestCase):
 
         foe = form.save()
 
-        element = self.campaign.plot.get_or_create_holding_element()
-        self.assertEqual(list(element.foes.all()), [foe])
+        self.assertEqual(list(self.campaign.plot.unassigned_foes()), [foe])
 
     def test_campaign_link_no_longer_creates_npcs(self):
         self.client.force_login(self.game_master)
@@ -2397,9 +2399,7 @@ class CampaignSettingsTests(TestCase):
             name_de="Old wolf", type=FoeType.objects.create(name_de="Beasts")
         )
         cls.old_foe.extensions.add(cls.epoch)
-        cls.campaign.get_or_create_plot().get_or_create_holding_element().foes.add(
-            cls.old_foe
-        )
+        cls.campaign.get_or_create_plot().foes.add(cls.old_foe)
         cls.old_template = Template.objects.create(
             name_de="Old craft",
             category=TemplateCategory.objects.create(name_de="Crafts"),
@@ -2684,7 +2684,7 @@ class CampaignSettingsTests(TestCase):
     def test_clone_post_creates_copy_and_redirects_to_it(self):
         plot = self.campaign.get_or_create_plot()
         # An NPC linked into the plot, and one the plot only keeps.
-        plot.get_or_create_holding_element().npc.add(self.npc)
+        plot.plotelement_set.create(name="Chapter").npc.add(self.npc)
         loose_npc = self.npc.clone(plot=plot)
         self.client.force_login(self.game_master)
 
@@ -2705,7 +2705,7 @@ class CampaignSettingsTests(TestCase):
             with self.subTest(npc=npc.cloned_from_id):
                 self.assertEqual((npc.plot, npc.npc_campaign), (clone.plot, clone))
         self.assertEqual(
-            clone.plot.get_or_create_holding_element().npc.get(), clones[self.npc.id]
+            clone.plot.plotelement_set.get().npc.get(), clones[self.npc.id]
         )
 
     def test_stranger_cannot_clone(self):
@@ -3524,7 +3524,9 @@ class CampaignVisibilityTests(TestCase):
 
         plot = self.campaign.get_or_create_plot()
         element = PlotElement.objects.create(plot=plot, name="Act", is_visible=True)
-        handout = Handout.objects.create(name="Letter", description="Dear.")
+        handout = Handout.objects.create(
+            plot=element.plot, name="Letter", description="Dear."
+        )
         element.handouts.add(handout, through_defaults={"is_visible": True})
         self.campaign.visibility = Campaign.Visibility.PARTICIPANTS
         self.campaign.save()
@@ -3692,17 +3694,15 @@ class PlotRegisterGettingStartedTests(TestCase):
         self.assertNotContains(page, 'id="plot-kickoff-')
         self.assertEqual(page.context["content"].add_target, chapter)
 
-        # Once there, the holding element takes what the register adds.
-        holding = self.plot.get_or_create_holding_element()
-        page = self.dramaturgy(self.gm)
-        self.assertEqual(page.context["content"].add_target, holding)
-
         # The steps tick off, and with the table the checklist disappears.
         self.assertEqual(done(), {"chapter"})
         self.character("Hero", self.player, campaign=self.campaign)
-        holding.npc.add(self.character("Innkeeper", self.gm, plot=self.plot))
+        # An NPC of the plot counts in no scene too.
+        self.character("Innkeeper", self.gm, plot=self.plot)
         self.assertEqual(done(), {"invite", "chapter", "npc"})
-        chapter.handouts.add(Handout.objects.create(name="Letter", description=""))
+        chapter.handouts.add(
+            Handout.objects.create(plot=chapter.plot, name="Letter", description="")
+        )
         self.assertEqual(done(), {"invite", "chapter", "npc", "material"})
         self.assertTrue(GettingStarted(self.campaign).is_shown)
 

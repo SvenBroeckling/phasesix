@@ -292,10 +292,13 @@ class CampaignShowcaseTests(TransactionTestCase):
             image=upload("inn.png"),
         )
         handout = Handout.objects.create(
-            name="Letter", description="-", image=upload("letter.png")
+            plot=element.plot,
+            name="Letter",
+            description="-",
+            image=upload("letter.png"),
         )
         location = Location.objects.create(
-            name="Crypt", description="-", image=upload("crypt.png")
+            plot=element.plot, name="Crypt", description="-", image=upload("crypt.png")
         )
         element.npc.add(npc)
         element.handouts.add(handout)
@@ -396,9 +399,17 @@ class CampaignShowcaseTests(TransactionTestCase):
         self.assertFalse(TableObject.objects.exists())
 
         # Items of other campaigns are not shown.
-        from apps.plots.models import Handout
+        from apps.plots.models import Handout, Plot
 
         stray = Handout.objects.create(
+            plot=Plot.objects.create(
+                name="Stray plot",
+                player_abstract="",
+                gm_description="",
+                epoch_extension=self.campaign.epoch_extension,
+                world_extension=self.campaign.world_extension,
+                created_by=self.gm,
+            ),
             name="Stray",
             description="-",
             image=SimpleUploadedFile("stray.png", image_bytes(), "image/png"),

@@ -11,7 +11,6 @@ from django.db import models, transaction
 from django.utils.translation import gettext_lazy as _
 
 from apps.plots.models import (
-    HOLDING_ELEMENT_NAME,
     STUB_PLOT_MARKER,
     Location,
     Plot,
@@ -156,12 +155,8 @@ def create_own_plot(campaign, user, language):
 
 
 def needs_kickoff(plot):
-    """Whether the plot has no chapters yet (the holding element does not count)."""
-    return (
-        not plot.plotelement_set.filter(parent=None)
-        .exclude(name=HOLDING_ELEMENT_NAME)
-        .exists()
-    )
+    """Whether the plot has no chapters yet."""
+    return not plot.plotelement_set.filter(parent=None).exists()
 
 
 class PlotKickoffForm(forms.Form):
@@ -314,7 +309,7 @@ def kick_off_plot(plot, user, form):
         plot.save(update_fields=changed)
 
     structure = STRUCTURES[data["structure"]]
-    # New chapters come first; the holding element (if any) moves behind them.
+    # New chapters come first; parts made before (notes, say) move behind them.
     plot.plotelement_set.filter(parent=None).update(
         ordering=models.F("ordering") + len(structure.chapters)
     )
@@ -328,6 +323,7 @@ def kick_off_plot(plot, user, form):
 
     if data.get("location_name"):
         location = Location.objects.create(
+            plot=plot,
             name=data["location_name"],
             description=data.get("location_description", ""),
         )

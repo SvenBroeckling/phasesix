@@ -77,14 +77,14 @@ class CanonTestCase(TestCase):
         cls.element = PlotElement.objects.create(plot=cls.plot, name="Act one")
         cls.foe_type = FoeType.objects.create(name_de="Geister")
 
-        # Foes: on an element, in the holding element, canon, and unused.
+        # Foes: on an element, in the plot's pool in no scene, canon, and unused.
         cls.foe = cls.brew_foe("Moorgeist")
         FoeAction.objects.create(
             foe=cls.foe, name_de="Heulen", effect_de="Erschreckt alle."
         )
         cls.element.foes.add(cls.foe)
         cls.held_foe = cls.brew_foe("Irrlicht")
-        cls.plot.get_or_create_holding_element().foes.add(cls.held_foe)
+        cls.plot.foes.add(cls.held_foe)
         cls.canon_foe = Foe.objects.create(name_de="Wolf", type=cls.foe_type)
         cls.element.foes.add(cls.canon_foe)
         cls.unused_foe = cls.brew_foe("Ungenutzt")
@@ -685,10 +685,18 @@ class MasteringLoreTests(CanonTestCase):
         self.assertTrue(self.foe.is_homebrew)
         self.assertEqual(self.foe.homebrew_campaign, self.campaign)
         self.assertIn(self.foe, self.element.foes.all())
-        # The master links only its copies.
+        # The master links only its copies, and its pool holds them, the
+        # one in no scene too.
         self.assertCountEqual(
             Foe.objects.filter(plotelement__plot=master),
+            [ghost, self.canon_foe],
+        )
+        self.assertCountEqual(
+            master.foes.all(),
             [ghost, lore[Foe].get(name_de="Irrlicht"), self.canon_foe],
+        )
+        self.assertEqual(
+            list(master.unassigned_foes()), [lore[Foe].get(name_de="Irrlicht")]
         )
         hermit = master.plot_npc_set.get(name="Hermit")
         self.assertEqual(hermit.characteritem_set.get().item, lore[Item].get())
