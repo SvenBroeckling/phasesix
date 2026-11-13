@@ -25,7 +25,7 @@ When these prerequisites are met, the top-level *Submit* handler automatically i
 via `fetch()`.
 
 A response that is no redirect, typically the form rendered again with error messages, is loaded into the
-`.fetch-form-container` element closest to the `form`. A redirect (Django's `success_url`) counts as success and is not
+`.fetch-form-container` element closest to the `form` and processed by HTMX, so `hx-*` attributes in it keep working. A redirect (Django's `success_url`) counts as success and is not
 followed: nothing is rendered, and `data-fetch-form-close` and `data-fetch-form-event-after` apply.
 
 With `data-fetch-form-follow-redirect="true"` the form follows the redirect instead and loads the page it leads to into

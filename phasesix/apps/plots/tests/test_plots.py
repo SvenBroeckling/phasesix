@@ -2142,6 +2142,15 @@ class PlotContentPickerTests(TestCase):
                 self.assertEqual(found, names)
                 self.assertEqual(picker.match_count, len(names))
 
+        # A "Create new" error re-renders the picker from the POST-only create
+        # view; its search and "Show more" still ask the picker's own URL.
+        response = self.client.post(
+            reverse("plots:create_plot_npc", kwargs={"pk": self.chapter.pk}),
+            {"name": ""},
+        )
+        self.assertTrue(response.context["form"].errors)
+        self.assertEqual(response.context["picker"].url, url)
+
     def test_material_sidebars_assign_create_and_edit(self):
         create_location = reverse(
             "plots:create_location", kwargs={"plot_element_pk": self.chapter.pk}

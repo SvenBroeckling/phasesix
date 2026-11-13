@@ -24,13 +24,13 @@
   {% endif %}
   {% bootstrap_form_errors form type="non_fields" %}
   <div class="plot-form-fields">
-    {% bootstrap_field form.name size="sm" %}
+    {% bootstrap_field form.name size="sm" wrapper_class="plot-form-field" %}
     {% if kind == "location" %}
       {% include "plots/sidebar/_form_image.html" with field=form.image object=None icon="gi-delapouite-position-marker" %}
     {% else %}
       {% include "plots/sidebar/_form_image.html" with field=form.image object=None icon="gi-delapouite-scroll-quill" %}
     {% endif %}
-    {% bootstrap_field form.description size="sm" %}
+    {% bootstrap_field form.description size="sm" wrapper_class="plot-form-field" %}
   </div>
   <footer class="plot-form-footer">
     <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="offcanvas">{% trans "Cancel" %}</button>

@@ -85,11 +85,8 @@
   flex-direction: column;
   gap: 1rem;
 
-  // django-bootstrap5 wraps each field in a .mb-3 group; the gap spaces them.
-  > .mb-3,
-  .plot-form-row .mb-3 {
-    margin-bottom: 0 !important;
-  }
+  // The fields are wrapped in .plot-form-field (wrapper_class) instead of
+  // django-bootstrap5's .mb-3, so the gap alone spaces them.
 
   .form-label {
     margin-bottom: 0.3rem;

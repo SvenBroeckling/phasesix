@@ -115,7 +115,10 @@ document.addEventListener("submit", (event) => {
                     }
                     dispatch(eventAfter);
                 } else {
+                    // The form came back with errors: its htmx (a picker's search, for
+                    // one) needs processing like the content of a fresh sidebar.
                     container.innerHTML = text;
+                    htmx.process(container);
                     dispatch(eventOnRender);
                 }
             })
