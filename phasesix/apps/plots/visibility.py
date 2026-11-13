@@ -403,24 +403,6 @@ class PlotContent:
     def is_empty(self):
         return not any((self.pcs, self.npcs, self.foes, self.locations, self.handouts))
 
-    @cached_property
-    def needs_kickoff(self):
-        """Whether the game master's plot page shows the kickoff wizard (a
-        campaign plot without chapters); the register's hints point to it."""
-        from apps.plots.kickoff import needs_kickoff
-
-        return bool(
-            self.plot and self.campaign and self.may_edit and needs_kickoff(self.plot)
-        )
-
-    @cached_property
-    def add_target(self):
-        """Where the register's add buttons link to (``register_add_target``),
-        for those who may edit."""
-        if self.plot is None or not self.may_edit:
-            return None
-        return register_add_target(self.plot)
-
 
 _ROMAN_NUMERALS = (
     (1000, "M"),

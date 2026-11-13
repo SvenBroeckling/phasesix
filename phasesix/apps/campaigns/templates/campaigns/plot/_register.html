@@ -1,4 +1,4 @@
-{% load i18n plot_register %}
+{% load i18n %}
 <div class="dramaturgy-register-wrap"
      {% if plot and can_edit %}
        hx-get="{% if campaign %}{% url 'plots:xhr_campaign_plot_register' campaign_pk=campaign.id plot_pk=plot.id %}{% if as_player %}?as_player=1{% endif %}{% else %}{% url 'plots:xhr_master_plot_register' plot_pk=plot.id %}{% endif %}"
@@ -7,9 +7,9 @@
      {% endif %}>
 {# The game master always sees the groups, empty ones with a way to fill them; players only see what there is. #}
 {% if can_edit or not content.is_empty %}
-  {# TEMPORARY adapter until PlotContent.groups exists (templatetags/plot_register.py). #}
-  {% register_groups as groups %}
+  {% with groups=content.groups %}
   {% trans "Players" as pc_title %}
+  {% trans "No player has joined yet." as pc_empty %}
   <aside class="dramaturgy-register"
          aria-label="{% trans 'Cast and material' %}"
          data-register="{% if plot %}{{ plot.id }}{% else %}campaign-{{ campaign.id }}{% endif %}">
@@ -25,11 +25,12 @@
       {% endfor %}
     </div>
     {% if campaign %}
-      {% include 'campaigns/plot/_register_group.html' with kind="pc" title=pc_title items=content.pcs unassigned=None count=content.pcs|length create_url=None create_in=None hint=None %}
+      {% include 'campaigns/plot/_register_group.html' with kind="pc" title=pc_title items=content.pcs unassigned=None count=content.pcs|length create_url=None create_in=None hint=None empty_text=pc_empty %}
     {% endif %}
     {% for group in groups %}
-      {% include 'campaigns/plot/_register_group.html' with kind=group.kind title=group.title items=group.items unassigned=group.unassigned count=group.count create_url=group.create_url create_in=group.create_in hint=group.hint %}
+      {% include 'campaigns/plot/_register_group.html' with kind=group.kind title=group.title items=group.items unassigned=group.unassigned count=group.count create_url=group.create_url create_in=group.create_in hint=group.hint empty_text=group.empty_text %}
     {% endfor %}
   </aside>
+  {% endwith %}
 {% endif %}
 </div>
