@@ -1,10 +1,12 @@
 """GM info: checked data, a fixed box at its anchor, and never a player's to see."""
 
+import uuid
+
 from channels.db import database_sync_to_async
 from channels.routing import URLRouter
 from django.test import SimpleTestCase, TransactionTestCase, override_settings
 
-from apps.table import fog, operations, protocol
+from apps.table import convert, fog, operations, protocol
 from apps.table.models import Table, TableObject
 from apps.table.routing import websocket_urlpatterns
 from apps.table.tests.utils import (
@@ -63,6 +65,43 @@ class GmInfoDataTests(SimpleTestCase):
         ):
             with self.subTest(patch=refused), self.assertRaises(protocol.ProtocolError):
                 operations.gminfo_patch(dict(refused))
+
+    def test_a_note_converts_to_gm_info_by_the_rules_and_back(self):
+        look = {"style": "parchment", "font": "serif", "color": "#112233"}
+        for name, text, width, heading, section in (
+            ("Was wirklich geschah (SL)", "Varn lied.", 360, "Was wirklich geschah", 0),
+            (" Cellar (Spielleitung) ", "Dark", 360, "Cellar", 0),
+            ("", "\n## *The key*\n\nUnder the stairs.", 360, "The key", 0),
+            ("Titel: II", "## II · Bayard\n*Stadttor*", 1536, "II · Bayard", 1),
+            ("Titel: II", "One\nTwo\nThree", 1536, "Titel: II", 0),
+        ):
+            with self.subTest(name=name, text=text[:12]):
+                note = TableObject(
+                    kind=TableObject.KIND_NOTE,
+                    name=name,
+                    x=100,
+                    y=50,
+                    width=width,
+                    height=150,
+                    rotation=10,
+                    layer=TableObject.LAYER_TOKENS,
+                    data={"text": text, **look},
+                )
+                convert.to_gminfo(note)
+                self.assertEqual(
+                    (note.kind, note.name, note.x, note.y, note.width, note.rotation),
+                    ("gminfo", heading, 108, 58, 32, 0),
+                )
+                self.assertEqual((note.hidden, note.layer), (True, "objects"))
+                self.assertEqual(
+                    note.data, {"text": text, "icon": "info", "section": bool(section)}
+                )
+                convert.to_note(note)
+                self.assertEqual(
+                    (note.kind, note.x, note.y, note.width, note.hidden),
+                    ("note", 100, 50, 360, True),
+                )
+                self.assertEqual(note.data, {"text": text})
 
 
 @disconnect_sockets
@@ -131,6 +170,21 @@ class GmInfoSocketTests(TransactionTestCase):
         self.assertEqual((moved["object"]["x"], moved["object"]["width"]), (329.0, 32))
         self.assertEqual(moved["object"]["data"]["icon"], "secret")
         self.assertTrue(moved["object"]["data"]["section"])
+        # The GM's previews and copies stay off the players' socket too.
+        await gm.send_json_to(
+            {"type": "object.preview", "id": info["id"], "patch": {"x": 40}}
+        )
+        await gm.send_json_to(
+            {
+                "type": "object.duplicate",
+                "ids": [info["id"]],
+                "x": 0,
+                "y": 0,
+                "request": "d1",
+            }
+        )
+        copied = await receive_until(gm, has_message("object.duplicated"))
+        self.assertEqual(copied[0]["object"]["kind"], "gminfo")
         for patch in (
             {"hidden": False},
             {"layer": "map"},
@@ -189,3 +243,80 @@ class GmInfoSocketTests(TransactionTestCase):
             lambda: list(self.table.tableobject_set.values_list("kind", "name"))
         )()
         self.assertEqual(kinds, [("gminfo", "Trap")])
+
+    async def test_the_gm_converts_notes_to_gm_info_and_back(self):
+        gm, _state = await self.join(self.gm)
+        player, _state = await self.join(self.player)
+        seen = await self.send(
+            gm,
+            {
+                "type": "object.create",
+                "kind": "note",
+                "x": 100,
+                "y": 50,
+                "name": "Who did it (SL)",
+                "data": {"text": "The **miller**.", "style": "parchment"},
+            },
+        )
+        note_id = seen["object"]["id"]
+        self.assertEqual((await player.receive_json_from())["type"], "object.upserted")
+        hidden = await self.send(
+            gm,
+            {"type": "object.create", "kind": "note", "x": 0, "y": 0, "hidden": True},
+        )
+
+        for message in (
+            {"to": "gminfo", "ids": [note_id, str(uuid.uuid4())]},
+            {"to": "token", "ids": [note_id]},
+            {"to": "note", "ids": [note_id]},
+            {"to": "gminfo", "ids": []},
+        ):
+            with self.subTest(message=message):
+                refused = await self.send(gm, {"type": "object.convert", **message})
+                self.assertEqual(refused["type"], "error")
+        refused = await self.send(
+            player, {"type": "object.convert", "to": "gminfo", "ids": [note_id]}
+        )
+        self.assertEqual(refused["type"], "error")
+
+        await gm.send_json_to(
+            {
+                "type": "object.convert",
+                "to": "gminfo",
+                "ids": [note_id, hidden["object"]["id"]],
+                "request": "c1",
+            }
+        )
+        messages = await receive_until(gm, has_message("object.converted"))
+        self.assertEqual(
+            messages[-1],
+            {
+                "type": "object.converted",
+                "request": "c1",
+                "ids": [note_id, hidden["object"]["id"]],
+            },
+        )
+        info = messages[0]["object"]
+        self.assertEqual(
+            (info["id"], info["kind"], info["name"], info["x"], info["width"]),
+            (note_id, "gminfo", "Who did it", 108.0, 32),
+        )
+        self.assertEqual(
+            info["data"], {"text": "The **miller**.", "icon": "info", "section": False}
+        )
+        self.assertTrue(info["hidden"])
+        # The player saw the note and loses it; the hidden one never reached them.
+        self.assertEqual(
+            await player.receive_json_from(), {"type": "object.deleted", "id": note_id}
+        )
+        self.assertTrue(await player.receive_nothing(timeout=0.3))
+
+        back = await self.send(
+            gm, {"type": "object.convert", "to": "note", "ids": [note_id]}
+        )
+        self.assertEqual(
+            (back["object"]["kind"], back["object"]["x"], back["object"]["width"]),
+            ("note", 100.0, 360),
+        )
+        self.assertTrue(back["object"]["hidden"])
+        self.assertTrue(await player.receive_nothing(timeout=0.3))
