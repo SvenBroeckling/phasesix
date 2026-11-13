@@ -58,6 +58,11 @@ urlpatterns = [
         name="make_master_plot_lore_canon",
     ),
     path(
+        "plots/<int:pk>/canon/",
+        staff_member_required(views.MasterPlotCanonView.as_view()),
+        name="master_plot_canon",
+    ),
+    path(
         "plots/<int:pk>/canon/to_lore/",
         staff_member_required(views.MasterPlotCanonToLoreView.as_view()),
         name="master_plot_canon_to_lore",

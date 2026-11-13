@@ -32,6 +32,7 @@ from apps.curators_desk.lore import (
     CREATE_TYPES,
     DELETE_HINT,
     Note,
+    canon_count,
     canon_to_lore_notes,
     field_rows,
     lore_canon_notes,
@@ -58,6 +59,7 @@ from apps.homebrew.models import has_lore
 from apps.magic.models import BaseSpell
 from apps.plots.forms import MasterPlotCreateForm, MasterPlotSettingsForm
 from apps.plots.lore import (
+    adopting_plots,
     objects_by_key,
     turn_canon_into_lore,
 )
@@ -1029,8 +1031,8 @@ def master_header_context(plot):
 class MasterPlotView(TemplateView):
     """The editor of one master plot, outside any campaign.
 
-    Tabs: the plot itself, its lore (loaded when the tab opens) and, for a
-    master with a source campaign, the canon that came from it.
+    Tabs: the plot itself, its lore and, for a master with a source
+    campaign, the canon that came from it; both load when their tab opens.
     """
 
     template_name = "curators_desk/master_plot.html"
@@ -1042,8 +1044,7 @@ class MasterPlotView(TemplateView):
         context.update(master_header_context(plot))
         # base.html draws the page header backdrop of ``object``.
         context["object"] = plot
-        context["canon_groups"] = canon_groups = master_canon_groups(plot)
-        context["canon_count"] = sum(len(group["objects"]) for group in canon_groups)
+        context["canon_count"] = canon_count(plot)
         return context
 
 
@@ -1295,9 +1296,26 @@ class MakeMasterPlotLoreCanonView(MasterPlotLoreMixin, View):
         return master_panels_response(
             request,
             self.master,
-            lore=lore_canon_notes(self.object, self.master, report),
+            lore=lore_canon_notes(
+                self.object, self.master, report, adopting_plots(self.master)
+            ),
             events=["refresh-campaign-plot"],
         )
+
+
+class MasterPlotCanonView(TemplateView):
+    """The "Canon from this plot" tab of a master's editor, loaded when it opens."""
+
+    template_name = "curators_desk/fragments/master_plot_canon.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["plot"] = plot = get_object_or_404(
+            Plot.objects.templates().select_related("homebrew_campaign"),
+            pk=self.kwargs["pk"],
+        )
+        context["canon_groups"] = master_canon_groups(plot)
+        return context
 
 
 class MasterPlotCanonToLoreView(View):
@@ -1323,7 +1341,8 @@ class MasterPlotCanonToLoreView(View):
             request,
             master,
             canon=canon_to_lore_notes(plan),
-            events=["refresh-campaign-plot", "refresh-plot-register"],
+            # The Plot tab includes the register.
+            events=["refresh-campaign-plot"],
         )
 
 

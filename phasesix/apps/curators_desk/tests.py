@@ -1,11 +1,11 @@
 import base64
 import io
+import json
 from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django.db import connection
-from django.template.loader import render_to_string
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
@@ -2154,6 +2154,8 @@ class MasterPlotLoreTests(TestCase):
         )
         self.lore_foe.extensions.set([self.world, self.epoch])
         self.element.foes.add(self.lore_foe)
+        # A campaign that adopted the master keeps its copy.
+        Plot.objects.filter(pk=self.campaign_plot.pk).update(cloned_from=self.master)
 
         with patch(TRANSLATOR, side_effect=echo_english) as translator:
             response = self.client.post(
@@ -2182,12 +2184,12 @@ class MasterPlotLoreTests(TestCase):
         ]
         self.assertNotIn(self.lore_foe, lore)
         self.assertEqual(response.context["lore_count"], len(lore))
+        notes = response.context["lore_notes"]
+        self.assertEqual([note.level for note in notes], ["success", "info", "info"])
+        self.assertIn("canon content of the world Welt", notes[0].text)
         self.assertEqual(
-            [note.level for note in response.context["lore_notes"]],
-            ["success", "info"],
-        )
-        self.assertIn(
-            "canon content of the world Welt", response.context["lore_notes"][0].text
+            notes[1].text,
+            "The campaign Campaign, which adopted the master, keeps its own copy.",
         )
         self.assertIn("refresh-campaign-plot", response["HX-Trigger-After-Settle"])
 
@@ -2371,20 +2373,29 @@ class MasterPlotCanonPanelTests(CanonTestCase):
             "curators_desk:master_plot_canon_to_lore", kwargs={"pk": self.master.pk}
         )
 
+    def canon_panel_url(self):
+        return reverse("curators_desk:master_plot_canon", kwargs={"pk": self.master.pk})
+
     def test_the_editor_shows_the_panel_with_the_canon(self):
-        response = self.client.get(
+        editor = self.client.get(
             reverse("curators_desk:master_plot", kwargs={"pk": self.master.pk}),
             HTTP_ACCEPT_LANGUAGE="en",
         )
+        # The tab counts the canon; its cards load when it opens.
+        self.assertContains(editor, 'data-hash="canon"')
+        self.assertContains(editor, self.canon_panel_url())
+        self.assertNotIn("canon_groups", editor.context)
+
+        response = self.client.get(self.canon_panel_url(), HTTP_ACCEPT_LANGUAGE="en")
 
         self.assertContains(response, "data-master-canon-panel")
-        self.assertContains(response, "Canon from this plot")
-        self.assertContains(response, 'data-hash="canon"')
+        groups = response.context["canon_groups"]
+        self.assertEqual(
+            editor.context["canon_count"],
+            sum(len(group["objects"]) for group in groups),
+        )
         # A card per object, each turned into lore with one click.
-        sections = {
-            section["key"]: section["objects"]
-            for section in response.context["canon_groups"]
-        }
+        sections = {section["key"]: section["objects"] for section in groups}
         self.assertIn(self.foe, sections["rules-foe"])
         self.assertIn(self.item, sections["armory-item"])
 
@@ -2407,14 +2418,6 @@ class MasterPlotCanonPanelTests(CanonTestCase):
             npc.characteritem_set.create(item=item)
         return npc
 
-    def render_canon_panel(self):
-        groups = master_canon_groups(self.master)
-        html = render_to_string(
-            "curators_desk/fragments/master_plot_canon.html",
-            {"plot": self.master, "canon_groups": groups, "user": self.game_master},
-        )
-        return sum(len(group["objects"]) for group in groups), html
-
     def test_canon_panel_queries_do_not_grow_with_canon_objects(self):
         npc = self.add_canon(1)
         # A lineage has no object_widget: it gets a plain card.
@@ -2425,15 +2428,19 @@ class MasterPlotCanonPanelTests(CanonTestCase):
         )
         Character.objects.filter(pk=npc.pk).update(lineage=lineage)
         with CaptureQueriesContext(connection) as one:
-            count, _html = self.render_canon_panel()
+            first = self.client.get(self.canon_panel_url(), HTTP_ACCEPT_LANGUAGE="en")
         self.add_canon(3)
 
         with CaptureQueriesContext(connection) as four:
-            more, html = self.render_canon_panel()
+            response = self.client.get(
+                self.canon_panel_url(), HTTP_ACCEPT_LANGUAGE="en"
+            )
 
+        count = sum(len(group["objects"]) for group in first.context["canon_groups"])
+        more = sum(len(group["objects"]) for group in response.context["canon_groups"])
         self.assertEqual(more, count + 6)
         self.assertEqual(len(four), len(one))
-        self.assertIn("Leben im Nebel.", html)
+        self.assertContains(response, "Leben im Nebel.")
 
     def test_one_click_turns_the_canon_into_lore_and_answers_both_tabs(self):
         adopter = self.create_campaign("Lanterns in the Fog", self.game_master)
@@ -2463,14 +2470,22 @@ class MasterPlotCanonPanelTests(CanonTestCase):
             [(note.level, note.text) for note in response.context["canon_notes"]],
             [
                 ("success", "“EN Moorgeist” is plot lore of this master now."),
-                ("info", "The campaign that adopted the master got its own copy."),
+                (
+                    "info",
+                    "The campaign Lanterns in the Fog, which adopted the master, "
+                    "got its own copy.",
+                ),
                 (
                     "info",
                     "The original of “EN Moorgeist” is homebrew of Source campaign again.",
                 ),
             ],
         )
-        self.assertIn("refresh-campaign-plot", response["HX-Trigger-After-Settle"])
+        # The Plot tab reloads once; it includes the register.
+        self.assertEqual(
+            json.loads(response["HX-Trigger-After-Settle"]),
+            {"refresh-campaign-plot": {}},
+        )
 
     def test_without_htmx_the_editor_loads_again(self):
         response = self.client.post(

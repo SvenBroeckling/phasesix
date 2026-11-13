@@ -284,6 +284,11 @@ def make_lore_canon(master, obj, user):
     return report
 
 
+def canon_count(master):
+    """How many objects the "Canon from this plot" tab lists, without loading its cards."""
+    return sum(len(objects) for objects in canon_from_plot(master).values())
+
+
 def master_canon_groups(master):
     """The "Canon from this plot" panel: ``canon_from_plot`` as sections by type.
 
@@ -309,18 +314,38 @@ def master_canon_groups(master):
 Note = namedtuple("Note", "level text")
 
 
-def lore_canon_notes(obj, master, report):
-    """What making the lore object ``obj`` world canon did (``make_lore_canon``)."""
+def _campaign_names(plots):
+    return ", ".join(str(plot.campaign) for plot in plots)
+
+
+def lore_canon_notes(obj, master, report, adopters):
+    """What making the lore object ``obj`` world canon did (``make_lore_canon``).
+
+    ``adopters`` are the campaign plots that adopted the master
+    (``apps.plots.lore.adopting_plots``); they keep their copies.
+    """
     notes = [
         Note(
             "success",
             gettext(
                 "“%(name)s” is canon content of the world %(world)s now. The master "
-                "keeps using it; campaigns that adopted it keep their own copies."
+                "keeps using it."
             )
             % {"name": obj, "world": master.world_extension},
         )
     ]
+    if adopters:
+        notes.append(
+            Note(
+                "info",
+                ngettext(
+                    "The campaign %(names)s, which adopted the master, keeps its own copy.",
+                    "The campaigns %(names)s, which adopted the master, keep their own copies.",
+                    len(adopters),
+                )
+                % {"names": _campaign_names(adopters)},
+            )
+        )
     if report.translated:
         notes.append(Note("info", gettext("AI translated its missing English texts.")))
     if report.untranslated:
@@ -346,17 +371,17 @@ def canon_to_lore_notes(plan):
             % {"names": names},
         )
     ]
-    adopters = len(plan["adopters"])
+    adopters = plan["adopters"]
     if adopters:
         notes.append(
             Note(
                 "info",
                 ngettext(
-                    "The campaign that adopted the master got its own copy.",
-                    "The %(count)d campaigns that adopted the master got their own copies.",
-                    adopters,
+                    "The campaign %(names)s, which adopted the master, got its own copy.",
+                    "The campaigns %(names)s, which adopted the master, got their own copies.",
+                    len(adopters),
                 )
-                % {"count": adopters},
+                % {"names": _campaign_names(adopters)},
             )
         )
     for entry in entries:
