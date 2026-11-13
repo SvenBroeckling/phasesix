@@ -17,8 +17,9 @@ with no framework and no build step.
   upserts/previews/deletes of hidden objects to the GM group only. When an object becomes
   hidden, players get `object.deleted`. When it becomes visible again, they get
   `object.upserted`. Objects in unexplored fog of war (`fogged`, see "Fog of war") count as
-  hidden for players: `TableObject.hidden_from_players` and
-  `TableObject.objects.visible_to_players()` are the one rule for both.
+  hidden for players, and so is GM info whatever its `hidden` says (see "GM info"):
+  `TableObject.hidden_from_players` and `TableObject.objects.visible_to_players()` are the
+  one rule for all of them.
 - **Files go over HTTP, everything else over the websocket.** The upload view and the consumer
   share `protocol.py`, so both validate and broadcast the same way.
 - **One place for the GM's changes.** `operations.py` creates, updates and deletes objects,
@@ -55,7 +56,7 @@ adventure and world pickers draw from it.
 |---|---|
 | `id` | UUID, assigned by the server; clients never choose ids |
 | `table` | FK, cascade |
-| `kind` | `image`, `map`, `token`, `audio`, `video`, `note`, `measure`, `prop`, `path` |
+| `kind` | `image`, `map`, `token`, `audio`, `video`, `note`, `measure`, `prop`, `path`, `marker`, `gminfo` |
 | `name` | up to 120 chars, may be blank |
 | `x`, `y`, `width`, `height`, `rotation` | floats, world px; `x`/`y` is the top-left corner, rotation in degrees |
 | `z` | int, stacking order inside a layer |
@@ -81,7 +82,7 @@ adventure and world pickers draw from it.
 A map-layer object (and any object with explored fog) also carries `fog`: its explored fog of
 war or null (see "Fog of war").
 
-A note also carries `html`: its `data.text` as Markdown rendered by the server
+A note and GM info also carry `html`: their `data.text` as Markdown rendered by the server
 (`note_markup.note_html`, built on `phasesix.utils.markup_html` like the site's
 `phasesix_markup`). It has no images, links open in a new tab, everything else is stripped, and
 typed line breaks stay. It lives outside `data` and in no patch field list, so no client can write
@@ -158,7 +159,7 @@ users, strangers and foreign origins are closed without being accepted.
 |---|---|---|
 | `object.update` | GM, player (restricted) | `id`, `patch`; persisted; `data` is merged shallowly (top-level keys replace) |
 | `object.preview` | same rule as update | `id`, `patch` with transform fields only; not persisted, not sent back to the sender |
-| `object.create` | GM, player (the kinds they may create; every kind with `edit_all`) | `kind` (`note`, `token`, `map`, `measure`) plus any GM field, `character_id`, `character_foe_id`, `foe_id` (plot foe, tokens only); players: transform fields, `name`, `data`, no sources (see "Player permissions"); optional `request` (≤ 64 chars): the sender alone also gets `object.created` `{request, id}` after the upsert |
+| `object.create` | GM, player (the kinds they may create; every kind but `gminfo` with `edit_all`) | `kind` (`note`, `token`, `map`, `measure`, `prop`, `path`, `marker`, `gminfo`) plus any GM field, `character_id`, `character_foe_id`, `foe_id` (plot foe, tokens only); players: transform fields, `name`, `data`, no sources (see "Player permissions"); optional `request` (≤ 64 chars): the sender alone also gets `object.created` `{request, id}` after the upsert |
 | `object.delete` | GM, player (measures they control, notes and paths they control while they may create them; every unlocked visible object with `edit_all`) | `id` |
 | `object.duplicate` | GM, player (what they may delete, but nothing with an uploaded file) | `ids` (≤ 50), `x`, `y` (centre of the copies), optional `request`; copies get their own file, the sender alone gets `object.duplicated` `{request, ids}` after the upserts |
 | `ping` | GM, player | `x`, `y` (world); see "Pings and bringing players here" |
@@ -199,7 +200,7 @@ invalid, the whole message is rejected:
 A client-chosen `id` on create is rejected.
 
 `object.create` defaults: note 240×180 on `objects`, token 100×100 on `tokens`, map 1024×1024 on
-`map`, `z` = max + 1. A token with `character_id`, `character_foe_id` or `foe_id` is filled from
+`map`, GM info 32×32 centred on `x`/`y` (see "GM info"), `z` = max + 1. A token with `character_id`, `character_foe_id` or `foe_id` is filled from
 `sources.resolve_source` + `token_defaults`:
 - name, image, `controlled_by` (the PC's owner) and the default border/shape/health;
 - size: the grid cell of the battlemap under the drop point (see below), else 100;
@@ -537,10 +538,10 @@ to it. `what` is:
   when the stored file can't be read or fails the upload checks.
 - `location_text` / `handout_text` with `id`: a note named after the item with its
   description (404 when it is empty).
-- `gm_notes`: a note "<element> (GM)" (translated) with the element's GM notes, always hidden.
+- `gm_notes`: GM info named after the element with its GM notes (see "GM info").
 - `player_summary`: a note named after the element with its player summary.
 
-`hidden=1` adds the image or note hidden from the players (GM notes are hidden either way), so
+`hidden=1` adds the image or note hidden from the players (GM info is hidden either way), so
 nothing reaches them before the GM reveals it. The picker's "Add hidden" switch sends it; it is
 on by default and remembered per browser (`addHidden.js`, localStorage `table:add-hidden`, shared
 with the world picker). Note texts are Markdown and show rendered.
@@ -560,6 +561,34 @@ land on each other.
 Migration 0004 turns scenes with an image into `map` objects (same file, geometry and name;
 `data.background` dropped) and deletes scenes without one; the objects that lay on them stay
 where they are.
+
+## GM info
+
+`kind: "gminfo"` is text for the game master alone, anchored at a point of the table: the
+client draws a pin with its heading, which opens a card with the rendered Markdown. It replaces
+the hidden notes that GMs and LLMs used for secrets, background and chapter headings.
+
+- **Never for players.** GM info is always hidden. `TableObject.hidden_from_players` is true for
+  the kind and `visible_to_players()` leaves it out, so `state`, every broadcast and every player
+  lookup (update, preview, delete, duplicate) skip it even if a row lost its `hidden` flag.
+  Players can't create it, not even with `edit_all` (`consumers.create_object` asks for the GM
+  first). It is never fogged (`fog.is_fogged`, `fog.refresh_fogged` leave it out): players don't
+  see it anyway.
+- **Fields.** `name` is the heading (≤ 120 characters). `data` holds `text` (Markdown, at most
+  `protocol.GMINFO_MAX_TEXT` characters, rendered into `html` like a note), `icon` (one of
+  `protocol.GMINFO_ICONS`: `info`, `clue`, `person`, `secret`, `creature`, `danger`) and
+  `section` (a boolean: a heading for a part of the table that stays readable zoomed out). Unknown
+  keys are refused (`protocol.gminfo_data`). A new one gets `protocol.GMINFO_DEFAULTS` for the keys
+  it lacks.
+- **Box.** A fixed `GMINFO_SIZE` (32) square, unrotated, on the `objects` layer. Its centre is the
+  anchor. `object.create` centres it on `x`/`y` (`operations.gminfo_patch`), and an update that
+  changes the size or rotation is put back to the square, centred where the patch would have put
+  it (`protocol.fixed_box`, which position markers share).
+- **Refused.** `hidden: false` on an update ("GM info is never shown to players"), any other
+  layer, controllers and token sources. `hidden` on create is ignored: it is always true.
+- **From the adventure.** The adventure picker's and the MCP's GM notes of a plot element become
+  GM info named after the element (`plot_items.create_gminfo`, placed with `place_free`).
+- Copies (`object.duplicate`, cloned tables) keep kind and data like any object.
 
 ## From world
 
@@ -1810,7 +1839,10 @@ cd apps/table/static/table && timeout 600 python -m http.server 8000
 - `test_ping.py`: pings and `view.pull` over the socket (routing, validation, throttles, GM only,
   centring on a picked point).
 - `test_plot_items.py`: free placement, the plot listing and `table:plot_add` (images, texts,
-  permissions, 404s, broadcasts) and the scene conversion of migration 0004.
+  GM notes as GM info, permissions, 404s, broadcasts) and the scene conversion of migration 0004.
+- `test_gminfo.py`: GM info's data and box, and that players never get it: not in `state`, no
+  broadcasts, refused `hidden: false`, no player create, update, delete or copy, even with
+  `edit_all`.
 - `test_world_items.py`: the world picker's wiki search (scope, cap, no world) and
   `table:world_add` (images, notes without wiki markup, permissions, 404s).
 - `test_health_sync.py`: token health following characters and pets (foe tokens keep their own),

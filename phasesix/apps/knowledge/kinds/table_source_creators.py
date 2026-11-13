@@ -12,7 +12,7 @@ picker does, from the table's scope only:
   (``props.box_size``), its light on unless switched off;
 - ``plot_item`` and ``wiki_item``: an image or a note from the plot or the
   world wiki like the "From adventure" and "From world" pickers
-  (``plot_items``, ``world_items``). GM notes are always hidden.
+  (``plot_items``, ``world_items``). An element's GM notes become GM info.
 
 Tokens, props and notes are made by ``operations.create_object``; an image
 the way the pickers make it (a copy of the item's image through the upload
@@ -174,7 +174,8 @@ class ItemCreator(Creator):
     """An image or a note from an item of the table's plot or world."""
 
     def addition(self, table, fields):
-        """``("image", item)`` or ``("note", name, text, always_hidden)``."""
+        """``("image", item)``, ``("note", name, text, always_hidden)`` or
+        ``("gminfo", name, text, True)``."""
         raise NotImplementedError
 
     def image(self, item):
@@ -191,6 +192,8 @@ class ItemCreator(Creator):
             _extension, width, height, _content = self.image(addition[1])
             scale = min(1, plot_items.MAX_IMAGE_SIDE / max(width, height, 1))
             return width * scale, height * scale
+        if addition[0] == "gminfo":
+            return protocol.GMINFO_SIZE, protocol.GMINFO_SIZE
         text = note_text(addition[2])
         return plot_items.NOTE_WIDTH, plot_items.note_height(text)
 
@@ -200,7 +203,15 @@ class ItemCreator(Creator):
             item = addition[1]
             values = {**values, "name": values["name"] or item.name}
             return create_image(table, user, values, self.image(item))
-        _note, name, text, always_hidden = addition
+        kind, name, text, always_hidden = addition
+        if kind == "gminfo":
+            # An element's GM notes; the operation centres it on x/y.
+            patch = {
+                **centred(values),
+                "name": values["name"] or name,
+                "data": {"text": text.strip()[: protocol.GMINFO_MAX_TEXT]},
+            }
+            return operations.create_object(table, user, TableObject.KIND_GMINFO, patch)
         patch = {
             **values,
             "name": values["name"] or name,
@@ -249,7 +260,8 @@ class PlotItemCreator(ItemCreator):
         "An image or a note from the table's plot, like the table's "
         "\"From adventure\" picker: a location's or handout's image as an "
         "image or its description as a note, a plot element's GM notes "
-        "(always hidden) or player summary as a note."
+        "as GM info (only the game master sees it) or its player summary as "
+        "a note."
     )
     fields = {
         "item": 'The item as sources.md lists it: "element <id>", '

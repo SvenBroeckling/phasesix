@@ -102,9 +102,9 @@ def plot_section(scope):
             for item in element[f"{kind}s"]:
                 lines.append(f"{indent}  * {_plot_item(kind, item)}")
     intro = (
-        f"From the plot {listing['name']}: an element's GM notes (always hidden) "
-        "or player summary as a note, a location's or handout's image as an "
-        "image or its text as a note."
+        f"From the plot {listing['name']}: an element's GM notes as GM info "
+        "(only the game master sees it) or its player summary as a note, a "
+        "location's or handout's image as an image or its text as a note."
     )
     return "## Plot items\n\n" + intro + "\n\n" + _list(lines, "No elements yet.")
 

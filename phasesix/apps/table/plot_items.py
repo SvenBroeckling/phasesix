@@ -3,8 +3,9 @@
 ``plot_listing`` feeds the GM's "From adventure" picker with the plot's
 elements, their texts and those of their locations and handouts that have
 an image or a description. ``get_plot_addition`` resolves what the picker
-asked for; ``create_image`` and ``create_note`` add it as a plain image
-object or a note, placed where it covers nothing.
+asked for; ``create_image``, ``create_note`` and ``create_gminfo`` add it as
+a plain image object, a note or GM info (an element's GM notes), placed where
+it covers nothing.
 """
 
 import uuid
@@ -18,7 +19,12 @@ from sorl.thumbnail import get_thumbnail
 from apps.plots.models import Handout, Location, Plot, PlotElement
 from apps.table import operations, placement
 from apps.table.models import TableObject
-from apps.table.protocol import MAX_DATA_BYTES
+from apps.table.protocol import (
+    GMINFO_DEFAULTS,
+    GMINFO_MAX_TEXT,
+    GMINFO_SIZE,
+    MAX_DATA_BYTES,
+)
 from apps.table.uploads import prepare_image, save_file
 
 # Longest side of a new image object, like an uploaded image.
@@ -139,7 +145,8 @@ def plot_listing(campaign):
 
 
 def get_plot_addition(campaign, element_id, what, item_id=None):
-    """What the picker asked for: ``("image", item)`` or ``("note", name, text, hidden)``.
+    """What the picker asked for: ``("image", item)``, ``("note", name, text,
+    hidden)`` or, for an element's GM notes, ``("gminfo", name, text, True)``.
 
     Raises ``LookupError`` for an unknown ``what``, malformed ids, elements
     or items outside the campaign's plot and for an image or text that is
@@ -164,8 +171,7 @@ def get_plot_addition(campaign, element_id, what, item_id=None):
     if what == "gm_notes":
         if not _has_text(element.gm_notes):
             raise LookupError("The element has no GM notes.")
-        name = _("%(name)s (GM)") % {"name": element.name}
-        return "note", name, element.gm_notes, True
+        return "gminfo", element.name, element.gm_notes, True
     if what == "player_summary":
         if not _has_text(element.player_summary):
             raise LookupError("The element has no player summary.")
@@ -267,6 +273,26 @@ def create_note(table, user, name, text, x, y, hidden=False):
         note_height(text),
         hidden=hidden,
         data={"text": text},
+    )
+    obj.save()
+    operations.settle_new_objects(table, [obj])
+    return obj
+
+
+def create_gminfo(table, user, name, text, x, y):
+    """Create GM info with ``text`` (always hidden); call inside
+    ``transaction.atomic()``."""
+    obj = _placed(
+        table,
+        user,
+        TableObject.KIND_GMINFO,
+        name,
+        x,
+        y,
+        GMINFO_SIZE,
+        GMINFO_SIZE,
+        hidden=True,
+        data={**GMINFO_DEFAULTS, "text": text.strip()[:GMINFO_MAX_TEXT]},
     )
     obj.save()
     operations.settle_new_objects(table, [obj])

@@ -357,9 +357,10 @@ class FogMaps:
 def is_fogged(table, obj, fog_maps=None):
     """Whether the fog hides ``obj``: its centre lies in unexplored fog of the
     battlemap there, and players don't know it already (no map-layer object,
-    no PC or pet token, no controllers)."""
+    no PC or pet token, no controllers). GM info is never fogged."""
     if (
         obj.layer == TableObject.LAYER_MAP
+        or obj.kind == TableObject.KIND_GMINFO
         or obj.character_foe_id is not None
         or is_pc_token(obj)
     ):
@@ -374,9 +375,12 @@ def refresh_fogged(table, area=None):
 
     ``area`` is a world rectangle ``(left, top, right, bottom)`` (``area_of``),
     None for the whole table. Saves the changes; returns ``{pk: fogged}`` of
-    the objects that changed. Map-layer objects are left alone.
+    the objects that changed. Map-layer objects and GM info (players never see
+    it anyway) are left alone.
     """
-    objects = table.tableobject_set.exclude(layer=TableObject.LAYER_MAP)
+    objects = table.tableobject_set.exclude(layer=TableObject.LAYER_MAP).exclude(
+        kind=TableObject.KIND_GMINFO
+    )
     if area is not None:
         left, top, right, bottom = area
         objects = objects.alias(
