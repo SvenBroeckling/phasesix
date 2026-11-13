@@ -1,5 +1,7 @@
-// "Canon from this plot" on a master's editor: the button opens the confirm
-// modal for the checked objects (curators_desk/fragments/master_plot_canon.html).
+// "Canon from this plot" on a master's editor: the header button opens the
+// confirm modal for the cards whose "Select" box is checked
+// (curators_desk/fragments/master_plot_canon.html). Each card's own button
+// opens it for that object alone (data-modal-url).
 (() => {
     "use strict";
 

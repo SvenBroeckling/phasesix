@@ -8,6 +8,7 @@ form built from the homebrew create forms (``get_homebrew_review_form_class``).
 from django import forms
 from django.core.exceptions import FieldDoesNotExist
 from django.db import transaction
+from django.db.models import prefetch_related_objects
 from django.http import Http404
 from django.utils.text import capfirst
 from django.utils.translation import gettext_lazy as _
@@ -172,20 +173,47 @@ def save_lore(form, formset, master, user):
     return obj
 
 
-#: What a type's lore card (``object_widget``) reads beyond its creator, so a
-#: section loads it in a few queries however many objects it lists.
-LORE_CARD_RELATED = {
-    Foe: (("type",), ("resistances", "weaknesses", "foeaction_set")),
+#: What the card (``object_widget``) of each type reads beyond its creator and
+#: extensions, by model label, so a section loads it in a few queries however
+#: many objects it lists. As ``apps.campaigns.homebrew`` loads it for its cards.
+CARD_RELATED = {
+    "armory.item": (("type",), ()),
+    "armory.weapon": (("type",), ("weaponkeyword_set__keyword", "attack_modes")),
+    "armory.riotgear": (
+        ("type",),
+        ("riotgearprotection_set__protection_type", "riotgearmodifier_set"),
+    ),
+    "magic.basespell": (
+        ("type__reference_attribute", "variant", "origin", "shape"),
+        (),
+    ),
+    "rules.template": (("category",), ("templatemodifier_set",)),
+    "horror.quirk": (("category",), ("quirkmodifier_set",)),
+    "worlds.language": (("group",), ()),
+    "rules.foe": (("type",), ("resistances", "weaknesses", "foeaction_set")),
 }
 
 
-def _with_card_relations(model, queryset):
-    select, prefetch = LORE_CARD_RELATED.get(model, ((), ()))
-    try:
-        model._meta.get_field("created_by")
+#: Section icons of canon types the campaign's homebrew tab has none for.
+CANON_ICONS = {
+    "rules.lineage": "gi-lorc-dna1",
+    "pantheon.entity": "gi-lorc-holy-symbol",
+}
+
+
+def _card_relations(model):
+    """``(select, prefetch)``: what the cards of ``model`` read."""
+    select, prefetch = CARD_RELATED.get(model._meta.label_lower, ((), ()))
+    fields = {field.name for field in model._meta.get_fields()}
+    if "created_by" in fields:
         select = (*select, "created_by__profile")
-    except FieldDoesNotExist:
-        pass
+    if "extensions" in fields:
+        prefetch = (*prefetch, "extensions")
+    return select, prefetch
+
+
+def _with_card_relations(model, queryset):
+    select, prefetch = _card_relations(model)
     return queryset.select_related(*select).prefetch_related(*prefetch)
 
 
@@ -215,6 +243,7 @@ def lore_sections(master):
                     "key": object_type,
                     "title": title,
                     "create_label": create_label,
+                    "type_label": create_label,
                     "icon": icon,
                     "objects": objects,
                     "create_button": create_button,
@@ -255,13 +284,21 @@ def make_lore_canon(master, obj, user):
 def master_canon_groups(master):
     """The "Canon from this plot" panel: ``canon_from_plot`` as sections by type.
 
-    Each object carries the ``canon_key`` the panel's checkboxes send.
+    Sections have the keys of ``lore_sections`` the shared section template
+    reads; each object carries the ``canon_key`` its buttons send, with what
+    its card reads loaded for all of them at once.
     """
     found = canon_from_plot(master)
-    for objects in found.values():
+    groups = homebrew_groups(found)
+    for group, (model, objects) in zip(groups, found.items(), strict=True):
+        select, prefetch = _card_relations(model)
+        prefetch_related_objects(objects, *select, *prefetch)
         for obj in objects:
             obj.canon_key = object_key(obj)
-    return homebrew_groups(found)
+        group["key"] = model._meta.label_lower.replace(".", "-")
+        group["type_label"] = capfirst(model._meta.verbose_name)
+        group["icon"] = CANON_ICONS.get(model._meta.label_lower, group["icon"])
+    return groups
 
 
 DELETE_HINT = _(

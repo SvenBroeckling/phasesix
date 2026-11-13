@@ -11,14 +11,18 @@
       <input type="hidden" name="object" value="{{ key }}">
     {% endfor %}
     <p>
-      {% blocktrans trimmed count counter=plan.adopters|length %}
-        Each object becomes plot lore of this master, which links its new copy. The campaign that adopted the master
-        gets a copy of its own as well.
-      {% plural %}
-        Each object becomes plot lore of this master, which links its new copy. The {{ counter }} campaigns that
-        adopted the master get a copy of their own as well.
-      {% endblocktrans %}
-      {% if not plan.adopters %}{% trans "No campaign adopted it yet." %}{% endif %}
+      {% if plan.adopters %}
+        {% blocktrans trimmed count counter=plan.adopters|length %}
+          Each object becomes plot lore of this master, which links its new copy. The campaign that adopted the master
+          gets a copy of its own as well.
+        {% plural %}
+          Each object becomes plot lore of this master, which links its new copy. The {{ counter }} campaigns that
+          adopted the master get a copy of their own as well.
+        {% endblocktrans %}
+      {% else %}
+        {% trans "Each object becomes plot lore of this master, which links its new copy." %}
+        {% trans "No campaign adopted it yet." %}
+      {% endif %}
     </p>
     <ul class="list-unstyled mb-3">
       {% for entry in plan.objects %}
