@@ -1,5 +1,6 @@
 // @ts-check
 import { GmInfoCard } from "./GmInfoCard.js";
+import { groupPins } from "./gmInfoLayout.js";
 import { t } from "./i18n.js";
 import { battlemapAt } from "./objects/grid.js";
 import { NOTE_WIDTH, noteHeight } from "./objects/convert.js";
@@ -10,23 +11,28 @@ import { GM_INFO_KIND, GM_INFO_SIZE, GmInfoObject } from "./objects/GmInfoObject
 /** @typedef {{x: number, y: number}} Point */
 /** @typedef {{left: number, top: number, right: number, bottom: number}} Box */
 
-/** Below this camera scale entries show their sigil only and merge when they overlap. */
+/** Below this camera scale entries show a small dot without label or icon. */
 export const LABEL_SCALE = 0.3;
-/** Sigils closer than this on screen (px) merge into a cluster. */
-export const CLUSTER_PX = 44;
+/** Pins closer than this on screen (px) fold into their section or merge into a chip; zoomed
+ * out (dots) and with labels (sigils). */
+export const CLUSTER_PX = 40;
+export const TOUCH_PX = 22;
 /** `focus` zooms in to at least this scale, so the pin's surroundings are readable. */
 const FOCUS_SCALE = 0.8;
 /** Screen size of the sigils and of a label's line, for the overlap tests (gminfo.css). */
-const SIGIL_PX = 26;
-const SECTION_SIGIL_PX = 30;
-const LABEL_GAP = 6;
+const SIGIL_PX = 18;
+const DOT_PX = 10;
+const SECTION_SIGIL_PX = 24;
+const CHIP_PX = 20;
+const LABEL_GAP = 5;
 /** A label shorter than this is no label: the pin shows its sigil only. */
 const MIN_LABEL_PX = 60;
 const LABEL_MAX_PX = 220;
 const SECTION_LABEL_MAX_PX = 320;
-/** Rough width of a label's character (12.5 px semibold; sections 15 px). */
-const CHAR_PX = 7;
-const SECTION_CHAR_PX = 8.6;
+/** Rough width of a label's character (12 px medium; sections 14 px semibold) and of a count. */
+const CHAR_PX = 6.6;
+const SECTION_CHAR_PX = 8;
+const COUNT_PX = 30;
 /** World px between the pin and the note "Copy as note" puts next to it. */
 const NOTE_OFFSET = 40;
 
@@ -37,11 +43,14 @@ const NOTE_OFFSET = 40;
  * layer on this device. Only the GM ever has GM info: the server sends players none.
  *
  * The layout is computed when the camera settles and when GM info changes, never per frame:
+ * - pins that would touch (`TOUCH_PX` apart with labels, `CLUSTER_PX` zoomed out) group
+ *   (`gmInfoLayout.groupPins`): entries next to a section fold into it and the section shows
+ *   their count; entries without a section nearby merge into a chip with their count on the
+ *   first of them. A click on either zooms in until they come apart. The open pin never groups.
  * - from `LABEL_SCALE` up every pin shows its heading; a label that would cover another pin or
  *   label is left out (sigil only, the heading as its tooltip). Sections, then the open pin,
- *   then the others from the top claim their room first.
- * - below it, entries show their sigil only, and sigils within `CLUSTER_PX` of each other merge
- *   into a cluster with their count; a click on it zooms in to its pins. Sections never merge.
+ *   then the others from the top claim their room first. Below it, entries show a dot only and
+ *   sections keep their heading.
  */
 export class GmInfos {
   /** @param {Table} table */
@@ -67,10 +76,17 @@ export class GmInfos {
     this.shown = true;
     /** @type {HTMLElement[]} */
     this._clusters = [];
+    /** @type {Map<string, GmInfoObject[]>} the entries folded into each section, by its id */
+    this._folded = new Map();
     this._scheduled = 0;
     const viewport = table.viewport;
     viewport.addEventListener("table-gminfo-open", (event) => this.open(/** @type {CustomEvent} */ (event).detail.id));
     viewport.addEventListener("table-gminfo-edit", (event) => this.edit(/** @type {CustomEvent} */ (event).detail.id));
+    viewport.addEventListener("table-gminfo-unfold", (event) => {
+      const section = this.get(/** @type {CustomEvent} */ (event).detail.id);
+      const members = section && this._folded.get(section.id);
+      if (section && members?.length) this._zoomTo([section, ...members]);
+    });
     // A press elsewhere on the table closes the card (its form stays until saved or cancelled).
     viewport.addEventListener(
       "pointerdown",
@@ -264,92 +280,88 @@ export class GmInfos {
     });
   }
 
-  /** Labels, compact pins and clusters for the current camera (see the class comment). */
+  /** Labels, folded entries and chips for the current camera (see the class comment). */
   layout() {
     const camera = this.table.camera;
     const objects = this.all();
     for (const cluster of this._clusters) cluster.remove();
     this._clusters = [];
+    for (const id of this._folded.keys()) this.get(id)?.setCount(0);
+    this._folded = new Map();
     if (!this.shown || !objects.length) return;
-    const scale = camera.scale;
-    const compact = scale < LABEL_SCALE;
+    const compact = camera.scale < LABEL_SCALE;
     const pins = objects.map((object) => {
       const anchor = anchorOf(object);
-      return { object, anchor, at: camera.worldToScreen(anchor.x, anchor.y), section: object.isSection };
+      const section = object.isSection;
+      // A section's heading, with a count: entries on it fold into the section.
+      const reach = section
+        ? { right: SECTION_SIGIL_PX / 2 + LABEL_GAP + labelWidth(object.heading, true) + COUNT_PX, half: SECTION_SIGIL_PX / 2 + DOT_PX / 2 }
+        : undefined;
+      return { id: object.id, object, anchor, at: camera.worldToScreen(anchor.x, anchor.y), section, reach };
     });
-    /** @type {{at: Point, members: typeof pins}[]} */
-    const clusters = [];
-    if (compact) {
-      for (const pin of pins) {
-        if (pin.section || pin.object.id === this.openId) continue;
-        const near = clusters.find((cluster) => Math.hypot(cluster.at.x - pin.at.x, cluster.at.y - pin.at.y) < CLUSTER_PX);
-        if (!near) {
-          clusters.push({ at: { ...pin.at }, members: [pin] });
-          continue;
-        }
-        near.members.push(pin);
-        const count = near.members.length;
-        near.at = { x: near.at.x + (pin.at.x - near.at.x) / count, y: near.at.y + (pin.at.y - near.at.y) / count };
-      }
+    const { folded, chips } = groupPins(pins.filter((pin) => pin.id !== this.openId), compact ? CLUSTER_PX : TOUCH_PX);
+    /** @type {Set<typeof pins[number]>} */
+    const merged = new Set([...folded.values(), ...chips.map((chip) => chip.members)].flat());
+    for (const [section, members] of folded) {
+      const entries = members.map((pin) => pin.object);
+      this._folded.set(section.id, entries);
+      section.object.setCount(entries.length, entries.map((entry) => entry.heading));
     }
-    const merged = new Set(clusters.filter((cluster) => cluster.members.length > 1).flatMap((cluster) => cluster.members));
-    /** @type {Box[]} every sigil on screen: no label may cover one */
+    /** @param {typeof pins[number]} pin */
+    const sigilPx = (pin) => (pin.section ? SECTION_SIGIL_PX : compact && pin.id !== this.openId ? DOT_PX : SIGIL_PX);
+    /** @type {Box[]} every sigil and chip on screen: no label may cover one */
     const sigils = [];
     for (const pin of pins) {
       if (merged.has(pin)) continue;
-      const half = (pin.section ? SECTION_SIGIL_PX : SIGIL_PX) / 2;
-      sigils.push({ left: pin.at.x - half, top: pin.at.y - half, right: pin.at.x + half, bottom: pin.at.y + half });
+      sigils.push(box(pin.at, sigilPx(pin) / 2));
     }
-    for (const cluster of clusters) {
-      if (cluster.members.length < 2) continue;
-      const half = SECTION_SIGIL_PX / 2;
-      sigils.push({ left: cluster.at.x - half, top: cluster.at.y - half, right: cluster.at.x + half, bottom: cluster.at.y + half });
-    }
+    for (const chip of chips) sigils.push({ ...box(chip.at.at, CHIP_PX / 2), right: chip.at.at.x + CHIP_PX });
     // Sections first, then the open pin, then the others from the top.
     const order = [...pins].sort((a, b) =>
       Number(b.section) - Number(a.section) ||
-      Number(b.object.id === this.openId) - Number(a.object.id === this.openId) ||
+      Number(b.id === this.openId) - Number(a.id === this.openId) ||
       a.at.y - b.at.y || a.at.x - b.at.x);
     /** @type {Box[]} */
     const labels = [];
     for (const pin of order) {
       const element = pin.object.element;
       const clustered = merged.has(pin);
+      const dot = compact && !pin.section && pin.id !== this.openId;
       element.classList.toggle("is-clustered", clustered);
-      element.classList.toggle("is-compact", compact && !pin.section && pin.object.id !== this.openId);
-      if (clustered || (compact && !pin.section && pin.object.id !== this.openId)) {
+      element.classList.toggle("is-compact", dot);
+      if (clustered || dot) {
         element.classList.remove("is-crowded");
         continue;
       }
-      const half = (pin.section ? SECTION_SIGIL_PX : SIGIL_PX) / 2;
+      const half = sigilPx(pin) / 2;
       const left = pin.at.x + half + LABEL_GAP;
-      const wanted = labelWidth(pin.object.heading, pin.section);
+      const count = this._folded.get(pin.id)?.length ? COUNT_PX : 0;
+      const wanted = labelWidth(pin.object.heading, pin.section) + count;
       // The label ends before the first sigil or label in its way.
       let room = wanted;
       const line = { top: pin.at.y - half, bottom: pin.at.y + half };
-      for (const box of [...sigils, ...labels]) {
-        if (box.bottom <= line.top || box.top >= line.bottom || box.right <= left) continue;
-        room = Math.min(room, box.left - LABEL_GAP - left);
+      for (const other of [...sigils, ...labels]) {
+        if (other.bottom <= line.top || other.top >= line.bottom || other.right <= left) continue;
+        room = Math.min(room, other.left - LABEL_GAP - left);
       }
-      const crowded = room < Math.min(MIN_LABEL_PX, wanted);
+      const crowded = room - count < Math.min(MIN_LABEL_PX, wanted - count);
       element.classList.toggle("is-crowded", crowded);
-      element.style.setProperty("--gminfo-label-room", `${Math.max(0, Math.floor(room))}px`);
-      if (!crowded) labels.push({ left, top: line.top, right: left + room, bottom: line.bottom });
+      element.style.setProperty("--gminfo-label-room", `${Math.max(0, Math.floor(room - count))}px`);
+      labels.push({ left, top: line.top, right: left + (crowded ? count : room), bottom: line.bottom });
     }
-    for (const cluster of clusters) {
-      if (cluster.members.length < 2) continue;
-      this._clusters.push(this._cluster(cluster.at, cluster.members.map((pin) => pin.object)));
+    for (const chip of chips) {
+      this._clusters.push(this._cluster(chip.at.at, chip.members.map((pin) => pin.object)));
     }
     // A card whose pin left the view closes (its form stays).
     if (this.openId && !this.card.editing && !camera.isFlying) {
-      const open = pins.find((pin) => pin.object.id === this.openId);
+      const open = pins.find((pin) => pin.id === this.openId);
       const rect = camera.rect;
       if (open && (open.at.x < 0 || open.at.y < 0 || open.at.x > rect.width || open.at.y > rect.height)) this.close();
     }
   }
 
   /**
-   * A cluster at a screen point: its count, and a click zooms in to its pins.
+   * A chip at a screen point (its first entry's): their count, and a click zooms in to them.
    * @param {Point} at
    * @param {GmInfoObject[]} members
    */
@@ -442,12 +454,22 @@ export function anchorOf(object) {
 }
 
 /**
+ * The square of a sigil on screen.
+ * @param {Point} at
+ * @param {number} half
+ * @returns {Box}
+ */
+function box(at, half) {
+  return { left: at.x - half, top: at.y - half, right: at.x + half, bottom: at.y + half };
+}
+
+/**
  * A label's width on screen, roughly, for the overlap tests.
  * @param {string} text
  * @param {boolean} section
  */
 function labelWidth(text, section) {
-  const width = text.length * (section ? SECTION_CHAR_PX : CHAR_PX) + (section ? 30 : 22);
+  const width = text.length * (section ? SECTION_CHAR_PX : CHAR_PX) + (section ? 20 : 14);
   return Math.min(section ? SECTION_LABEL_MAX_PX : LABEL_MAX_PX, width);
 }
 

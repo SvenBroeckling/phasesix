@@ -12,12 +12,14 @@ const CLICK_SLOP = 4;
 
 /**
  * GM info: text for the game master alone, anchored at the centre of its box. It shows as a pin
- * (a sigil with its icon and the heading as a label) that keeps its size on screen at every zoom
- * (`scale(1 / --cam-scale)`, see `Camera.CAM_SCALE_SELECTOR`). Players never receive it.
+ * (a small sigil with its icon and the heading as a label) that keeps its size on screen at every
+ * zoom (`scale(1 / --cam-scale)` on its row, see `Camera.CAM_SCALE_SELECTOR`). Players never
+ * receive it. It is always hidden, so it shows no closed eye: that would say nothing.
  *
- * A click on the pin bubbles `table-gminfo-open`, a double click `table-gminfo-edit`, both with
- * `{id}`; `GmInfos` opens the card. The layout (labels, clusters) is `GmInfos`'s too: it sets
- * `is-compact`, `is-crowded`, `is-clustered` and `is-open` on the element.
+ * A click on the pin bubbles `table-gminfo-open`, a double click `table-gminfo-edit`, a click on
+ * a section's count `table-gminfo-unfold`, all with `{id}`; `GmInfos` opens the card or zooms in.
+ * The layout (labels, folding, chips) is `GmInfos`'s too: it sets `is-compact`, `is-crowded`,
+ * `is-clustered` and `is-open` on the element and the count with `setCount`.
  */
 export class GmInfoObject extends TableObject {
   /** @param {import("../types.js").ObjectData} data */
@@ -79,7 +81,7 @@ export class GmInfoObject extends TableObject {
     return this.data.data?.section === true;
   }
 
-  /** It is always hidden: the pin's own mark says so, not the hidden badge. */
+  /** It is always hidden and only the GM ever sees it: no hidden badge. */
   renderBadges() {
     this.element.querySelector(":scope > .table-object__badges")?.remove();
   }
@@ -87,6 +89,8 @@ export class GmInfoObject extends TableObject {
   renderContent() {
     if (!this.pin) {
       this.content.classList.add("table-gminfo");
+      const row = document.createElement("div");
+      row.className = "table-gminfo__row";
       /** @type {HTMLElement} */
       this.pin = document.createElement("div");
       this.pin.className = "table-gminfo__pin";
@@ -98,20 +102,60 @@ export class GmInfoObject extends TableObject {
       this.label = document.createElement("span");
       this.label.className = "table-gminfo__label";
       this.pin.append(this.sigil, this.label);
-      this.content.append(this.pin);
+      this.count = this._countButton();
+      row.append(this.pin, this.count);
+      this.content.append(row);
     }
     const name = gmInfoIcon(this.data.data);
     if (this.sigil && this.sigil.dataset.icon !== name) {
       this.sigil.dataset.icon = name;
-      const mark = document.createElement("span");
-      mark.className = "table-gminfo__mark";
-      mark.append(icon("eyeSlash"));
-      this.sigil.replaceChildren(icon(name), mark);
+      this.sigil.replaceChildren(icon(name));
     }
     if (this.label) this.label.textContent = this.heading;
     this.pin.setAttribute("aria-label", t("gminfo.pin", { name: this.heading }));
     this.element.classList.toggle("is-section", this.isSection);
     this.element.dataset.icon = typeof this.data.data?.icon === "string" ? this.data.data.icon : "info";
+  }
+
+  /** A section's count of the entries folded into it; a click zooms in until they come apart. */
+  _countButton() {
+    const count = document.createElement("div");
+    count.className = "table-gminfo__count";
+    count.setAttribute("role", "button");
+    count.tabIndex = 0;
+    count.hidden = true;
+    // The press is the count's: no drag, marquee or card (the middle button still pans).
+    count.addEventListener("pointerdown", (event) => {
+      if (event.button === 0) event.stopPropagation();
+    });
+    count.addEventListener("click", (event) => {
+      event.stopPropagation();
+      this._emit("table-gminfo-unfold");
+    });
+    count.addEventListener("dblclick", (event) => event.stopPropagation());
+    count.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      event.stopPropagation();
+      this._emit("table-gminfo-unfold");
+    });
+    return count;
+  }
+
+  /**
+   * Show how many entries are folded into this section (0 hides the count).
+   * @param {number} count
+   * @param {string[]} [headings]  theirs, for the tooltip
+   */
+  setCount(count, headings = []) {
+    if (!this.count) return;
+    this.count.hidden = count < 1;
+    this.element.classList.toggle("is-folded", count > 0);
+    if (count < 1) return;
+    const label = t("gminfo.cluster", { count });
+    this.count.textContent = String(count);
+    this.count.setAttribute("aria-label", label);
+    this.count.title = `${label}\n${headings.join("\n")}`;
   }
 
   /** @param {boolean} open */

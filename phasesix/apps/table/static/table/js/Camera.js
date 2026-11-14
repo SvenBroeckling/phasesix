@@ -38,7 +38,7 @@ const CAM_SCALE_SELECTOR = [
   ".table-path__control",
   ".table-object.is-selected .table-path__drawing",
   ".table-object.is-selected .table-prop",
-  ".table-gminfo__pin",
+  ".table-gminfo__row",
   ".table-gminfo-cluster",
 ].join(", ");
 /**
