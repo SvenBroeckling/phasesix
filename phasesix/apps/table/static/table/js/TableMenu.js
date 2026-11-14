@@ -79,7 +79,11 @@ export class TableMenu {
       return { items, select: object.kind === "marker" && this.table.canEdit(object) && !this.table.selection.has(object.id) ? [object.id] : null };
     }
     if (!object) return { items: this.tableItems(clientX, clientY), select: null };
-    if (object.kind === GM_INFO_KIND) return { items: this.gmInfoItems(object), select: [object.id] };
+    if (object.kind === GM_INFO_KIND) {
+      // On a selection of GM info alone, the conversion takes all of it.
+      const infos = this.table.selection.has(object.id) ? this.table._selectedObjects().filter((o) => o.kind === GM_INFO_KIND) : [object];
+      return { items: this.gmInfoItems(object, infos), select: infos.length > 1 ? null : [object.id] };
+    }
     const selected = this.table.selection.has(object.id);
     const objects = selected ? this.table._selectedObjects() : [object];
     const ids = objects.map((o) => o.id);
@@ -120,6 +124,15 @@ export class TableMenu {
       group.filter((action) => movable >= minCount(action)).forEach((action, index) => items.push({
         label: t(`arrange.${action}`), action: () => actions.arrange(ids, action), separator: index === 0,
       }));
+    }
+    // The notes among the objects become GM info (each keeps its place, the pin at its corner).
+    const notes = objects.filter((o) => o.kind === "note").map((o) => o.id);
+    if (notes.length) {
+      items.push({
+        label: notes.length > 1 ? t("convert.toGmInfoCount", { count: notes.length }) : t("convert.toGmInfo"),
+        action: () => this.table.convertObjects(notes, GM_INFO_KIND),
+        separator: true,
+      });
     }
     if (!this.table.isMaster) items.push({ label: t("menu.pull"), action: () => this.table.pullPlayers(boundsCenter(objects)), separator: true });
     // On a map or image the characters can be gathered right there, and the map then carries them.
@@ -165,9 +178,10 @@ export class TableMenu {
    * The GM's menu of a GM info: open or edit its card, make it a section, copy it as a note,
    * lock it and delete it. It has no visibility or layer entries: it is always hidden.
    * @param {TableObject} object
+   * @param {TableObject[]} [infos]  the selected GM info it belongs to, for the conversion
    * @returns {MenuItem[]}
    */
-  gmInfoItems(object) {
+  gmInfoItems(object, infos = [object]) {
     const gmInfos = this.table.gmInfos;
     const actions = this.table.actions;
     const section = object.data.data?.section === true;
@@ -185,6 +199,10 @@ export class TableMenu {
         },
       },
       { label: t("gminfo.copyAsNote"), action: () => gmInfos.copyAsNote(info) },
+      {
+        label: infos.length > 1 ? t("convert.toNoteCount", { count: infos.length }) : t("convert.toNote"),
+        action: () => this.table.convertObjects(infos.map((o) => o.id), "note"),
+      },
       { label: t(object.data.locked ? "menu.unlock" : "menu.lock"), action: () => actions.setLocked([object.id], !object.data.locked), separator: true },
       {
         label: t("menu.delete"),

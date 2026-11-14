@@ -604,6 +604,14 @@ the hidden notes that GMs and LLMs used for secrets, background and chapter head
   "(GM)", "(SL)" or "(Spielleitung)" once, with the same note rules (copied into the migration).
   Its reverse leaves them as GM info: it can't tell them from GM info made since, and
   "Convert to note" or `convert_to` turns any of them back.
+  A note whose text is longer than `protocol.GMINFO_MAX_TEXT` is refused (the whole batch, with
+  the note's name) rather than cut, and the migration leaves such a note as it is.
+  On the table (`Table.convertObjects`, `SyncClient.convert`): the GM's context menu of a note
+  offers "Convert to GM info" for the notes among the selection it belongs to (a marquee over a
+  chapter converts all its notes), and the pin's menu "Convert to note" for the GM info selected
+  with it. The converted objects stay selected; a single new GM info opens its card. `ObjectStore`
+  replaces an object whose upsert changes its kind. `OfflineSync` (dev harness, sandbox) converts
+  with `objects/convert.js`, the same rules (`tests/js/test_convert.mjs` runs the server's cases).
 
 On the client (GM only, since nothing else ever receives it):
 
