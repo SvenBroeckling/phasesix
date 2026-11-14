@@ -130,6 +130,8 @@ def table_labels() -> dict[str, str]:
             "table",
             "You are watching this table. Only the game master and the players can change it.",
         ),
+        "preview.hidden": pgettext("table", "Hidden element"),
+        "preview.sealed": pgettext("table", "Sealed game master info"),
         "access.title": pgettext("table", "No access to this table"),
         "access.anonymous": pgettext(
             "table",

@@ -24,7 +24,7 @@ const PAGE_ROLES = new Set(["viewer", "preview", "denied"]);
  * |---|---|---|
  * | `gm` | yes | everything |
  * | `gm`, locked | yes | nothing |
- * | `preview` | yes | nothing |
+ * | `preview` | yes; no while sealed | nothing |
  * | `player` | no | what they control, as the table's player permissions say |
  * | `viewer` | no | nothing |
  * | `denied` | no | nothing |
@@ -32,9 +32,10 @@ const PAGE_ROLES = new Set(["viewer", "preview", "denied"]);
  * The role comes from the page (`role`: "viewer", "preview" and "denied" decide on their own) and
  * from the state's `me` (`is_gm`, or its `role`). `setLocked(true)` makes any role read-only until
  * `setLocked(false)`. While `readOnly`, every press on the table pans and nothing selects, as for
- * a viewer.
+ * a viewer. `setSealed(true)` holds the GM content back from who would see it, until
+ * `setSealed(false)`: a preview before its visitor asks for spoilers.
  *
- * `change` is emitted whenever an answer may differ (role, user, lock, player permissions):
+ * `change` is emitted whenever an answer may differ (role, user, lock, seal, player permissions):
  * every gate applies itself again then, so nothing needs a reload.
  *
  * @extends {Emitter<{change: Access}>}
@@ -56,6 +57,7 @@ export class Access extends Emitter {
     this.permissions = readPermissions(permissions);
     this.characters = characters;
     this._locked = locked;
+    this._sealed = false;
     this._signature = this._sign();
   }
 
@@ -85,6 +87,20 @@ export class Access extends Emitter {
     this._changed();
   }
 
+  /** Whether the GM content is held back from a role that would see it (`seesHidden`). */
+  get sealed() {
+    return this._sealed;
+  }
+
+  /**
+   * Seal or open the GM content for this user, at once: the preview's spoiler switch.
+   * @param {boolean} sealed
+   */
+  setSealed(sealed) {
+    this._sealed = !!sealed;
+    this._changed();
+  }
+
   /** The user may not see this table (any more): nothing is left to do. */
   deny() {
     this.pageRole = "denied";
@@ -100,7 +116,7 @@ export class Access extends Emitter {
   }
 
   _sign() {
-    return JSON.stringify([this.role, this.userId, this._locked, this.permissions]);
+    return JSON.stringify([this.role, this.userId, this._locked, this._sealed, this.permissions]);
   }
 
   // ---- Who ----
@@ -128,10 +144,13 @@ export class Access extends Emitter {
 
   // ---- Seeing ----
 
-  /** GM content shows: hidden and fogged objects, fog of war half transparent, GM info. */
+  /**
+   * GM content shows: hidden and fogged objects, fog of war half transparent, GM info. Not
+   * while it is sealed (`setSealed`).
+   */
   get seesHidden() {
     const role = this.role;
-    return role === "gm" || role === "preview";
+    return (role === "gm" || role === "preview") && !this._sealed;
   }
 
   /**

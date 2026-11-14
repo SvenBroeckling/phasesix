@@ -1,0 +1,69 @@
+// @ts-check
+
+/**
+ * The preview bar's spoiler switch (`button[data-preview-spoilers]` in `preview.html`). Off, the
+ * default on every page load, the game master's content is sealed: silhouettes instead of hidden
+ * objects, sealed pins instead of GM info, fog of war opaque. On, the table shows as its game
+ * master sees it. Nothing is stored: a preview opens without spoilers every time.
+ *
+ * The seal has two halves that change together: what the client may show
+ * (`Access.setSealed`: fog, GM info, the GM search) and which objects it has
+ * (`PreviewSync.setSpoilers`). Revealing opens the seal first, so the real objects arrive on a
+ * table that shows them; sealing takes them away first.
+ *
+ * A table without anything hidden has no switch and no hint.
+ */
+export class SpoilerSwitch {
+  /**
+   * @param {{button: HTMLElement | null, hint?: HTMLElement | null,
+   *   access: {setSealed(sealed: boolean): void},
+   *   sync: {setSpoilers(spoilers: boolean): void, secretCount: number},
+   *   onChange?: (spoilers: boolean) => void}} options  `button`: the switch, with its labels in
+   *   `data-label-show` and `data-label-hide` and its text in `[data-preview-spoilers-label]`;
+   *   `hint`: the line that says what the silhouettes are, shown while there are any
+   */
+  constructor({ button, hint = null, access, sync, onChange }) {
+    this.button = button;
+    this.hint = hint;
+    this.access = access;
+    this.sync = sync;
+    this.onChange = onChange;
+    this.spoilers = false;
+    this.available = sync.secretCount > 0;
+    access.setSealed(true);
+    button?.addEventListener("click", () => this.set(!this.spoilers));
+    this._show();
+  }
+
+  /** @param {boolean} spoilers */
+  set(spoilers) {
+    if (!this.available || spoilers === this.spoilers) return;
+    this.spoilers = spoilers;
+    if (spoilers) {
+      this.access.setSealed(false);
+      this.sync.setSpoilers(true);
+    } else {
+      this.sync.setSpoilers(false);
+      this.access.setSealed(true);
+    }
+    this._show();
+    this.onChange?.(spoilers);
+  }
+
+  _show() {
+    const { button, hint, spoilers } = this;
+    if (button) {
+      button.hidden = !this.available;
+      button.setAttribute("aria-pressed", String(spoilers));
+      const label = (spoilers ? button.dataset.labelHide : button.dataset.labelShow) || "";
+      const text = button.querySelector("[data-preview-spoilers-label]");
+      if (text) text.textContent = label;
+    }
+    if (hint) hint.hidden = !this.available || spoilers;
+    // The hint describes the switch only while it is true.
+    if (button && hint?.id) {
+      if (hint.hidden) button.removeAttribute("aria-describedby");
+      else button.setAttribute("aria-describedby", hint.id);
+    }
+  }
+}

@@ -1478,25 +1478,60 @@ to whoever may read the plot's chronicle, without a seat at the table:
   explored fog, the props and looks, and the visitor's own saved views. That is on purpose: the
   chronicle's spoilers are for every visitor (`chronicle.may_see_spoilers`), and so is the table
   behind them. `me` is `{user_id: null, is_gm: false, role: "preview"}`: nobody at the table.
-- **Nothing reaches the server.** Like the sandbox, the config has no `ws_url`, no endpoint URL
-  and no CSRF token; the socket refuses everyone but staff on a master table anyway. Portraits
-  come with the snapshot (`portraits`: whole image by token id, hidden tokens too) instead of
-  from `TablePortraitView`, which keeps answering the table's members only.
-- **The client** is `static/table/js/preview/main.js` on `PreviewSync`, which answers `connect`
-  with the snapshot as the server made it (OfflineSync gets no objects: it would explore the fog
-  anew and drop hidden objects for a non-GM) and `fetchPortrait` from `portraits`. The HUD's
-  "Offline" status reads "Preview" (the page passes that label for `status.offline`).
-  `test_preview` checks that everything the preview imports is in the import map.
+- **Nothing a visitor does reaches the server.** Like the sandbox, the config has no `ws_url`
+  and no CSRF token, and no endpoint that changes anything; the socket refuses everyone but
+  staff on a master table anyway. Its one endpoint reads: `portrait_url`
+  (`table:preview_portrait`, `GET /table/<id>/preview/portrait/<token id>/`,
+  `preview.TablePreviewPortraitView`) answers `{image_url}` for every token of the table, hidden
+  ones too, to whoever may preview it; `TablePortraitView` keeps answering the table's members
+  only. It is asked when a portrait opens: rendering the whole image of every token into the
+  snapshot held up the page.
+- **Spoilers are off by default**, on every page load (user decision, 2026-11-14; nothing is
+  stored). Off, a visitor sees that the game master hid something and where, not what: every
+  hidden or fogged object is a *silhouette*, GM info a *sealed pin*, fog of war is opaque. On,
+  the table shows as its GM sees it: hidden objects dimmed with their badges, fog half
+  transparent, GM info pins that open read-only cards, portraits of hidden tokens.
+- **The client** (`static/table/js/preview/`, entry `main.js` on `bootstrap.js`, role
+  `"preview"`):
+  - `PreviewSync` is the page's whole server: it answers `connect` with the snapshot, changes
+    nothing (every mutating call of the `Sync` interface is a no-op or refused), and decides
+    which objects the client has. `veil.js` is the rule: `isSecret` (hidden, fogged or GM
+    info) and `veilOf`, which keeps an object's id, box, rotation, z and layer and drops
+    everything else. Without spoilers the client gets a `veil` object in place of each secret
+    one, so no list, search, tooltip, marker entry, 3D prop or media element can show or read
+    out what it is: the data is not on the table. `setSpoilers` swaps them with one
+    `object.upserted` each (the store replaces an object whose kind changes).
+  - `VeilObject` (kind `veil`, added with `registry.registerKind` on this page alone) draws
+    the silhouette: a dashed outline of the box (an SVG stroke with `non-scaling-stroke`, so it
+    keeps its width on screen) with a closed eye, the same for every kind; `data.sealed` (GM
+    info) is a dashed pin with a lock on the GM info pin's row, so it keeps its size on screen.
+    No name, title or badge; the accessible name is "Hidden element" or "Sealed game master
+    info". Silhouettes take no pointer input.
+  - `SpoilerSwitch` is the bar's button. The seal has two halves that change together:
+    `Access.setSealed` (what the client may show: fog, GM info, the GM search, `sees()`) and
+    `PreviewSync.setSpoilers` (which objects it has). Revealing opens the seal first, sealing
+    takes the objects away first. A table with nothing hidden has no switch.
+  - The HUD's "Offline" status reads "Preview" (the page passes that label for
+    `status.offline`). Navigation is the read-only table's: pan, zoom, the saved views popup
+    (start view, the visitor's own views, visible markers) without saving.
+  - `test_sandbox.OfflinePagesImportMapTest` checks that everything the preview imports is in
+    the import map; `tests/js/test_preview.mjs` covers `veil.js`, `PreviewSync` and the switch.
 - **The bar** (`templates/table/preview.html`, the sandbox bar's markup and `css/sandbox.css`,
-  plus `css/preview.css`): "← plot name", "Preview – read-only, nothing you do is saved", the
-  spoiler switch (`button[data-preview-spoilers]`, `aria-pressed`, labels in `data-label-show`
-  and `data-label-hide`, text in `[data-preview-spoilers-label]`; rendered `hidden` until the
-  client wires it) and, for who `plot.may_edit`, "Open master table" to the curators desk. Both
-  bars start with `templates/table/_bar_lead.html` (way back and mode badge).
-- **The way back.** The chronicle pages link here with `?back=<their own path>`
-  (`plots/_chronicle_page.html`); `preview.local_path` accepts only a path of this site
-  (`url_has_allowed_host_and_scheme`). Without it `preview.chronicle_url` picks the world's
-  chronicle page if the plot is one of a world the user may view, else the library page.
+  plus `css/preview.css`): "← plot name", "Preview – read-only, nothing you do is saved", a
+  hint ("Dashed outlines and sealed pins are game master material.", `[data-preview-hint]`),
+  the spoiler switch (`button[data-preview-spoilers]`, `aria-pressed`, labels in
+  `data-label-show` and `data-label-hide`, text in `[data-preview-spoilers-label]`) and, for who
+  `plot.may_edit`, "Open master table" to the curators desk. Hint and switch are rendered
+  `hidden`; the client shows them if the table holds anything hidden, and the hint only while
+  spoilers are off. The bar keeps one row at every width: below 1160 px the hint is out of sight
+  (still the switch's description, and the table says it once as a toast), below 860 px the
+  badge shows "Preview" alone, on a phone the staff link shows its icon. Both bars start with
+  `templates/table/_bar_lead.html` (way back and mode badge).
+- **The way back.** The chronicle pages link here with `?back=<their own path>`:
+  `chronicle.chronicle_context` builds each table's `preview_url` from the page's path, and
+  `preview.local_path` accepts only a path of this site (`url_has_allowed_host_and_scheme`).
+  Without it `preview.chronicle_url` picks the world's chronicle page if the plot is one of a
+  world the user may view, else the library page.
 - The page is `noindex`: the chronicle is the page to find.
 
 ## Sandbox
@@ -1601,7 +1636,7 @@ everything again.
 |---|---|---|
 | `gm` | yes | everything |
 | `gm`, locked | yes | nothing |
-| `preview` | yes | nothing |
+| `preview` | yes; no while sealed | nothing |
 | `player` | no | what they control, as "Player permissions" says |
 | `viewer` | no | nothing |
 | `denied` | no | nothing (the access dialog) |
@@ -1611,6 +1646,9 @@ everything again.
   "preview"). `access.role` is one of the six names above without the lock.
 - **Seeing**: `seesHidden` (hidden and fogged objects with their hidden look, fog of war half
   transparent, GM info and its search) and `sees(object)`.
+- **Seal.** `access.setSealed(true)` holds the GM content back from a role that would see it
+  (`seesHidden` and `sees()` answer as for a player), `setSealed(false)` opens it again;
+  `access.sealed` reads it. Only the preview page sets it: its spoiler switch (see "Preview").
 - **Doing**: `readOnly` (a viewer, a preview, no access, or locked), `mayManage` (the GM,
   unlocked: table settings, uploads, GM info, hide/lock/layer, GM actions, the combat's
   controls), `editsAll` (a player under `edit_all`), and per object `mayEdit` (move, resize,
@@ -1858,7 +1896,7 @@ Objects (`js/objects/`):
   inner element that subclasses render into (`renderContent()`), applies patches, and
   re-renders only when a non-transform field changes.
 - **`registry.js`** maps a kind to its class. Unknown kinds use `FallbackObject`, which shows the
-  kind and the name.
+  kind and the name. `registerKind` adds a kind only one page has (the preview's `veil`).
 - **`ImageObject`** is used for `image` and `map`. If `data.grid` is set, it draws the grid
   (helpers in `grid.js`: validation, scaling, local/world conversion, snapping). A hidden image
   or map shows the GM's dashed mark as a `::before` border instead of the `outline` of the other
