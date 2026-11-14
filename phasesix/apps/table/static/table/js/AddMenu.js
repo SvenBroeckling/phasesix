@@ -8,7 +8,8 @@ import { icon } from "./objects/icons.js";
  * @property {string} id  stable name, also `data-entry` on the item
  * @property {import("./i18n.js").LabelKey} label
  * @property {import("./objects/icons.js").IconName} [icon]
- * @property {string} [group]  entries of one group stay together; groups are set apart by a line
+ * @property {string} [group]  entries of one group stay together; groups are set apart by a line and
+ *   carry the heading `headings` gives them
  * @property {() => boolean} [when]  shown only while this is true (e.g. GM only); always when missing
  * @property {() => void} run
  */
@@ -18,22 +19,26 @@ const ACCEPT = "image/*,audio/*,video/*";
 
 /**
  * The GM's "Add" menu in the HUD: a button that opens a small menu built from a list of entries
- * (files, a note, something from the adventure, ...). Groups keep the order of their first entry.
+ * (files, a note, something from the adventure, ...). Groups keep the order of their first entry;
+ * a group with a heading is a `role="group"` named by it, and a group whose entries are all hidden
+ * leaves neither heading nor line.
  * It owns the file dialog for images, audio and video (`chooseFiles`). A menu button in the WAI-ARIA sense: Enter,
  * Space and the arrow keys open it, arrows/Home/End move between the entries, Escape and Tab
- * close it, and focus returns to the button.
+ * close it, and focus returns to the button. The arrows move over the entries only, past the headings.
  */
 export class AddMenu {
   /**
    * @param {HTMLElement} root  element the menu is positioned in
    * @param {HTMLButtonElement} button  opens the menu
    * @param {AddEntry[]} entries
-   * @param {{onFiles: (files: File[]) => void}} options  `onFiles`: files chosen in the file dialog
+   * @param {{onFiles: (files: File[]) => void, headings?: Record<string, import("./i18n.js").LabelKey>}} options
+   *   `onFiles`: files chosen in the file dialog; `headings`: the heading of each group
    */
-  constructor(root, button, entries, { onFiles }) {
+  constructor(root, button, entries, { onFiles, headings = {} }) {
     this.root = root;
     this.button = button;
     this.onFiles = onFiles;
+    this.headings = headings;
     /** @type {AddEntry[]} */
     this.entries = [];
 
@@ -99,14 +104,30 @@ export class AddMenu {
       groups.set(key, [...(groups.get(key) || []), entry]);
     }
     this.element.replaceChildren();
-    for (const group of groups.values()) {
+    for (const [key, group] of groups) {
       if (this.element.childElementCount) {
         const line = document.createElement("div");
         line.className = "table-menu__separator";
         line.setAttribute("role", "separator");
         this.element.append(line);
       }
-      for (const entry of group) this.element.append(this._item(entry));
+      const items = group.map((entry) => this._item(entry));
+      const heading = Object.hasOwn(this.headings, key) ? this.headings[key] : null;
+      if (!heading) {
+        this.element.append(...items);
+        continue;
+      }
+      const head = document.createElement("div");
+      head.className = "table-menu__heading";
+      head.id = `${this.element.id}-${key}`;
+      head.setAttribute("role", "presentation");
+      head.textContent = t(heading);
+      const box = document.createElement("div");
+      box.className = "table-menu__group";
+      box.setAttribute("role", "group");
+      box.setAttribute("aria-labelledby", head.id);
+      box.append(head, ...items);
+      this.element.append(box);
     }
   }
 

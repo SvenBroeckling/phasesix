@@ -81,12 +81,14 @@ const PATHS = {
   section: "M5.5 2.5h13v19L12 17.2l-6.5 4.3z",
   // A magnifier over lines of text: search the GM info.
   search: "M10.5 3a7.5 7.5 0 0 1 6 12l4.7 4.7-1.5 1.5-4.7-4.7A7.5 7.5 0 1 1 10.5 3zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11zM8 8h5v1.5H8zm0 3h3.5v1.5H8z",
+  // A map pin with a hole: place a marker.
+  marker: "M12 2a7 7 0 0 1 7 7c0 4.8-5 10.2-7 12.6C10 19.2 5 13.8 5 9a7 7 0 0 1 7-7zm0 4.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z",
   // A paper plane: fly the camera there.
   fly: "M21.5 2.5L2.5 10.4l7.7 3.4 3.4 7.7z",
 };
 
 /** Icons whose inner shapes are holes. */
-const EVEN_ODD = new Set(["ruler", "dice", "camera", "starOutline", "pencil", "gmInfo", "clue", "secret", "danger", "search"]);
+const EVEN_ODD = new Set(["ruler", "dice", "camera", "starOutline", "pencil", "gmInfo", "clue", "secret", "danger", "search", "marker"]);
 
 /** The icon of each GM info `data.icon` (protocol.GMINFO_ICONS). */
 const GM_INFO_ICONS = /** @type {const} */ ({

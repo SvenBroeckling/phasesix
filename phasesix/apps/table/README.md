@@ -1622,8 +1622,8 @@ The views pass it as `table_brand`, and the page sets it as `<html data-table-br
   (`.is-panning`), dragging (`body.is-transforming`) or while `suspend(true)` is in effect.
 - **`Uploader`** turns Ctrl+V images and dropped files into `POST upload_url` at the world
   position of the cursor or the drop. Several dropped files are offset from each other.
-- **`Hud`** is the minimal chrome: connection status, the Add menu (the GM's Tokens and
-  Objects drawers live there), settings, ruler and zoom buttons, the sound hint and toast
+- **`Hud`** is the minimal chrome: connection status, the Add menu (`AddMenu`, its entries in
+  headed groups, `Table.ADD_GROUPS`; the GM's Tokens and Objects drawers live there), settings, ruler and zoom buttons, the sound hint and toast
   notifications. Snapping has no switch here: each battlemap's "Snap to grid" decides (see
   "Tokens on battlemaps"). The GM's "Bring players here" is in the right-click menu of the empty
   table.

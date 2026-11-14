@@ -6875,6 +6875,22 @@ body:has(.table-root) {
   min-width: 210px;
 }
 
+/* A group of entries under its muted heading; the heading is no entry (arrows skip it). */
+.table-menu__group {
+  display: flex;
+  flex-direction: column;
+}
+
+.table-menu__heading {
+  padding: 4px 10px 2px;
+  color: var(--table-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: default;
+}
+
 /* ---- Saved views (SavedViewsMenu): a popup above the viewfinder ---------------------------- */
 
 .table-views {
