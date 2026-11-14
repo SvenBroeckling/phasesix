@@ -22,7 +22,7 @@
       &larr; {% blocktranslate with plot=master_plot.name %}Editing master table of plot {{ plot }}{% endblocktranslate %}
     </a>
   {% elif back_url %}
-    <a class="table-back-link" href="{{ back_url }}">&larr; {{ table.campaign }}</a>
+    <a class="table-back-link" href="{{ back_url }}">&larr; {{ table.scope }}</a>
   {% endif %}
   <div id="table-root"></div>
   {{ config|json_script:"table-config" }}

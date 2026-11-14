@@ -193,7 +193,7 @@ class TableDetailView(TemplateView):
         context["table"] = self.table
         context["role"] = self.role
         context["back_url"] = self.back_url()
-        if self.table.is_master and self.role != Table.ROLE_DENIED:
+        if self.table.is_master and self.role == Table.ROLE_GM:
             context["master_plot"] = self.table.plot
         if self.role == Table.ROLE_DENIED:
             context["config"] = self.denied_config()
@@ -247,7 +247,8 @@ class TableDetailView(TemplateView):
         return context
 
     def back_url(self):
-        """The campaign page, or for staff the master plot's editor.
+        """The campaign page; for staff the master plot's editor, for its
+        viewers its library page.
 
         Someone denied a master plot's table learns nothing about the plot.
         """
@@ -255,6 +256,8 @@ class TableDetailView(TemplateView):
             return self.table.campaign.get_absolute_url()
         if self.role == Table.ROLE_DENIED:
             return None
+        if self.role == Table.ROLE_VIEWER:
+            return reverse("plots:library_plot", kwargs={"pk": self.table.plot_id})
         return master_plot_url(self.table.plot)
 
     def me(self):
