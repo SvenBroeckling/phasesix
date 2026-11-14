@@ -1,6 +1,6 @@
 // @ts-check
 import { GmInfoCard } from "./GmInfoCard.js";
-import { groupPins } from "./gmInfoLayout.js";
+import { comesApart, groupPins, zoomScale } from "./gmInfoLayout.js";
 import { t } from "./i18n.js";
 import { battlemapAt } from "./objects/grid.js";
 import { NOTE_WIDTH, noteHeight } from "./objects/convert.js";
@@ -17,6 +17,9 @@ export const LABEL_SCALE = 0.3;
  * out (dots) and with labels (sigils). */
 export const CLUSTER_PX = 40;
 export const TOUCH_PX = 22;
+/** The camera's closest zoom (`Camera` MAX_SCALE) and the room around pins a zoom shows. */
+const MAX_ZOOM = 6;
+const ZOOM_MARGIN = 160;
 /** `focus` zooms in to at least this scale, so the pin's surroundings are readable. */
 const FOCUS_SCALE = 0.8;
 /** Screen size of the sigils and of a label's line, for the overlap tests (gminfo.css). */
@@ -46,7 +49,8 @@ const NOTE_OFFSET = 40;
  * - pins that would touch (`TOUCH_PX` apart with labels, `CLUSTER_PX` zoomed out) group
  *   (`gmInfoLayout.groupPins`): entries next to a section fold into it and the section shows
  *   their count; entries without a section nearby merge into a chip with their count on the
- *   first of them. A click on either zooms in until they come apart. The open pin never groups.
+ *   first of them. A click on either lists them (and offers to zoom in when that brings them
+ *   apart). The open pin and selected pins never group, so a selection always shows.
  * - from `LABEL_SCALE` up every pin shows its heading; a label that would cover another pin or
  *   label is left out (sigil only, the heading as its tooltip). Sections, then the open pin,
  *   then the others from the top claim their room first. Below it, entries show a dot only and
@@ -85,8 +89,11 @@ export class GmInfos {
     viewport.addEventListener("table-gminfo-unfold", (event) => {
       const section = this.get(/** @type {CustomEvent} */ (event).detail.id);
       const members = section && this._folded.get(section.id);
-      if (section && members?.length) this._zoomTo([section, ...members]);
+      const count = section?.count;
+      if (section && count && members?.length) this._list(count, members, [section, ...members]);
     });
+    // A selected entry leaves its fold, so the selection and its frame show.
+    table.selection.on("change", () => this.schedule());
     // A press elsewhere on the table closes the card (its form stays until saved or cancelled).
     viewport.addEventListener(
       "pointerdown",
@@ -299,7 +306,8 @@ export class GmInfos {
         : undefined;
       return { id: object.id, object, anchor, at: camera.worldToScreen(anchor.x, anchor.y), section, reach };
     });
-    const { folded, chips } = groupPins(pins.filter((pin) => pin.id !== this.openId), compact ? CLUSTER_PX : TOUCH_PX);
+    const selection = this.table.selection;
+    const { folded, chips } = groupPins(pins, compact ? CLUSTER_PX : TOUCH_PX, (pin) => pin.id === this.openId || selection.has(pin.id));
     /** @type {Set<typeof pins[number]>} */
     const merged = new Set([...folded.values(), ...chips.map((chip) => chip.members)].flat());
     for (const [section, members] of folded) {
@@ -347,7 +355,8 @@ export class GmInfos {
       const crowded = room - count < Math.min(MIN_LABEL_PX, wanted - count);
       element.classList.toggle("is-crowded", crowded);
       element.style.setProperty("--gminfo-label-room", `${Math.max(0, Math.floor(room - count))}px`);
-      labels.push({ left, top: line.top, right: left + (crowded ? count : room), bottom: line.bottom });
+      // A crowded label is hidden; only a section's count stays in the way of later labels.
+      if (!crowded || count) labels.push({ left, top: line.top, right: left + (crowded ? count : room), bottom: line.bottom });
     }
     for (const chip of chips) {
       this._clusters.push(this._cluster(chip.at.at, chip.members.map((pin) => pin.object)));
@@ -361,7 +370,7 @@ export class GmInfos {
   }
 
   /**
-   * A chip at a screen point (its first entry's): their count, and a click zooms in to them.
+   * A chip at a screen point (its first entry's): their count, and a click lists them.
    * @param {Point} at
    * @param {GmInfoObject[]} members
    */
@@ -380,20 +389,48 @@ export class GmInfos {
     button.setAttribute("aria-label", label);
     button.title = `${label}\n${members.map((member) => member.heading).join("\n")}`;
     element.append(button);
-    const zoomIn = () => this._zoomTo(members);
+    const list = () => this._list(button, members, members);
     button.addEventListener("pointerdown", (event) => {
       // The press is the cluster's: no marquee or ping behind it (the middle button still pans).
       if (event.button === 0) event.stopPropagation();
     });
-    button.addEventListener("click", zoomIn);
+    button.addEventListener("click", list);
     button.addEventListener("keydown", (event) => {
       if (event.key !== "Enter" && event.key !== " ") return;
       event.preventDefault();
       event.stopPropagation();
-      zoomIn();
+      list();
     });
     this.layer.append(element);
     return element;
+  }
+
+  /**
+   * The menu of folded entries below a count or chip: a click on one flies to it and opens its
+   * card (`focus`). "Zoom in" is there only when zooming brings `around` apart (pins created on
+   * the same spot never come apart; the list still reaches each of them).
+   * @param {HTMLElement} button  the count or chip
+   * @param {GmInfoObject[]} members  the folded entries, in reading order
+   * @param {GmInfoObject[]} around  what a zoom shows (a section and its entries)
+   */
+  _list(button, members, around) {
+    const rect = button.getBoundingClientRect();
+    /** @type {import("./ContextMenu.js").MenuItem[]} */
+    const items = members.map((member) => ({ label: member.heading, action: () => this.focus(member.id) }));
+    const anchors = around.map(anchorOf);
+    if (comesApart(anchors, this._zoomScale(anchors), TOUCH_PX)) {
+      items.push({ label: t("gminfo.zoomIn"), action: () => this._zoomTo(around), separator: true });
+    }
+    this.table.menu.open(rect.left, rect.bottom + 4, items, { className: "table-gminfo-list" });
+  }
+
+  /**
+   * The scale `_zoomTo` flies to for these anchors.
+   * @param {Point[]} anchors
+   */
+  _zoomScale(anchors) {
+    const rect = this.table.camera.rect;
+    return zoomScale(anchors, rect, { margin: ZOOM_MARGIN, min: LABEL_SCALE * 1.25, max: MAX_ZOOM });
   }
 
   /**
@@ -405,16 +442,12 @@ export class GmInfos {
     const rect = camera.rect;
     if (!rect.width || !rect.height) return;
     const anchors = members.map(anchorOf);
-    const left = Math.min(...anchors.map((anchor) => anchor.x));
-    const right = Math.max(...anchors.map((anchor) => anchor.x));
-    const top = Math.min(...anchors.map((anchor) => anchor.y));
-    const bottom = Math.max(...anchors.map((anchor) => anchor.y));
-    const margin = 160;
-    const fit = Math.min(rect.width / (right - left + margin * 2), rect.height / (bottom - top + margin * 2));
-    const scale = Math.max(fit, LABEL_SCALE * 1.25);
+    const scale = this._zoomScale(anchors);
+    const x = (Math.min(...anchors.map((anchor) => anchor.x)) + Math.max(...anchors.map((anchor) => anchor.x))) / 2;
+    const y = (Math.min(...anchors.map((anchor) => anchor.y)) + Math.max(...anchors.map((anchor) => anchor.y))) / 2;
     const width = rect.width / scale;
     const height = rect.height / scale;
-    camera.flyTo({ x: (left + right) / 2 - width / 2, y: (top + bottom) / 2 - height / 2, width, height });
+    camera.flyTo({ x: x - width / 2, y: y - height / 2, width, height });
   }
 
   /** The card follows its pin while the camera moves (one transform per frame). */

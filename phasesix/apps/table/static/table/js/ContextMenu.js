@@ -49,10 +49,12 @@ export class ContextMenu {
    * @param {number} clientX
    * @param {number} clientY
    * @param {MenuItem[]} items
-   * @param {{pointerId?: number}} [options]  `pointerId`: the finger that opened it, still down
+   * @param {{pointerId?: number, className?: string}} [options]  `pointerId`: the finger that
+   *   opened it, still down; `className`: an extra class for this opening's look
    */
-  open(clientX, clientY, items, { pointerId } = {}) {
+  open(clientX, clientY, items, { pointerId, className } = {}) {
     this.close();
+    this.element.className = className ? `table-menu ${className}` : "table-menu";
     this.element.replaceChildren();
     for (const item of items) {
       if (item.separator) {

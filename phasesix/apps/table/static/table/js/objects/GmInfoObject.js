@@ -17,7 +17,8 @@ const CLICK_SLOP = 4;
  * receive it. It is always hidden, so it shows no closed eye: that would say nothing.
  *
  * A click on the pin bubbles `table-gminfo-open`, a double click `table-gminfo-edit`, a click on
- * a section's count `table-gminfo-unfold`, all with `{id}`; `GmInfos` opens the card or zooms in.
+ * a section's count `table-gminfo-unfold`, all with `{id}`; `GmInfos` opens the card or lists the
+ * folded entries.
  * The layout (labels, folding, chips) is `GmInfos`'s too: it sets `is-compact`, `is-crowded`,
  * `is-clustered` and `is-open` on the element and the count with `setCount`.
  */
@@ -117,7 +118,7 @@ export class GmInfoObject extends TableObject {
     this.element.dataset.icon = typeof this.data.data?.icon === "string" ? this.data.data.icon : "info";
   }
 
-  /** A section's count of the entries folded into it; a click zooms in until they come apart. */
+  /** A section's count of the entries folded into it; a click lists them (`GmInfos._list`). */
   _countButton() {
     const count = document.createElement("div");
     count.className = "table-gminfo__count";

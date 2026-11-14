@@ -10,6 +10,9 @@
  * or heading.
  * A group of entries without a section becomes a count chip on its first entry in reading
  * order. Sections never fold into each other.
+ *
+ * A click on a section's count or a chip lists the folded entries (`GmInfos._list`); "zoom in"
+ * is offered only when zooming can bring them apart (`comesApart` at `zoomScale`).
  */
 
 /**
@@ -48,12 +51,14 @@ export function sectionOf(entry, sections) {
 /**
  * Fold and merge the pins that would touch.
  * @template {LayoutPin} P
- * @param {P[]} pins  every pin that may group (not the open one)
+ * @param {P[]} pins  every pin
  * @param {number} distance  screen px below which two pins touch
+ * @param {(pin: P) => boolean} [keep]  pins that link groups but never fold (the open and the
+ *   selected ones), so one in the middle of a column does not split it
  * @returns {{folded: Map<P, P[]>, chips: {at: P, members: P[]}[]}}  the entries folded into each
  *   section (in reading order), and the chips of entries: shown at `at`, their first member
  */
-export function groupPins(pins, distance) {
+export function groupPins(pins, distance, keep = () => false) {
   const parent = pins.map((_, index) => index);
   /** @param {number} index */
   const root = (index) => {
@@ -93,7 +98,7 @@ export function groupPins(pins, distance) {
   const chips = [];
   const allSections = pins.filter((pin) => pin.section);
   for (const group of groups.values()) {
-    const entries = group.filter((pin) => !pin.section).sort(readingOrder);
+    const entries = group.filter((pin) => !pin.section && !keep(pin)).sort(readingOrder);
     if (!entries.length) continue;
     const sections = group.filter((pin) => pin.section);
     if (!sections.length) {
@@ -135,4 +140,35 @@ function nearest(pin, others) {
     }
   }
   return best;
+}
+
+/**
+ * The scale that shows all `points` (table px) with `margin` around them in a `view` (screen px),
+ * at least `min` (so labels show) and at most `max` (the camera's limit).
+ * @param {{x: number, y: number}[]} points  at least one
+ * @param {{width: number, height: number}} view
+ * @param {{margin: number, min: number, max: number}} limits
+ */
+export function zoomScale(points, view, { margin, min, max }) {
+  const xs = points.map((point) => point.x);
+  const ys = points.map((point) => point.y);
+  const width = Math.max(...xs) - Math.min(...xs) + margin * 2;
+  const height = Math.max(...ys) - Math.min(...ys) + margin * 2;
+  return Math.min(max, Math.max(min, Math.min(view.width / width, view.height / height)));
+}
+
+/**
+ * Whether no two of `points` (table px) are closer than `distance` screen px at `scale`, so
+ * zooming there shows each of them on its own.
+ * @param {{x: number, y: number}[]} points
+ * @param {number} scale
+ * @param {number} distance
+ */
+export function comesApart(points, scale, distance) {
+  for (let i = 0; i < points.length; i++) {
+    for (let j = i + 1; j < points.length; j++) {
+      if (Math.hypot(points[j].x - points[i].x, points[j].y - points[i].y) * scale < distance) return false;
+    }
+  }
+  return true;
 }

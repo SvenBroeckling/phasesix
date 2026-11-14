@@ -634,8 +634,11 @@ On the client (GM only, since nothing else ever receives it):
   when it is in the group, else the nearest one. The section then shows their count after its
   heading, so a column of entries below a heading reads as one chapter and nothing covers a
   section. Entries without a section nearby merge into a chip with their count, on the first of
-  them. A click on a count or chip flies to the pins, close enough for their labels. The open pin
-  never groups. From `LABEL_SCALE` (0.3) up every pin shows its heading, and a label ends before
+  them. A click on a count or chip (or Enter on it) lists their headings in a menu: a row flies to
+  that entry and opens its card (`focus`), and "Zoom in to them" flies to the pins, close enough
+  for their labels, when that brings them apart (`gmInfoLayout.zoomScale`/`comesApart`; pins on
+  the same spot never come apart, the list still reaches each). The open pin and selected pins
+  never fold, so a selection always shows, but they still link the pins around them. From `LABEL_SCALE` (0.3) up every pin shows its heading, and a label ends before
   the next sigil or label in its way (sigil only and the heading as tooltip when that leaves less
   than 60 px); sections claim their room first, then the open pin, then the others from the top.
   Below it, entries are dots and sections keep their heading.
