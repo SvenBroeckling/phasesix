@@ -134,6 +134,13 @@ export class GmInfoCard {
 
   /** @param {GmInfoObject} object */
   _form(object) {
+    // What the form started from: saving sends only what the GM changed, so a change made
+    // meanwhile (a lock, the menu's section toggle, an MCP edit) is not undone.
+    this._initial = {
+      text: object.data.data?.text || "",
+      icon: GM_INFO_ICONS.includes(object.data.data?.icon) ? object.data.data.icon : "info",
+      section: object.isSection,
+    };
     const form = document.createElement("form");
     form.className = "table-gminfo-card__form";
     form.addEventListener("submit", (event) => {
@@ -212,12 +219,19 @@ export class GmInfoCard {
     const text = /** @type {HTMLTextAreaElement} */ (field(".table-gminfo-card__text")).value;
     const section = /** @type {HTMLInputElement} */ (field(".table-gminfo-card__section")).checked;
     const checked = /** @type {HTMLElement | null} */ (field('[role="radio"][aria-checked="true"]'));
-    const data = { text, icon: checked?.dataset.icon || "info", section };
+    const values = { text, icon: checked?.dataset.icon || "info", section };
+    const initial = this._initial || {};
+    /** @type {Record<string, any>} */
+    const data = {};
+    for (const [key, value] of Object.entries(values)) {
+      if (value !== initial[/** @type {keyof typeof initial} */ (key)]) data[key] = value;
+    }
     /** @type {import("./types.js").ObjectPatch} */
-    const patch = { data };
+    const patch = {};
+    if (Object.keys(data).length) patch.data = data;
     if (name !== (object.data.name || "")) patch.name = name;
     this.editing = false;
-    this.actions.save(object, patch);
+    if (Object.keys(patch).length) this.actions.save(object, patch);
     this.render();
     this.place();
   }

@@ -94,7 +94,9 @@ export class GmInfos {
       store.on(event, (object) => {
         if (object.kind !== GM_INFO_KIND) return;
         if (event === "removed" && object.id === this.openId) this.close();
-        else if (object.id === this.openId && event === "changed") this.card.render();
+        // An open form keeps what the GM typed: a server echo (a drag, a lock, an MCP edit)
+        // must not rebuild it. Its text shows the new state once it is saved or cancelled.
+        else if (object.id === this.openId && event === "changed" && !this.card.editing) this.card.render();
         if (object.id === this.openId) this._placeCard();
         this.schedule();
       });
@@ -131,6 +133,11 @@ export class GmInfos {
   open(id, editing = false) {
     const object = this.get(id);
     if (!object || !this.table.store.me.is_gm) return;
+    // A click on the pin whose form is open keeps the form and what was typed into it.
+    if (this.openId === id && this.card.editing && !editing) {
+      this._placeCard();
+      return;
+    }
     if (this.openId && this.openId !== id) this.get(this.openId)?.setOpen(false);
     this.openId = id;
     object.setOpen(true);
