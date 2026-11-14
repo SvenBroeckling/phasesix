@@ -45,7 +45,6 @@ globalThis.window = { addEventListener() {}, removeEventListener() {} };
 const { fakeStore, fakeTable } = await import("./fakes.mjs");
 const { ADD_GROUPS } = await import("../../static/table/js/Table.js");
 const { AddMenu } = await import("../../static/table/js/AddMenu.js");
-const { readPermissions } = await import("../../static/table/js/permissions.js");
 
 /** The menu as text: "## heading" for a group's heading, "---" for a line, else entry ids. */
 function outline(menu) {
@@ -65,11 +64,11 @@ function menuFor(table) {
 }
 
 const gmTable = () => fakeTable({ store: fakeStore({ me: { user_id: 1, is_gm: true } }), uploader: { enabled: () => true } });
-const playerTable = (permissions = null) => fakeTable({
-  store: fakeStore({ me: { user_id: 2, is_gm: false } }),
-  uploader: { enabled: () => false },
-  permissions: readPermissions(permissions),
-});
+const playerTable = (permissions = null) => {
+  const table = fakeTable({ store: fakeStore({ me: { user_id: 2, is_gm: false } }), uploader: { enabled: () => false } });
+  table.access.update({ permissions });
+  return table;
+};
 
 test("every entry has an icon and a group with a heading", () => {
   for (const entry of gmTable()._addEntries()) {

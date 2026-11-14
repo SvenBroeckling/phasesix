@@ -370,7 +370,7 @@ Robustness and language:
 
 Touch is told apart by `pointerType === "touch"`; mouse and pen work as described above.
 
-- **One finger** on an object the user may move (`canEdit`) selects it and drags it once it
+- **One finger** on an object the user may move (`Access.mayEdit`) selects it and drags it once it
   travels 10 px, through the normal `Transformer.startMove` path. On the empty table, or on an
   object the user may not move, it pans (no marquee); released within 10 px it taps like a
   click: it selects the object under it (locked ones for the GM only) or clears the selection.
@@ -1314,13 +1314,14 @@ it connected.
 Moving, resizing and rotating controlled objects is always allowed. Uploads, battlemaps, tokens and
 props stay GM only and are listed as such.
 
-On the client, `permissions.js` mirrors the server.
-- `Table.may(kind, what)` gates the add menu, the measure and path bars, pings and note text
-  editing.
+On the client, `permissions.js` mirrors the server's switches, and `access.js` asks them (see
+"Access" under "Client").
+- `Access.may(kind, what)` gates the add menu, the measure and path bars and note text editing,
+  `Access.mayPing` the pings.
 - For notes they control, players get the Inspector with only the allowed look controls; while
   they edit everything, the whole Inspector without visibility, lock, layer and controllers, the
   battlemap grid panel, and delete in the context menu.
-- `GmActions.setNoteLook` and `allowedLook()` drop look keys the player may not set.
+- `GmActions.setNoteLook` and `Access.allowedLook()` drop look keys the player may not set.
 - Everything follows `table.updated` live.
 
 ## Presence
@@ -1583,6 +1584,68 @@ The views pass it as `table_brand`, and the page sets it as `<html data-table-br
 `Table` with a `SyncClient`. Every file is `// @ts-check` with JSDoc types. Shared types live in
 `js/types.js`, which exports nothing at runtime. Styles are in `css/table.css`.
 
+Every page's entry module (`js/main.js`, `js/sandbox/main.js`, a further one like a preview)
+starts with `js/bootstrap.js`: `readPage()` returns the parsed `#table-config` (labels already
+set) and the `#table-root` element, `startTable(root, table, config)` starts the table and, with
+`config.debug`, exposes it as `#table-root.tableClient`. Between the two the entry builds its
+sync and its `Table`.
+
+### Access (`js/access.js`)
+
+One object says what the local user sees and may do: `table.access`, which the store carries too
+(`store.access`), so every panel that has the store can ask. No other module decides from
+`me.is_gm` or a role; `is_gm` is left as data (who rolled, whose marker). The server checks
+everything again.
+
+| role | sees hidden content | changes |
+|---|---|---|
+| `gm` | yes | everything |
+| `gm`, locked | yes | nothing |
+| `preview` | yes | nothing |
+| `player` | no | what they control, as "Player permissions" says |
+| `viewer` | no | nothing |
+| `denied` | no | nothing (the access dialog) |
+
+- **Role.** From the page (`new Table(root, {role})`, `config.me.role`: "viewer", "preview" and
+  "denied" decide on their own) and from the state's `me` (`is_gm`, or `me.role` "viewer" or
+  "preview"). `access.role` is one of the six names above without the lock.
+- **Seeing**: `seesHidden` (hidden and fogged objects with their hidden look, fog of war half
+  transparent, GM info and its search) and `sees(object)`.
+- **Doing**: `readOnly` (a viewer, a preview, no access, or locked), `mayManage` (the GM,
+  unlocked: table settings, uploads, GM info, hide/lock/layer, GM actions, the combat's
+  controls), `editsAll` (a player under `edit_all`), and per object `mayEdit` (move, resize,
+  rotate), `mayEditContent` (its `data`), `mayCopyOrDelete`, `mayCopy`, `maySelect`,
+  `mayControl(token)` (combat), `mayOpenSheet` (`Table.canOpenCharacter` adds whether the page
+  has that panel). `may(kind, what)` and `allowedLook(kind, look)` ask the player permissions;
+  `mayPing`, `mayPlaceMarkers`, `hasViews` (the saved views popup: everyone but viewers) and
+  `maySaveViews`. `isGm` says who the user is, locked or not (the GM's token frame, markers,
+  view): never ask it before changing something.
+- **Lock.** `access.setLocked(true)` makes any role read-only at once, `setLocked(false)` gives
+  everything back, without a reload; `access.locked` reads it. Nothing sets it yet but the dev
+  harness (`dev.html?locked`).
+- **`change`.** `access.on("change", ...)` fires whenever an answer may differ: a state with
+  another role or user, new player permissions (`table.updated`), `setLocked`, `deny()`. The
+  store updates it (`access.update({me, permissions})`) before it applies a state's objects.
+  `Table._applyAccess` puts the answers on the HUD, the tools, the panels and every object
+  (`TableObject.setViewer({seesHidden, mayManage, canEdit, canEditContent})`), on every change
+  and with every state, in both directions.
+- **Read-only.** While `readOnly`, the root has `is-read-only`, every press pans (mouse and one
+  finger; two fingers pinch), nothing selects, pings, measures or opens a menu, the Add button,
+  ruler, character badge and box selection switch are gone, a drag, a drawn path or an open
+  picker ends, and the settings keep the user's own tabs (Performance, and Dice and Appearance
+  where the page has them). What stays is looking: pan and zoom, the saved views popup without
+  saving, renaming or deleting (`SavedViewsMenu` `canSave`), portraits, and for who sees hidden
+  content the GM info search and the pins, whose cards open without form, pencil and "Copy as
+  note" (`GmInfoCard` `readOnly`). A viewer also gets the "View only" badge; a preview and a
+  locked table bring their own chrome.
+- **Backstops.** The gates keep every tool from changing anything, and three places hold if one
+  didn't: `ObjectStore.patchLocal` and `GmActions` do nothing on a read-only table, and
+  `SyncClient.setReadOnly` (called by the table with `access.readOnly`) drops every outgoing
+  message but the heartbeat, forgets what was queued, and refuses the HTTP posts (upload,
+  cloth, adventure and world additions).
+- Tests: `tests/js/test_access.mjs` asks the object itself, role by role, and locks and unlocks a
+  table through `_applyAccess`.
+
 - **`Table`** builds the DOM (viewport, world, one element per layer) and wires the other parts
   together. It handles pointer input on the table (marquee selection on the empty table, pan;
   a right click on the empty table opens the GM's table menu) and the keyboard: Delete/Backspace deletes the selection (GM), Escape deselects or cancels "fit grid",
@@ -1758,12 +1821,10 @@ The views pass it as `table_brand`, and the page sets it as `<html data-table-br
   (`Camera.panBy`, after any drag or pan ends); a selection larger than the free room, such as a
   battlemap, doesn't move the view. The map panel moves to the top meanwhile.
 - **Viewers and denied users** (`config.me.role`, see the views). A viewer (`role` "viewer" in
-  the config or in the state's `me`) gets the table read-only (`Table.isViewer`): every press
-  pans (mouse and one finger; two fingers pinch), nothing selects, pings, measures or opens a
-  menu, `canEdit` and `canOpenCharacter` are false, and the HUD keeps only the camera controls
-  (and the settings dialog when props have credits) next to a "View only" badge. No character
-  panel, dice preferences or uploads are wired. `SyncClient.readOnly` drops every outgoing
-  message as a backstop. `role` "denied", or a socket closed with 4403, shows `AccessDialog`:
+  the config or in the state's `me`) gets the table read-only (see "Access" above): the HUD
+  keeps only the camera controls and the settings next to a "View only" badge. No character
+  panel, dice preferences or uploads are wired (for a preview neither). `role` "denied", or a
+  socket closed with 4403, shows `AccessDialog`:
   why, "Log in" (`config.me.login_url`, anonymous users only) and "Back to campaign" (the page's
   back link); the client never connects or reconnects then.
 - **`ContextMenu`** is the right-click menu with the same quick actions. It works with the
@@ -1968,9 +2029,14 @@ cd apps/table/static/table && timeout 600 python -m http.server 8000
 # http://localhost:8000/dev.html?viewer   read-only, as a viewer
 # http://localhost:8000/dev.html?fog      the crypt with fog of war on (?fog=2: reveal range 2 m)
 # http://localhost:8000/dev.html?denied   the access dialog (&anon: with "Log in")
+# http://localhost:8000/dev.html?preview  read-only with everything the GM sees
+# http://localhost:8000/dev.html?locked   the GM's table, locked
 ```
 
-`window.table` and `window.sync` are exposed there for the console.
+`window.table` and `window.sync` are exposed there for the console: on the locked table
+`table.access.setLocked(false)` unlocks it and `setLocked(true)` locks it again. `window.leaks`
+lists the sync methods that were called while the table was read-only (each also logs an
+error); it must stay empty. The demo has one GM info ("The warden's secret").
 
 ## Testing
 

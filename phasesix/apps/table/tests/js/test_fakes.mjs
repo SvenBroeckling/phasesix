@@ -19,5 +19,8 @@ test("inert components accept any call, and overrides win over getters", () => {
   assert.equal(component.anything.deeper(1, 2), undefined);
   assert.equal(fakeTable().isMaster, false);
   assert.equal(fakeTable({ isMaster: true }).isMaster, true);
-  assert.equal(fakeTable({ role: "viewer" }).isViewer, true);
+  const table = fakeTable();
+  assert.equal(table.access, table.store.access);
+  table.store.me.is_gm = true;
+  assert.equal(table.access.role, "gm");
 });

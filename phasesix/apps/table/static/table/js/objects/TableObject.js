@@ -7,11 +7,12 @@ import { icon } from "./icons.js";
 /** @typedef {import("../types.js").Transform} Transform */
 
 /**
- * What the local user may do with an object; set by the table.
+ * What the local user sees of an object and may do with it; set by the table from its `Access`.
  * @typedef {Object} Viewer
- * @property {boolean} isGm
+ * @property {boolean} seesHidden  GM content shows (fog of war half transparent, ...)
+ * @property {boolean} mayManage  the GM's own controls work (shared playback, ...)
  * @property {boolean} canEdit  may move / resize / rotate
- * @property {boolean} canEditContent  may change `data` (note text, grid, playback, ...): GM only
+ * @property {boolean} canEditContent  may change `data` (note text, grid, ...)
  */
 
 /** Fallback for the end of the fade-out (`.is-vanishing` in table.css lasts 350 ms). */
@@ -37,7 +38,7 @@ export class TableObject {
     this.content.className = "table-object__content";
     this.element.append(this.content);
     /** @type {Viewer} */
-    this.viewer = { isGm: false, canEdit: false, canEditContent: false };
+    this.viewer = { seesHidden: false, mayManage: false, canEdit: false, canEditContent: false };
     this.render();
   }
 
@@ -102,7 +103,8 @@ export class TableObject {
   /** @param {Viewer} viewer */
   setViewer(viewer) {
     const changed =
-      viewer.isGm !== this.viewer.isGm ||
+      viewer.seesHidden !== this.viewer.seesHidden ||
+      viewer.mayManage !== this.viewer.mayManage ||
       viewer.canEdit !== this.viewer.canEdit ||
       viewer.canEditContent !== this.viewer.canEditContent;
     this.viewer = viewer;

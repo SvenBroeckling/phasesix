@@ -1,5 +1,5 @@
 // @ts-check
-import { setLabels } from "../i18n.js";
+import { readPage, startTable } from "../bootstrap.js";
 import { Table } from "../Table.js";
 import { SandboxSync } from "./SandboxSync.js";
 
@@ -25,14 +25,8 @@ import { SandboxSync } from "./SandboxSync.js";
  * @property {boolean} debug
  */
 
-const configElement = document.getElementById("table-config");
-const root = document.getElementById("table-root");
-if (!configElement || !root) {
-  throw new Error("table: #table-config or #table-root is missing");
-}
-/** @type {SandboxConfig} */
-const config = JSON.parse(configElement.textContent || "{}");
-setLabels(config.labels);
+/** @type {{config: SandboxConfig, root: HTMLElement}} */
+const { config, root } = readPage();
 // On a portrait screen the notes go above the map instead of beside it, and the camera starts
 // with both as wide as the screen: showing everything would keep wide margins on a phone.
 const portrait = window.matchMedia("(orientation: portrait)").matches;
@@ -65,7 +59,7 @@ if (portrait) {
   const scale = Math.min(root.clientWidth / view.width, root.clientHeight / view.height);
   sync.table = { ...sync.table, start_view: { x: view.x, y: view.y, scale } };
 }
-table.start();
+startTable(root, table, config);
 
 // The bar's "Roll dice": on the selected token, if there is one.
 document.querySelector("[data-sandbox-roll]")?.addEventListener("click", () => {
@@ -75,5 +69,3 @@ document.querySelector("[data-sandbox-roll]")?.addEventListener("click", () => {
   // Back to the table, so its keys (M, the arrows) work again.
   table.viewport.focus({ preventScroll: true });
 });
-// Debugging handle for the browser console and end-to-end checks, only with DEBUG on.
-if (config.debug) Object.defineProperty(root, "tableClient", { value: table });

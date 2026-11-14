@@ -71,7 +71,7 @@ export class ImageObject extends TableObject {
 
   /**
    * The fog of war layer while the map hides with fog: opaque for players and viewers, about
-   * half transparent for the GM. It is drawn again only when the explored area, the style or
+   * half transparent for whoever sees hidden content (`viewer.seesHidden`: the GM, a preview). It is drawn again only when the explored area, the style or
    * the soft edge changed; a resize just stretches it, like the mask.
    */
   renderFog() {
@@ -86,7 +86,7 @@ export class ImageObject extends TableObject {
     if (!this._fog) this._fog = new FogOverlay();
     const layer = this._fog.element;
     if (layer.parentElement !== this.content) this.content.insertBefore(layer, this.content.querySelector(":scope > .table-image-frame"));
-    layer.classList.toggle("is-gm", this.viewer.isGm);
+    layer.classList.toggle("is-gm", this.viewer.seesHidden);
     const { width, height } = this.data;
     this._fog.update({ wire: this.data.fog ?? null, style: active.fog.style, width, height, cell: active.grid.size });
   }

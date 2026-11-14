@@ -1,5 +1,4 @@
 // @ts-check
-import { mayControl } from "./CombatTracker.js";
 import { t } from "./i18n.js";
 import { GM_INFO_KIND } from "./objects/GmInfoObject.js";
 import { MEASURE_KIND } from "./objects/measure.js";
@@ -29,15 +28,18 @@ export class TableMenu {
   /**
    * The context menu of `object` or the empty table, without opening it: the GM's quick actions
    * for the object, or for the selection it belongs to (`select` then names the object to select
-   * first); a player's entries for the tokens they control. Null when there is none.
+   * first); a player's entries for the tokens they control. Null when there is none, as on a
+   * read-only table.
    * @param {TableObject | null | undefined} object
    * @param {number} clientX
    * @param {number} clientY
    * @returns {{items: MenuItem[], select: string[] | null} | null}
    */
   menuAt(object, clientX, clientY) {
+    const access = this.table.access;
+    if (access.readOnly) return null;
     const at = { clientX, clientY };
-    const path = object && object.kind === PATH_KIND && this.table.canEdit(object) ? object : null;
+    const path = object && object.kind === PATH_KIND && access.mayEdit(object) ? object : null;
     /** @type {MenuItem | null} */
     const openCharacter = this.table.canOpenCharacter(object)
       ? {
@@ -49,14 +51,14 @@ export class TableMenu {
       : path
         ? { label: t("menu.editPath"), action: () => this.table.pathTool.edit(path.id) }
         : null;
-    if (!this.table.store.me.is_gm) {
+    if (!access.mayManage) {
       // Players get a menu only on the tokens they control: their character, the combat. While
       // they edit everything, also the light switch and delete.
       const own = object && this.table.selection.has(object.id) ? this.table._selectedObjects() : object ? [object] : [];
       const items = [...(openCharacter ? [openCharacter] : []), ...this.combatItems(own)];
       if (!object) return { items: this.tableItems(clientX, clientY), select: null };
       items.push(...this.markerItems(object, clientX, clientY));
-      if (this.table.permissions.edit_all && own.length && own.every((o) => this.table.canCopyOrDelete(o))) {
+      if (access.editsAll && own.length && own.every((o) => access.mayCopyOrDelete(o))) {
         items.push(...this.lightItems(own), {
           label: t("menu.delete"),
           danger: true,
@@ -67,7 +69,7 @@ export class TableMenu {
           },
         });
       }
-      if (object.kind === "marker" && this.table.canCopyOrDelete(object) && !this.table.permissions.edit_all) {
+      if (object.kind === "marker" && access.mayCopyOrDelete(object) && !access.editsAll) {
         items.push({
           label: t("menu.delete"), danger: true, separator: true,
           action: () => { this.table.actions.delete([object.id]); this.table.selection.remove(object.id); },
@@ -76,7 +78,7 @@ export class TableMenu {
       items.push(...this.creditItems(object, at));
       if (!items.length) return null;
       items[0].separator = false;
-      return { items, select: object.kind === "marker" && this.table.canEdit(object) && !this.table.selection.has(object.id) ? [object.id] : null };
+      return { items, select: object.kind === "marker" && access.mayEdit(object) && !this.table.selection.has(object.id) ? [object.id] : null };
     }
     if (!object) return { items: this.tableItems(clientX, clientY), select: null };
     if (object.kind === GM_INFO_KIND) {
@@ -167,10 +169,10 @@ export class TableMenu {
     const at = this.table.camera.screenToWorld(clientX, clientY);
     /** @type {MenuItem[]} */
     const items = [{ label: t("marker.addHere"), action: () => this.table.markerTool.add(at) }];
-    if (this.table.store.me.is_gm) items.push({ label: t("menu.addNote"), action: () => this.table.addNote(at) });
-    if (this.table.store.me.is_gm) items.push({ label: t("gminfo.addHere"), action: () => this.table.gmInfos.add(at) });
-    if (this.table.store.me.is_gm && !this.table.isMaster) items.push(this.gatherItem(at));
-    if (this.table.store.me.is_gm && !this.table.isMaster) items.push({ label: t("menu.pull"), action: () => this.table.pullPlayers(at) });
+    if (!this.table.access.mayManage) return items;
+    items.push({ label: t("menu.addNote"), action: () => this.table.addNote(at) });
+    items.push({ label: t("gminfo.addHere"), action: () => this.table.gmInfos.add(at) });
+    if (!this.table.isMaster) items.push(this.gatherItem(at), { label: t("menu.pull"), action: () => this.table.pullPlayers(at) });
     return items;
   }
 
@@ -231,7 +233,7 @@ export class TableMenu {
       const at = this.table.camera.screenToWorld(clientX, clientY);
       items.push({ label: t("marker.addHere"), action: () => this.table.markerTool.add(at) });
     }
-    if (object.kind === "marker" && this.table.canEdit(object)) {
+    if (object.kind === "marker" && this.table.access.mayEdit(object)) {
       const name = t(`marker.style.${object.data.data.style}`);
       items.push({ label: t("marker.changeStyle", { name }), action: () => this.table.markerTool.restyle(object) });
       // Listed in the saved views menu or not; the table shows it either way.
@@ -267,8 +269,8 @@ export class TableMenu {
    */
   combatItems(objects) {
     if (this.table.isMaster) return [];
-    const me = this.table.store.me;
-    const tokens = objects.filter((object) => object.kind === "token" && mayControl(me, object.data)).map((object) => object.id);
+    const access = this.table.access;
+    const tokens = objects.filter((object) => object.kind === "token" && access.mayControl(object.data)).map((object) => object.id);
     if (!tokens.length) return [];
     const tracker = this.table.combat;
     const inCombat = tokens.filter((id) => tracker.combatant(id));

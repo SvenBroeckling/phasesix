@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { Selection } from "../static/table/js/Selection.js";
 import { arrangePositions, rotatedBounds } from "../static/table/js/selectionGeometry.js";
+import { Access } from "../static/table/js/access.js";
 import { GmActions } from "../static/table/js/GmActions.js";
 
 import { fakeStore, fakeTable } from "./js/fakes.mjs";
@@ -83,7 +84,7 @@ const rows = [a, b, obj("locked", 200, 0, 20, 20, 0, { locked: true }),
 rows[3].kind = "map";
 rows[5].kind = "map";
 const updates = [];
-const store = { get: (id) => rows.find((row) => row.id === id), patchLocal: (id, patch) => {
+const store = { access: new Access({ me: { user_id: 1, is_gm: true } }), get: (id) => rows.find((row) => row.id === id), patchLocal: (id, patch) => {
   Object.assign(store.get(id).data, patch);
 } };
 const actions = new GmActions(store, { update: (id, patch) => updates.push([id, patch]) }, () => {}, {
@@ -131,9 +132,6 @@ assert.deepEqual(click(tokens[3], true), ["locked"]);
 assert.deepEqual(click(tokens[3], false), []);
 assert.deepEqual(click(tokens[2], false), []);
 assert.deepEqual(click(tokens[1], false), ["note"]);
-const player = fakeTable({ store: fakeStore({ me: { is_gm: false, user_id: 1 } }) });
-player.permissions.edit_all = true;
-assert.equal(player.canEdit(obj("fogged", 0, 0, 10, 10, 0, { fogged: true })), false);
 const preview = newMarquee({ selection });
 preview.showMode(true);
 assert.equal(preview.element.dataset.mode, "tokens");

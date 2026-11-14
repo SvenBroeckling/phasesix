@@ -51,12 +51,10 @@ const REVEAL_TOP = 56;
 export class Inspector {
   /**
    * @param {{root: HTMLElement, store: ObjectStore, selection: Selection, actions: GmActions,
-   *   players: Player[], camera?: Camera, onError?: (message: string) => void,
-   *   canEdit?: (object: TableObject) => boolean, playerMay?: (what: string) => boolean,
-   *   editsAll?: () => boolean}} options
-   *   `canEdit` and `playerMay` (a note property, see permissions.js): a player sees the panel
-   *   with the look controls the GM allows for the notes they control; while `editsAll` (players
-   *   edit everything) the whole panel for objects they may move, but for the GM's fields
+   *   players: Player[], camera?: Camera, onError?: (message: string) => void}} options
+   *   What shows follows the store's `access`: the whole panel for who manages the table; for a
+   *   player the look controls the GM allows for the notes they control, or, while players edit
+   *   everything, the whole panel for objects they may move, but for the GM's fields
    */
   constructor({
     root,
@@ -66,13 +64,7 @@ export class Inspector {
     players,
     camera,
     onError = () => {},
-    canEdit = () => false,
-    playerMay = () => false,
-    editsAll = () => false,
   }) {
-    this.canEdit = canEdit;
-    this.playerMay = playerMay;
-    this.editsAll = editsAll;
     this.onError = onError;
     this.camera = camera || null;
     this.store = store;
@@ -273,7 +265,7 @@ export class Inspector {
     this.audioMixField.classList.add("table-inspector__gm");
     const changeAudioMix = (final) => {
       const audio = this.objects.length === 1 ? this.objects[0] : null;
-      if (audio instanceof AudioObject && this.store.me.is_gm) {
+      if (audio instanceof AudioObject && this.store.access.mayManage) {
         audio.setSharedVolume(Number(this.audioMixInput.value) / 100, final);
       }
     };
@@ -386,21 +378,24 @@ export class Inspector {
       .map((id) => this.store.get(id))
       .filter(/** @returns {o is TableObject} */ (o) => !!o);
     const objects = this.objects;
-    const gm = this.store.me.is_gm;
-    const movable = objects.length > 0 && objects.every((object) => this.canEdit(object));
-    const editor = !gm && this.editsAll() && movable;
+    const access = this.store.access;
+    const gm = access.mayManage;
+    const movable = objects.length > 0 && objects.every((object) => access.mayEdit(object));
+    const editor = access.editsAll && movable;
+    /** A note property the user may set (permissions.js). @param {string} what */
+    const playerMay = (what) => access.may("note", what);
     // A player gets the note look controls of the notes they control, as far as the GM allows.
     const playerNotes =
       !gm &&
       !editor &&
       movable &&
       objects.every((object) => object.kind === "note") &&
-      Object.keys(this.noteControls).some((what) => this.playerMay(what));
+      Object.keys(this.noteControls).some((what) => playerMay(what));
     this.element.classList.toggle("is-player", playerNotes);
     this.element.classList.toggle("is-editor", editor);
     for (const [what, control] of Object.entries(this.noteControls)) {
       const row = control.closest("label");
-      if (row) row.hidden = !gm && !editor && !this.playerMay(what);
+      if (row) row.hidden = !gm && !editor && !playerMay(what);
     }
     // GM info is edited in its card (GmInfos), which knows its rules (always hidden, no layer).
     this.element.hidden = !(gm || editor || playerNotes) || !objects.length || objects.some((object) => object.kind === "gminfo");

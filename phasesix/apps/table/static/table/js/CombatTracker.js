@@ -8,7 +8,6 @@ import { readBorder, readShape } from "./objects/token.js";
 /** @typedef {import("./types.js").Combatant} Combatant */
 /** @typedef {import("./types.js").CombatRequest} CombatRequest */
 /** @typedef {import("./types.js").ObjectData} ObjectData */
-/** @typedef {import("./types.js").Me} Me */
 /** @typedef {import("./ObjectStore.js").ObjectStore} ObjectStore */
 
 const ENTER_MS = 480;
@@ -28,18 +27,6 @@ export function parseInitiative(text) {
   const value = Number(text);
   if (text.trim() === "" || !Number.isInteger(value) || value < MIN_INITIATIVE || value > MAX_INITIATIVE) return null;
   return value;
-}
-
-/**
- * Whether the user may roll for, enter the initiative of or remove a token: the rule for moving
- * it, without the lock (the GM any token, a player the visible ones they control).
- * @param {Me} me
- * @param {ObjectData} token
- */
-export function mayControl(me, token) {
-  if (me.is_gm) return true;
-  if (me.role === "viewer") return false;
-  return !token.hidden && me.user_id !== null && token.controlled_by.includes(me.user_id);
 }
 
 /**
@@ -235,7 +222,6 @@ export class CombatTracker extends Emitter {
 
   _render() {
     const combat = this.combat;
-    const me = this.store.me;
     this.element.hidden = !combat;
     this.root.classList.toggle("has-combat", !!combat);
     if (!combat) {
@@ -298,7 +284,7 @@ export class CombatTracker extends Emitter {
       }
     }
 
-    this._renderControls(combat, me);
+    this._renderControls(combat);
 
     const active = this.activeToken;
     if (active !== this._lastActive) {
@@ -310,18 +296,20 @@ export class CombatTracker extends Emitter {
   }
 
   /**
+   * The GM's controls for who manages the table; a player's "your turn" for the token they
+   * control (`Access.mayControl`).
    * @param {Combat} combat
-   * @param {Me} me
    */
-  _renderControls(combat, me) {
-    const gm = me.is_gm;
+  _renderControls(combat) {
+    const access = this.store.access;
+    const gm = access.mayManage;
     this.roundLabel.textContent = combat.started ? t("combat.round") : t("combat.initiative");
     this.roundNumber.textContent = combat.started ? String(combat.round) : "";
     this.roundNumber.hidden = !combat.started;
     this.prev.hidden = this.next.hidden = !(gm && combat.started);
     const activeToken = this.activeToken ? this.store.get(this.activeToken) : null;
-    const mine = !gm && !!activeToken && mayControl(me, activeToken.data);
-    this.gmTurn.hidden = gm || combat.active !== "hidden";
+    const mine = !access.isGm && !!activeToken && access.mayControl(activeToken.data);
+    this.gmTurn.hidden = access.seesHidden || combat.active !== "hidden";
     this.yourTurn.hidden = this.done.hidden = !mine;
     this.rollNpcs.hidden = !(gm && this._npcsToRoll().length);
     this.begin.hidden = !(gm && !combat.started && combat.combatants.length > 0);
@@ -371,14 +359,15 @@ export class CombatTracker extends Emitter {
    */
   _updateCard(card, entry, combat) {
     const token = /** @type {import("./objects/TableObject.js").TableObject} */ (this.store.get(entry.token_id)).data;
-    const me = this.store.me;
-    const control = mayControl(me, token);
+    const access = this.store.access;
+    const gm = access.mayManage;
+    const control = access.mayControl(token);
     const active = combat.active === entry.token_id;
     const { element } = card;
     element.classList.toggle("is-active", active);
     element.classList.toggle("is-rolled", entry.rolled);
     element.classList.toggle("is-hidden", token.hidden);
-    element.classList.toggle("is-mine", !me.is_gm && control);
+    element.classList.toggle("is-mine", !access.isGm && control);
     if (active) element.setAttribute("aria-current", "true");
     else element.removeAttribute("aria-current");
     element.dataset.shape = readShape(token.data);
@@ -388,9 +377,9 @@ export class CombatTracker extends Emitter {
     card.name.textContent = name;
     element.title = name;
     const portrait = card.portrait;
-    portrait.disabled = !(me.is_gm && combat.started);
+    portrait.disabled = !(gm && combat.started);
     portrait.setAttribute("aria-label", name);
-    portrait.title = me.is_gm && combat.started ? name : "";
+    portrait.title = gm && combat.started ? name : "";
     let img = portrait.querySelector("img");
     if (token.url) {
       portrait.querySelector(".table-combat__sigil")?.remove();

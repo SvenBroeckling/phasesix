@@ -3,6 +3,7 @@ import { Selection } from "../static/table/js/Selection.js";
 import { guideSnap, rotatedBounds } from "../static/table/js/selectionGeometry.js";
 import { carriedPatch, carriedTokenBox, keptOnGridChange, tokensOn } from "../static/table/js/objects/grid.js";
 import { Transformer } from "../static/table/js/Transformer.js";
+import { Access } from "../static/table/js/access.js";
 
 class Element {
   constructor() {
@@ -60,7 +61,7 @@ const image = { ...token("image"), kind: "image", data: { id: "image", kind: "im
 const objects = new Map([a, b, image].map((object) => [object.id, object]));
 const patches = [];
 const store = {
-  me: { user_id: 1, is_gm: true },
+  access: new Access({ me: { user_id: 1, is_gm: true } }),
   get: (id) => objects.get(id), all: () => [...objects.values()], on() {},
   patchLocal(id, patch) { patches.push({ id, patch }); }, beginInteraction() {}, endInteraction() {},
 };

@@ -11,7 +11,7 @@ import { icon } from "./icons.js";
  * @property {number} volume  value of the volume slider, 0..1
  * @property {boolean} [syncVolume]  keep the MP3 master slider current even while focused
  * @property {boolean} muted
- * @property {boolean} isGm  only the GM changes shared playback
+ * @property {boolean} shared  the user changes the shared playback (the GM only)
  */
 
 /**
@@ -64,13 +64,13 @@ export class MediaControls {
 
   /** @param {MediaControlsState} state */
   update(state) {
-    const { playing, loop, position, duration, volume, muted, isGm } = state;
+    const { playing, loop, position, duration, volume, muted, shared } = state;
     this._duration = duration;
     setIcon(this.playButton, playing ? "pause" : "play", t(playing ? "media.pause" : "media.play"));
     this.loopButton.classList.toggle("is-active", loop);
     this.loopButton.setAttribute("aria-pressed", String(loop));
-    for (const button of [this.playButton, this.stopButton, this.loopButton]) button.disabled = !isGm;
-    this.progress.disabled = !isGm || !duration;
+    for (const button of [this.playButton, this.stopButton, this.loopButton]) button.disabled = !shared;
+    this.progress.disabled = !shared || !duration;
     if (!this._seeking) this.progress.value = String(duration ? Math.round((position / duration) * 1000) : 0);
     this.progress.style.setProperty("--progress", `${duration ? (position / duration) * 100 : 0}%`);
     this.time.textContent = duration ? `${formatTime(position)} / ${formatTime(duration)}` : formatTime(position);

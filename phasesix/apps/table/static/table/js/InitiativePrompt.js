@@ -1,5 +1,5 @@
 // @ts-check
-import { mayControl, parseInitiative } from "./CombatTracker.js";
+import { parseInitiative } from "./CombatTracker.js";
 import { t } from "./i18n.js";
 import { icon } from "./objects/icons.js";
 import { readBorder } from "./objects/token.js";
@@ -90,14 +90,14 @@ export class InitiativePrompt {
   /** Follow the tracker's latest snapshot. */
   update() {
     const combat = this.tracker.combat;
-    const me = this.store.me;
+    const access = this.store.access;
     if (!combat) this.offered.clear();
     /** @type {string[]} */
     const waiting = [];
-    if (combat && !me.is_gm) {
+    if (combat && !access.isGm) {
       for (const entry of combat.combatants) {
         const token = this.store.get(entry.token_id);
-        if (!entry.rolled && token?.kind === "token" && mayControl(me, token.data)) waiting.push(entry.token_id);
+        if (!entry.rolled && token?.kind === "token" && access.mayControl(token.data)) waiting.push(entry.token_id);
       }
     }
     const still = new Set(waiting);

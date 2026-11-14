@@ -43,7 +43,9 @@ const NOTE_OFFSET = 40;
  * The GM's GM info on the table (`table.gmInfos`): its layer above the tokens, the labels and
  * clusters that keep it readable at every zoom, the card that opens on a click, and the API the
  * search (GI3) uses: `focus(id)` flies to a pin and opens it, `setShown(on)` shows or hides the
- * layer on this device. Only the GM ever has GM info: the server sends players none.
+ * layer on this device. Only who sees hidden content ever has GM info (`Access.seesHidden`): the
+ * server sends players none. Whoever sees it without managing the table (a locked table, a
+ * preview) reads the cards and changes nothing.
  *
  * The layout is computed when the camera settles and when GM info changes, never per frame:
  * - pins that would touch (`TOUCH_PX` apart with labels, `CLUSTER_PX` zoomed out) group
@@ -68,11 +70,14 @@ export class GmInfos {
       close: () => this.close(),
       edit: (object) => this.edit(object.id),
       save: (object, patch) => {
+        if (!table.access.mayManage) return;
         table.store.patchLocal(object.id, patch);
         table.sync.update(object.id, patch);
       },
       copyAsNote: (object) => this.copyAsNote(object),
       where: (object) => this.where(object),
+      readOnly: () => !table.access.mayManage,
+      secret: () => table.access.isGm,
     });
     /** @type {string | null} the open pin's id */
     this.openId = null;
@@ -148,11 +153,12 @@ export class GmInfos {
   /**
    * Open a pin's card.
    * @param {string} id
-   * @param {boolean} [editing]  with its edit form
+   * @param {boolean} [editing]  with its edit form (for who manages the table; else the text)
    */
   open(id, editing = false) {
     const object = this.get(id);
-    if (!object || !this.table.store.me.is_gm) return;
+    if (!object || !this.table.access.seesHidden) return;
+    editing = editing && this.table.access.mayManage;
     // A click, double click or "Edit" on the pin whose form is open keeps the form and what was
     // typed into it.
     if (this.openId === id && this.card.editing) {
@@ -171,6 +177,13 @@ export class GmInfos {
   /** @param {string} id */
   edit(id) {
     this.open(id, true);
+  }
+
+  /** The user's access changed: the open card gains or loses its form and buttons. */
+  applyAccess() {
+    if (!this.card.isOpen) return;
+    if (!this.table.access.seesHidden) this.close();
+    else if (!this.card.editing || !this.table.access.mayManage) this.card.render();
   }
 
   /** Close the card; whether one was open. */
@@ -197,7 +210,7 @@ export class GmInfos {
     const camera = this.table.camera;
     const rect = camera.rect;
     const anchor = anchorOf(object);
-    this.table.selection.set([id]);
+    if (this.table.access.maySelect(object)) this.table.selection.set([id]);
     this.open(id);
     if (!rect.width || !rect.height) return;
     const scale = Math.max(camera.scale, FOCUS_SCALE);
@@ -226,7 +239,7 @@ export class GmInfos {
    * @param {Point} at
    */
   async add(at) {
-    if (!this.table.store.me.is_gm) return;
+    if (!this.table.access.mayManage) return;
     if (!this.shown) this.setShown(true);
     const id = await this.table.sync.create(GM_INFO_KIND, { x: Math.round(at.x), y: Math.round(at.y), data: {} });
     if (!id) return;
@@ -248,6 +261,7 @@ export class GmInfos {
    * @param {GmInfoObject} object
    */
   async copyAsNote(object) {
+    if (!this.table.access.mayManage) return;
     const text = object.data.data?.text || "";
     const anchor = anchorOf(object);
     const height = noteHeight(text);

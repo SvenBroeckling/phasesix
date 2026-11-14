@@ -75,6 +75,8 @@ export class SavedViewsMenu {
     this.startView = null;
     /** The GM sees the stars and may clear the start view. */
     this.canSetStart = false;
+    /** The user saves, renames and removes views; else the popup only goes to them. */
+    this.canSave = true;
     /** The row being renamed, by view id. */
     /** @type {string | null} */
     this._renaming = null;
@@ -180,18 +182,22 @@ export class SavedViewsMenu {
 
   /**
    * Show the user's views and the table's start view; an open popup follows along.
-   * @param {{views: SavedView[], startView: StartView | null, canSetStart: boolean}} state
+   * @param {{views: SavedView[], startView: StartView | null, canSetStart: boolean, canSave?: boolean}} state
+   *   `canSave` false (a read-only table): the views and markers are only gone to
    */
-  setState({ views, startView, canSetStart }) {
+  setState({ views, startView, canSetStart, canSave = true }) {
     // The server's echo of a change shown already: nothing to redraw under the pointer.
     const same =
       canSetStart === this.canSetStart &&
+      canSave === this.canSave &&
       JSON.stringify(startView) === JSON.stringify(this.startView) &&
       JSON.stringify(views) === JSON.stringify(this.views);
     if (same) return;
     this.views = views;
     this.startView = startView;
     this.canSetStart = canSetStart;
+    this.canSave = canSave;
+    if (!canSave) this._renaming = null;
     if (this._armed && !views.some((view) => view.id === this._armed)) this._armed = null;
     if (this._renaming && !views.some((view) => view.id === this._renaming)) this._renaming = null;
     if (this.nameInput.value === this._autoName) this._prefill();
@@ -218,7 +224,7 @@ export class SavedViewsMenu {
     this.button.setAttribute("aria-expanded", "true");
     this.button.classList.add("is-active");
     this._position();
-    (this._rows()[0]?.[0] ?? this.nameInput).focus({ preventScroll: true });
+    (this._rows()[0]?.[0] ?? (this.canSave ? this.nameInput : null))?.focus({ preventScroll: true });
 
     window.addEventListener("pointerdown", this._onOutside, true);
     window.addEventListener("keydown", this._onKey, true);
@@ -256,8 +262,8 @@ export class SavedViewsMenu {
     this.list.hidden = !this.views.length;
     this.empty.hidden = !!this.views.length;
     const full = this.views.length >= MAX_SAVED_VIEWS;
-    this.form.hidden = full;
-    this.full.hidden = !full;
+    this.form.hidden = full || !this.canSave;
+    this.full.hidden = !full || !this.canSave;
     this._renderMarkers();
     if (this.isOpen) this._position();
 
@@ -406,6 +412,7 @@ export class SavedViewsMenu {
       go.addEventListener("click", () => this.actions.go(pick(view)));
       go.addEventListener("dblclick", () => this._startRename(view.id));
       row.append(go);
+      if (!this.canSave) return row;
 
       const edit = this._part("rename", "table-views__tool table-views__edit", t("views.rename"));
       edit.append(icon("pencil"));
@@ -461,6 +468,7 @@ export class SavedViewsMenu {
 
   /** @param {string} id */
   _startRename(id) {
+    if (!this.canSave) return;
     this._disarm();
     this._renaming = id;
     this._render();

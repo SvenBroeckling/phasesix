@@ -21,12 +21,16 @@ const HUD_ROOM = 72;
  * @property {(object: GmInfoObject, patch: import("./types.js").ObjectPatch) => void} save
  * @property {(object: GmInfoObject) => void} copyAsNote
  * @property {(object: GmInfoObject) => string} where  the battlemap under it, or "On the table"
+ * @property {() => boolean} [readOnly]  the user reads the card but changes nothing: no form, no
+ *   pencil, no "Copy as note" (a locked table, a preview)
+ * @property {() => boolean} [secret]  the user is the GM, so "only you see this" is true (default)
  */
 
 /**
  * The expanded GM info: a card in the overlay (screen space) next to its pin, with the rendered
  * Markdown, or its edit form. On phones it is a bottom sheet above the HUD bar. Keys typed in it
- * stay in it; Escape closes it (or cancels the form), Ctrl/⌘+Enter saves the form.
+ * stay in it; Escape closes it (or cancels the form), Ctrl/⌘+Enter saves the form. Read-only
+ * (`actions.readOnly`) it shows the text alone.
  */
 export class GmInfoCard {
   /**
@@ -55,6 +59,11 @@ export class GmInfoCard {
     return !this.element.hidden;
   }
 
+  /** The user reads the card but changes nothing. */
+  get readOnly() {
+    return this.actions.readOnly?.() === true;
+  }
+
   get isPhone() {
     return window.matchMedia?.(PHONE_QUERY).matches === true;
   }
@@ -66,7 +75,7 @@ export class GmInfoCard {
    */
   show(object, editing) {
     this.object = object;
-    this.editing = editing;
+    this.editing = editing && !this.readOnly;
     this.render();
     this.element.hidden = false;
     if (editing) /** @type {HTMLInputElement | null} */ (this.element.querySelector(".table-gminfo-card__heading"))?.focus();
@@ -83,6 +92,9 @@ export class GmInfoCard {
   render() {
     const object = this.object;
     if (!object) return;
+    const readOnly = this.readOnly;
+    // A form open while the table is locked goes: what was typed is not saved.
+    if (readOnly) this.editing = false;
     const head = div("table-gminfo-card__head");
     const sigil = div("table-gminfo-card__sigil");
     sigil.dataset.icon = object.element.dataset.icon || "info";
@@ -96,7 +108,7 @@ export class GmInfoCard {
     where.textContent = this.actions.where(object);
     titles.append(title, where);
     const actions = div("table-gminfo-card__actions");
-    if (!this.editing) actions.append(iconButton("pencil", t("gminfo.edit"), () => this.actions.edit(object)));
+    if (!this.editing && !readOnly) actions.append(iconButton("pencil", t("gminfo.edit"), () => this.actions.edit(object)));
     actions.append(iconButton("cross", t("gminfo.close"), () => this.actions.close()));
     head.append(sigil, titles, actions);
     const body = div("table-gminfo-card__body");
@@ -121,12 +133,18 @@ export class GmInfoCard {
         body.classList.add("is-empty");
         body.textContent = t("gminfo.empty");
       }
-      const only = document.createElement("span");
-      only.className = "table-gminfo-card__only";
-      only.append(icon("eyeSlash"), document.createTextNode(t("gminfo.onlyYou")));
-      const copy = textButton(t("gminfo.copyAsNote"), () => this.actions.copyAsNote(object));
-      copy.title = t("gminfo.copyAsNoteHint");
-      foot.append(only, spacer(), copy);
+      if (this.actions.secret?.() !== false) {
+        const only = document.createElement("span");
+        only.className = "table-gminfo-card__only";
+        only.append(icon("eyeSlash"), document.createTextNode(t("gminfo.onlyYou")));
+        foot.append(only);
+      }
+      if (!readOnly) {
+        const copy = textButton(t("gminfo.copyAsNote"), () => this.actions.copyAsNote(object));
+        copy.title = t("gminfo.copyAsNoteHint");
+        foot.append(spacer(), copy);
+      }
+      foot.hidden = !foot.childElementCount;
     }
     this.element.classList.toggle("is-editing", this.editing);
     this.element.replaceChildren(head, body, foot);
@@ -214,7 +232,7 @@ export class GmInfoCard {
 
   _save() {
     const object = this.object;
-    if (!object) return;
+    if (!object || !this.editing || this.readOnly) return;
     const field = (/** @type {string} */ selector) => this.element.querySelector(selector);
     const name = /** @type {HTMLInputElement} */ (field(".table-gminfo-card__heading")).value.trim();
     const text = /** @type {HTMLTextAreaElement} */ (field(".table-gminfo-card__text")).value;

@@ -15,10 +15,11 @@ const FADE_MS = 600;
  */
 export class Showcase {
   /**
-   * @param {{root: HTMLElement, isGm: () => boolean, onHideAll: () => void}} options
+   * @param {{root: HTMLElement, mayHideAll: () => boolean, onHideAll: () => void}} options
+   *   `mayHideAll`: the user ends the showcase for everyone (who manages the table)
    */
-  constructor({ root, isGm, onHideAll }) {
-    this.isGm = isGm;
+  constructor({ root, mayHideAll, onHideAll }) {
+    this.mayHideAll = mayHideAll;
     /** @type {ShowcaseData | null} */
     this.current = null;
     /** @type {ShowcaseData | null} */
@@ -113,7 +114,7 @@ export class Showcase {
     this.returnFocus = null;
     this._share = null;
     this.shareButton.hidden = true;
-    this.hideAllButton.hidden = !this.isGm();
+    this.hideAllButton.hidden = !this.mayHideAll();
     this.element.removeAttribute("aria-modal");
     this.element.setAttribute("aria-label", showcase.name);
     this._open();
@@ -143,6 +144,16 @@ export class Showcase {
     this.closeButton.focus({ preventScroll: true });
   }
 
+  /** The user's access changed: "Hide for everyone" and "Show to everyone" follow it. */
+  applyAccess() {
+    const manages = this.mayHideAll();
+    if (!manages) {
+      this._share = null;
+      this.shareButton.hidden = true;
+    }
+    if (this.isOpen && !this.privatePortrait) this.hideAllButton.hidden = !manages;
+  }
+
   /** Close it for this viewer only. */
   close() {
     this._share = null;
@@ -151,7 +162,7 @@ export class Showcase {
       this.privatePortrait = null;
       const shared = this.current;
       if (shared && shared.key !== this.dismissedKey) {
-        this.hideAllButton.hidden = !this.isGm();
+        this.hideAllButton.hidden = !this.mayHideAll();
         this.element.removeAttribute("aria-modal");
         this.element.setAttribute("aria-label", shared.name);
         this._open();

@@ -83,7 +83,7 @@ test("MP3 slider stays personal while the GM's inspector mix shares only its fin
   audioMasterVolume.setUser(21);
   const shared = [];
   const audio = {
-    viewer: { isGm: true },
+    viewer: { mayManage: true },
     media: { volume: 0 },
     sync: { localVolume: 0.5 },
     _share: (change) => shared.push(change),
@@ -99,7 +99,7 @@ test("MP3 slider stays personal while the GM's inspector mix shares only its fin
   assert.deepEqual(shared, [{ volume: 0.6 }]);
 
   const video = {
-    viewer: { isGm: true },
+    viewer: { mayManage: true },
     sync: { media: { volume: 0 }, localVolume: 0.8 },
     _share: (change) => shared.push(change),
   };

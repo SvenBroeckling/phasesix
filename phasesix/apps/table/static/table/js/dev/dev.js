@@ -6,9 +6,12 @@ import { demoCombat, demoObjects, demoPlot, demoPlotTexts, demoProps, demoSource
 
 const params = new URLSearchParams(window.location.search);
 // `?viewer`: the read-only table of a non-member; `?denied` the access dialog (`&anon`: with
-// "Log in").
+// "Log in"); `?preview`: read-only with everything the GM sees (a master table's preview);
+// `?locked`: the GM's table, locked (`table.access.setLocked(false)` in the console unlocks it).
 const viewer = params.has("viewer");
 const denied = params.has("denied");
+const preview = params.has("preview");
+const locked = params.has("locked");
 const player = params.has("player") || viewer;
 if (params.has("de")) {
   // A few German labels, to check that translated labels from #table-config are used.
@@ -36,6 +39,8 @@ const sync = new OfflineSync({
   },
   me: viewer
     ? { user_id: 9, is_gm: false, role: /** @type {const} */ ("viewer") }
+    : preview
+      ? { user_id: null, is_gm: false, role: /** @type {const} */ ("preview") }
     : player
       ? { user_id: 2, is_gm: false }
       : { user_id: 1, is_gm: true },
@@ -72,10 +77,26 @@ const table = new Table(root, {
   players,
   dicePrefs,
   tablePrefs,
-  role: denied ? "denied" : viewer ? "viewer" : undefined,
+  role: denied ? "denied" : viewer ? "viewer" : preview ? "preview" : undefined,
   loginUrl: params.has("anon") ? "#login" : null,
   backUrl: "#campaign",
 });
+if (locked) table.access.setLocked(true);
+// What reaches the sync while the table is read-only is a gate that failed (`window.leaks`).
+/** @type {string[]} */
+const leaks = [];
+for (const method of ["update", "preview", "create", "delete", "duplicate", "convert", "upload", "updateTable", "setCloth",
+  "setSavedViews", "showcase", "combat", "fogReset", "removeBattlemap", "addFromPlot", "addFromWorld", "ping", "pullView"]) {
+  const original = /** @type {any} */ (sync)[method];
+  if (typeof original !== "function") continue;
+  /** @type {any} */ (sync)[method] = (/** @type {any[]} */ ...args) => {
+    if (table.access.readOnly) {
+      leaks.push(method);
+      console.error(`table: "${method}" reached the sync on a read-only table`, args);
+    }
+    return original.apply(sync, args);
+  };
+}
 table.start();
 
-Object.assign(window, { table, sync });
+Object.assign(window, { table, sync, leaks });

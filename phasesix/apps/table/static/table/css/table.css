@@ -8799,18 +8799,19 @@ body:has(.table-root) {
 
 /* ---- View only and no access ------------------------------------------------------------- */
 
-/* A viewer keeps the camera controls; every tool that changes something is gone. */
-.table-root.is-viewer .table-hud__add,
-.table-root.is-viewer .table-character-badge,
-.table-root.is-viewer .table-hud__ruler {
+/* A read-only table (a viewer, a preview, a locked table: `Access.readOnly`) keeps the camera
+   controls; every tool that changes something is gone. */
+.table-root.is-read-only .table-hud__add,
+.table-root.is-read-only .table-character-badge,
+.table-root.is-read-only .table-hud__ruler {
   display: none !important;
 }
 
-.table-root.is-viewer .table-viewport {
+.table-root.is-read-only .table-viewport {
   cursor: grab;
 }
 
-.table-root.is-viewer .table-viewport.is-panning {
+.table-root.is-read-only .table-viewport.is-panning {
   cursor: grabbing;
 }
 

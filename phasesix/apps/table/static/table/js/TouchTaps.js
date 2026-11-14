@@ -28,7 +28,7 @@ const LONG_PRESS_TOLERANCE = CLICK_TOLERANCE;
 /**
  * The single-pointer presses of the table besides dragging (Transformer) and the box selection
  * (Marquee): a held press (a left press pings its spot, a finger opens the context menu), a
- * finger's tap and double-tap, a viewer's tap that shows a portrait button, and a finger that pans
+ * finger's tap and double-tap, a tap on a read-only table that shows a portrait button, and a finger that pans
  * from where it may not move anything and taps when it barely moved. Pinches are TouchGestures'.
  *
  * The table calls in from its pointer listeners in a fixed order (`Table._bindInput`). It reads
@@ -185,7 +185,7 @@ export class TouchTaps {
       this.lastTap = null;
       return;
     }
-    if (this.table.isViewer) {
+    if (this.table.access.readOnly) {
       this.viewerTap(tap.x, tap.y);
       return;
     }
@@ -214,7 +214,7 @@ export class TouchTaps {
   }
 
   /**
-   * A viewer can't select, and a finger doesn't hover: a tap on a character, foe or pet token they see shows
+   * On a read-only table nothing is selected, and a finger doesn't hover: a tap on a character, foe or pet token they see shows
    * its portrait button (Transformer), a tap elsewhere hides it again.
    * @param {number} clientX
    * @param {number} clientY
@@ -232,7 +232,7 @@ export class TouchTaps {
    */
   doubleTap(clientX, clientY) {
     const table = this.table;
-    if (table.isViewer) return;
+    if (table.access.readOnly) return;
     if (table.pathTool.drawing) {
       table.pathTool.finishDraw();
       return;
@@ -255,7 +255,7 @@ export class TouchTaps {
    */
   touchDown(event, object) {
     const table = this.table;
-    if (object && table.canEdit(object)) {
+    if (object && table.access.mayEdit(object)) {
       if (!table.selection.has(object.id)) table.selection.set([object.id]);
       table.transformer.startMove(event, object.id);
       return;
@@ -282,8 +282,9 @@ export class TouchTaps {
     this.pan = null;
     if (cancelled || pan.moved || this.pressFired) return;
     const target = pan.object;
-    const { selection } = this.table;
-    if (this.table._clickSelectable(target)) selection.set([target.id]);
+    const { selection, access } = this.table;
+    // The GM selects locked objects too (for their inspector); the marquee never takes them.
+    if (target && access.maySelect(target)) selection.set([target.id]);
     else selection.clear();
   }
 

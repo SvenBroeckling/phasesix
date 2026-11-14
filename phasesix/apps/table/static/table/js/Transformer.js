@@ -6,7 +6,6 @@ import { battlemapAt, carriedPatch, carryChange, readGrid, scaledTokenBox, scale
 import { cleanNodes } from "./objects/pathData.js";
 import { cloneNode, fitBox, roundNodes, scaleNodes } from "./objects/pathGeometry.js";
 import { PATH_KIND } from "./objects/PathObject.js";
-import { visibleTo } from "./permissions.js";
 import { controlSlots, guideSnap, rotatedBounds } from "./selectionGeometry.js";
 import { isTouch, TOUCH_SLOP } from "./TouchGestures.js";
 
@@ -409,10 +408,10 @@ export class Transformer {
    */
   _guideReferences(moving) {
     const view = this.camera.viewRect();
-    const { me } = this.store;
+    const { access } = this.store;
     return this.store.all()
       .filter((other) => !moving.has(other.id) && other.data.layer !== "map" && other.kind !== PATH_KIND &&
-        other.kind !== MEASURE_KIND && visibleTo(other, me))
+        other.kind !== MEASURE_KIND && access.sees(other))
       .map((other) => rotatedBounds(other.serializeTransform()))
       .filter((box) => box.maxX >= view.x && box.minX <= view.x + view.width &&
         box.maxY >= view.y && box.minY <= view.y + view.height);

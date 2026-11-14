@@ -14,7 +14,10 @@
          ?player shows the table as a player (user 2, controls the hound), ?noplot a campaign
          without a plot, ?combat=collect|order|gm a running combat, ?manual initiative entered
          by hand (campaign.roll_on_site off), ?viewer the read-only table of a non-member,
-         ?denied the access dialog (?denied&anon with "Log in"). -->
+         ?denied the access dialog (?denied&anon with "Log in"), ?preview the read-only table
+         with all hidden content (a master table's preview), ?locked the GM's table locked
+         (table.access.setLocked(false) in the console unlocks it; window.leaks lists what
+         reached the sync while the table was read-only). -->
     <div id="table-root"></div>
     <script type="module" src="js/dev/dev.js"></script>
   </body>

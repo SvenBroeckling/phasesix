@@ -24,22 +24,7 @@ const marker = (createdBy, locked = false) => ({
   id: `marker-${createdBy}`, kind: "marker",
   data: { created_by_id: createdBy, locked, hidden: false, fogged: false, controlled_by: [], data: { group: "position", style: "pin", color: "#abc123" } },
 });
-assert.equal(table.canEdit(marker(7)), true);
-assert.equal(table.canCopyOrDelete(marker(7)), true);
-assert.equal(table.canEdit(marker(8)), false);
-assert.equal(table.canCopyOrDelete(marker(8)), false);
-assert.equal(table.canEdit(marker(7, true)), false);
-table.permissions.edit_all = true;
-assert.equal(table.canEdit(marker(8)), false, "edit_all never changes another player's marker ownership");
-table.permissions.edit_all = false;
-table.store.me.is_gm = true;
-assert.equal(table.canEdit(marker(8)), true);
-assert.equal(table.canCopyOrDelete(marker(8, true)), true, "the GM may delete a locked marker");
-assert.equal(table.canEdit(marker(8, true)), false, "locked markers are not draggable until unlocked");
-table.store.me.is_gm = false;
-table.role = "viewer";
-assert.equal(table.canEdit(marker(7)), false);
-table.role = null;
+// Who may change which marker is `Access`'s rule (js/test_access.mjs).
 
 const empty = table.tableMenu.menuAt(null, 20, 30);
 assert.equal(empty.items.length, 1);
@@ -104,8 +89,9 @@ assert.equal(calls.length, 0);
 table.markerPicker.open = async () => null;
 await table.markerTool.add({ x: 20, y: 30 });
 assert.equal(calls.length, 0, "cancel does not create an object");
-table.role = "viewer";
+table.access.pageRole = "viewer";
 await table.markerTool.add({ x: 20, y: 30 });
+table.access.pageRole = null;
 assert.equal(calls.length, 0);
 
 const rendered = { kind: "marker", data: { data: { group: "effect", style: "magic-circle" } }, element: { attributes: {}, setAttribute(key, value) { this.attributes[key] = value; } } };

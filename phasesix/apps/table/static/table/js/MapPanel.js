@@ -30,14 +30,12 @@ export class MapPanel {
    * @param {{root: HTMLElement, viewport: HTMLElement, overlay: HTMLElement, camera: Camera,
    *   store: ObjectStore, selection: Selection,
    *   onPatch: (id: string, patch: ObjectPatch, final: boolean) => void,
-   *   onFogReset?: (id: string) => void, onRemoveBattlemap?: (id: string) => void,
-   *   canEditContent?: (object: TableObject) => boolean}} options  `canEditContent`: whether the
-   *   user may change the object's data (default: the GM only); `onFogReset`: cover the map
-   *   with fog again (`fog.reset`, GM only); `onRemoveBattlemap`: make it a plain image again
-   *   (`battlemap.remove`, GM only)
+   *   onFogReset?: (id: string) => void, onRemoveBattlemap?: (id: string) => void}} options
+   *   `onFogReset`: cover the map with fog again (`fog.reset`, GM only); `onRemoveBattlemap`:
+   *   make it a plain image again (`battlemap.remove`, GM only). Whether the user may change an
+   *   object's data is the store's `access` to say.
    */
-  constructor({ root, viewport, overlay, camera, store, selection, onPatch, onFogReset = () => {}, onRemoveBattlemap = () => {}, canEditContent = () => store.me.is_gm }) {
-    this.canEditContent = canEditContent;
+  constructor({ root, viewport, overlay, camera, store, selection, onPatch, onFogReset = () => {}, onRemoveBattlemap = () => {} }) {
     this.onFogReset = onFogReset;
     this.onRemoveBattlemap = onRemoveBattlemap;
     this.viewport = viewport;
@@ -123,8 +121,8 @@ export class MapPanel {
   update() {
     const ids = [...this.selection.ids];
     const object = ids.length === 1 ? this.store.get(ids[0]) : undefined;
-    const gm = this.store.me.is_gm;
-    const editable = !!object && MAP_KINDS.has(object.kind) && this.canEditContent(object);
+    const gm = this.store.access.mayManage;
+    const editable = !!object && MAP_KINDS.has(object.kind) && this.store.access.mayEditContent(object);
     const target = object && editable && (gm || readGrid(object.data.data)) ? object : null;
     if (target !== this.target) {
       if (this.fitting) this.cancelFit();

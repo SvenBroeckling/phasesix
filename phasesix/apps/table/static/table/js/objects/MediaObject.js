@@ -8,7 +8,8 @@ import { TableObject } from "./TableObject.js";
 
 /**
  * Base of audio and video objects: a media element kept in sync with `data.playback`, and a
- * control bar. Only the GM changes the shared playback; volume (for players) and mute are local.
+ * control bar. Only the GM (`viewer.mayManage`) changes the shared playback; volume (for everyone
+ * else) and mute are local.
  */
 export class MediaObject extends TableObject {
   /**
@@ -76,7 +77,7 @@ export class MediaObject extends TableObject {
    */
   _changeVolume(volume, final) {
     const sync = /** @type {PlaybackSync} */ (this.sync);
-    if (!this.viewer.isGm) {
+    if (!this.viewer.mayManage) {
       sync.setLocalVolume(volume);
       return;
     }
@@ -90,7 +91,7 @@ export class MediaObject extends TableObject {
    * @param {Partial<Playback>} change
    */
   _share(change) {
-    if (!this.viewer.isGm) return;
+    if (!this.viewer.mayManage) return;
     const sync = /** @type {PlaybackSync} */ (this.sync);
     /** @type {Playback} */
     const playback = {
@@ -113,10 +114,10 @@ export class MediaObject extends TableObject {
       loop: sync.playback.loop,
       position: sync.media.readyState ? sync.media.currentTime : sync.expectedPosition(),
       duration: sync.duration,
-      volume: this.kind === "audio" ? sync.localVolume : this.viewer.isGm ? sync.playback.volume : sync.localVolume,
+      volume: this.kind === "audio" ? sync.localVolume : this.viewer.mayManage ? sync.playback.volume : sync.localVolume,
       syncVolume: this.kind === "audio",
       muted: sync.muted,
-      isGm: this.viewer.isGm,
+      shared: this.viewer.mayManage,
     });
   }
 

@@ -1,4 +1,5 @@
 // @ts-check
+import { Access } from "./access.js";
 import { Emitter } from "./Emitter.js";
 import { carriedPatch, carryChange, keptOnGridChange, tokensOn } from "./objects/grid.js";
 import { createObject } from "./objects/registry.js";
@@ -27,11 +28,16 @@ const TRANSFORM_KEYS = new Set(["x", "y", "width", "height", "rotation"]);
  * All objects on the table, keyed by id. Applies server messages and keeps the last state the
  * server confirmed for each object, so rejected local changes can be reverted.
  *
+ * It carries the table's `Access` (`store.access`): the state that decides it (`me`, the player
+ * permissions) arrives here, and it is updated before the state's objects are.
+ *
  * @extends {Emitter<StoreEvents>}
  */
 export class ObjectStore extends Emitter {
-  constructor() {
+  /** @param {Access} [access]  what the user sees and may do; a player's without one */
+  constructor(access = new Access()) {
     super();
+    this.access = access;
     /** @type {Map<string, TableObject>} */
     this.objects = new Map();
     /** @type {Map<string, ObjectData>} */
@@ -39,8 +45,6 @@ export class ObjectStore extends Emitter {
     /** Objects the local user is dragging; remote changes to them are not shown until release. */
     /** @type {Set<string>} */
     this.interacting = new Set();
-    /** @type {Me} */
-    this.me = { user_id: null, is_gm: false };
     /** @type {TableInfo | null} */
     this.table = null;
     /** True while a `state` is applied: its objects appear without a fade. */
@@ -51,6 +55,15 @@ export class ObjectStore extends Emitter {
      * @type {Map<string, string[]>}
      */
     this.carrying = new Map();
+  }
+
+  /** Who the user is (the state's `me`); what they may do is `access`'s to say. @returns {Me} */
+  get me() {
+    return this.access.me;
+  }
+
+  set me(me) {
+    this.access.me = me;
   }
 
   /** @param {string} id */
@@ -79,17 +92,18 @@ export class ObjectStore extends Emitter {
           object.applyPatch(message.patch);
           this.emit("moved", object);
           // Only the GM's moves carry hidden tokens (the GM is the campaign's one creator).
-          this._carry(before, object, this.me.is_gm && message.by === this.me.user_id);
+          this._carry(before, object, this.access.isGm && message.by === this.access.userId);
         }
         break;
       }
       case "table.updated":
         this.table = message.table;
+        this.access.update({ permissions: message.table.player_permissions });
         this.emit("table", message.table);
         break;
       case "object.deleted":
         // Players lose objects the GM hides as deletions: they fade out.
-        this.remove(message.id, !this.me.is_gm);
+        this.remove(message.id, !this.access.seesHidden);
         break;
       case "error":
         if (message.id) this.revert(message.id);
@@ -109,7 +123,7 @@ export class ObjectStore extends Emitter {
     if (!existing) {
       const object = createObject(data);
       // Players get objects the GM reveals as new ones: they fade in (not those of a state).
-      if (!this._resetting && this.table !== null && !this.me.is_gm) object.fadeIn();
+      if (!this._resetting && this.table !== null && !this.access.seesHidden) object.fadeIn();
       this.objects.set(data.id, object);
       this.emit("added", object);
       return;
@@ -193,13 +207,14 @@ export class ObjectStore extends Emitter {
   }
 
   /**
-   * Apply a local, not yet confirmed change.
+   * Apply a local, not yet confirmed change. Nothing changes while the table is read-only: the
+   * gates before this (`Access`) keep every tool from getting here, and this holds if one didn't.
    * @param {string} id
    * @param {ObjectPatch} patch
    */
   patchLocal(id, patch) {
     const object = this.objects.get(id);
-    if (!object) return;
+    if (!object || this.access.readOnly) return;
     object.applyPatch(patch);
     if (Object.keys(patch).some((key) => !TRANSFORM_KEYS.has(key))) this.emit("changed", object);
     this.emit("moved", object);
@@ -218,8 +233,8 @@ export class ObjectStore extends Emitter {
   /** @param {{me: Me, table: TableInfo, objects: ObjectData[]}} state */
   _reset(state) {
     const first = this.table === null;
-    this.me = state.me;
     this.table = state.table;
+    this.access.update({ me: state.me, permissions: state.table?.player_permissions });
     this.interacting.clear();
     this.carrying.clear();
     const ids = new Set(state.objects.map((object) => object.id));

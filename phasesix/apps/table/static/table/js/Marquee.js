@@ -1,6 +1,5 @@
 // @ts-check
 import { t } from "./i18n.js";
-import { visibleTo } from "./permissions.js";
 import { rotatedBounds } from "./selectionGeometry.js";
 
 /** @typedef {import("./Table.js").Table} Table */
@@ -121,7 +120,7 @@ export class Marquee {
     const { selection, store, camera } = this.table;
     if (!drag.dragged) {
       const target = drag.clickTarget;
-      if (this.table._clickSelectable(target)) {
+      if (target && this.table.access.maySelect(target)) {
         if (drag.additive) selection.toggle(target.id);
         else selection.set([target.id]);
       } else if (!drag.additive) {
@@ -136,7 +135,7 @@ export class Marquee {
     const minY = Math.min(a.y, b.y);
     const maxY = Math.max(a.y, b.y);
     let hits = store.all().filter((object) => {
-      if (object.data.locked || !visibleTo(object, store.me)) return false;
+      if (object.data.locked || !store.access.sees(object)) return false;
       const box = rotatedBounds(object.data);
       return box.minX < maxX && box.maxX > minX && box.minY < maxY && box.maxY > minY;
     });

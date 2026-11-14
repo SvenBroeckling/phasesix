@@ -269,6 +269,19 @@ export function demoObjects() {
       data: { shape: "cone", color: "#e0675a", angle: 60 },
     },
     { kind: "lantern", name: "Unknown kind", x: 300, y: 260, width: 96, height: 96, z: 8 },
+    // GM info: only who sees hidden content gets it (the GM, `?locked`, `?preview`).
+    {
+      kind: "gminfo",
+      name: "The warden's secret",
+      layer: "objects",
+      hidden: true,
+      x: 484,
+      y: -416,
+      width: 32,
+      height: 32,
+      z: 11,
+      data: { text: "The warden **is** the bell.", icon: "secret", section: false },
+    },
   ];
 }
 
