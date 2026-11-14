@@ -1,0 +1,11 @@
+{% load static compress %}
+{# The brand layer (theme/table_<brand>.scss: the brand's CSS variables, a few KB) and its fonts, before the table's own CSS #}
+{% compress css %}
+  <link href="{% static 'theme/fonts/NotoSans/stylesheet.css' %}" type="text/css" rel="stylesheet">
+  {% if table_brand == "nexus" %}
+    <link href="{% static 'theme/fonts/Oxanium/stylesheet.css' %}" type="text/css" rel="stylesheet">
+  {% elif table_brand == "tirakan" %}
+    <link href="{% static 'theme/fonts/MorrisRoman/stylesheet.css' %}" type="text/css" rel="stylesheet">
+  {% endif %}
+  <link type="text/x-scss" href="{% static 'theme/table_'|add:table_brand|add:'.scss' %}" rel="stylesheet">
+{% endcompress %}

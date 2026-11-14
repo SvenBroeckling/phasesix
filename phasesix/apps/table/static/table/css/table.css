@@ -1,5 +1,6 @@
-/* Virtual table. Colours follow the brand theme through Bootstrap variables when the theme is
-   loaded, with PhaseSix-like fallbacks for the standalone dev harness. */
+/* Virtual table. Colours follow the brand through the Bootstrap variables of the brand layer
+   (theme/table_<brand>.scss, loaded before this file; see the README, "Brand look"), with
+   PhaseSix-like fallbacks for the standalone dev harness. */
 
 /* Stacking order of the table page, bottom to top. The table root makes no stacking context of
    its own, so these layers and the page's back link share one; every z-index of such a layer
@@ -27,13 +28,15 @@
 .table-root {
   --table-accent: var(--bs-primary, #4f8fdb);
   --table-accent-rgb: var(--bs-primary-rgb, 79, 143, 219);
+  /* Accent as text: the brand layer lightens a primary that is too dark for text. */
+  --table-accent-text: var(--table-brand-accent-text, var(--table-accent));
   --table-black-rgb: var(--bs-black-rgb, 0, 0, 0);
   --table-white-rgb: var(--bs-white-rgb, 255, 255, 255);
   --table-text: var(--bs-body-color, #dee2e6);
   --table-muted: var(--bs-secondary-color, rgba(222, 226, 230, 0.65));
-  --table-panel-rgb: var(--bs-body-bg-rgb, 22, 26, 34);
-  /* Fog of war (`plain`): this colour, darkened (fogOverlay.js). */
-  --table-fog-rgb: var(--table-panel-rgb);
+  --table-panel-rgb: var(--bs-tertiary-bg-rgb, 22, 26, 34);
+  /* Fog of war (`plain`): this colour, darkened (fogOverlay.js). The same in every brand. */
+  --table-fog-rgb: 22, 26, 34;
   --table-danger: var(--bs-danger, #dc3545);
   --table-handle-size: 10px;
 
@@ -48,7 +51,7 @@
 /* ---- Surface ---------------------------------------------------------------------------- */
 
 .table-viewport {
-  --table-bg: #171b22;
+  --table-bg: var(--table-cloth, #171b22);
   /* The settled camera scale (`var(--cam-scale, 1)`) is not set here: Camera writes it into a
      rule for only the elements that use it (CAM_SCALE_SELECTOR), so a settle restyles just them. */
 
@@ -1783,7 +1786,7 @@ body.is-transforming .table-step-arrows {
   width: 148%;
   height: 148%;
   overflow: visible;
-  color: var(--table-accent);
+  color: var(--table-accent-text);
   pointer-events: none;
   filter: drop-shadow(0 0 3px rgba(var(--table-accent-rgb), 0.75));
   animation: table-turn-spin 60s linear infinite;
@@ -3002,7 +3005,7 @@ body.is-transforming .table-step-arrows {
   place-items: center;
   width: 26px;
   height: 26px;
-  color: var(--table-accent);
+  color: var(--table-accent-text);
   background: rgba(var(--table-accent-rgb), 0.15);
   border-radius: 50%;
 }
@@ -3085,7 +3088,7 @@ body.is-transforming .table-step-arrows {
 }
 
 .table-media-controls__button.is-active {
-  color: var(--table-accent);
+  color: var(--table-accent-text);
 }
 
 .table-media-controls__button:disabled {
@@ -3183,7 +3186,7 @@ body.is-transforming .table-step-arrows {
   padding: 0;
   pointer-events: auto;
   touch-action: manipulation;
-  color: var(--table-accent);
+  color: var(--table-accent-text);
   background: rgb(var(--table-panel-rgb));
   border: 1px solid var(--table-accent);
   border-radius: 50%;
@@ -5103,7 +5106,7 @@ body.is-transforming .table-step-arrows {
   font-size: 11px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--table-accent);
+  color: var(--table-accent-text);
 }
 
 .table-panel__fields {
@@ -5354,7 +5357,7 @@ body.is-transforming .table-step-arrows {
   width: 100%;
   margin-bottom: 2px;
   padding: 0;
-  color: var(--table-accent);
+  color: var(--table-accent-text);
   font-size: 11px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -5532,7 +5535,7 @@ body.is-transforming .table-step-arrows {
 .table-credit a {
   min-width: 0;
   overflow-wrap: anywhere;
-  color: var(--table-accent);
+  color: var(--table-accent-text);
 }
 
 .table-settings__credits {
@@ -5612,7 +5615,7 @@ body.is-transforming .table-step-arrows {
   width: 36px;
   height: 36px;
   overflow: hidden;
-  color: var(--table-accent);
+  color: var(--table-accent-text);
   font-weight: 600;
   background: rgba(var(--table-accent-rgb), 0.15);
   border: 2px solid rgba(var(--table-accent-rgb), 0.55);
@@ -5731,7 +5734,7 @@ body.is-transforming .table-step-arrows {
   flex: none;
   width: 16px;
   height: 16px;
-  color: var(--table-accent);
+  color: var(--table-accent-text);
 }
 
 .table-menu__item.is-danger {
@@ -6445,7 +6448,7 @@ body:has(.table-root) {
 .table-dice-prefs__preview {
   width: 30px;
   height: 28px;
-  color: var(--table-accent);
+  color: var(--table-accent-text);
   font-size: 11px;
   background: transparent;
   border: 1px solid rgba(var(--table-accent-rgb), 0.35);
@@ -6777,7 +6780,7 @@ body:has(.table-root) {
 }
 
 .table-perf__cost.is-medium {
-  color: var(--table-accent);
+  color: var(--table-accent-text);
 }
 
 .table-perf__cost.is-low {
@@ -6793,7 +6796,7 @@ body:has(.table-root) {
 .table-hud__settings .table-icon {
   width: 15px;
   height: 15px;
-  color: var(--table-accent);
+  color: var(--table-accent-text);
 }
 
 .table-hud__settings.is-active {
@@ -6859,7 +6862,7 @@ body:has(.table-root) {
   content: "+";
   content: "+" / "";
   margin-right: 4px;
-  color: var(--table-accent);
+  color: var(--table-accent-text);
   font-weight: 600;
 }
 
@@ -6997,7 +7000,7 @@ body:has(.table-root) {
 
 .table-views__go:hover,
 .table-views__go:focus-visible {
-  color: var(--table-accent);
+  color: var(--table-accent-text);
   outline: none;
 }
 
@@ -7009,7 +7012,7 @@ body:has(.table-root) {
   flex: none;
   width: 16px;
   height: 16px;
-  color: var(--table-accent);
+  color: var(--table-accent-text);
 }
 
 .table-views__go--start {
@@ -7064,7 +7067,7 @@ body:has(.table-root) {
 
 /* The star of the view the table opens at stays lit. */
 .table-views__row.is-start .table-views__star {
-  color: var(--table-accent);
+  color: var(--table-accent-text);
   opacity: 1;
 }
 
@@ -7083,7 +7086,7 @@ body:has(.table-root) {
 .table-views__start-use {
   flex: none;
   width: 100%;
-  color: var(--table-accent);
+  color: var(--table-accent-text);
   font-weight: 600;
 }
 
@@ -7159,7 +7162,7 @@ body:has(.table-root) {
   width: 32px;
   height: 30px;
   padding: 0;
-  color: var(--table-accent);
+  color: var(--table-accent-text);
   background: rgba(var(--table-accent-rgb), 0.14);
   border: 0;
   border-radius: 6px;
@@ -7813,7 +7816,7 @@ body:has(.table-root) {
 .table-combat__action .table-icon {
   width: 16px;
   height: 16px;
-  color: var(--table-accent);
+  color: var(--table-accent-text);
 }
 
 .table-combat__action:hover {
@@ -7848,7 +7851,7 @@ body:has(.table-root) {
 
 .table-combat__turn {
   padding: 3px 10px;
-  color: var(--table-accent);
+  color: var(--table-accent-text);
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
@@ -8117,7 +8120,7 @@ body:has(.table-root) {
   place-items: center;
   width: 34px;
   height: 34px;
-  color: var(--table-accent);
+  color: var(--table-accent-text);
   filter: drop-shadow(0 0 6px rgba(var(--table-accent-rgb), 0.6));
 }
 
@@ -8805,7 +8808,7 @@ body:has(.table-root) {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   white-space: nowrap;
-  color: var(--table-accent);
+  color: var(--table-accent-text);
   background: rgba(var(--table-accent-rgb), 0.12);
   border: 1px solid rgba(var(--table-accent-rgb), 0.45);
   border-radius: 999px;
@@ -8854,7 +8857,7 @@ body:has(.table-root) {
   justify-content: center;
   width: 52px;
   height: 52px;
-  color: var(--table-accent);
+  color: var(--table-accent-text);
   background: radial-gradient(circle, rgba(var(--table-accent-rgb), 0.18), transparent 70%);
   border: 1px solid rgba(var(--table-accent-rgb), 0.4);
   border-radius: 50%;
@@ -9009,7 +9012,7 @@ body:has(.table-root.is-denied) .table-back-link {
     width: 44px;
     height: 44px;
     padding: 0;
-    color: var(--table-accent);
+    color: var(--table-accent-text);
     background: none;
     border: 0;
     cursor: pointer;
@@ -9156,7 +9159,7 @@ body:has(.table-root.is-denied) .table-back-link {
   place-items: center;
   width: min(60vw, 260px);
   aspect-ratio: 1;
-  color: var(--table-accent);
+  color: var(--table-accent-text);
   font-size: min(30vw, 130px);
   font-weight: 600;
   background: rgba(var(--table-accent-rgb), 0.15);
@@ -9339,7 +9342,7 @@ body:has(.table-root.is-denied) .table-back-link {
   flex: none;
   width: 16px;
   height: 16px;
-  color: var(--table-accent);
+  color: var(--table-accent-text);
   transition: transform 0.15s ease;
 }
 
@@ -9463,7 +9466,7 @@ button.table-adventure-picker__thumb:focus-visible {
   flex: none;
   width: 14px;
   height: 14px;
-  color: var(--table-accent);
+  color: var(--table-accent-text);
 }
 
 .table-adventure-picker__text:hover,

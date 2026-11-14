@@ -1,0 +1,27 @@
+// The virtual table's brand layer, imported by table_<brand>.scss after the brand's palette: the
+// brand's Bootstrap CSS variables (only :root, no reboot, no components, no utilities) and the few
+// table tokens Bootstrap has no variable for. The table's own CSS (apps/table/static/table/css)
+// reads them through its --table-* tokens.
+
+@import "../vendor/bootstrap/scss/functions";
+@import "../vendor/bootstrap/scss/variables";
+@import "../vendor/bootstrap/scss/variables-dark";
+@import "../vendor/bootstrap/scss/maps";
+@import "../vendor/bootstrap/scss/mixins";
+@import "../vendor/bootstrap/scss/root";
+
+:root {
+    --table-heading-font: #{inspect($headings-font-family)};
+    --table-heading-weight: #{$headings-font-weight};
+    --table-radius: #{$border-radius};
+    --table-radius-lg: #{$border-radius-lg};
+    // The empty table: the brand's background, lifted a little so maps and notes stand out.
+    --table-cloth: #{mix($white, $body-bg-dark, 6%)};
+    // Accent text on the table's panels keeps WCAG AA (4.5:1): a primary that is too dark as text
+    // (Nexus teal) is lightened for it.
+    $accent-text: $primary;
+    @while contrast-ratio($accent-text, $body-tertiary-bg-dark) < 4.5 {
+        $accent-text: tint-color($accent-text, 10%);
+    }
+    --table-brand-accent-text: #{$accent-text};
+}

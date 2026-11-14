@@ -1,19 +1,21 @@
 {% load static i18n table_assets %}
 <!doctype html>
 {% get_current_language as LANGUAGE_CODE %}
-<html lang="{{ LANGUAGE_CODE }}" data-bs-theme="dark">
+<html lang="{{ LANGUAGE_CODE }}" data-bs-theme="dark" data-table-brand="{{ table_brand }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   {# A denied user does not learn the table's name #}
   <title>{% if role == "denied" %}{% translate "Table" context "table" %}{% else %}{{ table }} - {{ table.scope }}{% endif %}</title>
   <link rel="icon" type="image/png" sizes="32x32" href="{% static 'favicon/favicon-32x32.png' %}">
+  {% include "table/_brand_css.html" %}
   <link rel="stylesheet" href="{% table_asset_url 'table/css/table.css' %}">
   <link rel="stylesheet" href="{% table_asset_url 'table/css/gminfo-search.css' %}">
   <link rel="stylesheet" href="{% table_asset_url 'table/css/markers.css' %}">
   <link rel="stylesheet" href="{% table_asset_url 'table/css/marker-effects.css' %}">
   <link rel="stylesheet" href="{% table_asset_url 'table/css/token-trails.css' %}">
   <link rel="stylesheet" href="{% table_asset_url 'table/css/gminfo.css' %}">
+  <link rel="stylesheet" href="{% table_asset_url 'table/css/brand.css' %}">
 </head>
 <body>
   {% if master_plot %}

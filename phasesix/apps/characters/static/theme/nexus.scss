@@ -1,16 +1,6 @@
-$font-size-base: 1.05rem;
-$font-family-sans-serif: "Noto Sans", -apple-system, system-ui, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !default;
-$headings-font-family: 'Oxanium', system-ui;
+// Theme build marker: 2026-11-14 TB1 table brand layer
 
-// Theme build marker: 2026-11-13 CT3 one campaign tab header block
-
-$blue: #267e89;
-$red: #af5fb6;
-$orange: #f3cd94;
-$cyan: #3db7e8;
-$green: #6eb35a;
-$body-bg-dark: #0E1217;
-$body-tertiary-bg-dark: #0E1113;
+@import "palette_nexus";
 
 @import '../vendor/bootstrap/scss/bootstrap.scss';
 @import 'generic';

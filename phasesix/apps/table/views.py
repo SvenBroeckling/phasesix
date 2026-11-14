@@ -36,6 +36,7 @@ from apps.table import (
     table_settings,
     world_items,
 )
+from apps.table.brand import table_brand
 from apps.table.defaults import seed_default_table
 from apps.table.forms import TableForm
 from apps.table.labels import table_labels
@@ -192,6 +193,7 @@ class TableDetailView(TemplateView):
         context = super().get_context_data(**kwargs)
         context["table"] = self.table
         context["role"] = self.role
+        context["table_brand"] = table_brand(self.request)
         context["back_url"] = self.back_url()
         if self.table.is_master and self.role == Table.ROLE_GM:
             context["master_plot"] = self.table.plot
