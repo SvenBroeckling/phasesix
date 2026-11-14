@@ -12,9 +12,9 @@ import { SandboxSync } from "./SandboxSync.js";
  * @property {import("../types.js").Me} me  the GM, or a player with `?as=player`
  * @property {import("../types.js").ObjectData[]} objects
  * @property {{landscape: ViewBox, portrait: ViewBox,
- *   portrait_objects: Record<string, {x: number, y: number}>}} views  the world boxes the
- *   camera starts on, by the screen's orientation, and where these objects go on a portrait
- *   screen
+ *   portrait_objects: Record<string, {x: number, y: number}>, small_without: string[]}} views
+ *   the world boxes the camera starts on, by the screen's orientation, where these objects go
+ *   on a portrait screen, and the ids a small screen leaves out
  * @property {import("../types.js").SavedView[]} saved_views  the views the scene comes with
  * @property {import("../props/credits.js").TableCredit[]} credits  who made the scene's music
  * @property {import("../types.js").TokenSource[]} sources
@@ -40,13 +40,22 @@ addCredits(config.credits);
 const portrait = window.matchMedia("(orientation: portrait)").matches;
 const moved = portrait ? config.views.portrait_objects : {};
 const view = portrait ? config.views.portrait : config.views.landscape;
+// A phone gets a calmer scene: every element that animates all the time costs it frames (the
+// 3D props' layer redraws with the candles' flicker, and what moves near it is painted again
+// with it). So it leaves out what the scene marks, and the heroes wear the plain token frame
+// instead of the brand's animated ones. Wider screens show both.
+const small = window.matchMedia("(max-width: 700px), (max-height: 500px)").matches;
+const without = new Set(small ? config.views.small_without : []);
+const looks = small ? { ...config.looks, characters: {} } : config.looks;
 const sync = new SandboxSync({
   table: config.table,
   me: config.me,
-  objects: config.objects.map((object) => (moved[object.id] ? { ...object, ...moved[object.id] } : object)),
+  objects: config.objects
+    .filter((object) => !without.has(object.id))
+    .map((object) => (moved[object.id] ? { ...object, ...moved[object.id] } : object)),
   sources: config.sources,
   props: config.props,
-  looks: config.looks,
+  looks,
   roll: config.roll,
   savedViews: config.saved_views,
 });

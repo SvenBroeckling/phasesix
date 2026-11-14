@@ -1653,19 +1653,26 @@ logged in or not, play a demo scene without an account. It runs entirely in the 
     candles on the altar and a light on the table (the procedural props; an electric lamp on
     Nexus); a measure in each shape (circle, line, a hidden cone, rect); two paths (claw
     tracks, and the hidden round a foe walks, dashed with an arrow and the "march" motion);
-    two effect markers (a campfire, mist over the pond); GM info (a section heading the map
-    and two entries) and a navigation marker at the gate.
+    an effect marker (a campfire); GM info (a section heading the map and two entries) and
+    a navigation marker at the gate.
   - *The road* right of it: the travel map (`region.jpg`, generated art, an image in the
-    "wood" frame) with the route (a path in the "route" style that draws itself, with a
-    label) and two navigation markers; below it a letter and a wanted poster (notes in their
+    "wood" frame) with the route (a path in the "route" style, with a label) and two
+    navigation markers; below it a letter and a wanted poster (notes in their
     papers), the wanted foe's portrait (an image in the "polaroid" frame, if the foe has a
     picture) and the music.
   - What lies where is at the top of `sandbox.py`. The travel map's route and places are
     fractions of the picture (`REGION_ROUTE`, `REGION_VILLAGE`, `REGION_OUTPOST`), so another
     picture needs only the file and those values.
-  - The table itself has the brand's cloth pattern and a light animated effect
-    (`BRAND_LOOKS`), and two saved views ("Battlemap", "Travel map"); `SandboxSync` takes
-    them as `savedViews`.
+  - The table itself has the brand's cloth pattern (`BRAND_LOOKS`) and two saved views
+    ("Battlemap", "Travel map"); `SandboxSync` takes them as `savedViews`.
+  - Few things move on their own: the fog, the campfire, the patrol's marching dashes, the
+    markers and the heroes' token frames. The table has no animated effect (the note invites
+    to pick one in the settings), and the route stands still. A small screen (at most 700 px
+    wide or 500 px high) gets less still: `main.js` leaves out what `views.small_without`
+    names (the campfire and the gate's marker, both beside the heroes) and gives the heroes
+    the plain token frame. The 3D props' layer redraws every frame for the candles' flicker,
+    and everything that animates near it is painted again with it, which a phone pays for in
+    frames; the stepped "march" motion is the one that costs almost nothing.
   - There is no video object: no clip is bundled.
   - The heroes start with a 6-cell range, so the first view has most of the hall explored,
     with a foe and a light in it; the side room's foe waits in the fog. Note `html` is
@@ -1680,7 +1687,8 @@ logged in or not, play a demo scene without an account. It runs entirely in the 
     note papers, image frames, token frames, patterns, effects), so it holds nothing a real
     table would refuse.
 - **Music.** `static/table/sandbox/yavonian-folk-music.mp3` (3:05, a copy of the source file)
-  is an audio object below the travel map, stopped until the visitor starts it. Its card
+  is an audio object below the travel map, stopped until the visitor starts it (media objects
+  load their metadata only until they play, so the page does not fetch the file). Its card
   names it "Yavonian Folk Music (efka)", a small note under it is its caption, and the
   settings' Credits tab lists it: `config.credits` goes to `props/credits.js` `addCredits`,
   a list any page can fill for what it credits besides its props.
@@ -1700,9 +1708,11 @@ logged in or not, play a demo scene without an account. It runs entirely in the 
   includes `shared/opengraph.html`.
 - **The first view** is the note and the battlemap as large as they fit, with a strip of the
   travel map at the right edge (`config.views.landscape`, a world box; `main.js` turns it into
-  the start view): showing everything would make the whole desk small. A portrait screen gets
-  the note above the map (`views.portrait_objects`) and both as wide as the screen
-  (`views.portrait`). The rest is a pan, a saved view or a marker away.
+  the start view): showing everything would make the whole desk small. A portrait screen
+  starts on the heroes' corner of the hall at about life size, with the note right below the
+  map and its beginning in view (`views.portrait`, `views.portrait_objects`,
+  `PORTRAIT_CORNER`): fitting the whole map there would shrink everything to a quarter. The
+  rest is a pan, a saved view or a marker away.
 
 ## Brand look
 
@@ -2137,7 +2147,12 @@ Objects (`js/objects/`):
   **`VideoObject`** (a native `<video>` with an overlay bar). It uses `MediaControls` for the
   control bar and **`PlaybackSync`** to keep the element in line with `data.playback`: it
   re-seeks when the drift exceeds 1 s. Only the GM changes shared playback, and volume (for
-  players) and mute are local.
+  players) and mute are local. A stopped track loads its metadata only (`preload="metadata"`),
+  so a table with media does not fetch the files with the page; once it plays, `PlaybackSync`
+  switches it to `preload="auto"`. The controls show their state before the metadata is
+  there, so the GM's play button works from the start. Someone who joins while a track runs
+  seeks to where the others are, which needs a server that answers Range requests (nginx in
+  production does; Django's dev server does not, so there a seek ahead does not land).
 
 ## i18n
 

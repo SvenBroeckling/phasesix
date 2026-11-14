@@ -19,7 +19,7 @@ from apps.table import importmap, protocol, sandbox
 from apps.table.models import DicePreferences, Table, TableObject, TablePreferences
 from apps.table.path_styles import PATH_MARKERS, PATH_MOTIONS, PATH_STYLES
 from apps.table.preferences import TOKEN_FRAMES
-from apps.table.table_settings import EFFECT_KINDS, PATTERNS
+from apps.table.table_settings import PATTERNS
 from apps.table.tests.utils import ASSET_KEYS, IMPORT, SERVER_KEYS, walk
 from apps.worlds.models import World
 
@@ -192,7 +192,7 @@ class TableSandboxTests(TestCase):
                 "measure": 4,
                 "prop": 3,
                 "path": 3,
-                "marker": 5,
+                "marker": 4,
                 "gminfo": 4,
             },
         )
@@ -303,13 +303,44 @@ class TableSandboxTests(TestCase):
             ],
         )
 
-        # The first view fits the note and the battlemap; a portrait screen
-        # gets the note above the map.
+        # The first view fits the note and the battlemap. A portrait phone
+        # starts on the heroes' corner instead, at about life size, with the
+        # note right below the map and its beginning in view.
         views = config["views"]
-        self.assertEqual(set(views), {"landscape", "portrait", "portrait_objects"})
+        self.assertEqual(
+            set(views), {"landscape", "portrait", "portrait_objects", "small_without"}
+        )
+        # A small screen leaves out what moves all the time beside the heroes.
+        self.assertLessEqual(set(views["small_without"]), set(by_id))
+        for object_id in views["small_without"]:
+            self.assertEqual(by_id[object_id]["kind"], "marker")
         self.assertEqual(set(views["portrait_objects"]), {"sandbox-note-try"})
-        self.assertLess(
-            views["portrait_objects"]["sandbox-note-try"]["y"], battlemap["y"]
+        moved = views["portrait_objects"]["sandbox-note-try"]
+        portrait = views["portrait"]
+        self.assertGreaterEqual(moved["y"], battlemap["y"] + battlemap["height"])
+        self.assertLess(portrait["width"], 520)
+        left = portrait["x"] - portrait["width"] / 2
+        right = portrait["x"] + portrait["width"] / 2
+        top = portrait["y"] - portrait["height"] / 2
+        bottom = portrait["y"] + portrait["height"] / 2
+        for hero in heroes:
+            self.assertTrue(left <= hero["x"] and hero["x"] + hero["width"] <= right)
+            self.assertTrue(top <= hero["y"] and hero["y"] + hero["height"] <= bottom)
+        self.assertTrue(
+            left <= moved["x"] and moved["x"] + objects[1]["width"] <= right
+        )
+        self.assertTrue(top < moved["y"] < bottom)
+
+        # The scene keeps few things moving on their own, for phones: the table
+        # has no animated effect, and one path has a motion.
+        self.assertNotIn("effect", config["table"])
+        self.assertEqual(
+            [obj["id"] for obj in objects if obj["data"].get("motion")],
+            ["sandbox-path-patrol"],
+        )
+        self.assertEqual(
+            [obj["id"] for obj in objects if obj["data"].get("group") == "effect"],
+            ["sandbox-marker-fire"],
         )
 
         # The config has no endpoint, socket or CSRF token.
@@ -351,14 +382,12 @@ class TableSandboxTests(TestCase):
             with self.subTest(host=host):
                 response = self.get(host)
                 self.assertEqual(response.context["table_brand"], brand)
-                # Each brand has its cloth, its weather and the heroes' token
-                # frames, all of them ones a table can have.
+                # Each brand has its cloth and the heroes' token frames, all of
+                # them ones a table can have.
                 config = response.context["config"]
                 look = sandbox.BRAND_LOOKS[brand]
                 self.assertEqual(config["table"]["pattern"]["key"], look["pattern"])
                 self.assertIn(look["pattern"], PATTERNS)
-                self.assertEqual(config["table"]["effect"]["kind"], look["effect"])
-                self.assertIn(look["effect"], EFFECT_KINDS)
                 frames = list(config["looks"]["characters"].values())
                 self.assertEqual(frames, list(look["frames"]))
                 self.assertLessEqual(set(frames), set(TOKEN_FRAMES))

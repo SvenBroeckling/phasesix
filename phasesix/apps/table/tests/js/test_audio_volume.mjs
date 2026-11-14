@@ -107,3 +107,68 @@ test("MP3 slider stays personal while the GM's inspector mix shares only its fin
   assert.deepEqual(shared[1], { volume: 0.4 });
   assert.equal(audioMasterVolume.volume, 0.3);
 });
+
+test("a track loads its metadata only, and plays from where the others are once it has it", () => {
+  globalThis.HTMLMediaElement = { HAVE_METADATA: 1 };
+  /** A media element that records what is asked of it. */
+  const element = () => {
+    const listeners = new Map();
+    const calls = [];
+    return {
+      ...media(),
+      calls,
+      addEventListener: (type, handler) => listeners.set(type, handler),
+      play() { calls.push("play"); this.paused = false; return Promise.resolve(); },
+      pause() { calls.push("pause"); this.paused = true; },
+      /** The metadata arrived. */
+      load(duration) { this.readyState = 1; this.duration = duration; listeners.get("loadedmetadata")(); },
+    };
+  };
+
+  // The object asks the browser for the metadata, not the whole file. (Its control bar builds
+  // a few elements: stand-ins that take whatever is set on them.)
+  const node = () => ({
+    dataset: {}, style: { setProperty() {} }, classList: { add() {}, toggle() {} },
+    append() {}, replaceChildren() {}, setAttribute() {}, addEventListener() {},
+  });
+  const hadDocument = "document" in globalThis;
+  const previous = globalThis.document;
+  globalThis.document = { createElement: node, createElementNS: node, activeElement: null };
+  const object = { createMedia: element, layout() {}, _updateControls() {} };
+  MediaObject.prototype._build.call(object);
+  assert.equal(object.media.preload, "metadata");
+  if (hadDocument) globalThis.document = previous;
+  else delete globalThis.document;
+
+  // Before the metadata is there the controls are told the state anyway (a game master's
+  // play button is enabled from the start), and nothing is played or sought.
+  let ticks = 0;
+  const stopped = new PlaybackSync(element(), () => { ticks += 1; });
+  stopped.apply(readPlayback({ playing: false, position: 0 }));
+  assert.equal(ticks, 1);
+  assert.deepEqual(stopped.media.calls, []);
+  stopped.media.load(185);
+  assert.deepEqual(stopped.media.calls, []);
+  assert.equal(stopped.media.currentTime, 0);
+  // Stopped, it stays at what the object asked for.
+  stopped.media.preload = "metadata";
+  stopped.apply(readPlayback({ playing: false, position: 0 }));
+  assert.equal(stopped.media.preload, "metadata");
+
+  // Someone joins while the track runs: it waits for the metadata, then seeks to where the
+  // others are and plays.
+  const startedAgo = 40;
+  const joining = new PlaybackSync(element(), () => {});
+  joining.apply(readPlayback({ playing: true, loop: false, position: 10, updated_at: Date.now() - startedAgo * 1000 }));
+  assert.deepEqual(joining.media.calls, []);
+  // A running track is loaded whole, so it plays through and seeks without Range requests.
+  assert.equal(joining.media.preload, "auto");
+  joining.media.load(185);
+  assert.deepEqual(joining.media.calls, ["play"]);
+  assert.ok(Math.abs(joining.media.currentTime - (10 + startedAgo)) < 1, String(joining.media.currentTime));
+
+  // The game master seeks a stopped track: the position follows without playing.
+  stopped.apply(readPlayback({ playing: false, position: 90 }));
+  assert.equal(stopped.media.currentTime, 90);
+  assert.deepEqual(stopped.media.calls, []);
+});

@@ -53,6 +53,10 @@ GAP = 40
 VIEW_MARGIN = 24
 # How much of the travel map the first view shows beside the battlemap.
 PEEK = 170
+# A portrait phone's first view: the hall's corner with the heroes (top left in cells, width
+# in cells) and this much of the note below the map.
+PORTRAIT_CORNER = ((2.2, 7.6), 7.8)
+PORTRAIT_NOTE_SHOWN = 430
 # Ids of the two users of the sandbox; the visitor is one of them.
 GM_ID = 1
 PLAYER_ID = 2
@@ -86,23 +90,24 @@ FOG_RANGE = 6
 # them; one foe at the hall's door to the side room (explored from the start), one in the
 # side room, the hidden one in the hall's far corner.
 HERO_CELLS = ((5, 11), (6, 11), (7, 11))
-PET_CELL = (6, 12)
+PET_CELL = (8, 11)
 FOE_CELLS = ((10, 6), (15, 6), (11, 2))
 # Two candles on the side room's altar, a light on the hall's long table.
 CANDLE_POINTS = ((15.3, 4.5), (16.7, 4.5))
 TABLE_LIGHT_POINT = (7, 8.6)
-# The fire beside the crates and the mist over the pond (effect markers: centre, size).
+# The fire beside the crates (an effect marker: centre, size).
 CAMPFIRE = ((2.6, 11.4), (1.5, 1.5))
-POND_MIST = ((16.6, 12.2), (4.5, 2.6))
-# Measures: the area around the foe at the door, a shot from the middle hero to it, the
-# hidden foe's reach (a cone, towards the heroes) and the rubble at the breach (a rect).
+# Measures, kept apart so their labels and badges don't meet: the area around the foe at the
+# door, a shot from the middle hero to it, the hidden foe's reach (a cone along the north
+# wall) and the loose stones in the hall's corner (a rect).
 BLAST = ((10.5, 6.5), 1.5)
 SHOT = ((6.5, 11.5), (10.5, 6.5))
-REACH = ((11.5, 2.5), 4, 60, 118)
-RUBBLE = ((8.6, 0.2), (2.4, 1.6))
-# Tracks from the breach to the hidden foe's corner, and the round the foe at the door walks.
+REACH = ((11.5, 2.5), 3.5, 50, 168)
+RUBBLE = ((3.1, 9.7), (1.6, 1.3))
+# Tracks from the breach to the hidden foe's corner, and the round a foe walks in the hall's
+# east half.
 TRACKS = ((9.6, 0.5), (10.1, 1.5), (11.2, 2.3))
-PATROL = ((10.5, 7.4), (12.3, 8.6), (11, 10.2), (8.6, 9.9), (8.5, 7.2))
+PATROL = ((12.2, 8.2), (13.3, 9.5), (12.0, 10.3), (10.5, 9.6), (10.7, 8.3))
 # GM info on the battlemap: beside the hidden foe and on the altar.
 SECRET_CELL = (12.6, 1.5)
 ALTAR_CELL = (17.4, 3.6)
@@ -125,24 +130,21 @@ REGION_ROUTE = (
 REGION_VILLAGE = (0.13, 0.76)
 REGION_OUTPOST = (0.83, 0.13)
 
-# What differs by brand: the cloth, the weather, the heroes' token frames and the light on
-# the hall's table (``brand.table_brand``).
+# What differs by brand: the cloth, the heroes' token frames and the light on the hall's
+# table (``brand.table_brand``). The table has no animated effect: the note invites to pick one.
 BRAND_LOOKS = {
     "phasesix": {
         "pattern": "linen",
-        "effect": "fireflies",
         "frames": ("classic", "crystal", "celestial"),
         "light": "candle",
     },
     "tirakan": {
         "pattern": "planks",
-        "effect": "embers",
         "frames": ("filigree", "runestone", "vine"),
         "light": "candle",
     },
     "nexus": {
         "pattern": "circuit",
-        "effect": "starfield",
         "frames": ("circuit", "neon", "gears"),
         "light": "electric-lamp",
     },
@@ -567,10 +569,12 @@ def try_note_text():
         "then **Roll initiative**.\n"
         "- **Roll dice** in the bar above. Pick a dice skin under **Settings → Dice**.\n"
         "- Start the music below the travel map, right of the battlemap.\n"
-        "- The viewfinder button below jumps to saved views and markers: to the "
-        "travel map and back.\n"
+        "- **Saved views** in the bar below jumps to the travel map and back, and to "
+        "the markers.\n"
         "- Dimmed things with a closed eye are hidden from your players, and the small "
         "round pins are GM info: click one.\n"
+        "- Give the table an animated effect and another cloth under "
+        "**Settings → Table**.\n"
         "- Drop an image from your computer onto the table.\n"
         "- Switch to the **Player** view to see what your players see.\n\n"
         "Everything stays in your browser."
@@ -588,7 +592,7 @@ def player_note_text():
         "- **Roll dice** in the bar above.\n"
         "- Hold the mouse button or your finger on a spot: everyone at the table sees "
         "the ping.\n"
-        "- The viewfinder button below jumps to the travel map and back.\n"
+        "- **Saved views** in the bar below jumps to the travel map and back.\n"
         "- Switch back to **Game master** to see everything again.\n\n"
         "Everything stays in your browser."
     )
@@ -707,7 +711,9 @@ def battlemap_objects(brand):
             2,
             icon="clue",
         ),
-        # Effect markers lie under the measures and paths, like scenery.
+        # The one effect marker lies under the measures and paths, like scenery. (Every
+        # animated thing costs frames on a phone: the scene has this fire, the fog and the
+        # patrol's marching dashes, and leaves the rest to the visitor.)
         marker(
             "sandbox-marker-fire",
             _("Campfire"),
@@ -716,15 +722,6 @@ def battlemap_objects(brand):
             "effect",
             "fire",
             size=(CAMPFIRE[1][0] * CELL, CAMPFIRE[1][1] * CELL),
-        ),
-        marker(
-            "sandbox-marker-mist",
-            _("Mist over the pond"),
-            point(*POND_MIST[0]),
-            3,
-            "effect",
-            "mist",
-            size=(POND_MIST[1][0] * CELL, POND_MIST[1][1] * CELL),
         ),
         measure(
             "sandbox-measure",
@@ -849,7 +846,6 @@ def road_objects(wanted):
             end="arrow",
             label=_("Two days on foot"),
             label_side="above",
-            motion="draw",
         ),
         marker(
             "sandbox-marker-village",
@@ -940,11 +936,12 @@ def scene(heroes, foes, pet, brand, as_player=False):
     Left to right: the note that says what to try (its text depends on the view), the
     battlemap with the encounter, and the travel map with letter, wanted poster and music.
     The second value holds the start views: ``landscape`` and ``portrait`` are the world
-    boxes the camera fits (the note and the battlemap), and ``portrait_objects`` puts the
-    note above the map on a portrait screen.
+    boxes the camera fits (the note and the battlemap; on a portrait screen the heroes'
+    corner), ``portrait_objects`` puts the note below the map on a portrait screen, and
+    ``small_without`` names what a phone leaves out.
     """
     # The player's list is shorter than the game master's.
-    note_size = (380, 600) if as_player else (380, 770)
+    note_size = (380, 600) if as_player else (380, 855)
     note_left = MAP_LEFT - GAP - note_size[0]
     objects = battlemap_objects(brand)
     objects.insert(
@@ -963,7 +960,7 @@ def scene(heroes, foes, pet, brand, as_player=False):
         marker(
             "sandbox-marker-gate",
             _("The gate"),
-            point(8.7, 12.9),
+            point(9.7, 12.6),
             7,
             "position",
             "pin",
@@ -983,6 +980,12 @@ def scene(heroes, foes, pet, brand, as_player=False):
     # The section's heading above the map belongs into the first view.
     top = MAP_TOP - GAP - GM_INFO_SIZE
     bottom = MAP_TOP + MAP_HEIGHT
+    # A portrait phone starts on the heroes in the doorway, large enough to drag, with the
+    # note right below the map: fitting the whole map would make everything a quarter its
+    # size and the note unreadable.
+    corner_left, corner_top = point(*PORTRAIT_CORNER[0])
+    corner_width = PORTRAIT_CORNER[1] * CELL
+    portrait_note = (corner_left + (corner_width - note_size[0]) / 2, bottom + 16)
     views = {
         # With a strip of the travel map at the right edge: there is more that way.
         "landscape": {
@@ -991,17 +994,19 @@ def scene(heroes, foes, pet, brand, as_player=False):
             "width": MAP_LEFT + MAP_WIDTH + PEEK - note_left + 2 * VIEW_MARGIN,
             "height": bottom - top + 2 * VIEW_MARGIN,
         },
-        # Portrait screens: the note above the map, and both as wide as the screen
-        # (showing everything would keep wide margins).
         "portrait": {
-            "x": 0,
-            "y": (top - GAP - note_size[1] + bottom) / 2,
-            "width": MAP_WIDTH + 2 * VIEW_MARGIN,
-            "height": bottom - top + GAP + note_size[1] + 2 * VIEW_MARGIN,
+            "x": corner_left + corner_width / 2,
+            "y": (corner_top + portrait_note[1] + PORTRAIT_NOTE_SHOWN) / 2,
+            "width": corner_width,
+            "height": portrait_note[1] + PORTRAIT_NOTE_SHOWN - corner_top,
         },
         "portrait_objects": {
-            "sandbox-note-try": {"x": MAP_LEFT, "y": top - GAP - note_size[1]},
+            "sandbox-note-try": {"x": portrait_note[0], "y": portrait_note[1]},
         },
+        # What a small screen leaves out: the things beside the heroes that move all the
+        # time. Each costs a phone frames, also when nobody looks at it (``main.js`` gives
+        # the heroes the plain token frame there, for the same reason).
+        "small_without": ["sandbox-marker-fire", "sandbox-marker-gate"],
     }
     return objects, views
 
@@ -1021,9 +1026,10 @@ def saved_views():
             "id": "sandbox-view-road",
             "name": _("Travel map"),
             "x": left + width / 2,
-            # The whole right half: from the section's heading down to the wanted poster.
-            "y": (top - GAP - GM_INFO_SIZE + MAP_TOP + MAP_HEIGHT) / 2,
-            "scale": 0.85,
+            # The whole right half, from the section's heading down to the wanted poster,
+            # which stays above the HUD bar on a 900 px high screen.
+            "y": top + height / 2 + 228,
+            "scale": 0.8,
         },
     ]
 
@@ -1040,7 +1046,10 @@ def sandbox_config(request, as_player):
     objects, views = scene(heroes, foes, pet, brand, as_player)
     if as_player:
         # Like the server: players never receive hidden objects, nor GM info whatever its
-        # hidden flag says (``TableObject.visible_to_players``).
+        # hidden flag says (``TableObject.visible_to_players``). What lies in unexplored
+        # fog stays in the config, unlike on a real table: here the page is the server
+        # (``OfflineSync``), and it has to hold those objects to hand them out when a
+        # hero explores them. It keeps them from the table until then.
         objects = [
             obj for obj in objects if not obj["hidden"] and obj["kind"] != "gminfo"
         ]
@@ -1052,9 +1061,8 @@ def sandbox_config(request, as_player):
             "name": _("Sandbox"),
             "background_color": "",
             "start_view": None,
-            # The cloth and the weather of the brand; "reduce effects" switches both off.
+            # The brand's cloth. No animated effect: the game master picks one.
             "pattern": {"enabled": True, "key": look["pattern"], "opacity": 0.25},
-            "effect": {"kind": look["effect"], "layer": "below", "intensity": 0.3},
         },
         "me": (
             {"user_id": PLAYER_ID, "is_gm": False, "role": "player"}

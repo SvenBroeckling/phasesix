@@ -40,7 +40,10 @@ export class MediaObject extends TableObject {
 
   _build() {
     const media = this.createMedia();
-    media.preload = "auto";
+    // A stopped track costs its metadata only (length, and for a video its size). The rest
+    // loads once it plays (`PlaybackSync.sync` switches to "auto" then), also for someone who
+    // joins while it is running and seeks to where the others are.
+    media.preload = "metadata";
     this.media = media;
     this.controls = new MediaControls({
       onPlayPause: () => this._togglePlay(),
