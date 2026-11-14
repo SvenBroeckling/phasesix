@@ -1515,8 +1515,13 @@ The views pass it as `table_brand`, and the page sets it as `<html data-table-br
 - **Brand-neutral:** the board stays the same in every brand: fog (`--table-fog-rgb` is fixed),
   object looks (notes, image and token frames), dice skins, player and cursor colours.
 - **`css/brand.css`**, loaded after the table CSS, adds what tokens can't, keyed on
-  `[data-table-brand]`. Today that is the heading font on the chrome's titles (GM info card,
-  panels, settings, character panel, initiative, access).
+  `[data-table-brand]`, with flat selectors. Heading font: the real headings (GM info card and its
+  Markdown headings, initiative prompt, marker picker, showcase name). The small uppercase labels
+  (`.table-panel__title`, popup heads) keep the body font, except in Nexus (Oxanium reads well in
+  small capitals). Nexus: menus, the HUD bar, toasts and panels lose two corners (`clip-path`, with
+  the cut edges drawn as gradient lines because the clip takes the border along), and the GM info
+  card glows. Tirakan: asymmetric corners on the same elements, and one slim curved line in the
+  GM info card's top-left corner. PhaseSix keeps the table's own shapes.
 
 ## Client (`static/table/`)
 
