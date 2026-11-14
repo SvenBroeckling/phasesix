@@ -233,6 +233,8 @@ export function revealsFog(object, isPc) {
  * @param {IsPc} isPc
  */
 export function isFogged(objects, object, maskOf, isPc) {
+  // GM info is never fogged (fog.is_fogged): players never see it anyway.
+  if (object.kind === "gminfo") return false;
   if (object.layer === "map" || object.character_foe_id != null || object.controlled_by.length > 0) return false;
   if (isPcToken(object, isPc)) return false;
   const x = object.x + object.width / 2;

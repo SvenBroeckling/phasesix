@@ -14,7 +14,7 @@ from unittest import skipUnless
 
 from django.test import SimpleTestCase
 
-from apps.table.protocol import MARKER_STYLES
+from apps.table.protocol import GMINFO_ICONS, GMINFO_SIZE, MARKER_STYLES
 
 NODE = shutil.which("node")
 TESTS = Path(__file__).parent
@@ -33,6 +33,7 @@ EXPECTED_STDOUT = {
     "marker_client.mjs": lambda: {
         group: list(styles) for group, styles in MARKER_STYLES.items()
     },
+    "gminfo_client.mjs": lambda: {"size": GMINFO_SIZE, "icons": list(GMINFO_ICONS)},
 }
 
 

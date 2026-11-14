@@ -15,6 +15,7 @@ import { CursorSection } from "./CursorSection.js";
 import { applyEffectClasses, effectEnabled, effectsReduced, EFFECTS_EVENT } from "./effectSettings.js";
 import { CursorShare, GhostCursors, shareCursor } from "./GhostCursors.js";
 import { GmActions } from "./GmActions.js";
+import { GmInfos } from "./GmInfos.js";
 import { GmInfoSearch } from "./GmInfoSearch.js";
 import { Hud } from "./Hud.js";
 import { t } from "./i18n.js";
@@ -30,6 +31,7 @@ import { MeasureBar } from "./MeasureBar.js";
 import { MeasureLabels } from "./MeasureLabels.js";
 import { battlemapAt, snapDrop, snapMove } from "./objects/grid.js";
 import { audioMasterVolume } from "./objects/AudioMasterVolume.js";
+import { GM_INFO_KIND } from "./objects/GmInfoObject.js";
 import { MARKER_STYLES, objectMarkerColor } from "./objects/markerStyles.js";
 import { COLORS, LINE_HEIGHT, lineBox, MEASURE_KIND, MIN_EXTENT, newMeasureBox } from "./objects/measure.js";
 import { ObjectStore } from "./ObjectStore.js";
@@ -76,8 +78,6 @@ import { allowedLook, playerMay, readPermissions, visibleTo } from "./permission
 
 /** Layers from bottom to top. */
 const ZOOM_STEP = 1.25;
-/** The least zoom a GM info search flies to, so the pin and its card are readable. */
-const GMINFO_FOCUS_SCALE = 0.6;
 /** Arrow keys, WASD and hjkl pan this fast (screen px/s), with Shift `KEY_PAN_FAST`. */
 const KEY_PAN_SPEED = 600;
 const KEY_PAN_FAST = 1800;
@@ -287,21 +287,13 @@ export class Table {
         new Set([...gmUserIds, ...(this.store.me?.is_gm && this.store.me.user_id != null ? [this.store.me.user_id] : [])])),
       goToMarker: (id) => this.goToMarker(id),
     });
-    /**
-     * The GM info pins and cards: `focus(id)` flies to a pin and opens its card, `setShown`
-     * shows or hides the pins. A stand-in until GI2's pins land.
-     */
-    this.gmInfos = {
-      focus: (/** @type {string} */ id) => this._focusGmInfo(id),
-      setShown: (/** @type {boolean} */ _shown) => {},
-    };
-    /** The GM's search over the GM info (Ctrl/⌘+K or the HUD button). */
+    /** The GM's search over the GM info (Ctrl/⌘+K or the HUD button); `gmInfos` comes later. */
     this.gmSearch = new GmInfoSearch(root, this.hud.gmSearch, {
       objects: () => this.store.all().map((object) => object.data).sort((a, b) => a.z - b.z),
       viewRect: () => this.camera.viewRect(),
       focus: (id) => this.gmInfos.focus(id),
+      shown: () => this.gmInfos.shown,
       setShown: (shown) => this.gmInfos.setShown(shown),
-      tableId: () => this.store.table?.id,
     });
     /** What players may create and change (`table.player_permissions`). */
     this.permissions = readPermissions(null);
@@ -439,6 +431,8 @@ export class Table {
     this.tableMenu = new TableMenu(this);
     /** Placing and restyling markers. */
     this.markerTool = new MarkerTool(this);
+    /** The GM's GM info: its pins, card and layout; `focus(id)` and `setShown(on)` for the search. */
+    this.gmInfos = new GmInfos(this);
     this.markerPicker = new MarkerStylePicker({
       root,
       labels: {
@@ -1228,7 +1222,6 @@ export class Table {
       const gm = !!this.store.me.is_gm && !this.isViewer;
       this.gmSearch.setEnabled(gm);
       this.hud.setGmSearch(gm);
-      if (gm) this.gmSearch.restoreShown();
       if (this.isViewer) this._applyViewer();
       if (first) {
         if (this.startView) this.goToStartView(0);
@@ -1311,7 +1304,8 @@ export class Table {
    * @param {TableObject} object
    */
   _place(object) {
-    const layer = this.layers[object.data.layer] || this.layers.objects;
+    // GM info has its own layer above the tokens.
+    const layer = object.kind === GM_INFO_KIND ? this.gmInfos.layer : this.layers[object.data.layer] || this.layers.objects;
     if (object.element.parentElement === layer) return;
     layer.append(object.element);
     // A dragged token's ghost moves to the new layer with it.
@@ -1340,6 +1334,8 @@ export class Table {
     if (free && this.store.me.is_gm) return null;
     // An effect covers an area freely; only position markers sit in a cell.
     if (object.kind === "marker" && object.data.data?.group === "effect") return null;
+    // GM info marks a point; it never snaps.
+    if (object.kind === GM_INFO_KIND) return null;
     return snapMove(this.store.all().map((other) => other.data), object.data, box);
   }
 
@@ -1542,6 +1538,7 @@ export class Table {
       { id: "props", label: "add.props", icon: "cube", group: "tokens", when: () => this.store.me.is_gm, run: () => this.openPicker("props") },
       { id: "media", label: "add.media", icon: "image", group: "table", when: gm, run: () => this.addMenu.chooseFiles() },
       { id: "note", label: "add.note", icon: "note", group: "table", when: () => this.may("note", "create"), run: () => this.addNote(this.camera.center()) },
+      { id: "gminfo", label: "gminfo.add", icon: "gmInfo", group: "table", when: () => this.store.me.is_gm, run: () => this.gmInfos.add(this.camera.center()) },
       { id: "measure", label: "add.measure", icon: "measureLine", group: "table", when: () => this.may("measure", "create"), run: () => this.addMeasure(this.camera.center()) },
       { id: "marker", label: "marker.add", group: "table", when: () => !this.isViewer && this.store.me.user_id != null, run: () => this.markerTool.add(this.camera.center()) },
       {
@@ -1642,26 +1639,6 @@ export class Table {
    */
   addFromWorld(at) {
     if (this.store.me.is_gm) this.worldPicker.open(at);
-  }
-
-  /**
-   * Stand-in for GI2's `gmInfos.focus`: fly to a GM info so its pin is readable (at least
-   * `GMINFO_FOCUS_SCALE`) and select it.
-   * @param {string} id
-   */
-  _focusGmInfo(id) {
-    const object = this.store.get(id);
-    if (!object) return;
-    const { x, y, width, height } = object.data;
-    const rect = this.camera.rect;
-    const scale = Math.max(this.camera.scale, GMINFO_FOCUS_SCALE);
-    const view = { width: rect.width / scale, height: rect.height / scale };
-    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    this.camera.flyTo(
-      { x: x + width / 2 - view.width / 2, y: y + height / 2 - view.height / 2, ...view },
-      reduced ? 0 : undefined,
-    );
-    this.selection.set([id]);
   }
 
   /**
@@ -1907,7 +1884,7 @@ export class Table {
         else if (this.rulerTool.isMeasuring) this.rulerTool.cancel();
         else if (this.rulerTool.active) this.setRulerMode(false);
         else if (this.mapPanel.fitting) this.mapPanel.cancelFit();
-        else this.selection.clear();
+        else if (!this.gmInfos.close()) this.selection.clear();
         break;
       case "Home":
         event.preventDefault();

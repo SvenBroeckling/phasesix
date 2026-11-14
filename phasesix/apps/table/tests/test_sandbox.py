@@ -153,7 +153,9 @@ class TableSandboxTests(TestCase):
         config = self.get(**{"as": "player"}).context["config"]
         self.assertEqual(config["me"]["user_id"], sandbox.PLAYER_ID)
         self.assertFalse(config["me"]["is_gm"])
-        self.assertFalse(any(obj["hidden"] for obj in config["objects"]))
+        self.assertFalse(
+            any(obj["hidden"] or obj["kind"] == "gminfo" for obj in config["objects"])
+        )
 
         # The heroes explore FOG_RANGE cells around them at the start
         # (OfflineSync): the GM's first view is mostly explored, but a foe waits
@@ -178,13 +180,14 @@ class TableSandboxTests(TestCase):
         candles = [obj for obj in objects if obj["kind"] == "prop"]
         self.assertTrue(any(distance(candle) < reach - sample for candle in candles))
 
-        # The scene has a map, heroes, foes, props, a measure and notes.
+        # The scene has a map, heroes, foes, props, a measure, a note and GM info.
         config = self.get("tirakan.test").context["config"]
         kinds = [obj["kind"] for obj in config["objects"]]
         self.assertEqual(kinds.count("map"), 1)
         self.assertEqual(kinds.count("token"), sandbox.HERO_COUNT + sandbox.FOE_COUNT)
         self.assertEqual(kinds.count("measure"), 1)
-        self.assertEqual(kinds.count("note"), 2)
+        self.assertEqual(kinds.count("note"), 1)
+        self.assertEqual(kinds.count("gminfo"), 2)
         self.assertIn("prop", kinds)
         battlemap = next(obj for obj in config["objects"] if obj["kind"] == "map")
         self.assertTrue(battlemap["locked"])

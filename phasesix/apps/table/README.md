@@ -605,6 +605,45 @@ the hidden notes that GMs and LLMs used for secrets, background and chapter head
   Its reverse leaves them as GM info: it can't tell them from GM info made since, and
   "Convert to note" or `convert_to` turns any of them back.
 
+On the client (GM only, since nothing else ever receives it):
+
+- **Pin** (`objects/GmInfoObject.js`): a sigil with the icon (`icons.js` `gmInfoIcon`: a bookmark
+  for a section) and a small closed eye, and the heading as a label. It lies in its own world layer
+  above the tokens (`.table-layer--gminfo`) and keeps its size on screen at every zoom
+  (`scale(1 / --cam-scale)`, in `Camera.CAM_SCALE_SELECTOR`). It is not dimmed like other hidden
+  objects, shows no hidden badge and has no selection frame (`noFrame`; the ring around the
+  sigil shows the selection). It never snaps; dragging moves its anchor. A click that did not drag
+  opens its card, a double click its form, Enter or Space on the focused pin opens it.
+- **Layout** (`GmInfos.js`, when the camera settles and when GM info changes, never per frame):
+  from `LABEL_SCALE` (0.3) up every pin shows its heading, and a label ends before the next sigil
+  or label in its way (sigil only and the heading as tooltip when that leaves less than 60 px).
+  Sections claim their room first, then the open pin, then the others from the top. Below it,
+  entries show their sigil only and sigils closer than `CLUSTER_PX` (44 px) merge into a cluster
+  with their count; a click on it flies to its pins, close enough for their labels. Sections never
+  merge.
+- **Card** (`GmInfoCard.js`, in the overlay): the server's `html` (the plain text while a change is
+  on its way), where it lies (the battlemap under the anchor, as for tokens) and "Copy as note",
+  which puts a hidden note with the text beside the pin for the GM to reveal. It follows its pin
+  while the camera moves, closes on Escape, ×, a press elsewhere on the table, or when its pin
+  leaves the view after the camera settles. The form (pencil, double click, the context menu)
+  edits heading, icon, section and Markdown text; Ctrl/⌘+Enter saves, Escape cancels. On phones
+  the card is a bottom sheet above the HUD bar, and the camera pans the pin above it.
+- **Adding**: "GM info" in the Add menu (at the view's centre) and "Add GM info here" in the
+  context menu of the empty table; the new one opens with its form. Its own context menu offers
+  open, edit, section, copy as note, lock and delete; in a mixed selection, hide/show and the
+  layer entries leave GM info out, and the inspector does not open for it.
+- **Search** (`GmInfoSearch.js`, `css/gminfo-search.css`): Ctrl/⌘+K or the HUD's search button
+  (GM only) opens a palette over all GM info: title and text, accents and case ignored, grouped by
+  the battlemap under each anchor, "whole table" or "in view". Enter calls
+  `table.gmInfos.focus(id)`, which flies to the pin (at least 80 % zoom), selects it and opens its
+  card. Its "Show on the table" switch calls `table.gmInfos.setShown(on)` and shows
+  `table.gmInfos.shown`: `GmInfos` alone shows or hides the pins and remembers the choice per
+  table on this device (localStorage `table.gminfo.shown.<id>`).
+- `OfflineSync` (dev harness, sandbox) follows the server: the GM alone creates GM info, always
+  hidden and centred, never fogged, players never get it, and the adventure's GM notes become GM
+  info. The sandbox shows a section above the map and a GM info beside the hidden foe; its player
+  view leaves GM info out by kind, like `visible_to_players`.
+
 ## From world
 
 "From world" in the GM's Add menu opens `WorldPicker.js`, a dialog with tabs. **Wiki** searches
@@ -1859,6 +1898,7 @@ cd apps/table/static/table && timeout 600 python -m http.server 8000
   broadcasts (GM previews and copies included), refused `hidden: false`, no player create,
   update, delete or copy, even with `edit_all`. Converting notes to GM info and back: the rules,
   `object.convert` (GM only, all or nothing, `object.deleted` for players who saw the note).
+  `gminfo_client.mjs` keeps the client's size and icons in step with the protocol.
 - `test_world_items.py`: the world picker's wiki search (scope, cap, no world) and
   `table:world_add` (images, notes without wiki markup, permissions, 404s).
 - `test_health_sync.py`: token health following characters and pets (foe tokens keep their own),

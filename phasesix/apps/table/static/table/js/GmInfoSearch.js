@@ -1,27 +1,14 @@
 // @ts-check
 import { t } from "./i18n.js";
-import * as icons from "./objects/icons.js";
+import { gmInfoIcon, icon } from "./objects/icons.js";
 import { contains } from "./objects/grid.js";
 
 /** @typedef {import("./types.js").ObjectData} ObjectData */
 
 const GMINFO_KIND = "gminfo";
-/** The "show on the table" switch, per browser and table. */
-const SHOWN_KEY = "table-gminfo-shown:";
 /** Text around the first text hit in a result's snippet (characters before it, and in all). */
 const SNIPPET_BEFORE = 50;
 const SNIPPET_LENGTH = 170;
-
-/**
- * Stand-ins for the GM info icons until GI2 adds them to `icons.js` (with `gmInfoIcon`); the
- * paths are the GI0 mockup's. Remove once GI2 is merged.
- * @type {Record<string, string>}
- */
-const STUB_PATHS = {
-  search:
-    "M10.5 3a7.5 7.5 0 0 1 6 12l4.7 4.7-1.5 1.5-4.7-4.7A7.5 7.5 0 1 1 10.5 3zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11zM8 8h5v1.5H8zm0 3h3.5v1.5H8z",
-  fly: "M21.5 2.5L2.5 10.4l7.7 3.4 3.4 7.7z",
-};
 
 /**
  * What the palette needs from the table.
@@ -30,8 +17,8 @@ const STUB_PATHS = {
  * @property {() => {x: number, y: number, width: number, height: number}} viewRect  the world
  *   rectangle in view ("In view")
  * @property {(id: string) => void} focus  fly to a GM info and open its card
+ * @property {() => boolean} shown  whether the pins show (`GmInfos.shown`, which remembers it)
  * @property {(shown: boolean) => void} setShown  show or hide the pins on the table
- * @property {() => string | number | null | undefined} tableId  for the remembered switch
  */
 
 /**
@@ -82,7 +69,6 @@ export class GmInfoSearch {
     this._frame = 0;
     /** @type {Element | null} focused before opening; focus returns there on Escape */
     this._returnFocus = null;
-    this._shown = true;
 
     this.element = document.createElement("div");
     this.element.className = "table-menu gi-search";
@@ -119,7 +105,7 @@ export class GmInfoSearch {
     shortcut.className = "gi-search__kbd";
     shortcut.textContent = shortcutLabel();
     shortcut.setAttribute("aria-hidden", "true");
-    field.append(searchIcon("search"), this.input, shortcut);
+    field.append(icon("search"), this.input, shortcut);
 
     const filters = document.createElement("div");
     filters.className = "gi-search__filters";
@@ -135,7 +121,7 @@ export class GmInfoSearch {
     this.shownBox = document.createElement("input");
     this.shownBox.type = "checkbox";
     this.shownBox.checked = true;
-    this.shownBox.addEventListener("change", () => this.setShown(this.shownBox.checked, true));
+    this.shownBox.addEventListener("change", () => this.actions.setShown(this.shownBox.checked));
     const toggleText = document.createElement("span");
     toggleText.textContent = t("gmSearch.shown");
     toggle.append(this.shownBox, toggleText);
@@ -177,7 +163,7 @@ export class GmInfoSearch {
     root.append(this.element);
 
     // The button's look is the search's (its icon comes with GI2's icons).
-    button.replaceChildren(searchIcon("search"));
+    button.replaceChildren(icon("search"));
     button.title = `${t("gmSearch.title")} (${shortcutLabel()})`;
     button.setAttribute("aria-haspopup", "dialog");
     button.setAttribute("aria-controls", this.element.id);
@@ -199,39 +185,6 @@ export class GmInfoSearch {
     if (!enabled) this.close();
   }
 
-  /**
-   * Show or hide the pins on the table; the choice is remembered per browser and table.
-   * @param {boolean} shown
-   * @param {boolean} [remember]
-   */
-  setShown(shown, remember = false) {
-    this._shown = shown;
-    this.shownBox.checked = shown;
-    this.actions.setShown(shown);
-    if (!remember) return;
-    try {
-      if (shown) window.localStorage.removeItem(this._shownKey());
-      else window.localStorage.setItem(this._shownKey(), "0");
-    } catch {
-      // Private mode or blocked storage: the switch still works for this page.
-    }
-  }
-
-  /** Apply the remembered "show on the table" switch (on the table's state). */
-  restoreShown() {
-    let shown = true;
-    try {
-      shown = window.localStorage.getItem(this._shownKey()) !== "0";
-    } catch {
-      // Nothing remembered.
-    }
-    if (shown !== this._shown) this.setShown(shown);
-  }
-
-  _shownKey() {
-    return `${SHOWN_KEY}${this.actions.tableId() ?? window.location.pathname}`;
-  }
-
   toggle() {
     if (this.isOpen) this.close(true);
     else this.open();
@@ -247,6 +200,8 @@ export class GmInfoSearch {
     const active = document.activeElement;
     this._returnFocus = active && active !== document.body && !this.element.contains(active) ? active : null;
     this.activeId = null;
+    // GmInfos owns the switch (adding GM info turns it on); show its state.
+    this.shownBox.checked = this.actions.shown();
     this.element.hidden = false;
     this.button.setAttribute("aria-expanded", "true");
     this.button.classList.add("is-active");
@@ -654,7 +609,7 @@ function resultRow({ entry, terms }, index) {
     body.append(marked(part.text, part.ranges));
     text.append(body);
   }
-  const go = searchIcon("fly");
+  const go = icon("fly");
   go.classList.add("gi-search__go");
   row.append(sigil, text, go);
   return row;
@@ -675,22 +630,7 @@ function mapAt(maps, x, y) {
 
 /** @param {Entry} entry */
 function gmInfoSigil(entry) {
-  const named = /** @type {any} */ (icons).gmInfoIcon;
-  return searchIcon(typeof named === "function" ? named({ icon: entry.icon, section: entry.section }) : "note");
-}
-
-/**
- * An icon of `icons.js`, or its stand-in until GI2 adds it.
- * @param {string} name
- */
-function searchIcon(name) {
-  const svg = icons.icon(/** @type {import("./objects/icons.js").IconName} */ (name));
-  const path = svg.querySelector("path");
-  if (path && name in STUB_PATHS && !/[0-9]/.test(path.getAttribute("d") || "")) {
-    path.setAttribute("d", STUB_PATHS[name]);
-    path.setAttribute("fill-rule", "evenodd");
-  }
-  return svg;
+  return icon(gmInfoIcon({ icon: entry.icon, section: entry.section }));
 }
 
 /** "⌘K" on Apple devices, else "Ctrl K" (translated). */

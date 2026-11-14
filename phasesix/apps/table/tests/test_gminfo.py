@@ -195,6 +195,22 @@ class GmInfoSocketTests(TransactionTestCase):
                     gm, {"type": "object.update", "id": info["id"], "patch": patch}
                 )
                 self.assertEqual(refused["type"], "error")
+        # Drag previews and copies stay with the GM too.
+        await gm.send_json_to(
+            {"type": "object.preview", "id": info["id"], "patch": {"x": 350}}
+        )
+        await gm.send_json_to(
+            {
+                "type": "object.duplicate",
+                "ids": [info["id"]],
+                "x": 0,
+                "y": 0,
+                "request": "copy",
+            }
+        )
+        copied = await receive_until(gm, has_message("object.duplicated"))
+        copy = next(m["object"] for m in copied if m["type"] == "object.upserted")
+        self.assertEqual((copy["kind"], copy["hidden"]), ("gminfo", True))
         self.assertTrue(await player.receive_nothing(timeout=0.3))
 
         # Even a row whose hidden flag got lost never reaches a player.
