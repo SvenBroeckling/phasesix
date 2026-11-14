@@ -12,14 +12,25 @@ import { icon } from "./objects/icons.js";
  * place with "Lock again". The lock is the access object's (`Access.setLocked`, which every gate
  * of the table follows); nothing is stored, so each page load starts locked again.
  *
+ * The lock holds from the page load on: the page says so (`config.me.locked`, the `locked`
+ * option), before the socket's first state arrives, so nothing can be made in between. That
+ * state's `table.master` confirms it (`begin`).
+ *
  * On any other table, and for anyone but its GM, it does nothing and shows nothing.
+ *
+ * Its element is the root's first child: in the tab order the card's or pill's button comes
+ * before the table and the HUD, wherever the CSS puts it on screen.
  */
 export class MasterLock {
-  /** @param {{root: HTMLElement, access: Access}} options */
-  constructor({ root, access }) {
+  /**
+   * @param {{root: HTMLElement, access: Access, locked?: boolean}} options  `locked`: the page
+   *   says this is a master table opened by its GM; the table is locked from now on
+   */
+  constructor({ root, access, locked = false }) {
     this.access = access;
-    /** Whether this is a master table whose GM the user is (`begin`). */
-    this.active = false;
+    /** Whether this is a master table whose GM the user is: by the page, then by the state. */
+    this.active = locked;
+    if (locked) access.setLocked(true);
     /** Card and pill: whichever shows is announced when it takes the other's place. */
     this.element = document.createElement("div");
     this.element.className = "table-masterlock";
@@ -48,19 +59,24 @@ export class MasterLock {
     this.pill.append(icon("unlock"), label, this.lockButton);
 
     this.element.append(this.card, this.pill);
-    root.append(this.element);
+    root.prepend(this.element);
     access.on("change", () => this.render());
     this.render();
   }
 
   /**
-   * The table's first state arrived: its GM starts a master table locked. Later states (a
-   * reconnect) leave the lock as the user set it.
+   * The table's first state arrived and says whether this is a master table and the user its GM.
+   * It confirms the lock the page set. Should the two disagree, the state wins: a master table
+   * the page did not announce is locked now, and a lock for anything else is lifted. Later states
+   * (a reconnect) leave the lock as the user set it.
    * @param {{master?: boolean}} table
    */
   begin(table) {
-    this.active = !!table.master && this.access.isGm;
-    if (this.active) this.access.setLocked(true);
+    const master = !!table.master && this.access.isGm;
+    if (master !== this.active) {
+      this.active = master;
+      this.access.setLocked(master);
+    }
     this.render();
   }
 
@@ -79,7 +95,7 @@ export class MasterLock {
 
   /** Show the card while locked, the pill while unlocked, nothing off a master table. */
   render() {
-    const shown = this.active && this.access.isGm;
+    const shown = this.active;
     const locked = this.access.locked;
     this.element.hidden = !shown;
     this.card.hidden = !shown || !locked;

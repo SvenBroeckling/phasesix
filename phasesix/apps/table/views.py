@@ -303,8 +303,14 @@ class TableDetailView(TemplateView):
         return master_plot_url(self.table.plot)
 
     def me(self):
-        """The user's role at this table, and where an anonymous viewer logs in."""
+        """The user's role at this table, and where an anonymous viewer logs in.
+
+        A master plot's table opens locked for its GM: the client holds the
+        lock from the page load on, before the socket's state arrives.
+        """
         me = {"role": self.role}
+        if self.table.is_master and self.role == Table.ROLE_GM:
+            me["locked"] = True
         if not self.request.user.is_authenticated:
             me["login_url"] = (
                 f"{resolve_url(settings.LOGIN_URL)}?{urlencode({'next': self.request.get_full_path()})}"

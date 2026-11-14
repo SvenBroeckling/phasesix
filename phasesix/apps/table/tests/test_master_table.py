@@ -142,6 +142,8 @@ class MasterTableViewTests(TestCase):
             f"{preview_url}?{urlencode({'back': self.desk_url})}",
         )
         config = response.context["config"]
+        # The page itself says the table opens locked (MasterLock.js).
+        self.assertEqual(config["me"], {"role": Table.ROLE_GM, "locked": True})
         self.assertEqual(config["players"], [])
         self.assertEqual(config["my_characters"], [])
         self.assertNotIn("dice_log_url", config)

@@ -229,6 +229,58 @@ body:has(.table-root.is-denied) .table-back-links {
   }
 }
 
+/* Beside an open GM info card the lock card folds to one row, title and button, like the pill:
+   a GM info card never starts above 56 px (GmInfoCard.place), so a row of at most 44 px at the
+   top never covers it. The text is still the card's description for assistive technology, and
+   it is back as soon as the GM info closes. Phones need none of it: the GM info is a bottom
+   sheet there. */
+@media (min-width: 577px) {
+  .table-root:has(.table-gminfo-card:not([hidden])) .table-masterlock__card {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    width: auto;
+    max-width: 100%;
+    padding: 3px 4px 3px 14px;
+    animation: none;
+  }
+
+  .table-root:has(.table-gminfo-card:not([hidden])) .table-masterlock__sigil,
+  .table-root:has(.table-gminfo-card:not([hidden])) .table-masterlock__text {
+    display: none;
+  }
+
+  .table-root:has(.table-gminfo-card:not([hidden])) .table-masterlock__title {
+    margin: 0;
+    white-space: nowrap;
+  }
+
+  .table-root:has(.table-gminfo-card:not([hidden])) .table-masterlock__actions {
+    margin: 0;
+  }
+
+  .table-root:has(.table-gminfo-card:not([hidden])) .table-masterlock__unlock {
+    min-height: 28px;
+    padding: 3px 12px;
+  }
+}
+
+/* With 44 px targets the row is taller: it moves up to stay above the GM info card. */
+@media (min-width: 577px) and (pointer: coarse) {
+  .table-root:has(.table-gminfo-card:not([hidden])) .table-masterlock {
+    top: 4px;
+  }
+
+  .table-root:has(.table-gminfo-card:not([hidden])) .table-masterlock__card {
+    padding-block: 2px;
+  }
+
+  .table-root:has(.table-gminfo-card:not([hidden])) .table-masterlock__unlock {
+    min-height: 44px;
+  }
+}
+
 /* Phones: the links take the first row, the lock the one below it, across the screen. */
 @media (max-width: 576px) {
   .table-back-links {
