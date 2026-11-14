@@ -16,6 +16,7 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils.functional import cached_property
 from django.utils.text import get_text_list
+from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django.views import View
 from django.views.generic import (
@@ -26,7 +27,7 @@ from django.views.generic import (
     TemplateView,
     UpdateView,
 )
-from django_htmx.http import HttpResponseClientRedirect
+from django_htmx.http import HttpResponseClientRedirect, HttpResponseClientRefresh
 
 from apps.campaigns import own_worlds
 from apps.campaigns.access import (
@@ -475,10 +476,10 @@ class XhrCampaignFragmentView(DetailView):
             sections = homebrew_sections(self.object)
             context["homebrew_sections"] = sections
             context["homebrew_has_objects"] = any(s["objects"] for s in sections)
-        if fragment == "settings" and not self.object.may_view_settings(
-            self.request.user
-        ):
-            raise PermissionDenied()
+        if fragment == "settings":
+            if not self.object.may_view_settings(self.request.user):
+                raise PermissionDenied()
+            context["archived"] = self.object.is_archived_by(self.request.user)
         if fragment == "statistics":
             if not self.object.may_view_rolls(self.request.user):
                 raise PermissionDenied()
@@ -1204,6 +1205,35 @@ class XhrCampaignToggleFavoriteView(View):
         icon_class = "fas" if campaign.is_favorite else "far"
         template = f'<i class="{icon_class} fa-star fa-2x text-warning"></i>'
         return HttpResponse(template)
+
+
+class XhrArchiveCampaignView(View):
+    """A participant archives (``archive=1``) or unarchives (``archive=0``) the
+    campaign for themselves only. The page reloads with a message."""
+
+    def post(self, request, *args, **kwargs):
+        campaign = get_object_or_404(Campaign, pk=kwargs["pk"])
+        if not campaign.may_archive(request.user):
+            raise PermissionDenied
+        archived = request.POST.get("archive") == "1"
+        campaign.set_archived_by(request.user, archived)
+        if archived:
+            messages.success(
+                request,
+                gettext(
+                    "%(name)s is archived for you. It no longer shows in your menu "
+                    "and on the start page; your profile lists it under Archived. "
+                    "Nothing changes for the other participants."
+                )
+                % {"name": campaign},
+            )
+        else:
+            messages.success(
+                request, gettext("%(name)s is no longer archived.") % {"name": campaign}
+            )
+        if request.htmx:
+            return HttpResponseClientRefresh()
+        return HttpResponseRedirect(campaign.get_absolute_url())
 
 
 class GameMasterCampaignMixin:

@@ -58,6 +58,7 @@ from apps.characters.views.sheet import (  # noqa: F401
     CharacterPDFView,
     CloneCharacterView,
     RemoveCharacterFromStartPageView,
+    XhrArchiveCharacterView,
     XhrContactView,
     XhrCreateNoteView,
     XhrDeleteCharacterView,

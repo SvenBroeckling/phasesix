@@ -116,7 +116,9 @@ class CharacterAdmin(ModelAdmin):
         (
             _("Ownership"),
             {
-                "fields": (("created_by", "is_favorite", "cloned_from"),),
+                "fields": (
+                    ("created_by", "is_favorite", "archived_at", "cloned_from"),
+                ),
                 "classes": ("collapse",),
             },
         ),

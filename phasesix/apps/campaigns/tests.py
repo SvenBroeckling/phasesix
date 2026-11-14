@@ -716,6 +716,73 @@ class CampaignPermissionTests(TestCase):
         self.assertIsNone(self.player_character.npc_campaign)
 
 
+class CampaignArchiveTests(TestCase):
+    """Each participant archives a campaign for themselves (``CampaignArchive``):
+    it leaves their lists only, and the campaign keeps working."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.knowledge.tests.utils import create_campaign, create_user
+
+        cls.gm = create_user("archive-gm")
+        cls.player = create_user("archive-player")
+        cls.stranger = create_user("archive-stranger")
+        cls.campaign = create_campaign("Archive saga", gm=cls.gm, players=[cls.player])
+        cls.url = reverse("campaigns:xhr_archive", kwargs={"pk": cls.campaign.pk})
+
+    def archive(self, user, archive, **kwargs):
+        self.client.force_login(user)
+        return self.client.post(self.url, {"archive": archive}, **kwargs)
+
+    def archived(self, user):
+        return list(Campaign.objects.archived_by(user))
+
+    def test_each_participant_archives_for_themselves_only(self):
+        from apps.campaigns.templatetags.campaign_extras import menu_campaigns
+
+        response = self.archive(self.gm, "1", HTTP_HX_REQUEST="true")
+        self.assertEqual(response.headers["HX-Refresh"], "true")
+        self.assertEqual(self.archived(self.gm), [self.campaign])
+        self.assertEqual(list(menu_campaigns(self.gm)), [])
+        # Nothing changes for the player.
+        self.assertEqual(self.archived(self.player), [])
+        self.assertIn(self.campaign, Campaign.objects.not_archived_by(self.player))
+        # Archiving again keeps one archive.
+        self.archive(self.gm, "1")
+        self.assertEqual(self.campaign.archives.count(), 1)
+
+        response = self.archive(self.player, "1")
+        self.assertRedirects(
+            response, self.campaign.get_absolute_url(), fetch_redirect_response=False
+        )
+        # The archived campaign keeps working, and its settings offer to
+        # unarchive it.
+        response = self.client.get(
+            reverse(
+                "campaigns:xhr_campaign_fragment",
+                kwargs={"pk": self.campaign.pk, "fragment_template": "settings"},
+            )
+        )
+        self.assertTrue(response.context["archived"])
+
+        self.archive(self.gm, "0")
+        self.assertEqual(self.archived(self.gm), [])
+        self.assertEqual(list(menu_campaigns(self.gm)), [self.campaign])
+        self.assertEqual(self.archived(self.player), [self.campaign])
+
+    def test_only_participants_archive(self):
+        self.assertEqual(self.archive(self.stranger, "1").status_code, 403)
+        self.client.logout()
+        self.assertEqual(self.client.post(self.url, {"archive": "1"}).status_code, 403)
+        self.client.force_login(self.gm)
+        self.assertEqual(self.client.get(self.url).status_code, 405)
+        self.assertFalse(self.campaign.archives.exists())
+        self.assertEqual(
+            list(Campaign.objects.not_archived_by(AnonymousUser())), [self.campaign]
+        )
+        self.assertEqual(list(Campaign.objects.archived_by(AnonymousUser())), [])
+
+
 class PregenJoinTests(TestCase):
     """Joining players pick a free predefined character; the game master
     hands characters to other players or back to the plot."""

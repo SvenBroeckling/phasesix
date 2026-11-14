@@ -117,12 +117,74 @@
     filter: drop-shadow(0 0.25rem 0.45rem rgba(var(--bs-black-rgb), 0.6));
   }
 
-  .character-list-widget-container > .btn,
-  .campaign-list-widget-container > .btn {
+  .list-widget-actions {
     z-index: 4 !important;
-    border: 1px solid rgba(var(--bs-primary-rgb), 0.25);
+
+    > .btn {
+      border: 1px solid rgba(var(--bs-primary-rgb), 0.25);
+      border-radius: 0;
+      background: rgba(var(--bs-black-rgb), 0.55);
+    }
+
+    // As wide as the star above it, and quieter.
+    .list-widget-archive {
+      color: rgba(var(--bs-white-rgb), 0.85);
+
+      &:hover,
+      &:focus-visible {
+        color: var(--bs-primary);
+        border-color: rgba(var(--bs-primary-rgb), 0.6);
+      }
+    }
+  }
+
+  // A list's archived items: collapsed below it, behind a quiet heading.
+  .profile-archived {
+    margin-top: 1.5rem;
+  }
+
+  .profile-archived-heading {
+    margin: 0;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--profile-border);
+    font-size: 1rem;
+  }
+
+  .profile-archived-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.25rem 0;
+    border: 0;
+    color: var(--bs-secondary-color);
+    font-family: $headings-font-family;
+    background: none;
+
+    &:hover,
+    &:focus-visible {
+      color: var(--bs-body-color);
+    }
+
+    > .fa-archive {
+      color: rgba(var(--bs-primary-rgb), 0.78);
+    }
+  }
+
+  .profile-archived-count {
+    border: 1px solid var(--profile-border);
     border-radius: 0;
-    background: rgba(var(--bs-black-rgb), 0.55);
+    color: var(--bs-body-color);
+    font-family: $font-family-base;
+    font-weight: 600;
+    background: var(--profile-surface);
+  }
+
+  .profile-archived-chevron {
+    transition: transform 170ms ease;
+  }
+
+  .profile-archived-toggle:not(.collapsed) .profile-archived-chevron {
+    transform: rotate(180deg);
   }
 
   .profile-create-card {

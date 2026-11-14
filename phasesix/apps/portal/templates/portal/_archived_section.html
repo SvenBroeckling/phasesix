@@ -1,0 +1,33 @@
+{% load i18n %}
+{% comment %}
+  A profile list's archived items, collapsed: ``items``, shown with the list widget of ``kind``
+  ("character" or "campaign") in columns of ``col_class``; ``section_id`` names the collapse,
+  ``archive_toggle`` offers to unarchive them (the profile's owner).
+{% endcomment %}
+{% if items %}
+  <section class="profile-archived" aria-labelledby="{{ section_id }}-toggle">
+    <h3 class="profile-archived-heading">
+      <button type="button" class="profile-archived-toggle collapsed" id="{{ section_id }}-toggle"
+              data-bs-toggle="collapse" data-bs-target="#{{ section_id }}"
+              aria-expanded="false" aria-controls="{{ section_id }}">
+        <i class="fas fa-archive" aria-hidden="true"></i>
+        <span>{% translate "Archived" %}</span>
+        <span class="badge profile-archived-count">{{ items|length }}</span>
+        <i class="fas fa-chevron-down profile-archived-chevron" aria-hidden="true"></i>
+      </button>
+    </h3>
+    <div class="collapse" id="{{ section_id }}">
+      <div class="row {% if kind == "campaign" %}campaign-list{% else %}character-list{% endif %} pt-2">
+        {% for item in items %}
+          <div class="{{ col_class }} mb-3">
+            {% if kind == "campaign" %}
+              {% include "campaigns/_campaign_list_widget.html" with campaign=item archived=True %}
+            {% else %}
+              {% include "characters/_character_list_widget.html" with character=item %}
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+{% endif %}

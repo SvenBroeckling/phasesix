@@ -27,16 +27,32 @@
     </div>
   </a>
 
-  {% if may_edit %}
-    <button class="btn position-absolute top-0 end-0 m-2"
-            hx-post="{% url "campaigns:xhr_toggle_favorite" pk=campaign.id %}"
-            hx-swap="innerHTML"
-            style="z-index: 1;">
-      {% if campaign.is_favorite %}
-        <i title="{% trans "Remove from favorites" %}" class="fas fa-star fa-2x text-warning"></i>
-      {% else %}
-        <i title="{% trans "Add to favorites" %}" class="far fa-star fa-2x text-warning"></i>
+  {% if may_edit or archive_toggle %}
+    <div class="list-widget-actions position-absolute top-0 end-0 m-2 d-flex flex-column gap-1" style="z-index: 1;">
+      {% if may_edit %}
+        <button class="btn"
+                hx-post="{% url "campaigns:xhr_toggle_favorite" pk=campaign.id %}"
+                hx-swap="innerHTML">
+          {% if campaign.is_favorite %}
+            <i title="{% trans "Remove from favorites" %}" class="fas fa-star fa-2x text-warning"></i>
+          {% else %}
+            <i title="{% trans "Add to favorites" %}" class="far fa-star fa-2x text-warning"></i>
+          {% endif %}
+        </button>
       {% endif %}
-    </button>
+      {% if archive_toggle %}
+        {% if archived %}
+          {% trans "Unarchive" as archive_label %}
+        {% else %}
+          {% trans "Archive" as archive_label %}
+        {% endif %}
+        <button type="button" class="btn list-widget-archive"
+                hx-post="{% url "campaigns:xhr_archive" pk=campaign.id %}"
+                hx-vals='{"archive": "{% if archived %}0{% else %}1{% endif %}"}'
+                title="{{ archive_label }}" aria-label="{{ archive_label }}">
+          <i class="fas {% if archived %}fa-box-open{% else %}fa-archive{% endif %} fa-lg" aria-hidden="true"></i>
+        </button>
+      {% endif %}
+    </div>
   {% endif %}
 </div>

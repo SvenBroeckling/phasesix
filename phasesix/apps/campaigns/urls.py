@@ -18,6 +18,9 @@ urlpatterns = [
         name="xhr_toggle_favorite",
     ),
     path(
+        "archive/<int:pk>", views.XhrArchiveCampaignView.as_view(), name="xhr_archive"
+    ),
+    path(
         "<slug:slug>/clone",
         login_required(views.CloneCampaignView.as_view()),
         name="clone",

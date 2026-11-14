@@ -850,6 +850,84 @@ class CharacterEditPermissionTests(TestCase):
         self.assertTrue(other.contact_set.filter(pk=contact.pk).exists())
 
 
+class CharacterArchiveTests(TestCase):
+    """The owner archives their player character: it leaves their lists and
+    keeps working; nobody else may archive it."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.knowledge.tests.utils import create_campaign, create_plot
+
+        cls.owner = User.objects.create_user("archive-owner")
+        cls.game_master = User.objects.create_user("archive-gm")
+        cls.campaign = create_campaign(
+            "Archive saga", gm=cls.game_master, players=[cls.owner]
+        )
+        cls.character = cls.campaign.character_set.get()
+        cls.npc = make_character(
+            cls.game_master,
+            name="Archive NPC",
+            plot=create_plot("Archive plot", cls.game_master, campaign=cls.campaign),
+        )
+
+    def archive(self, character, archive, user, **kwargs):
+        self.client.force_login(user)
+        return self.client.post(
+            reverse("characters:xhr_archive", kwargs={"pk": character.pk}),
+            {"archive": archive},
+            **kwargs,
+        )
+
+    def test_the_owner_archives_and_unarchives_their_character(self):
+        character = make_character(self.owner, name="Loner")
+        # The sheet shows the epoch.
+        character.extensions.add(self.campaign.epoch_extension)
+        response = self.archive(character, "1", self.owner, HTTP_HX_REQUEST="true")
+        self.assertEqual(response.headers["HX-Refresh"], "true")
+        character.refresh_from_db()
+        self.assertIsNotNone(character.archived_at)
+        owned = Character.objects.filter(created_by=self.owner)
+        self.assertEqual(list(owned.archived()), [character])
+        self.assertEqual(list(owned.not_archived()), [self.character])
+
+        # The sheet keeps working and offers to unarchive it.
+        response = self.client.get(character.get_absolute_url())
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["may_archive"])
+
+        response = self.archive(character, "0", self.owner)
+        self.assertRedirects(
+            response, character.get_absolute_url(), fetch_redirect_response=False
+        )
+        character.refresh_from_db()
+        self.assertIsNone(character.archived_at)
+
+    def test_only_the_owner_archives_and_only_player_characters(self):
+        # The game master may edit the PC, but it is not theirs to archive;
+        # a plot NPC is archived with its campaign, not on its own.
+        for character, user in (
+            (self.character, self.game_master),
+            (self.npc, self.game_master),
+        ):
+            with self.subTest(character=character.name):
+                self.assertTrue(character.may_edit(user))
+                self.assertEqual(self.archive(character, "1", user).status_code, 403)
+                character.refresh_from_db()
+                self.assertIsNone(character.archived_at)
+        self.client.logout()
+        url = reverse("characters:xhr_archive", kwargs={"pk": self.character.pk})
+        self.assertEqual(self.client.post(url, {"archive": "1"}).status_code, 403)
+        self.client.force_login(self.owner)
+        self.assertEqual(self.client.get(url).status_code, 405)
+
+    def test_a_new_player_does_not_take_over_the_archive(self):
+        self.character.set_archived(True)
+        new_player = User.objects.create_user("archive-new-player")
+        self.character.change_player(new_player)
+        self.character.refresh_from_db()
+        self.assertIsNone(self.character.archived_at)
+
+
 class DeleteAnonymousCharactersTests(TestCase):
     """The daily cleanup deletes only old characters of visitors without an account."""
 
@@ -1040,6 +1118,8 @@ class CharacterCloneCoverageTests(SimpleTestCase):
         "modified_at",
         "slug",
         "extensions",
+        # A copy starts out unarchived.
+        "archived_at",
     }
 
     def cloned_fields(self):

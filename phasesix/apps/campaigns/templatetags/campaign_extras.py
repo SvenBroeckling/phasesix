@@ -16,6 +16,13 @@ def user_campaigns(context, user):
 
 
 @register.simple_tag
+def menu_campaigns(user):
+    """The campaigns the user menu lists: those ``user`` runs, without the ones
+    they archived."""
+    return user.campaign_set.not_archived_by(user)
+
+
+@register.simple_tag
 def campaign_world(campaign, user):
     """The world the campaign is set in, if ``user`` may open its page."""
     world = resolve.campaign_world(campaign)

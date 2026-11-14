@@ -37,6 +37,9 @@ urlpatterns = [
         name="xhr_toggle_favorite",
     ),
     path(
+        "archive/<int:pk>", views.XhrArchiveCharacterView.as_view(), name="xhr_archive"
+    ),
+    path(
         "edit_description/<int:pk>",
         views.XhrEditCharacterDescriptionView.as_view(),
         name="xhr_edit_description",

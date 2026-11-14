@@ -13,6 +13,7 @@ from django.db import models, transaction
 from django.db.models import Max, Sum, Value
 from django.db.models.functions import Coalesce
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
 from sorl.thumbnail import get_thumbnail
@@ -159,6 +160,15 @@ class CharacterQuerySet(models.QuerySet):
         """Player characters: no characters of a plot."""
         return self.filter(plot__isnull=True)
 
+    def archived(self):
+        """Characters their owner archived (``Character.archived_at``)."""
+        return self.filter(archived_at__isnull=False)
+
+    def not_archived(self):
+        """Characters their owner did not archive: those the menu and the start
+        page list."""
+        return self.filter(archived_at__isnull=True)
+
     def without_plot_npcs(self):
         """Every character but those a plot owns: its NPCs and its unclaimed
         predefined characters (see ``Character.is_plot_character``)."""
@@ -247,6 +257,9 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
         _("is favorite"),
         default=False,
     )
+    # The owner archived it: it leaves their menu and start page and shows
+    # under "Archived" on their profile, and works as before.
+    archived_at = models.DateTimeField(_("archived at"), blank=True, null=True)
 
     cloned_from = models.ForeignKey(
         "self",
@@ -342,6 +355,20 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
         if not self.created_by and not self.is_plot_character:
             return True
         return False
+
+    def may_archive(self, user):
+        """Only the owner archives a character, and only a player character:
+        a plot's characters are listed by their campaign (see
+        ``CampaignQuerySet.archived_by``)."""
+        return (
+            user.is_authenticated
+            and self.created_by_id == user.pk
+            and not self.is_plot_character
+        )
+
+    def set_archived(self, archived):
+        self.archived_at = timezone.now() if archived else None
+        self.save(update_fields=["archived_at"])
 
     @property
     def is_plot_character(self):
@@ -789,6 +816,8 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
         previous_owner_id = self.created_by_id
         with transaction.atomic():
             self._hand_tokens_over(previous_owner_id, user)
+            # The previous owner's archive is not the new one's.
+            self.archived_at = None
             if user is None:
                 plot = campaign.get_or_create_plot()
                 # A free predefined character is in no part of the plot.

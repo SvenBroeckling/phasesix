@@ -40,6 +40,22 @@
         {% trans "Download PDF" %}
       </a>
     </li>
+    {% if may_archive %}
+      <li>
+        <button type="button"
+                class="dropdown-item"
+                hx-post="{% url 'characters:xhr_archive' pk=object.id %}"
+                hx-vals='{"archive": "{% if object.archived_at %}0{% else %}1{% endif %}"}'>
+          {% if object.archived_at %}
+            <i class="fas fa-box-open" aria-hidden="true"></i>
+            {% trans "Unarchive character" %}
+          {% else %}
+            <i class="fas fa-archive" aria-hidden="true"></i>
+            {% trans "Archive character" %}
+          {% endif %}
+        </button>
+      </li>
+    {% endif %}
     {% if user.is_superuser %}
       <li><hr class="dropdown-divider"></li>
       <li>
