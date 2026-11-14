@@ -26,7 +26,10 @@
     {% translate "read-only, nothing you do is saved" as note %}
     {% include "table/_bar_lead.html" with back_label=plot.name %}
     <div class="sandbox-bar__tools">
-      {# Hidden until the client wires it: without it the switch would do nothing #}
+      {# The client shows the switch and its hint if the table holds anything hidden (js/preview/SpoilerSwitch.js) #}
+      <span class="preview-bar__hint" id="preview-spoilers-hint" data-preview-hint hidden>
+        {% translate "Dashed outlines and sealed pins are game master material." %}
+      </span>
       <button type="button" class="sandbox-bar__button" data-preview-spoilers aria-pressed="false" hidden
               data-label-show="{% translate 'Show spoilers' %}"
               data-label-hide="{% translate 'Hide spoilers' %}">
@@ -34,12 +37,10 @@
         <span data-preview-spoilers-label>{% translate "Show spoilers" %}</span>
       </button>
       {% if master_table_url %}
-        {# On a phone the icon alone: the label stays the link's name #}
-        {% translate "Open master table" as master_label %}
-        <a class="sandbox-bar__button" href="{{ master_table_url }}" data-preview-master
-           title="{{ master_label }}" aria-label="{{ master_label }}">
+        {# On a phone the icon alone; the label stays the link's name (preview.css) #}
+        <a class="sandbox-bar__button" href="{{ master_table_url }}" data-preview-master>
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 13.5l.6-3 7.6-7.6a1.4 1.4 0 0 1 2 0l.4.4a1.4 1.4 0 0 1 0 2l-7.6 7.6z"/><path d="M9.6 4l2.4 2.4"/></svg>
-          <span class="sandbox-bar__long">{{ master_label }}</span>
+          <span class="sandbox-bar__long">{% translate "Open master table" %}</span>
         </a>
       {% endif %}
     </div>

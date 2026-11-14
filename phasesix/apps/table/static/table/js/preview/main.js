@@ -1,7 +1,11 @@
 // @ts-check
-import { setLabels } from "../i18n.js";
+import { readPage, startTable } from "../bootstrap.js";
+import { registerKind } from "../objects/registry.js";
 import { Table } from "../Table.js";
 import { PreviewSync } from "./PreviewSync.js";
+import { SpoilerSwitch } from "./SpoilerSwitch.js";
+import { VEIL_KIND } from "./veil.js";
+import { VeilObject } from "./VeilObject.js";
 
 /**
  * The preview page's config (`apps.table.preview.preview_config`): a master plot's table as it
@@ -21,30 +25,35 @@ import { PreviewSync } from "./PreviewSync.js";
  * @property {boolean} debug
  */
 
-const configElement = document.getElementById("table-config");
-const root = document.getElementById("table-root");
-if (!configElement || !root) {
-  throw new Error("table: #table-config or #table-root is missing");
-}
-/** @type {PreviewConfig} */
-const config = JSON.parse(configElement.textContent || "{}");
-setLabels(config.labels);
+/** @type {{config: PreviewConfig, root: HTMLElement}} */
+const { config, root } = readPage();
+registerKind(VEIL_KIND, VeilObject);
+const sync = new PreviewSync({
+  table: config.table,
+  me: config.me,
+  objects: config.objects,
+  props: config.props,
+  looks: config.looks,
+  savedViews: config.saved_views,
+  portraitUrl: config.portrait_url,
+});
 const table = new Table(root, {
-  sync: new PreviewSync({
-    table: config.table,
-    me: config.me,
-    objects: config.objects,
-    portraitUrl: config.portrait_url,
-    props: config.props,
-    looks: config.looks,
-    savedViews: config.saved_views,
-  }),
+  sync,
   // No url: the Appearance settings apply to this page and are stored nowhere.
   tablePrefs: { url: "", csrfToken: "", initial: config.prefs },
-  // Until the client knows the "preview" role of the state: the page is view only, so every
-  // press pans and nothing is selected, added or changed, not even locally.
-  role: "viewer",
+  role: "preview",
 });
-table.start();
-// Debugging handle for the browser console and end-to-end checks, only with DEBUG on.
-if (config.debug) Object.defineProperty(root, "tableClient", { value: table });
+/** @type {HTMLElement | null} */
+const hint = document.querySelector("[data-preview-hint]");
+const spoilers = new SpoilerSwitch({
+  button: document.querySelector("[data-preview-spoilers]"),
+  hint,
+  access: table.access,
+  sync,
+  // Back to the table, so its keys (the arrows, +, -) work again.
+  onChange: () => table.viewport.focus({ preventScroll: true }),
+});
+startTable(root, table, config);
+// Where the bar has no room for the hint (preview.css takes it out of sight there), the table
+// says it once.
+if (hint && spoilers.available && hint.offsetWidth <= 1) table.hud.notify(hint.textContent?.trim() || "");

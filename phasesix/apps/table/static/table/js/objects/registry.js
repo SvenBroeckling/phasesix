@@ -30,6 +30,15 @@ const classes = new Map(/** @type {[string, ObjectClass][]} */ ([
 ]));
 
 /**
+ * Add a kind that only one page has (the preview's silhouettes), so the others don't load it.
+ * @param {string} kind
+ * @param {ObjectClass} Cls
+ */
+export function registerKind(kind, Cls) {
+  classes.set(kind, Cls);
+}
+
+/**
  * @param {string} kind
  * @returns {ObjectClass}
  */

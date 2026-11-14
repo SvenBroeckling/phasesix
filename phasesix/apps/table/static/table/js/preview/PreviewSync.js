@@ -1,56 +1,185 @@
 // @ts-check
+import { Emitter } from "../Emitter.js";
 import { fetchJson } from "../http.js";
-import { OfflineSync } from "../OfflineSync.js";
+import { t } from "../i18n.js";
+import { isSecret, shown, veilOf } from "./veil.js";
 
 /** @typedef {import("../types.js").ObjectData} ObjectData */
-/** @typedef {import("../types.js").SavedView} SavedView */
+/** @typedef {import("../types.js").SyncEvents} SyncEvents */
+/** @typedef {import("../types.js").Sync} Sync */
 
 /**
- * The server of a table preview: it answers with the snapshot the page was rendered with. The
- * one thing it asks the real server is a token's whole image, when its portrait opens.
+ * The server of a table preview: the snapshot the page was rendered with, and nothing else. It
+ * answers `connect` with the state once and takes no change: every mutating call does nothing
+ * (the access object keeps the client from making them; a call that slips through is refused).
+ * The one thing it asks the real server is a token's whole image, when its portrait opens.
  *
- * The snapshot is sent as the server made it: every object, hidden and fogged ones and GM info
- * included, with the server's `fogged` flags and explored fog. OfflineSync itself gets no
- * objects (it would explore the fog anew and keep hidden objects from a visitor who is no GM);
- * it only stands in for the rest of the interface, with the visitor's saved views in memory.
+ * It decides what of the game master's content is on the table (`veil.js`). Without spoilers,
+ * the default, the client gets a silhouette for every hidden or fogged object and a sealed pin
+ * for GM info, so no part of it can show or read out what they are. `setSpoilers` swaps them for
+ * the real objects and back.
+ *
+ * @extends {Emitter<SyncEvents>}
+ * @implements {Sync}
  */
-export class PreviewSync extends OfflineSync {
+export class PreviewSync extends Emitter {
   /**
-   * @param {ConstructorParameters<typeof OfflineSync>[0] & {objects: ObjectData[],
-   *   savedViews?: SavedView[], portraitUrl?: string}} options  `portraitUrl`: a token's whole
-   *   image (GET, `{id}` is the token's id)
+   * @param {{table: import("../types.js").TableInfo, me: import("../types.js").Me,
+   *   objects: ObjectData[], props?: import("../types.js").PropDef[],
+   *   looks?: import("../types.js").TableLooks, savedViews?: import("../types.js").SavedView[],
+   *   portraitUrl?: string}} options  the snapshot (`apps.table.preview.preview_config`);
+   *   `portraitUrl`: a token's whole image (GET, `{id}` is the token's id)
    */
-  constructor({ objects, savedViews = [], portraitUrl = "", ...options }) {
-    super(options);
-    this.snapshot = objects;
+  constructor({ table, me, objects, props = [], looks = { gm: "classic", characters: {} }, savedViews = [], portraitUrl = "" }) {
+    super();
+    this.table = table;
+    this.me = me;
+    this.objects = objects;
+    this.props = props;
+    this.looks = looks;
     this.savedViews = savedViews;
     this.portraitUrl = portraitUrl;
+    /** Whether the game master's content is on the table as it is. */
+    this.spoilers = false;
+  }
+
+  /** How many objects are the game master's alone: what the spoiler switch is about. */
+  get secretCount() {
+    return this.objects.filter(isSecret).length;
   }
 
   connect() {
     this.emit("status", "offline");
-    this._reply({
-      type: "state",
-      server_time: Date.now(),
-      me: this.me,
-      table: this.table,
-      objects: structuredClone(this.snapshot),
-      showcase: null,
-      combat: null,
-      props: Object.fromEntries(this.props.map((def) => [def.identifier, structuredClone(def)])),
-      looks: structuredClone(this.looks),
-      saved_views: structuredClone(this.savedViews),
-    });
+    // Like a server: the answer comes after the caller is done.
+    setTimeout(() => {
+      this.emit("message", {
+        type: "state",
+        server_time: Date.now(),
+        me: this.me,
+        table: this.table,
+        objects: shown(this.objects, this.spoilers),
+        showcase: null,
+        combat: null,
+        props: Object.fromEntries(this.props.map((def) => [def.identifier, structuredClone(def)])),
+        looks: structuredClone(this.looks),
+        saved_views: structuredClone(this.savedViews),
+      });
+    }, 0);
   }
 
   /**
-   * The whole image of a token, hidden ones too: every token of a previewed table has one.
+   * Put the game master's content on the table as it is, or as silhouettes again. The client
+   * gets one upsert per secret object; nothing else on the table changes.
+   * @param {boolean} spoilers
+   */
+  setSpoilers(spoilers) {
+    if (spoilers === this.spoilers) return;
+    this.spoilers = spoilers;
+    for (const object of this.objects) {
+      if (!isSecret(object)) continue;
+      this.emit("message", { type: "object.upserted", object: spoilers ? structuredClone(object) : veilOf(object) });
+    }
+  }
+
+  /**
+   * The whole image of a token. Without spoilers a hidden token has none: its silhouette is no
+   * token, and the client would not ask.
    * @param {string} tokenId
    * @returns {Promise<string | null>}
    */
   async fetchPortrait(tokenId) {
-    if (!this.portraitUrl) return null;
+    const token = this.objects.find((object) => object.id === tokenId);
+    if (!this.portraitUrl || !token || (isSecret(token) && !this.spoilers)) return null;
     const json = await fetchJson(this.portraitUrl.replace("{id}", encodeURIComponent(tokenId)));
     return typeof json.image_url === "string" ? json.image_url : null;
   }
+
+  // ---- Everything else: a preview changes nothing and has nothing more to read ----
+
+  /** @returns {Promise<never>} */
+  _refuse() {
+    return Promise.reject(new Error(t("viewer.badge")));
+  }
+
+  update() {}
+
+  preview() {}
+
+  async create() {
+    return null;
+  }
+
+  delete() {}
+
+  /** @returns {Promise<string[]>} */
+  async duplicate() {
+    return [];
+  }
+
+  /** @returns {Promise<string[]>} */
+  async convert() {
+    return [];
+  }
+
+  upload() {
+    return this._refuse();
+  }
+
+  /** @returns {Promise<import("../types.js").TokenSource[]>} */
+  async fetchSources() {
+    return [];
+  }
+
+  /** @returns {Promise<import("../types.js").PropDef[]>} */
+  async fetchProps() {
+    return [];
+  }
+
+  ping() {}
+
+  ruler() {}
+
+  rulerClear() {}
+
+  cursor() {}
+
+  cursorLeave() {}
+
+  pullView() {}
+
+  async fetchPlot() {
+    return null;
+  }
+
+  addFromPlot() {
+    return this._refuse();
+  }
+
+  fetchWorld() {
+    return this._refuse();
+  }
+
+  addFromWorld() {
+    return this._refuse();
+  }
+
+  fetchWorldFoes() {
+    return this._refuse();
+  }
+
+  updateTable() {}
+
+  setSavedViews() {}
+
+  setCloth() {
+    return this._refuse();
+  }
+
+  showcase() {}
+
+  combat() {}
+
+  fogReset() {}
+
+  removeBattlemap() {}
 }
