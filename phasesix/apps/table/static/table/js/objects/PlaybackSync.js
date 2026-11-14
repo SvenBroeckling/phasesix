@@ -98,7 +98,16 @@ export class PlaybackSync {
     media.loop = this.playback.loop;
     media.volume = Math.min(1, this.playback.volume * this.localVolume);
     media.muted = this.muted;
-    if (media.readyState < HTMLMediaElement.HAVE_METADATA) return;
+    // A stopped track holds its metadata only (`MediaObject`). One that plays is loaded whole,
+    // so it does not stall and a seek finds its place, also where the server answers no Range
+    // requests (Django's dev server) and the file can only be read from its start.
+    if (this.shouldPlay && media.preload !== "auto") media.preload = "auto";
+    if (media.readyState < HTMLMediaElement.HAVE_METADATA) {
+      // Nothing to play or seek yet (`loadedmetadata` comes back here), but the controls show
+      // the state already: whether it plays, and whether this user may press play.
+      this.onTick();
+      return;
+    }
     const expected = this.expectedPosition();
     if (this.shouldPlay) {
       if (this._drift(expected) > MAX_DRIFT) media.currentTime = expected;
