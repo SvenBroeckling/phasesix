@@ -1,6 +1,7 @@
 // @ts-check
 import { bakePattern, derivedPatternColor, PATTERNS, patternImage, readPattern } from "./clothPatterns.js";
 import { browserEngine, EFFECTS_EVENT, effectSwitchedOn } from "./effectSettings.js";
+import { mod } from "./math.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
 /** @typedef {import("./types.js").TableInfo} TableInfo */
@@ -322,12 +323,4 @@ export function fade(size) {
 function shift(value, size) {
   const rest = mod(value, size);
   return rest ? rest - size : 0;
-}
-
-/**
- * @param {number} value
- * @param {number} size
- */
-function mod(value, size) {
-  return ((value % size) + size) % size;
 }

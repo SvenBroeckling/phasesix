@@ -1,4 +1,6 @@
 // @ts-check
+import { round2 } from "../math.js";
+import { SVG_NS } from "../svg.js";
 
 /**
  * Artwork stamped along decorated paths (footprints, leaves, blood, runes, …) and drawn as path
@@ -34,7 +36,7 @@ function polygon(points, degrees = 0) {
       .map(([x, y], index) => {
         const dx = x - 12;
         const dy = y - 12;
-        return `${index ? "L" : "M"}${round(12 + dx * cos - dy * sin)} ${round(12 + dx * sin + dy * cos)}`;
+        return `${index ? "L" : "M"}${round2(12 + dx * cos - dy * sin)} ${round2(12 + dx * sin + dy * cos)}`;
       })
       .join("") + "z"
   );
@@ -108,7 +110,7 @@ function tentacle() {
     if (index % 2 === 1 && t < 0.75) suckers.push([px + rx * w * 0.45, py + ry * w * 0.45, w * 0.32]);
   });
   const outline = [...left, ...right.reverse()];
-  return outline.map(([px, py], index) => `${index ? "L" : "M"}${round(px)} ${round(py)}`).join("") + "z" + circles(...suckers.map(([cx, cy, r]) => /** @type {[number, number, number]} */ ([round(cx), round(cy), round(r)])));
+  return outline.map(([px, py], index) => `${index ? "L" : "M"}${round2(px)} ${round2(py)}`).join("") + "z" + circles(...suckers.map(([cx, cy, r]) => /** @type {[number, number, number]} */ ([round2(cx), round2(cy), round2(r)])));
 }
 
 /**
@@ -117,7 +119,7 @@ function tentacle() {
  * @param {[number, number][]} right
  */
 function ribbon(left, right) {
-  return [...left, ...right.slice().reverse()].map(([x, y], index) => `${index ? "L" : "M"}${round(x)} ${round(y)}`).join("") + "z";
+  return [...left, ...right.slice().reverse()].map(([x, y], index) => `${index ? "L" : "M"}${round2(x)} ${round2(y)}`).join("") + "z";
 }
 
 /** A wavy arrow pointing up: a sea current. */
@@ -135,7 +137,7 @@ function currentArrow() {
     right.push([sway(t) + half, y]);
   }
   const x = sway(1);
-  return ribbon(left, right) + `M${round(x - 5)} 9.8L${round(x)} 2.2L${round(x + 5)} 9.8L${round(x)} 7.9z`;
+  return ribbon(left, right) + `M${round2(x - 5)} 9.8L${round2(x)} 2.2L${round2(x + 5)} 9.8L${round2(x)} 7.9z`;
 }
 
 /** A kelp frond growing up from the bottom: a ruffled blade on a stalk, two floats at its base. */
@@ -165,10 +167,10 @@ function sail(x, top, bottom, width) {
   const half = width / 2;
   const mid = (top + bottom) / 2;
   return (
-    `M${round(x - half)} ${top}H${round(x + half)}Q${round(x + half + 1.7)} ${round(mid)} ${round(x + half)} ${bottom}` +
-    `H${round(x - half)}Q${round(x - half + 1.1)} ${round(mid)} ${round(x - half)} ${top}z` +
-    `M${round(x - half * 0.15)} ${round(top + 1)}Q${round(x + half * 0.75)} ${round(mid)} ${round(x - half * 0.15)} ${round(bottom - 1)}` +
-    `Q${round(x + half * 0.35)} ${round(mid)} ${round(x - half * 0.15)} ${round(top + 1)}z`
+    `M${round2(x - half)} ${top}H${round2(x + half)}Q${round2(x + half + 1.7)} ${round2(mid)} ${round2(x + half)} ${bottom}` +
+    `H${round2(x - half)}Q${round2(x - half + 1.1)} ${round2(mid)} ${round2(x - half)} ${top}z` +
+    `M${round2(x - half * 0.15)} ${round2(top + 1)}Q${round2(x + half * 0.75)} ${round2(mid)} ${round2(x - half * 0.15)} ${round2(bottom - 1)}` +
+    `Q${round2(x + half * 0.35)} ${round2(mid)} ${round2(x - half * 0.15)} ${round2(top + 1)}z`
   );
 }
 
@@ -190,11 +192,6 @@ function galleon() {
     // A pennant at the main top.
     "M12.3 .2l3.8.8-3.8.8z"
   );
-}
-
-/** @param {number} value */
-function round(value) {
-  return Math.round(value * 100) / 100;
 }
 
 /** @type {Record<string, {d: string, evenOdd?: boolean}>} */
@@ -424,7 +421,7 @@ export function stampBounds(name) {
   if (!box) {
     box = { x: 0, y: 0, width: STAMP_BOX, height: STAMP_BOX };
     try {
-      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      const svg = document.createElementNS(SVG_NS, "svg");
       svg.setAttribute("style", "position: absolute; width: 0; height: 0; visibility: hidden");
       const path = stampPath(name, "");
       path.removeAttribute("id");
@@ -449,7 +446,7 @@ export function stampBounds(name) {
  */
 export function stampPath(name, id) {
   const stamp = STAMPS[name];
-  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  const path = document.createElementNS(SVG_NS, "path");
   path.id = id;
   path.setAttribute("d", stamp.d);
   path.setAttribute("fill", "currentColor");

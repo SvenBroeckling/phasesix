@@ -1,4 +1,6 @@
 // @ts-check
+import { clamp, round2, roundTo } from "../math.js";
+import { appendSvg } from "../svg.js";
 import { stampOffsets } from "./pathGeometry.js";
 import { PhaseGroups, stampMotion } from "./pathMotions.js";
 import { STAMP_BOX, STAMP_ROTATION, stampBounds, stampPath } from "./pathStamps.js";
@@ -12,21 +14,6 @@ import { STAMP_BOX, STAMP_ROTATION, stampBounds, stampPath } from "./pathStamps.
 
 /** @typedef {import("./pathStyles.js").PathRenderContext} PathRenderContext */
 /** @typedef {{x: number, y: number}} Point */
-
-const SVG_NS = "http://www.w3.org/2000/svg";
-
-/**
- * @param {Element} parent
- * @param {string} tag
- * @param {Record<string, string | number>} [attributes]
- * @returns {SVGElement}
- */
-function element(parent, tag, attributes = {}) {
-  const node = /** @type {SVGElement} */ (document.createElementNS(SVG_NS, tag));
-  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, String(value));
-  parent.append(node);
-  return node;
-}
 
 /**
  * One stamp along the curve.
@@ -56,7 +43,7 @@ function element(parent, tag, attributes = {}) {
  */
 export function placeStamps(ctx, stamps, parent = ctx.group, { still = false } = {}) {
   if (!stamps.length) return;
-  const defs = element(parent, "defs");
+  const defs = appendSvg(parent, "defs");
   /** @type {Set<string>} */
   const defined = new Set();
   const phased = new PhaseGroups(parent);
@@ -68,20 +55,20 @@ export function placeStamps(ctx, stamps, parent = ctx.group, { still = false } =
     }
     const scale = stamp.size / STAMP_BOX;
     const placement =
-      `translate(${round(stamp.x)} ${round(stamp.y)}) rotate(${round(stamp.angle)}) ` +
-      `scale(${round(stamp.mirror ? -scale : scale, 4)} ${round(scale, 4)}) translate(-12 -12)`;
+      `translate(${round2(stamp.x)} ${round2(stamp.y)}) rotate(${round2(stamp.angle)}) ` +
+      `scale(${roundTo(stamp.mirror ? -scale : scale, 4)} ${roundTo(scale, 4)}) translate(-12 -12)`;
     /** @type {Record<string, string | number>} */
     const attributes = { href: `#${id}` };
     // The artwork fills with currentColor: the stamp's colour, else the path's.
     attributes.color = stamp.color || ctx.data.color;
-    if (stamp.opacity !== undefined && stamp.opacity < 1) attributes.opacity = round(stamp.opacity, 3);
+    if (stamp.opacity !== undefined && stamp.opacity < 1) attributes.opacity = roundTo(stamp.opacity, 3);
     const motion = stamp.animation || still ? null : stampMotion(ctx, index, stamps.length);
     const phase = motion?.phase;
     if (motion && phase !== undefined) {
       const group = phased.group(stampBox(stamp), { ...motion, phase });
       // The animation sets the opacity, as it did on the stamp itself, where it overrode this one.
       delete attributes.opacity;
-      element(group, "use", { ...attributes, transform: placement });
+      appendSvg(group, "use", { ...attributes, transform: placement });
       return;
     }
     // Whatever comes next stays after the stamps placed so far.
@@ -90,14 +77,14 @@ export function placeStamps(ctx, stamps, parent = ctx.group, { still = false } =
     if (stamp.animation) {
       // A CSS transform animation would replace the transform attribute: place a wrapper and
       // animate the stamp inside it.
-      const wrapper = element(parent, "g", { transform: placement });
-      element(wrapper, "use", {
+      const wrapper = appendSvg(parent, "g", { transform: placement });
+      appendSvg(wrapper, "use", {
         ...attributes,
         class: `table-path-anim table-path-anim--${stamp.animation}`,
-        style: `animation-delay: ${round(stamp.delay || 0, 2)}s; animation-duration: ${round(stamp.duration || 2, 2)}s`,
+        style: `animation-delay: ${round2(stamp.delay || 0)}s; animation-duration: ${round2(stamp.duration || 2)}s`,
       });
     } else {
-      element(parent, "use", { ...attributes, transform: placement });
+      appendSvg(parent, "use", { ...attributes, transform: placement });
     }
   });
 }
@@ -172,7 +159,7 @@ export function offsetLine(ctx, step, offset) {
   return distances
     .map((distance, index) => {
       const point = beside(ctx.sampler.pointAt(distance), ctx.sampler.tangentAt(distance), offset(distance, index));
-      return `${index ? "L" : "M"}${round(point.x, 1)} ${round(point.y, 1)}`;
+      return `${index ? "L" : "M"}${roundTo(point.x, 1)} ${roundTo(point.y, 1)}`;
     })
     .join("");
 }
@@ -203,7 +190,7 @@ export function jaggedLine(ctx, random, step, reach) {
  * @param {Element} [parent]
  */
 export function stroke(ctx, d, attributes = {}, parent = ctx.group) {
-  return element(parent, "path", {
+  return appendSvg(parent, "path", {
     d,
     fill: "none",
     stroke: ctx.data.color,
@@ -220,7 +207,7 @@ export function stroke(ctx, d, attributes = {}, parent = ctx.group) {
  * @param {Record<string, string | number>} [attributes]
  */
 export function layer(ctx, attributes = {}) {
-  return element(ctx.group, "g", attributes);
+  return appendSvg(ctx.group, "g", attributes);
 }
 
 /**
@@ -295,15 +282,4 @@ function hslToHex(h, s, l) {
     h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
   const channel = (/** @type {number} */ v) => Math.round((v + m) * 255).toString(16).padStart(2, "0");
   return `#${channel(r)}${channel(g)}${channel(b)}`;
-}
-
-/** @param {number} value @param {number} min @param {number} max */
-function clamp(value, min, max) {
-  return Math.min(max, Math.max(min, value));
-}
-
-/** @param {number} value @param {number} [digits] */
-function round(value, digits = 2) {
-  const factor = 10 ** digits;
-  return Math.round(value * factor) / factor;
 }

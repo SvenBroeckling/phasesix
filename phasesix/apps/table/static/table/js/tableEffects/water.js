@@ -8,29 +8,15 @@
  * zoom), so panning moves over the sea. Glints, foam, wind streaks and rain are pre-rendered
  * sprites on top.
  */
-import { between, particleCount, softSprite, streakSprite, wrap } from "./common.js";
+import { between, driftingPatterns, once, particleCount, seeded, softSprite, streakSprite, wrap } from "./common.js";
 
 /** @typedef {import("./common.js").TableEffect} TableEffect */
 /** @typedef {import("./common.js").EffectView} EffectView */
 
 /** Texture tiles are this many texels square; one tile covers TILE_WORLD table px at zoom 1. */
 const TILE = 256;
-/** The zoom the textures follow; beyond it they stop shrinking or growing with the table. */
-const ZOOM_RANGE = [0.4, 2.5];
 /** Margin around the view in which particles live, so they do not pop in at the edges. */
 const PAD = 120;
-
-/**
- * A seeded random generator, so a texture looks the same every time.
- * @param {number} seed
- */
-function seeded(seed) {
-  let state = (seed * 7919 + 17) % 2147483647;
-  return () => {
-    state = (state * 16807) % 2147483647;
-    return state / 2147483647;
-  };
-}
 
 /**
  * A water surface lit from one side: a height field of plane waves (whole wave counts per tile,
@@ -170,15 +156,7 @@ function foamSprite(angle) {
   return canvas;
 }
 
-/**
- * One sliding pattern layer.
- * @typedef {Object} Layer
- * @property {HTMLCanvasElement} tile
- * @property {number} size  table px one tile covers at zoom 1
- * @property {number} angle  direction the waves travel in (across their bands), radians
- * @property {number} speed  table px per second along `angle`
- * @property {number} alpha
- */
+/** @typedef {import("./common.js").PatternLayer} Layer  its waves travel across their bands */
 
 /**
  * @param {{layers: Layer[], glints: {base: number, rgb: string, life: [number, number]},
@@ -187,10 +165,7 @@ function foamSprite(angle) {
  * @returns {TableEffect}
  */
 function ocean({ layers, glints, foam, wind, streaks, rain }) {
-  /** @type {(CanvasPattern | null)[]} */
-  let patterns = [];
-  /** @type {CanvasRenderingContext2D | null} */
-  let patternsFor = null;
+  const surface = driftingPatterns(layers);
   const glint = glintSprite(glints.rgb);
   const foamPatch = foamSprite(wind);
   const windDx = Math.cos(wind);
@@ -229,32 +204,10 @@ function ocean({ layers, glints, foam, wind, streaks, rain }) {
    * @param {EffectView} view
    */
   const drawSurface = (ctx, time, view) => {
-    if (patternsFor !== ctx) {
-      patterns = layers.map((layer) => ctx.createPattern(layer.tile, "repeat"));
-      patternsFor = ctx;
-    }
-    const zoom = Math.min(ZOOM_RANGE[1], Math.max(ZOOM_RANGE[0], view.zoom ?? 1));
     // A translucent sea: the cloth shows through it below the objects, the map through the veil
     // above them; both thicken a little with the intensity.
     const strength = view.layer === "above" ? 0.08 + view.intensity * 0.3 : 0.25 + view.intensity * 0.35;
-    for (let i = 0; i < layers.length; i++) {
-      const layer = layers[i];
-      const pattern = patterns[i];
-      if (!pattern) continue;
-      const scale = (layer.size / TILE) * zoom;
-      // Slide across the bands, in texels; a whole tile later the pattern is the same again.
-      const shift = wrap((time * layer.speed * TILE) / layer.size, TILE);
-      pattern.setTransform(
-        new DOMMatrix()
-          .translateSelf(view.camX, view.camY)
-          .scaleSelf(scale, scale)
-          .rotateSelf((layer.angle * 180) / Math.PI)
-          .translateSelf(shift, 0),
-      );
-      ctx.globalAlpha = layer.alpha * strength;
-      ctx.fillStyle = pattern;
-      ctx.fillRect(0, 0, view.width, view.height);
-    }
+    surface(ctx, time, view, strength);
     ctx.globalAlpha = 1;
   };
 
@@ -388,19 +341,6 @@ function ocean({ layers, glints, foam, wind, streaks, rain }) {
       drawParticles(ctx, view, true);
     },
   };
-}
-
-/**
- * Build something the first time it is needed and keep it: the textures take a while to compute,
- * and an effect is created again for every change of its intensity.
- * @template T
- * @param {() => T} make
- * @returns {() => T}
- */
-function once(make) {
-  /** @type {T | undefined} */
-  let value;
-  return () => (value ??= make());
 }
 
 const CALM_WIND = 0.5;

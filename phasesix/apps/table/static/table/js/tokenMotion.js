@@ -1,5 +1,6 @@
 // @ts-check
 /** Isolated world-coordinate motion and visual trail events. No DOM or socket writes. */
+import { distance } from "./math.js";
 import { isTrailPlayerColor } from "./trailColors.js";
 
 /** A remote move glides for MIN_DURATION ms plus MS_PER_PX per world px, at most MAX_DURATION. */
@@ -33,11 +34,6 @@ const TRAIL_JUMP = 2500;
 
 /** The trail styles that draw marks, in the order the settings offer them (after "none"). */
 export const TRAIL_STYLE_NAMES = /** @type {readonly TrailStyle[]} */ (Object.freeze(Object.keys(TRAIL_STYLES)));
-
-/** @param {Point} a @param {Point} b */
-function distance(a, b) {
-  return Math.hypot(a.x - b.x, a.y - b.y);
-}
 
 /** @param {number} fraction  0..1 */
 function easeOut(fraction) {

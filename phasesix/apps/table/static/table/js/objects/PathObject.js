@@ -1,9 +1,10 @@
 // @ts-check
 import { t } from "../i18n.js";
+import { seededRandom } from "../math.js";
 import { renderPathExtras } from "./pathExtras.js";
 import { activeMotion, applyPathMotion } from "./pathMotions.js";
 import { completePathData } from "./pathData.js";
-import { createSampler, pathD, seededRandom } from "./pathGeometry.js";
+import { createSampler, pathD } from "./pathGeometry.js";
 import { pathStyle } from "./pathStyles.js";
 import { TableObject } from "./TableObject.js";
 

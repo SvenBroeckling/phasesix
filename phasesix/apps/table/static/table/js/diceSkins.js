@@ -1,9 +1,9 @@
 // @ts-check
+import { seededRandom } from "./math.js";
 
 /**
  * Dice skins: how a d6 looks. Each roll is drawn in its roller's skin (`skin` of the
- * `dice.rolled` payload). Face textures are drawn on canvases, so no image files are needed;
- * register more skins with `registerDiceSkin`.
+ * `dice.rolled` payload). Face textures are drawn on canvases, so no image files are needed.
  *
  * @typedef {Object} DiceSkin
  * @property {string} face  face colour
@@ -761,16 +761,7 @@ const PIPS = {
 /** @type {Map<string, HTMLCanvasElement>} */
 const faceCache = new Map();
 
-/**
- * @param {string} name
- * @param {DiceSkin} skin
- */
-export function registerDiceSkin(name, skin) {
-  SKINS[name] = skin;
-  for (const key of [...faceCache.keys()]) if (key.startsWith(`${name}:`)) faceCache.delete(key);
-}
-
-/** Names of the registered skins. */
+/** Names of the skins. */
 export function diceSkinNames() {
   return Object.keys(SKINS);
 }
@@ -860,21 +851,6 @@ export function faceCanvas(name, value, size = 256) {
   }
   faceCache.set(cacheKey, canvas);
   return canvas;
-}
-
-/**
- * A small deterministic generator (mulberry32), so a face looks the same on every client.
- * @param {string} text
- */
-function seededRandom(text) {
-  let seed = 2166136261;
-  for (let i = 0; i < text.length; i++) seed = Math.imul(seed ^ text.charCodeAt(i), 16777619);
-  return () => {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
 }
 
 /**

@@ -43,7 +43,6 @@ export const EFFECT_KINDS = [
 ];
 /** The effect pickers group the effects by their `group`, in this order (i18n `effect.group.*`). */
 export const EFFECT_GROUPS = ["weather", "nature", "water", "sky", "magic", "tech"];
-export const EFFECT_LAYERS = /** @type {const} */ (["below", "above"]);
 export const DEFAULT_EFFECT = /** @type {TableEffectSetting} */ ({ kind: "none", layer: "below", intensity: 0.6 });
 /**
  * The canvas never renders finer than one pixel per CSS px: the particles are soft or thin

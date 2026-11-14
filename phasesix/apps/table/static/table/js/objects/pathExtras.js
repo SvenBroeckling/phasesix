@@ -1,8 +1,8 @@
 // @ts-check
+import { appendSvg } from "../svg.js";
 import { placeStamps } from "./pathDecor.js";
 import { pathD } from "./pathGeometry.js";
 import { STAMP_ROTATION } from "./pathStamps.js";
-import { svg } from "./pathStyles.js";
 
 /**
  * What `PathObject` draws on top of a path's style: the start and end markers and the label
@@ -112,18 +112,18 @@ function renderLabel(ctx) {
   const { sampler, data } = ctx;
   const middle = sampler.tangentAt(sampler.length / 2);
   const reversed = middle.x < 0;
-  const defs = svg(ctx.group, "defs");
+  const defs = appendSvg(ctx.group, "defs");
   const id = `${ctx.id}-label`;
-  svg(defs, "path", { id, d: reversed ? pathD(reversedNodes(data.nodes), data.closed) : ctx.d });
+  appendSvg(defs, "path", { id, d: reversed ? pathD(reversedNodes(data.nodes), data.closed) : ctx.d });
   const size = Math.max(14, data.width * 2);
   // Clear of decorations that spread beside the curve (prints, leaves): about two widths.
   const clearance = data.width * 2 + size * 0.3;
-  const text = svg(ctx.group, "text", {
+  const text = appendSvg(ctx.group, "text", {
     class: "table-path__label",
     "font-size": size,
     dy: data.label_side === "below" ? clearance + size * 0.7 : -clearance,
   });
-  const textPath = svg(text, "textPath", { href: `#${id}`, startOffset: "50%", "text-anchor": "middle" });
+  const textPath = appendSvg(text, "textPath", { href: `#${id}`, startOffset: "50%", "text-anchor": "middle" });
   textPath.textContent = data.label;
 }
 

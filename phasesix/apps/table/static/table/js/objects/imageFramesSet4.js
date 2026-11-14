@@ -1,6 +1,7 @@
 // @ts-check
+import { div } from "../svg.js";
 import { frameIdPrefix } from "./imageFrames.js";
-import { area, div, dot, f, fresh, polyPath, rectPath, seeded, sheet } from "./imageFramesSet2.js";
+import { area, dot, f, fresh, polyPath, rectPath, roundRect, seeded, sheet } from "./imageFramesSet2.js";
 
 /**
  * Image frames 21–25, the quiet ones: old film, candlelight, mist, an old screen and tape. Drawn
@@ -12,23 +13,6 @@ import { area, div, dot, f, fresh, polyPath, rectPath, seeded, sheet } from "./i
 /** @typedef {import("./imageFrames.js").FrameBox} FrameBox */
 /** @typedef {import("./imageFrames.js").ImageFrame} ImageFrame */
 /** @typedef {[number, number]} Point */
-
-/**
- * A rectangle with round corners.
- * @param {number} x
- * @param {number} y
- * @param {number} w
- * @param {number} h
- * @param {number} r
- */
-function roundRectPath(x, y, w, h, r) {
-  r = Math.max(0, Math.min(r, w / 2, h / 2));
-  const a = (/** @type {number} */ ex, /** @type {number} */ ey) => `A${f(r)} ${f(r)} 0 0 1 ${f(ex)} ${f(ey)}`;
-  return (
-    `M${f(x + r)} ${f(y)}H${f(x + w - r)}${a(x + w, y + r)}V${f(y + h - r)}${a(x + w - r, y + h)}` +
-    `H${f(x + r)}${a(x, y + h - r)}V${f(y + r)}${a(x + r, y)}Z`
-  );
-}
 
 // ---- 21 old film --------------------------------------------------------------------------
 
@@ -79,7 +63,7 @@ function renderOldFilm(/** @type {HTMLElement} */ layer, /** @type {FrameBox} */
         `</g></pattern></defs>` +
         `<path class="if-of-grain" fill="url(#${p}grain)" fill-rule="evenodd" d="${rectPath(0, 0, w, h)}${rectPath(inner, inner, w - 2 * inner, h - 2 * inner)}"/>` +
         `<path class="if-of-grain if-of-grain--inner" fill="url(#${p}grain)" fill-rule="evenodd" d="${rectPath(inner, inner, w - 2 * inner, h - 2 * inner)}${rectPath(t, t, w - 2 * t, h - 2 * t)}"/>` +
-        `<path class="if-of-gate" fill-rule="evenodd" d="${rectPath(0, 0, w, h)}${roundRectPath(0, 0, w, h, t * 0.8)}"/>`,
+        `<path class="if-of-gate" fill-rule="evenodd" d="${rectPath(0, 0, w, h)}${roundRect(0, 0, w, h, t * 0.8)}"/>`,
     ),
     ...scratches,
     div("if-of-flicker"),
@@ -160,8 +144,8 @@ function renderCrt(/** @type {HTMLElement} */ layer, /** @type {FrameBox} */ box
       `<defs><radialGradient id="${p}glare" cx="0.3" cy="0.22" r="0.5">` +
         `<stop offset="0" class="if-crt-glare"/><stop offset="1" class="if-crt-glare if-crt-glare--clear"/></radialGradient></defs>` +
         `<path fill="url(#${p}glare)" d="${rectPath(0, 0, w, h)}"/>` +
-        `<path class="if-crt-bezel" fill-rule="evenodd" d="${rectPath(0, 0, w, h)}${roundRectPath(0, 0, w, h, radius)}"/>` +
-        `<path class="if-crt-glass" fill="none" stroke-width="${f(Math.max(0.5, t * 0.03))}" d="${roundRectPath(t * 0.12, t * 0.12, w - t * 0.24, h - t * 0.24, radius * 0.9)}"/>`,
+        `<path class="if-crt-bezel" fill-rule="evenodd" d="${rectPath(0, 0, w, h)}${roundRect(0, 0, w, h, radius)}"/>` +
+        `<path class="if-crt-glass" fill="none" stroke-width="${f(Math.max(0.5, t * 0.03))}" d="${roundRect(t * 0.12, t * 0.12, w - t * 0.24, h - t * 0.24, radius * 0.9)}"/>`,
     ),
     refresh,
   );

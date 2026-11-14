@@ -1,4 +1,5 @@
 // @ts-check
+import { distance, round2 } from "../math.js";
 
 /**
  * Geometry of a path object: a chain of cubic Bézier segments through `nodes`, all in the
@@ -40,9 +41,9 @@ export function segments(nodes, closed) {
  */
 export function pathD(nodes, closed) {
   if (!nodes.length) return "";
-  const parts = [`M${round(nodes[0].x)} ${round(nodes[0].y)}`];
+  const parts = [`M${round2(nodes[0].x)} ${round2(nodes[0].y)}`];
   for (const [, c1, c2, end] of segments(nodes, closed)) {
-    parts.push(`C${round(c1.x)} ${round(c1.y)} ${round(c2.x)} ${round(c2.y)} ${round(end.x)} ${round(end.y)}`);
+    parts.push(`C${round2(c1.x)} ${round2(c1.y)} ${round2(c2.x)} ${round2(c2.y)} ${round2(end.x)} ${round2(end.y)}`);
   }
   if (closed && nodes.length > 2) parts.push("Z");
   return parts.join("");
@@ -60,20 +61,6 @@ export function cubicPoint([p0, p1, p2, p3], t) {
   const c = 3 * u * t * t;
   const d = t * t * t;
   return { x: a * p0.x + b * p1.x + c * p2.x + d * p3.x, y: a * p0.y + b * p1.y + c * p2.y + d * p3.y };
-}
-
-/**
- * The derivative (direction of travel) at `t`.
- * @param {Cubic} cubic
- * @param {number} t
- * @returns {Point}
- */
-export function cubicDerivative([p0, p1, p2, p3], t) {
-  const u = 1 - t;
-  return {
-    x: 3 * u * u * (p1.x - p0.x) + 6 * u * t * (p2.x - p1.x) + 3 * t * t * (p3.x - p2.x),
-    y: 3 * u * u * (p1.y - p0.y) + 6 * u * t * (p2.y - p1.y) + 3 * t * t * (p3.y - p2.y),
-  };
 }
 
 /**
@@ -114,11 +101,11 @@ export class PathSampler {
     let total = 0;
     for (const cubic of segments(nodes, closed)) {
       const [p0, p1, p2, p3] = cubic;
-      const rough = dist(p0, p1) + dist(p1, p2) + dist(p2, p3);
+      const rough = distance(p0, p1) + distance(p1, p2) + distance(p2, p3);
       const steps = Math.max(4, Math.min(256, Math.ceil(rough / 4)));
       for (let i = this.points.length ? 1 : 0; i <= steps; i++) {
         const point = cubicPoint(cubic, i / steps);
-        if (this.points.length) total += dist(this.points[this.points.length - 1], point);
+        if (this.points.length) total += distance(this.points[this.points.length - 1], point);
         this.points.push(point);
         this.lengths.push(total);
       }
@@ -175,15 +162,15 @@ export class PathSampler {
     // Skip zero-length chords (coincident points) to find a direction.
     let a = points[i];
     let b = points[Math.min(i + 1, points.length - 1)];
-    while (dist(a, b) < 1e-9 && i + 2 < points.length) {
+    while (distance(a, b) < 1e-9 && i + 2 < points.length) {
       i++;
       b = points[i + 1];
     }
-    while (dist(a, b) < 1e-9 && i > 0) {
+    while (distance(a, b) < 1e-9 && i > 0) {
       i--;
       a = points[i];
     }
-    const length2 = dist(a, b) || 1;
+    const length2 = distance(a, b) || 1;
     return { x: (b.x - a.x) / length2, y: (b.y - a.y) / length2 };
   }
 }
@@ -204,7 +191,7 @@ export function nearestOnPath(nodes, closed, point) {
     let bestT = 0;
     let bestD = Infinity;
     for (let i = 0; i <= steps; i++) {
-      const d = dist(cubicPoint(cubic, i / steps), point);
+      const d = distance(cubicPoint(cubic, i / steps), point);
       if (d < bestD) {
         bestD = d;
         bestT = i / steps;
@@ -215,7 +202,7 @@ export function nearestOnPath(nodes, closed, point) {
       step /= 2;
       for (const t of [bestT - step, bestT + step]) {
         if (t < 0 || t > 1) continue;
-        const d = dist(cubicPoint(cubic, t), point);
+        const d = distance(cubicPoint(cubic, t), point);
         if (d < bestD) {
           bestD = d;
           bestT = t;
@@ -386,8 +373,8 @@ export function autoHandles(nodes, index, closed) {
   const back = reach(prev);
   const ahead = reach(next);
   return {
-    in: back ? [round(-dx * back), round(-dy * back)] : null,
-    out: ahead ? [round(dx * ahead), round(dy * ahead)] : null,
+    in: back ? [round2(-dx * back), round2(-dy * back)] : null,
+    out: ahead ? [round2(dx * ahead), round2(dy * ahead)] : null,
   };
 }
 
@@ -417,10 +404,10 @@ export function cornerAll(nodes) {
  */
 export function roundNodes(nodes) {
   return nodes.map((node) => ({
-    x: round(node.x),
-    y: round(node.y),
-    in: node.in ? [round(node.in[0]), round(node.in[1])] : null,
-    out: node.out ? [round(node.out[0]), round(node.out[1])] : null,
+    x: round2(node.x),
+    y: round2(node.y),
+    in: node.in ? [round2(node.in[0]), round2(node.in[1])] : null,
+    out: node.out ? [round2(node.out[0]), round2(node.out[1])] : null,
     type: node.type,
   }));
 }
@@ -440,47 +427,12 @@ export function cloneNode(node) {
 }
 
 /**
- * @param {Point} a
- * @param {Point} b
- */
-function dist(a, b) {
-  return Math.hypot(b.x - a.x, b.y - a.y);
-}
-
-/** @param {number} value */
-function round(value) {
-  return Math.round(value * 100) / 100;
-}
-
-/**
  * Arc-length sampler of the curve (see `PathSampler`).
  * @param {PathNode[]} nodes
  * @param {boolean} closed
  */
 export function createSampler(nodes, closed) {
   return new PathSampler(nodes, closed);
-}
-
-/**
- * A deterministic random generator seeded by a string (the object id), so every client draws
- * the same stamps: mulberry32 over a 32-bit FNV-1a hash of the seed.
- * @param {string} seed
- * @returns {() => number}  values in [0, 1)
- */
-export function seededRandom(seed) {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < seed.length; i++) {
-    hash ^= seed.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  let state = hash >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
 }
 
 /**

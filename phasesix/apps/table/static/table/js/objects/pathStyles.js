@@ -10,6 +10,7 @@
  * `path.style.<id>` to `labels.py` and `ENGLISH` in `i18n.js`.
  */
 
+import { appendSvg } from "../svg.js";
 import { alongCurve, beside, between, jaggedLine, jitterColor, layer, offsetLine, pick, placeStamps, shade, stroke } from "./pathDecor.js";
 
 import { motionSpeed, ownMotion } from "./pathMotions.js";
@@ -48,29 +49,13 @@ import { motionSpeed, ownMotion } from "./pathMotions.js";
  * @property {(ctx: PathRenderContext) => void} render
  */
 
-const SVG_NS = "http://www.w3.org/2000/svg";
-
-/**
- * Create an SVG element with attributes and append it to `parent`.
- * @param {Element} parent
- * @param {string} tag
- * @param {Record<string, string | number>} [attributes]
- * @returns {SVGElement}
- */
-export function svg(parent, tag, attributes = {}) {
-  const element = /** @type {SVGElement} */ (document.createElementNS(SVG_NS, tag));
-  for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, String(value));
-  parent.append(element);
-  return element;
-}
-
 /**
  * A stroke along the whole curve.
  * @param {PathRenderContext} ctx
  * @param {Record<string, string | number>} [attributes]
  */
 export function strokeCurve(ctx, attributes = {}) {
-  return svg(ctx.group, "path", {
+  return appendSvg(ctx.group, "path", {
     d: ctx.d,
     fill: "none",
     stroke: ctx.data.color,
@@ -128,8 +113,8 @@ export const PATH_STYLES = {
       const ys = points.map((p) => p.y);
       const x = Math.min(...xs, 0) - pad;
       const y = Math.min(...ys, 0) - pad;
-      const defs = svg(ctx.group, "defs");
-      const mask = svg(defs, "mask", {
+      const defs = appendSvg(ctx.group, "defs");
+      const mask = appendSvg(defs, "mask", {
         id: `${ctx.id}-gap`,
         maskUnits: "userSpaceOnUse",
         x,
@@ -137,8 +122,8 @@ export const PATH_STYLES = {
         width: Math.max(...xs, 0) + pad - x,
         height: Math.max(...ys, 0) + pad - y,
       });
-      svg(mask, "path", { d: ctx.d, fill: "none", stroke: "#fff", "stroke-width": width, "stroke-linecap": "round", "stroke-linejoin": "round" });
-      svg(mask, "path", { d: ctx.d, fill: "none", stroke: "#000", "stroke-width": width / 2, "stroke-linecap": "round", "stroke-linejoin": "round" });
+      appendSvg(mask, "path", { d: ctx.d, fill: "none", stroke: "#fff", "stroke-width": width, "stroke-linecap": "round", "stroke-linejoin": "round" });
+      appendSvg(mask, "path", { d: ctx.d, fill: "none", stroke: "#000", "stroke-width": width / 2, "stroke-linecap": "round", "stroke-linejoin": "round" });
       strokeCurve(ctx, { mask: `url(#${ctx.id}-gap)` });
     },
   },
@@ -899,13 +884,13 @@ export const PATH_STYLES = {
         return null;
       });
       const glow = `${ctx.id}-torchlight`;
-      const gradient = svg(svg(ctx.group, "defs"), "radialGradient", { id: glow });
-      svg(gradient, "stop", { offset: 0, "stop-color": color, "stop-opacity": 0.55 });
-      svg(gradient, "stop", { offset: 0.45, "stop-color": color, "stop-opacity": 0.18 });
-      svg(gradient, "stop", { offset: 1, "stop-color": color, "stop-opacity": 0 });
+      const gradient = appendSvg(appendSvg(ctx.group, "defs"), "radialGradient", { id: glow });
+      appendSvg(gradient, "stop", { offset: 0, "stop-color": color, "stop-opacity": 0.55 });
+      appendSvg(gradient, "stop", { offset: 0.45, "stop-color": color, "stop-opacity": 0.18 });
+      appendSvg(gradient, "stop", { offset: 1, "stop-color": color, "stop-opacity": 0 });
       const light = layer(ctx);
       spots.forEach((spot, index) =>
-        svg(light, "circle", {
+        appendSvg(light, "circle", {
           cx: spot.x.toFixed(1),
           cy: spot.y.toFixed(1),
           r: width * 5,
@@ -956,7 +941,7 @@ export const PATH_STYLES = {
         const reach = spread(distance) * 0.85;
         for (let fleck = 0; fleck < 2; fleck++) {
           const spot = beside(at, tangent, between(random, -reach, reach));
-          svg(flecks, "circle", { cx: spot.x.toFixed(1), cy: spot.y.toFixed(1), r: (width * between(random, 0.1, 0.24)).toFixed(2), opacity: between(random, 0.35, 0.8).toFixed(2) });
+          appendSvg(flecks, "circle", { cx: spot.x.toFixed(1), cy: spot.y.toFixed(1), r: (width * between(random, 0.1, 0.24)).toFixed(2), opacity: between(random, 0.35, 0.8).toFixed(2) });
         }
         return null;
       });
@@ -1093,7 +1078,7 @@ export const PATH_STYLES = {
       alongCurve(ctx, mesh / 2, ({ at, tangent, index }) => {
         // The crossings lie halfway between the zigzags' corners, on the middle line.
         const spot = index % 2 ? at : beside(at, tangent, (index / 2) % 2 ? half : -half);
-        svg(knots, "circle", { cx: spot.x.toFixed(1), cy: spot.y.toFixed(1), r: Math.max(0.6, width * 0.07).toFixed(2) });
+        appendSvg(knots, "circle", { cx: spot.x.toFixed(1), cy: spot.y.toFixed(1), r: Math.max(0.6, width * 0.07).toFixed(2) });
         return null;
       });
       const floats = alongCurve(ctx, width * 4 * spacing, ({ at, tangent, angle }) => {

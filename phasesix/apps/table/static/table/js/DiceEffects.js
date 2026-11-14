@@ -4,8 +4,7 @@ import { effectEnabled } from "./effectSettings.js";
 /**
  * Effects for dice events: the `effects` map of a `dice.rolled` payload names one effect per
  * event (`one`, `six`, `explode`, `crit`, `megacrit`), chosen by the roller. Effects are DOM
- * animations in the dice layer plus a glow on the 3D die; register more with
- * `registerDiceEffect`.
+ * animations in the dice layer plus a glow on the 3D die.
  *
  * With `prefers-reduced-motion`, the local "reduce effects" setting or the dice switch of the
  * Performance tab (effectSettings.js), moving effects (all but glow) fall back to a still glow;
@@ -160,8 +159,7 @@ const EFFECTS = {
 };
 
 /**
- * The effect pickers' groups, in their order; "none" stands before them and effects registered
- * later after them.
+ * The effect pickers' groups, in their order; "none" stands before them.
  * @type {[string, string[]][]}
  */
 export const DICE_EFFECT_GROUPS = [
@@ -172,17 +170,9 @@ export const DICE_EFFECT_GROUPS = [
   ["seafaring", ["tidalwave", "cannonfire", "doubloons"]],
 ];
 
-/** Names of the registered effects. */
+/** Names of the effects. */
 export function diceEffectNames() {
   return Object.keys(EFFECTS);
-}
-
-/**
- * @param {string} name
- * @param {DiceEffect} effect
- */
-export function registerDiceEffect(name, effect) {
-  EFFECTS[name] = effect;
 }
 
 /**

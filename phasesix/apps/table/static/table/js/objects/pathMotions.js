@@ -1,6 +1,8 @@
 // @ts-check
 import { effectEnabled } from "../effectSettings.js";
+import { clamp, round2, roundTo } from "../math.js";
 import { serverClock } from "../ServerClock.js";
+import { appendSvg, SVG_NS } from "../svg.js";
 
 /**
  * Motions: gentle animations a path can play whatever its style (`data.motion`, sped up or
@@ -204,21 +206,6 @@ export function stampMotion(ctx, index, count) {
   }
 }
 
-const SVG_NS = "http://www.w3.org/2000/svg";
-
-/**
- * @param {Element} parent
- * @param {string} tag
- * @param {Record<string, string | number>} [attributes]
- * @returns {SVGElement}
- */
-function element(parent, tag, attributes = {}) {
-  const node = /** @type {SVGElement} */ (document.createElementNS(SVG_NS, tag));
-  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, String(value));
-  parent.append(node);
-  return node;
-}
-
 /**
  * Apply a path motion to what the style drew: everything in `ctx.group` so far moves into a
  * wrapper that carries the motion. Called after the style rendered, before markers and label,
@@ -236,12 +223,12 @@ export function applyPathMotion(ctx) {
   /** @param {string} name  @param {number} seconds */
   const animate = (/** @type {SVGElement} */ target, name, seconds) => {
     target.classList.add("table-path-anim", `table-path-anim--${name}`);
-    target.style.animationDuration = `${round(seconds / speed)}s`;
+    target.style.animationDuration = `${round2(seconds / speed)}s`;
   };
   switch (motion.id) {
     case "float":
       // The whole path drifts up and down, as if carried on water.
-      wrapper.style.setProperty("--path-float", `${-round(Math.max(3, data.width * 0.9))}px`);
+      wrapper.style.setProperty("--path-float", `${-round2(Math.max(3, data.width * 0.9))}px`);
       animate(wrapper, "float", 3.6);
       break;
     case "pulse":
@@ -292,30 +279,30 @@ export function applyPathMotion(ctx) {
       break;
     case "bob":
       // The whole path rides a swell: up and down, rolling a hair.
-      wrapper.style.setProperty("--path-float", `${-round(Math.max(3, data.width * 0.8))}px`);
+      wrapper.style.setProperty("--path-float", `${-round2(Math.max(3, data.width * 0.8))}px`);
       animate(wrapper, "bob-line", 4.4);
       break;
     case "tide": {
       // A lighter band of water washes up the path and back, like a tide coming in and out.
       const band = clamp((data.width * 22) / Math.max(1, sampler.length), 0.08, 0.6);
-      const wash = element(ctx.group, "path", {
+      const wash = appendSvg(ctx.group, "path", {
         d: ctx.d,
         fill: "none",
         stroke: glintColor(data.color),
         "stroke-width": Math.max(4, data.width * 1.8),
         "stroke-linecap": "round",
         pathLength: 1,
-        "stroke-dasharray": `${round(band, 4)} 2`,
+        "stroke-dasharray": `${roundTo(band, 4)} 2`,
         class: "table-path-tide",
       });
-      wash.style.setProperty("--tide-from", String(round(band, 4)));
+      wash.style.setProperty("--tide-from", String(roundTo(band, 4)));
       play(wash, "tide", synced(clamp(sampler.length / 160, 4, 12), speed));
       break;
     }
     case "glint": {
       // A bead of light runs along the path now and then.
       const bead = clamp((data.width * 4) / Math.max(1, sampler.length), 0.01, 0.3);
-      const glint = element(ctx.group, "path", {
+      const glint = appendSvg(ctx.group, "path", {
         d: ctx.d,
         fill: "none",
         // Brighter than the path, so it shows on light maps and the dark table alike.
@@ -323,10 +310,10 @@ export function applyPathMotion(ctx) {
         "stroke-width": Math.max(4, data.width * 1.4),
         "stroke-linecap": "round",
         pathLength: 1,
-        "stroke-dasharray": `${round(bead, 4)} 2`,
+        "stroke-dasharray": `${roundTo(bead, 4)} 2`,
         class: "table-path-glint",
       });
-      glint.style.setProperty("--glint-from", String(round(bead, 4)));
+      glint.style.setProperty("--glint-from", String(roundTo(bead, 4)));
       animate(glint, "glint", clamp(sampler.length / 220, 1.6, 7) + 1.2);
       break;
     }
@@ -343,8 +330,8 @@ export function applyPathMotion(ctx) {
  */
 function play(target, name, timing) {
   target.classList.add("table-path-anim", `table-path-anim--${name}`);
-  target.style.animationDuration = `${round(timing.duration, 3)}s`;
-  target.style.animationDelay = `${round(timing.delay, 3)}s`;
+  target.style.animationDuration = `${roundTo(timing.duration, 3)}s`;
+  target.style.animationDelay = `${roundTo(timing.delay, 3)}s`;
 }
 
 /**
@@ -390,7 +377,7 @@ export class PhaseGroups {
     }
     let group = this.groups.get(motion.phase);
     if (!group) {
-      group = element(this.parent, "g");
+      group = appendSvg(this.parent, "g");
       play(group, motion.animation, motion);
       this.groups.set(motion.phase, group);
     }
@@ -476,7 +463,7 @@ function extras(ctx, id, speed) {
   // Sparkles, rings and motes move by transform: in the HTML layer each is a small SVG of its
   // own, whose animation runs on the compositor. Marching dashes only switch their opacity.
   const html = id !== "march" && ctx.html ? ctx.html.appendChild(Object.assign(document.createElement("div"), { className })) : null;
-  const layer = html ? null : element(ctx.group, "g", { class: className });
+  const layer = html ? null : appendSvg(ctx.group, "g", { class: className });
   const marching = layer && id === "march" ? new PhaseGroups(layer) : null;
   /**
    * The place of one extra: draw it around 0 0 into `parent`; `target`, when given, takes the
@@ -485,13 +472,13 @@ function extras(ctx, id, speed) {
    * @returns {{parent: Element, target: SVGElement | null}}
    */
   const place = (x, y, extent) => {
-    if (!html) return { parent: element(/** @type {SVGElement} */ (layer), "g", { transform: `translate(${round(x)} ${round(y)})` }), target: null };
+    if (!html) return { parent: appendSvg(/** @type {SVGElement} */ (layer), "g", { transform: `translate(${round2(x)} ${round2(y)})` }), target: null };
     const box = /** @type {SVGSVGElement} */ (document.createElementNS(SVG_NS, "svg"));
-    const size = round(extent * 2);
+    const size = round2(extent * 2);
     box.setAttribute("class", "table-path-extra");
-    box.setAttribute("viewBox", `${-round(extent)} ${-round(extent)} ${size} ${size}`);
-    box.style.left = `${round(x - extent)}px`;
-    box.style.top = `${round(y - extent)}px`;
+    box.setAttribute("viewBox", `${-round2(extent)} ${-round2(extent)} ${size} ${size}`);
+    box.style.left = `${round2(x - extent)}px`;
+    box.style.top = `${round2(y - extent)}px`;
     box.style.width = box.style.height = `${size}px`;
     html.append(box);
     return { parent: box, target: box };
@@ -509,13 +496,13 @@ function extras(ctx, id, speed) {
     if (marching) {
       // A dash along the tangent; like the stamps, one in three is bright, and the bright one
       // jumps forward every step. Dashes of one phase share their group's animation.
-      const angle = round((Math.atan2(tangent.y, tangent.x) * 180) / Math.PI);
-      const length = round(Math.min(gap * 0.6, Math.max(8, width * 2.6)));
-      const strokeWidth = round(Math.max(1.5, width * 0.55));
+      const angle = round2((Math.atan2(tangent.y, tangent.x) * 180) / Math.PI);
+      const length = round2(Math.min(gap * 0.6, Math.max(8, width * 2.6)));
+      const strokeWidth = round2(Math.max(1.5, width * 0.55));
       const box = { x, y, angle, hx: (length + strokeWidth) / 2, hy: strokeWidth / 2 };
       const group = marching.group(box, { animation: "march", ...synced(0.9, speed, -(index % 3) / 3), phase: index % 3 });
-      const place = element(group, "g", { transform: `translate(${round(x)} ${round(y)})` });
-      element(place, "path", {
+      const place = appendSvg(group, "g", { transform: `translate(${round2(x)} ${round2(y)})` });
+      appendSvg(place, "path", {
         d: `M${-length / 2} 0H${length / 2}`,
         transform: `rotate(${angle})`,
         stroke: color,
@@ -526,23 +513,23 @@ function extras(ctx, id, speed) {
     }
     if (id === "sparkle") {
       const r = Math.max(3, width * 0.9) * (0.7 + scatter * 0.6);
-      const rim = round(Math.max(0.6, r * 0.12));
+      const rim = round2(Math.max(0.6, r * 0.12));
       const { parent, target } = place(x, y, r + rim);
       // Pale with a thin rim in the path's colour, so it shows on parchment and the dark table.
-      const star = element(parent, "path", { d: sparklePath(r), fill: color, stroke: data.color, "stroke-width": rim, "stroke-linejoin": "round" });
+      const star = appendSvg(parent, "path", { d: sparklePath(r), fill: color, stroke: data.color, "stroke-width": rim, "stroke-linejoin": "round" });
       play(target || star, "sparkle", synced(2.6, speed, scatter));
     } else if (id === "ripple") {
       // The rings run from the start of the path to its end, a wave of drops.
-      const r = round(width * 1.6 + 8);
-      const line = round(Math.max(1.2, width * 0.3));
+      const r = round2(width * 1.6 + 8);
+      const line = round2(Math.max(1.2, width * 0.3));
       const { parent, target } = place(x, y, r + line);
-      const ring = element(parent, "circle", { r, fill: "none", stroke: color, "stroke-width": line });
+      const ring = appendSvg(parent, "circle", { r, fill: "none", stroke: color, "stroke-width": line });
       play(target || ring, "ripple", synced(2.8, speed, -index * 0.11));
     } else {
-      const r = round(Math.max(1.4, width * 0.35) * (0.7 + scatter * 0.6));
+      const r = round2(Math.max(1.4, width * 0.35) * (0.7 + scatter * 0.6));
       const { parent, target } = place(x, y, r);
-      const mote = element(parent, "circle", { r, fill: color });
-      (target || mote).style.setProperty("--path-rise", `${-round(width * 3 + 18 + scatter * 14)}px`);
+      const mote = appendSvg(parent, "circle", { r, fill: color });
+      (target || mote).style.setProperty("--path-rise", `${-round2(width * 3 + 18 + scatter * 14)}px`);
       play(target || mote, "rise", synced(3.4, speed, scatter));
     }
   }
@@ -553,8 +540,8 @@ function extras(ctx, id, speed) {
  * @param {number} r
  */
 function sparklePath(r) {
-  const n = round(r * 0.22);
-  return `M0 ${-round(r)}L${n} ${-n}L${round(r)} 0L${n} ${n}L0 ${round(r)}L${-n} ${n}L${-round(r)} 0L${-n} ${-n}Z`;
+  const n = round2(r * 0.22);
+  return `M0 ${-round2(r)}L${n} ${-n}L${round2(r)} 0L${n} ${n}L0 ${round2(r)}L${-n} ${n}L${-round2(r)} 0L${-n} ${-n}Z`;
 }
 
 /**
@@ -618,9 +605,9 @@ function drawPieces(ctx, target, timing) {
     if (s > length) return { point: { x: end.x + endTangent.x * (s - length), y: end.y + endTangent.y * (s - length) }, tangent: endTangent };
     return { point: sampler.pointAt(s), tangent: sampler.tangentAt(s) };
   };
-  const defs = element(ctx.group, "defs");
+  const defs = appendSvg(ctx.group, "defs");
   const id = `${ctx.id}-draw`;
-  const clip = element(defs, "clipPath", { id, clipPathUnits: "userSpaceOnUse" });
+  const clip = appendSvg(defs, "clipPath", { id, clipPathUnits: "userSpaceOnUse" });
   for (let piece = 0; piece < DRAW_PIECES; piece++) {
     // Pieces overlap by a pixel, so no seam shows between them.
     const from = piece ? (piece * length) / DRAW_PIECES - 1 : -half;
@@ -630,10 +617,10 @@ function drawPieces(ctx, target, timing) {
     const right = [];
     for (let index = 0; index <= samples; index++) {
       const { point, tangent } = at(from + ((to - from) * index) / samples);
-      left.push(`${round(point.x - tangent.y * half)} ${round(point.y + tangent.x * half)}`);
-      right.push(`${round(point.x + tangent.y * half)} ${round(point.y - tangent.x * half)}`);
+      left.push(`${round2(point.x - tangent.y * half)} ${round2(point.y + tangent.x * half)}`);
+      right.push(`${round2(point.x + tangent.y * half)} ${round2(point.y - tangent.x * half)}`);
     }
-    const corridor = element(clip, "path", { d: `M${left.join("L")}L${right.reverse().join("L")}Z` });
+    const corridor = appendSvg(clip, "path", { d: `M${left.join("L")}L${right.reverse().join("L")}Z` });
     play(corridor, `draw-in-${piece}`, timing);
   }
   // Each run gets its own clipped group where it was, so the stacking order stays as drawn.
@@ -717,15 +704,4 @@ function glintColor(hex) {
   const value = /^#[0-9a-f]{6}$/i.test(hex) ? parseInt(hex.slice(1), 16) : 0xffffff;
   const mix = (/** @type {number} */ channel) => Math.round(channel + (255 - channel) * 0.66).toString(16).padStart(2, "0");
   return `#${mix((value >> 16) & 255)}${mix((value >> 8) & 255)}${mix(value & 255)}`;
-}
-
-/** @param {number} value @param {number} min @param {number} max */
-function clamp(value, min, max) {
-  return Math.min(max, Math.max(min, value));
-}
-
-/** @param {number} value @param {number} [digits] */
-function round(value, digits = 2) {
-  const factor = 10 ** digits;
-  return Math.round(value * factor) / factor;
 }

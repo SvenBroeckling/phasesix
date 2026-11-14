@@ -1,6 +1,8 @@
 // @ts-check
+import { seededRandom } from "../math.js";
+import { SVG_NS } from "../svg.js";
 import { completePathData } from "./pathData.js";
-import { createSampler, pathD, seededRandom } from "./pathGeometry.js";
+import { createSampler, pathD } from "./pathGeometry.js";
 import { activeMotion, applyPathMotion } from "./pathMotions.js";
 import { pathStyle } from "./pathStyles.js";
 
@@ -8,8 +10,6 @@ import { pathStyle } from "./pathStyles.js";
  * Small previews of path styles for the style picker: a gentle S-curve drawn with the same
  * renderer the table uses, in the style's default width and the given colour.
  */
-
-const SVG_NS = "http://www.w3.org/2000/svg";
 
 /** The preview curve, in a 180×70 box. */
 const SWATCH_NODES = [
