@@ -39,6 +39,7 @@ from apps.worlds.forms import (
     WikiPageTextForm,
 )
 from apps.worlds.models import WikiPage, World
+from apps.worlds.opengraph import wiki_page_opengraph, world_opengraph
 
 
 class WorldListView(ListView):
@@ -256,6 +257,7 @@ class WorldDetailView(VisibleMixin, DetailView):
         context = super().get_context_data(**kwargs)
         context["may_edit"] = self.object.may_edit(self.request.user)
         context["chronicles"] = world_chronicles(self.object, self.request.user)
+        context["opengraph"] = world_opengraph(self.object)
         if context["may_edit"] and self.object.needs_kickoff:
             context.update(world_kickoff_context(self.object))
         return context
@@ -294,6 +296,7 @@ class WikiPageDetailView(VisibleMixin, DetailView):
         context["viewable_campaign_ids"] = Character.objects.filter(
             wikipageembedding__wiki_page=self.object
         ).viewable_campaign_ids(self.request.user)
+        context["opengraph"] = wiki_page_opengraph(self.object)
         return context
 
 

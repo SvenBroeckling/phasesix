@@ -13,6 +13,9 @@ content (the GM description, the chapters' and scenes' GM notes, the NPCs
 with their notes and the foes) follows in collapsed spoiler blocks for who
 ``may_see_spoilers``: every visitor. The plot's predefined characters are
 for everyone too, above the NPCs, with their private notes sealed as well.
+
+A shared link previews the chronicle (``Chronicle.opengraph``) with player
+text only, never the GM content behind the spoilers.
 """
 
 import re
@@ -21,10 +24,19 @@ from collections import defaultdict
 from django.utils.functional import cached_property
 
 from apps.characters.models import Character
-from apps.plots.models import Handout, Location, Plot
+from apps.plots.models import (
+    Handout,
+    Location,
+    Plot,
+    PlotElementHandout,
+    PlotElementLocation,
+)
 from apps.plots.visibility import roman_numeral
 from apps.rules.models import Foe
+from apps.worlds import resolve
+from apps.worlds.opengraph import world_images
 from apps.worlds.wiki_links import WikiLinks
+from phasesix.opengraph import OpenGraph, first_image, summary
 
 
 def world_chronicles(world, user):
@@ -87,6 +99,7 @@ def chronicle_context(plot, user, world):
             for table in plot.tables.select_related("plot").order_by("name", "pk")
             if table.role_for(user) != table.ROLE_DENIED
         ],
+        "opengraph": chronicle.opengraph,
     }
 
 
@@ -136,6 +149,72 @@ class Chronicle:
         for root in roots:
             attach(root)
         return roots, shown
+
+    @cached_property
+    def elements(self):
+        """Every shown element in reading order: a chapter, then its scenes."""
+        roots, _ = self._elements
+        ordered = []
+
+        def walk(element):
+            ordered.append(element)
+            for scene in element.scenes:
+                walk(scene)
+
+        for root in roots:
+            walk(root)
+        return ordered
+
+    @cached_property
+    def opengraph(self):
+        """The share preview: the abstract, else the first player summary of
+        its chapters and scenes, and an image (``share_images``). Only text
+        for players: no GM description, GM notes or NPCs."""
+        description = summary(self.plot.player_abstract) or next(
+            (
+                text
+                for text in (summary(e.player_summary) for e in self.elements)
+                if text
+            ),
+            "",
+        )
+        image, alt = first_image(self.share_images())
+        return OpenGraph(description=description, image=image, image_alt=alt)
+
+    def share_images(self):
+        """``(object, field_name, alt)`` of the images a preview may show,
+        best first, each looked up only when the ones before it are missing:
+        the plot's image and backdrop, the locations and handouts in reading
+        order (a scene's locations before its handouts), the predefined
+        characters, then its world's images. NPCs and foes are GM content and
+        never show."""
+        yield self.plot, "image", self.plot
+        yield self.plot, "backdrop_image", self.plot
+        order = {element.pk: index for index, element in enumerate(self.elements)}
+        links = [
+            *PlotElementLocation.objects.filter(plotelement_id__in=order)
+            .exclude(location__image="")
+            .exclude(location__image=None)
+            .select_related("location"),
+            *PlotElementHandout.objects.filter(plotelement_id__in=order)
+            .exclude(handout__image="")
+            .exclude(handout__image=None)
+            .select_related("handout"),
+        ]
+        links.sort(
+            key=lambda link: (
+                order[link.plotelement_id],
+                isinstance(link, PlotElementHandout),
+                link.pk,
+            )
+        )
+        for link in links:
+            yield link.item, "image", link.item
+        for pregen in self.pregens:
+            yield pregen, "image", pregen
+        world = resolve.plot_world(self.plot)
+        if world is not None:
+            yield from world_images(world)
 
     @cached_property
     def chapters(self):

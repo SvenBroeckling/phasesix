@@ -11,12 +11,7 @@
 {% endblock %}
 
 {% block opengraph %}
-  {% if plot.image %}
-    {% image_url plot "1200x630" as image %}
-    {% include "shared/opengraph.html" with og_title=plot og_description=plot.player_abstract|strip_wiki_tags|striptags|truncatechars:200 og_image_path=image %}
-  {% else %}
-    {% include "shared/opengraph.html" with og_title=plot og_description=plot.player_abstract|strip_wiki_tags|striptags|truncatechars:200 %}
-  {% endif %}
+  {% include "shared/opengraph.html" with og_title=plot og_description=opengraph.description og_image_path=opengraph.image og_image_alt=opengraph.image_alt %}
 {% endblock %}
 
 {% block javascript %}
