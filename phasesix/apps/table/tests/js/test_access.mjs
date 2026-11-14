@@ -6,6 +6,7 @@ import test from "node:test";
 import { fakeStore, fakeTable } from "./fakes.mjs";
 
 const { Access } = await import("../../static/table/js/access.js");
+const { PathTool } = await import("../../static/table/js/PathTool.js");
 
 const GM = { user_id: 1, is_gm: true };
 const PLAYER = { user_id: 2, is_gm: false };
@@ -240,6 +241,44 @@ test("locking the table closes every gate, and unlocking opens them again", () =
 
   table.access.setLocked(true);
   assert.equal(last(calls, "add"), false);
+});
+
+test("drawing a path starts only for who may create one, whoever calls", () => {
+  // The tool asks the access object itself: the Add menu hides its entry, but the tool is also
+  // reached directly (a key, another module).
+  const tool = (access) => {
+    const calls = [];
+    const fake = {
+      store: { access },
+      stopEditing: () => calls.push("stopEditing"),
+      selection: { clear: () => calls.push("clear") },
+      draftElement: { isConnected: true, style: {} },
+      viewport: { classList: { add: () => {} }, addEventListener: () => {} },
+      _renderDraft: () => {},
+      onChange: () => calls.push("change"),
+      draft: null,
+    };
+    PathTool.prototype.startDraw.call(fake);
+    return { drawing: fake.draft !== null, calls };
+  };
+  const locked = new Access({ me: GM, locked: true });
+  const paths = { path: { create: true } };
+  for (const [name, access, drawing] of [
+    ["gm", new Access({ me: GM }), true],
+    ["gm, locked", locked, false],
+    ["player", new Access({ me: PLAYER }), false],
+    ["player who may draw paths", new Access({ me: PLAYER, permissions: paths }), true],
+    ["viewer", new Access({ role: "viewer", me: PLAYER }), false],
+    ["preview", new Access({ role: "preview", me: { user_id: null, is_gm: false, role: "preview" } }), false],
+  ]) {
+    const result = tool(access);
+    assert.equal(result.drawing, drawing, name);
+    // Refused, it touches nothing: no selection cleared, no edit mode ended.
+    if (!drawing) assert.deepEqual(result.calls, [], name);
+  }
+  // Unlocked again, the same tool draws.
+  locked.setLocked(false);
+  assert.equal(tool(locked).drawing, true);
 });
 
 test("a preview sees the GM's content and changes nothing", () => {

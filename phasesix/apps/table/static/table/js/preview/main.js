@@ -50,10 +50,15 @@ const spoilers = new SpoilerSwitch({
   hint,
   access: table.access,
   sync,
-  // Back to the table, so its keys (the arrows, +, -) work again.
-  onChange: () => table.viewport.focus({ preventScroll: true }),
+  // Sealing closes what shows hidden content: the GM info card goes with the seal
+  // (`GmInfos.applyAccess`), a hidden token's portrait here. (The focus stays on the switch.)
+  onChange: (on) => {
+    if (!on && table.showcase.isModal && sync.showsSecretPortrait) table.showcase.close();
+  },
 });
 startTable(root, table, config);
 // Where the bar has no room for the hint (preview.css takes it out of sight there), the table
-// says it once.
-if (hint && spoilers.available && hint.offsetWidth <= 1) table.hud.notify(hint.textContent?.trim() || "");
+// says it once, above the HUD bar (preview.css).
+if (hint && spoilers.available && hint.offsetWidth <= 1) {
+  table.hud.notify((hint.textContent || "").replace(/\s+/g, " ").trim());
+}

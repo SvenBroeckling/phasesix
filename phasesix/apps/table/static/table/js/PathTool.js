@@ -272,7 +272,12 @@ export class PathTool {
     return this.draft !== null;
   }
 
+  /**
+   * Start drawing a new path, if the user may create one: not on a read-only or locked table,
+   * whoever calls (the Add menu asks the same before it offers the entry).
+   */
   startDraw() {
+    if (!this.store.access.may("path", "create")) return;
     this.stopEditing();
     this.selection.clear();
     this.draft = { nodes: [], auto: [], press: null, hover: null };
