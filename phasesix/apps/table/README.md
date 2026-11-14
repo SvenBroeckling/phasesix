@@ -1563,6 +1563,9 @@ to whoever may read the plot's chronicle, without a seat at the table:
   explored fog, the props and looks, and the visitor's own saved views. That is on purpose: the
   chronicle's spoilers are for every visitor (`chronicle.may_see_spoilers`), and so is the table
   behind them. `me` is `{user_id: null, is_gm: false, role: "preview"}`: nobody at the table.
+  `gm_user_ids` names the staff who placed markers on the table (`preview.gm_user_ids`), so
+  the saved views popup lists their markers under "Game master", as the master table does for
+  each of them.
 - **Nothing a visitor does reaches the server.** Like the sandbox, the config has no `ws_url`
   and no CSRF token, and no endpoint that changes anything; the socket refuses everyone but
   staff on a master table anyway. Its one endpoint reads: `portrait_url`
@@ -1598,9 +1601,10 @@ to whoever may read the plot's chronicle, without a seat at the table:
     `Access.setSealed` (what the client may show: fog, GM info, the GM search, `sees()`) and
     `PreviewSync.setSpoilers` (which objects it has). Revealing opens the seal first, sealing
     takes the objects away first, and closes what shows hidden content: the GM info card goes
-    with the seal (`GmInfos.applyAccess`), a hidden token's open portrait in `main.js`
-    (`PreviewSync.showsSecretPortrait`). The focus stays on the switch. A table with nothing
-    hidden has no switch.
+    with the seal (`GmInfos.applyAccess`), and the switch itself closes a hidden token's open
+    portrait (it gets the table's `showcase`; `PreviewSync.showsSecretPortrait` says whether
+    the portrait asked for last is a hidden token's). A visible token's portrait stays open.
+    The focus stays on the switch. A table with nothing hidden has no switch.
   - The HUD's "Offline" status reads "Preview" (the page passes that label for
     `status.offline`). Navigation is the read-only table's: pan, zoom, the saved views popup
     (start view, the visitor's own views, visible markers) without saving.
