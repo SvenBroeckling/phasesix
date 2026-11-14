@@ -57,6 +57,10 @@ PEEK = 170
 # in cells) and this much of the note below the map.
 PORTRAIT_CORNER = ((2.2, 7.6), 7.8)
 PORTRAIT_NOTE_SHOWN = 430
+# A phone held sideways: the rows with the heroes (first row and number of rows, in cells), from
+# the note's column to this column of the map.
+SIDEWAYS_ROWS = (8.6, 5.6)
+SIDEWAYS_RIGHT = 9.4
 # Ids of the two users of the sandbox; the visitor is one of them.
 GM_ID = 1
 PLAYER_ID = 2
@@ -97,10 +101,11 @@ CANDLE_POINTS = ((15.3, 4.5), (16.7, 4.5))
 TABLE_LIGHT_POINT = (7, 8.6)
 # The fire beside the crates (an effect marker: centre, size).
 CAMPFIRE = ((2.6, 11.4), (1.5, 1.5))
-# Measures, kept apart so their labels and badges don't meet: the area around the foe at the
-# door, a shot from the middle hero to it, the hidden foe's reach (a cone along the north
-# wall) and the loose stones in the hall's corner (a rect).
-BLAST = ((10.5, 6.5), 1.5)
+# Measures, kept apart so their labels and badges don't meet (a circle's label stands at
+# its centre, so no token does): an area in the hall's west half, a shot from the middle
+# hero to the foe at the door, the hidden foe's reach (a cone along the north wall) and the
+# loose stones in the hall's corner (a rect).
+BLAST = ((5.2, 6.4), 1.5)
 SHOT = ((6.5, 11.5), (10.5, 6.5))
 REACH = ((11.5, 2.5), 3.5, 50, 168)
 RUBBLE = ((3.1, 9.7), (1.6, 1.3))
@@ -937,8 +942,9 @@ def scene(heroes, foes, pet, brand, as_player=False):
     battlemap with the encounter, and the travel map with letter, wanted poster and music.
     The second value holds the start views: ``landscape`` and ``portrait`` are the world
     boxes the camera fits (the note and the battlemap; on a portrait screen the heroes'
-    corner), ``portrait_objects`` puts the note below the map on a portrait screen, and
-    ``small_without`` names what a phone leaves out.
+    corner), ``portrait_objects`` puts the note below the map on a portrait screen,
+    ``small_landscape`` and ``small_landscape_objects`` are the same for a phone held
+    sideways, and ``small_without`` names what a phone leaves out.
     """
     # The player's list is shorter than the game master's.
     note_size = (380, 600) if as_player else (380, 855)
@@ -986,6 +992,9 @@ def scene(heroes, foes, pet, brand, as_player=False):
     corner_left, corner_top = point(*PORTRAIT_CORNER[0])
     corner_width = PORTRAIT_CORNER[1] * CELL
     portrait_note = (corner_left + (corner_width - note_size[0]) / 2, bottom + 16)
+    sideways_top = point(0, SIDEWAYS_ROWS[0])[1]
+    sideways_height = SIDEWAYS_ROWS[1] * CELL
+    sideways_right = point(SIDEWAYS_RIGHT, 0)[0]
     views = {
         # With a strip of the travel map at the right edge: there is more that way.
         "landscape": {
@@ -1002,6 +1011,18 @@ def scene(heroes, foes, pet, brand, as_player=False):
         },
         "portrait_objects": {
             "sandbox-note-try": {"x": portrait_note[0], "y": portrait_note[1]},
+        },
+        # A small screen in landscape (a phone held sideways) is too low for the whole map:
+        # it starts on the heroes' rows with the top of the note beside them, the note moved
+        # down to that height.
+        "small_landscape": {
+            "x": (note_left - VIEW_MARGIN + sideways_right) / 2,
+            "y": sideways_top + sideways_height / 2,
+            "width": sideways_right - note_left + VIEW_MARGIN,
+            "height": sideways_height,
+        },
+        "small_landscape_objects": {
+            "sandbox-note-try": {"x": note_left, "y": sideways_top + 12},
         },
         # What a small screen leaves out: the things beside the heroes that move all the
         # time. Each costs a phone frames, also when nobody looks at it (``main.js`` gives

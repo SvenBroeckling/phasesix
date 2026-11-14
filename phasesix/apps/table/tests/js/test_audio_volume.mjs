@@ -172,3 +172,70 @@ test("a track loads its metadata only, and plays from where the others are once 
   assert.equal(stopped.media.currentTime, 90);
   assert.deepEqual(stopped.media.calls, []);
 });
+
+test("the game master's press starts the element before its metadata is there", async () => {
+  globalThis.HTMLMediaElement = { HAVE_METADATA: 1 };
+  const element = (refuse = false) => {
+    const listeners = new Map();
+    const calls = [];
+    return {
+      ...media(),
+      calls,
+      addEventListener: (type, handler) => listeners.set(type, handler),
+      play() {
+        calls.push("play");
+        if (refuse) return Promise.reject(Object.assign(new Error("blocked"), { name: "NotAllowedError" }));
+        this.paused = false;
+        return Promise.resolve();
+      },
+      pause() { calls.push("pause"); this.paused = true; },
+      load(duration) { this.readyState = 1; this.duration = duration; listeners.get("loadedmetadata")(); },
+    };
+  };
+
+  // The press: `MediaObject._togglePlay` primes the element, then shares the new state. Only
+  // who manages the table gets that far.
+  const pressed = { viewer: { mayManage: true }, sync: null, _playback: readPlayback({ playing: false, position: 30 }), shared: [], _share(change) { this.shared.push(change); } };
+  pressed.sync = new PlaybackSync(element(), () => {});
+  pressed.sync.apply(pressed._playback);
+  MediaObject.prototype._togglePlay.call(pressed);
+  assert.deepEqual(pressed.sync.media.calls, ["play"]);
+  assert.equal(pressed.sync.media.preload, "auto");
+  assert.deepEqual(pressed.shared, [{ playing: true, position: 30 }]);
+  // The shared state comes back and the metadata arrives: it goes to the shared position and
+  // is not started a second time.
+  pressed.sync.apply(readPlayback({ playing: true, loop: false, position: 30, updated_at: Date.now() }));
+  pressed.sync.media.load(185);
+  assert.deepEqual(pressed.sync.media.calls, ["play"]);
+  assert.ok(Math.abs(pressed.sync.media.currentTime - 30) < 1);
+
+  const watching = { ...pressed, viewer: { mayManage: false }, sync: new PlaybackSync(element(), () => {}), shared: [] };
+  MediaObject.prototype._togglePlay.call(watching);
+  assert.deepEqual([watching.sync.media.calls, watching.shared], [[], []]);
+
+  // With the metadata there the press leaves the start to the shared state, as before.
+  const loaded = new PlaybackSync(element(), () => {});
+  loaded.media.load(185);
+  loaded.prime();
+  assert.deepEqual(loaded.media.calls, []);
+
+  // The change does not go through (the server refuses it): the element stops again once it
+  // knows its length.
+  const refused = new PlaybackSync(element(), () => {});
+  refused.apply(readPlayback({ playing: false, position: 0 }));
+  refused.prime();
+  refused.media.load(185);
+  assert.deepEqual(refused.media.calls, ["play", "pause"]);
+
+  // A browser that blocks the start reports to the sound gate instead of throwing, and the
+  // next gesture tries again.
+  const { soundGate } = await import("../../static/table/js/SoundGate.js");
+  const blocked = new PlaybackSync(element(true), () => {});
+  blocked.apply(readPlayback({ playing: true, loop: true, position: 0, updated_at: Date.now() }));
+  blocked.prime();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(soundGate.blocked, true);
+  assert.deepEqual(blocked.media.calls, ["play"]);
+  soundGate.unlock();
+  assert.equal(soundGate.blocked, false);
+});

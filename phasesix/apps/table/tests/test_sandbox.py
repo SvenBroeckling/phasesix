@@ -308,8 +308,35 @@ class TableSandboxTests(TestCase):
         # note right below the map and its beginning in view.
         views = config["views"]
         self.assertEqual(
-            set(views), {"landscape", "portrait", "portrait_objects", "small_without"}
+            set(views),
+            {
+                "landscape",
+                "portrait",
+                "portrait_objects",
+                "small_landscape",
+                "small_landscape_objects",
+                "small_without",
+            },
         )
+        # A phone held sideways (844 x 390, about 300 px left under the bar)
+        # shows the heroes and the top of the note beside them, readable: the
+        # view is no wider than 1100 world px and no higher than 400.
+        sideways = views["small_landscape"]
+        self.assertLess(sideways["width"], 1100)
+        self.assertLess(sideways["height"], 400)
+        note_at = views["small_landscape_objects"]["sandbox-note-try"]
+        s_left = sideways["x"] - sideways["width"] / 2
+        s_right = sideways["x"] + sideways["width"] / 2
+        s_top = sideways["y"] - sideways["height"] / 2
+        s_bottom = sideways["y"] + sideways["height"] / 2
+        for hero in heroes:
+            self.assertTrue(
+                s_left <= hero["x"] and hero["x"] + hero["width"] <= s_right
+            )
+            self.assertTrue(
+                s_top <= hero["y"] and hero["y"] + hero["height"] <= s_bottom
+            )
+        self.assertTrue(s_left <= note_at["x"] and s_top <= note_at["y"] < s_top + 40)
         # A small screen leaves out what moves all the time beside the heroes.
         self.assertLessEqual(set(views["small_without"]), set(by_id))
         for object_id in views["small_without"]:
