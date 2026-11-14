@@ -77,8 +77,8 @@ class TableConsumer(WebsocketConsumer):
     or in unexplored fog of war).
 
     The role is fixed at connect; the GM is the campaign's creator and stays
-    one. A master plot's table has only a GM (staff), no players and no
-    combat. A player's membership is checked again (at most every
+    one. A master plot's table has a GM (staff) and viewers (who may see the
+    plot on its public pages), no players and no combat. A player's membership is checked again (at most every
     ``MEMBERSHIP_CHECK_SECONDS``) for every message they send and every
     broadcast they would receive, and the socket is closed once their
     character has left the campaign.
@@ -260,8 +260,9 @@ class TableConsumer(WebsocketConsumer):
     }
 
     def is_still_member(self):
-        """Check the player's membership (a viewer's: the campaign's visibility)
-        again, closing the socket if it ended.
+        """Check the player's membership (a viewer's: the campaign's visibility,
+        or that the master plot is still public) again, closing the socket if
+        it ended.
 
         Throttled to one query per ``MEMBERSHIP_CHECK_SECONDS``, so previews
         at ~20/s stay cheap. Once removed, everything is dropped until the
@@ -277,6 +278,15 @@ class TableConsumer(WebsocketConsumer):
         if now - self.membership_checked_at < MEMBERSHIP_CHECK_SECONDS:
             return True
         self.membership_checked_at = now
+        if self.is_master:
+            # A master plot's viewer stays while the plot is public.
+            if self.table.is_public_master(self.user):
+                return True
+            self.removed = True
+            with translation.override(self.language):
+                self.send_error(_("this table is no longer public"))
+            self.close(code=CLOSE_DENIED)
+            return False
         campaign = self.table.campaign
         campaign.refresh_from_db(fields=["visibility"])
         public = campaign.visibility == campaign.Visibility.PUBLIC

@@ -141,19 +141,38 @@ class Table(PhaseSixModel):
     ROLE_DENIED = "denied"
 
     def role_for(self, user):
-        """``gm``, ``player``, ``viewer`` (anyone, on a world viewable campaign's
-        table: sees what players see, changes nothing) or ``denied``.
+        """``gm``, ``player``, ``viewer`` (sees what players see, changes
+        nothing) or ``denied``.
 
-        A master plot's table has a GM (staff) and no one else."""
+        Viewers are anyone, anonymous visitors included, on a world viewable
+        campaign's table, and on a published master plot's tables whoever may
+        see it on its public pages (``is_public_master``). A master plot's
+        table has no players; its GMs are the plot's staff."""
         if self.is_gm(user):
             return self.ROLE_GM
         if not self.campaign_id:
-            return self.ROLE_DENIED
+            return self.ROLE_VIEWER if self.is_public_master(user) else self.ROLE_DENIED
         if self.campaign.is_player(user):
             return self.ROLE_PLAYER
         if self.campaign.visibility == self.campaign.Visibility.PUBLIC:
             return self.ROLE_VIEWER
         return self.ROLE_DENIED
+
+    def is_public_master(self, user):
+        """Whether this is the table of a published master plot that ``user``
+        may see on the library and chronicle pages (``available_to``, the
+        rule of both pages). Drafts stay their staff's, even for their owner."""
+        from django.contrib.auth.models import AnonymousUser
+
+        from apps.plots.models import Plot
+
+        if not self.is_master:
+            return False
+        return (
+            Plot.objects.available_to(user or AnonymousUser())
+            .filter(pk=self.plot_id, is_homebrew=False)
+            .exists()
+        )
 
     def may_view_rolls(self, user):
         """Whether ``user`` reads the campaign's dice log at this table: whoever

@@ -68,7 +68,9 @@ def chronicle_context(plot, user, world):
     ``world`` resolves its wiki links (None: they stay plain text).
 
     Each predefined character gets ``sheet_url``, the read-only sheet if
-    ``user`` may open it (``Character.may_view_sheet``), else None.
+    ``user`` may open it (``Character.may_view_sheet``), else None. ``tables``
+    are the plot's virtual tables ``user`` may open (``Table.role_for``: a
+    published plot's for everyone who sees the page, as viewers; staff as GM).
     """
     chronicle = Chronicle(plot)
     for pregen in chronicle.pregens:
@@ -80,6 +82,11 @@ def chronicle_context(plot, user, world):
         "gm_view": may_see_spoilers(plot, user),
         "wiki_links": WikiLinks(world),
         "may_edit_plot": plot.may_edit(user),
+        "tables": [
+            table
+            for table in plot.tables.select_related("plot").order_by("name", "pk")
+            if table.role_for(user) != table.ROLE_DENIED
+        ],
     }
 
 
