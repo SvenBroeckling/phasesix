@@ -618,20 +618,27 @@ the hidden notes that GMs and LLMs used for secrets, background and chapter head
 
 On the client (GM only, since nothing else ever receives it):
 
-- **Pin** (`objects/GmInfoObject.js`): a sigil with the icon (`icons.js` `gmInfoIcon`: a bookmark
-  for a section) and a small closed eye, and the heading as a label. It lies in its own world layer
-  above the tokens (`.table-layer--gminfo`) and keeps its size on screen at every zoom
-  (`scale(1 / --cam-scale)`, in `Camera.CAM_SCALE_SELECTOR`). It is not dimmed like other hidden
-  objects, shows no hidden badge and has no selection frame (`noFrame`; the ring around the
-  sigil shows the selection). It never snaps; dragging moves its anchor. A click that did not drag
-  opens its card, a double click its form, Enter or Space on the focused pin opens it.
-- **Layout** (`GmInfos.js`, when the camera settles and when GM info changes, never per frame):
-  from `LABEL_SCALE` (0.3) up every pin shows its heading, and a label ends before the next sigil
-  or label in its way (sigil only and the heading as tooltip when that leaves less than 60 px).
-  Sections claim their room first, then the open pin, then the others from the top. Below it,
-  entries show their sigil only and sigils closer than `CLUSTER_PX` (44 px) merge into a cluster
-  with their count; a click on it flies to its pins, close enough for their labels. Sections never
-  merge.
+- **Pin** (`objects/GmInfoObject.js`, `css/gminfo.css`): a small sigil with the icon (`icons.js`
+  `gmInfoIcon`: a bookmark in a diamond for a section) and the heading as a plain label; a section's
+  heading is larger, like a chapter title. It shows no closed eye: GM info is always hidden, so it
+  would say nothing. It lies in its own world layer above the tokens (`.table-layer--gminfo`) and
+  keeps its size on screen at every zoom (`scale(1 / --cam-scale)` on `.table-gminfo__row`, in
+  `Camera.CAM_SCALE_SELECTOR`). It is not dimmed like other hidden objects, shows no hidden badge
+  and has no selection frame (`noFrame`; a ring around the sigil shows the selection). It never
+  snaps; dragging moves its anchor. A click that did not drag opens its card, a double click its
+  form, Enter or Space on the focused pin opens it.
+- **Layout** (`GmInfos.js` with `gmInfoLayout.js`, when the camera settles and when GM info
+  changes, never per frame): pins that would touch on screen (`TOUCH_PX`, 22 px, with labels;
+  `CLUSTER_PX`, 40 px, zoomed out) group, and so does an entry on a section's heading. Entries in a
+  group with a section fold into it: into their own section (the last one above and left of them)
+  when it is in the group, else the nearest one. The section then shows their count after its
+  heading, so a column of entries below a heading reads as one chapter and nothing covers a
+  section. Entries without a section nearby merge into a chip with their count, on the first of
+  them. A click on a count or chip flies to the pins, close enough for their labels. The open pin
+  never groups. From `LABEL_SCALE` (0.3) up every pin shows its heading, and a label ends before
+  the next sigil or label in its way (sigil only and the heading as tooltip when that leaves less
+  than 60 px); sections claim their room first, then the open pin, then the others from the top.
+  Below it, entries are dots and sections keep their heading.
 - **Card** (`GmInfoCard.js`, in the overlay): the server's `html` (the plain text while a change is
   on its way), where it lies (the battlemap under the anchor, as for tokens) and "Copy as note",
   which puts a hidden note with the text beside the pin for the GM to reveal. It follows its pin
