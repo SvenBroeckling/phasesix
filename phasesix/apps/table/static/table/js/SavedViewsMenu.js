@@ -22,6 +22,8 @@ const ARM_MS = 3000;
  * @property {(id: string, name: string) => void} rename
  * @property {(id: string) => void} remove
  * @property {(view: StartView | null) => void} setStart  GM: make a view the start view, or clear it
+ * @property {() => StartView} [current]  the view on screen now (centre and zoom), for the GM's
+ *   "use this view as the start view"
  * @property {() => MarkerGroup[]} [markers]  the markers the user sees, by owner (`markerGroups`)
  * @property {(id: string) => void} [goToMarker]  fly the camera to a marker (and select it if the
  *   user may edit it)
@@ -317,25 +319,50 @@ export class SavedViewsMenu {
     return row;
   }
 
+  /**
+   * The start view: go there; for the GM also make the view on screen the start view (or replace
+   * the start view with it) and remove it. Without a start view the GM gets the one button that
+   * sets it, everyone else a muted line.
+   */
   _renderStart() {
     this.startRow.replaceChildren();
     this.startRow.dataset.view = "start";
+    this.startRow.classList.toggle("is-gm", this.canSetStart);
     const view = this.startView;
+    const current = this.canSetStart && this.actions.current ? this.actions.current : null;
     if (!view) {
       const none = document.createElement("p");
       none.className = "table-views__empty";
       none.textContent = t("views.startNone");
       this.startRow.append(none);
+      if (current) {
+        const use = this._part("use", "table-views__go table-views__start-use", t("views.startUseCurrent"));
+        use.append(icon("viewfinder"));
+        const text = document.createElement("span");
+        text.className = "table-views__name";
+        text.textContent = t("views.startUseCurrent");
+        use.append(text);
+        use.addEventListener("click", () => this.actions.setStart(current()));
+        this.startRow.append(use);
+      }
       return;
     }
     const go = this._part("go", "table-views__go table-views__go--start", t("views.startGo"));
     go.append(icon("viewfinder"));
     const label = document.createElement("span");
     label.className = "table-views__name";
-    label.textContent = t("views.start");
+    // Which of the user's views it is, when it sits exactly on one.
+    const named = this.views.find((saved) => saved.id === this._startViewId());
+    label.textContent = named ? t("views.startOn", { name: named.name }) : t("views.start");
     go.append(label);
     go.addEventListener("click", () => this.actions.go(view));
     this.startRow.append(go);
+    if (current) {
+      const replace = this._part("replace", "table-views__tool table-views__replace", t("views.startReplace"));
+      replace.append(icon("camera"));
+      replace.addEventListener("click", () => this.actions.setStart(current()));
+      this.startRow.append(replace);
+    }
     if (this.canSetStart) {
       const clear = this._part("clear", "table-views__tool table-views__delete", t("views.startClear"));
       clear.append(icon("cross"));

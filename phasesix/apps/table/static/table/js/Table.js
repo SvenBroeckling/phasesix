@@ -283,6 +283,7 @@ export class Table {
       rename: (id, name) => this._setSavedViews(this.savedViews.map((view) => (view.id === id ? { ...view, name } : view))),
       remove: (id) => this._setSavedViews(this.savedViews.filter((view) => view.id !== id)),
       setStart: (view) => this.setStartView(view),
+      current: () => this.currentView(),
       // The GMs' markers (`gm_user_ids`, and a GM's own), the players', then everyone else's.
       markers: () => markerGroups(this._markerEntries(), this.playerNames, userColor,
         new Set([...gmUserIds, ...(this.store.me?.is_gm && this.store.me.user_id != null ? [this.store.me.user_id] : [])])),
