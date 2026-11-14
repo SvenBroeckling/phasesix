@@ -25,11 +25,14 @@ import { OfflineSync } from "../OfflineSync.js";
  */
 export class SandboxSync extends OfflineSync {
   /**
-   * @param {ConstructorParameters<typeof OfflineSync>[0] & {roll: SandboxRoll}} options
+   * @param {ConstructorParameters<typeof OfflineSync>[0] & {roll: SandboxRoll,
+   *   savedViews?: import("../types.js").SavedView[]}} options  `savedViews`: the views the
+   *   scene comes with; the visitor's own are added to them, in memory
    */
-  constructor({ roll, ...options }) {
+  constructor({ roll, savedViews = [], ...options }) {
     super(options);
     this.roll = roll;
+    this.savedViews = savedViews;
     /** The look of the visitor's rolls; the page sets it once the table has its settings. */
     /** @type {() => RollLook | null} */
     this.rollLook = () => null;

@@ -4,7 +4,7 @@ import { MIN_CELL, readGridDefaults, UNITS } from "./objects/grid.js";
 import { PatternControls } from "./PatternControls.js";
 import { PerformancePanel } from "./PerformancePanel.js";
 import { PERMISSION_KINDS, PERMISSION_PROPERTIES, readPermissions } from "./permissions.js";
-import { creditElement } from "./props/credits.js";
+import { creditBlock, creditElement, otherCredits } from "./props/credits.js";
 import { propLibrary } from "./props/library.js";
 import { appendEffectOptions, readEffect } from "./TableEffects.js";
 import { button, element, field, group, input, setValue } from "./ui.js";
@@ -226,7 +226,7 @@ export class SettingsDialog {
     this.looksTab.hidden = !this.looksPanel;
     this.tableTab.hidden = !this.manages;
     this.playersTab.hidden = this._playersHidden();
-    this.creditsTab.hidden = !propLibrary.credited().length;
+    this.creditsTab.hidden = !propLibrary.credited().length && !otherCredits().length;
     // A single section needs no tabs.
     this.tabs.hidden = this._visibleTabs().length < 2;
     if (this.isOpen) this.select(this.section);
@@ -240,13 +240,14 @@ export class SettingsDialog {
     return [this.diceTab, this.looksTab, this.tableTab, this.playersTab, this.creditsTab, this.performanceTab].filter((tab) => !tab.hidden);
   }
 
-  /** Every credited prop the table knows, by name. */
+  /** Every credited prop the table knows, by name, then what else the page credits. */
   _showCredits() {
     const list = element("div", "table-settings__credits");
     for (const def of propLibrary.credited()) {
       const credit = creditElement(def);
       if (credit) list.append(credit);
     }
+    for (const { name, credit } of otherCredits()) list.append(creditBlock(name, credit));
     this.creditsPane.replaceChildren(list);
   }
 

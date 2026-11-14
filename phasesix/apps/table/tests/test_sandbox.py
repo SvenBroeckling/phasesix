@@ -1,6 +1,7 @@
 import io
 import math
 import posixpath
+from collections import Counter
 
 from django.conf import settings
 from django.contrib.auth.models import User
@@ -14,8 +15,11 @@ from apps.armory.models import CurrencyMap
 from apps.characters.models import Character, Pronoun
 from apps.plots.models import Plot
 from apps.rules.models import Extension, Foe, FoeType, Lineage
-from apps.table import importmap, sandbox
+from apps.table import importmap, protocol, sandbox
 from apps.table.models import DicePreferences, Table, TableObject, TablePreferences
+from apps.table.path_styles import PATH_MARKERS, PATH_MOTIONS, PATH_STYLES
+from apps.table.preferences import TOKEN_FRAMES
+from apps.table.table_settings import EFFECT_KINDS, PATTERNS
 from apps.table.tests.utils import ASSET_KEYS, IMPORT, SERVER_KEYS, walk
 from apps.worlds.models import World
 
@@ -140,6 +144,14 @@ class TableSandboxTests(TestCase):
             any(obj["hidden"] or obj["kind"] == "gminfo" for obj in config["objects"])
         )
 
+        self.assertIn("You are a player now", config["objects"][1]["html"])
+        # The player's own pieces: the heroes and their companion.
+        own = [obj for obj in config["objects"] if obj["controlled_by"]]
+        self.assertEqual(
+            sorted(obj["kind"] for obj in own), ["token"] * (sandbox.HERO_COUNT + 1)
+        )
+        self.assertTrue(all(obj["controlled_by"] == [sandbox.PLAYER_ID] for obj in own))
+
         # The heroes explore FOG_RANGE cells around them at the start
         # (OfflineSync): the GM's first view is mostly explored, but a foe waits
         # in the fog. An object is explored when its centre is within the range
@@ -160,36 +172,145 @@ class TableSandboxTests(TestCase):
         foes = [obj for obj in objects if obj["foe_id"] and not obj["hidden"]]
         self.assertTrue(any(distance(foe) < reach - sample for foe in foes))
         self.assertTrue(any(distance(foe) > reach + sample for foe in foes))
-        candles = [obj for obj in objects if obj["kind"] == "prop"]
-        self.assertTrue(any(distance(candle) < reach - sample for candle in candles))
+        lights = [obj for obj in objects if obj["kind"] == "prop"]
+        self.assertTrue(any(distance(light) < reach - sample for light in lights))
 
-        # The scene has a map, heroes, foes, props, a measure, a note and GM info.
+        # The scene: three areas with every kind of object the client has
+        # without a server (no video: there is no clip to bundle).
         config = self.get("tirakan.test").context["config"]
-        kinds = [obj["kind"] for obj in config["objects"]]
-        self.assertEqual(kinds.count("map"), 1)
-        self.assertEqual(kinds.count("token"), sandbox.HERO_COUNT + sandbox.FOE_COUNT)
-        self.assertEqual(kinds.count("measure"), 1)
-        self.assertEqual(kinds.count("note"), 1)
-        self.assertEqual(kinds.count("gminfo"), 2)
-        self.assertIn("prop", kinds)
-        battlemap = next(obj for obj in config["objects"] if obj["kind"] == "map")
+        objects = config["objects"]
+        kinds = Counter(obj["kind"] for obj in objects)
+        self.assertEqual(
+            kinds,
+            {
+                "map": 1,
+                # The travel map; the wanted portrait comes with a foe's image.
+                "image": 1,
+                "note": 4,
+                "audio": 1,
+                "token": sandbox.HERO_COUNT + sandbox.FOE_COUNT + 1,
+                "measure": 4,
+                "prop": 3,
+                "path": 3,
+                "marker": 5,
+                "gminfo": 4,
+            },
+        )
+        by_id = {obj["id"]: obj for obj in objects}
+        self.assertEqual(len(by_id), len(objects))
+        battlemap = by_id["sandbox-map"]
         self.assertTrue(battlemap["locked"])
         self.assertTrue(battlemap["data"]["grid"]["enabled"])
         self.assertTrue(battlemap["data"]["fog"]["enabled"])
-        self.assertTrue(finders.find("table/sandbox/battlemap.jpg"))
+        for name in ("battlemap.jpg", "region.jpg", "yavonian-folk-music.mp3"):
+            with self.subTest(file=name):
+                self.assertTrue(finders.find(f"table/sandbox/{name}"))
         props = {prop["identifier"] for prop in config["props"]}
-        for obj in config["objects"]:
+        for obj in objects:
             if obj["kind"] == "prop":
                 self.assertIn(obj["data"]["prop"], props)
         # The heroes are the player's, their portraits the characters' own.
-        heroes = [obj for obj in config["objects"] if obj["character_id"]]
+        heroes = [obj for obj in objects if obj["character_id"]]
         self.assertTrue(
             all(obj["controlled_by"] == [sandbox.PLAYER_ID] for obj in heroes)
         )
         self.assertTrue(heroes[0]["url"].startswith(settings.MEDIA_URL))
         self.assertEqual(heroes[0]["data"]["health"], {"value": 7, "max": 7})
-        self.assertIn("<strong>Try this</strong>", config["objects"][1]["html"])
+        # Their companion is a pet of the first hero.
+        (pet,) = [obj for obj in objects if obj["character_foe_id"]]
+        self.assertEqual(pet["owner_character_id"], heroes[0]["character_id"])
+        self.assertIn(
+            {"kind": "pet", "id": pet["character_foe_id"]},
+            [{"kind": s["kind"], "id": s["id"]} for s in config["sources"]],
+        )
+        self.assertIn("<strong>Try this</strong>", objects[1]["html"])
         self.assertEqual(config["labels"]["status.offline"], "Sandbox")
+
+        # Everything it uses is something a real table accepts: the same
+        # registries the server checks (``protocol``, ``path_styles``, ...).
+        measures = [obj for obj in objects if obj["kind"] == "measure"]
+        self.assertEqual(
+            sorted(obj["data"]["shape"] for obj in measures),
+            ["circle", "cone", "line", "rect"],
+        )
+        for obj in objects:
+            data = obj["data"]
+            with self.subTest(id=obj["id"]):
+                if obj["kind"] == "path":
+                    self.assertIn(data["style"], PATH_STYLES)
+                    self.assertIn(data.get("motion", "none"), PATH_MOTIONS)
+                    for end in ("start", "end"):
+                        self.assertIn(data.get(end, "none"), PATH_MARKERS)
+                    self.assertGreaterEqual(len(data["nodes"]), 2)
+                    for node in data["nodes"]:
+                        self.assertTrue(0 <= node["x"] <= obj["width"])
+                        self.assertTrue(0 <= node["y"] <= obj["height"])
+                elif obj["kind"] == "marker":
+                    self.assertIn(data["style"], protocol.MARKER_STYLES[data["group"]])
+                    self.assertEqual(obj["created_by_id"], sandbox.GM_ID)
+                elif obj["kind"] == "note":
+                    self.assertIn(data.get("style", "sticky"), protocol.NOTE_STYLES)
+                    self.assertTrue(obj["html"])
+                elif obj["kind"] == "gminfo":
+                    self.assertIn(data["icon"], protocol.GMINFO_ICONS)
+                    self.assertTrue(obj["hidden"])
+                elif obj["kind"] == "image":
+                    self.assertIn(data["imageFrame"], protocol.IMAGE_FRAMES)
+        self.assertEqual(
+            sum(
+                1
+                for obj in objects
+                if obj["kind"] == "gminfo" and obj["data"]["section"]
+            ),
+            2,
+        )
+        # The saved views menu lists the scene's two views and its navigation markers.
+        self.assertEqual(len(config["saved_views"]), 2)
+        navigation = [
+            obj["name"]
+            for obj in objects
+            if obj["kind"] == "marker" and obj["data"].get("navigation")
+        ]
+        self.assertEqual(navigation, ["The village", "The outpost", "The gate"])
+        # The route follows the travel map: every node lies on the picture.
+        region = by_id["sandbox-region"]
+        route = by_id["sandbox-path-route"]
+        self.assertGreaterEqual(route["x"], region["x"])
+        self.assertLessEqual(route["x"] + route["width"], region["x"] + region["width"])
+        self.assertGreaterEqual(route["y"], region["y"])
+        self.assertLessEqual(
+            route["y"] + route["height"], region["y"] + region["height"]
+        )
+
+        # The music waits for the visitor and names who made it: on its card, in
+        # the caption under it and in the settings' Credits tab.
+        music = by_id["sandbox-music"]
+        self.assertEqual(music["data"]["playback"]["playing"], False)
+        self.assertEqual(music["name"], "Yavonian Folk Music (efka)")
+        caption = by_id["sandbox-note-music"]
+        self.assertFalse(caption["hidden"])
+        # Right under the card, as its caption.
+        self.assertEqual(caption["x"], music["x"])
+        gap = caption["y"] - (music["y"] + music["height"])
+        self.assertTrue(0 <= gap <= 12, gap)
+        self.assertEqual(
+            config["credits"],
+            [
+                {
+                    "name": "Yavonian Folk Music",
+                    "credit": {"author": "efka", "source": "Music inspired by Tirakan"},
+                }
+            ],
+        )
+
+        # The first view fits the note and the battlemap; a portrait screen
+        # gets the note above the map.
+        views = config["views"]
+        self.assertEqual(set(views), {"landscape", "portrait", "portrait_objects"})
+        self.assertEqual(set(views["portrait_objects"]), {"sandbox-note-try"})
+        self.assertLess(
+            views["portrait_objects"]["sandbox-note-try"]["y"], battlemap["y"]
+        )
 
         # The config has no endpoint, socket or CSRF token.
         self.client.force_login(self.user)
@@ -228,7 +349,20 @@ class TableSandboxTests(TestCase):
             ("testserver", "phasesix"),
         ):
             with self.subTest(host=host):
-                self.assertEqual(self.get(host).context["table_brand"], brand)
+                response = self.get(host)
+                self.assertEqual(response.context["table_brand"], brand)
+                # Each brand has its cloth, its weather and the heroes' token
+                # frames, all of them ones a table can have.
+                config = response.context["config"]
+                look = sandbox.BRAND_LOOKS[brand]
+                self.assertEqual(config["table"]["pattern"]["key"], look["pattern"])
+                self.assertIn(look["pattern"], PATTERNS)
+                self.assertEqual(config["table"]["effect"]["kind"], look["effect"])
+                self.assertIn(look["effect"], EFFECT_KINDS)
+                frames = list(config["looks"]["characters"].values())
+                self.assertEqual(frames, list(look["frames"]))
+                self.assertLessEqual(set(frames), set(TOKEN_FRAMES))
+                self.assertIn(look["light"], {p["identifier"] for p in config["props"]})
 
         # Tokens are scoped to the brand by host.
         config = self.get("tirakan.test").context["config"]
