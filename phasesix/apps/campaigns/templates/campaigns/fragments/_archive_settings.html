@@ -1,0 +1,26 @@
+{% load i18n %}
+{# Archiving the campaign for oneself (fragments/settings.html); the archive toggle swaps it for the flipped one. #}
+<section class="campaign-settings-section" id="campaign-settings-archive-section" aria-labelledby="campaign-settings-archive">
+  <header class="campaign-settings-intro">
+    <h3 class="campaign-tab-section-title" id="campaign-settings-archive">{% trans "Archive" %}</h3>
+    {% if archived %}
+      <p>{% trans "You archived this campaign. It is missing from your menu and your start page, and your profile lists it under Archived." %}</p>
+    {% else %}
+      <p>{% trans "Archive the campaign for yourself: it leaves your menu and your start page, and your profile lists it under Archived. It keeps working, and nothing changes for the other participants." %}</p>
+    {% endif %}
+  </header>
+  <div class="campaign-settings-list">
+    <button type="button"
+            class="btn btn-outline-secondary"
+            hx-post="{% url 'campaigns:xhr_archive' pk=campaign.id %}"
+            hx-vals='{"archive": "{% if archived %}0{% else %}1{% endif %}", "view": "settings"}'
+            hx-target="#campaign-settings-archive-section"
+            hx-swap="outerHTML">
+      {% if archived %}
+        <i class="fas fa-box-open me-2" aria-hidden="true"></i>{% trans "Unarchive campaign" %}
+      {% else %}
+        <i class="fas fa-archive me-2" aria-hidden="true"></i>{% trans "Archive campaign" %}
+      {% endif %}
+    </button>
+  </div>
+</section>

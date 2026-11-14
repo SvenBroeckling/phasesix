@@ -1,5 +1,6 @@
 import ast
 import inspect
+import json
 import os
 import re
 import textwrap
@@ -874,7 +875,7 @@ class CharacterArchiveTests(TestCase):
         self.client.force_login(user)
         return self.client.post(
             reverse("characters:xhr_archive", kwargs={"pk": character.pk}),
-            {"archive": archive},
+            {"archive": archive, "view": "sheet"},
             **kwargs,
         )
 
@@ -883,7 +884,13 @@ class CharacterArchiveTests(TestCase):
         # The sheet shows the epoch.
         character.extensions.add(self.campaign.epoch_extension)
         response = self.archive(character, "1", self.owner, HTTP_HX_REQUEST="true")
-        self.assertEqual(response.headers["HX-Refresh"], "true")
+        # The sheet's action flips in place, and a toast tells.
+        self.assertTemplateUsed(response, "characters/_archive_action.html")
+        self.assertIsNotNone(response.context["character"].archived_at)
+        self.assertEqual(
+            json.loads(response.headers["HX-Trigger"])["archive-done"]["title"],
+            "Loner",
+        )
         character.refresh_from_db()
         self.assertIsNotNone(character.archived_at)
         owned = Character.objects.filter(created_by=self.owner)

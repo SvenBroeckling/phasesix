@@ -10,7 +10,6 @@ from django.utils.translation import get_language, gettext
 from django.utils.translation import gettext_lazy as _
 from django.views import View
 from django.views.generic import DetailView, FormView, ListView, UpdateView
-from django_htmx.http import HttpResponseClientRefresh
 
 from apps.armory.models import ProtectionType
 from apps.campaigns.models import Roll
@@ -39,8 +38,10 @@ from apps.characters.sheet_pdf import render_character_sheet
 from apps.characters.views.base import CharacterEditView
 from apps.pantheon.models import PriestAction
 from apps.portal.models import user_may_use_ai
+from apps.portal.profile import render_own_profile_lists
 from apps.rules.models import Knowledge, StatusEffect, Template
 from apps.worlds.models import WorldLeadImage
+from phasesix.utils import archive_response
 
 
 class CharacterSheetAccessMixin:
@@ -419,8 +420,9 @@ class XhrToggleFavoriteView(View):
 
 class XhrArchiveCharacterView(View):
     """The owner archives (``archive=1``) or unarchives (``archive=0``) their
-    player character. The page reloads with a message, so the character moves
-    between the profile's lists at once."""
+    player character. The result shows in place (``view``): on the profile
+    the card moves between the list and its "Archived" section, on the sheet
+    the action flips; a toast says what happened."""
 
     def post(self, request, *args, **kwargs):
         character = get_object_or_404(Character, pk=kwargs["pk"])
@@ -429,22 +431,24 @@ class XhrArchiveCharacterView(View):
         archived = request.POST.get("archive") == "1"
         character.set_archived(archived)
         if archived:
-            messages.success(
-                request,
-                gettext(
-                    "%(name)s is archived. It no longer shows in your menu and on "
-                    "the start page; your profile lists it under Archived."
-                )
-                % {"name": character},
+            message = gettext(
+                "Archived. It no longer shows in your menu and on the start page. "
+                "Your profile lists it under Archived."
             )
         else:
-            messages.success(
-                request,
-                gettext("%(name)s is no longer archived.") % {"name": character},
+            message = gettext("No longer archived.")
+        view = request.POST.get("view")
+        if view == "profile":
+            response = HttpResponse(render_own_profile_lists(request, ["pcs"]))
+        elif view == "sheet":
+            response = render(
+                request, "characters/_archive_action.html", {"character": character}
             )
-        if request.htmx:
-            return HttpResponseClientRefresh()
-        return HttpResponseRedirect(character.get_absolute_url())
+        else:
+            response = HttpResponse(status=204)
+        return archive_response(
+            request, response, character, message, character.get_absolute_url()
+        )
 
 
 class XhrContactView(CharacterSheetAccessMixin, DetailView):

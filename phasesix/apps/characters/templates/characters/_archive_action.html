@@ -1,0 +1,18 @@
+{% load i18n %}
+{# The sheet's archive action (characters/_actions.html); the archive toggle swaps it for the flipped one. #}
+<li id="character-archive-action">
+  <button type="button"
+          class="dropdown-item"
+          hx-post="{% url 'characters:xhr_archive' pk=character.id %}"
+          hx-vals='{"archive": "{% if character.archived_at %}0{% else %}1{% endif %}", "view": "sheet"}'
+          hx-target="#character-archive-action"
+          hx-swap="outerHTML">
+    {% if character.archived_at %}
+      <i class="fas fa-box-open" aria-hidden="true"></i>
+      {% trans "Unarchive character" %}
+    {% else %}
+      <i class="fas fa-archive" aria-hidden="true"></i>
+      {% trans "Archive character" %}
+    {% endif %}
+  </button>
+</li>

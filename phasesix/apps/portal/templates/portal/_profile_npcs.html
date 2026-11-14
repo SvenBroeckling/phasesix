@@ -1,0 +1,12 @@
+{% load i18n portal_extras %}
+{# The profile's plot NPCs and their "Archived" section; ``oob`` swaps it in place after an archive toggle (apps.portal.profile). #}
+<div id="profile-npcs"{% if oob %} hx-swap-oob="true"{% endif %}>
+  <div class="row character-list">
+    {% for character in npcs %}
+      <div class="col-12 col-sm-6 col-lg-4 col-xl-3 mb-3">
+        {% include 'characters/_character_list_widget.html' with character=character %}
+      </div>
+    {% endfor %}
+  </div>
+  {% include "portal/_archived_section.html" with items=archived_npcs kind="character" section_id="archived-npcs" col_class="col-12 col-sm-6 col-lg-4 col-xl-3" archive_toggle=False %}
+</div>

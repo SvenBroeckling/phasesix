@@ -240,3 +240,19 @@ def static_thumbnail(image_file, geometry_string, crop="center", quality=99):
         img = img.convert("RGB")
         img.save(target_path, format="JPEG", quality=quality)
         return target_url
+
+
+def archive_response(request, response, title, message, fallback_url):
+    """The answer of an archive toggle: ``response`` (the swapped markup) with
+    a toast of ``title`` and ``message`` (``archive-done``, see
+    ``js/archive.js``) for htmx; otherwise the message on ``fallback_url``."""
+    from django.contrib import messages
+    from django.http import HttpResponseRedirect
+    from django_htmx.http import trigger_client_event
+
+    if not request.htmx:
+        messages.success(request, message)
+        return HttpResponseRedirect(fallback_url)
+    return trigger_client_event(
+        response, "archive-done", {"title": str(title), "message": str(message)}
+    )
