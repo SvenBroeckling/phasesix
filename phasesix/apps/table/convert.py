@@ -7,7 +7,8 @@ The object keeps its id, ``z`` and ``locked`` and changes its kind in place:
   or "(Spielleitung)" is the heading; a blank one takes the first line of the
   text. The text stays, the note's look (paper, font, colour, ...), size,
   rotation and controllers go. A wide "Titel: ..." banner of at most two
-  lines becomes a section, headed by its text's first heading.
+  lines becomes a section, headed by its text's first heading. A note whose
+  text is longer than ``protocol.GMINFO_MAX_TEXT`` is refused, not cut.
 - GM info becomes a hidden note whose top-left corner lies 24 px left of and
   above the pin, ``NOTE_WIDTH`` wide and as tall as its text needs. Its
   section flag and icon go.
@@ -44,6 +45,11 @@ TARGETS = {
 }
 
 
+def note_text(obj):
+    data = obj.data if isinstance(obj.data, dict) else {}
+    return data.get("text") if isinstance(data.get("text"), str) else ""
+
+
 def text_lines(text):
     return [line.strip() for line in text.splitlines() if line.strip()]
 
@@ -78,9 +84,7 @@ def gminfo_heading(name, text, banner):
 
 def to_gminfo(obj):
     """Turn the note ``obj`` into GM info in memory."""
-    data = obj.data if isinstance(obj.data, dict) else {}
-    text = data.get("text") if isinstance(data.get("text"), str) else ""
-    text = text[: protocol.GMINFO_MAX_TEXT]
+    text = note_text(obj)
     banner = is_banner(obj, text)
     size = protocol.GMINFO_SIZE
     obj.name = gminfo_heading(obj.name, text, banner)
@@ -132,6 +136,14 @@ def convert_objects(table, ids, to):
                 if to == TableObject.KIND_GMINFO
                 else _("only GM info becomes a note")
             )
+        if to == TableObject.KIND_GMINFO:
+            # Refused rather than cut: nothing of a note's text is lost.
+            for object_id in ids:
+                if len(note_text(found[object_id])) > protocol.GMINFO_MAX_TEXT:
+                    raise ProtocolError(
+                        _("the text of %(name)s is too long for GM info")
+                        % {"name": found[object_id].name or _("a note")}
+                    )
         converted, was_hidden, changes = [], {}, {}
         for object_id in ids:
             obj = found[object_id]

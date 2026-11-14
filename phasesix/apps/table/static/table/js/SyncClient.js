@@ -70,6 +70,9 @@ export class SyncClient extends Emitter {
     /** Pastes waiting for their `object.duplicated`, by request. */
     /** @type {Map<string, (ids: string[]) => void>} */
     this._duplicates = new Map();
+    /** Conversions waiting for their `object.converted`, by request. */
+    /** @type {Map<string, (ids: string[]) => void>} */
+    this._converts = new Map();
     /** New objects waiting for their `object.created`, by request. */
     /** @type {Map<string, (id: string | null) => void>} */
     this._creates = new Map();
@@ -118,6 +121,7 @@ export class SyncClient extends Emitter {
       if (message && message.type === "presence.pong") this._pong(message.t);
       if (message && message.type === "object.duplicated") this._duplicates.get(message.request)?.(message.ids);
       if (message && message.type === "object.created") this._creates.get(message.request)?.(message.id);
+      if (message && message.type === "object.converted") this._converts.get(message.request)?.(message.ids);
       this.emit("message", message);
       if (message && message.type === "state") this._flushQueue();
     });
@@ -127,6 +131,7 @@ export class SyncClient extends Emitter {
       window.clearTimeout(this._heartbeatTimer);
       // The answers of pending pastes are lost with the connection.
       for (const resolve of [...this._duplicates.values()]) resolve([]);
+      for (const resolve of [...this._converts.values()]) resolve([]);
       for (const resolve of [...this._creates.values()]) resolve(null);
       if (event.code === CLOSE_DENIED) {
         this.denied = true;
@@ -288,6 +293,32 @@ export class SyncClient extends Emitter {
         resolve(Array.isArray(copies) ? copies.map(String) : []);
       };
       this._duplicates.set(request, done);
+    });
+  }
+
+  /**
+   * Turn notes into GM info or GM info into notes (GM, live only, like a paste): each keeps its
+   * id and comes back with its new kind. Resolves with the converted ids after their upserts
+   * (none when refused or unanswered); rejects when not connected.
+   * @param {string[]} ids
+   * @param {"gminfo" | "note"} to
+   * @returns {Promise<string[]>}
+   */
+  convert(ids, to) {
+    this._requestCounter += 1;
+    const request = `v${this._requestCounter}`;
+    if (!this._send({ type: "object.convert", ids, to, request })) {
+      return Promise.reject(new Error(t("convert.offline")));
+    }
+    return new Promise((resolve) => {
+      const timer = window.setTimeout(() => done([]), DUPLICATE_TIMEOUT_MS);
+      /** @param {string[]} converted */
+      const done = (converted) => {
+        window.clearTimeout(timer);
+        this._converts.delete(request);
+        resolve(Array.isArray(converted) ? converted.map(String) : []);
+      };
+      this._converts.set(request, done);
     });
   }
 

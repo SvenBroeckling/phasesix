@@ -5,7 +5,9 @@ Self-contained on purpose: the rules are copied here, so later changes to the
 app code don't change what this migration did. The name loses its suffix (a
 blank one takes the text's first line), the text stays, the note's look,
 size, rotation and controllers go, and the pin sits 24 px right of and below
-the note's top-left corner.
+the note's top-left corner. A note whose text is longer than GM info takes
+(``MAX_TEXT``) stays a note, as ``object.convert`` refuses it; none of the
+existing data is that long.
 
 The reverse does nothing: it can't tell these from GM info made since, and the
 kind exists before this migration too. "Convert to note" (``object.convert``)
@@ -45,7 +47,8 @@ def convert_gm_notes(apps, schema_editor):
     for note in notes.iterator():
         data = note.data if isinstance(note.data, dict) else {}
         text = data.get("text") if isinstance(data.get("text"), str) else ""
-        text = text[:MAX_TEXT]
+        if len(text) > MAX_TEXT:
+            continue
         name = GM_SUFFIX.sub("", note.name).strip() or first_line(text)
         note.kind = "gminfo"
         note.name = name.strip()[:MAX_NAME]

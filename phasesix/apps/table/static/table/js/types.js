@@ -145,6 +145,7 @@
  *   | {type: "object.deleted", id: string}
  *   | {type: "object.duplicated", request: string, ids: string[]}
  *   | {type: "object.created", request: string, id: string}
+ *   | {type: "object.converted", request: string, ids: string[]}
  *   | {type: "tokens.gathered", moved: number, locked: number}
  *   | {type: "error", message: string, id?: string, code?: string}
  *   | {type: "ping", x: number, y: number, by: number, name: string, gm: boolean, style?: string}
@@ -449,6 +450,9 @@
  * @property {(ids: string[], x: number, y: number) => Promise<string[]>} duplicate  copy objects
  *   of this table centred on x/y; resolves with the copies' ids after they arrived (none when
  *   refused), rejects when not connected
+ * @property {(ids: string[], to: "gminfo" | "note") => Promise<string[]>} convert  notes to GM
+ *   info or back, same ids; resolves with them after their upserts (none when refused), rejects
+ *   when not connected
  * @property {(file: File, x: number, y: number) => Promise<ObjectData>} upload
  * @property {() => Promise<TokenSource[]>} fetchSources  campaign token sources (GM only)
  * @property {(tokenId: string) => Promise<string | null>} [fetchPortrait]  the whole portrait of a

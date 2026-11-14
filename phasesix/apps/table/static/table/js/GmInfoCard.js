@@ -137,6 +137,7 @@ export class GmInfoCard {
     // What the form started from: saving sends only what the GM changed, so a change made
     // meanwhile (a lock, the menu's section toggle, an MCP edit) is not undone.
     this._initial = {
+      name: object.data.name || "",
       text: object.data.data?.text || "",
       icon: GM_INFO_ICONS.includes(object.data.data?.icon) ? object.data.data.icon : "info",
       section: object.isSection,
@@ -229,7 +230,8 @@ export class GmInfoCard {
     /** @type {import("./types.js").ObjectPatch} */
     const patch = {};
     if (Object.keys(data).length) patch.data = data;
-    if (name !== (object.data.name || "")) patch.name = name;
+    // Like the data: only a heading the GM changed, so a rename made meanwhile stays.
+    if (name !== initial.name) patch.name = name;
     this.editing = false;
     if (Object.keys(patch).length) this.actions.save(object, patch);
     this.render();

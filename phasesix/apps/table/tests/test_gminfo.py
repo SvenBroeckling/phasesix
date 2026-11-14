@@ -281,8 +281,19 @@ class GmInfoSocketTests(TransactionTestCase):
             {"type": "object.create", "kind": "note", "x": 0, "y": 0, "hidden": True},
         )
 
+        # A text longer than GM info takes is refused, not cut.
+        too_long = await self.send(
+            gm,
+            {
+                "type": "object.create",
+                "kind": "note",
+                "hidden": True,
+                "data": {"text": "x" * (protocol.GMINFO_MAX_TEXT + 1)},
+            },
+        )
         for message in (
             {"to": "gminfo", "ids": [note_id, str(uuid.uuid4())]},
+            {"to": "gminfo", "ids": [note_id, too_long["object"]["id"]]},
             {"to": "token", "ids": [note_id]},
             {"to": "note", "ids": [note_id]},
             {"to": "gminfo", "ids": []},
