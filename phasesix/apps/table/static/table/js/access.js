@@ -171,7 +171,7 @@ export class Access extends Emitter {
     if (this.readOnly || object.data.locked) return false;
     if (this.mayManage) return true;
     const userId = this.userId;
-    if (userId === null) return false;
+    if (userId == null) return false;
     if (object.kind === "marker") return object.data.created_by_id === userId;
     return this.sees(object) && (this.permissions.edit_all || object.data.controlled_by.includes(userId));
   }
@@ -249,7 +249,7 @@ export class Access extends Emitter {
   mayControl(token) {
     if (this.readOnly) return false;
     if (this.mayManage) return true;
-    return !token.hidden && this.userId !== null && token.controlled_by.includes(this.userId);
+    return !token.hidden && this.userId != null && token.controlled_by.includes(this.userId);
   }
 
   /**
@@ -272,7 +272,7 @@ export class Access extends Emitter {
 
   /** Everyone with an account at the table places markers. */
   get mayPlaceMarkers() {
-    return !this.readOnly && this.userId !== null;
+    return !this.readOnly && this.userId != null;
   }
 
   /** The saved views popup: everyone but viewers (they jump to the start view instead). */

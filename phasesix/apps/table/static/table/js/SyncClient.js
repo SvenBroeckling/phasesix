@@ -37,8 +37,9 @@ const RTT_SMOOTHING = 0.3;
  * Websocket connection to the table consumer. Reconnects with exponential backoff; the server
  * sends a full `state` after every (re)connect, which the store uses to re-sync. A close with
  * 4403 (no access) ends it for good: status `denied`, no reconnect. While the table is read-only
- * (`setReadOnly`, driven by the table's `Access`: a viewer, a locked table) it sends nothing but
- * its heartbeats and posts nothing; the server would reject a viewer anyway.
+ * (`setReadOnly`, driven by the table's `Access`: a viewer, a locked table) it sends nothing new
+ * but its heartbeats and posts nothing; the server would reject a viewer anyway. What was queued
+ * for the connection before stays queued and is sent on reconnect.
  *
  * @extends {Emitter<SyncEvents>}
  * @implements {Sync}
@@ -87,7 +88,7 @@ export class SyncClient extends Emitter {
       // Back in view after a long pause: measure again now instead of up to a minute later.
       if (document.visibilityState === "visible" && performance.now() - this._heartbeatAt > HEARTBEAT_MS) this._heartbeat();
     });
-    /** Read-only: every outgoing message is dropped, nothing is queued or posted (`setReadOnly`). */
+    /** Read-only: every new outgoing message is dropped, nothing is queued or posted (`setReadOnly`). */
     this.readOnly = false;
     /** The server refused the user (close code 4403): the connection stays closed. */
     this.denied = false;
@@ -144,19 +145,21 @@ export class SyncClient extends Emitter {
   }
 
   /**
-   * The table is read-only for the user, or no longer (the table follows its `Access`): what
-   * waited for the connection or the next preview tick is dropped, so nothing made before is sent
-   * after.
+   * The table is read-only for the user, or no longer (the table follows its `Access`). Only
+   * what is made from now on is dropped. What was made before was allowed: previews waiting for
+   * their tick go out now (a drag the lock cancelled shows everyone the object back in place),
+   * and changes queued while offline stay queued for the reconnect.
    * @param {boolean} readOnly
    */
   setReadOnly(readOnly) {
     if (readOnly === this.readOnly) return;
+    if (readOnly) {
+      window.clearTimeout(this._previewTimer);
+      this._previewTimer = 0;
+      for (const [id, patch] of this._pendingPreviews) this._transmit({ type: "object.preview", id, patch });
+      this._pendingPreviews.clear();
+    }
     this.readOnly = readOnly;
-    if (!readOnly) return;
-    this._pendingPreviews.clear();
-    this._queuedUpdates.clear();
-    this._queuedDeletes.clear();
-    this._queuedCreates.length = 0;
   }
 
   /**
@@ -275,7 +278,7 @@ export class SyncClient extends Emitter {
    * @returns {Promise<import("./types.js").TableInfo>}
    */
   async setCloth(file) {
-    if (this.readOnly) throw new Error(t("viewer.badge"));
+    if (this.readOnly) throw new Error(t("readOnly.refused"));
     const body = new FormData();
     if (file) body.append("file", file);
     else body.append("clear", "1");
@@ -419,7 +422,7 @@ export class SyncClient extends Emitter {
    * @returns {Promise<ObjectData>}
    */
   async _post(url, body) {
-    if (this.readOnly) throw new Error(t("viewer.badge"));
+    if (this.readOnly) throw new Error(t("readOnly.refused"));
     return fetchJson(url, { method: "POST", body, headers: { "X-CSRFToken": this.config.csrf_token } });
   }
 
@@ -548,10 +551,23 @@ export class SyncClient extends Emitter {
     this.rtt = Math.round(this.rtt === null ? sample : this.rtt + (sample - this.rtt) * RTT_SMOOTHING);
   }
 
-  /** @param {Record<string, any>} message */
+  /**
+   * Send a message the user's action made now.
+   * @param {Record<string, any>} message
+   * @returns {boolean} false when it could not be sent (the caller may queue it)
+   */
   _send(message) {
     // Dropped, not queued: a change to a read-only table would never be accepted.
     if (this.readOnly) return true;
+    return this._transmit(message);
+  }
+
+  /**
+   * Put a message on the socket, read-only or not: for what was made before the table became
+   * read-only (the queue, pending previews).
+   * @param {Record<string, any>} message
+   */
+  _transmit(message) {
     const socket = this.socket;
     if (!socket || socket.readyState !== WebSocket.OPEN) return false;
     socket.send(JSON.stringify(message));
@@ -569,8 +585,8 @@ export class SyncClient extends Emitter {
     const updates = [...this._queuedUpdates];
     this._queuedDeletes.clear();
     this._queuedUpdates.clear();
-    for (const message of creates) this._send(message);
-    for (const id of deletes) this._send({ type: "object.delete", id });
+    for (const message of creates) this._transmit(message);
+    for (const id of deletes) this._transmit({ type: "object.delete", id });
     for (const [id, patch] of updates) {
       // A queued playback change takes effect now: re-base it, or every client would jump
       // ahead by the length of the outage.
@@ -578,7 +594,7 @@ export class SyncClient extends Emitter {
       if (playback && typeof playback === "object") {
         patch.data = { ...patch.data, playback: { ...playback, updated_at: serverClock.now() } };
       }
-      this._send({ type: "object.update", id, patch });
+      this._transmit({ type: "object.update", id, patch });
     }
   }
 

@@ -15,14 +15,18 @@
   <link rel="stylesheet" href="{% table_asset_url 'table/css/marker-effects.css' %}">
   <link rel="stylesheet" href="{% table_asset_url 'table/css/token-trails.css' %}">
   <link rel="stylesheet" href="{% table_asset_url 'table/css/gminfo.css' %}">
+  {% if master_plot %}<link rel="stylesheet" href="{% table_asset_url 'table/css/masterlock.css' %}">{% endif %}
   <link rel="stylesheet" href="{% table_asset_url 'table/css/brand.css' %}">
 </head>
 <body>
   {% if master_plot %}
-    {# Staff prepare a master plot's table; adopting campaigns get a copy. #}
-    <a class="table-back-link table-back-link--master" href="{{ back_url }}">
-      &larr; {% blocktranslate with plot=master_plot.name %}Editing master table of plot {{ plot }}{% endblocktranslate %}
-    </a>
+    {# Staff prepare a master plot's table. What editing it means, the client says: it opens locked (MasterLock.js). #}
+    <div class="table-back-links">
+      <a class="table-back-link" href="{{ back_url }}">&larr; {{ master_plot.name }}</a>
+      {% if preview_url %}
+        <a class="table-back-link table-back-link--preview" href="{{ preview_url }}">{% translate "Preview" context "table" %}</a>
+      {% endif %}
+    </div>
   {% elif back_url %}
     <a class="table-back-link" href="{{ back_url }}">&larr; {{ table.scope }}</a>
   {% endif %}

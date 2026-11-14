@@ -1449,8 +1449,23 @@ campaign table to prepare it for adopting campaigns (`clone_plot_table`):
   without a link, and learns nothing about the plot. `Table.get_absolute_url()` stays
   `/table/<id>/` for master tables too, so links that don't know the reader (the MCP documents)
   lead to the right page for them.
-- The page says "Editing master table of plot …" and links to the plot's editor on the curators
-  desk (`curators_desk:master_plot`, the desk itself while that URL is missing).
+- **It opens locked.** Every change is written to the master plot that campaigns adopt, so staff
+  see everything and change nothing until they unlock it (`js/MasterLock.js`,
+  `css/masterlock.css`). With the first state of a page load the client calls
+  `access.setLocked(true)` when `state.table.master` is true and the user is its GM (see "Access"
+  under "Client" for what a locked table still does). A card in the top right corner (lock sigil,
+  warning colour, never over the middle of the map) says "This is a master plot table. All
+  changes are written to the master plot that campaigns adopt." and has the button "Unlock
+  editing". Unlocked, a warning pill "Editing master table" with "Lock again" stays in its place
+  for as long as editing is on. Nothing is stored: a reload locks again, a reconnect keeps what
+  the user chose. The focus moves to the button that takes the pressed one's place, and the
+  corner is a polite live region. The lock is the client's (staff have the right to edit); the
+  server checks roles as before. The card shares its markup with the access dialog
+  (`AccessDialog.noticePanel`).
+- The page's back link is "← <plot name>" to the plot's editor on the curators desk
+  (`curators_desk:master_plot`, the desk itself while that URL is missing), with "Preview" beside
+  it: the table's preview (`table:preview`) with `?back=` this page, so its back link returns
+  here (`TableDetailView.preview_url`, context `preview_url`).
 - The table has no players: `players`, `my_characters` and `controlled_by` stay empty, and
   `state.table.master` is true, so the client hides the Players settings, "Bring players here",
   the showcase and the combat menu. The socket refuses `combat.*` and `view.pull`.
@@ -1621,14 +1636,15 @@ everything again.
   `maySaveViews`. `isGm` says who the user is, locked or not (the GM's token frame, markers,
   view): never ask it before changing something.
 - **Lock.** `access.setLocked(true)` makes any role read-only at once, `setLocked(false)` gives
-  everything back, without a reload; `access.locked` reads it. Nothing sets it yet but the dev
-  harness (`dev.html?locked`).
+  everything back, without a reload; `access.locked` reads it. A master plot's table sets it
+  (`MasterLock`, see "Master tables"), and the dev harness (`dev.html?locked`, `?master`).
 - **`change`.** `access.on("change", ...)` fires whenever an answer may differ: a state with
   another role or user, new player permissions (`table.updated`), `setLocked`, `deny()`. The
   store updates it (`access.update({me, permissions})`) before it applies a state's objects.
   `Table._applyAccess` puts the answers on the HUD, the tools, the panels and every object
   (`TableObject.setViewer({seesHidden, mayManage, canEdit, canEditContent})`), on every change
-  and with every state, in both directions.
+  and with every state, in both directions. A state applies it once, from its `state` event:
+  the `change` it causes on the way is skipped (`store.applyingState`).
 - **Read-only.** While `readOnly`, the root has `is-read-only`, every press pans (mouse and one
   finger; two fingers pinch), nothing selects, pings, measures or opens a menu, the Add button,
   ruler, character badge and box selection switch are gone, a drag, a drawn path or an open
@@ -1640,11 +1656,15 @@ everything again.
   locked table bring their own chrome.
 - **Backstops.** The gates keep every tool from changing anything, and three places hold if one
   didn't: `ObjectStore.patchLocal` and `GmActions` do nothing on a read-only table, and
-  `SyncClient.setReadOnly` (called by the table with `access.readOnly`) drops every outgoing
-  message but the heartbeat, forgets what was queued, and refuses the HTTP posts (upload,
-  cloth, adventure and world additions).
+  `SyncClient.setReadOnly` (called by the table with `access.readOnly`) drops every new
+  outgoing message but the heartbeat and refuses the HTTP posts (upload, cloth, adventure and
+  world additions) with "This table is read-only right now, so nothing was changed.". What was
+  made before stays valid: previews waiting for their tick go out first (a drag the lock
+  cancelled is cancelled before the sync closes, so everyone else sees the object back in
+  place), and changes queued while offline stay queued and are sent on reconnect.
 - Tests: `tests/js/test_access.mjs` asks the object itself, role by role, and locks and unlocks a
-  table through `_applyAccess`.
+  table through `_applyAccess`; `tests/js/test_master_lock.mjs` the master table's card and pill
+  and what the sync keeps and drops when the table is locked.
 
 - **`Table`** builds the DOM (viewport, world, one element per layer) and wires the other parts
   together. It handles pointer input on the table (marquee selection on the empty table, pan;
@@ -2031,12 +2051,13 @@ cd apps/table/static/table && timeout 600 python -m http.server 8000
 # http://localhost:8000/dev.html?denied   the access dialog (&anon: with "Log in")
 # http://localhost:8000/dev.html?preview  read-only with everything the GM sees
 # http://localhost:8000/dev.html?locked   the GM's table, locked
+# http://localhost:8000/dev.html?master   a master plot's table: opens locked, with card and pill
 ```
 
 `window.table` and `window.sync` are exposed there for the console: on the locked table
 `table.access.setLocked(false)` unlocks it and `setLocked(true)` locks it again. `window.leaks`
 lists the sync methods that were called while the table was read-only (each also logs an
-error); it must stay empty. The demo has one GM info ("The warden's secret").
+error; previews are not watched); it must stay empty. The demo has one GM info ("The warden's secret").
 
 ## Testing
 

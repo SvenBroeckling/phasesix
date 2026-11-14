@@ -7,6 +7,7 @@
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="css/table.css">
     <link rel="stylesheet" href="css/gminfo.css">
+    <link rel="stylesheet" href="css/masterlock.css">
   </head>
   <body>
     <!-- Runs the table client on OfflineSync with demo objects; no backend needed.
@@ -17,7 +18,8 @@
          ?denied the access dialog (?denied&anon with "Log in"), ?preview the read-only table
          with all hidden content (a master table's preview), ?locked the GM's table locked
          (table.access.setLocked(false) in the console unlocks it; window.leaks lists what
-         reached the sync while the table was read-only). -->
+         reached the sync while the table was read-only), ?master a master plot's table, which
+         opens locked with its card ("Unlock editing") and, unlocked, its pill ("Lock again"). -->
     <div id="table-root"></div>
     <script type="module" src="js/dev/dev.js"></script>
   </body>

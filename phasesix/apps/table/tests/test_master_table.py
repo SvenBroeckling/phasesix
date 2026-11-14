@@ -1,4 +1,5 @@
 from unittest import mock
+from urllib.parse import urlencode
 
 from channels.db import database_sync_to_async
 from channels.routing import URLRouter
@@ -127,13 +128,19 @@ class MasterTableViewTests(TestCase):
                 self.assertEqual(response.status_code, 302)
                 self.assertNotEqual(response.url, self.detail_url)
 
-        # Staff open the master table with a banner back to the master plot.
+        # Staff open the master table with links back to the master plot and
+        # to the table's preview, which leads back here.
         self.client.force_login(self.gm)
         response = self.client.get(self.desk_url)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["role"], Table.ROLE_GM)
         self.assertEqual(response.context["master_plot"], self.master)
         self.assertEqual(response.context["back_url"], master_plot_url(self.master))
+        preview_url = reverse("table:preview", kwargs={"pk": self.master_table.pk})
+        self.assertEqual(
+            response.context["preview_url"],
+            f"{preview_url}?{urlencode({'back': self.desk_url})}",
+        )
         config = response.context["config"]
         self.assertEqual(config["players"], [])
         self.assertEqual(config["my_characters"], [])
