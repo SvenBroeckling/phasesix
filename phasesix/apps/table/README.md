@@ -1517,10 +1517,12 @@ The views pass it as `table_brand`, and the page sets it as `<html data-table-br
 - **`css/brand.css`**, loaded after the table CSS, adds what tokens can't, keyed on
   `[data-table-brand]`, with flat selectors. Heading font: the real headings (GM info card and its
   Markdown headings, initiative prompt, marker picker, showcase name). The small uppercase labels
-  (`.table-panel__title`, popup heads) keep the body font, except in Nexus (Oxanium reads well in
-  small capitals). Nexus: menus, the HUD bar, toasts and panels lose two corners (`clip-path`, with
-  the cut edges drawn as gradient lines because the clip takes the border along), and the GM info
-  card glows. Tirakan: asymmetric corners on the same elements, and one slim curved line in the
+  (`.table-panel__title`, also the settings and access dialog titles, popup heads) keep the body
+  font, except in Nexus (Oxanium reads well in small capitals). Nexus: the HUD bar and toasts lose
+  their top-left and bottom-right corners, while menus and panels lose both left corners so their
+  scrollbar keeps its ends. Where `corner-shape: bevel` is supported (Chromium) the corners are
+  beveled, and border and box shadows follow. Elsewhere a `clip-path` cuts them, with the cut
+  edges drawn as gradient lines, but without the shadows. The GM info card glows. Tirakan: asymmetric corners on the same elements, and one slim curved line in the
   GM info card's top-left corner. PhaseSix keeps the table's own shapes.
 
 ## Client (`static/table/`)
