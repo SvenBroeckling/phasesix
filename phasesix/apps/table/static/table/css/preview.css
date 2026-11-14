@@ -1,0 +1,21 @@
+/* The preview of a master plot's table (templates/table/preview.html). Its top bar is the
+   sandbox bar (sandbox.css); here is what only the preview has. Bootstrap variables with
+   PhaseSix-like fallbacks, since the table page loads no theme. */
+
+/* The spoiler switch waits hidden until the client wires it (the button's own display would
+   show it), and stands out while spoilers are shown. */
+.table-preview-page .sandbox-bar__button[hidden] {
+  display: none;
+}
+
+.table-preview-page .sandbox-bar__button[aria-pressed="true"] {
+  background: rgba(var(--bs-primary-rgb, 79, 143, 219), 0.22);
+  border-color: rgba(var(--bs-primary-rgb, 79, 143, 219), 0.6);
+}
+
+/* The bar's second row holds one or two controls: at the end, not spread out. */
+@media (max-width: 860px) {
+  .table-preview-page .sandbox-bar__tools {
+    justify-content: flex-end;
+  }
+}

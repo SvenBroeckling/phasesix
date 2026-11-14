@@ -22,13 +22,10 @@
 </head>
 <body class="table-sandbox-page">
   <header class="sandbox-bar">
-    <a class="sandbox-bar__back" href="{% url 'index' %}">
-      <span aria-hidden="true">&larr;</span> <span class="sandbox-bar__brand">{{ brand_name }}</span>
-    </a>
-    <p class="sandbox-bar__badge">
-      <strong>{% translate "Sandbox" context "table" %}</strong>
-      <span class="sandbox-bar__note">&ndash; {% translate "nothing is saved" %}</span>
-    </p>
+    {% url 'index' as index_url %}
+    {% translate "Sandbox" context "table" as mode %}
+    {% translate "nothing is saved" as note %}
+    {% include "table/_bar_lead.html" with back_url=index_url back_label=brand_name %}
     <div class="sandbox-bar__tools">
       <nav class="sandbox-bar__views" aria-label="{% translate 'Play as' %}">
         <a href="{{ request.path }}"{% if not as_player %} aria-current="page"{% endif %}>{% translate "Game master" context "table" %}</a>

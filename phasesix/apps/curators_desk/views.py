@@ -76,6 +76,8 @@ from apps.rules.models import (
     Template,
     TemplateModifier,
 )
+from apps.table.models import Table
+from apps.table.views import TableDetailView, master_table_url
 from apps.worlds import resolve
 from apps.worlds.models import World
 
@@ -967,8 +969,27 @@ def master_table_urls(master):
     # ``tables`` is prefetched for the list, so take the first one from it.
     tables = master.tables.all()
     if tables:
-        return reverse("table:detail", kwargs={"pk": tables[0].pk}), None
+        return master_table_url(tables[0]), None
     return None, reverse("table:create_master_table", kwargs={"pk": master.pk})
+
+
+class MasterTableView(TableDetailView):
+    """A master plot's table, where staff prepare it for adopting campaigns.
+
+    The table page itself, at an address of the desk: ``/table/<pk>/`` of a
+    master only leads here (staff) or to the preview (everyone else). Its
+    socket and endpoints stay the table app's.
+    """
+
+    def get_table(self):
+        return get_object_or_404(
+            Table.objects.select_related("campaign", "plot"),
+            pk=self.kwargs["table_pk"],
+            plot__in=Plot.objects.templates().filter(pk=self.kwargs["pk"]),
+        )
+
+    def elsewhere(self):
+        return None
 
 
 class MasterPlotsView(TemplateView):

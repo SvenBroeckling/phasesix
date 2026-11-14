@@ -405,8 +405,10 @@ Touch is told apart by `pointerType === "touch"`; mouse and pen work as describe
 | `GET /table/campaign/<slug>/` | `table:list` | GM, players | table cards; the GM also gets the create form |
 | `POST /table/campaign/<slug>/create/` | `table:create` | GM | creates a table, redirects to it (400 re-renders the form) |
 | `POST /table/campaign/<slug>/open/` | `table:open` | GM, players | redirects to the newest table (`-modified_at`, `-pk`); without one it creates a table named after the campaign. The campaign row is locked (`select_for_update`), so concurrent clicks create only one table |
-| `POST /table/master/<plot id>/create/` | `table:create_master_table` | staff | redirects to the master plot's table, creating an empty one named after the plot if it has none (the plot row is locked) |
-| `GET /table/<id>/` | `table:detail` | GM, players | full-viewport client page |
+| `POST /table/master/<plot id>/create/` | `table:create_master_table` | staff | redirects to the master plot's table on the curators desk, creating an empty one named after the plot if it has none (the plot row is locked) |
+| `GET /table/<id>/` | `table:detail` | GM, players, viewers | full-viewport client page of a campaign's table. A master plot's table only redirects: staff to the curators desk, whoever may preview it to the preview; others get the denied page (403) |
+| `GET /table/<id>/preview/` | `table:preview` | whoever may read the plot's chronicle | read-only snapshot of a master plot's table (see "Preview"); 404 for campaign tables and for plots the user may not read |
+| `GET /curators_desk/plots/<plot id>/table/<id>/` | `curators_desk:master_table` | staff | the client page of a master plot's table (see "Master tables"); 404 unless the table is that master plot's |
 | `POST /table/<id>/upload/` | `table:upload` | GM | multipart `file`, optional `x`, `y` |
 | `GET /table/<id>/plot/` | `table:plot` | GM | `{"plot": {name, elements: [{id, name, depth, has_gm_notes, has_player_summary, locations: [item], handouts: [item]}]} or null}`, item = `{id, name, image_url or null, has_text}`, for the adventure picker |
 | `POST /table/<id>/cloth/` | `table:cloth` | GM | multipart image `file` (upload checks) or `clear=1`: sets or removes the table cloth image; 200 with the table dict |
@@ -1392,7 +1394,9 @@ picker.
 
 ## Permissions
 
-- **Roles.** `Table.role_for(user)` is `gm`, `player`, `viewer` or `denied`.
+- **Roles.** `Table.role_for(user)` is `gm`, `player`, `viewer` or `denied` (a master plot's
+  table: `gm` or `denied`, see "Master tables"). The preview page gives its client a fifth,
+  `preview`, which no socket ever has (see "Preview").
   **GM** is `campaign.may_edit(user)`, which means the campaign's creator. **Player** is
   `campaign.is_player(user)`, which means the user owns a PC in the campaign. **Viewer** is
   anyone else, logged in or not, when the campaign is world viewable
@@ -1431,10 +1435,21 @@ table onto it, or staff create an empty one (`table:create_master_table`). Staff
 campaign table to prepare it for adopting campaigns (`clone_plot_table`):
 
 - `role_for` is `gm` for `plot.may_edit(user)` (staff) and `denied` for everyone else, on the
-  page, the GM endpoints and the socket (`TableQuerySet.openable()` lets both open it).
+  page, the GM endpoints and the socket (`TableQuerySet.openable()` lets both open it). A master
+  table has no viewers: who may read the plot gets a snapshot instead (see "Preview").
+- Staff edit it at `/curators_desk/plots/<plot id>/table/<id>/` (`curators_desk:master_table`,
+  `curators_desk.views.MasterTableView`), so the address says where they are. That view is
+  `TableDetailView` with another way to find the table (`get_table`: 404 unless it is that
+  master plot's) behind the desk's `staff_member_required`; the socket and every endpoint stay
+  under `/table/<id>/…`. `views.master_table_url(table)` is the one place that builds the address
+  (the desk's lists, `MasterTableCreateView`, the preview's "Open master table").
+- `/table/<id>/` shows no master table. `TableDetailView.elsewhere()` redirects staff to the desk
+  address and whoever `may_preview` to the preview; everyone else gets the denied page (403)
+  without a link, and learns nothing about the plot. `Table.get_absolute_url()` stays
+  `/table/<id>/` for master tables too, so links that don't know the reader (the MCP documents)
+  lead to the right page for them.
 - The page says "Editing master table of plot …" and links to the plot's editor on the curators
-  desk (`curators_desk:master_plot`, the desk itself while that URL is missing). A denied user
-  gets no link and learns nothing about the plot.
+  desk (`curators_desk:master_plot`, the desk itself while that URL is missing).
 - The table has no players: `players`, `my_characters` and `controlled_by` stay empty, and
   `state.table.master` is true, so the client hides the Players settings, "Bring players here",
   the showcase and the combat menu. The socket refuses `combat.*` and `view.pull`.
@@ -1445,6 +1460,43 @@ campaign table to prepare it for adopting campaigns (`clone_plot_table`):
 
 The client mirrors these rules only to hide controls the server would refuse. Players never get
 the `data` editors, the inspector or the map panel.
+
+## Preview
+
+`/table/<id>/preview/` (`table:preview`, `preview.TablePreviewView`) shows a master plot's table
+to whoever may read the plot's chronicle, without a seat at the table:
+
+- **Who.** `Table.may_preview(user)`: the table is a master's and the plot is in
+  `Plot.objects.available_to(user)`, the rule of the library and chronicle pages. So a published
+  plot's table is everyone's (anonymous visitors too) in a world they may view, a draft's is
+  staff's and its owner's. Campaign tables have no preview. What one may not preview is a 404,
+  like the chronicle page of that plot.
+- **A snapshot, nothing live.** `preview.preview_config` puts the table into the page as its GM
+  would receive it in `state` (`TableObject.objects.for_state()`, shared with the consumer):
+  every object, hidden and fogged ones and GM info included, with their flags and the maps'
+  explored fog, the props and looks, and the visitor's own saved views. That is on purpose: the
+  chronicle's spoilers are for every visitor (`chronicle.may_see_spoilers`), and so is the table
+  behind them. `me` is `{user_id: null, is_gm: false, role: "preview"}`: nobody at the table.
+- **Nothing reaches the server.** Like the sandbox, the config has no `ws_url`, no endpoint URL
+  and no CSRF token; the socket refuses everyone but staff on a master table anyway. Portraits
+  come with the snapshot (`portraits`: whole image by token id, hidden tokens too) instead of
+  from `TablePortraitView`, which keeps answering the table's members only.
+- **The client** is `static/table/js/preview/main.js` on `PreviewSync`, which answers `connect`
+  with the snapshot as the server made it (OfflineSync gets no objects: it would explore the fog
+  anew and drop hidden objects for a non-GM) and `fetchPortrait` from `portraits`. The HUD's
+  "Offline" status reads "Preview" (the page passes that label for `status.offline`).
+  `test_preview` checks that everything the preview imports is in the import map.
+- **The bar** (`templates/table/preview.html`, the sandbox bar's markup and `css/sandbox.css`,
+  plus `css/preview.css`): "← plot name", "Preview – read-only, nothing you do is saved", the
+  spoiler switch (`button[data-preview-spoilers]`, `aria-pressed`, labels in `data-label-show`
+  and `data-label-hide`, text in `[data-preview-spoilers-label]`; rendered `hidden` until the
+  client wires it) and, for who `plot.may_edit`, "Open master table" to the curators desk. Both
+  bars start with `templates/table/_bar_lead.html` (way back and mode badge).
+- **The way back.** The chronicle pages link here with `?back=<their own path>`
+  (`plots/_chronicle_page.html`); `preview.local_path` accepts only a path of this site
+  (`url_has_allowed_host_and_scheme`). Without it `preview.chronicle_url` picks the world's
+  chronicle page if the plot is one of a world the user may view, else the library page.
+- The page is `noindex`: the chronicle is the page to find.
 
 ## Sandbox
 
@@ -1490,7 +1542,7 @@ logged in or not, play a demo scene without an account. It runs entirely in the 
 
 ## Brand look
 
-The table pages (`table_detail.html`, `sandbox.html`) don't extend `base.html` and load no site
+The table pages (`table_detail.html`, `sandbox.html`, `preview.html`) don't extend `base.html` and load no site
 theme. They pick up the brand like the rest of the site, by the domain: `brand.table_brand(request)`
 maps `request.world.scss_file` to `phasesix`, `nexus` or `tirakan` (PhaseSix without a world).
 The views pass it as `table_brand`, and the page sets it as `<html data-table-brand>`.

@@ -4,8 +4,8 @@
   (apps.plots.chronicle.chronicle_context). A notice about the page with the play button and, with ``gm_view``, a
   button that opens or closes every spoiler (static plots/js/chronicle_spoilers.js), the plot's scope tiles and the
   chronicle itself. The notice carries the predefined characters badge, a link to their gallery, and a button per
-  virtual table of the plot, which visitors watch read-only. Needs ``plot``, ``chronicle``, ``gm_view``, ``tables``
-  and ``wiki_links``.
+  virtual table of the plot, which opens as a read-only preview (apps.table.preview) that leads back to this page.
+  Needs ``plot``, ``chronicle``, ``gm_view``, ``tables`` and ``wiki_links``.
 {% endcomment %}
 <aside class="chronicle-gm-notice" aria-label="{% trans 'About this page' %}">
   <i class="fas fa-user-secret chronicle-gm-notice-icon" aria-hidden="true"></i>
@@ -17,8 +17,8 @@
       {% if tables %}
         {% blocktrans trimmed %}
           This page tells the story as the players may hear it. The game master's material is sealed in spoilers:
-          open one with a click, or all of them at once. Its virtual table can be looked at here; playing at it and
-          the editor come with adopting the plot into a campaign.
+          open one with a click, or all of them at once. Its virtual table opens as a read-only preview; playing at
+          it and the editor come with adopting the plot into a campaign.
         {% endblocktrans %}
       {% else %}
         {% blocktrans trimmed %}
@@ -30,9 +30,9 @@
     <div class="chronicle-gm-notice-actions">
       {% include "plots/_chronicle_play_button.html" with notice_id="plot-adopt-notice-gm-view" %}
       {% for table in tables %}
-        <a class="btn btn-outline-primary btn-sm" href="{{ table.get_absolute_url }}" data-chronicle-table>
+        <a class="btn btn-outline-primary btn-sm" href="{% url 'table:preview' pk=table.pk %}?back={{ request.path|urlencode:'' }}" data-chronicle-table>
           <i class="fas fa-chess-board" aria-hidden="true"></i>
-          {% trans "Show the adventure's table" %}{% if tables|length > 1 %}: {{ table.name }}{% endif %}
+          {% trans "Preview the table" %}{% if tables|length > 1 %}: {{ table.name }}{% endif %}
         </a>
       {% endfor %}
       {% if gm_view %}

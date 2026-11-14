@@ -81,8 +81,8 @@ def chronicle_context(plot, user, world):
 
     Each predefined character gets ``sheet_url``, the read-only sheet if
     ``user`` may open it (``Character.may_view_sheet``), else None. ``tables``
-    are the plot's virtual tables ``user`` may open (``Table.role_for``: a
-    published plot's for everyone who sees the page, as viewers; staff as GM).
+    are the plot's virtual tables ``user`` may look at in the read-only
+    preview (``Table.may_preview``: whoever may read this chronicle).
     """
     chronicle = Chronicle(plot)
     for pregen in chronicle.pregens:
@@ -97,7 +97,7 @@ def chronicle_context(plot, user, world):
         "tables": [
             table
             for table in plot.tables.select_related("plot").order_by("name", "pk")
-            if table.role_for(user) != table.ROLE_DENIED
+            if table.may_preview(user)
         ],
         "opengraph": chronicle.opengraph,
     }

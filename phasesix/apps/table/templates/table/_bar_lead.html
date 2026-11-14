@@ -1,0 +1,11 @@
+{% comment %}
+  How the top bar of a table page that saves nothing starts (sandbox.html, preview.html): the way back and the
+  mode the visitor is in. Needs ``back_url``, ``back_label``, ``mode`` and ``note``.
+{% endcomment %}
+<a class="sandbox-bar__back" href="{{ back_url }}">
+  <span aria-hidden="true">&larr;</span> <span class="sandbox-bar__brand">{{ back_label }}</span>
+</a>
+<p class="sandbox-bar__badge">
+  <strong>{{ mode }}</strong>
+  <span class="sandbox-bar__note">&ndash; {{ note }}</span>
+</p>

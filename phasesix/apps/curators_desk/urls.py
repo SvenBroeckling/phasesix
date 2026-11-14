@@ -68,6 +68,11 @@ urlpatterns = [
         name="master_plot_canon_to_lore",
     ),
     path(
+        "plots/<int:pk>/table/<int:table_pk>/",
+        staff_member_required(views.MasterTableView.as_view()),
+        name="master_table",
+    ),
+    path(
         "plots/<int:pk>/delete/",
         staff_member_required(views.DeleteMasterPlotView.as_view()),
         name="delete_master_plot",

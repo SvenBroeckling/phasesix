@@ -145,23 +145,26 @@ class Table(PhaseSixModel):
         nothing) or ``denied``.
 
         Viewers are anyone, anonymous visitors included, on a world viewable
-        campaign's table, and on a published master plot's tables whoever may
-        see it on its public pages (``is_public_master``). A master plot's
-        table has no players; its GMs are the plot's staff."""
+        campaign's table. A master plot's table has neither players nor
+        viewers: its GMs are the plot's staff, everyone else is denied here
+        and looks at it in the preview (``may_preview``)."""
         if self.is_gm(user):
             return self.ROLE_GM
         if not self.campaign_id:
-            return self.ROLE_VIEWER if self.is_public_master(user) else self.ROLE_DENIED
+            return self.ROLE_DENIED
         if self.campaign.is_player(user):
             return self.ROLE_PLAYER
         if self.campaign.visibility == self.campaign.Visibility.PUBLIC:
             return self.ROLE_VIEWER
         return self.ROLE_DENIED
 
-    def is_public_master(self, user):
-        """Whether this is the table of a published master plot that ``user``
-        may see on the library and chronicle pages (``available_to``, the
-        rule of both pages). Drafts stay their staff's, even for their owner."""
+    def may_preview(self, user):
+        """Whether ``user`` may look at this master plot's table in the
+        read-only preview (``apps.table.preview``): whoever may read the
+        plot's chronicle (``Plot.objects.available_to``, the rule of the
+        library and chronicle pages), so everyone for a published plot of a
+        world they may view, and staff and the owner for a draft. Campaign
+        tables have no preview."""
         from django.contrib.auth.models import AnonymousUser
 
         from apps.plots.models import Plot
@@ -170,7 +173,7 @@ class Table(PhaseSixModel):
             return False
         return (
             Plot.objects.available_to(user or AnonymousUser())
-            .filter(pk=self.plot_id, is_homebrew=False)
+            .filter(pk=self.plot_id)
             .exists()
         )
 
@@ -226,6 +229,15 @@ def table_object_upload_path(instance, filename):
 
 
 class TableObjectQuerySet(models.QuerySet):
+    def for_state(self):
+        """With what ``TableObject.as_dict`` reads, for a whole table's objects."""
+        return self.select_related(
+            "character",
+            "foe",
+            "character_foe__foe",
+            "character_foe__character",
+        ).prefetch_related("controlled_by")
+
     def visible_to_players(self):
         """What players may see: neither hidden by the GM nor in unexplored
         fog, and never GM info (whatever its ``hidden`` says)."""
