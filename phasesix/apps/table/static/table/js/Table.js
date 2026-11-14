@@ -31,6 +31,7 @@ import { MeasureBar } from "./MeasureBar.js";
 import { MeasureLabels } from "./MeasureLabels.js";
 import { battlemapAt, snapDrop, snapMove } from "./objects/grid.js";
 import { audioMasterVolume } from "./objects/AudioMasterVolume.js";
+import { MAX_CONVERT } from "./objects/convert.js";
 import { GM_INFO_KIND } from "./objects/GmInfoObject.js";
 import { MARKER_STYLES, objectMarkerColor } from "./objects/markerStyles.js";
 import { COLORS, LINE_HEIGHT, lineBox, MEASURE_KIND, MIN_EXTENT, newMeasureBox } from "./objects/measure.js";
@@ -645,7 +646,8 @@ export class Table {
     sync.on("message", (message) => {
       if (this._onLiveMessage(message)) return;
       // The sync answers its own paste and create requests, and its heartbeats.
-      if (message.type === "object.duplicated" || message.type === "object.created" || message.type === "presence.pong") return;
+      if (message.type === "object.duplicated" || message.type === "object.created" || message.type === "object.converted" ||
+        message.type === "presence.pong") return;
       if (message.type === "presence") {
         this.hud.presence.set(message.people);
         return;
@@ -1164,6 +1166,26 @@ export class Table {
   }
 
   /** Delete the selected objects the local user may delete (`canCopyOrDelete`). */
+  /**
+   * Convert notes to GM info or GM info to notes (GM): they keep their ids and come back with
+   * their new kind (`ObjectStore.upsert` replaces them), and stay selected. The server refuses
+   * the whole batch when one can't be converted; its error shows as a toast.
+   * @param {string[]} ids
+   * @param {"gminfo" | "note"} to
+   */
+  async convertObjects(ids, to) {
+    if (!this.store.me.is_gm || !ids.length) return;
+    try {
+      const done = await this.sync.convert(ids.slice(0, MAX_CONVERT), to);
+      if (!done.length) return;
+      this.selection.set(done.filter((id) => this.store.get(id)));
+      if (to === GM_INFO_KIND && done.length === 1) this.gmInfos.open(done[0]);
+      else this.hud.notify(t(to === GM_INFO_KIND ? "convert.toGmInfoDone" : "convert.toNoteDone", { count: done.length }));
+    } catch (error) {
+      this.hud.notify(error instanceof Error ? error.message : String(error), "error");
+    }
+  }
+
   deleteSelection() {
     for (const id of [...this.selection.ids]) {
       const object = this.store.get(id);

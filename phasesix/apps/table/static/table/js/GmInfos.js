@@ -2,6 +2,7 @@
 import { GmInfoCard } from "./GmInfoCard.js";
 import { t } from "./i18n.js";
 import { battlemapAt } from "./objects/grid.js";
+import { NOTE_WIDTH, noteHeight } from "./objects/convert.js";
 import { GM_INFO_KIND, GM_INFO_SIZE, GmInfoObject } from "./objects/GmInfoObject.js";
 
 /** @typedef {import("./Table.js").Table} Table */
@@ -28,10 +29,6 @@ const CHAR_PX = 7;
 const SECTION_CHAR_PX = 8.6;
 /** World px between the pin and the note "Copy as note" puts next to it. */
 const NOTE_OFFSET = 40;
-const NOTE_WIDTH = 360;
-/** Like plot_items.note_height: 200 to 600 px by the text's length. */
-const NOTE_LINE_CHARACTERS = 45;
-const NOTE_LINE_HEIGHT = 22;
 
 /**
  * The GM's GM info on the table (`table.gmInfos`): its layer above the tokens, the labels and
@@ -133,8 +130,9 @@ export class GmInfos {
   open(id, editing = false) {
     const object = this.get(id);
     if (!object || !this.table.store.me.is_gm) return;
-    // A click on the pin whose form is open keeps the form and what was typed into it.
-    if (this.openId === id && this.card.editing && !editing) {
+    // A click, double click or "Edit" on the pin whose form is open keeps the form and what was
+    // typed into it.
+    if (this.openId === id && this.card.editing) {
       this._placeCard();
       return;
     }
@@ -451,12 +449,6 @@ export function anchorOf(object) {
 function labelWidth(text, section) {
   const width = text.length * (section ? SECTION_CHAR_PX : CHAR_PX) + (section ? 30 : 22);
   return Math.min(section ? SECTION_LABEL_MAX_PX : LABEL_MAX_PX, width);
-}
-
-/** @param {string} text */
-function noteHeight(text) {
-  const lines = text.split("\n").reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / NOTE_LINE_CHARACTERS)), 0);
-  return Math.max(200, Math.min(600, 60 + lines * NOTE_LINE_HEIGHT));
 }
 
 /** @param {string | number | undefined} tableId */

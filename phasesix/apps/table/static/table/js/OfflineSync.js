@@ -5,6 +5,7 @@ import { t } from "./i18n.js";
 import { OfflineCombat } from "./OfflineCombat.js";
 import { activeFog, emptyMask, encodeMask, isFogged, maskSize, revealCapsule, revealRangePx, revealsFog } from "./objects/fog.js";
 import { battlemapAt, carriedPatch, carryChange, keptOnGridChange, readGridDefaults, toLocal, tokensOn } from "./objects/grid.js";
+import { converted, convertRefusal, MAX_CONVERT } from "./objects/convert.js";
 import { GM_INFO_KIND, GM_INFO_SIZE } from "./objects/GmInfoObject.js";
 import { DEFAULT_BORDER } from "./objects/token.js";
 import { playerMay, readPermissions } from "./permissions.js";
@@ -345,6 +346,32 @@ export class OfflineSync extends Emitter {
    * @param {{x: number, y: number}} _center
    */
   pullView(_rect, _center) {}
+
+  /**
+   * Like the consumer's `object.convert` (GM only, all or nothing): notes become GM info or GM
+   * info notes, keeping their ids (`objects/convert.js`, the server's rules). A player who saw a
+   * converted note loses it. Resolves with the ids after their upserts, none when refused.
+   * @param {string[]} ids
+   * @param {"gminfo" | "note"} to
+   * @returns {Promise<string[]>}
+   */
+  async convert(ids, to) {
+    const objects = ids.map((id) => this.objects.get(id));
+    const refusal = !this.me.is_gm
+      ? "only the game master may do this"
+      : !ids.length || ids.length > MAX_CONVERT || new Set(ids).size !== ids.length || !objects.every(Boolean)
+        ? "unknown object"
+        : objects.map((object) => convertRefusal(/** @type {ObjectData} */ (object), to)).find(Boolean);
+    if (refusal) {
+      this._reply({ type: "error", message: refusal });
+      return [];
+    }
+    const visibility = this._visibility();
+    for (const object of /** @type {ObjectData[]} */ (objects)) this.objects.set(object.id, converted(object, to));
+    this._publish([...ids, ...this._refreshFogged()], visibility);
+    await new Promise((resolve) => window.setTimeout(resolve, 0));
+    return ids;
+  }
 
   /**
    * Like the consumer's `object.create`; resolves with the new id after its upsert (null when
