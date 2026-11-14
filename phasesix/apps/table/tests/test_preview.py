@@ -91,7 +91,8 @@ class TablePreviewTests(TestCase):
             data={"text": "The innkeeper lies."},
         )
 
-        response = self.client.get(self.url)
+        # In English, like the sandbox test: the labels are compared as written.
+        response = self.client.get(self.url, headers={"accept-language": "en"})
 
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "table/preview.html")
