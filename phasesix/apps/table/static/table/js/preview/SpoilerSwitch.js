@@ -10,7 +10,9 @@ import { t } from "../i18n.js";
  * The seal has two halves that change together: what the client may show
  * (`Access.setSealed`: fog, GM info, the GM search) and which objects it has
  * (`PreviewSync.setSpoilers`). Revealing opens the seal first, so the real objects arrive on a
- * table that shows them; sealing takes them away first.
+ * table that shows them; sealing takes them away first, and then closes what still shows hidden
+ * content: a hidden token's open portrait (the GM info card goes with the seal,
+ * `GmInfos.applyAccess`). A visible token's portrait stays open.
  *
  * The silhouettes themselves say nothing to a screen reader (`VeilObject`); the hint, which
  * describes the switch while spoilers are off, starts with how many there are. A table without
@@ -20,18 +22,19 @@ export class SpoilerSwitch {
   /**
    * @param {{button: HTMLElement | null, hint?: HTMLElement | null,
    *   access: {setSealed(sealed: boolean): void},
-   *   sync: {setSpoilers(spoilers: boolean): void, secretCount: number},
-   *   onChange?: (spoilers: boolean) => void}} options  `button`: the switch, with its labels in
-   *   `data-label-show` and `data-label-hide` and its text in `[data-preview-spoilers-label]`;
+   *   sync: {setSpoilers(spoilers: boolean): void, secretCount: number, showsSecretPortrait: boolean},
+   *   showcase?: {isModal: boolean, close(): void} | null}} options  `button`: the switch, with
+   *   its labels in `data-label-show` and `data-label-hide` and its text in
+   *   `[data-preview-spoilers-label]`; `showcase`: the table's portrait viewer;
    *   `hint`: the line that says what the silhouettes are, shown while there are any; its
    *   `[data-preview-count]` gets their number
    */
-  constructor({ button, hint = null, access, sync, onChange }) {
+  constructor({ button, hint = null, access, sync, showcase = null }) {
     this.button = button;
     this.hint = hint;
     this.access = access;
     this.sync = sync;
-    this.onChange = onChange;
+    this.showcase = showcase;
     this.spoilers = false;
     this.available = sync.secretCount > 0;
     access.setSealed(true);
@@ -51,9 +54,10 @@ export class SpoilerSwitch {
     } else {
       this.sync.setSpoilers(false);
       this.access.setSealed(true);
+      // The portrait asked for last is the one that is open, if one is.
+      if (this.showcase?.isModal && this.sync.showsSecretPortrait) this.showcase.close();
     }
     this._show();
-    this.onChange?.(spoilers);
   }
 
   _show() {

@@ -136,3 +136,16 @@ assert.deepEqual(["use", "replace", "clear"].map((name) => part(menu.startRow, n
 menu.setState({ views: [], startView: null, canSetStart: false });
 menu._renderStart();
 assert.deepEqual(menu.startRow.children.map((element) => element.tag), ["p"]);
+
+// Without views the popup says "No saved views yet." only where one can be saved: a preview and
+// a locked table (`canSave` false) show neither that line nor the save form.
+for (const [canSave, views, emptyShown, formShown, listShown] of [
+  [true, [], true, true, false],
+  [false, [], false, false, false],
+  [false, [{ id: "a", name: "Inn", x: 0, y: 0, scale: 1 }], false, false, true],
+  [true, [{ id: "a", name: "Inn", x: 0, y: 0, scale: 1 }], false, true, true],
+]) {
+  menu.setState({ views, startView: null, canSetStart: false, canSave });
+  menu._render();
+  assert.deepEqual([!menu.empty.hidden, !menu.form.hidden, !menu.list.hidden], [emptyShown, formShown, listShown], `canSave ${canSave}, ${views.length} views`);
+}

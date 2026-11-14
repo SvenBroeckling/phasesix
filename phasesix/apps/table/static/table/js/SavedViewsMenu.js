@@ -260,7 +260,8 @@ export class SavedViewsMenu {
     const startId = this._startViewId();
     this.list.replaceChildren(...this.views.map((view) => this._row(view, view.id === startId)));
     this.list.hidden = !this.views.length;
-    this.empty.hidden = !!this.views.length;
+    // "No saved views yet." only where one can be saved: not in a preview or on a locked table.
+    this.empty.hidden = !!this.views.length || !this.canSave;
     const full = this.views.length >= MAX_SAVED_VIEWS;
     this.form.hidden = full || !this.canSave;
     this.full.hidden = !full || !this.canSave;

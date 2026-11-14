@@ -5,7 +5,7 @@
 <a class="sandbox-bar__back" href="{{ back_url }}">
   <span aria-hidden="true">&larr;</span> <span class="sandbox-bar__brand">{{ back_label }}</span>
 </a>
+{# The colon is the note's, right after the mode: where the note is out of sight (preview.css), the mode stands alone #}
 <p class="sandbox-bar__badge">
-  <strong>{{ mode }}</strong>
-  <span class="sandbox-bar__note">&ndash; {{ note }}</span>
+  <strong>{{ mode }}</strong><span class="sandbox-bar__note">: {{ note }}</span>
 </p>

@@ -497,7 +497,9 @@ export class Inspector {
     this.toggle.title = label;
     this.toggle.setAttribute("aria-label", label);
     if (remember) writeStoredFlag(SHEET_STORAGE_KEY, expanded, false);
-    this._scheduleReveal();
+    // Only the opened sheet can cover the selection; collapsing (the default it starts with)
+    // uncovers it.
+    if (expanded) this._scheduleReveal();
   }
 
   /**

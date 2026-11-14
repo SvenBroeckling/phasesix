@@ -5,8 +5,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  {# A denied user does not learn the table's name #}
-  <title>{% if role == "denied" %}{% translate "Table" context "table" %}{% else %}{{ table }} - {{ table.scope }}{% endif %}</title>
+  {# A denied user does not learn the table's name; a table named after its campaign or plot shows the name once #}
+  <title>{% if role == "denied" %}{% translate "Table" context "table" %}{% else %}{{ table }}{% if table.name != table.scope.name %} - {{ table.scope }}{% endif %}{% endif %}</title>
   <link rel="icon" type="image/png" sizes="32x32" href="{% static 'favicon/favicon-32x32.png' %}">
   {% include "table/_brand_css.html" %}
   <link rel="stylesheet" href="{% table_asset_url 'table/css/table.css' %}">
@@ -28,7 +28,7 @@
       {% endif %}
     </div>
   {% elif back_url %}
-    <a class="table-back-link" href="{{ back_url }}">&larr; {{ table.scope }}</a>
+    <a class="table-back-link" href="{{ back_url }}">&larr; {{ back_label }}</a>
   {% endif %}
   <div id="table-root"></div>
   {{ config|json_script:"table-config" }}

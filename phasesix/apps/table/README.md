@@ -1402,8 +1402,8 @@ seal where the mode has one). The sections after this one hold the details: "Per
 
 | Mode | URL | Who | What they see and may do | How the page names it | Access object |
 |---|---|---|---|---|---|
-| Sandbox | `/table/try/`, `?as=player` | everyone | a demo scene with every tool, as its GM or its player; nothing is saved | bar: "← <brand>", "Sandbox – nothing is saved"; the HUD's status reads "Sandbox" | `gm` or `player` |
-| Preview | `/table/<id>/preview/` | whoever may read the plot's chronicle (`Table.may_preview`) | a master plot's table as it was when the page loaded, read-only; hidden content as silhouettes and sealed pins until "Show spoilers" | bar: "← <plot>", "Preview – read-only, nothing you do is saved", "Show spoilers" / "Hide spoilers"; the HUD's status reads "Preview" | `preview`, sealed until the spoilers show |
+| Sandbox | `/table/try/`, `?as=player` | everyone | a demo scene with every tool, as its GM or its player; nothing is saved | bar: "← <brand>", "Sandbox: nothing is saved"; the HUD's status reads "Sandbox" | `gm` or `player` |
+| Preview | `/table/<id>/preview/` | whoever may read the plot's chronicle (`Table.may_preview`) | a master plot's table as it was when the page loaded, read-only; hidden content as silhouettes and sealed pins until "Show spoilers" | bar: "← <plot>", "Preview: read-only, nothing you do is saved", "Show spoilers" / "Hide spoilers"; the HUD's status reads "Preview" | `preview`, sealed until the spoilers show |
 | Watch | `/table/<id>/` of a world viewable campaign | everyone but its GM and players | what the players see, live, read-only | back link "← <campaign>"; HUD badge "View only" | `viewer` |
 | Play | `/table/<id>/` of a campaign | its GM and players | the GM everything; players what they control, as "Player permissions" says | back link "← <campaign>"; no label, this is the table | `gm` or `player` |
 | Master, locked | `/curators_desk/plots/<plot id>/table/<id>/` | staff | everything the GM sees, live, read-only | back links "← <plot>" and "Preview"; card "Editing is locked" with "Unlock editing" | `gm`, locked |
@@ -1414,8 +1414,10 @@ seal where the mode has one). The sections after this one hold the details: "Per
 
 - A plot's chronicle (`world:chronicle`, `plots:library_plot`) leads everyone, staff included,
   to the preview ("Preview the table"), never to the table that is edited.
-- The preview leads staff on with "Open master table"; the master table leads back with
-  "Preview". Each passes `?back=` its own address, so the other's way back returns to it.
+- The preview leads staff on with "Open master table" (to the curators desk address); the
+  master table leads to the preview with "Preview". The preview's back link always leads to the
+  chronicle the visitor came from, or else to the plot's chronicle or library page, never to the
+  master table; the master table's back link leads to the plot on the curators desk.
 - `/table/<id>/` of a master plot's table is no page of its own: it redirects staff to the
   curators desk address and whoever may preview to the preview (`TableDetailView.elsewhere`).
   The desk's plot list, plot page and "Create master table" lead to the desk address.
@@ -1501,10 +1503,11 @@ campaign table to prepare it for adopting campaigns (`clone_plot_table`):
   under `/table/<id>/…`. `views.master_table_url(table)` is the one place that builds the address
   (the desk's lists, `MasterTableCreateView`, the preview's "Open master table").
 - `/table/<id>/` shows no master table. `TableDetailView.elsewhere()` redirects staff to the desk
-  address and whoever `may_preview` to the preview; everyone else gets the denied page (403)
-  without a link, and learns nothing about the plot. `Table.get_absolute_url()` stays
-  `/table/<id>/` for master tables too, so links that don't know the reader (the MCP documents)
-  lead to the right page for them.
+  address and whoever `may_preview` to the preview; everyone else gets the denied page (403),
+  which says nothing about the plot and leads to the plot library
+  (`views.master_denied_labels`). `Table.get_absolute_url()` stays `/table/<id>/` for master
+  tables too, so links that don't know the reader (the MCP documents) lead to the right page
+  for them.
 - **It opens locked.** Every change is written to the master plot that campaigns adopt, so staff
   see everything and change nothing until they unlock it (`js/MasterLock.js`,
   `css/masterlock.css`; "Access" under "Client" says what a locked table still does). The lock
@@ -1530,8 +1533,9 @@ campaign table to prepare it for adopting campaigns (`clone_plot_table`):
     touch targets too.
 - The page's back link is "← <plot name>" to the plot's editor on the curators desk
   (`curators_desk:master_plot`, the desk itself while that URL is missing), with "Preview" beside
-  it: the table's preview (`table:preview`) with `?back=` this page, so its back link returns
-  here (`TableDetailView.preview_url`, context `preview_url`).
+  it: the table's preview (`table:preview`, `TableDetailView.preview_url`, context
+  `preview_url`). It carries no `?back=`: the preview's back link leads to the chronicle as for
+  every visitor, and "Open master table" there is the way back.
 - The table has no players: `players`, `my_characters` and `controlled_by` stay empty, and
   `state.table.master` is true, so the client hides the Players settings, "Bring players here",
   the showcase and the combat menu. The socket refuses `combat.*` and `view.pull`.
@@ -1603,14 +1607,14 @@ to whoever may read the plot's chronicle, without a seat at the table:
   - `test_sandbox.OfflinePagesImportMapTest` checks that everything the preview imports is in
     the import map; `tests/js/test_preview.mjs` covers `veil.js`, `PreviewSync` and the switch.
 - **The bar** (`templates/table/preview.html`, the sandbox bar's markup and `css/sandbox.css`,
-  plus `css/preview.css`): "← plot name", "Preview – read-only, nothing you do is saved", a
+  plus `css/preview.css`): "← plot name", "Preview: read-only, nothing you do is saved", a
   hint ("Hidden elements: 141. Dashed outlines and sealed pins are game master material.",
   `[data-preview-hint]` with the count in `[data-preview-count]`),
   the spoiler switch (`button[data-preview-spoilers]`, `aria-pressed`, labels in
   `data-label-show` and `data-label-hide`, text in `[data-preview-spoilers-label]`) and, for who
   `plot.may_edit`, "Open master table" to the curators desk. Hint and switch are rendered
   `hidden`; the client shows them if the table holds anything hidden, and the hint only while
-  spoilers are off. The bar keeps one row at every width: up to 1340 px the hint is out of sight
+  spoilers are off. The bar keeps one row at every width: up to 1400 px the hint is out of sight
   (still the switch's description, and the table says it once as a toast; the preview's toasts
   sit above the HUD bar at every width, so this one covers none of it), below 860 px the
   badge shows "Preview" alone, on a phone the staff link shows its icon. Both bars start with
@@ -1656,7 +1660,7 @@ logged in or not, play a demo scene without an account. It runs entirely in the 
   on every roll, the combat tracker's initiative included. The HUD's "Offline" status reads
   "Sandbox": the page passes that label for `status.offline`.
 - **The sandbox bar** (`templates/table/sandbox.html`, `static/table/css/sandbox.css`):
-  back to the brand, "Sandbox – nothing is saved", Game master / Player, Roll dice
+  back to the brand, "Sandbox: nothing is saved", Game master / Player, Roll dice
   (`SandboxSync.rollDice`: 4d6 like the campaign roller, on the selected token), Reset (reloads
   the page, which is a fresh scene) and "Sign up to play for real", or "Start a campaign" when
   logged in. The table root starts below the bar, which has two rows below 860 px. The page

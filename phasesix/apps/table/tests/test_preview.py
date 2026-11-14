@@ -113,6 +113,10 @@ class TablePreviewTests(TestCase):
         battlemap = self.master_table.tableobject_set.get(kind="map")
         self.assertIn("fog", objects[str(battlemap.pk)])
         self.assertEqual(config["saved_views"], [])
+        # No marker yet, so no game master to name; no preferences either
+        # (the preview has no Appearance tab).
+        self.assertEqual(config["gm_user_ids"], [])
+        self.assertNotIn("prefs", config)
         self.assertEqual(config["labels"]["status.offline"], "Preview")
         # Nothing to change the server with: the one endpoint reads a portrait.
         self.assertEqual(
@@ -130,6 +134,32 @@ class TablePreviewTests(TestCase):
         self.assertNotIn("csrf_token", config)
         self.assertNotIn("csrftoken", response.cookies)
         self.assertNotIn("master_table_url", response.context)
+
+    def test_markers_of_the_plots_staff_are_the_game_masters(self):
+        # On the table itself each staff member sees their own markers as the
+        # game master's; the preview names the staff who placed some.
+        for user in (self.gm, self.player):
+            TableObject.objects.create(
+                table=self.master_table, kind="marker", name="Here", created_by=user
+            )
+        TableObject.objects.create(
+            table=self.master_table, kind="note", created_by=self.stranger
+        )
+
+        config = self.client.get(self.url).context["config"]
+
+        self.assertEqual(config["gm_user_ids"], [self.gm.pk])
+
+    def test_a_table_named_after_its_plot_shows_the_name_once_in_the_title(self):
+        for name, title in (
+            (self.master.name, f"<title>{self.master.name} (Preview)</title>"),
+            ("Harbour", f"<title>Harbour - {self.master.name} (Preview)</title>"),
+        ):
+            with self.subTest(name=name):
+                self.master_table.name = name
+                self.master_table.save()
+                response = self.client.get(self.url, headers={"accept-language": "en"})
+                self.assertContains(response, title, html=True)
 
     def test_every_token_of_the_table_has_its_portrait_and_no_other(self):
         self.foe.image.save("wolf.png", ContentFile(image_bytes()), save=True)
