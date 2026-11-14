@@ -241,6 +241,55 @@ class WikiPageOpenGraphImageTests(TestCase):
                 self.assertEqual(url.count("://"), 1)
 
 
+class OpenGraphPreviewTests(TestCase):
+    """World and wiki page previews fall back to parent pages and the world."""
+
+    def png(self, name):
+        buffer = BytesIO()
+        Image.new("RGB", (40, 30), "red").save(buffer, format="PNG")
+        return SimpleUploadedFile(name, buffer.getvalue())
+
+    def test_previews_fall_back_to_parent_pages_and_the_world(self):
+        from apps.worlds.models import WorldLeadImage
+        from apps.worlds.opengraph import wiki_page_opengraph, world_opengraph
+
+        world = World.objects.create(
+            is_core=True,
+            name_de="Vorschau",
+            brand_name_de="Vorschau",
+            slug="vorschau",
+            description_1_de="# Vorschau\n\nEine Welt aus [[hafen|Häfen]].",
+        )
+        parent = WikiPage.objects.create(
+            name_de="Küste", slug="kueste", world=world, text_de="## Lage\n\nAm Meer."
+        )
+        page = WikiPage.objects.create(
+            name_de="Hafen", slug="hafen", world=world, parent=parent, text_de=""
+        )
+        self.assertEqual(world_opengraph(world).description, "Eine Welt aus Häfen.")
+        self.assertIsNone(world_opengraph(world).image)
+        preview = wiki_page_opengraph(page)
+        self.assertEqual(
+            (preview.description, preview.image), ("Eine Welt aus Häfen.", None)
+        )
+        self.assertEqual(wiki_page_opengraph(parent).description, "Am Meer.")
+
+        WorldLeadImage.objects.create(world=world, image=self.png("lead.png"))
+        self.assertEqual(world_opengraph(world).image_alt, str(world))
+        self.assertIsNotNone(wiki_page_opengraph(page).image)
+        parent.image = self.png("coast.png")
+        parent.save()
+        self.assertEqual(wiki_page_opengraph(page).image_alt, "Küste")
+        page.image = self.png("harbour.png")
+        page.save()
+        preview = wiki_page_opengraph(page)
+        self.assertEqual(preview.image_alt, "Hafen")
+        self.assertRegex(preview.image, r"\.(png|jpg)$")
+
+        response = self.client.get(world.get_absolute_url())
+        self.assertEqual(response.context["opengraph"], world_opengraph(world))
+
+
 class WikiPageLeadTests(TestCase):
     def test_short_text_and_initial_follow_the_text_without_wiki_markup(self):
         long_link = "[[a-very-long-slug-" + "x" * 1000 + "|Label]]"

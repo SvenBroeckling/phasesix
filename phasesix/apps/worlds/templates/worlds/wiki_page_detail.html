@@ -13,12 +13,7 @@
 {% endblock %}
 
 {% block opengraph %}
-  {% if object.image %}
-    {% image_url object "1200x630" as image %}
-    {% include "shared/opengraph.html" with og_title=object og_description=object.lead_text|default:brand_description|truncatechars:200 og_image_path=image %}
-  {% else %}
-    {% include "shared/opengraph.html" with og_title=object og_description=object.lead_text|default:brand_description|truncatechars:200 %}
-  {% endif %}
+  {% include "shared/opengraph.html" with og_title=object og_description=opengraph.description og_image_path=opengraph.image og_image_alt=opengraph.image_alt %}
 {% endblock %}
 
 {% block content %}

@@ -1,10 +1,14 @@
 import re
+from io import BytesIO
 
 from django.contrib.auth.models import User
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from PIL import Image
 
 from apps.campaigns.models import Campaign
+from apps.plots.chronicle import Chronicle
 from apps.plots.models import Location, Plot
 from apps.rules.models import Extension
 from apps.worlds.models import WikiPage, World
@@ -235,6 +239,44 @@ class PlotLibraryTests(TestCase):
             response, f'<a href="{page_url}">das Hafentor</a>', html=True
         )
         self.assertNotContains(response, "GM-VERSTECK")
+
+    def test_the_share_preview_shows_player_text_and_the_first_image(self):
+        def png(name):
+            buffer = BytesIO()
+            Image.new("RGB", (40, 30), "red").save(buffer, format="PNG")
+            return SimpleUploadedFile(name, buffer.getvalue())
+
+        response = self.client.get(self.plot_url(self.master))
+        preview = response.context["opengraph"]
+        self.assertEqual(preview.description, "Die Flut kam über den Hafen.")
+        self.assertIsNone(preview.image)
+
+        # Without an abstract, the first player summary; never GM text. An
+        # image of material in no scene (the GM's) never shows.
+        self.master.player_abstract = ""
+        hidden = Location.objects.get(name="GM-VERSTECK")
+        hidden.image = png("hidden.png")
+        hidden.save()
+        tower = Location.objects.get(name="Leuchtturm")
+        self.assertIsNone(Chronicle(self.master).opengraph.image)
+        tower.image = png("tower.png")
+        tower.save()
+        preview = Chronicle(self.master).opengraph
+        self.assertEqual(preview.description, "SPIELER-KAPITEL")
+        self.assertRegex(preview.image, r"\.(png|jpg)$")
+        self.assertEqual(preview.image_alt, "Leuchtturm")
+        tower_image = preview.image
+        for gm_text in ("GM-BESCHREIBUNG", "GM-NOTIZ", "Wärter", "GM-VERSTECK"):
+            self.assertNotIn(gm_text, f"{preview.description} {preview.image_alt}")
+        self.master.plotelement_set.update(player_summary="")
+        self.assertEqual(Chronicle(self.master).opengraph.description, "")
+
+        # The plot's own image comes first.
+        self.master.image = png("flood.png")
+        self.master.save()
+        preview = Chronicle(self.master).opengraph
+        self.assertEqual(preview.image_alt, "Die Flut")
+        self.assertNotEqual(preview.image, tower_image)
 
     def test_masters_of_a_world_the_user_may_not_view_are_hidden(self):
         """A master of a world that is (or became) private is hidden with it,

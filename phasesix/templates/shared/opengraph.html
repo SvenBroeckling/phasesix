@@ -14,6 +14,9 @@
   {% static 'img/default-background.jpg' as default_og_image %}
   <meta property="og:image" content="{{ default_og_image|absolute_url:brand_domain_name }}"/>
 {% endif %}
+{% if og_image_alt %}
+  <meta property="og:image:alt" content="{{ og_image_alt }}"/>
+{% endif %}
 <meta property="og:description" content="{{ og_description|default:brand_description }}"/>
 <meta name="description" content="{{ og_description|default:brand_description }}"/>
 <meta name="keywords" content="{{ og_keywords|default:og_title|default:brand_name }}"/>
