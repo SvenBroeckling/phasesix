@@ -1711,7 +1711,9 @@ logged in or not, play a demo scene without an account. It runs entirely in the 
   the start view): showing everything would make the whole desk small. A portrait screen
   starts on the heroes' corner of the hall at about life size, with the note right below the
   map and its beginning in view (`views.portrait`, `views.portrait_objects`,
-  `PORTRAIT_CORNER`): fitting the whole map there would shrink everything to a quarter. The
+  `PORTRAIT_CORNER`): fitting the whole map there would shrink everything to a quarter. A
+  phone held sideways (a small screen in landscape) starts on the heroes' rows with the top
+  of the note beside them (`views.small_landscape`, `views.small_landscape_objects`). The
   rest is a pan, a saved view or a marker away.
 
 ## Brand look
@@ -2150,7 +2152,9 @@ Objects (`js/objects/`):
   players) and mute are local. A stopped track loads its metadata only (`preload="metadata"`),
   so a table with media does not fetch the files with the page; once it plays, `PlaybackSync`
   switches it to `preload="auto"`. The controls show their state before the metadata is
-  there, so the GM's play button works from the start. Someone who joins while a track runs
+  there, so the GM's play button works from the start, and the press itself starts the
+  element (`PlaybackSync.prime`), for devices that load nothing until `play()` is called.
+  Someone who joins while a track runs
   seeks to where the others are, which needs a server that answers Range requests (nginx in
   production does; Django's dev server does not, so there a seek ahead does not land).
 

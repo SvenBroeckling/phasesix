@@ -99,8 +99,9 @@ export class PlaybackSync {
     media.volume = Math.min(1, this.playback.volume * this.localVolume);
     media.muted = this.muted;
     // A stopped track holds its metadata only (`MediaObject`). One that plays is loaded whole,
-    // so it does not stall and a seek finds its place, also where the server answers no Range
-    // requests (Django's dev server) and the file can only be read from its start.
+    // so it does not stall. Seeking ahead (a late joiner, a jump) still needs a server that
+    // answers Range requests: nginx does, Django's dev server does not, and there the
+    // element stays at 0.
     if (this.shouldPlay && media.preload !== "auto") media.preload = "auto";
     if (media.readyState < HTMLMediaElement.HAVE_METADATA) {
       // Nothing to play or seek yet (`loadedmetadata` comes back here), but the controls show
@@ -117,6 +118,21 @@ export class PlaybackSync {
       if (Math.abs(media.currentTime - expected) > 0.25) media.currentTime = expected;
     }
     this.onTick();
+  }
+
+  /**
+   * The user pressed play here, before the metadata arrived: start the element at once, in
+   * the press's own gesture. Some devices load nothing, not even the metadata, until `play()`
+   * is called (iOS in Low Data or Low Power Mode), and there the track would stay silent on
+   * the device that started it. A refused start goes to the sound gate like any other. Once
+   * the metadata is there, `sync()` puts the element where the shared state says, or pauses
+   * it again if the change did not go through.
+   */
+  prime() {
+    const media = this.media;
+    if (media.readyState >= HTMLMediaElement.HAVE_METADATA || !media.paused) return;
+    media.preload = "auto";
+    this._play();
   }
 
   /** @param {number} volume */

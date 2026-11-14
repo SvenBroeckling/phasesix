@@ -70,6 +70,9 @@ export class MediaObject extends TableObject {
       this._share({ playing: false });
       return;
     }
+    if (!this.viewer.mayManage) return;
+    // In the press itself: a device that loads nothing before `play()` starts loading now.
+    sync.prime();
     const atEnd = !this._playback.loop && sync.duration && sync.expectedPosition() >= sync.duration - 0.05;
     this._share({ playing: true, position: atEnd ? 0 : sync.expectedPosition() });
   }

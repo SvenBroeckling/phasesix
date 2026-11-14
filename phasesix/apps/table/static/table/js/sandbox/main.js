@@ -11,10 +11,11 @@ import { SandboxSync } from "./SandboxSync.js";
  * @property {import("../types.js").TableInfo} table
  * @property {import("../types.js").Me} me  the GM, or a player with `?as=player`
  * @property {import("../types.js").ObjectData[]} objects
- * @property {{landscape: ViewBox, portrait: ViewBox,
- *   portrait_objects: Record<string, {x: number, y: number}>, small_without: string[]}} views
- *   the world boxes the camera starts on, by the screen's orientation, where these objects go
- *   on a portrait screen, and the ids a small screen leaves out
+ * @property {{landscape: ViewBox, portrait: ViewBox, small_landscape: ViewBox,
+ *   portrait_objects: Record<string, {x: number, y: number}>,
+ *   small_landscape_objects: Record<string, {x: number, y: number}>, small_without: string[]}} views
+ *   the world boxes the camera starts on (a wide screen, a portrait one, a phone held
+ *   sideways), where these objects go on the latter two, and the ids a small screen leaves out
  * @property {import("../types.js").SavedView[]} saved_views  the views the scene comes with
  * @property {import("../props/credits.js").TableCredit[]} credits  who made the scene's music
  * @property {import("../types.js").TokenSource[]} sources
@@ -34,12 +35,9 @@ import { SandboxSync } from "./SandboxSync.js";
 /** @type {{config: SandboxConfig, root: HTMLElement}} */
 const { config, root } = readPage();
 addCredits(config.credits);
-// The camera starts on the note and the battlemap, as large as they fit: showing everything
-// would make the whole desk small. On a portrait screen the note goes above the map instead
-// of beside it.
+// The camera starts on a part of the desk that is readable, as large as it fits: showing
+// everything would make the whole desk small.
 const portrait = window.matchMedia("(orientation: portrait)").matches;
-const moved = portrait ? config.views.portrait_objects : {};
-const view = portrait ? config.views.portrait : config.views.landscape;
 // A phone gets a calmer scene: every element that animates all the time costs it frames (the
 // 3D props' layer redraws with the candles' flicker, and what moves near it is painted again
 // with it). So it leaves out what the scene marks, and the heroes wear the plain token frame
@@ -47,6 +45,12 @@ const view = portrait ? config.views.portrait : config.views.landscape;
 const small = window.matchMedia("(max-width: 700px), (max-height: 500px)").matches;
 const without = new Set(small ? config.views.small_without : []);
 const looks = small ? { ...config.looks, characters: {} } : config.looks;
+// The first view follows the same rule: the whole note and battlemap on a wide screen, the
+// heroes' corner with the note below on a portrait one, and the heroes' rows with the note
+// beside them on a phone held sideways (too low for the map: it would open at a third).
+const layout = portrait ? "portrait" : small ? "small_landscape" : "landscape";
+const view = config.views[layout];
+const moved = layout === "landscape" ? {} : config.views[`${layout}_objects`];
 const sync = new SandboxSync({
   table: config.table,
   me: config.me,
