@@ -66,7 +66,7 @@
   width: 18px;
   height: 18px;
   margin: -9px 0 0 -9px;
-  color: var(--table-accent);
+  color: var(--table-accent-text);
   background: rgba(var(--table-panel-rgb), 0.9);
   border: 1.5px solid rgba(var(--table-accent-rgb), 0.8);
   border-radius: 50%;
@@ -179,7 +179,7 @@
   min-width: 20px;
   height: 18px;
   padding: 0 5px;
-  color: var(--table-accent);
+  color: var(--table-accent-text);
   font-size: 11px;
   font-weight: 700;
   line-height: 1;
@@ -292,7 +292,7 @@
   place-items: center;
   width: 28px;
   height: 28px;
-  color: var(--table-accent);
+  color: var(--table-accent-text);
   background: rgba(var(--table-accent-rgb), 0.14);
   border: 1px solid rgba(var(--table-accent-rgb), 0.4);
   border-radius: 50%;
@@ -387,7 +387,7 @@
 
 .table-gminfo-card__body :is(h1, h2, h3, h4, h5) {
   margin: 1em 0 0.35em;
-  color: var(--table-accent);
+  color: var(--table-accent-text);
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -403,7 +403,7 @@
 }
 
 .table-gminfo-card__body li::marker {
-  color: var(--table-accent);
+  color: var(--table-accent-text);
 }
 
 .table-gminfo-card__body strong {
@@ -432,7 +432,7 @@
 }
 
 .table-gminfo-card__body a {
-  color: var(--table-accent);
+  color: var(--table-accent-text);
 }
 
 .table-gminfo-card__foot {

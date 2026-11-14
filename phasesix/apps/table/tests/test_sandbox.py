@@ -59,9 +59,9 @@ class TableSandboxTests(TestCase):
         cls.nexus = Extension.objects.create(
             name_en="Nexus", identifier="sandbox-nexus", type="w"
         )
-        for extension, host in (
-            (cls.tirakan, "tirakan.test"),
-            (cls.nexus, "nexus.test"),
+        for extension, host, theme in (
+            (cls.tirakan, "tirakan.test", "theme/tirakan.scss"),
+            (cls.nexus, "nexus.test", "theme/nexus.scss"),
         ):
             World.objects.create(
                 name_de=extension.name_en,
@@ -69,6 +69,7 @@ class TableSandboxTests(TestCase):
                 slug=extension.identifier,
                 extension=extension,
                 dns_domain_name=host,
+                scss_file=theme,
                 brand_logo="brand_logos/sandbox.png",
             )
         currency = CurrencyMap.objects.create(name="Coins")
@@ -237,6 +238,15 @@ class TableSandboxTests(TestCase):
             "Vex of Nexus", self.names(response.context["config"], "character")
         )
         self.assertEqual(response.context["brand_name"], "Nexus")
+        # The page takes the brand look of its domain (the brand layer, brand.css).
+        self.assertEqual(response.context["table_brand"], "nexus")
+        for host, brand in (
+            ("tirakan.test", "tirakan"),
+            ("nexus.test", "nexus"),
+            ("testserver", "phasesix"),
+        ):
+            with self.subTest(host=host):
+                self.assertEqual(self.get(host).context["table_brand"], brand)
 
         # Tokens are scoped to the brand by host.
         config = self.get("tirakan.test").context["config"]

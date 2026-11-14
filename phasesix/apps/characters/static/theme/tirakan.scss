@@ -1,38 +1,6 @@
-$font-size-base: 1.05rem;
-$font-family-sans-serif:
-    "Noto Sans",
-    -apple-system,
-    system-ui,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    Roboto,
-    "Helvetica Neue",
-    Arial,
-    sans-serif !default;
-$headings-font-family: "Morris Roman", system-ui;
+// Theme build marker: 2026-11-14 TB1 table brand layer
 
-// Theme build marker: 2026-11-13 CT3 one campaign tab header block
-
-$primary: #9f784f;
-$secondary: #66615b;
-
-$blue: #657984;
-$red: #914b43;
-$orange: #b28659;
-$yellow: #aa925d;
-$cyan: #718d88;
-$green: #71805f;
-
-$body-color-dark: #d2ccc3;
-$body-bg-dark: #080808;
-$body-secondary-bg-dark: #151515;
-$body-tertiary-bg-dark: #101112;
-$body-emphasis-color-dark: #e8e0d4;
-$border-color-dark: #383633;
-$border-color-translucent-dark: rgba(#e1d8cb, 0.13);
-$headings-color-dark: #e2d8c9;
-$link-color-dark: #bea078;
-$link-hover-color-dark: #d6b98f;
+@import "palette_tirakan";
 
 @import "../vendor/bootstrap/scss/bootstrap.scss";
 @import "generic";

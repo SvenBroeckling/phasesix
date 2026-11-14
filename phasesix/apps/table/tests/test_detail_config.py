@@ -70,6 +70,8 @@ class TableDetailConfigPlayersTest(TestCase):
             reverse("table:detail", kwargs={"pk": self.table.pk})
         )
         self.assertEqual(response.status_code, 200)
+        # No brand world on this domain: the PhaseSix look (brand mapping: test_sandbox).
+        self.assertEqual(response.context["table_brand"], "phasesix")
         return response.context["config"]
 
     def test_players_are_pc_owners_grouped_without_gm_and_npc_owners(self):

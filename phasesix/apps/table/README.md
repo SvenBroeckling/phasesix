@@ -1488,6 +1488,36 @@ logged in or not, play a demo scene without an account. It runs entirely in the 
 - **Portrait screens** get the notes above the map and a start view that fits notes and map to
   the screen's width (`config.portrait`); "show everything" would keep 80 px margins.
 
+## Brand look
+
+The table pages (`table_detail.html`, `sandbox.html`) don't extend `base.html` and load no site
+theme. They pick up the brand like the rest of the site, by the domain: `brand.table_brand(request)`
+maps `request.world.scss_file` to `phasesix`, `nexus` or `tirakan` (PhaseSix without a world).
+The views pass it as `table_brand`, and the page sets it as `<html data-table-brand>`.
+
+- **Brand layer** (`templates/table/_brand_css.html`, in `{% compress css %}` like `base.html`):
+  the brand's fonts (Noto Sans, plus Oxanium for Nexus or Morris Roman for Tirakan) and
+  `theme/table_<brand>.scss`. That file imports the brand's palette (`_palette_<brand>.scss`, the
+  same variables the site theme `<brand>.scss` imports) and `_table_brand.scss`. It outputs only
+  Bootstrap's CSS variables (`_root.scss`: no reboot, no components, no utilities), about 6 KB, so
+  the table's own elements keep their styles. It also adds the table tokens Bootstrap has no
+  variable for: `--table-heading-font`, `--table-heading-weight`, `--table-radius(-lg)`,
+  `--table-cloth` (the empty table: the brand background lifted by 6 %) and
+  `--table-brand-accent-text`. The last one is the primary, lightened in 10 % steps until it
+  reaches 4.5:1 on the panels (Nexus' teal is too dark as text). A palette change therefore
+  reaches the site and the table alike. Every SCSS change updates the build markers of the three
+  `<brand>.scss` and `table_<brand>.scss` entrypoints.
+- **Tokens** (`.table-root` in `table.css`): `--table-accent` = `--bs-primary`, `--table-accent-text`
+  for accent-coloured text, `--table-text`, `--table-muted`, `--table-panel-rgb` =
+  `--bs-tertiary-bg-rgb`, `--table-danger`. Semantic colours (`--bs-warning` for hidden badges,
+  `--bs-danger`, `--bs-success`) come from the brand's palette too, so Nexus' danger is purple.
+  Each token has a PhaseSix-like fallback for the standalone `dev.html`.
+- **Brand-neutral:** the board stays the same in every brand: fog (`--table-fog-rgb` is fixed),
+  object looks (notes, image and token frames), dice skins, player and cursor colours.
+- **`css/brand.css`**, loaded after the table CSS, adds what tokens can't, keyed on
+  `[data-table-brand]`. Today that is the heading font on the chrome's titles (GM info card,
+  panels, settings, character panel, initiative, access).
+
 ## Client (`static/table/`)
 
 `js/main.js` reads `#table-config`, passes `labels` to `i18n.setLabels`, and starts a
@@ -1743,7 +1773,7 @@ Objects (`js/objects/`):
     The browser scales the canvas up smoothly; a resize just stretches it, like the mask.
   - **Styles** (`objects/fogStyles/`) are one module each plus the registry `index.js`.
     `fogStyle(id)` shows an unknown id as `plain`.
-    - `plain`: the theme's `--table-fog-rgb`, darkened.
+    - `plain`: `--table-fog-rgb` (the same in every brand), darkened.
     - `fog`: drifting mist, two banks of light mist sliding over a dark grey ground at different
       speeds.
     - `clouds`: a pale cloud deck with its shadows and brighter tops drifting at two speeds.

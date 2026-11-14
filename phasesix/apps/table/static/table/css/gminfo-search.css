@@ -35,7 +35,7 @@
   flex: none;
   width: 18px;
   height: 18px;
-  color: var(--table-accent);
+  color: var(--table-accent-text);
 }
 
 .gi-search__input {
@@ -181,7 +181,7 @@
   width: 24px;
   height: 24px;
   margin-top: 1px;
-  color: var(--table-accent);
+  color: var(--table-accent-text);
   background: rgba(var(--table-accent-rgb), 0.12);
   border-radius: 50%;
 }
@@ -236,7 +236,7 @@
   align-self: center;
   width: 16px;
   height: 16px;
-  color: var(--table-accent);
+  color: var(--table-accent-text);
   opacity: 0;
 }
 

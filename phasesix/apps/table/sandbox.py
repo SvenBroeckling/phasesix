@@ -20,6 +20,7 @@ from django.views.generic import TemplateView
 from apps.characters.models import Character
 from apps.rules.models import Extension, Foe
 from apps.table import dice, preferences
+from apps.table.brand import table_brand
 from apps.table.labels import table_labels
 from apps.table.note_markup import note_html
 from apps.table.sources import (
@@ -504,6 +505,7 @@ class TableSandboxView(TemplateView):
         context = super().get_context_data(**kwargs)
         as_player = self.request.GET.get("as") == "player"
         context["as_player"] = as_player
+        context["table_brand"] = table_brand(self.request)
         context["config"] = sandbox_config(self.request, as_player)
         if self.request.user.is_authenticated:
             context["cta_url"] = reverse("campaigns:create")

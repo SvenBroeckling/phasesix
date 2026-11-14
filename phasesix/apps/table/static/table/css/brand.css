@@ -1,0 +1,15 @@
+/* The brand's touches on the table's chrome. The colours come from the brand layer
+   (theme/table_<brand>.scss, loaded before the table CSS) through the --table-* tokens; this file
+   adds what tokens can't, keyed on <html data-table-brand="phasesix|nexus|tirakan">. The board
+   (cloth, objects, fog, token rings) looks the same in every brand. */
+
+/* The brand's heading font (Oxanium for Nexus, Morris Roman for Tirakan) on the chrome's titles. */
+.table-gminfo-card__title,
+.table-gminfo-card__body :is(h1, h2, h3, h4, h5),
+.table-panel__title,
+.table-settings__title,
+.table-character-panel__title,
+.table-initiative__title,
+.table-access__title {
+  font-family: var(--table-heading-font, inherit);
+}
