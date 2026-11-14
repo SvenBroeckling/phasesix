@@ -20,8 +20,8 @@ const ACCEPT = "image/*,audio/*,video/*";
 /**
  * The GM's "Add" menu in the HUD: a button that opens a small menu built from a list of entries
  * (files, a note, something from the adventure, ...). Groups keep the order of their first entry;
- * a group with a heading is a `role="group"` named by it, and a group whose entries are all hidden
- * leaves neither heading nor line.
+ * a group with a heading is a `role="group"` named by it (aria-labelledby), and a group whose
+ * entries are all hidden leaves neither heading nor line.
  * It owns the file dialog for images, audio and video (`chooseFiles`). A menu button in the WAI-ARIA sense: Enter,
  * Space and the arrow keys open it, arrows/Home/End move between the entries, Escape and Tab
  * close it, and focus returns to the button. The arrows move over the entries only, past the headings.
@@ -120,7 +120,8 @@ export class AddMenu {
       const head = document.createElement("div");
       head.className = "table-menu__heading";
       head.id = `${this.element.id}-${key}`;
-      head.setAttribute("role", "presentation");
+      // Hidden from the tree, so it isn't read twice: aria-labelledby still names the group by it.
+      head.setAttribute("aria-hidden", "true");
       head.textContent = t(heading);
       const box = document.createElement("div");
       box.className = "table-menu__group";

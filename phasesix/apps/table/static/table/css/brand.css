@@ -26,6 +26,7 @@
 /* Oxanium stays readable in small capitals: the labels take it too. */
 [data-table-brand="nexus"] .table-panel__title,
 [data-table-brand="nexus"] .table-views__head,
+[data-table-brand="nexus"] .table-menu__heading,
 [data-table-brand="nexus"] .table-presence__title,
 [data-table-brand="nexus"] .table-looks__title,
 [data-table-brand="nexus"] .table-dice-prefs__heading,
