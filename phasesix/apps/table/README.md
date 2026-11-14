@@ -609,9 +609,12 @@ the hidden notes that GMs and LLMs used for secrets, background and chapter head
   On the table (`Table.convertObjects`, `SyncClient.convert`): the GM's context menu of a note
   offers "Convert to GM info" for the notes among the selection it belongs to (a marquee over a
   chapter converts all its notes), and the pin's menu "Convert to note" for the GM info selected
-  with it. The converted objects stay selected; a single new GM info opens its card. `ObjectStore`
+  with it. A selection of more than 50 goes in batches of 50, one after the other, and a refused
+  batch stops the rest. The converted objects stay selected; a single new GM info opens its card. `ObjectStore`
   replaces an object whose upsert changes its kind. `OfflineSync` (dev harness, sandbox) converts
-  with `objects/convert.js`, the same rules (`tests/js/test_convert.mjs` runs the server's cases).
+  with `objects/convert.js`, the same rules (`tests/js/test_convert.mjs` runs the server's cases;
+  `gminfo_client.mjs` prints its constants and a few note heights, which `test_js_clients` compares
+  with `convert.py`, `protocol` and `plot_items`).
 
 On the client (GM only, since nothing else ever receives it):
 

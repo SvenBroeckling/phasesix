@@ -1165,18 +1165,25 @@ export class Table {
     this.sync.showcase(sourceLink(source.kind, source.id));
   }
 
-  /** Delete the selected objects the local user may delete (`canCopyOrDelete`). */
   /**
    * Convert notes to GM info or GM info to notes (GM): they keep their ids and come back with
-   * their new kind (`ObjectStore.upsert` replaces them), and stay selected. The server refuses
-   * the whole batch when one can't be converted; its error shows as a toast.
+   * their new kind (`ObjectStore.upsert` replaces them), and stay selected. A selection of more
+   * than the server's `MAX_CONVERT` goes in batches, one after the other. The server refuses a
+   * whole batch when one of it can't be converted; its error shows as a toast and the batches
+   * after it are not sent.
    * @param {string[]} ids
    * @param {"gminfo" | "note"} to
    */
   async convertObjects(ids, to) {
     if (!this.store.me.is_gm || !ids.length) return;
     try {
-      const done = await this.sync.convert(ids.slice(0, MAX_CONVERT), to);
+      /** @type {string[]} */
+      const done = [];
+      for (let start = 0; start < ids.length; start += MAX_CONVERT) {
+        const batch = await this.sync.convert(ids.slice(start, start + MAX_CONVERT), to);
+        if (!batch.length) break;
+        done.push(...batch);
+      }
       if (!done.length) return;
       this.selection.set(done.filter((id) => this.store.get(id)));
       if (to === GM_INFO_KIND && done.length === 1) this.gmInfos.open(done[0]);
@@ -1186,6 +1193,7 @@ export class Table {
     }
   }
 
+  /** Delete the selected objects the local user may delete (`canCopyOrDelete`). */
   deleteSelection() {
     for (const id of [...this.selection.ids]) {
       const object = this.store.get(id);
