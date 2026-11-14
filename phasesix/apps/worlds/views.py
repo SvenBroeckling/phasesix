@@ -280,7 +280,11 @@ class ChronicleDetailView(DetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["world"] = self.world
-        context.update(chronicle_context(self.object, self.request.user, self.world))
+        context.update(
+            chronicle_context(
+                self.object, self.request.user, self.world, self.request.path
+            )
+        )
         return context
 
 

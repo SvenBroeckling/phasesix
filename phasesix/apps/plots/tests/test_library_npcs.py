@@ -166,7 +166,7 @@ class ChronicleNpcTests(TestCase):
         staff = User.objects.get(username="npc-staff")
         for user in (AnonymousUser(), player, staff):
             with self.subTest(user=user):
-                context = chronicle_context(self.master, user, self.world)
+                context = chronicle_context(self.master, user, self.world, "/")
                 self.assertTrue(context["gm_view"])
                 self.assertEqual(context["may_edit_plot"], user.is_staff)
                 self.assertIn(
@@ -195,7 +195,7 @@ class ChronicleNpcTests(TestCase):
             with self.subTest(is_homebrew=is_homebrew, user=user):
                 Plot.objects.filter(pk=self.master.pk).update(is_homebrew=is_homebrew)
                 master = Plot.objects.get(pk=self.master.pk)
-                context = chronicle_context(master, user, self.world)
+                context = chronicle_context(master, user, self.world, "/")
                 self.assertEqual(
                     [pregen.sheet_url for pregen in context["chronicle"].pregens],
                     [sheet_url],

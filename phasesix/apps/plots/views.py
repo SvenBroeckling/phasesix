@@ -1730,5 +1730,7 @@ class PlotLibraryDetailView(DetailView):
         world = resolve.plot_world(self.object)
         if world is not None and not world.may_view(self.request.user):
             world = None
-        context.update(chronicle_context(self.object, self.request.user, world))
+        context.update(
+            chronicle_context(self.object, self.request.user, world, self.request.path)
+        )
         return context

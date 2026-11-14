@@ -1,12 +1,13 @@
 // @ts-check
+import { fetchJson } from "../http.js";
 import { OfflineSync } from "../OfflineSync.js";
 
 /** @typedef {import("../types.js").ObjectData} ObjectData */
 /** @typedef {import("../types.js").SavedView} SavedView */
 
 /**
- * The server of a table preview: it answers with the snapshot the page was rendered with and
- * nothing else, so nothing leaves the browser.
+ * The server of a table preview: it answers with the snapshot the page was rendered with. The
+ * one thing it asks the real server is a token's whole image, when its portrait opens.
  *
  * The snapshot is sent as the server made it: every object, hidden and fogged ones and GM info
  * included, with the server's `fogged` flags and explored fog. OfflineSync itself gets no
@@ -16,14 +17,14 @@ import { OfflineSync } from "../OfflineSync.js";
 export class PreviewSync extends OfflineSync {
   /**
    * @param {ConstructorParameters<typeof OfflineSync>[0] & {objects: ObjectData[],
-   *   savedViews?: SavedView[], portraits?: Record<string, string>}} options  `portraits`: the
-   *   whole image of the character, foe and pet tokens by token id
+   *   savedViews?: SavedView[], portraitUrl?: string}} options  `portraitUrl`: a token's whole
+   *   image (GET, `{id}` is the token's id)
    */
-  constructor({ objects, savedViews = [], portraits = {}, ...options }) {
+  constructor({ objects, savedViews = [], portraitUrl = "", ...options }) {
     super(options);
     this.snapshot = objects;
     this.savedViews = savedViews;
-    this.portraits = portraits;
+    this.portraitUrl = portraitUrl;
   }
 
   connect() {
@@ -43,10 +44,13 @@ export class PreviewSync extends OfflineSync {
   }
 
   /**
-   * A token's whole image, from the snapshot: the preview asks the server nothing.
+   * The whole image of a token, hidden ones too: every token of a previewed table has one.
    * @param {string} tokenId
+   * @returns {Promise<string | null>}
    */
   async fetchPortrait(tokenId) {
-    return this.portraits[tokenId] ?? null;
+    if (!this.portraitUrl) return null;
+    const json = await fetchJson(this.portraitUrl.replace("{id}", encodeURIComponent(tokenId)));
+    return typeof json.image_url === "string" ? json.image_url : null;
   }
 }
