@@ -1,0 +1,25 @@
+{% load i18n portal_extras campaign_extras %}
+{# The profile's campaigns and their "Archived" section; ``oob`` swaps it in place after an archive toggle (apps.portal.profile). #}
+<div id="profile-campaigns"{% if oob %} hx-swap-oob="true"{% endif %}>
+  <div class="row campaign-list">
+
+    {% if may_edit %}
+      {% create_campaign_url as create_url %}
+      <div class="col-12 col-md-6 col-xl-4 mb-3">
+        <a href="{{ create_url }}">
+          <div class="card d-flex justify-content-center align-items-center mb-2 h-100 profile-create-card">
+            <i class="fas fa-plus fa-2x"></i>
+            <span class="invite-text">{% trans "Create Campaign" %}</span>
+          </div>
+        </a>
+      </div>
+    {% endif %}
+
+    {% for campaign in campaigns %}
+      <div class="col-12 col-md-6 col-xl-4 mb-3">
+        {% include 'campaigns/_campaign_list_widget.html' with campaign=campaign archive_toggle=may_edit %}
+      </div>
+    {% endfor %}
+  </div>
+  {% include "portal/_archived_section.html" with items=archived_campaigns kind="campaign" section_id="archived-campaigns" col_class="col-12 col-md-6 col-xl-4" archive_toggle=may_edit %}
+</div>

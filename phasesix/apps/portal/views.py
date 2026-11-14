@@ -35,6 +35,7 @@ from apps.plots.visibility import players_see_campaign_plot
 from apps.portal.email import activation_url, email_brand_context, send_templated_email
 from apps.portal.forms import ProfileSettingsForm
 from apps.portal.models import Profile
+from apps.portal.profile import profile_lists
 from apps.portal.templatetags.portal_extras import (
     focal_source_url,
     parse_focal_source,
@@ -444,47 +445,10 @@ class ProfileView(DetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         viewer = self.request.user
-        context["may_edit"] = viewer == self.object.user
-        if context["may_edit"]:
+        if viewer == self.object.user:
             context.setdefault("form", ProfileSettingsForm(instance=self.object))
-        world = self.request.world
         owner = self.object.user
-        listed = owner.character_set.for_world(world)
-        characters = listed.for_list_widget()
-        # What the owner archived shows to every visitor, in a collapsed
-        # "Archived" section of each list; it changes nobody's visibility.
-        pcs = characters.pc()
-        context["pcs"] = pcs.not_archived()
-        context["archived_pcs"] = pcs.archived()
-        # The list widgets name a participants-only campaign only to who may
-        # view it.
-        context["viewable_campaign_ids"] = listed.viewable_campaign_ids(viewer)
-        # Plot NPCs and participants-only campaigns only for those who may
-        # open them (Character.may_view_sheet, Campaign.may_view); the owner
-        # created every NPC listed here and so sees them all. NPCs of a
-        # campaign the owner archived are archived with it.
-        npcs = characters.npc()
-        archived_campaigns = Campaign.objects.archived_by(owner).values("pk")
-        npc_lists = {
-            "npcs": npcs.exclude(plot__campaign__in=archived_campaigns),
-            "archived_npcs": npcs.filter(plot__campaign__in=archived_campaigns),
-        }
-        for key, npc_list in npc_lists.items():
-            if not context["may_edit"]:
-                npc_list = [
-                    npc
-                    for npc in npc_list.select_related("plot__campaign__created_by")
-                    if npc.may_view_sheet(viewer)
-                ]
-            context[key] = npc_list
-        campaigns = (
-            owner.campaign_set.for_world(world)
-            .viewable_by(viewer)
-            .select_related("epoch_extension", "world_extension")
-            .prefetch_related("character_set")
-        )
-        context["campaigns"] = campaigns.not_archived_by(owner)
-        context["archived_campaigns"] = campaigns.archived_by(owner)
+        context.update(profile_lists(owner, viewer, self.request.world))
         # The user's own and shared worlds the viewer may see (the owner: all).
         context["worlds"] = (
             World.objects.of_user(owner)

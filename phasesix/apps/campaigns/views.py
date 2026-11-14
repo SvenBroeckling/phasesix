@@ -27,7 +27,7 @@ from django.views.generic import (
     TemplateView,
     UpdateView,
 )
-from django_htmx.http import HttpResponseClientRedirect, HttpResponseClientRefresh
+from django_htmx.http import HttpResponseClientRedirect
 
 from apps.campaigns import own_worlds
 from apps.campaigns.access import (
@@ -68,10 +68,12 @@ from apps.plots.visibility import (
     campaign_plot_context,
     is_player_preview,
 )
+from apps.portal.profile import render_own_profile_lists
 from apps.rules.models import Extension, Foe
 from apps.table.cloning import clone_plot_table
 from apps.table.uploads import remove_files_on_error
 from apps.worlds.wiki_links import WikiLinks
+from phasesix.utils import archive_response
 
 
 def campaign_character_creation_url(campaign):
@@ -1209,7 +1211,10 @@ class XhrCampaignToggleFavoriteView(View):
 
 class XhrArchiveCampaignView(View):
     """A participant archives (``archive=1``) or unarchives (``archive=0``) the
-    campaign for themselves only. The page reloads with a message."""
+    campaign for themselves only. The result shows in place (``view``): on the
+    profile the card moves between the list and its "Archived" section, with
+    the campaign's NPCs; in the campaign settings the button flips; a toast
+    says what happened."""
 
     def post(self, request, *args, **kwargs):
         campaign = get_object_or_404(Campaign, pk=kwargs["pk"])
@@ -1218,22 +1223,29 @@ class XhrArchiveCampaignView(View):
         archived = request.POST.get("archive") == "1"
         campaign.set_archived_by(request.user, archived)
         if archived:
-            messages.success(
-                request,
-                gettext(
-                    "%(name)s is archived for you. It no longer shows in your menu "
-                    "and on the start page; your profile lists it under Archived. "
-                    "Nothing changes for the other participants."
-                )
-                % {"name": campaign},
+            message = gettext(
+                "Archived for you. It no longer shows in your menu and on the start "
+                "page. Your profile lists it under Archived. Nothing changes for the "
+                "other participants."
             )
         else:
-            messages.success(
-                request, gettext("%(name)s is no longer archived.") % {"name": campaign}
+            message = gettext("No longer archived.")
+        view = request.POST.get("view")
+        if view == "profile":
+            response = HttpResponse(
+                render_own_profile_lists(request, ["campaigns", "npcs"])
             )
-        if request.htmx:
-            return HttpResponseClientRefresh()
-        return HttpResponseRedirect(campaign.get_absolute_url())
+        elif view == "settings":
+            response = render(
+                request,
+                "campaigns/fragments/_archive_settings.html",
+                {"campaign": campaign, "archived": archived},
+            )
+        else:
+            response = HttpResponse(status=204)
+        return archive_response(
+            request, response, campaign, message, campaign.get_absolute_url()
+        )
 
 
 class GameMasterCampaignMixin:

@@ -103,27 +103,61 @@ class ProfilePageQueryTests(ProfileTestCase):
     """The profile lists every character and campaign of its user, so its
     query count must not grow with them."""
 
+    def archive_latest(self):
+        """Archive the newest PC and campaign of the owner."""
+        Character.objects.filter(created_by=self.user).pc().latest("pk").set_archived(
+            True
+        )
+        self.user.campaign_set.latest("pk").set_archived_by(self.user, True)
+
     def test_query_count_does_not_grow_with_characters_and_campaigns(self):
         gm = create_user("other-gm")
         foreign_plot = create_plot(
             "Foreign plot", gm, campaign=create_campaign("Foreign", gm=gm)
         )
-        self.add_content()
-        self.add_character(plot=foreign_plot)
+        # Archived items, and the NPCs of the archived Saga, are listed in
+        # their own sections, as cheaply.
+        self.campaign.set_archived_by(self.user, True)
+        for _ in range(2):
+            self.add_content()
+            self.add_character(plot=foreign_plot)
+        self.archive_latest()
         few = {}
         for viewer in (self.user, gm):
             self.profile_queries(viewer)  # renders the thumbnails
             _response, few[viewer] = self.profile_queries(viewer)
-        for _ in range(3):
+        for number in range(2):
             self.add_content()
             self.add_character(plot=foreign_plot)
+            if number % 2:
+                self.archive_latest()
 
-        for viewer, pcs, npcs in ((self.user, 8, 8), (gm, 8, 4)):
+        for viewer, npcs, archived_npcs in ((self.user, 4, 4), (gm, 4, 0)):
             with self.subTest(viewer=viewer.username):
                 response, many = self.profile_queries(viewer)
                 self.assertEqual(few[viewer], many)
-                self.assertEqual(len(response.context["pcs"]), pcs)
-                self.assertEqual(len(response.context["npcs"]), npcs)
+                counts = {
+                    key: len(response.context[key])
+                    for key in (
+                        "pcs",
+                        "archived_pcs",
+                        "npcs",
+                        "archived_npcs",
+                        "campaigns",
+                        "archived_campaigns",
+                    )
+                }
+                self.assertEqual(
+                    counts,
+                    {
+                        "pcs": 6,
+                        "archived_pcs": 2,
+                        "npcs": npcs,
+                        "archived_npcs": archived_npcs,
+                        "campaigns": 2,
+                        "archived_campaigns": 3,
+                    },
+                )
 
 
 class ProfileVisibilityTests(ProfileTestCase):
@@ -201,13 +235,10 @@ class ProfileVisibilityTests(ProfileTestCase):
                 # "NPC" is translated, so match the campaign part.
                 self.assertContains(response, ": Foreign</small>", count=int(foreign))
 
-
-class ProfileArchiveTests(ProfileVisibilityTests):
-    """What the owner archived moves to collapsed "Archived" sections, for
-    every visitor, as far as they may see it; other users' archives change
-    nothing."""
-
     def test_archived_items_move_to_the_archived_sections(self):
+        """What the owner archived moves to collapsed "Archived" sections, for
+        every visitor, as far as they may see it; other users' archives
+        change nothing."""
         Character.objects.get(name="Bard").set_archived(True)
         # The owner's own campaign takes its plot NPCs along.
         self.campaign.set_archived_by(self.user, True)
@@ -230,6 +261,44 @@ class ProfileArchiveTests(ProfileVisibilityTests):
                 self.assertEqual(names(response, "archived_npcs"), archived_npcs)
                 self.assertEqual(names(response, "campaigns"), campaigns)
                 self.assertEqual(names(response, "archived_campaigns"), {"Saga"})
+
+    def test_archive_toggles_swap_the_owners_lists_in_place(self):
+        self.client.force_login(self.user)
+        bard = Character.objects.get(name="Bard")
+        swaps = (
+            ("characters:xhr_archive", bard, "1", ["portal/_profile_pcs.html"]),
+            (
+                "campaigns:xhr_archive",
+                self.campaign,
+                "1",
+                ["portal/_profile_campaigns.html", "portal/_profile_npcs.html"],
+            ),
+        )
+        for url_name, item, archive, templates in swaps:
+            with self.subTest(item=item.name):
+                response = self.client.post(
+                    reverse(url_name, kwargs={"pk": item.pk}),
+                    # The open "Archived" section stays open; unknown ids are
+                    # dropped.
+                    {
+                        "archive": archive,
+                        "view": "profile",
+                        "open": ["archived-characters", "elsewhere"],
+                    },
+                    HTTP_HX_REQUEST="true",
+                )
+                self.assertEqual(
+                    [t.name for t in response.templates if "_profile_" in t.name],
+                    templates,
+                )
+                self.assertTrue(response.context["oob"])
+                self.assertEqual(
+                    response.context["open_sections"], {"archived-characters"}
+                )
+        context = response.context
+        self.assertEqual({c.name for c in context["archived_pcs"]}, {"Bard"})
+        self.assertEqual({c.name for c in context["archived_campaigns"]}, {"Saga"})
+        self.assertEqual({c.name for c in context["archived_npcs"]}, {"Own plot NPC"})
 
 
 class CharacterListWidgetHelperTests(TestCase):

@@ -732,7 +732,9 @@ class CampaignArchiveTests(TestCase):
 
     def archive(self, user, archive, **kwargs):
         self.client.force_login(user)
-        return self.client.post(self.url, {"archive": archive}, **kwargs)
+        return self.client.post(
+            self.url, {"archive": archive, "view": "settings"}, **kwargs
+        )
 
     def archived(self, user):
         return list(Campaign.objects.archived_by(user))
@@ -741,7 +743,10 @@ class CampaignArchiveTests(TestCase):
         from apps.campaigns.templatetags.campaign_extras import menu_campaigns
 
         response = self.archive(self.gm, "1", HTTP_HX_REQUEST="true")
-        self.assertEqual(response.headers["HX-Refresh"], "true")
+        # The settings' button flips in place, and a toast tells.
+        self.assertTemplateUsed(response, "campaigns/fragments/_archive_settings.html")
+        self.assertTrue(response.context["archived"])
+        self.assertIn("archive-done", json.loads(response.headers["HX-Trigger"]))
         self.assertEqual(self.archived(self.gm), [self.campaign])
         self.assertEqual(list(menu_campaigns(self.gm)), [])
         # Nothing changes for the player.

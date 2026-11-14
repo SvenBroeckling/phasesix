@@ -48,7 +48,9 @@
         {% endif %}
         <button type="button" class="btn list-widget-archive"
                 hx-post="{% url "campaigns:xhr_archive" pk=campaign.id %}"
-                hx-vals='{"archive": "{% if archived %}0{% else %}1{% endif %}"}'
+                hx-vals='{"archive": "{% if archived %}0{% else %}1{% endif %}", "view": "profile"}'
+                hx-swap="none"
+                data-archive-toggle
                 title="{{ archive_label }}" aria-label="{{ archive_label }}">
           <i class="fas {% if archived %}fa-box-open{% else %}fa-archive{% endif %} fa-lg" aria-hidden="true"></i>
         </button>
