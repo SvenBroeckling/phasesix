@@ -31,6 +31,13 @@
         refocus = { key: toggle.dataset.archiveToggle, scroll: toggle.matches(":focus-visible") };
     });
 
+    // A failed toggle swaps nothing: forget it, so the next swap keeps its focus.
+    // Network errors, aborts and timeouts end in afterRequest too, without
+    // ``successful``.
+    document.body.addEventListener("htmx:afterRequest", (event) => {
+        if (event.detail.elt.matches("[data-archive-toggle]") && !event.detail.successful) refocus = null;
+    });
+
     document.body.addEventListener("htmx:afterSettle", () => {
         if (!refocus) return;
         const { key, scroll } = refocus;
