@@ -8,7 +8,7 @@ import { t } from "./i18n.js";
 /** Offset in world px between several files dropped at once. */
 const CASCADE = 32;
 /** Upload limit when the page does not pass one; matches the server's default. */
-export const DEFAULT_MAX_UPLOAD_MB = 50;
+const DEFAULT_MAX_UPLOAD_MB = 50;
 /** File sizes in the page language, e.g. "51,0" in German. */
 const MB_FORMAT = new Intl.NumberFormat(document.documentElement.lang || undefined, {
   minimumFractionDigits: 1,

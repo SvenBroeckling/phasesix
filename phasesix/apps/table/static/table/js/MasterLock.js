@@ -2,6 +2,7 @@
 import { noticePanel } from "./AccessDialog.js";
 import { t } from "./i18n.js";
 import { icon } from "./objects/icons.js";
+import { button } from "./ui.js";
 
 /** @typedef {import("./access.js").Access} Access */
 
@@ -44,7 +45,7 @@ export class MasterLock {
       text: t("masterlock.text"),
     });
     this.card = panel;
-    this.unlockButton = button(t("masterlock.unlock"), "table-masterlock__unlock", () => this.setLocked(false));
+    this.unlockButton = button(t("masterlock.unlock"), () => this.setLocked(false), "table-panel__button table-masterlock__unlock");
     actions.append(this.unlockButton);
 
     this.pill = document.createElement("div");
@@ -55,7 +56,7 @@ export class MasterLock {
     label.id = "table-masterlock-label";
     label.textContent = t("masterlock.editing");
     this.pill.setAttribute("aria-labelledby", label.id);
-    this.lockButton = button(t("masterlock.lock"), "table-masterlock__lock", () => this.setLocked(true));
+    this.lockButton = button(t("masterlock.lock"), () => this.setLocked(true), "table-panel__button table-masterlock__lock");
     this.pill.append(icon("unlock"), label, this.lockButton);
 
     this.element.append(this.card, this.pill);
@@ -102,18 +103,4 @@ export class MasterLock {
     this.pill.hidden = !shown || locked;
     this.element.dataset.state = locked ? "locked" : "unlocked";
   }
-}
-
-/**
- * @param {string} label
- * @param {string} className
- * @param {() => void} onClick
- */
-function button(label, className, onClick) {
-  const element = document.createElement("button");
-  element.type = "button";
-  element.className = `table-panel__button ${className}`;
-  element.textContent = label;
-  element.addEventListener("click", onClick);
-  return element;
 }

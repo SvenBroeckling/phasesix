@@ -108,7 +108,7 @@ export function showCredits(root, def, clientX, clientY) {
   });
 }
 
-export function closeCredits() {
+function closeCredits() {
   if (!open) return;
   open.dispatchEvent(new Event("credits-close"));
   open.remove();

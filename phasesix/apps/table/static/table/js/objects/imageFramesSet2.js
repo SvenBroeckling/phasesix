@@ -1,6 +1,7 @@
 // @ts-check
 import { seededRandom } from "../math.js";
-import { div, SVG_NS } from "../svg.js";
+import { SVG_NS } from "../svg.js";
+import { div } from "../ui.js";
 import { frameIdPrefix } from "./imageFrames.js";
 
 /**

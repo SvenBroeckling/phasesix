@@ -4,6 +4,7 @@ import { playDiceEffect, tintColor } from "./DiceEffects.js";
 import { motionReduced } from "./effectSettings.js";
 import { diceSkin, faceCanvas } from "./diceSkins.js";
 import { t } from "./i18n.js";
+import { element } from "./ui.js";
 import { isUserColor, userColor } from "./userColors.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
@@ -1315,7 +1316,7 @@ const BLANK = 6;
  * @param {number} upFace
  * @param {number} value
  */
-export function faceValues(upFace, value) {
+function faceValues(upFace, value) {
   const values = Array(6).fill(0);
   values[upFace] = value;
   values[upFace ^ 1] = 7 - value;
@@ -1336,7 +1337,7 @@ export function faceValues(upFace, value) {
  * -1 for the mirror image: the sign of (n1 × n2) · n3.
  * @param {number[]} values  per box face
  */
-export function handedness(values) {
+function handedness(values) {
   const [a, b, c] = [1, 2, 3].map((value) => FACE_AXES[values.indexOf(value)]);
   const cross = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   return Math.sign(cross[0] * c[0] + cross[1] * c[1] + cross[2] * c[2]);
@@ -1404,6 +1405,8 @@ function roundedBox(THREE, radius) {
 }
 
 /**
+ * Unlike `math.js`'s clamp, `min` wins when there is no room (`max < min`): a card wider than the
+ * table still starts at its margin.
  * @param {number} value
  * @param {number} min
  * @param {number} max
@@ -1425,18 +1428,6 @@ function overlaps(a, b) {
 function boxOf(element) {
   const match = /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(element.style.transform);
   return { x: Number(match?.[1] || 0), y: Number(match?.[2] || 0), width: element.offsetWidth, height: element.offsetHeight };
-}
-
-/**
- * @param {string} tag
- * @param {string} className
- * @param {string} [text]
- */
-function element(tag, className, text) {
-  const node = document.createElement(tag);
-  node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
 }
 
 /** @param {number} ms */

@@ -185,7 +185,7 @@ export function drawImageFrame(layer, frame, width, height, source = { url: null
  * @param {{placement: FramePlacement}} frame
  * @param {FrameBox} box
  */
-export function layerSize(frame, box) {
+function layerSize(frame, box) {
   const grow = frame.placement === "outer" ? 2 * box.thickness : 0;
   return { width: box.width + grow, height: box.height + grow };
 }
@@ -244,7 +244,7 @@ const INWARD = {
  * @param {string} id
  * @param {[number, string, number?][]} stops  offset (0…1), colour, opacity
  */
-export function profileGradients(id, stops) {
+function profileGradients(id, stops) {
   return SIDES.map((side) =>
     svgElement(
       "linearGradient",
@@ -262,7 +262,7 @@ export function profileGradients(id, stops) {
  * @param {(side: Side) => string} fill
  * @param {Record<string, string | number>} [attributes]
  */
-export function sidePolygons(sides, fill, attributes = {}) {
+function sidePolygons(sides, fill, attributes = {}) {
   return SIDES.map((side) => svgElement("polygon", { points: sides[side], fill: fill(side), ...attributes }));
 }
 
@@ -275,7 +275,7 @@ export function sidePolygons(sides, fill, attributes = {}) {
  * @param {number} thickness
  * @param {(side: Side) => HTMLElement | null} [content]
  */
-export function edgeStrips(width, height, thickness, content = () => null) {
+function edgeStrips(width, height, thickness, content = () => null) {
   /** @type {Record<Side, [number, number, number, number]>} left, top, length, angle */
   const placement = {
     top: [0, 0, width, 0],
@@ -307,7 +307,7 @@ export function edgeStrips(width, height, thickness, content = () => null) {
  * @param {number} height
  * @param {number} [scale]
  */
-export function cornerTransforms(width, height, scale = 1) {
+function cornerTransforms(width, height, scale = 1) {
   const s = round2(scale);
   return [
     `translate(0 0) scale(${s} ${s})`,

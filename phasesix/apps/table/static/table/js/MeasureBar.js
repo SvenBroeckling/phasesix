@@ -1,6 +1,6 @@
 // @ts-check
 import { t } from "./i18n.js";
-import { icon } from "./objects/icons.js";
+import { round2 } from "./math.js";
 import {
   boxForShape,
   COLORS,
@@ -12,6 +12,7 @@ import {
   readMeasure,
   SHAPES,
 } from "./objects/measure.js";
+import { div, iconButton } from "./ui.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
 /** @typedef {import("./ObjectStore.js").ObjectStore} ObjectStore */
@@ -62,10 +63,10 @@ export class MeasureBar {
 
     /** @type {Map<MeasureShape, HTMLButtonElement>} */
     this.shapeButtons = new Map();
-    const shapes = group();
+    const shapes = div("table-measure-bar__group");
     this.shapeGroup = shapes;
     for (const shape of SHAPES) {
-      const button = iconButton(SHAPE_ICONS[shape], t(`measure.${shape}`), () => this._setShape(shape));
+      const button = iconButton(SHAPE_ICONS[shape], t(`measure.${shape}`), () => this._setShape(shape), "table-measure-bar__button");
       button.setAttribute("aria-pressed", "false");
       this.shapeButtons.set(shape, button);
       shapes.append(button);
@@ -73,7 +74,7 @@ export class MeasureBar {
 
     /** @type {Map<string, HTMLButtonElement>} */
     this.colorButtons = new Map();
-    const colors = group();
+    const colors = div("table-measure-bar__group");
     this.colorGroup = colors;
     for (const color of COLORS) {
       const button = document.createElement("button");
@@ -88,7 +89,7 @@ export class MeasureBar {
       colors.append(button);
     }
 
-    this.angleGroup = group();
+    this.angleGroup = div("table-measure-bar__group");
     this.angleInput = document.createElement("input");
     this.angleInput.type = "range";
     this.angleInput.min = "5";
@@ -105,9 +106,9 @@ export class MeasureBar {
 
     const remove = iconButton("trash", t("menu.delete"), () => {
       if (this.target) this.onDelete(this.target.id);
-    });
+    }, "table-measure-bar__button");
     remove.classList.add("is-danger");
-    const removeGroup = group();
+    const removeGroup = div("table-measure-bar__group");
     removeGroup.append(remove);
 
     this.element.append(shapes, colors, this.angleGroup, removeGroup);
@@ -200,28 +201,5 @@ export class MeasureBar {
 
 /** @param {import("./types.js").Transform} box */
 function rounded(box) {
-  const round = (/** @type {number} */ value) => Math.round(value * 100) / 100;
-  return { x: round(box.x), y: round(box.y), width: round(box.width), height: round(box.height), rotation: round(box.rotation) };
-}
-
-function group() {
-  const element = document.createElement("div");
-  element.className = "table-measure-bar__group";
-  return element;
-}
-
-/**
- * @param {import("./objects/icons.js").IconName} name
- * @param {string} label
- * @param {() => void} onClick
- */
-function iconButton(name, label, onClick) {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "table-measure-bar__button";
-  button.title = label;
-  button.setAttribute("aria-label", label);
-  button.append(icon(name));
-  button.addEventListener("click", onClick);
-  return button;
+  return { x: round2(box.x), y: round2(box.y), width: round2(box.width), height: round2(box.height), rotation: round2(box.rotation) };
 }

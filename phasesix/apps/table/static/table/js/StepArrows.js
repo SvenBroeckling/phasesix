@@ -1,5 +1,6 @@
 // @ts-check
 import { t } from "./i18n.js";
+import { round2 } from "./math.js";
 import { battlemapAt, readGridDefaults, toWorld } from "./objects/grid.js";
 import { icon } from "./objects/icons.js";
 
@@ -265,8 +266,8 @@ export class StepArrows {
     const { dx, dy } = DIRECTIONS[direction];
     const moved = { ...box, x: box.x + dx * size, y: box.y + dy * size };
     const snapped = this.snap(target, moved);
-    const x = round(snapped ? snapped.x : moved.x);
-    const y = round(snapped ? snapped.y : moved.y);
+    const x = round2(snapped ? snapped.x : moved.x);
+    const y = round2(snapped ? snapped.y : moved.y);
     if (x === box.x && y === box.y) return;
     this._animate(target);
     this.store.patchLocal(target.id, { x, y });
@@ -315,9 +316,4 @@ function groupShift(spans, size) {
   if (start < MARGIN) return MARGIN - start;
   if (end > size - MARGIN) return size - MARGIN - end;
   return 0;
-}
-
-/** @param {number} value */
-function round(value) {
-  return Math.round(value * 100) / 100;
 }

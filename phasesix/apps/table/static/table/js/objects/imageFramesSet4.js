@@ -1,5 +1,5 @@
 // @ts-check
-import { div } from "../svg.js";
+import { div } from "../ui.js";
 import { frameIdPrefix } from "./imageFrames.js";
 import { area, dot, f, fresh, polyPath, rectPath, roundRect, seeded, sheet } from "./imageFramesSet2.js";
 

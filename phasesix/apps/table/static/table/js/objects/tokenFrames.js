@@ -55,12 +55,12 @@ export const TOKEN_FRAMES = /** @type {const} */ ([
   "waves",
 ]);
 /** @typedef {typeof TOKEN_FRAMES[number]} TokenFrame */
-export const DEFAULT_FRAME = "classic";
+const DEFAULT_FRAME = "classic";
 
 /** The square token's corner radius in % of its size (`border-radius: 12%` in table.css). */
 const SQUARE_RADIUS = 12;
 /** How far the decoration may reach beyond the token, in % of its size. */
-export const FRAME_OVERHANG = 14;
+const FRAME_OVERHANG = 14;
 
 /**
  * @param {unknown} name
@@ -274,7 +274,7 @@ const cache = new Map();
  * @param {TokenFrame} frame
  * @param {TokenShape} shape
  */
-export function frameMarkup(frame, shape) {
+function frameMarkup(frame, shape) {
   const key = `${frame}/${shape}`;
   if (!cache.has(key)) {
     const build = BUILDERS[frame];

@@ -1,4 +1,5 @@
 // @ts-check
+import { SVG_NS } from "../svg.js";
 import { MARKER_STYLES } from "./markerStyles.js";
 
 /**
@@ -12,8 +13,6 @@ import { MARKER_STYLES } from "./markerStyles.js";
  * only sets that variable. Fire, frost, poison, smoke, mist and clouds keep natural colours and
  * use it as a light accent only, and so do the whirlpool and the sea spray.
  */
-
-const SVG = "http://www.w3.org/2000/svg";
 
 /**
  * Per style: its layers as [class suffix, count]. Every layer gets `--i` (its index) and `--n`
@@ -172,7 +171,7 @@ function build(style) {
 
 /** @param {string} className @param {string} aspect */
 function svgRoot(className, aspect) {
-  const svg = document.createElementNS(SVG, "svg");
+  const svg = document.createElementNS(SVG_NS, "svg");
   svg.setAttribute("viewBox", "0 0 100 100");
   svg.setAttribute("preserveAspectRatio", aspect);
   svg.setAttribute("aria-hidden", "true");
@@ -182,14 +181,14 @@ function svgRoot(className, aspect) {
 
 /** @param {string} className */
 function group(className) {
-  const element = document.createElementNS(SVG, "g");
+  const element = document.createElementNS(SVG_NS, "g");
   element.setAttribute("class", className);
   return element;
 }
 
 /** @param {number} cx @param {number} cy @param {number} r @param {string} className */
 function circle(cx, cy, r, className) {
-  const element = document.createElementNS(SVG, "circle");
+  const element = document.createElementNS(SVG_NS, "circle");
   element.setAttribute("cx", String(cx));
   element.setAttribute("cy", String(cy));
   element.setAttribute("r", String(r));
@@ -199,7 +198,7 @@ function circle(cx, cy, r, className) {
 
 /** @param {string} points @param {string} className */
 function polygon(points, className) {
-  const element = document.createElementNS(SVG, "polygon");
+  const element = document.createElementNS(SVG_NS, "polygon");
   element.setAttribute("points", points);
   element.setAttribute("class", className);
   return element;
@@ -207,7 +206,7 @@ function polygon(points, className) {
 
 /** @param {string} d @param {string} className */
 function path(d, className) {
-  const element = document.createElementNS(SVG, "path");
+  const element = document.createElementNS(SVG_NS, "path");
   element.setAttribute("d", d);
   element.setAttribute("class", className);
   return element;
@@ -233,7 +232,7 @@ function spiralArm(cx, cy, reach, turn, sweep = 200) {
 
 /** @param {string} points @param {string} className */
 function polyline(points, className) {
-  const element = document.createElementNS(SVG, "polyline");
+  const element = document.createElementNS(SVG_NS, "polyline");
   element.setAttribute("points", points);
   element.setAttribute("class", className);
   return element;
@@ -260,7 +259,7 @@ function triangle(cx, cy, r, angle) {
 function snowflake(x, y, size, turn) {
   const flake = group("table-effect__flake");
   flake.setAttribute("transform", `translate(${x} ${y}) rotate(${turn})`);
-  const arms = document.createElementNS(SVG, "path");
+  const arms = document.createElementNS(SVG_NS, "path");
   let d = "";
   for (let arm = 0; arm < 6; arm++) {
     const angle = (arm * Math.PI) / 3;

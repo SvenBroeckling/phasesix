@@ -1,6 +1,6 @@
 // @ts-check
 import { t as translate } from "../i18n.js";
-import { div } from "../svg.js";
+import { div } from "../ui.js";
 import { bandSides, frameIdPrefix } from "./imageFrames.js";
 import { area, circlePath, dot, f, fresh, polyPath, rectPath, roundRect, seeded, sheet } from "./imageFramesSet2.js";
 

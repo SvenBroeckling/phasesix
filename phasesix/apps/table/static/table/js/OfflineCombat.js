@@ -1,5 +1,5 @@
 // @ts-check
-import { chainOf } from "./diceResult.js";
+import { rollExploding } from "./diceResult.js";
 
 /** @typedef {import("./types.js").Combat} Combat */
 /** @typedef {import("./types.js").CombatRequest} CombatRequest */
@@ -264,15 +264,7 @@ export class OfflineCombat {
   _roll(id) {
     const object = /** @type {ObjectData} */ (this.objects.get(id));
     const count = this._isPc(id) ? 3 : 2;
-    const dice = Array.from({ length: count }, () => {
-      let value = 0;
-      let face;
-      do {
-        face = 1 + Math.floor(Math.random() * 6);
-        value += face;
-      } while (face === 6);
-      return { value, chain: chainOf(value) };
-    }).sort((a, b) => b.value - a.value);
+    const dice = rollExploding(count);
     const hidden = object.hidden && !this.me.is_gm;
     return {
       type: "dice.rolled",

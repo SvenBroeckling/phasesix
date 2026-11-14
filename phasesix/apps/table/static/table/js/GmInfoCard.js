@@ -1,6 +1,7 @@
 // @ts-check
 import { t } from "./i18n.js";
 import { gmInfoIcon, icon } from "./objects/icons.js";
+import { div, iconButton } from "./ui.js";
 
 /** @typedef {import("./objects/GmInfoObject.js").GmInfoObject} GmInfoObject */
 
@@ -108,8 +109,10 @@ export class GmInfoCard {
     where.textContent = this.actions.where(object);
     titles.append(title, where);
     const actions = div("table-gminfo-card__actions");
-    if (!this.editing && !readOnly) actions.append(iconButton("pencil", t("gminfo.edit"), () => this.actions.edit(object)));
-    actions.append(iconButton("cross", t("gminfo.close"), () => this.actions.close()));
+    if (!this.editing && !readOnly) {
+      actions.append(iconButton("pencil", t("gminfo.edit"), () => this.actions.edit(object), "table-gminfo-card__icon-button"));
+    }
+    actions.append(iconButton("cross", t("gminfo.close"), () => this.actions.close(), "table-gminfo-card__icon-button"));
     head.append(sigil, titles, actions);
     const body = div("table-gminfo-card__body");
     const foot = div("table-gminfo-card__foot");
@@ -297,6 +300,7 @@ export class GmInfoCard {
     const height = this.element.offsetHeight;
     const right = at.x + CARD_GAP + width <= view.width - EDGE;
     const x = right ? at.x + CARD_GAP : Math.max(EDGE, at.x - CARD_GAP - width);
+    // Never above EDGE + 40 = 56 px: masterlock.css folds the lock card into that strip.
     const y = Math.max(EDGE + 40, Math.min(at.y - 32, view.height - height - HUD_ROOM));
     this.element.classList.toggle("is-left", !right);
     this.element.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
@@ -309,31 +313,8 @@ export class GmInfoCard {
   }
 }
 
-/** @param {string} className */
-function div(className) {
-  const element = document.createElement("div");
-  element.className = className;
-  return element;
-}
-
 function spacer() {
   return div("table-gminfo-card__spacer");
-}
-
-/**
- * @param {import("./objects/icons.js").IconName} name
- * @param {string} label
- * @param {() => void} action
- */
-function iconButton(name, label, action) {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "table-gminfo-card__icon-button";
-  button.setAttribute("aria-label", label);
-  button.title = label;
-  button.append(icon(name));
-  button.addEventListener("click", action);
-  return button;
 }
 
 /**

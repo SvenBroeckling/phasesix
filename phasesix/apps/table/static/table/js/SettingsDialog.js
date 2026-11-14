@@ -7,6 +7,7 @@ import { PERMISSION_KINDS, PERMISSION_PROPERTIES, readPermissions } from "./perm
 import { creditElement } from "./props/credits.js";
 import { propLibrary } from "./props/library.js";
 import { appendEffectOptions, readEffect } from "./TableEffects.js";
+import { button, element, field, group, input, setValue } from "./ui.js";
 
 /** @typedef {import("./DicePanel.js").DicePanel} DicePanel */
 /** @typedef {import("./LooksPanel.js").LooksPanel} LooksPanel */
@@ -476,82 +477,9 @@ export class SettingsDialog {
   }
 }
 
-/**
- * @param {string} tag
- * @param {string} className
- * @param {string} [text]
- */
-function element(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
-/**
- * @param {string} label
- * @param {() => void} onClick
- * @param {string} className
- */
-function button(label, onClick, className) {
-  const node = document.createElement("button");
-  node.type = "button";
-  node.className = className;
-  node.textContent = label;
-  node.addEventListener("click", onClick);
-  return node;
-}
-
-/**
- * @param {string} type
- * @param {Record<string, string>} [attributes]
- */
-function input(type, attributes = {}) {
-  const node = document.createElement("input");
-  node.type = type;
-  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
-  return node;
-}
-
 /** @param {[string, string][]} options */
 function select(options) {
   const node = document.createElement("select");
   for (const [value, label] of options) node.append(new Option(label, value));
   return node;
-}
-
-/**
- * @param {string} label
- * @param {HTMLElement} control
- * @param {string} [modifier]
- */
-function field(label, control, modifier = "") {
-  const node = document.createElement("label");
-  node.className = `table-panel__field ${modifier}`.trim();
-  const text = document.createElement("span");
-  text.textContent = label;
-  node.append(text, control);
-  return node;
-}
-
-/**
- * @param {string} legend
- * @param {...HTMLElement} children
- */
-function group(legend, ...children) {
-  const node = document.createElement("fieldset");
-  node.className = "table-panel__group";
-  const title = document.createElement("legend");
-  title.textContent = legend;
-  node.append(title, ...children);
-  return node;
-}
-
-/**
- * Set a control's value unless the user is editing it.
- * @param {HTMLInputElement | HTMLSelectElement} control
- * @param {string | number} value
- */
-function setValue(control, value) {
-  if (document.activeElement !== control) control.value = String(value);
 }

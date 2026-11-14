@@ -1,6 +1,7 @@
 // @ts-check
 import { derivedPatternColor, IMAGE_PATTERN, PATTERNS, patternUrl, readPattern } from "./clothPatterns.js";
 import { t } from "./i18n.js";
+import { field, setValue } from "./ui.js";
 
 /** @typedef {import("./types.js").TableInfo} TableInfo */
 /** @typedef {import("./clothPatterns.js").PatternSettings} PatternSettings */
@@ -167,27 +168,4 @@ function range(min, max, step) {
   node.max = String(max);
   node.step = String(step);
   return node;
-}
-
-/**
- * @param {string} label
- * @param {HTMLElement} control
- * @param {string} [modifier]
- */
-function field(label, control, modifier = "") {
-  const node = document.createElement("label");
-  node.className = `table-panel__field ${modifier}`.trim();
-  const text = document.createElement("span");
-  text.textContent = label;
-  node.append(text, control);
-  return node;
-}
-
-/**
- * Set a control's value unless the user is editing it.
- * @param {HTMLInputElement} control
- * @param {string | number} value
- */
-function setValue(control, value) {
-  if (document.activeElement !== control) control.value = String(value);
 }

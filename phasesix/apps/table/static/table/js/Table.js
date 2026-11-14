@@ -13,7 +13,7 @@ import { DiceLog } from "./DiceLog.js";
 import { DicePanel } from "./DicePanel.js";
 import { DiceTray } from "./DiceTray.js";
 import { CursorSection } from "./CursorSection.js";
-import { applyEffectClasses, effectEnabled, effectsReduced, EFFECTS_EVENT } from "./effectSettings.js";
+import { applyEffectClasses, effectEnabled, EFFECTS_EVENT, effectsReduced, motionReduced, onMotionReducedChange } from "./effectSettings.js";
 import { CursorShare, GhostCursors, shareCursor } from "./GhostCursors.js";
 import { GmActions } from "./GmActions.js";
 import { GmInfos } from "./GmInfos.js";
@@ -29,6 +29,7 @@ import { Marquee } from "./Marquee.js";
 import { MarkerStylePicker } from "./MarkerStylePicker.js";
 import { MarkerTool } from "./MarkerTool.js";
 import { MasterLock } from "./MasterLock.js";
+import { round2 } from "./math.js";
 import { MeasureBar } from "./MeasureBar.js";
 import { MeasureLabels } from "./MeasureLabels.js";
 import { battlemapAt, snapDrop, snapMove } from "./objects/grid.js";
@@ -66,6 +67,7 @@ import { isTouch, TouchGestures, touchTarget } from "./TouchGestures.js";
 import { TouchTaps } from "./TouchTaps.js";
 import { LAYERS } from "./types.js";
 import { Transformer } from "./Transformer.js";
+import { div } from "./ui.js";
 import { Uploader } from "./Uploader.js";
 import { setUserColor, setUserColors, userColor } from "./userColors.js";
 import { WorldPicker } from "./WorldPicker.js";
@@ -736,7 +738,7 @@ export class Table {
     reduceEffects();
     window.addEventListener(EFFECTS_EVENT, reduceEffects);
     window.addEventListener("storage", reduceEffects);
-    window.matchMedia?.("(prefers-reduced-motion: reduce)").addEventListener?.("change", reduceEffects);
+    onMotionReducedChange(reduceEffects);
     soundGate.install();
     soundGate.on("change", (blocked) => this.hud.setSoundHint(blocked));
     // A state applies the access itself, once, when everything it brought is in place.
@@ -1593,20 +1595,19 @@ export class Table {
    */
   _createMeasure(box, data) {
     if (!this.access.may("measure", "create")) return;
-    const round = (/** @type {number} */ value) => Math.round(value * 100) / 100;
     const off = this.store.on("added", (object) => {
-      if (object.kind !== MEASURE_KIND || object.data.x !== round(box.x) || object.data.y !== round(box.y)) return;
+      if (object.kind !== MEASURE_KIND || object.data.x !== round2(box.x) || object.data.y !== round2(box.y)) return;
       off();
       this.selection.set([object.id]);
     });
     window.setTimeout(off, 5000);
     this.sync.create(MEASURE_KIND, {
       name: t("measure.title"),
-      x: round(box.x),
-      y: round(box.y),
-      width: round(box.width),
-      height: round(box.height),
-      rotation: round(box.rotation || 0),
+      x: round2(box.x),
+      y: round2(box.y),
+      width: round2(box.width),
+      height: round2(box.height),
+      rotation: round2(box.rotation || 0),
       data,
     });
   }
@@ -1666,8 +1667,7 @@ export class Table {
       y: rect.height / 2 - (box.y + box.height / 2) * scale,
     };
     const start = { scale: camera.scale, x: camera.x, y: camera.y };
-    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const duration = reduced ? 0 : 600;
+    const duration = motionReduced() ? 0 : 600;
     const begin = performance.now();
     // While gliding, "Bring players here" sends where the glide ends, not the half-way view.
     const glide = {
@@ -2047,18 +2047,6 @@ function newViewId(views) {
   let id = "";
   while (!id || taken.has(id)) id = Math.random().toString(36).slice(2, 10).padEnd(8, "0");
   return id;
-}
-
-/** @param {number} value */
-function round2(value) {
-  return Math.round(value * 100) / 100;
-}
-
-/** @param {string} className */
-function div(className) {
-  const element = document.createElement("div");
-  element.className = className;
-  return element;
 }
 
 /**

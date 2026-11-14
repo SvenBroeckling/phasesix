@@ -2,6 +2,7 @@
 import { t } from "./i18n.js";
 import { showCredits } from "./props/credits.js";
 import { hasCredit, propLibrary } from "./props/library.js";
+import { button, message } from "./ui.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
 /** @typedef {import("./types.js").Sync} Sync */
@@ -43,8 +44,8 @@ export class PropPicker {
     title.textContent = t("props.title");
     header.append(
       title,
-      smallButton("↻", t("tokens.reload"), () => this.load()),
-      smallButton("×", t("tokens.close"), () => this.toggle(false)),
+      button("↻", () => this.load(), "table-token-picker__icon-button", t("tokens.reload")),
+      button("×", () => this.toggle(false), "table-token-picker__icon-button", t("tokens.close")),
     );
     const hint = document.createElement("div");
     hint.className = "table-panel__muted";
@@ -156,11 +157,11 @@ export class PropPicker {
     });
     tile.append(item);
     if (hasCredit(def)) {
-      const info = smallButton("ⓘ", t("props.credits"), (event) => {
+      const info = button("ⓘ", (event) => {
         const box = info.getBoundingClientRect();
         showCredits(this.root, def, box.left, box.bottom);
         event.stopPropagation();
-      });
+      }, "table-token-picker__icon-button", t("props.credits"));
       info.classList.add("table-prop-picker__info");
       tile.append(info);
     }
@@ -169,30 +170,11 @@ export class PropPicker {
 
   /** @param {string} text */
   _message(text) {
-    const message = document.createElement("div");
-    message.className = "table-panel__muted";
-    message.textContent = text;
-    this.grid.replaceChildren(message);
+    this.grid.replaceChildren(message(text));
   }
 }
 
 /** @param {DragEvent} event */
 function isPropDrag(event) {
   return !!event.dataTransfer && [...event.dataTransfer.types].includes(DRAG_TYPE);
-}
-
-/**
- * @param {string} text
- * @param {string} label
- * @param {(event: MouseEvent) => void} onClick
- */
-function smallButton(text, label, onClick) {
-  const element = document.createElement("button");
-  element.type = "button";
-  element.className = "table-token-picker__icon-button";
-  element.textContent = text;
-  element.title = label;
-  element.setAttribute("aria-label", label);
-  element.addEventListener("click", onClick);
-  return element;
 }

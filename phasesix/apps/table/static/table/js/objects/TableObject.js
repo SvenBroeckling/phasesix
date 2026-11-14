@@ -1,4 +1,5 @@
 // @ts-check
+import { motionReduced } from "../effectSettings.js";
 import { t } from "../i18n.js";
 import { icon } from "./icons.js";
 
@@ -179,7 +180,7 @@ export class TableObject {
    */
   destroy(fade = false) {
     const element = this.element;
-    if (!fade || !element.isConnected || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!fade || !element.isConnected || motionReduced()) {
       element.remove();
       return;
     }

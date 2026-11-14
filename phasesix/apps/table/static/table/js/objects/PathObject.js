@@ -1,6 +1,7 @@
 // @ts-check
 import { t } from "../i18n.js";
 import { seededRandom } from "../math.js";
+import { SVG_NS } from "../svg.js";
 import { renderPathExtras } from "./pathExtras.js";
 import { activeMotion, applyPathMotion } from "./pathMotions.js";
 import { completePathData } from "./pathData.js";
@@ -8,7 +9,6 @@ import { createSampler, pathD } from "./pathGeometry.js";
 import { pathStyle } from "./pathStyles.js";
 import { TableObject } from "./TableObject.js";
 
-const SVG = "http://www.w3.org/2000/svg";
 export const PATH_KIND = "path";
 
 /** Settled camera scale for styles that care (`ctx.scale`); set by the table. */
@@ -53,15 +53,15 @@ export class PathObject extends TableObject {
     if (!this.parts) {
       this.content.classList.add("table-path");
       const layer = () => {
-        const svg = /** @type {SVGSVGElement} */ (document.createElementNS(SVG, "svg"));
+        const svg = /** @type {SVGSVGElement} */ (document.createElementNS(SVG_NS, "svg"));
         svg.classList.add("table-path__svg");
         svg.setAttribute("aria-hidden", "true");
-        const group = /** @type {SVGGElement} */ (document.createElementNS(SVG, "g"));
+        const group = /** @type {SVGGElement} */ (document.createElementNS(SVG_NS, "g"));
         svg.append(group);
         return { svg, group };
       };
       const hitLayer = layer();
-      const hit = /** @type {SVGPathElement} */ (document.createElementNS(SVG, "path"));
+      const hit = /** @type {SVGPathElement} */ (document.createElementNS(SVG_NS, "path"));
       hit.classList.add("table-path__hit");
       hitLayer.group.replaceWith(hit);
       const art = layer();
@@ -157,7 +157,7 @@ export class PathObject extends TableObject {
         if (!offset) continue;
         const x = node.x + offset[0];
         const y = node.y + offset[1];
-        const arm = document.createElementNS(SVG, "line");
+        const arm = document.createElementNS(SVG_NS, "line");
         arm.setAttribute("x1", String(node.x));
         arm.setAttribute("y1", String(node.y));
         arm.setAttribute("x2", String(x));

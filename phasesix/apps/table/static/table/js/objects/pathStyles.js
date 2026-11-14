@@ -54,7 +54,7 @@ import { motionSpeed, ownMotion } from "./pathMotions.js";
  * @param {PathRenderContext} ctx
  * @param {Record<string, string | number>} [attributes]
  */
-export function strokeCurve(ctx, attributes = {}) {
+function strokeCurve(ctx, attributes = {}) {
   return appendSvg(ctx.group, "path", {
     d: ctx.d,
     fill: "none",

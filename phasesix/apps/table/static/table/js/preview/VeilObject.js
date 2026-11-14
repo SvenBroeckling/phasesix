@@ -1,8 +1,8 @@
 // @ts-check
 import { icon } from "../objects/icons.js";
 import { TableObject } from "../objects/TableObject.js";
+import { SVG_NS } from "../svg.js";
 
-const SVG_NS = "http://www.w3.org/2000/svg";
 /** The sigil's share of the box's shorter side, and its limits in world px. */
 const SIGIL = { share: 0.4, min: 10, max: 44 };
 

@@ -696,6 +696,6 @@ function pick({ x, y, scale }) {
  * @param {StartView} a
  * @param {StartView} b
  */
-export function sameView(a, b) {
+function sameView(a, b) {
   return Math.abs(a.x - b.x) < 0.006 && Math.abs(a.y - b.y) < 0.006 && Math.abs(a.scale - b.scale) < 0.00006;
 }

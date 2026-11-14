@@ -9,9 +9,11 @@ import { readPlayback } from "./objects/PlaybackSync.js";
 import { NOTE_ALIGNS, NOTE_FONTS, NOTE_SIZES, NOTE_STYLES, readNoteLook } from "./objects/noteStyles.js";
 import { MAX_BORDER_WIDTH, readBorder, readShape, SHAPES } from "./objects/token.js";
 import { previewToken, readTokenFrame, setPreview, TOKEN_FRAMES, tokenLooks } from "./objects/tokenFrames.js";
+import { readStoredFlag, writeStoredFlag } from "./storedFlag.js";
 import { appendEffectOptions, EFFECT_KINDS } from "./TableEffects.js";
 import { ARRANGE_ACTIONS, minCount } from "./selectionGeometry.js";
 import { LAYERS } from "./types.js";
+import { button, field, input, setValue } from "./ui.js";
 
 /** @typedef {import("./selectionGeometry.js").ArrangeAction} ArrangeAction */
 
@@ -94,7 +96,7 @@ export class Inspector {
     /** Ids of the selection last brought into view, so store updates don't pan again. */
     this._revealed = "";
     this._revealFrame = 0;
-    this._setExpanded(readExpanded(), false);
+    this._setExpanded(readStoredFlag(SHEET_STORAGE_KEY, false), false);
 
     this.nameInput = input("text");
     this.nameInput.maxLength = 200;
@@ -125,8 +127,8 @@ export class Inspector {
     const stack = document.createElement("div");
     stack.className = "table-panel__row";
     stack.append(
-      button(t("inspector.front"), () => this.actions.bringToFront(this._ids())),
-      button(t("inspector.back"), () => this.actions.sendToBack(this._ids())),
+      button(t("inspector.front"), () => this.actions.bringToFront(this._ids()), "table-panel__button"),
+      button(t("inspector.back"), () => this.actions.sendToBack(this._ids()), "table-panel__button"),
     );
 
     this.arrangeGroup = document.createElement("div");
@@ -136,7 +138,7 @@ export class Inspector {
     this.arrangeGroup.append(
       field(t("arrange.title"), this.arrangeSelect, "is-wide"),
       button(t("arrange.apply"), () => this.actions.arrange(this._ids(),
-        /** @type {Parameters<GmActions["arrange"]>[1]} */ (this.arrangeSelect.value))),
+        /** @type {Parameters<GmActions["arrange"]>[1]} */ (this.arrangeSelect.value)), "table-panel__button"),
     );
 
     this.controllers = document.createElement("fieldset");
@@ -415,10 +417,10 @@ export class Inspector {
     const fallback = style ? t(`marker.style.${style}`) : t("inspector.title");
     this.title.textContent = single ? objects[0].data.name || fallback : t("inspector.titleMany", { count: objects.length });
     this.nameField.hidden = !single;
-    if (single) setValue(this.nameInput, objects[0].data.name);
+    if (single) setValue(this.nameInput, objects[0].data.name, true);
     const audio = single && objects[0] instanceof AudioObject ? objects[0] : null;
     this.audioMixField.hidden = !gm || !audio;
-    if (audio) setValue(this.audioMixInput, String(Math.round(readPlayback(audio.data.data.playback).volume * 100)));
+    if (audio) setValue(this.audioMixInput, String(Math.round(readPlayback(audio.data.data.playback).volume * 100)), true);
     setCheck(this.hiddenInput, objects.map((object) => object.data.hidden));
     setCheck(this.lockedInput, objects.map((object) => object.data.locked));
     // Only for a selection of markers alone.
@@ -428,7 +430,7 @@ export class Inspector {
     const layers = new Set(objects.map((object) => object.data.layer));
     // Measures always lie on the objects layer.
     this.layerField.hidden = objects.some((object) => object.kind === "measure");
-    setValue(this.layerSelect, layers.size === 1 ? [...layers][0] : "");
+    setValue(this.layerSelect, layers.size === 1 ? [...layers][0] : "", true);
     const arrangeCount = this.actions.arrangementObjects(this._ids()).length;
     this.arrangeGroup.hidden = !gm || arrangeCount < 2;
     for (const option of this.arrangeSelect.options) {
@@ -443,9 +445,9 @@ export class Inspector {
     this.borderGroup.hidden = !tokens.length;
     if (tokens.length) {
       const border = readBorder(tokens[0].data.data);
-      setValue(this.colorInput, border.color);
-      setValue(this.widthInput, String(border.width));
-      setValue(this.shapeSelect, readShape(tokens[0].data.data));
+      setValue(this.colorInput, border.color, true);
+      setValue(this.widthInput, String(border.width), true);
+      setValue(this.shapeSelect, readShape(tokens[0].data.data), true);
       this._showFrames(tokens);
     }
 
@@ -455,10 +457,10 @@ export class Inspector {
       const looks = notes.map((note) => readNoteLook(note.data.data));
       /** @param {"style" | "font" | "size" | "align"} key */
       const shared = (key) => (looks.every((look) => look[key] === looks[0][key]) ? looks[0][key] : "");
-      setValue(this.noteStyleSelect, shared("style"));
-      setValue(this.noteFontSelect, shared("font"));
-      setValue(this.noteSizeSelect, shared("size"));
-      setValue(this.noteAlignSelect, shared("align"));
+      setValue(this.noteStyleSelect, shared("style"), true);
+      setValue(this.noteFontSelect, shared("font"), true);
+      setValue(this.noteSizeSelect, shared("size"), true);
+      setValue(this.noteAlignSelect, shared("align"), true);
     }
 
     const images = objects.filter((object) => IMAGE_KINDS.has(object.kind));
@@ -466,14 +468,14 @@ export class Inspector {
     if (images.length) {
       const effects = images.map((image) => readImageEffect(image.data.data));
       const kinds = new Set(effects.map((effect) => effect.kind));
-      setValue(this.effectSelect, kinds.size === 1 ? effects[0].kind : "");
-      setValue(this.effectIntensityInput, String(Math.round(effects[0].intensity * 100)));
+      setValue(this.effectSelect, kinds.size === 1 ? effects[0].kind : "", true);
+      setValue(this.effectIntensityInput, String(Math.round(effects[0].intensity * 100)), true);
       this.effectIntensityField.hidden = kinds.size === 1 && kinds.has("none");
     }
     this.imageFrameGroup.hidden = !images.length;
     if (images.length) {
       const frames = new Set(images.map((image) => readImageFrame(image.data.data) || "none"));
-      setValue(this.imageFrameSelect, frames.size === 1 ? [...frames][0] : "");
+      setValue(this.imageFrameSelect, frames.size === 1 ? [...frames][0] : "", true);
     }
 
   }
@@ -494,12 +496,7 @@ export class Inspector {
     const label = t(expanded ? "inspector.collapse" : "inspector.expand");
     this.toggle.title = label;
     this.toggle.setAttribute("aria-label", label);
-    if (!remember) return;
-    try {
-      localStorage.setItem(SHEET_STORAGE_KEY, expanded ? "1" : "0");
-    } catch {
-      // storage unavailable: the choice lasts for this page only
-    }
+    if (remember) writeStoredFlag(SHEET_STORAGE_KEY, expanded, false);
     this._scheduleReveal();
   }
 
@@ -575,15 +572,6 @@ export class Inspector {
   }
 }
 
-/** The remembered sheet state; collapsed when nothing is stored. */
-function readExpanded() {
-  try {
-    return localStorage.getItem(SHEET_STORAGE_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
 /**
  * How far to move the span [from, to] so it lies within [min, max]; not at all when it is longer
  * than the room (a battlemap): the view stays where the user put it.
@@ -611,27 +599,6 @@ function setCheck(box, values) {
   box.indeterminate = !all && !none;
 }
 
-/**
- * Set a control's value unless the user is editing it.
- * @param {HTMLInputElement | HTMLSelectElement} control
- * @param {string} value
- */
-function setValue(control, value) {
-  if (document.activeElement === control && control.type !== "select-one") return;
-  control.value = value;
-}
-
-/**
- * @param {string} type
- * @param {Record<string, string>} [attributes]
- */
-function input(type, attributes = {}) {
-  const element = document.createElement("input");
-  element.type = type;
-  for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
-  return element;
-}
-
 /** @param {[string, string][]} options */
 function select(options) {
   const element = document.createElement("select");
@@ -646,32 +613,5 @@ function select(options) {
     option.textContent = label;
     element.append(option);
   }
-  return element;
-}
-
-/**
- * @param {string} label
- * @param {HTMLElement} control
- * @param {string} [modifier]
- */
-function field(label, control, modifier = "") {
-  const element = document.createElement("label");
-  element.className = `table-panel__field ${modifier}`.trim();
-  const text = document.createElement("span");
-  text.textContent = label;
-  element.append(text, control);
-  return element;
-}
-
-/**
- * @param {string} label
- * @param {() => void} onClick
- */
-function button(label, onClick) {
-  const element = document.createElement("button");
-  element.type = "button";
-  element.className = "table-panel__button";
-  element.textContent = label;
-  element.addEventListener("click", onClick);
   return element;
 }

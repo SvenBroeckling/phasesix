@@ -1,5 +1,6 @@
 // @ts-check
 import { t } from "./i18n.js";
+import { round2 } from "./math.js";
 import { icon } from "./objects/icons.js";
 import { boxForEnd, MEASURE_KIND, readMeasure } from "./objects/measure.js";
 import { battlemapAt, carriedPatch, carryChange, readGrid, scaledTokenBox, scaleGrid, tokensOn } from "./objects/grid.js";
@@ -518,11 +519,11 @@ export class Transformer {
     this._begin(event, [object], (move) => {
       const box = boxForEnd(start, measure, this.camera.screenToWorld(move.clientX, move.clientY));
       const patch = {
-        x: round(box.x),
-        y: round(box.y),
-        width: round(box.width),
-        height: round(box.height),
-        rotation: round(box.rotation),
+        x: round2(box.x),
+        y: round2(box.y),
+        width: round2(box.width),
+        height: round2(box.height),
+        rotation: round2(box.rotation),
       };
       return () => patch;
     });
@@ -560,13 +561,13 @@ export class Transformer {
       const nodes = start.map(cloneNode);
       const target = nodes[index];
       if (role === "path-node") {
-        target.x = round(node.x + point.x - pressed.x);
-        target.y = round(node.y + point.y - pressed.y);
+        target.x = round2(node.x + point.x - pressed.x);
+        target.y = round2(node.y + point.y - pressed.y);
       } else {
         const side = role === "path-in" ? "in" : "out";
         const other = side === "in" ? "out" : "in";
         /** @type {[number, number]} */
-        const offset = [round(point.x - node.x), round(point.y - node.y)];
+        const offset = [round2(point.x - node.x), round2(point.y - node.y)];
         target[side] = offset;
         if (move.altKey) target.type = "corner";
         else if (target.type === "smooth") {
@@ -574,7 +575,7 @@ export class Transformer {
           const own = node[other];
           const length = own ? Math.hypot(own[0], own[1]) : Math.hypot(offset[0], offset[1]);
           const dragged = Math.hypot(offset[0], offset[1]) || 1;
-          target[other] = [round((-offset[0] / dragged) * length), round((-offset[1] / dragged) * length)];
+          target[other] = [round2((-offset[0] / dragged) * length), round2((-offset[1] / dragged) * length)];
         }
       }
       return () => ({ data: { nodes } });
@@ -794,7 +795,7 @@ export class Transformer {
       // A reshaped path: the box re-fits the curve, which stays where it is.
       if (gesture.startNodes.has(id) && JSON.stringify(object.data.data.nodes) !== gesture.startNodes.get(id)) {
         const fitted = fitBox(object.serializeTransform(), cleanNodes(object.data.data.nodes), object.data.data.closed === true);
-        const box = { x: round(fitted.box.x), y: round(fitted.box.y), width: round(fitted.box.width), height: round(fitted.box.height) };
+        const box = { x: round2(fitted.box.x), y: round2(fitted.box.y), width: round2(fitted.box.width), height: round2(fitted.box.height) };
         const nodes = roundNodes(fitted.nodes);
         this.store.patchLocal(id, { ...box, data: { nodes } });
         this.sync.update(id, { ...box, data: { nodes } });
@@ -804,7 +805,7 @@ export class Transformer {
       /** @type {ObjectPatch} */
       const patch = {};
       for (const key of /** @type {(keyof Transform)[]} */ (Object.keys(after))) {
-        if (after[key] !== before[key]) patch[key] = round(after[key]);
+        if (after[key] !== before[key]) patch[key] = round2(after[key]);
       }
       const grid = object.data.data.grid;
       if (JSON.stringify(grid) !== gesture.startGrids.get(id)) patch.data = { grid };
@@ -908,9 +909,4 @@ function shownTransform(object) {
   // While a ghost shows the drag, the frame is the ghost's: the store has its position.
   if (token.ghostElement || !token.visualPoint) return transform;
   return { ...transform, x: token.visualPoint.x, y: token.visualPoint.y };
-}
-
-/** @param {number} value */
-function round(value) {
-  return Math.round(value * 100) / 100;
 }

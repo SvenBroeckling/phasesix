@@ -1,7 +1,8 @@
 // @ts-check
 import { CURSOR_SIZE, CURSOR_STYLES, cursorElement, inkFor, readCursorStyle } from "./cursorStyles.js";
 import { setShareCursor, shareCursor } from "./GhostCursors.js";
-import { t } from "./i18n.js";
+import { t, tOr } from "./i18n.js";
+import { element } from "./ui.js";
 import { userColor } from "./userColors.js";
 
 /** @typedef {import("./LooksPanel.js").LooksPanel} LooksPanel */
@@ -50,7 +51,7 @@ export class CursorSection {
       const shape = /** @type {SVGElement | null} */ (preview.querySelector(".table-cursor__shape"));
       if (shape) shape.style.left = shape.style.top = `${-CURSOR_SIZE / 2}px`;
       this.previews.push(preview);
-      const { tile, input } = looks.tile("table-cursor-style", style, label(`cursor.style.${style}`, style), preview, () =>
+      const { tile, input } = looks.tile("table-cursor-style", style, tOr(`cursor.style.${style}`, style), preview, () =>
         this.looks.save({ cursor_style: style }),
       );
       tiles.append(tile);
@@ -66,7 +67,7 @@ export class CursorSection {
   show(prefs) {
     const style = readCursorStyle(prefs.cursor_style);
     for (const [name, input] of this.inputs) input.checked = name === style;
-    this.current.textContent = label(`cursor.style.${style}`, style);
+    this.current.textContent = tOr(`cursor.style.${style}`, style);
     this.share.checked = shareCursor();
     this.recolor();
   }
@@ -79,26 +80,4 @@ export class CursorSection {
       preview.style.setProperty("--cursor-ink", inkFor(color));
     }
   }
-}
-
-/**
- * A label, or the fallback for names without one.
- * @param {string} key
- * @param {string} fallback
- */
-function label(key, fallback) {
-  const text = t(/** @type {any} */ (key));
-  return text === key ? fallback : text;
-}
-
-/**
- * @param {string} tag
- * @param {string} className
- * @param {string} [text]
- */
-function element(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
 }

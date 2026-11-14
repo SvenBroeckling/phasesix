@@ -65,7 +65,7 @@ import staticStyle from "./static.js";
  */
 
 /** @type {Record<string, FogStyle>} */
-export const FOG_FILLS = { plain, fog, clouds, darkness, stars, parchment, ink, frost, arcane, static: staticStyle, seachart, deepwater };
+const FOG_FILLS = { plain, fog, clouds, darkness, stars, parchment, ink, frost, arcane, static: staticStyle, seachart, deepwater };
 
 /**
  * A style by id; an unknown one shows as `plain`.

@@ -5,6 +5,7 @@ import { t } from "./i18n.js";
 import { battlemapAt } from "./objects/grid.js";
 import { NOTE_WIDTH, noteHeight } from "./objects/convert.js";
 import { GM_INFO_KIND, GM_INFO_SIZE, GmInfoObject } from "./objects/GmInfoObject.js";
+import { readStoredFlag, writeStoredFlag } from "./storedFlag.js";
 
 /** @typedef {import("./Table.js").Table} Table */
 /** @typedef {import("./objects/TableObject.js").TableObject} TableObject */
@@ -12,11 +13,11 @@ import { GM_INFO_KIND, GM_INFO_SIZE, GmInfoObject } from "./objects/GmInfoObject
 /** @typedef {{left: number, top: number, right: number, bottom: number}} Box */
 
 /** Below this camera scale entries show a small dot without label or icon. */
-export const LABEL_SCALE = 0.3;
+const LABEL_SCALE = 0.3;
 /** Pins closer than this on screen (px) fold into their section or merge into a chip; zoomed
  * out (dots) and with labels (sigils). */
-export const CLUSTER_PX = 40;
-export const TOUCH_PX = 22;
+const CLUSTER_PX = 40;
+const TOUCH_PX = 22;
 /** The camera's closest zoom (`Camera` MAX_SCALE) and the room around pins a zoom shows. */
 const MAX_ZOOM = 6;
 const ZOOM_MARGIN = 160;
@@ -127,7 +128,7 @@ export class GmInfos {
       });
     }
     store.on("state", ({ table: info }) => {
-      this.shown = readShown(info?.id);
+      this.shown = readStoredFlag(shownKey(info?.id), true);
       this.layer.hidden = !this.shown;
       if (this.openId && !store.get(this.openId)) this.close();
       this.schedule();
@@ -229,7 +230,7 @@ export class GmInfos {
   setShown(shown) {
     this.shown = shown;
     this.layer.hidden = !shown;
-    writeShown(this.table.store.table?.id, shown);
+    writeStoredFlag(shownKey(this.table.store.table?.id), shown, true);
     if (!shown) this.close();
     else this.schedule();
   }
@@ -495,7 +496,7 @@ export class GmInfos {
  * @param {TableObject} object
  * @returns {Point}
  */
-export function anchorOf(object) {
+function anchorOf(object) {
   const { x, y, width, height } = object.data;
   return { x: x + (width || GM_INFO_SIZE) / 2, y: y + (height || GM_INFO_SIZE) / 2 };
 }
@@ -523,26 +524,4 @@ function labelWidth(text, section) {
 /** @param {string | number | undefined} tableId */
 function shownKey(tableId) {
   return `table.gminfo.shown.${tableId}`;
-}
-
-/** @param {string | number | undefined} tableId */
-function readShown(tableId) {
-  try {
-    return window.localStorage.getItem(shownKey(tableId)) !== "0";
-  } catch {
-    return true;
-  }
-}
-
-/**
- * @param {string | number | undefined} tableId
- * @param {boolean} shown
- */
-function writeShown(tableId, shown) {
-  try {
-    if (shown) window.localStorage.removeItem(shownKey(tableId));
-    else window.localStorage.setItem(shownKey(tableId), "0");
-  } catch {
-    // Without storage the choice lasts until the page is left.
-  }
 }

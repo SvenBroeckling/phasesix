@@ -1,9 +1,8 @@
 // @ts-check
 import { t } from "../i18n.js";
+import { SVG_NS } from "../svg.js";
 import { readMeasure } from "./measure.js";
 import { TableObject } from "./TableObject.js";
-
-const SVG = "http://www.w3.org/2000/svg";
 
 /**
  * A measured area or distance on the table (see measure.js): a thin outline with a soft fill,
@@ -24,12 +23,12 @@ export class MeasureObject extends TableObject {
   _parts() {
     if (!this.parts) {
       this.content.classList.add("table-measure");
-      const svg = document.createElementNS(SVG, "svg");
+      const svg = document.createElementNS(SVG_NS, "svg");
       svg.classList.add("table-measure__svg");
       svg.setAttribute("aria-hidden", "true");
-      const area = document.createElementNS(SVG, "path");
+      const area = document.createElementNS(SVG_NS, "path");
       area.classList.add("table-measure__area");
-      const guide = document.createElementNS(SVG, "path");
+      const guide = document.createElementNS(SVG_NS, "path");
       guide.classList.add("table-measure__guide");
       svg.append(area, guide);
       const label = document.createElement("span");

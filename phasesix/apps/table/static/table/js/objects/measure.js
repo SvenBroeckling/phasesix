@@ -23,8 +23,8 @@ export const SHAPES = /** @type {MeasureShape[]} */ (["line", "circle", "cone", 
 /** Soft colours that read on a dark table and on battlemaps; the first is the default. The last is
  * a deep sea teal, darker than the blue and the green so the three stay apart. */
 export const COLORS = ["#e8b04a", "#e0675a", "#5fb3d9", "#7cc47f", "#b48fe0", "#e6e1d6", "#1f9e8f"];
-export const DEFAULT_ANGLE = 60;
-export const MIN_ANGLE = 1;
+const DEFAULT_ANGLE = 60;
+const MIN_ANGLE = 1;
 export const MAX_ANGLE = 180;
 /** Height of a line's box in world px (only the hit area). */
 export const LINE_HEIGHT = 8;

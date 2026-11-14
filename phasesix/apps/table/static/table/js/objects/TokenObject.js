@@ -1,5 +1,7 @@
 // @ts-check
 import { t } from "../i18n.js";
+import { SVG_NS } from "../svg.js";
+import { initials } from "../ui.js";
 import { readBorder, readHealth, readShape } from "./token.js";
 import { applyFrame, tokenLooks } from "./tokenFrames.js";
 import { TableObject } from "./TableObject.js";
@@ -80,7 +82,7 @@ export class TokenObject extends TableObject {
   setTurn(active) {
     this.element.classList.toggle("is-turn", active);
     if (active && !this.ring) {
-      this.ring = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      this.ring = document.createElementNS(SVG_NS, "svg");
       this.ring.setAttribute("class", "table-token__turn");
       this.ring.setAttribute("viewBox", "0 0 100 100");
       this.ring.setAttribute("aria-hidden", "true");
@@ -171,9 +173,3 @@ export class TokenObject extends TableObject {
 /** World px of a default token (one grid cell), at which name and health bar have their base size. */
 const LABEL_BASE_SIZE = 100;
 const LABEL_MAX_SCALE = 2;
-
-/** @param {string} name */
-function initials(name) {
-  const parts = (name || "?").trim().split(/\s+/).filter(Boolean);
-  return parts.slice(0, 2).map((part) => part[0].toUpperCase()).join("") || "?";
-}

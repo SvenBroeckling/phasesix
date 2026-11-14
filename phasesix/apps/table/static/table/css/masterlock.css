@@ -230,10 +230,10 @@ body:has(.table-root.is-denied) .table-back-links {
 }
 
 /* Beside an open GM info card the lock card folds to one row, title and button, like the pill:
-   a GM info card never starts above 56 px (GmInfoCard.place), so a row of at most 44 px at the
-   top never covers it. The text is still the card's description for assistive technology, and
-   it is back as soon as the GM info closes. Phones need none of it: the GM info is a bottom
-   sheet there. */
+   a GM info card never starts above 56 px (`EDGE + 40` in `place` of js/GmInfoCard.js; keep the
+   two in step), so a row of at most 44 px at the top never covers it. The text is still the
+   card's description for assistive technology, and it is back as soon as the GM info closes.
+   Phones need none of it: the GM info is a bottom sheet there. */
 @media (min-width: 577px) {
   .table-root:has(.table-gminfo-card:not([hidden])) .table-masterlock__card {
     display: flex;

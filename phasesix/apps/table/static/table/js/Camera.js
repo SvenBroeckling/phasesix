@@ -1,5 +1,7 @@
 // @ts-check
+import { motionReduced } from "./effectSettings.js";
 import { Emitter } from "./Emitter.js";
+import { clamp, mod } from "./math.js";
 import { OFFSCREEN_CLASS } from "./OffscreenObjects.js";
 
 const MIN_SCALE = 0.1;
@@ -202,7 +204,7 @@ export class Camera extends Emitter {
       this.y = rect.height / 2 - worldY * s;
       this.apply();
     };
-    if (duration <= 0 || prefersReducedMotion()) {
+    if (duration <= 0 || motionReduced()) {
       show(to.x, to.y, scale);
       this._settle();
       return;
@@ -239,7 +241,7 @@ export class Camera extends Emitter {
   panBy(dx, dy, duration = PAN_MS) {
     this._stopAnimations();
     const from = { x: this.x, y: this.y };
-    if (duration <= 0 || prefersReducedMotion()) {
+    if (duration <= 0 || motionReduced()) {
       this.x += dx;
       this.y += dy;
       this.apply();
@@ -599,22 +601,9 @@ function camScaleRule() {
   return rule instanceof CSSStyleRule ? rule : null;
 }
 
-/**
- * @param {number} value
- * @param {number} min
- * @param {number} max
- */
-function clamp(value, min, max) {
-  return Math.min(max, Math.max(min, value));
-}
-
 /** @param {number} t  0…1 */
 function easeInOutCubic(t) {
   return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
-}
-
-function prefersReducedMotion() {
-  return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 /**
@@ -623,7 +612,7 @@ function prefersReducedMotion() {
  * @param {number} scale
  * @returns {{period: number, between: number, fine: number}}
  */
-export function dotLevels(scale) {
+function dotLevels(scale) {
   const fine = clamp01(((DOT_PERIOD / 4) * scale - FINE_GONE) / (FINE_FULL - FINE_GONE));
   if (DOT_PERIOD * scale >= COARSE_MIN) return { period: DOT_PERIOD, between: 0, fine };
   // The smallest doubled period that is at least COARSE_MIN on screen; its halves fade out.
@@ -636,15 +625,6 @@ export function dotLevels(scale) {
 /** @param {number} value */
 function clamp01(value) {
   return Math.min(1, Math.max(0, value));
-}
-
-/**
- * Modulo that is never negative.
- * @param {number} value
- * @param {number} period
- */
-function mod(value, period) {
-  return ((value % period) + period) % period;
 }
 
 /**

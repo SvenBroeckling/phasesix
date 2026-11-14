@@ -1,16 +1,17 @@
 // @ts-check
 import { effectEnabled, effectsReduced } from "./effectSettings.js";
 import { cursorElement, cursorTrail, readCursorStyle } from "./cursorStyles.js";
+import { readStoredFlag, writeStoredFlag } from "./storedFlag.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
 /** @typedef {import("./cursorStyles.js").CursorStyle} CursorStyle */
 
 /** The local "share my cursor" switch: off, nothing of the pointer is sent. */
-export const SHARE_CURSOR_KEY = "table.shareCursor";
+const SHARE_CURSOR_KEY = "table.shareCursor";
 /** The pointer is sent at most this often (ms), about 16/s; the server drops faster ones. */
-export const CURSOR_SEND_MS = 60;
+const CURSOR_SEND_MS = 60;
 /** A cursor that has not moved for this long fades out (ms). */
-export const CURSOR_IDLE_MS = 5000;
+const CURSOR_IDLE_MS = 5000;
 /** How long the fade takes before the cursor is removed (ms); the CSS transition fits into it. */
 const FADE_MS = 400;
 /** How fast a cursor catches up with its latest position: the share of the gap left after 1 s. */
@@ -32,23 +33,13 @@ let shareSetting = null;
 
 /** Whether this device shares the user's pointer (on unless switched off here). */
 export function shareCursor() {
-  if (shareSetting !== null) return shareSetting;
-  try {
-    return window.localStorage.getItem(SHARE_CURSOR_KEY) !== "0";
-  } catch {
-    return true;
-  }
+  return shareSetting ?? readStoredFlag(SHARE_CURSOR_KEY, true);
 }
 
 /** @param {boolean} share */
 export function setShareCursor(share) {
   shareSetting = share;
-  try {
-    if (share) window.localStorage.removeItem(SHARE_CURSOR_KEY);
-    else window.localStorage.setItem(SHARE_CURSOR_KEY, "0");
-  } catch {
-    // Private mode without storage: the switch holds for this page only.
-  }
+  writeStoredFlag(SHARE_CURSOR_KEY, share, true);
 }
 
 /** @typedef {{x: number, y: number}} Point */
@@ -413,7 +404,7 @@ const STAR = [
  * @param {number} ratio  device pixels per CSS pixel
  * @param {number} twinkled  0 to 1
  */
-export function trailSprite(kind, color, ratio, twinkled) {
+function trailSprite(kind, color, ratio, twinkled) {
   const half = kind === "comet" ? 24 : 18;
   const sprite = document.createElement("canvas");
   sprite.width = sprite.height = Math.ceil(half * 2 * ratio);

@@ -1,13 +1,13 @@
 // @ts-check
 import { t } from "./i18n.js";
 import { battlemapAt, formatDistance, measureDistance, toLocal, toWorld } from "./objects/grid.js";
+import { SVG_NS } from "./svg.js";
 import { userColor } from "./userColors.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
 /** @typedef {import("./types.js").ObjectData} ObjectData */
 /** @typedef {{x: number, y: number}} Point */
 
-const SVG = "http://www.w3.org/2000/svg";
 /** As the server (consumers.RULER_MIN_INTERVAL): closer updates would be dropped there. */
 const SEND_INTERVAL_MS = 60;
 /** A released ruler stays this long with its "keep" button before it fades. */
@@ -52,7 +52,7 @@ export class Rulers {
     this.objects = objects;
     this.element = document.createElement("div");
     this.element.className = "table-rulers";
-    this.svg = document.createElementNS(SVG, "svg");
+    this.svg = document.createElementNS(SVG_NS, "svg");
     this.svg.classList.add("table-rulers__svg");
     this.svg.setAttribute("aria-hidden", "true");
     this.element.append(this.svg);
@@ -150,18 +150,18 @@ export class Rulers {
    * @returns {Line}
    */
   _create(color, dashed) {
-    const group = document.createElementNS(SVG, "g");
+    const group = document.createElementNS(SVG_NS, "g");
     group.classList.add("table-ruler");
     group.classList.toggle("is-dashed", dashed);
     group.style.setProperty("--ruler-color", color);
-    const halo = document.createElementNS(SVG, "line");
+    const halo = document.createElementNS(SVG_NS, "line");
     halo.classList.add("table-ruler__halo");
-    const stroke = document.createElementNS(SVG, "line");
+    const stroke = document.createElementNS(SVG_NS, "line");
     stroke.classList.add("table-ruler__line");
-    const start = document.createElementNS(SVG, "circle");
+    const start = document.createElementNS(SVG_NS, "circle");
     start.classList.add("table-ruler__start");
     start.setAttribute("r", "4.5");
-    const end = document.createElementNS(SVG, "circle");
+    const end = document.createElementNS(SVG_NS, "circle");
     end.classList.add("table-ruler__end");
     end.setAttribute("r", "2.5");
     group.append(halo, stroke, start, end);

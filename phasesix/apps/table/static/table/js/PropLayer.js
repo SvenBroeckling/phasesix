@@ -1,5 +1,5 @@
 // @ts-check
-import { effectEnabled, EFFECTS_EVENT } from "./effectSettings.js";
+import { effectEnabled, EFFECTS_EVENT, onMotionReducedChange } from "./effectSettings.js";
 import { battlemapAt } from "./objects/grid.js";
 import { buildCandle } from "./props/candle.js";
 import { buildLamp } from "./props/lamp.js";
@@ -113,7 +113,7 @@ export class PropLayer {
     const update = () => this._updateLoop();
     window.addEventListener(EFFECTS_EVENT, update);
     window.addEventListener("storage", update);
-    window.matchMedia?.("(prefers-reduced-motion: reduce)").addEventListener?.("change", update);
+    onMotionReducedChange(update);
   }
 
   /** @param {TableObject} object  any object; non-props are ignored */

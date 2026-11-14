@@ -99,7 +99,7 @@ export function sprite(width, height, paint) {
 }
 
 /** The zoom tiled textures follow; beyond it they stop shrinking or growing with the table. */
-export const ZOOM_RANGE = [0.4, 2.5];
+const ZOOM_RANGE = [0.4, 2.5];
 
 /**
  * Tiled textures filled over the view as patterns, anchored to the table (camera offset and

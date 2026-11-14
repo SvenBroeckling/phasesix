@@ -1,9 +1,10 @@
 // @ts-check
 import { setTokenTrailStyle, tokenTrailStyle, TOKEN_TRAIL_STYLES } from "./effectSettings.js";
 import { fetchJson, SessionExpiredError } from "./http.js";
-import { t } from "./i18n.js";
+import { t, tOr } from "./i18n.js";
 import { previewToken, readFrame, TOKEN_FRAMES } from "./objects/tokenFrames.js";
 import { PING_MS, PING_STYLES, pingElement, readPingStyle } from "./Ping.js";
+import { element, initials } from "./ui.js";
 import { automaticColor, isUserColor, PALETTE, userColor } from "./userColors.js";
 
 /** @typedef {import("./objects/tokenFrames.js").TokenFrame} TokenFrame */
@@ -150,8 +151,8 @@ export class LooksPanel {
     const section = this.section("frame", t("looks.frame"), t("looks.frameHint"));
     const grid = this.tiles(t("looks.frame"));
     for (const frame of TOKEN_FRAMES) {
-      const token = previewToken(frame, "round", initials(this.previewName));
-      const { tile, input } = this.tile("table-token-frame", frame, label(`frame.${frame}`, frame), token, () =>
+      const token = previewToken(frame, "round", initials(this.previewName, "★"));
+      const { tile, input } = this.tile("table-token-frame", frame, tOr(`frame.${frame}`, frame), token, () =>
         this._save({ token_frame: frame }),
       );
       grid.append(tile);
@@ -169,7 +170,7 @@ export class LooksPanel {
       const { tile, input, pic } = this.tile(
         "table-ping-style",
         style,
-        label(`ping.style.${style}`, style),
+        tOr(`ping.style.${style}`, style),
         pingElement(style, userColor(this.userId()), false),
         () => {
           this._save({ ping_style: style });
@@ -208,7 +209,7 @@ export class LooksPanel {
     const section = this.section("trail", t("trail.title"), t("trail.hint"));
     const grid = this.tiles(t("trail.title"));
     for (const style of TOKEN_TRAIL_STYLES) {
-      const { tile, input, pic } = this.tile("table-trail-style", style, label(`trail.${style}`, style), trailPreview(style), () => {
+      const { tile, input, pic } = this.tile("table-trail-style", style, tOr(`trail.${style}`, style), trailPreview(style), () => {
         setTokenTrailStyle(style);
         this._showTrail();
         playTrail(pic);
@@ -227,7 +228,7 @@ export class LooksPanel {
       input.checked = name === style;
       input.closest(".table-looks__tile")?.querySelector(".table-looks__trail")?.style.setProperty("--trail-player-color", userColor(this.userId()));
     }
-    this.trailSection.current.textContent = label(`trail.${style}`, style);
+    this.trailSection.current.textContent = tOr(`trail.${style}`, style);
   }
 
   /** Repaint the still ping pictures in the user's current colour. */
@@ -311,8 +312,8 @@ export class LooksPanel {
   _show(prefs) {
     for (const [name, input] of this.frameInputs) input.checked = name === prefs.token_frame;
     for (const [name, input] of this.pingInputs) input.checked = name === prefs.ping_style;
-    this.frameSection.current.textContent = label(`frame.${prefs.token_frame}`, prefs.token_frame);
-    this.pingSection.current.textContent = label(`ping.style.${prefs.ping_style}`, prefs.ping_style);
+    this.frameSection.current.textContent = tOr(`frame.${prefs.token_frame}`, prefs.token_frame);
+    this.pingSection.current.textContent = tOr(`ping.style.${prefs.ping_style}`, prefs.ping_style);
     this._showColor(prefs.color);
     this._recolorPings();
     this._showTrail();
@@ -401,16 +402,6 @@ function normalise(value) {
   };
 }
 
-/**
- * A label, or the fallback for names without one.
- * @param {string} key
- * @param {string} fallback
- */
-function label(key, fallback) {
-  const text = t(/** @type {any} */ (key));
-  return text === key ? fallback : text;
-}
-
 /** How many marks a trail preview shows, left to right behind its token. */
 const TRAIL_PREVIEW_MARKS = 5;
 
@@ -447,22 +438,4 @@ function playTrail(pic) {
   preview.classList.add("is-playing");
   window.clearTimeout(Number(pic.dataset.timer));
   pic.dataset.timer = String(window.setTimeout(() => preview.classList.remove("is-playing"), 2000));
-}
-
-/** @param {string} name */
-function initials(name) {
-  const parts = (name || "").trim().split(/\s+/).filter(Boolean);
-  return parts.slice(0, 2).map((part) => part[0].toUpperCase()).join("") || "★";
-}
-
-/**
- * @param {string} tag
- * @param {string} className
- * @param {string} [text]
- */
-function element(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
 }

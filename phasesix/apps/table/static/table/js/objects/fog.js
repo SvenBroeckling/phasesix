@@ -73,7 +73,7 @@ export function validRange(value) {
  * reveals nothing.
  * @param {Record<string, any>} data  the map's `data` dict
  */
-export function rangeCells(data) {
+function rangeCells(data) {
   const range = data?.fog?.range;
   return validRange(range) ? range / (readGrid(data)?.amount ?? 1) : DEFAULT_RANGE_CELLS;
 }
@@ -147,7 +147,7 @@ export function isExplored(mask, c, r) {
  * @param {number} x
  * @param {number} y
  */
-export function exploredAt(mask, width, height, x, y) {
+function exploredAt(mask, width, height, x, y) {
   if (!(x >= 0 && y >= 0 && x <= width && y <= height)) return false;
   const c = Math.min(mask.cols - 1, Math.floor((x * mask.cols) / width));
   const r = Math.min(mask.rows - 1, Math.floor((y * mask.rows) / height));
@@ -210,7 +210,7 @@ export function revealCapsule(mask, width, height, a, b, radius) {
  * @param {Pick<ObjectData, "kind" | "character_id">} object
  * @param {IsPc} isPc
  */
-export function isPcToken(object, isPc) {
+function isPcToken(object, isPc) {
   return object.kind === "token" && object.character_id != null && isPc(object.character_id);
 }
 

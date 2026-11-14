@@ -1,8 +1,10 @@
 // @ts-check
+import { motionReduced } from "./effectSettings.js";
 import { Emitter } from "./Emitter.js";
 import { t } from "./i18n.js";
 import { icon } from "./objects/icons.js";
 import { readBorder, readShape } from "./objects/token.js";
+import { button, div, initials } from "./ui.js";
 
 /** @typedef {import("./types.js").Combat} Combat */
 /** @typedef {import("./types.js").Combatant} Combatant */
@@ -73,7 +75,6 @@ export class CombatTracker extends Emitter {
     /** @type {string | null} */
     this._lastActive = null;
     this._frame = 0;
-    this._reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
 
     this.element = document.createElement("section");
     this.element.className = "table-combat";
@@ -81,8 +82,8 @@ export class CombatTracker extends Emitter {
     this.element.hidden = true;
 
     const status = div("table-combat__status");
-    this.prev = button("table-combat__step", "◀", t("combat.prev"), () => this.send({ type: "combat.prev" }));
-    this.next = button("table-combat__step", "▶", t("combat.next"), () => this.send({ type: "combat.next" }));
+    this.prev = button("◀", () => this.send({ type: "combat.prev" }), "table-combat__step", t("combat.prev"));
+    this.next = button("▶", () => this.send({ type: "combat.next" }), "table-combat__step", t("combat.next"));
     this.round = div("table-combat__round");
     this.round.setAttribute("aria-live", "polite");
     this.roundLabel = document.createElement("span");
@@ -100,13 +101,13 @@ export class CombatTracker extends Emitter {
     this.gmTurn.textContent = t("combat.gmTurn");
     this.yourTurn = div("table-combat__turn");
     this.yourTurn.textContent = t("combat.yourTurn");
-    this.done = button("table-combat__done", t("combat.done"), t("combat.done"), () => this.send({ type: "combat.next" }));
-    this.rollNpcs = button("table-combat__action", "", t("combat.rollNpcs"), () => this._rollNpcs());
+    this.done = button(t("combat.done"), () => this.send({ type: "combat.next" }), "table-combat__done", t("combat.done"));
+    this.rollNpcs = button("", () => this._rollNpcs(), "table-combat__action", t("combat.rollNpcs"));
     const rollNpcsText = document.createElement("span");
     rollNpcsText.textContent = t("combat.rollNpcs");
     this.rollNpcs.append(icon("dice"), rollNpcsText);
-    this.begin = button("table-combat__action", t("combat.begin"), t("combat.begin"), () => this.send({ type: "combat.begin" }));
-    this.end = button("table-combat__end", "×", t("combat.end"), () => this.send({ type: "combat.end" }));
+    this.begin = button(t("combat.begin"), () => this.send({ type: "combat.begin" }), "table-combat__action", t("combat.begin"));
+    this.end = button("×", () => this.send({ type: "combat.end" }), "table-combat__end", t("combat.end"));
     actions.append(this.gmTurn, this.yourTurn, this.done, this.rollNpcs, this.begin, this.end);
 
     this.entryHint = div("table-combat__entry-hint");
@@ -232,7 +233,7 @@ export class CombatTracker extends Emitter {
       return;
     }
     const entries = combat.combatants.filter((entry) => this.store.get(entry.token_id)?.kind === "token");
-    const animate = !this._reducedMotion?.matches;
+    const animate = !motionReduced();
     /** @type {Map<string, number>} */
     const first = new Map();
     for (const [id, card] of this.cards) first.set(id, card.element.getBoundingClientRect().left);
@@ -339,14 +340,12 @@ export class CombatTracker extends Emitter {
     const element = div("table-combat__card");
     element.setAttribute("role", "listitem");
     element.dataset.tokenId = tokenId;
-    const portrait = button("table-combat__portrait", "", "", () => this.send({ type: "combat.activate", token_id: tokenId }));
-    const badge = button("table-combat__badge", "", t("combat.enterInitiative"), () => this.openEntry(tokenId));
-    const roll = button("table-combat__roll", "", t("combat.roll"), () => this.roll([tokenId]));
+    const portrait = button("", () => this.send({ type: "combat.activate", token_id: tokenId }), "table-combat__portrait");
+    const badge = button("", () => this.openEntry(tokenId), "table-combat__badge", t("combat.enterInitiative"));
+    const roll = button("", () => this.roll([tokenId]), "table-combat__roll", t("combat.roll"));
     roll.append(icon("dice"));
-    const enter = button("table-combat__enter", "#", t("combat.enterInitiative"), () => this.openEntry(tokenId));
-    const remove = button("table-combat__remove", "×", t("combat.remove"), () =>
-      this.send({ type: "combat.remove", token_ids: [tokenId] }),
-    );
+    const enter = button("#", () => this.openEntry(tokenId), "table-combat__enter", t("combat.enterInitiative"));
+    const remove = button("×", () => this.send({ type: "combat.remove", token_ids: [tokenId] }), "table-combat__remove", t("combat.remove"));
     const name = div("table-combat__name");
     element.append(portrait, badge, roll, enter, remove, name);
     return { element, portrait, badge, roll, enter, remove, name };
@@ -508,36 +507,4 @@ export class CombatTracker extends Emitter {
     const left = Math.min(Math.max(8, centre - width / 2), window.innerWidth - width - 8);
     this.entry.style.left = `${left - box.left}px`;
   }
-}
-
-/** @param {string} className */
-function div(className) {
-  const element = document.createElement("div");
-  element.className = className;
-  return element;
-}
-
-/**
- * @param {string} className
- * @param {string} text
- * @param {string} label
- * @param {() => void} onClick
- */
-function button(className, text, label, onClick) {
-  const element = document.createElement("button");
-  element.type = "button";
-  element.className = className;
-  element.textContent = text;
-  if (label) {
-    element.title = label;
-    element.setAttribute("aria-label", label);
-  }
-  element.addEventListener("click", onClick);
-  return element;
-}
-
-/** @param {string} name */
-function initials(name) {
-  const parts = (name || "?").trim().split(/\s+/).filter(Boolean);
-  return parts.slice(0, 2).map((part) => part[0].toUpperCase()).join("") || "?";
 }

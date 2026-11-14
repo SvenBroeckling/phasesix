@@ -135,7 +135,7 @@ export function motionSpeed(ctx) {
  * @param {number} speed
  * @param {number} [offset]
  */
-export function synced(seconds, speed, offset = 0) {
+function synced(seconds, speed, offset = 0) {
   const duration = seconds / speed;
   const phase = (serverClock.now() / 1000 / duration + offset) % 1;
   return { duration, delay: -phase * duration };

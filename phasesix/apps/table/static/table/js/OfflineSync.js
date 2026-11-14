@@ -9,6 +9,7 @@ import { converted, convertRefusal, MAX_CONVERT } from "./objects/convert.js";
 import { GM_INFO_KIND, GM_INFO_SIZE } from "./objects/GmInfoObject.js";
 import { DEFAULT_BORDER } from "./objects/token.js";
 import { playerMay, readPermissions } from "./permissions.js";
+import { MAX_SAVED_VIEWS, MAX_VIEW_NAME } from "./SavedViewsMenu.js";
 import { readEffect } from "./TableEffects.js";
 
 /** @typedef {import("./types.js").ObjectPatch} ObjectPatch */
@@ -40,14 +41,14 @@ const WORLD_FOE_RESULTS = 50;
  * @returns {import("./types.js").SavedView[] | null}
  */
 function readSavedViews(list) {
-  if (!Array.isArray(list) || list.length > 24) return null;
+  if (!Array.isArray(list) || list.length > MAX_SAVED_VIEWS) return null;
   const round = (/** @type {number} */ value, /** @type {number} */ digits) => Number(value.toFixed(digits));
   const views = [];
   for (const view of list) {
     if (!view || typeof view !== "object") return null;
     const { id, x, y, scale } = view;
     const name = typeof view.name === "string" ? view.name.trim() : "";
-    if (typeof id !== "string" || !/^[0-9A-Za-z_-]{1,32}$/.test(id) || !name || name.length > 60) return null;
+    if (typeof id !== "string" || !/^[0-9A-Za-z_-]{1,32}$/.test(id) || !name || name.length > MAX_VIEW_NAME) return null;
     if (![x, y, scale].every(Number.isFinite) || Math.abs(x) > 1e6 || Math.abs(y) > 1e6) return null;
     if (scale < 0.1 || scale > 6) return null;
     views.push({ id, name, x: round(x, 2), y: round(y, 2), scale: round(scale, 4) });

@@ -1,5 +1,5 @@
 // @ts-check
-import { chainOf } from "../diceResult.js";
+import { rollExploding } from "../diceResult.js";
 import { OfflineSync } from "../OfflineSync.js";
 
 /** @typedef {import("../types.js").DicePreferences} DicePreferences */
@@ -41,15 +41,7 @@ export class SandboxSync extends OfflineSync {
    * @param {ObjectData | null} token
    */
   rollDice(token) {
-    const dice = Array.from({ length: this.roll.dice }, () => {
-      let value = 0;
-      let face;
-      do {
-        face = 1 + Math.floor(Math.random() * 6);
-        value += face;
-      } while (face === 6);
-      return { value, chain: chainOf(value) };
-    }).sort((a, b) => b.value - a.value);
+    const dice = rollExploding(this.roll.dice);
     this._reply({
       type: "dice.rolled",
       roll_id: crypto.randomUUID(),
