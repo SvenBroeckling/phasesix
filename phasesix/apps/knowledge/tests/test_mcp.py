@@ -258,6 +258,7 @@ class ProtocolTest(KnowledgeTestCase):
             '"kind": "gminfo"',
             '"section": true',
             "Notes are for text the players will read",
+            '"convert_to": "gminfo"',
             '{"on": "<map id>", "col": c, "row": r}',
             "never land on a map",
             "props and paths sparingly",

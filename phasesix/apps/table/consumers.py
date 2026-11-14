@@ -18,6 +18,7 @@ from django.utils.translation import pgettext
 
 from apps.table import (
     combat,
+    convert,
     dice,
     fog,
     operations,
@@ -233,6 +234,7 @@ class TableConsumer(WebsocketConsumer):
         "object.create": "create_object",
         "object.delete": "delete_object",
         "object.duplicate": "duplicate_objects",
+        "object.convert": "convert_objects",
         "tokens.gather": "gather_character_tokens",
         "ping": "ping",
         "presence.ping": "presence_ping",
@@ -651,6 +653,25 @@ class TableConsumer(WebsocketConsumer):
                 "ids": [str(obj.pk) for obj in copies],
             }
         )
+
+    def convert_objects(self, content):
+        """GM: turn notes into GM info or GM info into hidden notes, in place
+        (``convert.convert_objects``). With a ``request`` tag the sender alone
+        also hears ``object.converted`` with the ids, after the upserts."""
+        self.require_gm()
+        ids = protocol.clean_object_ids(content.get("ids"), convert.MAX_CONVERT)
+        request = None
+        if "request" in content:
+            request = protocol.clean_request_id(content["request"])
+        objects = convert.convert_objects(self.table, ids, content.get("to"))
+        if request is not None:
+            self.reply_after_broadcasts(
+                {
+                    "type": "object.converted",
+                    "request": request,
+                    "ids": [str(obj.pk) for obj in objects],
+                }
+            )
 
     def gather_character_tokens(self, content):
         """GM: place the existing PC and pet tokens around a world point atomically.

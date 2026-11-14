@@ -162,6 +162,7 @@ users, strangers and foreign origins are closed without being accepted.
 | `object.create` | GM, player (the kinds they may create; every kind but `gminfo` with `edit_all`) | `kind` (`note`, `token`, `map`, `measure`, `prop`, `path`, `marker`, `gminfo`) plus any GM field, `character_id`, `character_foe_id`, `foe_id` (plot foe, tokens only); players: transform fields, `name`, `data`, no sources (see "Player permissions"); optional `request` (≤ 64 chars): the sender alone also gets `object.created` `{request, id}` after the upsert |
 | `object.delete` | GM, player (measures they control, notes and paths they control while they may create them; every unlocked visible object with `edit_all`) | `id` |
 | `object.duplicate` | GM, player (what they may delete, but nothing with an uploaded file) | `ids` (≤ 50), `x`, `y` (centre of the copies), optional `request`; copies get their own file, the sender alone gets `object.duplicated` `{request, ids}` after the upserts |
+| `object.convert` | GM | `ids` (≤ 50), `to` (`gminfo`: every id a note; `note`: every id GM info), optional `request`; converts in place, keeping the ids (see "GM info"); each object comes back as `object.upserted` with its new kind, players who saw a note get `object.deleted`; the sender alone gets `object.converted` `{request, ids}` after the upserts |
 | `ping` | GM, player | `x`, `y` (world); see "Pings and bringing players here" |
 | `presence.ping` | everyone, viewers too | `t` (number, echoed in `presence.pong`), `rtt` (ms or null); see "Presence" |
 | `ruler` | GM, player | `from`, `to` (world points) or `clear: true`; see "Measuring" |
@@ -286,7 +287,8 @@ Server (`protocol.py`) and client (`grid.js`, `Table.js`) share one rule:
   `{"type": "state", "me": {"user_id", "is_gm"}, "table": {"id", "name", "background_color"}, "objects": [...]}`.
   Players get the list without hidden objects. It also carries `server_time` (ms) so clients
   can correct their clock for playback.
-- `object.upserted` `{object}` after a create, update or upload.
+- `object.upserted` `{object}` after a create, update, upload or convert. After
+  `object.convert` the same id arrives with another `kind`: clients replace the object.
 - `object.preview` `{id, patch, by}`.
 - `object.deleted` `{id}`.
 - `ping` `{x, y, by, name, gm}` to everyone at the table except the pinging socket; `name` is
@@ -589,6 +591,19 @@ the hidden notes that GMs and LLMs used for secrets, background and chapter head
 - **From the adventure.** The adventure picker's and the MCP's GM notes of a plot element become
   GM info named after the element (`plot_items.create_gminfo`, placed with `place_free`).
 - Copies (`object.duplicate`, cloned tables) keep kind and data like any object.
+- **Converting.** `object.convert` (GM, ≤ 50 ids, all or nothing) and the MCP's write-only
+  `convert_to` field change the kind in place (`convert.convert_objects`): id, `z` and `locked`
+  stay. A note becomes GM info pinned 24 px right of and below its top-left corner
+  (`convert.ANCHOR_OFFSET`), always hidden. Its name without a trailing "(GM)", "(SL)" or
+  "(Spielleitung)" is the heading, a blank name takes the text's first line. The text stays, and
+  the look keys, size, rotation and controllers go. A wide "Titel: …" banner of at most two lines
+  becomes a section headed by its text's first Markdown heading. GM info becomes a hidden note
+  whose top-left corner lies 24 px left of and above the pin, `plot_items.NOTE_WIDTH` wide and
+  `plot_items.note_height` tall; icon and section go. Players who saw a converted note get
+  `object.deleted`. Migration `0030_convert_gm_notes` converted the hidden notes whose name ends in
+  "(GM)", "(SL)" or "(Spielleitung)" once, with the same note rules (copied into the migration).
+  Its reverse leaves them as GM info: it can't tell them from GM info made since, and
+  "Convert to note" or `convert_to` turns any of them back.
 
 On the client (GM only, since nothing else ever receives it):
 
@@ -1881,8 +1896,9 @@ cd apps/table/static/table && timeout 600 python -m http.server 8000
   GM notes as GM info, permissions, 404s, broadcasts) and the scene conversion of migration 0004.
 - `test_gminfo.py`: GM info's data and box, and that players never get it: not in `state`, no
   broadcasts (GM previews and copies included), refused `hidden: false`, no player create,
-  update, delete or copy, even with `edit_all`. `gminfo_client.mjs` keeps the client's size and
-  icons in step with the protocol.
+  update, delete or copy, even with `edit_all`. Converting notes to GM info and back: the rules,
+  `object.convert` (GM only, all or nothing, `object.deleted` for players who saw the note).
+  `gminfo_client.mjs` keeps the client's size and icons in step with the protocol.
 - `test_world_items.py`: the world picker's wiki search (scope, cap, no world) and
   `table:world_add` (images, notes without wiki markup, permissions, 404s).
 - `test_health_sync.py`: token health following characters and pets (foe tokens keep their own),
