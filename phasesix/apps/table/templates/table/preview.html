@@ -1,0 +1,50 @@
+{% load static i18n table_assets %}
+<!doctype html>
+{% get_current_language as LANGUAGE_CODE %}
+<html lang="{{ LANGUAGE_CODE }}" data-bs-theme="dark" data-table-brand="{{ table_brand }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {# The chronicle is the page to find; this is a view of its table #}
+  <meta name="robots" content="noindex">
+  {% translate "Preview" context "table" as mode %}
+  <title>{{ table }} - {{ plot }} ({{ mode }})</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="{% static 'favicon/favicon-32x32.png' %}">
+  {% include "table/_brand_css.html" %}
+  <link rel="stylesheet" href="{% table_asset_url 'table/css/table.css' %}">
+  <link rel="stylesheet" href="{% table_asset_url 'table/css/gminfo-search.css' %}">
+  <link rel="stylesheet" href="{% table_asset_url 'table/css/markers.css' %}">
+  <link rel="stylesheet" href="{% table_asset_url 'table/css/marker-effects.css' %}">
+  <link rel="stylesheet" href="{% table_asset_url 'table/css/token-trails.css' %}">
+  <link rel="stylesheet" href="{% table_asset_url 'table/css/gminfo.css' %}">
+  <link rel="stylesheet" href="{% table_asset_url 'table/css/sandbox.css' %}">
+  <link rel="stylesheet" href="{% table_asset_url 'table/css/preview.css' %}">
+  <link rel="stylesheet" href="{% table_asset_url 'table/css/brand.css' %}">
+</head>
+<body class="table-sandbox-page table-preview-page">
+  <header class="sandbox-bar">
+    {% translate "read-only, nothing you do is saved" as note %}
+    {% include "table/_bar_lead.html" with back_label=plot.name %}
+    <div class="sandbox-bar__tools">
+      {# Hidden until the client wires it: without it the switch would do nothing #}
+      <button type="button" class="sandbox-bar__button" data-preview-spoilers aria-pressed="false" hidden
+              data-label-show="{% translate 'Show spoilers' %}"
+              data-label-hide="{% translate 'Hide spoilers' %}">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8z"/><circle cx="8" cy="8" r="1.8"/></svg>
+        <span data-preview-spoilers-label>{% translate "Show spoilers" %}</span>
+      </button>
+      {% if master_table_url %}
+        <a class="sandbox-bar__button" href="{{ master_table_url }}" data-preview-master>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 13.5l.6-3 7.6-7.6a1.4 1.4 0 0 1 2 0l.4.4a1.4 1.4 0 0 1 0 2l-7.6 7.6z"/><path d="M9.6 4l2.4 2.4"/></svg>
+          {% translate "Open master table" %}
+        </a>
+      {% endif %}
+    </div>
+  </header>
+  <div id="table-root"></div>
+  {{ config|json_script:"table-config" }}
+  {# Versioned module URLs, so a deploy never mixes cached old modules with new ones #}
+  {% table_import_map %}
+  <script type="module" src="{% table_module_url 'table/js/preview/main.js' %}"></script>
+</body>
+</html>

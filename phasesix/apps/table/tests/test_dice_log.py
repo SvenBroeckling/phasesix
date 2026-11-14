@@ -117,13 +117,8 @@ class TableDiceLogTests(TestCase):
         self.campaign.visibility = Campaign.Visibility.PARTICIPANTS
         self.campaign.save(update_fields=["visibility"])
         self.assertEqual(self.client.get(self.url).status_code, 403)
+        # A master plot's table has no log (nor a link to one: test_master_table).
         self.client.force_login(self.gm)
-        self.assertNotIn(
-            "dice_log_url",
-            self.client.get(
-                reverse("table:detail", kwargs={"pk": master_table.pk})
-            ).context["config"],
-        )
         self.assertEqual(
             self.client.get(
                 reverse("table:dice_log", kwargs={"pk": master_table.pk})

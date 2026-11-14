@@ -965,7 +965,12 @@ class MasterPlotCuratorsDeskTests(TestCase):
         self.assertEqual(response.context["masters"], [self.master])
         self.assertEqual(response.context["masters"][0].adoption_count, 1)
 
-        self.assertContains(response, reverse("table:detail", kwargs={"pk": table.pk}))
+        desk_table_url = reverse(
+            "curators_desk:master_table",
+            kwargs={"pk": self.master.pk, "table_pk": table.pk},
+        )
+        self.assertEqual(response.context["masters"][0].table_url, desk_table_url)
+        self.assertContains(response, desk_table_url)
         self.assertNotContains(
             response,
             reverse("table:create_master_table", kwargs={"pk": self.master.pk}),

@@ -150,6 +150,15 @@ def master_plot_url(plot):
         return reverse("curators_desk:dashboard")
 
 
+def master_table_url(table):
+    """Where staff edit a master plot's table: its page on the curators desk
+    (``curators_desk:master_table``), so the URL says where they are."""
+    return reverse(
+        "curators_desk:master_table",
+        kwargs={"pk": table.plot_id, "table_pk": table.pk},
+    )
+
+
 class MasterTableCreateView(View):
     """Staff: open the master plot's table, creating an empty one if it has none.
 
@@ -170,18 +179,44 @@ class MasterTableCreateView(View):
             if table is None:
                 name_length = Table._meta.get_field("name").max_length
                 table = operations.create_master_table(plot, plot.name[:name_length])
-        return redirect(table)
+        return redirect(master_table_url(table))
 
 
 class TableDetailView(TemplateView):
+    """The table page of a campaign.
+
+    A master plot's table is not shown at this URL: staff edit it on the
+    curators desk (``curators_desk.views.MasterTableView``, this view with
+    another URL) and everyone else looks at its preview
+    (``preview.TablePreviewView``), so ``/table/<pk>/`` only leads there.
+    """
+
     template_name = "table/table_detail.html"
 
     def dispatch(self, request, *args, **kwargs):
-        self.table = get_object_or_404(
-            Table.objects.openable().select_related("campaign", "plot"), pk=kwargs["pk"]
-        )
+        self.table = self.get_table()
         self.role = self.table.role_for(request.user)
+        elsewhere = self.elsewhere()
+        if elsewhere:
+            return redirect(elsewhere)
         return super().dispatch(request, *args, **kwargs)
+
+    def get_table(self):
+        return get_object_or_404(
+            Table.objects.openable().select_related("campaign", "plot"),
+            pk=self.kwargs["pk"],
+        )
+
+    def elsewhere(self):
+        """Where a master plot's table is shown to this user, None for a
+        campaign's table and for who may see neither (they are denied here)."""
+        if not self.table.is_master:
+            return None
+        if self.role == Table.ROLE_GM:
+            return master_table_url(self.table)
+        if self.table.may_preview(self.request.user):
+            return reverse("table:preview", kwargs={"pk": self.table.pk})
+        return None
 
     def render_to_response(self, context, **response_kwargs):
         # Denied users get the page with a 403 status: the client shows why.
@@ -249,8 +284,7 @@ class TableDetailView(TemplateView):
         return context
 
     def back_url(self):
-        """The campaign page; for staff the master plot's editor, for its
-        viewers its library page.
+        """The campaign page; for staff the master plot's editor.
 
         Someone denied a master plot's table learns nothing about the plot.
         """
@@ -258,8 +292,6 @@ class TableDetailView(TemplateView):
             return self.table.campaign.get_absolute_url()
         if self.role == Table.ROLE_DENIED:
             return None
-        if self.role == Table.ROLE_VIEWER:
-            return reverse("plots:library_plot", kwargs={"pk": self.table.plot_id})
         return master_plot_url(self.table.plot)
 
     def me(self):

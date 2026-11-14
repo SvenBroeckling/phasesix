@@ -17,7 +17,7 @@ from apps.table.tests.utils import (
     WebsocketCommunicator,
     disconnect_sockets,
 )
-from apps.table.views import master_plot_url
+from apps.table.views import master_plot_url, master_table_url
 
 GM_ENDPOINTS = ("sources", "props", "plot", "world", "world_foes")
 
@@ -62,20 +62,20 @@ class MasterTableRoleTests(TestCase):
         )
         self.assertNotIn(self.master_table, response.context["tables"])
 
-        # Staff are the GM of a master table; a published master has everyone
-        # who may see it on its pages as viewers, a draft no one else.
-        # Campaign tables keep their roles.
+        # Staff are the GM of a master table. It has neither players nor
+        # viewers: everyone else is denied, whether it is published or a draft
+        # (they look at its preview, ``test_preview``). Campaign tables keep
+        # their roles.
         self.assertTrue(self.master_table.is_master)
-        self.assertEqual(self.master_table.role_for(self.gm), Table.ROLE_GM)
-        for user in (self.player, self.stranger, None, AnonymousUser()):
-            with self.subTest(user=user, draft=False):
-                self.assertEqual(self.master_table.role_for(user), Table.ROLE_VIEWER)
-                self.assertFalse(self.master_table.may_view_rolls(user))
-        set_draft(self.master)
-        self.assertEqual(self.master_table.role_for(self.gm), Table.ROLE_GM)
-        for user in (self.player, self.stranger, None, AnonymousUser()):
-            with self.subTest(user=user, draft=True):
-                self.assertEqual(self.master_table.role_for(user), Table.ROLE_DENIED)
+        for draft in (False, True):
+            set_draft(self.master, draft)
+            self.assertEqual(self.master_table.role_for(self.gm), Table.ROLE_GM)
+            for user in (self.player, self.stranger, None, AnonymousUser()):
+                with self.subTest(user=user, draft=draft):
+                    self.assertEqual(
+                        self.master_table.role_for(user), Table.ROLE_DENIED
+                    )
+                    self.assertFalse(self.master_table.may_view_rolls(user))
         self.assertFalse(self.table.is_master)
         self.assertEqual(self.table.scope, self.campaign)
         self.assertEqual(self.table.role_for(self.gm), Table.ROLE_GM)
@@ -87,10 +87,8 @@ class MasterTableRoleTests(TestCase):
             sources, {("npc", self.master_npc.pk), ("plot_foe", self.foe.pk)}
         )
 
-        # Owning the master does not make a user its GM, nor a draft's viewer.
+        # Owning the master does not make a user its GM.
         master = self.plot.make_master(self.player, with_table=True)
-        self.assertEqual(master.tables.get().role_for(self.player), Table.ROLE_VIEWER)
-        set_draft(master)
         self.assertEqual(master.tables.get().role_for(self.player), Table.ROLE_DENIED)
 
 
@@ -99,37 +97,79 @@ class MasterTableViewTests(TestCase):
     def setUpTestData(cls):
         build_master_world(cls)
         cls.detail_url = reverse("table:detail", kwargs={"pk": cls.master_table.pk})
+        cls.desk_url = master_table_url(cls.master_table)
 
-    def test_a_draft_denies_everyone_but_staff_a_published_one_has_viewers(self):
-        set_draft(self.master)
-        response = self.client.get(self.detail_url)
-
-        self.assertEqual(response.status_code, 403)
-        # Others are denied without learning about the plot.
-        for user in (self.player, self.stranger):
-            with self.subTest(user=user):
-                self.client.force_login(user)
-                response = self.client.get(self.detail_url)
-                self.assertEqual(response.status_code, 403)
-                self.assertNotIn("master_plot", response.context)
-                self.assertIsNone(response.context["back_url"])
-
-        set_draft(self.master, False)
-        library_url = reverse("plots:library_plot", kwargs={"pk": self.master.pk})
-        for user in (None, self.stranger):
+    def test_the_table_url_of_a_master_only_leads_elsewhere(self):
+        preview_url = reverse("table:preview", kwargs={"pk": self.master_table.pk})
+        # A published master: everyone to the preview, staff to the curators desk.
+        for user, target in (
+            (None, preview_url),
+            (self.stranger, preview_url),
+            (self.gm, self.desk_url),
+        ):
             with self.subTest(user=user):
                 self.client.logout()
                 if user:
                     self.client.force_login(user)
                 response = self.client.get(self.detail_url)
-                # Read only, back to the plot's page, without the staff banner.
-                self.assertEqual(response.status_code, 200)
-                self.assertEqual(response.context["role"], Table.ROLE_VIEWER)
+                self.assertRedirects(response, target, fetch_redirect_response=False)
+
+        # A draft: others are denied without learning about the plot.
+        set_draft(self.master)
+        for user in (None, self.player, self.stranger):
+            with self.subTest(user=user, draft=True):
+                self.client.logout()
+                if user:
+                    self.client.force_login(user)
+                response = self.client.get(self.detail_url)
+                self.assertEqual(response.status_code, 403)
                 self.assertNotIn("master_plot", response.context)
-                self.assertEqual(response.context["back_url"], library_url)
-                config = response.context["config"]
-                self.assertEqual(config["players"], [])
-                self.assertNotIn("dice_log_url", config)
+                self.assertIsNone(response.context["back_url"])
+
+    def test_the_curators_desk_shows_the_master_table_to_staff(self):
+        def desk_url(plot, table):
+            return reverse(
+                "curators_desk:master_table",
+                kwargs={"pk": plot.pk, "table_pk": table.pk},
+            )
+
+        # Like the rest of the desk: others are sent to the login.
+        for user in (None, self.stranger):
+            with self.subTest(user=user):
+                if user:
+                    self.client.force_login(user)
+                response = self.client.get(self.desk_url)
+                self.assertEqual(response.status_code, 302)
+                self.assertNotEqual(response.url, self.detail_url)
+
+        # Staff open the master table with a banner back to the master plot.
+        self.client.force_login(self.gm)
+        response = self.client.get(self.desk_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["role"], Table.ROLE_GM)
+        self.assertEqual(response.context["master_plot"], self.master)
+        self.assertEqual(response.context["back_url"], master_plot_url(self.master))
+        config = response.context["config"]
+        self.assertEqual(config["players"], [])
+        self.assertEqual(config["my_characters"], [])
+        self.assertNotIn("dice_log_url", config)
+        # The socket and the endpoints stay the table app's.
+        self.assertTrue(config["ws_url"].endswith(f"/ws/table/{self.master_table.pk}/"))
+        self.assertEqual(
+            config["upload_url"],
+            reverse("table:upload", kwargs={"pk": self.master_table.pk}),
+        )
+
+        # Only a master's own table lives there.
+        other = self.plot.make_master(self.gm, with_table=True)
+        for plot, table in (
+            (other, self.master_table),
+            (self.plot, self.master_table),
+            (self.master, self.table),
+        ):
+            with self.subTest(plot=plot, table=table):
+                response = self.client.get(desk_url(plot, table))
+                self.assertEqual(response.status_code, 404)
 
     def test_banner_links_to_the_curators_desk_until_the_editor_exists(self):
         def without_editor(name, *args, **kwargs):
@@ -152,16 +192,6 @@ class MasterTableViewTests(TestCase):
                 self.assertEqual(self.client.get(url).status_code, 403)
 
         self.client.force_login(self.gm)
-        # Staff open the master table with a banner back to the master plot.
-        response = self.client.get(self.detail_url)
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.context["role"], Table.ROLE_GM)
-        self.assertEqual(response.context["master_plot"], self.master)
-        self.assertEqual(response.context["back_url"], master_plot_url(self.master))
-        config = response.context["config"]
-        self.assertEqual(config["players"], [])
-        self.assertEqual(config["my_characters"], [])
-
         # The NPC picker offers the master's NPCs, the adventure picker its plot.
         response = self.client.get(
             reverse("table:sources", kwargs={"pk": self.master_table.pk})
@@ -203,8 +233,8 @@ class CreateMasterTableTests(TestCase):
         second = self.client.post(self.url(self.master))
 
         table = self.master.tables.get()
-        self.assertRedirects(first, table.get_absolute_url())
-        self.assertRedirects(second, table.get_absolute_url())
+        self.assertRedirects(first, master_table_url(table))
+        self.assertRedirects(second, master_table_url(table))
         self.assertEqual(table.name, self.master.name)
         self.assertFalse(table.tableobject_set.exists())
         self.assertTrue(table.is_master)
@@ -254,55 +284,18 @@ class MasterTableConsumerTests(TransactionTestCase):
         await socket.send_json_to({"type": "object.create", **fields})
         return await socket.receive_json_from()
 
-    async def test_others_are_denied_a_drafts_socket(self):
-        await database_sync_to_async(set_draft)(self.master)
-        for user in (self.player, self.stranger, AnonymousUser()):
-            socket = await self.connect(user)
+    async def test_everyone_but_staff_is_denied_the_socket(self):
+        # Published or a draft: who is not staff gets the preview, never the socket.
+        for draft in (False, True):
+            await database_sync_to_async(set_draft)(self.master, draft)
+            for user in (self.player, self.stranger, AnonymousUser()):
+                with self.subTest(user=user, draft=draft):
+                    socket = await self.connect(user)
 
-            self.assertEqual(
-                await socket.receive_output(),
-                {"type": "websocket.close", "code": 4403},
-            )
-
-    async def test_viewers_of_a_published_master_see_what_players_see(self):
-        await database_sync_to_async(self.viewer_world)()
-
-        for user in (AnonymousUser(), self.stranger):
-            with self.subTest(user=user):
-                viewer, state = await self.join(user)
-
-                self.assertEqual(state["me"]["role"], "viewer")
-                self.assertFalse(state["me"]["is_gm"])
-                self.assertEqual([obj["name"] for obj in state["objects"]], ["Visible"])
-                await viewer.send_json_to(
-                    {"type": "object.create", "kind": "note", "x": 0, "y": 0}
-                )
-                reply = await viewer.receive_json_from()
-                self.assertEqual(reply["message"], "viewers cannot change the table")
-
-        # Unpublished again: the viewer is closed at the next check.
-        await database_sync_to_async(set_draft)(self.master)
-        with mock.patch("apps.table.consumers.MEMBERSHIP_CHECK_SECONDS", 0):
-            await viewer.send_json_to({"type": "presence.ping"})
-            self.assertEqual(
-                await viewer.receive_json_from(),
-                {"type": "error", "message": "this table is no longer public"},
-            )
-            self.assertEqual(
-                await viewer.receive_output(), {"type": "websocket.close", "code": 4403}
-            )
-
-    def viewer_world(self):
-        self.master_table.tableobject_set.all().delete()
-        TableObject.objects.create(
-            table=self.master_table, kind="image", name="Visible"
-        )
-        TableObject.objects.create(
-            table=self.master_table, kind="image", name="Secret", hidden=True, z=2
-        )
-        TableObject.objects.create(
-            table=self.master_table, kind="gminfo", name="Note", data={"text": "GM"}
-        )
+                    self.assertEqual(
+                        await socket.receive_output(),
+                        {"type": "websocket.close", "code": 4403},
+                    )
 
     async def test_staff_get_the_master_table_as_gm(self):
         _socket, state = await self.join(self.gm)

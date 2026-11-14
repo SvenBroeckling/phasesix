@@ -202,8 +202,8 @@ class PlotLibraryTests(TestCase):
         self.assertContains(response, "Geheimer Meister")
         self.assertEqual(self.client.get(self.plot_url(self.private)).status_code, 200)
 
-        # A published master's tables are offered read-only to every visitor
-        # of its page, also on the world's chronicle page; a draft's to staff only.
+        # A master's tables are offered as a preview to every visitor of its
+        # page, also on the world's chronicle page: a draft's to its owner and staff.
         table = Table.objects.create(plot=self.master, name="Hafen")
         private_table = Table.objects.create(plot=self.private, name="Gruft")
         chronicle_url = reverse(
@@ -216,7 +216,7 @@ class PlotLibraryTests(TestCase):
                 self.assertEqual(self.client.get(url).context["tables"], [table])
         self.client.force_login(self.gm)
         response = self.client.get(self.plot_url(self.private))
-        self.assertEqual(response.context["tables"], [])
+        self.assertEqual(response.context["tables"], [private_table])
         self.client.force_login(self.staff)
         response = self.client.get(self.plot_url(self.private))
         self.assertEqual(response.context["tables"], [private_table])
