@@ -15,6 +15,7 @@ from django.shortcuts import get_object_or_404, redirect, resolve_url
 from django.urls import NoReverseMatch, reverse
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
+from django.utils.translation import pgettext
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.csrf import csrf_exempt, csrf_protect
 from django.views.generic import TemplateView, View
@@ -150,6 +151,21 @@ def master_plot_url(plot):
         return reverse("curators_desk:dashboard")
 
 
+def master_denied_labels():
+    """What the access dialog says on a master plot's table one may neither
+    edit nor preview (a draft, a plot of a private world): nothing about the
+    plot, and the plot library as the way out."""
+    closed = pgettext(
+        "table",
+        "This table belongs to a plot that is not published or not open to you.",
+    )
+    return {
+        "access.member": closed,
+        "access.anonymous": f"{closed} {pgettext('table', 'Log in if it is yours.')}",
+        "access.back": pgettext("table", "To the plots"),
+    }
+
+
 def master_table_url(table):
     """Where staff edit a master plot's table: its page on the curators desk
     (``curators_desk:master_table``), so the URL says where they are."""
@@ -230,6 +246,7 @@ class TableDetailView(TemplateView):
         context["role"] = self.role
         context["table_brand"] = table_brand(self.request)
         context["back_url"] = self.back_url()
+        context["back_label"] = self.back_label()
         if self.table.is_master and self.role == Table.ROLE_GM:
             context["master_plot"] = self.table.plot
             context["preview_url"] = self.preview_url()
@@ -285,22 +302,30 @@ class TableDetailView(TemplateView):
         return context
 
     def preview_url(self):
-        """The master table's preview, whose back link returns to this page."""
+        """The master table's preview. Its back link leads to the chronicle, as
+        for every visitor; "Open master table" there is the way back here."""
         if not self.table.may_preview(self.request.user):
             return None
-        url = reverse("table:preview", kwargs={"pk": self.table.pk})
-        return f"{url}?{urlencode({'back': self.request.path})}"
+        return reverse("table:preview", kwargs={"pk": self.table.pk})
 
     def back_url(self):
         """The campaign page; for staff the master plot's editor.
 
-        Someone denied a master plot's table learns nothing about the plot.
+        Someone denied a master plot's table learns nothing about the plot:
+        their way out is the plot library.
         """
         if self.table.campaign_id:
             return self.table.campaign.get_absolute_url()
         if self.role == Table.ROLE_DENIED:
-            return None
+            return reverse("plots:library")
         return master_plot_url(self.table.plot)
+
+    def back_label(self):
+        """What the back link is called: the campaign or the master plot, but
+        not for someone denied a master plot's table."""
+        if self.role == Table.ROLE_DENIED and not self.table.campaign_id:
+            return _("Plots")
+        return str(self.table.scope)
 
     def me(self):
         """The user's role at this table, and where an anonymous viewer logs in.
@@ -318,11 +343,18 @@ class TableDetailView(TemplateView):
         return me
 
     def denied_config(self):
-        """No table details, only what the client needs to say so."""
+        """No table details, only what the client needs to say so.
+
+        A master plot's table has no campaign and no players, so the dialog
+        gets its own words there (the labels the access dialog reads).
+        """
+        labels = table_labels()
+        if not self.table.campaign_id:
+            labels.update(master_denied_labels())
         return {
             "table_id": self.table.pk,
             "me": self.me(),
-            "labels": table_labels(),
+            "labels": labels,
             "debug": settings.DEBUG,
         }
 

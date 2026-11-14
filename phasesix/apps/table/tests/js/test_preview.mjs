@@ -176,9 +176,8 @@ test("the spoiler switch seals the table by default and opens it on request", ()
   const log = [];
   access.on("change", () => log.push(`sealed:${access.sealed}`));
   sync.on("message", (message) => log.push(message.object.kind === VEIL_KIND ? "veil" : "real"));
-  const changes = [];
 
-  const spoilers = new SpoilerSwitch({ button, hint, access, sync, onChange: (on) => changes.push(on) });
+  const spoilers = new SpoilerSwitch({ button, hint, access, sync });
 
   const look = () => ({
     shown: !button.hidden, pressed: button.getAttribute("aria-pressed"), label: label.textContent,
@@ -203,7 +202,6 @@ test("the spoiler switch seals the table by default and opens it on request", ()
   button.click();
   assert.deepEqual(look(), OFF);
   assert.deepEqual(log, ["veil", "veil", "veil", "sealed:true"]);
-  assert.deepEqual(changes, [true, false]);
 
   // A table with nothing hidden has no switch and no hint, and nothing to reveal.
   const plain = snapshot([OBJECTS[0], OBJECTS[4]]);
@@ -221,4 +219,31 @@ test("the spoiler switch seals the table by default and opens it on request", ()
   const bare = new Access({ role: "preview", me: PREVIEW });
   new SpoilerSwitch({ button: null, access: bare, sync: snapshot() });
   assert.equal(bare.seesHidden, false);
+});
+
+test("sealing closes a hidden token's open portrait and leaves a visible token's open", async (context) => {
+  context.mock.method(globalThis, "fetch", async () => (
+    { ok: true, status: 200, type: "basic", redirected: false, headers: new Map([["Content-Type", "application/json"]]), json: async () => ({ image_url: "/media/whole.jpg" }) }
+  ));
+  /** The table's portrait viewer, as far as the switch uses it. */
+  const viewer = () => {
+    const showcase = { isModal: false, closed: 0, close() { this.closed += 1; this.isModal = false; } };
+    return showcase;
+  };
+  for (const [name, token, open, closed] of [
+    ["a hidden token's portrait closes", "hidden", true, 1],
+    ["a visible token's portrait stays", "open", true, 0],
+    ["a hidden token's portrait that was closed again is not closed twice", "hidden", false, 0],
+  ]) {
+    const sync = snapshot();
+    const showcase = viewer();
+    const spoilers = new SpoilerSwitch({ button: element(), access: new Access({ role: "preview", me: PREVIEW }), sync, showcase });
+    spoilers.set(true);
+    // The table opens the portrait it asked the sync for.
+    assert.equal(await sync.fetchPortrait(token), "/media/whole.jpg", name);
+    showcase.isModal = open;
+    spoilers.set(false);
+    assert.equal(showcase.closed, closed, name);
+    assert.equal(showcase.isModal, open && closed === 0, name);
+  }
 });

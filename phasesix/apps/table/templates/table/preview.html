@@ -8,7 +8,8 @@
   {# The chronicle is the page to find; this is a view of its table #}
   <meta name="robots" content="noindex">
   {% translate "Preview" context "table" as mode %}
-  <title>{{ table }} - {{ plot }} ({{ mode }})</title>
+  {# A table named after its plot, the default, shows the name once #}
+  <title>{% if table.name != plot.name %}{{ table }} - {% endif %}{{ plot }} ({{ mode }})</title>
   <link rel="icon" type="image/png" sizes="32x32" href="{% static 'favicon/favicon-32x32.png' %}">
   {% include "table/_brand_css.html" %}
   <link rel="stylesheet" href="{% table_asset_url 'table/css/table.css' %}">

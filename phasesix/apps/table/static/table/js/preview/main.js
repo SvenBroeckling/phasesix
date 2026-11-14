@@ -20,8 +20,8 @@ import { VeilObject } from "./VeilObject.js";
  * @property {import("../types.js").PropDef[]} props
  * @property {import("../types.js").TableLooks} looks
  * @property {import("../types.js").SavedView[]} saved_views  the visitor's own, if they have any
+ * @property {number[]} gm_user_ids  whose markers are the game master's (the plot's staff)
  * @property {Record<string, string>} labels
- * @property {import("../types.js").TablePreferences} prefs
  * @property {boolean} debug
  */
 
@@ -37,12 +37,7 @@ const sync = new PreviewSync({
   savedViews: config.saved_views,
   portraitUrl: config.portrait_url,
 });
-const table = new Table(root, {
-  sync,
-  // No url: the Appearance settings apply to this page and are stored nowhere.
-  tablePrefs: { url: "", csrfToken: "", initial: config.prefs },
-  role: "preview",
-});
+const table = new Table(root, { sync, gmUserIds: config.gm_user_ids, role: "preview" });
 /** @type {HTMLElement | null} */
 const hint = document.querySelector("[data-preview-hint]");
 const spoilers = new SpoilerSwitch({
@@ -50,11 +45,7 @@ const spoilers = new SpoilerSwitch({
   hint,
   access: table.access,
   sync,
-  // Sealing closes what shows hidden content: the GM info card goes with the seal
-  // (`GmInfos.applyAccess`), a hidden token's portrait here. (The focus stays on the switch.)
-  onChange: (on) => {
-    if (!on && table.showcase.isModal && sync.showsSecretPortrait) table.showcase.close();
-  },
+  showcase: table.showcase,
 });
 startTable(root, table, config);
 // Where the bar has no room for the hint (preview.css takes it out of sight there), the table

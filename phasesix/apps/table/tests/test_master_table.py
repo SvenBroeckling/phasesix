@@ -1,5 +1,4 @@
 from unittest import mock
-from urllib.parse import urlencode
 
 from channels.db import database_sync_to_async
 from channels.routing import URLRouter
@@ -100,17 +99,44 @@ class MasterTableViewTests(TestCase):
                 response = self.client.get(self.detail_url)
                 self.assertRedirects(response, target, fetch_redirect_response=False)
 
-        # A draft: others are denied without learning about the plot.
+        # A draft: others are denied without learning about the plot. The
+        # dialog names neither a campaign nor players (there are none) and
+        # leads to the plot library, also for someone who is logged in.
         set_draft(self.master)
         for user in (None, self.player, self.stranger):
             with self.subTest(user=user, draft=True):
                 self.client.logout()
                 if user:
                     self.client.force_login(user)
-                response = self.client.get(self.detail_url)
+                response = self.client.get(
+                    self.detail_url, headers={"accept-language": "en"}
+                )
                 self.assertEqual(response.status_code, 403)
                 self.assertNotIn("master_plot", response.context)
-                self.assertIsNone(response.context["back_url"])
+                self.assertEqual(response.context["back_url"], reverse("plots:library"))
+                self.assertEqual(response.context["back_label"], "Plots")
+                config = response.context["config"]
+                self.assertEqual(set(config), {"table_id", "me", "labels", "debug"})
+                self.assertEqual(config["labels"]["access.back"], "To the plots")
+                for key in ("access.member", "access.anonymous"):
+                    text = config["labels"][key]
+                    self.assertIn("not published or not open to you", text)
+                    self.assertNotIn("campaign", text)
+                    self.assertNotIn(self.master.name, text)
+                self.assertEqual("login_url" in config["me"], user is None)
+
+        # A campaign's table keeps its own words and its way back.
+        self.campaign.visibility = self.campaign.Visibility.PARTICIPANTS
+        self.campaign.save()
+        response = self.client.get(
+            reverse("table:detail", kwargs={"pk": self.table.pk}),
+            headers={"accept-language": "en"},
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.context["back_url"], self.campaign.get_absolute_url())
+        labels = response.context["config"]["labels"]
+        self.assertEqual(labels["access.back"], "Back to campaign")
+        self.assertIn("players of this campaign", labels["access.member"])
 
     def test_the_curators_desk_shows_the_master_table_to_staff(self):
         def desk_url(plot, table):
@@ -136,10 +162,11 @@ class MasterTableViewTests(TestCase):
         self.assertEqual(response.context["role"], Table.ROLE_GM)
         self.assertEqual(response.context["master_plot"], self.master)
         self.assertEqual(response.context["back_url"], master_plot_url(self.master))
-        preview_url = reverse("table:preview", kwargs={"pk": self.master_table.pk})
+        # The preview's back link leads to the chronicle, as for everyone;
+        # "Open master table" there is the way back here.
         self.assertEqual(
             response.context["preview_url"],
-            f"{preview_url}?{urlencode({'back': self.desk_url})}",
+            reverse("table:preview", kwargs={"pk": self.master_table.pk}),
         )
         config = response.context["config"]
         # The page itself says the table opens locked (MasterLock.js).

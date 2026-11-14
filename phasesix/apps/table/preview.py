@@ -12,6 +12,7 @@ stays on the page.
 import uuid
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
@@ -41,10 +42,23 @@ def previewable_table(user, pk):
     return table
 
 
+def gm_user_ids(objects):
+    """The staff who placed markers on a master plot's table: its game masters,
+    as far as the page shows them. (On the table itself each of them sees
+    their own markers as the game master's.)"""
+    creators = {
+        obj.created_by_id
+        for obj in objects
+        if obj.kind == TableObject.KIND_MARKER and obj.created_by_id
+    }
+    staff = get_user_model().objects.filter(pk__in=creators, is_staff=True)
+    return sorted(staff.values_list("pk", flat=True))
+
+
 def preview_config(request, table):
     """The table as its game master would receive it (``TableConsumer.send_state``),
     for a client that only shows it."""
-    objects = table.tableobject_set.for_state()
+    objects = list(table.tableobject_set.for_state())
     return {
         "table": table.as_dict(),
         # Nobody at the table: the visitor changes nothing, whoever they are.
@@ -58,8 +72,9 @@ def preview_config(request, table):
         "props": list(props.state_props(table).values()),
         "looks": preferences.table_looks(table),
         "saved_views": saved_views.saved_views(table, request.user),
+        # Whose markers the saved views popup lists as the game master's.
+        "gm_user_ids": gm_user_ids(objects),
         "labels": {**table_labels(), "status.offline": pgettext("table", "Preview")},
-        "prefs": preferences.preferences(request.user),
         "debug": settings.DEBUG,
     }
 
