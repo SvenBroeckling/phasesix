@@ -4,7 +4,8 @@ master plot, a table with its settings and objects, and its objects one by one.
 Only the table's game master reads them (``Table.role_for`` is ``gm``: the
 campaign's game master, staff for a master plot's table), because they show
 hidden objects, GM notes and every token source. A player or viewer of the
-table gets a 403, anyone else a 404, so the documents never show players
+table (a viewer of a master plot's table: whoever may see the published plot)
+gets a 403, anyone else a 404, so the documents never show players
 what the table hides from them. Searching leaves tables out.
 
 Positions are shown, and given, in cells of the *table grid*: cells of the
