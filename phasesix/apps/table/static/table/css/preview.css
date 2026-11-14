@@ -26,7 +26,7 @@
 
 /* Too little room for the hint: it stays the switch's description (aria-describedby), and the
    client says it once on the table (js/preview/main.js looks at its width). */
-@media (max-width: 1160px) {
+@media (max-width: 1340px) {
   .table-preview-page .preview-bar__hint {
     position: absolute;
     width: 1px;
@@ -84,11 +84,26 @@
   }
 }
 
+/* The table's toasts sit above the HUD bar at every width, as on a phone (table.css): the hint
+   is said as a toast on every load where the bar has no room for it, and a toast in the bottom
+   row would lie over the HUD bar there. */
+.table-preview-page .table-hud__toasts {
+  bottom: 64px;
+}
+
 /* ---- Silhouettes ------------------------------------------------------------------------- */
 
 /* What the game master hid, without spoilers (js/preview/VeilObject.js): a dashed outline at
    the object's place with a closed eye, the same for every kind. Quiet, so a table full of
-   hidden material stays readable. It takes no pointer input: a press pans the table. */
+   hidden material stays readable. It takes no pointer input: a press pans the table.
+   The whole look is these rules; the three variables are its strength (set on the table root,
+   where the table's own colours are). */
+.table-preview-page .table-root {
+  --veil-ink: rgba(var(--table-white-rgb), 0.42);
+  --veil-sigil: rgba(var(--table-white-rgb), 0.5);
+  --veil-fill: rgba(var(--table-white-rgb), 0.04);
+}
+
 .table-object[data-kind="veil"] {
   cursor: inherit;
   pointer-events: none;
@@ -112,8 +127,8 @@
 
 /* The stroke keeps its width and its dashes on screen at every zoom (non-scaling-stroke). */
 .table-veil__outline rect {
-  fill: rgba(var(--table-white-rgb, 255, 255, 255), 0.04);
-  stroke: rgba(var(--table-white-rgb, 255, 255, 255), 0.42);
+  fill: var(--veil-fill);
+  stroke: var(--veil-ink);
   stroke-width: 1.25;
   stroke-dasharray: 5 4;
 }
@@ -121,7 +136,7 @@
 .table-veil__sigil {
   display: grid;
   place-items: center;
-  color: rgba(var(--table-white-rgb, 255, 255, 255), 0.5);
+  color: var(--veil-sigil);
 }
 
 .table-veil__sigil[hidden] {

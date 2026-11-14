@@ -28,6 +28,7 @@
     <div class="sandbox-bar__tools">
       {# The client shows the switch and its hint if the table holds anything hidden (js/preview/SpoilerSwitch.js) #}
       <span class="preview-bar__hint" id="preview-spoilers-hint" data-preview-hint hidden>
+        <span data-preview-count></span>
         {% translate "Dashed outlines and sealed pins are game master material." %}
       </span>
       <button type="button" class="sandbox-bar__button" data-preview-spoilers aria-pressed="false" hidden

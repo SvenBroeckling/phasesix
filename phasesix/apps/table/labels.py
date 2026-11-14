@@ -133,8 +133,7 @@ def table_labels() -> dict[str, str]:
         "readOnly.refused": pgettext(
             "table", "This table is read-only right now, so nothing was changed."
         ),
-        "preview.hidden": pgettext("table", "Hidden element"),
-        "preview.sealed": pgettext("table", "Sealed game master info"),
+        "preview.hiddenCount": pgettext("table", "Hidden elements: {count}."),
         "access.title": pgettext("table", "No access to this table"),
         "access.anonymous": pgettext(
             "table",

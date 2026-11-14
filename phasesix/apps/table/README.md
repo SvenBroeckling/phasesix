@@ -1527,12 +1527,17 @@ to whoever may read the plot's chronicle, without a seat at the table:
     the silhouette: a dashed outline of the box (an SVG stroke with `non-scaling-stroke`, so it
     keeps its width on screen) with a closed eye, the same for every kind; `data.sealed` (GM
     info) is a dashed pin with a lock on the GM info pin's row, so it keeps its size on screen.
-    No name, title or badge; the accessible name is "Hidden element" or "Sealed game master
-    info". Silhouettes take no pointer input.
+    No name, title or badge, no pointer input, and `aria-hidden`: a table can hold a hundred of
+    them, so the hint counts them once instead ("Hidden elements: 141."). Its look is all in
+    `css/preview.css` ("Silhouettes"; `--veil-ink`, `--veil-sigil` and `--veil-fill` are its
+    strength).
   - `SpoilerSwitch` is the bar's button. The seal has two halves that change together:
     `Access.setSealed` (what the client may show: fog, GM info, the GM search, `sees()`) and
     `PreviewSync.setSpoilers` (which objects it has). Revealing opens the seal first, sealing
-    takes the objects away first. A table with nothing hidden has no switch.
+    takes the objects away first, and closes what shows hidden content: the GM info card goes
+    with the seal (`GmInfos.applyAccess`), a hidden token's open portrait in `main.js`
+    (`PreviewSync.showsSecretPortrait`). The focus stays on the switch. A table with nothing
+    hidden has no switch.
   - The HUD's "Offline" status reads "Preview" (the page passes that label for
     `status.offline`). Navigation is the read-only table's: pan, zoom, the saved views popup
     (start view, the visitor's own views, visible markers) without saving.
@@ -1540,13 +1545,15 @@ to whoever may read the plot's chronicle, without a seat at the table:
     the import map; `tests/js/test_preview.mjs` covers `veil.js`, `PreviewSync` and the switch.
 - **The bar** (`templates/table/preview.html`, the sandbox bar's markup and `css/sandbox.css`,
   plus `css/preview.css`): "← plot name", "Preview – read-only, nothing you do is saved", a
-  hint ("Dashed outlines and sealed pins are game master material.", `[data-preview-hint]`),
+  hint ("Hidden elements: 141. Dashed outlines and sealed pins are game master material.",
+  `[data-preview-hint]` with the count in `[data-preview-count]`),
   the spoiler switch (`button[data-preview-spoilers]`, `aria-pressed`, labels in
   `data-label-show` and `data-label-hide`, text in `[data-preview-spoilers-label]`) and, for who
   `plot.may_edit`, "Open master table" to the curators desk. Hint and switch are rendered
   `hidden`; the client shows them if the table holds anything hidden, and the hint only while
-  spoilers are off. The bar keeps one row at every width: below 1160 px the hint is out of sight
-  (still the switch's description, and the table says it once as a toast), below 860 px the
+  spoilers are off. The bar keeps one row at every width: up to 1340 px the hint is out of sight
+  (still the switch's description, and the table says it once as a toast; the preview's toasts
+  sit above the HUD bar at every width, so this one covers none of it), below 860 px the
   badge shows "Preview" alone, on a phone the staff link shows its icon. Both bars start with
   `templates/table/_bar_lead.html` (way back and mode badge).
 - **The way back.** The chronicle pages link here with `?back=<their own path>`:

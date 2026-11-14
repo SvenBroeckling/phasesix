@@ -1,4 +1,5 @@
 // @ts-check
+import { t } from "../i18n.js";
 
 /**
  * The preview bar's spoiler switch (`button[data-preview-spoilers]` in `preview.html`). Off, the
@@ -11,7 +12,9 @@
  * (`PreviewSync.setSpoilers`). Revealing opens the seal first, so the real objects arrive on a
  * table that shows them; sealing takes them away first.
  *
- * A table without anything hidden has no switch and no hint.
+ * The silhouettes themselves say nothing to a screen reader (`VeilObject`); the hint, which
+ * describes the switch while spoilers are off, starts with how many there are. A table without
+ * anything hidden has no switch and no hint.
  */
 export class SpoilerSwitch {
   /**
@@ -20,7 +23,8 @@ export class SpoilerSwitch {
    *   sync: {setSpoilers(spoilers: boolean): void, secretCount: number},
    *   onChange?: (spoilers: boolean) => void}} options  `button`: the switch, with its labels in
    *   `data-label-show` and `data-label-hide` and its text in `[data-preview-spoilers-label]`;
-   *   `hint`: the line that says what the silhouettes are, shown while there are any
+   *   `hint`: the line that says what the silhouettes are, shown while there are any; its
+   *   `[data-preview-count]` gets their number
    */
   constructor({ button, hint = null, access, sync, onChange }) {
     this.button = button;
@@ -32,6 +36,8 @@ export class SpoilerSwitch {
     this.available = sync.secretCount > 0;
     access.setSealed(true);
     button?.addEventListener("click", () => this.set(!this.spoilers));
+    const count = hint?.querySelector("[data-preview-count]");
+    if (count) count.textContent = t("preview.hiddenCount", { count: sync.secretCount });
     this._show();
   }
 

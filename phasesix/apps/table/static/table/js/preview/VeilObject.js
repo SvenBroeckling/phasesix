@@ -1,5 +1,4 @@
 // @ts-check
-import { t } from "../i18n.js";
 import { icon } from "../objects/icons.js";
 import { TableObject } from "../objects/TableObject.js";
 
@@ -10,8 +9,12 @@ const SIGIL = { share: 0.4, min: 10, max: 44 };
 /**
  * A silhouette (`veil.js`): something the game master hid lies here, and that is all it says. A
  * dashed outline of the object's box with a closed eye in it; GM info is a sealed pin that keeps
- * its size on screen like the real one and opens nothing. It has no name, tooltip or badge, and
- * its accessible name is "Hidden element" for every kind.
+ * its size on screen like the real one and opens nothing. It has no name, tooltip or badge and
+ * is not in the accessibility tree: a table can hold a hundred of them, so the bar says once how
+ * many there are (`SpoilerSwitch`).
+ *
+ * How a silhouette looks is all in `css/preview.css` ("Silhouettes"); only the sigil's size
+ * comes from here, since it follows the box.
  */
 export class VeilObject extends TableObject {
   get sealed() {
@@ -26,8 +29,7 @@ export class VeilObject extends TableObject {
   renderContent() {
     const sealed = this.sealed;
     this.element.removeAttribute("title");
-    this.element.setAttribute("role", "img");
-    this.element.setAttribute("aria-label", t(sealed ? "preview.sealed" : "preview.hidden"));
+    this.element.setAttribute("aria-hidden", "true");
     this.element.classList.toggle("is-sealed", sealed);
     this.content.className = "table-object__content table-veil";
     if (this.content.dataset.sealed !== String(sealed)) {

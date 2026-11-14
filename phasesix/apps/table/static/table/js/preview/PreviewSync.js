@@ -41,11 +41,22 @@ export class PreviewSync extends Emitter {
     this.portraitUrl = portraitUrl;
     /** Whether the game master's content is on the table as it is. */
     this.spoilers = false;
+    /** The token whose portrait was asked for last. @type {string | null} */
+    this.portraitOf = null;
   }
 
   /** How many objects are the game master's alone: what the spoiler switch is about. */
   get secretCount() {
     return this.objects.filter(isSecret).length;
+  }
+
+  /**
+   * Whether the portrait asked for last is a secret token's: an open portrait that has to close
+   * when the spoilers go off.
+   */
+  get showsSecretPortrait() {
+    const token = this.objects.find((object) => object.id === this.portraitOf);
+    return !!token && isSecret(token);
   }
 
   connect() {
@@ -90,6 +101,7 @@ export class PreviewSync extends Emitter {
   async fetchPortrait(tokenId) {
     const token = this.objects.find((object) => object.id === tokenId);
     if (!this.portraitUrl || !token || (isSecret(token) && !this.spoilers)) return null;
+    this.portraitOf = tokenId;
     const json = await fetchJson(this.portraitUrl.replace("{id}", encodeURIComponent(tokenId)));
     return typeof json.image_url === "string" ? json.image_url : null;
   }
@@ -98,7 +110,7 @@ export class PreviewSync extends Emitter {
 
   /** @returns {Promise<never>} */
   _refuse() {
-    return Promise.reject(new Error(t("viewer.badge")));
+    return Promise.reject(new Error(t("readOnly.refused")));
   }
 
   update() {}

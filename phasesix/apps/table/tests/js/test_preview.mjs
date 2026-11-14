@@ -113,7 +113,9 @@ test("the snapshot sync answers once, swaps the secret objects and changes nothi
   assert.equal(await sync.create("note", {}), null);
   assert.deepEqual(await sync.duplicate(["open"], 0, 0), []);
   assert.deepEqual(await sync.convert(["open"], "gminfo"), []);
-  for (const refused of [sync.upload(), sync.setCloth(), sync.addFromPlot(), sync.addFromWorld()]) await assert.rejects(refused);
+  for (const refused of [sync.upload(), sync.setCloth(), sync.addFromPlot(), sync.addFromWorld()]) {
+    await assert.rejects(refused, { message: "This table is read-only right now, so nothing was changed." });
+  }
   await tick();
   assert.deepEqual(messages, []);
   assert.deepEqual(sync.objects, OBJECTS);
@@ -130,10 +132,16 @@ test("a hidden token has a portrait only with spoilers", async (context) => {
   assert.equal(await sync.fetchPortrait("hidden"), null);
   assert.equal(await sync.fetchPortrait("unknown"), null);
   assert.deepEqual(requests, []);
+  assert.equal(sync.showsSecretPortrait, false);
   assert.equal(await sync.fetchPortrait("open"), "/media/whole.jpg");
+  assert.equal(sync.showsSecretPortrait, false);
   sync.setSpoilers(true);
   assert.equal(await sync.fetchPortrait("hidden"), "/media/whole.jpg");
   assert.deepEqual(requests, ["/table/1/preview/portrait/open/", "/table/1/preview/portrait/hidden/"]);
+  // The portrait asked for last is a hidden token's: what sealing has to close (main.js).
+  assert.equal(sync.showsSecretPortrait, true);
+  assert.equal(await sync.fetchPortrait("open"), "/media/whole.jpg");
+  assert.equal(sync.showsSecretPortrait, false);
 });
 
 /** A bar element as the switch uses it. */
@@ -162,7 +170,8 @@ test("the spoiler switch seals the table by default and opens it on request", ()
   assert.equal(access.seesHidden, true);
   const label = element();
   const button = element({ labelShow: "Show spoilers", labelHide: "Hide spoilers" }, { "[data-preview-spoilers-label]": label });
-  const hint = element({ id: "hint" });
+  const count = element();
+  const hint = element({ id: "hint" }, { "[data-preview-count]": count });
   /** What happened, in order: the seal and the objects must not cross. */
   const log = [];
   access.on("change", () => log.push(`sealed:${access.sealed}`));
@@ -180,6 +189,8 @@ test("the spoiler switch seals the table by default and opens it on request", ()
   const ON = { shown: true, pressed: "true", label: "Hide spoilers", hint: false, described: null, seesHidden: true, sees: true, readOnly: true, spoilers: true };
   assert.equal(spoilers.available, true);
   assert.deepEqual(look(), OFF);
+  // The silhouettes say nothing themselves; the hint, the switch's description, counts them.
+  assert.equal(count.textContent, "Hidden elements: 3.");
   assert.deepEqual(log, ["sealed:true"]);
 
   // On: the seal opens before the real objects arrive.
