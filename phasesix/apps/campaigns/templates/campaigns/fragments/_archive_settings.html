@@ -15,7 +15,8 @@
             hx-post="{% url 'campaigns:xhr_archive' pk=campaign.id %}"
             hx-vals='{"archive": "{% if archived %}0{% else %}1{% endif %}", "view": "settings"}'
             hx-target="#campaign-settings-archive-section"
-            hx-swap="outerHTML">
+            hx-swap="outerHTML"
+            data-archive-toggle="campaign-settings">
       {% if archived %}
         <i class="fas fa-box-open me-2" aria-hidden="true"></i>{% trans "Unarchive campaign" %}
       {% else %}
