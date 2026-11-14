@@ -130,6 +130,9 @@ def table_labels() -> dict[str, str]:
             "table",
             "You are watching this table. Only the game master and the players can change it.",
         ),
+        "readOnly.refused": pgettext(
+            "table", "This table is read-only right now, so nothing was changed."
+        ),
         "access.title": pgettext("table", "No access to this table"),
         "access.anonymous": pgettext(
             "table",
@@ -142,6 +145,15 @@ def table_labels() -> dict[str, str]:
         ),
         "access.login": pgettext("table", "Log in"),
         "access.back": pgettext("table", "Back to campaign"),
+        "masterlock.title": pgettext("table", "Editing is locked"),
+        "masterlock.text": pgettext(
+            "table",
+            "This is a master plot table. All changes are written to the master plot "
+            "that campaigns adopt.",
+        ),
+        "masterlock.unlock": pgettext("table", "Unlock editing"),
+        "masterlock.editing": pgettext("table", "Editing master table"),
+        "masterlock.lock": pgettext("table", "Lock again"),
         "layer.map": pgettext("table", "Map"),
         "layer.objects": pgettext("table", "Objects"),
         "layer.tokens": pgettext("table", "Tokens"),

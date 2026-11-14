@@ -28,6 +28,7 @@ import { MapPanel } from "./MapPanel.js";
 import { Marquee } from "./Marquee.js";
 import { MarkerStylePicker } from "./MarkerStylePicker.js";
 import { MarkerTool } from "./MarkerTool.js";
+import { MasterLock } from "./MasterLock.js";
 import { MeasureBar } from "./MeasureBar.js";
 import { MeasureLabels } from "./MeasureLabels.js";
 import { battlemapAt, snapDrop, snapMove } from "./objects/grid.js";
@@ -286,6 +287,8 @@ export class Table {
     });
     this.selection.on("mode", () => this._showSelectionMode());
     this._showSelectionMode();
+    /** A master plot's table starts locked for its GM: the card to unlock it, the pill to lock again. */
+    this.masterLock = new MasterLock({ root, access: this.access });
     /** @type {import("./types.js").StartView | null} where the camera starts, see `goToStartView` */
     this.startView = null;
     /** @type {import("./types.js").SavedView[]} the user's own named views (`state.saved_views`) */
@@ -733,7 +736,8 @@ export class Table {
     window.matchMedia?.("(prefers-reduced-motion: reduce)").addEventListener?.("change", reduceEffects);
     soundGate.install();
     soundGate.on("change", (blocked) => this.hud.setSoundHint(blocked));
-    this.access.on("change", () => this._applyAccess());
+    // A state applies the access itself, once, when everything it brought is in place.
+    this.access.on("change", () => { if (!this.store.applyingState) this._applyAccess(); });
   }
 
   /** Open the connection; the server answers with the full state. */
@@ -749,8 +753,9 @@ export class Table {
 
   /** The user may not see this table (any more): the access dialog, and nothing else works. */
   denyAccess() {
-    this.access.deny();
-    this._applyAccess();
+    // Denied from the start, nothing changes for the access object: its gates close here.
+    if (this.access.role === "denied") this._applyAccess();
+    else this.access.deny();
     this.tokenMotion.destroy();
     this.hud.setStatus("denied");
     this.root.classList.add("is-denied");
@@ -769,7 +774,6 @@ export class Table {
     const manages = access.mayManage;
     this.root.classList.toggle("is-read-only", readOnly);
     this.hud.setViewOnly(access.role === "viewer");
-    this.sync.setReadOnly?.(readOnly);
     for (const object of this.store.all()) this._applyPermissions(object);
     this.settings.setManage(manages);
     if (!manages) {
@@ -794,6 +798,8 @@ export class Table {
       if (this.characterPanel?.isOpen) this.characterPanel.close();
       this.cursorShare.stop();
     }
+    // After the drag was cancelled: its way back still goes out to everyone else.
+    this.sync.setReadOnly?.(readOnly);
     this._showSelectionMode();
     // The "Add" menu shows what the user may add; without an entry its button goes.
     if (!this.addMenu.hasEntries) this.addMenu.close();
@@ -1210,6 +1216,8 @@ export class Table {
     });
     store.on("state", ({ table, first }) => {
       this.hud.settings.hidden = false;
+      // Before anything of the state can be touched: a master table opens locked.
+      if (first) this.masterLock.begin(table);
       this._syncDiceLog(table);
       this._applyTable(table);
       this._applyAccess();

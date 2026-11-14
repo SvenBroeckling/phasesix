@@ -18,34 +18,15 @@ export class AccessDialog {
     this.backdrop.className = "table-access";
     this.backdrop.hidden = true;
 
-    const dialog = document.createElement("div");
-    dialog.className = "table-panel table-access__dialog";
-    dialog.setAttribute("role", "alertdialog");
+    const { panel: dialog, actions } = noticePanel("table-access", {
+      panel: "dialog",
+      role: "alertdialog",
+      title: t("access.title"),
+      text: t(loginUrl ? "access.anonymous" : "access.member"),
+    });
     dialog.setAttribute("aria-modal", "true");
-
-    const sigil = document.createElement("div");
-    sigil.className = "table-access__sigil";
-    sigil.setAttribute("aria-hidden", "true");
-    sigil.append(icon("lock"));
-
-    const title = document.createElement("h2");
-    title.className = "table-panel__title table-access__title";
-    title.id = "table-access-title";
-    title.textContent = t("access.title");
-    dialog.setAttribute("aria-labelledby", title.id);
-
-    const text = document.createElement("p");
-    text.className = "table-access__text";
-    text.id = "table-access-text";
-    text.textContent = t(loginUrl ? "access.anonymous" : "access.member");
-    dialog.setAttribute("aria-describedby", text.id);
-
-    const actions = document.createElement("div");
-    actions.className = "table-access__actions";
     if (loginUrl) actions.append(link(t("access.login"), loginUrl, "table-access__login"));
     if (backUrl) actions.append(link(t("access.back"), backUrl, "table-access__back"));
-
-    dialog.append(sigil, title, text, actions);
     this.backdrop.append(dialog);
     root.append(this.backdrop);
     /** The first action, focused on open. */
@@ -74,6 +55,45 @@ export class AccessDialog {
     this.backdrop.hidden = false;
     this.focusTarget?.focus({ preventScroll: true });
   }
+}
+
+/**
+ * A panel that tells the user something about their access: a sigil, a title, a text and room
+ * for actions, labelled and described by its own title and text. The access dialog and the
+ * master table's lock card (`MasterLock`) share it; `block` is each one's CSS block.
+ * @param {string} block  e.g. "table-access": the parts are `<block>__sigil`, `__title`, ...
+ * @param {{panel: string, role: string, title: string, text: string,
+ *   sigil?: import("./objects/icons.js").IconName}} options  `panel`: the panel's own element
+ *   name in the block
+ * @returns {{panel: HTMLElement, actions: HTMLElement}}
+ */
+export function noticePanel(block, { panel: name, role, title: heading, text: body, sigil: sigilIcon = "lock" }) {
+  const panel = document.createElement("div");
+  panel.className = `table-panel ${block}__${name}`;
+  panel.setAttribute("role", role);
+
+  const sigil = document.createElement("div");
+  sigil.className = `${block}__sigil`;
+  sigil.setAttribute("aria-hidden", "true");
+  sigil.append(icon(sigilIcon));
+
+  const title = document.createElement("h2");
+  title.className = `table-panel__title ${block}__title`;
+  title.id = `${block}-title`;
+  title.textContent = heading;
+  panel.setAttribute("aria-labelledby", title.id);
+
+  const text = document.createElement("p");
+  text.className = `${block}__text`;
+  text.id = `${block}-text`;
+  text.textContent = body;
+  panel.setAttribute("aria-describedby", text.id);
+
+  const actions = document.createElement("div");
+  actions.className = `${block}__actions`;
+
+  panel.append(sigil, title, text, actions);
+  return { panel, actions };
 }
 
 /**

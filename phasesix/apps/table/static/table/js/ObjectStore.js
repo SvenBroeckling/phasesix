@@ -50,6 +50,11 @@ export class ObjectStore extends Emitter {
     /** True while a `state` is applied: its objects appear without a fade. */
     this._resetting = false;
     /**
+     * True from a `state`'s arrival until its `state` event was handled: whoever follows the
+     * access object's `change` and the `state` event alike acts once, on the event.
+     */
+    this.applyingState = false;
+    /**
      * Ids of the tokens a battlemap carries while someone else moves it, per map id: chosen at
      * its first preview, until the server confirms the map again. Reverting the map reverts them.
      * @type {Map<string, string[]>}
@@ -233,6 +238,17 @@ export class ObjectStore extends Emitter {
   /** @param {{me: Me, table: TableInfo, objects: ObjectData[]}} state */
   _reset(state) {
     const first = this.table === null;
+    this.applyingState = true;
+    try {
+      this._replace(state);
+      this.emit("state", { me: state.me, table: state.table, first });
+    } finally {
+      this.applyingState = false;
+    }
+  }
+
+  /** @param {{me: Me, table: TableInfo, objects: ObjectData[]}} state */
+  _replace(state) {
     this.table = state.table;
     this.access.update({ me: state.me, permissions: state.table?.player_permissions });
     this.interacting.clear();
@@ -247,6 +263,5 @@ export class ObjectStore extends Emitter {
     } finally {
       this._resetting = false;
     }
-    this.emit("state", { me: state.me, table: state.table, first });
   }
 }

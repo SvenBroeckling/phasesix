@@ -73,7 +73,7 @@ export const TABLE_FIELDS = Object.freeze([
   "tokenMotion", "imageEffects", "offscreen", "propLayer", "rulers", "measureLabels", "selection",
   "transformer", "stepArrows", "menu", "tableMenu", "markerTool", "gmInfos", "uploader", "looks", "actions", "inspector", "measureBar",
   "pathBar", "rulerTool", "pathTool", "dice", "dicePanel", "diceLog", "looksPanel", "settings",
-  "combat", "initiativePrompt", "characterPanel", "showcase", "hud", "addMenu", "savedViewsMenu", "gmSearch",
+  "combat", "initiativePrompt", "characterPanel", "showcase", "hud", "masterLock", "addMenu", "savedViewsMenu", "gmSearch",
   "tokenPicker", "propPicker", "markerPicker", "adventurePicker", "worldPicker", "mapPanel",
   "savedViews", "startView", "pingStyle", "cursorSection", "_busyToast",
   "_queuedNotice", "touch", "_spaceHeld", "_panKeysHeld", "_keyPanFast", "taps",

@@ -5780,14 +5780,6 @@ body.is-transforming .table-step-arrows {
   outline-offset: 2px;
 }
 
-/* A master plot's table: not a campaign's, so the link back says what is being edited. */
-.table-back-link--master {
-  max-width: calc(100% - 32px - 240px);
-  color: var(--bs-warning-text-emphasis, #ffda6a);
-  font-weight: 600;
-  border-color: rgba(var(--bs-warning-rgb, 255, 193, 7), 0.6);
-}
-
 body:has(.table-root) {
   margin: 0;
   background: #0c0e12;

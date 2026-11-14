@@ -7,7 +7,8 @@ import { demoCombat, demoObjects, demoPlot, demoPlotTexts, demoProps, demoSource
 const params = new URLSearchParams(window.location.search);
 // `?viewer`: the read-only table of a non-member; `?denied` the access dialog (`&anon`: with
 // "Log in"); `?preview`: read-only with everything the GM sees (a master table's preview);
-// `?locked`: the GM's table, locked (`table.access.setLocked(false)` in the console unlocks it).
+// `?locked`: the GM's table, locked (`table.access.setLocked(false)` in the console unlocks it);
+// `?master`: a master plot's table, which opens locked with its card and pill (MasterLock.js).
 const viewer = params.has("viewer");
 const denied = params.has("denied");
 const preview = params.has("preview");
@@ -30,6 +31,7 @@ const sync = new OfflineSync({
     id: "dev",
     name: "The Sunken Crypt",
     background_color: "",
+    ...(params.has("master") ? { master: true } : {}),
     player_permissions: {
       ...(params.has("playerNotes")
         ? { note: { create: true, text: true, style: true, font: true, size: true, color: true, align: true }, path: { create: true } }
@@ -83,9 +85,11 @@ const table = new Table(root, {
 });
 if (locked) table.access.setLocked(true);
 // What reaches the sync while the table is read-only is a gate that failed (`window.leaks`).
+// Previews are not watched: they store nothing, and a drag the lock cancelled sends one on
+// purpose (the object back in place, for everyone else).
 /** @type {string[]} */
 const leaks = [];
-for (const method of ["update", "preview", "create", "delete", "duplicate", "convert", "upload", "updateTable", "setCloth",
+for (const method of ["update", "create", "delete", "duplicate", "convert", "upload", "updateTable", "setCloth",
   "setSavedViews", "showcase", "combat", "fogReset", "removeBattlemap", "addFromPlot", "addFromWorld", "ping", "pullView"]) {
   const original = /** @type {any} */ (sync)[method];
   if (typeof original !== "function") continue;

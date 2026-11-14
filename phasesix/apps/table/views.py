@@ -232,6 +232,7 @@ class TableDetailView(TemplateView):
         context["back_url"] = self.back_url()
         if self.table.is_master and self.role == Table.ROLE_GM:
             context["master_plot"] = self.table.plot
+            context["preview_url"] = self.preview_url()
         if self.role == Table.ROLE_DENIED:
             context["config"] = self.denied_config()
             return context
@@ -282,6 +283,13 @@ class TableDetailView(TemplateView):
                 "table:dice_log", kwargs={"pk": self.table.pk}
             )
         return context
+
+    def preview_url(self):
+        """The master table's preview, whose back link returns to this page."""
+        if not self.table.may_preview(self.request.user):
+            return None
+        url = reverse("table:preview", kwargs={"pk": self.table.pk})
+        return f"{url}?{urlencode({'back': self.request.path})}"
 
     def back_url(self):
         """The campaign page; for staff the master plot's editor.
