@@ -27,6 +27,35 @@ function linked(text, url) {
 }
 
 /**
+ * A credit for something on the table that is no prop: music, a picture.
+ * @typedef {{name: string, credit: Partial<PropCredit>}} TableCredit
+ */
+
+/**
+ * What a page credits besides its props, in the order given (`addCredits`). The settings'
+ * Credits tab lists these after the props.
+ * @type {TableCredit[]}
+ */
+const others = [];
+
+/**
+ * Credit more than the props: the page's entry module calls this before the table starts
+ * (the sandbox, for its music). Entries without an author, source or licence are left out.
+ * @param {TableCredit[] | undefined} credits
+ */
+export function addCredits(credits) {
+  for (const entry of credits ?? []) {
+    const { author, source, license } = entry?.credit ?? {};
+    if (entry?.name && (author || source || license)) others.push(entry);
+  }
+}
+
+/** The credits added with `addCredits`. @returns {readonly TableCredit[]} */
+export function otherCredits() {
+  return others;
+}
+
+/**
  * One prop's credit: its name, "by" the author, the source and the licence. Nothing (null)
  * for props without a credit.
  * @param {PropDef} def
@@ -34,12 +63,22 @@ function linked(text, url) {
  */
 export function creditElement(def) {
   if (!hasCredit(def)) return null;
-  const credit = def.credit;
+  return creditBlock(def.name, def.credit);
+}
+
+/**
+ * A credit as a block: the name, "by" the author, then the source and the licence, each only
+ * if it is given.
+ * @param {string} name
+ * @param {Partial<PropCredit>} credit
+ * @returns {HTMLElement}
+ */
+export function creditBlock(name, credit) {
   const block = document.createElement("div");
   block.className = "table-credit";
   const title = document.createElement("div");
   title.className = "table-credit__title";
-  title.textContent = def.name;
+  title.textContent = name;
   if (credit.author || credit.author_url) {
     const by = document.createElement("span");
     by.className = "table-credit__by";

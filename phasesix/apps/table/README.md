@@ -1641,20 +1641,49 @@ logged in or not, play a demo scene without an account. It runs entirely in the 
   (and picks up whatever OfflineSync learns). Dropped images become object URLs. The dev
   harness itself (`dev.html`, `js/dev/`) never ships, so the sandbox has its own modules.
   `test_sandbox` checks that every module the sandbox imports is in the import map.
-- **The scene is built in Python** (`sandbox.scene`), so its texts go through gettext: a
-  locked, gridded battlemap (`static/table/sandbox/battlemap.jpg`, rendered from `battlemap.svg`, our own work) with fog of
-  war (`OfflineSync` explores it around the heroes, who are `character` sources), three heroes,
-  three foes (the last one hidden), candles from the two procedural props, a measured area, a
-  "Try this" note and a hidden GM note. The heroes start in the doorway with a 6-cell range, so
-  the first view has most of the hall explored, with a foe and a lit candle in it. The side
-  room's foe waits in the fog (`test_the_first_view_shows_a_foe_and_leaves_one_to_discover`).
-  Note `html` is rendered on the server like a real note's. The heroes are random
-  `may_appear_on_start_page` characters with a portrait, scoped like the index page (a world
-  brand's own, all of them on PhaseSix). The foes are random foes of the brand's world
-  (`Foe.objects.for_world`), or of the core extensions on PhaseSix (`for_world(None)` has no
-  world to read). Without homebrew, and with images first. Fallback heroes and foes fill up
-  what is missing. Ids are synthetic, so no token links a real character or foe. The view only
-  reads; it never creates a table or an object.
+- **The scene is built in Python** (`sandbox.scene`), so its texts go through gettext. It is
+  one game master's desk with three areas, left to right, and uses every kind of object the
+  client has without a server:
+  - *The note* "Try this" (the player view gets its own list, "You are a player now").
+  - *The battlemap* of an abandoned outpost (`static/table/sandbox/battlemap.jpg`, rendered
+    from `battlemap.svg`, our own work): locked, gridded, with fog of war (`OfflineSync`
+    explores it around the heroes, who are `character` sources). On it: three heroes in the
+    doorway, each in one of the brand's token frames, with their companion (a `pet` source,
+    one more foe of the brand tamed, else a hound); three foes, the last one hidden; two
+    candles on the altar and a light on the table (the procedural props; an electric lamp on
+    Nexus); a measure in each shape (circle, line, a hidden cone, rect); two paths (claw
+    tracks, and the hidden round a foe walks, dashed with an arrow and the "march" motion);
+    two effect markers (a campfire, mist over the pond); GM info (a section heading the map
+    and two entries) and a navigation marker at the gate.
+  - *The road* right of it: the travel map (`region.jpg`, generated art, an image in the
+    "wood" frame) with the route (a path in the "route" style that draws itself, with a
+    label) and two navigation markers; below it a letter and a wanted poster (notes in their
+    papers), the wanted foe's portrait (an image in the "polaroid" frame, if the foe has a
+    picture) and the music.
+  - What lies where is at the top of `sandbox.py`. The travel map's route and places are
+    fractions of the picture (`REGION_ROUTE`, `REGION_VILLAGE`, `REGION_OUTPOST`), so another
+    picture needs only the file and those values.
+  - The table itself has the brand's cloth pattern and a light animated effect
+    (`BRAND_LOOKS`), and two saved views ("Battlemap", "Travel map"); `SandboxSync` takes
+    them as `savedViews`.
+  - There is no video object: no clip is bundled.
+  - The heroes start with a 6-cell range, so the first view has most of the hall explored,
+    with a foe and a light in it; the side room's foe waits in the fog. Note `html` is
+    rendered on the server like a real note's. The heroes are random
+    `may_appear_on_start_page` characters with a portrait, scoped like the index page (a
+    world brand's own, all of them on PhaseSix). The foes are random foes of the brand's
+    world (`Foe.objects.for_world`), or of the core extensions on PhaseSix (`for_world(None)`
+    has no world to read), without homebrew and with images first. Fallback heroes and foes
+    fill up what is missing. Ids are synthetic, so no token links a real character or foe.
+    The view only reads; it never creates a table or an object.
+  - `test_sandbox` checks the scene against the server's registries (path styles, markers,
+    note papers, image frames, token frames, patterns, effects), so it holds nothing a real
+    table would refuse.
+- **Music.** `static/table/sandbox/yavonian-folk-music.mp3` (3:05, a copy of the source file)
+  is an audio object below the travel map, stopped until the visitor starts it. Its card
+  names it "Yavonian Folk Music (efka)", a small note under it is its caption, and the
+  settings' Credits tab lists it: `config.credits` goes to `props/credits.js` `addCredits`,
+  a list any page can fill for what it credits besides its props.
 - **Roles.** The visitor is the GM (user 1) with every tool. `?as=player` shows the scene as
   the player (user 2) who controls the heroes: hidden objects are left out, as the consumer
   would.
@@ -1669,8 +1698,11 @@ logged in or not, play a demo scene without an account. It runs entirely in the 
   the page, which is a fresh scene) and "Sign up to play for real", or "Start a campaign" when
   logged in. The table root starts below the bar, which has two rows below 860 px. The page
   includes `shared/opengraph.html`.
-- **Portrait screens** get the notes above the map and a start view that fits notes and map to
-  the screen's width (`config.portrait`); "show everything" would keep 80 px margins.
+- **The first view** is the note and the battlemap as large as they fit, with a strip of the
+  travel map at the right edge (`config.views.landscape`, a world box; `main.js` turns it into
+  the start view): showing everything would make the whole desk small. A portrait screen gets
+  the note above the map (`views.portrait_objects`) and both as wide as the screen
+  (`views.portrait`). The rest is a pan, a saved view or a marker away.
 
 ## Brand look
 

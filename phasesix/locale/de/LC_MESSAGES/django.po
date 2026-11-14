@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-14 19:11+0000\n"
+"POT-Creation-Date: 2026-11-14 20:27+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -1156,7 +1156,7 @@ msgstr ""
 
 #: apps/campaigns/forms.py:153
 #: apps/portal/templates/portal/index/_own_campaigns.html:28
-#: apps/table/sandbox.py:480
+#: apps/table/sandbox.py:1068
 msgid "Player"
 msgstr "Spieler"
 
@@ -3998,7 +3998,7 @@ msgstr "Erstelle einen Charakter"
 msgid "Try the table"
 msgstr "Spieltisch ausprobieren"
 
-#: apps/characters/templates/base.html:160 apps/table/sandbox.py:517
+#: apps/characters/templates/base.html:160 apps/table/sandbox.py:1110
 msgid "Sign up"
 msgstr "Registrieren"
 
@@ -17037,86 +17037,184 @@ msgstr "rect muss ein Objekt sein."
 msgid "formation is too large"
 msgstr "Die Formation ist zu groß."
 
-#: apps/table/sandbox.py:164
+#: apps/table/sandbox.py:412
 msgid "Arin Vale"
 msgstr "Arin Vale"
 
-#: apps/table/sandbox.py:164
+#: apps/table/sandbox.py:412
 msgid "Mara Quill"
 msgstr "Mara Quill"
 
-#: apps/table/sandbox.py:164
+#: apps/table/sandbox.py:412
 msgid "Tobin Ash"
 msgstr "Tobin Ash"
 
-#: apps/table/sandbox.py:168
+#: apps/table/sandbox.py:416
 msgid "Ghoul"
 msgstr "Ghul"
 
-#: apps/table/sandbox.py:168
+#: apps/table/sandbox.py:416
 msgid "Bandit"
 msgstr "Bandit"
 
-#: apps/table/sandbox.py:168
+#: apps/table/sandbox.py:416
 msgid "Giant rat"
 msgstr "Riesenratte"
 
-#: apps/table/sandbox.py:258 apps/table/sandbox.py:415
+#: apps/table/sandbox.py:483
+msgid "Hound"
+msgstr "Hund"
+
+#: apps/table/sandbox.py:523 apps/table/sandbox.py:794
 msgid "Candle"
 msgstr "Kerze"
 
-#: apps/table/sandbox.py:268
+#: apps/table/sandbox.py:533
 msgid "Electric lamp"
 msgstr "Elektrische Lampe"
 
-#: apps/table/sandbox.py:286
+#: apps/table/sandbox.py:562
 msgid ""
 "**Try this**\n"
 "\n"
-"- Drag a hero: tokens snap to the grid.\n"
-"- Measure: press **M** or the ruler button, then drag.\n"
+"- Drag a hero: tokens snap to the grid, and the fog of war clears where they "
+"go.\n"
+"- Measure: press **M** or the ruler button, then drag. The coloured shapes "
+"on the map are measures that stay.\n"
 "- Right-click a token (on a phone: hold it) and choose **Add to combat**, "
 "then **Roll initiative**.\n"
 "- **Roll dice** in the bar above. Pick a dice skin under **Settings → "
 "Dice**.\n"
+"- Start the music below the travel map, right of the battlemap.\n"
+"- The viewfinder button below jumps to saved views and markers: to the "
+"travel map and back.\n"
+"- Dimmed things with a closed eye are hidden from your players, and the "
+"small round pins are GM info: click one.\n"
 "- Drop an image from your computer onto the table.\n"
-"- Walk a hero into the hall: the fog of war clears where they go.\n"
 "- Switch to the **Player** view to see what your players see.\n"
 "\n"
 "Everything stays in your browser."
 msgstr ""
 "**Probier das aus**\n"
 "\n"
-"- Zieh einen Helden: Spielfiguren rasten im Raster ein.\n"
-"- Messen: Drück **M** oder den Lineal-Knopf und zieh dann.\n"
+"- Zieh einen Helden: Spielfiguren rasten im Raster ein, und der Kriegsnebel "
+"lichtet sich, wo er hingeht.\n"
+"- Messen: Drück **M** oder den Lineal-Knopf und zieh dann. Die farbigen "
+"Formen auf der Karte sind Messungen, die bleiben.\n"
 "- Klick mit rechts auf eine Spielfigur (am Handy: gedrückt halten) und wähl "
 "**Zum Kampf hinzufügen**, dann **Initiative würfeln**.\n"
 "- Würfle mit **Würfeln** in der Leiste oben. Eine Würfeloptik wählst du "
 "unter **Einstellungen → Würfel**.\n"
+"- Starte die Musik unter der Reisekarte, rechts neben der Kampfkarte.\n"
+"- Der Sucher-Knopf unten springt zu gespeicherten Ansichten und "
+"Markierungen, etwa zur Reisekarte.\n"
+"- Abgedunkeltes mit geschlossenem Auge sehen deine Spieler nicht. Die "
+"kleinen runden Pins sind Spielleiter-Infos: Klick einen an.\n"
 "- Zieh ein Bild von deinem Computer auf den Tisch.\n"
-"- Schick einen Helden in die Halle: Wo er hingeht, lichtet sich der "
-"Kriegsnebel.\n"
 "- Wechsle zur Ansicht **Spieler**, dann siehst du, was deine Spieler sehen.\n"
 "\n"
 "Alles bleibt in deinem Browser."
 
-#: apps/table/sandbox.py:319
+#: apps/table/sandbox.py:582
+msgid ""
+"**You are a player now**\n"
+"\n"
+"- Drag a hero or their companion: they are yours, and the fog of war clears "
+"where the heroes go.\n"
+"- What the game master hid is gone: a foe, the notes behind the pins, "
+"whatever lies in the fog.\n"
+"- Measure: press **M** or the ruler button, then drag.\n"
+"- **Roll dice** in the bar above.\n"
+"- Hold the mouse button or your finger on a spot: everyone at the table sees "
+"the ping.\n"
+"- The viewfinder button below jumps to the travel map and back.\n"
+"- Switch back to **Game master** to see everything again.\n"
+"\n"
+"Everything stays in your browser."
+msgstr ""
+"**Du bist jetzt Spieler**\n"
+"\n"
+"- Zieh einen Helden oder seinen Begleiter: Sie gehören dir, und der "
+"Kriegsnebel lichtet sich, wo die Helden hingehen.\n"
+"- Was die Spielleitung verborgen hat, ist weg: ein Gegner, die Notizen "
+"hinter den Pins und alles, was im Nebel liegt.\n"
+"- Messen: Drück **M** oder den Lineal-Knopf und zieh dann.\n"
+"- Würfle mit **Würfeln** in der Leiste oben.\n"
+"- Halte die Maustaste oder den Finger auf eine Stelle: Alle am Tisch sehen "
+"den Ping.\n"
+"- Der Sucher-Knopf unten springt zur Reisekarte und zurück.\n"
+"- Wechsle zurück zur Ansicht **Spielleitung**, dann siehst du wieder alles.\n"
+"\n"
+"Alles bleibt in deinem Browser."
+
+#: apps/table/sandbox.py:599
+msgid ""
+"To whoever takes the job,\n"
+"\n"
+"follow the old road through the forest and over the stone bridge. The "
+"outpost stands on the hill beyond. We lost three men there, and none of them "
+"to the cold.\n"
+"\n"
+"Do not go in after dusk.\n"
+"\n"
+"*Halric, warden*"
+msgstr ""
+"An alle, die den Auftrag annehmen,\n"
+"\n"
+"folgt der alten Straße durch den Wald und über die Steinbrücke. Der "
+"Außenposten steht auf dem Hügel dahinter. Drei Männer haben wir dort "
+"verloren, keinen an die Kälte.\n"
+"\n"
+"Geht nach der Dämmerung nicht hinein.\n"
+"\n"
+"*Halric, Vogt*"
+
+#: apps/table/sandbox.py:610
+#, python-format
+msgid ""
+"**Wanted**\n"
+"\n"
+"%(name)s\n"
+"\n"
+"Last seen at the old outpost. Fifty silver."
+msgstr ""
+"**Gesucht**\n"
+"\n"
+"%(name)s\n"
+"\n"
+"Zuletzt am alten Außenposten gesehen. Fünfzig Silber."
+
+#: apps/table/sandbox.py:617
+msgid "Yavonian folk music by Frank Kröner"
+msgstr "Yavonian folk music von Frank Kröner"
+
+#: apps/table/sandbox.py:622
 msgid ""
 "**Only you see this.** GM info holds what your players must not know: "
 "secrets, background, what happens next. Click a pin to read it, double-click "
 "it to edit it.\n"
 "\n"
-"The foe in this corner is hidden too: right-click it and choose **Show to "
-"players** when it appears."
+"The foe in this corner is hidden too, like its reach (the red cone) and the "
+"round the other foe walks: right-click it and choose **Show to players** "
+"when it appears."
 msgstr ""
 "**Nur du siehst das.** In Spielleiter-Infos steht, was deine Spieler nicht "
 "wissen dürfen: Geheimnisse, Hintergründe und was als Nächstes passiert. Ein "
 "Klick auf einen Pin öffnet ihn zum Lesen, ein Doppelklick zum Bearbeiten.\n"
 "\n"
-"Der Gegner in dieser Ecke ist ebenfalls verborgen. Klicke ihn mit rechts an "
-"und wähle **Spielern zeigen**, sobald er auftaucht."
+"Der Gegner in dieser Ecke ist ebenfalls verborgen, genau wie seine "
+"Reichweite (der rote Kegel) und die Runde, die der andere Gegner läuft. "
+"Klicke ihn mit rechts an und wähle **Spielern zeigen**, sobald er auftaucht."
 
-#: apps/table/sandbox.py:329
+#: apps/table/sandbox.py:633
+msgid ""
+"The warden's seal lies under the red cloth. Whoever lifts it wakes what "
+"sleeps in the hall."
+msgstr ""
+"Unter dem roten Tuch liegt das Siegel des Vogts. Wer es anhebt, weckt, was "
+"in der Halle schläft."
+
+#: apps/table/sandbox.py:640
 msgid ""
 "The heroes reach the outpost at dusk. Sections head a part of the table and "
 "stay readable when you zoom out."
@@ -17125,46 +17223,135 @@ msgstr ""
 "Überschriften für einen Teil des Tisches und bleiben auch herausgezoomt "
 "lesbar."
 
-#: apps/table/sandbox.py:342 apps/table/sandbox.py:380
+#: apps/table/sandbox.py:647
+msgid ""
+"A handout for your players: the map is an image in a frame, the route a path "
+"that draws itself, the two places are markers. Saved views list them."
+msgstr ""
+"Ein Handout für deine Spieler: Die Karte ist ein Bild im Rahmen, die Route "
+"ein Pfad, der sich selbst zeichnet, und die beiden Orte sind Markierungen. "
+"Die gespeicherten Ansichten führen sie auf."
+
+#: apps/table/sandbox.py:662 apps/table/sandbox.py:688
 msgid "Abandoned outpost"
 msgstr "Verlassener Außenposten"
 
-#: apps/table/sandbox.py:371
-msgid "Try this"
-msgstr "Probier das aus"
-
-#: apps/table/sandbox.py:390
+#: apps/table/sandbox.py:696
 msgid "What waits in the corner"
 msgstr "Was in der Ecke wartet"
 
-#: apps/table/sandbox.py:402
+#: apps/table/sandbox.py:704
+msgid "The altar"
+msgstr "Der Altar"
+
+#: apps/table/sandbox.py:713
+msgid "Campfire"
+msgstr "Lagerfeuer"
+
+#: apps/table/sandbox.py:722
+msgid "Mist over the pond"
+msgstr "Nebel über dem Teich"
+
+#: apps/table/sandbox.py:731
 msgid "Area of effect"
 msgstr "Effektbereich"
 
-#: apps/table/sandbox.py:466
+#: apps/table/sandbox.py:740
+msgid "Bow shot"
+msgstr "Bogenschuss"
+
+#: apps/table/sandbox.py:755
+msgid "The lurker's reach"
+msgstr "Reichweite des Lauerers"
+
+#: apps/table/sandbox.py:766
+msgid "Loose rubble"
+msgstr "Loses Geröll"
+
+#: apps/table/sandbox.py:775
+msgid "Tracks"
+msgstr "Spuren"
+
+#: apps/table/sandbox.py:782
+msgid "Patrol"
+msgstr "Patrouille"
+
+#: apps/table/sandbox.py:824
+msgid "The road to the outpost"
+msgstr "Der Weg zum Außenposten"
+
+#: apps/table/sandbox.py:836
+msgid "The road"
+msgstr "Der Weg"
+
+#: apps/table/sandbox.py:844
+msgid "Route"
+msgstr "Route"
+
+#: apps/table/sandbox.py:850
+msgid "Two days on foot"
+msgstr "Zwei Tage zu Fuß"
+
+#: apps/table/sandbox.py:856
+msgid "The village"
+msgstr "Das Dorf"
+
+#: apps/table/sandbox.py:865
+msgid "The outpost"
+msgstr "Der Außenposten"
+
+#: apps/table/sandbox.py:874
+msgid "The warden's letter"
+msgstr "Der Brief des Vogts"
+
+#: apps/table/sandbox.py:897
+msgid "Music"
+msgstr "Musik"
+
+#: apps/table/sandbox.py:907
+msgid "Wanted"
+msgstr "Gesucht"
+
+#: apps/table/sandbox.py:951
+msgid "Try this"
+msgstr "Probier das aus"
+
+#: apps/table/sandbox.py:962
+msgid "The gate"
+msgstr "Das Tor"
+
+#: apps/table/sandbox.py:1012
+msgid "Battlemap"
+msgstr "Kampfkarte"
+
+#: apps/table/sandbox.py:1019
+msgid "Travel map"
+msgstr "Reisekarte"
+
+#: apps/table/sandbox.py:1049
 msgid "Sandbox"
 msgstr "Sandkasten"
 
-#: apps/table/sandbox.py:487
+#: apps/table/sandbox.py:1080
 msgid "Test roll"
 msgstr "Probewurf"
 
-#: apps/table/sandbox.py:491 apps/table/templates/table/sandbox.html:26
+#: apps/table/sandbox.py:1084 apps/table/templates/table/sandbox.html:26
 msgctxt "table"
 msgid "Sandbox"
 msgstr "Sandkasten"
 
-#: apps/table/sandbox.py:512
+#: apps/table/sandbox.py:1105
 #: templates/django_registration/activation_complete.html:57
 #: templates/django_registration/activation_complete.html:64
 msgid "Start a campaign"
 msgstr "Kampagne starten"
 
-#: apps/table/sandbox.py:513
+#: apps/table/sandbox.py:1106
 msgid "New campaign"
 msgstr "Neue Kampagne"
 
-#: apps/table/sandbox.py:516
+#: apps/table/sandbox.py:1109
 msgid "Sign up to play for real"
 msgstr "Registrieren und richtig spielen"
 
@@ -20571,9 +20758,6 @@ msgstr "Seitenaktionen"
 
 #~ msgid "1d6"
 #~ msgstr "1W6"
-
-#~ msgid "The World"
-#~ msgstr "Die Welt"
 
 #~ msgid "1d6+Quickness"
 #~ msgstr "1W6+Schnelligkeit"

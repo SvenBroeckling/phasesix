@@ -7,7 +7,14 @@ demo tokens, with fallbacks when the brand has none. The config has no endpoint 
 socket and no CSRF token, so nothing a visitor does can reach the server.
 
 The visitor plays the GM; ``?as=player`` shows the same scene as a player sees it.
+
+The scene (``scene``) is one game master's desk with three areas, left to right: a note that
+says what to try, the battlemap of an abandoned outpost where the encounter waits, and the
+travel map that led there, with a letter, a wanted poster and the music below it. It uses
+every kind of object the client has without a server, see the README's "Sandbox".
 """
+
+import math
 
 from django.conf import settings
 from django.db.models import Case, Q, When
@@ -26,6 +33,7 @@ from apps.table.note_markup import note_html
 from apps.table.sources import (
     DEFAULT_BORDER_COLORS,
     KIND_CHARACTER,
+    KIND_PET,
     KIND_PLOT_FOE,
     token_image_url,
 )
@@ -36,11 +44,15 @@ from apps.table.sources import (
 CELL = 64
 MAP_COLUMNS = 20
 MAP_ROWS = 14
-MAP_LEFT = -MAP_COLUMNS * CELL // 2
-MAP_TOP = -MAP_ROWS * CELL // 2
+MAP_WIDTH = MAP_COLUMNS * CELL
+MAP_HEIGHT = MAP_ROWS * CELL
+MAP_LEFT = -MAP_WIDTH // 2
+MAP_TOP = -MAP_HEIGHT // 2
 GAP = 40
-# World px around the scene in the portrait start view.
-PORTRAIT_MARGIN = 24
+# World px around the scene in the start views.
+VIEW_MARGIN = 24
+# How much of the travel map the first view shows beside the battlemap.
+PEEK = 170
 # Ids of the two users of the sandbox; the visitor is one of them.
 GM_ID = 1
 PLAYER_ID = 2
@@ -52,12 +64,15 @@ FOE_COUNT = 3
 HIDDEN_FOES = 1
 # Synthetic source ids: the tokens link no real character or foe.
 FOE_ID_OFFSET = 100
+PET_ID = 50
 FALLBACK_HERO_HEALTH = 8
-TRY_NOTE = (360, 490)
-# GM info: a square around its anchor (protocol.GMINFO_SIZE). The section heads the map; the
-# entry sits beside the hidden foe, in cells.
+FALLBACK_PET_HEALTH = 5
+# GM info: a square around its anchor (protocol.GMINFO_SIZE).
 GM_INFO_SIZE = 32
-GM_INFO_CELL = (12.6, 1.5)
+# A position marker's box (protocol.MARKER_SIZE) and the height of a measured line's box
+# (measure.js LINE_HEIGHT).
+MARKER_SIZE = 64
+LINE_HEIGHT = 8
 # A PhaseSix roll: every die of at least 5 is a success, a 6 explodes.
 ROLL_DICE = 4
 ROLL_MINIMUM = 5
@@ -65,17 +80,94 @@ PROP_SIZE = 24
 # The heroes explore this many cells around them, from the doorway most of the hall; the
 # side room and its foe stay to be discovered. Players see only what was explored.
 FOG_RANGE = 6
-# Where the tokens stand, in cells: the heroes in the doorway, one foe at the hall's door to
-# the side room (explored from the start), one in the side room, the hidden one in the hall's
-# far corner.
+
+# ---- Where things are -------------------------------------------------------------------
+# On the battlemap, in cells. The heroes stand in the doorway with their companion behind
+# them; one foe at the hall's door to the side room (explored from the start), one in the
+# side room, the hidden one in the hall's far corner.
 HERO_CELLS = ((5, 11), (6, 11), (7, 11))
+PET_CELL = (6, 12)
 FOE_CELLS = ((10, 6), (15, 6), (11, 2))
-# Two candles on the side room's altar, one on the hall's long table.
-CANDLE_POINTS = ((15.3, 4.5), (16.7, 4.5), (7, 8.6))
+# Two candles on the side room's altar, a light on the hall's long table.
+CANDLE_POINTS = ((15.3, 4.5), (16.7, 4.5))
+TABLE_LIGHT_POINT = (7, 8.6)
+# The fire beside the crates and the mist over the pond (effect markers: centre, size).
+CAMPFIRE = ((2.6, 11.4), (1.5, 1.5))
+POND_MIST = ((16.6, 12.2), (4.5, 2.6))
+# Measures: the area around the foe at the door, a shot from the middle hero to it, the
+# hidden foe's reach (a cone, towards the heroes) and the rubble at the breach (a rect).
+BLAST = ((10.5, 6.5), 1.5)
+SHOT = ((6.5, 11.5), (10.5, 6.5))
+REACH = ((11.5, 2.5), 4, 60, 118)
+RUBBLE = ((8.6, 0.2), (2.4, 1.6))
+# Tracks from the breach to the hidden foe's corner, and the round the foe at the door walks.
+TRACKS = ((9.6, 0.5), (10.1, 1.5), (11.2, 2.3))
+PATROL = ((10.5, 7.4), (12.3, 8.6), (11, 10.2), (8.6, 9.9), (8.5, 7.2))
+# GM info on the battlemap: beside the hidden foe and on the altar.
+SECRET_CELL = (12.6, 1.5)
+ALTAR_CELL = (17.4, 3.6)
+
+# The travel map (static/table/sandbox/region.jpg, 1800 × 1208) right of the battlemap. What
+# lies on it is placed in fractions of its width and height, so another picture needs only
+# these four values: the road from the village to the outpost, and the two places.
+REGION_SIZE = (720, 483)
+REGION_ROUTE = (
+    (0.19, 0.74),
+    (0.27, 0.70),
+    (0.34, 0.61),
+    (0.41, 0.54),
+    (0.53, 0.485),
+    (0.61, 0.44),
+    (0.665, 0.33),
+    (0.73, 0.245),
+    (0.80, 0.205),
+)
+REGION_VILLAGE = (0.13, 0.76)
+REGION_OUTPOST = (0.83, 0.13)
+
+# What differs by brand: the cloth, the weather, the heroes' token frames and the light on
+# the hall's table (``brand.table_brand``).
+BRAND_LOOKS = {
+    "phasesix": {
+        "pattern": "linen",
+        "effect": "fireflies",
+        "frames": ("classic", "crystal", "celestial"),
+        "light": "candle",
+    },
+    "tirakan": {
+        "pattern": "planks",
+        "effect": "embers",
+        "frames": ("filigree", "runestone", "vine"),
+        "light": "candle",
+    },
+    "nexus": {
+        "pattern": "circuit",
+        "effect": "starfield",
+        "frames": ("circuit", "neon", "gears"),
+        "light": "electric-lamp",
+    },
+}
+# The music beside the travel map (static/table/sandbox/yavonian-folk-music.mp3).
+MUSIC_TITLE = "Yavonian Folk Music"
+MUSIC_BY = "efka"
+MUSIC_ALBUM = "Music inspired by Tirakan"
+# A stopped track, as the GM leaves it: the visitor starts it.
+STOPPED = {
+    "playing": False,
+    "loop": True,
+    "volume": 0.6,
+    "position": 0,
+    "updated_at": 0,
+}
 
 
 def cell(column, row):
     """The world position of a cell's top left corner."""
+    return MAP_LEFT + column * CELL, MAP_TOP + row * CELL
+
+
+def point(column, row):
+    """The world position of a point given in cells of the battlemap."""
     return MAP_LEFT + column * CELL, MAP_TOP + row * CELL
 
 
@@ -84,16 +176,27 @@ def centred(column, row, size):
     return MAP_LEFT + column * CELL - size / 2, MAP_TOP + row * CELL - size / 2
 
 
+def region_box():
+    """The travel map's box: right of the battlemap, level with its top."""
+    return (MAP_LEFT + MAP_WIDTH + 60, MAP_TOP, *REGION_SIZE)
+
+
+def region_point(fraction):
+    """The world position of a point on the travel map, given in fractions of it."""
+    left, top, width, height = region_box()
+    return left + fraction[0] * width, top + fraction[1] * height
+
+
 def table_object(object_id, kind, name, x, y, width, height, z, **fields):
     """A complete object as ``TableObject.as_dict`` shapes it."""
     return {
         "id": object_id,
         "kind": kind,
         "name": name,
-        "x": x,
-        "y": y,
-        "width": width,
-        "height": height,
+        "x": round(x, 2),
+        "y": round(y, 2),
+        "width": round(width, 2),
+        "height": round(height, 2),
         "rotation": fields.pop("rotation", 0),
         "z": z,
         "layer": fields.pop("layer", "objects"),
@@ -103,14 +206,16 @@ def table_object(object_id, kind, name, x, y, width, height, z, **fields):
         "controlled_by": fields.pop("controlled_by", []),
         "character_id": fields.pop("character_id", None),
         "foe_id": fields.pop("foe_id", None),
-        "character_foe_id": None,
-        "owner_character_id": None,
+        "character_foe_id": fields.pop("character_foe_id", None),
+        "owner_character_id": fields.pop("owner_character_id", None),
         "data": fields.pop("data", {}),
         **fields,
     }
 
 
-def note(object_id, name, text, box, z, hidden=False):
+def note(object_id, name, text, box, z, rotation=0, **look):
+    """A note with its text rendered like the server's; ``look`` is its paper, font, size
+    and alignment (``protocol.NOTE_STYLES`` ...)."""
     x, y, width, height = box
     return table_object(
         object_id,
@@ -121,9 +226,151 @@ def note(object_id, name, text, box, z, hidden=False):
         width,
         height,
         z,
-        hidden=hidden,
-        data={"text": text},
+        rotation=rotation,
+        data={"text": text, **look},
         html=note_html(text),
+    )
+
+
+def gm_info(object_id, name, text, at, z, icon="info", section=False):
+    """GM info anchored at the world point ``at``: always hidden, players never get it."""
+    x, y = at
+    return table_object(
+        object_id,
+        "gminfo",
+        name,
+        x - GM_INFO_SIZE / 2,
+        y - GM_INFO_SIZE / 2,
+        GM_INFO_SIZE,
+        GM_INFO_SIZE,
+        z,
+        hidden=True,
+        data={"text": text, "icon": icon, "section": section},
+        html=note_html(text),
+    )
+
+
+def measure(object_id, name, shape, color, z, *, at, extent, angle=0, hidden=False):
+    """A measure (``objects/measure.js``): ``at`` is its origin in world px.
+
+    - ``circle``: ``at`` is the centre, ``extent`` the radius;
+    - ``rect``: ``at`` is the top left corner, ``extent`` ``(width, height)``;
+    - ``line``: from ``at`` for ``extent`` px in the direction ``angle`` (degrees);
+    - ``cone``: ``extent`` is ``(length, opening)``, from ``at`` in the direction ``angle``.
+
+    Lines and cones start at the left centre of their box, which turns around its centre, so
+    the box is laid out around the point half its length along the direction.
+    """
+    x, y = at
+    data = {"shape": shape, "color": color}
+    rotation = 0
+    if shape == "circle":
+        x, y, width, height = x - extent, y - extent, 2 * extent, 2 * extent
+    elif shape == "rect":
+        width, height = extent
+    else:
+        length = extent
+        height = LINE_HEIGHT
+        if shape == "cone":
+            length, opening = extent
+            data["angle"] = opening
+            height = 2 * length * math.sin(math.radians(opening) / 2)
+        centre_x = x + math.cos(math.radians(angle)) * length / 2
+        centre_y = y + math.sin(math.radians(angle)) * length / 2
+        x, y, width = centre_x - length / 2, centre_y - height / 2, length
+        rotation = angle
+    return table_object(
+        object_id,
+        "measure",
+        name,
+        x,
+        y,
+        width,
+        height,
+        z,
+        rotation=rotation,
+        hidden=hidden,
+        data=data,
+    )
+
+
+def path(object_id, name, points, z, *, hidden=False, **data):
+    """A path through the world ``points``: smooth nodes with the pen tool's automatic
+    handles (a sixth of the way between a node's neighbours, ``PathTool.autoHandles``), in a
+    box around them (nodes are box-local, ``objects/pathData.js``)."""
+    pad = 8
+    left = min(x for x, _y in points) - pad
+    top = min(y for _x, y in points) - pad
+    width = max(x for x, _y in points) + pad - left
+    height = max(y for _x, y in points) + pad - top
+    nodes = []
+    for index, (x, y) in enumerate(points):
+        before = points[index - 1] if index else None
+        after = points[index + 1] if index + 1 < len(points) else None
+        handle_in = handle_out = None
+        if before and after:
+            dx, dy = (after[0] - before[0]) / 6, (after[1] - before[1]) / 6
+            handle_in, handle_out = (
+                [round(-dx, 2), round(-dy, 2)],
+                [
+                    round(dx, 2),
+                    round(dy, 2),
+                ],
+            )
+        nodes.append(
+            {
+                "x": round(x - left, 2),
+                "y": round(y - top, 2),
+                "in": handle_in,
+                "out": handle_out,
+                "type": "smooth",
+            }
+        )
+    return table_object(
+        object_id,
+        "path",
+        name,
+        left,
+        top,
+        width,
+        height,
+        z,
+        hidden=hidden,
+        data={"nodes": nodes, "closed": False, **data},
+    )
+
+
+def marker(object_id, name, at, z, group, style, size=None, navigation=False):
+    """A marker of the game master centred on ``at``: a position marker (a symbol of fixed
+    size; with ``navigation`` the saved views list it) or an effect covering ``size``."""
+    width, height = size or (MARKER_SIZE, MARKER_SIZE)
+    data = {"group": group, "style": style}
+    if navigation:
+        data["navigation"] = True
+    return table_object(
+        object_id,
+        "marker",
+        name,
+        at[0] - width / 2,
+        at[1] - height / 2,
+        width,
+        height,
+        z,
+        data=data,
+        created_by_id=GM_ID,
+    )
+
+
+def prop(object_id, name, identifier, column, row, z):
+    return table_object(
+        object_id,
+        "prop",
+        name,
+        *centred(column, row, PROP_SIZE),
+        PROP_SIZE,
+        PROP_SIZE,
+        z,
+        data={"prop": identifier},
     )
 
 
@@ -144,7 +391,8 @@ def showcase_characters(world):
 
 
 def brand_foes(world):
-    """Random foes of the brand's rules, those with an image first.
+    """Random foes of the brand's rules, those with an image first: the scene's foes and,
+    if there is one more, the heroes' companion.
 
     A world brand has its world's foes; PhaseSix, which has no world, the core's.
     """
@@ -157,7 +405,7 @@ def brand_foes(world):
             When(Q(image="") | Q(image__isnull=True), then=True), default=False
         )
     )
-    return list(foes.order_by("no_image", "?")[:FOE_COUNT])
+    return list(foes.order_by("no_image", "?")[: FOE_COUNT + 1])
 
 
 def fallback_heroes():
@@ -197,7 +445,7 @@ def hero_sources(world):
     return sources
 
 
-def foe_sources(world):
+def foe_sources(foes):
     """The foes' token sources: foes of the brand, then fallback foes."""
     sources = [
         {
@@ -208,7 +456,7 @@ def foe_sources(world):
             "owner_user_id": None,
             "health": {"value": foe.health, "max": foe.health},
         }
-        for index, foe in enumerate(brand_foes(world), start=1)
+        for index, foe in enumerate(foes[:FOE_COUNT], start=1)
     ]
     for name, health in fallback_foes()[len(sources) :]:
         sources.append(
@@ -224,11 +472,26 @@ def foe_sources(world):
     return sources
 
 
-def token(source, column, row, z, hidden=False):
+def pet_source(foes):
+    """The heroes' companion, a pet of the player: one more foe of the brand tamed (a pet
+    wears its foe's picture), else a hound without one."""
+    tamed = foes[FOE_COUNT] if len(foes) > FOE_COUNT else None
+    health = tamed.health if tamed else FALLBACK_PET_HEALTH
+    return {
+        "kind": KIND_PET,
+        "id": PET_ID,
+        "name": tamed.name if tamed else _("Hound"),
+        "image_url": token_image_url(tamed) if tamed else None,
+        "owner_user_id": PLAYER_ID,
+        "health": {"value": health, "max": health},
+    }
+
+
+def token(source, column, row, z, hidden=False, owner=None):
     x, y = cell(column, row)
-    is_hero = source["kind"] == KIND_CHARACTER
+    kind = source["kind"]
     return table_object(
-        f"sandbox-token-{source['kind']}-{source['id']}",
+        f"sandbox-token-{kind}-{source['id']}",
         "token",
         source["name"],
         x,
@@ -239,11 +502,13 @@ def token(source, column, row, z, hidden=False):
         layer="tokens",
         hidden=hidden,
         url=source["image_url"],
-        controlled_by=[PLAYER_ID] if is_hero else [],
-        character_id=source["id"] if is_hero else None,
-        foe_id=None if is_hero else source["id"],
+        controlled_by=[PLAYER_ID] if source["owner_user_id"] else [],
+        character_id=source["id"] if kind == KIND_CHARACTER else None,
+        foe_id=source["id"] if kind == KIND_PLOT_FOE else None,
+        character_foe_id=source["id"] if kind == KIND_PET else None,
+        owner_character_id=owner,
         data={
-            "border": {"color": DEFAULT_BORDER_COLORS[source["kind"]], "width": 3},
+            "border": {"color": DEFAULT_BORDER_COLORS[kind], "width": 3},
             "shape": "round",
             "health": dict(source["health"]),
         },
@@ -281,60 +546,115 @@ def prop_library():
     ]
 
 
+def music_credit():
+    """Who made the scene's music, for the settings' Credits tab (``props/credits.js``)."""
+    return {
+        "name": MUSIC_TITLE,
+        "credit": {"author": MUSIC_BY, "source": MUSIC_ALBUM},
+    }
+
+
+# ---- The scene's texts --------------------------------------------------------------------
+
+
 def try_note_text():
     return _(
         "**Try this**\n\n"
-        "- Drag a hero: tokens snap to the grid.\n"
-        "- Measure: press **M** or the ruler button, then drag.\n"
+        "- Drag a hero: tokens snap to the grid, and the fog of war clears where they go.\n"
+        "- Measure: press **M** or the ruler button, then drag. The coloured shapes on "
+        "the map are measures that stay.\n"
         "- Right-click a token (on a phone: hold it) and choose **Add to combat**, "
         "then **Roll initiative**.\n"
         "- **Roll dice** in the bar above. Pick a dice skin under **Settings → Dice**.\n"
+        "- Start the music below the travel map, right of the battlemap.\n"
+        "- The viewfinder button below jumps to saved views and markers: to the "
+        "travel map and back.\n"
+        "- Dimmed things with a closed eye are hidden from your players, and the small "
+        "round pins are GM info: click one.\n"
         "- Drop an image from your computer onto the table.\n"
-        "- Walk a hero into the hall: the fog of war clears where they go.\n"
         "- Switch to the **Player** view to see what your players see.\n\n"
         "Everything stays in your browser."
     )
 
 
-def gm_info(object_id, name, text, at, z, icon="info", section=False):
-    """GM info anchored at the world point ``at``: always hidden, players never get it."""
-    x, y = at
-    return table_object(
-        object_id,
-        "gminfo",
-        name,
-        x - GM_INFO_SIZE / 2,
-        y - GM_INFO_SIZE / 2,
-        GM_INFO_SIZE,
-        GM_INFO_SIZE,
-        z,
-        hidden=True,
-        data={"text": text, "icon": icon, "section": section},
-        html=note_html(text),
+def player_note_text():
+    return _(
+        "**You are a player now**\n\n"
+        "- Drag a hero or their companion: they are yours, and the fog of war clears "
+        "where the heroes go.\n"
+        "- What the game master hid is gone: a foe, the notes behind the pins, whatever "
+        "lies in the fog.\n"
+        "- Measure: press **M** or the ruler button, then drag.\n"
+        "- **Roll dice** in the bar above.\n"
+        "- Hold the mouse button or your finger on a spot: everyone at the table sees "
+        "the ping.\n"
+        "- The viewfinder button below jumps to the travel map and back.\n"
+        "- Switch back to **Game master** to see everything again.\n\n"
+        "Everything stays in your browser."
     )
 
 
-def gm_info_text():
+def letter_text():
+    return _(
+        "To whoever takes the job,\n\n"
+        "follow the old road through the forest and over the stone bridge. The outpost "
+        "stands on the hill beyond. We lost three men there, and none of them to "
+        "the cold.\n\n"
+        "Do not go in after dusk.\n\n"
+        "*Halric, warden*"
+    )
+
+
+def wanted_text(name):
+    return _(
+        "**Wanted**\n\n%(name)s\n\nLast seen at the old outpost. Fifty silver."
+    ) % {"name": name}
+
+
+def music_caption_text():
+    """The caption under the music's card. The piece's title stays as it is in every
+    language."""
+    return _("Yavonian folk music by Frank Kröner")
+
+
+def secret_text():
     return _(
         "**Only you see this.** GM info holds what your players must not know: "
         "secrets, background, what happens next. Click a pin to read it, double-click "
         "it to edit it.\n\n"
-        "The foe in this corner is hidden too: right-click it and choose "
-        "**Show to players** when it appears."
+        "The foe in this corner is hidden too, like its reach (the red cone) and the "
+        "round the other foe walks: right-click it and choose **Show to players** when "
+        "it appears."
     )
 
 
-def section_text():
+def altar_text():
+    return _(
+        "The warden's seal lies under the red cloth. Whoever lifts it wakes what sleeps "
+        "in the hall."
+    )
+
+
+def outpost_section_text():
     return _(
         "The heroes reach the outpost at dusk. Sections head a part of the table and "
         "stay readable when you zoom out."
     )
 
 
-def scene(heroes, foes):
-    """The demo scene: the battlemap, the heroes at its entrance, foes inside, candles,
-    a measured area, a note and GM info; and where the note goes on a portrait screen."""
-    map_width, map_height = MAP_COLUMNS * CELL, MAP_ROWS * CELL
+def road_section_text():
+    return _(
+        "A handout for your players: the map is an image in a frame, the route a path "
+        "that draws itself, the two places are markers. Saved views list them."
+    )
+
+
+# ---- The scene ----------------------------------------------------------------------------
+
+
+def battlemap_objects(brand):
+    """The outpost: the map with grid and fog, lights, measures, tracks and markers."""
+    look = BRAND_LOOKS[brand]
     objects = [
         table_object(
             "sandbox-map",
@@ -342,8 +662,8 @@ def scene(heroes, foes):
             _("Abandoned outpost"),
             MAP_LEFT,
             MAP_TOP,
-            map_width,
-            map_height,
+            MAP_WIDTH,
+            MAP_HEIGHT,
             0,
             layer="map",
             locked=True,
@@ -362,96 +682,362 @@ def scene(heroes, foes):
                 },
                 "fog": {"enabled": True, "range": FOG_RANGE, "style": "fog"},
             },
-        )
-    ]
-    notes_left = MAP_LEFT - GAP - TRY_NOTE[0]
-    objects.append(
-        note(
-            "sandbox-note-try",
-            _("Try this"),
-            try_note_text(),
-            (notes_left, MAP_TOP, *TRY_NOTE),
-            1,
-        )
-    )
-    objects.append(
+        ),
         gm_info(
             "sandbox-gminfo-section",
             _("Abandoned outpost"),
-            section_text(),
+            outpost_section_text(),
             (MAP_LEFT + GM_INFO_SIZE / 2, MAP_TOP - GAP),
             2,
             section=True,
-        )
-    )
-    objects.append(
+        ),
         gm_info(
             "sandbox-gminfo-secret",
             _("What waits in the corner"),
-            gm_info_text(),
-            (MAP_LEFT + GM_INFO_CELL[0] * CELL, MAP_TOP + GM_INFO_CELL[1] * CELL),
+            secret_text(),
+            point(*SECRET_CELL),
             2,
             icon="secret",
-        )
-    )
-    area = 4 * CELL
-    objects.append(
-        table_object(
-            "sandbox-measure",
-            "measure",
-            _("Area of effect"),
-            *centred(15.5, 6, area),
-            area,
-            area,
+        ),
+        gm_info(
+            "sandbox-gminfo-altar",
+            _("The altar"),
+            altar_text(),
+            point(*ALTAR_CELL),
+            2,
+            icon="clue",
+        ),
+        # Effect markers lie under the measures and paths, like scenery.
+        marker(
+            "sandbox-marker-fire",
+            _("Campfire"),
+            point(*CAMPFIRE[0]),
             3,
-            data={"shape": "circle", "color": "#e8b04a"},
-        )
-    )
+            "effect",
+            "fire",
+            size=(CAMPFIRE[1][0] * CELL, CAMPFIRE[1][1] * CELL),
+        ),
+        marker(
+            "sandbox-marker-mist",
+            _("Mist over the pond"),
+            point(*POND_MIST[0]),
+            3,
+            "effect",
+            "mist",
+            size=(POND_MIST[1][0] * CELL, POND_MIST[1][1] * CELL),
+        ),
+        measure(
+            "sandbox-measure",
+            _("Area of effect"),
+            "circle",
+            "#e8b04a",
+            4,
+            at=point(*BLAST[0]),
+            extent=BLAST[1] * CELL,
+        ),
+        measure(
+            "sandbox-measure-shot",
+            _("Bow shot"),
+            "line",
+            "#5fb3d9",
+            4,
+            at=point(*SHOT[0]),
+            extent=math.dist(point(*SHOT[0]), point(*SHOT[1])),
+            angle=round(
+                math.degrees(
+                    math.atan2(SHOT[1][1] - SHOT[0][1], SHOT[1][0] - SHOT[0][0])
+                ),
+                2,
+            ),
+        ),
+        measure(
+            "sandbox-measure-reach",
+            _("The lurker's reach"),
+            "cone",
+            "#e0675a",
+            4,
+            at=point(*REACH[0]),
+            extent=(REACH[1] * CELL, REACH[2]),
+            angle=REACH[3],
+            hidden=True,
+        ),
+        measure(
+            "sandbox-measure-rubble",
+            _("Loose rubble"),
+            "rect",
+            "#e6e1d6",
+            4,
+            at=point(*RUBBLE[0]),
+            extent=(RUBBLE[1][0] * CELL, RUBBLE[1][1] * CELL),
+        ),
+        path(
+            "sandbox-path-tracks",
+            _("Tracks"),
+            [point(*cell_point) for cell_point in TRACKS],
+            5,
+            style="claws",
+        ),
+        path(
+            "sandbox-path-patrol",
+            _("Patrol"),
+            [point(*cell_point) for cell_point in PATROL],
+            5,
+            hidden=True,
+            style="dashed",
+            color="#e0675a",
+            end="arrow",
+            motion="march",
+        ),
+    ]
     for index, (column, row) in enumerate(CANDLE_POINTS, start=1):
         objects.append(
+            prop(f"sandbox-candle-{index}", _("Candle"), "candle", column, row, 6)
+        )
+    light = next(
+        definition
+        for definition in prop_library()
+        if definition["identifier"] == look["light"]
+    )
+    objects.append(
+        prop(
+            "sandbox-table-light",
+            light["name"],
+            light["identifier"],
+            *TABLE_LIGHT_POINT,
+            6,
+        )
+    )
+    return objects
+
+
+def road_objects(wanted):
+    """Right of the battlemap: the travel map in its frame with the route and its two
+    places, and below it a letter, the wanted poster of ``wanted`` (a foe's token source)
+    and the music."""
+    left, top, width, height = region_box()
+    below = top + height + GAP + 8
+    side = left + 340
+    objects = [
+        table_object(
+            "sandbox-region",
+            "image",
+            _("The road to the outpost"),
+            left,
+            top,
+            width,
+            height,
+            1,
+            locked=True,
+            url=static("table/sandbox/region.jpg"),
+            data={"imageFrame": "wood"},
+        ),
+        gm_info(
+            "sandbox-gminfo-road",
+            _("The road"),
+            road_section_text(),
+            (left + GM_INFO_SIZE / 2, top - GAP),
+            2,
+            section=True,
+        ),
+        path(
+            "sandbox-path-route",
+            _("Route"),
+            [region_point(fraction) for fraction in REGION_ROUTE],
+            5,
+            style="route",
+            start="dot",
+            end="arrow",
+            label=_("Two days on foot"),
+            label_side="above",
+            motion="draw",
+        ),
+        marker(
+            "sandbox-marker-village",
+            _("The village"),
+            region_point(REGION_VILLAGE),
+            7,
+            "position",
+            "waypoint",
+            navigation=True,
+        ),
+        marker(
+            "sandbox-marker-outpost",
+            _("The outpost"),
+            region_point(REGION_OUTPOST),
+            7,
+            "position",
+            "banner",
+            navigation=True,
+        ),
+        note(
+            "sandbox-note-letter",
+            _("The warden's letter"),
+            letter_text(),
+            (left + 4, below - 4, 320, 366),
+            2,
+            rotation=-2,
+            style="letter",
+        ),
+        table_object(
+            "sandbox-music",
+            "audio",
+            # The card carries the credit as the Credits tab words it.
+            f"{MUSIC_TITLE} ({MUSIC_BY})",
+            side,
+            below - 6,
+            380,
+            112,
+            3,
+            url=static("table/sandbox/yavonian-folk-music.mp3"),
+            data={"playback": dict(STOPPED)},
+        ),
+        # A caption of the card, not another note to read: one small line right under it.
+        note(
+            "sandbox-note-music",
+            _("Music"),
+            music_caption_text(),
+            (side, below + 112, 380, 44),
+            3,
+            style="index",
+            size="s",
+            align="center",
+        ),
+        note(
+            "sandbox-note-wanted",
+            _("Wanted"),
+            wanted_text(wanted["name"]),
+            (side + 185, below + 164, 195, 200),
+            3,
+            rotation=2,
+            style="wanted",
+            # Small, so a long name and the longer German still fit.
+            size="s",
+            align="center",
+        ),
+    ]
+    if wanted["image_url"]:
+        objects.append(
             table_object(
-                f"sandbox-candle-{index}",
-                "prop",
-                _("Candle"),
-                *centred(column, row, PROP_SIZE),
-                PROP_SIZE,
-                PROP_SIZE,
-                3 + index,
-                data={"prop": "candle"},
+                "sandbox-portrait",
+                "image",
+                wanted["name"],
+                side + 6,
+                below + 178,
+                165,
+                165,
+                4,
+                rotation=-3,
+                url=wanted["image_url"],
+                data={"imageFrame": "polaroid"},
             )
         )
+    return objects
+
+
+def scene(heroes, foes, pet, brand, as_player=False):
+    """The demo scene and the views it opens with.
+
+    Left to right: the note that says what to try (its text depends on the view), the
+    battlemap with the encounter, and the travel map with letter, wanted poster and music.
+    The second value holds the start views: ``landscape`` and ``portrait`` are the world
+    boxes the camera fits (the note and the battlemap), and ``portrait_objects`` puts the
+    note above the map on a portrait screen.
+    """
+    # The player's list is shorter than the game master's.
+    note_size = (380, 600) if as_player else (380, 770)
+    note_left = MAP_LEFT - GAP - note_size[0]
+    objects = battlemap_objects(brand)
+    objects.insert(
+        1,
+        note(
+            "sandbox-note-try",
+            _("Try this"),
+            player_note_text() if as_player else try_note_text(),
+            (note_left, MAP_TOP, *note_size),
+            1,
+        ),
+    )
+    objects.extend(road_objects(foes[0]))
+    # A marker of the game master at the gate: where the saved views lead back to.
+    objects.append(
+        marker(
+            "sandbox-marker-gate",
+            _("The gate"),
+            point(8.7, 12.9),
+            7,
+            "position",
+            "pin",
+            navigation=True,
+        )
+    )
     z = 10
     for source, (column, row) in zip(heroes, HERO_CELLS, strict=False):
         objects.append(token(source, column, row, z))
         z += 1
+    objects.append(token(pet, *PET_CELL, z, owner=heroes[0]["id"]))
+    z += 1
     visible = len(foes) - HIDDEN_FOES
     for index, (source, (column, row)) in enumerate(zip(foes, FOE_CELLS, strict=False)):
         objects.append(token(source, column, row, z, hidden=index >= visible))
         z += 1
-    # Portrait screens: the note above the map (above the section), and a start view that fits
-    # note and map to the screen's width (showing everything keeps wide margins).
-    notes_top = MAP_TOP - 2 * GAP - TRY_NOTE[1]
-    map_bottom = MAP_TOP + map_height
-    portrait = {
-        "objects": {
-            "sandbox-note-try": {"x": MAP_LEFT, "y": notes_top},
+    # The section's heading above the map belongs into the first view.
+    top = MAP_TOP - GAP - GM_INFO_SIZE
+    bottom = MAP_TOP + MAP_HEIGHT
+    views = {
+        # With a strip of the travel map at the right edge: there is more that way.
+        "landscape": {
+            "x": (note_left + MAP_LEFT + MAP_WIDTH + PEEK) / 2,
+            "y": (top + bottom) / 2,
+            "width": MAP_LEFT + MAP_WIDTH + PEEK - note_left + 2 * VIEW_MARGIN,
+            "height": bottom - top + 2 * VIEW_MARGIN,
         },
-        "view": {
+        # Portrait screens: the note above the map, and both as wide as the screen
+        # (showing everything would keep wide margins).
+        "portrait": {
             "x": 0,
-            "y": (notes_top + map_bottom) / 2,
-            "width": map_width + 2 * PORTRAIT_MARGIN,
-            "height": map_bottom - notes_top + 2 * PORTRAIT_MARGIN,
+            "y": (top - GAP - note_size[1] + bottom) / 2,
+            "width": MAP_WIDTH + 2 * VIEW_MARGIN,
+            "height": bottom - top + GAP + note_size[1] + 2 * VIEW_MARGIN,
+        },
+        "portrait_objects": {
+            "sandbox-note-try": {"x": MAP_LEFT, "y": top - GAP - note_size[1]},
         },
     }
-    return objects, portrait
+    return objects, views
+
+
+def saved_views():
+    """The visitor's saved views (``OfflineSync.savedViews``): the two halves of the desk."""
+    left, top, width, height = region_box()
+    return [
+        {
+            "id": "sandbox-view-battlemap",
+            "name": _("Battlemap"),
+            "x": 0,
+            "y": 0,
+            "scale": 0.8,
+        },
+        {
+            "id": "sandbox-view-road",
+            "name": _("Travel map"),
+            "x": left + width / 2,
+            # The whole right half: from the section's heading down to the wanted poster.
+            "y": (top - GAP - GM_INFO_SIZE + MAP_TOP + MAP_HEIGHT) / 2,
+            "scale": 0.85,
+        },
+    ]
 
 
 def sandbox_config(request, as_player):
     """Everything the sandbox client needs; nothing that reaches the server."""
     world = request.world
+    brand = table_brand(request)
+    look = BRAND_LOOKS[brand]
     heroes = hero_sources(world)
-    foes = foe_sources(world)
-    objects, portrait = scene(heroes, foes)
+    brand_foe_list = brand_foes(world)
+    foes = foe_sources(brand_foe_list)
+    pet = pet_source(brand_foe_list)
+    objects, views = scene(heroes, foes, pet, brand, as_player)
     if as_player:
         # Like the server: players never receive hidden objects, nor GM info whatever its
         # hidden flag says (``TableObject.visible_to_players``).
@@ -466,6 +1052,9 @@ def sandbox_config(request, as_player):
             "name": _("Sandbox"),
             "background_color": "",
             "start_view": None,
+            # The cloth and the weather of the brand; "reduce effects" switches both off.
+            "pattern": {"enabled": True, "key": look["pattern"], "opacity": 0.25},
+            "effect": {"kind": look["effect"], "layer": "below", "intensity": 0.3},
         },
         "me": (
             {"user_id": PLAYER_ID, "is_gm": False, "role": "player"}
@@ -473,15 +1062,22 @@ def sandbox_config(request, as_player):
             else {"user_id": GM_ID, "is_gm": True, "role": "gm"}
         ),
         "objects": objects,
-        "portrait": portrait,
-        "sources": heroes + foes,
+        "views": views,
+        "saved_views": saved_views(),
+        "sources": [*heroes, pet, *foes],
         "props": prop_library(),
+        "credits": [music_credit()],
         "players": [
             {"user_id": PLAYER_ID, "name": f"{_('Player')} ({hero_names})"},
         ],
         "looks": {
+            # The game master's frame is the visitor's own; each hero wears one of the
+            # brand's, to show a few.
             "gm": looks["token_frame"],
-            "characters": {str(hero["id"]): looks["token_frame"] for hero in heroes},
+            "characters": {
+                str(hero["id"]): frame
+                for hero, frame in zip(heroes, look["frames"], strict=False)
+            },
         },
         "roll": {
             "header": _("Test roll"),
