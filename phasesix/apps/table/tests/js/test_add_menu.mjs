@@ -95,7 +95,7 @@ test("the GM sees every group under its heading, a player only the groups with e
   const [group] = menuFor(gmTable()).element.children;
   const [heading] = group.children;
   assert.deepEqual([group.getAttribute("role"), group.getAttribute("aria-labelledby")], ["group", heading.id]);
-  assert.deepEqual([heading.getAttribute("role"), heading.id], ["presentation", "table-add-menu-pieces"]);
+  assert.deepEqual([heading.getAttribute("aria-hidden"), heading.id], ["true", "table-add-menu-pieces"]);
 });
 
 test("the arrows move over the entries only, across the groups and around", () => {
