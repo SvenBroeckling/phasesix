@@ -109,6 +109,18 @@ const MAX_COPY = 50;
 const OBJECTS_MIME = "application/x-phasesix-table-objects";
 /** World size of a new note, as the server's default. */
 const NOTE_SIZE = { width: 240, height: 180 };
+
+/**
+ * The groups of the "Add" menu and their headings: pieces on the table, notes and media, what
+ * marks or measures it, and content prepared elsewhere (the adventure, the world).
+ * @type {Readonly<Record<string, import("./i18n.js").LabelKey>>}
+ */
+export const ADD_GROUPS = Object.freeze({
+  pieces: "add.group.pieces",
+  content: "add.group.content",
+  mark: "add.group.mark",
+  sources: "add.group.sources",
+});
 /** Elements inside the table that handle their own pointer input. */
 const INTERACTIVE = "button, input, select, textarea, label, a, [contenteditable='true'], [contenteditable='plaintext-only']";
 
@@ -609,6 +621,7 @@ export class Table {
       notify: (message) => this.hud.notify(message, "error"),
     });
     this.addMenu = new AddMenu(root, this.hud.add, this._addEntries(), {
+      headings: ADD_GROUPS,
       onFiles: (files) => this.uploader.uploadFiles(files, this.camera.center()),
     });
 
@@ -1556,8 +1569,9 @@ export class Table {
   }
 
   /**
-   * The entries of the HUD's "Add" menu, in menu order; entries of one group stay together and
-   * groups are set apart. A new kind of content is one more entry here.
+   * The entries of the HUD's "Add" menu, in menu order; entries of one group stay together under
+   * the group's heading (`ADD_GROUPS`). Groups and the entries in them run from the most used down.
+   * A new kind of content is one more entry here.
    * @returns {import("./AddMenu.js").AddEntry[]}
    */
   _addEntries() {
@@ -1565,18 +1579,25 @@ export class Table {
     const gm = () => this.uploader.enabled();
     return [
       // The campaign's characters, NPCs, foes and pets as tokens: the GM's most used entry.
-      { id: "tokens", label: "tokens.open", icon: "pawn", group: "tokens", when: () => this.store.me.is_gm, run: () => this.openPicker("tokens") },
-      { id: "props", label: "add.props", icon: "cube", group: "tokens", when: () => this.store.me.is_gm, run: () => this.openPicker("props") },
-      { id: "media", label: "add.media", icon: "image", group: "table", when: gm, run: () => this.addMenu.chooseFiles() },
-      { id: "note", label: "add.note", icon: "note", group: "table", when: () => this.may("note", "create"), run: () => this.addNote(this.camera.center()) },
-      { id: "gminfo", label: "gminfo.add", icon: "gmInfo", group: "table", when: () => this.store.me.is_gm, run: () => this.gmInfos.add(this.camera.center()) },
-      { id: "measure", label: "add.measure", icon: "measureLine", group: "table", when: () => this.may("measure", "create"), run: () => this.addMeasure(this.camera.center()) },
-      { id: "marker", label: "marker.add", group: "table", when: () => !this.isViewer && this.store.me.user_id != null, run: () => this.markerTool.add(this.camera.center()) },
+      { id: "tokens", label: "tokens.open", icon: "pawn", group: "pieces", when: () => this.store.me.is_gm, run: () => this.openPicker("tokens") },
+      { id: "props", label: "add.props", icon: "cube", group: "pieces", when: () => this.store.me.is_gm, run: () => this.openPicker("props") },
+      { id: "media", label: "add.media", icon: "image", group: "content", when: gm, run: () => this.addMenu.chooseFiles() },
+      { id: "note", label: "add.note", icon: "note", group: "content", when: () => this.may("note", "create"), run: () => this.addNote(this.camera.center()) },
+      { id: "gminfo", label: "gminfo.add", icon: "gmInfo", group: "content", when: () => this.store.me.is_gm, run: () => this.gmInfos.add(this.camera.center()) },
+      {
+        id: "marker",
+        label: "marker.add",
+        icon: "marker",
+        group: "mark",
+        when: () => !this.isViewer && this.store.me.user_id != null,
+        run: () => this.markerTool.add(this.camera.center()),
+      },
+      { id: "measure", label: "add.measure", icon: "measureLine", group: "mark", when: () => this.may("measure", "create"), run: () => this.addMeasure(this.camera.center()) },
       {
         id: "path",
         label: "add.path",
         icon: "path",
-        group: "table",
+        group: "mark",
         when: () => this.may("path", "create"),
         run: () => {
           this.pathTool.startDraw();
@@ -1587,11 +1608,11 @@ export class Table {
         id: "adventure",
         label: "add.fromAdventure",
         icon: "book",
-        group: "campaign",
+        group: "sources",
         when: gm,
         run: () => this.addFromAdventure(this.camera.center()),
       },
-      { id: "world", label: "add.fromWorld", icon: "globe", group: "campaign", when: gm, run: () => this.addFromWorld(this.camera.center()) },
+      { id: "world", label: "add.fromWorld", icon: "globe", group: "sources", when: gm, run: () => this.addFromWorld(this.camera.center()) },
     ];
   }
 
