@@ -111,5 +111,8 @@ class TableLabelsTest(SimpleTestCase):
                 "marker.style.banner",
                 "marker.style.frost",
                 "marker.style.portal",
+                "gminfo.fieldText",
+                "gminfo.icon.info",
+                "gminfo.icon.person",
             },
         )
