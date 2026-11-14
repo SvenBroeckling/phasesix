@@ -15,7 +15,7 @@ assert.equal(wire.length, 1);
 
 const sent = [];
 const sync = { gatherTokens: (point) => { sent.push(point); return true; } };
-const actions = new GmActions({}, sync);
+const actions = new GmActions(fakeStore(), sync);
 assert.equal(actions.gatherTokens({ x: 125.25, y: -90.5 }), true);
 assert.deepEqual(sent, [{ x: 125.25, y: -90.5 }]);
 sent.length = 0;

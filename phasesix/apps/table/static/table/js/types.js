@@ -61,7 +61,8 @@
  * @typedef {Object} Me
  * @property {number | null} user_id
  * @property {boolean} is_gm
- * @property {"gm" | "player" | "viewer"} [role]  "viewer": sees what players see, changes nothing
+ * @property {"gm" | "player" | "viewer" | "preview"} [role]  "viewer": sees what players see,
+ *   changes nothing; "preview": sees everything, changes nothing (access.js)
  * @property {string} [presence_key]  this socket's `Person.key` in the presence list
  */
 
@@ -79,9 +80,10 @@
  */
 
 /**
- * Who the page is for (`config.me`): a viewer gets the read-only table, "denied" only the
- * access dialog. `login_url` (with `?next=` back here) is set for anonymous users.
- * @typedef {{role: "gm" | "player" | "viewer" | "denied", login_url?: string | null}} ConfigMe
+ * Who the page is for (`config.me`): a viewer gets the read-only table, a preview the read-only
+ * table with all of its content, "denied" only the access dialog. `login_url` (with `?next=` back
+ * here) is set for anonymous users.
+ * @typedef {{role: "gm" | "player" | "viewer" | "preview" | "denied", login_url?: string | null}} ConfigMe
  */
 
 /**
@@ -487,6 +489,8 @@
  *   show a source's image to everyone, or hide it with null (GM only; dropped while offline)
  * @property {(request: CombatRequest) => void} combat  change the combat; everyone gets the new
  *   snapshot (dropped while offline)
+ * @property {(readOnly: boolean) => void} [setReadOnly]  the table became read-only for the user,
+ *   or is no longer (`Access.readOnly`): a sync that sends to a server drops everything meanwhile
  * @property {(point: {x: number, y: number}) => boolean} [gatherTokens]  live GM request to
  *   place existing character and companion tokens at a world point; absent in offline demos
  * @property {(id: string) => void} fogReset  cover a battlemap's explored area with fog again; the

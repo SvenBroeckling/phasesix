@@ -71,6 +71,7 @@ globalThis.window = {
   clearTimeout() {},
 };
 
+const { Access } = await import("../static/table/js/access.js");
 const { Showcase } = await import("../static/table/js/Showcase.js");
 const { CharacterPanel, webImageUrl } = await import("../static/table/js/CharacterPanel.js");
 const { Hud } = await import("../static/table/js/Hud.js");
@@ -83,7 +84,7 @@ root.isConnected = true;
 const trigger = new Element("button");
 document.activeElement = trigger;
 let broadcasts = 0;
-const showcase = new Showcase({ root, isGm: () => true, onHideAll: () => broadcasts++ });
+const showcase = new Showcase({ root, mayHideAll: () => true, onHideAll: () => broadcasts++ });
 showcase.openPrivate({ name: "Zora", image_url: "/media/zora-full.png" });
 await Promise.resolve();
 assert.equal(showcase.isOpen, true);
@@ -171,7 +172,8 @@ const tokens = [
 ];
 const table = {
   myCharacters: [{ id: 1, name: "Zora", image_url: "/media/zora-thumb.png", full_image_url: "/media/zora-full.png" }],
-  store: { me: { is_gm: false }, all: () => tokens, get: (id) => tokens.find((token) => token.id === id) },
+  access: new Access({ me: { user_id: 5, is_gm: false } }),
+  store: { all: () => tokens, get: (id) => tokens.find((token) => token.id === id) },
   showcase: { openPrivate: (portrait) => portraits.push(portrait) },
   sync: {
     showcase: () => { throw new Error("private portrait was broadcast"); },
@@ -189,11 +191,11 @@ assert.deepEqual(portraits, [
   { name: "Blank", image_url: "/media/blank-thumb.png" },
 ]);
 assert.deepEqual(fetched, ["wren", "blank", "wolf"]);
-table.store.me.is_gm = true;
+table.access.me.is_gm = true;
 await Table.prototype.showPrivatePortrait.call(table, 3);
 assert.deepEqual(portraits.at(-1), { name: "Secret", image_url: null });
 // Hidden while the portrait loaded: the viewer stays closed.
-table.store.me.is_gm = false;
+table.access.me.is_gm = false;
 table.sync.fetchPortrait = async () => { tokens[0].data.hidden = true; return "/media/wren-full.png"; };
 await Table.prototype.showPrivatePortrait.call(table, 2);
 assert.equal(portraits.length, 4);
@@ -297,9 +299,8 @@ const routing = {
     openPet: (...args) => opened.push(["pet", ...args]),
     openFoe: (...args) => opened.push(["foe", ...args]),
   },
-  store: { me: { is_gm: false } },
+  access: new Access({ me: { user_id: 5, is_gm: false }, characters: [1] }),
   myCharacters: [{ id: 1, name: "Zora" }],
-  isViewer: false,
   _characterName: () => "Zora",
   _syncCharacterButton() {},
   canOpenCharacter: Table.prototype.canOpenCharacter,
@@ -314,9 +315,9 @@ assert.deepEqual(opened.at(-1), ["character", 1, "Zora"]);
 assert.equal(Table.prototype.canOpenCharacter.call(routing, { ...ownPet, data: { ...ownPet.data, owner_character_id: 2 } }), false);
 assert.equal(Table.prototype.canOpenCharacter.call(routing, { ...ownPet, data: { ...ownPet.data, hidden: true } }), false);
 assert.equal(Table.prototype.canOpenCharacter.call(routing, { ...ownPet, data: { ...ownPet.data, fogged: true } }), false);
-routing.store.me.is_gm = true;
+routing.access.me.is_gm = true;
 assert.equal(Table.prototype.canOpenCharacter.call(routing, { ...ownPet, data: { ...ownPet.data, hidden: true } }), true);
-routing.isViewer = true;
+routing.access.setLocked(true);
 assert.equal(Table.prototype.canOpenCharacter.call(routing, ownPet), false);
 
 let badgeOpens = 0;
@@ -343,8 +344,9 @@ const viewerTokens = [
   { id: "wolf", kind: "token", data: { foe_id: 9, name: "Wolf", x: 400, y: 100, width: 64, height: 64, rotation: 0 } },
 ];
 for (const object of viewerTokens) object.serializeTransform = () => ({ ...object.data });
+const viewerAccess = new Access({ role: "viewer" });
 const viewerStore = {
-  me: { is_gm: false },
+  access: viewerAccess,
   all: () => viewerTokens,
   get: (id) => viewerTokens.find((object) => object.id === id),
   on() {},
@@ -357,10 +359,10 @@ const viewerOpened = [];
 const viewerTransformer = new Transformer({
   overlay: new Element(), camera: viewerCamera, store: viewerStore,
   selection: { ids: new Set(), size: 0, has: () => false, on() {} }, sync: {}, canEdit: () => false,
-  portrait: { allowed: (object) => Table.prototype._portraitAllowed.call({ store: viewerStore }, object), open: (object) => viewerOpened.push(object.id) },
+  portrait: { allowed: (object) => Table.prototype._portraitAllowed.call({ access: viewerAccess }, object), open: (object) => viewerOpened.push(object.id) },
 });
 const viewer = {
-  isViewer: true,
+  access: viewerAccess,
   store: viewerStore,
   camera: viewerCamera,
   viewport: new Element(),

@@ -68,6 +68,7 @@ export class Uploader {
    * @param {{x: number, y: number}} at
    */
   async uploadFiles(files, at) {
+    if (!this.enabled()) return;
     // Same unit as the server: TABLE_MAX_UPLOAD_MB * 1024 * 1024 bytes.
     const maxBytes = this.maxUploadMb * 1024 * 1024;
     const accepted = files.filter((file) => {

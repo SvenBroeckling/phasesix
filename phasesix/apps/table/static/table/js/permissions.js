@@ -6,6 +6,9 @@
  * object's name) of the objects a player controls. `edit_all` lets players move, change, copy and
  * delete every object they see (but its visibility, lock, layer and controllers, and nothing
  * locked) and create every kind, past those switches. The GM may always do everything.
+ *
+ * This module is the data of those switches; what the local user may do with them (and whether
+ * they are the GM, a viewer, locked out) is `Access`'s to say (access.js).
  */
 
 /** @typedef {"measure" | "note" | "path"} PermissionKind */
@@ -96,15 +99,4 @@ export function allowedLook(permissions, kind, look) {
   return /** @type {Partial<T>} */ (
     Object.fromEntries(Object.entries(look).filter(([key]) => guard[key] && playerMay(permissions, kind, guard[key])))
   );
-}
-
-/**
- * Whether the user sees the object: the GM everything, players and viewers only what is neither
- * hidden by the GM nor in unexplored fog. The server sends players no such objects; the client's
- * own checks (editing, selecting, portraits, guides) ask this one rule.
- * @param {{data: {hidden?: boolean, fogged?: boolean}}} object
- * @param {{is_gm?: boolean} | null | undefined} me
- */
-export function visibleTo(object, me) {
-  return !!me?.is_gm || (!object.data.hidden && !object.data.fogged);
 }

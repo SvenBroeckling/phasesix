@@ -20,6 +20,7 @@ export const IMAGE_KINDS = new Set(["image", "map"]);
 /**
  * GM operations on one or more objects, shared by the inspector and the context menu. Every
  * change is shown locally at once and sent as `object.update` (unless it is only a preview).
+ * On a read-only table (the store's `access`) none of them does anything.
  */
 export class GmActions {
   /**
@@ -78,6 +79,7 @@ export class GmActions {
    * @returns {boolean} whether the live request was sent
    */
   gatherTokens(point) {
+    if (this.store.access.readOnly) return false;
     return this.sync.gatherTokens?.(point) ?? false;
   }
 
@@ -88,6 +90,7 @@ export class GmActions {
    * @param {boolean} [final]  false: local preview only (e.g. while a slider moves)
    */
   apply(ids, patch, final = true) {
+    if (this.store.access.readOnly) return;
     for (const id of [...ids]) {
       const object = this.store.get(id);
       if (!object) continue;
@@ -236,6 +239,7 @@ export class GmActions {
 
   /** @param {Iterable<string>} ids */
   delete(ids) {
+    if (this.store.access.readOnly) return;
     for (const id of [...ids]) this.sync.delete(id);
   }
 

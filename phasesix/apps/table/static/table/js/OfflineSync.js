@@ -790,9 +790,12 @@ export class OfflineSync extends Emitter {
     this._publish([...ids, ...this._refreshFogged()], visibility);
   }
 
-  /** Whether this client receives an object: players get no hidden or fogged ones, and no GM info. */
+  /**
+   * Whether this client receives an object: players get no hidden or fogged ones, and no GM info.
+   * A preview's state carries everything, like the GM's.
+   */
   _visible(/** @type {ObjectData} */ object) {
-    return this.me.is_gm || (!object.hidden && !object.fogged && object.kind !== GM_INFO_KIND);
+    return this.me.is_gm || this.me.role === "preview" || (!object.hidden && !object.fogged && object.kind !== GM_INFO_KIND);
   }
 
   /**

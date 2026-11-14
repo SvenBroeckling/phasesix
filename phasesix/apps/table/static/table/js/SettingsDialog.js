@@ -40,7 +40,8 @@ export class SettingsDialog {
     this.looksPanel = looksPanel;
     this.notify = notify;
     this.maxUploadMb = typeof maxUploadMb === "number" && maxUploadMb > 0 ? maxUploadMb : 50;
-    this.isGm = false;
+    /** The user manages the table (the GM, unlocked): its Table and Players sections show. */
+    this.manages = false;
     /** @type {TableInfo | null} */
     this.table = null;
     /** @type {Section} */
@@ -197,11 +198,13 @@ export class SettingsDialog {
   }
 
   /**
-   * The user's role: only the GM gets the table and players sections.
-   * @param {boolean} isGm
+   * Whether the user manages the table (`Access.mayManage`): only then the table and players
+   * sections show. An open dialog falls back to a section that is left. Called with every state
+   * too: the tabs follow what arrived with it (the credited props).
+   * @param {boolean} manages
    */
-  setGm(isGm) {
-    this.isGm = isGm;
+  setManage(manages) {
+    this.manages = manages;
     this._applyRole();
   }
 
@@ -220,7 +223,7 @@ export class SettingsDialog {
   _applyRole() {
     this.diceTab.hidden = !this.dicePanel;
     this.looksTab.hidden = !this.looksPanel;
-    this.tableTab.hidden = !this.isGm;
+    this.tableTab.hidden = !this.manages;
     this.playersTab.hidden = this._playersHidden();
     this.creditsTab.hidden = !propLibrary.credited().length;
     // A single section needs no tabs.
@@ -229,7 +232,7 @@ export class SettingsDialog {
   }
 
   _playersHidden() {
-    return !this.isGm || !!this.table?.master;
+    return !this.manages || !!this.table?.master;
   }
 
   _visibleTabs() {
@@ -443,12 +446,12 @@ export class SettingsDialog {
 
   /** @param {TablePatch} patch */
   _update(patch) {
-    if (this.isGm) this.sync.updateTable(patch);
+    if (this.manages) this.sync.updateTable(patch);
   }
 
   /** @param {File | null} file */
   async _cloth(file) {
-    if (this._uploading || !this.isGm) return;
+    if (this._uploading || !this.manages) return;
     if (file && !file.type.startsWith("image/")) {
       this.notify(t("upload.unsupported", { type: file.type || "?" }));
       return;

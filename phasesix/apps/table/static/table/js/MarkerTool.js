@@ -25,11 +25,12 @@ export class MarkerTool {
 
   /** Open the style picker at a world point and persist its choice. */
   async add(at) {
-    if (this.table.isViewer || this.table.store.me.user_id == null || this.table.markerPicker.pending) return;
+    if (!this.table.access.mayPlaceMarkers || this.table.markerPicker.pending) return;
     if (this.table.menu?.element?.contains(document.activeElement)) this.table.viewport.focus({ preventScroll: true });
     this.table.markerPicker.color = userColor(this.table.store.me.user_id);
     const choice = await this.table.markerPicker.open();
-    if (!choice) return;
+    // The table may have been locked while the picker was open.
+    if (!choice || !this.table.access.mayPlaceMarkers) return;
     const name = t(`marker.style.${choice.style}`);
     const size = this.size(choice.group, at);
     // No stored name: every client labels it by its style in its own language (`label`).
@@ -48,13 +49,13 @@ export class MarkerTool {
 
   /** Restyle one marker the local user may edit; its saved colour stays server-owned. */
   async restyle(object) {
-    if (object.kind !== "marker" || !this.table.canEdit(object) || this.table.markerPicker.pending) return;
+    if (object.kind !== "marker" || !this.table.access.mayEdit(object) || this.table.markerPicker.pending) return;
     if (this.table.menu?.element?.contains(document.activeElement)) this.table.viewport.focus({ preventScroll: true });
     this.table.markerPicker.color = objectMarkerColor(object.data);
     const choice = await this.table.markerPicker.open();
     // The marker may have changed or gone while the picker was open.
     const current = this.table.store.get(object.id);
-    if (!choice || !current || !this.table.canEdit(current)) return;
+    if (!choice || !current || !this.table.access.mayEdit(current)) return;
     /** @type {import("./types.js").ObjectPatch} */
     const patch = { data: choice };
     // A name a marker got automatically before is dropped, so the new style labels it; a name
@@ -92,6 +93,7 @@ export class MarkerTool {
    * @param {boolean} navigation
    */
   setNavigation(object, navigation) {
+    if (!this.table.access.mayEdit(object)) return;
     this.table.sync.update(object.id, { data: { navigation } });
   }
 }

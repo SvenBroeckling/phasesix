@@ -179,7 +179,7 @@ export class PathObject extends TableObject {
    */
   setViewer(viewer) {
     super.setViewer(viewer);
-    this.element.classList.toggle("is-path-interactive", viewer.isGm || viewer.canEdit);
+    this.element.classList.toggle("is-path-interactive", viewer.mayManage || viewer.canEdit);
   }
 
   /** Paths may be as flat as a line; the box follows the curve. */

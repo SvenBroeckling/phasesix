@@ -1,4 +1,5 @@
 // @ts-check
+import { Access } from "./access.js";
 import { AccessDialog } from "./AccessDialog.js";
 import { AdventurePicker } from "./AdventurePicker.js";
 import { AddMenu } from "./AddMenu.js";
@@ -67,7 +68,6 @@ import { Transformer } from "./Transformer.js";
 import { Uploader } from "./Uploader.js";
 import { setUserColor, setUserColors, userColor } from "./userColors.js";
 import { WorldPicker } from "./WorldPicker.js";
-import { allowedLook, playerMay, readPermissions, visibleTo } from "./permissions.js";
 
 /** @typedef {import("./types.js").Sync} Sync */
 /** @typedef {import("./types.js").Layer} Layer */
@@ -128,10 +128,11 @@ const INTERACTIVE = "button, input, select, textarea, label, a, [contenteditable
  * The virtual table: builds the DOM inside the root element and wires camera, store, sync,
  * selection, transformer and uploader together.
  *
- * `role` "viewer" (config, or `me.role` in the state) shows the table read-only: every press pans,
- * nothing selects, pings, measures, rolls or opens a menu, and the HUD keeps only the camera
- * controls next to a "View only" badge. "denied", or the socket's 4403 close, shows the
- * `AccessDialog` instead of connecting.
+ * What the user sees and may do is `access`'s to say (access.js); `_applyAccess` puts its answers
+ * on the HUD, the tools and the objects whenever they change. While it is read-only (a viewer, a
+ * preview, a locked table) every press pans, nothing selects, pings, measures, rolls or opens a
+ * menu, and the HUD keeps the camera controls; a viewer gets the "View only" badge next to them.
+ * "denied", or the socket's 4403 close, shows the `AccessDialog` instead of connecting.
  */
 export class Table {
   /**
@@ -159,18 +160,18 @@ export class Table {
   }) {
     this.root = root;
     this.sync = sync;
-    /** The page config's role; the state's `me.role` can make the user a viewer too. */
-    this.role = role || null;
     /** @type {AccessDialog | null} built when access is denied */
     this.accessDialog = null;
-    this._access = { loginUrl, backUrl };
-    if (this.role === "viewer") {
+    this._dialogLinks = { loginUrl, backUrl };
+    if (role === "viewer" || role === "preview") {
       // Nothing to roll, no sheets to open, no dice preferences to save.
       characterPanelUrl = foePanelUrl = petPanelUrl = undefined;
       myCharacters = [];
       dicePrefs = null;
       tablePrefs = null;
     }
+    /** What the user sees and may do here; every gate asks it and follows its `change`. */
+    this.access = new Access({ role: role || null, characters: myCharacters.map((character) => character.id) });
     /** Display names of the campaign's players ("mara (Sir Aldric)") for ping labels. */
     this.playerNames = new Map(players.map((player) => [player.user_id, player.name]));
     /** The user's own characters: a player may open only these in the character panel. */
@@ -216,15 +217,15 @@ export class Table {
     this.cursorsOn = true;
     /** Whether the connection is up: the user's pointer is only sent then. */
     this._online = false;
-    /** Sends the user's own pointer, unless they are a viewer or switched it off here. */
+    /** Sends the user's own pointer, unless the table is read-only or they switched it off here. */
     this.cursorShare = new CursorShare({
       viewport: this.viewport,
       camera: this.camera,
       send: (x, y) => this.sync.cursor(x, y),
       leave: () => this.sync.cursorLeave(),
-      allowed: () => this._online && this.cursorsOn && !this.isViewer && shareCursor(),
+      allowed: () => this._online && this.cursorsOn && !this.access.readOnly && shareCursor(),
     });
-    this.store = new ObjectStore();
+    this.store = new ObjectStore(this.access);
     /** Dragged tokens show a ghost; drops and others' moves glide, with this device's trail. */
     this.tokenMotion = new TokenMotionController({
       store: this.store,
@@ -298,7 +299,7 @@ export class Table {
       current: () => this.currentView(),
       // The GMs' markers (`gm_user_ids`, and a GM's own), the players', then everyone else's.
       markers: () => markerGroups(this._markerEntries(), this.playerNames, userColor,
-        new Set([...gmUserIds, ...(this.store.me?.is_gm && this.store.me.user_id != null ? [this.store.me.user_id] : [])])),
+        new Set([...gmUserIds, ...(this.access.isGm && this.access.userId != null ? [this.access.userId] : [])])),
       goToMarker: (id) => this.goToMarker(id),
     });
     /** The GM's search over the GM info (Ctrl/⌘+K or the HUD button); `gmInfos` comes later. */
@@ -309,16 +310,14 @@ export class Table {
       shown: () => this.gmInfos.shown,
       setShown: (shown) => this.gmInfos.setShown(shown),
     });
-    /** What players may create and change (`table.player_permissions`). */
-    this.permissions = readPermissions(null);
     this.transformer = new Transformer({
       overlay: this.overlay,
       camera: this.camera,
       store: this.store,
       selection: this.selection,
       sync,
-      canEdit: (object) => this.canEdit(object),
-      canEditContent: (object) => this.canEditContent(object),
+      canEdit: (object) => this.access.mayEdit(object),
+      canEditContent: (object) => this.access.mayEditContent(object),
       snap: (object, box, free) => this._snap(object, box, free),
       onPathNode: (id, index) => this.pathTool.selectNode(id, index),
       // The private viewer's button beside a selected or hovered character, foe or pet token.
@@ -348,7 +347,7 @@ export class Table {
       store: this.store,
       selection: this.selection,
       sync,
-      canEdit: (object) => this.canEdit(object),
+      canEdit: (object) => this.access.mayEdit(object),
       snap: (object, box) => this._snap(object, box),
     });
     this.mapPanel = new MapPanel({
@@ -358,7 +357,6 @@ export class Table {
       camera: this.camera,
       store: this.store,
       selection: this.selection,
-      canEditContent: (object) => this.canEditContent(object),
       onPatch: (id, patch, final) => {
         this.store.patchLocal(id, patch);
         if (final) this.sync.update(id, patch);
@@ -373,8 +371,8 @@ export class Table {
       camera: this.camera,
       store: this.store,
       selection: this.selection,
-      canEdit: (object) => this.canEdit(object),
-      may: (what) => this.may("measure", what),
+      canEdit: (object) => this.access.mayEdit(object),
+      may: (what) => this.access.may("measure", what),
       onPatch: (id, patch, final) => {
         this.store.patchLocal(id, patch);
         if (final) this.sync.update(id, patch);
@@ -394,9 +392,9 @@ export class Table {
       store: this.store,
       selection: this.selection,
       sync,
-      canEdit: (object) => this.canEdit(object),
+      canEdit: (object) => this.access.mayEdit(object),
       // A player's new path takes only the remembered look they may set (permissions.js).
-      look: () => this._allowedLook("path", this.looks.get("path")),
+      look: () => this.access.allowedLook("path", this.looks.get("path")),
       onChange: () => {
         this.pathBar?.update();
         // Edit mode swaps the selection frame for the node grips.
@@ -409,9 +407,9 @@ export class Table {
       store: this.store,
       selection: this.selection,
       tool: this.pathTool,
-      canEdit: (object) => this.canEdit(object),
-      canDelete: () => this.may("path", "create"),
-      may: (what) => this.may("path", what),
+      canEdit: (object) => this.access.mayEdit(object),
+      canDelete: () => this.access.may("path", "create"),
+      may: (what) => this.access.may("path", what),
       onPatch: (id, patch, final) => {
         this.store.patchLocal(id, patch);
         if (!final) return;
@@ -425,8 +423,8 @@ export class Table {
     });
     this.camera.on("change", (camera) => setPathCameraScale(camera.scale));
     this.actions = new GmActions(this.store, sync, (object, change) => this.looks.remember(object.kind, change.data), {
-      noteLook: (change) => this._allowedLook("note", change),
-      canArrange: (object) => this.canEdit(object),
+      noteLook: (change) => this.access.allowedLook("note", change),
+      canArrange: (object) => this.access.mayEdit(object),
       snap: (object, box) => this._snap(object, box),
     });
     this.inspector = new Inspector({
@@ -436,9 +434,6 @@ export class Table {
       actions: this.actions,
       players,
       camera: this.camera,
-      canEdit: (object) => this.canEdit(object),
-      playerMay: (what) => this.may("note", what),
-      editsAll: () => this.permissions.edit_all,
     });
     this.menu = new ContextMenu(root);
     /** The context menu's entries (opened by `_openMenu`). */
@@ -531,7 +526,7 @@ export class Table {
     });
     this.showcase = new Showcase({
       root,
-      isGm: () => this.store.me.is_gm,
+      mayHideAll: () => this.access.mayManage,
       onHideAll: () => this.sync.showcase(null),
     });
     /** @type {(() => void) | null} */
@@ -540,7 +535,7 @@ export class Table {
       viewport: this.viewport,
       camera: this.camera,
       sync,
-      enabled: () => this.store.me.is_gm,
+      enabled: () => this.access.mayManage,
       maxUploadMb,
       onUploaded: (object) => {
         this.store.upsert(object);
@@ -738,137 +733,99 @@ export class Table {
     window.matchMedia?.("(prefers-reduced-motion: reduce)").addEventListener?.("change", reduceEffects);
     soundGate.install();
     soundGate.on("change", (blocked) => this.hud.setSoundHint(blocked));
+    this.access.on("change", () => this._applyAccess());
   }
 
   /** Open the connection; the server answers with the full state. */
   start() {
-    if (this.role === "denied") {
+    if (this.access.role === "denied") {
       this.denyAccess();
       return;
     }
-    if (this.isViewer) this._applyViewer();
+    this._applyAccess();
     this.sync.connect();
     this.viewport.focus({ preventScroll: true });
   }
 
-  /** Read-only: a viewer sees what players see and changes nothing. */
-  get isViewer() {
-    return this.role === "viewer" || this.store.me.role === "viewer";
-  }
-
   /** The user may not see this table (any more): the access dialog, and nothing else works. */
   denyAccess() {
+    this.access.deny();
+    this._applyAccess();
     this.tokenMotion.destroy();
     this.hud.setStatus("denied");
     this.root.classList.add("is-denied");
-    this.selection.clear();
-    this._showSelectionMode();
-    if (!this.accessDialog) this.accessDialog = new AccessDialog(this.root, this._access);
+    if (!this.accessDialog) this.accessDialog = new AccessDialog(this.root, this._dialogLinks);
     this.accessDialog.open();
   }
 
-  /** Strip the HUD down to the camera controls and show the "View only" badge. */
-  _applyViewer() {
-    this.root.classList.add("is-viewer");
-    this.hud.setViewOnly(true);
-    this.hud.setAdd(false);
-    // Viewers too get the settings: their Performance tab.
-    this.hud.settings.hidden = false;
-    this.setRulerMode(false);
-    this.selection.clear();
+  /**
+   * Put what `access` says on the table: the HUD, the tools, the panels and every object. It runs
+   * on every `change` of it and with every state, in both directions: a table that was read-only
+   * gets its tools back without a reload.
+   */
+  _applyAccess() {
+    const access = this.access;
+    const readOnly = access.readOnly;
+    const manages = access.mayManage;
+    this.root.classList.toggle("is-read-only", readOnly);
+    this.hud.setViewOnly(access.role === "viewer");
+    this.sync.setReadOnly?.(readOnly);
+    for (const object of this.store.all()) this._applyPermissions(object);
+    this.settings.setManage(manages);
+    if (!manages) {
+      this.tokenPicker.toggle(false);
+      this.propPicker.toggle(false);
+      if (this.adventurePicker.isOpen) this.adventurePicker.close();
+      if (this.worldPicker.isOpen) this.worldPicker.close();
+    }
+    if (readOnly) {
+      // Whatever was under way ends here: nothing lands once the table is closed to the user.
+      // The settings stay: their Performance tab is everyone's.
+      this.hud.settings.hidden = false;
+      this.transformer.cancel();
+      this.marquee.drop();
+      if (this.pathTool.drawing) this.pathTool.cancelDraw();
+      if (this.pathTool.editing) this.pathTool.stopEditing();
+      if (this.mapPanel.fitting) this.mapPanel.cancelFit();
+      if (this.rulerTool.isMeasuring) this.rulerTool.cancel();
+      this.setRulerMode(false);
+      this.selection.clear();
+      this.menu.close();
+      if (this.characterPanel?.isOpen) this.characterPanel.close();
+      this.cursorShare.stop();
+    }
     this._showSelectionMode();
-    this.menu.close();
+    // The "Add" menu shows what the user may add; without an entry its button goes.
+    if (!this.addMenu.hasEntries) this.addMenu.close();
+    this.hud.setAdd(this.addMenu.hasEntries);
+    this.gmSearch.setEnabled(access.seesHidden);
+    this.hud.setGmSearch(access.seesHidden);
+    this.savedViewsMenu.setEnabled(access.hasViews);
+    this.hud.setViews(access.hasViews, !!this.startView);
+    this._showSavedViews(this.savedViews);
+    this.measureBar.update();
+    this.pathBar.update();
+    this.inspector.update();
+    this.mapPanel.update();
+    this.transformer.scheduleUpdate();
+    this.gmInfos.applyAccess();
+    this.showcase.applyAccess();
+    this.combat.refresh();
+    this.initiativePrompt.update();
   }
 
   /**
-   * Whether the local user may move / resize / rotate the object: the GM any unlocked one, a
-   * player the unlocked ones they control, or every unlocked one they see while the GM lets
-   * players edit everything. The server checks again.
-   * @param {TableObject} object
-   */
-  canEdit(object) {
-    const { me } = this.store;
-    const { locked, controlled_by: controlledBy } = object.data;
-    if (object.kind === "marker") return !locked && !this.isViewer && (me.is_gm || (me.user_id != null && object.data.created_by_id === me.user_id));
-    if (locked || this.isViewer) return false;
-    if (me.is_gm) return true;
-    return visibleTo(object, me) && me.user_id !== null && (this.permissions.edit_all || controlledBy.includes(me.user_id));
-  }
-
-  /**
-   * Whether the local user may change the object's `data` in place (note text, grid, playback,
-   * border, ...): the GM any, a player the text of the notes they may move while the GM allows
-   * it, or the data of everything they may move while they edit everything. The server agrees.
-   * @param {TableObject} [object]
-   */
-  canEditContent(object) {
-    if (this.store.me.is_gm) return true;
-    if (!object || !this.canEdit(object)) return false;
-    if (object.kind === "marker") return true;
-    return this.permissions.edit_all || (object.kind === "note" && this.may("note", "text"));
-  }
-
-  /**
-   * Whether the local user may copy or delete the object: the GM any, a player the objects they
-   * may move that are measures or of a kind they may create (every kind while they edit
-   * everything). The server agrees.
-   * @param {TableObject} object
-   */
-  canCopyOrDelete(object) {
-    if (this.store.me.is_gm) return true;
-    if (object.kind === "marker") return this.canEdit(object);
-    return this.canEdit(object) && (object.kind === MEASURE_KIND || this.may(object.kind, "create"));
-  }
-
-  /**
-   * Whether the local user may copy the object: as `canCopyOrDelete`, but players copy nothing
-   * with an uploaded file (the server refuses it, so the table's storage can't be multiplied).
-   * @param {TableObject} object
-   */
-  canCopy(object) {
-    return this.canCopyOrDelete(object) && (this.store.me.is_gm || !hasUploadedFile(object.data));
-  }
-
-  /**
-   * The part of a remembered look the local user may set on a new object: all for the GM.
-   * @template {Record<string, any>} T
-   * @param {"note" | "path"} kind
-   * @param {T} look
-   * @returns {Partial<T>}
-   */
-  _allowedLook(kind, look) {
-    return this.store.me.is_gm || this.permissions.edit_all ? look : allowedLook(this.permissions, kind, look);
-  }
-
-  /**
-   * Whether the local user may create a kind (`create`) or set one of its properties; the GM
-   * always, a player as the table's permissions say (see permissions.js): all while they edit
-   * everything.
-   * @param {string} kind
-   * @param {string} what
-   */
-  may(kind, what) {
-    return this.store.me.is_gm || this.permissions.edit_all || playerMay(this.permissions, kind, what);
-  }
-
-  /**
-   * Whether the local user may open this token's character, foe or companion panel. The GM can
-   * open any; players can open their own character and visible companion tokens. The server
-   * checks again.
+   * Whether the user may open this token's character, foe or companion panel: `access` says whose
+   * sheets they may open, the panel which kinds it has. The server checks again.
    * @param {TableObject | null | undefined} object
    * @returns {object is TableObject}
    */
   canOpenCharacter(object) {
-    if (!this.characterPanel || !object || object.kind !== "token" || this.isViewer) return false;
-    if (object.data.character_foe_id != null) {
-      return this.characterPanel.hasPets && (this.store.me.is_gm || (visibleTo(object, this.store.me) &&
-        this.myCharacters.some((character) => character.id === object.data.owner_character_id)));
-    }
-    const characterId = object.data.character_id;
-    if (characterId === null || characterId === undefined) {
-      return this.store.me.is_gm && this.characterPanel.hasFoes && object.data.foe_id != null;
-    }
-    return this.store.me.is_gm || this.myCharacters.some((character) => character.id === characterId);
+    const panel = this.characterPanel;
+    if (!panel || !object || !this.access.mayOpenSheet(object)) return false;
+    if (object.data.character_foe_id != null) return panel.hasPets;
+    if (object.data.character_id == null) return panel.hasFoes && object.data.foe_id != null;
+    return true;
   }
 
   /** @param {TableObject} object  a character, foe or pet token */
@@ -887,7 +844,7 @@ export class Table {
    */
   _portraitAllowed(object) {
     const { character_id: characterId, foe_id: foeId, character_foe_id: petId } = object.data;
-    return object.kind === "token" && (characterId != null || foeId != null || petId != null) && visibleTo(object, this.store.me);
+    return object.kind === "token" && (characterId != null || foeId != null || petId != null) && this.access.sees(object);
   }
 
   /** Show an already visible character, foe or pet image locally, without a showcase socket
@@ -931,7 +888,7 @@ export class Table {
    * @param {{name: string, image_url: string | null}} portrait
    */
   showPanelPortrait(characterId, portrait) {
-    const share = this.store.me.is_gm ? () => this.showcaseSource({ kind: "character", id: characterId }) : null;
+    const share = this.access.mayManage ? () => this.showcaseSource({ kind: "character", id: characterId }) : null;
     this.showcase.openPrivate(portrait, share);
   }
 
@@ -1029,7 +986,7 @@ export class Table {
     const marker = this.store.get(id);
     if (!marker || marker.kind !== "marker") return;
     this.glideTo(marker.data);
-    if (this.canEdit(marker)) this.selection.set([id]);
+    if (this.access.mayEdit(marker)) this.selection.set([id]);
   }
 
   /** The markers the user sees (the store holds only those) that are shown in navigation
@@ -1059,7 +1016,7 @@ export class Table {
    * @param {string} name
    */
   saveView(name) {
-    if (this.isViewer) return;
+    if (!this.access.maySaveViews) return;
     this._setSavedViews([...this.savedViews, { id: newViewId(this.savedViews), name, ...this.currentView() }]);
     this.hud.flashViews();
     this.hud.notify(t("views.saved", { name }));
@@ -1070,7 +1027,7 @@ export class Table {
    * @param {import("./types.js").StartView | null} view
    */
   setStartView(view) {
-    if (!this.store.me.is_gm) return;
+    if (!this.access.mayManage) return;
     this.sync.updateTable({ start_view: view && { x: view.x, y: view.y, scale: view.scale } });
     if (view) this.hud.notify(t("startView.saved"));
   }
@@ -1080,6 +1037,7 @@ export class Table {
    * @param {import("./types.js").SavedView[]} views
    */
   _setSavedViews(views) {
+    if (!this.access.maySaveViews) return;
     this._showSavedViews(views);
     this.sync.setSavedViews(views);
   }
@@ -1090,7 +1048,8 @@ export class Table {
     this.savedViewsMenu.setState({
       views: this.savedViews,
       startView: this.startView,
-      canSetStart: !!this.store.me?.is_gm,
+      canSetStart: this.access.mayManage,
+      canSave: this.access.maySaveViews,
     });
   }
 
@@ -1100,7 +1059,7 @@ export class Table {
    * @param {{x: number, y: number}} at
    */
   ping(at) {
-    if (this.isViewer || !(this.store.me.is_gm || this.permissions.ping) || !this.pings?.take()) return;
+    if (!this.access.mayPing || !this.pings?.take()) return;
     this.pings.show({ ...at, name: t("ping.you"), userId: this.store.me.user_id, style: this.pingStyle });
     this.sync.ping(Math.round(at.x), Math.round(at.y));
   }
@@ -1110,7 +1069,7 @@ export class Table {
    * @param {{x: number, y: number}} at
    */
   pullPlayers(at) {
-    if (!this.store.me.is_gm) return;
+    if (!this.access.mayManage) return;
     const { width, height } = this._glideTarget || this.camera.viewRect();
     const center = { x: round2(at.x), y: round2(at.y) };
     this.sync.pullView(
@@ -1160,7 +1119,7 @@ export class Table {
     }
     if (message.type === "view.pull") {
       // The server sends pulls to players only; the GM's own view stays.
-      if (!this.store.me.is_gm) this.camera.flyTo(message.rect);
+      if (!this.access.isGm) this.camera.flyTo(message.rect);
       return true;
     }
     if (message.type === "tokens.gathered") {
@@ -1175,7 +1134,7 @@ export class Table {
    * @param {{kind: string, id: number}} source  a token source (`plot_foe`: a Foe id)
    */
   showcaseSource(source) {
-    if (!this.store.me.is_gm) return;
+    if (!this.access.mayManage) return;
     this.sync.showcase(sourceLink(source.kind, source.id));
   }
 
@@ -1189,7 +1148,7 @@ export class Table {
    * @param {"gminfo" | "note"} to
    */
   async convertObjects(ids, to) {
-    if (!this.store.me.is_gm || !ids.length) return;
+    if (!this.access.mayManage || !ids.length) return;
     try {
       /** @type {string[]} */
       const done = [];
@@ -1207,11 +1166,11 @@ export class Table {
     }
   }
 
-  /** Delete the selected objects the local user may delete (`canCopyOrDelete`). */
+  /** Delete the selected objects the local user may delete (`Access.mayCopyOrDelete`). */
   deleteSelection() {
     for (const id of [...this.selection.ids]) {
       const object = this.store.get(id);
-      if (!object || !this.canCopyOrDelete(object)) continue;
+      if (!object || !this.access.mayCopyOrDelete(object)) continue;
       this.sync.delete(id);
       this.selection.remove(id);
     }
@@ -1250,23 +1209,10 @@ export class Table {
       this.tokenMotion.moved(object);
     });
     store.on("state", ({ table, first }) => {
-      this.settings.setGm(this.store.me.is_gm);
       this.hud.settings.hidden = false;
       this._syncDiceLog(table);
       this._applyTable(table);
-      for (const object of store.all()) this._applyPermissions(object);
-      if (!this.store.me.is_gm) {
-        this.tokenPicker.toggle(false);
-        this.propPicker.toggle(false);
-      }
-      // The "Add" menu follows the paste/drop rule: whoever may upload may add.
-      // Players add measures only; the other entries follow the paste/drop rule.
-      if (!this.addMenu.hasEntries) this.addMenu.close();
-      this.hud.setAdd(this.addMenu.hasEntries);
-      const gm = !!this.store.me.is_gm && !this.isViewer;
-      this.gmSearch.setEnabled(gm);
-      this.hud.setGmSearch(gm);
-      if (this.isViewer) this._applyViewer();
+      this._applyAccess();
       if (first) {
         if (this.startView) this.goToStartView(0);
         else this.fitAll();
@@ -1303,21 +1249,11 @@ export class Table {
     this.ghostCursors.setEnabled(this.cursorsOn);
     if (!this.cursorsOn) this.cursorShare.stop();
     this.settings.setTable(table);
-    // What players may create and change follows the GM's settings live.
-    this.permissions = readPermissions(table.player_permissions);
-    for (const object of this.store.all()) this._applyPermissions(object);
-    this.measureBar.update();
-    this.pathBar.update();
-    this.inspector.update();
-    if (this.store.me) {
-      if (!this.addMenu.hasEntries) this.addMenu.close();
-      this.hud.setAdd(this.addMenu.hasEntries);
-    }
+    // What players may create and change follows the GM's settings through `access`, whose
+    // `change` the store's update of the permissions has emitted already (`_applyAccess`).
     // Saving a new start view never moves anyone's camera; "pull players" does that.
     this.startView = table.start_view || null;
-    const hasMenu = !!this.store.me && !this.isViewer;
-    this.savedViewsMenu.setEnabled(hasMenu);
-    this.hud.setViews(hasMenu, !!this.startView);
+    this.hud.setViews(this.access.hasViews, !!this.startView);
     this._showSavedViews(this.savedViews);
   }
 
@@ -1358,10 +1294,12 @@ export class Table {
 
   /** @param {TableObject} object */
   _applyPermissions(object) {
+    const access = this.access;
     object.setViewer({
-      isGm: this.store.me.is_gm,
-      canEdit: this.canEdit(object),
-      canEditContent: this.canEditContent(object),
+      seesHidden: access.seesHidden,
+      mayManage: access.mayManage,
+      canEdit: access.mayEdit(object),
+      canEditContent: access.mayEditContent(object),
     });
     if (object.kind === "marker") this.markerTool.label(object);
   }
@@ -1375,7 +1313,7 @@ export class Table {
    * @returns {{x: number, y: number} | null}
    */
   _snap(object, box, free = false) {
-    if (free && this.store.me.is_gm) return null;
+    if (free && this.access.mayManage) return null;
     // An effect covers an area freely; only position markers sit in a cell.
     if (object.kind === "marker" && object.data.data?.group === "effect") return null;
     // GM info marks a point; it never snaps.
@@ -1445,7 +1383,7 @@ export class Table {
     });
     viewport.addEventListener("table-object-edit", (event) => {
       const { id, patch } = /** @type {CustomEvent} */ (event).detail;
-      if (patch.data && !this.canEditContent(this.store.get(id))) return;
+      if (this.access.readOnly || (patch.data && !this.access.mayEditContent(this.store.get(id)))) return;
       this.store.patchLocal(id, patch);
       this.sync.update(id, patch);
     });
@@ -1483,15 +1421,17 @@ export class Table {
       this.camera.startPan(event);
       return;
     }
-    // A finger may tap (and tap twice): on the table and its objects, not on its controls. A
-    // viewer's tap only shows a character, foe or pet token's portrait button (`TouchTaps.viewerTap`).
+    // A finger may tap (and tap twice): on the table and its objects, not on its controls. On a
+    // read-only table a tap only shows a character, foe or pet token's portrait button
+    // (`TouchTaps.viewerTap`).
     if (isTouch(event)) this.taps.trackTap(event, event.isPrimary && !this.rulerTool.active && !target.closest(INTERACTIVE));
     // While drawing a path, presses add its nodes (Space still pans).
     if (this.pathTool.drawing && !this._spaceHeld && this.pathTool.handlePointerDown(event)) return;
     if (target.closest(INTERACTIVE)) return;
-    // A viewer only looks around: every press pans, nothing selects, pings or measures.
-    if (this.isViewer) {
-      if (event.button === 0) {
+    // A read-only table is only looked at: every press pans, nothing selects, pings or measures.
+    // A GM info pin keeps its click, which opens its card to read.
+    if (this.access.readOnly) {
+      if (event.button === 0 && !target.closest(`[data-kind="${GM_INFO_KIND}"]`)) {
         event.preventDefault();
         this.viewport.focus({ preventScroll: true });
         this.camera.startPan(event);
@@ -1529,7 +1469,7 @@ export class Table {
       this.taps.touchDown(event, object || null);
       return;
     }
-    if (object && !object.data.locked && visibleTo(object, this.store.me)) {
+    if (object && !object.data.locked && this.access.sees(object)) {
       if (event.shiftKey) {
         this.selection.toggle(object.id);
         return;
@@ -1560,11 +1500,12 @@ export class Table {
    * @param {{x: number, y: number}} at
    */
   addNote(at) {
+    if (!this.access.may("note", "create")) return;
     this.sync.create("note", {
       x: Math.round(at.x - NOTE_SIZE.width / 2),
       y: Math.round(at.y - NOTE_SIZE.height / 2),
       ...NOTE_SIZE,
-      data: { ...this._allowedLook("note", this.looks.get("note")), text: "" },
+      data: { ...this.access.allowedLook("note", this.looks.get("note")), text: "" },
     });
   }
 
@@ -1577,28 +1518,29 @@ export class Table {
   _addEntries() {
     // The paste/drop rule: whoever may upload adds media, notes and adventure content.
     const gm = () => this.uploader.enabled();
+    const access = this.access;
     return [
       // The campaign's characters, NPCs, foes and pets as tokens: the GM's most used entry.
-      { id: "tokens", label: "tokens.open", icon: "pawn", group: "pieces", when: () => this.store.me.is_gm, run: () => this.openPicker("tokens") },
-      { id: "props", label: "add.props", icon: "cube", group: "pieces", when: () => this.store.me.is_gm, run: () => this.openPicker("props") },
+      { id: "tokens", label: "tokens.open", icon: "pawn", group: "pieces", when: () => access.mayManage, run: () => this.openPicker("tokens") },
+      { id: "props", label: "add.props", icon: "cube", group: "pieces", when: () => access.mayManage, run: () => this.openPicker("props") },
       { id: "media", label: "add.media", icon: "image", group: "content", when: gm, run: () => this.addMenu.chooseFiles() },
-      { id: "note", label: "add.note", icon: "note", group: "content", when: () => this.may("note", "create"), run: () => this.addNote(this.camera.center()) },
-      { id: "gminfo", label: "gminfo.add", icon: "gmInfo", group: "content", when: () => this.store.me.is_gm, run: () => this.gmInfos.add(this.camera.center()) },
+      { id: "note", label: "add.note", icon: "note", group: "content", when: () => access.may("note", "create"), run: () => this.addNote(this.camera.center()) },
+      { id: "gminfo", label: "gminfo.add", icon: "gmInfo", group: "content", when: () => access.mayManage, run: () => this.gmInfos.add(this.camera.center()) },
       {
         id: "marker",
         label: "marker.add",
         icon: "marker",
         group: "mark",
-        when: () => !this.isViewer && this.store.me.user_id != null,
+        when: () => access.mayPlaceMarkers,
         run: () => this.markerTool.add(this.camera.center()),
       },
-      { id: "measure", label: "add.measure", icon: "measureLine", group: "mark", when: () => this.may("measure", "create"), run: () => this.addMeasure(this.camera.center()) },
+      { id: "measure", label: "add.measure", icon: "measureLine", group: "mark", when: () => access.may("measure", "create"), run: () => this.addMeasure(this.camera.center()) },
       {
         id: "path",
         label: "add.path",
         icon: "path",
         group: "mark",
-        when: () => this.may("path", "create"),
+        when: () => access.may("path", "create"),
         run: () => {
           this.pathTool.startDraw();
           this.hud.notify(t("path.drawHint"));
@@ -1660,7 +1602,7 @@ export class Table {
    * @param {boolean} active
    */
   setRulerMode(active) {
-    if (this.isViewer) active = false;
+    if (this.access.readOnly) active = false;
     this.rulerTool.setActive(active);
     this.hud.setRuler(active);
   }
@@ -1682,7 +1624,7 @@ export class Table {
    * @param {{x: number, y: number}} at
    */
   addFromAdventure(at) {
-    if (this.store.me.is_gm) this.adventurePicker.open(at);
+    if (this.access.mayManage) this.adventurePicker.open(at);
   }
 
   /**
@@ -1690,7 +1632,7 @@ export class Table {
    * @param {{x: number, y: number}} at
    */
   addFromWorld(at) {
-    if (this.store.me.is_gm) this.worldPicker.open(at);
+    if (this.access.mayManage) this.worldPicker.open(at);
   }
 
   /**
@@ -1742,7 +1684,7 @@ export class Table {
    */
   _onContextMenu(event) {
     event.preventDefault();
-    if (this.isViewer) return;
+    if (this.access.readOnly) return;
     // A finger held on the table opens the menu itself (`TouchTaps`); the browser's never opens.
     if (/** @type {PointerEvent} */ (event).pointerType === "touch" || this.touch.touching) return;
     // A right click while measuring cancels the measurement instead of opening a menu.
@@ -1786,22 +1728,9 @@ export class Table {
     return element ? this.store.get(element.dataset.objectId || "") : undefined;
   }
 
-  /**
-   * Whether a click or tap selects `target`: the GM any object, locked ones too (for their
-   * Inspector); a player an unlocked one they can see. The marquee never takes locked objects.
-   * @param {TableObject | null} target
-   * @returns {target is TableObject}
-   */
-  _clickSelectable(target) {
-    if (!target) return false;
-    if (this.store.me.is_gm) return true;
-    return !target.data.locked && visibleTo(target, this.store.me);
-  }
-
-  /** The HUD's box selection switch; viewers and denied users select nothing. */
+  /** The HUD's box selection switch; on a read-only table nothing is selected. */
   _showSelectionMode() {
-    this.hud.setSelectionMode(this.selection.mode, !this.isViewer && this.role !== "denied" &&
-      !this.root.classList.contains("is-denied"));
+    this.hud.setSelectionMode(this.selection.mode, !this.access.readOnly);
   }
 
   /** @param {import("./types.js").DiceRoll} roll */
@@ -1838,7 +1767,7 @@ export class Table {
    * @returns {boolean} whether the text was copied objects of this table
    */
   _pasteObjects(text, at) {
-    if (this.isViewer) return true;
+    if (this.access.readOnly) return true;
     const payload = readCopiedObjects(text);
     if (!payload || !this.store.table || String(payload.table) !== String(this.store.table.id)) return false;
     if (this.pathTool.drawing || this.pathTool.editing) return true;
@@ -1855,7 +1784,7 @@ export class Table {
   }
 
   /**
-   * The ids the local user may copy (`canCopy`), in order. Objects that are gone are
+   * The ids the local user may copy (`Access.mayCopy`), in order. Objects that are gone are
    * skipped.
    * @param {string[]} ids
    */
@@ -1863,7 +1792,7 @@ export class Table {
     return ids
       .filter((id) => {
         const object = this.store.get(id);
-        return !!object && this.canCopy(object);
+        return !!object && this.access.mayCopy(object);
       })
       .slice(0, MAX_COPY);
   }
@@ -2009,7 +1938,7 @@ export class Table {
    * @returns {boolean} whether it was handled
    */
   _onPathDoubleClick(event, object) {
-    if (!this.canEdit(object)) return false;
+    if (!this.access.mayEdit(object)) return false;
     const tool = this.pathTool;
     if (tool.editing?.id !== object.id) {
       tool.edit(object.id);
@@ -2083,7 +2012,7 @@ export class Table {
    */
   _showOwnFrame(frame) {
     const looks = { gm: tokenLooks.gm, characters: Object.fromEntries(tokenLooks.characters) };
-    if (this.store.me.is_gm) looks.gm = frame;
+    if (this.access.isGm) looks.gm = frame;
     else for (const character of this.myCharacters) looks.characters[character.id] = frame;
     tokenLooks.set(looks);
   }
@@ -2175,14 +2104,4 @@ function isEditable(target) {
     target instanceof HTMLElement &&
     (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
   );
-}
-
-/**
- * Whether the object has its own uploaded file: a url that is no linked token's source image.
- * @param {import("./types.js").ObjectData} data
- */
-function hasUploadedFile(data) {
-  if (!data.url) return false;
-  if (data.kind !== "token") return true;
-  return data.character_id == null && data.foe_id == null && data.character_foe_id == null;
 }

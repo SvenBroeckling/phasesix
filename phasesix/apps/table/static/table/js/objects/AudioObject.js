@@ -45,7 +45,7 @@ export class AudioObject extends MediaObject {
    *  @param {boolean} final
    */
   setSharedVolume(volume, final) {
-    if (!this.viewer.isGm) return;
+    if (!this.viewer.mayManage) return;
     this.media.volume = Math.min(1, volume * this.sync.localVolume);
     if (final) this._share({ volume });
   }

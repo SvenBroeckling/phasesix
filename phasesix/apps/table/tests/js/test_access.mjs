@@ -1,0 +1,251 @@
+// The access object (access.js): what each role sees and may do, asked on the object itself, and
+// the table's gate (`Table._applyAccess`) that follows its `change` in both directions.
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { fakeStore, fakeTable } from "./fakes.mjs";
+
+const { Access } = await import("../../static/table/js/access.js");
+
+const GM = { user_id: 1, is_gm: true };
+const PLAYER = { user_id: 2, is_gm: false };
+
+/** A table row as the policy reads it. */
+const row = (kind, data = {}) => ({
+  kind,
+  data: { kind, locked: false, hidden: false, fogged: false, controlled_by: [], created_by_id: 1, url: null, ...data },
+});
+const OBJECTS = {
+  own: row("token", { controlled_by: [2], character_id: 11 }),
+  foreign: row("token", { controlled_by: [3] }),
+  hidden: row("token", { controlled_by: [2], hidden: true }),
+  fogged: row("token", { fogged: true }),
+  locked: row("token", { controlled_by: [2], locked: true }),
+  ownNote: row("note", { controlled_by: [2] }),
+  ownMarker: row("marker", { created_by_id: 2 }),
+  otherMarker: row("marker", { created_by_id: 3 }),
+  lockedMarker: row("marker", { created_by_id: 2, locked: true }),
+  upload: row("image", { controlled_by: [2], url: "/media/map.png" }),
+};
+const names = (access, question) => Object.keys(OBJECTS).filter((name) => access[question](OBJECTS[name]));
+const NOTHING = { sees: Object.keys(OBJECTS), edit: [], content: [], remove: [], copy: [], select: [], control: [], create: [] };
+const PLAYER_SEES = ["own", "foreign", "locked", "ownNote", "ownMarker", "otherMarker", "lockedMarker", "upload"];
+
+const CASES = [
+  {
+    name: "gm", access: () => new Access({ me: GM }),
+    flags: { role: "gm", isGm: true, seesHidden: true, readOnly: false, mayManage: true, editsAll: false, mayPing: true, mayPlaceMarkers: true, hasViews: true, maySaveViews: true },
+    sees: Object.keys(OBJECTS),
+    edit: ["own", "foreign", "hidden", "fogged", "ownNote", "ownMarker", "otherMarker", "upload"],
+    content: Object.keys(OBJECTS), remove: Object.keys(OBJECTS), copy: Object.keys(OBJECTS), select: Object.keys(OBJECTS),
+    control: Object.keys(OBJECTS), create: ["note", "path", "measure"],
+  },
+  {
+    name: "gm, locked", access: () => new Access({ me: GM, locked: true }),
+    flags: { role: "gm", isGm: true, seesHidden: true, readOnly: true, mayManage: false, editsAll: false, mayPing: false, mayPlaceMarkers: false, hasViews: true, maySaveViews: false },
+    ...NOTHING,
+  },
+  {
+    name: "preview", access: () => new Access({ role: "preview", me: { user_id: null, is_gm: false, role: "preview" } }),
+    flags: { role: "preview", isGm: false, seesHidden: true, readOnly: true, mayManage: false, editsAll: false, mayPing: false, mayPlaceMarkers: false, hasViews: true, maySaveViews: false },
+    ...NOTHING,
+  },
+  {
+    name: "player", access: () => new Access({ me: PLAYER }),
+    flags: { role: "player", isGm: false, seesHidden: false, readOnly: false, mayManage: false, editsAll: false, mayPing: true, mayPlaceMarkers: true, hasViews: true, maySaveViews: true },
+    sees: PLAYER_SEES,
+    edit: ["own", "ownNote", "ownMarker", "upload"], content: ["ownMarker"], remove: ["ownMarker"], copy: ["ownMarker"],
+    select: ["own", "foreign", "ownNote", "ownMarker", "otherMarker", "upload"],
+    control: ["own", "locked", "ownNote", "upload"], create: ["measure"],
+  },
+  {
+    name: "player with note rights, no pings", access: () => new Access({ me: PLAYER, permissions: { note: { create: true, text: true }, ping: false } }),
+    flags: { role: "player", mayPing: false, editsAll: false },
+    sees: PLAYER_SEES,
+    edit: ["own", "ownNote", "ownMarker", "upload"], content: ["ownNote", "ownMarker"], remove: ["ownNote", "ownMarker"],
+    copy: ["ownNote", "ownMarker"], create: ["note", "measure"],
+  },
+  {
+    name: "player editing everything", access: () => new Access({ me: PLAYER, permissions: { edit_all: true } }),
+    flags: { role: "player", readOnly: false, mayManage: false, editsAll: true },
+    sees: PLAYER_SEES,
+    // Everything they see and that is not locked, but never another player's marker; nothing
+    // with an uploaded file is copied.
+    edit: ["own", "foreign", "ownNote", "ownMarker", "upload"], content: ["own", "foreign", "ownNote", "ownMarker", "upload"],
+    remove: ["own", "foreign", "ownNote", "ownMarker", "upload"], copy: ["own", "foreign", "ownNote", "ownMarker"],
+    create: ["note", "path", "measure"],
+  },
+  {
+    name: "viewer (state)", access: () => new Access({ me: { user_id: 9, is_gm: false, role: "viewer" }, permissions: { edit_all: true } }),
+    flags: { role: "viewer", isGm: false, seesHidden: false, readOnly: true, mayManage: false, editsAll: false, mayPing: false, mayPlaceMarkers: false, hasViews: false, maySaveViews: false },
+    ...NOTHING, sees: PLAYER_SEES,
+  },
+  {
+    name: "viewer (page)", access: () => new Access({ role: "viewer", me: GM }),
+    flags: { role: "viewer", isGm: false, seesHidden: false, readOnly: true, mayManage: false },
+    ...NOTHING, sees: PLAYER_SEES,
+  },
+  {
+    name: "denied", access: () => new Access({ role: "denied", me: GM }),
+    flags: { role: "denied", isGm: false, seesHidden: false, readOnly: true, mayManage: false, hasViews: false },
+    ...NOTHING, sees: PLAYER_SEES,
+  },
+  {
+    name: "before the state", access: () => new Access(),
+    flags: { role: "player", readOnly: false, mayManage: false, mayPlaceMarkers: false },
+    ...NOTHING, sees: PLAYER_SEES, select: ["own", "foreign", "ownNote", "ownMarker", "otherMarker", "upload"], create: ["measure"],
+  },
+];
+
+test("each role sees and may do what its row says", async (t) => {
+  for (const { name, access: build, flags, ...expected } of CASES) {
+    await t.test(name, () => {
+      const access = build();
+      for (const [flag, value] of Object.entries(flags)) assert.equal(access[flag], value, flag);
+      const asked = { sees: "sees", edit: "mayEdit", content: "mayEditContent", remove: "mayCopyOrDelete", copy: "mayCopy", select: "maySelect" };
+      for (const [key, question] of Object.entries(asked)) {
+        if (expected[key]) assert.deepEqual(names(access, question), expected[key], question);
+      }
+      if (expected.control) {
+        assert.deepEqual(Object.keys(OBJECTS).filter((key) => access.mayControl(OBJECTS[key].data)), expected.control, "mayControl");
+      }
+      assert.deepEqual(["note", "path", "measure"].filter((kind) => access.may(kind, "create")), expected.create, "may create");
+    });
+  }
+});
+
+test("sheets open for the GM, and a player's own characters and the pets they see", () => {
+  const pet = (data = {}) => row("token", { character_foe_id: 9, owner_character_id: 11, ...data });
+  const player = new Access({ me: PLAYER, characters: [11] });
+  assert.equal(player.mayOpenSheet(OBJECTS.own), true);
+  assert.equal(player.mayOpenSheet(row("token", { character_id: 12 })), false);
+  assert.equal(player.mayOpenSheet(row("token", { foe_id: 4 })), false);
+  assert.equal(player.mayOpenSheet(pet()), true);
+  assert.equal(player.mayOpenSheet(pet({ owner_character_id: 12 })), false);
+  assert.equal(player.mayOpenSheet(pet({ fogged: true })), false);
+  assert.equal(player.mayOpenSheet(OBJECTS.ownNote), false);
+  const gm = new Access({ me: GM });
+  assert.equal(gm.mayOpenSheet(pet({ hidden: true })), true);
+  gm.setLocked(true);
+  assert.equal(gm.mayOpenSheet(OBJECTS.own), false);
+});
+
+test("a player's new look keeps only what the table allows", () => {
+  const look = { style: "parchment", color: "#fff", text: "x" };
+  assert.deepEqual(new Access({ me: PLAYER, permissions: { note: { style: true } } }).allowedLook("note", look), { style: "parchment" });
+  assert.deepEqual(new Access({ me: PLAYER, permissions: { edit_all: true } }).allowedLook("note", look), look);
+  assert.deepEqual(new Access({ me: GM }).allowedLook("note", look), look);
+});
+
+test("change is emitted when an answer may differ, and only then", () => {
+  const access = new Access();
+  let changes = 0;
+  access.on("change", () => changes++);
+  access.update({ me: GM, permissions: null });
+  assert.equal(changes, 1);
+  // A reconnect's state says the same again.
+  access.update({ me: { ...GM }, permissions: {} });
+  assert.equal(changes, 1);
+  access.update({ permissions: { edit_all: true } });
+  assert.equal(changes, 2);
+  assert.equal(access.me.is_gm, true, "permissions alone leave me alone");
+  access.setLocked(true);
+  access.setLocked(true);
+  assert.deepEqual([changes, access.locked, access.mayManage, access.seesHidden], [3, true, false, true]);
+  access.setLocked(false);
+  assert.deepEqual([changes, access.locked, access.mayManage], [4, false, true]);
+  access.deny();
+  assert.deepEqual([changes, access.role, access.readOnly], [5, "denied", true]);
+});
+
+/** A GM's table whose HUD, sync and Add menu record what the gate tells them. */
+function gateTable() {
+  const calls = [];
+  const sent = [];
+  const note = {
+    id: "n", ...row("note"),
+    setViewer(viewer) { this.viewer = viewer; },
+    applyPatch(patch) { Object.assign(this.data, patch); },
+    destroy() {},
+  };
+  const table = fakeTable({
+    store: fakeStore({ me: { ...GM }, table: { id: 1 }, objects: [note] }),
+    sync: {
+      setReadOnly: (readOnly) => calls.push(["readOnly", readOnly]),
+      update: (...args) => sent.push(["update", ...args]),
+      delete: (...args) => sent.push(["delete", ...args]),
+      create: async (...args) => { sent.push(["create", ...args]); return null; },
+      duplicate: async (...args) => { sent.push(["duplicate", ...args]); return []; },
+      updateTable: (...args) => sent.push(["updateTable", ...args]),
+      showcase: (...args) => sent.push(["showcase", ...args]),
+      pullView: (...args) => sent.push(["pullView", ...args]),
+      ping: (...args) => sent.push(["ping", ...args]),
+      convert: async (...args) => { sent.push(["convert", ...args]); return []; },
+    },
+    hud: {
+      setAdd: (visible) => calls.push(["add", visible]),
+      setGmSearch: (visible) => calls.push(["gmSearch", visible]),
+      setViewOnly: (visible) => calls.push(["viewOnly", visible]),
+      setSelectionMode: (_mode, visible) => calls.push(["selectionMode", visible]),
+      setViews() {}, setRuler() {}, notify() {}, flashViews() {}, settings: {},
+    },
+    uploader: { enabled: () => table.access.mayManage },
+    pings: { take: () => true, show() {} },
+    looks: { get: () => ({}), remember() {} },
+    characterPanel: null,
+  });
+  table.addMenu = { get hasEntries() { return table._addEntries().some((entry) => entry.when()); }, close() {} };
+  table.access.on("change", () => table._applyAccess());
+  return { table, calls, sent, note };
+}
+const last = (calls, key) => calls.filter(([name]) => name === key).at(-1)?.[1];
+
+test("locking the table closes every gate, and unlocking opens them again", () => {
+  const { table, calls, sent, note } = gateTable();
+  table._applyAccess();
+  assert.deepEqual([last(calls, "add"), last(calls, "readOnly"), last(calls, "selectionMode"), last(calls, "gmSearch")], [true, false, true, true]);
+  assert.deepEqual([note.viewer.canEdit, note.viewer.mayManage, note.viewer.seesHidden], [true, true, true]);
+  table.selection.set(["n"]);
+
+  table.access.setLocked(true);
+  assert.deepEqual([last(calls, "add"), last(calls, "readOnly"), last(calls, "selectionMode")], [false, true, false]);
+  assert.equal(last(calls, "gmSearch"), true, "the GM info search only reads");
+  assert.equal(last(calls, "viewOnly"), false, "the badge is the viewer's");
+  assert.deepEqual([...table.selection.ids], [], "nothing stays selected");
+  assert.deepEqual([note.viewer.canEdit, note.viewer.canEditContent, note.viewer.mayManage, note.viewer.seesHidden], [false, false, false, true]);
+  // Whatever still gets called changes nothing, here or on the server.
+  assert.equal(table.tableMenu.menuAt(note, 0, 0), null);
+  table.selection.set(["n"]);
+  table.deleteSelection();
+  table.store.patchLocal("n", { x: 99 });
+  table.actions.setHidden(["n"], true);
+  table.addNote({ x: 0, y: 0 });
+  table.setStartView({ x: 0, y: 0, scale: 1 });
+  table.saveView("here");
+  table.pullPlayers({ x: 0, y: 0 });
+  table.ping({ x: 0, y: 0 });
+  table.showcaseSource({ kind: "character", id: 1 });
+  table.convertObjects(["n"], "gminfo");
+  assert.equal(table._pasteObjects(JSON.stringify({ phasesix_table: 1, ids: ["n"] }), { x: 0, y: 0 }), true);
+  assert.deepEqual([note.data.x, note.data.hidden], [undefined, false]);
+  assert.deepEqual(sent, []);
+  table.selection.clear();
+
+  table.access.setLocked(false);
+  assert.deepEqual([last(calls, "add"), last(calls, "readOnly"), last(calls, "selectionMode")], [true, false, true]);
+  assert.deepEqual([note.viewer.canEdit, note.viewer.mayManage], [true, true]);
+  assert.notEqual(table.tableMenu.menuAt(note, 0, 0), null);
+  table.store.patchLocal("n", { x: 99 });
+  assert.equal(note.data.x, 99);
+
+  table.access.setLocked(true);
+  assert.equal(last(calls, "add"), false);
+});
+
+test("a preview sees the GM's content and changes nothing", () => {
+  const { table, calls } = gateTable();
+  table.store.apply({ type: "state", me: { user_id: null, is_gm: false, role: "preview" }, table: { id: 1 }, objects: [] });
+  assert.equal(table.access.role, "preview");
+  assert.deepEqual([last(calls, "add"), last(calls, "readOnly"), last(calls, "gmSearch"), last(calls, "viewOnly")], [false, true, true, false]);
+  assert.deepEqual([table.access.seesHidden, table.access.mayManage], [true, false]);
+});
