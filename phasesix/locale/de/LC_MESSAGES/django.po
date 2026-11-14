@@ -16116,13 +16116,13 @@ msgstr ""
 #: apps/table/operations.py:166
 msgid "markers cannot link to token sources"
 msgstr ""
-"Markierungen können nicht mit einem Charakter, NSC oder Gegner verknüpft "
-"werden."
+"Markierungen können nicht mit einem Charakter, Begleiter oder Gegner "
+"verknüpft werden."
 
 #: apps/table/operations.py:183
 msgid "GM info cannot link to token sources"
 msgstr ""
-"Spielleiter-Infos können nicht mit einem Charakter, NSC oder Gegner "
+"Spielleiter-Infos können nicht mit einem Charakter, Begleiter oder Gegner "
 "verknüpft werden"
 
 #: apps/table/operations.py:204
