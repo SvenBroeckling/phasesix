@@ -14,6 +14,8 @@ from unittest import skipUnless
 
 from django.test import SimpleTestCase
 
+from apps.table import convert, plot_items, protocol
+from apps.table.models import TableObject
 from apps.table.protocol import GMINFO_ICONS, GMINFO_SIZE, MARKER_STYLES
 
 NODE = shutil.which("node")
@@ -28,12 +30,34 @@ def is_script(path):
 
 
 SCRIPTS = [path for path in MODULES if is_script(path)]
+# The texts whose note height gminfo_client.mjs prints (keep the two lists equal).
+NOTE_HEIGHT_TEXTS = (
+    "",
+    "x\n",
+    "a" * 100,
+    "one\ntwo\n\nthree\n",
+    "a\r\nb\u2028c" + "y" * 300,
+    "line\n" * 10,
+)
 # Scripts whose stdout must match a server constant: name -> expected JSON value.
 EXPECTED_STDOUT = {
     "marker_client.mjs": lambda: {
         group: list(styles) for group, styles in MARKER_STYLES.items()
     },
-    "gminfo_client.mjs": lambda: {"size": GMINFO_SIZE, "icons": list(GMINFO_ICONS)},
+    "gminfo_client.mjs": lambda: {
+        "size": GMINFO_SIZE,
+        "icons": list(GMINFO_ICONS),
+        "anchorOffset": convert.ANCHOR_OFFSET,
+        "maxConvert": convert.MAX_CONVERT,
+        "maxText": protocol.GMINFO_MAX_TEXT,
+        "maxName": TableObject._meta.get_field("name").max_length,
+        "maxCoordinate": protocol.MAX_COORDINATE,
+        "noteWidth": plot_items.NOTE_WIDTH,
+        "noteHeights": list(plot_items.NOTE_HEIGHTS),
+        "noteLineCharacters": plot_items.NOTE_LINE_CHARACTERS,
+        "noteLineHeight": plot_items.NOTE_LINE_HEIGHT,
+        "noteHeightOf": [plot_items.note_height(text) for text in NOTE_HEIGHT_TEXTS],
+    },
 }
 
 

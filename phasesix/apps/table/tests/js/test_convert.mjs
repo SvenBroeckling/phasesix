@@ -39,3 +39,20 @@ test("only notes become GM info, only GM info a note, and an over-long text is r
   assert.ok(convertRefusal(note("A", "x".repeat(GM_INFO_MAX_TEXT + 1), 360), "gminfo"));
   assert.equal(convertRefusal(note("A", "x".repeat(GM_INFO_MAX_TEXT), 360), "gminfo"), null);
 });
+
+test("a selection of more than MAX_CONVERT converts in batches, and stops at a refused one", async () => {
+  const { fakeStore, fakeTable } = await import("./fakes.mjs");
+  const { MAX_CONVERT } = await import("../../static/table/js/objects/convert.js");
+  const ids = Array.from({ length: 120 }, (_, index) => `n${index}`);
+  const objects = ids.map((id) => ({ id, kind: "gminfo", data: { id, kind: "gminfo", data: {} } }));
+  for (const [refusedBatch, converted] of [[null, 120], [1, 50]]) {
+    const batches = [];
+    const sync = { convert: async (batch) => { batches.push(batch.length); return batches.length - 1 === refusedBatch ? [] : batch; } };
+    const notices = [];
+    const table = fakeTable({ store: fakeStore({ me: { is_gm: true }, objects }), sync, hud: { notify: (text) => notices.push(text) } });
+    await table.convertObjects(ids, "note");
+    assert.deepEqual(batches, refusedBatch === null ? [MAX_CONVERT, MAX_CONVERT, 20] : [MAX_CONVERT, MAX_CONVERT]);
+    assert.equal(table.selection.size, converted);
+    assert.equal(notices.length, 1);
+  }
+});

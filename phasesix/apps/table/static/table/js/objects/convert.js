@@ -16,10 +16,15 @@ export const MAX_CONVERT = 50;
 export const GM_INFO_MAX_TEXT = (64 * 1024) / 4 - 256;
 /** A note made from GM info (`plot_items.NOTE_WIDTH`, `note_height`). */
 export const NOTE_WIDTH = 360;
-const NOTE_LINE_CHARACTERS = 45;
-const NOTE_LINE_HEIGHT = 22;
-const NOTE_HEIGHTS = [200, 600];
-const MAX_NAME = 120;
+export const NOTE_LINE_CHARACTERS = 45;
+export const NOTE_LINE_HEIGHT = 22;
+export const NOTE_HEIGHTS = [200, 600];
+/** The longest heading (`TableObject.name`). */
+export const MAX_NAME = 120;
+/** Coordinates stay within this, like `protocol.MAX_COORDINATE`. */
+export const MAX_COORDINATE = 1_000_000;
+/** The line breaks of Python's `str.splitlines`. */
+const LINE_BREAKS = /\r\n|[\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029]/;
 const GM_SUFFIX = /\s*\((?:GM|SL|Spielleitung)\)\s*$/;
 const BANNER_PREFIX = /^\s*(?:Titel|Title)\s*:\s*/i;
 const HEADING = /^#{1,6}\s+/;
@@ -30,15 +35,32 @@ const HEADING = /^#{1,6}\s+/;
  * @param {string} text
  */
 export function noteHeight(text) {
-  const lines = text
-    .split(/\r\n|\r|\n/)
-    .reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / NOTE_LINE_CHARACTERS)), 0);
+  const lines = splitLines(text).reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / NOTE_LINE_CHARACTERS)), 0);
   return Math.max(NOTE_HEIGHTS[0], Math.min(NOTE_HEIGHTS[1], 60 + lines * NOTE_LINE_HEIGHT));
+}
+
+/**
+ * The lines of `text` like Python's `str.splitlines()`: a trailing line break ends the last line
+ * and adds no empty one.
+ * @param {string} text
+ */
+export function splitLines(text) {
+  const lines = text.split(LINE_BREAKS);
+  if (lines[lines.length - 1] === "") lines.pop();
+  return lines;
 }
 
 /** @param {string} text */
 function textLines(text) {
-  return text.split(/\r\n|\r|\n/).map((line) => line.trim()).filter(Boolean);
+  return splitLines(text).map((line) => line.trim()).filter(Boolean);
+}
+
+/**
+ * A converted object's coordinate like `convert.py`: rounded to 2 decimals and kept in range.
+ * @param {number} value
+ */
+function coordinate(value) {
+  return Math.max(-MAX_COORDINATE, Math.min(MAX_COORDINATE, Math.round(value * 100) / 100));
 }
 
 /**
@@ -70,7 +92,8 @@ function textOf(object) {
 export function convertRefusal(object, to) {
   if (to === GM_INFO_KIND && object.kind !== "note") return "only notes become GM info";
   if (to === "note" && object.kind !== GM_INFO_KIND) return "only GM info becomes a note";
-  if (to === GM_INFO_KIND && textOf(object).length > GM_INFO_MAX_TEXT) return "the text is too long for GM info";
+  // Code points, as Python counts them.
+  if (to === GM_INFO_KIND && Array.from(textOf(object)).length > GM_INFO_MAX_TEXT) return "the text is too long for GM info";
   return null;
 }
 
@@ -94,8 +117,8 @@ export function converted(object, to) {
       ...base,
       kind: GM_INFO_KIND,
       name: heading.trim().slice(0, MAX_NAME),
-      x: object.x + ANCHOR_OFFSET - GM_INFO_SIZE / 2,
-      y: object.y + ANCHOR_OFFSET - GM_INFO_SIZE / 2,
+      x: coordinate(object.x + ANCHOR_OFFSET - GM_INFO_SIZE / 2),
+      y: coordinate(object.y + ANCHOR_OFFSET - GM_INFO_SIZE / 2),
       width: GM_INFO_SIZE,
       height: GM_INFO_SIZE,
       data: { text, icon: "info", section: banner },
@@ -105,8 +128,8 @@ export function converted(object, to) {
   return {
     ...base,
     kind: "note",
-    x: object.x + half - ANCHOR_OFFSET,
-    y: object.y + half - ANCHOR_OFFSET,
+    x: coordinate(object.x + half - ANCHOR_OFFSET),
+    y: coordinate(object.y + half - ANCHOR_OFFSET),
     width: NOTE_WIDTH,
     height: noteHeight(text),
     data: { text },
