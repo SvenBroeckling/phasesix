@@ -34,7 +34,7 @@ from apps.knowledge.tests.utils import (
     create_plot,
     create_user,
 )
-from apps.plots.models import Handout, Location, PlotElement
+from apps.plots.models import Handout, Location, Plot, PlotElement
 from apps.rules.models import Foe, FoeType
 from apps.table import fog, operations
 from apps.table.models import Table, TableObject, TableProp
@@ -227,8 +227,15 @@ class TablePermissionTest(TableFixture):
         self.assertNotIn("player_permissions", values)
 
         self.assertEqual(self.mirror(listing).status_code, 403)
+        # A published master plot's table has viewers (Table.role_for), who get
+        # a 403; a draft's is no one's but staff's: 404. Neither reads it.
         path = f"/tables/{self.master_table.pk}.md"
-        self.assertEqual(self.mirror(path).status_code, 404)
+        for draft, status in ((False, 403), (True, 404)):
+            with self.subTest(draft=draft):
+                Plot.objects.filter(pk=self.master_plot.pk).update(is_homebrew=draft)
+                response = self.mirror(path)
+                self.assertEqual(response.status_code, status)
+                self.assertNotIn("Prepared", response.content.decode())
 
     def test_a_campaign_plot_has_no_table_list_of_its_own(self):
         response = self.mirror(f"/plots/{self.plot.pk}/tables/index.md")
