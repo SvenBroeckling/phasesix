@@ -1532,7 +1532,7 @@ msgstr "(Kopie)"
 
 #: apps/campaigns/models.py:601 apps/characters/models/character.py:262
 msgid "archived at"
-msgstr "archiviert am"
+msgstr "Archiviert am"
 
 #: apps/campaigns/models.py:604
 msgid "Archived campaign"

@@ -61,7 +61,7 @@
                 hx-post="{% url "characters:xhr_archive" pk=character.id %}"
                 hx-vals='{"archive": "{% if character.archived_at %}0{% else %}1{% endif %}", "view": "profile"}'
                 hx-swap="none"
-                data-archive-toggle
+                data-archive-toggle="character-{{ character.id }}"
                 title="{{ archive_label }}" aria-label="{{ archive_label }}">
           <i class="fas {% if character.archived_at %}fa-box-open{% else %}fa-archive{% endif %} fa-lg" aria-hidden="true"></i>
         </button>

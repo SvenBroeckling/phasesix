@@ -9,8 +9,11 @@ from functools import lru_cache
 import bleach
 import markdown
 from django.conf import settings
+from django.contrib import messages
 from django.contrib.staticfiles import finders
+from django.http import HttpResponseRedirect
 from django.utils.html import strip_tags
+from django_htmx.http import trigger_client_event
 from PIL import Image
 
 
@@ -246,10 +249,6 @@ def archive_response(request, response, title, message, fallback_url):
     """The answer of an archive toggle: ``response`` (the swapped markup) with
     a toast of ``title`` and ``message`` (``archive-done``, see
     ``js/archive.js``) for htmx; otherwise the message on ``fallback_url``."""
-    from django.contrib import messages
-    from django.http import HttpResponseRedirect
-    from django_htmx.http import trigger_client_event
-
     if not request.htmx:
         messages.success(request, message)
         return HttpResponseRedirect(fallback_url)
