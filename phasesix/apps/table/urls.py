@@ -28,6 +28,11 @@ urlpatterns = [
     ),
     path("<int:pk>/", views.TableDetailView.as_view(), name="detail"),
     path("<int:pk>/preview/", preview.TablePreviewView.as_view(), name="preview"),
+    path(
+        "<int:pk>/preview/portrait/<uuid:object_id>/",
+        preview.TablePreviewPortraitView.as_view(),
+        name="preview_portrait",
+    ),
     path("<int:pk>/dice-log/", views.TableDiceLogView.as_view(), name="dice_log"),
     path("<int:pk>/upload/", views.TableUploadView.as_view(), name="upload"),
     path("<int:pk>/plot/", views.TablePlotView.as_view(), name="plot"),

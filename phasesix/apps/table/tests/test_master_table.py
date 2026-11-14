@@ -11,32 +11,17 @@ from apps.plots.models import Plot
 from apps.table.models import Table, TableObject
 from apps.table.routing import websocket_urlpatterns
 from apps.table.sources import token_sources
-from apps.table.tests.test_plot_table import build_plot_table_world
 from apps.table.tests.utils import (
     IN_MEMORY_LAYERS,
     WebsocketCommunicator,
+    build_master_world,
+    build_plot_table_world,
     disconnect_sockets,
+    set_draft,
 )
 from apps.table.views import master_plot_url, master_table_url
 
 GM_ENDPOINTS = ("sources", "props", "plot", "world", "world_foes")
-
-
-def set_draft(master, draft=True):
-    """Make the (published) master a draft of the curators desk, or publish it again."""
-    Plot.objects.filter(pk=master.pk).update(is_homebrew=draft)
-
-
-def build_master_world(test):
-    """The plot table world with a master of the plot that carries its table.
-
-    ``gm`` is staff; ``player`` and ``stranger`` are not. The wolf is a plot foe.
-    """
-    build_plot_table_world(test)
-    test.element.foes.add(test.foe)
-    test.master = test.plot.make_master(test.gm, with_table=True)
-    test.master_table = test.master.tables.get()
-    test.master_npc = test.master.plot_npc_set.get()
 
 
 class MasterTableRoleTests(TestCase):
@@ -352,7 +337,6 @@ class MasterTableConsumerTests(TransactionTestCase):
     @database_sync_to_async
     def adopt(self):
         """A new campaign from the master, as /campaigns/new/ does it."""
-        from apps.plots.models import Plot
         from apps.table.cloning import clone_plot_table
 
         campaign = Campaign.objects.create(

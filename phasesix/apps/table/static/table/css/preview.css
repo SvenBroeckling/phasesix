@@ -13,9 +13,36 @@
   border-color: rgba(var(--bs-primary-rgb, 79, 143, 219), 0.6);
 }
 
-/* The bar's second row holds one or two controls: at the end, not spread out. */
+/* The preview's bar holds little, so it keeps its one row where the sandbox's wraps into two:
+   the badge shows its mode alone and the way back gives way (it ends in an ellipsis). The
+   staff link shows its icon alone on a phone (sandbox.css hides `.sandbox-bar__long` there). */
 @media (max-width: 860px) {
+  .table-sandbox-page.table-preview-page {
+    --sandbox-bar-height: 48px;
+  }
+
+  .table-preview-page .sandbox-bar {
+    display: flex;
+    gap: 10px;
+  }
+
+  .table-preview-page .sandbox-bar__badge {
+    flex-shrink: 0;
+  }
+
+  /* Out of sight, still read out: the note says what "Preview" means. */
+  .table-preview-page .sandbox-bar__note {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+    clip-path: inset(50%);
+  }
+
   .table-preview-page .sandbox-bar__tools {
+    flex: 0 0 auto;
     justify-content: flex-end;
+    margin-left: auto;
   }
 }

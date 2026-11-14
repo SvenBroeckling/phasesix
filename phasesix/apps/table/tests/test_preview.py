@@ -1,17 +1,28 @@
-import posixpath
-from urllib.parse import quote
+import uuid
+from urllib.parse import urlencode
 
 from django.contrib.auth.models import AnonymousUser
-from django.contrib.staticfiles import finders
-from django.test import SimpleTestCase, TestCase
+from django.core.files.base import ContentFile
+from django.test import TestCase
 from django.urls import reverse
 
-from apps.table import importmap
 from apps.table.models import TableObject
-from apps.table.tests.test_master_table import build_master_world, set_draft
-from apps.table.tests.test_sandbox import ASSET_KEYS, IMPORT, SERVER_KEYS, walk
+from apps.table.tests.utils import (
+    ASSET_KEYS,
+    SERVER_KEYS,
+    build_master_world,
+    image_bytes,
+    set_draft,
+    walk,
+)
 from apps.table.views import master_table_url
 from apps.worlds.models import World
+
+
+def portrait_url(table, token):
+    return reverse(
+        "table:preview_portrait", kwargs={"pk": table.pk, "object_id": token.pk}
+    )
 
 
 class TablePreviewTests(TestCase):
@@ -40,9 +51,12 @@ class TablePreviewTests(TestCase):
         self.assertTrue(own_table.may_preview(self.player))
         self.assertFalse(own_table.may_preview(self.stranger))
 
-        # The page follows the rule: what one may not preview does not exist.
+        # The page and the portraits follow the rule: what one may not preview
+        # does not exist.
         own_url = reverse("table:preview", kwargs={"pk": own_table.pk})
         campaign_url = reverse("table:preview", kwargs={"pk": self.table.pk})
+        token = self.master_table.tableobject_set.get(foe=self.foe)
+        own_token = own_table.tableobject_set.get(foe=self.foe)
         for user, url, status in (
             (None, self.url, 404),
             (self.stranger, self.url, 404),
@@ -50,6 +64,12 @@ class TablePreviewTests(TestCase):
             (self.stranger, own_url, 404),
             (self.player, own_url, 200),
             (self.gm, campaign_url, 404),
+            (None, portrait_url(self.master_table, token), 404),
+            (self.stranger, portrait_url(self.master_table, token), 404),
+            (self.gm, portrait_url(self.master_table, token), 200),
+            (self.stranger, portrait_url(own_table, own_token), 404),
+            (self.player, portrait_url(own_table, own_token), 200),
+            (self.gm, portrait_url(self.table, self.foe_token), 404),
         ):
             with self.subTest(user=user, url=url):
                 self.client.logout()
@@ -93,8 +113,12 @@ class TablePreviewTests(TestCase):
         self.assertIn("fog", objects[str(battlemap.pk)])
         self.assertEqual(config["saved_views"], [])
         self.assertEqual(config["labels"]["status.offline"], "Preview")
-        # Nothing to talk to the server with.
-        assets = ASSET_KEYS | {"cloth_image_url"}
+        # Nothing to change the server with: the one endpoint reads a portrait.
+        self.assertEqual(
+            config["portrait_url"].replace("{id}", str(token.pk)),
+            portrait_url(self.master_table, token),
+        )
+        assets = ASSET_KEYS | {"cloth_image_url", "portrait_url"}
         self.assertFalse(
             [
                 (path, key)
@@ -105,6 +129,34 @@ class TablePreviewTests(TestCase):
         self.assertNotIn("csrf_token", config)
         self.assertNotIn("csrftoken", response.cookies)
         self.assertNotIn("master_table_url", response.context)
+
+    def test_every_token_of_the_table_has_its_portrait_and_no_other(self):
+        self.foe.image.save("wolf.png", ContentFile(image_bytes()), save=True)
+        token = self.master_table.tableobject_set.get(foe=self.foe)
+        TableObject.objects.filter(pk=token.pk).update(hidden=True, fogged=True)
+        url = portrait_url(self.master_table, token)
+
+        # The hidden token of a foe with an image, to an anonymous visitor.
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["image_url"])
+        self.assertEqual(self.client.post(url).status_code, 405)
+
+        # A token without an image has none; other objects, other tables'
+        # tokens and unknown ids are no tokens of this table.
+        npc_token = self.master_table.tableobject_set.get(character=self.master_npc)
+        response = self.client.get(portrait_url(self.master_table, npc_token))
+        self.assertEqual(response.json(), {"image_url": None})
+        battlemap = self.master_table.tableobject_set.get(kind="map")
+        for object_id in (battlemap.pk, self.foe_token.pk, uuid.uuid4()):
+            with self.subTest(object_id=object_id):
+                response = self.client.get(
+                    reverse(
+                        "table:preview_portrait",
+                        kwargs={"pk": self.master_table.pk, "object_id": object_id},
+                    )
+                )
+                self.assertEqual(response.status_code, 404)
 
     def test_the_way_back_and_the_staff_link(self):
         # Without a world of the plot's extension: the library page.
@@ -139,10 +191,13 @@ class TablePreviewTests(TestCase):
         # Both chronicle pages offer the preview, with the way back to themselves.
         for url in (self.library_url, chronicle_url):
             with self.subTest(url=url):
-                response = self.client.get(url)
-                self.assertEqual(response.context["tables"], [self.master_table])
-                back = quote(url, safe="")
-                self.assertContains(response, f'href="{self.url}?back={back}"')
+                (table,) = self.client.get(url).context["tables"]
+                self.assertEqual(table, self.master_table)
+                self.assertEqual(
+                    table.preview_url, f"{self.url}?{urlencode({'back': url})}"
+                )
+                back_url = self.client.get(table.preview_url).context["back_url"]
+                self.assertEqual(back_url, url)
 
         # Staff get the link to the master table on the curators desk.
         self.client.force_login(self.gm)
@@ -150,31 +205,3 @@ class TablePreviewTests(TestCase):
         self.assertEqual(
             response.context["master_table_url"], master_table_url(self.master_table)
         )
-
-
-class PreviewImportMapTest(SimpleTestCase):
-    """The preview ships to production: nothing it imports comes from the dev harness."""
-
-    def setUp(self):
-        importmap.MODULES.reset()
-        self.addCleanup(importmap.MODULES.reset)
-
-    def test_every_import_of_the_preview_is_in_the_import_map(self):
-        versions = importmap.module_versions()
-        seen = set()
-        pending = ["table/js/preview/main.js"]
-        while pending:
-            module = pending.pop()
-            if module in seen:
-                continue
-            seen.add(module)
-            self.assertIn(module, versions)
-            with open(finders.find(module), encoding="utf-8") as file:
-                source = file.read()
-            for match in IMPORT.finditer(source):
-                pending.append(
-                    posixpath.normpath(
-                        posixpath.join(posixpath.dirname(module), match["path"])
-                    )
-                )
-        self.assertIn("table/js/preview/PreviewSync.js", seen)

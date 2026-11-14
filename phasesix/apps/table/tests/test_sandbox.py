@@ -1,7 +1,6 @@
 import io
 import math
 import posixpath
-import re
 
 from django.conf import settings
 from django.contrib.auth.models import User
@@ -17,33 +16,16 @@ from apps.plots.models import Plot
 from apps.rules.models import Extension, Foe, FoeType, Lineage
 from apps.table import importmap, sandbox
 from apps.table.models import DicePreferences, Table, TableObject, TablePreferences
+from apps.table.tests.utils import ASSET_KEYS, IMPORT, SERVER_KEYS, walk
 from apps.worlds.models import World
 
 HOSTS = ["testserver", "tirakan.test", "nexus.test"]
-# Keys that would let the sandbox talk to the server.
-SERVER_KEYS = re.compile(r"^(?:ws|csrf)|_url$")
-# Static or media files the scene shows: the only URLs it may hold.
-ASSET_KEYS = {"url", "image_url", "model_url", "preview_url"}
-IMPORT = re.compile(
-    r"""(?:\bfrom\s*|\bimport\s*\(?\s*)["'](?P<path>\.{1,2}/[^"']+)["']"""
-)
 
 
 def png():
     buffer = io.BytesIO()
     Image.new("RGB", (64, 64), "#3b5a7a").save(buffer, "PNG")
     return ContentFile(buffer.getvalue(), "portrait.png")
-
-
-def walk(value, path=""):
-    """Every ``(path, key, value)`` of a JSON-like value."""
-    if isinstance(value, dict):
-        for key, item in value.items():
-            yield path, key, item
-            yield from walk(item, f"{path}.{key}")
-    elif isinstance(value, list):
-        for index, item in enumerate(value):
-            yield from walk(item, f"{path}[{index}]")
 
 
 @override_settings(ALLOWED_HOSTS=HOSTS)
@@ -279,34 +261,41 @@ class TableSandboxTests(TestCase):
                 self.assertNotIn("Homebrew horror", self.names(config, "plot_foe"))
 
 
-class SandboxImportMapTest(SimpleTestCase):
-    """The sandbox ships to production: everything it imports is in the import map, so no
-    module comes from the dev harness, which collectstatic leaves out."""
+class OfflinePagesImportMapTest(SimpleTestCase):
+    """The sandbox and the preview ship to production: everything they import is in the
+    import map, so no module comes from the dev harness, which collectstatic leaves out."""
 
     def setUp(self):
         importmap.MODULES.reset()
         self.addCleanup(importmap.MODULES.reset)
 
-    def test_every_import_of_the_sandbox_is_in_the_import_map(self):
+    def test_every_import_of_the_offline_pages_is_in_the_import_map(self):
         versions = importmap.module_versions()
-        seen = set()
-        pending = ["table/js/sandbox/main.js"]
-        while pending:
-            module = pending.pop()
-            if module in seen:
-                continue
-            seen.add(module)
-            self.assertIn(module, versions)
-            with open(finders.find(module), encoding="utf-8") as file:
-                source = file.read()
-            for match in IMPORT.finditer(source):
-                pending.append(
-                    posixpath.normpath(
-                        posixpath.join(posixpath.dirname(module), match["path"])
-                    )
+        for entry, expected in (
+            (
+                "table/js/sandbox/main.js",
+                {"table/js/sandbox/SandboxSync.js", "table/js/OfflineSync.js"},
+            ),
+            ("table/js/preview/main.js", {"table/js/preview/PreviewSync.js"}),
+        ):
+            with self.subTest(entry=entry):
+                seen = set()
+                pending = [entry]
+                while pending:
+                    module = pending.pop()
+                    if module in seen:
+                        continue
+                    seen.add(module)
+                    self.assertIn(module, versions)
+                    with open(finders.find(module), encoding="utf-8") as file:
+                        source = file.read()
+                    for match in IMPORT.finditer(source):
+                        pending.append(
+                            posixpath.normpath(
+                                posixpath.join(posixpath.dirname(module), match["path"])
+                            )
+                        )
+                self.assertLessEqual(expected, seen)
+                self.assertFalse(
+                    [module for module in seen if module.startswith("table/js/dev/")]
                 )
-        self.assertIn("table/js/sandbox/SandboxSync.js", seen)
-        self.assertIn("table/js/OfflineSync.js", seen)
-        self.assertFalse(
-            [module for module in seen if module.startswith("table/js/dev/")]
-        )

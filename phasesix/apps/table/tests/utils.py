@@ -8,12 +8,16 @@ import re
 from channels.testing import WebsocketCommunicator as BaseCommunicator
 from django.conf import settings
 from django.contrib.auth.models import User
+from django.core.files.base import ContentFile
 from django.utils import translation
 from django.utils.translation import gettext
 from PIL import Image
 
 from apps.campaigns.models import Campaign
-from apps.table.models import Table
+from apps.characters.models import Character, CharacterFoe
+from apps.plots.models import Plot, PlotElement
+from apps.rules.models import Foe, FoeType
+from apps.table.models import Combat, Combatant, Table, TableObject
 
 IN_MEMORY_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
 
@@ -258,3 +262,102 @@ def has_message(message_type, number=1, **fields):
         return len(found) >= number
 
     return until
+
+
+def build_plot_table_world(test):
+    """A campaign whose table holds a map, a note, an NPC, foe, PC and pet token."""
+    create_table_world(test)
+    test.gm.is_staff = True
+    test.gm.save()
+    test.plot = test.campaign.get_or_create_plot()
+    test.element = PlotElement.objects.create(plot=test.plot, name="Inn")
+    test.npc = Character.objects.create(
+        name="Innkeeper",
+        created_by=test.gm,
+        plot=test.plot,
+        lineage=test.character.lineage,
+        pronoun=test.character.pronoun,
+        currency_map=test.character.currency_map,
+    )
+    test.element.npc.add(test.npc)
+    test.foe = Foe.objects.create(
+        name_en="Wolf", name_de="Wolf", type=FoeType.objects.create(name_en="Beasts")
+    )
+    test.pet = CharacterFoe.objects.create(character=test.character, foe=test.foe)
+    test.table.background_color = "#123456"
+    test.table.settings = {
+        "grid_defaults": {"size": 70},
+        "pattern": {"enabled": True, "key": "damask", "opacity": 0.4},
+    }
+    test.table.start_view = {"x": 10, "y": 20, "scale": 1.5}
+    test.table.cloth_image.save("cloth.png", ContentFile(image_bytes()), save=False)
+    test.table.save()
+
+    def obj(**fields):
+        content = fields.pop("content", None)
+        instance = TableObject(table=test.table, created_by=test.gm, **fields)
+        if content is not None:
+            instance.file.save("map.png", ContentFile(content), save=False)
+        instance.save()
+        return instance
+
+    test.map = obj(
+        kind="map",
+        name="Inn map",
+        layer="map",
+        x=5,
+        y=6,
+        width=640,
+        height=480,
+        locked=True,
+        content=image_bytes(),
+        data={"grid": {"size": 64}},
+    )
+    test.note = obj(kind="note", name="Clue", hidden=True, z=4, data={"text": "Hi"})
+    test.npc_token = obj(kind="token", name="Innkeeper", character=test.npc, z=5)
+    test.npc_token.controlled_by.add(test.player)
+    test.foe_token = obj(
+        kind="token", name="Wolf", foe=test.foe, z=6, data={"health": {"value": 3}}
+    )
+    test.pc_token = obj(kind="token", name="Hero", character=test.character, z=7)
+    test.pet_token = obj(kind="token", name="Pet", character_foe=test.pet, z=8)
+    combat = Combat.objects.create(table=test.table)
+    Combatant.objects.create(combat=combat, token=test.foe_token)
+
+
+def set_draft(master, draft=True):
+    """Make the (published) master a draft of the curators desk, or publish it again."""
+    Plot.objects.filter(pk=master.pk).update(is_homebrew=draft)
+
+
+def build_master_world(test):
+    """The plot table world with a master of the plot that carries its table.
+
+    ``gm`` is staff; ``player`` and ``stranger`` are not. The wolf is a plot foe.
+    """
+    build_plot_table_world(test)
+    test.element.foes.add(test.foe)
+    test.master = test.plot.make_master(test.gm, with_table=True)
+    test.master_table = test.master.tables.get()
+    test.master_npc = test.master.plot_npc_set.get()
+
+
+# Keys of a page config that would let an offline page (sandbox, preview) talk to the server.
+SERVER_KEYS = re.compile(r"^(?:ws|csrf)|_url$")
+# Static or media files such a page shows: the only URLs its config may hold.
+ASSET_KEYS = {"url", "image_url", "model_url", "preview_url"}
+# A relative import of a module of the table client.
+IMPORT = re.compile(
+    r"""(?:\bfrom\s*|\bimport\s*\(?\s*)["'](?P<path>\.{1,2}/[^"']+)["']"""
+)
+
+
+def walk(value, path=""):
+    """Every ``(path, key, value)`` of a JSON-like value."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            yield path, key, item
+            yield from walk(item, f"{path}.{key}")
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            yield from walk(item, f"{path}[{index}]")

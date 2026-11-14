@@ -1,18 +1,14 @@
-from django.core.files.base import ContentFile
 from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
 
 from apps.campaigns.models import Campaign
-from apps.characters.models import Character, CharacterFoe
 from apps.plots.forms import MasterPlotForm
-from apps.plots.models import Plot, PlotElement
-from apps.rules.models import Foe, FoeType
+from apps.plots.models import Plot
 from apps.table.cloning import clone_table
-from apps.table.models import Combat, Combatant, Table, TableObject
+from apps.table.models import Combat, Table, TableObject
 from apps.table.tests.utils import (
-    create_table_world,
-    image_bytes,
+    build_plot_table_world,
     stored_table_files,
 )
 from apps.worlds.models import World
@@ -21,67 +17,6 @@ from apps.worlds.models import World
 def read(field_file):
     with field_file.open("rb") as file:
         return file.read()
-
-
-def build_plot_table_world(test):
-    """A campaign whose table holds a map, a note, an NPC, foe, PC and pet token."""
-    create_table_world(test)
-    test.gm.is_staff = True
-    test.gm.save()
-    test.plot = test.campaign.get_or_create_plot()
-    test.element = PlotElement.objects.create(plot=test.plot, name="Inn")
-    test.npc = Character.objects.create(
-        name="Innkeeper",
-        created_by=test.gm,
-        plot=test.plot,
-        lineage=test.character.lineage,
-        pronoun=test.character.pronoun,
-        currency_map=test.character.currency_map,
-    )
-    test.element.npc.add(test.npc)
-    test.foe = Foe.objects.create(
-        name_en="Wolf", name_de="Wolf", type=FoeType.objects.create(name_en="Beasts")
-    )
-    test.pet = CharacterFoe.objects.create(character=test.character, foe=test.foe)
-    test.table.background_color = "#123456"
-    test.table.settings = {
-        "grid_defaults": {"size": 70},
-        "pattern": {"enabled": True, "key": "damask", "opacity": 0.4},
-    }
-    test.table.start_view = {"x": 10, "y": 20, "scale": 1.5}
-    test.table.cloth_image.save("cloth.png", ContentFile(image_bytes()), save=False)
-    test.table.save()
-
-    def obj(**fields):
-        content = fields.pop("content", None)
-        instance = TableObject(table=test.table, created_by=test.gm, **fields)
-        if content is not None:
-            instance.file.save("map.png", ContentFile(content), save=False)
-        instance.save()
-        return instance
-
-    test.map = obj(
-        kind="map",
-        name="Inn map",
-        layer="map",
-        x=5,
-        y=6,
-        width=640,
-        height=480,
-        locked=True,
-        content=image_bytes(),
-        data={"grid": {"size": 64}},
-    )
-    test.note = obj(kind="note", name="Clue", hidden=True, z=4, data={"text": "Hi"})
-    test.npc_token = obj(kind="token", name="Innkeeper", character=test.npc, z=5)
-    test.npc_token.controlled_by.add(test.player)
-    test.foe_token = obj(
-        kind="token", name="Wolf", foe=test.foe, z=6, data={"health": {"value": 3}}
-    )
-    test.pc_token = obj(kind="token", name="Hero", character=test.character, z=7)
-    test.pet_token = obj(kind="token", name="Pet", character_foe=test.pet, z=8)
-    combat = Combat.objects.create(table=test.table)
-    Combatant.objects.create(combat=combat, token=test.foe_token)
 
 
 class PlotTableModelTests(TestCase):

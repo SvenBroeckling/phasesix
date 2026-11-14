@@ -21,7 +21,9 @@ text only, never the GM content behind the spoilers.
 import re
 from collections import defaultdict
 
+from django.urls import reverse
 from django.utils.functional import cached_property
+from django.utils.http import urlencode
 
 from apps.characters.models import Character
 from apps.plots.models import (
@@ -75,30 +77,36 @@ def may_see_spoilers(plot, user):
     return True
 
 
-def chronicle_context(plot, user, world):
+def chronicle_context(plot, user, world, page_url):
     """The context of ``plots/_chronicle_page.html`` for ``plot`` and ``user``;
-    ``world`` resolves its wiki links (None: they stay plain text).
+    ``world`` resolves its wiki links (None: they stay plain text) and
+    ``page_url`` is the path of the page that tells the chronicle.
 
     Each predefined character gets ``sheet_url``, the read-only sheet if
     ``user`` may open it (``Character.may_view_sheet``), else None. ``tables``
     are the plot's virtual tables ``user`` may look at in the read-only
-    preview (``Table.may_preview``: whoever may read this chronicle).
+    preview (``Table.may_preview``: whoever may read this chronicle), each
+    with ``preview_url``, which leads back to ``page_url``.
     """
     chronicle = Chronicle(plot)
     for pregen in chronicle.pregens:
         pregen.sheet_url = (
             pregen.get_absolute_url() if pregen.may_view_sheet(user) else None
         )
+    tables = [
+        table
+        for table in plot.tables.select_related("plot").order_by("name", "pk")
+        if table.may_preview(user)
+    ]
+    for table in tables:
+        preview_url = reverse("table:preview", kwargs={"pk": table.pk})
+        table.preview_url = f"{preview_url}?{urlencode({'back': page_url})}"
     return {
         "chronicle": chronicle,
         "gm_view": may_see_spoilers(plot, user),
         "wiki_links": WikiLinks(world),
         "may_edit_plot": plot.may_edit(user),
-        "tables": [
-            table
-            for table in plot.tables.select_related("plot").order_by("name", "pk")
-            if table.may_preview(user)
-        ],
+        "tables": tables,
         "opengraph": chronicle.opengraph,
     }
 

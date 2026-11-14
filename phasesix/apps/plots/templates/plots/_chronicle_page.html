@@ -30,7 +30,7 @@
     <div class="chronicle-gm-notice-actions">
       {% include "plots/_chronicle_play_button.html" with notice_id="plot-adopt-notice-gm-view" %}
       {% for table in tables %}
-        <a class="btn btn-outline-primary btn-sm" href="{% url 'table:preview' pk=table.pk %}?back={{ request.path|urlencode:'' }}" data-chronicle-table>
+        <a class="btn btn-outline-primary btn-sm" href="{{ table.preview_url }}" data-chronicle-table>
           <i class="fas fa-chess-board" aria-hidden="true"></i>
           {% trans "Preview the table" %}{% if tables|length > 1 %}: {{ table.name }}{% endif %}
         </a>

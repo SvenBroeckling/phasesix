@@ -4,17 +4,21 @@ read the plot's chronicle (``Table.may_preview``).
 The page gets the whole table at once, like the sandbox its demo scene: the
 config holds every object, hidden and fogged ones and GM info included (the
 chronicle's spoilers are for every visitor, see ``chronicle.may_see_spoilers``),
-and nothing that reaches the server: no socket, no endpoint URL, no CSRF
-token. What a visitor does stays on the page.
+and nothing that changes anything on the server: no socket, no CSRF token and
+no endpoint but the one that reads a token's portrait. What a visitor does
+stays on the page.
 """
 
+import uuid
+
 from django.conf import settings
-from django.http import Http404
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.translation import gettext as _
 from django.utils.translation import pgettext
-from django.views.generic import TemplateView
+from django.views.generic import TemplateView, View
 
 from apps.plots.chronicle import world_chronicles
 from apps.table import preferences, props, saved_views
@@ -28,30 +32,29 @@ from apps.worlds import resolve
 ROLE_PREVIEW = "preview"
 
 
-def portraits(objects):
-    """The whole image of every character, foe and pet token by token id, the
-    hidden ones too: the preview has no portrait endpoint
-    (``TablePortraitView`` answers the table's members only)."""
-    urls = {}
-    for obj in objects:
-        if obj.kind != TableObject.KIND_TOKEN:
-            continue
-        url = token_portrait_url(obj)
-        if url:
-            urls[str(obj.pk)] = url
-    return urls
+def previewable_table(user, pk):
+    """The master plot's table ``pk`` if ``user`` may preview it, else 404: like
+    the chronicle pages, a plot the user may not read does not exist."""
+    table = get_object_or_404(Table.objects.openable().select_related("plot"), pk=pk)
+    if not table.may_preview(user):
+        raise Http404
+    return table
 
 
 def preview_config(request, table):
     """The table as its game master would receive it (``TableConsumer.send_state``),
     for a client that only shows it."""
-    objects = list(table.tableobject_set.for_state())
+    objects = table.tableobject_set.for_state()
     return {
         "table": table.as_dict(),
         # Nobody at the table: the visitor changes nothing, whoever they are.
         "me": {"user_id": None, "is_gm": False, "role": ROLE_PREVIEW},
         "objects": [obj.as_dict() for obj in objects],
-        "portraits": portraits(objects),
+        # Read when a portrait opens, like the table page's ``portrait_url``.
+        "portrait_url": reverse(
+            "table:preview_portrait",
+            kwargs={"pk": table.pk, "object_id": uuid.UUID(int=0)},
+        ).replace("/00000000-0000-0000-0000-000000000000/", "/{id}/"),
         "props": list(props.state_props(table).values()),
         "looks": preferences.table_looks(table),
         "saved_views": saved_views.saved_views(table, request.user),
@@ -94,12 +97,7 @@ class TablePreviewView(TemplateView):
     template_name = "table/preview.html"
 
     def dispatch(self, request, *args, **kwargs):
-        self.table = get_object_or_404(
-            Table.objects.openable().select_related("plot"), pk=kwargs["pk"]
-        )
-        # Like the chronicle pages: a plot the user may not read does not exist.
-        if not self.table.may_preview(request.user):
-            raise Http404
+        self.table = previewable_table(request.user, kwargs["pk"])
         return super().dispatch(request, *args, **kwargs)
 
     def get_context_data(self, **kwargs):
@@ -116,3 +114,27 @@ class TablePreviewView(TemplateView):
         if plot.may_edit(self.request.user):
             context["master_table_url"] = master_table_url(self.table)
         return context
+
+
+class TablePreviewPortraitView(View):
+    """The whole image of a token of a previewed table, hidden tokens too.
+
+    GET returns {image_url: url|null}, like ``TablePortraitView``, which
+    answers the members of a table only and stays as it is. Whoever may
+    preview the table sees all of it, so every token of this table has its
+    portrait here. It is read when a portrait opens: the snapshot would have
+    to render the image of every token before the page shows.
+    """
+
+    http_method_names = ["get"]
+
+    def get(self, request, pk, object_id):
+        table = previewable_table(request.user, pk)
+        token = (
+            table.tableobject_set.filter(kind=TableObject.KIND_TOKEN, pk=object_id)
+            .select_related("character", "foe", "character_foe__foe")
+            .first()
+        )
+        if token is None:
+            return JsonResponse({"error": _("Token not found.")}, status=404)
+        return JsonResponse({"image_url": token_portrait_url(token)})
