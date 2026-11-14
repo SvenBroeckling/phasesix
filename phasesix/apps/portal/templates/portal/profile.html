@@ -55,10 +55,11 @@
 
             {% for character in pcs %}
               <div class="col-12 col-sm-6 col-lg-4 col-xl-3 mb-3">
-                {% include 'characters/_character_list_widget.html' with character=character %}
+                {% include 'characters/_character_list_widget.html' with character=character archive_toggle=may_edit %}
               </div>
             {% endfor %}
           </div>
+          {% include "portal/_archived_section.html" with items=archived_pcs kind="character" section_id="archived-characters" col_class="col-12 col-sm-6 col-lg-4 col-xl-3" archive_toggle=may_edit %}
         </div>
 
         <div class="tab-pane fade" id="npc-tab-pane" role="tabpanel" aria-labelledby="tab-npc" tabindex="0">
@@ -69,6 +70,7 @@
               </div>
             {% endfor %}
           </div>
+          {% include "portal/_archived_section.html" with items=archived_npcs kind="character" section_id="archived-npcs" col_class="col-12 col-sm-6 col-lg-4 col-xl-3" archive_toggle=False %}
         </div>
 
         <div class="tab-pane fade" id="gm-campaigns-tab-pane" role="tabpanel" aria-labelledby="tab-campaigns" tabindex="0">
@@ -88,10 +90,11 @@
 
             {% for campaign in campaigns %}
               <div class="col-12 col-md-6 col-xl-4 mb-3">
-                {% include 'campaigns/_campaign_list_widget.html' with campaign=campaign %}
+                {% include 'campaigns/_campaign_list_widget.html' with campaign=campaign archive_toggle=may_edit %}
               </div>
             {% endfor %}
           </div>
+          {% include "portal/_archived_section.html" with items=archived_campaigns kind="campaign" section_id="archived-campaigns" col_class="col-12 col-md-6 col-xl-4" archive_toggle=may_edit %}
         </div>
 
         <div class="tab-pane fade" id="worlds-tab-pane" role="tabpanel" aria-labelledby="tab-worlds" tabindex="0">

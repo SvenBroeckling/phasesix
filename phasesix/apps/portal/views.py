@@ -361,12 +361,14 @@ class IndexView(TemplateView):
         return {"showcase_character": character, "showcase_campaign": campaign}
 
     def get_context_own(self):
-        """The user's characters and the campaigns they run or play in."""
+        """The user's characters and the campaigns they run or play in, without
+        the ones they archived."""
         user = self.request.user
         world = self.request.world
         characters = list(
             Character.objects.for_world(world)
             .pc()
+            .not_archived()
             .filter(created_by=user)
             .select_related("campaign", "lineage")
             .order_by("-is_favorite", "-modified_at")[: self.OWN_CHARACTERS + 1]
@@ -377,6 +379,7 @@ class IndexView(TemplateView):
         campaigns = (
             Campaign.objects.for_world(world)
             .filter(Q(created_by=user) | Q(pk__in=played))
+            .not_archived_by(user)
             .select_related("world_extension")
             .annotate(newest_table_id=self.newest_table_id())
             .order_by("-is_favorite", "-created_at")[: self.OWN_CAMPAIGNS]
@@ -445,32 +448,46 @@ class ProfileView(DetailView):
         if context["may_edit"]:
             context.setdefault("form", ProfileSettingsForm(instance=self.object))
         world = self.request.world
-        listed = self.object.user.character_set.for_world(world)
+        owner = self.object.user
+        listed = owner.character_set.for_world(world)
         characters = listed.for_list_widget()
-        context["pcs"] = characters.pc()
+        # What the owner archived shows to every visitor, in a collapsed
+        # "Archived" section of each list; it changes nobody's visibility.
+        pcs = characters.pc()
+        context["pcs"] = pcs.not_archived()
+        context["archived_pcs"] = pcs.archived()
         # The list widgets name a participants-only campaign only to who may
         # view it.
         context["viewable_campaign_ids"] = listed.viewable_campaign_ids(viewer)
         # Plot NPCs and participants-only campaigns only for those who may
         # open them (Character.may_view_sheet, Campaign.may_view); the owner
-        # created every NPC listed here and so sees them all.
+        # created every NPC listed here and so sees them all. NPCs of a
+        # campaign the owner archived are archived with it.
         npcs = characters.npc()
-        if not context["may_edit"]:
-            npcs = [
-                npc
-                for npc in npcs.select_related("plot__campaign__created_by")
-                if npc.may_view_sheet(viewer)
-            ]
-        context["npcs"] = npcs
-        context["campaigns"] = (
-            self.object.user.campaign_set.for_world(world)
+        archived_campaigns = Campaign.objects.archived_by(owner).values("pk")
+        npc_lists = {
+            "npcs": npcs.exclude(plot__campaign__in=archived_campaigns),
+            "archived_npcs": npcs.filter(plot__campaign__in=archived_campaigns),
+        }
+        for key, npc_list in npc_lists.items():
+            if not context["may_edit"]:
+                npc_list = [
+                    npc
+                    for npc in npc_list.select_related("plot__campaign__created_by")
+                    if npc.may_view_sheet(viewer)
+                ]
+            context[key] = npc_list
+        campaigns = (
+            owner.campaign_set.for_world(world)
             .viewable_by(viewer)
             .select_related("epoch_extension", "world_extension")
             .prefetch_related("character_set")
         )
+        context["campaigns"] = campaigns.not_archived_by(owner)
+        context["archived_campaigns"] = campaigns.archived_by(owner)
         # The user's own and shared worlds the viewer may see (the owner: all).
         context["worlds"] = (
-            World.objects.of_user(self.object.user)
+            World.objects.of_user(owner)
             .filter(pk__in=World.objects.visible_to(viewer).values("pk"))
             .exclude(slug=None)
             .select_related("created_by")

@@ -304,6 +304,20 @@ class LoggedInIndexTests(IndexTestData):
         self.assertEqual(response.context["own_campaigns"], [self.brand_campaign])
         self.assertEqual(response.context["own_characters"], [self.brand_character])
 
+    def test_archived_characters_and_campaigns_leave_the_lists(self):
+        hero = Character.objects.get(name="Played hero")
+        hero.set_archived(True)
+        self.played_campaign.set_archived_by(self.player, True)
+
+        response = self.get_index(self.player)
+        self.assertEqual(
+            {c.name for c in response.context["own_characters"]}, {"Public hero"}
+        )
+        self.assertEqual(response.context["own_campaigns"], [])
+        # Another participant's lists don't change.
+        response = self.get_index(self.stranger)
+        self.assertIn(self.played_campaign, response.context["own_campaigns"])
+
     def test_own_characters_and_campaigns_get_square_art_or_their_sigil(self):
         self.played_campaign.image.save("moor.png", png(), save=True)
 

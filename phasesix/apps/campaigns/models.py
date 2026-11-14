@@ -78,6 +78,25 @@ class CampaignQuerySet(models.QuerySet):
             )
         return self.filter(viewable)
 
+    def archived_by(self, user):
+        """The campaigns ``user`` archived for themselves (``CampaignArchive``)."""
+        if not user.is_authenticated:
+            return self.none()
+        return self.filter(archives__user=user)
+
+    def not_archived_by(self, user):
+        """Every campaign but those ``user`` archived: what their menu and start
+        page list. Other users' archives change nothing."""
+        if not user.is_authenticated:
+            return self.all()
+        return self.exclude(
+            models.Exists(
+                CampaignArchive.objects.filter(
+                    campaign=models.OuterRef("pk"), user=user
+                )
+            )
+        )
+
 
 class Campaign(ModelWithImage):
     class Visibility(models.TextChoices):
@@ -415,6 +434,20 @@ class Campaign(ModelWithImage):
             self.may_edit(user) or self.is_player(user)
         )
 
+    def may_archive(self, user):
+        """Each participant, game master or player, archives a campaign for
+        themselves only."""
+        return self.is_participant(user)
+
+    def is_archived_by(self, user):
+        return user.is_authenticated and self.archives.filter(user=user).exists()
+
+    def set_archived_by(self, user, archived):
+        if archived:
+            CampaignArchive.objects.get_or_create(campaign=self, user=user)
+        else:
+            self.archives.filter(user=user).delete()
+
     def may_view(self, user):
         """Anyone may view a world viewable campaign, only participants the others."""
         return self.visibility == self.Visibility.PUBLIC or self.is_participant(user)
@@ -552,6 +585,32 @@ class Campaign(ModelWithImage):
     def ws_room_name(self) -> str:
         """Websocket room name"""
         return room_name("campaign", self.id)
+
+
+class CampaignArchive(models.Model):
+    """A user archived a campaign for themselves: it leaves their menu and
+    start page and shows under "Archived" on their profile. The campaign
+    works as before, for them and for everyone else."""
+
+    campaign = models.ForeignKey(
+        Campaign, on_delete=models.CASCADE, related_name="archives"
+    )
+    user = models.ForeignKey(
+        "auth.User", on_delete=models.CASCADE, related_name="campaign_archives"
+    )
+    archived_at = models.DateTimeField(_("archived at"), auto_now_add=True)
+
+    class Meta:
+        verbose_name = _("Archived campaign")
+        verbose_name_plural = _("Archived campaigns")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["campaign", "user"], name="unique_campaign_archive"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.campaign} ({self.user})"
 
 
 class CampaignRecipe(models.Model):

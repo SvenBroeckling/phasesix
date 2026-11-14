@@ -155,7 +155,8 @@
                 </a>
               </li>
 
-              {% with characters=user.character_set.pc|slice:":4" campaigns=user.campaign_set.all|slice:":4" %}
+              {% menu_campaigns user as menu_campaign_list %}
+              {% with characters=user.character_set.pc.not_archived|slice:":4" campaigns=menu_campaign_list|slice:":4" %}
                 {% if characters or campaigns %}
                   <li>
                     <hr class="dropdown-divider">

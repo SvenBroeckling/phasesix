@@ -10,6 +10,7 @@ from django.utils.translation import get_language, gettext
 from django.utils.translation import gettext_lazy as _
 from django.views import View
 from django.views.generic import DetailView, FormView, ListView, UpdateView
+from django_htmx.http import HttpResponseClientRefresh
 
 from apps.armory.models import ProtectionType
 from apps.campaigns.models import Roll
@@ -81,6 +82,7 @@ class CharacterDetailView(CharacterSheetAccessMixin, DetailView):
         context["may_view_sheet"] = self.object.may_view_sheet(
             self.request.user, self.request
         )
+        context["may_archive"] = self.object.may_archive(self.request.user)
         context.update(sheet_section_context(self.object))
         if self.request.user.is_superuser:
             context["start_page_lead_images"] = list(
@@ -413,6 +415,36 @@ class XhrToggleFavoriteView(View):
 
         icon_class = "fas" if character.is_favorite else "far"
         return HttpResponse(f'<i class="{icon_class} fa-star fa-2x text-warning"></i>')
+
+
+class XhrArchiveCharacterView(View):
+    """The owner archives (``archive=1``) or unarchives (``archive=0``) their
+    player character. The page reloads with a message, so the character moves
+    between the profile's lists at once."""
+
+    def post(self, request, *args, **kwargs):
+        character = get_object_or_404(Character, pk=kwargs["pk"])
+        if not character.may_archive(request.user):
+            raise PermissionDenied
+        archived = request.POST.get("archive") == "1"
+        character.set_archived(archived)
+        if archived:
+            messages.success(
+                request,
+                gettext(
+                    "%(name)s is archived. It no longer shows in your menu and on "
+                    "the start page; your profile lists it under Archived."
+                )
+                % {"name": character},
+            )
+        else:
+            messages.success(
+                request,
+                gettext("%(name)s is no longer archived.") % {"name": character},
+            )
+        if request.htmx:
+            return HttpResponseClientRefresh()
+        return HttpResponseRedirect(character.get_absolute_url())
 
 
 class XhrContactView(CharacterSheetAccessMixin, DetailView):

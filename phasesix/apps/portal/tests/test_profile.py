@@ -202,6 +202,36 @@ class ProfileVisibilityTests(ProfileTestCase):
                 self.assertContains(response, ": Foreign</small>", count=int(foreign))
 
 
+class ProfileArchiveTests(ProfileVisibilityTests):
+    """What the owner archived moves to collapsed "Archived" sections, for
+    every visitor, as far as they may see it; other users' archives change
+    nothing."""
+
+    def test_archived_items_move_to_the_archived_sections(self):
+        Character.objects.get(name="Bard").set_archived(True)
+        # The owner's own campaign takes its plot NPCs along.
+        self.campaign.set_archived_by(self.user, True)
+        # A player's archive changes nothing on the game master's profile.
+        self.secret.set_archived_by(self.member, True)
+
+        def names(response, key):
+            return {item.name for item in response.context[key]}
+
+        for label, viewer, npcs, archived_npcs, campaigns in (
+            ("owner", self.user, {"Foreign plot NPC"}, {"Own plot NPC"}, {"Secret"}),
+            ("other user", self.other, set(), set(), set()),
+            ("campaign member", self.member, set(), set(), {"Secret"}),
+        ):
+            with self.subTest(viewer=label):
+                response, _count = self.profile_queries(viewer)
+                self.assertEqual(names(response, "pcs"), {"Spy"})
+                self.assertEqual(names(response, "archived_pcs"), {"Bard"})
+                self.assertEqual(names(response, "npcs"), npcs)
+                self.assertEqual(names(response, "archived_npcs"), archived_npcs)
+                self.assertEqual(names(response, "campaigns"), campaigns)
+                self.assertEqual(names(response, "archived_campaigns"), {"Saga"})
+
+
 class CharacterListWidgetHelperTests(TestCase):
     @classmethod
     def setUpTestData(cls):
