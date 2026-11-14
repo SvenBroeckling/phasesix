@@ -34,33 +34,81 @@
   letter-spacing: 0.08em;
 }
 
-/* Two corners cut off. The clip takes the border along, so the cut edges are drawn as
-   gradient lines in the corners; a box shadow would be clipped too. */
+/* Two corners cut off: top left and bottom right on the HUD bar and toasts. Menus and panels
+   scroll, and their scrollbar runs down the right edge, so they lose the two left corners
+   instead and the scrollbar keeps its ends. */
 [data-table-brand="nexus"] .table-menu,
 [data-table-brand="nexus"] .table-hud__bar,
 [data-table-brand="nexus"] .table-toast,
 [data-table-brand="nexus"] .table-panel {
   --nexus-cut: 9px;
   --nexus-edge: rgba(var(--table-accent-rgb), 0.6);
+}
 
-  border-radius: 0;
-  clip-path: polygon(
-    var(--nexus-cut) 0,
-    100% 0,
-    100% calc(100% - var(--nexus-cut)),
-    calc(100% - var(--nexus-cut)) 100%,
-    0 100%,
-    0 var(--nexus-cut)
-  );
-  background-image:
-    linear-gradient(to bottom right, transparent 50%, var(--nexus-edge) 50%, var(--nexus-edge) 62%, transparent 62%),
-    linear-gradient(to top left, transparent 50%, var(--nexus-edge) 50%, var(--nexus-edge) 62%, transparent 62%);
-  background-repeat: no-repeat;
-  background-position:
-    top left,
-    bottom right;
-  background-size: var(--nexus-cut) var(--nexus-cut);
-  background-origin: border-box;
+/* Browsers with corner-shape (Chromium): a bevel instead of a radius. The border follows it and
+   the box shadows (the access dialog's glow) stay, since nothing is clipped. */
+@supports (corner-shape: bevel) {
+  [data-table-brand="nexus"] .table-hud__bar,
+  [data-table-brand="nexus"] .table-toast {
+    border-radius: var(--nexus-cut) 0;
+    corner-shape: bevel;
+  }
+
+  [data-table-brand="nexus"] .table-menu,
+  [data-table-brand="nexus"] .table-panel {
+    border-radius: var(--nexus-cut) 0 0 var(--nexus-cut);
+    corner-shape: bevel;
+  }
+}
+
+/* Without it (Firefox, Safari): a clip-path. It takes the border and the box shadows along, so
+   the cut edges are drawn as gradient lines in the corners. */
+@supports not (corner-shape: bevel) {
+  [data-table-brand="nexus"] .table-menu,
+  [data-table-brand="nexus"] .table-hud__bar,
+  [data-table-brand="nexus"] .table-toast,
+  [data-table-brand="nexus"] .table-panel {
+    border-radius: 0;
+    background-repeat: no-repeat;
+    background-size: var(--nexus-cut) var(--nexus-cut);
+    background-origin: border-box;
+  }
+
+  [data-table-brand="nexus"] .table-hud__bar,
+  [data-table-brand="nexus"] .table-toast {
+    clip-path: polygon(
+      var(--nexus-cut) 0,
+      100% 0,
+      100% calc(100% - var(--nexus-cut)),
+      calc(100% - var(--nexus-cut)) 100%,
+      0 100%,
+      0 var(--nexus-cut)
+    );
+    background-image:
+      linear-gradient(to bottom right, transparent 50%, var(--nexus-edge) 50%, var(--nexus-edge) 62%, transparent 62%),
+      linear-gradient(to top left, transparent 50%, var(--nexus-edge) 50%, var(--nexus-edge) 62%, transparent 62%);
+    background-position:
+      top left,
+      bottom right;
+  }
+
+  [data-table-brand="nexus"] .table-menu,
+  [data-table-brand="nexus"] .table-panel {
+    clip-path: polygon(
+      var(--nexus-cut) 0,
+      100% 0,
+      100% 100%,
+      var(--nexus-cut) 100%,
+      0 calc(100% - var(--nexus-cut)),
+      0 var(--nexus-cut)
+    );
+    background-image:
+      linear-gradient(to bottom right, transparent 50%, var(--nexus-edge) 50%, var(--nexus-edge) 62%, transparent 62%),
+      linear-gradient(to top right, transparent 50%, var(--nexus-edge) 50%, var(--nexus-edge) 62%, transparent 62%);
+    background-position:
+      top left,
+      bottom left;
+  }
 }
 
 /* The GM info card keeps its corners (the beak to the pin sits outside it) and glows. */
