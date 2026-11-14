@@ -30,7 +30,18 @@
  * @property {(intensity: number, layer: "below" | "above") => string} [tint]  a still colour veil
  *   behind the particles, painted as the canvas' CSS background so it costs nothing per frame
  * @property {() => TableEffect} create
+ *
+ * @typedef {Object} PatternLayer  one sliding layer of a tiled texture (`driftingPatterns`)
+ * @property {HTMLCanvasElement} tile  square, repeats seamlessly
+ * @property {number} size  table px one tile covers at zoom 1
+ * @property {number} angle  direction the texture travels in, radians
+ * @property {number} speed  table px per second along `angle`
+ * @property {number} alpha
  */
+import { clamp, mod, parkMiller } from "../math.js";
+
+// Wrap a value into 0..size.
+export { mod as wrap };
 
 /** The viewport area particle counts are tuned for. */
 const REFERENCE_AREA = 1920 * 1080;
@@ -52,9 +63,83 @@ export function between(low, high) {
   return low + Math.random() * (high - low);
 }
 
-/** @param {number} value @param {number} size  wrap into 0..size */
-export function wrap(value, size) {
-  return ((value % size) + size) % size;
+/**
+ * A seeded random generator, so a texture looks the same every time.
+ * @param {number} seed
+ */
+export function seeded(seed) {
+  return parkMiller((seed * 7919 + 17) % 2147483647);
+}
+
+/**
+ * Build something the first time it is needed and keep it: textures take a moment to compute, and
+ * an effect is created again for every change of its intensity.
+ * @template T
+ * @param {() => T} make
+ * @returns {() => T}
+ */
+export function once(make) {
+  /** @type {T | undefined} */
+  let value;
+  return () => (value ??= make());
+}
+
+/**
+ * A small canvas painted once.
+ * @param {number} width
+ * @param {number} height
+ * @param {(ctx: CanvasRenderingContext2D) => void} paint
+ */
+export function sprite(width, height, paint) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  paint(/** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d")));
+  return canvas;
+}
+
+/** The zoom tiled textures follow; beyond it they stop shrinking or growing with the table. */
+export const ZOOM_RANGE = [0.4, 2.5];
+
+/**
+ * Tiled textures filled over the view as patterns, anchored to the table (camera offset and
+ * zoom), so panning moves over them. Each layer slides along its own direction; a whole tile
+ * later it is the same again.
+ * @param {PatternLayer[]} layers
+ * @param {number} [sway]  sideways drift per texel of slide, so the layers also drift apart
+ * @returns {(ctx: CanvasRenderingContext2D, time: number, view: EffectView, strength: number) => void}
+ *   fills the view with every layer at `layer.alpha * strength`; it leaves `globalAlpha` changed
+ */
+export function driftingPatterns(layers, sway = 0) {
+  /** @type {(CanvasPattern | null)[]} */
+  let patterns = [];
+  /** @type {CanvasRenderingContext2D | null} */
+  let patternsFor = null;
+  return (ctx, time, view, strength) => {
+    if (patternsFor !== ctx) {
+      patterns = layers.map((layer) => ctx.createPattern(layer.tile, "repeat"));
+      patternsFor = ctx;
+    }
+    const zoom = clamp(view.zoom ?? 1, ZOOM_RANGE[0], ZOOM_RANGE[1]);
+    for (let i = 0; i < layers.length; i++) {
+      const layer = layers[i];
+      const pattern = patterns[i];
+      if (!pattern) continue;
+      const tile = layer.tile.width;
+      const scale = (layer.size / tile) * zoom;
+      const shift = mod((time * layer.speed * tile) / layer.size, tile);
+      pattern.setTransform(
+        new DOMMatrix()
+          .translateSelf(view.camX, view.camY)
+          .scaleSelf(scale, scale)
+          .rotateSelf((layer.angle * 180) / Math.PI)
+          .translateSelf(shift, shift * sway),
+      );
+      ctx.globalAlpha = layer.alpha * strength;
+      ctx.fillStyle = pattern;
+      ctx.fillRect(0, 0, view.width, view.height);
+    }
+  };
 }
 
 /**

@@ -6,52 +6,13 @@
  * (shadows, the shallows' light, the plankton) are anchored to the table, so panning moves over
  * them.
  */
-import { between, particleCount, softSprite, stamp, wrap } from "./common.js";
+import { between, driftingPatterns, once, particleCount, seeded, softSprite, sprite, stamp, wrap } from "./common.js";
 
 /** @typedef {import("./common.js").TableEffect} TableEffect */
 /** @typedef {import("./common.js").EffectView} EffectView */
 
 /** Margin around the view in which things live, so they do not pop in at the edges. */
 const PAD = 160;
-
-/**
- * A small canvas painted once.
- * @param {number} width
- * @param {number} height
- * @param {(ctx: CanvasRenderingContext2D) => void} paint
- */
-function sprite(width, height, paint) {
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  paint(/** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d")));
-  return canvas;
-}
-
-/**
- * Build something the first time it is needed and keep it: an effect is created again for every
- * change of its intensity.
- * @template T
- * @param {() => T} make
- * @returns {() => T}
- */
-function once(make) {
-  /** @type {T | undefined} */
-  let value;
-  return () => (value ??= make());
-}
-
-/**
- * A seeded random generator, so a texture looks the same every time.
- * @param {number} seed
- */
-function seeded(seed) {
-  let state = (seed * 7919 + 17) % 2147483647;
-  return () => {
-    state = (state * 16807) % 2147483647;
-    return state / 2147483647;
-  };
-}
 
 /**
  * A position anchored to the table, wrapped into the padded view.
@@ -521,8 +482,6 @@ function bioluminescence() {
 
 /** Caustic tiles are this many texels square. */
 const CAUSTIC_TILE = 256;
-/** The zoom the light follows on the sea floor; beyond it it stops shrinking or growing. */
-const ZOOM_RANGE = [0.4, 2.5];
 
 /**
  * A tile of caustics, the web of light that ripples focus on a shallow floor: thin bright lines
@@ -598,11 +557,8 @@ function fishSprite() {
  * @returns {TableEffect}
  */
 function shallows() {
-  const layers = causticLayers();
-  /** @type {(CanvasPattern | null)[]} */
-  let patterns = [];
-  /** @type {CanvasRenderingContext2D | null} */
-  let patternsFor = null;
+  // The light slides and its layers drift apart, so the web keeps changing.
+  const caustics = driftingPatterns(causticLayers(), 0.35);
   const fish = fishSprite();
   const glint = softSprite(6, "255, 253, 236", 0.4);
   /** @type {{x: number, y: number, heading: number, speed: number, phase: number, members: {dx: number, dy: number, phase: number}[]}[]} */
@@ -620,11 +576,6 @@ function shallows() {
    * @param {boolean} still
    */
   const draw = (ctx, time, view, still) => {
-    if (patternsFor !== ctx) {
-      patterns = layers.map((layer) => ctx.createPattern(layer.tile, "repeat"));
-      patternsFor = ctx;
-    }
-    const zoom = Math.min(ZOOM_RANGE[1], Math.max(ZOOM_RANGE[0], view.zoom ?? 1));
     const above = view.layer === "above";
     const strength = (above ? 0.45 : 0.75) * (0.5 + view.intensity * 0.5);
     const base = ctx.getTransform();
@@ -647,24 +598,7 @@ function shallows() {
     }
     ctx.setTransform(base);
     ctx.globalCompositeOperation = "lighter";
-    for (let i = 0; i < layers.length; i++) {
-      const layer = layers[i];
-      const pattern = patterns[i];
-      if (!pattern) continue;
-      const scale = (layer.size / CAUSTIC_TILE) * zoom;
-      // The light slides and its layers drift apart, so the web keeps changing.
-      const shift = wrap((time * layer.speed * CAUSTIC_TILE) / layer.size, CAUSTIC_TILE);
-      pattern.setTransform(
-        new DOMMatrix()
-          .translateSelf(view.camX, view.camY)
-          .scaleSelf(scale, scale)
-          .rotateSelf((layer.angle * 180) / Math.PI)
-          .translateSelf(shift, shift * 0.35),
-      );
-      ctx.globalAlpha = layer.alpha * strength;
-      ctx.fillStyle = pattern;
-      ctx.fillRect(0, 0, view.width, view.height);
-    }
+    caustics(ctx, time, view, strength);
     for (const item of glints) {
       const t = still ? 0.5 : item.age / item.life;
       const alpha = Math.sin(Math.PI * Math.min(1, t));

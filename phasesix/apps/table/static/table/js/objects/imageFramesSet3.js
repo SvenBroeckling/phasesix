@@ -1,5 +1,7 @@
 // @ts-check
-import { bandSides, frameIdPrefix, frameSvg, svgElement } from "./imageFrames.js";
+import { fnv1a, mulberry32, round2 } from "../math.js";
+import { div, svgElement } from "../svg.js";
+import { bandSides, frameIdPrefix, frameSvg } from "./imageFrames.js";
 
 /**
  * Image frames 16–20, the quiet ones: TV backlight, cracked glass, vignette, mat board and a
@@ -11,16 +13,6 @@ import { bandSides, frameIdPrefix, frameSvg, svgElement } from "./imageFrames.js
 /** @typedef {import("./imageFrames.js").FrameBox} FrameBox */
 /** @typedef {import("./imageFrames.js").FrameSource} FrameSource */
 /** @typedef {import("./imageFrames.js").ImageFrame} ImageFrame */
-
-/** @param {number} value */
-const r2 = (value) => Math.round(value * 100) / 100;
-
-/** @param {string} className */
-function div(className) {
-  const element = document.createElement("div");
-  element.className = className;
-  return element;
-}
 
 // ---- 16 TV backlight -------------------------------------------------------------------------
 
@@ -186,12 +178,12 @@ function renderAmbilight(layer, { width, height, thickness: t }, source = { url:
   canvas.width = Math.max(1, Math.round(outerWidth / step));
   canvas.height = Math.max(1, Math.round(outerHeight / step));
   // The glow lies around the image only: the clip leaves the image's rectangle out exactly.
-  const [l, tp, r, b] = [reach, reach, reach + width, reach + height].map((value) => `${r2(value)}px`);
+  const [l, tp, r, b] = [reach, reach, reach + width, reach + height].map((value) => `${round2(value)}px`);
   Object.assign(canvas.style, {
-    left: `${r2(t - reach)}px`,
-    top: `${r2(t - reach)}px`,
-    width: `${r2(outerWidth)}px`,
-    height: `${r2(outerHeight)}px`,
+    left: `${round2(t - reach)}px`,
+    top: `${round2(t - reach)}px`,
+    width: `${round2(outerWidth)}px`,
+    height: `${round2(outerHeight)}px`,
     clipPath: `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${l} ${tp}, ${l} ${b}, ${r} ${b}, ${r} ${tp}, ${l} ${tp})`,
   });
   const image = {
@@ -220,31 +212,6 @@ const AMBILIGHT = {
 
 // ---- 17 Cracked glass ----------------------------------------------------------------------
 
-/**
- * A small seeded random generator (mulberry32), so every render draws the same cracks.
- * @param {number} seed
- */
-function random(seed) {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let value = state;
-    value = Math.imul(value ^ (value >>> 15), value | 1);
-    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
-    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/**
- * A seed from a text (FNV-1a), the same in every browser.
- * @param {string} text
- */
-function hash(text) {
-  let value = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) value = Math.imul(value ^ text.charCodeAt(i), 0x01000193);
-  return value >>> 0;
-}
-
 /** Where the cracks start, by corner (clockwise from the top left) as a fraction of the box. */
 const IMPACTS = [
   [0.1, 0.12],
@@ -262,7 +229,7 @@ const IMPACTS = [
  * @param {number} seed
  */
 function cracks(width, height, seed) {
-  const rand = random(seed);
+  const rand = mulberry32(seed);
   const side = Math.min(width, height);
   const corner = Math.floor(rand() * 4);
   const [ox, oy] = [width * IMPACTS[corner][0], height * IMPACTS[corner][1]];
@@ -291,11 +258,11 @@ function cracks(width, height, seed) {
       if (rand() < 0.22 && walked > side * 0.1) {
         const turn = angle + (rand() < 0.5 ? -1 : 1) * (0.4 + rand() * 0.4);
         const reach = side * (0.05 + rand() * 0.12);
-        fine.push(`M${r2(x)} ${r2(y)}L${r2(x + Math.cos(turn) * reach * 0.5 + (rand() - 0.5) * reach * 0.2)} ${r2(y + Math.sin(turn) * reach * 0.5)}L${r2(x + Math.cos(turn) * reach)} ${r2(y + Math.sin(turn) * reach)}`);
+        fine.push(`M${round2(x)} ${round2(y)}L${round2(x + Math.cos(turn) * reach * 0.5 + (rand() - 0.5) * reach * 0.2)} ${round2(y + Math.sin(turn) * reach * 0.5)}L${round2(x + Math.cos(turn) * reach)} ${round2(y + Math.sin(turn) * reach)}`);
       }
     }
     rays.push(points);
-    main.push(`M${points.map(([px, py]) => `${r2(px)} ${r2(py)}`).join("L")}`);
+    main.push(`M${points.map(([px, py]) => `${round2(px)} ${round2(py)}`).join("L")}`);
   }
   // Rings: short jagged links between neighbouring rays at a few distances from the impact.
   for (const ring of [1, 2, 3]) {
@@ -303,7 +270,7 @@ function cracks(width, height, seed) {
       const [a, b] = [rays[i][ring * 2], rays[i + 1][ring * 2]];
       if (!a || !b || rand() < 0.25) continue;
       const mid = [(a[0] + b[0]) / 2 + (rand() - 0.5) * side * 0.02, (a[1] + b[1]) / 2 + (rand() - 0.5) * side * 0.02];
-      fine.push(`M${r2(a[0])} ${r2(a[1])}L${r2(mid[0])} ${r2(mid[1])}L${r2(b[0])} ${r2(b[1])}`);
+      fine.push(`M${round2(a[0])} ${round2(a[1])}L${round2(mid[0])} ${round2(mid[1])}L${round2(b[0])} ${round2(b[1])}`);
     }
   }
   return { main: main.join(""), fine: fine.join(""), impact: [ox, oy] };
@@ -317,17 +284,17 @@ const CRACKED_GLASS = {
   render(layer, { width, height, thickness: t }, source = { url: null }) {
     const p = frameIdPrefix(layer);
     // Every image breaks its own way, the same on every client and render: seeded by its file.
-    const { main, fine, impact } = cracks(width, height, hash(source.url || `${width}x${height}`));
+    const { main, fine, impact } = cracks(width, height, fnv1a(source.url || `${width}x${height}`));
     const line = Math.max(0.6, t * 0.05);
-    const shade = r2(line * 0.6);
+    const shade = round2(line * 0.6);
     const svg = frameSvg(width, height, "if-crackedglass__pane");
     /**
      * @param {string} d
      * @param {number} strokeWidth
      */
     const crack = (d, strokeWidth) => [
-      svgElement("path", { d, class: "if-crack-shade", transform: `translate(${shade} ${shade})`, "stroke-width": r2(strokeWidth) }),
-      svgElement("path", { d, class: "if-crack", "stroke-width": r2(strokeWidth) }),
+      svgElement("path", { d, class: "if-crack-shade", transform: `translate(${shade} ${shade})`, "stroke-width": round2(strokeWidth) }),
+      svgElement("path", { d, class: "if-crack", "stroke-width": round2(strokeWidth) }),
     ];
     svg.append(
       svgElement("defs", {}, [
@@ -337,10 +304,10 @@ const CRACKED_GLASS = {
           svgElement("stop", { offset: 0.52, style: "stop-color: var(--if-glare); stop-opacity: 0" }),
         ]),
       ]),
-      svgElement("rect", { width: r2(width), height: r2(height), fill: `url(#${p}glare)`, class: "if-glare" }),
+      svgElement("rect", { width: round2(width), height: round2(height), fill: `url(#${p}glare)`, class: "if-glare" }),
       ...crack(fine, line * 0.6),
       ...crack(main, line),
-      svgElement("circle", { cx: r2(impact[0]), cy: r2(impact[1]), r: r2(Math.max(0.8, t * 0.18)), class: "if-crack-impact" }),
+      svgElement("circle", { cx: round2(impact[0]), cy: round2(impact[1]), r: round2(Math.max(0.8, t * 0.18)), class: "if-crack-impact" }),
     );
     layer.replaceChildren(svg);
   },
@@ -376,10 +343,10 @@ const PASSEPARTOUT = {
     const bevel = Math.max(1, MAT_BEVEL * t);
     const [outerWidth, outerHeight] = [width + 2 * mat, height + 2 * mat];
     const place = {
-      left: `${r2(t - mat)}px`,
-      top: `${r2(t - mat)}px`,
-      width: `${r2(outerWidth)}px`,
-      height: `${r2(outerHeight)}px`,
+      left: `${round2(t - mat)}px`,
+      top: `${round2(t - mat)}px`,
+      width: `${round2(outerWidth)}px`,
+      height: `${round2(outerHeight)}px`,
     };
     const shadow = div("if-passepartout__shadow");
     Object.assign(shadow.style, place);
@@ -390,7 +357,7 @@ const PASSEPARTOUT = {
     svg.append(
       svgElement("defs", {}, [
         // One gradient over the whole board, so its sides meet without seams.
-        svgElement("linearGradient", { id: `${p}board`, gradientUnits: "userSpaceOnUse", x1: 0, y1: 0, x2: r2(outerWidth), y2: r2(outerHeight) }, [
+        svgElement("linearGradient", { id: `${p}board`, gradientUnits: "userSpaceOnUse", x1: 0, y1: 0, x2: round2(outerWidth), y2: round2(outerHeight) }, [
           svgElement("stop", { offset: 0, style: "stop-color: var(--if-b)" }),
           svgElement("stop", { offset: 1, style: "stop-color: var(--if-a)" }),
         ]),
@@ -401,13 +368,13 @@ const PASSEPARTOUT = {
         svgElement("polygon", { points, class: side === "bottom" || side === "right" ? "if-bevel-lit" : "if-bevel-shade" }),
       ),
       svgElement("rect", {
-        x: r2(mat),
-        y: r2(mat),
-        width: r2(width),
-        height: r2(height),
+        x: round2(mat),
+        y: round2(mat),
+        width: round2(width),
+        height: round2(height),
         fill: "none",
         class: "if-mat-edge",
-        "stroke-width": r2(Math.max(0.5, t * 0.03)),
+        "stroke-width": round2(Math.max(0.5, t * 0.03)),
       }),
     );
     layer.replaceChildren(shadow, svg);

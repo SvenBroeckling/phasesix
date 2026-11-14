@@ -1,4 +1,6 @@
 // @ts-check
+import { seededRandom } from "../math.js";
+import { div, SVG_NS } from "../svg.js";
 import { frameIdPrefix } from "./imageFrames.js";
 
 /**
@@ -21,7 +23,6 @@ import { frameIdPrefix } from "./imageFrames.js";
 /** @typedef {{w: number, h: number, t: number, x: number, y: number, width: number, height: number}} Area
  *  the image (x, y, w, h) on the layer's sheet (width × height), frame thickness t */
 
-const SVG_NS = "http://www.w3.org/2000/svg";
 const SIDES = /** @type {const} */ (["top", "right", "bottom", "left"]);
 
 /** World px with one decimal: plenty, and keeps the markup short. */
@@ -30,22 +31,13 @@ export function f(/** @type {number} */ n) {
 }
 
 /**
- * A small seeded generator (mulberry32), seeded by the frame and the box size.
+ * A small seeded generator, seeded by the frame and the box size.
  * @param {string} name
  * @param {FrameBox} box
  * @returns {() => number}  numbers in [0, 1)
  */
 export function seeded(name, box) {
-  let a = 2166136261;
-  for (const char of `${name}/${Math.round(box.width)}x${Math.round(box.height)}`) {
-    a = Math.imul(a ^ char.charCodeAt(0), 16777619);
-  }
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let x = Math.imul(a ^ (a >>> 15), a | 1);
-    x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
-    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
-  };
+  return seededRandom(`${name}/${Math.round(box.width)}x${Math.round(box.height)}`);
 }
 
 /**
@@ -85,16 +77,26 @@ export function sheet(className, width, height, markup, at = null) {
   return svg;
 }
 
-/** @param {string} className */
-export function div(className) {
-  const element = document.createElement("div");
-  element.className = className;
-  return element;
-}
-
 /** @param {number} x @param {number} y @param {number} w @param {number} h */
 export function rectPath(x, y, w, h) {
   return `M${f(x)} ${f(y)}H${f(x + w)}V${f(y + h)}H${f(x)}Z`;
+}
+
+/**
+ * A rectangle with round corners.
+ * @param {number} x
+ * @param {number} y
+ * @param {number} w
+ * @param {number} h
+ * @param {number} r
+ */
+export function roundRect(x, y, w, h, r) {
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
+  const arc = (/** @type {number} */ ex, /** @type {number} */ ey) => `A${f(r)} ${f(r)} 0 0 1 ${f(ex)} ${f(ey)}`;
+  return (
+    `M${f(x + r)} ${f(y)}H${f(x + w - r)}${arc(x + w, y + r)}V${f(y + h - r)}${arc(x + w - r, y + h)}` +
+    `H${f(x + r)}${arc(x, y + h - r)}V${f(y + r)}${arc(x + r, y)}Z`
+  );
 }
 
 /** @param {Point[]} points @param {boolean} [close] */
@@ -107,8 +109,10 @@ export function dot(x, y) {
   return `M${f(x)} ${f(y)}h0`;
 }
 
-/** @param {number} x @param {number} y @param {number} r */
-const circlePath = (x, y, r) => `M${f(x - r)} ${f(y)}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0`;
+/** A circle, left open (close it with "Z"). @param {number} x @param {number} y @param {number} r */
+export function circlePath(x, y, r) {
+  return `M${f(x - r)} ${f(y)}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0`;
+}
 
 /**
  * The rectangle around the image at distance d, with round corners.
@@ -244,7 +248,7 @@ function besideEdge(a, side, u, v) {
  * @param {string} className
  * @param {(side: Side, length: number) => string} draw
  */
-function edgeStrips(a, reach, inside, className, draw) {
+function edgeSheets(a, reach, inside, className, draw) {
   const depth = reach + inside;
   return SIDES.map((side) => {
     const across = side === "top" || side === "bottom";
@@ -922,7 +926,7 @@ function renderFlames(/** @type {HTMLElement} */ layer, /** @type {FrameBox} */ 
     );
   };
   const strips = (/** @type {number} */ set) =>
-    edgeStrips(a, reach, t * 0.1, `if-fl-tongues if-fl-tongues--${set}`, (side, length) => {
+    edgeSheets(a, reach, t * 0.1, `if-fl-tongues if-fl-tongues--${set}`, (side, length) => {
       const across = side === "top" || side === "bottom";
       const rise = side === "top" ? 1.2 : side === "bottom" ? 0.6 : 0.9;
       const spacing = t * 0.42;
@@ -987,7 +991,7 @@ function renderShadow(/** @type {HTMLElement} */ layer, /** @type {FrameBox} */ 
     );
   };
   const strips = (/** @type {number} */ set) =>
-    edgeStrips(a, reach, t * 0.1, `if-sh-tendrils if-sh-tendrils--${set}`, (side, length) => {
+    edgeSheets(a, reach, t * 0.1, `if-sh-tendrils if-sh-tendrils--${set}`, (side, length) => {
       const across = side === "top" || side === "bottom";
       const from = across ? t * 0.6 : 0;
       const to = across ? length - t * 0.6 : length;

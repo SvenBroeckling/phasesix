@@ -1,7 +1,8 @@
 // @ts-check
 import { t as translate } from "../i18n.js";
+import { div } from "../svg.js";
 import { bandSides, frameIdPrefix } from "./imageFrames.js";
-import { area, div, dot, f, fresh, polyPath, rectPath, seeded, sheet } from "./imageFramesSet2.js";
+import { area, circlePath, dot, f, fresh, polyPath, rectPath, roundRect, seeded, sheet } from "./imageFramesSet2.js";
 
 /**
  * Image frames 26–30, the seafaring ones: a ship's porthole, a wanted poster, rope and fishing
@@ -14,25 +15,8 @@ import { area, div, dot, f, fresh, polyPath, rectPath, seeded, sheet } from "./i
 /** @typedef {import("./imageFrames.js").ImageFrame} ImageFrame */
 /** @typedef {[number, number]} Point */
 
-/**
- * A rectangle with round corners, as path data.
- * @param {number} x
- * @param {number} y
- * @param {number} w
- * @param {number} h
- * @param {number} r
- */
-function roundRect(x, y, w, h, r) {
-  r = Math.max(0, Math.min(r, w / 2, h / 2));
-  const arc = (/** @type {number} */ ex, /** @type {number} */ ey) => `A${f(r)} ${f(r)} 0 0 1 ${f(ex)} ${f(ey)}`;
-  return (
-    `M${f(x + r)} ${f(y)}H${f(x + w - r)}${arc(x + w, y + r)}V${f(y + h - r)}${arc(x + w - r, y + h)}` +
-    `H${f(x + r)}${arc(x, y + h - r)}V${f(y + r)}${arc(x + r, y)}Z`
-  );
-}
-
 /** @param {number} x @param {number} y @param {number} r */
-const circle = (x, y, r) => `M${f(x - r)} ${f(y)}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0Z`;
+const circle = (x, y, r) => `${circlePath(x, y, r)}Z`;
 
 /**
  * Points every `step` along a rectangle's outline, clockwise from its top left corner.

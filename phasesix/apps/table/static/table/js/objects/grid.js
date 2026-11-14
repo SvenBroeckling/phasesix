@@ -1,7 +1,11 @@
 // @ts-check
+import { mod, round2 } from "../math.js";
 import { cleanNodes } from "./pathData.js";
 import { roundNodes, scaleNodes } from "./pathGeometry.js";
 import { clampEffectBox } from "./markerSize.js";
+
+// MapPanel imports `mod` from here.
+export { mod };
 
 /**
  * Battlemap grid helpers. A grid lives in `data.grid` of an image object and is measured in the
@@ -79,7 +83,7 @@ export function readGrid(data) {
     opacity: Math.min(1, Math.max(0, finite(raw.opacity, base.opacity))),
     // Existing maps without a measurement count as 1 m per cell.
     unit: UNITS.includes(raw.unit) ? raw.unit : base.unit,
-    amount: amount > 0 ? Math.min(MAX_AMOUNT, round(amount)) : base.amount,
+    amount: amount > 0 ? Math.min(MAX_AMOUNT, round2(amount)) : base.amount,
     // Maps from before the switch snap.
     snap: raw.snap !== false,
   };
@@ -93,12 +97,12 @@ export function readGrid(data) {
  * @returns {Grid}
  */
 export function scaleGrid(grid, scaleX, scaleY) {
-  const size = Math.max(MIN_CELL, round(grid.size * Math.sqrt(scaleX * scaleY)));
+  const size = Math.max(MIN_CELL, round2(grid.size * Math.sqrt(scaleX * scaleY)));
   return {
     ...grid,
     size,
-    offsetX: round(mod(grid.offsetX * scaleX, size)),
-    offsetY: round(mod(grid.offsetY * scaleY, size)),
+    offsetX: round2(mod(grid.offsetX * scaleX, size)),
+    offsetY: round2(mod(grid.offsetY * scaleY, size)),
   };
 }
 
@@ -161,7 +165,7 @@ export function snapPosition(map, grid, box) {
       ? Math.round((c - extent / 2 - offset) / size) * size + offset + extent / 2
       : Math.floor((c - offset) / size) * size + offset + size / 2;
   const snapped = toWorld(map, snap(center.x, box.width, offsetX), snap(center.y, box.height, offsetY));
-  return { x: round(snapped.x - box.width / 2), y: round(snapped.y - box.height / 2) };
+  return { x: round2(snapped.x - box.width / 2), y: round2(snapped.y - box.height / 2) };
 }
 
 /**
@@ -225,7 +229,7 @@ export function snapDrop(objects, at) {
 }
 
 /**
- * A token's box on another grid: it keeps its number of cells across, `n = max(1, round(width /
+ * A token's box on another grid: it keeps its number of cells across, `n = max(1, round2(width /
  * from))` (1 without a grid), becomes `n` cells of the new grid wide, keeps its aspect ratio and
  * its centre. The server's grid-change rescale uses the same rule.
  * @param {Transform} box
@@ -239,7 +243,7 @@ export function scaledTokenBox(box, from, to) {
   const height = box.width > 0 ? (box.height * width) / box.width : width;
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
-  return { x: round(cx - width / 2), y: round(cy - height / 2), width: round(width), height: round(height) };
+  return { x: round2(cx - width / 2), y: round2(cy - height / 2), width: round2(width), height: round2(height) };
 }
 
 /** Kinds a battlemap carries along; paths only when they lie completely on it. */
@@ -397,8 +401,8 @@ export function carriedTokenBox(token, before, after, { locked = false, measure 
   let { width, height } = token;
   if (measure) {
     if (!locked && fromSize && fromSize !== to.size) {
-      width = round((width * to.size) / fromSize);
-      height = round((height * to.size) / fromSize);
+      width = round2((width * to.size) / fromSize);
+      height = round2((height * to.size) / fromSize);
     }
   } else if (!locked && fromSize !== to.size) {
     ({ width, height } = scaledTokenBox(token, fromSize, to.size));
@@ -411,11 +415,11 @@ export function carriedTokenBox(token, before, after, { locked = false, measure 
   const centre = toWorld(after, local.x, local.y);
   const clamp = (/** @type {number} */ v) => Math.max(-MAX_COORDINATE, Math.min(MAX_COORDINATE, v));
   return {
-    x: round(clamp(centre.x - width / 2)),
-    y: round(clamp(centre.y - height / 2)),
+    x: round2(clamp(centre.x - width / 2)),
+    y: round2(clamp(centre.y - height / 2)),
     width,
     height,
-    rotation: mod(round(token.rotation + (turn ? after.rotation - before.rotation : 0)), 360),
+    rotation: mod(round2(token.rotation + (turn ? after.rotation - before.rotation : 0)), 360),
   };
 }
 
@@ -460,19 +464,6 @@ export function formatDistance(value, unit) {
 export function formatNumber(value) {
   const lang = typeof document !== "undefined" ? document.documentElement.lang || undefined : undefined;
   return new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(value);
-}
-
-/**
- * @param {number} value
- * @param {number} size
- */
-export function mod(value, size) {
-  return ((value % size) + size) % size;
-}
-
-/** @param {number} value */
-function round(value) {
-  return Math.round(value * 100) / 100;
 }
 
 /**

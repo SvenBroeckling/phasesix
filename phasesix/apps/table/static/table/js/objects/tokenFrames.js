@@ -1,5 +1,7 @@
 // @ts-check
 import { Emitter } from "../Emitter.js";
+import { parkMiller, round2 } from "../math.js";
+import { SVG_NS } from "../svg.js";
 
 /**
  * Token frames: the decoration around a token, chosen per user in the settings
@@ -256,7 +258,7 @@ export function setPreview(token, frame, shape) {
  * @param {string} inner
  */
 function layer(className, inner) {
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const svg = document.createElementNS(SVG_NS, "svg");
   svg.setAttribute("class", `tf-layer ${className}`);
   svg.setAttribute("viewBox", `${-FRAME_OVERHANG} ${-FRAME_OVERHANG} ${100 + 2 * FRAME_OVERHANG} ${100 + 2 * FRAME_OVERHANG}`);
   svg.setAttribute("aria-hidden", "true");
@@ -393,7 +395,7 @@ function corner(cx, cy, r, angle) {
 
 /** @param {number} value */
 function f(value) {
-  return String(Math.round(value * 100) / 100);
+  return String(round2(value));
 }
 
 // ---- Markup helpers -------------------------------------------------------------------------
@@ -546,18 +548,6 @@ function moved(d, spot, angle) {
  */
 function trace(o, points) {
   return points.map(([t, d], index) => `${index ? "L" : "M"}${f(o.at(t, d).x)} ${f(o.at(t, d).y)}`).join("");
-}
-
-/**
- * A small seeded random generator, so a frame looks the same on every token and client.
- * @param {number} seed
- */
-function seeded(seed) {
-  let state = seed;
-  return () => {
-    state = (state * 16807) % 2147483647;
-    return state / 2147483647;
-  };
 }
 
 /** Rune-like glyphs, local coordinates about ±2.5, stroked. */
@@ -906,7 +896,7 @@ const BUILDERS = {
   },
 
   lightning(o) {
-    const random = seeded(o.shape === "round" ? 7 : 11);
+    const random = parkMiller(o.shape === "round" ? 7 : 11);
     /** @param {number} start @param {number} span @param {number} steps */
     const bolt = (start, span, steps) => {
       /** @type {[number, number][]} */
@@ -943,7 +933,7 @@ const BUILDERS = {
   },
 
   web(o) {
-    const random = seeded(o.shape === "round" ? 5 : 3);
+    const random = parkMiller(o.shape === "round" ? 5 : 3);
     const count = o.count(21, 0, 12);
     const threads = Array.from({ length: count }, (_, index) => (index + 0.5) / count + (random() - 0.5) * 0.25 / count);
     let radials = "";

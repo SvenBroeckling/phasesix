@@ -1,4 +1,6 @@
 // @ts-check
+import { round2 } from "../math.js";
+import { svgElement } from "../svg.js";
 import { IMAGE_FRAMES_SET2 } from "./imageFramesSet2.js";
 import { IMAGE_FRAMES_SET3 } from "./imageFramesSet3.js";
 import { IMAGE_FRAMES_SET4 } from "./imageFramesSet4.js";
@@ -84,8 +86,6 @@ export const IMAGE_FRAME_NAMES = /** @type {const} */ ([
 const THICKNESS_RATIO = 0.07;
 const MIN_THICKNESS = 6;
 const MAX_THICKNESS = 128;
-
-const SVG_NS = "http://www.w3.org/2000/svg";
 
 /**
  * @param {number} width  image size, world px
@@ -193,18 +193,6 @@ export function layerSize(frame, box) {
 // ---- Drawing helpers (also for set 2) -----------------------------------------------------
 
 /**
- * @param {string} tag
- * @param {Record<string, string | number>} [attributes]
- * @param {(Element | null | false)[]} [children]
- */
-export function svgElement(tag, attributes = {}, children = []) {
-  const element = document.createElementNS(SVG_NS, tag);
-  for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, String(value));
-  for (const child of children) if (child) element.append(child);
-  return element;
-}
-
-/**
  * An SVG covering the layer, in the layer's world px.
  * @param {number} width  layer size
  * @param {number} height
@@ -213,7 +201,7 @@ export function svgElement(tag, attributes = {}, children = []) {
 export function frameSvg(width, height, className = "") {
   return svgElement("svg", {
     class: `if-svg ${className}`.trim(),
-    viewBox: `0 0 ${round(width)} ${round(height)}`,
+    viewBox: `0 0 ${round2(width)} ${round2(height)}`,
     preserveAspectRatio: "none",
   });
 }
@@ -230,7 +218,7 @@ export function frameSvg(width, height, className = "") {
 export function bandSides(width, height, outer, inner) {
   const [a, b, w, h] = [outer, inner, width, height];
   /** @param {number[][]} points */
-  const polygon = (points) => points.map(([x, y]) => `${round(x)},${round(y)}`).join(" ");
+  const polygon = (points) => points.map(([x, y]) => `${round2(x)},${round2(y)}`).join(" ");
   return {
     top: polygon([[a, a], [w - a, a], [w - b, b], [b, b]]),
     right: polygon([[w - a, a], [w - a, h - a], [w - b, h - b], [w - b, b]]),
@@ -313,11 +301,6 @@ export function edgeStrips(width, height, thickness, content = () => null) {
   });
 }
 
-/** @param {number} value */
-function round(value) {
-  return Math.round(value * 100) / 100;
-}
-
 /**
  * The corner transforms that mirror a top-left ornament into all four corners.
  * @param {number} width  layer size
@@ -325,12 +308,12 @@ function round(value) {
  * @param {number} [scale]
  */
 export function cornerTransforms(width, height, scale = 1) {
-  const s = round(scale);
+  const s = round2(scale);
   return [
     `translate(0 0) scale(${s} ${s})`,
-    `translate(${round(width)} 0) scale(${-s} ${s})`,
-    `translate(${round(width)} ${round(height)}) scale(${-s} ${-s})`,
-    `translate(0 ${round(height)}) scale(${s} ${-s})`,
+    `translate(${round2(width)} 0) scale(${-s} ${s})`,
+    `translate(${round2(width)} ${round2(height)}) scale(${-s} ${-s})`,
+    `translate(0 ${round2(height)}) scale(${s} ${-s})`,
   ];
 }
 
@@ -347,7 +330,7 @@ function roundedPath(width, height, inset, radius, gap = 0) {
   const [x0, y0, x1, y1] = [inset, inset, width - inset, height - inset];
   const r = Math.min(radius, (x1 - x0) / 2, (y1 - y0) / 2);
   const cx = width / 2;
-  const n = round;
+  const n = round2;
   const arc = (/** @type {number} */ x, /** @type {number} */ y) => `A${n(r)} ${n(r)} 0 0 1 ${n(x)} ${n(y)}`;
   const path = [
     `M${n(cx - gap / 2)} ${n(y1)}`,
@@ -421,16 +404,16 @@ const WOOD = {
     const gh = t * 0.45;
     const waves = [0.2, 0.55, 0.85].map((y, index) =>
       svgElement("path", {
-        d: `M0 ${round(gh * y)} C${round(gw * 0.3)} ${round(gh * (y - 0.08))} ${round(gw * 0.6)} ${round(gh * (y + 0.1))} ${round(gw)} ${round(gh * y)}`,
+        d: `M0 ${round2(gh * y)} C${round2(gw * 0.3)} ${round2(gh * (y - 0.08))} ${round2(gw * 0.6)} ${round2(gh * (y + 0.1))} ${round2(gw)} ${round2(gh * y)}`,
         fill: "none",
         class: "if-grain",
-        "stroke-width": round(t * (index === 1 ? 0.035 : 0.02)),
+        "stroke-width": round2(t * (index === 1 ? 0.035 : 0.02)),
       }),
     );
     const grain = (/** @type {string} */ id, /** @type {string} */ turn) =>
       svgElement(
         "pattern",
-        { id, patternUnits: "userSpaceOnUse", width: round(gw), height: round(gh), patternTransform: turn },
+        { id, patternUnits: "userSpaceOnUse", width: round2(gw), height: round2(gh), patternTransform: turn },
         waves.map((wave) => /** @type {Element} */ (wave.cloneNode(true))),
       );
     const svg = frameSvg(width, height);
@@ -439,13 +422,13 @@ const WOOD = {
       ...shapes,
       ...sidePolygons(band, (side) => `url(#${p}grain-${side === "top" || side === "bottom" ? "x" : "y"})`),
       svgElement("rect", {
-        x: round(t * 0.02),
-        y: round(t * 0.02),
-        width: round(width - t * 0.04),
-        height: round(height - t * 0.04),
+        x: round2(t * 0.02),
+        y: round2(t * 0.02),
+        width: round2(width - t * 0.04),
+        height: round2(height - t * 0.04),
         fill: "none",
         class: "if-rim",
-        "stroke-width": round(t * 0.04),
+        "stroke-width": round2(t * 0.04),
       }),
     );
     layer.replaceChildren(svg);
@@ -496,14 +479,14 @@ const GILDED = {
       ...shapes,
       // A row of beads along the inner moulding.
       svgElement("rect", {
-        x: round(t * 0.83),
-        y: round(t * 0.83),
-        width: round(width - t * 1.66),
-        height: round(height - t * 1.66),
+        x: round2(t * 0.83),
+        y: round2(t * 0.83),
+        width: round2(width - t * 1.66),
+        height: round2(height - t * 1.66),
         fill: "none",
         class: "if-beads",
-        "stroke-width": round(t * 0.09),
-        "stroke-dasharray": `0 ${round(t * 0.2)}`,
+        "stroke-width": round2(t * 0.09),
+        "stroke-dasharray": `0 ${round2(t * 0.2)}`,
       }),
       ...cornerTransforms(width, height, corner / 100).map((transform) =>
         svgElement("g", { transform, class: "if-flourish" }, [
@@ -516,11 +499,11 @@ const GILDED = {
       svgElement("rect", {
         x: 0,
         y: 0,
-        width: round(width),
-        height: round(height),
+        width: round2(width),
+        height: round2(height),
         fill: "none",
         class: "if-rim",
-        "stroke-width": round(t * 0.05),
+        "stroke-width": round2(t * 0.05),
       }),
     );
     // The glint sweeps the four sides one after the other (table.css, `if-glint`).
@@ -539,7 +522,7 @@ const GILDED = {
  * @param {number} depth
  */
 function bracket(length, depth) {
-  const [l, d] = [round(length), round(depth)];
+  const [l, d] = [round2(length), round2(depth)];
   return {
     d: `M0 0 H${l} V${d} H${d} V${l} H0 Z`,
     rivets: [
@@ -562,8 +545,8 @@ const IRON = {
     const radius = t * 0.13;
     /** @param {number} x @param {number} y */
     const rivet = (x, y) => [
-      svgElement("circle", { cx: round(x + radius * 0.25), cy: round(y + radius * 0.35), r: round(radius), class: "if-rivet-shadow" }),
-      svgElement("circle", { cx: round(x), cy: round(y), r: round(radius), fill: `url(#${p}rivet)` }),
+      svgElement("circle", { cx: round2(x + radius * 0.25), cy: round2(y + radius * 0.35), r: round2(radius), class: "if-rivet-shadow" }),
+      svgElement("circle", { cx: round2(x), cy: round2(y), r: round2(radius), fill: `url(#${p}rivet)` }),
     ];
     // Rivets along each side between the corner plates, about three thicknesses apart.
     const along = [];
@@ -582,7 +565,7 @@ const IRON = {
     }
     const corners = cornerTransforms(width, height).map((transform) =>
       svgElement("g", { transform }, [
-        svgElement("path", { d: plate.d, fill: `url(#${p}plate)`, class: "if-plate", "stroke-width": round(t * 0.05) }),
+        svgElement("path", { d: plate.d, fill: `url(#${p}plate)`, class: "if-plate", "stroke-width": round2(t * 0.05) }),
         ...plate.rivets.flatMap(([x, y]) => rivet(x, y)),
       ]),
     );
@@ -652,7 +635,7 @@ function neonHalo(p, width, height, inset, radius, reach) {
   /** @param {(d: number) => number} offset  stop offset for a distance from the line (0…1) */
   const stops = (offset) =>
     [...HALO_FALLOFF.slice(1).reverse().map(([d, opacity]) => [-d, opacity]), ...HALO_FALLOFF].map(([d, opacity]) =>
-      svgElement("stop", { offset: round(offset(d) * 1000) / 1000, style: `stop-color: var(--if-a); stop-opacity: ${opacity}` }),
+      svgElement("stop", { offset: round2(offset(d) * 1000) / 1000, style: `stop-color: var(--if-a); stop-opacity: ${opacity}` }),
     );
   // Straight sides: across the band, the line in the middle.
   const across = (/** @type {string} */ id, /** @type {boolean} */ vertical) =>
@@ -661,10 +644,10 @@ function neonHalo(p, width, height, inset, radius, reach) {
   const centre = inset + r;
   const ring = svgElement(
     "radialGradient",
-    { id: `${p}halo-c`, gradientUnits: "userSpaceOnUse", cx: round(centre), cy: round(centre), r: round(outer) },
+    { id: `${p}halo-c`, gradientUnits: "userSpaceOnUse", cx: round2(centre), cy: round2(centre), r: round2(outer) },
     stops((d) => (r + d * h) / outer),
   );
-  const n = round;
+  const n = round2;
   const corner = [
     `M${n(centre - outer)} ${n(centre)}`,
     `A${n(outer)} ${n(outer)} 0 0 1 ${n(centre)} ${n(centre - outer)}`,
@@ -710,14 +693,14 @@ const NEON = {
     // The tube with its halo and two electrodes at the gap.
     const light = frameSvg(lw, lh, "if-neon-tube");
     const stroke = (/** @type {string} */ className, /** @type {number} */ widthFactor) =>
-      svgElement("path", { d: tube, class: className, fill: "none", "stroke-width": round(t * widthFactor) });
+      svgElement("path", { d: tube, class: className, fill: "none", "stroke-width": round2(t * widthFactor) });
     const cap = (/** @type {number} */ direction) =>
       svgElement("rect", {
-        x: round(lw / 2 + direction * t * 0.35 - (direction < 0 ? t * 0.16 : 0)),
-        y: round(lh - t * 0.45 - t * 0.09),
-        width: round(t * 0.16),
-        height: round(t * 0.18),
-        rx: round(t * 0.04),
+        x: round2(lw / 2 + direction * t * 0.35 - (direction < 0 ? t * 0.16 : 0)),
+        y: round2(lh - t * 0.45 - t * 0.09),
+        width: round2(t * 0.16),
+        height: round2(t * 0.18),
+        rx: round2(t * 0.04),
         class: "if-neon-cap",
       });
     light.append(

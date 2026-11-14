@@ -30,15 +30,6 @@ const classes = new Map(/** @type {[string, ObjectClass][]} */ ([
 ]));
 
 /**
- * Register the class that displays a kind, replacing an earlier one.
- * @param {string} kind
- * @param {ObjectClass} cls
- */
-export function registerKind(kind, cls) {
-  classes.set(kind, cls);
-}
-
-/**
  * @param {string} kind
  * @returns {ObjectClass}
  */

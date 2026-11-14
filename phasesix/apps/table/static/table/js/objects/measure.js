@@ -65,17 +65,6 @@ export function measureOrigin(box, shape) {
 }
 
 /**
- * The end handle in world coordinates: the far end of a line or cone, the circle's edge on its
- * right, the rectangle's far corner.
- * @param {Transform} box
- * @param {MeasureShape} shape
- */
-export function measureEnd(box, shape) {
-  if (shape === "rect") return toWorld(box, box.width, box.height);
-  return toWorld(box, box.width, box.height / 2);
-}
-
-/**
  * The box after dragging the end handle to `to`, with the origin kept.
  * @param {Transform} start  the box at the start of the drag
  * @param {Measure} measure

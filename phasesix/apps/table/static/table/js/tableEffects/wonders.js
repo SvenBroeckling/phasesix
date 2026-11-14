@@ -4,24 +4,10 @@
  * holographic grid. Like the other effects, everything is stamped from small sprites drawn once;
  * glowing parts add up with the "lighter" blend.
  */
-import { between, particleCount, softSprite, stamp, wrap } from "./common.js";
+import { between, particleCount, softSprite, sprite, stamp, wrap } from "./common.js";
 
 /** @typedef {import("./common.js").TableEffect} TableEffect */
 /** @typedef {import("./common.js").EffectView} EffectView */
-
-/**
- * A small canvas painted once.
- * @param {number} width
- * @param {number} height
- * @param {(ctx: CanvasRenderingContext2D) => void} paint
- */
-function sprite(width, height, paint) {
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  paint(/** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d")));
-  return canvas;
-}
 
 /** @param {string} rgb "r, g, b" @returns {number[]} */
 const channels = (rgb) => rgb.split(",").map(Number);

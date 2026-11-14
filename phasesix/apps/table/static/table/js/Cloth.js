@@ -1,5 +1,6 @@
 // @ts-check
 import { IMAGE_PATTERN, readPattern } from "./clothPatterns.js";
+import { mod } from "./math.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
 /** @typedef {import("./types.js").TableInfo} TableInfo */
@@ -180,12 +181,4 @@ function averageColor(image) {
   } catch {
     return null;
   }
-}
-
-/**
- * @param {number} value
- * @param {number} size
- */
-function mod(value, size) {
-  return ((value % size) + size) % size;
 }
