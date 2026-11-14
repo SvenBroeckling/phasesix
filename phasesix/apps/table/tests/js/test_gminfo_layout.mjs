@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { groupPins, sectionOf } from "../../static/table/js/gmInfoLayout.js";
+import { comesApart, groupPins, sectionOf, zoomScale } from "../../static/table/js/gmInfoLayout.js";
 
 /** A pin at a table point, seen at `scale` (the screen point is the table point times it). */
 function pin(id, x, y, { section = false, scale = 1, reach } = {}) {
@@ -25,6 +25,10 @@ test("a column below a section folds into it zoomed out; entries away from it st
   const { folded, chips } = groupPins(pins, 40);
   assert.deepEqual(folds(folded), { intro: ["a", "b", "c"], next: ["d"] });
   assert.deepEqual(chips, []);
+
+  // A selected entry stays out of the fold but still links the column: the rest stays folded.
+  const kept = groupPins(pins, 40, (p) => p.id === "b");
+  assert.deepEqual(folds(kept.folded), { intro: ["a", "c"], next: ["d"] });
 
   // With labels the pins don't touch: nothing groups.
   const near = pins.map((p) => ({ ...p, at: { x: p.anchor.x * 0.5, y: p.anchor.y * 0.5 } }));
@@ -61,4 +65,20 @@ test("an entry on a section's heading folds into it, sections never into each ot
   const { folded, chips } = groupPins(pins, 20);
   assert.deepEqual(folds(folded), { chapter: ["on-heading"] });
   assert.deepEqual(chips, []);
+});
+
+test("zooming offers to bring pins apart only when it can", () => {
+  const view = { width: 1280, height: 800 };
+  const limits = { margin: 160, min: 0.375, max: 6 };
+  const column = [{ x: 0, y: 0 }, { x: 0, y: 128 }, { x: 0, y: 256 }];
+  const scale = zoomScale(column, view, limits);
+  assert.equal(scale, 800 / (256 + 320));
+  assert.ok(comesApart(column, scale, 22));
+
+  // Created on the same spot, or 2 px apart: even the closest zoom keeps them together.
+  const stacked = [{ x: 500, y: 500 }, { x: 502, y: 500 }];
+  assert.equal(zoomScale(stacked, view, limits), 800 / 320);
+  assert.equal(comesApart(stacked, zoomScale(stacked, view, limits), 22), false);
+  assert.equal(zoomScale([{ x: 0, y: 0 }, { x: 40000, y: 0 }], view, limits), 0.375);
+  assert.equal(zoomScale([{ x: 0, y: 0 }], { width: 1e5, height: 1e5 }, limits), 6);
 });

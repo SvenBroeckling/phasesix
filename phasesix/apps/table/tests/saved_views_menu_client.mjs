@@ -8,19 +8,30 @@ class Element {
     this.children = [];
     this.attributes = {};
     this.dataset = {};
+    this.listeners = {};
     this.classes = new Set();
-    this.classList = { add: (...names) => names.forEach((name) => this.classes.add(name)) };
+    this.classList = {
+      add: (...names) => names.forEach((name) => this.classes.add(name)),
+      remove: (...names) => names.forEach((name) => this.classes.delete(name)),
+      toggle: (name, on = !this.classes.has(name)) => (on ? this.classes.add(name) : this.classes.delete(name), on),
+      contains: (name) => this.classes.has(name),
+    };
     this.style = { setProperty() {} };
   }
   set className(value) { this.classes = new Set(value.split(" ")); }
   get className() { return [...this.classes].join(" "); }
   setAttribute(name, value) { this.attributes[name] = value; }
+  removeAttribute(name) { delete this.attributes[name]; }
   append(...children) { this.children.push(...children); }
+  replaceChildren(...children) { this.children = children; }
+  addEventListener(type, listener) { (this.listeners[type] ??= []).push(listener); }
+  click() { for (const listener of this.listeners.click ?? []) listener({ preventDefault() {}, stopPropagation() {} }); }
   cloneNode() { return this; }
 }
-globalThis.document = { createElement: (tag) => new Element(tag), createElementNS: (_ns, tag) => new Element(tag) };
+globalThis.document = { createElement: (tag) => new Element(tag), createElementNS: (_ns, tag) => new Element(tag), activeElement: null };
+globalThis.window = { setTimeout: () => 0, clearTimeout() {} };
 
-const { markerGroups, markerIcon } = await import("../static/table/js/SavedViewsMenu.js");
+const { SavedViewsMenu, markerGroups, markerIcon } = await import("../static/table/js/SavedViewsMenu.js");
 
 // A row shows an effect's area art and a position marker's glyph, as the style picker does.
 assert.equal(markerIcon("effect", "fire").className, "table-effect table-effect--fire");
@@ -82,3 +93,46 @@ assert.equal(item.checked, false);
 item.action();
 assert.deepEqual(updates, [["off", { data: { navigation: true } }]]);
 assert.equal(table.tableMenu.markerItems(table.store.get("gm"), 0, 0).some((entry) => entry.label === "Show in navigation"), false);
+
+// The start view row at the top of the popup. The GM without a start view gets one button that
+// makes the view on screen the start view; with one, go (named after the saved view it sits on),
+// replace it with the view on screen, and × twice to remove it. Players only go there.
+const all = (element) => [element, ...element.children.flatMap((child) => (child instanceof Element ? all(child) : []))];
+const part = (row, name) => all(row).find((element) => element.dataset.part === name);
+const starts = [];
+const here = { x: 10, y: 20, scale: 1.5 };
+const menu = new SavedViewsMenu(new Element("div"), new Element("button"), {
+  go: (view) => starts.push(["go", view]),
+  setStart: (view) => starts.push(["set", view]),
+  current: () => here,
+});
+menu.setState({ views: [], startView: null, canSetStart: true });
+menu._renderStart();
+assert.ok(menu.startRow.classes.has("is-gm"));
+assert.deepEqual(["go", "replace", "clear"].map((name) => part(menu.startRow, name)), [undefined, undefined, undefined]);
+part(menu.startRow, "use").click();
+assert.deepEqual(starts.pop(), ["set", here]);
+
+const hall = { id: "hall", name: "Hall", x: 1, y: 2, scale: 0.5 };
+menu.setState({ views: [hall], startView: { x: 1, y: 2, scale: 0.5 }, canSetStart: true });
+menu._renderStart();
+assert.equal(part(menu.startRow, "use"), undefined);
+assert.ok(all(part(menu.startRow, "go")).some((element) => element.textContent === "Start view: Hall"));
+part(menu.startRow, "go").click();
+assert.deepEqual(starts.pop(), ["go", { x: 1, y: 2, scale: 0.5 }]);
+part(menu.startRow, "replace").click();
+assert.deepEqual(starts.pop(), ["set", here]);
+part(menu.startRow, "clear").click();
+assert.equal(starts.length, 0, "the first × only arms");
+assert.ok(menu.startRow.classes.has("is-armed"));
+part(menu.startRow, "clear").click();
+assert.deepEqual(starts.pop(), ["set", null]);
+
+menu.setState({ views: [], startView: { x: 1, y: 2, scale: 0.5 }, canSetStart: false });
+menu._renderStart();
+assert.ok(!menu.startRow.classes.has("is-gm"));
+assert.ok(part(menu.startRow, "go"));
+assert.deepEqual(["use", "replace", "clear"].map((name) => part(menu.startRow, name)), [undefined, undefined, undefined]);
+menu.setState({ views: [], startView: null, canSetStart: false });
+menu._renderStart();
+assert.deepEqual(menu.startRow.children.map((element) => element.tag), ["p"]);

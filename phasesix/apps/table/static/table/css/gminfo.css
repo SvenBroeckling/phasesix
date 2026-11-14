@@ -611,3 +611,12 @@
     min-height: 40px;
   }
 }
+
+/* ---- The list of folded entries (a count's or chip's menu, ContextMenu) -------------------- */
+
+.table-gminfo-list .table-menu__item {
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

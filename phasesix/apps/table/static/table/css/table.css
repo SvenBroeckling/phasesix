@@ -7069,8 +7069,9 @@ body:has(.table-root) {
 }
 
 /* The GM's start view controls stay in sight: setting the start view must not hide behind a
-   hover. The other stars show faintly, so the GM sees that any view can become the start view. */
-.table-views__start.is-gm .table-views__tool {
+   hover. The other stars show faintly, so the GM sees that any view can become the start view.
+   Pointed at or focused, the row's tools show fully like every other row's. */
+.table-views__start.is-gm:not(:hover):not(:has(:focus-visible)) .table-views__tool {
   opacity: 0.75;
 }
 
