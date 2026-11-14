@@ -1340,17 +1340,20 @@ Where the camera starts when someone opens the table, like a photo the GM takes:
   plus the camera scale, not a rectangle, so every screen size shows the same spot at the same
   zoom (`Table.goToStartView` turns it into a rectangle of the viewport's size for
   `Camera.flyTo`, which also clamps the zoom). A broken stored value reads as null.
-- **Saving.** The GM's camera button in the HUD bar ("Save this view as the start view") sends
-  the current `camera.center()` and `camera.scale` as `table.update` `{start_view}`; the button
-  flashes like a shutter and a toast confirms. Saving moves nobody's camera: `table.updated`
-  only updates the stored view. To show players a place right away, use "pull players here".
-- **Removing.** The settings dialog's table section shows whether there is a start view and
-  removes it (`start_view: null`).
+- **Setting it** (GM only, in the HUD's saved views popup, `SavedViewsMenu`): without a start
+  view the popup's top row offers "Use this view as the start view", which sends the current
+  centre and zoom (`Table.currentView`) as `table.update` `{start_view}` in one click. With one,
+  the row shows "Start view" ("Start view: <name>" when it sits exactly on one of the GM's saved
+  views), a camera button that replaces it with the view on screen, and × that removes it
+  (`start_view: null`, a second press confirms). Each saved view's star makes that view the start
+  view (faint until pointed at, lit on the start view). A toast confirms. Setting it moves
+  nobody's camera: `table.updated` only updates the stored view. To show players a place right
+  away, use "pull players here". The consumer refuses `table.update` from players.
 - **Opening.** On the first `state`, everyone (GM and players) starts at the start view, and
   at "show everything" (`fitAll`) without one. Reconnects keep the current camera.
-- **Going back.** While the table has a start view, the HUD bar shows a viewfinder button
-  ("Go to the start view") for everyone; it flies there. Home and the zoom percentage still
-  show everything.
+- **Going back.** The popup's start row flies there for everyone (players see only that, or a
+  muted "No start view" line); viewers' viewfinder button jumps there directly. Home and the zoom
+  percentage still show everything.
 
 ## Image showcase
 

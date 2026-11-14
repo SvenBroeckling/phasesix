@@ -805,6 +805,11 @@ def table_labels() -> dict[str, str]:
             "table", "No start view: the table opens showing everything."
         ),
         "views.startClear": pgettext("table", "Remove the start view"),
+        "views.startUseCurrent": pgettext("table", "Use this view as the start view"),
+        "views.startReplace": pgettext(
+            "table", "Replace the start view with this view"
+        ),
+        "views.startOn": pgettext("table", "Start view: {name}"),
         "views.empty": pgettext("table", "No saved views yet."),
         "views.go": pgettext("table", "Go to {name}"),
         "views.markers": pgettext("table", "Markers"),
