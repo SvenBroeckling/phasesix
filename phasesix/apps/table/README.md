@@ -1393,6 +1393,62 @@ picker.
   themselves (button, Escape or a click beside the image); the same showcase then stays closed
   until the GM shows another one. Only the GM gets "Hide for everyone" (`showcase.hide`).
 
+## Modes
+
+Every table page is in one of the modes below. The server decides the mode from the URL and the
+user, the page names it, and the client gets it as a role of its access object (with a lock or a
+seal where the mode has one). The sections after this one hold the details: "Permissions",
+"Master tables", "Preview", "Sandbox", and "Access" under "Client".
+
+| Mode | URL | Who | What they see and may do | How the page names it | Access object |
+|---|---|---|---|---|---|
+| Sandbox | `/table/try/`, `?as=player` | everyone | a demo scene with every tool, as its GM or its player; nothing is saved | bar: "← <brand>", "Sandbox – nothing is saved"; the HUD's status reads "Sandbox" | `gm` or `player` |
+| Preview | `/table/<id>/preview/` | whoever may read the plot's chronicle (`Table.may_preview`) | a master plot's table as it was when the page loaded, read-only; hidden content as silhouettes and sealed pins until "Show spoilers" | bar: "← <plot>", "Preview – read-only, nothing you do is saved", "Show spoilers" / "Hide spoilers"; the HUD's status reads "Preview" | `preview`, sealed until the spoilers show |
+| Watch | `/table/<id>/` of a world viewable campaign | everyone but its GM and players | what the players see, live, read-only | back link "← <campaign>"; HUD badge "View only" | `viewer` |
+| Play | `/table/<id>/` of a campaign | its GM and players | the GM everything; players what they control, as "Player permissions" says | back link "← <campaign>"; no label, this is the table | `gm` or `player` |
+| Master, locked | `/curators_desk/plots/<plot id>/table/<id>/` | staff | everything the GM sees, live, read-only | back links "← <plot>" and "Preview"; card "Editing is locked" with "Unlock editing" | `gm`, locked |
+| Master, unlocked | the same page after "Unlock editing" | staff | everything, with every GM tool | the same back links; warning pill "Editing master table" with "Lock again" | `gm` |
+| No access | `/table/<id>/` of an "only participants" campaign, or of a master one may not preview | everyone else | nothing of the table | dialog "No access to this table" | `denied` |
+
+**Ways between them.**
+
+- A plot's chronicle (`world:chronicle`, `plots:library_plot`) leads everyone, staff included,
+  to the preview ("Preview the table"), never to the table that is edited.
+- The preview leads staff on with "Open master table"; the master table leads back with
+  "Preview". Each passes `?back=` its own address, so the other's way back returns to it.
+- `/table/<id>/` of a master plot's table is no page of its own: it redirects staff to the
+  curators desk address and whoever may preview to the preview (`TableDetailView.elsewhere`).
+  The desk's plot list, plot page and "Create master table" lead to the desk address.
+- Unlocking and locking a master table, and showing and hiding the preview's spoilers, happen on
+  the page without a reload. Neither is stored: a reload starts locked, and sealed.
+
+**How the parts fit together.**
+
+1. **The server decides who gets what.** `Table.role_for(user)` gives `gm`, `player`, `viewer`
+   or `denied` for the live pages and the socket; on a master plot's table it knows only `gm`
+   (staff) and `denied`. `Table.may_preview(user)` opens the preview. Hidden content never
+   reaches a player or viewer; the preview's snapshot carries it on purpose, as the chronicle's
+   spoilers do.
+2. **The page says so in its config.** A live page has `config.me.role`, and `config.me.locked`
+   for the GM of a master table. Sandbox and preview pages have no socket, no CSRF token and no
+   endpoint that writes: whatever their clients do stays in the browser.
+3. **Each kind of page has its sync.** `SyncClient` talks to the socket; `SandboxSync` plays the
+   server in the browser; `PreviewSync` answers once with the snapshot and decides which objects
+   the client holds (anonymous `veil` objects in place of hidden ones while sealed).
+4. **One access object answers every question of the client** (`js/access.js`): the role, plus
+   `locked` (master tables, `MasterLock`) and `sealed` (the preview, `SpoilerSwitch`), give
+   `seesHidden`, `readOnly`, `mayManage` and the per-object answers. `Table._applyAccess` puts
+   them on the HUD, the tools and the objects whenever they change.
+5. **Read-only is one behaviour** for Watch, Preview and a locked master table: every press
+   pans, nothing selects or opens a menu, the Add button, ruler and Inspector are gone, and the
+   saved views popup only navigates (a viewer has none: the button goes to the start view).
+   They differ in what they show: a viewer what players see, a locked master table everything,
+   the preview everything behind its seal.
+6. **Each mode's own chrome says where one is**: the bar of sandbox and preview
+   (`templates/table/_bar_lead.html`), the lock's card and pill (`js/MasterLock.js`), the HUD's
+   "View only" badge, the access dialog (`js/AccessDialog.js`). A campaign's table for its GM
+   and players has none.
+
 ## Permissions
 
 - **Roles.** `Table.role_for(user)` is `gm`, `player`, `viewer` or `denied` (a master plot's
@@ -1451,24 +1507,27 @@ campaign table to prepare it for adopting campaigns (`clone_plot_table`):
   lead to the right page for them.
 - **It opens locked.** Every change is written to the master plot that campaigns adopt, so staff
   see everything and change nothing until they unlock it (`js/MasterLock.js`,
-  `css/masterlock.css`). The page says so (`config.me.locked`, set for the GM of a master
-  table), and the client is locked from the page load on, before the socket's first state: in
-  that moment the user would count as a player without id, who may add measures by default. The
-  first state's `table.master` confirms the lock, and wins should the two ever disagree (see
-  "Access" under "Client" for what a locked table still does). The create paths (`addNote`,
-  `_createMeasure`, `openPicker`, the path entry, the marker tool, GM info) ask the access object
-  themselves, so a direct call creates nothing either. A card in the top right corner (lock sigil,
-  warning colour, never over the middle of the map) says "This is a master plot table. All
-  changes are written to the master plot that campaigns adopt." and has the button "Unlock
-  editing". Unlocked, a warning pill "Editing master table" with "Lock again" stays in its place
-  for as long as editing is on. Nothing is stored: a reload locks again, a reconnect keeps what
-  the user chose. The focus moves to the button that takes the pressed one's place, and the
-  corner is a polite live region. Its element is the root's first child, so in the tab order
-  its button follows the back links, before the table and the HUD. While a GM info card is open
-  (desktop widths), the lock card folds to one row, title and button: GM info cards never start
-  above 56 px, and the row and the pill end above that, with 44 px touch targets too. The lock is the client's (staff have the right to edit); the
-  server checks roles as before. The card shares its markup with the access dialog
-  (`AccessDialog.noticePanel`).
+  `css/masterlock.css`; "Access" under "Client" says what a locked table still does). The lock
+  is the client's: staff have the right to edit, and the server checks roles as before.
+  - **From the page load on.** The page says so (`config.me.locked`, set for the GM of a master
+    table), before the socket's first state: in that moment the user would count as a player
+    without id, who may add measures by default. The first state's `table.master` confirms the
+    lock, and wins should the two ever disagree. The create paths (`addNote`, `_createMeasure`,
+    `openPicker`, the path entry, the marker tool, GM info) ask the access object themselves, so
+    a direct call creates nothing either.
+  - **Card and pill.** A card in the top right corner (lock sigil, warning colour, never over
+    the middle of the map) is titled "Editing is locked", says "This is a master plot table. All
+    changes are written to the master plot that campaigns adopt." and has the button "Unlock
+    editing". Unlocked, a warning pill "Editing master table" with "Lock again" stays in its
+    place for as long as editing is on. The card shares its markup with the access dialog
+    (`AccessDialog.noticePanel`).
+  - **Nothing is stored**: a reload locks again, a reconnect keeps what the user chose.
+  - **Keyboard and screen readers.** The focus moves to the button that takes the pressed one's
+    place, and the corner is a polite live region. Its element is the root's first child, so in
+    the tab order its button follows the back links, before the table and the HUD.
+  - **Beside a GM info card** (desktop widths) the lock card folds to one row, title and button:
+    GM info cards never start above 56 px, and the row and the pill end above that, with 44 px
+    touch targets too.
 - The page's back link is "← <plot name>" to the plot's editor on the curators desk
   (`curators_desk:master_plot`, the desk itself while that URL is missing), with "Preview" beside
   it: the table's preview (`table:preview`) with `?back=` this page, so its back link returns
@@ -1641,8 +1700,8 @@ The views pass it as `table_brand`, and the page sets it as `<html data-table-br
 `Table` with a `SyncClient`. Every file is `// @ts-check` with JSDoc types. Shared types live in
 `js/types.js`, which exports nothing at runtime. Styles are in `css/table.css`.
 
-Every page's entry module (`js/main.js`, `js/sandbox/main.js`, a further one like a preview)
-starts with `js/bootstrap.js`: `readPage()` returns the parsed `#table-config` (labels already
+Every page's entry module (`js/main.js`, `js/sandbox/main.js`, `js/preview/main.js`) starts
+with `js/bootstrap.js`: `readPage()` returns the parsed `#table-config` (labels already
 set) and the `#table-root` element, `startTable(root, table, config)` starts the table and, with
 `config.debug`, exposes it as `#table-root.tableClient`. Between the two the entry builds its
 sync and its `Table`.
@@ -1697,8 +1756,8 @@ everything again.
   where the page has them). What stays is looking: pan and zoom, the saved views popup without
   saving, renaming or deleting (`SavedViewsMenu` `canSave`), portraits, and for who sees hidden
   content the GM info search and the pins, whose cards open without form, pencil and "Copy as
-  note" (`GmInfoCard` `readOnly`). A viewer also gets the "View only" badge; a preview and a
-  locked table bring their own chrome.
+  note" (`GmInfoCard` `readOnly`). Each read-only mode says what it is in its own place: the
+  "View only" badge, the preview's bar, the master table's lock card (see "Modes").
 - **Backstops.** The gates keep every tool from changing anything, and three places hold if one
   didn't: `ObjectStore.patchLocal` and `GmActions` do nothing on a read-only table, and
   `SyncClient.setReadOnly` (called by the table with `access.readOnly`) drops every new
@@ -1885,11 +1944,11 @@ everything again.
   would leave the selection and its step arrows under the sheet, the camera pans them above it
   (`Camera.panBy`, after any drag or pan ends); a selection larger than the free room, such as a
   battlemap, doesn't move the view. The map panel moves to the top meanwhile.
-- **Viewers and denied users** (`config.me.role`, see the views). A viewer (`role` "viewer" in
-  the config or in the state's `me`) gets the table read-only (see "Access" above): the HUD
-  keeps only the camera controls and the settings next to a "View only" badge. No character
-  panel, dice preferences or uploads are wired (for a preview neither). `role` "denied", or a
-  socket closed with 4403, shows `AccessDialog`:
+- **Viewers and denied users** (`config.me.role`; "Modes" lists every mode). A viewer (`role`
+  "viewer" in the config or in the state's `me`) gets the table read-only (see "Access" above):
+  the HUD keeps only the camera controls and the settings next to a "View only" badge. No
+  character panel, dice preferences or uploads are wired (for a preview neither). `role`
+  "denied", or a socket closed with 4403, shows `AccessDialog`:
   why, "Log in" (`config.me.login_url`, anonymous users only) and "Back to campaign" (the page's
   back link); the client never connects or reconnects then.
 - **`ContextMenu`** is the right-click menu with the same quick actions. It works with the
