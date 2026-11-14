@@ -1,5 +1,5 @@
 // @ts-check
-import { activeTokenTrailStyle, effectEnabled, EFFECTS_EVENT } from "./effectSettings.js";
+import { activeTokenTrailStyle, effectEnabled, EFFECTS_EVENT, onMotionReducedChange } from "./effectSettings.js";
 import { TokenObject } from "./objects/TokenObject.js";
 import { TokenMotion, TokenTrails } from "./tokenMotion.js";
 import { TokenTrailRenderer } from "./TokenTrailRenderer.js";
@@ -85,8 +85,7 @@ export class TokenMotionController {
     this.refresh = this.refresh.bind(this);
     window.addEventListener(EFFECTS_EVENT, this.refresh);
     window.addEventListener("storage", this.refresh);
-    this.motionQuery = window.matchMedia?.("(prefers-reduced-motion: reduce)") || null;
-    this.motionQuery?.addEventListener?.("change", this.refresh);
+    this._unwatchMotion = onMotionReducedChange(this.refresh);
   }
 
   get enabled() {
@@ -339,7 +338,7 @@ export class TokenMotionController {
     this.renderer.destroy();
     window.removeEventListener(EFFECTS_EVENT, this.refresh);
     window.removeEventListener("storage", this.refresh);
-    this.motionQuery?.removeEventListener?.("change", this.refresh);
+    this._unwatchMotion();
   }
 
   /** @param {string} id */

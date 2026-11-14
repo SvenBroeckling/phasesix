@@ -7,6 +7,7 @@ import { PATH_KIND } from "./objects/PathObject.js";
 import { MOTION_GROUPS, MOTION_SPEEDS, motionFits, PATH_MOTIONS } from "./objects/pathMotions.js";
 import { PATH_STYLES, pathStyle } from "./objects/pathStyles.js";
 import { PathStylePicker } from "./PathStylePicker.js";
+import { div, iconButton } from "./ui.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
 /** @typedef {import("./ObjectStore.js").ObjectStore} ObjectStore */
@@ -94,7 +95,7 @@ export class PathBar {
     this.spacing.addEventListener("input", () => this._patchData({ spacing: Number(this.spacing.value) }, false));
     this.spacing.addEventListener("change", () => this._patchData({ spacing: Number(this.spacing.value) }));
 
-    const looks = group();
+    const looks = div("table-measure-bar__group");
     this.looksGroup = looks;
     looks.append(this.style.element, this.color, this.width, this.spacing);
 
@@ -118,7 +119,7 @@ export class PathBar {
       this.speed.append(new Option(t(key), String(value)));
     }
     this.speed.addEventListener("change", () => this._patchData({ motion_speed: Number(this.speed.value) }));
-    const motion = group();
+    const motion = div("table-measure-bar__group");
     this.motionGroup = motion;
     motion.append(this.motion, this.speed);
 
@@ -126,7 +127,7 @@ export class PathBar {
     this.start.addEventListener("change", () => this._patchData({ start: this.start.value }));
     this.end = markerSelect(t("path.end"));
     this.end.addEventListener("change", () => this._patchData({ end: this.end.value }));
-    const markers = group();
+    const markers = div("table-measure-bar__group");
     this.markersGroup = markers;
     markers.append(this.start, this.end);
 
@@ -148,7 +149,7 @@ export class PathBar {
       const below = this.target?.data.data.label_side === "below";
       this._patchData({ label_side: below ? "above" : "below" });
     });
-    const labels = group();
+    const labels = div("table-measure-bar__group");
     this.labelsGroup = labels;
     labels.append(this.label, this.side);
 
@@ -156,24 +157,24 @@ export class PathBar {
     this.smoothButton = iconButton("pathSmooth", t("path.smoothToggle"), () => {
       const target = this.target;
       if (target) this.tool.setSmooth(target.id, this.smoothButton.getAttribute("aria-pressed") !== "true");
-    });
+    }, "table-measure-bar__button");
     this.editButton = iconButton("pathNodes", t("path.edit"), () => {
       const target = this.target;
       if (!target) return;
       if (this.tool.editing?.id === target.id) this.tool.stopEditing();
       else this.tool.edit(target.id);
-    });
-    this.nodeType = iconButton("nodeSmooth", t("path.nodeType"), () => this.tool.toggleNodeType());
-    this.deleteNode = iconButton("nodeDelete", t("path.deleteNode"), () => this.tool.deleteNode());
-    const editing = group();
+    }, "table-measure-bar__button");
+    this.nodeType = iconButton("nodeSmooth", t("path.nodeType"), () => this.tool.toggleNodeType(), "table-measure-bar__button");
+    this.deleteNode = iconButton("nodeDelete", t("path.deleteNode"), () => this.tool.deleteNode(), "table-measure-bar__button");
+    const editing = div("table-measure-bar__group");
     this.editingGroup = editing;
     editing.append(this.smoothButton, this.editButton, this.nodeType, this.deleteNode);
 
     const remove = iconButton("trash", t("menu.delete"), () => {
       if (this.target) this.onDelete(this.target.id);
-    });
+    }, "table-measure-bar__button");
     remove.classList.add("is-danger");
-    this.removeGroup = group();
+    this.removeGroup = div("table-measure-bar__group");
     this.removeGroup.append(remove);
 
     this.element.append(looks, motion, markers, labels, editing, this.removeGroup);
@@ -329,26 +330,4 @@ function markerSelect(label) {
  */
 function labelText(key) {
   return t(/** @type {any} */ (key));
-}
-
-function group() {
-  const element = document.createElement("div");
-  element.className = "table-measure-bar__group";
-  return element;
-}
-
-/**
- * @param {import("./objects/icons.js").IconName} name
- * @param {string} label
- * @param {() => void} onClick
- */
-function iconButton(name, label, onClick) {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "table-measure-bar__button";
-  button.title = label;
-  button.setAttribute("aria-label", label);
-  button.append(icon(name));
-  button.addEventListener("click", onClick);
-  return button;
 }

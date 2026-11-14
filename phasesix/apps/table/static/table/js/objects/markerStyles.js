@@ -1,4 +1,5 @@
 // @ts-check
+import { SVG_NS } from "../svg.js";
 import { isTrailPlayerColor } from "../trailColors.js";
 import { userColor } from "../userColors.js";
 
@@ -30,8 +31,6 @@ export function objectMarkerColor(object) {
   const userId = Object.hasOwn(data, "color_user_id") ? data.color_user_id : object.created_by_id;
   return markerColor(data.color, typeof userId === "number" ? userId : null);
 }
-
-const SVG = "http://www.w3.org/2000/svg";
 
 /** @param {number} cx @param {number} cy @param {number} r */
 const circ = (cx, cy, r) => ell(cx, cy, r, r);
@@ -220,12 +219,12 @@ export function markerArt(group, style) {
   let template = templates.get(id);
   if (!template) {
     const art = POSITION_ART[id];
-    template = document.createElementNS(SVG, "svg");
+    template = document.createElementNS(SVG_NS, "svg");
     template.setAttribute("viewBox", "0 0 64 64");
     template.setAttribute("aria-hidden", "true");
     template.classList.add("table-marker__glyph", `table-marker__glyph--${art.motion}`);
     for (const [className, d, transform] of art.parts) {
-      const part = document.createElementNS(SVG, "path");
+      const part = document.createElementNS(SVG_NS, "path");
       part.setAttribute("d", d);
       part.setAttribute("class", className);
       if (transform) part.setAttribute("transform", transform);

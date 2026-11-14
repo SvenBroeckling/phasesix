@@ -1,6 +1,7 @@
 // @ts-check
 import { fnv1a, mulberry32, round2 } from "../math.js";
-import { div, svgElement } from "../svg.js";
+import { svgElement } from "../svg.js";
+import { div } from "../ui.js";
 import { bandSides, frameIdPrefix, frameSvg } from "./imageFrames.js";
 
 /**

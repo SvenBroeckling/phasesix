@@ -2,6 +2,7 @@
 import { addHiddenSwitch } from "./addHidden.js";
 import { t } from "./i18n.js";
 import { icon } from "./objects/icons.js";
+import { button, message } from "./ui.js";
 
 /** @typedef {import("./types.js").Sync} Sync */
 /** @typedef {import("./types.js").ObjectData} ObjectData */
@@ -408,10 +409,7 @@ export class WorldPicker {
 
   /** @param {string} text */
   _foeMessage(text) {
-    const message = document.createElement("div");
-    message.className = "table-panel__muted";
-    message.textContent = text;
-    this.foeList.replaceChildren(message);
+    this.foeList.replaceChildren(message(text));
   }
 
   /** @param {boolean} busy */
@@ -425,23 +423,6 @@ export class WorldPicker {
 
   /** @param {string} text */
   _message(text) {
-    const message = document.createElement("div");
-    message.className = "table-panel__muted";
-    message.textContent = text;
-    this.list.replaceChildren(message);
+    this.list.replaceChildren(message(text));
   }
-}
-
-/**
- * @param {string} label
- * @param {() => void} onClick
- * @param {string} className
- */
-function button(label, onClick, className) {
-  const element = document.createElement("button");
-  element.type = "button";
-  element.className = className;
-  element.textContent = label;
-  element.addEventListener("click", onClick);
-  return element;
 }

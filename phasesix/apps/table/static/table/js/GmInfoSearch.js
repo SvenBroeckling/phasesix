@@ -634,7 +634,7 @@ function gmInfoSigil(entry) {
 }
 
 /** "⌘K" on Apple devices, else "Ctrl K" (translated). */
-export function shortcutLabel() {
+function shortcutLabel() {
   const platform = /** @type {any} */ (navigator).userAgentData?.platform || navigator.platform || "";
   return /mac|iphone|ipad/i.test(platform) ? "⌘K" : `${t("gmSearch.ctrl")} K`;
 }

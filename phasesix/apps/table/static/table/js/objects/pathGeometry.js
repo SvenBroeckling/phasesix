@@ -54,7 +54,7 @@ export function pathD(nodes, closed) {
  * @param {number} t  0…1
  * @returns {Point}
  */
-export function cubicPoint([p0, p1, p2, p3], t) {
+function cubicPoint([p0, p1, p2, p3], t) {
   const u = 1 - t;
   const a = u * u * u;
   const b = 3 * u * u * t;
@@ -69,7 +69,7 @@ export function cubicPoint([p0, p1, p2, p3], t) {
  * @param {number} t
  * @returns {[Cubic, Cubic]}
  */
-export function splitCubic([p0, p1, p2, p3], t) {
+function splitCubic([p0, p1, p2, p3], t) {
   const lerp = (/** @type {Point} */ a, /** @type {Point} */ b) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
   const a = lerp(p0, p1);
   const b = lerp(p1, p2);
@@ -251,7 +251,7 @@ export function insertNode(nodes, closed, segment, t) {
  * @param {boolean} closed
  * @returns {{x: number, y: number, width: number, height: number}}
  */
-export function curveBounds(nodes, closed) {
+function curveBounds(nodes, closed) {
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
@@ -300,7 +300,7 @@ function extrema(p0, p1, p2, p3) {
 }
 
 /** Smallest box side: a straight horizontal or vertical path still has a box. */
-export const MIN_BOX_SIDE = 1;
+const MIN_BOX_SIDE = 1;
 
 /**
  * Re-fit an object box to its nodes: the box becomes the curve's bounding box and the nodes are

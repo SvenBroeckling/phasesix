@@ -1,6 +1,7 @@
 // @ts-check
 import { t } from "./i18n.js";
 import { rotatedBounds } from "./selectionGeometry.js";
+import { div } from "./ui.js";
 
 /** @typedef {import("./Table.js").Table} Table */
 /** @typedef {import("./objects/TableObject.js").TableObject} TableObject */
@@ -144,11 +145,4 @@ export class Marquee {
     if (drag.additive) selection.add(ids);
     else selection.set(ids);
   }
-}
-
-/** @param {string} className */
-function div(className) {
-  const element = document.createElement("div");
-  element.className = className;
-  return element;
 }

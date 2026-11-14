@@ -180,7 +180,7 @@ export function diceEffectNames() {
  * @param {HTMLElement} layer
  * @param {DiceEvent} event
  */
-export function eventColor(layer, event) {
+function eventColor(layer, event) {
   return getComputedStyle(layer).getPropertyValue(`--dice-${event}`).trim() || EVENT_COLORS[event];
 }
 
@@ -212,7 +212,7 @@ function rgb(color) {
  * @param {string} base
  * @param {number} amount  -1…1
  */
-export function mixColor(base, amount) {
+function mixColor(base, amount) {
   const channels = rgb(base);
   if (!channels) return base;
   const target = amount > 0 ? 255 : 0;

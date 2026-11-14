@@ -81,7 +81,7 @@ export const PATH_MARKERS = {
  * @param {string} id
  * @returns {PathMarker}
  */
-export function pathMarker(id) {
+function pathMarker(id) {
   return Object.prototype.hasOwnProperty.call(PATH_MARKERS, id) ? PATH_MARKERS[id] : PATH_MARKERS.none;
 }
 

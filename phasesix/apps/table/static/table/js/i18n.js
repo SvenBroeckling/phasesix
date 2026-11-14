@@ -843,7 +843,6 @@ const ENGLISH = {
   "add.props": "Objects",
   "props.title": "Objects",
   "props.empty": "No objects for this world yet",
-  "props.light": "Light",
   "props.lightOn": "Turn light on",
   "props.lightOff": "Turn light off",
   "props.credits": "Credits",
@@ -851,7 +850,6 @@ const ENGLISH = {
   "props.license": "License",
   "props.source": "Source",
   "measure.title": "Measurement",
-  "measure.shape": "Shape",
   "measure.line": "Line",
   "measure.circle": "Circle",
   "measure.cone": "Cone",
@@ -948,5 +946,13 @@ export function t(key, vars) {
   return text;
 }
 
-/** All keys with their English text, e.g. for building the translation dict server side. */
-export const DEFAULT_LABELS = Object.freeze({ ...ENGLISH });
+/**
+ * The label of a key built from data (a skin, an effect, a cursor), or `fallback` when the key
+ * has no label.
+ * @param {string} key
+ * @param {string} fallback
+ */
+export function tOr(key, fallback) {
+  const text = t(/** @type {any} */ (key));
+  return text === key ? fallback : text;
+}

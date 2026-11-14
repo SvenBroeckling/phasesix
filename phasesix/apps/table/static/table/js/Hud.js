@@ -2,6 +2,8 @@
 import { t } from "./i18n.js";
 import { icon } from "./objects/icons.js";
 import { PresenceDots } from "./PresenceDots.js";
+import { SVG_NS } from "./svg.js";
+import { button, iconButton, initials } from "./ui.js";
 
 /** @typedef {import("./types.js").SyncStatus} SyncStatus */
 
@@ -57,11 +59,11 @@ export class Hud {
      * The viewfinder: opens the user's saved views (SavedViewsMenu); a viewer, who has none,
      * jumps straight to the start view with it.
      */
-    this.views = iconButton("viewfinder", t("views.title"), actions.onViews);
+    this.views = iconButton("viewfinder", t("views.title"), actions.onViews, "table-hud__icon");
     this.views.classList.add("table-hud__views");
     this.views.hidden = true;
     /** The GM's search over the table's GM info (GmInfoSearch, Ctrl/⌘+K). */
-    this.gmSearch = iconButton("note", t("gmSearch.title"), () => actions.onGmSearch?.());
+    this.gmSearch = iconButton("note", t("gmSearch.title"), () => actions.onGmSearch?.(), "table-hud__icon");
     this.gmSearch.classList.add("table-hud__gm-search");
     this.gmSearch.hidden = true;
     /**
@@ -83,7 +85,7 @@ export class Hud {
     this.characterImage.draggable = false;
     this.characterSigil = document.createElement("span");
     this.characterSigil.className = "table-character-badge__sigil";
-    const ring = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const ring = document.createElementNS(SVG_NS, "svg");
     ring.setAttribute("class", "table-character-badge__ring");
     ring.setAttribute("viewBox", "0 0 48 48");
     ring.setAttribute("aria-hidden", "true");
@@ -103,12 +105,17 @@ export class Hud {
     this.characterFrame = document.createElement("div");
     this.characterFrame.className = "table-character-badge-wrap";
     this.characterFrame.hidden = true;
-    this.characterPortraitButton = iconButton("image", t("character.viewPortrait", { name: t("character.mine") }), () => actions.onPortrait?.());
+    this.characterPortraitButton = iconButton(
+      "image",
+      t("character.viewPortrait", { name: t("character.mine") }),
+      () => actions.onPortrait?.(),
+      "table-hud__icon",
+    );
     this.characterPortraitButton.classList.add("table-character-badge__view");
     this.characterFrame.append(this.character, this.characterPortraitButton);
     this.setCharacterLook({ name: t("character.mine"), image: null, health: null });
     /** Opens and closes the dice log (DiceLog), with a dot for rolls that came in while closed. */
-    this.diceLog = iconButton("dice", t("diceLog.title"), () => actions.onToggleDiceLog?.());
+    this.diceLog = iconButton("dice", t("diceLog.title"), () => actions.onToggleDiceLog?.(), "table-hud__icon");
     this.diceLog.classList.add("table-hud__dice-log");
     this.diceLog.setAttribute("aria-expanded", "false");
     this.diceLog.hidden = true;
@@ -118,7 +125,7 @@ export class Hud {
     this.diceLogBadge.hidden = true;
     this.diceLog.append(this.diceLogBadge);
     /** What a box selection takes: tokens only or every object (Selection); a click switches. */
-    this.selectionMode = iconButton("pawn", t("selection.tokens"), () => actions.onToggleSelectionMode?.());
+    this.selectionMode = iconButton("pawn", t("selection.tokens"), () => actions.onToggleSelectionMode?.(), "table-hud__icon");
     this.selectionMode.classList.add("table-hud__selection-mode");
     this.selectionMode.hidden = true;
     /** Opens the settings dialog (wired by SettingsDialog): dice for everyone, the table for the GM. */
@@ -154,9 +161,9 @@ export class Hud {
       this.ruler,
       this.gmSearch,
       this.views,
-      button("−", t("zoom.out"), actions.onZoomOut),
+      button("−", actions.onZoomOut, "", t("zoom.out")),
       this.zoom,
-      button("+", t("zoom.in"), actions.onZoomIn),
+      button("+", actions.onZoomIn, "", t("zoom.in")),
     );
 
     this.soundHint = document.createElement("button");
@@ -314,45 +321,4 @@ export class Hud {
     if (!sticky) window.setTimeout(remove, TOAST_MS);
     return remove;
   }
-}
-
-/**
- * @param {string} label
- * @param {string} title
- * @param {() => void} onClick
- */
-function button(label, title, onClick) {
-  const element = document.createElement("button");
-  element.type = "button";
-  element.textContent = label;
-  element.title = title;
-  element.setAttribute("aria-label", title);
-  element.addEventListener("click", onClick);
-  return element;
-}
-
-/**
- * An icon-only HUD button.
- * @param {import("./objects/icons.js").IconName} name
- * @param {string} title
- * @param {() => void} onClick
- */
-function iconButton(name, title, onClick) {
-  const element = document.createElement("button");
-  element.type = "button";
-  element.className = "table-hud__icon";
-  element.title = title;
-  element.setAttribute("aria-label", title);
-  element.append(icon(name));
-  element.addEventListener("click", onClick);
-  return element;
-}
-
-/**
- * The portrait's stand-in without an image: up to two initials.
- * @param {string} name
- */
-function initials(name) {
-  const parts = (name || "?").trim().split(/\s+/).filter(Boolean);
-  return parts.slice(0, 2).map((part) => part[0].toUpperCase()).join("") || "?";
 }

@@ -2,6 +2,7 @@
 import { addHiddenSwitch } from "./addHidden.js";
 import { t } from "./i18n.js";
 import { icon } from "./objects/icons.js";
+import { button, message } from "./ui.js";
 
 /** @typedef {import("./types.js").Sync} Sync */
 /** @typedef {import("./types.js").ObjectData} ObjectData */
@@ -285,10 +286,7 @@ export class AdventurePicker {
 
   /** @param {string} text */
   _message(text) {
-    const message = document.createElement("div");
-    message.className = "table-panel__muted";
-    message.textContent = text;
-    this.list.replaceChildren(message);
+    this.list.replaceChildren(message(text));
   }
 }
 
@@ -298,7 +296,7 @@ export class AdventurePicker {
  * @param {PlotElementInfo[]} elements  in tree order
  * @returns {PlotElementInfo[]}
  */
-export function elementsWithContent(elements) {
+function elementsWithContent(elements) {
   /** @type {Set<PlotElementInfo>} */
   const keep = new Set();
   /** @type {PlotElementInfo[]} ancestors of the current element, outermost first */
@@ -322,18 +320,4 @@ export function elementsWithContent(elements) {
 function setExpanded(toggle, body, expanded) {
   toggle.setAttribute("aria-expanded", String(expanded));
   body.hidden = !expanded;
-}
-
-/**
- * @param {string} label
- * @param {() => void} onClick
- * @param {string} className
- */
-function button(label, onClick, className) {
-  const element = document.createElement("button");
-  element.type = "button";
-  element.className = className;
-  element.textContent = label;
-  element.addEventListener("click", onClick);
-  return element;
 }

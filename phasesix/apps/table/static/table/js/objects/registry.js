@@ -42,7 +42,7 @@ export function registerKind(kind, Cls) {
  * @param {string} kind
  * @returns {ObjectClass}
  */
-export function classForKind(kind) {
+function classForKind(kind) {
   return classes.get(kind) || FallbackObject;
 }
 

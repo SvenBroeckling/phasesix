@@ -38,7 +38,7 @@ export const PERMISSION_PROPERTIES = /** @type {Record<PermissionKind, Record<st
  * What players could always do: measures, restyling the paths they control, pings.
  * @returns {PlayerPermissions}
  */
-export function defaultPermissions() {
+function defaultPermissions() {
   /** @param {Record<string, string[]>} properties @param {boolean} value */
   const all = (properties, value) => Object.fromEntries(Object.keys(properties).map((key) => [key, value]));
   return {

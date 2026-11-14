@@ -1,6 +1,7 @@
 // @ts-check
 import { t } from "./i18n.js";
 import { icon } from "./objects/icons.js";
+import { button, message } from "./ui.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
 /** @typedef {import("./types.js").Sync} Sync */
@@ -53,8 +54,8 @@ export class TokenPicker {
     const title = document.createElement("div");
     title.className = "table-panel__title";
     title.textContent = t("tokens.title");
-    const reload = smallButton("↻", t("tokens.reload"), () => this.load());
-    const close = smallButton("×", t("tokens.close"), () => this.toggle(false));
+    const reload = button("↻", () => this.load(), "table-token-picker__icon-button", t("tokens.reload"));
+    const close = button("×", () => this.toggle(false), "table-token-picker__icon-button", t("tokens.close"));
     header.append(title, reload, close);
 
     this.search = document.createElement("input");
@@ -170,7 +171,7 @@ export class TokenPicker {
     if (!onShowcase) return item;
     const row = document.createElement("div");
     row.className = "table-token-picker__row";
-    const show = smallButton("", t("tokens.showcase", { name: source.name }), () => onShowcase(source));
+    const show = button("", () => onShowcase(source), "table-token-picker__icon-button", t("tokens.showcase", { name: source.name }));
     show.append(icon("image"));
     show.classList.add("table-token-picker__showcase");
     row.append(item, show);
@@ -222,32 +223,13 @@ export class TokenPicker {
 
   /** @param {string} text */
   _message(text) {
-    const message = document.createElement("div");
-    message.className = "table-panel__muted";
-    message.textContent = text;
-    this.list.replaceChildren(message);
+    this.list.replaceChildren(message(text));
   }
 }
 
 /** @param {DragEvent} event */
 function isSourceDrag(event) {
   return !!event.dataTransfer && [...event.dataTransfer.types].includes(DRAG_TYPE);
-}
-
-/**
- * @param {string} text
- * @param {string} label
- * @param {() => void} onClick
- */
-function smallButton(text, label, onClick) {
-  const element = document.createElement("button");
-  element.type = "button";
-  element.className = "table-token-picker__icon-button";
-  element.textContent = text;
-  element.title = label;
-  element.setAttribute("aria-label", label);
-  element.addEventListener("click", onClick);
-  return element;
 }
 
 /**

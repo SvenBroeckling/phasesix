@@ -12,8 +12,8 @@
 /** @typedef {import("./types.js").RolledDie} RolledDie */
 /** @typedef {"fail" | "success" | "crit" | "megacrit"} DieClass */
 
-export const CRIT = 11;
-export const MEGACRIT = 17;
+const CRIT = 11;
+const MEGACRIT = 17;
 
 /**
  * The chain of single d6 behind a stored value: 11 → [6, 5], 17 → [6, 6, 5]. Only a fallback
@@ -26,6 +26,23 @@ export function chainOf(value) {
   const chain = Array(Math.floor(v / 6)).fill(6);
   if (v % 6) chain.push(v % 6);
   return chain;
+}
+
+/**
+ * Roll d6 like the campaign roller: a 6 rolls again and adds up. Highest first.
+ * @param {number} count
+ * @returns {{value: number, chain: number[]}[]}
+ */
+export function rollExploding(count) {
+  return Array.from({ length: count }, () => {
+    let value = 0;
+    let face;
+    do {
+      face = 1 + Math.floor(Math.random() * 6);
+      value += face;
+    } while (face === 6);
+    return { value, chain: chainOf(value) };
+  }).sort((a, b) => b.value - a.value);
 }
 
 /**

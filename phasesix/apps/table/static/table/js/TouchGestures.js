@@ -9,7 +9,7 @@
  */
 export const TOUCH_SLOP = 10;
 /** Smallest screen size in CSS px a token can be hit at with a finger. */
-export const TOUCH_TARGET = 44;
+const TOUCH_TARGET = 44;
 
 /** @param {PointerEvent} event */
 export function isTouch(event) {

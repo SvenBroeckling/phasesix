@@ -3,7 +3,8 @@ import { DICE_EFFECT_GROUPS, diceEffectNames } from "./DiceEffects.js";
 import { effectsReduced, motionReduced, setReduceEffects } from "./effectSettings.js";
 import { DICE_SKIN_FAMILIES, diceSkinFamily, diceSkinNames, faceCanvas } from "./diceSkins.js";
 import { SessionExpiredError, fetchJson } from "./http.js";
-import { t } from "./i18n.js";
+import { t, tOr } from "./i18n.js";
+import { element } from "./ui.js";
 import { userColor } from "./userColors.js";
 
 /** @typedef {import("./DiceTray.js").DiceTray} DiceTray */
@@ -147,7 +148,7 @@ export class DicePanel {
       const count = names.filter((name) => diceSkinFamily(name) === family).length;
       if (!count) continue;
       const button = /** @type {HTMLButtonElement} */ (
-        element("button", "table-dice-prefs__family", label(`dice.family.${family}`, family))
+        element("button", "table-dice-prefs__family", tOr(`dice.family.${family}`, family))
       );
       button.append(element("span", "table-dice-prefs__count", String(count)));
       button.type = "button";
@@ -176,14 +177,14 @@ export class DicePanel {
     for (const name of names) {
       const family = diceSkinFamily(name);
       if (!this.familyHeadings.has(family)) {
-        const heading = element("h4", "table-dice-prefs__heading", label(`dice.family.${family}`, family));
+        const heading = element("h4", "table-dice-prefs__heading", tOr(`dice.family.${family}`, family));
         tiles.append(heading);
         this.familyHeadings.set(family, heading);
       }
       const tile = /** @type {HTMLLabelElement} */ (element("label", "table-dice-prefs__skin"));
       tile.dataset.skin = name;
       tile.dataset.family = family;
-      tile.dataset.search = searchable(`${label(`dice.skin.${name}`, name)} ${name} ${label(`dice.family.${family}`, family)}`);
+      tile.dataset.search = searchable(`${tOr(`dice.skin.${name}`, name)} ${name} ${tOr(`dice.family.${family}`, family)}`);
       const input = /** @type {HTMLInputElement} */ (element("input", ""));
       input.type = "radio";
       input.name = "table-dice-skin";
@@ -202,7 +203,7 @@ export class DicePanel {
       tile.addEventListener("pointerleave", () => this._preview(null, HOVER_DELAY));
       const swatch = element("span", "table-dice-prefs__swatch");
       swatch.setAttribute("aria-hidden", "true");
-      tile.append(input, swatch, element("span", "table-dice-prefs__name", label(`dice.skin.${name}`, name)));
+      tile.append(input, swatch, element("span", "table-dice-prefs__name", tOr(`dice.skin.${name}`, name)));
       tiles.append(tile);
       this.skinInputs.set(name, input);
       this.skinTiles.set(name, tile);
@@ -221,7 +222,7 @@ export class DicePanel {
     for (const event of EVENTS) {
       const row = element("div", "table-dice-prefs__effect");
       const id = `table-dice-effect-${event}`;
-      const name = element("label", "table-dice-prefs__event", label(`dice.event.${event}`, event));
+      const name = element("label", "table-dice-prefs__event", tOr(`dice.event.${event}`, event));
       name.setAttribute("for", id);
       const select = /** @type {HTMLSelectElement} */ (element("select", ""));
       select.id = id;
@@ -229,7 +230,7 @@ export class DicePanel {
       select.addEventListener("change", () => this._save({ effects: { [event]: select.value } }));
       const preview = element("button", "table-dice-prefs__preview", "▶");
       preview.setAttribute("type", "button");
-      const previewLabel = t("dice.previewEvent", { event: label(`dice.event.${event}`, event) });
+      const previewLabel = t("dice.previewEvent", { event: tOr(`dice.event.${event}`, event) });
       preview.title = previewLabel;
       preview.setAttribute("aria-label", previewLabel);
       preview.addEventListener("click", () => this.previewEvent(event));
@@ -390,9 +391,9 @@ export class DicePanel {
   async _stage(name) {
     if (name === this._staged) return;
     this._staged = name;
-    this.stageName.textContent = label(`dice.skin.${name}`, name);
+    this.stageName.textContent = tOr(`dice.skin.${name}`, name);
     const family = diceSkinFamily(name);
-    this.stageFamily.textContent = label(`dice.family.${family}`, family);
+    this.stageFamily.textContent = tOr(`dice.family.${family}`, family);
     this.stagePicture.dataset.skin = name;
     let canvas = this._previews.get(name);
     if (!canvas) {
@@ -442,7 +443,7 @@ export class DicePanel {
       by_user_id: this.userId(),
       character_id: null,
       foe_token_id: null,
-      header: t("dice.previewEvent", { event: label(`dice.event.${event}`, event) }),
+      header: t("dice.previewEvent", { event: tOr(`dice.event.${event}`, event) }),
       description: "",
       roll_string: `${dice.length}d6`,
       modifier: 0,
@@ -495,7 +496,7 @@ function drawSwatch(tile) {
 function effectOptions(select) {
   const names = diceEffectNames();
   /** @param {string} effect */
-  const option = (effect) => new Option(label(`dice.effect.${effect}`, effect), effect);
+  const option = (effect) => new Option(tOr(`dice.effect.${effect}`, effect), effect);
   /** @type {Set<string>} */
   const placed = new Set(["none"]);
   select.append(option("none"));
@@ -503,7 +504,7 @@ function effectOptions(select) {
     const known = effects.filter((effect) => names.includes(effect));
     if (!known.length) continue;
     const optgroup = document.createElement("optgroup");
-    optgroup.label = label(`dice.effectGroup.${group}`, group);
+    optgroup.label = tOr(`dice.effectGroup.${group}`, group);
     for (const effect of known) {
       optgroup.append(option(effect));
       placed.add(effect);
@@ -519,26 +520,4 @@ function effectOptions(select) {
  */
 function searchable(text) {
   return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
-}
-
-/**
- * A label, or the fallback for names without one (skins or effects registered later).
- * @param {string} key
- * @param {string} fallback
- */
-function label(key, fallback) {
-  const text = t(/** @type {any} */ (key));
-  return text === key ? fallback : text;
-}
-
-/**
- * @param {string} tag
- * @param {string} className
- * @param {string} [text]
- */
-function element(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
 }

@@ -65,7 +65,7 @@ export const PATH_LIMITS = {
 };
 
 /** Defaults that don't depend on the style. */
-export const PATH_DEFAULTS = {
+const PATH_DEFAULTS = {
   closed: false,
   style: "solid",
   opacity: 1,

@@ -1,5 +1,6 @@
 // @ts-check
 import { t } from "./i18n.js";
+import { readStoredFlag, writeStoredFlag } from "./storedFlag.js";
 
 /** Off is stored; on (hidden) is the default. */
 const ADD_HIDDEN_KEY = "table:add-hidden";
@@ -9,23 +10,13 @@ let addHiddenSetting = null;
 
 /** Whether the adventure and world pickers add their pictures and notes hidden from the players. */
 export function addHidden() {
-  if (addHiddenSetting !== null) return addHiddenSetting;
-  try {
-    return window.localStorage.getItem(ADD_HIDDEN_KEY) !== "0";
-  } catch {
-    return true;
-  }
+  return addHiddenSetting ?? readStoredFlag(ADD_HIDDEN_KEY, true);
 }
 
 /** @param {boolean} hidden */
-export function setAddHidden(hidden) {
+function setAddHidden(hidden) {
   addHiddenSetting = hidden;
-  try {
-    if (hidden) window.localStorage.removeItem(ADD_HIDDEN_KEY);
-    else window.localStorage.setItem(ADD_HIDDEN_KEY, "0");
-  } catch {
-    // Private mode without storage: the switch holds for this page only.
-  }
+  writeStoredFlag(ADD_HIDDEN_KEY, hidden, true);
 }
 
 /**

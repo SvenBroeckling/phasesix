@@ -4,9 +4,6 @@ import { cleanNodes } from "./pathData.js";
 import { roundNodes, scaleNodes } from "./pathGeometry.js";
 import { clampEffectBox } from "./markerSize.js";
 
-// MapPanel imports `mod` from here.
-export { mod };
-
 /**
  * Battlemap grid helpers. A grid lives in `data.grid` of an image object and is measured in the
  * object's own (unrotated) frame in world px, with the origin at the object's top left corner.
@@ -157,7 +154,7 @@ export function contains(box, x, y) {
  * @param {Transform} box
  * @returns {{x: number, y: number}}
  */
-export function snapPosition(map, grid, box) {
+function snapPosition(map, grid, box) {
   const center = toLocal(map, box.x + box.width / 2, box.y + box.height / 2);
   const { size, offsetX, offsetY } = grid;
   const snap = (/** @type {number} */ c, /** @type {number} */ extent, /** @type {number} */ offset) =>
@@ -229,7 +226,7 @@ export function snapDrop(objects, at) {
 }
 
 /**
- * A token's box on another grid: it keeps its number of cells across, `n = max(1, round2(width /
+ * A token's box on another grid: it keeps its number of cells across, `n = max(1, round(width /
  * from))` (1 without a grid), becomes `n` cells of the new grid wide, keeps its aspect ratio and
  * its centre. The server's grid-change rescale uses the same rule.
  * @param {Transform} box
@@ -255,7 +252,7 @@ const CARRIED_KINDS = new Set(["token", "measure", "prop", "path", "marker"]);
  * effect scales with the map; a position marker keeps its size, see `carriedPatch`).
  * @param {{kind: string}} object
  */
-export function carriedLikeMeasure(object) {
+function carriedLikeMeasure(object) {
   return object.kind === "measure" || object.kind === "prop" || object.kind === "path" || object.kind === "marker";
 }
 
@@ -263,7 +260,7 @@ export function carriedLikeMeasure(object) {
  * Whether the object is a position marker: fixed size, upright, carried without turning.
  * @param {{kind: string, data?: Record<string, any>}} object
  */
-export function isPositionMarker(object) {
+function isPositionMarker(object) {
   return object.kind === "marker" && object.data?.group !== "effect";
 }
 
@@ -276,7 +273,7 @@ export function isPositionMarker(object) {
  * @param {(object: ObjectData) => boolean} [skip]
  * @returns {{map: ObjectData, grid: Grid} | null}
  */
-export function battlemapUnderBox(objects, box, skip) {
+function battlemapUnderBox(objects, box, skip) {
   const corners = [
     [0, 0],
     [box.width, 0],

@@ -18,12 +18,12 @@
 
 import { TRAIL_STYLE_NAMES } from "./tokenMotion.js";
 
-export const REDUCE_EFFECTS_KEY = "table.reduceEffects";
-export const EFFECTS_OFF_KEY = "table.effectsOff";
+const REDUCE_EFFECTS_KEY = "table.reduceEffects";
+const EFFECTS_OFF_KEY = "table.effectsOff";
 export const TOKEN_TRAIL_STYLE_KEY = "table.tokenTrailStyle";
 export const TOKEN_TRAIL_STYLES = Object.freeze(["none", ...TRAIL_STYLE_NAMES]);
 /** Footsteps in the mover's colour: quiet, and the "token-motion" switch or "reduce effects" still hide them. */
-export const DEFAULT_TOKEN_TRAIL_STYLE = "steps";
+const DEFAULT_TOKEN_TRAIL_STYLE = "steps";
 /** Dispatched on `window` when "reduce effects" or any effect switch changes on this page. */
 export const EFFECTS_EVENT = "table-reduce-effects";
 
@@ -98,9 +98,24 @@ export function effectsReduced() {
 
 /** The system asks for less motion: dice appear where they land instead of tumbling. */
 export function motionReduced() {
-  // One MediaQueryList, read on every call (effects ask every frame); its `matches` is live.
+  return motionQuery()?.matches ?? false;
+}
+
+/**
+ * Call `listener` whenever the system's motion setting changes.
+ * @param {() => void} listener
+ * @returns {() => void}  stops listening
+ */
+export function onMotionReducedChange(listener) {
+  const query = motionQuery();
+  query?.addEventListener?.("change", listener);
+  return () => query?.removeEventListener?.("change", listener);
+}
+
+/** One MediaQueryList, read on every call (effects ask every frame); its `matches` is live. */
+function motionQuery() {
   reducedMotionQuery ??= window.matchMedia?.("(prefers-reduced-motion: reduce)") ?? null;
-  return reducedMotionQuery?.matches ?? false;
+  return reducedMotionQuery;
 }
 
 /** @type {MediaQueryList | null | undefined} */

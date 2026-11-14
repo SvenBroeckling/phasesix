@@ -6,10 +6,12 @@ import {
   EFFECTS_EVENT,
   effectSwitchedOn,
   motionReduced,
+  onMotionReducedChange,
   setEffectSwitch,
   setReduceEffects,
 } from "./effectSettings.js";
 import { t } from "./i18n.js";
+import { element, group } from "./ui.js";
 
 /**
  * The settings dialog's "Performance" tab, for everyone: "reduce effects" on top, then a switch
@@ -60,7 +62,7 @@ export class PerformancePanel {
     const refresh = () => this.show();
     window.addEventListener(EFFECTS_EVENT, refresh);
     window.addEventListener("storage", refresh);
-    window.matchMedia?.("(prefers-reduced-motion: reduce)").addEventListener?.("change", refresh);
+    onMotionReducedChange(refresh);
   }
 
   /** The current switches (when the tab opens, and after every change on this device). */
@@ -85,29 +87,4 @@ function switchInput() {
   input.type = "checkbox";
   input.setAttribute("role", "switch");
   return input;
-}
-
-/**
- * @param {string} tag
- * @param {string} className
- * @param {string} [text]
- */
-function element(tag, className, text) {
-  const node = document.createElement(tag);
-  node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
-/**
- * @param {string} legend
- * @param {...HTMLElement} children
- */
-function group(legend, ...children) {
-  const node = document.createElement("fieldset");
-  node.className = "table-panel__group";
-  const title = document.createElement("legend");
-  title.textContent = legend;
-  node.append(title, ...children);
-  return node;
 }

@@ -1,5 +1,6 @@
 // @ts-check
 import { t } from "./i18n.js";
+import { round2 } from "./math.js";
 import { cleanNodes } from "./objects/pathData.js";
 import {
   autoHandles,
@@ -14,6 +15,7 @@ import {
   smoothAll,
 } from "./objects/pathGeometry.js";
 import { PATH_KIND } from "./objects/PathObject.js";
+import { SVG_NS } from "./svg.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
 /** @typedef {import("./ObjectStore.js").ObjectStore} ObjectStore */
@@ -23,7 +25,6 @@ import { PATH_KIND } from "./objects/PathObject.js";
 /** @typedef {import("./objects/PathObject.js").PathObject} PathObject */
 /** @typedef {import("./objects/pathData.js").PathNode} PathNode */
 
-const SVG = "http://www.w3.org/2000/svg";
 /** Screen px: a press closer than this to the first node closes the drawn path. */
 const CLOSE_DISTANCE = 10;
 /** Screen px: pointer travel before a press pulls out handles, and how close a double click lands. */
@@ -76,7 +77,7 @@ export class PathTool {
      *   hover: {x: number, y: number} | null} | null}
      */
     this.draft = null;
-    this.draftElement = /** @type {SVGSVGElement} */ (document.createElementNS(SVG, "svg"));
+    this.draftElement = /** @type {SVGSVGElement} */ (document.createElementNS(SVG_NS, "svg"));
     this.draftElement.classList.add("table-path-draft");
     this.draftElement.setAttribute("aria-hidden", "true");
     this.draftElement.style.display = "none";
@@ -238,12 +239,11 @@ export class PathTool {
    */
   _commit(object, nodes, closed) {
     const fitted = fitBox(object.serializeTransform(), nodes, closed);
-    const round = (/** @type {number} */ value) => Math.round(value * 100) / 100;
     const patch = {
-      x: round(fitted.box.x),
-      y: round(fitted.box.y),
-      width: round(fitted.box.width),
-      height: round(fitted.box.height),
+      x: round2(fitted.box.x),
+      y: round2(fitted.box.y),
+      width: round2(fitted.box.width),
+      height: round2(fitted.box.height),
       data: { nodes: roundNodes(fitted.nodes), closed },
     };
     this.store.patchLocal(object.id, patch);
@@ -395,12 +395,11 @@ export class PathTool {
     this.cancelDraw();
     if (nodes.length < 2) return;
     const fitted = fitBox({ x: 0, y: 0, width: 0, height: 0, rotation: 0 }, nodes, isClosed);
-    const round = (/** @type {number} */ value) => Math.round(value * 100) / 100;
     const box = {
-      x: round(fitted.box.x),
-      y: round(fitted.box.y),
-      width: round(fitted.box.width),
-      height: round(fitted.box.height),
+      x: round2(fitted.box.x),
+      y: round2(fitted.box.y),
+      width: round2(fitted.box.width),
+      height: round2(fitted.box.height),
     };
     const off = this.store.on("added", (object) => {
       if (object.kind !== PATH_KIND || object.data.x !== box.x || object.data.y !== box.y) return;
@@ -424,7 +423,7 @@ export class PathTool {
     if (!draft) return;
     const nodes = draft.nodes;
     const add = (/** @type {string} */ tag, /** @type {Record<string, string | number>} */ attributes) => {
-      const child = document.createElementNS(SVG, tag);
+      const child = document.createElementNS(SVG_NS, tag);
       for (const [name, value] of Object.entries(attributes)) child.setAttribute(name, String(value));
       element.append(child);
       return child;

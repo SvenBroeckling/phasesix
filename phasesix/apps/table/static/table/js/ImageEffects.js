@@ -1,5 +1,5 @@
 // @ts-check
-import { effectEnabled, EFFECTS_EVENT } from "./effectSettings.js";
+import { effectEnabled, EFFECTS_EVENT, onMotionReducedChange } from "./effectSettings.js";
 import { ImageObject } from "./objects/ImageObject.js";
 import { intersects as onScreen } from "./OffscreenObjects.js";
 import { EFFECT_KINDS, TABLE_EFFECTS } from "./TableEffects.js";
@@ -16,7 +16,7 @@ import { EFFECT_KINDS, TABLE_EFFECTS } from "./TableEffects.js";
  * @typedef {{kind: string, intensity: number}} ImageEffectSetting
  */
 
-export const DEFAULT_IMAGE_EFFECT = /** @type {ImageEffectSetting} */ ({ kind: "none", intensity: 0.6 });
+const DEFAULT_IMAGE_EFFECT = /** @type {ImageEffectSetting} */ ({ kind: "none", intensity: 0.6 });
 /**
  * The effect is laid out on the image in "view" units: world px, but at most this many on the
  * image's longer side, so a big battlemap looks like the table effect on a full-HD screen
@@ -83,7 +83,7 @@ export class ImageEffects {
     camera.on("settle", () => this._updateResolutions());
     document.addEventListener("visibilitychange", () => this._schedule());
     const refresh = () => this._refreshMotion();
-    window.matchMedia?.("(prefers-reduced-motion: reduce)").addEventListener?.("change", refresh);
+    onMotionReducedChange(refresh);
     window.addEventListener(EFFECTS_EVENT, refresh);
     window.addEventListener("storage", refresh);
   }

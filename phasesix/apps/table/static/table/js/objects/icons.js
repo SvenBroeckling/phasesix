@@ -1,4 +1,6 @@
 // @ts-check
+import { SVG_NS } from "../svg.js";
+
 /** Small inline SVG icons for the media controls and menus (24×24 viewBox, `currentColor`). */
 
 const PATHS = {
@@ -120,12 +122,11 @@ export function gmInfoIcon(data) {
  * @returns {SVGSVGElement}
  */
 export function icon(name) {
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
+  const svg = document.createElementNS(SVG_NS, "svg");
   svg.setAttribute("viewBox", "0 0 24 24");
   svg.setAttribute("aria-hidden", "true");
   svg.classList.add("table-icon");
-  const path = document.createElementNS(ns, "path");
+  const path = document.createElementNS(SVG_NS, "path");
   path.setAttribute("d", PATHS[name]);
   path.setAttribute("fill", "currentColor");
   if (EVEN_ODD.has(name)) path.setAttribute("fill-rule", "evenodd");

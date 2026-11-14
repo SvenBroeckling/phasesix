@@ -1,8 +1,10 @@
 // @ts-check
 import { parseInitiative } from "./CombatTracker.js";
+import { motionReduced } from "./effectSettings.js";
 import { t } from "./i18n.js";
 import { icon } from "./objects/icons.js";
 import { readBorder } from "./objects/token.js";
+import { button, div, initials } from "./ui.js";
 
 /** @typedef {import("./CombatTracker.js").CombatTracker} CombatTracker */
 /** @typedef {import("./types.js").ObjectData} ObjectData */
@@ -46,7 +48,6 @@ export class InitiativePrompt {
     /** Tokens whose roll was sent and not answered yet. */
     /** @type {Set<string>} */
     this.rolling = new Set();
-    this._reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
 
     this.element = document.createElement("section");
     this.element.className = "table-initiative";
@@ -60,14 +61,14 @@ export class InitiativePrompt {
     const title = document.createElement("h2");
     title.className = "table-initiative__title";
     title.textContent = t("initiative.title");
-    const close = button("table-initiative__close", "×", t("initiative.close"), () => this.dismiss());
+    const close = button("×", () => this.dismiss(), "table-initiative__close", t("initiative.close"));
     head.append(die, title, close);
 
     this.hint = div("table-initiative__hint");
     this.hint.textContent = t("combat.manual");
     this.list = div("table-initiative__rows");
     this.list.setAttribute("role", "list");
-    this.rollAll = button("table-initiative__all", "", t("initiative.rollAll"), () => this._roll([...this.rows.keys()]));
+    this.rollAll = button("", () => this._roll([...this.rows.keys()]), "table-initiative__all", t("initiative.rollAll"));
     const allText = document.createElement("span");
     allText.textContent = t("initiative.rollAll");
     this.rollAll.append(icon("dice"), allText);
@@ -186,7 +187,7 @@ export class InitiativePrompt {
     const element = this.element;
     if (element.hidden || element.classList.contains("is-leaving")) return;
     this.live.textContent = "";
-    if (this._reducedMotion?.matches || !element.isConnected) {
+    if (motionReduced() || !element.isConnected) {
       element.hidden = true;
       return;
     }
@@ -214,7 +215,7 @@ export class InitiativePrompt {
     const portrait = div("table-initiative__portrait");
     portrait.setAttribute("aria-hidden", "true");
     const name = div("table-initiative__name");
-    const roll = button("table-initiative__roll", "", t("combat.roll"), () => this._roll([tokenId]));
+    const roll = button("", () => this._roll([tokenId]), "table-initiative__roll", t("combat.roll"));
     const rollText = document.createElement("span");
     rollText.textContent = t("initiative.roll");
     roll.append(icon("dice"), rollText);
@@ -301,7 +302,7 @@ export class InitiativePrompt {
     this.rolling.delete(tokenId);
     const element = row.element;
     // The last row leaves with the whole prompt.
-    if (!animate || !this.rows.size || this._reducedMotion?.matches || this.element.hidden) {
+    if (!animate || !this.rows.size || motionReduced() || this.element.hidden) {
       element.remove();
       return;
     }
@@ -325,33 +326,3 @@ const D20_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 <path d="M12 2.2 20.5 7.1v9.8L12 21.8 3.5 16.9V7.1Z"/>
 <path d="M12 2.2v5.4M3.5 7.1 12 7.6l8.5-.5M3.5 7.1l4.1 7.9M20.5 7.1 16.4 15M3.5 16.9 7.6 15M20.5 16.9 16.4 15M7.6 15 12 21.8l4.4-6.8"/>
 </svg>`;
-
-/** @param {string} className */
-function div(className) {
-  const element = document.createElement("div");
-  element.className = className;
-  return element;
-}
-
-/**
- * @param {string} className
- * @param {string} text
- * @param {string} label
- * @param {() => void} onClick
- */
-function button(className, text, label, onClick) {
-  const element = document.createElement("button");
-  element.type = "button";
-  element.className = className;
-  element.textContent = text;
-  element.title = label;
-  element.setAttribute("aria-label", label);
-  element.addEventListener("click", onClick);
-  return element;
-}
-
-/** @param {string} name */
-function initials(name) {
-  const parts = (name || "?").trim().split(/\s+/).filter(Boolean);
-  return parts.slice(0, 2).map((part) => part[0].toUpperCase()).join("") || "?";
-}

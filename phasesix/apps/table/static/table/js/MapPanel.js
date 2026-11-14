@@ -1,7 +1,9 @@
 // @ts-check
 import { t } from "./i18n.js";
+import { mod } from "./math.js";
 import { DEFAULT_FOG_STYLE, FOG_STYLES, MAX_RANGE, readFog, validRange } from "./objects/fog.js";
-import { defaultGrid, MIN_CELL, mod, readGrid, toLocal, UNITS } from "./objects/grid.js";
+import { defaultGrid, MIN_CELL, readGrid, toLocal, UNITS } from "./objects/grid.js";
+import { field, input } from "./ui.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
 /** @typedef {import("./ObjectStore.js").ObjectStore} ObjectStore */
@@ -390,31 +392,6 @@ export class MapPanel {
     if (typeof value === "boolean") element.checked = value;
     else element.value = String(value);
   }
-}
-
-/**
- * @param {string} type
- * @param {Record<string, string>} [attributes]
- */
-function input(type, attributes = {}) {
-  const element = document.createElement("input");
-  element.type = type;
-  for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
-  return element;
-}
-
-/**
- * @param {string} label
- * @param {HTMLElement} control
- * @param {string} [modifier]
- */
-function field(label, control, modifier = "") {
-  const element = document.createElement("label");
-  element.className = `table-panel__field ${modifier}`.trim();
-  const text = document.createElement("span");
-  text.textContent = label;
-  element.append(text, control);
-  return element;
 }
 
 /**

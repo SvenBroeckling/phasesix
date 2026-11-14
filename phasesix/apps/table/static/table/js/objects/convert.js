@@ -44,7 +44,7 @@ export function noteHeight(text) {
  * and adds no empty one.
  * @param {string} text
  */
-export function splitLines(text) {
+function splitLines(text) {
   const lines = text.split(LINE_BREAKS);
   if (lines[lines.length - 1] === "") lines.pop();
   return lines;

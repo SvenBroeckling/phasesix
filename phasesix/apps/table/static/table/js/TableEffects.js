@@ -1,5 +1,5 @@
 // @ts-check
-import { effectEnabled, EFFECTS_EVENT } from "./effectSettings.js";
+import { effectEnabled, EFFECTS_EVENT, onMotionReducedChange } from "./effectSettings.js";
 import { MAGIC } from "./tableEffects/magic.js";
 import { SEA } from "./tableEffects/sea.js";
 import { WATER } from "./tableEffects/water.js";
@@ -43,7 +43,7 @@ export const EFFECT_KINDS = [
 ];
 /** The effect pickers group the effects by their `group`, in this order (i18n `effect.group.*`). */
 export const EFFECT_GROUPS = ["weather", "nature", "water", "sky", "magic", "tech"];
-export const DEFAULT_EFFECT = /** @type {TableEffectSetting} */ ({ kind: "none", layer: "below", intensity: 0.6 });
+const DEFAULT_EFFECT = /** @type {TableEffectSetting} */ ({ kind: "none", layer: "below", intensity: 0.6 });
 /**
  * The canvas never renders finer than one pixel per CSS px: the particles are soft or thin
  * anyway, and on a high-DPI screen a canvas at device resolution costs four times the raster
@@ -116,7 +116,7 @@ export class TableEffects {
       this.reduced = !effectEnabled("table-effect");
       this._restart();
     };
-    window.matchMedia?.("(prefers-reduced-motion: reduce)").addEventListener?.("change", refresh);
+    onMotionReducedChange(refresh);
     window.addEventListener(EFFECTS_EVENT, refresh);
     window.addEventListener("storage", refresh);
   }

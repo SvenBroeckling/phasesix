@@ -1,5 +1,6 @@
 // @ts-check
 import { t } from "./i18n.js";
+import { button } from "./ui.js";
 
 /** @typedef {import("./types.js").ShowcaseData} ShowcaseData */
 
@@ -54,10 +55,10 @@ export class Showcase {
       // The shared showcase the server sends next replaces the private view.
       this.close();
       share?.();
-    });
+    }, "table-showcase__button");
     this.shareButton.hidden = true;
-    this.hideAllButton = button(t("showcase.hideAll"), () => onHideAll());
-    this.closeButton = button(t("showcase.close"), () => this.close());
+    this.hideAllButton = button(t("showcase.hideAll"), () => onHideAll(), "table-showcase__button");
+    this.closeButton = button(t("showcase.close"), () => this.close(), "table-showcase__button");
     controls.append(this.shareButton, this.hideAllButton, this.closeButton);
 
     this.element.append(this.stage, controls);
@@ -240,17 +241,4 @@ export class Showcase {
       window.setTimeout(() => old.remove(), FADE_MS);
     }
   }
-}
-
-/**
- * @param {string} label
- * @param {() => void} onClick
- */
-function button(label, onClick) {
-  const element = document.createElement("button");
-  element.type = "button";
-  element.className = "table-showcase__button";
-  element.textContent = label;
-  element.addEventListener("click", onClick);
-  return element;
 }
