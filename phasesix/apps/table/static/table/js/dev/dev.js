@@ -80,6 +80,8 @@ const table = new Table(root, {
   dicePrefs,
   tablePrefs,
   role: denied ? "denied" : viewer ? "viewer" : preview ? "preview" : undefined,
+  // The master table's page says it opens locked (`config.me.locked`).
+  locked: params.has("master"),
   loginUrl: params.has("anon") ? "#login" : null,
   backUrl: "#campaign",
 });

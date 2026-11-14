@@ -82,8 +82,10 @@
 /**
  * Who the page is for (`config.me`): a viewer gets the read-only table, a preview the read-only
  * table with all of its content, "denied" only the access dialog. `login_url` (with `?next=` back
- * here) is set for anonymous users.
- * @typedef {{role: "gm" | "player" | "viewer" | "preview" | "denied", login_url?: string | null}} ConfigMe
+ * here) is set for anonymous users. `locked`: the table opens locked for this user (the GM of a
+ * master plot's table, see MasterLock.js), from the page load on.
+ * @typedef {{role: "gm" | "player" | "viewer" | "preview" | "denied", login_url?: string | null,
+ *   locked?: boolean}} ConfigMe
  */
 
 /**

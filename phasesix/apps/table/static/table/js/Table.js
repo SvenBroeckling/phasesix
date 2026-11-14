@@ -141,7 +141,9 @@ export class Table {
    * @param {{sync: Sync, players?: Player[], gmUserIds?: number[], maxUploadMb?: number, characterPanelUrl?: string, foePanelUrl?: string, petPanelUrl?: string,
    *   myCharacters?: OwnCharacter[], dicePrefs?: DicePrefsConfig | null, diceLogUrl?: string,
    *   tablePrefs?: import("./types.js").TablePrefsConfig | null,
-   *   role?: import("./types.js").ConfigMe["role"], loginUrl?: string | null, backUrl?: string | null}} options
+   *   role?: import("./types.js").ConfigMe["role"], locked?: boolean, loginUrl?: string | null,
+   *   backUrl?: string | null}} options  `locked`: the page says the table opens locked (a master
+   *   plot's table for its GM): it is, from here on, before any state
    */
   constructor(root, {
     sync,
@@ -156,6 +158,7 @@ export class Table {
     diceLogUrl,
     tablePrefs = null,
     role,
+    locked = false,
     loginUrl = null,
     backUrl = null,
   }) {
@@ -172,7 +175,7 @@ export class Table {
       tablePrefs = null;
     }
     /** What the user sees and may do here; every gate asks it and follows its `change`. */
-    this.access = new Access({ role: role || null, characters: myCharacters.map((character) => character.id) });
+    this.access = new Access({ role: role || null, locked, characters: myCharacters.map((character) => character.id) });
     /** Display names of the campaign's players ("mara (Sir Aldric)") for ping labels. */
     this.playerNames = new Map(players.map((player) => [player.user_id, player.name]));
     /** The user's own characters: a player may open only these in the character panel. */
@@ -288,7 +291,7 @@ export class Table {
     this.selection.on("mode", () => this._showSelectionMode());
     this._showSelectionMode();
     /** A master plot's table starts locked for its GM: the card to unlock it, the pill to lock again. */
-    this.masterLock = new MasterLock({ root, access: this.access });
+    this.masterLock = new MasterLock({ root, access: this.access, locked });
     /** @type {import("./types.js").StartView | null} where the camera starts, see `goToStartView` */
     this.startView = null;
     /** @type {import("./types.js").SavedView[]} the user's own named views (`state.saved_views`) */
@@ -1216,7 +1219,7 @@ export class Table {
     });
     store.on("state", ({ table, first }) => {
       this.hud.settings.hidden = false;
-      // Before anything of the state can be touched: a master table opens locked.
+      // The state confirms the page's lock of a master table (or sets it, should the page not have).
       if (first) this.masterLock.begin(table);
       this._syncDiceLog(table);
       this._applyTable(table);
@@ -1278,6 +1281,7 @@ export class Table {
    * @param {"tokens" | "props"} which
    */
   openPicker(which) {
+    if (!this.access.mayManage) return;
     if (which === "tokens") {
       this.propPicker.toggle(false);
       this.tokenPicker.toggle(true);
@@ -1550,6 +1554,7 @@ export class Table {
         group: "mark",
         when: () => access.may("path", "create"),
         run: () => {
+          if (!access.may("path", "create")) return;
           this.pathTool.startDraw();
           this.hud.notify(t("path.drawHint"));
         },
@@ -1587,6 +1592,7 @@ export class Table {
    * @param {{shape: string, color: string, angle?: number}} data
    */
   _createMeasure(box, data) {
+    if (!this.access.may("measure", "create")) return;
     const round = (/** @type {number} */ value) => Math.round(value * 100) / 100;
     const off = this.store.on("added", (object) => {
       if (object.kind !== MEASURE_KIND || object.data.x !== round(box.x) || object.data.y !== round(box.y)) return;

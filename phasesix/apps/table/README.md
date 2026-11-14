@@ -1451,15 +1451,22 @@ campaign table to prepare it for adopting campaigns (`clone_plot_table`):
   lead to the right page for them.
 - **It opens locked.** Every change is written to the master plot that campaigns adopt, so staff
   see everything and change nothing until they unlock it (`js/MasterLock.js`,
-  `css/masterlock.css`). With the first state of a page load the client calls
-  `access.setLocked(true)` when `state.table.master` is true and the user is its GM (see "Access"
-  under "Client" for what a locked table still does). A card in the top right corner (lock sigil,
+  `css/masterlock.css`). The page says so (`config.me.locked`, set for the GM of a master
+  table), and the client is locked from the page load on, before the socket's first state: in
+  that moment the user would count as a player without id, who may add measures by default. The
+  first state's `table.master` confirms the lock, and wins should the two ever disagree (see
+  "Access" under "Client" for what a locked table still does). The create paths (`addNote`,
+  `_createMeasure`, `openPicker`, the path entry, the marker tool, GM info) ask the access object
+  themselves, so a direct call creates nothing either. A card in the top right corner (lock sigil,
   warning colour, never over the middle of the map) says "This is a master plot table. All
   changes are written to the master plot that campaigns adopt." and has the button "Unlock
   editing". Unlocked, a warning pill "Editing master table" with "Lock again" stays in its place
   for as long as editing is on. Nothing is stored: a reload locks again, a reconnect keeps what
   the user chose. The focus moves to the button that takes the pressed one's place, and the
-  corner is a polite live region. The lock is the client's (staff have the right to edit); the
+  corner is a polite live region. Its element is the root's first child, so in the tab order
+  its button follows the back links, before the table and the HUD. While a GM info card is open
+  (desktop widths), the lock card folds to one row, title and button: GM info cards never start
+  above 56 px, and the row and the pill end above that, with 44 px touch targets too. The lock is the client's (staff have the right to edit); the
   server checks roles as before. The card shares its markup with the access dialog
   (`AccessDialog.noticePanel`).
 - The page's back link is "← <plot name>" to the plot's editor on the curators desk

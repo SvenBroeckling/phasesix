@@ -22,6 +22,7 @@ const table = new Table(root, {
   diceLogUrl: config.dice_log_url,
   tablePrefs: config.prefs_url ? { url: config.prefs_url, csrfToken: config.csrf_token, initial: config.prefs || null } : null,
   role: config.me?.role,
+  locked: config.me?.locked === true,
   loginUrl: config.me?.login_url || null,
   backUrl: document.querySelector(".table-back-link")?.getAttribute("href") || null,
 });
