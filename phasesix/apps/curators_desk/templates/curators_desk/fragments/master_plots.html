@@ -1,85 +1,44 @@
-{% load i18n thumbnail portal_extras %}
+{% load i18n %}
+{# The master plots tab (MasterPlotsView): a section per world (master_plot_groups), its masters in play order and then by name; each world but the generic one sets its order in the Play order modal. #}
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
   <h2 class="h4 mb-0">{% trans "Master plots" %}</h2>
-  <div class="d-flex flex-wrap align-items-center gap-2">
-    {% include 'curators_desk/fragments/_play_order_menu.html' with worlds=play_order_worlds %}
-    <button type="button"
-            class="btn btn-sm btn-primary"
-            data-modal-url="{% url 'curators_desk:create_master_plot' %}"
-            data-modal-title="{% trans 'New master plot' %}">
-      <i class="fas fa-plus me-1" aria-hidden="true"></i>{% trans "New master plot" %}
-    </button>
-  </div>
+  <button type="button"
+          class="btn btn-sm btn-primary"
+          data-modal-url="{% url 'curators_desk:create_master_plot' %}"
+          data-modal-title="{% trans 'New master plot' %}">
+    <i class="fas fa-plus me-1" aria-hidden="true"></i>{% trans "New master plot" %}
+  </button>
 </div>
 <p class="text-body-secondary small mb-3">
   {% trans "Create a new master here, or master a campaign plot with “Master this plot”. Published masters can be adopted by every game master." %}
 </p>
 
-<div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
-  {% for master in masters %}
-    <div class="col">
-      <article class="catalog-card h-100 mb-0">
-        <div class="catalog-card-visual">
-          {% if master.image %}
-            {% focal_crop master as image_crop %}
-            {% thumbnail master.image "800x450" crop=image_crop as thumb %}
-              <img src="{{ thumb.url }}" alt="" loading="lazy" {% focal_image_attrs master thumbnail="800x450" %}>
-            {% endthumbnail %}
-          {% else %}
-            <span class="catalog-card-sigil" aria-hidden="true"><i class="gi gi-delapouite-scroll-quill"></i></span>
-          {% endif %}
-          <span class="catalog-card-shade"></span>
-          <div class="catalog-card-heading">
-            <span class="catalog-card-type">{{ master.world_extension }} · {{ master.epoch_extension }}</span>
-            <h3>
-              <a class="catalog-card-title-link" href="{% url 'curators_desk:master_plot' pk=master.id %}">{{ master.name }}</a>
-            </h3>
-          </div>
+{% for group in groups %}
+  <section class="master-plot-world" aria-labelledby="master-plot-world-{{ group.world.pk }}">
+    <header class="master-plot-world-heading">
+      <h3 id="master-plot-world-{{ group.world.pk }}">{{ group.world }}</h3>
+      {% if not group.is_generic %}
+        {% blocktrans count counter=group.masters|length with ordered=group.ordered_count asvar placed %}{{ ordered }} of {{ counter }} plot in order{% plural %}{{ ordered }} of {{ counter }} plots in order{% endblocktrans %}
+        <button type="button"
+                class="btn btn-sm btn-link master-plot-world-order"
+                data-modal-url="{% url 'curators_desk:play_order' extension_pk=group.world.pk %}"
+                data-modal-title="{% blocktrans with world=group.world %}Play order · {{ world }}{% endblocktrans %}"
+                title="{{ placed }}">
+          <i class="fas fa-list-ol" aria-hidden="true"></i>
+          {% trans "Play order" %}
+          <span class="master-plot-world-count" aria-hidden="true">{{ group.ordered_count }}/{{ group.masters|length }}</span>
+          <span class="visually-hidden">({{ placed }})</span>
+        </button>
+      {% endif %}
+    </header>
+    <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
+      {% for master in group.masters %}
+        <div class="col">
+          {% include 'curators_desk/fragments/_master_plot_list_card.html' %}
         </div>
-
-        <div class="catalog-card-body">
-          <div class="d-flex flex-wrap gap-1 mb-2">
-            {% if master.play_order %}
-              {% blocktrans with place=master.play_order world=master.world_extension asvar place_title %}Place {{ place }} in the suggested play order of {{ world }}{% endblocktrans %}
-              <span class="badge master-plot-place" title="{{ place_title }}"><span aria-hidden="true">№ {{ master.play_order }}</span><span class="visually-hidden">{{ place_title }}</span></span>
-            {% endif %}
-            {% if master.is_homebrew %}
-              {% include 'plots/includes/_private_badge.html' %}
-            {% else %}
-              <span class="badge text-bg-success">{% trans "Published" %}</span>
-            {% endif %}
-            {% if master.tables.all %}{% include 'plots/includes/_table_badge.html' %}{% endif %}
-            {% if master.has_pregens %}{% include 'plots/includes/_pregen_badge.html' %}{% endif %}
-          </div>
-          <dl class="small mb-2">
-            {% with extensions=master.extensions.all %}
-              {% if extensions %}
-                <dt class="text-body-secondary">{% trans "Extensions" %}</dt>
-                <dd class="mb-1">{{ extensions|join:", " }}</dd>
-              {% endif %}
-            {% endwith %}
-            <dt class="text-body-secondary">{% trans "Source campaign" %}</dt>
-            <dd class="mb-1">
-              {% if master.homebrew_campaign %}
-                <a href="{{ master.homebrew_campaign.get_absolute_url }}">{{ master.homebrew_campaign }}</a>
-              {% else %}
-                {% trans "None" %}
-              {% endif %}
-            </dd>
-          </dl>
-          <div class="catalog-card-meta">
-            <span title="{% trans 'Owner' %}"><i class="fas fa-user" aria-hidden="true"></i><span class="visually-hidden">{% trans "Owner" %}:</span> {{ master.created_by }}</span>
-            {% blocktrans count counter=master.adoption_count asvar adoptions %}Adopted once{% plural %}Adopted {{ counter }} times{% endblocktrans %}
-            <span title="{{ adoptions }}"><i class="fas fa-users" aria-hidden="true"></i>{{ master.adoption_count }}<span class="visually-hidden"> {{ adoptions }}</span></span>
-            {% include 'plots/includes/_plot_scope.html' with plot=master %}
-          </div>
-          {% include 'curators_desk/fragments/_master_plot_actions.html' with event_after="refresh-curators-desk-master-plots" %}
-        </div>
-      </article>
+      {% endfor %}
     </div>
-  {% empty %}
-    <div class="col-12">
-      <p class="text-body-secondary">{% trans "No master plots yet. Create one with “New master plot”, or open a campaign plot and choose “Master this plot” in its menu." %}</p>
-    </div>
-  {% endfor %}
-</div>
+  </section>
+{% empty %}
+  <p class="text-body-secondary">{% trans "No master plots yet. Create one with “New master plot”, or open a campaign plot and choose “Master this plot” in its menu." %}</p>
+{% endfor %}

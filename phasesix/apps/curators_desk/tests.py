@@ -964,22 +964,32 @@ class MasterPlotCuratorsDeskTests(TestCase):
                     dict(self.Plot.objects.templates().values_list("pk", "play_order")),
                     orders,
                 )
-        # The tab offers each world of the masters once, with its counts; not
-        # the generic world, whose masters no page shows in an order.
+        # The tab groups the masters by world, the worlds by name and the
+        # generic world last; within a world the placed masters by place,
+        # then the others by name. The generic world has no play order.
         generic = Extension.objects.create(
             name_de="Generic", identifier="master-generic", type="w"
         )
         World.objects.create(
             name_de="Generic", slug="generic", extension=generic, is_default=True
         )
-        self.Plot.objects.create(name="Own", world_extension=generic, **fields)
-        worlds = self.client.get(reverse("curators_desk:master_plots")).context[
-            "play_order_worlds"
-        ]
-        self.assertEqual(
-            [(w, w.master_count, w.ordered_count) for w in worlds],
-            [(self.other_world, 1, 1), (self.world, 3, 2)],
+        own = self.Plot.objects.create(name="Own", world_extension=generic, **fields)
+        abbey = self.Plot.objects.create(
+            name="abbey", world_extension=self.world, **fields
         )
+        response = self.client.get(reverse("curators_desk:master_plots"))
+        groups = response.context["groups"]
+        self.assertEqual(
+            [(g.world, g.masters, g.ordered_count, g.is_generic) for g in groups],
+            [
+                (self.other_world, [elsewhere], 1, False),
+                (self.world, [third, self.master, abbey, second], 2, False),
+                (generic, [own], 0, True),
+            ],
+        )
+        # The unplaced masters of a world with an order are marked optional
+        # (free order): abbey and Second, not Own in the generic world.
+        self.assertContains(response, "master-plot-place is-free", count=2)
 
     def test_staff_sort_chronicles_in_the_world_page_sidebar(self):
         # The world page offers the sidebar to staff only. Each move saves
@@ -1090,14 +1100,15 @@ class MasterPlotCuratorsDeskTests(TestCase):
         response = self.client.get(reverse("curators_desk:master_plots"))
 
         # The tab lists masters only, with how often they were adopted.
-        self.assertEqual(response.context["masters"], [self.master])
-        self.assertEqual(response.context["masters"][0].adoption_count, 1)
+        (group,) = response.context["groups"]
+        self.assertEqual(group.masters, [self.master])
+        self.assertEqual(group.masters[0].adoption_count, 1)
 
         desk_table_url = reverse(
             "curators_desk:master_table",
             kwargs={"pk": self.master.pk, "table_pk": table.pk},
         )
-        self.assertEqual(response.context["masters"][0].table_url, desk_table_url)
+        self.assertEqual(group.masters[0].table_url, desk_table_url)
         self.assertContains(response, desk_table_url)
         self.assertNotContains(
             response,
@@ -1995,7 +2006,7 @@ class CreateMasterPlotTests(TestCase):
                 self.assertEqual(self.client.get(url).status_code, 200)
         self.assertContains(tab, "Sunken temple")
         self.assertContains(tab, "Private")
-        self.assertEqual(tab.context["masters"][0].adoption_count, 0)
+        self.assertEqual(tab.context["groups"][0].masters[0].adoption_count, 0)
 
 
 class MasterPlotLoreTests(TestCase):

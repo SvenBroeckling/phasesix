@@ -1,4 +1,5 @@
 import logging
+from types import SimpleNamespace
 
 from django import forms
 from django.conf import settings
@@ -995,7 +996,8 @@ class MasterTableView(TableDetailView):
 
 
 class MasterPlotsView(TemplateView):
-    """Every master plot, published or private, with how often it was adopted."""
+    """Every master plot, published or private, with how often it was adopted,
+    grouped by world (``master_plot_groups``)."""
 
     template_name = "curators_desk/fragments/master_plots.html"
 
@@ -1009,31 +1011,48 @@ class MasterPlotsView(TemplateView):
             .prefetch_related("extensions", "tables")
             .annotate(adoption_count=Count("plot", distinct=True))
             .with_has_pregens()
-            .order_by("name")
         )
         for master in masters:
             master.table_url, master.create_table_url = master_table_urls(master)
-        context["masters"] = masters
-        context["play_order_worlds"] = play_order_worlds(masters)
+        context["groups"] = master_plot_groups(masters)
         return context
 
 
-def play_order_worlds(masters):
-    """The worlds (world extensions) of ``masters`` by name, each with
-    ``master_count`` and ``ordered_count``, the masters with a place in its
-    play order: what the "Play order" menu offers. The generic world is left
-    out: no page shows its masters in an order (see ``world_chronicles``)."""
+def master_plot_groups(masters):
+    """``masters`` by world (world extension): the worlds by name and the
+    generic world last, within a world the masters with a place in its play
+    order first, by place, then the others by name.
+
+    Each group has ``world``, ``masters``, ``ordered_count`` and
+    ``is_generic``. The generic world has no play order: no page shows its
+    masters in one (see ``world_chronicles``).
+    """
     generic = generic_world_extension()
-    worlds = {}
+    groups = {}
     for master in masters:
-        if generic is not None and master.world_extension_id == generic.pk:
-            continue
-        world = worlds.setdefault(master.world_extension_id, master.world_extension)
-        world.master_count = getattr(world, "master_count", 0) + 1
-        world.ordered_count = getattr(world, "ordered_count", 0) + (
-            master.play_order is not None
+        group = groups.setdefault(
+            master.world_extension_id,
+            SimpleNamespace(
+                world=master.world_extension,
+                masters=[],
+                is_generic=generic is not None
+                and master.world_extension_id == generic.pk,
+            ),
         )
-    return sorted(worlds.values(), key=lambda world: str(world).casefold())
+        group.masters.append(master)
+    for group in groups.values():
+        group.masters.sort(
+            key=lambda master: (
+                master.play_order is None,
+                master.play_order or 0,
+                master.name.casefold(),
+            )
+        )
+        group.ordered_count = sum(m.play_order is not None for m in group.masters)
+    return sorted(
+        groups.values(),
+        key=lambda group: (group.is_generic, str(group.world).casefold()),
+    )
 
 
 class PlayOrderView(View):
