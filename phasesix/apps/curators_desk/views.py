@@ -5,7 +5,7 @@ from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.core.files.base import ContentFile
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Count, F
 from django.http import (
     Http404,
     HttpResponse,
@@ -27,7 +27,7 @@ from django_htmx.http import (
 from apps.armory.models import Item, RiotGear, Weapon, WeaponModification
 from apps.campaigns.models import Roll
 from apps.curators_desk.ai import generate_square_image, translate_to_english
-from apps.curators_desk.forms import get_homebrew_review_form_class
+from apps.curators_desk.forms import PlayOrderForm, get_homebrew_review_form_class
 from apps.curators_desk.lore import (
     CREATE_TYPES,
     DELETE_HINT,
@@ -1012,7 +1012,74 @@ class MasterPlotsView(TemplateView):
         for master in masters:
             master.table_url, master.create_table_url = master_table_urls(master)
         context["masters"] = masters
+        context["play_order_worlds"] = play_order_worlds(masters)
         return context
+
+
+def play_order_worlds(masters):
+    """The worlds (world extensions) of ``masters`` by name, each with
+    ``master_count`` and ``ordered_count``, the masters with a place in its
+    play order: what the "Play order" menu offers."""
+    worlds = {}
+    for master in masters:
+        world = worlds.setdefault(master.world_extension_id, master.world_extension)
+        world.master_count = getattr(world, "master_count", 0) + 1
+        world.ordered_count = getattr(world, "ordered_count", 0) + (
+            master.play_order is not None
+        )
+    return sorted(worlds.values(), key=lambda world: str(world).casefold())
+
+
+class PlayOrderView(View):
+    """The "Play order" modal of a world's masters (GET) and their new order
+    (POST, ``PlayOrderForm``).
+
+    The order is a hint for game masters on the world page
+    (``world_chronicles``) and nothing enforces it. It holds the masters of
+    one world extension, published and private ones; the masters with a place
+    get the numbers 1 to n in their order, the others none. Other worlds'
+    masters keep theirs.
+    """
+
+    template_name = "curators_desk/fragments/play_order.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        self.world_extension = get_object_or_404(
+            Extension, pk=kwargs["extension_pk"], type=Extension.TYPE_WORLD
+        )
+        self.masters = list(
+            Plot.objects.templates()
+            .filter(world_extension=self.world_extension)
+            .order_by(F("play_order").asc(nulls_last=True), "-created_at", "-pk")
+        )
+        return super().dispatch(request, *args, **kwargs)
+
+    def render_form(self, form):
+        return render(
+            self.request,
+            self.template_name,
+            {
+                "form": form,
+                "world_extension": self.world_extension,
+                "ordered": [m for m in self.masters if m.play_order is not None],
+                "unordered": [m for m in self.masters if m.play_order is None],
+            },
+        )
+
+    def get(self, request, *args, **kwargs):
+        return self.render_form(PlayOrderForm(masters=self.masters))
+
+    def post(self, request, *args, **kwargs):
+        form = PlayOrderForm(request.POST, masters=self.masters)
+        if not form.is_valid():
+            return self.render_form(form)
+        places = {pk: place for place, pk in enumerate(form.cleaned_data["plot"], 1)}
+        for master in self.masters:
+            master.play_order = places.get(master.pk)
+        Plot.objects.bulk_update(self.masters, ["play_order"])
+        return HttpResponseRedirect(
+            reverse("curators_desk:dashboard") + "#master-plots"
+        )
 
 
 def master_plot_queryset():

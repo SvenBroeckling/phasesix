@@ -815,6 +815,7 @@ class MasterPlotCuratorsDeskTests(TestCase):
         npc = self.master_element.npc.get()
         return [
             ("curators_desk:master_plots", {}),
+            ("curators_desk:play_order", {"extension_pk": self.world.pk}),
             ("curators_desk:master_plot", {"pk": self.master.pk}),
             ("curators_desk:delete_master_plot", {"pk": self.master.pk}),
             ("plots:xhr_master_plot_view", {"plot_pk": self.master.pk}),
@@ -916,6 +917,60 @@ class MasterPlotCuratorsDeskTests(TestCase):
         self.assertTrue(self.Plot.objects.filter(pk=self.master.pk).exists())
         self.master.refresh_from_db()
         self.assertEqual(self.master.world_extension, self.world)
+
+    def test_staff_set_the_play_order_of_one_world(self):
+        # The posted masters get the places 1 to n, the world's other masters
+        # none; another world's order stays. A master of another world or one
+        # named twice is refused and nothing changes.
+        fields = {
+            "player_abstract": "",
+            "gm_description": "",
+            "epoch_extension": self.epoch,
+            "created_by": self.curator,
+        }
+        second = self.Plot.objects.create(
+            name="Second", world_extension=self.world, play_order=1, **fields
+        )
+        third = self.Plot.objects.create(
+            name="Third", world_extension=self.world, play_order=2, **fields
+        )
+        elsewhere = self.Plot.objects.create(
+            name="Elsewhere", world_extension=self.other_world, play_order=1, **fields
+        )
+        url = reverse(
+            "curators_desk:play_order", kwargs={"extension_pk": self.world.pk}
+        )
+
+        response = self.client.post(url, {"plot": [third.pk, self.master.pk]})
+
+        self.assertRedirects(
+            response,
+            reverse("curators_desk:dashboard") + "#master-plots",
+            fetch_redirect_response=False,
+        )
+        orders = dict(self.Plot.objects.templates().values_list("pk", "play_order"))
+        self.assertEqual(
+            orders,
+            {self.master.pk: 2, second.pk: None, third.pk: 1, elsewhere.pk: 1},
+        )
+        for plots in ([elsewhere.pk], [second.pk, second.pk]):
+            with self.subTest(plots=plots):
+                response = self.client.post(url, {"plot": plots})
+
+                self.assertEqual(response.status_code, 200)
+                self.assertTrue(response.context["form"].errors)
+                self.assertEqual(
+                    dict(self.Plot.objects.templates().values_list("pk", "play_order")),
+                    orders,
+                )
+        # The tab offers each world of the masters once, with its counts.
+        worlds = self.client.get(reverse("curators_desk:master_plots")).context[
+            "play_order_worlds"
+        ]
+        self.assertEqual(
+            [(w, w.master_count, w.ordered_count) for w in worlds],
+            [(self.other_world, 1, 1), (self.world, 3, 2)],
+        )
 
     def test_staff_save_every_master_field_url(self):
         for name, kwargs, data in self.master_field_urls():

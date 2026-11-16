@@ -1,0 +1,188 @@
+// The suggested play order of a world's masters on the curators desk: the "Play order" modal
+// (curators_desk/fragments/play_order.html, sorted by curators_desk/js/play_order.js), its menu and the
+// quiet place marker on the master plot cards.
+
+// "№ 2" leads the type line of a master plot card: its place in its world's play order.
+.master-plot-place {
+  color: rgba(var(--bs-primary-rgb), 0.95);
+  font-variant-numeric: lining-nums tabular-nums;
+  text-shadow: 0 1px 4px rgba(var(--bs-black-rgb), 0.9);
+  white-space: nowrap;
+}
+
+.play-order-menu {
+  .dropdown-item {
+    display: flex;
+    gap: 1.5rem;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+}
+
+.play-order-menu-count {
+  color: var(--bs-secondary-color);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.play-order-heading {
+  margin: 1.1rem 0 0.5rem;
+  color: var(--bs-primary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.play-order-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-height: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.play-order-empty {
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.85rem;
+  border: 1px dashed rgba(var(--bs-primary-rgb), 0.25);
+  border-radius: var(--bs-border-radius);
+}
+
+.play-order-item {
+  position: relative;
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  min-height: 3rem;
+  padding: 0.35rem 0.4rem 0.35rem 0.25rem;
+  background: var(--bs-tertiary-bg);
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.22);
+  border-radius: var(--bs-border-radius);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  user-select: none;
+
+  &:hover,
+  &:focus-within {
+    border-color: rgba(var(--bs-primary-rgb), 0.5);
+  }
+
+  .plot-thumbnail {
+    width: 3.6rem;
+    flex: none;
+  }
+
+  .plot-thumbnail-sigil {
+    font-size: 1.2rem;
+  }
+
+  &.is-dragging {
+    z-index: 3;
+    border-color: var(--bs-primary);
+    box-shadow: 0 0.6rem 1.5rem rgba(var(--bs-black-rgb), 0.35);
+    cursor: grabbing;
+  }
+}
+
+// The masters without a place step back a little.
+.play-order-list.is-unordered .play-order-item:not(.is-dragging) {
+  background: transparent;
+  border-style: dashed;
+
+  .plot-thumbnail {
+    opacity: 0.7;
+  }
+}
+
+.play-order-handle {
+  display: grid;
+  flex: none;
+  width: 1.75rem;
+  align-self: stretch;
+  color: var(--bs-secondary-color);
+  cursor: grab;
+  place-items: center;
+  // A finger on the handle drags instead of scrolling the modal.
+  touch-action: none;
+
+  .play-order-item:hover & {
+    color: var(--bs-primary);
+  }
+}
+
+@media (pointer: fine) {
+  .play-order-item {
+    cursor: grab;
+  }
+}
+
+.play-order-place {
+  flex: none;
+  min-width: 2.2rem;
+  color: var(--bs-primary);
+  font-size: 0.85rem;
+  font-variant-numeric: lining-nums tabular-nums;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.play-order-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.play-order-private {
+  margin-left: 0.25rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.75rem;
+}
+
+.play-order-buttons {
+  display: flex;
+  flex: none;
+  gap: 0.1rem;
+  cursor: default;
+}
+
+.play-order-button {
+  display: inline-grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  color: var(--bs-secondary-color);
+  place-items: center;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--bs-primary);
+  }
+}
+
+// While dragging, nothing else reacts to the pointer.
+.play-order.is-sorting {
+  .play-order-item:not(.is-dragging) {
+    pointer-events: none;
+  }
+}
+
+@include media-breakpoint-down(sm) {
+  .play-order-item {
+    gap: 0.4rem;
+
+    .plot-thumbnail {
+      display: none;
+    }
+  }
+
+  .play-order-button {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+}
