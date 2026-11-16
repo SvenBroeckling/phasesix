@@ -21,6 +21,7 @@ text only, never the GM content behind the spoilers.
 import re
 from collections import defaultdict
 
+from django.db.models import F
 from django.urls import reverse
 from django.utils.functional import cached_property
 from django.utils.http import urlencode
@@ -42,20 +43,26 @@ from phasesix.opengraph import OpenGraph, first_image, summary
 
 
 def world_chronicles(world, user):
-    """The masters ``user`` may see of the world's extension, newest first.
+    """The masters ``user`` may see of the world's extension: those with a
+    place in the suggested play order first (``Plot.play_order``, set on the
+    curators desk), then the others, newest first.
 
     A world without an extension (a game master's own world) and the default
     world, whose generic extension the own worlds' campaigns share, have none.
     """
     if world.extension_id is None or world.is_default:
         return Plot.objects.none()
-    return library_plots(user).filter(world_extension_id=world.extension_id)
+    return (
+        library_plots(user)
+        .filter(world_extension_id=world.extension_id)
+        .order_by(F("play_order").asc(nulls_last=True), "-created_at", "-pk")
+    )
 
 
 def library_plots(user, world=None):
-    """The masters ``user`` may see on the material page, newest first: the
-    brand world's (see ``world_chronicles``), or every world's on the generic
-    site."""
+    """The masters ``user`` may see on the material page: the brand world's
+    in their play order (see ``world_chronicles``), or every world's on the
+    generic site, newest first."""
     if world is not None:
         return world_chronicles(world, user)
     return (

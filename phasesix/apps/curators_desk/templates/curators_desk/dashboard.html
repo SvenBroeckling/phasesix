@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% load portal_extras %}
-{% load i18n %}
+{% load i18n static %}
 
 {% block header %}{% endblock %} {# disable header #}
 
@@ -13,6 +13,10 @@
 {% block page_actions %}
   {% trans "Curator's Desk" as toolbar_label %}
   {% include "shared/page_toolbar.html" with tabs_template="curators_desk/_tabs.html" toolbar_label=toolbar_label hash_tabs=True %}
+{% endblock %}
+
+{% block javascript %}
+  <script src="{% static 'curators_desk/js/play_order.js' %}"></script>
 {% endblock %}
 
 {% block content %}

@@ -241,6 +241,12 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         validators=[MinValueValidator(1), MaxValueValidator(MAX_SESSIONS)],
         help_text=_("At most; leave empty for a single number."),
     )
+    # A master's place in the suggested play order of its world's masters
+    # (``world_extension``), set on the curators desk; None: no place. A hint
+    # for game masters only, nothing enforces it.
+    play_order = models.PositiveSmallIntegerField(
+        _("play order"), blank=True, null=True
+    )
     # A new campaign started from a master takes it over (the creation form's
     # initial value); adopting into an existing campaign leaves the campaign's.
     starting_template_points = models.IntegerField(

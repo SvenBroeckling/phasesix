@@ -1,4 +1,5 @@
 import re
+from datetime import timedelta
 from io import BytesIO
 
 from django.contrib.auth.models import User
@@ -8,7 +9,7 @@ from django.urls import reverse
 from PIL import Image
 
 from apps.campaigns.models import Campaign
-from apps.plots.chronicle import Chronicle
+from apps.plots.chronicle import Chronicle, world_chronicles
 from apps.plots.models import Location, Plot
 from apps.rules.models import Extension
 from apps.worlds.models import WikiPage, World
@@ -190,6 +191,36 @@ class PlotLibraryTests(TestCase):
         length, complexity = self.client.get(library_url).context["filters"]
         self.assertTrue(length["chips"][0]["active"])
         self.assertEqual(length["chips"][0]["url"], library_url)
+
+    def test_a_world_lists_its_masters_in_play_order(self):
+        # Masters with a place come first by place, the others after them,
+        # newest first; the library filters keep that order.
+        fields = {
+            "player_abstract": "",
+            "gm_description": "",
+            "world_extension": self.extension,
+            "epoch_extension": self.epoch,
+            "created_by": self.staff,
+        }
+        newest = Plot.objects.create(name="Neueste", **fields)
+        first = Plot.objects.create(name="Erste", play_order=1, **fields)
+        Plot.objects.filter(pk=self.master.pk).update(play_order=3)
+        Plot.objects.filter(pk__in=[first.pk, newest.pk]).update(
+            complexity=Plot.Complexity.INTRICATE
+        )
+        Plot.objects.filter(pk=newest.pk).update(
+            created_at=first.created_at + timedelta(days=1)
+        )
+
+        self.assertEqual(
+            list(world_chronicles(self.world, self.staff)),
+            [first, self.master, newest, self.private],
+        )
+        self.client.force_login(self.staff)
+        response = self.client.get(
+            reverse("plots:library"), {"complexity": "3"}, HTTP_HOST=WORLD_HOST
+        )
+        self.assertEqual(list(response.context["plots"]), [first, newest])
 
     def test_a_private_master_is_shown_to_its_owner_only(self):
         from apps.table.models import Table
