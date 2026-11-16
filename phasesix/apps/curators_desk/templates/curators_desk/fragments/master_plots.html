@@ -1,12 +1,15 @@
 {% load i18n thumbnail portal_extras %}
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
   <h2 class="h4 mb-0">{% trans "Master plots" %}</h2>
-  <button type="button"
-          class="btn btn-sm btn-primary"
-          data-modal-url="{% url 'curators_desk:create_master_plot' %}"
-          data-modal-title="{% trans 'New master plot' %}">
-    <i class="fas fa-plus me-1" aria-hidden="true"></i>{% trans "New master plot" %}
-  </button>
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    {% include 'curators_desk/fragments/_play_order_menu.html' with worlds=play_order_worlds %}
+    <button type="button"
+            class="btn btn-sm btn-primary"
+            data-modal-url="{% url 'curators_desk:create_master_plot' %}"
+            data-modal-title="{% trans 'New master plot' %}">
+      <i class="fas fa-plus me-1" aria-hidden="true"></i>{% trans "New master plot" %}
+    </button>
+  </div>
 </div>
 <p class="text-body-secondary small mb-3">
   {% trans "Create a new master here, or master a campaign plot with “Master this plot”. Published masters can be adopted by every game master." %}
@@ -27,7 +30,13 @@
           {% endif %}
           <span class="catalog-card-shade"></span>
           <div class="catalog-card-heading">
-            <span class="catalog-card-type">{{ master.world_extension }} · {{ master.epoch_extension }}</span>
+            <span class="catalog-card-type">
+              {% if master.play_order %}
+                {% blocktrans with place=master.play_order world=master.world_extension asvar place_title %}Place {{ place }} in the suggested play order of {{ world }}{% endblocktrans %}
+                <span class="master-plot-place" title="{{ place_title }}"><span aria-hidden="true">№ {{ master.play_order }}</span><span class="visually-hidden">{{ place_title }}</span></span> ·
+              {% endif %}
+              {{ master.world_extension }} · {{ master.epoch_extension }}
+            </span>
             <h3>
               <a class="catalog-card-title-link" href="{% url 'curators_desk:master_plot' pk=master.id %}">{{ master.name }}</a>
             </h3>

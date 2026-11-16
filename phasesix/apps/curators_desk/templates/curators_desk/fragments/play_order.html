@@ -1,0 +1,49 @@
+{% load i18n %}
+{# The "Play order" modal (PlayOrderView): a world's masters in their suggested order and those without a place. play_order.js sorts them by drag or with the buttons; the hidden inputs of the ordered list are the order sent. #}
+<form class="play-order"
+      action="{% url 'curators_desk:play_order' extension_pk=world_extension.pk %}"
+      method="post"
+      data-fetch-form="true"
+      data-fetch-form-close="modal"
+      data-fetch-form-event-after="refresh-curators-desk-master-plots"
+      data-play-order
+      data-play-order-moved-label="{% trans '%(name)s: place %(place)s of %(count)s' %}"
+      data-play-order-removed-label="{% trans '%(name)s: no place in the order' %}">
+  {% csrf_token %}
+  <p class="text-body-secondary small mb-3">
+    {% blocktrans trimmed with world=world_extension %}
+      The order in which game masters might play the master plots of {{ world }}. The world page shows it as a
+      suggestion; nothing enforces it. Drag a plot by its handle or move it with the arrows.
+    {% endblocktrans %}
+  </p>
+  {% if form.errors %}
+    <div class="alert alert-danger small" role="alert">
+      {% for error in form.plot.errors %}{{ error }} {% endfor %}{% for error in form.non_field_errors %}{{ error }} {% endfor %}
+    </div>
+  {% endif %}
+
+  <h3 class="play-order-heading" id="play-order-ordered-{{ world_extension.pk }}">{% trans "Suggested order" %}</h3>
+  <ol class="play-order-list" data-play-order-list="ordered" aria-labelledby="play-order-ordered-{{ world_extension.pk }}">
+    {% for master in ordered %}
+      {% include 'curators_desk/fragments/_play_order_item.html' with in_order=True %}
+    {% endfor %}
+  </ol>
+  <p class="play-order-empty" data-play-order-empty="ordered"{% if ordered %} hidden{% endif %}>{% trans "No plot has a place yet. Add one from the list below." %}</p>
+
+  <h3 class="play-order-heading" id="play-order-unordered-{{ world_extension.pk }}">{% trans "Without a place" %}</h3>
+  <ul class="play-order-list is-unordered" data-play-order-list="unordered" aria-labelledby="play-order-unordered-{{ world_extension.pk }}">
+    {% for master in unordered %}
+      {% include 'curators_desk/fragments/_play_order_item.html' with in_order=False %}
+    {% endfor %}
+  </ul>
+  <p class="play-order-empty" data-play-order-empty="unordered"{% if unordered %} hidden{% endif %}>{% trans "Every plot has a place." %}</p>
+
+  <p class="visually-hidden" aria-live="polite" data-play-order-status></p>
+  <div class="d-flex align-items-center gap-2 mt-3">
+    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
+    <button type="submit" class="btn btn-primary">
+      <span class="form-submit-spinner spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+      {% trans "Save order" %}
+    </button>
+  </div>
+</form>

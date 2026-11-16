@@ -1,0 +1,32 @@
+{% load i18n %}
+{# One master in the "Play order" modal; ``in_order`` says whether it has a place (its input is sent). play_order.js keeps the place, the input and the buttons in step when it moves. #}
+<li class="play-order-item" data-play-order-item data-play-order-name="{{ master.name }}">
+  <input type="hidden" name="plot" value="{{ master.pk }}"{% if not in_order %} disabled{% endif %}>
+  <span class="play-order-handle" data-play-order-handle title="{% trans 'Drag to move' %}">
+    <i class="fas fa-grip-vertical" aria-hidden="true"></i>
+  </span>
+  <span class="play-order-place" data-play-order-place aria-hidden="true">{% if in_order %}№ {{ forloop.counter }}{% endif %}</span>
+  {% include 'plots/includes/_plot_thumbnail.html' with plot=master %}
+  <span class="play-order-name">
+    {{ master.name }}
+    {% if master.is_homebrew %}
+      <span class="play-order-private" title="{% trans 'Private: only its owner and staff see it on the world page.' %}">
+        <i class="fas fa-lock" aria-hidden="true"></i><span class="visually-hidden">{% trans "Private" %}</span>
+      </span>
+    {% endif %}
+  </span>
+  <span class="play-order-buttons">
+    <button type="button" class="btn btn-sm btn-link play-order-button" data-play-order-move="up"{% if not in_order or forloop.first %} hidden{% endif %} aria-label="{% blocktrans with name=master.name %}Move “{{ name }}” up{% endblocktrans %}" title="{% trans 'Move up' %}">
+      <i class="fas fa-arrow-up" aria-hidden="true"></i>
+    </button>
+    <button type="button" class="btn btn-sm btn-link play-order-button" data-play-order-move="down"{% if not in_order or forloop.last %} hidden{% endif %} aria-label="{% blocktrans with name=master.name %}Move “{{ name }}” down{% endblocktrans %}" title="{% trans 'Move down' %}">
+      <i class="fas fa-arrow-down" aria-hidden="true"></i>
+    </button>
+    <button type="button" class="btn btn-sm btn-link play-order-button" data-play-order-move="out"{% if not in_order %} hidden{% endif %} aria-label="{% blocktrans with name=master.name %}Take “{{ name }}” out of the order{% endblocktrans %}" title="{% trans 'Take out of the order' %}">
+      <i class="fas fa-times" aria-hidden="true"></i>
+    </button>
+    <button type="button" class="btn btn-sm btn-link play-order-button" data-play-order-move="in"{% if in_order %} hidden{% endif %} aria-label="{% blocktrans with name=master.name %}Add “{{ name }}” to the order{% endblocktrans %}" title="{% trans 'Add to the order' %}">
+      <i class="fas fa-plus" aria-hidden="true"></i>
+    </button>
+  </span>
+</li>

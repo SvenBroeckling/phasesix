@@ -1,5 +1,5 @@
 from django import forms
-from django.core.exceptions import FieldDoesNotExist
+from django.core.exceptions import FieldDoesNotExist, ValidationError
 from django.utils.translation import gettext_lazy as _
 
 from apps.armory.models import RiotGear, Weapon
@@ -114,3 +114,22 @@ def get_homebrew_review_form_class(model):
     form_class = forms.modelform_factory(model, **meta_kwargs)
     HOME_BREW_REVIEW_FORM_CACHE[model] = form_class
     return form_class
+
+
+class PlayOrderForm(forms.Form):
+    """The suggested play order of a world's masters: ``plot`` holds the ids
+    of the masters with a place, in their order; the others have none."""
+
+    plot = forms.TypedMultipleChoiceField(
+        coerce=int, required=False, widget=forms.MultipleHiddenInput
+    )
+
+    def __init__(self, *args, masters, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["plot"].choices = [(master.pk, master.name) for master in masters]
+
+    def clean_plot(self):
+        pks = self.cleaned_data["plot"]
+        if len(set(pks)) != len(pks):
+            raise ValidationError(_("A plot can have only one place in the order."))
+        return pks
