@@ -193,6 +193,108 @@ class PlotDocsTest(KnowledgeTestCase):
             (None, None, None),
         )
 
+    def test_staff_place_masters_in_their_worlds_play_order(self):
+        from apps.plots.chronicle import world_chronicles
+        from apps.plots.models import Plot
+        from apps.worlds.models import World
+
+        campaign = self.plot.campaign
+        second = create_plot("Second heist", self.staff, extensions_from=campaign)
+        third = create_plot("Third heist", self.staff, extensions_from=campaign)
+        # Another world's order stays as it is.
+        foreign = create_plot(
+            "Far heist", self.staff, extensions_from=create_campaign("Far", self.gm)
+        )
+        Plot.objects.filter(pk=foreign.pk).update(play_order=1)
+
+        def place(plot, value):
+            self.as_user(
+                self.staff,
+                "write",
+                path=f"/plots/{plot.pk}.md",
+                fields={"play_order": value},
+            )
+
+        def places():
+            return {
+                plot.name: Plot.objects.get(pk=plot.pk).play_order
+                for plot in (self.master, second, third)
+            }
+
+        path = f"/plots/{self.master.pk}.md"
+        text = self.as_user(self.staff, "read", path=path)
+        self.assertNotIn("\nplay_order:", text)
+        self.assertIn('"play_order": "Place of this master plot', text)
+
+        place(self.master, 1)
+        self.assertIn("\nplay_order: 1\n", self.as_user(self.staff, "read", path=path))
+        # A place past the last one appends the plot, an earlier one inserts it.
+        place(second, 5)
+        place(third, 1)
+        self.assertEqual(
+            places(), {"Third heist": 1, "Master heist": 2, "Second heist": 3}
+        )
+        # The world page follows the order.
+        world = World.objects.create(
+            is_core=True,
+            name_de="Saga",
+            brand_name_de="Saga",
+            slug="saga-world",
+            extension=campaign.world_extension,
+        )
+        self.assertEqual(
+            [plot.name for plot in world_chronicles(world, self.staff)],
+            ["Third heist", "Master heist", "Second heist"],
+        )
+        # Staff read the order on the world document; others don't get the list.
+        text = self.as_user(self.staff, "read", path="/worlds/saga-world.md")
+        masters = text.split("## Master plots", 1)[1]
+        self.assertLess(masters.index("Third heist"), masters.index("Master heist"))
+        self.assertLess(masters.index("Master heist"), masters.index("Second heist"))
+        self.assertIn("place 1 in the play order", masters)
+        self.assertNotIn(
+            "## Master plots",
+            self.as_user(self.outsider, "read", path="/worlds/saga-world.md"),
+        )
+        # Null takes the plot out; the others close the gap.
+        place(self.master, None)
+        self.assertEqual(
+            places(), {"Third heist": 1, "Master heist": None, "Second heist": 2}
+        )
+        self.assertNotIn("\nplay_order:", self.as_user(self.staff, "read", path=path))
+        self.assertEqual(Plot.objects.get(pk=foreign.pk).play_order, 1)
+
+        for value in (0, -1, 40000, "1", True, 1.5):
+            with self.subTest(value=value):
+                error = self.as_user(
+                    self.staff, "write", True, path=path, fields={"play_order": value}
+                )
+                self.assertIn("play_order", error)
+        self.assertEqual(
+            places(), {"Third heist": 1, "Master heist": None, "Second heist": 2}
+        )
+
+    def test_only_staff_place_master_plots(self):
+        # A campaign plot has no place, not even for its game master.
+        text = self.as_user(self.gm, "read", path=self.path(".md"))
+        self.assertNotIn("play_order", text)
+        error = self.as_user(
+            self.gm, "write", True, path=self.path(".md"), fields={"play_order": 1}
+        )
+        self.assertIn("unknown field 'play_order'", error)
+        # Others may not change a master at all.
+        for user in (self.gm, self.outsider):
+            with self.subTest(user=user.username):
+                self.as_user(
+                    user,
+                    "write",
+                    True,
+                    path=f"/plots/{self.master.pk}.md",
+                    fields={"play_order": 1},
+                )
+        self.master.refresh_from_db()
+        self.assertIsNone(self.master.play_order)
+
     def test_creating_an_element_starts_hidden_and_can_be_reparented(self):
         for path in (self.element_path(self.chapter), self.path("/elements/")):
             self.as_user(self.player, "write", True, path=path, fields={"name": "X"})
