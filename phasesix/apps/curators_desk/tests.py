@@ -963,7 +963,15 @@ class MasterPlotCuratorsDeskTests(TestCase):
                     dict(self.Plot.objects.templates().values_list("pk", "play_order")),
                     orders,
                 )
-        # The tab offers each world of the masters once, with its counts.
+        # The tab offers each world of the masters once, with its counts; not
+        # the generic world, whose masters no page shows in an order.
+        generic = Extension.objects.create(
+            name_de="Generic", identifier="master-generic", type="w"
+        )
+        World.objects.create(
+            name_de="Generic", slug="generic", extension=generic, is_default=True
+        )
+        self.Plot.objects.create(name="Own", world_extension=generic, **fields)
         worlds = self.client.get(reverse("curators_desk:master_plots")).context[
             "play_order_worlds"
         ]
@@ -973,14 +981,21 @@ class MasterPlotCuratorsDeskTests(TestCase):
         )
 
     def test_staff_save_every_master_field_url(self):
+        self.Plot.objects.filter(pk=self.master.pk).update(play_order=1)
         for name, kwargs, data in self.master_field_urls():
             with self.subTest(name=name):
                 response = self.client.post(reverse(name, kwargs=kwargs), data)
 
                 self.assertEqual(response.status_code, 200)
-        # The world field moves the master, not its source plot.
-        self.master.refresh_from_db()
+        # The world field moves the master, not its source plot, and the
+        # master leaves its old world's play order; a save in place keeps it.
+        self.master = self.Plot.objects.get(pk=self.master.pk)
         self.assertEqual(self.master.world_extension, self.other_world)
+        self.assertIsNone(self.master.play_order)
+        self.master.play_order = 2
+        self.master.save(update_fields=["play_order"])
+        self.master.save()
+        self.assertEqual(self.Plot.objects.get(pk=self.master.pk).play_order, 2)
         self.plot.refresh_from_db()
         self.assertEqual(self.plot.world_extension, self.world)
         # Editing a master element leaves the campaign plot alone, and back.

@@ -288,6 +288,34 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
     def __str__(self):
         return self.name
 
+    @classmethod
+    def from_db(cls, db, field_names, values):
+        instance = super().from_db(db, field_names, values)
+        # The world it was loaded with, so ``save`` sees a move to another one.
+        instance._loaded_world_extension_id = instance.__dict__.get(
+            "world_extension_id"
+        )
+        return instance
+
+    def refresh_from_db(self, *args, **kwargs):
+        super().refresh_from_db(*args, **kwargs)
+        self._loaded_world_extension_id = self.__dict__.get("world_extension_id")
+
+    def save(self, *args, **kwargs):
+        """Saves the plot; a master moved to another world leaves the play
+        order of its old one (``play_order`` becomes None)."""
+        loaded = getattr(self, "_loaded_world_extension_id", None)
+        if (
+            self.play_order is not None
+            and loaded is not None
+            and loaded != self.world_extension_id
+        ):
+            self.play_order = None
+            if kwargs.get("update_fields") is not None:
+                kwargs["update_fields"] = {*kwargs["update_fields"], "play_order"}
+        super().save(*args, **kwargs)
+        self._loaded_world_extension_id = self.world_extension_id
+
     class Meta:
         verbose_name = _("plot")
         verbose_name_plural = _("plots")
