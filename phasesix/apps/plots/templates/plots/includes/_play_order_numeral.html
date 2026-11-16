@@ -1,0 +1,17 @@
+{% load i18n %}
+{% comment %}
+  A plot's place in its world's suggested play order as a small Roman numeral in its card's top left corner
+  (plot.play_rank/play_numeral, see apps.plots.chronicle.ranked_chronicles), or a quiet ◇ for an optional plot
+  without a place in a world that has an order (plot.play_optional); nothing otherwise. The card is the
+  positioned parent; the mark sits outside the card's links so their aria-label doesn't swallow it.
+{% endcomment %}
+{% if plot.play_rank %}
+  {% blocktrans asvar order_label with rank=plot.play_rank %}Suggested order: {{ rank }}{% endblocktrans %}
+  <span class="plot-order-numeral" title="{{ order_label }}">
+    <span aria-hidden="true">{{ plot.play_numeral }}</span><span class="visually-hidden">{{ order_label }}</span>
+  </span>
+{% elif plot.play_optional %}
+  <span class="plot-order-numeral is-optional" title="{% trans 'Optional: fits in anywhere, outside the suggested order.' %}">
+    <span aria-hidden="true">◇</span><span class="visually-hidden">{% trans "free order" %}</span>
+  </span>
+{% endif %}

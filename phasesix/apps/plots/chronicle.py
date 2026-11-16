@@ -62,15 +62,49 @@ def world_chronicles(world, user):
 def library_plots(user, world=None):
     """The masters ``user`` may see on the material page: the brand world's
     in their play order (see ``world_chronicles``), or every world's on the
-    generic site, newest first."""
+    generic site, by world (the extensions' ``ordering``, then identifier), within a
+    world in play order as on its page."""
     if world is not None:
         return world_chronicles(world, user)
     return (
         Plot.objects.available_to(user)
         .with_has_pregens()
         .select_related("world_extension", "epoch_extension")
-        .order_by("-created_at", "-pk")
+        .order_by(
+            "world_extension__ordering",
+            "world_extension__identifier",
+            "world_extension_id",
+            F("play_order").asc(nulls_last=True),
+            "-created_at",
+            "-pk",
+        )
     )
+
+
+def ranked_chronicles(plots, among=None):
+    """The plots as a list, each with ``play_rank``: its place in its world's
+    suggested order among ``among`` (default: ``plots``; all of one world),
+    counting 1, 2, 3 ..., or None without a ``play_order``. Only plots the
+    visitor sees are counted, so a hidden private plot leaves no gap, and a
+    list narrowed by filters keeps the ranks of the whole order when
+    ``among`` is the unfiltered one. ``play_numeral`` is the rank as cards
+    show it (I, II, III ...). ``play_optional`` marks a plot without a
+    place when the order has any: optional, playable at any point.
+    """
+    plots = list(plots)
+    among = plots if among is None else among
+    ordered = sorted(
+        (plot for plot in among if plot.play_order is not None),
+        key=lambda plot: plot.play_order,
+    )
+    ranks = {plot.pk: rank for rank, plot in enumerate(ordered, start=1)}
+    for plot in plots:
+        plot.play_rank = ranks.get(plot.pk)
+        plot.play_numeral = roman_numeral(plot.play_rank) if plot.play_rank else ""
+        # Without a place in a world that has an order: optional, it fits in
+        # anywhere (user decision 2026-11-17, no field of its own).
+        plot.play_optional = bool(ranks) and plot.play_rank is None
+    return plots
 
 
 def may_see_spoilers(plot, user):

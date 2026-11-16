@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-16 23:17+0000\n"
+"POT-Creation-Date: 2026-11-16 23:49+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -1409,7 +1409,7 @@ msgstr "Epoche"
 #: apps/characters/templates/_main_nav.html:25
 #: apps/characters/templates/characters/create_character.html:39
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_header.html:38
-#: apps/plots/models.py:205 apps/rules/models.py:316
+#: apps/plots/models.py:205 apps/plots/views.py:1717 apps/rules/models.py:316
 #: apps/search/providers/content.py:84
 #: apps/search/templates/search/results.html:57
 #: apps/worlds/templates/worlds/_tabs.html:7
@@ -6572,7 +6572,7 @@ msgstr ""
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_lore.html:5
 #: apps/plots/forms.py:363
 #: apps/plots/templates/plots/sidebar/_foe_picker_row.html:8
-#: apps/plots/views.py:1460
+#: apps/plots/views.py:1465
 msgid "Plot lore"
 msgstr "Abenteuerinhalt"
 
@@ -8659,7 +8659,7 @@ msgid "GM and Players"
 msgstr "SL und Spieler"
 
 #: apps/plots/migrations/0021_plotelement_visibility.py:6
-#: apps/plots/views.py:1686 apps/search/templates/search/results.html:37
+#: apps/plots/views.py:1729 apps/search/templates/search/results.html:37
 msgid "All"
 msgstr "Alle"
 
@@ -8998,6 +8998,31 @@ msgstr "Noch keine Vorlagen."
 msgid "reviewed, stays homebrew"
 msgstr "geprüft, bleibt Homebrew"
 
+#: apps/plots/templates/plots/includes/_play_order_hint.html:1
+msgid ""
+"The numerals suggest an order to play them in; ◇ marks optional plots that "
+"fit in anywhere."
+msgstr ""
+"Die Ziffern zeigen, in welcher Reihenfolge man sie spielen kann. ◇ markiert "
+"optionale Abenteuer, die an jede Stelle passen."
+
+#: apps/plots/templates/plots/includes/_play_order_hint.html:1
+msgid "The numerals suggest an order to play them in."
+msgstr "Die Ziffern zeigen, in welcher Reihenfolge man sie spielen kann."
+
+#: apps/plots/templates/plots/includes/_play_order_numeral.html:9
+#, python-format
+msgid "Suggested order: %(rank)s"
+msgstr "Platz %(rank)s der empfohlenen Reihenfolge"
+
+#: apps/plots/templates/plots/includes/_play_order_numeral.html:14
+msgid "Optional: fits in anywhere, outside the suggested order."
+msgstr "Optional: passt an jede Stelle, außerhalb der empfohlenen Reihenfolge."
+
+#: apps/plots/templates/plots/includes/_play_order_numeral.html:15
+msgid "free order"
+msgstr "freie Reihenfolge"
+
 #: apps/plots/templates/plots/includes/_plot_ai_menu_items.html:9
 #: apps/plots/templates/plots/includes/_plot_ai_menu_items.html:10
 #: apps/plots/templates/plots/kickoff/_kickoff.html:26
@@ -9036,14 +9061,14 @@ msgstr "LLM-Prompt kopieren"
 #: apps/plots/templates/plots/includes/_plot_scope.html:13
 #: apps/plots/templates/plots/includes/_plot_scope.html:22
 #: apps/plots/templates/plots/includes/_plot_scope.html:23
-#: apps/plots/views.py:1679
+#: apps/plots/views.py:1709
 msgid "Complexity"
 msgstr "Komplexität"
 
 #: apps/plots/templates/plots/includes/_plot_scope.html:18
 #: apps/plots/templates/plots/includes/_plot_scope.html:27
 #: apps/plots/templates/plots/includes/_plot_scope.html:28
-#: apps/plots/views.py:1676
+#: apps/plots/views.py:1706
 msgid "Length"
 msgstr "Länge"
 
@@ -9148,19 +9173,19 @@ msgstr ""
 msgid "Filter plots"
 msgstr "Abenteuer filtern"
 
-#: apps/plots/templates/plots/library.html:73
+#: apps/plots/templates/plots/library.html:78
 msgid "Read the story"
 msgstr "Abenteuer lesen"
 
-#: apps/plots/templates/plots/library.html:83
+#: apps/plots/templates/plots/library.html:88
 msgid "No plots match these filters."
 msgstr "Zu diesen Filtern gibt es keine Abenteuer."
 
-#: apps/plots/templates/plots/library.html:84
+#: apps/plots/templates/plots/library.html:89
 msgid "Show all plots"
 msgstr "Alle Abenteuer zeigen"
 
-#: apps/plots/templates/plots/library.html:87
+#: apps/plots/templates/plots/library.html:92
 msgid "No plots yet. Game masters publish them from their campaigns."
 msgstr ""
 "Noch keine Abenteuer. Spielleitungen veröffentlichen sie aus ihren Kampagnen."
@@ -9521,7 +9546,7 @@ msgstr[1] ""
 msgid "Remove and delete"
 msgstr "Entfernen und löschen"
 
-#: apps/plots/views.py:601
+#: apps/plots/views.py:606
 msgid ""
 "Players choose one of these when they join a campaign with this plot. Fill "
 "in the full sheet later."
@@ -9529,7 +9554,7 @@ msgstr ""
 "Spieler wählen einen davon, wenn sie einer Kampagne mit diesem Abenteuer "
 "beitreten. Den vollständigen Charakterbogen füllst du später aus."
 
-#: apps/plots/views.py:648
+#: apps/plots/views.py:653
 msgid ""
 "The NPC waits under “Not in any scene” until you add it to a part. Fill in "
 "the full sheet later."
@@ -9537,73 +9562,73 @@ msgstr ""
 "Der NSC wartet unter „In keiner Szene“, bis du ihn einem Teil hinzufügst. "
 "Den vollständigen Charakterbogen füllst du später aus."
 
-#: apps/plots/views.py:776
+#: apps/plots/views.py:781
 msgid "New plot element"
 msgstr "Neues Abenteuerelement"
 
-#: apps/plots/views.py:850
+#: apps/plots/views.py:855
 msgid "This field cannot be edited here."
 msgstr "Dieses Feld kann hier nicht bearbeitet werden."
 
-#: apps/plots/views.py:960
+#: apps/plots/views.py:965
 msgid "Please provide a plot description."
 msgstr "Bitte gib eine Abenteuerbeschreibung an."
 
-#: apps/plots/views.py:971
+#: apps/plots/views.py:976
 msgid "Plot generation failed. Please try again."
 msgstr "Handlungsgenerierung fehlgeschlagen. Bitte versuche es erneut."
 
-#: apps/plots/views.py:1297
+#: apps/plots/views.py:1302
 msgid "Locations of this plot"
 msgstr "Orte dieses Abenteuers"
 
-#: apps/plots/views.py:1298
+#: apps/plots/views.py:1303
 msgid "No other locations in this plot yet."
 msgstr "Dieses Abenteuer hat noch keine weiteren Orte."
 
-#: apps/plots/views.py:1301
+#: apps/plots/views.py:1306
 msgid "Handouts of this plot"
 msgstr "Handouts dieses Abenteuers"
 
-#: apps/plots/views.py:1302
+#: apps/plots/views.py:1307
 msgid "No other handouts in this plot yet."
 msgstr "Dieses Abenteuer hat noch keine weiteren Handouts."
 
-#: apps/plots/views.py:1362
+#: apps/plots/views.py:1367
 msgid "Already in this plot"
 msgstr "Bereits in diesem Abenteuer"
 
-#: apps/plots/views.py:1369
+#: apps/plots/views.py:1374
 msgid "Unassigned"
 msgstr "Nicht zugeordnet"
 
-#: apps/plots/views.py:1372
+#: apps/plots/views.py:1377
 msgid "NPCs of this plot that no part links any more."
 msgstr "NSCs dieses Plots, die kein Teil mehr verknüpft."
 
-#: apps/plots/views.py:1377
+#: apps/plots/views.py:1382
 msgid "Copy in one of your characters"
 msgstr "Einen deiner Charaktere übernehmen"
 
-#: apps/plots/views.py:1381
+#: apps/plots/views.py:1386
 msgid "The plot gets its own copy as an NPC; your character stays as it is."
 msgstr ""
 "Das Abenteuer bekommt eine eigene Kopie als NSC, dein Charakter bleibt "
 "unverändert."
 
-#: apps/plots/views.py:1383
+#: apps/plots/views.py:1388
 msgid "You have no other characters yet."
 msgstr "Du hast noch keine weiteren Charaktere."
 
-#: apps/plots/views.py:1464
+#: apps/plots/views.py:1469
 msgid "No plot lore foes yet."
 msgstr "Noch keine Abenteuergegner dieser Vorlage."
 
-#: apps/plots/views.py:1470
+#: apps/plots/views.py:1475
 msgid "Foes of this world"
 msgstr "Gegner dieser Welt"
 
-#: apps/plots/views.py:1474
+#: apps/plots/views.py:1479
 msgid "No foes available."
 msgstr "Keine Gegner vorhanden."
 
@@ -18636,16 +18661,7 @@ msgstr ""
 "Abenteuer, die in dieser Welt gespielt wurden. Mit jedem kannst du eine "
 "eigene Kampagne beginnen."
 
-#: apps/worlds/templates/worlds/_chronicle_index.html:16
-msgid "The numerals suggest an order to play them in."
-msgstr "Die Ziffern zeigen, in welcher Reihenfolge man sie spielen kann."
-
-#: apps/worlds/templates/worlds/_chronicle_index.html:38
-#, python-format
-msgid "Suggested order: %(rank)s"
-msgstr "Platz %(rank)s der empfohlenen Reihenfolge"
-
-#: apps/worlds/templates/worlds/_chronicle_index.html:56
+#: apps/worlds/templates/worlds/_chronicle_index.html:51
 msgid "Read the chronicle"
 msgstr "Chronik lesen"
 
@@ -18979,27 +18995,27 @@ msgstr "Keine Welten verfügbar."
 msgid "Worlds of the community"
 msgstr "Welten der Community"
 
-#: apps/worlds/views.py:139
+#: apps/worlds/views.py:142
 #, python-format
 msgid "You are now an author of %(world)s."
 msgstr "Du bist jetzt Autor von %(world)s."
 
-#: apps/worlds/views.py:161
+#: apps/worlds/views.py:164
 #, python-format
 msgid "You left %(world)s."
 msgstr "Du hast %(world)s verlassen."
 
-#: apps/worlds/views.py:168
+#: apps/worlds/views.py:171
 #, python-format
 msgid "%(user)s is no longer an author of this world."
 msgstr "%(user)s ist kein Autor dieser Welt mehr."
 
-#: apps/worlds/views.py:181
+#: apps/worlds/views.py:184
 msgid "The world has a new invite link; the old one no longer works."
 msgstr ""
 "Die Welt hat einen neuen Einladungslink; der alte funktioniert nicht mehr."
 
-#: apps/worlds/views.py:220
+#: apps/worlds/views.py:223
 #, python-format
 msgid ""
 "%(world)s is now a master world; %(count)d campaign moved onto its world "
@@ -19014,12 +19030,12 @@ msgstr[1] ""
 "%(world)s ist jetzt eine Meisterwelt, und %(count)d Kampagnen nutzen ab "
 "sofort ihre Welterweiterung."
 
-#: apps/worlds/views.py:238
+#: apps/worlds/views.py:241
 #, python-format
 msgid "%(world)s is now a showcase world."
 msgstr "%(world)s ist jetzt eine Vorzeigewelt."
 
-#: apps/worlds/views.py:240
+#: apps/worlds/views.py:243
 #, python-format
 msgid "%(world)s is no longer a showcase world."
 msgstr "%(world)s ist keine Vorzeigewelt mehr."

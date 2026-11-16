@@ -178,7 +178,7 @@ class PlotLibraryTests(TestCase):
         self.assertEqual(
             response.context["selected_filters"], {"length": "short", "complexity": "3"}
         )
-        length, complexity = response.context["filters"]
+        length, complexity, _world = response.context["filters"]
         chips = {chip["value"]: chip for chip in length["chips"]}
         self.assertEqual(chips[None]["url"], "?complexity=3")
         self.assertEqual(chips["long"]["url"], "?length=long&complexity=3")
@@ -188,7 +188,7 @@ class PlotLibraryTests(TestCase):
         self.assertEqual(chips["2"]["url"], "?length=short&complexity=2")
         self.assertTrue(chips["3"]["active"])
         # Without a filter the "all" chips are the active ones and lead back to the page.
-        length, complexity = self.client.get(library_url).context["filters"]
+        length, complexity, _world = self.client.get(library_url).context["filters"]
         self.assertTrue(length["chips"][0]["active"])
         self.assertEqual(length["chips"][0]["url"], library_url)
 
@@ -221,6 +221,105 @@ class PlotLibraryTests(TestCase):
             reverse("plots:library"), {"complexity": "3"}, HTTP_HOST=WORLD_HOST
         )
         self.assertEqual(list(response.context["plots"]), [first, newest])
+
+    def test_the_generic_library_goes_by_world_and_filters_by_world(self):
+        # The hidden world is public here, so anonymous visitors see its
+        # master too. Within the library world: two masters with a place and
+        # an optional one without, the newest.
+        World.objects.filter(slug="verborgene-welt").update(
+            visibility=World.Visibility.PUBLIC
+        )
+        fields = {
+            "player_abstract": "",
+            "gm_description": "",
+            "world_extension": self.extension,
+            "epoch_extension": self.epoch,
+            "created_by": self.staff,
+        }
+        first = Plot.objects.create(name="Erste", play_order=1, **fields)
+        optional = Plot.objects.create(name="Freie", **fields)
+        Plot.objects.filter(pk=optional.pk).update(
+            created_at=first.created_at + timedelta(days=1)
+        )
+        Plot.objects.filter(pk=self.master.pk).update(
+            play_order=5, complexity=Plot.Complexity.INVOLVED
+        )
+        url = reverse("plots:library")
+
+        def listed(response):
+            return [
+                (plot.name, plot.play_rank, plot.play_optional)
+                if hasattr(plot, "play_rank")
+                else plot.name
+                for plot in response.context["plots"]
+            ]
+
+        # Without a world: by world (the extensions' ordering, then
+        # identifier), within it in play order, the optional plot after it.
+        response = self.client.get(url)
+        self.assertEqual(
+            listed(response), ["Fremde Gruft", "Erste", "Die Flut", "Freie"]
+        )
+        Extension.objects.filter(identifier="library-hidden").update(ordering=200)
+        response = self.client.get(url)
+        self.assertEqual(
+            listed(response), ["Erste", "Die Flut", "Freie", "Fremde Gruft"]
+        )
+        self.assertNotContains(response, "plot-order-numeral")
+        # The world row offers the worlds with masters the visitor sees.
+        length, complexity, world = response.context["filters"]
+        self.assertEqual(
+            [(chip["value"], chip["label"]) for chip in world["chips"]],
+            [
+                (None, "Alle"),
+                ("library-world", "Bibliothekswelt"),
+                ("library-hidden", "Verborgen"),
+            ],
+        )
+
+        for params, expected in (
+            # One world: ranks among its masters, the one without a place optional.
+            (
+                {"world": "library-world"},
+                [("Erste", 1, False), ("Die Flut", 2, False), ("Freie", None, True)],
+            ),
+            # Other filters keep the ranks of the whole order.
+            ({"world": "library-world", "complexity": "2"}, [("Die Flut", 2, False)]),
+            # A world without any order has no marks.
+            ({"world": "library-hidden"}, [("Fremde Gruft", None, False)]),
+            # Unknown worlds are ignored.
+            ({"world": "nowhere"}, ["Erste", "Die Flut", "Freie", "Fremde Gruft"]),
+        ):
+            with self.subTest(params=params):
+                response = self.client.get(url, params)
+                self.assertEqual(listed(response), expected)
+        response = self.client.get(url, {"world": "library-world", "length": "medium"})
+        self.assertEqual(
+            response.context["selected_filters"],
+            {"length": "medium", "world": "library-world"},
+        )
+        world = response.context["filters"][2]
+        chips = {chip["value"]: chip for chip in world["chips"]}
+        self.assertEqual(chips[None]["url"], "?length=medium")
+        self.assertEqual(
+            chips["library-hidden"]["url"], "?length=medium&world=library-hidden"
+        )
+        response = self.client.get(url, {"world": "library-world"})
+        self.assertContains(response, 'class="plot-order-numeral"', count=2)
+        self.assertContains(response, 'class="plot-order-numeral is-optional"', count=1)
+        self.assertTrue(response.context["play_optional"])
+        self.assertContains(response, "plot-library-order-hint", count=1)
+
+        # A brand site shows its world's order and has no world filter.
+        response = self.client.get(
+            url, {"world": "library-hidden"}, HTTP_HOST=WORLD_HOST
+        )
+        self.assertEqual(len(response.context["filters"]), 2)
+        self.assertNotIn("world", response.context["selected_filters"])
+        self.assertEqual(
+            listed(response),
+            [("Erste", 1, False), ("Die Flut", 2, False), ("Freie", None, True)],
+        )
 
     def test_a_private_master_is_shown_to_its_owner_only(self):
         from apps.table.models import Table
