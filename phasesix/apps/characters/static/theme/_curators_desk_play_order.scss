@@ -9,35 +9,59 @@
   letter-spacing: 0.04em;
   background: rgba(var(--bs-primary-rgb), 0.12);
   border: 1px solid rgba(var(--bs-primary-rgb), 0.45);
-}
 
-.play-order-menu {
-  .dropdown-item {
-    display: flex;
-    gap: 1.5rem;
-    align-items: baseline;
-    justify-content: space-between;
+  // A master without a place in a world that has an order: optional, a muted outline diamond.
+  &.is-free {
+    color: var(--bs-secondary-color);
+    background: transparent;
+    border-color: var(--bs-border-color);
   }
 }
 
-.play-order-menu-count {
+// The master plots tab groups the masters by world: a quiet heading with a hairline and the world's
+// Play order action, then its cards.
+.master-plot-world + .master-plot-world {
+  margin-top: 2.25rem;
+}
+
+.master-plot-world-heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  align-items: center;
+  margin-bottom: 0.9rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid rgba(var(--bs-primary-rgb), 0.2);
+
+  h3 {
+    margin: 0;
+    color: var(--bs-secondary-color);
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+}
+
+.master-plot-world-order {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  margin-left: auto;
+  padding: 0.15rem 0.25rem;
   color: var(--bs-secondary-color);
   font-size: 0.8rem;
-  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--bs-primary);
+  }
 }
 
-// Header, intro and buttons stay in view; the lists scroll between them.
-.play-order-scroll {
-  max-height: unquote("max(14rem, calc(100dvh - 19rem))");
-  margin: 0 -0.5rem;
-  padding: 0 0.5rem 0.5rem;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border-bottom: 1px solid rgba(var(--bs-primary-rgb), 0.18);
-
-  > .play-order-heading:first-child {
-    margin-top: 0;
-  }
+.master-plot-world-count {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
 }
 
 // The world page's "Sort chronicles" sidebar saves on every move; this line says how that went.

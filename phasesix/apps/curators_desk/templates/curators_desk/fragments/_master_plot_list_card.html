@@ -1,0 +1,63 @@
+{% load i18n thumbnail portal_extras %}
+{# A master on the master plots tab (in a ``group`` of master_plot_groups): image, place in its world's play order or the free-order mark, badges, scope and actions. #}
+<article class="catalog-card h-100 mb-0">
+  <div class="catalog-card-visual">
+    {% if master.image %}
+      {% focal_crop master as image_crop %}
+      {% thumbnail master.image "800x450" crop=image_crop as thumb %}
+        <img src="{{ thumb.url }}" alt="" loading="lazy" {% focal_image_attrs master thumbnail="800x450" %}>
+      {% endthumbnail %}
+    {% else %}
+      <span class="catalog-card-sigil" aria-hidden="true"><i class="gi gi-delapouite-scroll-quill"></i></span>
+    {% endif %}
+    <span class="catalog-card-shade"></span>
+    <div class="catalog-card-heading">
+      <span class="catalog-card-type">{{ master.epoch_extension }}</span>
+      <h3>
+        <a class="catalog-card-title-link" href="{% url 'curators_desk:master_plot' pk=master.id %}">{{ master.name }}</a>
+      </h3>
+    </div>
+  </div>
+
+  <div class="catalog-card-body">
+    <div class="d-flex flex-wrap gap-1 mb-2">
+      {% if master.play_order %}
+        {% blocktrans with place=master.play_order world=master.world_extension asvar place_title %}Place {{ place }} in the suggested play order of {{ world }}{% endblocktrans %}
+        <span class="badge master-plot-place" title="{{ place_title }}"><span aria-hidden="true">№ {{ master.play_order }}</span><span class="visually-hidden">{{ place_title }}</span></span>
+      {% elif group.ordered_count and not group.is_generic %}
+        {# Its world has an order and this master no place in it: optional, it fits in anywhere. #}
+        <span class="badge master-plot-place is-free" title="{% trans 'Optional: fits in anywhere, outside the suggested order.' %}"><span aria-hidden="true">◇</span><span class="visually-hidden">{% trans "free order" %}</span></span>
+      {% endif %}
+      {% if master.is_homebrew %}
+        {% include 'plots/includes/_private_badge.html' %}
+      {% else %}
+        <span class="badge text-bg-success">{% trans "Published" %}</span>
+      {% endif %}
+      {% if master.tables.all %}{% include 'plots/includes/_table_badge.html' %}{% endif %}
+      {% if master.has_pregens %}{% include 'plots/includes/_pregen_badge.html' %}{% endif %}
+    </div>
+    <dl class="small mb-2">
+      {% with extensions=master.extensions.all %}
+        {% if extensions %}
+          <dt class="text-body-secondary">{% trans "Extensions" %}</dt>
+          <dd class="mb-1">{{ extensions|join:", " }}</dd>
+        {% endif %}
+      {% endwith %}
+      <dt class="text-body-secondary">{% trans "Source campaign" %}</dt>
+      <dd class="mb-1">
+        {% if master.homebrew_campaign %}
+          <a href="{{ master.homebrew_campaign.get_absolute_url }}">{{ master.homebrew_campaign }}</a>
+        {% else %}
+          {% trans "None" %}
+        {% endif %}
+      </dd>
+    </dl>
+    <div class="catalog-card-meta">
+      <span title="{% trans 'Owner' %}"><i class="fas fa-user" aria-hidden="true"></i><span class="visually-hidden">{% trans "Owner" %}:</span> {{ master.created_by }}</span>
+      {% blocktrans count counter=master.adoption_count asvar adoptions %}Adopted once{% plural %}Adopted {{ counter }} times{% endblocktrans %}
+      <span title="{{ adoptions }}"><i class="fas fa-users" aria-hidden="true"></i>{{ master.adoption_count }}<span class="visually-hidden"> {{ adoptions }}</span></span>
+      {% include 'plots/includes/_plot_scope.html' with plot=master %}
+    </div>
+    {% include 'curators_desk/fragments/_master_plot_actions.html' with event_after="refresh-curators-desk-master-plots" %}
+  </div>
+</article>
