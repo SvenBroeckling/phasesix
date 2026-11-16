@@ -513,7 +513,7 @@
 
 // A chronicle's place in the world's suggested play order: a small numeral set into the card's
 // top left corner bracket (just inside its lines), on a veil of the page colour so it reads on
-// any image.
+// any image. It takes the pointer so its title explains the numeral on hover.
 .chronicle-index-order {
   position: absolute;
   z-index: 3;
@@ -532,7 +532,7 @@
   line-height: 1;
   background: rgba(var(--bs-body-bg-rgb), 0.78);
   backdrop-filter: blur(4px);
-  pointer-events: none;
+  cursor: help;
 }
 
 // The card's foot: the read link, and the plot's complexity and length on the right, quiet,
