@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-16 23:02+0000\n"
+"POT-Creation-Date: 2026-11-16 23:17+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -199,8 +199,8 @@ msgstr "Legendär"
 #: apps/magic/models.py:36 apps/magic/models.py:49 apps/magic/models.py:72
 #: apps/magic/models.py:171 apps/magic/models.py:230 apps/magic/models.py:257
 #: apps/pantheon/models.py:12 apps/pantheon/models.py:45
-#: apps/pantheon/models.py:84 apps/plots/models.py:173 apps/plots/models.py:767
-#: apps/plots/models.py:786 apps/plots/models.py:824 apps/potions/models.py:17
+#: apps/pantheon/models.py:84 apps/plots/models.py:173 apps/plots/models.py:795
+#: apps/plots/models.py:814 apps/plots/models.py:852 apps/potions/models.py:17
 #: apps/potions/models.py:38 apps/potions/models.py:79
 #: apps/potions/models.py:119 apps/rules/models.py:327 apps/rules/models.py:407
 #: apps/rules/models.py:481 apps/rules/models.py:501 apps/rules/models.py:532
@@ -225,7 +225,7 @@ msgstr "Name"
 #: apps/campaigns/models.py:641 apps/characters/models/character.py:83
 #: apps/characters/models/character.py:201 apps/horror/models.py:52
 #: apps/pantheon/models.py:13 apps/pantheon/models.py:53
-#: apps/plots/models.py:768 apps/plots/models.py:787 apps/potions/models.py:39
+#: apps/plots/models.py:796 apps/plots/models.py:815 apps/potions/models.py:39
 #: apps/potions/models.py:80 apps/rules/models.py:329 apps/rules/models.py:423
 #: apps/rules/models.py:483 apps/rules/models.py:502 apps/rules/models.py:534
 #: apps/rules/models.py:577 apps/vehicles/models.py:26
@@ -239,7 +239,7 @@ msgstr "Beschreibung"
 #: apps/armory/models.py:480 apps/armory/models.py:513
 #: apps/armory/models.py:676 apps/characters/models/notes.py:18
 #: apps/pantheon/models.py:14 apps/pantheon/models.py:55
-#: apps/plots/models.py:840 apps/potions/models.py:40 apps/rules/models.py:343
+#: apps/plots/models.py:868 apps/potions/models.py:40 apps/rules/models.py:343
 #: apps/rules/models.py:800 apps/table/models.py:714 apps/worlds/models.py:265
 #: apps/worlds/models.py:479
 msgid "ordering"
@@ -684,7 +684,7 @@ msgid "Cover"
 msgstr "Deckung"
 
 #: apps/armory/templates/armory/_tabs.html:2 apps/campaigns/homebrew.py:47
-#: apps/characters/templates/base.html:162 apps/curators_desk/views.py:517
+#: apps/characters/templates/base.html:162 apps/curators_desk/views.py:519
 #: apps/plots/templates/plots/_chronicle_npcs.html:22
 #: apps/plots/visibility.py:395 apps/rulebook/appendixes.py:125
 #: apps/rules/templates/rules/foetype_list.html:7
@@ -696,7 +696,7 @@ msgid "Foes"
 msgstr "Gegner"
 
 #: apps/armory/templates/armory/_tabs.html:3 apps/campaigns/homebrew.py:35
-#: apps/characters/templates/base.html:170 apps/curators_desk/views.py:510
+#: apps/characters/templates/base.html:170 apps/curators_desk/views.py:512
 #: apps/rules/templates/rules/templatecategory_list.html:8
 msgid "Templates"
 msgstr "Schablonen"
@@ -715,7 +715,7 @@ msgstr "Abenteuer"
 #: apps/armory/views.py:70 apps/campaigns/homebrew.py:10
 #: apps/characters/templates/base.html:172
 #: apps/characters/templates/characters/fragments/gear.html:36
-#: apps/curators_desk/views.py:513 apps/plots/visibility.py:417
+#: apps/curators_desk/views.py:515 apps/plots/visibility.py:417
 #: apps/plots/visibility.py:425 apps/rulebook/appendixes.py:80
 #: apps/search/providers/content.py:154 phasesix/admin_dashboard.py:21
 #: phasesix/settings.py:434
@@ -726,7 +726,7 @@ msgstr "Gegenstände"
 #: apps/armory/views.py:46 apps/campaigns/homebrew.py:14
 #: apps/characters/templates/base.html:171
 #: apps/characters/templates/characters/fragments/gear.html:20
-#: apps/curators_desk/views.py:258 apps/curators_desk/views.py:514
+#: apps/curators_desk/views.py:260 apps/curators_desk/views.py:516
 #: apps/rulebook/appendixes.py:51 apps/search/providers/content.py:163
 #: phasesix/admin_dashboard.py:22 phasesix/settings.py:435
 msgid "Weapons"
@@ -739,7 +739,7 @@ msgid "Armour"
 msgstr "Rüstung"
 
 #: apps/armory/templates/armory/_tabs.html:9 apps/campaigns/homebrew.py:28
-#: apps/characters/templates/base.html:173 apps/curators_desk/views.py:259
+#: apps/characters/templates/base.html:173 apps/curators_desk/views.py:261
 #: apps/rulebook/appendixes.py:89 apps/search/providers/content.py:238
 #: apps/search/templates/search/_palette_empty.html:16
 #: apps/worlds/templates/worlds/wiki_page_detail.html:94
@@ -848,7 +848,7 @@ msgstr "Braueffekte"
 
 #: apps/armory/templates/armory/riotgear_detail.html:30
 #: apps/body_modifications/templates/body_modifications/bodymodification_detail.html:65
-#: apps/curators_desk/views.py:332 apps/vehicles/admin.py:320
+#: apps/curators_desk/views.py:334 apps/vehicles/admin.py:320
 msgid "Modifiers"
 msgstr "Modifikatoren"
 
@@ -1125,8 +1125,8 @@ msgstr "Wähle eine Währung"
 #: apps/campaigns/forms.py:23
 #: apps/campaigns/templates/campaigns/fragments/settings.html:64
 #: apps/characters/forms.py:67 apps/characters/forms.py:102
-#: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:59
-#: apps/curators_desk/views.py:525 phasesix/admin_dashboard.py:27
+#: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:57
+#: apps/curators_desk/views.py:527 phasesix/admin_dashboard.py:27
 #: phasesix/settings.py:418 templates/shared/creation_summary.html:14
 msgid "Extensions"
 msgstr "Erweiterungen"
@@ -1322,8 +1322,8 @@ msgid "Only participants"
 msgstr "Nur Beteiligte"
 
 #: apps/campaigns/models.py:109 apps/characters/models/foes.py:20
-#: apps/forum/models.py:35 apps/plots/models.py:181 apps/plots/models.py:770
-#: apps/plots/models.py:789 apps/portal/models.py:30 apps/table/models.py:264
+#: apps/forum/models.py:35 apps/plots/models.py:181 apps/plots/models.py:798
+#: apps/plots/models.py:817 apps/portal/models.py:30 apps/table/models.py:264
 #: apps/worlds/models.py:402 apps/worlds/models.py:630 phasesix/models.py:50
 msgid "image"
 msgstr "Bild"
@@ -2185,7 +2185,7 @@ msgstr "Zusätzliche aktivierte Regelerweiterungen"
 
 #: apps/campaigns/templates/campaigns/fragments/settings.html:76
 #: apps/characters/forms.py:112
-#: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:68
+#: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:66
 #: apps/rules/models.py:550
 msgid "None"
 msgstr "Keine"
@@ -2497,7 +2497,7 @@ msgstr ""
 #: apps/curators_desk/templates/curators_desk/fragments/delete_master_plot_lore.html:16
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_details.html:77
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_lore_form.html:57
-#: apps/curators_desk/templates/curators_desk/fragments/play_order.html:43
+#: apps/curators_desk/templates/curators_desk/fragments/play_order.html:32
 #: apps/plots/templates/plots/sidebar/create_material.html:36
 #: apps/plots/templates/plots/sidebar/create_pregen.html:42
 #: apps/plots/templates/plots/sidebar/edit_material.html:34
@@ -3177,7 +3177,7 @@ msgstr "Spielerzusammenfassung"
 #: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:190
 #: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:203
 #: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:220
-#: apps/plots/models.py:826
+#: apps/plots/models.py:854
 #: apps/plots/templates/plots/_chronicle_cast_member.html:36
 #: apps/plots/templates/plots/_chronicle_spoiler.html:12
 msgid "GM notes"
@@ -3529,7 +3529,7 @@ msgstr "Phase Six letzte Aktualisierungen"
 
 #: apps/characters/forms.py:74 apps/characters/views/creation.py:280
 #: apps/curators_desk/templates/curators_desk/fragments/extension_grid.html:49
-#: apps/curators_desk/views.py:331 apps/forum/forms.py:6
+#: apps/curators_desk/views.py:333 apps/forum/forms.py:6
 #: apps/plots/forms.py:229 apps/plots/forms.py:331 apps/plots/kickoff.py:210
 #: apps/table/prop_import/views.py:95 apps/worlds/forms.py:11
 #: apps/worlds/forms.py:18 apps/worlds/kickoff.py:67 apps/worlds/kickoff.py:80
@@ -3651,7 +3651,7 @@ msgstr "Währungstabelle"
 
 #: apps/characters/models/character.py:294
 #: apps/curators_desk/templates/curators_desk/_master_plot_tabs.html:8
-#: apps/plots/models.py:819
+#: apps/plots/models.py:847
 #: apps/plots/templates/plots/sidebar/create_material.html:21
 #: apps/plots/templates/plots/sidebar/create_material.html:23
 #: apps/plots/templates/plots/sidebar/create_pregen.html:16
@@ -3854,7 +3854,7 @@ msgstr "Basiswert"
 msgid "Home"
 msgstr "Home"
 
-#: apps/characters/templates/_main_nav.html:34 apps/curators_desk/views.py:524
+#: apps/characters/templates/_main_nav.html:34 apps/curators_desk/views.py:526
 #: apps/portal/templates/portal/_tabs.html:34
 #: apps/search/providers/content.py:85
 #: apps/search/templates/search/_palette_empty.html:13
@@ -5151,8 +5151,8 @@ msgstr "Klicke, um eine Waffe hinzuzufügen"
 #: apps/characters/templates/characters/includes/practical_skill_table.html:6
 #: apps/characters/templates/characters/pdf/cards/overview/mind_skills.html:5
 #: apps/characters/templates/characters/pdf/cards/overview/practical_skills.html:5
-#: apps/curators_desk/views.py:257 apps/curators_desk/views.py:327
-#: apps/curators_desk/views.py:512 phasesix/settings.py:423
+#: apps/curators_desk/views.py:259 apps/curators_desk/views.py:329
+#: apps/curators_desk/views.py:514 phasesix/settings.py:423
 msgid "Skills"
 msgstr "Fertigkeiten"
 
@@ -6787,6 +6787,23 @@ msgstr "„%(name)s“ in die Reihenfolge aufnehmen"
 msgid "Add to the order"
 msgstr "In die Reihenfolge aufnehmen"
 
+#: apps/curators_desk/templates/curators_desk/fragments/_play_order_lists.html:3
+msgid "Suggested order"
+msgstr "Empfohlene Reihenfolge"
+
+#: apps/curators_desk/templates/curators_desk/fragments/_play_order_lists.html:9
+msgid "No plot has a place yet. Add one from the list below."
+msgstr ""
+"Noch hat keine Vorlage einen Platz. Nimm eine aus der Liste darunter auf."
+
+#: apps/curators_desk/templates/curators_desk/fragments/_play_order_lists.html:11
+msgid "Without a place"
+msgstr "Ohne Platz"
+
+#: apps/curators_desk/templates/curators_desk/fragments/_play_order_lists.html:17
+msgid "Every plot has a place."
+msgstr "Jede Vorlage hat einen Platz."
+
 #: apps/curators_desk/templates/curators_desk/fragments/_play_order_menu.html:4
 msgid "Play order"
 msgstr "Spielreihenfolge"
@@ -7024,18 +7041,18 @@ msgid "Add image"
 msgstr "Bild hinzufügen"
 
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_header.html:26
-#: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:51
+#: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:49
 #: apps/plots/templates/plots/fragments/masters.html:32
 msgid "Published"
 msgstr "Veröffentlicht"
 
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_header.html:32
-#: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:63
+#: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:61
 msgid "Source campaign"
 msgstr "Ursprungskampagne"
 
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_header.html:34
-#: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:74
+#: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:72
 #, python-format
 msgid "Adopted once"
 msgid_plural "Adopted %(counter)s times"
@@ -7101,16 +7118,16 @@ msgstr ""
 "erstellen“ eine Vorlage aus einem Kampagnenabenteuer. Veröffentlichte "
 "Vorlagen kann jede Spielleitung übernehmen."
 
-#: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:35
+#: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:43
 #, python-format
 msgid "Place %(place)s in the suggested play order of %(world)s"
 msgstr "Platz %(place)s in der empfohlenen Spielreihenfolge von %(world)s"
 
-#: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:73
+#: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:71
 msgid "Owner"
 msgstr "Besitzer*in"
 
-#: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:84
+#: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:82
 msgid ""
 "No master plots yet. Create one with “New master plot”, or open a campaign "
 "plot and choose “Master this plot” in its menu."
@@ -7120,11 +7137,13 @@ msgstr ""
 "Abenteuer erstellen“."
 
 #: apps/curators_desk/templates/curators_desk/fragments/play_order.html:10
+#: apps/curators_desk/templates/curators_desk/fragments/play_order_sidebar.html:8
 #, python-format
 msgid "%%(name)s: place %%(place)s of %%(count)s"
 msgstr "%%(name)s: Platz %%(place)s von %%(count)s"
 
 #: apps/curators_desk/templates/curators_desk/fragments/play_order.html:11
+#: apps/curators_desk/templates/curators_desk/fragments/play_order_sidebar.html:9
 #, python-format
 msgid "%%(name)s: no place in the order"
 msgstr "%%(name)s: kein Platz in der Reihenfolge"
@@ -7140,26 +7159,36 @@ msgstr ""
 "%(world)s spielen. Die Weltseite zeigt sie als Vorschlag, verbindlich ist "
 "sie nicht. Zieh eine Vorlage am Griff oder verschieb sie mit den Pfeilen."
 
-#: apps/curators_desk/templates/curators_desk/fragments/play_order.html:25
-msgid "Suggested order"
-msgstr "Empfohlene Reihenfolge"
-
-#: apps/curators_desk/templates/curators_desk/fragments/play_order.html:31
-msgid "No plot has a place yet. Add one from the list below."
-msgstr ""
-"Noch hat keine Vorlage einen Platz. Nimm eine aus der Liste darunter auf."
-
-#: apps/curators_desk/templates/curators_desk/fragments/play_order.html:33
-msgid "Without a place"
-msgstr "Ohne Platz"
-
-#: apps/curators_desk/templates/curators_desk/fragments/play_order.html:39
-msgid "Every plot has a place."
-msgstr "Jede Vorlage hat einen Platz."
-
-#: apps/curators_desk/templates/curators_desk/fragments/play_order.html:46
+#: apps/curators_desk/templates/curators_desk/fragments/play_order.html:35
 msgid "Save order"
 msgstr "Reihenfolge speichern"
+
+#: apps/curators_desk/templates/curators_desk/fragments/play_order_sidebar.html:10
+#: apps/modals_sidebars/templatetags/modals_sidebars.py:40
+msgid "Saving…"
+msgstr "Wird gespeichert…"
+
+#: apps/curators_desk/templates/curators_desk/fragments/play_order_sidebar.html:11
+#: apps/modals_sidebars/templatetags/modals_sidebars.py:41
+msgid "Saved"
+msgstr "Gespeichert"
+
+#: apps/curators_desk/templates/curators_desk/fragments/play_order_sidebar.html:12
+msgid "The order could not be saved. Reload the page and try again."
+msgstr ""
+"Die Reihenfolge konnte nicht gespeichert werden. Lade die Seite neu und "
+"versuche es noch einmal."
+
+#: apps/curators_desk/templates/curators_desk/fragments/play_order_sidebar.html:15
+#, python-format
+msgid ""
+"The order in which game masters might play the chronicles of %(world)s, "
+"shown as a suggestion. Drag a plot by its handle or move it with the arrows; "
+"every change is saved at once."
+msgstr ""
+"In dieser Reihenfolge können Spielleitungen die Chroniken von %(world)s "
+"spielen, die Weltseite zeigt sie als Vorschlag. Zieh eine Chronik am Griff "
+"oder verschieb sie mit den Pfeilen, jede Änderung wird sofort gespeichert."
 
 #: apps/curators_desk/templates/curators_desk/fragments/review_homebrew.html:3
 msgid "Review homebrew"
@@ -7301,17 +7330,17 @@ msgid "Template modifiers: %(section)s"
 msgstr "Vorlagenmodifikatoren: %(section)s"
 
 #: apps/curators_desk/templates/curators_desk/fragments/template_statistics.html:88
-#: apps/curators_desk/views.py:334
+#: apps/curators_desk/views.py:336
 msgid "Positive sum"
 msgstr "Positive Summe"
 
 #: apps/curators_desk/templates/curators_desk/fragments/template_statistics.html:92
-#: apps/curators_desk/views.py:335
+#: apps/curators_desk/views.py:337
 msgid "Min"
 msgstr "Min"
 
 #: apps/curators_desk/templates/curators_desk/fragments/template_statistics.html:96
-#: apps/curators_desk/views.py:336
+#: apps/curators_desk/views.py:338
 msgid "Max"
 msgstr "Max"
 
@@ -7441,57 +7470,61 @@ msgid "Visibility marks carry over to adopting campaigns."
 msgstr ""
 "Die Sichtbarkeiten gelten auch in Kampagnen, die die Vorlage übernehmen."
 
-#: apps/curators_desk/views.py:256 apps/curators_desk/views.py:326
+#: apps/curators_desk/views.py:258 apps/curators_desk/views.py:328
 msgid "Attributes"
 msgstr "Attribute"
 
-#: apps/curators_desk/views.py:325
+#: apps/curators_desk/views.py:327
 msgid "Aspects"
 msgstr "Aspekte"
 
-#: apps/curators_desk/views.py:333
+#: apps/curators_desk/views.py:335
 msgid "Sum"
 msgstr "Summe"
 
-#: apps/curators_desk/views.py:511 phasesix/admin_dashboard.py:24
+#: apps/curators_desk/views.py:513 phasesix/admin_dashboard.py:24
 #: phasesix/settings.py:419
 msgid "Lineages"
 msgstr "Abstammungen"
 
-#: apps/curators_desk/views.py:515
+#: apps/curators_desk/views.py:517
 msgid "Weapon mods"
 msgstr "Waffenmods"
 
-#: apps/curators_desk/views.py:516 phasesix/settings.py:439
+#: apps/curators_desk/views.py:518 phasesix/settings.py:439
 msgid "Riot gear"
 msgstr "Rüstung"
 
-#: apps/curators_desk/views.py:522
+#: apps/curators_desk/views.py:524
 msgid "Core"
 msgstr "Kern"
 
-#: apps/curators_desk/views.py:523
+#: apps/curators_desk/views.py:525
 msgid "Epochs"
 msgstr "Epochen"
 
-#: apps/curators_desk/views.py:862 apps/curators_desk/views.py:947
+#: apps/curators_desk/views.py:864 apps/curators_desk/views.py:949
 msgid "OpenAI API key is not configured."
 msgstr "OpenAI-API-Schlüssel ist nicht konfiguriert."
 
-#: apps/curators_desk/views.py:875
+#: apps/curators_desk/views.py:877
 msgid "Translation failed. Please try again."
 msgstr "Übersetzung fehlgeschlagen. Bitte versuche es erneut."
 
-#: apps/curators_desk/views.py:960
+#: apps/curators_desk/views.py:962
 msgid "Image generation failed. Please try again."
 msgstr "Bildgenerierung fehlgeschlagen. Bitte versuche es erneut."
 
-#: apps/curators_desk/views.py:1348
+#: apps/curators_desk/views.py:1109
+msgid "The order could not be saved."
+msgstr "Die Reihenfolge konnte nicht gespeichert werden."
+
+#: apps/curators_desk/views.py:1380
 #, python-format
 msgid "“%(name)s” is saved."
 msgstr "\"%(name)s\" ist gespeichert."
 
-#: apps/curators_desk/views.py:1369
+#: apps/curators_desk/views.py:1401
 #, python-format
 msgid "“%(name)s” is deleted."
 msgstr "\"%(name)s\" ist gelöscht."
@@ -8197,14 +8230,6 @@ msgstr "Modals und Sidebars"
 msgid "Unsaved changes…"
 msgstr "Ungespeicherte Änderungen…"
 
-#: apps/modals_sidebars/templatetags/modals_sidebars.py:40
-msgid "Saving…"
-msgstr "Wird gespeichert…"
-
-#: apps/modals_sidebars/templatetags/modals_sidebars.py:41
-msgid "Saved"
-msgstr "Gespeichert"
-
 #: apps/modals_sidebars/templatetags/modals_sidebars.py:42
 msgid "Not saved"
 msgstr "Nicht gespeichert"
@@ -8717,44 +8742,44 @@ msgstr "Gegner"
 msgid "campaign"
 msgstr "Kampagne"
 
-#: apps/plots/models.py:292 apps/plots/models.py:765 apps/plots/models.py:784
+#: apps/plots/models.py:320 apps/plots/models.py:793 apps/plots/models.py:812
 #: apps/table/models.py:70
 msgid "plot"
 msgstr "Abenteuer"
 
-#: apps/plots/models.py:293
+#: apps/plots/models.py:321
 msgid "plots"
 msgstr "Abenteuer"
 
-#: apps/plots/models.py:318
+#: apps/plots/models.py:346
 msgid "Give the lowest number of sessions too."
 msgstr "Gib auch die kleinste Zahl der Sitzungen an."
 
-#: apps/plots/models.py:328
+#: apps/plots/models.py:356
 msgid "Must not be lower than the sessions from."
 msgstr "Darf nicht kleiner sein als der Wert bei \"von\"."
 
-#: apps/plots/models.py:348
+#: apps/plots/models.py:376
 msgid "1 session (one-shot)"
 msgstr "1 Sitzung (One-Shot)"
 
-#: apps/plots/models.py:351
+#: apps/plots/models.py:379
 #, python-format
 msgid "about %(count)d session"
 msgid_plural "about %(count)d sessions"
 msgstr[0] "etwa %(count)d Sitzung"
 msgstr[1] "etwa %(count)d Sitzungen"
 
-#: apps/plots/models.py:353
+#: apps/plots/models.py:381
 #, python-format
 msgid "%(low)d–%(high)d sessions"
 msgstr "%(low)d–%(high)d Sitzungen"
 
-#: apps/plots/models.py:827
+#: apps/plots/models.py:855
 msgid "player summary"
 msgstr "Spielerzusammenfassung"
 
-#: apps/plots/models.py:830 apps/plots/models.py:855
+#: apps/plots/models.py:858 apps/plots/models.py:883
 msgid "visible to players"
 msgstr "für Spieler sichtbar"
 
@@ -18573,21 +18598,26 @@ msgstr "Unterseite erstellen"
 msgid "Staff"
 msgstr "Verwaltung"
 
-#: apps/worlds/templates/worlds/_actions.html:101
+#: apps/worlds/templates/worlds/_actions.html:104
+#: apps/worlds/templates/worlds/_actions.html:106
+msgid "Sort chronicles"
+msgstr "Chroniken sortieren"
+
+#: apps/worlds/templates/worlds/_actions.html:112
 msgid "Master world"
 msgstr "Meisterwelt"
 
-#: apps/worlds/templates/worlds/_actions.html:107
-#: apps/worlds/templates/worlds/_actions.html:109
+#: apps/worlds/templates/worlds/_actions.html:118
+#: apps/worlds/templates/worlds/_actions.html:120
 #: apps/worlds/templates/worlds/modals/promote_master_world.html:34
 msgid "Make master world"
 msgstr "Zur Meisterwelt machen"
 
-#: apps/worlds/templates/worlds/_actions.html:116
+#: apps/worlds/templates/worlds/_actions.html:127
 msgid "Remove from showcase worlds"
 msgstr "Aus den Vorzeigewelten entfernen"
 
-#: apps/worlds/templates/worlds/_actions.html:116
+#: apps/worlds/templates/worlds/_actions.html:127
 msgid "Make showcase world"
 msgstr "Zur Vorzeigewelt machen"
 
@@ -18695,7 +18725,7 @@ msgstr "Eine Chronik aus %(world)s"
 
 #: apps/worlds/templates/worlds/chronicle_detail.html:9
 #: apps/worlds/templates/worlds/wiki_page_detail.html:11
-#: apps/worlds/templates/worlds/world_detail.html:24
+#: apps/worlds/templates/worlds/world_detail.html:25
 msgid "World sections"
 msgstr "Weltbereiche"
 

@@ -101,7 +101,9 @@
                     mode: "same-origin",
                     headers: { "X-Requested-With": "XMLHttpRequest" },
                 });
-                if (!response.ok) throw new Error(String(response.status));
+                // An expired session answers with the login page (a followed redirect), not the JSON reply.
+                const reply = response.ok && !response.redirected ? await response.json().catch(() => null) : null;
+                if (reply?.status !== "ok") throw new Error(String(response.status));
             } while (state.again);
             savedSinceOpen = true;
             setSaveStatus(root, root.dataset.playOrderSavedLabel);
