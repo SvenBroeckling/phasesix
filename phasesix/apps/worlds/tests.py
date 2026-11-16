@@ -1048,6 +1048,23 @@ class ChronicleTests(TestCase):
                 status = self.client.get(self.chronicle_url(self.private)).status_code
                 self.assertEqual(status, 200 if listed else 404)
 
+    def test_the_index_shows_a_masters_scope_and_no_order_without_one(self):
+        from apps.plots.models import Plot
+
+        Plot.objects.filter(pk=self.master.pk).update(
+            complexity=2, sessions_min=3, sessions_max=5
+        )
+        response = self.client.get(self.world.get_absolute_url())
+        self.assertContains(response, 'class="chronicle-index-scope"', count=1)
+        self.assertContains(response, "plot-scope-complexity", count=1)
+        self.assertContains(response, "plot-scope-length", count=1)
+        # No plot has a place in the suggested order: no numeral, no hint.
+        self.assertFalse(response.context["chronicles_ordered"])
+        self.assertEqual(
+            [plot.play_rank for plot in response.context["chronicles"]], [None]
+        )
+        self.assertNotContains(response, "chronicle-index-order")
+
     def test_wiki_links_resolve_to_the_world(self):
         response = self.client.get(self.chronicle_url(self.master))
 

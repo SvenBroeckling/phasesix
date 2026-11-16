@@ -1,5 +1,9 @@
 {% load i18n portal_extras rules_extras thumbnail %}
-{# The world's master plots, told as chronicles (see apps.plots.chronicle). #}
+{% comment %}
+  The world's master plots, told as chronicles (see apps.plots.chronicle). A plot with a place in the world's
+  suggested play order carries its rank among the listed plots as a numeral (play_rank/play_numeral, see
+  WorldDetailView); the footer shows its complexity and length where they are set.
+{% endcomment %}
 {% if chronicles %}
   <section class="wiki-page-index chronicle-index mt-5" id="chronicles" aria-labelledby="chronicle-index-title">
     <div class="wiki-page-index-heading">
@@ -7,7 +11,10 @@
       <h2 id="chronicle-index-title">{% trans "Chronicles" %}</h2>
       <span></span>
     </div>
-    <p class="chronicle-index-intro">{% trans "Stories played in this world. Each one can start your own campaign." %}</p>
+    <p class="chronicle-index-intro">
+      {% trans "Stories played in this world. Each one can start your own campaign." %}
+      {% if chronicles_ordered %}<span class="chronicle-index-intro-order">{% trans "The numerals suggest an order to play them in." %}</span>{% endif %}
+    </p>
 
     <div class="wiki-page-index-grid">
       {% for plot in chronicles %}
@@ -27,6 +34,12 @@
             <span class="wiki-page-index-shade"></span>
             <h3>{{ plot }}</h3>
           </a>
+          {% if plot.play_rank %}
+            {% blocktrans asvar order_label with rank=plot.play_rank %}Suggested order: {{ rank }}{% endblocktrans %}
+            <span class="chronicle-index-order" title="{{ order_label }}">
+              <span aria-hidden="true">{{ plot.play_numeral }}</span><span class="visually-hidden">{{ order_label }}</span>
+            </span>
+          {% endif %}
 
           <div class="wiki-page-index-excerpt">
             <p class="chronicle-index-epoch">
@@ -39,10 +52,15 @@
             {% endif %}
           </div>
 
-          <a class="wiki-page-index-link" href="{{ chronicle_url }}" aria-label="{% trans 'Read the chronicle' %}: {{ plot }}">
-            <span aria-hidden="true"></span>
-            <i class="fas fa-long-arrow-alt-right" aria-hidden="true"></i>
-          </a>
+          <div class="chronicle-index-foot">
+            <a class="wiki-page-index-link" href="{{ chronicle_url }}" aria-label="{% trans 'Read the chronicle' %}: {{ plot }}">
+              <span aria-hidden="true"></span>
+              <i class="fas fa-long-arrow-alt-right" aria-hidden="true"></i>
+            </a>
+            {% if plot.complexity or plot.sessions_label %}
+              <div class="chronicle-index-scope">{% include 'plots/includes/_plot_scope.html' %}</div>
+            {% endif %}
+          </div>
         </article>
       {% endfor %}
     </div>

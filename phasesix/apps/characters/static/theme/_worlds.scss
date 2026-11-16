@@ -503,6 +503,77 @@
   text-transform: uppercase;
 }
 
+// The intro's note on the suggested order: its own quiet line under the intro.
+.chronicle-index-intro-order {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.85rem;
+  font-style: italic;
+}
+
+// A chronicle's place in the world's suggested play order: a small numeral set into the card's
+// top left corner bracket (just inside its lines), on a veil of the page colour so it reads on
+// any image.
+.chronicle-index-order {
+  position: absolute;
+  z-index: 3;
+  top: calc(0.4rem + 1px);
+  left: calc(0.4rem + 1px);
+  display: grid;
+  place-items: center;
+  min-width: 2.1rem;
+  height: 2.1rem;
+  padding: 0 0.5rem;
+  color: var(--bs-primary);
+  font-family: $headings-font-family;
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  line-height: 1;
+  background: rgba(var(--bs-body-bg-rgb), 0.78);
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+}
+
+// The card's foot: the read link, and the plot's complexity and length on the right, quiet,
+// without the chips' frame (plots/includes/_plot_scope.html). On a narrow card the two scope
+// items wrap within their corner instead of below the link.
+.chronicle-index-foot {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+
+  .wiki-page-index-link {
+    flex: 0 0 auto;
+  }
+}
+
+.chronicle-index-scope {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  gap: 0.2rem 1rem;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  padding: 1.1rem 1.25rem 1.25rem 0;
+  color: var(--bs-secondary-color);
+  font-size: 0.8rem;
+  line-height: 1.4;
+
+  .plot-scope {
+    display: inline-flex;
+    gap: 0.4rem;
+    align-items: center;
+    white-space: nowrap;
+  }
+
+  i {
+    color: rgba(var(--bs-primary-rgb), 0.7);
+  }
+}
+
 .chronicle-text > :last-child {
   margin-bottom: 0;
 }
