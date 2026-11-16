@@ -23,6 +23,11 @@ urlpatterns = [
         name="play_order",
     ),
     path(
+        "master_plots/play_order/<int:extension_pk>/sidebar/",
+        staff_member_required(views.PlayOrderSidebarView.as_view()),
+        name="play_order_sidebar",
+    ),
+    path(
         "plots/<int:pk>/",
         staff_member_required(views.MasterPlotView.as_view()),
         name="master_plot",

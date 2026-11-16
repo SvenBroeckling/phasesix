@@ -816,6 +816,7 @@ class MasterPlotCuratorsDeskTests(TestCase):
         return [
             ("curators_desk:master_plots", {}),
             ("curators_desk:play_order", {"extension_pk": self.world.pk}),
+            ("curators_desk:play_order_sidebar", {"extension_pk": self.world.pk}),
             ("curators_desk:master_plot", {"pk": self.master.pk}),
             ("curators_desk:delete_master_plot", {"pk": self.master.pk}),
             ("plots:xhr_master_plot_view", {"plot_pk": self.master.pk}),
@@ -978,6 +979,63 @@ class MasterPlotCuratorsDeskTests(TestCase):
         self.assertEqual(
             [(w, w.master_count, w.ordered_count) for w in worlds],
             [(self.other_world, 1, 1), (self.world, 3, 2)],
+        )
+
+    def test_staff_sort_chronicles_in_the_world_page_sidebar(self):
+        # The world page offers the sidebar to staff only. Each move saves
+        # the whole order, within the ordered list and between the lists;
+        # a plot of another world is refused. Non-staff, even the world's
+        # author, are sent away and change nothing.
+        world = World.objects.get(extension=self.other_world)
+        World.objects.filter(pk=world.pk).update(created_by=self.player)
+        fields = {
+            "player_abstract": "",
+            "gm_description": "",
+            "epoch_extension": self.epoch,
+            "created_by": self.curator,
+            "world_extension": self.other_world,
+        }
+        first = self.Plot.objects.create(name="First", play_order=1, **fields)
+        second = self.Plot.objects.create(name="Second", play_order=2, **fields)
+        loose = self.Plot.objects.create(name="Loose", **fields)
+        url = reverse(
+            "curators_desk:play_order_sidebar",
+            kwargs={"extension_pk": self.other_world.pk},
+        )
+        world_url = reverse("worlds:detail", kwargs={"slug": world.slug})
+
+        self.assertContains(self.client.get(world_url), url)
+        for plots, expected in (
+            ([second.pk, first.pk], {first.pk: 2, second.pk: 1, loose.pk: None}),
+            (
+                [second.pk, loose.pk],
+                {first.pk: None, second.pk: 1, loose.pk: 2},
+            ),
+        ):
+            with self.subTest(plots=plots):
+                response = self.client.post(url, {"plot": plots})
+
+                self.assertEqual(response.json(), {"status": "ok"})
+                orders = dict(
+                    self.Plot.objects.filter(
+                        world_extension=self.other_world
+                    ).values_list("pk", "play_order")
+                )
+                self.assertEqual(orders, expected)
+        response = self.client.post(url, {"plot": [self.master.pk]})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("error", response.json())
+
+        self.client.force_login(self.player)
+        self.assertNotContains(self.client.get(world_url), url)
+        self.assertEqual(self.client.post(url, {"plot": [first.pk]}).status_code, 302)
+        self.assertEqual(
+            dict(
+                self.Plot.objects.filter(world_extension=self.other_world).values_list(
+                    "pk", "play_order"
+                )
+            ),
+            expected,
         )
 
     def test_staff_save_every_master_field_url(self):

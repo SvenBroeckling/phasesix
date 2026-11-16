@@ -11,6 +11,7 @@ from django.http import (
     HttpResponse,
     HttpResponseBadRequest,
     HttpResponseRedirect,
+    JsonResponse,
 )
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -1077,14 +1078,40 @@ class PlayOrderView(View):
     def post(self, request, *args, **kwargs):
         form = PlayOrderForm(request.POST, masters=self.masters)
         if not form.is_valid():
-            return self.render_form(form)
+            return self.form_invalid(form)
         places = {pk: place for place, pk in enumerate(form.cleaned_data["plot"], 1)}
         for master in self.masters:
             master.play_order = places.get(master.pk)
         Plot.objects.bulk_update(self.masters, ["play_order"])
+        return self.form_valid()
+
+    def form_invalid(self, form):
+        return self.render_form(form)
+
+    def form_valid(self):
         return HttpResponseRedirect(
             reverse("curators_desk:dashboard") + "#master-plots"
         )
+
+
+class PlayOrderSidebarView(PlayOrderView):
+    """The play order of a world's masters in the world page's sidebar
+    ("Sort chronicles"): the lists of the modal, saved after every move.
+
+    POST answers 200 ``{"status": "ok"}`` or 400 ``{"error"}``.
+    """
+
+    template_name = "curators_desk/fragments/play_order_sidebar.html"
+
+    def form_invalid(self, form):
+        errors = [str(error) for error in form.errors.get("plot", [])]
+        return JsonResponse(
+            {"error": " ".join(errors) or _("The order could not be saved.")},
+            status=400,
+        )
+
+    def form_valid(self):
+        return JsonResponse({"status": "ok"})
 
 
 def master_plot_queryset():

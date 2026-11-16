@@ -40,6 +40,27 @@
   }
 }
 
+// The world page's "Sort chronicles" sidebar saves on every move; this line says how that went.
+.play-order-save-status {
+  min-height: 1.25rem;
+  margin: 0 0 0.5rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.8rem;
+
+  &.is-error {
+    color: var(--bs-danger-text-emphasis);
+  }
+}
+
+.play-order-sidebar .play-order-item {
+  gap: 0.4rem;
+
+  // The sidebar is narrow: without the thumbnail the name keeps its room.
+  .plot-thumbnail {
+    display: none;
+  }
+}
+
 .play-order-heading {
   margin: 1.1rem 0 0.5rem;
   color: var(--bs-primary);

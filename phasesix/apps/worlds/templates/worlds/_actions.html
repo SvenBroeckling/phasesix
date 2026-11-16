@@ -1,4 +1,4 @@
-{% load i18n knowledge_prompts %}
+{% load i18n knowledge_prompts world_extras %}
 
 {% if may_edit %}
   {% if object.is_world %}
@@ -95,6 +95,17 @@
         {# Staff only: master world and showcase world (see apps.worlds.master). #}
         {% if may_edit %}<div class="dropdown-divider"></div>{% endif %}
         <h6 class="dropdown-header">{% trans 'Staff' %}</h6>
+        {% has_chronicles world user as world_has_chronicles %}
+        {% if world_has_chronicles %}
+          {# The play order of the world's master plots (curators desk, PlayOrderSidebarView), saved on every move. #}
+          <button type="button"
+                  class="dropdown-item"
+                  data-sidebar-right-url="{% url 'curators_desk:play_order_sidebar' extension_pk=world.extension_id %}"
+                  data-sidebar-right-title="{% trans 'Sort chronicles' %}">
+            <i class="fas fa-list-ol" aria-hidden="true"></i>
+            {% trans 'Sort chronicles' %}
+          </button>
+        {% endif %}
         {% if world.is_master_world %}
           <span class="dropdown-item-text small text-body-secondary">
             <i class="fas fa-crown" aria-hidden="true"></i>

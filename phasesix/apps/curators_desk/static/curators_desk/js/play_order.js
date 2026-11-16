@@ -7,6 +7,11 @@
  * move. After each move the places are numbered again, only the inputs of the ordered list stay enabled (they are
  * what the form sends) and a polite live region tells screen readers where the master went.
  *
+ * A root with data-play-order-autosave (the world page's "Sort chronicles" sidebar) has no Save button: it posts
+ * the order after every move, one request at a time, and shows "Saving…"/"Saved" or the error in
+ * [data-play-order-save-status]. Once it saved, closing the sidebar reloads the page, so the chronicles section
+ * shows the new order.
+ *
  * Event delegation on document, as the modal content arrives after the page has loaded.
  */
 (function () {
@@ -65,6 +70,62 @@
         }
     }
 
+    /* Autosave */
+
+    const saving = new WeakMap(); // root -> {running, again}
+    let savedSinceOpen = false;
+    let lastSave = Promise.resolve();
+
+    function setSaveStatus(root, text, isError = false) {
+        const status = root.querySelector("[data-play-order-save-status]");
+        if (!status) return;
+        status.textContent = text;
+        status.classList.toggle("is-error", isError);
+    }
+
+    async function save(root) {
+        const state = saving.get(root) || { running: false, again: false };
+        saving.set(root, state);
+        if (state.running) {
+            state.again = true;
+            return;
+        }
+        state.running = true;
+        setSaveStatus(root, root.dataset.playOrderSavingLabel);
+        try {
+            do {
+                state.again = false;
+                const response = await fetch(root.action, {
+                    method: "POST",
+                    body: new FormData(root),
+                    mode: "same-origin",
+                    headers: { "X-Requested-With": "XMLHttpRequest" },
+                });
+                if (!response.ok) throw new Error(String(response.status));
+            } while (state.again);
+            savedSinceOpen = true;
+            setSaveStatus(root, root.dataset.playOrderSavedLabel);
+        } catch (error) {
+            setSaveStatus(root, root.dataset.playOrderErrorLabel, true);
+        } finally {
+            state.running = false;
+        }
+    }
+
+    function changed(root) {
+        if (!("playOrderAutosave" in root.dataset)) return;
+        const running = save(root);
+        lastSave = lastSave.then(() => running);
+    }
+
+    // Closed after a save: reload once the last save is through, for the new order of the chronicles.
+    document.addEventListener("hidden.bs.offcanvas", (event) => {
+        if (event.target.id !== "sidebar-right") return;
+        lastSave.then(() => {
+            if (savedSinceOpen) window.location.reload();
+        });
+    });
+
     /* Slide the rows that change position (FLIP): measure, change the DOM, then animate from the old spot. */
     function animateLayout(root, change, skip) {
         if (reducedMotion.matches) {
@@ -117,6 +178,7 @@
         focusAfterMove(item, direction);
         item.scrollIntoView({ block: "nearest" });
         announce(root, item);
+        changed(root);
     }
 
     document.addEventListener("click", (event) => {
@@ -214,6 +276,7 @@
         root.classList.remove("is-sorting");
         if (commit && (item.parentElement !== origin.list || item.nextElementSibling !== origin.before)) {
             announce(root, item);
+            changed(root);
         }
     }
 

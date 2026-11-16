@@ -1,0 +1,17 @@
+{% load i18n %}
+{# The two lists of the play order (the modal and the world page's sidebar): the masters with a place and those without. #}
+<h3 class="play-order-heading" id="play-order-ordered-{{ world_extension.pk }}">{% trans "Suggested order" %}</h3>
+<ol class="play-order-list" data-play-order-list="ordered" aria-labelledby="play-order-ordered-{{ world_extension.pk }}">
+  {% for master in ordered %}
+    {% include 'curators_desk/fragments/_play_order_item.html' with in_order=True %}
+  {% endfor %}
+</ol>
+<p class="play-order-empty" data-play-order-empty="ordered"{% if ordered %} hidden{% endif %}>{% trans "No plot has a place yet. Add one from the list below." %}</p>
+
+<h3 class="play-order-heading" id="play-order-unordered-{{ world_extension.pk }}">{% trans "Without a place" %}</h3>
+<ul class="play-order-list is-unordered" data-play-order-list="unordered" aria-labelledby="play-order-unordered-{{ world_extension.pk }}">
+  {% for master in unordered %}
+    {% include 'curators_desk/fragments/_play_order_item.html' with in_order=False %}
+  {% endfor %}
+</ul>
+<p class="play-order-empty" data-play-order-empty="unordered"{% if unordered %} hidden{% endif %}>{% trans "Every plot has a place." %}</p>

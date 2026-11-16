@@ -1,0 +1,23 @@
+{% load i18n %}
+{# The "Sort chronicles" sidebar of the world page (PlayOrderSidebarView): the lists of the play order modal, saved by play_order.js after every move (data-play-order-autosave). #}
+<form class="play-order play-order-sidebar"
+      action="{% url 'curators_desk:play_order_sidebar' extension_pk=world_extension.pk %}"
+      method="post"
+      data-play-order
+      data-play-order-autosave
+      data-play-order-moved-label="{% trans '%(name)s: place %(place)s of %(count)s' %}"
+      data-play-order-removed-label="{% trans '%(name)s: no place in the order' %}"
+      data-play-order-saving-label="{% trans 'Saving…' %}"
+      data-play-order-saved-label="{% trans 'Saved' %}"
+      data-play-order-error-label="{% trans 'The order could not be saved. Reload the page and try again.' %}">
+  {% csrf_token %}
+  <p class="text-body-secondary small mb-2">
+    {% blocktrans trimmed with world=world_extension %}
+      The order in which game masters might play the chronicles of {{ world }}, shown as a suggestion. Drag a plot
+      by its handle or move it with the arrows; every change is saved at once.
+    {% endblocktrans %}
+  </p>
+  <p class="play-order-save-status" data-play-order-save-status role="status"></p>
+  {% include 'curators_desk/fragments/_play_order_lists.html' %}
+  <p class="visually-hidden" aria-live="polite" data-play-order-status></p>
+</form>

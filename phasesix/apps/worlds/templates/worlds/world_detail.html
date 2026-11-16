@@ -18,6 +18,7 @@
 
 {% block javascript %}
   {% if kickoff_form %}<script src="{% static 'plots/js/plot_kickoff.js' %}"></script>{% endif %}
+  {% if user.is_staff %}<script src="{% static 'curators_desk/js/play_order.js' %}"></script>{% endif %}
 {% endblock %}
 
 {% block page_actions %}
