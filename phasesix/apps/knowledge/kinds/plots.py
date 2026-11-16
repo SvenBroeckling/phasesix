@@ -103,9 +103,12 @@ game masters), 2 involved (several threads, investigation or choices that \
 matter, some preparation), 3 intricate (branching, intrigue, many factions \
 and NPCs, needs a prepared game master). sessions_min and sessions_max: how \
 many sessions it takes, the same number twice for an \
-exact count (1 and 1 is a one-shot). Staff also set a master's play_order: \
-its place in the suggested order of its world's master plots, which the \
-world page shows game masters as a hint (/worlds/<slug>.md lists the order)."""
+exact count (1 and 1 is a one-shot). A master's play_order is its \
+suggested place among its world's master plots (1 plays first, null: no \
+place). It is only a hint the world page shows game masters, nothing \
+enforces it. Staff see a world's order in /worlds/<slug>.md and set a \
+master's place with play_order in /plots/<id>.md; the other masters move \
+up or down."""
 
 PLOT_FIELDS = {
     "name": "The plot's title.",

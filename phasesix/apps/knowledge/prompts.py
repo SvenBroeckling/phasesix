@@ -346,7 +346,12 @@ def homebrew_note(plot, user):
             "of it. Create the foes it needs that the world does not have in "
             f"{foes} and its items in {items}, as plot lore; never as a "
             "campaign's homebrew. Every adopting campaign gets its own copies. "
-            "Its elements link the world's foes and these lore foes."
+            "Its elements link the world's foes and these lore foes. Set its "
+            "complexity and sessions_min/sessions_max in "
+            f"{link('plot', plot=plot.pk)}, and play_order for its suggested "
+            "place among the world's master plots (1 plays first, null: no "
+            "place), a hint for game masters only; the world document lists "
+            "the current order."
         )
     if not plot.campaign_id:
         return None

@@ -254,6 +254,8 @@ class PlotLorePromptTest(PlotLoreTestCase):
         self.assertIn(self.master_path("/foes/index.md"), text)
         self.assertIn(self.master_path("/items/index.md"), text)
         self.assertNotIn("campaign's homebrew in /campaigns/", text)
+        self.assertIn("play_order for its suggested place", text)
+        self.assertIn("complexity and sessions_min/sessions_max", text)
 
         text = plot_prompt(self.plot, self.gm)
         self.assertIn(
@@ -262,10 +264,13 @@ class PlotLorePromptTest(PlotLoreTestCase):
         )
         self.assertIn(f"/campaigns/{self.campaign.slug}/items/index.md", text)
         self.assertNotIn("This is a master plot", text)
+        self.assertNotIn("play_order for its suggested place", text)
         self.assertNotIn("campaign's homebrew in", plot_prompt(self.plot, self.player))
 
     def test_the_plot_prompt_notes_describe_both_places(self):
         notes = PROMPTS["plot"].notes
         self.assertIn("/campaigns/<slug>/foes/", notes)
         self.assertIn("/plots/<id>/foes/", notes)
+        self.assertIn("A master's play_order is its suggested place", notes)
+        self.assertIn("only a hint", notes)
         self.assertIn("/plots/<id>/items/", notes)
