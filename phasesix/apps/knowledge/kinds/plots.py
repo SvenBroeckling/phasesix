@@ -103,7 +103,9 @@ game masters), 2 involved (several threads, investigation or choices that \
 matter, some preparation), 3 intricate (branching, intrigue, many factions \
 and NPCs, needs a prepared game master). sessions_min and sessions_max: how \
 many sessions it takes, the same number twice for an \
-exact count (1 and 1 is a one-shot)."""
+exact count (1 and 1 is a one-shot). Staff also set a master's play_order: \
+its place in the suggested order of its world's master plots, which the \
+world page shows game masters as a hint (/worlds/<slug>.md lists the order)."""
 
 PLOT_FIELDS = {
     "name": "The plot's title.",
@@ -121,12 +123,22 @@ PLOT_FIELDS = {
     "character of their own instead of taking a predefined one "
     "(/plots/<id>/pregens/index.md). An adopting campaign copies it.",
 }
+# A master's place in its world's suggested play order, for staff (who set it
+# on the curators desk too, ``PlayOrderView``).
+PLAY_ORDER_FIELDS = {
+    "play_order": "Place of this master plot in the suggested play order of its "
+    "world's master plots: 1 plays first. The plot moves to that place and the "
+    "others with a place move up or down (a place past the last one appends it); "
+    "null takes it out of the order. Only a hint on the world page, nothing "
+    "enforces it.",
+}
 # Writable integer fields of a plot: (lowest, highest).
 PLOT_RANGES = {
     "complexity": (1, 3),
     "sessions_min": (1, MAX_SESSIONS),
     "sessions_max": (1, MAX_SESSIONS),
     "starting_template_points": (0, MAX_STARTING_TEMPLATE_POINTS),
+    "play_order": (1, 32767),
 }
 ELEMENT_FIELDS = {
     "name": "Title of the chapter or scene.",
@@ -523,6 +535,35 @@ class PlotView:
         return None
 
 
+def may_set_play_order(plot, user):
+    """Whether ``user`` may place the master ``plot`` in its world's play order:
+    staff, as on the curators desk."""
+    return plot.is_master and user.is_staff
+
+
+def place_in_play_order(plot, place):
+    """Set ``plot.play_order`` to ``place`` among its world's masters with a
+    place, or take it out of the order with None, and number them 1 to n again
+    in their order, as ``PlayOrderView`` saves it. The caller saves ``plot``,
+    the others are saved here."""
+    others = list(
+        Plot.objects.templates()
+        .filter(world_extension_id=plot.world_extension_id, play_order__isnull=False)
+        .exclude(pk=plot.pk)
+        .select_for_update()
+        .order_by("play_order", "-created_at", "-pk")
+    )
+    ordered = list(others)
+    if place is not None:
+        ordered.insert(min(place, len(ordered) + 1) - 1, plot)
+    for number, master in enumerate(ordered, start=1):
+        if master is not plot and master.play_order != number:
+            Plot.objects.filter(pk=master.pk).update(play_order=number)
+        master.play_order = number
+    if place is None:
+        plot.play_order = None
+
+
 class PlotDoc(Doc):
     @cached_property
     def view(self):
@@ -563,7 +604,11 @@ class PlotConcept(PlotDoc):
             description=snippet(plot.player_abstract) or None,
             resource=view.resource(),
             editable=view.is_gm,
-            fields=view.fields(PLOT_FIELDS),
+            fields=view.fields(
+                PLOT_FIELDS | PLAY_ORDER_FIELDS
+                if may_set_play_order(plot, self.user)
+                else PLOT_FIELDS
+            ),
             language=plot.language,
             campaign=plot.campaign and link("campaign", slug=plot.campaign.slug),
             world=world,
@@ -573,6 +618,7 @@ class PlotConcept(PlotDoc):
             complexity=plot.complexity,
             sessions_min=plot.sessions_min,
             sessions_max=plot.sessions_max,
+            play_order=plot.play_order if plot.is_master else None,
             custom_characters_allowed=plot.custom_characters_allowed,
             starting_template_points=plot.starting_template_points,
             pregens=link("pregens", plot=plot.pk),
@@ -584,10 +630,15 @@ class PlotConcept(PlotDoc):
     def write(self, fields):
         self.view.require_edit()
         plot = self.view.plot
-        assign(plot, fields, list(PLOT_FIELDS))
+        allowed = list(PLOT_FIELDS)
+        if may_set_play_order(plot, self.user):
+            allowed += list(PLAY_ORDER_FIELDS)
+        assign(plot, fields, allowed)
         check_ranges(plot, fields, PLOT_RANGES)
         # A single session count, and "to" not below "from" (Plot.clean).
         plot.clean()
+        if "play_order" in fields:
+            place_in_play_order(plot, fields["play_order"])
         plot.save()
         return self.path
 

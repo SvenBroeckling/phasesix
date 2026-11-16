@@ -33,6 +33,7 @@ from apps.knowledge.docs import (
     save_image,
     searcher,
 )
+from apps.plots.chronicle import world_chronicles
 from apps.rules.models import Foe
 from apps.worlds.models import WikiPage, WikiPageImage, World
 from apps.worlds.unique_slugify import unique_slugify
@@ -274,6 +275,8 @@ class WorldConcept(WorldDoc):
         ]
         body = "\n\n".join(text.strip() for text in descriptions if text)
         body += "\n\n## Contents\n\n" + "\n".join(map(bullet, contents))
+        if self.user.is_staff:
+            body += self.master_plots(world)
         editable = text_editable(world, self.user)
         return document(
             "world",
@@ -289,6 +292,28 @@ class WorldConcept(WorldDoc):
             image=image_url(world.image),
             image_slots=WORLD_SLOTS if world.may_edit(self.user) else None,
             links=linked_pages(self.pages(), *descriptions),
+        )
+
+    def master_plots(self, world):
+        """For staff, who read and order the master plots: the world's masters
+        in their suggested play order (``world_chronicles``), with the place
+        each has (its ``play_order``, set in /plots/<id>.md)."""
+        entries = [
+            Entry(
+                link("plot", plot=plot.pk),
+                plot.name,
+                f"place {plot.play_order} in the play order"
+                if plot.play_order is not None
+                else "no place in the play order",
+            )
+            for plot in world_chronicles(world, self.user)
+        ]
+        if not entries:
+            return ""
+        return (
+            "\n\n## Master plots\n\nIn their suggested play order, which the "
+            "world page shows game masters as a hint. Set a plot's place with "
+            "play_order in its document.\n\n" + "\n".join(map(bullet, entries))
         )
 
     def write(self, fields):
