@@ -30,6 +30,7 @@ from django.utils.functional import cached_property
 from django.utils.text import Truncator
 
 from apps.armory.models import Item
+from apps.campaigns.own_worlds import generic_world_extension
 from apps.characters.models import Character
 from apps.knowledge.docs import (
     Doc,
@@ -104,11 +105,13 @@ matter, some preparation), 3 intricate (branching, intrigue, many factions \
 and NPCs, needs a prepared game master). sessions_min and sessions_max: how \
 many sessions it takes, the same number twice for an \
 exact count (1 and 1 is a one-shot). A master's play_order is its \
-suggested place among its world's master plots (1 plays first, null: no \
-place). It is only a hint the world page shows game masters, nothing \
-enforces it. Staff see a world's order in /worlds/<slug>.md and set a \
-master's place with play_order in /plots/<id>.md; the other masters move \
-up or down."""
+suggested place among its world's master plots (1 plays first). A master \
+without a place (null) is optional, in free order: it fits in anywhere, \
+outside the suggested order; in a world with an order its pages mark it \
+"free order". The order is only a hint the world page shows game masters, \
+nothing enforces it. Staff see a world's order in /worlds/<slug>.md and set \
+a master's place with play_order in /plots/<id>.md; the other masters move \
+up or down. The generic world's masters have no order."""
 
 PLOT_FIELDS = {
     "name": "The plot's title.",
@@ -132,8 +135,9 @@ PLAY_ORDER_FIELDS = {
     "play_order": "Place of this master plot in the suggested play order of its "
     "world's master plots: 1 plays first. The plot moves to that place and the "
     "others with a place move up or down (a place past the last one appends it); "
-    "null takes it out of the order. Only a hint on the world page, nothing "
-    "enforces it.",
+    "null takes it out of the order and makes it optional, in free order: it fits "
+    "in anywhere, outside the suggested order. Only a hint on the world page, "
+    "nothing enforces it.",
 }
 # Writable integer fields of a plot: (lowest, highest).
 PLOT_RANGES = {
@@ -540,8 +544,13 @@ class PlotView:
 
 def may_set_play_order(plot, user):
     """Whether ``user`` may place the master ``plot`` in its world's play order:
-    staff, as on the curators desk."""
-    return plot.is_master and user.is_staff
+    staff, as on the curators desk. Not a master of the generic world, which
+    the desk's menu leaves out (``play_order_worlds``): no page shows its
+    masters in an order (``world_chronicles``)."""
+    if not (plot.is_master and user.is_staff) or plot.world_extension_id is None:
+        return False
+    generic = generic_world_extension()
+    return generic is None or plot.world_extension_id != generic.pk
 
 
 def place_in_play_order(plot, place):

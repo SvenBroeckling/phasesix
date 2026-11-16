@@ -297,23 +297,36 @@ class WorldConcept(WorldDoc):
     def master_plots(self, world):
         """For staff, who read and order the master plots: the world's masters
         in their suggested play order (``world_chronicles``), with the place
-        each has (its ``play_order``, set in /plots/<id>.md)."""
+        each has (its ``play_order``, set in /plots/<id>.md). Once the world
+        has an order, the masters without a place are optional, in free order,
+        as its pages mark them."""
+        plots = list(world_chronicles(world, self.user))
+        if not plots:
+            return ""
+        ordered = any(plot.play_order is not None for plot in plots)
         entries = [
             Entry(
                 link("plot", plot=plot.pk),
                 plot.name,
                 f"place {plot.play_order} in the play order"
                 if plot.play_order is not None
+                else "free order (optional)"
+                if ordered
                 else "no place in the play order",
             )
-            for plot in world_chronicles(world, self.user)
+            for plot in plots
         ]
-        if not entries:
-            return ""
+        intro = (
+            "In their suggested play order, which the world page shows game "
+            "masters as a hint; the ones in free order are optional and fit in "
+            "anywhere, outside the order."
+            if ordered
+            else "None of them has a place in a play order yet."
+        )
         return (
-            "\n\n## Master plots\n\nIn their suggested play order, which the "
-            "world page shows game masters as a hint. Set a plot's place with "
-            "play_order in its document.\n\n" + "\n".join(map(bullet, entries))
+            f"\n\n## Master plots\n\n{intro} Set a plot's place with play_order "
+            "in its document (null: optional, in free order).\n\n"
+            + "\n".join(map(bullet, entries))
         )
 
     def write(self, fields):

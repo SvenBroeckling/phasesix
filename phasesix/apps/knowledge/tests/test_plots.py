@@ -225,6 +225,21 @@ class PlotDocsTest(KnowledgeTestCase):
         text = self.as_user(self.staff, "read", path=path)
         self.assertNotIn("\nplay_order:", text)
         self.assertIn('"play_order": "Place of this master plot', text)
+        self.assertIn("makes it optional, in free order", text)
+        world = World.objects.create(
+            is_core=True,
+            name_de="Saga",
+            brand_name_de="Saga",
+            slug="saga-world",
+            extension=campaign.world_extension,
+        )
+        # Without an order nothing is in free order yet.
+        masters = self.as_user(self.staff, "read", path="/worlds/saga-world.md").split(
+            "## Master plots", 1
+        )[1]
+        self.assertIn("None of them has a place in a play order yet.", masters)
+        self.assertIn("Third heist](/plots/", masters)
+        self.assertNotIn("free order (optional)", masters)
 
         place(self.master, 1)
         self.assertIn("\nplay_order: 1\n", self.as_user(self.staff, "read", path=path))
@@ -235,13 +250,6 @@ class PlotDocsTest(KnowledgeTestCase):
             places(), {"Third heist": 1, "Master heist": 2, "Second heist": 3}
         )
         # The world page follows the order.
-        world = World.objects.create(
-            is_core=True,
-            name_de="Saga",
-            brand_name_de="Saga",
-            slug="saga-world",
-            extension=campaign.world_extension,
-        )
         self.assertEqual(
             [plot.name for plot in world_chronicles(world, self.staff)],
             ["Third heist", "Master heist", "Second heist"],
@@ -262,6 +270,14 @@ class PlotDocsTest(KnowledgeTestCase):
             places(), {"Third heist": 1, "Master heist": None, "Second heist": 2}
         )
         self.assertNotIn("\nplay_order:", self.as_user(self.staff, "read", path=path))
+        # In a world with an order, a master without a place is in free order.
+        masters = self.as_user(self.staff, "read", path="/worlds/saga-world.md").split(
+            "## Master plots", 1
+        )[1]
+        self.assertIn("the ones in free order are optional", masters)
+        self.assertIn("Master heist](/plots/", masters)
+        self.assertIn(") - free order (optional)", masters)
+        self.assertLess(masters.index("Second heist"), masters.index("Master heist"))
         self.assertEqual(Plot.objects.get(pk=foreign.pk).play_order, 1)
 
         for value in (0, -1, 40000, "1", True, 1.5):
@@ -294,6 +310,29 @@ class PlotDocsTest(KnowledgeTestCase):
                 )
         self.master.refresh_from_db()
         self.assertIsNone(self.master.play_order)
+
+    def test_generic_world_masters_have_no_place(self):
+        from apps.knowledge.prompts import plot_prompt
+        from apps.worlds.models import World
+
+        # The desk's menu leaves the generic world out, so does MCP.
+        World.objects.create(
+            name_de="Generic",
+            slug="generic",
+            extension=self.master.world_extension,
+            is_default=True,
+        )
+        path = f"/plots/{self.master.pk}.md"
+        self.assertNotIn('"play_order"', self.as_user(self.staff, "read", path=path))
+        error = self.as_user(
+            self.staff, "write", True, path=path, fields={"play_order": 1}
+        )
+        self.assertIn("unknown field 'play_order'", error)
+        self.master.refresh_from_db()
+        self.assertIsNone(self.master.play_order)
+        self.assertNotIn(
+            "play_order for its suggested place", plot_prompt(self.master, self.staff)
+        )
 
     def test_creating_an_element_starts_hidden_and_can_be_reparented(self):
         for path in (self.element_path(self.chapter), self.path("/elements/")):
