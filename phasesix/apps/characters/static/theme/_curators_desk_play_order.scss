@@ -2,12 +2,13 @@
 // (curators_desk/fragments/play_order.html, sorted by curators_desk/js/play_order.js), its menu and the
 // quiet place marker on the master plot cards.
 
-// "№ 2" leads the type line of a master plot card: its place in its world's play order.
+// "№ 2" leads the badges of a master plot card: its place in its world's play order.
 .master-plot-place {
-  color: rgba(var(--bs-primary-rgb), 0.95);
+  color: var(--bs-body-color);
   font-variant-numeric: lining-nums tabular-nums;
-  text-shadow: 0 1px 4px rgba(var(--bs-black-rgb), 0.9);
-  white-space: nowrap;
+  letter-spacing: 0.04em;
+  background: rgba(var(--bs-primary-rgb), 0.12);
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.45);
 }
 
 .play-order-menu {
@@ -23,6 +24,20 @@
   color: var(--bs-secondary-color);
   font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
+}
+
+// Header, intro and buttons stay in view; the lists scroll between them.
+.play-order-scroll {
+  max-height: unquote("max(14rem, calc(100dvh - 19rem))");
+  margin: 0 -0.5rem;
+  padding: 0 0.5rem 0.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-bottom: 1px solid rgba(var(--bs-primary-rgb), 0.18);
+
+  > .play-order-heading:first-child {
+    margin-top: 0;
+  }
 }
 
 .play-order-heading {

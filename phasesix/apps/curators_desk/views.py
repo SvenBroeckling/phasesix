@@ -26,6 +26,7 @@ from django_htmx.http import (
 
 from apps.armory.models import Item, RiotGear, Weapon, WeaponModification
 from apps.campaigns.models import Roll
+from apps.campaigns.own_worlds import generic_world_extension
 from apps.curators_desk.ai import generate_square_image, translate_to_english
 from apps.curators_desk.forms import PlayOrderForm, get_homebrew_review_form_class
 from apps.curators_desk.lore import (
@@ -1019,9 +1020,13 @@ class MasterPlotsView(TemplateView):
 def play_order_worlds(masters):
     """The worlds (world extensions) of ``masters`` by name, each with
     ``master_count`` and ``ordered_count``, the masters with a place in its
-    play order: what the "Play order" menu offers."""
+    play order: what the "Play order" menu offers. The generic world is left
+    out: no page shows its masters in an order (see ``world_chronicles``)."""
+    generic = generic_world_extension()
     worlds = {}
     for master in masters:
+        if generic is not None and master.world_extension_id == generic.pk:
+            continue
         world = worlds.setdefault(master.world_extension_id, master.world_extension)
         world.master_count = getattr(world, "master_count", 0) + 1
         world.ordered_count = getattr(world, "ordered_count", 0) + (
