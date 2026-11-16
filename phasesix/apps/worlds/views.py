@@ -30,8 +30,11 @@ from django_htmx.http import HttpResponseClientRedirect
 from transmeta import fallback_language, get_real_fieldname_in_each_language
 
 from apps.characters.models import Character
-from apps.plots.chronicle import chronicle_context, world_chronicles
-from apps.plots.visibility import roman_numeral
+from apps.plots.chronicle import (
+    chronicle_context,
+    ranked_chronicles,
+    world_chronicles,
+)
 from apps.worlds import kickoff, master
 from apps.worlds.forms import (
     CreateWorldForm,
@@ -242,26 +245,6 @@ class XhrToggleShowcaseWorldView(StaffWorldMixin, View):
         return HttpResponseRedirect(world.get_absolute_url())
 
 
-def ranked_chronicles(plots):
-    """The chronicles as a list, each with ``play_rank``: its place in the
-    world's suggested order among the plots listed here (1, 2, 3 ...), or None
-    for a plot without a ``play_order``. A plot the visitor may not see leaves
-    no gap, as only the listed plots are counted. ``play_numeral`` is the
-    rank as the card shows it (I, II, III ...).
-    """
-    plots = list(plots)
-    for plot in plots:
-        plot.play_rank = None
-    ordered = sorted(
-        (plot for plot in plots if plot.play_order is not None),
-        key=lambda plot: plot.play_order,
-    )
-    for rank, plot in enumerate(ordered, start=1):
-        plot.play_rank = rank
-        plot.play_numeral = roman_numeral(rank)
-    return plots
-
-
 class VisibleMixin:
     """Only worlds, or pages of worlds, the user may view; others are not found."""
 
@@ -282,6 +265,9 @@ class WorldDetailView(VisibleMixin, DetailView):
         )
         context["chronicles_ordered"] = any(
             plot.play_rank for plot in context["chronicles"]
+        )
+        context["chronicles_optional"] = any(
+            plot.play_optional for plot in context["chronicles"]
         )
         context["opengraph"] = world_opengraph(self.object)
         if context["may_edit"] and self.object.needs_kickoff:

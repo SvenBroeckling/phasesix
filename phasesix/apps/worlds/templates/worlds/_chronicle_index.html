@@ -2,7 +2,7 @@
 {% comment %}
   The world's master plots, told as chronicles (see apps.plots.chronicle). A plot with a place in the world's
   suggested play order carries its rank among the listed plots as a numeral (play_rank/play_numeral, see
-  WorldDetailView); the footer shows its complexity and length where they are set.
+  ranked_chronicles); the footer shows its complexity and length where they are set.
 {% endcomment %}
 {% if chronicles %}
   <section class="wiki-page-index chronicle-index mt-5" id="chronicles" aria-labelledby="chronicle-index-title">
@@ -13,7 +13,7 @@
     </div>
     <p class="chronicle-index-intro">
       {% trans "Stories played in this world. Each one can start your own campaign." %}
-      {% if chronicles_ordered %}<span class="chronicle-index-intro-order">{% trans "The numerals suggest an order to play them in." %}</span>{% endif %}
+      {% if chronicles_ordered %}<span class="chronicle-index-intro-order">{% include 'plots/includes/_play_order_hint.html' with optional=chronicles_optional %}</span>{% endif %}
     </p>
 
     <div class="wiki-page-index-grid">
@@ -34,12 +34,7 @@
             <span class="wiki-page-index-shade"></span>
             <h3>{{ plot }}</h3>
           </a>
-          {% if plot.play_rank %}
-            {% blocktrans asvar order_label with rank=plot.play_rank %}Suggested order: {{ rank }}{% endblocktrans %}
-            <span class="chronicle-index-order" title="{{ order_label }}">
-              <span aria-hidden="true">{{ plot.play_numeral }}</span><span class="visually-hidden">{{ order_label }}</span>
-            </span>
-          {% endif %}
+          {% include 'plots/includes/_play_order_numeral.html' %}
 
           <div class="wiki-page-index-excerpt">
             <p class="chronicle-index-epoch">
@@ -58,7 +53,7 @@
               <i class="fas fa-long-arrow-alt-right" aria-hidden="true"></i>
             </a>
             {% if plot.complexity or plot.sessions_label %}
-              <div class="chronicle-index-scope">{% include 'plots/includes/_plot_scope.html' %}</div>
+              <div class="plot-scope-line chronicle-index-scope">{% include 'plots/includes/_plot_scope.html' %}</div>
             {% endif %}
           </div>
         </article>

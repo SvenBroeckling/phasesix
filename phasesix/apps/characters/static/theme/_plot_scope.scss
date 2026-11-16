@@ -55,6 +55,90 @@
   }
 }
 
+// A plot's scope as one line of text, without the chips' frame: the chronicle cards' foot
+// (quiet) and the plot library cards (plain to see). Each item stays on one line.
+.plot-scope-line {
+  .plot-scope {
+    display: inline-flex;
+    gap: 0.4rem;
+    align-items: center;
+    white-space: nowrap;
+  }
+
+  i {
+    color: rgba(var(--bs-primary-rgb), 0.7);
+  }
+}
+
+// The plot library cards: the scope first in the body, in the text colour and a little larger,
+// so the length and complexity are what one reads first after the title.
+.plot-library-scope {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.25rem;
+  align-items: center;
+  margin-bottom: 1rem;
+  padding-bottom: 0.85rem;
+  color: var(--bs-body-color);
+  font-size: 0.9rem;
+  border-bottom: 1px solid rgba(var(--bs-primary-rgb), 0.16);
+
+  .plot-scope-pips {
+    gap: 0.22rem;
+  }
+
+  .plot-scope-pip {
+    width: 0.6rem;
+    height: 0.6rem;
+  }
+
+  i {
+    color: rgba(var(--bs-primary-rgb), 0.85);
+  }
+}
+
+// A plot's place in its world's suggested play order (plots/includes/_play_order_numeral.html):
+// a small numeral set into the card's top left corner bracket (just inside its lines), on a veil
+// of the page colour so it reads on any image. It takes the pointer so its title explains it.
+.plot-order-numeral {
+  position: absolute;
+  z-index: 3;
+  top: calc(0.4rem + 1px);
+  left: calc(0.4rem + 1px);
+  display: grid;
+  place-items: center;
+  min-width: 2.1rem;
+  height: 2.1rem;
+  padding: 0 0.5rem;
+  color: var(--bs-primary);
+  font-family: $headings-font-family;
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  line-height: 1;
+  background: rgba(var(--bs-body-bg-rgb), 0.78);
+  backdrop-filter: blur(4px);
+  cursor: help;
+
+  // Optional, without a place: a muted outline diamond in the numeral's spot.
+  &.is-optional {
+    color: rgba(var(--bs-primary-rgb), 0.8);
+    font-family: var(--bs-body-font-family);
+    font-size: 0.95rem;
+    font-weight: 400;
+    letter-spacing: 0;
+    background: rgba(var(--bs-body-bg-rgb), 0.66);
+  }
+}
+
+// The note above the library's cards that the numerals are a suggested order.
+.plot-library-order-hint {
+  margin: -0.75rem 0 1.25rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.85rem;
+  font-style: italic;
+}
+
 // The plot library's filter chips: one row per filter, a small caps label, then the chips. On a
 // phone the label takes its own line so the chips keep their full width.
 .plot-library-filters {

@@ -18,6 +18,7 @@ from django.http import (
 from django.shortcuts import get_object_or_404, render
 from django.template.loader import render_to_string
 from django.urls import reverse
+from django.utils.functional import cached_property
 from django.utils.html import escape
 from django.utils.translation import gettext as _
 from django.views import View
@@ -33,7 +34,11 @@ from apps.campaigns.access import require_campaign_visible
 from apps.campaigns.models import Campaign
 from apps.characters.models import Character
 from apps.plots.canon import mastering_preview, report_messages
-from apps.plots.chronicle import chronicle_context, library_plots
+from apps.plots.chronicle import (
+    chronicle_context,
+    library_plots,
+    ranked_chronicles,
+)
 from apps.plots.forms import (
     HandoutForm,
     LocationForm,
@@ -76,7 +81,7 @@ from apps.plots.visibility import (
     parts_states,
 )
 from apps.portal.models import user_may_use_ai
-from apps.rules.models import Foe
+from apps.rules.models import Extension, Foe
 from apps.rules.templatetags.rules_extras import phasesix_markup
 from apps.worlds import resolve
 from apps.worlds.wiki_links import WikiLinks
@@ -1642,16 +1647,38 @@ class PlotLibraryView(TemplateView):
     """The master plots on the material page: the brand world's, or every
     world's on the generic site.
 
-    Two optional GET filters narrow them, alone or together: ``length``, a
-    ``LENGTH_BANDS`` key, and ``complexity``, a ``Plot.Complexity`` value.
-    Plots without that value drop out; an unknown value is ignored. The page
-    offers them as chip links (``filters``), each keeping the other filter.
+    Optional GET filters narrow them, alone or together: ``length``, a
+    ``LENGTH_BANDS`` key, ``complexity``, a ``Plot.Complexity`` value, and on
+    the generic site ``world``, the identifier of a world extension with
+    masters the user may see (``worlds``). Plots without that value drop out; an unknown
+    value is ignored. The page offers them as chip links (``filters``), each
+    keeping the other filters.
+
+    The masters come in play order (``library_plots``). Where the list is one
+    world's (a brand site, or the world filter), each carries its rank in that
+    order (``ranked_chronicles``), counted among all of the world's masters the
+    user sees, whatever the other filters leave.
     """
 
     template_name = "plots/library.html"
 
+    @cached_property
+    def worlds(self):
+        """The world filter's choices, generic site only: the world extensions
+        of the masters the user may see, in the library's order. They are
+        what the cards name as a plot's world (the default world's generic
+        extension included, which has no visible world page)."""
+        if self.request.world is not None:
+            return []
+        return list(
+            Extension.objects.filter(
+                pk__in=library_plots(self.request.user).values("world_extension_id")
+            ).order_by("ordering", "identifier", "pk")
+        )
+
     def selected_filters(self):
-        """The valid filters of the request: ``{"length": ..., "complexity": ...}``."""
+        """The valid filters of the request: ``{"length": ..., "complexity": ...,
+        "world": ...}``."""
         selected = {}
         length = self.request.GET.get("length")
         if length in LENGTH_BANDS:
@@ -1659,11 +1686,15 @@ class PlotLibraryView(TemplateView):
         complexity = self.request.GET.get("complexity")
         if complexity in {str(value) for value in Plot.Complexity.values}:
             selected["complexity"] = complexity
+        world = self.request.GET.get("world")
+        if world in {extension.identifier for extension in self.worlds}:
+            selected["world"] = world
         return selected
 
     def filter_groups(self, selected):
         """The chip rows: for each filter an "all" chip and one per value, each
-        a link that keeps the other filter."""
+        a link that keeps the other filters. The world row only with more than
+        one world to choose from."""
 
         def link(name, value):
             params = {**selected, name: value}
@@ -1671,15 +1702,27 @@ class PlotLibraryView(TemplateView):
                 params.pop(name)
             return f"?{urlencode(params)}" if params else self.request.path
 
-        groups = []
-        for name, label, choices in (
+        rows = [
             ("length", _("Length"), list(LENGTH_BAND_LABELS.items())),
             (
                 "complexity",
                 _("Complexity"),
                 [(str(value), text) for value, text in Plot.Complexity.choices],
             ),
-        ):
+        ]
+        if len(self.worlds) > 1:
+            rows.append(
+                (
+                    "world",
+                    _("World"),
+                    [
+                        (extension.identifier, extension.name)
+                        for extension in self.worlds
+                    ],
+                )
+            )
+        groups = []
+        for name, label, choices in rows:
             chips = [
                 {
                     "value": None,
@@ -1704,11 +1747,22 @@ class PlotLibraryView(TemplateView):
         context = super().get_context_data(**kwargs)
         plots = library_plots(self.request.user, self.request.world)
         selected = self.selected_filters()
+        one_world = self.request.world is not None
+        if "world" in selected:
+            plots = plots.filter(world_extension__identifier=selected["world"])
+            one_world = True
+        world_plots = plots
         if "length" in selected:
             plots = plots.of_length(selected["length"])
         if "complexity" in selected:
             plots = plots.of_complexity(int(selected["complexity"]))
+        if one_world:
+            plots = ranked_chronicles(plots, among=world_plots)
         context["plots"] = plots
+        context["play_ordered"] = one_world and any(plot.play_rank for plot in plots)
+        context["play_optional"] = one_world and any(
+            plot.play_optional for plot in plots
+        )
         context["selected_filters"] = selected
         context["filters"] = self.filter_groups(selected)
         return context

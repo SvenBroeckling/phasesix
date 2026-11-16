@@ -1055,15 +1055,18 @@ class ChronicleTests(TestCase):
             complexity=2, sessions_min=3, sessions_max=5
         )
         response = self.client.get(self.world.get_absolute_url())
-        self.assertContains(response, 'class="chronicle-index-scope"', count=1)
+        self.assertContains(
+            response, 'class="plot-scope-line chronicle-index-scope"', count=1
+        )
         self.assertContains(response, "plot-scope-complexity", count=1)
         self.assertContains(response, "plot-scope-length", count=1)
         # No plot has a place in the suggested order: no numeral, no hint.
         self.assertFalse(response.context["chronicles_ordered"])
+        self.assertFalse(response.context["chronicles_optional"])
         self.assertEqual(
             [plot.play_rank for plot in response.context["chronicles"]], [None]
         )
-        self.assertNotContains(response, "chronicle-index-order")
+        self.assertNotContains(response, "plot-order-numeral")
 
     def test_the_rank_counts_only_the_plots_the_visitor_sees(self):
         from apps.plots.models import Plot
@@ -1115,9 +1118,14 @@ class ChronicleTests(TestCase):
                 self.assertTrue(response.context["chronicles_ordered"])
                 # The card shows the rank as a numeral, never the stored number.
                 self.assertContains(
-                    response, 'class="chronicle-index-order"', count=len(expected) - 1
+                    response, 'class="plot-order-numeral"', count=len(expected) - 1
                 )
                 self.assertContains(response, '<span aria-hidden="true">II</span>')
+                # The plot without a place is optional: a ◇ instead of a numeral.
+                self.assertTrue(response.context["chronicles_optional"])
+                self.assertContains(
+                    response, 'class="plot-order-numeral is-optional"', count=1
+                )
 
     def test_wiki_links_resolve_to_the_world(self):
         response = self.client.get(self.chronicle_url(self.master))
