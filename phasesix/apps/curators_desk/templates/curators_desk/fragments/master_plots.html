@@ -30,13 +30,7 @@
           {% endif %}
           <span class="catalog-card-shade"></span>
           <div class="catalog-card-heading">
-            <span class="catalog-card-type">
-              {% if master.play_order %}
-                {% blocktrans with place=master.play_order world=master.world_extension asvar place_title %}Place {{ place }} in the suggested play order of {{ world }}{% endblocktrans %}
-                <span class="master-plot-place" title="{{ place_title }}"><span aria-hidden="true">№ {{ master.play_order }}</span><span class="visually-hidden">{{ place_title }}</span></span> ·
-              {% endif %}
-              {{ master.world_extension }} · {{ master.epoch_extension }}
-            </span>
+            <span class="catalog-card-type">{{ master.world_extension }} · {{ master.epoch_extension }}</span>
             <h3>
               <a class="catalog-card-title-link" href="{% url 'curators_desk:master_plot' pk=master.id %}">{{ master.name }}</a>
             </h3>
@@ -45,6 +39,10 @@
 
         <div class="catalog-card-body">
           <div class="d-flex flex-wrap gap-1 mb-2">
+            {% if master.play_order %}
+              {% blocktrans with place=master.play_order world=master.world_extension asvar place_title %}Place {{ place }} in the suggested play order of {{ world }}{% endblocktrans %}
+              <span class="badge master-plot-place" title="{{ place_title }}"><span aria-hidden="true">№ {{ master.play_order }}</span><span class="visually-hidden">{{ place_title }}</span></span>
+            {% endif %}
             {% if master.is_homebrew %}
               {% include 'plots/includes/_private_badge.html' %}
             {% else %}
