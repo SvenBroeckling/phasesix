@@ -253,7 +253,7 @@ def ranked_chronicles(plots):
     for plot in plots:
         plot.play_rank = None
     ordered = sorted(
-        (plot for plot in plots if getattr(plot, "play_order", None) is not None),
+        (plot for plot in plots if plot.play_order is not None),
         key=lambda plot: plot.play_order,
     )
     for rank, plot in enumerate(ordered, start=1):

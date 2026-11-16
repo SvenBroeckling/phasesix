@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-14 21:00+0000\n"
+"POT-Creation-Date: 2026-11-16 23:02+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -199,8 +199,8 @@ msgstr "Legendär"
 #: apps/magic/models.py:36 apps/magic/models.py:49 apps/magic/models.py:72
 #: apps/magic/models.py:171 apps/magic/models.py:230 apps/magic/models.py:257
 #: apps/pantheon/models.py:12 apps/pantheon/models.py:45
-#: apps/pantheon/models.py:84 apps/plots/models.py:173 apps/plots/models.py:761
-#: apps/plots/models.py:780 apps/plots/models.py:818 apps/potions/models.py:17
+#: apps/pantheon/models.py:84 apps/plots/models.py:173 apps/plots/models.py:767
+#: apps/plots/models.py:786 apps/plots/models.py:824 apps/potions/models.py:17
 #: apps/potions/models.py:38 apps/potions/models.py:79
 #: apps/potions/models.py:119 apps/rules/models.py:327 apps/rules/models.py:407
 #: apps/rules/models.py:481 apps/rules/models.py:501 apps/rules/models.py:532
@@ -225,7 +225,7 @@ msgstr "Name"
 #: apps/campaigns/models.py:641 apps/characters/models/character.py:83
 #: apps/characters/models/character.py:201 apps/horror/models.py:52
 #: apps/pantheon/models.py:13 apps/pantheon/models.py:53
-#: apps/plots/models.py:762 apps/plots/models.py:781 apps/potions/models.py:39
+#: apps/plots/models.py:768 apps/plots/models.py:787 apps/potions/models.py:39
 #: apps/potions/models.py:80 apps/rules/models.py:329 apps/rules/models.py:423
 #: apps/rules/models.py:483 apps/rules/models.py:502 apps/rules/models.py:534
 #: apps/rules/models.py:577 apps/vehicles/models.py:26
@@ -239,7 +239,7 @@ msgstr "Beschreibung"
 #: apps/armory/models.py:480 apps/armory/models.py:513
 #: apps/armory/models.py:676 apps/characters/models/notes.py:18
 #: apps/pantheon/models.py:14 apps/pantheon/models.py:55
-#: apps/plots/models.py:834 apps/potions/models.py:40 apps/rules/models.py:343
+#: apps/plots/models.py:840 apps/potions/models.py:40 apps/rules/models.py:343
 #: apps/rules/models.py:800 apps/table/models.py:714 apps/worlds/models.py:265
 #: apps/worlds/models.py:479
 msgid "ordering"
@@ -298,7 +298,7 @@ msgstr "Verborgenheit"
 #: apps/armory/models.py:555 apps/body_modifications/models.py:135
 #: apps/campaigns/models.py:148 apps/characters/models/character.py:250
 #: apps/magic/models.py:129 apps/pantheon/models.py:34
-#: apps/pantheon/models.py:77 apps/plots/models.py:272
+#: apps/pantheon/models.py:77 apps/plots/models.py:278
 #: apps/potions/models.py:87 apps/rules/models.py:419 apps/rules/models.py:656
 #: apps/rules/models.py:924 apps/table/models.py:349 apps/worlds/models.py:143
 #: apps/worlds/models.py:443 apps/worlds/models.py:648
@@ -1125,7 +1125,7 @@ msgstr "Wähle eine Währung"
 #: apps/campaigns/forms.py:23
 #: apps/campaigns/templates/campaigns/fragments/settings.html:64
 #: apps/characters/forms.py:67 apps/characters/forms.py:102
-#: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:50
+#: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:59
 #: apps/curators_desk/views.py:525 phasesix/admin_dashboard.py:27
 #: phasesix/settings.py:418 templates/shared/creation_summary.html:14
 msgid "Extensions"
@@ -1156,7 +1156,7 @@ msgstr ""
 
 #: apps/campaigns/forms.py:153
 #: apps/portal/templates/portal/index/_own_campaigns.html:28
-#: apps/table/sandbox.py:1071
+#: apps/table/sandbox.py:1100
 msgid "Player"
 msgstr "Spieler"
 
@@ -1322,8 +1322,8 @@ msgid "Only participants"
 msgstr "Nur Beteiligte"
 
 #: apps/campaigns/models.py:109 apps/characters/models/foes.py:20
-#: apps/forum/models.py:35 apps/plots/models.py:181 apps/plots/models.py:764
-#: apps/plots/models.py:783 apps/portal/models.py:30 apps/table/models.py:264
+#: apps/forum/models.py:35 apps/plots/models.py:181 apps/plots/models.py:770
+#: apps/plots/models.py:789 apps/portal/models.py:30 apps/table/models.py:264
 #: apps/worlds/models.py:402 apps/worlds/models.py:630 phasesix/models.py:50
 msgid "image"
 msgstr "Bild"
@@ -1429,7 +1429,7 @@ msgstr ""
 "Die eigene Welt der Spielleitung, in der die Kampagne spielt; leer bei einer "
 "Kernwelt, die aus der Welterweiterung kommt."
 
-#: apps/campaigns/models.py:194 apps/plots/models.py:247
+#: apps/campaigns/models.py:194 apps/plots/models.py:253
 msgid "additional starting career points"
 msgstr "Zusätzliche Werdegangspunkte"
 
@@ -1490,11 +1490,11 @@ msgstr ""
 "Spieltischen zuschauen, ohne etwas zu ändern. Nur Beteiligte: nur die "
 "Spielleitung und die Spieler; der Einladungslink funktioniert weiterhin."
 
-#: apps/campaigns/models.py:241 apps/plots/models.py:255
+#: apps/campaigns/models.py:241 apps/plots/models.py:261
 msgid "Players may also create their own characters"
 msgstr "Spieler dürfen auch eigene Charaktere erstellen"
 
-#: apps/campaigns/models.py:244 apps/plots/models.py:258
+#: apps/campaigns/models.py:244 apps/plots/models.py:264
 msgid ""
 "Players who join pick one of the predefined characters. With this option "
 "they may also create a character of their own instead."
@@ -2185,7 +2185,7 @@ msgstr "Zusätzliche aktivierte Regelerweiterungen"
 
 #: apps/campaigns/templates/campaigns/fragments/settings.html:76
 #: apps/characters/forms.py:112
-#: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:59
+#: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:68
 #: apps/rules/models.py:550
 msgid "None"
 msgstr "Keine"
@@ -2497,6 +2497,7 @@ msgstr ""
 #: apps/curators_desk/templates/curators_desk/fragments/delete_master_plot_lore.html:16
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_details.html:77
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_lore_form.html:57
+#: apps/curators_desk/templates/curators_desk/fragments/play_order.html:43
 #: apps/plots/templates/plots/sidebar/create_material.html:36
 #: apps/plots/templates/plots/sidebar/create_pregen.html:42
 #: apps/plots/templates/plots/sidebar/edit_material.html:34
@@ -3093,10 +3094,12 @@ msgid "More actions for %(name)s"
 msgstr "Weitere Aktionen für %(name)s"
 
 #: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:111
+#: apps/curators_desk/templates/curators_desk/fragments/_play_order_item.html:19
 msgid "Move up"
 msgstr "Nach oben"
 
 #: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:116
+#: apps/curators_desk/templates/curators_desk/fragments/_play_order_item.html:22
 msgid "Move down"
 msgstr "Nach unten"
 
@@ -3174,7 +3177,7 @@ msgstr "Spielerzusammenfassung"
 #: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:190
 #: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:203
 #: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:220
-#: apps/plots/models.py:820
+#: apps/plots/models.py:826
 #: apps/plots/templates/plots/_chronicle_cast_member.html:36
 #: apps/plots/templates/plots/_chronicle_spoiler.html:12
 msgid "GM notes"
@@ -3648,7 +3651,7 @@ msgstr "Währungstabelle"
 
 #: apps/characters/models/character.py:294
 #: apps/curators_desk/templates/curators_desk/_master_plot_tabs.html:8
-#: apps/plots/models.py:813
+#: apps/plots/models.py:819
 #: apps/plots/templates/plots/sidebar/create_material.html:21
 #: apps/plots/templates/plots/sidebar/create_material.html:23
 #: apps/plots/templates/plots/sidebar/create_pregen.html:16
@@ -3998,7 +4001,7 @@ msgstr "Erstelle einen Charakter"
 msgid "Try the table"
 msgstr "Spieltisch ausprobieren"
 
-#: apps/characters/templates/base.html:160 apps/table/sandbox.py:1113
+#: apps/characters/templates/base.html:160 apps/table/sandbox.py:1142
 msgid "Sign up"
 msgstr "Registrieren"
 
@@ -6486,6 +6489,10 @@ msgstr "Keine Deckung"
 msgid "Attack value"
 msgstr "Angriffswert"
 
+#: apps/curators_desk/forms.py:134
+msgid "A plot can have only one place in the order."
+msgstr "Eine Abenteuervorlage kann nur einen Platz in der Reihenfolge haben."
+
 #: apps/curators_desk/lore.py:30
 #: apps/plots/templates/plots/sidebar/select_foe.html:61
 msgid "New plot foe"
@@ -6735,6 +6742,68 @@ msgstr "Details bearbeiten"
 msgid "None yet."
 msgstr "Noch keine."
 
+#: apps/curators_desk/templates/curators_desk/fragments/_play_order_item.html:5
+msgid "Drag to move"
+msgstr "Zum Verschieben ziehen"
+
+#: apps/curators_desk/templates/curators_desk/fragments/_play_order_item.html:13
+msgid "Private: only its owner and staff see it on the world page."
+msgstr ""
+"Privat: Auf der Weltseite sehen sie nur ihre Besitzerin oder ihr Besitzer "
+"und das Team."
+
+#: apps/curators_desk/templates/curators_desk/fragments/_play_order_item.html:14
+#: apps/plots/templates/plots/includes/_private_badge.html:4
+#: apps/worlds/models.py:135 apps/worlds/templates/worlds/_world_card.html:23
+#: apps/worlds/templates/worlds/world_detail.html:10
+msgid "Private"
+msgstr "Privat"
+
+#: apps/curators_desk/templates/curators_desk/fragments/_play_order_item.html:19
+#, python-format
+msgid "Move “%(name)s” up"
+msgstr "„%(name)s“ nach oben verschieben"
+
+#: apps/curators_desk/templates/curators_desk/fragments/_play_order_item.html:22
+#, python-format
+msgid "Move “%(name)s” down"
+msgstr "„%(name)s“ nach unten verschieben"
+
+#: apps/curators_desk/templates/curators_desk/fragments/_play_order_item.html:25
+#, python-format
+msgid "Take “%(name)s” out of the order"
+msgstr "„%(name)s“ aus der Reihenfolge nehmen"
+
+#: apps/curators_desk/templates/curators_desk/fragments/_play_order_item.html:25
+msgid "Take out of the order"
+msgstr "Aus der Reihenfolge nehmen"
+
+#: apps/curators_desk/templates/curators_desk/fragments/_play_order_item.html:28
+#, python-format
+msgid "Add “%(name)s” to the order"
+msgstr "„%(name)s“ in die Reihenfolge aufnehmen"
+
+#: apps/curators_desk/templates/curators_desk/fragments/_play_order_item.html:28
+msgid "Add to the order"
+msgstr "In die Reihenfolge aufnehmen"
+
+#: apps/curators_desk/templates/curators_desk/fragments/_play_order_menu.html:4
+msgid "Play order"
+msgstr "Spielreihenfolge"
+
+#: apps/curators_desk/templates/curators_desk/fragments/_play_order_menu.html:10
+#: apps/curators_desk/templates/curators_desk/fragments/_play_order_menu.html:25
+#, python-format
+msgid "Play order · %(world)s"
+msgstr "Spielreihenfolge · %(world)s"
+
+#: apps/curators_desk/templates/curators_desk/fragments/_play_order_menu.html:27
+#, python-format
+msgid "%(ordered)s of %(counter)s plot in order"
+msgid_plural "%(ordered)s of %(counter)s plots in order"
+msgstr[0] "%(ordered)s von %(counter)s Vorlage in der Reihenfolge"
+msgstr[1] "%(ordered)s von %(counter)s Vorlagen in der Reihenfolge"
+
 #: apps/curators_desk/templates/curators_desk/fragments/_template_list.html:4
 #, python-format
 msgid "One template"
@@ -6955,18 +7024,18 @@ msgid "Add image"
 msgstr "Bild hinzufügen"
 
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_header.html:26
-#: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:42
+#: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:51
 #: apps/plots/templates/plots/fragments/masters.html:32
 msgid "Published"
 msgstr "Veröffentlicht"
 
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_header.html:32
-#: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:54
+#: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:63
 msgid "Source campaign"
 msgstr "Ursprungskampagne"
 
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_header.html:34
-#: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:65
+#: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:74
 #, python-format
 msgid "Adopted once"
 msgid_plural "Adopted %(counter)s times"
@@ -7018,12 +7087,12 @@ msgstr ""
 "Abenteuerinhalt dieser Vorlage: kein Weltkanon, wird in jede Kampagne "
 "kopiert, die sie übernimmt."
 
-#: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:7
-#: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:8
+#: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:9
+#: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:10
 msgid "New master plot"
 msgstr "Neue Abenteuervorlage"
 
-#: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:12
+#: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:15
 msgid ""
 "Create a new master here, or master a campaign plot with “Master this plot”. "
 "Published masters can be adopted by every game master."
@@ -7032,11 +7101,16 @@ msgstr ""
 "erstellen“ eine Vorlage aus einem Kampagnenabenteuer. Veröffentlichte "
 "Vorlagen kann jede Spielleitung übernehmen."
 
-#: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:64
+#: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:35
+#, python-format
+msgid "Place %(place)s in the suggested play order of %(world)s"
+msgstr "Platz %(place)s in der empfohlenen Spielreihenfolge von %(world)s"
+
+#: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:73
 msgid "Owner"
 msgstr "Besitzer*in"
 
-#: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:75
+#: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:84
 msgid ""
 "No master plots yet. Create one with “New master plot”, or open a campaign "
 "plot and choose “Master this plot” in its menu."
@@ -7044,6 +7118,48 @@ msgstr ""
 "Noch keine Abenteuervorlagen. Erstelle eine mit „Neue Abenteuervorlage“ oder "
 "öffne ein Kampagnenabenteuer und wähle in seinem Menü „Vorlage aus diesem "
 "Abenteuer erstellen“."
+
+#: apps/curators_desk/templates/curators_desk/fragments/play_order.html:10
+#, python-format
+msgid "%%(name)s: place %%(place)s of %%(count)s"
+msgstr "%%(name)s: Platz %%(place)s von %%(count)s"
+
+#: apps/curators_desk/templates/curators_desk/fragments/play_order.html:11
+#, python-format
+msgid "%%(name)s: no place in the order"
+msgstr "%%(name)s: kein Platz in der Reihenfolge"
+
+#: apps/curators_desk/templates/curators_desk/fragments/play_order.html:14
+#, python-format
+msgid ""
+"The order in which game masters might play the master plots of %(world)s. "
+"The world page shows it as a suggestion; nothing enforces it. Drag a plot by "
+"its handle or move it with the arrows."
+msgstr ""
+"In dieser Reihenfolge können Spielleitungen die Abenteuervorlagen von "
+"%(world)s spielen. Die Weltseite zeigt sie als Vorschlag, verbindlich ist "
+"sie nicht. Zieh eine Vorlage am Griff oder verschieb sie mit den Pfeilen."
+
+#: apps/curators_desk/templates/curators_desk/fragments/play_order.html:25
+msgid "Suggested order"
+msgstr "Empfohlene Reihenfolge"
+
+#: apps/curators_desk/templates/curators_desk/fragments/play_order.html:31
+msgid "No plot has a place yet. Add one from the list below."
+msgstr ""
+"Noch hat keine Vorlage einen Platz. Nimm eine aus der Liste darunter auf."
+
+#: apps/curators_desk/templates/curators_desk/fragments/play_order.html:33
+msgid "Without a place"
+msgstr "Ohne Platz"
+
+#: apps/curators_desk/templates/curators_desk/fragments/play_order.html:39
+msgid "Every plot has a place."
+msgstr "Jede Vorlage hat einen Platz."
+
+#: apps/curators_desk/templates/curators_desk/fragments/play_order.html:46
+msgid "Save order"
+msgstr "Reihenfolge speichern"
 
 #: apps/curators_desk/templates/curators_desk/fragments/review_homebrew.html:3
 msgid "Review homebrew"
@@ -7370,12 +7486,12 @@ msgstr "Übersetzung fehlgeschlagen. Bitte versuche es erneut."
 msgid "Image generation failed. Please try again."
 msgstr "Bildgenerierung fehlgeschlagen. Bitte versuche es erneut."
 
-#: apps/curators_desk/views.py:1281
+#: apps/curators_desk/views.py:1348
 #, python-format
 msgid "“%(name)s” is saved."
 msgstr "\"%(name)s\" ist gespeichert."
 
-#: apps/curators_desk/views.py:1302
+#: apps/curators_desk/views.py:1369
 #, python-format
 msgid "“%(name)s” is deleted."
 msgstr "\"%(name)s\" ist gelöscht."
@@ -8589,52 +8705,56 @@ msgstr "Sitzungen bis"
 msgid "At most; leave empty for a single number."
 msgstr "Höchstens. Bei einer festen Zahl leer lassen."
 
-#: apps/plots/models.py:266 apps/rules/models.py:973
+#: apps/plots/models.py:248
+msgid "play order"
+msgstr "Spielreihenfolge"
+
+#: apps/plots/models.py:272 apps/rules/models.py:973
 msgid "foes"
 msgstr "Gegner"
 
-#: apps/plots/models.py:276 apps/table/models.py:62
+#: apps/plots/models.py:282 apps/table/models.py:62
 msgid "campaign"
 msgstr "Kampagne"
 
-#: apps/plots/models.py:286 apps/plots/models.py:759 apps/plots/models.py:778
+#: apps/plots/models.py:292 apps/plots/models.py:765 apps/plots/models.py:784
 #: apps/table/models.py:70
 msgid "plot"
 msgstr "Abenteuer"
 
-#: apps/plots/models.py:287
+#: apps/plots/models.py:293
 msgid "plots"
 msgstr "Abenteuer"
 
-#: apps/plots/models.py:312
+#: apps/plots/models.py:318
 msgid "Give the lowest number of sessions too."
 msgstr "Gib auch die kleinste Zahl der Sitzungen an."
 
-#: apps/plots/models.py:322
+#: apps/plots/models.py:328
 msgid "Must not be lower than the sessions from."
 msgstr "Darf nicht kleiner sein als der Wert bei \"von\"."
 
-#: apps/plots/models.py:342
+#: apps/plots/models.py:348
 msgid "1 session (one-shot)"
 msgstr "1 Sitzung (One-Shot)"
 
-#: apps/plots/models.py:345
+#: apps/plots/models.py:351
 #, python-format
 msgid "about %(count)d session"
 msgid_plural "about %(count)d sessions"
 msgstr[0] "etwa %(count)d Sitzung"
 msgstr[1] "etwa %(count)d Sitzungen"
 
-#: apps/plots/models.py:347
+#: apps/plots/models.py:353
 #, python-format
 msgid "%(low)d–%(high)d sessions"
 msgstr "%(low)d–%(high)d Sitzungen"
 
-#: apps/plots/models.py:821
+#: apps/plots/models.py:827
 msgid "player summary"
 msgstr "Spielerzusammenfassung"
 
-#: apps/plots/models.py:824 apps/plots/models.py:849
+#: apps/plots/models.py:830 apps/plots/models.py:855
 msgid "visible to players"
 msgstr "für Spieler sichtbar"
 
@@ -8907,12 +9027,6 @@ msgid "Only its owner and staff can see this master."
 msgstr ""
 "Diese Vorlage sehen nur ihre Besitzerin oder ihr Besitzer und das Team."
 
-#: apps/plots/templates/plots/includes/_private_badge.html:4
-#: apps/worlds/models.py:135 apps/worlds/templates/worlds/_world_card.html:23
-#: apps/worlds/templates/worlds/world_detail.html:10
-msgid "Private"
-msgstr "Privat"
-
 #: apps/plots/templates/plots/includes/_table_badge.html:2
 msgid "Adopting this plot also copies its table with maps, tokens and notes."
 msgstr ""
@@ -9153,8 +9267,7 @@ msgstr ""
 #: apps/plots/templates/plots/xhr_delete_unassigned_modal.html:12
 #, python-format
 msgid "No part of the plot links “%(name)s”. Delete it?"
-msgstr ""
-"Kein Teil des Plots verknüpft „%(name)s“. Soll der Eintrag gelöscht werden?"
+msgstr "Kein Teil des Plots verknüpft „%(name)s“. Diesen Eintrag löschen?"
 
 #: apps/plots/templates/plots/xhr_delete_unassigned_modal.html:22
 #: apps/plots/templates/plots/xhr_remove_plot_element_link_modal.html:35
@@ -9303,10 +9416,10 @@ msgid_plural ""
 "Unlinks it from %(counter)s parts and removes it from the plot. The foe "
 "itself is not deleted."
 msgstr[0] ""
-"Löst es aus %(counter)s Teil und entfernt es aus dem Plot. Der Gegner selbst "
-"wird nicht gelöscht."
+"Löst ihn aus %(counter)s Teil und entfernt ihn aus dem Plot. Der Gegner "
+"selbst wird nicht gelöscht."
 msgstr[1] ""
-"Löst es aus %(counter)s Teilen und entfernt es aus dem Plot. Der Gegner "
+"Löst ihn aus %(counter)s Teilen und entfernt ihn aus dem Plot. Der Gegner "
 "selbst wird nicht gelöscht."
 
 #: apps/plots/templates/plots/xhr_remove_plot_element_link_modal.html:41
@@ -17037,43 +17150,43 @@ msgstr "rect muss ein Objekt sein."
 msgid "formation is too large"
 msgstr "Die Formation ist zu groß."
 
-#: apps/table/sandbox.py:414
+#: apps/table/sandbox.py:419
 msgid "Arin Vale"
 msgstr "Arin Vale"
 
-#: apps/table/sandbox.py:414
+#: apps/table/sandbox.py:419
 msgid "Mara Quill"
 msgstr "Mara Quill"
 
-#: apps/table/sandbox.py:414
+#: apps/table/sandbox.py:419
 msgid "Tobin Ash"
 msgstr "Tobin Ash"
 
-#: apps/table/sandbox.py:418
+#: apps/table/sandbox.py:423
 msgid "Ghoul"
 msgstr "Ghul"
 
-#: apps/table/sandbox.py:418
+#: apps/table/sandbox.py:423
 msgid "Bandit"
 msgstr "Bandit"
 
-#: apps/table/sandbox.py:418
+#: apps/table/sandbox.py:423
 msgid "Giant rat"
 msgstr "Riesenratte"
 
-#: apps/table/sandbox.py:485
+#: apps/table/sandbox.py:490
 msgid "Hound"
 msgstr "Hund"
 
-#: apps/table/sandbox.py:525 apps/table/sandbox.py:791
+#: apps/table/sandbox.py:530 apps/table/sandbox.py:796
 msgid "Candle"
 msgstr "Kerze"
 
-#: apps/table/sandbox.py:535
+#: apps/table/sandbox.py:540
 msgid "Electric lamp"
 msgstr "Elektrische Lampe"
 
-#: apps/table/sandbox.py:564
+#: apps/table/sandbox.py:569
 msgid ""
 "**Try this**\n"
 "\n"
@@ -17119,7 +17232,7 @@ msgstr ""
 "\n"
 "Alles bleibt in deinem Browser."
 
-#: apps/table/sandbox.py:586
+#: apps/table/sandbox.py:591
 msgid ""
 "**You are a player now**\n"
 "\n"
@@ -17152,7 +17265,7 @@ msgstr ""
 "\n"
 "Alles bleibt in deinem Browser."
 
-#: apps/table/sandbox.py:603
+#: apps/table/sandbox.py:608
 msgid ""
 "To whoever takes the job,\n"
 "\n"
@@ -17174,7 +17287,7 @@ msgstr ""
 "\n"
 "*Halric, Vogt*"
 
-#: apps/table/sandbox.py:614
+#: apps/table/sandbox.py:619
 #, python-format
 msgid ""
 "**Wanted**\n"
@@ -17189,11 +17302,11 @@ msgstr ""
 "\n"
 "Zuletzt am alten Außenposten gesehen. Fünfzig Silber."
 
-#: apps/table/sandbox.py:621
+#: apps/table/sandbox.py:626
 msgid "Yavonian folk music by Frank Kröner"
 msgstr "Yavonian folk music von Frank Kröner"
 
-#: apps/table/sandbox.py:626
+#: apps/table/sandbox.py:631
 msgid ""
 "**Only you see this.** GM info holds what your players must not know: "
 "secrets, background, what happens next. Click a pin to read it, double-click "
@@ -17211,7 +17324,7 @@ msgstr ""
 "Reichweite (der rote Kegel) und die Runde, die der andere Gegner läuft. "
 "Klicke ihn mit rechts an und wähle **Spielern zeigen**, sobald er auftaucht."
 
-#: apps/table/sandbox.py:637
+#: apps/table/sandbox.py:642
 msgid ""
 "The warden's seal lies under the red cloth. Whoever lifts it wakes what "
 "sleeps in the hall."
@@ -17219,7 +17332,7 @@ msgstr ""
 "Unter dem roten Tuch liegt das Siegel des Vogts. Wer es anhebt, weckt, was "
 "in der Halle schläft."
 
-#: apps/table/sandbox.py:644
+#: apps/table/sandbox.py:649
 msgid ""
 "The heroes reach the outpost at dusk. Sections head a part of the table and "
 "stay readable when you zoom out."
@@ -17228,7 +17341,7 @@ msgstr ""
 "Überschriften für einen Teil des Tisches und bleiben auch herausgezoomt "
 "lesbar."
 
-#: apps/table/sandbox.py:651
+#: apps/table/sandbox.py:656
 msgid ""
 "A handout for your players: the map is an image in a frame, the route a path "
 "that draws itself, the two places are markers. Saved views list them."
@@ -17237,122 +17350,122 @@ msgstr ""
 "ein Pfad, der sich selbst zeichnet, und die beiden Orte sind Markierungen. "
 "Die gespeicherten Ansichten führen sie auf."
 
-#: apps/table/sandbox.py:666 apps/table/sandbox.py:692
+#: apps/table/sandbox.py:671 apps/table/sandbox.py:697
 msgid "Abandoned outpost"
 msgstr "Verlassener Außenposten"
 
-#: apps/table/sandbox.py:700
+#: apps/table/sandbox.py:705
 msgid "What waits in the corner"
 msgstr "Was in der Ecke wartet"
 
-#: apps/table/sandbox.py:708
+#: apps/table/sandbox.py:713
 msgid "The altar"
 msgstr "Der Altar"
 
-#: apps/table/sandbox.py:719
+#: apps/table/sandbox.py:724
 msgid "Campfire"
 msgstr "Lagerfeuer"
 
-#: apps/table/sandbox.py:728
+#: apps/table/sandbox.py:733
 msgid "Area of effect"
 msgstr "Effektbereich"
 
-#: apps/table/sandbox.py:737
+#: apps/table/sandbox.py:742
 msgid "Bow shot"
 msgstr "Bogenschuss"
 
-#: apps/table/sandbox.py:752
+#: apps/table/sandbox.py:757
 msgid "The lurker's reach"
 msgstr "Reichweite des Lauerers"
 
-#: apps/table/sandbox.py:763
+#: apps/table/sandbox.py:768
 msgid "Loose rubble"
 msgstr "Loses Geröll"
 
-#: apps/table/sandbox.py:772
+#: apps/table/sandbox.py:777
 msgid "Tracks"
 msgstr "Spuren"
 
-#: apps/table/sandbox.py:779
+#: apps/table/sandbox.py:784
 msgid "Patrol"
 msgstr "Patrouille"
 
-#: apps/table/sandbox.py:821
+#: apps/table/sandbox.py:826
 msgid "The road to the outpost"
 msgstr "Der Weg zum Außenposten"
 
-#: apps/table/sandbox.py:833
+#: apps/table/sandbox.py:838
 msgid "The road"
 msgstr "Der Weg"
 
-#: apps/table/sandbox.py:841
+#: apps/table/sandbox.py:846
 msgid "Route"
 msgstr "Route"
 
-#: apps/table/sandbox.py:847
+#: apps/table/sandbox.py:852
 msgid "Two days on foot"
 msgstr "Zwei Tage zu Fuß"
 
-#: apps/table/sandbox.py:852
+#: apps/table/sandbox.py:857
 msgid "The village"
 msgstr "Das Dorf"
 
-#: apps/table/sandbox.py:861
+#: apps/table/sandbox.py:866
 msgid "The outpost"
 msgstr "Der Außenposten"
 
-#: apps/table/sandbox.py:870
+#: apps/table/sandbox.py:875
 msgid "The warden's letter"
 msgstr "Der Brief des Vogts"
 
-#: apps/table/sandbox.py:893
+#: apps/table/sandbox.py:898
 msgid "Music"
 msgstr "Musik"
 
-#: apps/table/sandbox.py:903
+#: apps/table/sandbox.py:908
 msgid "Wanted"
 msgstr "Gesucht"
 
-#: apps/table/sandbox.py:950
+#: apps/table/sandbox.py:957
 msgid "Try this"
 msgstr "Probiere das aus"
 
-#: apps/table/sandbox.py:961
+#: apps/table/sandbox.py:968
 msgid "The gate"
 msgstr "Das Tor"
 
-#: apps/table/sandbox.py:1015
+#: apps/table/sandbox.py:1041
 msgid "Battlemap"
 msgstr "Kampfkarte"
 
-#: apps/table/sandbox.py:1022
+#: apps/table/sandbox.py:1048
 msgid "Travel map"
 msgstr "Reisekarte"
 
-#: apps/table/sandbox.py:1053
+#: apps/table/sandbox.py:1082
 msgid "Sandbox"
 msgstr "Sandkasten"
 
-#: apps/table/sandbox.py:1083
+#: apps/table/sandbox.py:1112
 msgid "Test roll"
 msgstr "Probewurf"
 
-#: apps/table/sandbox.py:1087 apps/table/templates/table/sandbox.html:26
+#: apps/table/sandbox.py:1116 apps/table/templates/table/sandbox.html:26
 msgctxt "table"
 msgid "Sandbox"
 msgstr "Sandkasten"
 
-#: apps/table/sandbox.py:1108
+#: apps/table/sandbox.py:1137
 #: templates/django_registration/activation_complete.html:57
 #: templates/django_registration/activation_complete.html:64
 msgid "Start a campaign"
 msgstr "Kampagne starten"
 
-#: apps/table/sandbox.py:1109
+#: apps/table/sandbox.py:1138
 msgid "New campaign"
 msgstr "Neue Kampagne"
 
-#: apps/table/sandbox.py:1112
+#: apps/table/sandbox.py:1141
 msgid "Sign up to play for real"
 msgstr "Registrieren und richtig spielen"
 
@@ -18482,18 +18595,27 @@ msgstr "Zur Vorzeigewelt machen"
 msgid "Toggle Dropdown"
 msgstr "Menü anzeigen"
 
-#: apps/worlds/templates/worlds/_chronicle_index.html:7
+#: apps/worlds/templates/worlds/_chronicle_index.html:11
 #: apps/worlds/templates/worlds/_tabs.html:16
 msgid "Chronicles"
 msgstr "Chroniken"
 
-#: apps/worlds/templates/worlds/_chronicle_index.html:10
+#: apps/worlds/templates/worlds/_chronicle_index.html:15
 msgid "Stories played in this world. Each one can start your own campaign."
 msgstr ""
 "Abenteuer, die in dieser Welt gespielt wurden. Mit jedem kannst du eine "
 "eigene Kampagne beginnen."
 
-#: apps/worlds/templates/worlds/_chronicle_index.html:42
+#: apps/worlds/templates/worlds/_chronicle_index.html:16
+msgid "The numerals suggest an order to play them in."
+msgstr "Die Ziffern zeigen, in welcher Reihenfolge man sie spielen kann."
+
+#: apps/worlds/templates/worlds/_chronicle_index.html:38
+#, python-format
+msgid "Suggested order: %(rank)s"
+msgstr "Platz %(rank)s der empfohlenen Reihenfolge"
+
+#: apps/worlds/templates/worlds/_chronicle_index.html:56
 msgid "Read the chronicle"
 msgstr "Chronik lesen"
 
@@ -18827,27 +18949,27 @@ msgstr "Keine Welten verfügbar."
 msgid "Worlds of the community"
 msgstr "Welten der Community"
 
-#: apps/worlds/views.py:138
+#: apps/worlds/views.py:139
 #, python-format
 msgid "You are now an author of %(world)s."
 msgstr "Du bist jetzt Autor von %(world)s."
 
-#: apps/worlds/views.py:160
+#: apps/worlds/views.py:161
 #, python-format
 msgid "You left %(world)s."
 msgstr "Du hast %(world)s verlassen."
 
-#: apps/worlds/views.py:167
+#: apps/worlds/views.py:168
 #, python-format
 msgid "%(user)s is no longer an author of this world."
 msgstr "%(user)s ist kein Autor dieser Welt mehr."
 
-#: apps/worlds/views.py:180
+#: apps/worlds/views.py:181
 msgid "The world has a new invite link; the old one no longer works."
 msgstr ""
 "Die Welt hat einen neuen Einladungslink; der alte funktioniert nicht mehr."
 
-#: apps/worlds/views.py:219
+#: apps/worlds/views.py:220
 #, python-format
 msgid ""
 "%(world)s is now a master world; %(count)d campaign moved onto its world "
@@ -18862,12 +18984,12 @@ msgstr[1] ""
 "%(world)s ist jetzt eine Meisterwelt, und %(count)d Kampagnen nutzen ab "
 "sofort ihre Welterweiterung."
 
-#: apps/worlds/views.py:237
+#: apps/worlds/views.py:238
 #, python-format
 msgid "%(world)s is now a showcase world."
 msgstr "%(world)s ist jetzt eine Vorzeigewelt."
 
-#: apps/worlds/views.py:239
+#: apps/worlds/views.py:240
 #, python-format
 msgid "%(world)s is no longer a showcase world."
 msgstr "%(world)s ist keine Vorzeigewelt mehr."

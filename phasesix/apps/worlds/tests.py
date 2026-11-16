@@ -1065,6 +1065,60 @@ class ChronicleTests(TestCase):
         )
         self.assertNotContains(response, "chronicle-index-order")
 
+    def test_the_rank_counts_only_the_plots_the_visitor_sees(self):
+        from apps.plots.models import Plot
+
+        later = Plot.objects.create(
+            name="Nach der Flut",
+            player_abstract="",
+            gm_description="",
+            world_extension=self.extension,
+            epoch_extension=self.epoch,
+            created_by=self.staff,
+            is_homebrew=False,
+        )
+        # The private master comes between the two public ones; a newer
+        # master without a place follows them.
+        for plot, play_order in ((self.master, 10), (self.private, 20), (later, 30)):
+            Plot.objects.filter(pk=plot.pk).update(play_order=play_order)
+        Plot.objects.create(
+            name="Ohne Platz",
+            player_abstract="",
+            gm_description="",
+            world_extension=self.extension,
+            epoch_extension=self.epoch,
+            created_by=self.staff,
+            is_homebrew=False,
+        )
+        for user, expected in (
+            (
+                self.stranger,
+                [("Die Flut", 1), ("Nach der Flut", 2), ("Ohne Platz", None)],
+            ),
+            (
+                self.gm,
+                [
+                    ("Die Flut", 1),
+                    ("Geheimer Meister", 2),
+                    ("Nach der Flut", 3),
+                    ("Ohne Platz", None),
+                ],
+            ),
+        ):
+            with self.subTest(user=user.username):
+                self.client.force_login(user)
+                response = self.client.get(self.world.get_absolute_url())
+                chronicles = response.context["chronicles"]
+                self.assertEqual(
+                    [(plot.name, plot.play_rank) for plot in chronicles], expected
+                )
+                self.assertTrue(response.context["chronicles_ordered"])
+                # The card shows the rank as a numeral, never the stored number.
+                self.assertContains(
+                    response, 'class="chronicle-index-order"', count=len(expected) - 1
+                )
+                self.assertContains(response, '<span aria-hidden="true">II</span>')
+
     def test_wiki_links_resolve_to_the_world(self):
         response = self.client.get(self.chronicle_url(self.master))
 
