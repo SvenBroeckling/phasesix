@@ -64,6 +64,20 @@
   opacity: 0.8;
 }
 
+// Header, intro and buttons stay in view; the lists scroll between them.
+.play-order-scroll {
+  max-height: unquote("max(14rem, calc(100dvh - 19rem))");
+  margin: 0 -0.5rem;
+  padding: 0 0.5rem 0.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-bottom: 1px solid rgba(var(--bs-primary-rgb), 0.18);
+
+  > .play-order-heading:first-child {
+    margin-top: 0;
+  }
+}
+
 // The world page's "Sort chronicles" sidebar saves on every move; this line says how that went.
 .play-order-save-status {
   min-height: 1.25rem;
