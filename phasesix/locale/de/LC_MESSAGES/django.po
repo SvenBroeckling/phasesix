@@ -15009,6 +15009,21 @@ msgctxt "table"
 msgid "Ship's wake"
 msgstr "Kielwasser"
 
+#: apps/table/labels.py:743
+msgctxt "table"
+msgid "Hearts"
+msgstr "Herzen"
+
+#: apps/table/labels.py:745
+msgctxt "table"
+msgid "Bloody footprints"
+msgstr "Blutige Fußspuren"
+
+#: apps/table/labels.py:746
+msgctxt "table"
+msgid "Ghostly wisps"
+msgstr "Geisterschwaden"
+
 #: apps/table/labels.py:744
 msgctxt "table"
 msgid ""

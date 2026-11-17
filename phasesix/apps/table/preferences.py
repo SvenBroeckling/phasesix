@@ -104,6 +104,12 @@ TRAIL_STYLES = (
     "sparks",
     "rainbow",
     "wake",
+    "paws",
+    "hooves",
+    "hearts",
+    "petals",
+    "blood",
+    "ghosts",
 )
 DEFAULT_TOKEN_FRAME = "classic"
 DEFAULT_PING_STYLE = "ripple"
