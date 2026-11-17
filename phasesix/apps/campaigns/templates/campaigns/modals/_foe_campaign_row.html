@@ -1,0 +1,31 @@
+{% load i18n %}
+<li class="list-group-item foe-campaign-row{% if campaign.has_foe %} has-foe{% endif %}"
+    data-foe-campaign-row data-foe-campaign-name="{{ campaign.name|lower }}">
+  <span class="foe-campaign-row-text">
+    <span class="foe-campaign-name">{{ campaign.name }}</span>
+    {% if show_epochs and campaign.epoch_extension %}
+      <span class="foe-campaign-meta">{{ campaign.epoch_extension }}</span>
+    {% endif %}
+  </span>
+  {% if campaign.has_foe %}
+    <span class="foe-campaign-row-end">
+      <span class="foe-campaign-state"{% if just_added %} data-foe-campaign-added{% endif %}>
+        <i class="fas fa-check me-1" aria-hidden="true"></i>{% if just_added %}{% trans "Added" %}{% else %}{% trans "Already added" %}{% endif %}
+      </span>
+      <a class="foe-campaign-open" href="{{ campaign.get_absolute_url }}"
+         aria-label="{% blocktrans with campaign=campaign.name %}Open {{ campaign }}{% endblocktrans %}">
+        {% trans "Go to campaign" %}
+      </a>
+    </span>
+  {% else %}
+    <button type="button" class="btn btn-sm btn-outline-primary foe-campaign-add"
+            hx-post="{% url 'campaigns:xhr_add_foe' pk=campaign.pk foe_pk=foe.pk %}{% if show_epochs %}?epochs=1{% endif %}"
+            hx-target="closest [data-foe-campaign-row]"
+            hx-swap="outerHTML"
+            hx-disabled-elt="this"
+            aria-label="{% blocktrans with campaign=campaign.name %}Add to {{ campaign }}{% endblocktrans %}">
+      <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+      <i class="fas fa-plus me-1" aria-hidden="true"></i>{% trans "Add" %}
+    </button>
+  {% endif %}
+</li>

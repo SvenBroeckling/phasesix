@@ -2363,6 +2363,94 @@ class CampaignPlotContentEntryPointTests(TestCase):
             set(self.campaign.out_of_scope_content()["foes"]), {alien, linked}
         )
 
+    def test_wiki_page_foe_picker_offers_own_campaigns_of_the_world(self):
+        from apps.campaigns.foe_campaigns import foe_campaigns
+        from apps.campaigns.models import CampaignArchive
+        from apps.rules.models import Extension, Foe
+        from apps.worlds.models import WikiPage
+
+        world = World.objects.create(
+            is_core=True,
+            name_de="Moorland",
+            slug="entry-moorland",
+            extension=self.campaign.world_extension,
+        )
+        page = WikiPage.objects.create(name_de="Wolf", slug="entry-wolf", world=world)
+        self.wolf.wiki_page = page
+        self.wolf.save()
+
+        def campaign(name, user=None, **fields):
+            fields.setdefault("world_extension", self.campaign.world_extension)
+            return Campaign.objects.create(
+                name=name,
+                created_by=user or self.game_master,
+                epoch_extension=self.campaign.epoch_extension,
+                currency_map=self.campaign.currency_map,
+                **fields,
+            )
+
+        recent = campaign("Recent")
+        Roll.objects.create(campaign=recent, results_csv="6")
+        recent.get_or_create_plot().foes.add(self.wolf)
+        archived = campaign("Archived")
+        CampaignArchive.objects.create(campaign=archived, user=self.game_master)
+        own_world = World.objects.create_own("Own", self.game_master)
+        # Set in another world, or someone else's: never offered.
+        campaign("Own world", world=own_world)
+        campaign(
+            "Elsewhere",
+            world_extension=Extension.objects.create(
+                name_de="Elsewhere", identifier="entry-pick-else", type="w"
+            ),
+        )
+        campaign("Stranger's", user=self.stranger)
+
+        url = reverse("campaigns:xhr_foe_campaign_picker", args=[page.pk])
+        self.client.force_login(self.game_master)
+        choices = self.client.get(url).context["choices"]
+        # Recently active first, the archived one tucked away.
+        self.assertEqual(choices.active, [recent, self.campaign])
+        self.assertEqual(
+            [c.has_foe for c in choices.active + choices.archived], [True, False, False]
+        )
+        self.assertEqual(choices.archived, [archived])
+        self.assertTrue(
+            foe_campaigns(self.game_master, own_world, self.wolf).filter(
+                name="Own world"
+            )
+        )
+        self.client.force_login(self.stranger)
+        self.assertEqual(
+            [c.name for c in self.client.get(url).context["choices"].active],
+            ["Stranger's"],
+        )
+
+        with self.subTest("another campaign's homebrew only where it is linked"):
+            self.wolf.is_homebrew = True
+            self.wolf.homebrew_campaign = self.other_campaign()
+            self.wolf.save()
+            self.assertEqual(
+                list(foe_campaigns(self.game_master, world, self.wolf)), [recent]
+            )
+
+        with self.subTest("a page without a foe"):
+            Foe.objects.filter(pk=self.wolf.pk).update(wiki_page=None)
+            self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_picker_add_answers_with_the_added_row(self):
+        self.client.force_login(self.game_master)
+        response = self.client.post(
+            reverse(
+                "campaigns:xhr_add_foe",
+                kwargs={"pk": self.campaign.pk, "foe_pk": self.wolf.pk},
+            ),
+            HTTP_HX_REQUEST="true",
+        )
+
+        self.assertTemplateUsed(response, "campaigns/modals/_foe_campaign_row.html")
+        self.assertTrue(response.context["campaign"].has_foe)
+        self.assertEqual(list(self.campaign.plot.foes.all()), [self.wolf])
+
     def test_campaign_homebrew_foe_goes_into_the_plots_pool(self):
         from types import SimpleNamespace
 

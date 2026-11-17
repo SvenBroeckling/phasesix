@@ -67,6 +67,15 @@ class CampaignQuerySet(models.QuerySet):
             return self.filter(world_extension=world.extension)
         return self.all()
 
+    def set_in(self, world):
+        """The campaigns set in ``world`` (``resolve.campaign_world``): those of
+        its own and, for a world with rules of its own, those without an own
+        world on its extension."""
+        in_world = models.Q(world=world)
+        if world.extension_id:
+            in_world |= models.Q(world__isnull=True, world_extension=world.extension_id)
+        return self.filter(in_world)
+
     def viewable_by(self, user):
         """World viewable campaigns and those ``user`` runs or plays in."""
         viewable = models.Q(visibility=Campaign.Visibility.PUBLIC)

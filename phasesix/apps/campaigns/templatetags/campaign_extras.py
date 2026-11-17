@@ -1,18 +1,19 @@
 from django.template import Library
 from django.urls import reverse
 
+from apps.campaigns.foe_campaigns import foe_campaigns
 from apps.campaigns.getting_started import GettingStarted
-from apps.campaigns.models import Campaign
 from apps.campaigns.ws_rooms import room_url
 from apps.worlds import resolve
 
 register = Library()
 
 
-@register.simple_tag(takes_context=True)
-def user_campaigns(context, user):
-    campaigns = Campaign.objects.for_world(context["request"].world)
-    return campaigns.filter(created_by=user)
+@register.simple_tag
+def may_add_foe_to_campaign(user, world, foe):
+    """Whether the "Add to campaign" picker of ``foe`` on a wiki page of
+    ``world`` has a campaign to offer ``user`` (``foe_campaigns``)."""
+    return foe_campaigns(user, world, foe).exists()
 
 
 @register.simple_tag

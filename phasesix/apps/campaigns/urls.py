@@ -128,6 +128,11 @@ urlpatterns = [
         name="xhr_switch_npc",
     ),
     path(
+        "add_foe/wiki_page/<int:wiki_page_pk>/",
+        login_required(views.XhrFoeCampaignPickerView.as_view()),
+        name="xhr_foe_campaign_picker",
+    ),
+    path(
         "add_foe/<int:pk>/<int:foe_pk>",
         views.XhrAddFoeToCampaignView.as_view(),
         name="xhr_add_foe",

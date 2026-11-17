@@ -47,6 +47,7 @@
       <div class="clearfix">
 
         {% if object.foe %}
+          {% may_add_foe_to_campaign request.user object.world object.foe as may_add_foe %}
           <div class="d-lg-none">
             <button data-bs-toggle="collapse"
                     data-bs-target="#game-values-collapse"
@@ -103,4 +104,10 @@
     </div>
   </div>
 
+{% endblock %}
+
+{% block javascript %}
+  {% if object.foe and user.is_authenticated %}
+    <script src="{% static 'campaigns/js/foe_campaign_picker.js' %}"></script>
+  {% endif %}
 {% endblock %}
