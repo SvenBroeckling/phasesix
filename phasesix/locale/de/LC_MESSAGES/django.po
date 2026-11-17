@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-17 12:21+0000\n"
+"POT-Creation-Date: 2026-11-17 16:29+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -192,7 +192,7 @@ msgstr "Legendär"
 #: apps/armory/models.py:560 apps/armory/models.py:644
 #: apps/armory/models.py:652 apps/body_modifications/models.py:17
 #: apps/body_modifications/models.py:32 apps/body_modifications/models.py:125
-#: apps/campaigns/models.py:117 apps/characters/models/character.py:75
+#: apps/campaigns/models.py:126 apps/characters/models/character.py:75
 #: apps/characters/models/character.py:200 apps/characters/models/foes.py:17
 #: apps/forum/models.py:40 apps/forum/models.py:62 apps/horror/models.py:16
 #: apps/horror/models.py:46 apps/knowledge/models.py:38 apps/magic/models.py:23
@@ -222,7 +222,7 @@ msgstr "Name"
 #: apps/armory/models.py:376 apps/armory/models.py:418
 #: apps/armory/models.py:479 apps/armory/models.py:512
 #: apps/armory/models.py:561 apps/body_modifications/models.py:126
-#: apps/campaigns/models.py:641 apps/characters/models/character.py:83
+#: apps/campaigns/models.py:650 apps/characters/models/character.py:83
 #: apps/characters/models/character.py:201 apps/horror/models.py:52
 #: apps/pantheon/models.py:13 apps/pantheon/models.py:53
 #: apps/plots/models.py:796 apps/plots/models.py:815 apps/potions/models.py:39
@@ -296,7 +296,7 @@ msgstr "Verborgenheit"
 
 #: apps/armory/models.py:116 apps/armory/models.py:291
 #: apps/armory/models.py:555 apps/body_modifications/models.py:135
-#: apps/campaigns/models.py:148 apps/characters/models/character.py:250
+#: apps/campaigns/models.py:157 apps/characters/models/character.py:250
 #: apps/magic/models.py:129 apps/pantheon/models.py:34
 #: apps/pantheon/models.py:77 apps/plots/models.py:278
 #: apps/potions/models.py:87 apps/rules/models.py:419 apps/rules/models.py:656
@@ -630,6 +630,7 @@ msgstr "Nicht möglich"
 #: apps/armory/templates/armory/_weapon_widget.html:64
 #: apps/armory/templates/armory/_weapon_widget.html:77
 #: apps/body_modifications/templates/body_modifications/_body_modification_widget.html:110
+#: apps/campaigns/templates/campaigns/modals/_foe_campaign_row.html:13
 #: apps/characters/templates/characters/modals/add_weapon_modification.html:64
 #: apps/horror/templates/horror/_quirk_widget.html:33
 #: apps/portal/templates/portal/_searchable_object_card_list.html:9
@@ -647,6 +648,7 @@ msgstr "Hinzugefügt"
 #: apps/armory/templates/armory/_weapon_widget.html:65
 #: apps/body_modifications/templates/body_modifications/_body_modification_widget.html:114
 #: apps/body_modifications/templates/body_modifications/_body_modification_widget.html:118
+#: apps/campaigns/templates/campaigns/modals/_foe_campaign_row.html:28
 #: apps/characters/templates/characters/fragments/gear.html:13
 #: apps/characters/templates/characters/fragments/gear.html:27
 #: apps/characters/templates/characters/fragments/gear.html:43
@@ -742,7 +744,7 @@ msgstr "Rüstung"
 #: apps/characters/templates/base.html:173 apps/curators_desk/views.py:262
 #: apps/rulebook/appendixes.py:89 apps/search/providers/content.py:238
 #: apps/search/templates/search/_palette_empty.html:16
-#: apps/worlds/templates/worlds/wiki_page_detail.html:94
+#: apps/worlds/templates/worlds/wiki_page_detail.html:95
 msgid "Spells"
 msgstr "Zauber"
 
@@ -1333,36 +1335,36 @@ msgid_plural "It leaves the forbidden templates of %(count)s campaigns."
 msgstr[0] "Diese Schablone ist in %(count)s Kampagne nicht mehr verboten."
 msgstr[1] "Diese Schablone ist in %(count)s Kampagnen nicht mehr verboten."
 
-#: apps/campaigns/models.py:103
+#: apps/campaigns/models.py:112
 msgid "World viewable"
 msgstr "Für alle sichtbar"
 
-#: apps/campaigns/models.py:104
+#: apps/campaigns/models.py:113
 msgid "Only participants"
 msgstr "Nur Beteiligte"
 
-#: apps/campaigns/models.py:109 apps/characters/models/foes.py:20
+#: apps/campaigns/models.py:118 apps/characters/models/foes.py:20
 #: apps/forum/models.py:35 apps/plots/models.py:181 apps/plots/models.py:798
 #: apps/plots/models.py:817 apps/portal/models.py:30 apps/table/models.py:264
 #: apps/worlds/models.py:402 apps/worlds/models.py:630 phasesix/models.py:50
 msgid "image"
 msgstr "Bild"
 
-#: apps/campaigns/models.py:116 apps/characters/models/character.py:199
+#: apps/campaigns/models.py:125 apps/characters/models/character.py:199
 #: apps/portal/models.py:21 apps/rules/models.py:931 apps/worlds/models.py:185
 #: apps/worlds/models.py:454 apps/worlds/models.py:652
 msgid "slug"
 msgstr "Slug"
 
-#: apps/campaigns/models.py:119
+#: apps/campaigns/models.py:128
 msgid "in game act date"
 msgstr "Spieldatum"
 
-#: apps/campaigns/models.py:123 apps/characters/models/character.py:204
+#: apps/campaigns/models.py:132 apps/characters/models/character.py:204
 msgid "may appear on start page"
 msgstr "Darf auf der Startseite erscheinen"
 
-#: apps/campaigns/models.py:125
+#: apps/campaigns/models.py:134
 msgid ""
 "This campaign may appear on the anonymous start page (i.E. if it has only "
 "free images"
@@ -1370,26 +1372,26 @@ msgstr ""
 "Diese Kampagne darf auf der Startseite für anonyme Besucher erscheinen (hat "
 "z.B. nur freie Bilder)"
 
-#: apps/campaigns/models.py:131 apps/characters/models/character.py:227
+#: apps/campaigns/models.py:140 apps/characters/models/character.py:227
 #: apps/plots/models.py:185 apps/portal/models.py:45 apps/worlds/models.py:482
 msgid "backdrop image"
 msgstr "Hintergrundbild"
 
-#: apps/campaigns/models.py:138 apps/characters/models/character.py:234
+#: apps/campaigns/models.py:147 apps/characters/models/character.py:234
 #: apps/portal/models.py:52 apps/worlds/models.py:493 phasesix/models.py:57
 msgid "image copyright"
 msgstr "Bild Copyright"
 
-#: apps/campaigns/models.py:141 apps/characters/models/character.py:237
+#: apps/campaigns/models.py:150 apps/characters/models/character.py:237
 #: apps/portal/models.py:55 apps/worlds/models.py:496 phasesix/models.py:60
 msgid "image copyright url"
 msgstr "Bild Copyright URL"
 
-#: apps/campaigns/models.py:145
+#: apps/campaigns/models.py:154
 msgid "abstract"
 msgstr "Zusammenfassung"
 
-#: apps/campaigns/models.py:150 apps/campaigns/models.py:639
+#: apps/campaigns/models.py:159 apps/campaigns/models.py:648
 #: apps/characters/models/gear.py:45 apps/characters/models/notes.py:14
 #: apps/characters/models/reputation.py:22 apps/characters/models/traits.py:52
 #: apps/characters/models/traits.py:228 apps/forum/models.py:23
@@ -1399,16 +1401,16 @@ msgstr "Zusammenfassung"
 msgid "created at"
 msgstr "Erzeugt am"
 
-#: apps/campaigns/models.py:151 apps/characters/models/character.py:257
+#: apps/campaigns/models.py:160 apps/characters/models/character.py:257
 msgid "is favorite"
 msgstr "Ist Favorit"
 
-#: apps/campaigns/models.py:155 apps/characters/models/character.py:266
+#: apps/campaigns/models.py:164 apps/characters/models/character.py:266
 #: apps/plots/models.py:214
 msgid "cloned from"
 msgstr "Geklont von"
 
-#: apps/campaigns/models.py:166
+#: apps/campaigns/models.py:175
 #: apps/campaigns/templates/campaigns/create_campaign_epoch.html:31
 #: apps/campaigns/templates/campaigns/fragments/settings.html:57
 #: apps/campaigns/templates/campaigns/modals/plot_table_question.html:15
@@ -1420,12 +1422,12 @@ msgstr "Geklont von"
 msgid "Epoch"
 msgstr "Epoche"
 
-#: apps/campaigns/models.py:173
+#: apps/campaigns/models.py:182
 #: apps/campaigns/templates/campaigns/campaign_form.html:33
 #: apps/campaigns/templates/campaigns/create_campaign.html:41
 #: apps/campaigns/templates/campaigns/create_campaign.html:45
 #: apps/campaigns/templates/campaigns/fragments/settings.html:31
-#: apps/campaigns/views.py:302 apps/characters/forms.py:17
+#: apps/campaigns/views.py:304 apps/characters/forms.py:17
 #: apps/characters/templates/_main_nav.html:25
 #: apps/characters/templates/characters/create_character.html:39
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_header.html:38
@@ -1438,11 +1440,11 @@ msgstr "Epoche"
 msgid "World"
 msgstr "Welt"
 
-#: apps/campaigns/models.py:181
+#: apps/campaigns/models.py:190
 msgid "own world"
 msgstr "eigene Welt"
 
-#: apps/campaigns/models.py:183
+#: apps/campaigns/models.py:192
 msgid ""
 "The game master's own world the campaign is set in; empty for a core world, "
 "which comes from the world extension."
@@ -1450,31 +1452,31 @@ msgstr ""
 "Die eigene Welt der Spielleitung, in der die Kampagne spielt; leer bei einer "
 "Kernwelt, die aus der Welterweiterung kommt."
 
-#: apps/campaigns/models.py:194 apps/plots/models.py:253
+#: apps/campaigns/models.py:203 apps/plots/models.py:253
 msgid "additional starting career points"
 msgstr "Zusätzliche Werdegangspunkte"
 
-#: apps/campaigns/models.py:199
+#: apps/campaigns/models.py:208
 msgid "roll on site"
 msgstr "Auf dieser Plattform würfeln"
 
-#: apps/campaigns/models.py:200
+#: apps/campaigns/models.py:209
 msgid "Shows dice results on this platform."
 msgstr "Zeigt die Würfelergebnisse auf dieser Plattform an."
 
-#: apps/campaigns/models.py:204
+#: apps/campaigns/models.py:213
 msgid "discord integration"
 msgstr "Discord Integration"
 
-#: apps/campaigns/models.py:205
+#: apps/campaigns/models.py:214
 msgid "Enables the integration with discord. Requires a webhook url."
 msgstr "Aktiviert die Integration mit Discord. Benötigt eine Webhook URL."
 
-#: apps/campaigns/models.py:209
+#: apps/campaigns/models.py:218
 msgid "tale spire integration"
 msgstr "TaleSpire Integration"
 
-#: apps/campaigns/models.py:211
+#: apps/campaigns/models.py:220
 msgid ""
 "Enables TaleSpire integration. All roll links are generated so that the "
 "TaleSpire game is accessed."
@@ -1482,26 +1484,26 @@ msgstr ""
 "Aktiviert die Integration mit TaleSpire. Alle Würfelllinks werden so "
 "generiert, dass das TaleSpire Spiel angesprochen wird."
 
-#: apps/campaigns/models.py:216
+#: apps/campaigns/models.py:225
 msgid "discord webhook url"
 msgstr "Discord Webhook URL"
 
-#: apps/campaigns/models.py:219
+#: apps/campaigns/models.py:228
 msgid ""
 "Create a discord webhook and paste it's url here to display dice results."
 msgstr ""
 "Lege einen Discord Webhook an und kopiere seine URL hier herein, um "
 "Würfelergebnisse anzuzeigen."
 
-#: apps/campaigns/models.py:226
+#: apps/campaigns/models.py:235
 msgid "seed money"
 msgstr "Startkapital"
 
-#: apps/campaigns/models.py:229 apps/worlds/models.py:153
+#: apps/campaigns/models.py:238 apps/worlds/models.py:153
 msgid "visibility"
 msgstr "Sichtbarkeit"
 
-#: apps/campaigns/models.py:234
+#: apps/campaigns/models.py:243
 msgid ""
 "World viewable: anyone with the link sees the campaign page and can watch "
 "its tables without changing anything. Only participants: only the game "
@@ -1511,11 +1513,11 @@ msgstr ""
 "Spieltischen zuschauen, ohne etwas zu ändern. Nur Beteiligte: nur die "
 "Spielleitung und die Spieler; der Einladungslink funktioniert weiterhin."
 
-#: apps/campaigns/models.py:241 apps/plots/models.py:261
+#: apps/campaigns/models.py:250 apps/plots/models.py:261
 msgid "Players may also create their own characters"
 msgstr "Spieler dürfen auch eigene Charaktere erstellen"
 
-#: apps/campaigns/models.py:244 apps/plots/models.py:264
+#: apps/campaigns/models.py:253 apps/plots/models.py:264
 msgid ""
 "Players who join pick one of the predefined characters. With this option "
 "they may also create a character of their own instead."
@@ -1523,11 +1525,11 @@ msgstr ""
 "Spieler, die beitreten, wählen einen der vorgefertigten Charaktere. Mit "
 "dieser Option dürfen sie stattdessen auch einen eigenen Charakter erstellen."
 
-#: apps/campaigns/models.py:250
+#: apps/campaigns/models.py:259
 msgid "getting started checklist hidden"
 msgstr "Einstiegs-Checkliste ausgeblendet"
 
-#: apps/campaigns/models.py:254
+#: apps/campaigns/models.py:263
 #: apps/campaigns/templates/campaigns/campaign_form.html:24
 #: apps/characters/models/character.py:287
 #: apps/curators_desk/templates/curators_desk/fragments/_homebrew_entry_summary.html:27
@@ -1535,97 +1537,98 @@ msgstr "Einstiegs-Checkliste ausgeblendet"
 #: apps/portal/templates/portal/index/_own_campaigns.html:47
 #: apps/portal/templates/portal/index/_own_characters.html:25
 #: apps/search/providers/people.py:90
-#: apps/worlds/templates/worlds/_add_to_campaign.html:7
 #: apps/worlds/templates/worlds/_world_card.html:40
 #: templates/shared/creation_summary.html:26
 msgid "Campaign"
 msgstr "Kampagne"
 
-#: apps/campaigns/models.py:255 apps/characters/templates/_main_nav.html:192
+#: apps/campaigns/models.py:264
+#: apps/campaigns/templates/campaigns/modals/foe_campaign_picker.html:10
+#: apps/characters/templates/_main_nav.html:192
 #: apps/portal/templates/portal/_tabs.html:25
 #: apps/search/providers/people.py:91 phasesix/admin_dashboard.py:95
 #: phasesix/settings.py:399
 msgid "Campaigns"
 msgstr "Kampagnen"
 
-#: apps/campaigns/models.py:516 apps/campaigns/tests.py:2811
+#: apps/campaigns/models.py:525 apps/campaigns/tests.py:2899
 msgid "(copy)"
 msgstr "(Kopie)"
 
-#: apps/campaigns/models.py:601 apps/characters/models/character.py:262
+#: apps/campaigns/models.py:610 apps/characters/models/character.py:262
 msgid "archived at"
 msgstr "Archiviert am"
 
-#: apps/campaigns/models.py:604
+#: apps/campaigns/models.py:613
 msgid "Archived campaign"
 msgstr "Archivierte Kampagne"
 
-#: apps/campaigns/models.py:605
+#: apps/campaigns/models.py:614
 msgid "Archived campaigns"
 msgstr "Archivierte Kampagnen"
 
-#: apps/campaigns/models.py:637 apps/table/models.py:331
+#: apps/campaigns/models.py:646 apps/table/models.py:331
 msgid "pet"
 msgstr "Begleiter"
 
-#: apps/campaigns/models.py:640
+#: apps/campaigns/models.py:649
 msgid "header"
 msgstr "Kopfzeile"
 
-#: apps/campaigns/models.py:643
+#: apps/campaigns/models.py:652
 msgid "roll string"
 msgstr "Würfelstring"
 
-#: apps/campaigns/models.py:645
+#: apps/campaigns/models.py:654
 msgid "results_csv"
 msgstr "Ergebniss csv"
 
-#: apps/campaigns/models.py:647
+#: apps/campaigns/models.py:656
 msgid "modifier"
 msgstr "Modifikator"
 
-#: apps/campaigns/models.py:648 apps/rules/models.py:33
+#: apps/campaigns/models.py:657 apps/rules/models.py:33
 #: apps/worlds/models.py:725
 msgid "minimum roll"
 msgstr "Mindestwurf"
 
-#: apps/campaigns/models.py:651
+#: apps/campaigns/models.py:660
 msgid "crit count"
 msgstr "Anzahl kritischer Erfolge"
 
-#: apps/campaigns/models.py:652
+#: apps/campaigns/models.py:661
 msgid "crit sum"
 msgstr "Summe kritischer Erfolge"
 
-#: apps/campaigns/models.py:653
+#: apps/campaigns/models.py:662
 msgid "exploded dice count"
 msgstr "Anzahl Exploding Dice"
 
-#: apps/campaigns/models.py:654
+#: apps/campaigns/models.py:663
 msgid "exploded dice sum"
 msgstr "Summe Exploding Dice"
 
-#: apps/campaigns/models.py:655
+#: apps/campaigns/models.py:664
 msgid "highest single roll"
 msgstr "Höchster einzelner Wurf"
 
-#: apps/campaigns/models.py:656
+#: apps/campaigns/models.py:665
 msgid "successes count"
 msgstr "Anzahl Erfolge"
 
-#: apps/campaigns/models.py:657
+#: apps/campaigns/models.py:666
 msgid "successes sum"
 msgstr "Summe Erfolge"
 
-#: apps/campaigns/models.py:658
+#: apps/campaigns/models.py:667
 msgid "fails count"
 msgstr "Anzahl Misserfolge"
 
-#: apps/campaigns/models.py:659
+#: apps/campaigns/models.py:668
 msgid "fails sum"
 msgstr "Anzahl Misserfolge"
 
-#: apps/campaigns/models.py:660
+#: apps/campaigns/models.py:669
 msgid "total sum"
 msgstr "Gesamtsumme"
 
@@ -1869,7 +1872,7 @@ msgid "Choose a world to play in."
 msgstr "Wähle eine Welt, um darin zu spielen."
 
 #: apps/campaigns/templates/campaigns/create_campaign.html:42
-#: apps/campaigns/tests.py:2166 apps/campaigns/views.py:316
+#: apps/campaigns/tests.py:2166 apps/campaigns/views.py:318
 msgid "Your own world"
 msgstr "Deine eigene Welt"
 
@@ -2427,6 +2430,26 @@ msgstr "Beste"
 msgid "Worst"
 msgstr "Schlechteste"
 
+#: apps/campaigns/templates/campaigns/modals/_foe_campaign_row.html:13
+#: apps/portal/templates/portal/_searchable_object_card.html:9
+#: apps/portal/templates/portal/_searchable_object_card_list.html:13
+msgid "Already added"
+msgstr "Bereits vorhanden"
+
+#: apps/campaigns/templates/campaigns/modals/_foe_campaign_row.html:16
+#, python-format
+msgid "Open %(campaign)s"
+msgstr "%(campaign)s öffnen"
+
+#: apps/campaigns/templates/campaigns/modals/_foe_campaign_row.html:17
+msgid "Go to campaign"
+msgstr "Zur Kampagne"
+
+#: apps/campaigns/templates/campaigns/modals/_foe_campaign_row.html:25
+#, python-format
+msgid "Add to %(campaign)s"
+msgstr "Zu %(campaign)s hinzufügen"
+
 #: apps/campaigns/templates/campaigns/modals/apply_settings.html:12
 msgid "Settings saved."
 msgstr "Einstellungen gespeichert."
@@ -2450,7 +2473,7 @@ msgid "Forbidden templates"
 msgstr "Verbotene Schablonen"
 
 #: apps/campaigns/templates/campaigns/modals/apply_settings.html:45
-#: apps/campaigns/tests.py:2620
+#: apps/campaigns/tests.py:2708
 #, python-format
 msgid "Also apply to the player character?"
 msgid_plural "Also apply to all %(counter)s player characters?"
@@ -2458,13 +2481,13 @@ msgstr[0] "Auch auf den Spielercharakter anwenden?"
 msgstr[1] "Auch auf alle %(counter)s Spielercharaktere anwenden?"
 
 #: apps/campaigns/templates/campaigns/modals/apply_settings.html:49
-#: apps/campaigns/tests.py:2666
+#: apps/campaigns/tests.py:2754
 #, python-format
 msgid "Sets their %(fields)s to the campaign's."
 msgstr "Setzt ihre %(fields)s auf die der Kampagne."
 
 #: apps/campaigns/templates/campaigns/modals/apply_settings.html:50
-#: apps/campaigns/tests.py:2662
+#: apps/campaigns/tests.py:2750
 msgid "Money is converted into the new currency."
 msgstr "Geld wird in die neue Währung umgerechnet."
 
@@ -2657,6 +2680,47 @@ msgid "It is removed from this campaign's homebrew. This cannot be undone."
 msgstr ""
 "Der Eintrag verschwindet aus dem Homebrew dieser Kampagne. Das lässt sich "
 "nicht rückgängig machen."
+
+#: apps/campaigns/templates/campaigns/modals/foe_campaign_picker.html:4
+#, python-format
+msgid ""
+"<strong>%(foe)s</strong> lands on the campaign's plot, among the foes in no "
+"scene yet."
+msgstr ""
+"<strong>%(foe)s</strong> kommt ins Abenteuer der Kampagne, zu den Gegnern, "
+"die noch in keiner Szene stehen."
+
+#: apps/campaigns/templates/campaigns/modals/foe_campaign_picker.html:13
+#: apps/campaigns/templates/campaigns/plot/_register_group.html:72
+msgid "Filter by name"
+msgstr "Nach Namen filtern"
+
+#: apps/campaigns/templates/campaigns/modals/foe_campaign_picker.html:14
+#: apps/campaigns/templates/campaigns/plot/_register_group.html:73
+#, python-format
+msgid "Filter %(group)s by name"
+msgstr "%(group)s nach Namen filtern"
+
+#: apps/campaigns/templates/campaigns/modals/foe_campaign_picker.html:26
+msgid "You have no campaign in this world yet."
+msgstr "Du hast in dieser Welt noch keine Kampagne."
+
+#: apps/campaigns/templates/campaigns/modals/foe_campaign_picker.html:29
+msgid "No campaign matches."
+msgstr "Keine Kampagne passt."
+
+#: apps/campaigns/templates/campaigns/modals/foe_campaign_picker.html:34
+#, python-format
+msgid "Archived campaign (%(counter)s)"
+msgid_plural "Archived campaigns (%(counter)s)"
+msgstr[0] "Archivierte Kampagne (%(counter)s)"
+msgstr[1] "Archivierte Kampagnen (%(counter)s)"
+
+#: apps/campaigns/templates/campaigns/modals/foe_campaign_picker.html:49
+msgid "The foe could not be added. Reload the page and try again."
+msgstr ""
+"Der Gegner konnte nicht hinzugefügt werden. Lade die Seite neu und versuche "
+"es noch einmal."
 
 #: apps/campaigns/templates/campaigns/modals/homebrew_form.html:20
 #: apps/characters/templates/characters/_actions.html:9
@@ -3002,15 +3066,6 @@ msgstr "Gegenstand hinzufügen"
 #: apps/curators_desk/lore.py:30
 msgid "New plot item"
 msgstr "Neuer Abenteuergegenstand"
-
-#: apps/campaigns/templates/campaigns/plot/_register_group.html:72
-msgid "Filter by name"
-msgstr "Nach Namen filtern"
-
-#: apps/campaigns/templates/campaigns/plot/_register_group.html:73
-#, python-format
-msgid "Filter %(group)s by name"
-msgstr "%(group)s nach Namen filtern"
 
 #: apps/campaigns/templates/campaigns/plot/_register_group.html:86
 #: apps/table/plot_items.py:137
@@ -3399,15 +3454,15 @@ msgstr "W6"
 msgid "Custom Roll"
 msgstr "Individueller Wurf"
 
-#: apps/campaigns/tests.py:2667 apps/campaigns/views.py:870
+#: apps/campaigns/tests.py:2755 apps/campaigns/views.py:908
 msgid "currency"
 msgstr "Währung"
 
-#: apps/campaigns/views.py:303
+#: apps/campaigns/views.py:305
 msgid "A new world, named after the campaign"
 msgstr "Eine neue Welt mit dem Namen der Kampagne"
 
-#: apps/campaigns/views.py:305
+#: apps/campaigns/views.py:307
 msgid ""
 "Set the campaign in one of your worlds to share its wiki with your other "
 "campaigns there."
@@ -3415,11 +3470,11 @@ msgstr ""
 "Setze die Kampagne in eine deiner Welten, um ihr Wiki mit deinen anderen "
 "Kampagnen dort zu teilen."
 
-#: apps/campaigns/views.py:348
+#: apps/campaigns/views.py:350
 msgid "Selected plot does not match the chosen world or epoch."
 msgstr "Das ausgewählte Abenteuer passt nicht zur gewählten Welt oder Epoche."
 
-#: apps/campaigns/views.py:447
+#: apps/campaigns/views.py:449
 msgid ""
 "Campaign cloned. You are now viewing the duplicate. Everything but player "
 "characters is copied."
@@ -3427,16 +3482,16 @@ msgstr ""
 "Kampagne geklont. Du siehst jetzt den Klon. Alles bis auf Spielercharaktere "
 "wurde kopiert."
 
-#: apps/campaigns/views.py:787
+#: apps/campaigns/views.py:789
 msgid "Someone else has already taken this character. Choose another one."
 msgstr ""
 "Jemand anderes hat diesen Charakter schon genommen. Wähle einen anderen."
 
-#: apps/campaigns/views.py:868
+#: apps/campaigns/views.py:906
 msgid "epoch"
 msgstr "Epoche"
 
-#: apps/campaigns/views.py:869 apps/rules/models.py:372
+#: apps/campaigns/views.py:907 apps/rules/models.py:372
 #: apps/table/models.py:675 apps/vehicles/models.py:35
 #: apps/vehicles/models.py:95 apps/vehicles/models.py:152
 #: apps/vehicles/models.py:191 apps/vehicles/models.py:311
@@ -3444,15 +3499,15 @@ msgstr "Epoche"
 msgid "extensions"
 msgstr "Erweiterungen"
 
-#: apps/campaigns/views.py:877
+#: apps/campaigns/views.py:915
 msgid "and"
 msgstr "und"
 
-#: apps/campaigns/views.py:1075
+#: apps/campaigns/views.py:1113
 msgid "Added to player contacts"
 msgstr "Zu Spielerkontakten hinzugefügt"
 
-#: apps/campaigns/views.py:1227
+#: apps/campaigns/views.py:1265
 msgid ""
 "Archived for you. It no longer shows in your menu and on the start page. "
 "Your profile lists it under Archived. Nothing changes for the other "
@@ -3462,11 +3517,11 @@ msgstr ""
 "auf der Startseite. Dein Profil zeigt sie unter \"Archiviert\". Für die "
 "anderen Beteiligten ändert sich nichts."
 
-#: apps/campaigns/views.py:1232 apps/characters/views/sheet.py:439
+#: apps/campaigns/views.py:1270 apps/characters/views/sheet.py:439
 msgid "No longer archived."
 msgstr "Nicht mehr archiviert."
 
-#: apps/campaigns/views.py:1325
+#: apps/campaigns/views.py:1363
 #, python-format
 msgid "The campaign “%(name)s” was deleted."
 msgstr "Die Kampagne „%(name)s“ wurde gelöscht."
@@ -9812,11 +9867,6 @@ msgstr "Profile"
 #: apps/portal/templates/portal/_archived_section.html:15
 msgid "Archived"
 msgstr "Archiviert"
-
-#: apps/portal/templates/portal/_searchable_object_card.html:9
-#: apps/portal/templates/portal/_searchable_object_card_list.html:13
-msgid "Already added"
-msgstr "Bereits vorhanden"
 
 #: apps/portal/templates/portal/_searchable_object_card_list.html:10
 msgid "Bought"
@@ -18693,9 +18743,13 @@ msgstr "Aus den Vorzeigewelten entfernen"
 msgid "Make showcase world"
 msgstr "Zur Vorzeigewelt machen"
 
-#: apps/worlds/templates/worlds/_add_to_campaign.html:6
-msgid "Toggle Dropdown"
-msgstr "Menü anzeigen"
+#: apps/worlds/templates/worlds/_add_to_campaign.html:5
+msgid "Add to campaign"
+msgstr "Zur Kampagne hinzufügen"
+
+#: apps/worlds/templates/worlds/_add_to_campaign.html:7
+msgid "Add to campaign…"
+msgstr "Zur Kampagne hinzufügen…"
 
 #: apps/worlds/templates/worlds/_chronicle_index.html:11
 #: apps/worlds/templates/worlds/_tabs.html:16
@@ -19018,11 +19072,11 @@ msgstr ""
 msgid "New invite link"
 msgstr "Neuer Einladungslink"
 
-#: apps/worlds/templates/worlds/wiki_page_detail.html:53
+#: apps/worlds/templates/worlds/wiki_page_detail.html:54
 msgid "Game Values"
 msgstr "Spielwerte"
 
-#: apps/worlds/templates/worlds/wiki_page_detail.html:81
+#: apps/worlds/templates/worlds/wiki_page_detail.html:82
 msgid "Character Sheet"
 msgstr "Charakterbogen"
 
@@ -19634,6 +19688,9 @@ msgstr "Bereiche"
 #: templates/shared/page_toolbar.html:41
 msgid "Page actions"
 msgstr "Seitenaktionen"
+
+#~ msgid "Toggle Dropdown"
+#~ msgstr "Menü anzeigen"
 
 #~ msgid "Mist over the pond"
 #~ msgstr "Nebel über dem Teich"

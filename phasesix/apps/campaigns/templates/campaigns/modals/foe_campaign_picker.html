@@ -1,0 +1,52 @@
+{% load i18n %}
+<div class="foe-campaign-picker" data-foe-campaign-picker>
+  <p class="foe-campaign-intro">
+    {% blocktrans trimmed with foe=foe %}
+      <strong>{{ foe }}</strong> lands on the campaign's plot, among the foes in no scene yet.
+    {% endblocktrans %}
+  </p>
+
+  {% if choices.count > 5 %}
+    {% trans "Campaigns" as group %}
+    <input type="search"
+           class="form-control form-control-sm mb-2"
+           placeholder="{% trans 'Filter by name' %}"
+           aria-label="{% blocktrans with group=group %}Filter {{ group }} by name{% endblocktrans %}"
+           autocomplete="off"
+           data-foe-campaign-filter>
+  {% endif %}
+
+  {% if choices.active %}
+    <ul class="list-group foe-campaign-list">
+      {% for campaign in choices.active %}
+        {% include "campaigns/modals/_foe_campaign_row.html" with show_epochs=choices.show_epochs %}
+      {% endfor %}
+    </ul>
+  {% elif not choices.archived %}
+    <p class="text-body-secondary">{% trans "You have no campaign in this world yet." %}</p>
+  {% endif %}
+
+  <p class="foe-campaign-none" data-foe-campaign-none hidden>{% trans "No campaign matches." %}</p>
+
+  {% if choices.archived %}
+    <details class="foe-campaign-archived" data-foe-campaign-archived{% if not choices.active %} open{% endif %}>
+      <summary>
+        {% blocktrans trimmed count counter=choices.archived|length %}
+          Archived campaign ({{ counter }})
+        {% plural %}
+          Archived campaigns ({{ counter }})
+        {% endblocktrans %}
+      </summary>
+      <ul class="list-group foe-campaign-list">
+        {% for campaign in choices.archived %}
+          {% include "campaigns/modals/_foe_campaign_row.html" with show_epochs=choices.show_epochs %}
+        {% endfor %}
+      </ul>
+    </details>
+  {% endif %}
+
+  <p class="foe-campaign-error" data-foe-campaign-error hidden>
+    {% trans "The foe could not be added. Reload the page and try again." %}
+  </p>
+  <div class="visually-hidden" aria-live="polite" data-foe-campaign-live></div>
+</div>

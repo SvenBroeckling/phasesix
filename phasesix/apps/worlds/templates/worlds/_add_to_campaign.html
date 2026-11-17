@@ -1,18 +1,8 @@
-{% load campaign_extras %}
 {% load i18n %}
-{% if request.user.is_authenticated and request.user.campaign_set.exists and object.foe %}
-  <button type="button" class="btn btn-primary dropdown-toggle dropdown-toggle-split mt-3 w-100 world-campaign-action"
-          data-bs-toggle="dropdown" aria-expanded="false">
-    <span class="visually-hidden">{% trans "Toggle Dropdown" %}</span>
-    {% trans "Campaign" %}
+{% if may_add_foe %}
+  <button type="button" class="btn btn-primary mt-3 w-100 foe-campaign-action"
+          data-modal-url="{% url 'campaigns:xhr_foe_campaign_picker' wiki_page_pk=object.pk %}"
+          data-modal-title="{% trans 'Add to campaign' %}">
+    <i class="fas fa-plus me-1" aria-hidden="true"></i>{% trans "Add to campaign…" %}
   </button>
-  <div class="dropdown-menu">
-    {% user_campaigns request.user as campaigns %}
-    {% for campaign in campaigns %}
-      <a class="dropdown-item"
-         data-action-trigger-url="{% url 'campaigns:xhr_add_foe' pk=campaign.id foe_pk=object.foe.id %}">
-        {{ campaign }}
-      </a>
-    {% endfor %}
-  </div>
 {% endif %}

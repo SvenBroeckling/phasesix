@@ -1,0 +1,117 @@
+// "Add to campaign" picker of a foe on a world wiki page (campaigns/modals/foe_campaign_picker.html).
+
+.foe-campaign-picker {
+  .foe-campaign-intro {
+    margin-bottom: 0.85rem;
+    color: var(--bs-secondary-color);
+    font-size: 0.925rem;
+
+    strong {
+      color: var(--bs-emphasis-color);
+    }
+  }
+
+  .foe-campaign-list {
+    // Long lists scroll inside the modal, the filter and the archived toggle stay put.
+    max-height: unquote("min(26rem, calc(100dvh - 18rem))");
+    overflow-y: auto;
+  }
+
+  .foe-campaign-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    padding: 0.5rem 0.75rem;
+    background: transparent;
+
+    &[hidden] {
+      display: none;
+    }
+
+    &.has-foe {
+      background: rgba(var(--bs-success-rgb), 0.06);
+    }
+  }
+
+  .foe-campaign-row-text {
+    display: flex;
+    flex: 1 1 10rem;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .foe-campaign-name {
+    overflow-wrap: anywhere;
+    color: var(--bs-emphasis-color);
+  }
+
+  .foe-campaign-meta {
+    color: var(--bs-secondary-color);
+    font-size: 0.8rem;
+  }
+
+  // Already added: the mark, and below it the way to the campaign.
+  .foe-campaign-row-end {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    margin-inline-start: auto;
+    font-size: 0.875rem;
+    line-height: 1.35;
+    text-align: end;
+  }
+
+  .foe-campaign-state {
+    color: var(--bs-success-text-emphasis);
+    white-space: nowrap;
+  }
+
+  .foe-campaign-open {
+    margin-inline-end: -0.2rem;
+    padding-inline: 0.2rem;
+    border-radius: var(--bs-border-radius-sm);
+    white-space: nowrap;
+  }
+
+  .foe-campaign-add {
+    white-space: nowrap;
+
+    .spinner-border {
+      display: none;
+    }
+
+    &.htmx-request {
+      .spinner-border {
+        display: inline-block;
+      }
+
+      .fa-plus {
+        display: none;
+      }
+    }
+  }
+
+  .foe-campaign-none {
+    margin: 0.5rem 0 0;
+    color: var(--bs-secondary-color);
+    font-size: 0.875rem;
+  }
+
+  .foe-campaign-archived {
+    margin-top: 0.85rem;
+
+    > summary {
+      margin-bottom: 0.5rem;
+      color: var(--bs-secondary-color);
+      font-size: 0.875rem;
+      cursor: pointer;
+    }
+  }
+
+  .foe-campaign-error {
+    margin: 0.75rem 0 0;
+    color: var(--bs-danger-text-emphasis);
+    font-size: 0.875rem;
+  }
+}

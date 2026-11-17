@@ -36,6 +36,7 @@ from apps.campaigns.access import (
     valid_invite,
 )
 from apps.campaigns.deletion import delete_campaign, deleted_homebrew_count
+from apps.campaigns.foe_campaigns import foe_campaign_choices
 from apps.campaigns.forms import (
     ApplyCampaignSettingsForm,
     CampaignSettingsGameForm,
@@ -72,6 +73,7 @@ from apps.portal.profile import render_own_profile_lists
 from apps.rules.models import Extension, Foe
 from apps.table.cloning import clone_plot_table
 from apps.table.uploads import remove_files_on_error
+from apps.worlds.models import WikiPage
 from apps.worlds.wiki_links import WikiLinks
 from phasesix.utils import archive_response
 
@@ -806,6 +808,29 @@ class XhrRemoveCharacterView(View):
         return JsonResponse({"status": "ok"})
 
 
+class XhrFoeCampaignPickerView(TemplateView):
+    """The "Add to campaign" modal of the foe on a wiki page: the user's
+    campaigns in the page's world (``foe_campaign_choices``), each with an add
+    button or the mark that the foe is on its plot already."""
+
+    template_name = "campaigns/modals/foe_campaign_picker.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        page = get_object_or_404(
+            WikiPage.objects.visible_to(self.request.user).select_related(
+                "world", "foe"
+            ),
+            pk=self.kwargs["wiki_page_pk"],
+        )
+        foe = getattr(page, "foe", None)
+        if foe is None:
+            raise Http404
+        context["foe"] = foe
+        context["choices"] = foe_campaign_choices(self.request.user, page.world, foe)
+        return context
+
+
 class XhrAddFoeToCampaignView(View):
     def post(self, request, *args, **kwargs):
         campaign = get_object_or_404(Campaign, id=kwargs["pk"])
@@ -816,6 +841,19 @@ class XhrAddFoeToCampaignView(View):
         )
         # On the campaign's plot, in no scene yet.
         campaign.get_or_create_plot().foes.add(foe)
+        if request.htmx:
+            # The picker's row, now marked as added.
+            campaign.has_foe = True
+            return render(
+                request,
+                "campaigns/modals/_foe_campaign_row.html",
+                {
+                    "campaign": campaign,
+                    "foe": foe,
+                    "just_added": True,
+                    "show_epochs": request.GET.get("epochs") == "1",
+                },
+            )
         return JsonResponse({"status": "ok"})
 
 
