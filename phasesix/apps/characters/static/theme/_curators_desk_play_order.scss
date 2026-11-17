@@ -20,8 +20,21 @@
 
 // The master plots tab groups the masters by world: a quiet heading with a hairline and the world's
 // Play order action, then its cards.
-.master-plot-world + .master-plot-world {
+// Spacing only between visible sections: the world chips hide the others.
+.master-plot-world:not([hidden]) ~ .master-plot-world:not([hidden]) {
   margin-top: 2.25rem;
+}
+
+// The world chips above the sections, the plot library's filter look (.plot-library-filters).
+.master-plot-filter {
+  margin-bottom: 1.25rem;
+}
+
+.master-plot-filter-count {
+  margin-left: 0.2rem;
+  font-size: 0.8em;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
 }
 
 .master-plot-world-heading {
