@@ -5,7 +5,7 @@ from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import F, Q
+from django.db.models import Count, F, Q
 from django.forms import modelform_factory
 from django.http import (
     Http404,
@@ -84,6 +84,7 @@ from apps.portal.models import user_may_use_ai
 from apps.rules.models import Extension, Foe
 from apps.rules.templatetags.rules_extras import phasesix_markup
 from apps.worlds import resolve
+from apps.worlds.models import World
 from apps.worlds.wiki_links import WikiLinks
 
 logger = logging.getLogger(__name__)
@@ -1676,6 +1677,29 @@ class PlotLibraryView(TemplateView):
             ).order_by("ordering", "identifier", "pk")
         )
 
+    @cached_property
+    def world_pages(self):
+        """For the world tiles: each world extension's world page (its image,
+        name and claim), the default world's too; extensions without a world
+        get none. ``{extension_id: World}``."""
+        worlds = {}
+        for world in World.objects.filter(extension__in=self.worlds).order_by(
+            "-is_default", "pk"
+        ):
+            worlds.setdefault(world.extension_id, world)
+        return worlds
+
+    @cached_property
+    def world_counts(self):
+        """How many masters the user may see per world extension, whatever
+        the other filters leave."""
+        return dict(
+            library_plots(self.request.user)
+            .order_by()
+            .values_list("world_extension_id")
+            .annotate(count=Count("pk"))
+        )
+
     def selected_filters(self):
         """The valid filters of the request: ``{"length": ..., "complexity": ...,
         "world": ...}``."""
@@ -1723,6 +1747,9 @@ class PlotLibraryView(TemplateView):
             )
         groups = []
         for name, label, choices in rows:
+            if name == "world":
+                groups.append(self.world_group(label, link, selected))
+                continue
             chips = [
                 {
                     "value": None,
@@ -1740,8 +1767,43 @@ class PlotLibraryView(TemplateView):
                 }
                 for value, text in choices
             ]
+            if name == "complexity":
+                for chip in chips:
+                    chip["level"] = int(chip["value"]) if chip["value"] else None
             groups.append({"name": name, "label": label, "chips": chips})
         return groups
+
+    def world_group(self, label, link, selected):
+        """The world row as tiles: "all worlds" and one per world extension,
+        with its world page (for the image) and its number of masters."""
+        chips = [
+            {
+                "value": None,
+                "label": _("All worlds"),
+                "url": link("world", None),
+                "active": "world" not in selected,
+                "world": None,
+                "count": sum(self.world_counts.values()),
+            }
+        ]
+        for extension in self.worlds:
+            world = self.world_pages.get(extension.pk)
+            chips.append(
+                {
+                    "value": extension.identifier,
+                    "label": extension.name,
+                    "url": link("world", extension.identifier),
+                    "active": selected.get("world") == extension.identifier,
+                    "world": world,
+                    "world_url": (
+                        world.get_absolute_url()
+                        if world and world.may_view(self.request.user)
+                        else None
+                    ),
+                    "count": self.world_counts.get(extension.pk, 0),
+                }
+            )
+        return {"name": "world", "label": label, "chips": chips}
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -1759,12 +1821,30 @@ class PlotLibraryView(TemplateView):
         if one_world:
             plots = ranked_chronicles(plots, among=world_plots)
         context["plots"] = plots
-        context["play_ordered"] = one_world and any(plot.play_rank for plot in plots)
+        # The hint on the marks: whenever a mark shows, also when the other
+        # filters leave only optional plots of an ordered world.
+        context["play_ordered"] = one_world and any(
+            plot.play_rank or plot.play_optional for plot in plots
+        )
         context["play_optional"] = one_world and any(
             plot.play_optional for plot in plots
         )
         context["selected_filters"] = selected
-        context["filters"] = self.filter_groups(selected)
+        context["filters"] = filters = self.filter_groups(selected)
+        context["world_filter"] = next(
+            (group for group in filters if group["name"] == "world"), None
+        )
+        context["scope_filters"] = [
+            group for group in filters if group["name"] != "world"
+        ]
+        context["chosen_world"] = next(
+            (
+                chip
+                for chip in (context["world_filter"] or {}).get("chips", [])
+                if chip["active"] and chip["value"]
+            ),
+            None,
+        )
         return context
 
 

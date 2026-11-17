@@ -17,18 +17,7 @@
 {% endblock %}
 
 {% block content %}
-  {# Filter chips: plain links with GET parameters, each keeping the other filters. #}
-  <nav class="plot-library-filters" aria-label="{% trans 'Filter plots' %}">
-    {% for group in filters %}
-      <div class="plot-library-filter" role="group" aria-labelledby="plot-filter-{{ group.name }}">
-        <span class="plot-library-filter-label" id="plot-filter-{{ group.name }}">{{ group.label }}</span>
-        {% for chip in group.chips %}
-          <a class="btn btn-sm {% if chip.active %}btn-primary{% else %}btn-outline-primary{% endif %}"
-             href="{{ chip.url }}"{% if chip.active %} aria-current="true"{% endif %}>{{ chip.label }}</a>
-        {% endfor %}
-      </div>
-    {% endfor %}
-  </nav>
+  {% include 'plots/includes/_library_filters.html' %}
 
   {% if play_ordered %}
     <p class="plot-library-order-hint">{% include 'plots/includes/_play_order_hint.html' with optional=play_optional %}</p>

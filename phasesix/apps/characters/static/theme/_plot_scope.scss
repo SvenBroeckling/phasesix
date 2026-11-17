@@ -139,7 +139,271 @@
   font-style: italic;
 }
 
-// The plot library's filter chips: one row per filter, a small caps label, then the chips. On a
+// The plot library's filters (plots/includes/_library_filters.html): world tiles on the generic
+// site, or the chosen world's header, then length and complexity as quiet text choices.
+.plot-finder {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  margin-bottom: 1.75rem;
+}
+
+.plot-finder-label {
+  color: var(--bs-secondary-color);
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.plot-finder-worlds {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+// The tiles: a grid on wide screens, a ribbon that scrolls sideways on a phone.
+.plot-finder-world-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  @media (max-width: 575.98px) {
+    grid-auto-columns: 9.5rem;
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    padding: 1px 1px 0.4rem;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+
+    > li {
+      scroll-snap-align: start;
+    }
+  }
+}
+
+.plot-finder-world {
+  position: relative;
+  display: flex;
+  overflow: hidden;
+  flex-direction: column;
+  justify-content: flex-end;
+  aspect-ratio: 16 / 9;
+  padding: 0.55rem 0.7rem;
+  color: var(--bs-white);
+  text-decoration: none;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.28);
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(var(--bs-black-rgb), 0.05) 30%, rgba(var(--bs-black-rgb), 0.85));
+  }
+
+  &:hover,
+  &:focus-visible {
+    color: var(--bs-white);
+    border-color: rgba(var(--bs-primary-rgb), 0.75);
+    transform: translateY(-0.12rem);
+
+    img {
+      filter: saturate(0.95);
+    }
+  }
+
+  &.is-active {
+    border-color: var(--bs-primary);
+    box-shadow: 0 0 0 1px var(--bs-primary), 0 0 0.9rem rgba(var(--bs-primary-rgb), 0.35);
+  }
+}
+
+.plot-finder-world-visual {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: rgba(var(--bs-primary-rgb), 0.45);
+  font-size: 2.6rem;
+  background:
+    radial-gradient(circle, rgba(var(--bs-primary-rgb), 0.16), transparent 60%),
+    linear-gradient(135deg, var(--bs-tertiary-bg), var(--bs-body-bg));
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: saturate(0.7);
+    transition: filter 200ms ease;
+  }
+}
+
+.plot-finder-world-name,
+.plot-finder-world-count {
+  position: relative;
+  z-index: 1;
+  text-shadow: 0 1px 4px rgba(var(--bs-black-rgb), 0.9);
+}
+
+.plot-finder-world-name {
+  font-family: $headings-font-family;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.plot-finder-world-count {
+  color: rgba(var(--bs-white-rgb), 0.72);
+  font-size: 0.72rem;
+}
+
+// The chosen world: its image, name and claim, the way back to all worlds and to its page.
+.plot-finder-world-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.1rem;
+  align-items: center;
+  padding: 0.8rem 1rem;
+  background:
+    linear-gradient(110deg, rgba(var(--bs-primary-rgb), 0.1), transparent 55%),
+    var(--bs-tertiary-bg);
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.22);
+  border-left: 2px solid var(--bs-primary);
+}
+
+.plot-finder-world-header-visual {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 3.75rem;
+  height: 3.75rem;
+  overflow: hidden;
+  color: rgba(var(--bs-primary-rgb), 0.6);
+  font-size: 1.8rem;
+  background: var(--bs-body-bg);
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.35);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.plot-finder-world-header-text {
+  flex: 1 1 14rem;
+  min-width: 0;
+
+  h2 {
+    margin: 0.1rem 0 0;
+    font-size: 1.35rem;
+  }
+
+  p {
+    margin: 0.15rem 0 0;
+    color: var(--bs-secondary-color);
+    font-size: 0.88rem;
+  }
+}
+
+.plot-finder-kicker {
+  color: rgba(var(--bs-primary-rgb), 0.85);
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.plot-finder-world-header-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.1rem;
+  font-size: 0.85rem;
+
+  a {
+    display: inline-flex;
+    gap: 0.4rem;
+    align-items: center;
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+      text-underline-offset: 0.2em;
+    }
+  }
+}
+
+// Length and complexity: a label, then the choices as quiet text; the chosen one sits in a soft pill.
+.plot-finder-scope {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 2.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(var(--bs-primary-rgb), 0.16);
+
+  .plot-finder-worlds + &,
+  .plot-finder-world-header + & {
+    padding-top: 1rem;
+  }
+
+  &:first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
+}
+
+.plot-finder-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.15rem;
+  align-items: center;
+
+  .plot-finder-label {
+    margin-right: 0.6rem;
+
+    // On a phone the label takes its own line, the choices their full width.
+    @media (max-width: 575.98px) {
+      flex: 0 0 100%;
+      margin: 0 0 0.1rem;
+    }
+  }
+}
+
+.plot-finder-choice {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  padding: 0.22rem 0.65rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.85rem;
+  text-decoration: none;
+  border-radius: 999px;
+  transition: color 140ms ease, background-color 140ms ease;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--bs-emphasis-color);
+    background: rgba(var(--bs-primary-rgb), 0.08);
+  }
+
+  &.is-active {
+    color: var(--bs-primary);
+    background: rgba(var(--bs-primary-rgb), 0.14);
+    box-shadow: inset 0 0 0 1px rgba(var(--bs-primary-rgb), 0.4);
+  }
+
+  // On a phone the first choice lines up with the label above it.
+  @media (max-width: 575.98px) {
+    &:first-of-type {
+      margin-left: -0.65rem;
+    }
+  }
+}
+
+// The filter chips of the curator's desk (master plots tab): one row per filter, a small caps label, then the chips. On a
 // phone the label takes its own line so the chips keep their full width.
 .plot-library-filters {
   display: flex;

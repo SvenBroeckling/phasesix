@@ -1,0 +1,68 @@
+{% load i18n portal_extras thumbnail %}
+{% comment %}
+  The plot library's filters (PlotLibraryView): plain links with GET parameters, each keeping the other filters.
+  On the generic site the world comes first, as tiles with the world's image (world_filter); once one is chosen,
+  a small header of that world takes their place (chosen_world). Length and complexity follow as quiet text
+  choices (scope_filters), complexity with its pips.
+{% endcomment %}
+<nav class="plot-finder" aria-label="{% trans 'Filter plots' %}">
+  {% if chosen_world %}
+    <div class="plot-finder-world-header">
+      <span class="plot-finder-world-header-visual" aria-hidden="true">
+        {% if chosen_world.world.image %}
+          {% focal_crop chosen_world.world as crop %}
+          {% thumbnail chosen_world.world.image "240x240" crop=crop as thumb %}<img src="{{ thumb.url }}" alt="">{% endthumbnail %}
+        {% else %}
+          <i class="gi gi-lorc-globe"></i>
+        {% endif %}
+      </span>
+      <div class="plot-finder-world-header-text">
+        <span class="plot-finder-kicker">{% trans "Plots of the world" %}</span>
+        <h2>{{ chosen_world.label }}</h2>
+        {% if chosen_world.world.brand_claim %}<p>{{ chosen_world.world.brand_claim }}</p>{% endif %}
+      </div>
+      <div class="plot-finder-world-header-links">
+        <a href="{{ world_filter.chips.0.url }}"><i class="fas fa-th-large" aria-hidden="true"></i>{% trans "All worlds" %}</a>
+        {% if chosen_world.world_url %}
+          <a href="{{ chosen_world.world_url }}"><i class="fas fa-globe" aria-hidden="true"></i>{% trans "World page" %}</a>
+        {% endif %}
+      </div>
+    </div>
+  {% elif world_filter %}
+    <div class="plot-finder-worlds" role="group" aria-labelledby="plot-finder-worlds-label">
+      <span class="plot-finder-label" id="plot-finder-worlds-label">{{ world_filter.label }}</span>
+      <ul class="plot-finder-world-list">
+        {% for chip in world_filter.chips %}
+          <li>
+            <a class="plot-finder-world{% if chip.active %} is-active{% endif %}" href="{{ chip.url }}"{% if chip.active %} aria-current="true"{% endif %}>
+              <span class="plot-finder-world-visual" aria-hidden="true">
+                {% if chip.world.image %}
+                  {% focal_crop chip.world as crop %}
+                  {% thumbnail chip.world.image "400x225" crop=crop as thumb %}<img src="{{ thumb.url }}" alt="" loading="lazy">{% endthumbnail %}
+                {% else %}
+                  <i class="gi {% if chip.value %}gi-lorc-globe{% else %}gi-delapouite-scroll-quill{% endif %}"></i>
+                {% endif %}
+              </span>
+              <span class="plot-finder-world-name">{{ chip.label }}</span>
+              <span class="plot-finder-world-count">{% blocktrans count counter=chip.count %}{{ counter }} plot{% plural %}{{ counter }} plots{% endblocktrans %}</span>
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  <div class="plot-finder-scope">
+    {% for group in scope_filters %}
+      <div class="plot-finder-choices" role="group" aria-labelledby="plot-filter-{{ group.name }}">
+        <span class="plot-finder-label" id="plot-filter-{{ group.name }}">{{ group.label }}</span>
+        {% for chip in group.chips %}
+          <a class="plot-finder-choice{% if chip.active %} is-active{% endif %}" href="{{ chip.url }}"{% if chip.active %} aria-current="true"{% endif %}>
+            {% if chip.level %}<span class="plot-scope-pips" aria-hidden="true">{% for pip in "123" %}<span class="plot-scope-pip{% if forloop.counter <= chip.level %} is-filled{% endif %}"></span>{% endfor %}</span>{% endif %}
+            {% if chip.value %}{{ chip.label }}{% else %}{% trans "Any" %}{% endif %}
+          </a>
+        {% endfor %}
+      </div>
+    {% endfor %}
+  </div>
+</nav>

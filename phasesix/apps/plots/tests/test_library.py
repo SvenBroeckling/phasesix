@@ -271,7 +271,7 @@ class PlotLibraryTests(TestCase):
         self.assertEqual(
             [(chip["value"], chip["label"]) for chip in world["chips"]],
             [
-                (None, "Alle"),
+                (None, "Alle Welten"),
                 ("library-world", "Bibliothekswelt"),
                 ("library-hidden", "Verborgen"),
             ],
@@ -309,6 +309,31 @@ class PlotLibraryTests(TestCase):
         self.assertContains(response, 'class="plot-order-numeral is-optional"', count=1)
         self.assertTrue(response.context["play_optional"])
         self.assertContains(response, "plot-library-order-hint", count=1)
+        # The world tiles count each world's masters; the chosen world gets a
+        # header with the way back and to its page.
+        tiles = {
+            chip["value"]: chip for chip in response.context["world_filter"]["chips"]
+        }
+        self.assertEqual(
+            [
+                tiles[value]["count"]
+                for value in (None, "library-world", "library-hidden")
+            ],
+            [4, 3, 1],
+        )
+        self.assertEqual(response.context["chosen_world"]["world"], self.world)
+        self.assertContains(response, 'class="plot-finder-world-header"')
+        self.assertContains(response, f'href="{self.world.get_absolute_url()}"')
+        self.assertNotContains(response, 'class="plot-finder-world-list"')
+        self.assertContains(self.client.get(url), 'class="plot-finder-world-list"')
+        # Filters that leave only optional plots keep the hint on the marks.
+        Plot.objects.filter(pk=optional.pk).update(
+            complexity=Plot.Complexity.STRAIGHTFORWARD
+        )
+        response = self.client.get(url, {"world": "library-world", "complexity": "1"})
+        self.assertEqual(listed(response), [("Freie", None, True)])
+        self.assertTrue(response.context["play_ordered"])
+        self.assertContains(response, "plot-library-order-hint", count=1)
 
         # A brand site shows its world's order and has no world filter.
         response = self.client.get(
@@ -316,6 +341,8 @@ class PlotLibraryTests(TestCase):
         )
         self.assertEqual(len(response.context["filters"]), 2)
         self.assertNotIn("world", response.context["selected_filters"])
+        self.assertIsNone(response.context["world_filter"])
+        self.assertNotContains(response, "plot-finder-world")
         self.assertEqual(
             listed(response),
             [("Erste", 1, False), ("Die Flut", 2, False), ("Freie", None, True)],
