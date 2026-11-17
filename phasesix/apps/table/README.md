@@ -532,8 +532,9 @@ while no trail moves.
 ## Movement trails
 
 A moved token glides to its new place and leaves a trail (`TokenMotionController.js`,
-`tokenMotion.js`, `TokenTrailRenderer.js`): none, footsteps (the default), stars, sparks, rainbow
-or ship's wake. Each user picks theirs in the settings' "Appearance" tab
+`tokenMotion.js`, `TokenTrailRenderer.js`): none, footsteps (the default), stars, sparks, rainbow,
+ship's wake, paw prints, hoof prints, hearts, petals, bloody footprints or ghostly wisps. Each
+user picks theirs in the settings' "Appearance" tab
 (`TablePreferences.trail_style`, `preferences.TRAIL_STYLES`), and it shows behind every token that
 user moves, in their colour, on everyone's screen, the GM's like a player's.
 

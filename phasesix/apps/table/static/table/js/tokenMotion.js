@@ -118,8 +118,8 @@ export class TokenMotion {
 }
 
 /**
- * Marks along a token's path, a few per call. The caller passes the active trail style
- * (`activeTokenTrailStyle()`), the mover's player colour and the camera scale.
+ * Marks along a token's path, a few per call. The caller passes the mover's trail style
+ * (`userTrail()`, userTrails.js), the mover's player colour and the camera scale.
  */
 export class TokenTrails {
   constructor() {
