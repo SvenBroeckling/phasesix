@@ -1,3 +1,7 @@
+from importlib import import_module
+from unittest.mock import patch
+
+from django.apps import apps as django_apps
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
@@ -222,3 +226,181 @@ class ItemDetailTests(MaterialWorldMixin, TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, '<meta property="og:title" content="Seil"/>')
         self.assertContains(response, "Zehn Meter Hanf.")
+
+
+class ForceKeywordMigrationTests(TestCase):
+    """0045 and 0046 add Force without overwriting what exists already."""
+
+    def setUp(self):
+        self.keyword_migration = import_module(
+            "apps.armory.migrations.0045_force_keyword"
+        )
+        self.migration = import_module("apps.armory.migrations.0046_force_weapons")
+        self.force = Keyword.objects.get(identifier="force")
+        self.weapon_type = WeaponType.objects.create(name_de="Hiebwaffen")
+
+    def create_weapon(self, pk, name_en):
+        return Weapon.objects.create(
+            pk=pk,
+            name_de=name_en,
+            name_en=name_en,
+            description_de="Unverändert",
+            type=self.weapon_type,
+            weight=1,
+            price=1,
+        )
+
+    def force_values(self):
+        return dict(self.force.weaponkeyword_set.values_list("weapon_id", "value"))
+
+    def run_quietly(self, function, *args, **kwargs):
+        with patch("builtins.print"):
+            return function(django_apps, None, *args, **kwargs)
+
+    def test_the_force_keyword_carries_its_rule(self):
+        self.assertEqual(self.force.name_de, "Wucht")
+        self.assertEqual(self.force.name_en, "Force")
+        self.assertIn("{X} m vom Angreifer", self.force.description_de)
+        self.assertTrue(self.force.show_in_dice_rolls)
+        self.assertTrue(self.force.show_in_summary)
+
+    def test_an_existing_force_keyword_is_not_overwritten_nor_deleted(self):
+        Keyword.objects.filter(pk=self.force.pk).update(
+            name_de="Eigene Wucht", description_de="Eigene Regel", ordering=5
+        )
+
+        self.run_quietly(self.keyword_migration.create_force_keyword)
+        self.run_quietly(self.keyword_migration.delete_force_keyword)
+
+        force = Keyword.objects.get(identifier="force")
+        self.assertEqual(force.pk, self.force.pk)
+        self.assertEqual(
+            (force.name_de, force.description_de, force.ordering),
+            ("Eigene Wucht", "Eigene Regel", 5),
+        )
+
+    def test_the_reverse_deletes_the_unchanged_force_keyword(self):
+        self.run_quietly(self.keyword_migration.delete_force_keyword)
+
+        self.assertFalse(Keyword.objects.filter(identifier="force").exists())
+
+    def test_the_reverse_keeps_force_while_a_weapon_outside_the_list_uses_it(self):
+        listed = self.create_weapon(71, "Crowbar")
+        homebrew = self.create_weapon(87, "Scattergun")
+        homebrew.weaponkeyword_set.create(keyword=self.force, value=3)
+        rows = [(71, "Crowbar", 1)]
+        self.run_quietly(self.migration.add_force, rows=rows)
+
+        self.run_quietly(self.migration.remove_force, rows=rows)
+        with patch("builtins.print") as printed:
+            self.keyword_migration.delete_force_keyword(django_apps, None)
+
+        self.assertTrue(Keyword.objects.filter(pk=self.force.pk).exists())
+        self.assertEqual(self.force_values(), {87: 3})
+        self.assertFalse(listed.weaponkeyword_set.exists())
+        self.assertIn("still used by 1 weapon", printed.call_args.args[0])
+
+    def test_the_reverse_keeps_force_while_a_modification_uses_it(self):
+        modification = WeaponModification.objects.create(
+            name_de="Wuchtkopf",
+            type=WeaponModificationType.objects.create(name_de="Kopf"),
+            price=5,
+        )
+        modification.weaponmodificationkeyword_set.create(keyword=self.force, value=1)
+
+        self.run_quietly(self.keyword_migration.delete_force_keyword)
+
+        self.assertTrue(Keyword.objects.filter(pk=self.force.pk).exists())
+        self.assertTrue(modification.weaponmodificationkeyword_set.exists())
+
+    def test_rows_match_by_id_and_english_name(self):
+        crowbar = self.create_weapon(71, "Crowbar")
+        self.create_weapon(15, "Not a warhammer")
+
+        matched, skipped = self.migration.matching_weapons(
+            Weapon,
+            rows=[(71, "Crowbar", 1), (15, "Warhammer", 2), (999999, "Ghost", 1)],
+        )
+
+        self.assertEqual(matched, [(crowbar, 1)])
+        self.assertEqual(
+            skipped,
+            [
+                (15, "Warhammer", "name is 'Not a warhammer'"),
+                (999999, "Ghost", "no weapon with this id"),
+            ],
+        )
+
+    def test_forward_keeps_existing_force_and_other_keywords(self):
+        crowbar = self.create_weapon(71, "Crowbar")
+        piercing = Keyword.objects.create(identifier="test-piercing", name_de="Test")
+        crowbar.weaponkeyword_set.create(keyword=piercing, value=2)
+        self.create_weapon(15, "Not a warhammer")
+        maul = self.create_weapon(14, "Maul")
+        maul.weaponkeyword_set.create(keyword=self.force, value=3)
+        rows = [(71, "Crowbar", 1), (15, "Warhammer", 2), (14, "Maul", 2)]
+
+        skipped = self.run_quietly(self.migration.add_force, rows=rows)
+        self.run_quietly(self.migration.add_force, rows=rows)
+
+        self.assertEqual(self.force_values(), {71: 1, 14: 3})
+        self.assertEqual(
+            skipped,
+            [
+                (15, "Warhammer", "name is 'Not a warhammer'"),
+                (14, "Maul", "has force 3 already"),
+            ],
+        )
+        self.assertEqual(
+            list(
+                crowbar.weaponkeyword_set.filter(keyword=piercing).values_list("value")
+            ),
+            [(2,)],
+        )
+        crowbar.refresh_from_db()
+        self.assertEqual(crowbar.description_de, "Unverändert")
+
+        self.run_quietly(self.migration.remove_force, rows=rows)
+
+        # Only the Force this migration gave goes; Maul's own Force 3 stays.
+        self.assertEqual(self.force_values(), {14: 3})
+        self.assertTrue(crowbar.weaponkeyword_set.filter(keyword=piercing).exists())
+
+    def test_every_row_has_a_positive_value_and_a_unique_weapon(self):
+        rows = self.migration.FORCE_WEAPONS
+        self.assertTrue(rows)
+        self.assertEqual(len({pk for pk, _name, _value in rows}), len(rows))
+        self.assertTrue(all(name and value > 0 for _pk, name, value in rows))
+
+
+@override_settings(ALLOWED_HOSTS=["testserver", WORLD_HOST])
+class ForceOnWeaponPageTests(MaterialWorldMixin, TestCase):
+    def test_weapon_page_shows_force_next_to_piercing_with_its_rule(self):
+        weapon = Weapon.objects.create(
+            name_de="Streitkolben",
+            name_en="Mace",
+            type=WeaponType.objects.create(name_de="Hiebwaffen"),
+            weight=2,
+            price=10,
+        )
+        weapon.extensions.add(self.world_extension)
+        weapon.weaponkeyword_set.create(
+            keyword=Keyword.objects.create(
+                identifier="test-piercing", name_de="Testdurchschlag", ordering=998
+            ),
+            value=1,
+        )
+        weapon.weaponkeyword_set.create(
+            keyword=Keyword.objects.get(identifier="force"), value=2
+        )
+
+        response = self.get_world(weapon.get_absolute_url())
+
+        content = response.content.decode()
+        tiles = content.split('class="material-detail-stats"')[1]
+        tiles = tiles.split('class="material-detail-text"')[0]
+        self.assertIn("Testdurchschlag", tiles)
+        self.assertIn("Wucht", tiles)
+        # The rule with the weapon's value, as tile tooltip and in the keyword list.
+        self.assertEqual(content.count("Schutzpool um 2, und er wird 2 m"), 2)
+        self.assertNotIn("{X}", content)

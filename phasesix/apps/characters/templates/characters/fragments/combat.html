@@ -1,5 +1,5 @@
 {% load rules_extras %}
-{% load characters_extras %}
+{% load characters_extras armory_extras %}
 {% load i18n %}
 {% if may_edit %}
   <div class="row">
@@ -41,7 +41,7 @@
             class="fas text-muted fa-dice-five"></i>
           </td>
           <td class="text-end">
-            {% if object.weaponless_pierceing > 0 %}
+            {% if object.weaponless_piercing > 0 %}
               {% trans 'Piercing' %} {% color_value_span object.weaponless_piercing 6 %}
             {% endif %}
           </td>
@@ -70,7 +70,7 @@
               <td class="text-end">
                 {% for modified_keyword in modified_keywords.values %}
                   {% if modified_keyword.show_in_summary %}
-                    {{ modified_keyword.name }} {% color_value_span modified_keyword.value 3 %}<br>
+                    <span title="{{ modified_keyword.description|replace_keyword_value:modified_keyword.value|striptags }}">{{ modified_keyword.name }} {% color_value_span modified_keyword.value 3 %}</span><br>
                   {% endif %}
                 {% endfor %}
                 {% if w.has_modifications_with_rules %}{% trans 'Mods with rules' %}
