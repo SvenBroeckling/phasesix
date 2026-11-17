@@ -74,7 +74,7 @@
  * @property {number | null} user_id
  * @property {string | null} name
  * @property {"gm" | "player" | "viewer"} role
- * @property {string | null} color  the colour they chose, if any
+ * @property {string | null} color  a viewer's chosen colour, if any; the GM's and the players' is in the `looks`
  * @property {number | null} rtt  best round trip time in ms, null until measured
  * @property {number} count  their open sockets (tabs)
  */
@@ -358,11 +358,12 @@
  */
 
 /**
- * Who chose which token frame (`preferences.table_looks`): the GM's and, by character id, each
+ * Who chose which token frame (`preferences.table_looks`): the frame of the GM's tokens (`gm_id`:
+ * whose it is, with several game masters on a master plot's table) and, by character id, each
  * player character's player's; and the colours and the movement trails the members chose, by
  * user id (a member without an entry has the automatic colour, the default trail).
- * @typedef {{gm: string, characters: Record<string, string>, colors?: Record<string, string>,
- *   trails?: Record<string, string>}} TableLooks
+ * @typedef {{gm: string, gm_id?: number | null, characters: Record<string, string>,
+ *   colors?: Record<string, string>, trails?: Record<string, string>}} TableLooks
  */
 
 /**

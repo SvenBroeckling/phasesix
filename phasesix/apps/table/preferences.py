@@ -220,35 +220,51 @@ def save_preferences(user, data):
 
 
 def _gm_id(table):
+    """Whose frame the GM's tokens wear: the campaign's creator, on a master
+    plot's table the plot's. There every staff member is a GM (``Table.is_gm``),
+    but the tokens can wear only one frame."""
     if table.campaign_id:
         return table.campaign.created_by_id
     return table.plot.created_by_id if table.plot_id else None
 
 
-def table_looks(table):
+def table_looks(table, staff=True):
     """The token frames, colours and trails of a table's members, as its clients
     resolve them.
 
-    ``gm`` is the GM's frame; ``characters`` maps the id of every player
-    character of the campaign to its player's frame (a pet uses its owner's).
-    Tokens of other characters (the plot's NPCs) and of foes use ``gm``.
+    ``gm`` is the frame of the GM's tokens and ``gm_id`` whose it is (see
+    ``_gm_id``); ``characters`` maps the id of every player character of the
+    campaign to its player's frame (a pet uses its owner's). Tokens of other
+    characters (the plot's NPCs) and of foes use ``gm``.
     ``colors`` maps the id of every member who chose a colour to it; the
     others keep their automatic colour. ``trails`` maps the id of every member
     (the GM included) who chose another trail than the default to it: what the
     tokens that member moves leave behind, for everyone.
+
+    The members are everyone ``Table.role_for`` lets act: the GM, everyone
+    with a character in the campaign (``Campaign.is_player``, whatever the
+    character) and, on a master plot's table, all staff. ``staff=False``
+    leaves the staff out, for a snapshot nobody acts on (the preview).
     """
     gm_id = _gm_id(table)
+    # Player characters wear their player's frame; any other character of
+    # the campaign still makes its creator a player at the table.
     owners = {}
+    user_ids = {gm_id} if gm_id else set()
     if table.campaign_id:
-        owners = dict(
-            table.campaign.player_characters()
-            .exclude(created_by=None)
-            .values_list("pk", "created_by_id")
-        )
-    user_ids = {*owners.values(), *([gm_id] if gm_id else [])}
+        characters = table.campaign.character_set.exclude(created_by=None)
+        for pk, user_id, plot_id in characters.values_list(
+            "pk", "created_by_id", "plot_id"
+        ):
+            user_ids.add(user_id)
+            if plot_id is None:
+                owners[pk] = user_id
+    members = Q(user_id__in=user_ids)
+    if staff and table.is_master:
+        members |= Q(user__is_staff=True, user__is_active=True)
     values = {
         prefs.user_id: _values(prefs)
-        for prefs in TablePreferences.objects.filter(user_id__in=user_ids)
+        for prefs in TablePreferences.objects.filter(members)
     }
     frames = {user_id: value["token_frame"] for user_id, value in values.items()}
     return {
@@ -263,6 +279,7 @@ def table_looks(table):
             if value["trail_style"] != DEFAULT_TRAIL_STYLE
         },
         "gm": frames.get(gm_id, DEFAULT_TOKEN_FRAME),
+        "gm_id": gm_id,
         "characters": {
             str(pk): frames.get(user_id, DEFAULT_TOKEN_FRAME)
             for pk, user_id in owners.items()
@@ -271,14 +288,30 @@ def table_looks(table):
 
 
 def broadcast_looks(user):
-    """Send the new ``looks`` to every open table where ``user`` takes part."""
-    _send_looks(
-        Table.objects.filter(
-            Q(campaign__created_by=user)
-            | Q(campaign__character__created_by=user)
-            | Q(campaign=None, plot__created_by=user)
-        )
+    """Send the new ``looks`` to every open table where ``user`` takes part.
+
+    Staff are GMs of every master plot's table; of those only the ones with
+    somebody at them are told (one cache read), the others get the looks when
+    they are opened.
+    """
+    # Imported here: ``presence`` reads a viewer's colour from this module.
+    from apps.table import presence
+
+    tables = (
+        Q(campaign__created_by=user)
+        | Q(campaign__character__created_by=user)
+        | Q(campaign=None, plot__created_by=user)
     )
+    if user.is_staff:
+        # ``plot__isnull=False``: without it the join is an outer one, and
+        # every campaign table (which has no plot) would count as a master.
+        masters = Table.objects.filter(
+            plot__isnull=False,
+            plot__campaign__isnull=True,
+            plot__cloned_from__isnull=True,
+        ).values_list("pk", flat=True)
+        tables |= Q(pk__in=presence.tables_with_people(masters))
+    _send_looks(Table.objects.filter(tables))
 
 
 def broadcast_campaign_looks(campaign_ids):

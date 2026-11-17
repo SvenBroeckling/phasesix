@@ -598,6 +598,7 @@ export class Table {
             setUserColor(this.store.me.user_id, color);
             this.cursorSection?.recolor();
             this.hud.presence.refresh();
+            this._refreshMarkers();
           },
           // The user's own moves show the new trail before the server's `looks` confirms it.
           onTrailStyle: (style) => setUserTrail(this.store.me.user_id, style),
@@ -695,6 +696,7 @@ export class Table {
         setUserTrails(message.looks?.trails);
         tokenLooks.set(message.looks);
         this.hud.presence.refresh();
+        this._refreshMarkers();
         return;
       }
       // The server rolls no dice for this campaign: the tracker asks for the result instead.
@@ -2025,14 +2027,28 @@ export class Table {
   }
 
   /**
+   * Draw the markers again that keep no colour of their own: they show their creator's, which
+   * may have changed (`looks`). Only `--marker-color` changes, the art stays.
+   */
+  _refreshMarkers() {
+    for (const object of this.store.all()) {
+      if (object.kind === "marker" && object.data.data?.color == null) object.renderContent();
+    }
+  }
+
+  /**
    * Show the user's new frame on their tokens before the server's `looks` confirms it: the GM's
-   * goes on the GM's tokens, a player's on their characters'.
+   * goes on the GM's tokens, a player's on their characters'. The GM's tokens wear one frame for
+   * everyone, their owner's (`looks.gm_id`: the campaign's creator, on a master plot's table the
+   * plot's): another game master there chooses a frame without changing these tokens.
    * @param {import("./objects/tokenFrames.js").TokenFrame} frame
    */
   _showOwnFrame(frame) {
-    const looks = { gm: tokenLooks.gm, characters: Object.fromEntries(tokenLooks.characters) };
-    if (this.access.isGm) looks.gm = frame;
-    else for (const character of this.myCharacters) looks.characters[character.id] = frame;
+    const looks = { gm: tokenLooks.gm, gm_id: tokenLooks.gmId, characters: Object.fromEntries(tokenLooks.characters) };
+    if (this.access.isGm) {
+      if (tokenLooks.gmId !== null && tokenLooks.gmId !== this.store.me.user_id) return;
+      looks.gm = frame;
+    } else for (const character of this.myCharacters) looks.characters[character.id] = frame;
     tokenLooks.set(looks);
   }
 

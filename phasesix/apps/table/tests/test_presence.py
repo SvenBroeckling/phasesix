@@ -1,13 +1,15 @@
 import time
 from unittest import mock
 
+from channels.db import database_sync_to_async
 from channels.routing import URLRouter
 from django.contrib.auth.models import AnonymousUser
 from django.core.cache import cache
 from django.test import SimpleTestCase, TransactionTestCase, override_settings
 
 from apps.campaigns.models import Campaign
-from apps.table import presence
+from apps.table import preferences, presence
+from apps.table.models import TablePreferences
 from apps.table.routing import websocket_urlpatterns
 from apps.table.tests.utils import (
     IN_MEMORY_LAYERS,
@@ -53,6 +55,25 @@ class PresenceListTests(SimpleTestCase):
 
             cached.get_many.return_value.pop("table-presence-3")
             self.assertFalse(presence.user_at_any_table(7, [1, 2]))
+
+    def test_tables_with_people_are_found_with_one_cache_read(self):
+        now = time.time()
+        with mock.patch.object(presence, "cache") as cached:
+            cached.get_many.return_value = {
+                "table-presence-2": {
+                    "old": entry("u7") | {"seen": now - presence.STALE_SECONDS - 1}
+                },
+                "table-presence-3": {"current": entry("u7")},
+                "table-presence-4": {},
+            }
+
+            self.assertEqual(presence.tables_with_people(iter([1, 2, 3, 4])), [3])
+            cached.get_many.assert_called_once_with(
+                [f"table-presence-{table_id}" for table_id in (1, 2, 3, 4)]
+            )
+            cached.get_many.reset_mock()
+            self.assertEqual(presence.tables_with_people([]), [])
+            cached.get_many.assert_not_called()
 
     def test_sockets_of_one_user_are_one_person_with_the_best_latency(self):
         people = presence.people(
@@ -156,6 +177,32 @@ class PresenceSocketTests(TransactionTestCase):
                 },
             ],
         )
+
+    async def test_only_a_viewers_entry_carries_their_colour(self):
+        # The GM's and the players' colours are in the looks, which follow every
+        # change; a copy made at connect would keep a colour its user gave up.
+        for user in (self.gm, self.player, self.stranger):
+            await database_sync_to_async(TablePreferences.objects.create)(
+                user=user, color="#aabbcc"
+            )
+        gm, state = await self.join(self.gm)
+        self.assertEqual(state["looks"]["colors"][str(self.gm.pk)], "#aabbcc")
+        _player, state = await self.join(self.player)
+        _viewer, state = await self.join(self.stranger)
+
+        colours = {person["role"]: person["color"] for person in state["presence"]}
+        self.assertEqual(colours, {"gm": None, "player": None, "viewer": "#aabbcc"})
+
+        # The player goes back to the automatic colour: the looks, which their
+        # dot follows, drop it for everyone at once.
+        self.assertEqual((await self.presence(gm))[1]["key"], f"u{self.player.pk}")
+        await self.presence(gm)
+        await database_sync_to_async(preferences.save_preferences)(
+            self.player, {"color": ""}
+        )
+        message = await gm.receive_json_from()
+        self.assertEqual(message["type"], "looks")
+        self.assertEqual(message["looks"]["colors"], {str(self.gm.pk): "#aabbcc"})
 
     async def test_joins_and_leaves_reach_everyone_else(self):
         gm, _ = await self.join(self.gm)

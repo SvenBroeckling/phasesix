@@ -444,8 +444,8 @@ def update_object(
     character's token that moves (or shows up) reveals fog, a map whose fog
     is switched on or whose range grows reveals around its tokens, and the
     objects the change moved into or out of the fog are told so. ``by`` is the
-    id of the user who made the change, sent along with the object. Returns
-    the object and the tokens it carried.
+    id of the user who made the change, sent along with the object and with
+    the tokens it carried. Returns the object and the tokens it carried.
     """
     with transaction.atomic():
         # First, before the object's row: see fog.lock.
@@ -487,7 +487,10 @@ def update_object(
         after_commit(combat.broadcast, table, groups=("players",))
     for token in carried:
         after_commit(
-            protocol.broadcast_upserted, token, was_hidden=carried_hidden[token.pk]
+            protocol.broadcast_upserted,
+            token,
+            was_hidden=carried_hidden[token.pk],
+            by=by,
         )
     broadcast_fog_changes(table, changes, told={obj.pk, *carried_hidden})
     return obj, carried

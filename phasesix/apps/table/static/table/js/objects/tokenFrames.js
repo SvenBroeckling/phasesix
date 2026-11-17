@@ -81,7 +81,7 @@ export function readTokenFrame(data) {
 }
 
 /**
- * Who chose which frame, from the server's `looks` {gm, characters: {id: frame}}.
+ * Who chose which frame, from the server's `looks` {gm, gm_id, characters: {id: frame}}.
  * @extends {Emitter<{change: void}>}
  */
 class TokenLooks extends Emitter {
@@ -89,6 +89,8 @@ class TokenLooks extends Emitter {
     super();
     /** @type {TokenFrame} */
     this.gm = DEFAULT_FRAME;
+    /** @type {number | null} */
+    this.gmId = null;
     /** @type {Map<number, TokenFrame>} character id -> its player's frame */
     this.characters = new Map();
   }
@@ -96,6 +98,8 @@ class TokenLooks extends Emitter {
   /** @param {any} looks */
   set(looks) {
     this.gm = readFrame(looks?.gm);
+    /** Whose frame `gm` is (`looks.gm_id`); null when the looks don't say (the sandbox: the user's own). */
+    this.gmId = typeof looks?.gm_id === "number" ? looks.gm_id : null;
     this.characters = new Map(
       Object.entries(looks && typeof looks.characters === "object" && looks.characters ? looks.characters : {}).map(
         ([id, frame]) => [Number(id), readFrame(frame)],

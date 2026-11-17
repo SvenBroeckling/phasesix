@@ -43,6 +43,54 @@ class ObjectOperationsTest(TestCase):
             table=self.table, kind=TableObject.KIND_NOTE, **fields
         )
 
+    def test_a_moved_battlemap_and_the_tokens_it_carries_name_their_mover(
+        self, group_send
+    ):
+        battlemap = TableObject.objects.create(
+            table=self.table,
+            kind=TableObject.KIND_MAP,
+            layer=TableObject.LAYER_MAP,
+            width=1000,
+            height=1000,
+            data={"grid": {"size": 50}},
+        )
+        token = TableObject.objects.create(
+            table=self.table,
+            kind=TableObject.KIND_TOKEN,
+            layer=TableObject.LAYER_TOKENS,
+            x=100,
+            y=100,
+            width=50,
+            height=50,
+            character=self.character,
+        )
+
+        with self.captureOnCommitCallbacks(execute=True):
+            _map, carried = operations.update_object(
+                self.table, battlemap.pk, {"x": 300}, by=self.gm.pk
+            )
+
+        self.assertEqual([obj.pk for obj in carried], [token.pk])
+        token.refresh_from_db()
+        self.assertEqual(token.x, 400)
+        # Whoever moved the map moved the token: not its player.
+        for group in (self.table.gm_group, self.table.players_group):
+            moved = {
+                message["object"]["id"]: message.get("by")
+                for message in sent(group_send, group)
+                if message["type"] == "object.upserted"
+            }
+            self.assertEqual(
+                moved, {str(battlemap.pk): self.gm.pk, str(token.pk): self.gm.pk}
+            )
+
+        # A change nobody made (the server's own) names nobody.
+        group_send.reset_mock()
+        with self.captureOnCommitCallbacks(execute=True):
+            operations.update_object(self.table, battlemap.pk, {"x": 500})
+        for message in sent(group_send, self.table.gm_group):
+            self.assertNotIn("by", message)
+
     def test_require_gm_refuses_everyone_else(self, group_send):
         operations.require_gm(self.table, self.gm)
         for user in (self.player, self.stranger):

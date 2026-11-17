@@ -307,6 +307,18 @@ assert.deepEqual(glide(() => upsert(token.data.x + 200)), ["steps"]);
 assert.ok(marks.every((mark) => mark.playerColor === "var(--table-accent)"));
 token.data.controlled_by = [3];
 assert.deepEqual(glide(() => upsert(token.data.x + 200, 77)), ["steps"]);
+// Moves the server makes for a user name that user too: the game master (9) gathers the tokens,
+// or moves a battlemap that carries them. No preview comes before them, and the tokens are the
+// players': the trail is still the game master's, and none when they chose none.
+assert.deepEqual(glide(() => upsert(token.data.x + 200, 9)), ["rainbow"]);
+assert.ok(marks.every((mark) => mark.playerColor === userColor(9)));
+setUserTrail(9, "none");
+assert.deepEqual(glide(() => upsert(token.data.x + 200, 9)), [], "gathered by a game master without a trail");
+setUserTrail(9, "rainbow");
+// The upsert's mover wins over whoever last dragged the token: a player (3) drags it, then the
+// game master's gather moves it before the player drops it.
+assert.deepEqual(glide(() => { preview(token.data.x + 50, 3); upsert(token.data.x + 300, 9); }), ["rainbow"]);
+assert.equal(token.ghostElement, null);
 // A trail chosen while a token glides does not restyle that glide; the next move has it.
 marks.length = 0;
 now += 2000;

@@ -1,6 +1,6 @@
 // @ts-check
 import { t } from "./i18n.js";
-import { automaticColor, chosenUserColor } from "./userColors.js";
+import { automaticColor, userColor } from "./userColors.js";
 
 /** @typedef {import("./types.js").Person} Person */
 
@@ -137,13 +137,15 @@ export class PresenceDots {
   }
 
   /**
-   * A person's colour: the one they chose (the members' `looks`, else what the server sent),
-   * else the automatic one; visitors are grey.
+   * A person's colour: the one they chose, else the automatic one; visitors are grey. The GM's and
+   * the players' is the one of the table's `looks`, which follow every change (also back to the
+   * automatic colour); a viewer is no member of the looks, the server sends theirs with the person.
    * @param {Person} person
    */
   color(person) {
     if (person.user_id === null) return "var(--table-muted)";
-    return chosenUserColor(person.user_id) || person.color || automaticColor(person.user_id);
+    if (person.role !== "viewer") return userColor(person.user_id);
+    return person.color || automaticColor(person.user_id);
   }
 
   _render() {

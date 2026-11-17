@@ -194,6 +194,15 @@ class GatherSocketTests(TransactionTestCase):
             upserts,
             {str(objects[key].pk) for key in ("pc", "other_pc", "pet", "hidden")},
         )
+        # The GM moved them, not the players who control them: their trail is the GM's.
+        self.assertEqual(
+            {
+                message.get("by")
+                for message in messages
+                if message["type"] == "object.upserted"
+            },
+            {self.gm.pk},
+        )
         after = await self.positions(objects)
         for key in ("locked", "foe", "npc", "other_table"):
             self.assertEqual(after[key], before[key])
@@ -224,11 +233,11 @@ class GatherSocketTests(TransactionTestCase):
         player_messages = await receive_until(player, has_message("object.upserted", 3))
         self.assertEqual(
             {
-                message["object"]["id"]
+                (message["object"]["id"], message.get("by"))
                 for message in player_messages
                 if message["type"] == "object.upserted"
             },
-            {str(objects[key].pk) for key in ("pc", "other_pc", "pet")},
+            {(str(objects[key].pk), self.gm.pk) for key in ("pc", "other_pc", "pet")},
         )
 
     async def test_on_a_battlemap_the_tokens_take_its_grid_and_cells(self):
