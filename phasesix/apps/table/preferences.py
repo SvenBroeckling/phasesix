@@ -303,8 +303,12 @@ def broadcast_looks(user):
         | Q(campaign=None, plot__created_by=user)
     )
     if user.is_staff:
+        # ``plot__isnull=False``: without it the join is an outer one, and
+        # every campaign table (which has no plot) would count as a master.
         masters = Table.objects.filter(
-            plot__campaign__isnull=True, plot__cloned_from__isnull=True
+            plot__isnull=False,
+            plot__campaign__isnull=True,
+            plot__cloned_from__isnull=True,
         ).values_list("pk", flat=True)
         tables |= Q(pk__in=presence.tables_with_people(masters))
     _send_looks(Table.objects.filter(tables))

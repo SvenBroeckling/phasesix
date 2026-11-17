@@ -587,7 +587,13 @@ class ActingMembersLooksTests(TestCase):
                 preferences.save_preferences(user, data)
             return {call.args[0]: call.args[1] for call in group_send.call_args_list}
 
-        # Nobody has the table open: nobody to tell (it gets the looks when opened).
+        # A campaign's table is open all along: staff are nobody there, so none
+        # of the colleague's changes may reach it.
+        presence.join(self.table, "campaign", presence.entry_for(self.player, "player"))
+        self.assertEqual(presence.tables_with_people([self.table.pk]), [self.table.pk])
+
+        # Nobody has the master table open: nobody to tell (it gets the looks
+        # when opened).
         self.assertEqual(save(self.colleague, {"color": "#00aa00"}), {})
 
         presence.join(
