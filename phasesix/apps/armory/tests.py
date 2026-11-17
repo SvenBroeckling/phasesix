@@ -284,6 +284,35 @@ class ForceKeywordMigrationTests(TestCase):
 
         self.assertFalse(Keyword.objects.filter(identifier="force").exists())
 
+    def test_the_reverse_keeps_force_while_a_weapon_outside_the_list_uses_it(self):
+        listed = self.create_weapon(71, "Crowbar")
+        homebrew = self.create_weapon(87, "Scattergun")
+        homebrew.weaponkeyword_set.create(keyword=self.force, value=3)
+        rows = [(71, "Crowbar", 1)]
+        self.run_quietly(self.migration.add_force, rows=rows)
+
+        self.run_quietly(self.migration.remove_force, rows=rows)
+        with patch("builtins.print") as printed:
+            self.keyword_migration.delete_force_keyword(django_apps, None)
+
+        self.assertTrue(Keyword.objects.filter(pk=self.force.pk).exists())
+        self.assertEqual(self.force_values(), {87: 3})
+        self.assertFalse(listed.weaponkeyword_set.exists())
+        self.assertIn("still used by 1 weapon", printed.call_args.args[0])
+
+    def test_the_reverse_keeps_force_while_a_modification_uses_it(self):
+        modification = WeaponModification.objects.create(
+            name_de="Wuchtkopf",
+            type=WeaponModificationType.objects.create(name_de="Kopf"),
+            price=5,
+        )
+        modification.weaponmodificationkeyword_set.create(keyword=self.force, value=1)
+
+        self.run_quietly(self.keyword_migration.delete_force_keyword)
+
+        self.assertTrue(Keyword.objects.filter(pk=self.force.pk).exists())
+        self.assertTrue(modification.weaponmodificationkeyword_set.exists())
+
     def test_rows_match_by_id_and_english_name(self):
         crowbar = self.create_weapon(71, "Crowbar")
         self.create_weapon(15, "Not a warhammer")

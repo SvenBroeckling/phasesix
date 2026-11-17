@@ -75,6 +75,10 @@ def add_force(apps, schema_editor, rows=FORCE_WEAPONS):
             )
         else:
             WeaponKeyword.objects.create(weapon=weapon, keyword=force, value=value)
+    if not matched:
+        # A fresh database (tests) has none of the weapons, one line is enough.
+        log(f"none of the {len(rows)} listed weapons found, nothing to do")
+        return skipped
     for pk, name_en, reason in skipped:
         log(f"skipped weapon {pk} {name_en!r}: {reason}")
     return skipped

@@ -39,20 +39,34 @@ def create_force_keyword(apps, schema_editor):
 
 
 def delete_force_keyword(apps, schema_editor):
-    """Delete Force only while it is still the keyword this migration created.
+    """Delete Force only while it is unchanged and nothing uses it any more.
 
-    A "force" keyword whose texts were changed afterwards (or that existed before
-    and differs) stays, so going back never deletes someone else's keyword and
-    the weapon keywords that hang on it.
+    The keyword stays if its texts or flags were changed (or it existed before
+    and differs), or while weapon or weapon modification keywords still point
+    to it, for example homebrew weapons, lore copies or rows from the admin.
+    Deleting it would cascade those rows away, so going back never removes
+    anything this migration did not create.
     """
     Keyword = apps.get_model("armory", "Keyword")
+    WeaponKeyword = apps.get_model("armory", "WeaponKeyword")
+    WeaponModificationKeyword = apps.get_model("armory", "WeaponModificationKeyword")
     keyword = Keyword.objects.filter(identifier="force").first()
     if keyword is None:
         return
-    if all(getattr(keyword, field) == value for field, value in FORCE_DEFAULTS.items()):
-        keyword.delete()
-    else:
+    if not all(
+        getattr(keyword, field) == value for field, value in FORCE_DEFAULTS.items()
+    ):
         print(f"\n  armory 0045: keyword 'force' (pk {keyword.pk}) was changed, kept")
+        return
+    weapons = WeaponKeyword.objects.filter(keyword=keyword).count()
+    modifications = WeaponModificationKeyword.objects.filter(keyword=keyword).count()
+    if weapons or modifications:
+        print(
+            f"\n  armory 0045: keyword 'force' (pk {keyword.pk}) is still used by "
+            f"{weapons} weapon and {modifications} modification keyword(s), kept"
+        )
+        return
+    keyword.delete()
 
 
 class Migration(migrations.Migration):
