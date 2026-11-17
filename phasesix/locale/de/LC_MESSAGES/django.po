@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-17 00:26+0000\n"
+"POT-Creation-Date: 2026-11-17 12:21+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -1055,9 +1055,29 @@ msgstr "Einbauorte"
 msgid "Sockets"
 msgstr "Fassung"
 
+#: apps/body_modifications/templatetags/body_modification_extras.py:10
+#, python-format
+msgid "Causes %(amount)s biostrain"
+msgstr "Verursacht %(amount)s Biolast"
+
+#: apps/body_modifications/templatetags/body_modification_extras.py:12
+#, python-format
+msgid "Reduces %(amount)s biostrain"
+msgstr "Senkt die Biolast um %(amount)s"
+
 #: apps/body_modifications/templatetags/body_modification_extras.py:13
 msgid "Neutral biostrain"
 msgstr "Biolastneutral"
+
+#: apps/body_modifications/templatetags/body_modification_extras.py:19
+#, python-format
+msgid "Consumes %(amount)s mA energy"
+msgstr "Verbraucht %(amount)s mA Energie"
+
+#: apps/body_modifications/templatetags/body_modification_extras.py:21
+#, python-format
+msgid "Produces %(amount)s mA energy"
+msgstr "Erzeugt %(amount)s mA Energie"
 
 #: apps/body_modifications/templatetags/body_modification_extras.py:22
 msgid "Neutral energy"
