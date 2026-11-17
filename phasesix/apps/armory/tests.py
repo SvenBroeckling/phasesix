@@ -260,7 +260,7 @@ class ForceKeywordMigrationTests(TestCase):
     def test_the_force_keyword_carries_its_rule(self):
         self.assertEqual(self.force.name_de, "Wucht")
         self.assertEqual(self.force.name_en, "Force")
-        self.assertIn("{X} Meter", self.force.description_de)
+        self.assertIn("{X} m vom Angreifer", self.force.description_de)
         self.assertTrue(self.force.show_in_dice_rolls)
         self.assertTrue(self.force.show_in_summary)
 
@@ -402,5 +402,5 @@ class ForceOnWeaponPageTests(MaterialWorldMixin, TestCase):
         self.assertIn("Testdurchschlag", tiles)
         self.assertIn("Wucht", tiles)
         # The rule with the weapon's value, as tile tooltip and in the keyword list.
-        self.assertEqual(content.count("streicht er 2 Schutzeinheiten"), 2)
+        self.assertEqual(content.count("Schutzpool um 2, und er wird 2 m"), 2)
         self.assertNotIn("{X}", content)

@@ -2950,7 +2950,9 @@ class CharacterCombatKeywordTests(TestCase):
         response = self.combat()
 
         self.assertContains(response, "Wucht")
-        self.assertContains(response, "streicht er 2 Schutzeinheiten")
+        self.assertContains(
+            response, "verringert sich sein Schutzpool um 2, und er wird 2 m"
+        )
 
     def test_weaponless_piercing_shows_when_the_character_has_some(self):
         with patch.object(
