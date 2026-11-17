@@ -297,7 +297,13 @@ export class TouchTaps {
   }
 }
 
-/** A short buzz for a touch gesture that fired, where the device can vibrate. */
-function vibrate() {
-  if (typeof navigator.vibrate === "function") navigator.vibrate(PING_VIBRATE_MS);
+/**
+ * A short buzz for a touch gesture that fired, where the device can vibrate. Not before the
+ * user's first tap or key on the page: a finger that is still held is none yet, and Chrome
+ * refuses the buzz then with an error in the console.
+ */
+export function vibrate() {
+  if (typeof navigator.vibrate !== "function") return;
+  if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+  navigator.vibrate(PING_VIBRATE_MS);
 }

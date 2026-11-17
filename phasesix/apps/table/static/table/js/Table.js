@@ -602,6 +602,7 @@ export class Table {
           },
           // The user's own moves show the new trail before the server's `looks` confirms it.
           onTrailStyle: (style) => setUserTrail(this.store.me.user_id, style),
+          foreignGmFrame: () => this.access.isGm && tokenLooks.gmId !== null && tokenLooks.gmId !== this.store.me.user_id,
           userId: () => this.store.me.user_id,
           notify: (message) => this.hud.notify(message, "error"),
         })

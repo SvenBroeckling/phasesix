@@ -10,6 +10,13 @@ const STYLES = new Set(TRAIL_STYLE_NAMES);
 const RAINBOW_COLOR = /^hsl\((?:[0-9]|[1-9][0-9]|[12][0-9][0-9]|3[0-5][0-9]) 90% 65%\)$/;
 const FALLBACK = "var(--table-accent)";
 const DEFAULT_LIMIT = 160;
+/**
+ * How far ahead of the clock a mark may be made. A glide stamps its marks with the animation
+ * frame's timestamp, which Firefox reports up to a millisecond later than `performance.now()`
+ * read inside that frame (it rounds the clock down); such a mark is drawn as made now. A
+ * timestamp further ahead is a wrong one and is refused.
+ */
+const AHEAD_TOLERANCE_MS = 50;
 
 /**
  * Short-lived, visual-only marks in the camera-transformed world. No socket or model writes.
@@ -33,8 +40,9 @@ export class TokenTrailRenderer {
     world.append(this.layer);
   }
 
-  /** Add events returned by `TokenTrails.emit`; expired or invalid events are ignored, and
-   * colours are validated before CSS use.
+  /** Add events returned by `TokenTrails.emit`; expired or invalid events are ignored (also one
+   * stamped more than `AHEAD_TOLERANCE_MS` ahead of the clock), and colours are validated before
+   * CSS use.
    * @param {TrailEvent[]} events
    * @returns {number} number of marks added
    */
@@ -45,7 +53,8 @@ export class TokenTrailRenderer {
     for (const event of events) {
       if (!STYLES.has(event.style) || !Number.isFinite(event.x) || !Number.isFinite(event.y)
           || !Number.isFinite(event.createdAt) || !Number.isFinite(event.expiresAt)
-          || event.expiresAt <= now || event.createdAt > now) continue;
+          || event.expiresAt <= now || event.createdAt > now + AHEAD_TOLERANCE_MS) continue;
+      const createdAt = Math.min(event.createdAt, now);
       const mark = document.createElement("span");
       mark.className = `table-token-trail table-token-trail--${event.style}`;
       mark.style.left = `${event.x}px`;
@@ -59,8 +68,8 @@ export class TokenTrailRenderer {
       mark.style.setProperty("--trail-side", String(Math.sign(finite(event.side))));
       mark.style.setProperty("--trail-dx", `${clampScatter(event.dx)}px`);
       mark.style.setProperty("--trail-dy", `${clampScatter(event.dy)}px`);
-      mark.style.animationDuration = `${event.expiresAt - event.createdAt}ms`;
-      mark.style.animationDelay = `${event.createdAt - now}ms`;
+      mark.style.animationDuration = `${event.expiresAt - createdAt}ms`;
+      mark.style.animationDelay = `${createdAt - now}ms`;
       this.layer.append(mark);
       this.active.push({ element: mark, expiresAt: event.expiresAt });
       added++;
