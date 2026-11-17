@@ -1,8 +1,13 @@
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
+from django.utils import translation
 
 from apps.armory.tests import WORLD_HOST, MaterialWorldMixin
 from apps.body_modifications.models import BodyModification, BodyModificationType
+from apps.body_modifications.templatetags.body_modification_extras import (
+    bio_strain_display,
+    energy_display,
+)
 
 
 @override_settings(ALLOWED_HOSTS=["testserver", WORLD_HOST])
@@ -44,3 +49,15 @@ class BodyModificationDetailTests(MaterialWorldMixin, TestCase):
         self.assertContains(
             response, f'href="{self.body_modification.get_absolute_url()}"'
         )
+
+
+class BiostrainAndEnergyDisplayTests(SimpleTestCase):
+    def test_amounts_are_translated(self):
+        with translation.override("de"):
+            self.assertEqual(bio_strain_display(2), "Verursacht 2 Biolast")
+            self.assertEqual(bio_strain_display(-3), "Senkt die Biolast um 3")
+            self.assertEqual(energy_display(2), "Verbraucht 2 mA Energie")
+            self.assertEqual(energy_display(-4), "Erzeugt 4 mA Energie")
+        with translation.override("en"):
+            self.assertEqual(bio_strain_display(2), "Causes 2 biostrain")
+            self.assertEqual(energy_display(-4), "Produces 4 mA energy")

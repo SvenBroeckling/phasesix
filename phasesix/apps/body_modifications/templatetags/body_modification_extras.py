@@ -1,5 +1,5 @@
 from django.template import Library
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext as _
 
 register = Library()
 
@@ -7,18 +7,18 @@ register = Library()
 @register.simple_tag
 def bio_strain_display(bio_strain):
     if bio_strain > 0:
-        return _(f"Causes {bio_strain} biostrain")
+        return _("Causes %(amount)s biostrain") % {"amount": bio_strain}
     elif bio_strain < 0:
-        return _(f"Reduces {abs(bio_strain)} biostrain")
+        return _("Reduces %(amount)s biostrain") % {"amount": abs(bio_strain)}
     return _("Neutral biostrain")
 
 
 @register.simple_tag
 def energy_display(energy):
     if energy > 0:
-        return _(f"Consumes {energy} mA energy")
+        return _("Consumes %(amount)s mA energy") % {"amount": energy}
     elif energy < 0:
-        return _(f"Produces {abs(energy)} mA energy")
+        return _("Produces %(amount)s mA energy") % {"amount": abs(energy)}
     return _("Neutral energy")
 
 
