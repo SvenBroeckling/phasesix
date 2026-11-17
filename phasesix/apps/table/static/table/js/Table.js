@@ -651,19 +651,7 @@ export class Table {
     this._bindInput();
     this.camera.on("change", (camera) => this.hud.setZoom(camera.scale));
     this.hud.setZoom(this.camera.scale);
-    sync.on("status", (status) => {
-      this.hud.setStatus(status);
-      this._online = status === "open";
-      // Who is still there comes back with their next move, and with the next state.
-      if (!this._online) {
-        this.tokenMotion.clear();
-        this.ghostCursors.clear();
-        this.cursorShare.shown = false;
-        this.hud.presence.set(null);
-      }
-      if (status === "open") this._queuedNotice = false;
-      if (status === "denied") this.denyAccess();
-    });
+    sync.on("status", (status) => this._onSyncStatus(status));
     sync.on("message", (message) => {
       if (this._onLiveMessage(message)) return;
       // The sync answers its own paste and create requests, and its heartbeats.
@@ -761,6 +749,27 @@ export class Table {
     this._applyAccess();
     this.sync.connect();
     this.viewport.focus({ preventScroll: true });
+  }
+
+  /**
+   * The connection's status changed.
+   * @param {import("./types.js").SyncStatus} status
+   */
+  _onSyncStatus(status) {
+    this.hud.setStatus(status);
+    this._online = status === "open";
+    // Who is still there comes back with their next move, and with the next state.
+    if (!this._online) {
+      this.tokenMotion.clear();
+      this.ghostCursors.clear();
+      this.cursorShare.shown = false;
+      this.hud.presence.set(null);
+    }
+    if (status === "open") this._queuedNotice = false;
+    if (status === "denied") this.denyAccess();
+    // A server of another protocol version takes nothing from this page: read-only until the
+    // page has reloaded (`ProtocolReload`), so nothing is made that could never be saved.
+    if (status === "outdated") this.access.setOutdated();
   }
 
   /** The user may not see this table (any more): the access dialog, and nothing else works. */

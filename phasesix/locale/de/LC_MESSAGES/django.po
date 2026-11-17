@@ -12049,6 +12049,49 @@ msgctxt "table"
 msgid "Offline"
 msgstr "Offline"
 
+#: apps/table/labels.py:21
+msgctxt "table"
+msgid "Table updated"
+msgstr "Tisch aktualisiert"
+
+#: apps/table/labels.py:22
+msgctxt "table"
+msgid "The table was updated. This page reloads now."
+msgstr "Der Tisch wurde aktualisiert. Die Seite lädt jetzt neu."
+
+#: apps/table/labels.py:25
+msgctxt "table"
+msgid ""
+"The table was updated, but this page still has the old version. Nothing can "
+"be changed here until it has reloaded."
+msgstr ""
+"Der Tisch wurde aktualisiert, diese Seite hat aber noch die alte Version. "
+"Bis sie neu geladen ist, lässt sich hier nichts ändern."
+
+#: apps/table/labels.py:29
+msgctxt "table"
+msgid ""
+"The table was updated, but the page cannot be loaded right now. Nothing can "
+"be changed here until it has reloaded."
+msgstr ""
+"Der Tisch wurde aktualisiert, die Seite lässt sich aber gerade nicht laden. "
+"Bis sie neu geladen ist, lässt sich hier nichts ändern."
+
+#: apps/table/labels.py:33
+msgctxt "table"
+msgid "It tries again on its own in a while."
+msgstr "Sie versucht es in einer Weile von selbst erneut."
+
+#: apps/table/labels.py:34
+msgctxt "table"
+msgid "Changes made while the connection was down were not saved."
+msgstr "Änderungen aus der Zeit ohne Verbindung wurden nicht gespeichert."
+
+#: apps/table/labels.py:29
+msgctxt "table"
+msgid "Reload now"
+msgstr "Jetzt neu laden"
+
 #: apps/table/labels.py:22
 msgctxt "table"
 msgid "Not connected – your changes will be sent on reconnect"

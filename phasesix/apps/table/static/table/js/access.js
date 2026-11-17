@@ -24,6 +24,7 @@ const PAGE_ROLES = new Set(["viewer", "preview", "denied"]);
  * |---|---|---|
  * | `gm` | yes | everything |
  * | `gm`, locked | yes | nothing |
+ * | anyone, outdated | as before | nothing |
  * | `preview` | yes; no while sealed | nothing |
  * | `player` | no | what they control, as the table's player permissions say |
  * | `viewer` | no | nothing |
@@ -33,7 +34,9 @@ const PAGE_ROLES = new Set(["viewer", "preview", "denied"]);
  * from the state's `me` (`is_gm`, or its `role`). `setLocked(true)` makes any role read-only until
  * `setLocked(false)`. While `readOnly`, every press on the table pans and nothing selects, as for
  * a viewer. `setSealed(true)` holds the GM content back from who would see it, until
- * `setSealed(false)`: a preview before its visitor asks for spoilers.
+ * `setSealed(false)`: a preview before its visitor asks for spoilers. `setOutdated()` makes any
+ * role read-only for good: the server speaks another protocol version and takes nothing from this
+ * page until it has reloaded (`protocolVersion.js`).
  *
  * `change` is emitted whenever an answer may differ (role, user, lock, seal, player permissions):
  * every gate applies itself again then, so nothing needs a reload.
@@ -58,6 +61,7 @@ export class Access extends Emitter {
     this.characters = characters;
     this._locked = locked;
     this._sealed = false;
+    this._outdated = false;
     this._signature = this._sign();
   }
 
@@ -84,6 +88,15 @@ export class Access extends Emitter {
    */
   setLocked(locked) {
     this._locked = !!locked;
+    this._changed();
+  }
+
+  /**
+   * The server speaks another protocol version than this page: nothing can be changed any more,
+   * whatever the role, until the page has reloaded. There is no way back but that reload.
+   */
+  setOutdated() {
+    this._outdated = true;
     this._changed();
   }
 
@@ -116,7 +129,7 @@ export class Access extends Emitter {
   }
 
   _sign() {
-    return JSON.stringify([this.role, this.userId, this._locked, this._sealed, this.permissions]);
+    return JSON.stringify([this.role, this.userId, this._locked, this._sealed, this._outdated, this.permissions]);
   }
 
   // ---- Who ----
@@ -165,14 +178,14 @@ export class Access extends Emitter {
 
   // ---- Doing ----
 
-  /** Nothing on the table can be changed: a viewer, a preview, no access, or locked. */
+  /** Nothing on the table can be changed: a viewer, a preview, no access, locked, or outdated. */
   get readOnly() {
-    return this._locked || PAGE_ROLES.has(this.role);
+    return this._locked || this._outdated || PAGE_ROLES.has(this.role);
   }
 
   /** The GM's own work: table settings, uploads, GM info, hiding, locking, layers, GM actions. */
   get mayManage() {
-    return this.role === "gm" && !this._locked;
+    return this.role === "gm" && !this._locked && !this._outdated;
   }
 
   /** A player while the GM lets players edit everything they see. */

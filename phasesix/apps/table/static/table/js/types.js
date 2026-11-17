@@ -252,7 +252,7 @@
  */
 
 /**
- * @typedef {"connecting" | "open" | "closed" | "offline" | "denied"} SyncStatus
+ * @typedef {"connecting" | "open" | "closed" | "offline" | "denied" | "outdated"} SyncStatus
  */
 
 /**
@@ -507,8 +507,10 @@
  */
 
 /**
- * @typedef {{message: ServerMessage, status: SyncStatus, queued: number}} SyncEvents
- *   `queued`: number of changes waiting for the connection after one was queued
+ * @typedef {{message: ServerMessage, status: SyncStatus, queued: number, protocol: {matches: boolean, lost: boolean}}} SyncEvents
+ *   `queued`: number of changes waiting for the connection after one was queued; `protocol`:
+ *   whether the server speaks this JavaScript's protocol version (`protocolVersion.js`), and on
+ *   a mismatch whether changes that waited for the connection are lost with it
  */
 
 /** The three drawing layers, bottom to top. */

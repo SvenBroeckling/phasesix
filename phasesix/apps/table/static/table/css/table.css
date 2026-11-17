@@ -8672,6 +8672,52 @@ body:has(.table-root) {
   background: var(--table-danger);
 }
 
+.table-hud__status[data-status="outdated"]::before {
+  background: var(--table-accent);
+}
+
+/* The server speaks another protocol version (ProtocolReload, protocolVersion.js): a card at the
+   top says that the page reloads, or offers the reload when one did not help. */
+.table-version {
+  position: absolute;
+  inset: 12px 12px auto;
+  z-index: var(--table-z-dialog);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.table-version__card {
+  position: static;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 14px;
+  width: auto;
+  max-width: min(560px, 100%);
+  max-height: none;
+  padding: 12px 16px;
+  background: rgba(var(--table-panel-rgb), 0.97);
+  border-color: rgba(var(--table-accent-rgb), 0.45);
+  box-shadow: 0 12px 40px rgba(var(--table-black-rgb), 0.55);
+  pointer-events: auto;
+}
+
+.table-version__text {
+  flex: 1 1 240px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--table-text);
+}
+
+.table-version__reload {
+  min-height: 44px;
+  padding: 8px 18px;
+  font-size: 14px;
+}
+
 /* ---- Who is at the table (PresenceDots.js) ----------------------------------------------- */
 
 /* Small dots in the members' colours, close together. */

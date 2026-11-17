@@ -150,8 +150,70 @@ keys the server checks as well, among them the grid's `unit`, `amount` and `snap
 
 ## Websocket protocol
 
-URL: `ws(s)://<host>/ws/table/<table_id>/`, authenticated by session. Unknown tables, anonymous
-users, strangers and foreign origins are closed without being accepted.
+URL: `ws(s)://<host>/ws/table/<table_id>/?v=<protocol version>`, authenticated by session.
+Unknown tables, anonymous users, strangers and foreign origins are closed without being accepted.
+
+### Protocol version
+
+The consumer and the table's JavaScript each carry a protocol version, a plain number that
+started at 1: `PROTOCOL_VERSION` in `protocol.py` and in `static/table/js/protocolVersion.js`
+(what the loaded JavaScript speaks, not a value rendered into the page).
+`protocol_version_client.mjs`, run by `test_js_clients`, fails when the two differ.
+
+**When to raise it:** in every change after which old table JavaScript and the new consumer, or
+new JavaScript and the old consumer, no longer work together. Examples: a message, a field or a
+close code that one side now requires or reads differently, or a changed meaning of stored
+object data that old code would draw or save wrongly. Raise both constants in the same commit.
+Changes that both sides tolerate (a new optional field, a new message type that old clients
+ignore, styles, texts) need no new version; an open tab then simply keeps its old JavaScript
+until it is reloaded.
+
+**What happens:**
+
+- The client names its version in the socket URL (`SyncClient._socketUrl`). The server answers
+  every accepted connection with `{"type": "protocol", "version": n}` before anything else.
+- A client of another version, older or newer (a rollback), gets only that message and is
+  closed with code 4426 (`CLOSE_PROTOCOL`): no `state`, no groups, no presence entry, none of
+  its messages are handled. An unreadable `v` counts as another version. Access is checked
+  first: a user without access is closed with 4403 as before.
+- Only two things tell the client that the version changed: a `protocol` message whose
+  `version` is a whole number other than its own, or the close code 4426. Nothing else does. A
+  server that is down or restarting, an error page from the proxy, a failed handshake, any
+  other close code and a `protocol` message without a whole number all end in the ordinary
+  reconnect loop, however long the deploy takes.
+- On a version change `SyncClient` stops for good (status `outdated`, no reconnect) and emits
+  `protocol` `{matches: false, lost}`. The table becomes read-only at once
+  (`Access.setOutdated`, like a locked table), so nothing is made that the server would never
+  take. Changes that were waiting for the connection are dropped; `lost` says whether there
+  were any, and the notice then adds "Changes made while the connection was down were not
+  saved."
+- `ProtocolReload` (wired in `main.js`) shows "The table was updated. This page reloads now."
+  and reloads the page, which brings the new import map and with it the new modules
+  (`importmap.py`: every module URL carries its content hash). While the user types in a text
+  field or holds a pointer down (a drag), the reload waits until that ends, five seconds at
+  most; what was typed and not saved is lost.
+- Before every reload, the automatic ones and the button's, the page asks whether its own URL
+  answers (`fetch` with `cache: "no-store"`, ten seconds at most). Only a 2xx answer lets it
+  reload. While the web processes restart (502, 503, 404, no connection) the tab keeps the
+  table as it is, says "the page cannot be loaded right now" and asks again after the growing
+  pauses, so it never ends on an error page.
+- No reload loop: every reload that really happens is noted in the tab's `sessionStorage`
+  (`table.protocolReload`). A page that still has the wrong version after a reload (a deploy
+  still running, a web process that still renders the old import map) keeps a notice with a
+  "Reload now" button and reloads on its own only after growing pauses: 15 s, 1 min, 5 min,
+  then every 15 min; failed checks of the page lengthen the pauses the same way. A connection
+  with the matching version clears the note. Without `sessionStorage` the page never reloads
+  on its own; the notice and the button stay.
+- A client that names no version was loaded before versions existed. It is served as before
+  (it ignores the `protocol` message), because its JavaScript has no reload code: closing it
+  would only leave it reconnecting. Once version 2 ships this tolerance can go (the check in
+  `TableConsumer.connect`); such a tab then shows "Connection lost – reconnecting…" until its
+  user reloads it.
+
+For a deploy this means: the static files must be collected before the new consumer serves
+clients (as `entrypoints/migrate.sh` does), and the static host should send
+`Cache-Control: no-cache` for `/static/table/` (see the repository README). The preview and the
+sandbox open no socket and need none of this.
 
 ### Client → server
 
@@ -283,6 +345,7 @@ Server (`protocol.py`) and client (`grid.js`, `Table.js`) share one rule:
 
 ### Server → client
 
+- `protocol` `{version}` first on every connection, see "Protocol version".
 - `state` on every connect:
   `{"type": "state", "me": {"user_id", "is_gm"}, "table": {"id", "name", "background_color"}, "objects": [...]}`.
   Players get the list without hidden objects. It also carries `server_time` (ms) so clients

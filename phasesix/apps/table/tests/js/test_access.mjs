@@ -155,8 +155,12 @@ test("change is emitted when an answer may differ, and only then", () => {
   assert.deepEqual([changes, access.locked, access.mayManage, access.seesHidden], [3, true, false, true]);
   access.setLocked(false);
   assert.deepEqual([changes, access.locked, access.mayManage], [4, false, true]);
+  // A server of another protocol version: read-only for good, told once.
+  access.setOutdated();
+  access.setOutdated();
+  assert.deepEqual([changes, access.readOnly, access.mayManage, access.seesHidden], [5, true, false, true]);
   access.deny();
-  assert.deepEqual([changes, access.role, access.readOnly], [5, "denied", true]);
+  assert.deepEqual([changes, access.role, access.readOnly], [6, "denied", true]);
 });
 
 /** A GM's table whose HUD, sync and Add menu record what the gate tells them. */
@@ -241,6 +245,31 @@ test("locking the table closes every gate, and unlocking opens them again", () =
 
   table.access.setLocked(true);
   assert.equal(last(calls, "add"), false);
+});
+
+test("a server of another protocol version closes every gate until the page reloads", () => {
+  const { table, calls, sent, note } = gateTable();
+  table.hud.setStatus = (status) => calls.push(["status", status]);
+  table.hud.presence = { set() {} };
+  table._applyAccess();
+  table.selection.set(["n"]);
+
+  table._onSyncStatus("outdated");
+  assert.equal(last(calls, "status"), "outdated");
+  assert.deepEqual([table.access.readOnly, table.access.mayManage], [true, false]);
+  // The sync drops what is still made, so nothing is queued "for the reconnect".
+  assert.deepEqual([last(calls, "add"), last(calls, "readOnly"), last(calls, "selectionMode")], [false, true, false]);
+  assert.deepEqual([...table.selection.ids], []);
+  assert.deepEqual([note.viewer.canEdit, note.viewer.canEditContent], [false, false]);
+  table.store.patchLocal("n", { x: 99 });
+  table.addNote({ x: 0, y: 0 });
+  table.deleteSelection();
+  assert.equal(note.data.x, undefined);
+  assert.deepEqual(sent, []);
+  // A player's table closes the same way.
+  const player = new Access({ me: PLAYER, permissions: { edit_all: true } });
+  player.setOutdated();
+  assert.deepEqual([player.readOnly, player.editsAll, player.mayEdit(OBJECTS.own)], [true, false, false]);
 });
 
 test("drawing a path starts only for who may create one, whoever calls", () => {

@@ -46,6 +46,12 @@ EXPECTED_STDOUT = {
         "trailStyles": list(preferences.TRAIL_STYLES),
         "defaultTrailStyle": preferences.DEFAULT_TRAIL_STYLE,
     },
+    # What the consumer and the table's JavaScript speak, and the close code
+    # for a client of another version.
+    "protocol_version_client.mjs": lambda: {
+        "protocolVersion": protocol.PROTOCOL_VERSION,
+        "closeCode": protocol.CLOSE_PROTOCOL,
+    },
     "marker_client.mjs": lambda: {
         group: list(styles) for group, styles in MARKER_STYLES.items()
     },
