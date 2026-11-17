@@ -13,8 +13,25 @@
   {% trans "Create a new master here, or master a campaign plot with “Master this plot”. Published masters can be adopted by every game master." %}
 </p>
 
+{% if groups|length > 1 %}
+  {# One world at a time (master_plots.js): the chips show and hide the sections below, the choice outlives the tab's refreshes. #}
+  <nav class="plot-library-filters master-plot-filter" aria-label="{% trans 'Show the master plots of one world' %}" data-master-plot-filter>
+    <div class="plot-library-filter" role="group" aria-labelledby="master-plot-filter-label">
+      <span class="plot-library-filter-label" id="master-plot-filter-label">{% trans "World" %}</span>
+      <button type="button" class="btn btn-sm btn-primary" aria-pressed="true" data-master-plot-world="">
+        {% trans "All" %} <span class="master-plot-filter-count">{{ master_count }}</span>
+      </button>
+      {% for group in groups %}
+        <button type="button" class="btn btn-sm btn-outline-primary" aria-pressed="false" data-master-plot-world="{{ group.world.pk }}">
+          {{ group.world }} <span class="master-plot-filter-count">{{ group.masters|length }}</span>
+        </button>
+      {% endfor %}
+    </div>
+  </nav>
+{% endif %}
+
 {% for group in groups %}
-  <section class="master-plot-world" aria-labelledby="master-plot-world-{{ group.world.pk }}">
+  <section class="master-plot-world" aria-labelledby="master-plot-world-{{ group.world.pk }}" data-master-plot-world-section="{{ group.world.pk }}">
     <header class="master-plot-world-heading">
       <h3 id="master-plot-world-{{ group.world.pk }}">{{ group.world }}</h3>
       {% if not group.is_generic %}

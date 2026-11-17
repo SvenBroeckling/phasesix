@@ -979,6 +979,7 @@ class MasterPlotCuratorsDeskTests(TestCase):
         )
         response = self.client.get(reverse("curators_desk:master_plots"))
         groups = response.context["groups"]
+        self.assertEqual(response.context["master_count"], 6)
         self.assertEqual(
             [(g.world, g.masters, g.ordered_count, g.is_generic) for g in groups],
             [

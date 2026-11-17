@@ -1015,6 +1015,7 @@ class MasterPlotsView(TemplateView):
         for master in masters:
             master.table_url, master.create_table_url = master_table_urls(master)
         context["groups"] = master_plot_groups(masters)
+        context["master_count"] = len(masters)
         return context
 
 
