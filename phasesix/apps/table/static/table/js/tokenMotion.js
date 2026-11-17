@@ -21,6 +21,12 @@ const TRAIL_STYLES = {
   sparks: { spacing: 9, lifetime: 800, scatter: 6 },
   rainbow: { spacing: 7, lifetime: 900, scatter: 0 },
   wake: { spacing: 9, lifetime: 1800, scatter: 0 },
+  paws: { spacing: 22, lifetime: 1500, scatter: 0 },
+  hooves: { spacing: 26, lifetime: 1500, scatter: 0 },
+  hearts: { spacing: 24, lifetime: 1300, scatter: 7 },
+  petals: { spacing: 18, lifetime: 1500, scatter: 8 },
+  blood: { spacing: 24, lifetime: 2200, scatter: 3 },
+  ghosts: { spacing: 26, lifetime: 1600, scatter: 6 },
 };
 /** Most marks one call may add, whatever the distance covered since the last one. */
 const TRAIL_BURST = 24;

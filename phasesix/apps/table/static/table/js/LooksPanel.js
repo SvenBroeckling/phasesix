@@ -404,6 +404,9 @@ function normalise(value) {
 
 /** How many marks a trail preview shows, left to right behind its token. */
 const TRAIL_PREVIEW_MARKS = 5;
+/** Trails of larger pictures show fewer marks, farther apart, so each one stays readable. */
+const TRAIL_PREVIEW_SPARSE = new Set(["paws", "hooves", "hearts", "petals", "blood", "ghosts"]);
+const TRAIL_PREVIEW_SPARSE_MARKS = 3;
 
 /**
  * A still trail of `style` behind a small token, drawn with the table's own mark classes.
@@ -413,10 +416,13 @@ function trailPreview(style) {
   const preview = element("span", "table-looks__trail");
   preview.dataset.style = style;
   if (style !== "none") {
-    for (let index = 0; index < TRAIL_PREVIEW_MARKS; index++) {
+    const sparse = TRAIL_PREVIEW_SPARSE.has(style);
+    const count = sparse ? TRAIL_PREVIEW_SPARSE_MARKS : TRAIL_PREVIEW_MARKS;
+    for (let index = 0; index < count; index++) {
       const mark = element("span", `table-token-trail table-token-trail--${style}`);
-      mark.style.left = `${8 + index * 13}%`;
-      mark.style.setProperty("--trail-index", String(index));
+      mark.style.left = sparse ? `${14 + index * 22}%` : `${8 + index * 13}%`;
+      // The index sets how faded a mark is and when it plays; the few sparse marks start less faded.
+      mark.style.setProperty("--trail-index", String(sparse ? 1 + index * 1.5 : index));
       mark.style.setProperty("--trail-side", index % 2 ? "-1" : "1");
       mark.style.setProperty("--trail-dx", "0px");
       mark.style.setProperty("--trail-dy", `${[0, -3, 2, -2, 3][index]}px`);

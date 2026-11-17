@@ -47,7 +47,8 @@ const { automaticColor } = await import("../static/table/js/userColors.js");
 const { isTrailPlayerColor } = await import("../static/table/js/trailColors.js");
 
 // The trail is a device choice with a quiet default; "token-motion" and reduce effects hide it.
-assert.deepEqual(settings.TOKEN_TRAIL_STYLES, ["none", "steps", "stars", "sparks", "rainbow", "wake"]);
+assert.deepEqual(settings.TOKEN_TRAIL_STYLES, ["none", "steps", "stars", "sparks", "rainbow", "wake",
+  "paws", "hooves", "hearts", "petals", "blood", "ghosts"]);
 assert.equal(settings.tokenTrailStyle(), "steps");
 for (const style of ["none", "stars", "sparks", "rainbow", "wake", "steps"]) {
   settings.setTokenTrailStyle(style);
@@ -129,7 +130,7 @@ assert.equal(down[0].color, "var(--table-accent)");
 trails.clear("a");
 assert.equal(trails.emit("a", { x: 0, y: 0 }, { x: 100, y: 0 }, { style: "steps", color: null, at, scale: 2 }).length, 8,
   "zoomed in, the marks keep their screen spacing");
-for (const style of ["stars", "sparks", "rainbow", "wake"]) {
+for (const style of ["stars", "sparks", "rainbow", "wake", "paws", "hooves", "hearts", "petals", "blood", "ghosts"]) {
   trails.clear("a");
   const emitted = trails.emit("a", { x: 0, y: 0 }, { x: 60, y: 0 }, { style, color: "#a1b2c3", at: 200 });
   assert.ok(emitted.length >= 2);
@@ -177,6 +178,10 @@ now = 150;
 renderer.add(emit("rainbow"));
 assert.equal(renderer.layer.children.length, 5, "the oldest marks go at the cap");
 assert.ok(renderer.layer.children.at(-1).style.values["--trail-color"].startsWith("hsl("));
+renderer.add(emit("blood"));
+const blood = renderer.layer.children.at(-1);
+assert.equal(blood.className, "table-token-trail table-token-trail--blood");
+assert.equal(blood.style.values["--trail-color"], "#a1b2c3", "only rainbow sends a colour of its own; blood's red is in the stylesheet");
 assert.equal(renderer.add([{ ...emit("stars")[0], x: Infinity }]), 0);
 const unsafe = { ...emit("sparks")[0], color: "url(javascript:bad)", dx: 1e9, angle: "90deg;color:red",
   playerColor: "hsl(137 85% 62%);background:url(javascript:bad)" };
