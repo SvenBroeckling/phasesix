@@ -1,5 +1,6 @@
 // @ts-check
 import { readPage, startTable } from "./bootstrap.js";
+import { ProtocolReload } from "./protocolVersion.js";
 import { SyncClient } from "./SyncClient.js";
 import { Table } from "./Table.js";
 
@@ -7,8 +8,11 @@ import { Table } from "./Table.js";
 
 /** @type {{config: TableConfig, root: HTMLElement}} */
 const { config, root } = readPage();
+const sync = new SyncClient(config);
+// A server of another protocol version (after a deploy): reload for the JavaScript that fits.
+new ProtocolReload({ root }).watch(sync);
 const table = new Table(root, {
-  sync: new SyncClient(config),
+  sync,
   players: config.players || [],
   gmUserIds: config.gm_user_ids || [],
   maxUploadMb: config.max_upload_mb,

@@ -12,6 +12,7 @@ import re
 import time
 import uuid
 from types import SimpleNamespace
+from urllib.parse import parse_qs
 
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
@@ -22,6 +23,17 @@ from django.utils.translation import gettext as _
 from apps.table.models import Table, TableObject
 from apps.table.path_styles import PATH_MARKERS, PATH_MOTIONS, PATH_STYLES
 from apps.table.sources import campaign_foes, campaign_pets, npcs
+
+# What this consumer and the table's JavaScript speak (``protocolVersion.js``
+# holds the same number; a test keeps them equal). Raise both in every change
+# after which old table JavaScript and the new consumer, or the reverse, no
+# longer work together: a client with another version is not served, it
+# reloads the page and so gets the matching JavaScript (see the README,
+# "Protocol version").
+PROTOCOL_VERSION = 1
+# Close code for a client that speaks another version; it reloads instead of
+# reconnecting.
+CLOSE_PROTOCOL = 4426
 
 TRANSFORM_FIELDS = ("x", "y", "width", "height", "rotation")
 UPDATE_FIELDS = (*TRANSFORM_FIELDS, "z", "name", "data")
@@ -235,6 +247,23 @@ LAYERS = {layer for layer, _label in TableObject.LAYER_CHOICES}
 # At most this many objects are copied by one ``object.duplicate``.
 MAX_DUPLICATE = 50
 MAX_REQUEST_ID = 64
+
+
+def client_protocol_version(query_string):
+    """The version a connecting client names in its socket URL (``?v=1``).
+
+    None when it names none: a page loaded before versions existed. A value
+    that is no small number reads as 0, which is never a version.
+    """
+    values = parse_qs(
+        (query_string or b"").decode("latin-1"), keep_blank_values=True
+    ).get("v")
+    if not values:
+        return None
+    value = values[-1]
+    if value.isascii() and value.isdigit() and len(value) <= 6:
+        return int(value)
+    return 0
 
 
 class ProtocolError(Exception):

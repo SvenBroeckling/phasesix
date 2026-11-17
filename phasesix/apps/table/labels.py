@@ -18,6 +18,15 @@ def table_labels() -> dict[str, str]:
         "status.closed": pgettext("table", "Connection lost – reconnecting…"),
         "status.denied": pgettext("table", "No access"),
         "status.offline": pgettext("table", "Offline"),
+        "status.outdated": pgettext("table", "Table updated"),
+        "version.reloading": pgettext(
+            "table", "The table was updated. This page reloads now."
+        ),
+        "version.stale": pgettext(
+            "table",
+            "The table was updated, but this page still has the old version. It tries again on its own in a while.",
+        ),
+        "version.reload": pgettext("table", "Reload now"),
         "status.queued": pgettext(
             "table", "Not connected – your changes will be sent on reconnect"
         ),

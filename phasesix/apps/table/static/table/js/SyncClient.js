@@ -2,6 +2,7 @@
 import { Emitter } from "./Emitter.js";
 import { fetchJson } from "./http.js";
 import { t } from "./i18n.js";
+import { CLOSE_PROTOCOL, PROTOCOL_VERSION } from "./protocolVersion.js";
 import { serverClock } from "./ServerClock.js";
 
 /** @typedef {import("./types.js").ObjectPatch} ObjectPatch */
@@ -36,7 +37,9 @@ const RTT_SMOOTHING = 0.3;
 /**
  * Websocket connection to the table consumer. Reconnects with exponential backoff; the server
  * sends a full `state` after every (re)connect, which the store uses to re-sync. A close with
- * 4403 (no access) ends it for good: status `denied`, no reconnect. While the table is read-only
+ * 4403 (no access) ends it for good: status `denied`, no reconnect. So does a server of another
+ * protocol version (its first message `protocol`, or a close with 4426): status `outdated`, and a
+ * `protocol` event that `ProtocolReload` answers by reloading the page. While the table is read-only
  * (`setReadOnly`, driven by the table's `Access`: a viewer, a locked table) it sends nothing new
  * but its heartbeats and posts nothing; the server would reject a viewer anyway. What was queued
  * for the connection before stays queued and is sent on reconnect.
@@ -92,11 +95,13 @@ export class SyncClient extends Emitter {
     this.readOnly = false;
     /** The server refused the user (close code 4403): the connection stays closed. */
     this.denied = false;
+    /** The server speaks another protocol version: the connection stays closed, the page reloads. */
+    this.outdated = false;
   }
 
   connect() {
     window.clearTimeout(this._reconnectTimer);
-    if (this.denied) return;
+    if (this.denied || this.outdated) return;
     this.emit("status", "connecting");
     const socket = new WebSocket(this._socketUrl());
     this.socket = socket;
@@ -113,6 +118,14 @@ export class SyncClient extends Emitter {
         console.warn("[table] invalid message", event.data);
         return;
       }
+      // The server's first message: its version. Another one ends this connection for good.
+      if (message && message.type === "protocol") {
+        if (message.version === PROTOCOL_VERSION) this.emit("protocol", { matches: true });
+        else this._outdate();
+        return;
+      }
+      // Nothing of a server that speaks another version is applied.
+      if (this.outdated) return;
       // The clock offset must be current before the store (and the media) see the new state.
       if (message && message.type === "state") {
         serverClock.update(message.server_time, receivedAt);
@@ -139,6 +152,8 @@ export class SyncClient extends Emitter {
         this.emit("status", "denied");
         return;
       }
+      if (event.code === CLOSE_PROTOCOL) this._outdate();
+      if (this.outdated) return;
       this.emit("status", "closed");
       this._scheduleReconnect();
     });
@@ -518,11 +533,27 @@ export class SyncClient extends Emitter {
     return Array.isArray(json.props) ? json.props : [];
   }
 
+  /** The socket's URL; `?v=` names the protocol version of this JavaScript. */
   _socketUrl() {
-    const url = this.config.ws_url;
+    const path = this.config.ws_url;
+    const url = `${path}${path.includes("?") ? "&" : "?"}v=${PROTOCOL_VERSION}`;
     if (/^wss?:\/\//.test(url)) return url;
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
     return `${protocol}//${window.location.host}${url}`;
+  }
+
+  /**
+   * The server speaks another protocol version: no reconnect, nothing more is sent or applied,
+   * and whoever listens to `protocol` (`ProtocolReload`) reloads the page. Told once.
+   */
+  _outdate() {
+    if (this.outdated) return;
+    this.outdated = true;
+    window.clearTimeout(this._reconnectTimer);
+    window.clearTimeout(this._heartbeatTimer);
+    this.emit("status", "outdated");
+    this.emit("protocol", { matches: false });
+    this.socket?.close();
   }
 
   /**

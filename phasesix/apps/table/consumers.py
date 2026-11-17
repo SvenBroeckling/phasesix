@@ -123,6 +123,19 @@ class TableConsumer(WebsocketConsumer):
             self.accept()
             self.close(code=CLOSE_DENIED)
             return
+        # Table JavaScript of another version (a tab from before a deploy, or
+        # newer than a rolled back server): it learns the server's version and
+        # is closed without state, groups or presence, and reloads the page.
+        # A client that names no version was loaded before versions existed and
+        # is served as before; that tolerance can go once version 2 has shipped.
+        client_version = protocol.client_protocol_version(
+            self.scope.get("query_string")
+        )
+        if client_version not in (None, protocol.PROTOCOL_VERSION):
+            self.accept()
+            self.send_protocol_version()
+            self.close(code=protocol.CLOSE_PROTOCOL)
+            return
 
         self.table = table
         self.user = user
@@ -162,6 +175,7 @@ class TableConsumer(WebsocketConsumer):
         self.presence_at = None
         people = presence.join(table, self.channel_name, self.presence)
         self.accept()
+        self.send_protocol_version()
         self.send_state(people)
         presence.broadcast(table, people, exclude=self.channel_name)
 
@@ -188,6 +202,10 @@ class TableConsumer(WebsocketConsumer):
 
     def send_json(self, content):
         self.send(text_data=json.dumps(content))
+
+    def send_protocol_version(self):
+        """The first message of every connection: what this server speaks."""
+        self.send_json({"type": "protocol", "version": protocol.PROTOCOL_VERSION})
 
     def send_state(self, people):
         objects = self.table.tableobject_set.for_state()
@@ -292,6 +310,10 @@ class TableConsumer(WebsocketConsumer):
             self.handle(text_data)
 
     def handle(self, text_data):
+        # A socket that was refused in ``connect`` (no access, another protocol
+        # version) has no table and changes nothing.
+        if self.table is None:
+            return
         if not self.is_still_member():
             return
         try:

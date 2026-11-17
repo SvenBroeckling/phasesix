@@ -31,10 +31,13 @@ class WebsocketCommunicator(BaseCommunicator):
     """Channels' test communicator with timeouts that hold under load.
 
     It skips ``presence`` messages (someone joined or left), which arrive
-    whenever another test socket connects, unless ``keep_presence`` is set.
+    whenever another test socket connects, unless ``keep_presence`` is set,
+    and the ``protocol`` message that opens every connection, unless
+    ``keep_protocol`` is set.
     """
 
     keep_presence = False
+    keep_protocol = False
 
     async def connect(self, timeout=RECEIVE_TIMEOUT):
         return await super().connect(timeout)
@@ -43,9 +46,12 @@ class WebsocketCommunicator(BaseCommunicator):
         return await super().receive_output(timeout)
 
     def _skipped(self, output):
-        if self.keep_presence or output.get("type") != "websocket.send":
+        if output.get("type") != "websocket.send":
             return False
-        return output.get("text", "").startswith('{"type": "presence"')
+        text = output.get("text", "")
+        if not self.keep_protocol and text.startswith('{"type": "protocol"'):
+            return True
+        return not self.keep_presence and text.startswith('{"type": "presence"')
 
     async def receive_from(self, timeout=RECEIVE_TIMEOUT):
         while True:
