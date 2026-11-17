@@ -2917,3 +2917,47 @@ class CharacterObjectPickerQueryTests(TestCase):
                     ),
                     [("Rope", 5), ("Tools", 5)],
                 )
+
+
+class CharacterCombatKeywordTests(TestCase):
+    """The combat tab names Force like piercing, with its rule on hover."""
+
+    def setUp(self):
+        self.owner = User.objects.create_user("combat-owner")
+        self.character = make_character(self.owner)
+        self.client.force_login(self.owner)
+
+    def combat(self):
+        return self.client.get(
+            reverse(
+                "characters:xhr_detail_fragment",
+                kwargs={"pk": self.character.pk, "fragment_template": "combat"},
+            )
+        )
+
+    def test_force_shows_in_the_weapon_summary_with_its_rule(self):
+        weapon = Weapon.objects.create(
+            name_de="Streitkolben",
+            type=WeaponType.objects.create(name_de="Hiebwaffen"),
+            weight=2,
+            price=10,
+        )
+        weapon.weaponkeyword_set.create(
+            keyword=Keyword.objects.get(identifier="force"), value=2
+        )
+        self.character.characterweapon_set.create(weapon=weapon)
+
+        response = self.combat()
+
+        self.assertContains(response, "Wucht")
+        self.assertContains(response, "streicht er 2 Schutzeinheiten")
+
+    def test_weaponless_piercing_shows_when_the_character_has_some(self):
+        with patch.object(
+            Character, "weaponless_piercing", new_callable=PropertyMock, return_value=1
+        ):
+            self.assertContains(self.combat(), "Durchschlag")
+        with patch.object(
+            Character, "weaponless_piercing", new_callable=PropertyMock, return_value=0
+        ):
+            self.assertNotContains(self.combat(), "Durchschlag")

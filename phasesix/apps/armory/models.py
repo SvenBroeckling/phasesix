@@ -350,6 +350,7 @@ class WeaponKeyword(models.Model):
     value = models.IntegerField(_("value"), default=1)
 
     class Meta:
+        ordering = ("-keyword__ordering", "pk")
         verbose_name = _("weapon keyword")
         verbose_name_plural = _("weapon keywords")
 
