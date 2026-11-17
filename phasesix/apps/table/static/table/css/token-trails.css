@@ -139,6 +139,149 @@
 .table-token-trail--wake::before { --arm: -1; }
 .table-token-trail--wake::after { --arm: 1; }
 
+/* The prints, hearts and petals below are flat shapes in the mover's colour (blood in its own);
+   a thin dark halo keeps them readable on light maps, as the footsteps' shadow does. */
+.table-token-trail--paws,
+.table-token-trail--hooves,
+.table-token-trail--hearts,
+.table-token-trail--petals {
+  filter: drop-shadow(0 0 1.5px rgba(var(--table-black-rgb, 0, 0, 0), 0.6));
+}
+
+/* Paw prints: one paw per mark, left and right of the path: the pad behind, four toes ahead. */
+.table-token-trail--paws::before {
+  top: calc(var(--trail-side, 1) * 5px - 7px);
+  left: -7px;
+  width: 14px;
+  height: 14px;
+  background: var(--trail-mark-color);
+  clip-path: path("M1.7 7a2.9 3.6 0 1 0 5.8 0a2.9 3.6 0 1 0-5.8 0zM5.7 2.3a1.9 1.5 0 1 0 3.8 0a1.9 1.5 0 1 0-3.8 0zM5.7 11.7a1.9 1.5 0 1 0 3.8 0a1.9 1.5 0 1 0-3.8 0zM8.8 5.1a2 1.55 0 1 0 4 0a2 1.55 0 1 0-4 0zM8.8 8.9a2 1.55 0 1 0 4 0a2 1.55 0 1 0-4 0z");
+  opacity: 0.9;
+}
+
+/* Hoof prints: one horseshoe per mark, left and right of the path, open towards the heel. */
+.table-token-trail--hooves::before {
+  top: calc(var(--trail-side, 1) * 5.5px - 6.5px);
+  left: -6.5px;
+  width: 13px;
+  height: 13px;
+  background: var(--trail-mark-color);
+  clip-path: path("M1.2 2.2C3 .4 6 .3 7.5 .3C10.8 .3 12.7 3.2 12.7 6.5C12.7 9.8 10.8 12.7 7.5 12.7C6 12.7 3 12.6 1.2 10.8C.4 10 .8 8.4 2 8.6C3.4 9.4 5 9.5 6.6 9.5C8.6 9.5 9.6 8.2 9.6 6.5C9.6 4.8 8.6 3.5 6.6 3.5C5 3.5 3.4 3.6 2 4.4C.8 4.6 .4 3 1.2 2.2Z");
+  opacity: 0.9;
+}
+
+/* Hearts: a heart and a small one beside it, upright whatever the direction; they pop up and
+   float off as they fade. */
+.table-token-trail--hearts {
+  transform: scale(calc(1 / var(--trail-scale, 1))) translate(var(--trail-dx, 0px), var(--trail-dy, 0px))
+    rotate(calc(var(--trail-side, 1) * 12deg));
+}
+.table-token-trail--hearts::before,
+.table-token-trail--hearts::after {
+  top: -6.5px;
+  left: -7px;
+  width: 14px;
+  height: 13px;
+  background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--trail-mark-color) 55%, #fff),
+    var(--trail-mark-color) 62%);
+  clip-path: path("M7 12.6C2.2 9 .4 6.6 .4 4.1C.4 1.9 2 .4 3.9 .4C5.2 .4 6.4 1.1 7 2.3C7.6 1.1 8.8 .4 10.1 .4C12 .4 13.6 1.9 13.6 4.1C13.6 6.6 11.8 9 7 12.6Z");
+  transform: scale(var(--mark-size, 1));
+  animation-name: table-token-trail-float;
+  animation-duration: inherit;
+  animation-delay: inherit;
+  animation-timing-function: ease-out;
+  animation-fill-mode: both;
+}
+.table-token-trail--hearts::after {
+  --mark-size: 0.55;
+  top: -1px;
+  left: calc(var(--trail-side, 1) * -10px - 7px);
+}
+
+/* Petals: two blossom petals per mark that turn over and drift apart as they fade. */
+.table-token-trail--petals::before,
+.table-token-trail--petals::after {
+  --petal-turn: calc(var(--trail-side, 1) * 50deg);
+  --petal-drift: calc(var(--trail-side, 1) * 6px);
+  top: -6px;
+  left: -4px;
+  width: 8px;
+  height: 12px;
+  background: linear-gradient(to top, var(--trail-mark-color), color-mix(in srgb, var(--trail-mark-color) 40%, #fff) 75%);
+  clip-path: path("M4 12C1.4 9.6 0 7.2 0 4.6C0 2.2 1.6 .8 4 0C6.4 .8 8 2.2 8 4.6C8 7.2 6.6 9.6 4 12Z");
+  transform: rotate(var(--petal-turn)) scale(var(--mark-size, 1));
+  animation-name: table-token-trail-flutter;
+  animation-duration: inherit;
+  animation-delay: inherit;
+  animation-timing-function: ease-out;
+  animation-fill-mode: both;
+}
+.table-token-trail--petals::after {
+  --mark-size: 0.7;
+  --petal-turn: calc(var(--trail-side, 1) * -110deg + 30deg);
+  --petal-drift: calc(var(--trail-side, 1) * -5px);
+  top: calc(var(--trail-side, 1) * -7px - 6px);
+  left: -14px;
+}
+
+/* Bloody footprints: one bare foot per mark, left and right of the path, with a few drops beside
+   it (they take the mark's scatter). Dark red whatever the mover's colour, light enough to show
+   on dark maps. The print soaks in slowly before it goes. */
+.table-token-trail--blood {
+  --trail-blood: #b3141e;
+  --trail-blood-dark: #7a0c13;
+  animation-name: table-token-trail-soak;
+}
+.table-token-trail--blood::before {
+  top: calc(var(--trail-side, 1) * 6px - 4.75px);
+  left: -8.5px;
+  width: 17px;
+  height: 9.5px;
+  background: linear-gradient(90deg, var(--trail-blood-dark), var(--trail-blood) 60%);
+  clip-path: path("M.5 4.9C.5 3.2 1.6 2.3 3.2 2.3C4.6 2.3 5.4 3 6.4 2.6C7.4 2.2 8 1 9.6 1C11.6 1 12.9 2.5 12.9 4.4C12.9 6.4 11.5 7.9 9.4 7.9C7.9 7.9 7.2 7.2 6 7.2C5 7.2 4.4 7.5 3.2 7.5C1.6 7.5 .5 6.5 .5 4.9ZM13.45 2a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0-2.5 0zM14.35 4.3a.95 .95 0 1 0 1.9 0a.95 .95 0 1 0-1.9 0zM14.15 6.1a.85 .85 0 1 0 1.7 0a.85 .85 0 1 0-1.7 0zM13.45 7.6a.75 .75 0 1 0 1.5 0a.75 .75 0 1 0-1.5 0zM12.5 8.7a.6 .6 0 1 0 1.2 0a.6 .6 0 1 0-1.2 0z");
+  /* Mirrored on the other side, so the big toe is always on the inside. */
+  transform: scaleY(calc(var(--trail-side, 1) * -1));
+}
+.table-token-trail--blood::after {
+  top: calc(var(--trail-side, 1) * -4px + var(--trail-dy, 0px) * 2 - 1.25px);
+  left: calc(var(--trail-dx, 0px) * 2.5 - 1.25px);
+  width: 2.5px;
+  height: 2.5px;
+  border-radius: 50%;
+  background: var(--trail-blood);
+  box-shadow:
+    6px calc(var(--trail-side, 1) * -3px) 0 -0.4px var(--trail-blood),
+    -7px calc(var(--trail-side, 1) * 2px) 0 0.5px var(--trail-blood-dark),
+    -2px calc(var(--trail-side, 1) * -5px) 0 -0.6px var(--trail-blood);
+  animation-name: table-token-trail-splat;
+  animation-duration: inherit;
+  animation-delay: inherit;
+  animation-timing-function: ease-out;
+  animation-fill-mode: both;
+}
+
+/* Ghostly wisps: a pale wisp with hollow eyes, tinted with the mover's colour, upright whatever
+   the direction. It rises from the path, sways and thins out. */
+.table-token-trail--ghosts {
+  --trail-wisp: color-mix(in srgb, var(--trail-mark-color) 22%, #f1f5ff);
+  transform: scale(calc(1 / var(--trail-scale, 1))) translate(var(--trail-dx, 0px), var(--trail-dy, 0px));
+  filter: drop-shadow(0 0 1px rgba(var(--table-black-rgb, 0, 0, 0), 0.55))
+    drop-shadow(0 0 3px color-mix(in srgb, var(--trail-mark-color) 75%, transparent));
+}
+.table-token-trail--ghosts::before {
+  top: -8px;
+  left: -6px;
+  width: 12px;
+  height: 16px;
+  background: linear-gradient(to bottom, var(--trail-wisp) 45%, color-mix(in srgb, var(--trail-mark-color) 55%, transparent));
+  clip-path: path(evenodd, "M6 .5C9 .5 11.2 2.8 11.2 5.9C11.2 8.6 10.4 10.2 10.6 12C10.7 13.3 11.2 14.4 11.6 15.5C10.2 15.2 9.2 14.3 8.6 13.2C8.2 14.3 7.5 15.2 6.3 15.6C6.5 14.6 6.2 13.7 5.6 13C4.9 14 3.6 14.8 1.6 14.9C2.4 13.6 2.2 12.2 1.6 10.6C1.1 9.2 .8 7.6 .8 5.9C.8 2.8 3 .5 6 .5ZM3 5.4a1.15 1.5 0 1 0 2.3 0a1.15 1.5 0 1 0-2.3 0zM6.8 5.4a1.15 1.5 0 1 0 2.3 0a1.15 1.5 0 1 0-2.3 0zM5 9.2a1.1 1.5 0 1 0 2.2 0a1.1 1.5 0 1 0-2.2 0z");
+  animation-name: table-token-trail-rise;
+  animation-duration: inherit;
+  animation-delay: inherit;
+  animation-timing-function: ease-out;
+  animation-fill-mode: both;
+}
+
 @keyframes table-token-trail-fade {
   0% { opacity: 0; }
   12% { opacity: 1; }
@@ -162,6 +305,45 @@
 @keyframes table-token-trail-drift {
   0% { transform: translate(0, 0) scale(1); }
   100% { transform: translate(calc(var(--trail-dx, 0px) * 2.2), calc(var(--trail-dy, 0px) * 2.2 - 8px)) scale(0.25); }
+}
+
+/* Hearts pop up and float off (`--mark-size`: the small heart beside the large one). */
+@keyframes table-token-trail-float {
+  0% { transform: translateY(2px) scale(calc(var(--mark-size, 1) * 0.3)); }
+  20% { transform: translateY(0) scale(calc(var(--mark-size, 1) * 1.15)); }
+  35% { transform: translateY(-1px) scale(var(--mark-size, 1)); }
+  100% { transform: translateY(-9px) scale(calc(var(--mark-size, 1) * 0.8)); }
+}
+
+/* A petal turns over once (the narrow middle frame) while it drifts aside. */
+@keyframes table-token-trail-flutter {
+  0% { transform: rotate(var(--petal-turn)) scale(calc(var(--mark-size, 1) * 0.5)); }
+  15% { transform: rotate(calc(var(--petal-turn) + 20deg)) scale(var(--mark-size, 1)); }
+  55% {
+    transform: translate(calc(var(--petal-drift) * 0.5), 3px) rotate(calc(var(--petal-turn) + 80deg))
+      scale(calc(var(--mark-size, 1) * 0.4), var(--mark-size, 1));
+  }
+  100% { transform: translate(var(--petal-drift), 7px) rotate(calc(var(--petal-turn) + 150deg)) scale(var(--mark-size, 1)); }
+}
+
+@keyframes table-token-trail-soak {
+  0% { opacity: 0; }
+  6% { opacity: 1; }
+  70% { opacity: 0.85; }
+  100% { opacity: 0; }
+}
+
+@keyframes table-token-trail-splat {
+  0% { transform: scale(0.3); }
+  12% { transform: scale(1.15); }
+  100% { transform: scale(1); }
+}
+
+@keyframes table-token-trail-rise {
+  0% { transform: translate(0, 4px) scale(0.5); }
+  20% { transform: translate(calc(var(--trail-side, 1) * 2px), 0) scale(1); }
+  60% { transform: translate(calc(var(--trail-side, 1) * -2px), -10px) scale(1.05); }
+  100% { transform: translate(calc(var(--trail-side, 1) * 2px), -22px) scale(1.1, 1.35); }
 }
 
 /* A dragged token's translucent copy (TokenObject.setGhost); the token stays put until the drop. */
@@ -199,7 +381,8 @@ body.table-effect-off--token-motion .table-token-trail-layer,
   opacity: calc(0.35 + var(--trail-index, 0) * 0.15);
 }
 
-.table-looks__trail .table-token-trail::before {
+.table-looks__trail .table-token-trail::before,
+.table-looks__trail .table-token-trail::after {
   animation: none;
 }
 
