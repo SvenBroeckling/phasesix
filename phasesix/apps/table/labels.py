@@ -24,7 +24,15 @@ def table_labels() -> dict[str, str]:
         ),
         "version.stale": pgettext(
             "table",
-            "The table was updated, but this page still has the old version. It tries again on its own in a while.",
+            "The table was updated, but this page still has the old version. Nothing can be changed here until it has reloaded.",
+        ),
+        "version.unreachable": pgettext(
+            "table",
+            "The table was updated, but the page cannot be loaded right now. Nothing can be changed here until it has reloaded.",
+        ),
+        "version.retry": pgettext("table", "It tries again on its own in a while."),
+        "version.lost": pgettext(
+            "table", "Changes made while the connection was down were not saved."
         ),
         "version.reload": pgettext("table", "Reload now"),
         "status.queued": pgettext(

@@ -12062,11 +12062,30 @@ msgstr "Der Tisch wurde aktualisiert. Die Seite lädt jetzt neu."
 #: apps/table/labels.py:25
 msgctxt "table"
 msgid ""
-"The table was updated, but this page still has the old version. It tries "
-"again on its own in a while."
+"The table was updated, but this page still has the old version. Nothing can "
+"be changed here until it has reloaded."
 msgstr ""
 "Der Tisch wurde aktualisiert, diese Seite hat aber noch die alte Version. "
-"Sie versucht es in einer Weile von selbst erneut."
+"Bis sie neu geladen ist, lässt sich hier nichts ändern."
+
+#: apps/table/labels.py:29
+msgctxt "table"
+msgid ""
+"The table was updated, but the page cannot be loaded right now. Nothing can "
+"be changed here until it has reloaded."
+msgstr ""
+"Der Tisch wurde aktualisiert, die Seite lässt sich aber gerade nicht laden. "
+"Bis sie neu geladen ist, lässt sich hier nichts ändern."
+
+#: apps/table/labels.py:33
+msgctxt "table"
+msgid "It tries again on its own in a while."
+msgstr "Sie versucht es in einer Weile von selbst erneut."
+
+#: apps/table/labels.py:34
+msgctxt "table"
+msgid "Changes made while the connection was down were not saved."
+msgstr "Änderungen aus der Zeit ohne Verbindung wurden nicht gespeichert."
 
 #: apps/table/labels.py:29
 msgctxt "table"

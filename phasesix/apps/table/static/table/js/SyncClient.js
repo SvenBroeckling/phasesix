@@ -38,8 +38,10 @@ const RTT_SMOOTHING = 0.3;
  * Websocket connection to the table consumer. Reconnects with exponential backoff; the server
  * sends a full `state` after every (re)connect, which the store uses to re-sync. A close with
  * 4403 (no access) ends it for good: status `denied`, no reconnect. So does a server of another
- * protocol version (its first message `protocol`, or a close with 4426): status `outdated`, and a
- * `protocol` event that `ProtocolReload` answers by reloading the page. While the table is read-only
+ * protocol version (its first message `protocol` with another whole number, or a close with
+ * 4426): status `outdated`, and a `protocol` event that `ProtocolReload` answers by reloading the
+ * page. Nothing else does: a failed handshake, an error page or a server that is down during a
+ * deploy ends in an ordinary close and the next reconnect. While the table is read-only
  * (`setReadOnly`, driven by the table's `Access`: a viewer, a locked table) it sends nothing new
  * but its heartbeats and posts nothing; the server would reject a viewer anyway. What was queued
  * for the connection before stays queued and is sent on reconnect.
@@ -118,10 +120,12 @@ export class SyncClient extends Emitter {
         console.warn("[table] invalid message", event.data);
         return;
       }
-      // The server's first message: its version. Another one ends this connection for good.
+      // The server's first message: its version. Another version ends this connection for
+      // good; a message that names no whole number says nothing about versions and is ignored.
       if (message && message.type === "protocol") {
-        if (message.version === PROTOCOL_VERSION) this.emit("protocol", { matches: true });
-        else this._outdate();
+        if (message.version === PROTOCOL_VERSION) this.emit("protocol", { matches: true, lost: false });
+        else if (Number.isInteger(message.version)) this._outdate();
+        else console.warn("[table] invalid protocol message", message);
         return;
       }
       // Nothing of a server that speaks another version is applied.
@@ -544,16 +548,22 @@ export class SyncClient extends Emitter {
 
   /**
    * The server speaks another protocol version: no reconnect, nothing more is sent or applied,
-   * and whoever listens to `protocol` (`ProtocolReload`) reloads the page. Told once.
+   * and whoever listens to `protocol` (`ProtocolReload`) reloads the page. Told once. `lost`:
+   * changes were waiting for the connection; that server takes none of them.
    */
   _outdate() {
     if (this.outdated) return;
     this.outdated = true;
     window.clearTimeout(this._reconnectTimer);
     window.clearTimeout(this._heartbeatTimer);
-    this.emit("status", "outdated");
-    this.emit("protocol", { matches: false });
     this.socket?.close();
+    const lost = this.queuedCount > 0;
+    this._queuedUpdates.clear();
+    this._queuedDeletes.clear();
+    this._queuedCreates.length = 0;
+    this._pendingPreviews.clear();
+    this.emit("status", "outdated");
+    this.emit("protocol", { matches: false, lost });
   }
 
   /**

@@ -176,19 +176,34 @@ until it is reloaded.
   closed with code 4426 (`CLOSE_PROTOCOL`): no `state`, no groups, no presence entry, none of
   its messages are handled. An unreadable `v` counts as another version. Access is checked
   first: a user without access is closed with 4403 as before.
-- `SyncClient` then stops for good (status `outdated`, no reconnect) and emits `protocol`
-  `{matches: false}`. `ProtocolReload` (wired in `main.js`) shows "The table was updated. This
-  page reloads now." and reloads the page, which brings the new import map and with it the new
-  modules (`importmap.py`: every module URL carries its content hash). While the user types in a text
+- Only two things tell the client that the version changed: a `protocol` message whose
+  `version` is a whole number other than its own, or the close code 4426. Nothing else does. A
+  server that is down or restarting, an error page from the proxy, a failed handshake, any
+  other close code and a `protocol` message without a whole number all end in the ordinary
+  reconnect loop, however long the deploy takes.
+- On a version change `SyncClient` stops for good (status `outdated`, no reconnect) and emits
+  `protocol` `{matches: false, lost}`. The table becomes read-only at once
+  (`Access.setOutdated`, like a locked table), so nothing is made that the server would never
+  take. Changes that were waiting for the connection are dropped; `lost` says whether there
+  were any, and the notice then adds "Changes made while the connection was down were not
+  saved."
+- `ProtocolReload` (wired in `main.js`) shows "The table was updated. This page reloads now."
+  and reloads the page, which brings the new import map and with it the new modules
+  (`importmap.py`: every module URL carries its content hash). While the user types in a text
   field or holds a pointer down (a drag), the reload waits until that ends, five seconds at
-  most. What was typed and not saved, and changes still queued for a connection, are lost: a
-  server of another version would not take them.
-- No reload loop: every reload is noted in the tab's `sessionStorage` (`table.protocolReload`).
-  A page that still has the wrong version after a reload (a deploy still running, a web process
-  that still renders the old import map) keeps a notice with a "Reload now" button and reloads
-  on its own only after growing pauses: 15 s, 1 min, 5 min, then every 15 min. A connection with
-  the matching version clears the note. Without `sessionStorage` the page never reloads on its
-  own; the notice and the button stay.
+  most; what was typed and not saved is lost.
+- Before every reload, the automatic ones and the button's, the page asks whether its own URL
+  answers (`fetch` with `cache: "no-store"`, ten seconds at most). Only a 2xx answer lets it
+  reload. While the web processes restart (502, 503, 404, no connection) the tab keeps the
+  table as it is, says "the page cannot be loaded right now" and asks again after the growing
+  pauses, so it never ends on an error page.
+- No reload loop: every reload that really happens is noted in the tab's `sessionStorage`
+  (`table.protocolReload`). A page that still has the wrong version after a reload (a deploy
+  still running, a web process that still renders the old import map) keeps a notice with a
+  "Reload now" button and reloads on its own only after growing pauses: 15 s, 1 min, 5 min,
+  then every 15 min; failed checks of the page lengthen the pauses the same way. A connection
+  with the matching version clears the note. Without `sessionStorage` the page never reloads
+  on its own; the notice and the button stay.
 - A client that names no version was loaded before versions existed. It is served as before
   (it ignores the `protocol` message), because its JavaScript has no reload code: closing it
   would only leave it reconnecting. Once version 2 ships this tolerance can go (the check in

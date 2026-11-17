@@ -1,5 +1,6 @@
-// The protocol version: the socket client names it, stops for good when the server speaks another
-// one, and the page then reloads once, without a loop, and not in the middle of typing or a drag.
+// The protocol version: the socket client names it and stops for good when the server speaks
+// another one, and only then. The page then reloads once, without a loop, not in the middle of
+// typing or a drag, and never onto a page that does not answer.
 // Prints the client's constants; test_js_clients.py compares them with the server's.
 import assert from "node:assert/strict";
 
@@ -51,8 +52,23 @@ globalThis.window = {
   },
   clearTimeout: (id) => timers.delete(id),
   addEventListener: (type, listener) => { windowListeners[type] = listener; },
-  location: { protocol: "https:", host: "example.test" },
+  location: { protocol: "https:", host: "example.test", href: "https://example.test/table/5/" },
 };
+// The page itself, as the check before a reload fetches it: a status, "offline" or "hang".
+let pageStatus = 200;
+const pageRequests = [];
+globalThis.fetch = (url, init = {}) => {
+  pageRequests.push({ url, cache: init.cache, credentials: init.credentials });
+  if (pageStatus === "offline") return Promise.reject(new TypeError("network error"));
+  if (pageStatus === "hang") {
+    return new Promise((_resolve, reject) => init.signal.addEventListener("abort", () => reject(new Error("aborted"))));
+  }
+  return Promise.resolve({ ok: pageStatus >= 200 && pageStatus < 300, status: pageStatus });
+};
+/** Let the promises of a check run. */
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+const warnings = [];
+console.warn = (...args) => warnings.push(args);
 globalThis.document = {
   documentElement: { lang: "en" },
   visibilityState: "visible",
@@ -110,21 +126,49 @@ assert.equal(client("/ws/table/5/").socket.url, `wss://example.test/ws/table/5/?
   const { seen, socket } = client();
   socket.receive({ type: "protocol", version: PROTOCOL_VERSION });
   socket.receive(STATE);
-  assert.deepEqual(seen.protocol, [{ matches: true }]);
+  assert.deepEqual(seen.protocol, [{ matches: true, lost: false }]);
   assert.deepEqual(seen.messages, ["state"]);
-  // A lost connection is retried, as before.
-  timers.clear();
-  socket.end(1006);
-  assert.equal(seen.status.at(-1), "closed");
-  assert.equal(timers.size, 1, "a reconnect is scheduled");
-  timers.clear();
 }
 
+// A lost or refused connection is no version change, with or without a `protocol` message
+// before: the server restarting (1012, 1001), an error behind the proxy (1011), a failed
+// handshake (1006) or a close code nobody knows. It reconnects as ever.
+for (const greeted of [true, false]) {
+  for (const code of [1006, 1011, 1012, 1001, 4999, undefined]) {
+    timers.clear();
+    const { sync, seen, socket } = client();
+    if (greeted) socket.receive({ type: "protocol", version: PROTOCOL_VERSION });
+    socket.end(code);
+    assert.equal(seen.status.at(-1), "closed", `close ${code}`);
+    assert.equal(sync.outdated, false);
+    assert.deepEqual(seen.protocol.filter((payload) => !payload.matches), []);
+    assert.equal(timers.size, 1, "a reconnect is scheduled");
+  }
+}
+timers.clear();
+
+// A `protocol` message that names no whole number says nothing about versions: ignored.
+for (const version of [undefined, null, String(PROTOCOL_VERSION + 1), PROTOCOL_VERSION + 0.5, { version: 2 }, [2], true, NaN]) {
+  const { sync, seen, socket } = client();
+  const before = warnings.length;
+  socket.receive(version === undefined ? { type: "protocol" } : { type: "protocol", version });
+  assert.equal(sync.outdated, false);
+  assert.deepEqual(seen.protocol, []);
+  assert.notEqual(seen.status.at(-1), "outdated");
+  assert.equal(socket.closed, false);
+  assert.equal(warnings.length, before + 1);
+  // The connection goes on.
+  socket.receive(STATE);
+  assert.deepEqual(seen.messages, ["state"]);
+}
+// (Each state started that client's heartbeat.)
+timers.clear();
+
 // Another version, older or newer: told once, nothing more is applied, no reconnect.
-for (const version of [PROTOCOL_VERSION + 1, PROTOCOL_VERSION - 1, undefined]) {
+for (const version of [PROTOCOL_VERSION + 1, PROTOCOL_VERSION - 1]) {
   const { sync, seen, socket } = client();
   socket.receive({ type: "protocol", version });
-  assert.deepEqual(seen.protocol, [{ matches: false }]);
+  assert.deepEqual(seen.protocol, [{ matches: false, lost: false }]);
   assert.equal(seen.status.at(-1), "outdated");
   assert.equal(socket.closed, true);
   socket.receive(STATE);
@@ -135,16 +179,42 @@ for (const version of [PROTOCOL_VERSION + 1, PROTOCOL_VERSION - 1, undefined]) {
   const before = sockets.length;
   sync.connect();
   assert.equal(sockets.length, before, "it stays closed");
-  assert.deepEqual(seen.protocol, [{ matches: false }], "told once");
+  assert.equal(seen.protocol.length, 1, "told once");
 }
 
-// The close code alone says the same (the message was lost).
+// The server's close code alone says the same (the message was lost).
 {
   const { seen, socket } = client();
   socket.end(CLOSE_PROTOCOL);
-  assert.deepEqual(seen.protocol, [{ matches: false }]);
+  assert.deepEqual(seen.protocol, [{ matches: false, lost: false }]);
   assert.equal(seen.status.at(-1), "outdated");
   assert.equal(timers.size, 0);
+}
+
+// Changes that waited for the connection are lost with a server of another version, and said so;
+// nothing stays queued, and a read-only sync (the table's answer to "outdated") queues no more.
+{
+  const { sync, seen, socket } = client();
+  socket.receive({ type: "protocol", version: PROTOCOL_VERSION });
+  socket.end(1012);
+  timers.clear();
+  let queuedEvents = 0;
+  sync.on("queued", () => queuedEvents++);
+  sync.update("a", { x: 1 });
+  sync.delete("b");
+  assert.equal(sync.queuedCount, 2);
+  sync.connect();
+  sockets.at(-1).receive({ type: "protocol", version: PROTOCOL_VERSION + 1 });
+  assert.deepEqual(seen.protocol.at(-1), { matches: false, lost: true });
+  assert.equal(sync.queuedCount, 0);
+  sync.setReadOnly(true);
+  queuedEvents = 0;
+  sync.update("a", { x: 2 });
+  sync.delete("c");
+  sync.create("note", {});
+  assert.deepEqual([sync.queuedCount, queuedEvents], [0, 0], "no change waits for a reconnect that never comes");
+  // (The dropped create still waits for its answer's timeout.)
+  timers.clear();
 }
 
 // The reload. Each `page()` is the page after a (re)load: same tab, same sessionStorage.
@@ -161,47 +231,65 @@ function page(storage) {
   const root = new Element("div");
   const state = { reloads: 0 };
   const reload = new ProtocolReload({ root, storage, now: () => clock, reload: () => { state.reloads += 1; } });
-  const texts = () => root.all().filter((element) => element.tagName === "P").map((element) => element.textContent);
+  const text = () => root.all().filter((element) => element.tagName === "P").map((element) => element.textContent).join("|");
   const button = () => root.all().find((element) => element.tagName === "BUTTON") || null;
-  return { reload, state, root, texts, button };
+  return { reload, state, root, text, button };
 }
+const attempts = (storage) => JSON.parse(storage.getItem("table.protocolReload") || "null")?.attempts ?? 0;
+const NOTHING = "Nothing can be changed here until it has reloaded.";
+const RETRY = "It tries again on its own in a while.";
 const RELOADING = "The table was updated. This page reloads now.";
-const STALE = "The table was updated, but this page still has the old version. It tries again on its own in a while.";
+const STALE = `The table was updated, but this page still has the old version. ${NOTHING}`;
+const UNREACHABLE = `The table was updated, but the page cannot be loaded right now. ${NOTHING}`;
+const LOST = "Changes made while the connection was down were not saved.";
 
-// First mismatch: a notice, and the page reloads at once.
+// First mismatch, the page answers: a notice, and the page reloads at once.
+pageStatus = 200;
 let storage = tabStorage();
 let first = page(storage);
 first.reload.mismatched();
-assert.equal(first.state.reloads, 1);
-assert.deepEqual(first.texts(), [RELOADING]);
+assert.equal(first.text(), RELOADING);
 assert.equal(first.button(), null);
+assert.equal(first.state.reloads, 0, "not before the page has answered");
+await settle();
+assert.equal(first.state.reloads, 1);
+assert.deepEqual(pageRequests.at(-1), { url: "https://example.test/table/5/", cache: "no-store", credentials: "same-origin" });
+assert.equal(attempts(storage), 1);
 first.reload.mismatched();
+await settle();
 assert.equal(first.state.reloads, 1, "one page reloads once");
 
 // The reload did not help: no second reload at once, a button, and a retry after a pause.
 let second = page(storage);
 second.reload.mismatched();
+await settle();
 assert.equal(second.state.reloads, 0, "no reload loop");
-assert.deepEqual(second.texts(), [STALE]);
+assert.equal(second.text(), `${STALE} ${RETRY}`);
 assert.ok(second.button());
 advance(14000);
+await settle();
 assert.equal(second.state.reloads, 0);
 advance(1000);
+await settle();
 assert.equal(second.state.reloads, 1, "it tries again after 15 s");
 // And then with a longer pause.
 let third = page(storage);
 third.reload.mismatched();
 advance(59000);
+await settle();
 assert.equal(third.state.reloads, 0);
 advance(1000);
+await settle();
 assert.equal(third.state.reloads, 1, "then after a minute");
 // The pauses stop growing at the last one.
 storage.setItem("table.protocolReload", JSON.stringify({ attempts: 9, at: clock }));
 let late = page(storage);
 late.reload.mismatched();
 advance(15 * 60000 - 1000);
+await settle();
 assert.equal(late.state.reloads, 0);
 advance(1000);
+await settle();
 assert.equal(late.state.reloads, 1);
 timers.clear();
 
@@ -209,8 +297,10 @@ timers.clear();
 let asked = page(storage);
 asked.reload.mismatched();
 asked.button().listeners.click();
+await settle();
 assert.equal(asked.state.reloads, 1);
 advance(60 * 60000);
+await settle();
 assert.equal(asked.state.reloads, 1, "the pending retry is gone with the button's reload");
 
 // The matching version forgets the reloads: the next mismatch is a first one again.
@@ -218,23 +308,87 @@ page(storage).reload.matched();
 assert.equal(storage.values.size, 0);
 let fresh = page(storage);
 fresh.reload.mismatched();
+await settle();
 assert.equal(fresh.state.reloads, 1);
 // So does a note from long ago (another visit in this tab).
 advance(31 * 60000);
 let later = page(storage);
 later.reload.mismatched();
+await settle();
 assert.equal(later.state.reloads, 1);
+
+// The page does not answer (the web processes restart): no reload, whatever the error, and no
+// note of a reload that never happened. It says so and asks again after the growing pauses.
+for (const status of [500, 502, 503, 404, "offline"]) {
+  pageStatus = status;
+  storage = tabStorage();
+  const down = page(storage);
+  const requests = pageRequests.length;
+  down.reload.mismatched();
+  await settle();
+  assert.equal(down.state.reloads, 0, `no reload onto ${status}`);
+  assert.equal(pageRequests.length, requests + 1);
+  assert.equal(attempts(storage), 0, "nothing was reloaded, nothing is noted");
+  assert.equal(down.text(), `${UNREACHABLE} ${RETRY}`);
+  // The button goes through the same check, and the notice stays.
+  down.button().listeners.click();
+  await settle();
+  assert.equal(down.state.reloads, 0);
+  assert.equal(down.text(), `${UNREACHABLE} ${RETRY}`);
+  timers.clear();
+}
+// The retries: 15 s after the first failed check, a minute after the second, then the page is
+// back and the reload happens, noted once as the first.
+pageStatus = 502;
+storage = tabStorage();
+let waiting = page(storage);
+waiting.reload.mismatched();
+await settle();
+advance(15000);
+await settle();
+assert.deepEqual([waiting.state.reloads, waiting.reload.failures], [0, 2]);
+advance(59000);
+await settle();
+assert.equal(waiting.reload.failures, 2, "the second pause is a minute");
+pageStatus = 200;
+advance(1000);
+await settle();
+assert.equal(waiting.state.reloads, 1);
+assert.equal(attempts(storage), 1);
+assert.equal(timers.size, 0);
+// A page that does not answer in time counts as down too.
+pageStatus = "hang";
+storage = tabStorage();
+let slow = page(storage);
+slow.reload.mismatched();
+await settle();
+assert.equal(slow.text(), RELOADING);
+advance(10000);
+await settle();
+assert.equal(slow.state.reloads, 0);
+assert.equal(slow.text(), `${UNREACHABLE} ${RETRY}`);
+timers.clear();
+pageStatus = 200;
+
+// Lost changes are named in every notice.
+storage = tabStorage();
+let lossy = page(storage);
+lossy.reload.mismatched(true);
+assert.equal(lossy.text(), `${RELOADING} ${LOST}`);
+await settle();
 
 // Typing: the reload waits until the text field is left ...
 storage = tabStorage();
 let typing = page(storage);
 document.activeElement = { tagName: "TEXTAREA" };
 typing.reload.mismatched();
-assert.deepEqual(typing.texts(), [RELOADING]);
+assert.equal(typing.text(), RELOADING);
 advance(1000);
+await settle();
 assert.equal(typing.state.reloads, 0, "not while the user types");
 document.activeElement = { tagName: "BODY" };
 advance(250);
+await settle();
 assert.equal(typing.state.reloads, 1);
 // ... a few seconds at most.
 storage = tabStorage();
@@ -242,8 +396,10 @@ let stuck = page(storage);
 document.activeElement = { tagName: "DIV", isContentEditable: true };
 stuck.reload.mismatched();
 advance(4500);
+await settle();
 assert.equal(stuck.state.reloads, 0);
 advance(750);
+await settle();
 assert.equal(stuck.state.reloads, 1, "after five seconds it reloads anyway");
 // A checkbox is no text; a held pointer is a drag.
 document.activeElement = { tagName: "INPUT", type: "checkbox" };
@@ -252,31 +408,43 @@ let dragging = page(storage);
 windowListeners.pointerdown({ pointerId: 3 });
 dragging.reload.mismatched();
 advance(500);
+await settle();
 assert.equal(dragging.state.reloads, 0, "not during a drag");
 windowListeners.pointerup({ pointerId: 3 });
 advance(250);
+await settle();
 assert.equal(dragging.state.reloads, 1);
 document.activeElement = null;
 
 // Without a working sessionStorage it cannot know about earlier reloads: it never reloads on its
-// own, the button does.
+// own, the button does, if the page answers.
 const broken = { getItem() { throw new Error("denied"); }, setItem() { throw new Error("denied"); }, removeItem() { throw new Error("denied"); } };
 for (const unusable of [null, broken]) {
   const blind = page(unusable);
   blind.reload.matched();
   blind.reload.mismatched();
   advance(60 * 60000);
+  await settle();
   assert.equal(blind.state.reloads, 0);
-  assert.deepEqual(blind.texts(), [STALE]);
+  assert.equal(blind.text(), STALE);
+  pageStatus = 503;
   blind.button().listeners.click();
+  await settle();
+  assert.equal(blind.state.reloads, 0);
+  assert.equal(blind.text(), UNREACHABLE, "no retry is promised without a memory of reloads");
+  assert.equal(timers.size, 0);
+  pageStatus = 200;
+  blind.button().listeners.click();
+  await settle();
   assert.equal(blind.state.reloads, 1);
 }
 // A storage that reads but cannot write (full): the same.
 const full = { getItem: () => null, setItem() { throw new Error("quota"); }, removeItem() {} };
 const unsaved = page(full);
 unsaved.reload.mismatched();
+await settle();
 assert.equal(unsaved.state.reloads, 0);
-assert.deepEqual(unsaved.texts(), [STALE]);
+assert.equal(unsaved.text(), STALE);
 assert.ok(unsaved.button());
 
 // A sync's events drive it.
@@ -285,6 +453,7 @@ const wired = page(storage);
 const { socket: wiredSocket, sync: wiredSync } = client();
 wired.reload.watch(wiredSync);
 wiredSocket.receive({ type: "protocol", version: PROTOCOL_VERSION + 1 });
+await settle();
 assert.equal(wired.state.reloads, 1);
 
 console.log(JSON.stringify({ protocolVersion: PROTOCOL_VERSION, closeCode: CLOSE_PROTOCOL }));
