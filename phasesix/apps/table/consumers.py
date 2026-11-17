@@ -695,6 +695,7 @@ class TableConsumer(WebsocketConsumer):
                     positions[token.pk],
                     fields=("x", "y", "width", "height"),
                     include_hidden=True,
+                    by=self.user.pk,
                 )
         self.reply_after_broadcasts(
             {"type": "tokens.gathered", "moved": len(movable), "locked": len(locked)}

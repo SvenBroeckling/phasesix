@@ -5,18 +5,20 @@ from unittest.mock import patch
 
 from channels.db import database_sync_to_async
 from channels.routing import URLRouter
-from django.contrib.auth.models import AnonymousUser
+from django.contrib.auth.models import AnonymousUser, User
+from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 
 from apps.characters.models import Character
-from apps.table import preferences
+from apps.table import preferences, presence
 from apps.table.labels import table_labels
-from apps.table.models import TablePreferences
+from apps.table.models import Table, TablePreferences
 from apps.table.routing import websocket_urlpatterns
 from apps.table.tests.utils import (
     IN_MEMORY_LAYERS,
     WebsocketCommunicator,
+    build_master_world,
     create_table_world,
     disconnect_sockets,
 )
@@ -512,3 +514,196 @@ class FrameRegistryTest(SimpleTestCase):
                 self.assertRegex(script, rf"\n  {frame}\(o\) \{{")
                 self.assertIn(f'.table-token[data-frame="{frame}"] {{', css)
                 self.assertIn(f"frame.{frame}", table_labels())
+
+
+class ActingMembersLooksTests(TestCase):
+    """Everyone who may act on a table is in its looks, for everyone."""
+
+    @classmethod
+    def setUpTestData(cls):
+        build_master_world(cls)
+        cls.colleague = User.objects.create_user("second-staff", is_staff=True)
+        cls.former = User.objects.create_user(
+            "former-staff", is_staff=True, is_active=False
+        )
+        cls.author = cls.master.created_by
+        TablePreferences.objects.create(
+            user=cls.author, token_frame="arcane", color="#aa0000"
+        )
+        TablePreferences.objects.create(
+            user=cls.colleague, token_frame="neon", color="#112233", trail_style="wake"
+        )
+        TablePreferences.objects.create(user=cls.former, color="#445566")
+        TablePreferences.objects.create(
+            user=cls.stranger, color="#778899", trail_style="stars"
+        )
+
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+
+    def master_table_loaded(self):
+        return Table.objects.select_related("campaign", "plot").get(
+            pk=self.master_table.pk
+        )
+
+    def test_every_staff_member_is_in_the_looks_of_a_master_table(self):
+        self.assertNotEqual(self.author, self.colleague)
+        self.assertEqual(self.master_table.role_for(self.colleague), Table.ROLE_GM)
+        table = self.master_table_loaded()
+
+        # One query, however many game masters the table has.
+        with self.assertNumQueries(1):
+            looks = preferences.table_looks(table)
+
+        self.assertEqual(
+            looks["colors"],
+            {str(self.author.pk): "#aa0000", str(self.colleague.pk): "#112233"},
+        )
+        self.assertEqual(looks["trails"], {str(self.colleague.pk): "wake"})
+        # The GM's tokens wear one frame for everyone: the plot author's.
+        self.assertEqual((looks["gm"], looks["gm_id"]), ("arcane", self.author.pk))
+        self.assertEqual(looks["characters"], {})
+
+        # A snapshot nobody acts on (the preview) names the author only.
+        looks = preferences.table_looks(table, staff=False)
+        self.assertEqual(looks["colors"], {str(self.author.pk): "#aa0000"})
+        self.assertEqual(looks["trails"], {})
+
+        # On a campaign's table staff are no GM: that is its creator alone.
+        self.assertNotEqual(self.table.role_for(self.colleague), Table.ROLE_GM)
+        looks = preferences.table_looks(self.table)
+        self.assertNotIn(str(self.colleague.pk), looks["colors"])
+        self.assertNotIn(str(self.colleague.pk), looks["trails"])
+        self.assertEqual(looks["gm_id"], self.campaign.created_by_id)
+
+    @patch("apps.table.protocol.group_send")
+    def test_a_staff_members_change_reaches_the_open_master_tables(self, group_send):
+        groups = {self.master_table.gm_group, self.master_table.players_group}
+
+        def save(user, data):
+            group_send.reset_mock()
+            with self.captureOnCommitCallbacks(execute=True):
+                preferences.save_preferences(user, data)
+            return {call.args[0]: call.args[1] for call in group_send.call_args_list}
+
+        # Nobody has the table open: nobody to tell (it gets the looks when opened).
+        self.assertEqual(save(self.colleague, {"color": "#00aa00"}), {})
+
+        presence.join(
+            self.master_table, "socket", presence.entry_for(self.author, "gm")
+        )
+        sent = save(self.colleague, {"color": "#0000aa"})
+        self.assertEqual(set(sent), groups)
+        for message in sent.values():
+            self.assertEqual(message["type"], "looks")
+            self.assertEqual(
+                message["looks"]["colors"][str(self.colleague.pk)], "#0000aa"
+            )
+        # Back to the automatic colour: gone from the looks, for everyone at once.
+        sent = save(self.colleague, {"color": ""})
+        self.assertNotIn(
+            str(self.colleague.pk), sent[self.master_table.gm_group]["looks"]["colors"]
+        )
+        sent = save(self.colleague, {"trail_style": "none"})
+        self.assertEqual(
+            sent[self.master_table.gm_group]["looks"]["trails"],
+            {str(self.colleague.pk): "none"},
+        )
+        # Their frame is theirs to choose, but the GM's tokens keep the author's.
+        sent = save(self.colleague, {"token_frame": "gears"})
+        self.assertEqual(sent[self.master_table.gm_group]["looks"]["gm"], "arcane")
+
+        # Who is no staff has nothing to do with master tables.
+        self.assertEqual(save(self.stranger, {"color": "#123456"}), {})
+        presence.leave(self.master_table, "socket")
+        self.assertEqual(save(self.colleague, {"color": "#00aa00"}), {})
+
+    def test_a_player_with_only_a_plot_character_is_in_the_looks(self):
+        # The app keeps a character either in a campaign or on a plot, but
+        # nothing in the database does: such a row still makes its creator a
+        # player at the table (``Campaign.is_player``).
+        odd = Character.objects.create(
+            name="Half an NPC",
+            created_by=self.stranger,
+            campaign=self.campaign,
+            plot=self.plot,
+            lineage=self.character.lineage,
+            pronoun=self.character.pronoun,
+            currency_map=self.character.currency_map,
+        )
+        self.assertEqual(self.table.role_for(self.stranger), Table.ROLE_PLAYER)
+
+        looks = preferences.table_looks(self.table)
+
+        self.assertEqual(looks["colors"][str(self.stranger.pk)], "#778899")
+        self.assertEqual(looks["trails"][str(self.stranger.pk)], "stars")
+        # Its token is no player character's: it wears the GM's frame.
+        self.assertNotIn(str(odd.pk), looks["characters"])
+        self.assertIn(str(self.character.pk), looks["characters"])
+
+
+@disconnect_sockets
+@override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
+class SecondGameMasterLooksTests(TransactionTestCase):
+    """Two staff members on a master plot's table see each other's choices."""
+
+    def setUp(self):
+        cache.clear()
+        build_master_world(self)
+        self.colleague = User.objects.create_user("second-staff", is_staff=True)
+        TablePreferences.objects.create(user=self.gm, token_frame="arcane")
+        TablePreferences.objects.create(
+            user=self.colleague, token_frame="neon", color="#112233", trail_style="wake"
+        )
+        self.sockets = []
+
+    async def join(self, user):
+        socket = WebsocketCommunicator(
+            URLRouter(websocket_urlpatterns),
+            f"/ws/table/{self.master_table.pk}/",
+            headers=[(b"origin", b"http://testserver")],
+        )
+        socket.scope["user"] = user
+        connected, _code = await socket.connect()
+        self.assertTrue(connected)
+        self.sockets.append(socket)
+        state = await socket.receive_json_from()
+        self.assertEqual(state["type"], "state")
+        return socket, state
+
+    async def next_looks(self, socket):
+        while True:
+            message = await socket.receive_json_from()
+            if message["type"] == "looks":
+                return message["looks"]
+
+    async def test_looks_on_connect_and_live_changes(self):
+        author, state = await self.join(self.gm)
+        # Known before the colleague ever connects.
+        self.assertEqual(state["looks"]["colors"], {str(self.colleague.pk): "#112233"})
+        self.assertEqual(state["looks"]["trails"], {str(self.colleague.pk): "wake"})
+        colleague, state = await self.join(self.colleague)
+        self.assertEqual(state["me"]["is_gm"], True)
+        self.assertEqual(state["looks"]["trails"], {str(self.colleague.pk): "wake"})
+        self.assertEqual(
+            (state["looks"]["gm"], state["looks"]["gm_id"]), ("arcane", self.gm.pk)
+        )
+
+        # The colleague's change reaches the author, and their own client is
+        # told by the server like everyone else's.
+        await database_sync_to_async(preferences.save_preferences)(
+            self.colleague, {"trail_style": "sparks", "color": ""}
+        )
+        for socket in (author, colleague):
+            looks = await self.next_looks(socket)
+            self.assertEqual(looks["trails"], {str(self.colleague.pk): "sparks"})
+            self.assertEqual(looks["colors"], {})
+
+        # Their frame never goes on the GM's tokens.
+        await database_sync_to_async(preferences.save_preferences)(
+            self.colleague, {"token_frame": "gears"}
+        )
+        for socket in (author, colleague):
+            looks = await self.next_looks(socket)
+            self.assertEqual((looks["gm"], looks["gm_id"]), ("arcane", self.gm.pk))

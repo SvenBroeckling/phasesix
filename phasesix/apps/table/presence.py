@@ -2,8 +2,10 @@
 
 Every socket has an entry in the table's presence list, kept in the cache
 (not in process memory), so it would hold with several websocket processes.
-An entry carries the user, their role, the colour they chose and the round
-trip time the client measures with ``presence.ping``. An entry whose socket
+An entry carries the user, their role, a viewer's chosen colour and the round
+trip time the client measures with ``presence.ping``. The colours of the GM
+and the players are in the table's ``looks`` (``preferences.table_looks``),
+which follow every change; a viewer's is read once, when they connect. An entry whose socket
 stopped sending heartbeats for ``STALE_SECONDS`` (a process died without a
 disconnect) is dropped by the next change.
 
@@ -70,9 +72,15 @@ def _fresh(entries, now):
 
 
 def entry_for(user, role):
-    """A new socket's entry; anonymous viewers get a key of their own."""
+    """A new socket's entry; anonymous viewers get a key of their own.
+
+    Only a viewer's entry carries their colour: nobody else has it, as
+    viewers are no members of the ``looks``.
+    """
     anonymous = user is None or not user.is_authenticated
-    color = "" if anonymous else preferences.preferences(user)["color"]
+    color = ""
+    if not anonymous and role == "viewer":
+        color = preferences.preferences(user)["color"]
     return {
         "key": f"a{uuid.uuid4().hex[:12]}" if anonymous else f"u{user.pk}",
         "user_id": None if anonymous else user.pk,
@@ -109,6 +117,21 @@ def leave(table, channel):
 def current(table):
     """The people at the table, without the stale entries."""
     return people(_fresh(cache.get(_key(table.pk)) or {}, time.time()))
+
+
+def tables_with_people(table_ids):
+    """Those of the tables that have a fresh socket: one cache read, no query
+    beyond the one that yields the ids."""
+    table_ids = list(table_ids)
+    if not table_ids:
+        return []
+    entries_by_table = cache.get_many([_key(table_id) for table_id in table_ids])
+    now = time.time()
+    return [
+        table_id
+        for table_id in table_ids
+        if _fresh(entries_by_table.get(_key(table_id)) or {}, now)
+    ]
 
 
 def user_at_any_table(user_id, table_ids):

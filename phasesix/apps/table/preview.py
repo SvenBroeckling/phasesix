@@ -70,7 +70,8 @@ def preview_config(request, table):
             kwargs={"pk": table.pk, "object_id": uuid.UUID(int=0)},
         ).replace("/00000000-0000-0000-0000-000000000000/", "/{id}/"),
         "props": list(props.state_props(table).values()),
-        "looks": preferences.table_looks(table),
+        # Nobody acts here, so the staff (the table's other GMs) are left out.
+        "looks": preferences.table_looks(table, staff=False),
         "saved_views": saved_views.saved_views(table, request.user),
         # Whose markers the saved views popup lists as the game master's.
         "gm_user_ids": gm_user_ids(objects),
