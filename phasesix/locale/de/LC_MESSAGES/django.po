@@ -14986,11 +14986,8 @@ msgstr "Bewegungsspur"
 
 #: apps/table/labels.py:734
 msgctxt "table"
-msgid ""
-"What tokens leave behind as they glide to a new place. Only on this device."
-msgstr ""
-"Was Spielfiguren hinterlassen, wenn sie an einen neuen Platz gleiten. Gilt "
-"nur auf diesem Gerät."
+msgid "What the tokens you move leave behind, for everyone."
+msgstr "Was die Spielfiguren hinterlassen, die du bewegst. Alle sehen diese Spur."
 
 #: apps/table/labels.py:737
 msgctxt "table"
@@ -16398,6 +16395,10 @@ msgstr "Farbe"
 msgid "cursor style"
 msgstr "Cursorstil"
 
+#: apps/table/models.py:490
+msgid "trail style"
+msgstr "Spurstil"
+
 #: apps/table/models.py:491 apps/table/models.py:492
 msgid "table preferences"
 msgstr "Persönliche Tischeinstellungen"
@@ -16760,6 +16761,10 @@ msgstr "Unbekannter Ping-Stil."
 #: apps/table/preferences.py:168
 msgid "Unknown cursor style."
 msgstr "Unbekannter Cursorstil."
+
+#: apps/table/preferences.py:187
+msgid "Unknown trail style."
+msgstr "Unbekannter Spurstil."
 
 #: apps/table/preferences.py:173
 msgid "A colour is #rrggbb or blank."

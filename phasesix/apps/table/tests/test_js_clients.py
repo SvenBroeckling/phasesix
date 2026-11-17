@@ -14,7 +14,7 @@ from unittest import skipUnless
 
 from django.test import SimpleTestCase
 
-from apps.table import convert, plot_items, protocol
+from apps.table import convert, plot_items, preferences, protocol
 from apps.table.models import TableObject
 from apps.table.protocol import GMINFO_ICONS, GMINFO_SIZE, MARKER_STYLES
 
@@ -41,6 +41,11 @@ NOTE_HEIGHT_TEXTS = (
 )
 # Scripts whose stdout must match a server constant: name -> expected JSON value.
 EXPECTED_STDOUT = {
+    # The trails a user may choose: the server stores only these.
+    "token_motion_client.mjs": lambda: {
+        "trailStyles": list(preferences.TRAIL_STYLES),
+        "defaultTrailStyle": preferences.DEFAULT_TRAIL_STYLE,
+    },
     "marker_client.mjs": lambda: {
         group: list(styles) for group, styles in MARKER_STYLES.items()
     },

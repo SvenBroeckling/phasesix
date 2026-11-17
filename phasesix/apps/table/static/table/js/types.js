@@ -144,7 +144,7 @@
  *   | {type: "showcase", showcase: ShowcaseData | null}
  *   | {type: "looks", looks: TableLooks}
  *   | {type: "combat", combat: Combat | null}
- *   | {type: "object.upserted", object: ObjectData}
+ *   | {type: "object.upserted", object: ObjectData, by?: number}
  *   | {type: "object.preview", id: string, patch: ObjectPatch, by: number}
  *   | {type: "object.deleted", id: string}
  *   | {type: "object.duplicated", request: string, ids: string[]}
@@ -347,6 +347,7 @@
  * @property {string} ping_style
  * @property {string} color  #rrggbb, blank: automatic (userColors.js)
  * @property {string} cursor_style
+ * @property {string} trail_style  behind the tokens the user moves (userTrails.js)
  */
 
 /**
@@ -358,8 +359,10 @@
 
 /**
  * Who chose which token frame (`preferences.table_looks`): the GM's and, by character id, each
- * player character's player's; and the colours the members chose, by user id.
- * @typedef {{gm: string, characters: Record<string, string>, colors?: Record<string, string>}} TableLooks
+ * player character's player's; and the colours and the movement trails the members chose, by
+ * user id (a member without an entry has the automatic colour, the default trail).
+ * @typedef {{gm: string, characters: Record<string, string>, colors?: Record<string, string>,
+ *   trails?: Record<string, string>}} TableLooks
  */
 
 /**

@@ -395,6 +395,7 @@ class TableConsumer(WebsocketConsumer):
             fields=fields,
             check=check,
             include_hidden=self.is_gm,
+            by=self.user.pk if self.user else None,
         )
         if carried:
             self.preview_checks.pop(obj.pk, None)
