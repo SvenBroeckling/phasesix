@@ -16,46 +16,20 @@ from django.db import migrations
 
 #: (weapon id, name_en, force value). The list to swap when the selection changes.
 FORCE_WEAPONS = [
-    (71, "Crowbar", 1),  # Brechstange
-    (112, "Flail", 1),  # Dreschflegel
-    (125, "Club", 1),  # Keule
-    (133, "Metal studded club", 1),  # Metallbeschlagene Keule
     (134, "Morning Star", 1),  # Morgenstern
-    (141, "Bec de corbin", 1),  # Rabenschnabel
-    (147, "Pickaxe", 1),  # Spitzhacke
-    (
-        119,
-        "Gorash's Argorin Blessed Metal Jug",
-        1,
-    ),  # Gorashs Argoringesegneter Metalkrug
     (127, "Battle flail", 2),  # Kriegsflegel
-    (15, "Warhammer", 2),  # Kriegshammer
-    (143, "Forging hammer", 2),  # Schmiedehammer
-    (149, "Mace", 2),  # Streitkolben
+    (15, "Warhammer", 1),  # Kriegshammer
+    (143, "Forging hammer", 1),  # Schmiedehammer
+    (149, "Mace", 1),  # Streitkolben
     (14, "Maul", 2),  # Treibhammer
     (151, "Tss'Glonx", 2),  # Tss'Glonx
-    (154, "Sledgehammer", 2),  # Vorschlaghammer
-    (123, "Battle staff", 1),  # Kampfstab
-    (17, "Lance", 1),  # Lanze
-    (128, "Battle lance", 1),  # Kriegslanze
+    (154, "Sledgehammer", 1),  # Vorschlaghammer
     (153, "Tournament lance", 2),  # Turnierlanze
-    (16, "Halberd", 1),  # Hellebarde
     (10, "Two-handed Sword", 1),  # Zweihänder
     (108, "Barbarian sword", 1),  # Barbarenschwert
-    (114, "Flammberge", 1),  # Flammberge
     (13, "Battle Axe", 1),  # Kriegsaxt
-    (130, "Long Axe", 1),  # Langaxt
-    (122, "Lumberjack axe", 1),  # Holzfälleraxt
-    (4, "Fire axe", 1),  # Feuerwehraxt
-    (137, "Orc Splitter", 1),  # Orkenspalter
     (152, "Tss'Krokk", 1),  # Tss'Krokk
-    (50, "Sawed-Off", 1),  # Abgesägte Schrotflinte
-    (48, "Double-Barrel Shotgun", 1),  # Doppelläufige Schrotflinte
-    (49, "Pump Action", 1),  # Pump Action
     (51, "Barrett", 1),  # Barrett
-    (97, "HK GMW", 2),  # HK GMW
-    (98, "M79 (Grenade launcher)", 2),  # M79 (Granatwerfer)
-    (87, "Scattergun", 1),  # Scattergun
     (94, "Gauss Rifle", 1),  # Gauss Gewehr
 ]
 
