@@ -6,7 +6,7 @@ from django.core.files.base import ContentFile
 from django.test import TestCase
 from django.urls import reverse
 
-from apps.table.models import TableObject
+from apps.table.models import TableObject, TablePreferences
 from apps.table.tests.utils import (
     ASSET_KEYS,
     SERVER_KEYS,
@@ -91,6 +91,9 @@ class TablePreviewTests(TestCase):
             data={"text": "The innkeeper lies."},
         )
 
+        author = self.master_table.plot.created_by
+        TablePreferences.objects.create(user=author, trail_style="wake")
+
         # In English, like the sandbox test: the labels are compared as written.
         response = self.client.get(self.url, headers={"accept-language": "en"})
 
@@ -117,6 +120,8 @@ class TablePreviewTests(TestCase):
         # (the preview has no Appearance tab).
         self.assertEqual(config["gm_user_ids"], [])
         self.assertNotIn("prefs", config)
+        # The looks are the table's own, the plot author's trail among them.
+        self.assertEqual(config["looks"]["trails"], {str(author.pk): "wake"})
         self.assertEqual(config["labels"]["status.offline"], "Preview")
         # Nothing to change the server with: the one endpoint reads a portrait.
         self.assertEqual(

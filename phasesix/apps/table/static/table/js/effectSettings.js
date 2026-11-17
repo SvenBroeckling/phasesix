@@ -16,14 +16,13 @@
  * stop animations without per-object code. Nothing here reaches the server or other clients.
  */
 
-import { TRAIL_STYLE_NAMES } from "./tokenMotion.js";
-
 const REDUCE_EFFECTS_KEY = "table.reduceEffects";
 const EFFECTS_OFF_KEY = "table.effectsOff";
-export const TOKEN_TRAIL_STYLE_KEY = "table.tokenTrailStyle";
-export const TOKEN_TRAIL_STYLES = Object.freeze(["none", ...TRAIL_STYLE_NAMES]);
-/** Footsteps in the mover's colour: quiet, and the "token-motion" switch or "reduce effects" still hide them. */
-const DEFAULT_TOKEN_TRAIL_STYLE = "steps";
+/**
+ * Where the movement trail was kept while it was a choice of the device. It is a preference on
+ * the server now (`userTrails.js`); the key is only read once more, to hand an old choice over.
+ */
+export const LEGACY_TOKEN_TRAIL_STYLE_KEY = "table.tokenTrailStyle";
 /** Dispatched on `window` when "reduce effects" or any effect switch changes on this page. */
 export const EFFECTS_EVENT = "table-reduce-effects";
 
@@ -63,7 +62,7 @@ export const PERFORMANCE_EFFECTS = [
   { key: "pings", cost: { blink: "low", gecko: "medium" }, reduced: true },
   { key: "dice", cost: { blink: "low", gecko: "low" }, reduced: true },
   // Token ghosts while dragging (the own and others'), drops and others' moves gliding to their
-  // new place, and the trail chosen under "Appearance".
+  // new place, and the trails behind them (each mover's own, chosen under "Appearance").
   { key: "token-motion", cost: { blink: "low", gecko: "medium" }, reduced: true },
   // A still picture, so "reduce effects" leaves it; its switch hides it.
   { key: "cloth-pattern", cost: { blink: "low", gecko: "low" }, reduced: false },
@@ -141,35 +140,26 @@ export function effectEnabled(key) {
   return !switchedOff().has(key) && !(REDUCED.has(key) && effectsReduced());
 }
 
-/** The local token trail choice; missing or obsolete values mean the default. */
-export function tokenTrailStyle() {
-  if (trailStyleCache === null) {
-    try {
-      const saved = window.localStorage.getItem(TOKEN_TRAIL_STYLE_KEY);
-      trailStyleCache = typeof saved === "string" && TOKEN_TRAIL_STYLES.includes(saved) ? saved : DEFAULT_TOKEN_TRAIL_STYLE;
-    } catch {
-      trailStyleCache = DEFAULT_TOKEN_TRAIL_STYLE;
-    }
-  }
-  return trailStyleCache;
-}
-
-/** The trail to draw now: none while token motion is off (its switch, "reduce effects"). */
-export function activeTokenTrailStyle() {
-  return effectEnabled("token-motion") ? tokenTrailStyle() : "none";
-}
-
-/** @param {string} style */
-export function setTokenTrailStyle(style) {
-  if (!TOKEN_TRAIL_STYLES.includes(style)) throw new RangeError("unknown token trail style");
-  trailStyleCache = style;
+/**
+ * The trail this browser still holds from the time it was a device setting, or null. The
+ * Appearance panel sends it to the server once and drops it (`LooksPanel`).
+ * @returns {string | null}
+ */
+export function legacyTokenTrailStyle() {
   try {
-    // Stored even when it is the default, so a later change of the default keeps every choice.
-    window.localStorage.setItem(TOKEN_TRAIL_STYLE_KEY, style);
+    return window.localStorage.getItem(LEGACY_TOKEN_TRAIL_STYLE_KEY);
   } catch {
-    // Storage blocked: the choice lasts for this page only.
+    return null;
   }
-  changed();
+}
+
+/** The old device choice is on the server, or no longer counts. */
+export function dropLegacyTokenTrailStyle() {
+  try {
+    window.localStorage.removeItem(LEGACY_TOKEN_TRAIL_STYLE_KEY);
+  } catch {
+    // Storage blocked: there was nothing to read either.
+  }
 }
 
 /**
@@ -218,8 +208,6 @@ export function applyEffectClasses(element) {
  * @type {boolean | null}
  */
 let reduceCache = null;
-/** @type {string | null} */
-let trailStyleCache = null;
 /** @type {Set<string> | null} */
 let offCache = null;
 
@@ -255,7 +243,6 @@ if (typeof window !== "undefined") {
     "storage",
     () => {
       offCache = reduceCache = null;
-      trailStyleCache = null;
     },
     true,
   );

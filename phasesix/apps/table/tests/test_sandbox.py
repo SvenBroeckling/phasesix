@@ -391,6 +391,25 @@ class TableSandboxTests(TestCase):
         self.assertFalse(DicePreferences.objects.exists())
         self.assertFalse(TablePreferences.objects.exists())
 
+    def test_the_visitors_own_trail_shows_on_their_moves(self):
+        # Nobody logged in, or no choice: the default, which the looks leave out.
+        config = self.get().context["config"]
+        self.assertEqual(config["prefs"]["trail_style"], "steps")
+        self.assertEqual(config["looks"]["trails"], {})
+
+        # A user's stored trail goes with the id they play here, as on a table.
+        TablePreferences.objects.create(user=self.user, trail_style="sparks")
+        self.client.force_login(self.user)
+        for params, me_id in (
+            ({}, sandbox.GM_ID),
+            ({"as": "player"}, sandbox.PLAYER_ID),
+        ):
+            with self.subTest(params=params):
+                config = self.get(**params).context["config"]
+                self.assertEqual(config["me"]["user_id"], me_id)
+                self.assertEqual(config["prefs"]["trail_style"], "sparks")
+                self.assertEqual(config["looks"]["trails"], {str(me_id): "sparks"})
+
     def test_a_proxy_names_the_brand_with_x_forwarded_host(self):
         response = self.client.get(
             reverse("table:sandbox"), headers={"x-forwarded-host": "nexus.test"}

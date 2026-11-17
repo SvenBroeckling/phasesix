@@ -1,4 +1,5 @@
-// TokenMotionController: drags show a ghost, drops and others' moves glide, own steps stay direct.
+// TokenMotionController: drags show a ghost, drops and others' moves glide, own steps stay direct,
+// and every move leaves the trail of whoever made it.
 import assert from "node:assert/strict";
 
 class Element {
@@ -72,6 +73,7 @@ const settings = await import("../static/table/js/effectSettings.js");
 const { TokenMotionController } = await import("../static/table/js/TokenMotionController.js");
 const { TokenObject } = await import("../static/table/js/objects/TokenObject.js");
 const { userColor } = await import("../static/table/js/userColors.js");
+const { setUserTrail, setUserTrails } = await import("../static/table/js/userTrails.js");
 
 // A token in a layer; its shown position is its element's transform.
 const token = Object.create(TokenObject.prototype);
@@ -134,7 +136,8 @@ controller = new TokenMotionController({ store, world: new Element("div"), rende
   onFrame: (ids) => framed.push(...ids) });
 controller.added(token);
 const preview = (x, by = 9) => controller.applyServerMessage({ type: "object.preview", id: "t", patch: { x }, by });
-const upsert = (x) => controller.applyServerMessage({ type: "object.upserted", object: { ...token.data, x } });
+/** `by`: who moved it, as the server names the sender of an `object.update`; its own moves name nobody. */
+const upsert = (x, by) => controller.applyServerMessage({ type: "object.upserted", object: { ...token.data, x }, ...(by == null ? {} : { by }) });
 const localMove = (x) => { token.data.x = x; token.applyTransform(); controller.moved(token); };
 
 // The local user's own steps are direct and leave their trail in their colour.
@@ -248,6 +251,7 @@ for (const [off, on] of [
   assert.ok(token.visualPoint);
   off();
   assert.equal(token.visualPoint, null, "a running glide stops at once");
+  const marksOff = marks.length;
   preview(token.data.x + 200);
   assert.equal(token.ghostElement, null);
   upsert(token.data.x);
@@ -257,23 +261,82 @@ for (const [off, on] of [
   assert.equal(shownX(), token.data.x);
   controller.dragEnded(false);
   assert.equal(frames.size, 0);
+  // The viewer's switch wins over every mover's choice: no trail at all.
+  setUserTrails({ 2: "sparks", 3: "wake", 9: "stars" });
+  upsert(token.data.x + 300, 9);
+  localMove(token.data.x + 100);
+  assert.equal(token.visualPoint, null);
+  assert.equal(frames.size, 0);
+  assert.equal(marks.length, marksOff, "no trail while token motion is off");
+  setUserTrails({});
   on();
   controller.refresh();
   upsert(token.data.x);
 }
 
-// "None" keeps the glide but draws no marks; another style clears the old marks.
-settings.setTokenTrailStyle("none");
+// A remote move uses the mover's style, not the viewer's: the looks say who chose what. The
+// viewer (2) chose the wake, the token's player (3) sparks, another user (9) no trail.
+setUserTrails({ 2: "wake", 3: "sparks", 9: "none" });
+const stylesOf = () => [...new Set(marks.map((mark) => mark.style))];
+/** Let a move by `by` glide to its end and return the styles of the marks it left. */
+const glide = (move) => {
+  marks.length = 0;
+  now += 2000;
+  move();
+  assert.ok(token.visualPoint, "the move glides");
+  runFrames(now + 1500);
+  assert.equal(token.visualPoint, null);
+  return stylesOf();
+};
+// Named by the upsert (a step by keyboard or touch arrows sends no preview before it).
+assert.deepEqual(glide(() => upsert(token.data.x + 200, 3)), ["sparks"]);
+assert.ok(marks.every((mark) => mark.playerColor === userColor(3)));
+// Named by the previews of a drag, when the upsert names nobody.
+assert.deepEqual(glide(() => { preview(token.data.x + 200, 3); upsert(token.data.x); }), ["sparks"]);
+// The mover counts, not who plays the token: the game master (9) moves the player's token.
+assert.deepEqual(glide(() => upsert(token.data.x + 200, 9)), [], "the mover chose no trail: none for anyone");
+setUserTrail(9, "rainbow");
+assert.deepEqual(glide(() => upsert(token.data.x + 200, 9)), ["rainbow"]);
+assert.ok(marks.every((mark) => mark.playerColor === userColor(9)));
+// Nobody named, a token of one player: theirs, as for the colour.
+assert.deepEqual(glide(() => upsert(token.data.x + 200)), ["sparks"]);
+// An unknown mover (the server moves a token nobody alone controls), or a mover who never
+// chose: the default footsteps.
+token.data.controlled_by = [];
+assert.deepEqual(glide(() => upsert(token.data.x + 200)), ["steps"]);
+assert.ok(marks.every((mark) => mark.playerColor === "var(--table-accent)"));
+token.data.controlled_by = [3];
+assert.deepEqual(glide(() => upsert(token.data.x + 200, 77)), ["steps"]);
+// A trail chosen while a token glides does not restyle that glide; the next move has it.
 marks.length = 0;
-now += 1000;
-upsert(token.data.x + 200);
-runFrames(now + 200);
-assert.ok(token.visualPoint);
+now += 2000;
+upsert(token.data.x + 400, 3);
+runFrames(now + 150);
+assert.deepEqual(stylesOf(), ["sparks"]);
+setUserTrails({ 2: "wake", 3: "stars", 9: "rainbow" });
+runFrames(now + 1500);
+assert.deepEqual(stylesOf(), ["sparks"]);
+assert.deepEqual(glide(() => upsert(token.data.x + 200, 3)), ["stars"]);
+// The local user's own steps and drops leave their own trail, as everyone else sees it.
+marks.length = 0;
+now += 2000;
+for (const step of [40, 80, 120, 160]) { now += 16; localMove(token.data.x + step); }
+assert.deepEqual(stylesOf(), ["wake"]);
+upsert(token.data.x, 2);
+assert.deepEqual(glide(() => {
+  controller.dragStarted(["t"]);
+  localMove(token.data.x + 300);
+  controller.dragEnded(false);
+}), ["wake"]);
+upsert(token.data.x, 2);
+// Their new choice (the Appearance panel sets it before the server confirms) shows on the next move.
+setUserTrail(2, "none");
+marks.length = 0;
+now += 2000;
+for (const step of [40, 80, 120, 160]) { now += 16; localMove(token.data.x + step); }
 assert.equal(marks.length, 0);
-const beforeStyle = renderer.clears;
-settings.setTokenTrailStyle("sparks");
-assert.ok(renderer.clears > beforeStyle);
-runFrames(now + 1000);
+upsert(token.data.x, 2);
+setUserTrails({ 2: "sparks" });
 
 // Late echoes of the local user's own steps show directly: no glide back, no trail.
 now += 1000;

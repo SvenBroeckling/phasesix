@@ -33,6 +33,7 @@ class PreferencesTests(TestCase):
             "ping_style": "ripple",
             "color": "",
             "cursor_style": "arrow",
+            "trail_style": "steps",
         }
         for user in (self.player, AnonymousUser(), None):
             with self.subTest(user=user):
@@ -44,10 +45,13 @@ class PreferencesTests(TestCase):
         self.assertEqual(prefs.token_frame, preferences.DEFAULT_TOKEN_FRAME)
         self.assertEqual(prefs.ping_style, preferences.DEFAULT_PING_STYLE)
         self.assertEqual(prefs.cursor_style, "arrow")
-        # A retired stored frame reads as the default.
+        self.assertEqual(prefs.trail_style, preferences.DEFAULT_TRAIL_STYLE)
+        # A retired stored frame or trail reads as the default.
         prefs.token_frame = "retired"
+        prefs.trail_style = "retired"
         prefs.save()
         self.assertEqual(preferences.preferences(self.player)["token_frame"], "classic")
+        self.assertEqual(preferences.preferences(self.player)["trail_style"], "steps")
 
     def test_unknown_values_and_fields_are_rejected(self):
         for data in (
@@ -55,6 +59,9 @@ class PreferencesTests(TestCase):
             {"token_frame": None},
             {"ping_style": "fireworks"},
             {"ping_style": None},
+            {"trail_style": "confetti"},
+            {"trail_style": None},
+            {"trail_style": ["steps"]},
             {"skin": "dark"},
             ["vine"],
         ):
@@ -83,6 +90,15 @@ class PreferencesTests(TestCase):
                 )
                 self.assertEqual(result["ping_style"], style)
                 self.assertEqual(preferences.ping_style(self.player), style)
+        for style in preferences.TRAIL_STYLES:
+            with self.subTest(trail=style):
+                result = preferences.save_preferences(
+                    self.player, {"trail_style": style}
+                )
+                self.assertEqual(result["trail_style"], style)
+                self.assertEqual(
+                    TablePreferences.objects.get(user=self.player).trail_style, style
+                )
 
     def test_looks_give_players_their_characters_and_the_gm_the_rest(self):
         TablePreferences.objects.create(user=self.gm, token_frame="arcane")
@@ -118,6 +134,29 @@ class PreferencesTests(TestCase):
             preferences.table_looks(self.table)["colors"], {str(self.gm.pk): "#112233"}
         )
         self.assertEqual(preferences.preferences(self.player)["color"], "")
+
+    def test_looks_carry_the_trail_each_member_chose(self):
+        # Nobody chose: everyone has the default, which is not sent.
+        self.assertEqual(preferences.table_looks(self.table)["trails"], {})
+
+        TablePreferences.objects.create(user=self.gm, trail_style="wake")
+        TablePreferences.objects.create(user=self.player, trail_style="none")
+        # The default, a retired name and a user who is not at this table.
+        TablePreferences.objects.create(user=self.other_player, trail_style="steps")
+        TablePreferences.objects.create(user=self.stranger, trail_style="sparks")
+
+        # Players and the GM alike, by user id; one query for all of them.
+        with self.assertNumQueries(2):
+            looks = preferences.table_looks(self.table)
+        self.assertEqual(
+            looks["trails"], {str(self.gm.pk): "wake", str(self.player.pk): "none"}
+        )
+
+        TablePreferences.objects.filter(user=self.gm).update(trail_style="retired")
+        self.assertEqual(
+            preferences.table_looks(self.table)["trails"],
+            {str(self.player.pk): "none"},
+        )
 
 
 class ColorPreferencesTests(TestCase):
@@ -178,7 +217,33 @@ class ColorPreferencesTests(TestCase):
             preferences.save_preferences(self.player, {"cursor_style": "arrow"})
             preferences.save_preferences(self.player, {"token_frame": "classic"})
             preferences.save_preferences(self.player, {"ping_style": "ripple"})
+            preferences.save_preferences(self.player, {"trail_style": "steps"})
             preferences.save_preferences(self.stranger, {"token_frame": "neon"})
+            preferences.save_preferences(self.stranger, {"trail_style": "wake"})
+        group_send.assert_not_called()
+
+    @patch("apps.table.protocol.group_send")
+    def test_a_new_trail_is_sent_to_the_users_tables(self, group_send):
+        for user in (self.player, self.gm):
+            with self.subTest(user=user):
+                group_send.reset_mock()
+                with self.captureOnCommitCallbacks(execute=True):
+                    preferences.save_preferences(user, {"trail_style": "sparks"})
+
+                sent = {
+                    call.args[0]: call.args[1] for call in group_send.call_args_list
+                }
+                self.assertEqual(
+                    set(sent), {self.table.gm_group, self.table.players_group}
+                )
+                for message in sent.values():
+                    self.assertEqual(message["type"], "looks")
+                    self.assertEqual(message["looks"]["trails"][str(user.pk)], "sparks")
+
+        # Saving the same trail again tells nobody.
+        group_send.reset_mock()
+        with self.captureOnCommitCallbacks(execute=True):
+            preferences.save_preferences(self.player, {"trail_style": "sparks"})
         group_send.assert_not_called()
 
 
@@ -204,8 +269,12 @@ class TablePreferencesViewTests(TestCase):
                 "ping_style": "ripple",
                 "color": "",
                 "cursor_style": "arrow",
+                "trail_style": "steps",
             },
         )
+        response = self.post({"trail_style": "rainbow"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["trail_style"], "rainbow")
         response = self.post({"token_frame": "coral"})
 
         self.assertEqual(response.status_code, 200)
@@ -221,6 +290,7 @@ class TablePreferencesViewTests(TestCase):
         config = self.client.get(self.table.get_absolute_url()).context["config"]
         self.assertEqual(config["prefs_url"], self.url)
         self.assertEqual(config["prefs"]["token_frame"], "coral")
+        self.assertEqual(config["prefs"]["trail_style"], "rainbow")
 
     def test_invalid_input_is_a_bad_request(self):
         # For logged-in users only.
@@ -231,6 +301,7 @@ class TablePreferencesViewTests(TestCase):
 
         for body in (
             '{"token_frame": "lava"}',
+            '{"trail_style": "confetti"}',
             '{"user": 1}',
             "{",
             # A trailing newline once passed the colour check and broke the save (500).
@@ -250,7 +321,9 @@ class TablePreferencesViewTests(TestCase):
 class LooksBroadcastTests(TransactionTestCase):
     def setUp(self):
         create_table_world(self)
-        TablePreferences.objects.create(user=self.gm, token_frame="runestone")
+        TablePreferences.objects.create(
+            user=self.gm, token_frame="runestone", trail_style="wake"
+        )
         self.sockets = []
 
     async def join(self, user):
@@ -271,6 +344,8 @@ class LooksBroadcastTests(TransactionTestCase):
         gm, state = await self.join(self.gm)
         self.assertEqual(state["looks"]["gm"], "runestone")
         self.assertEqual(state["looks"]["colors"], {})
+        # The GM's trail is known to everyone from the start, their own included.
+        self.assertEqual(state["looks"]["trails"], {str(self.gm.pk): "wake"})
         self.assertEqual(
             state["looks"]["characters"][str(self.character.pk)], "classic"
         )
@@ -287,6 +362,19 @@ class LooksBroadcastTests(TransactionTestCase):
                 message["looks"]["characters"][str(self.character.pk)], "celestial"
             )
             self.assertEqual(message["looks"]["gm"], "runestone")
+
+        # A player's new trail reaches the GM and the other players live.
+        await database_sync_to_async(preferences.save_preferences)(
+            self.player, {"trail_style": "stars"}
+        )
+
+        for socket in (gm, other):
+            message = await socket.receive_json_from()
+            self.assertEqual(message["type"], "looks")
+            self.assertEqual(
+                message["looks"]["trails"],
+                {str(self.gm.pk): "wake", str(self.player.pk): "stars"},
+            )
 
 
 @patch("apps.table.protocol.group_send")
@@ -399,6 +487,19 @@ class FrameRegistryTest(SimpleTestCase):
         for style in preferences.PING_STYLES:
             with self.subTest(style=style):
                 self.assertIn(f"ping.style.{style}", labels)
+
+    def test_every_trail_style_has_a_label_and_the_default_is_one(self):
+        # token_motion_client.mjs prints the client's TOKEN_TRAIL_STYLES, and
+        # test_js_clients compares them with these.
+        self.assertIn(preferences.DEFAULT_TRAIL_STYLE, preferences.TRAIL_STYLES)
+        self.assertEqual(
+            TablePreferences._meta.get_field("trail_style").default,
+            preferences.DEFAULT_TRAIL_STYLE,
+        )
+        labels = table_labels()
+        for style in preferences.TRAIL_STYLES:
+            with self.subTest(style=style):
+                self.assertIn(f"trail.{style}", labels)
 
     def test_every_frame_but_classic_has_a_builder_and_colours(self):
         root = Path(preferences.__file__).parent / "static" / "table"
