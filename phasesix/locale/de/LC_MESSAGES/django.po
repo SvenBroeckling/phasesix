@@ -14677,6 +14677,15 @@ msgid "Around the tokens you play; the GM's frame is on all others."
 msgstr ""
 "Um die Spielfiguren, die du spielst; alle anderen tragen den Rahmen der SL."
 
+#: apps/table/labels.py:644
+msgctxt "table"
+msgid ""
+"At this table the GM's tokens wear the frame of the table's owner. Yours "
+"shows at your own tables."
+msgstr ""
+"An diesem Tisch tragen die Spielfiguren der SL den Rahmen der Person, der "
+"der Tisch gehört. Dein Rahmen gilt an deinen eigenen Tischen."
+
 #: apps/table/labels.py:630
 msgctxt "table"
 msgid "Ping"
@@ -15868,6 +15877,11 @@ msgstr "Distanz pro Feld"
 msgctxt "table"
 msgid "Fog of war"
 msgstr "Kriegsnebel"
+
+#: apps/table/labels.py:994
+msgctxt "table"
+msgid "Fog of war needs the grid. Switch on \"Show grid\"."
+msgstr "Der Kriegsnebel wirkt nur mit Raster. Schalte \"Raster anzeigen\" ein."
 
 #: apps/table/labels.py:968
 msgctxt "table"

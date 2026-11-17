@@ -198,7 +198,12 @@
   left: calc(var(--trail-side, 1) * -10px - 7px);
 }
 
-/* Petals: two blossom petals per mark that turn over and drift apart as they fade. */
+/* Petals: two blossom petals per mark that turn over and drift apart as they fade. They are
+   small and pale by nature, so their halo is darker than the prints' and they keep most of
+   the mover's colour: on a light map they would be lost otherwise. */
+.table-token-trail--petals {
+  filter: drop-shadow(0 0 1px rgba(var(--table-black-rgb, 0, 0, 0), 0.9));
+}
 .table-token-trail--petals::before,
 .table-token-trail--petals::after {
   --petal-turn: calc(var(--trail-side, 1) * 50deg);
@@ -207,7 +212,8 @@
   left: -4px;
   width: 8px;
   height: 12px;
-  background: linear-gradient(to top, var(--trail-mark-color), color-mix(in srgb, var(--trail-mark-color) 40%, #fff) 75%);
+  background: linear-gradient(to top, color-mix(in srgb, var(--trail-mark-color) 82%, #000),
+    var(--trail-mark-color) 45%, color-mix(in srgb, var(--trail-mark-color) 68%, #fff));
   clip-path: path("M4 12C1.4 9.6 0 7.2 0 4.6C0 2.2 1.6 .8 4 0C6.4 .8 8 2.2 8 4.6C8 7.2 6.6 9.6 4 12Z");
   transform: rotate(var(--petal-turn)) scale(var(--mark-size, 1));
   animation-name: table-token-trail-flutter;
@@ -225,11 +231,13 @@
 }
 
 /* Bloody footprints: one bare foot per mark, left and right of the path, with a few drops beside
-   it (they take the mark's scatter). Dark red whatever the mover's colour, light enough to show
-   on dark maps. The print soaks in slowly before it goes. */
+   it (they take the mark's scatter). Dark red whatever the mover's colour; a thin light halo
+   sets it off from a dark map, as the prints' dark halo sets them off from a light one. The
+   print soaks in slowly before it goes. */
 .table-token-trail--blood {
-  --trail-blood: #b3141e;
-  --trail-blood-dark: #7a0c13;
+  --trail-blood: #c4161f;
+  --trail-blood-dark: #8a0d15;
+  filter: drop-shadow(0 0 1px rgba(var(--table-white-rgb, 255, 255, 255), 0.6));
   animation-name: table-token-trail-soak;
 }
 .table-token-trail--blood::before {

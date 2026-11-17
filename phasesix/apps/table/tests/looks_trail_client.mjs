@@ -152,3 +152,23 @@ assert.equal(looks.saved.trail_style, "rainbow");
 assert.deepEqual(looks.shown, ["rainbow"], "only the user's own save shows");
 assert.equal(looks.told.at(-1), "rainbow");
 assert.equal(storage.has(KEY), false);
+
+
+// The frame section's hint for a game master whose frame the GM's tokens do not wear here (the
+// second game master of a master plot's table): shown whenever the panel shows the preferences.
+{
+  const hint = { hidden: true };
+  const shown = (foreign) => {
+    const fake = Object.create(LooksPanel.prototype);
+    Object.assign(fake, {
+      frameInputs: new Map(), pingInputs: new Map(), _sectionShows: [],
+      frameSection: { current: {} }, pingSection: { current: {} },
+      frameOwnerHint: hint, foreignGmFrame: () => foreign,
+      _showColor() {}, _recolorPings() {}, _showTrail() {},
+    });
+    fake._show({ token_frame: "neon", ping_style: "ripple", color: "", cursor_style: "arrow", trail_style: "steps" });
+    return hint.hidden;
+  };
+  assert.equal(shown(true), false, "the other game master reads why their frame does not show here");
+  assert.equal(shown(false), true, "the table's owner and players read no hint");
+}

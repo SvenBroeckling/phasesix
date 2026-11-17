@@ -21,6 +21,11 @@ const RECORD_MAX_AGE_MS = 30 * 60 * 1000;
  * the first, second, ... reload; the last one repeats.
  */
 const RETRY_PAUSES_MS = [15000, 60000, 5 * 60000, 15 * 60000];
+/**
+ * Each pause is this share shorter or longer, by chance: after a deploy many tabs see the new
+ * version in the same second, and they should not all fetch the page again at the same instant.
+ */
+const RETRY_SPREAD = 0.25;
 /** A reload waits this long at most for the user to finish typing or dragging. */
 const BUSY_GRACE_MS = 5000;
 const BUSY_POLL_MS = 250;
@@ -89,7 +94,8 @@ async function pageAnswers() {
  * - It notes each reload in the tab's sessionStorage, when the reload really happens. A page
  *   that still has the wrong version after a reload does not reload again at once: it keeps a
  *   notice with a "Reload now" button and tries again on its own only after growing pauses
- *   (`RETRY_PAUSES_MS`).
+ *   (`RETRY_PAUSES_MS`, each `RETRY_SPREAD` shorter or longer by chance, so the tabs of a table
+ *   don't all ask at the same instant).
  * - A connection with the matching version clears the note.
  * - Without sessionStorage it cannot tell a second try from the first, so it never reloads on
  *   its own there: the notice and the button stay.
@@ -102,14 +108,17 @@ export class ProtocolReload {
    *   check?: () => Promise<boolean>,
    *   storage?: Pick<Storage, "getItem" | "setItem" | "removeItem"> | null,
    *   now?: () => number,
-   * }} options  `reload`, `check`, `storage` and `now` are the page's own unless a test passes others
+   *   random?: () => number,
+   * }} options  `reload`, `check`, `storage`, `now` and `random` (0 to 1, spreads the retry pauses)
+   *   are the page's own unless a test passes others
    */
-  constructor({ root, reload = () => window.location.reload(), check = pageAnswers, storage = sessionStore(), now = () => Date.now() }) {
+  constructor({ root, reload = () => window.location.reload(), check = pageAnswers, storage = sessionStore(), now = () => Date.now(), random = Math.random }) {
     this.root = root;
     this.reload = reload;
     this.check = check;
     this.storage = storage;
     this.now = now;
+    this.random = random;
     /** @type {HTMLElement | null} */
     this.notice = null;
     /** Pointers held down on the page: a drag in progress. */
@@ -192,13 +201,15 @@ export class ProtocolReload {
   }
 
   /**
-   * Try again on its own after the pause that follows `tries` tries (reloads and failed checks).
+   * Try again on its own after the pause that follows `tries` tries (reloads and failed checks),
+   * `RETRY_SPREAD` shorter or longer by chance.
    * @param {number} tries  at least 1
    */
   _retryLater(tries) {
     window.clearTimeout(this._timer);
     const pause = RETRY_PAUSES_MS[Math.min(tries, RETRY_PAUSES_MS.length) - 1];
-    this._timer = window.setTimeout(() => this._reloadWhenIdle(), pause);
+    const spread = 1 + RETRY_SPREAD * (2 * this.random() - 1);
+    this._timer = window.setTimeout(() => this._reloadWhenIdle(), Math.round(pause * spread));
   }
 
   /** Reload once the user is idle, after `BUSY_GRACE_MS` at the latest. */

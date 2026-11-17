@@ -214,6 +214,22 @@ assert.equal(last["--trail-color"], "var(--table-accent)");
 assert.equal(last["--trail-player-color"], "var(--table-accent)");
 assert.equal(last["--trail-dx"], "24px");
 assert.equal(last["--trail-angle"], "0deg");
+// A glide stamps its marks with the frame's timestamp, which Firefox reports a little later than
+// the clock it reads inside that frame: such marks are drawn as made now, with their full life.
+const ahead = emit("steps").map((event) => ({ ...event, createdAt: now + 0.82, expiresAt: now + 0.82 + 1400 }));
+assert.equal(ahead.length, 4);
+const before = renderer.layer.children.length;
+assert.equal(renderer.add(ahead), 4, "a frame time a little ahead of the clock still draws every mark");
+const early = renderer.layer.children.at(-1);
+assert.equal(early.style.animationDelay, "0ms");
+assert.equal(parseFloat(early.style.animationDuration).toFixed(2), "1400.82");
+assert.equal(renderer.add(ahead.map((event) => ({ ...event, createdAt: now + 50 }))), 4, "up to the tolerance");
+// A timestamp far ahead is a wrong one, and one from the past keeps its negative delay.
+assert.equal(renderer.add(ahead.map((event) => ({ ...event, createdAt: now + 51 }))), 0);
+assert.equal(renderer.add(ahead.map((event) => ({ ...event, createdAt: now + 60000, expiresAt: now + 61400 }))), 0);
+assert.equal(renderer.add([{ ...ahead[0], createdAt: now - 200 }]), 1);
+assert.equal(renderer.layer.children.at(-1).style.animationDelay, "-200ms");
+assert.ok(renderer.layer.children.length >= Math.min(5, before));
 now = 5000;
 assert.equal(timers.size, 1, "one expiry timer for the live marks");
 const [[expiryId, expiry]] = timers;

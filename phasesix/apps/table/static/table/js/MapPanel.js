@@ -93,6 +93,12 @@ export class MapPanel {
     this.fitHint = document.createElement("div");
     this.fitHint.className = "table-panel__hint";
     this.fitHint.hidden = true;
+    // Fog only hides on a map whose grid is on (`fog.is_active`): say so instead of doing nothing.
+    this.fogHint = document.createElement("div");
+    this.fogHint.className = "table-panel__hint table-map-panel__fog-hint";
+    this.fogHint.setAttribute("role", "status");
+    this.fogHint.textContent = t("map.fogNeedsGrid");
+    this.fogHint.hidden = true;
     this.removeButton = panelButton(t("map.remove"), () => this._remove());
     this.removeButton.classList.add("is-danger");
     this.removeButton.title = t("map.removeTitle");
@@ -148,6 +154,7 @@ export class MapPanel {
     if (document.activeElement !== this.unitSelect) this.unitSelect.value = grid.unit;
     const fog = readFog(target.data.data);
     this._setValue(this.fogInput, !!fog?.enabled);
+    this.fogHint.hidden = !fog?.enabled || grid.enabled;
     if (document.activeElement !== this.fogStyleSelect) this.fogStyleSelect.value = fog?.style ?? DEFAULT_FOG_STYLE;
     this._setValue(this.rangeInput, fog ? fog.range : 6 * grid.amount);
     this.rangeUnit.textContent = t(`unit.${grid.unit}`);
@@ -250,6 +257,7 @@ export class MapPanel {
       field(t("map.grid"), this.enabledInput, "is-check"),
       field(t("map.snap"), this.snapInput, "is-check"),
       field(t("map.fog"), this.fogInput, "is-check"),
+      this.fogHint,
       field(t("map.fogStyle"), this.fogStyleSelect, "is-wide"),
       field(t("map.fogRange"), range, "is-wide"),
       this.resetFogButton,
