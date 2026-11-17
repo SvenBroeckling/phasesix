@@ -1,11 +1,12 @@
 // @ts-check
-import { setTokenTrailStyle, tokenTrailStyle, TOKEN_TRAIL_STYLES } from "./effectSettings.js";
+import { dropLegacyTokenTrailStyle, legacyTokenTrailStyle } from "./effectSettings.js";
 import { fetchJson, SessionExpiredError } from "./http.js";
 import { t, tOr } from "./i18n.js";
 import { previewToken, readFrame, TOKEN_FRAMES } from "./objects/tokenFrames.js";
 import { PING_MS, PING_STYLES, pingElement, readPingStyle } from "./Ping.js";
 import { element, initials } from "./ui.js";
 import { automaticColor, isUserColor, PALETTE, userColor } from "./userColors.js";
+import { DEFAULT_TOKEN_TRAIL_STYLE, readTrailStyle, TOKEN_TRAIL_STYLES } from "./userTrails.js";
 
 /** @typedef {import("./objects/tokenFrames.js").TokenFrame} TokenFrame */
 /** @typedef {import("./Ping.js").PingStyle} PingStyle */
@@ -22,23 +23,24 @@ import { automaticColor, isUserColor, PALETTE, userColor } from "./userColors.js
  * The "Appearance" tab of the settings dialog: how the user's things look for everyone at the
  * table, saved on the server (`table:prefs`). Collapsible sections by importance: the colour
  * (open), the token frame, the cursor (added by CursorSection with `addSection`), the ping
- * style and the trail behind moving tokens (this device only, `effectSettings.js`). Each has a one-line hint and a grid of uniform radio tiles; its summary names the
- * current choice. Each change is saved right away; a failed save shows its error and puts the
- * choice back.
+ * style and the trail behind the tokens the user moves. Each has a one-line hint and a grid of
+ * uniform radio tiles; its summary names the current choice. Each change is saved right away; a
+ * failed save shows its error and puts the choice back.
  */
 export class LooksPanel {
   /**
    * @param {{url: string, csrfToken: string, initial?: TablePreferences | null, previewName?: string,
    *   onFrame: (frame: TokenFrame) => void, onPingStyle?: (style: PingStyle) => void,
-   *   onColor?: (color: string) => void,
+   *   onColor?: (color: string) => void, onTrailStyle?: (style: string) => void,
    *   userId?: () => number | null, notify: (message: string) => void}} options
    */
-  constructor({ url, csrfToken, initial, previewName = "", onFrame, onPingStyle = () => {}, onColor = () => {}, userId = () => null, notify }) {
+  constructor({ url, csrfToken, initial, previewName = "", onFrame, onPingStyle = () => {}, onColor = () => {}, onTrailStyle = () => {}, userId = () => null, notify }) {
     this.url = url;
     this.csrfToken = csrfToken;
     this.onFrame = onFrame;
     this.onPingStyle = onPingStyle;
     this.onColor = onColor;
+    this.onTrailStyle = onTrailStyle;
     this.userId = userId;
     this.notify = notify;
     this.previewName = previewName;
@@ -69,6 +71,7 @@ export class LooksPanel {
     this.element.append(
       this.colorSection.element, this.frameSection.element, this.pingSection.element, this.trailSection.element, this.status,
     );
+    this._adoptLegacyTrail();
   }
 
   /** Called when the section is shown: fresh values. */
@@ -201,17 +204,13 @@ export class LooksPanel {
     );
   }
 
-  /**
-   * The trail behind tokens moving on this screen. A choice of this device, not of the user:
-   * it is stored at once in this browser and never sent.
-   */
+  /** The trail behind the tokens the user moves, for everyone; choosing one plays it in its tile. */
   _buildTrails() {
     const section = this.section("trail", t("trail.title"), t("trail.hint"));
     const grid = this.tiles(t("trail.title"));
     for (const style of TOKEN_TRAIL_STYLES) {
       const { tile, input, pic } = this.tile("table-trail-style", style, tOr(`trail.${style}`, style), trailPreview(style), () => {
-        setTokenTrailStyle(style);
-        this._showTrail();
+        this._save({ trail_style: style });
         playTrail(pic);
       });
       grid.append(tile);
@@ -221,9 +220,45 @@ export class LooksPanel {
     return section;
   }
 
-  /** The device's trail choice, with the previews in the user's current colour. */
-  _showTrail() {
-    const style = tokenTrailStyle();
+  /**
+   * The trail used to be a choice of the device, kept in this browser. Hand a choice that is
+   * still there to the server, once: only while the server has the default (a trail chosen
+   * since, here or elsewhere, wins), and quietly, as nobody asked for a save. The browser's copy
+   * goes when the server has it or it no longer counts; a failed upload keeps it for next time.
+   */
+  _adoptLegacyTrail() {
+    const legacy = legacyTokenTrailStyle();
+    // Without a url (the sandbox) there is nowhere to send it: it waits for a real table.
+    if (legacy === null || !this.url) return;
+    if (!TOKEN_TRAIL_STYLES.includes(legacy) || legacy === DEFAULT_TOKEN_TRAIL_STYLE
+        || this.saved.trail_style !== DEFAULT_TOKEN_TRAIL_STYLE) {
+      dropLegacyTokenTrailStyle();
+      return;
+    }
+    this._queue = this._queue.then(async () => {
+      try {
+        const body = await fetchJson(this.url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-CSRFToken": this.csrfToken },
+          body: JSON.stringify({ trail_style: legacy }),
+        });
+        dropLegacyTokenTrailStyle();
+        this.saved = normalise(body);
+        // A choice the user made meanwhile is on its way and wins.
+        if (this._pending) return;
+        this.onTrailStyle(this.saved.trail_style);
+        this._show(this.saved);
+      } catch {
+        // Offline or logged out: the next visit tries again.
+      }
+    });
+  }
+
+  /**
+   * The user's trail, with the previews in the user's current colour.
+   * @param {string} style
+   */
+  _showTrail(style) {
     for (const [name, input] of this.trailInputs) {
       input.checked = name === style;
       input.closest(".table-looks__tile")?.querySelector(".table-looks__trail")?.style.setProperty("--trail-player-color", userColor(this.userId()));
@@ -316,7 +351,7 @@ export class LooksPanel {
     this.pingSection.current.textContent = tOr(`ping.style.${prefs.ping_style}`, prefs.ping_style);
     this._showColor(prefs.color);
     this._recolorPings();
-    this._showTrail();
+    this._showTrail(prefs.trail_style);
     for (const show of this._sectionShows) show(prefs);
   }
 
@@ -329,6 +364,7 @@ export class LooksPanel {
     if (patch.token_frame) this.onFrame(readFrame(patch.token_frame));
     if (patch.ping_style) this.onPingStyle(readPingStyle(patch.ping_style));
     if (patch.color !== undefined) this.onColor(patch.color);
+    if (patch.trail_style) this.onTrailStyle(readTrailStyle(patch.trail_style));
     if (!this.url) {
       this.saved = normalise({ ...this.saved, ...patch });
       this._show(this.saved);
@@ -359,6 +395,7 @@ export class LooksPanel {
         this.onFrame(this.saved.token_frame);
         this.onPingStyle(readPingStyle(this.saved.ping_style));
         this.onColor(this.saved.color);
+        this.onTrailStyle(this.saved.trail_style);
         this._setStatus(message, "error");
         this.notify(message);
       }
@@ -399,6 +436,7 @@ function normalise(value) {
     ping_style: readPingStyle(value?.ping_style),
     color: isUserColor(value?.color) ? value.color.toLowerCase() : "",
     cursor_style: typeof value?.cursor_style === "string" ? value.cursor_style : "arrow",
+    trail_style: readTrailStyle(value?.trail_style),
   };
 }
 

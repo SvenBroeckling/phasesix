@@ -70,6 +70,7 @@ import { Transformer } from "./Transformer.js";
 import { div } from "./ui.js";
 import { Uploader } from "./Uploader.js";
 import { setUserColor, setUserColors, userColor } from "./userColors.js";
+import { setUserTrail, setUserTrails } from "./userTrails.js";
 import { WorldPicker } from "./WorldPicker.js";
 
 /** @typedef {import("./types.js").Sync} Sync */
@@ -232,7 +233,7 @@ export class Table {
       allowed: () => this._online && this.cursorsOn && !this.access.readOnly && shareCursor(),
     });
     this.store = new ObjectStore(this.access);
-    /** Dragged tokens show a ghost; drops and others' moves glide, with this device's trail. */
+    /** Dragged tokens show a ghost; drops and others' moves glide, with their mover's trail. */
     this.tokenMotion = new TokenMotionController({
       store: this.store,
       world: this.world,
@@ -598,6 +599,8 @@ export class Table {
             this.cursorSection?.recolor();
             this.hud.presence.refresh();
           },
+          // The user's own moves show the new trail before the server's `looks` confirms it.
+          onTrailStyle: (style) => setUserTrail(this.store.me.user_id, style),
           userId: () => this.store.me.user_id,
           notify: (message) => this.hud.notify(message, "error"),
         })
@@ -689,6 +692,7 @@ export class Table {
       }
       if (message.type === "looks") {
         setUserColors(message.looks?.colors);
+        setUserTrails(message.looks?.trails);
         tokenLooks.set(message.looks);
         this.hud.presence.refresh();
         return;
@@ -705,6 +709,7 @@ export class Table {
         audioMasterVolume.setUser(message.me.user_id);
         propLibrary.set(message.props);
         setUserColors(message.looks?.colors);
+        setUserTrails(message.looks?.trails);
         tokenLooks.set(message.looks);
       }
       this.tokenMotion.applyServerMessage(message);

@@ -471,8 +471,9 @@ class DicePreferences(PhaseSixModel):
 class TablePreferences(PhaseSixModel):
     """How a user's own things look on the table, for everyone: the frame of
     the tokens they play (the GM's: of the tokens the GM controls), their
-    ping style, their colour and their cursor style. ``apps.table.preferences``
-    holds the registries and defaults.
+    ping style, their colour, their cursor style and the trail behind the
+    tokens they move. ``apps.table.preferences`` holds the registries and
+    defaults.
     """
 
     user = models.OneToOneField(
@@ -486,6 +487,7 @@ class TablePreferences(PhaseSixModel):
     # Blank: the automatic colour, derived from the user id on the client.
     color = models.CharField(_("colour"), max_length=7, blank=True, default="")
     cursor_style = models.CharField(_("cursor style"), max_length=20, default="arrow")
+    trail_style = models.CharField(_("trail style"), max_length=20, default="steps")
 
     class Meta:
         verbose_name = _("table preferences")

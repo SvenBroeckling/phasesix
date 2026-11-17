@@ -1,11 +1,12 @@
 """The user's table preferences: the frame of their tokens, their ping style,
-their colour and their cursor style.
+their colour, their cursor style and their movement trail.
 
 Unlike the dice preferences, which travel in every roll, other members see
 these on tokens: a player's frame shows on the tokens of their characters and
 pets, the GM's on every other token (foes, NPCs, unowned tokens). A user's
 colour marks their pings, rulers and the like for everyone; blank means the
-automatic colour the client derives from the user id. The state of
+automatic colour the client derives from the user id. A user's trail is what
+the tokens they move leave behind, on everyone's screen. The state of
 a table carries them as ``looks`` (see ``table_looks``), and saving sends a
 ``looks`` message to the open tables of the user's campaigns.
 """
@@ -95,10 +96,22 @@ CURSOR_STYLES = (
     "spyglass",
     "hook",
 )
+# The client's movement trails (userTrails.js TOKEN_TRAIL_STYLES).
+TRAIL_STYLES = (
+    "none",
+    "steps",
+    "stars",
+    "sparks",
+    "rainbow",
+    "wake",
+)
 DEFAULT_TOKEN_FRAME = "classic"
 DEFAULT_PING_STYLE = "ripple"
 DEFAULT_CURSOR_STYLE = "arrow"
-FIELDS = ("token_frame", "ping_style", "color", "cursor_style")
+DEFAULT_TRAIL_STYLE = "steps"
+FIELDS = ("token_frame", "ping_style", "color", "cursor_style", "trail_style")
+# A change of these shows on other members' screens through ``looks``.
+LOOKS_FIELDS = {"token_frame", "color", "trail_style"}
 # Always used with fullmatch: "$" in a match would let a trailing newline through.
 COLOR_RE = re.compile(r"#[0-9a-f]{6}")
 
@@ -113,6 +126,7 @@ def _values(prefs):
     ping_style = DEFAULT_PING_STYLE
     color = ""
     cursor_style = DEFAULT_CURSOR_STYLE
+    trail_style = DEFAULT_TRAIL_STYLE
     if prefs is not None:
         if prefs.token_frame in TOKEN_FRAMES:
             token_frame = prefs.token_frame
@@ -122,11 +136,14 @@ def _values(prefs):
             color = prefs.color
         if prefs.cursor_style in CURSOR_STYLES:
             cursor_style = prefs.cursor_style
+        if prefs.trail_style in TRAIL_STYLES:
+            trail_style = prefs.trail_style
     return {
         "token_frame": token_frame,
         "ping_style": ping_style,
         "color": color,
         "cursor_style": cursor_style,
+        "trail_style": trail_style,
     }
 
 
@@ -141,7 +158,7 @@ def cursor_style(user):
 
 
 def preferences(user):
-    """The user's token frame and ping style, defaults filling the gaps."""
+    """The user's preferences (``FIELDS``), defaults filling the gaps."""
     prefs = None
     if user is not None and user.is_authenticated:
         prefs = TablePreferences.objects.filter(user=user).first()
@@ -149,7 +166,7 @@ def preferences(user):
 
 
 def clean_preferences(data):
-    """Validate a (partial) update ``{token_frame?, ping_style?, color?, cursor_style?}``.
+    """Validate a (partial) update of some of ``FIELDS``.
 
     ``color`` is ``#rrggbb`` (stored in lower case) or blank for the automatic one.
     """
@@ -166,6 +183,8 @@ def clean_preferences(data):
         raise PreferencesError(_("Unknown ping style."))
     if "cursor_style" in data and data["cursor_style"] not in CURSOR_STYLES:
         raise PreferencesError(_("Unknown cursor style."))
+    if "trail_style" in data and data["trail_style"] not in TRAIL_STYLES:
+        raise PreferencesError(_("Unknown trail style."))
     cleaned = dict(data)
     if "color" in data:
         color = data["color"].lower() if isinstance(data["color"], str) else None
@@ -189,7 +208,7 @@ def save_preferences(user, data):
             setattr(prefs, field, cleaned[field])
         if changed:
             prefs.save()
-        if {"token_frame", "color"} & set(changed):
+        if LOOKS_FIELDS & set(changed):
             transaction.on_commit(lambda: broadcast_looks(user))
     return _values(prefs)
 
@@ -201,13 +220,16 @@ def _gm_id(table):
 
 
 def table_looks(table):
-    """The token frames and colours of a table's members, as its clients resolve them.
+    """The token frames, colours and trails of a table's members, as its clients
+    resolve them.
 
     ``gm`` is the GM's frame; ``characters`` maps the id of every player
     character of the campaign to its player's frame (a pet uses its owner's).
     Tokens of other characters (the plot's NPCs) and of foes use ``gm``.
     ``colors`` maps the id of every member who chose a colour to it; the
-    others keep their automatic colour.
+    others keep their automatic colour. ``trails`` maps the id of every member
+    (the GM included) who chose another trail than the default to it: what the
+    tokens that member moves leave behind, for everyone.
     """
     gm_id = _gm_id(table)
     owners = {}
@@ -228,6 +250,11 @@ def table_looks(table):
             str(user_id): value["color"]
             for user_id, value in values.items()
             if value["color"]
+        },
+        "trails": {
+            str(user_id): value["trail_style"]
+            for user_id, value in values.items()
+            if value["trail_style"] != DEFAULT_TRAIL_STYLE
         },
         "gm": frames.get(gm_id, DEFAULT_TOKEN_FRAME),
         "characters": {

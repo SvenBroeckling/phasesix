@@ -730,8 +730,7 @@ def table_labels() -> dict[str, str]:
         "perf.title": pgettext("table", "Performance"),
         "trail.title": pgettext("table", "Movement trail"),
         "trail.hint": pgettext(
-            "table",
-            "What tokens leave behind as they glide to a new place. Only on this device.",
+            "table", "What the tokens you move leave behind, for everyone."
         ),
         "trail.none": pgettext("table", "None"),
         "trail.steps": pgettext("table", "Footsteps"),

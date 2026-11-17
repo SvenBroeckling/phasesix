@@ -288,7 +288,8 @@ Server (`protocol.py`) and client (`grid.js`, `Table.js`) share one rule:
   Players get the list without hidden objects. It also carries `server_time` (ms) so clients
   can correct their clock for playback.
 - `object.upserted` `{object}` after a create, update, upload or convert. After
-  `object.convert` the same id arrives with another `kind`: clients replace the object.
+  `object.convert` the same id arrives with another `kind`: clients replace the object. After an
+  `object.update` it also names the sender as `by` (see "Movement trails").
 - `object.preview` `{id, patch, by}`.
 - `object.deleted` `{id}`.
 - `ping` `{x, y, by, name, gm}` to everyone at the table except the pinging socket; `name` is
@@ -527,6 +528,29 @@ on one canvas under the cursors (a canvas redraw needs no layerizing) from sprit
 former CSS dots (`trailSprite`: the comet's ball with an 8px 2px glow, the sparkle's star with its
 twinkle and a 3px drop shadow); the canvas exists only once a trail style shows and is hidden
 while no trail moves.
+
+## Movement trails
+
+A moved token glides to its new place and leaves a trail (`TokenMotionController.js`,
+`tokenMotion.js`, `TokenTrailRenderer.js`): none, footsteps (the default), stars, sparks, rainbow
+or ship's wake. Each user picks theirs in the settings' "Appearance" tab
+(`TablePreferences.trail_style`, `preferences.TRAIL_STYLES`), and it shows behind every token that
+user moves, in their colour, on everyone's screen, the GM's like a player's.
+
+- The `looks` carry the choices as `trails` {user id: style}, for the GM and the players of the
+  campaign; who chose the default is left out (`preferences.table_looks`). A change sends fresh
+  `looks` to the user's open tables, so no move costs a query (`userTrails.js` keeps them).
+- The mover is the `by` of the `object.upserted` (the sender of the `object.update`), else of the
+  drag's last `object.preview`, else the one user who controls the token. A move nobody made (the
+  server gathering tokens) leaves the default trail. A glide keeps the trail it began with.
+- Whether trails show at all is the device's matter: the Performance tab's "Gliding tokens"
+  switch, "Reduce effects" and the system's reduced motion hide every trail, whatever the movers
+  chose.
+- The trail was a setting of the device once (`localStorage` `table.tokenTrailStyle`). The
+  Appearance panel sends a choice still found there to the server, once and only while the
+  server has the default, and removes the key (`LooksPanel._adoptLegacyTrail`).
+- `tokenMotion.js` `TRAIL_STYLES` and the server keep the same list (`test_js_clients` compares
+  what `token_motion_client.mjs` prints).
 
 ## From adventure
 

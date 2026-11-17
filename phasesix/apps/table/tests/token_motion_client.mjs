@@ -1,4 +1,5 @@
-// Token motion core: the device settings, the glide, the trail marks and their renderer.
+// Token motion core: the users' trails, the device's switches, the glide, the trail marks and
+// their renderer. Prints the trail styles for test_js_clients (the server's registry must match).
 import assert from "node:assert/strict";
 
 class Element {
@@ -41,38 +42,60 @@ globalThis.window = {
 };
 
 const settings = await import("../static/table/js/effectSettings.js");
+const userTrails = await import("../static/table/js/userTrails.js");
 const { TokenMotion, TokenTrails } = await import("../static/table/js/tokenMotion.js");
 const { TokenTrailRenderer } = await import("../static/table/js/TokenTrailRenderer.js");
 const { automaticColor } = await import("../static/table/js/userColors.js");
 const { isTrailPlayerColor } = await import("../static/table/js/trailColors.js");
 
-// The trail is a device choice with a quiet default; "token-motion" and reduce effects hide it.
-assert.deepEqual(settings.TOKEN_TRAIL_STYLES, ["none", "steps", "stars", "sparks", "rainbow", "wake"]);
-assert.equal(settings.tokenTrailStyle(), "steps");
-for (const style of ["none", "stars", "sparks", "rainbow", "wake", "steps"]) {
-  settings.setTokenTrailStyle(style);
-  assert.equal(settings.tokenTrailStyle(), style);
-  assert.equal(storage.get(settings.TOKEN_TRAIL_STYLE_KEY), style, "every choice is stored, the default too");
+// The trail is each user's choice, known from the server's looks, with a quiet default.
+assert.deepEqual(userTrails.TOKEN_TRAIL_STYLES, ["none", "steps", "stars", "sparks", "rainbow", "wake"]);
+assert.equal(userTrails.DEFAULT_TOKEN_TRAIL_STYLE, "steps");
+assert.equal(userTrails.userTrail(7), "steps", "nobody chose yet");
+userTrails.setUserTrails({ 7: "sparks", 8: "none", 9: "obsolete", 10: 5 });
+assert.equal(userTrails.userTrail(7), "sparks");
+assert.equal(userTrails.userTrail(8), "none");
+assert.equal(userTrails.userTrail(9), "steps", "a retired name is the default");
+assert.equal(userTrails.userTrail(10), "steps");
+assert.equal(userTrails.userTrail(null), "steps", "an unknown mover has the default");
+// The user's own choice shows before the server confirms it; the next looks replace everything.
+userTrails.setUserTrail(9, "wake");
+assert.equal(userTrails.userTrail(9), "wake");
+userTrails.setUserTrail(9, "invalid");
+assert.equal(userTrails.userTrail(9), "steps");
+userTrails.setUserTrail(null, "wake");
+assert.equal(userTrails.userTrail(null), "steps");
+userTrails.setUserTrails({ 7: "stars" });
+assert.equal(userTrails.userTrail(7), "stars");
+assert.equal(userTrails.userTrail(8), "steps", "who is missing from the looks has the default again");
+for (const nothing of [null, undefined, "sparks", 3]) {
+  userTrails.setUserTrails(nothing);
+  assert.equal(userTrails.userTrail(7), "steps");
 }
-assert.throws(() => settings.setTokenTrailStyle("invalid"), RangeError);
-assert.equal(settings.activeTokenTrailStyle(), "steps");
+assert.equal(userTrails.readTrailStyle("rainbow"), "rainbow");
+for (const invalid of ["obsolete", "", null, undefined, 3, ["steps"]]) assert.equal(userTrails.readTrailStyle(invalid), "steps");
+
+// The device no longer keeps a trail: its old key is only read and dropped (LooksPanel hands it over).
+for (const name of ["tokenTrailStyle", "setTokenTrailStyle", "activeTokenTrailStyle"]) assert.equal(name in settings, false);
+assert.equal(settings.legacyTokenTrailStyle(), null);
+storage.set(settings.LEGACY_TOKEN_TRAIL_STYLE_KEY, "stars");
+assert.equal(settings.legacyTokenTrailStyle(), "stars");
+settings.dropLegacyTokenTrailStyle();
+assert.equal(storage.has(settings.LEGACY_TOKEN_TRAIL_STYLE_KEY), false);
+assert.equal(settings.legacyTokenTrailStyle(), null);
+
+// Whether trails show at all stays the device's matter: "token-motion" and reduce effects.
 for (const [off, on] of [
   [() => settings.setEffectSwitch("token-motion", false), () => settings.setEffectSwitch("token-motion", true)],
   [() => settings.setReduceEffects(true), () => settings.setReduceEffects(false)],
   [() => { osReduced = true; }, () => { osReduced = false; }],
 ]) {
   off();
-  assert.equal(settings.activeTokenTrailStyle(), "none");
   assert.equal(settings.effectEnabled("token-motion"), false);
   on();
-  assert.equal(settings.activeTokenTrailStyle(), "steps");
+  assert.equal(settings.effectEnabled("token-motion"), true);
 }
-storage.set(settings.TOKEN_TRAIL_STYLE_KEY, "stars");
-listeners.get("storage")();
-assert.equal(settings.tokenTrailStyle(), "stars", "another tab's choice applies");
-storage.set(settings.TOKEN_TRAIL_STYLE_KEY, "obsolete");
-listeners.get("storage")();
-assert.equal(settings.tokenTrailStyle(), "steps");
+assert.equal(storage.size, 0, "no setting is left behind");
 
 // A remote move glides with an ease-out; the duration grows with the distance, within bounds.
 const motion = new TokenMotion();
@@ -196,3 +219,5 @@ renderer.add(emit("stars"));
 renderer.destroy();
 assert.equal(world.children.length, 0);
 assert.equal(timers.size, 0);
+
+console.log(JSON.stringify({ trailStyles: userTrails.TOKEN_TRAIL_STYLES, defaultTrailStyle: userTrails.DEFAULT_TOKEN_TRAIL_STYLE }));

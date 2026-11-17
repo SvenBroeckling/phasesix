@@ -1,15 +1,17 @@
 // @ts-check
-import { activeTokenTrailStyle, effectEnabled, EFFECTS_EVENT, onMotionReducedChange } from "./effectSettings.js";
+import { effectEnabled, EFFECTS_EVENT, onMotionReducedChange } from "./effectSettings.js";
 import { TokenObject } from "./objects/TokenObject.js";
 import { TokenMotion, TokenTrails } from "./tokenMotion.js";
 import { TokenTrailRenderer } from "./TokenTrailRenderer.js";
 import { userColor } from "./userColors.js";
+import { userTrail } from "./userTrails.js";
 
 /** @typedef {import("./ObjectStore.js").ObjectStore} ObjectStore */
 /** @typedef {import("./types.js").ServerMessage} ServerMessage */
 /** @typedef {import("./objects/TableObject.js").TableObject} TableObject */
 /** @typedef {{x: number, y: number}} Point */
 /** @typedef {{rest: Point, local: boolean, timer: ReturnType<typeof setTimeout> | 0}} Ghost */
+/** @typedef {{color: string | null, style: string}} MoverLook  a mover's colour (null: the theme accent) and trail */
 
 /** Closer than this (world px) a glide counts as arrived, and a ghost as back on its token. */
 const ARRIVED = 0.25;
@@ -31,12 +33,14 @@ function near(a, b) {
  *   use the store's position, which is the ghost's.
  * - On the drop, and for every other move by someone else or by the server (gathering tokens),
  *   the token glides from where it is shown to its new place (`TokenMotion`), with the trail
- *   style chosen on this device behind it (`TokenTrails`, `TokenTrailRenderer`).
- * - The local user's other changes (steps, arranging) are shown at once and leave a trail.
+ *   of whoever moved it behind it (`userTrails.js`, `TokenTrails`, `TokenTrailRenderer`): the
+ *   same on every screen. A move nobody is known to have made leaves the default trail.
+ * - The local user's other changes (steps, arranging) are shown at once and leave their trail.
  *
  * Only the rendered position changes (`TokenObject.setVisualPosition`): the store and every
  * message keep the real one. With the "token-motion" switch off or "reduce effects", tokens are
- * dragged and moved directly as before, without ghosts, glides or trails.
+ * dragged and moved directly as before, without ghosts, glides or trails, whatever the movers
+ * chose.
  */
 export class TokenMotionController {
   /**
@@ -55,10 +59,10 @@ export class TokenMotionController {
     /** Token ids whose shown position still glides. */
     /** @type {Set<string>} */
     this.moving = new Set();
-    /** The mover's colour of each gliding token (null: the theme accent). */
-    /** @type {Map<string, string | null>} */
-    this.colors = new Map();
-    /** Who last sent a preview of a token, for the colour of its drop's glide. */
+    /** The mover's colour and trail of each gliding token, as they were when the glide began. */
+    /** @type {Map<string, MoverLook>} */
+    this.looks = new Map();
+    /** Who last sent a preview of a token, for the colour and trail of its drop's glide. */
     /** @type {Map<string, number>} */
     this.lastMover = new Map();
     /** Tokens shown with a ghost: where the token itself rests, and whether the drag is ours. */
@@ -78,7 +82,6 @@ export class TokenMotionController {
     /** While a server message is applied: the object it moves, who moved it, and how. */
     /** @type {{id: string | null, by: number | null, preview: boolean} | null} */
     this.applying = null;
-    this.trailStyle = activeTokenTrailStyle();
     this.trailScale = 0;
     this.syncScale();
     this.tick = this.tick.bind(this);
@@ -95,7 +98,7 @@ export class TokenMotionController {
   /**
    * Apply a server message to the store. Store events are synchronous, so `moved` knows
    * meanwhile which object the message moves: another user's preview, or any upsert (also the
-   * server's own moves, such as gathering the tokens).
+   * server's own moves, such as gathering the tokens, which name nobody).
    * @param {ServerMessage} message
    */
   applyServerMessage(message) {
@@ -104,7 +107,7 @@ export class TokenMotionController {
     const preview = message.type === "object.preview";
     this.applying = {
       id: preview ? message.id : message.type === "object.upserted" ? message.object.id : null,
-      by: message.type === "object.preview" ? message.by ?? null : null,
+      by: message.type === "object.preview" || message.type === "object.upserted" ? message.by ?? null : null,
       preview,
     };
     try {
@@ -152,7 +155,7 @@ export class TokenMotionController {
       if (!(object instanceof TokenObject) || !ghost?.local) continue;
       this._dropGhost(object);
       if (cancelled) continue;
-      this.colors.set(id, me == null ? null : userColor(me));
+      this.looks.set(id, moverLook(me));
       this._glide(object, now);
     }
   }
@@ -202,9 +205,9 @@ export class TokenMotionController {
       const by = this.applying?.by ?? this.lastMover.get(id)
         ?? (object.data.controlled_by?.length === 1 ? object.data.controlled_by[0] : null);
       this._dropGhost(object);
-      // The server confirming a running glide's target keeps that glide and its colour.
+      // The server confirming a running glide's target keeps that glide, its colour and trail.
       const target = this.motion.target(id);
-      if (!this.moving.has(id) || !target || !near(target, point)) this.colors.set(id, by == null ? null : userColor(by));
+      if (!this.moving.has(id) || !target || !near(target, point)) this.looks.set(id, moverLook(by));
       this._glide(object, now);
       return;
     }
@@ -216,10 +219,7 @@ export class TokenMotionController {
     // Carried along by a dragged battlemap: no footsteps on every pointer move.
     if (this.carried.has(id)) return;
     if (!this.applying) this._rememberOwn(id, point, now);
-    if (!this.applying && !hadGhost && before && this.trailStyle !== "none") {
-      const me = this.store.me.user_id;
-      this._trail(object, before, point, me == null ? null : userColor(me), now);
-    }
+    if (!this.applying && !hadGhost && before) this._trail(object, before, point, moverLook(this.store.me.user_id), now);
   }
 
   /** @param {string} id @param {Point} point @param {number} now */
@@ -264,10 +264,10 @@ export class TokenMotionController {
       const previous = object.visualPoint || point;
       const ghost = this.ghosts.get(id);
       // A token that glides under a new drag's ghost leaves no trail.
-      if (!ghost && this.trailStyle !== "none") this._trail(object, previous, point, this.colors.get(id) || null, at, scale);
+      if (!ghost) this._trail(object, previous, point, this.looks.get(id) || UNKNOWN_MOVER, at, scale);
       if (this.motion.settled(id, at)) {
         this.moving.delete(id);
-        this.colors.delete(id);
+        this.looks.delete(id);
         if (ghost || !near(point, object.data)) object.setVisualPosition(point);
         else object.setVisualPosition(null);
       } else {
@@ -291,13 +291,7 @@ export class TokenMotionController {
 
   /** The device settings changed (this page, another tab or the system's reduced motion). */
   refresh() {
-    const style = activeTokenTrailStyle();
     if (!this.enabled) this.clear();
-    else if (style !== this.trailStyle) {
-      this.trails.clearAll();
-      this.renderer.clear();
-    }
-    this.trailStyle = style;
   }
 
   /** Show every token at its real position, without ghosts or marks (new state, offline). */
@@ -314,7 +308,7 @@ export class TokenMotionController {
     }
     this.ghosts.clear();
     this.moving.clear();
-    this.colors.clear();
+    this.looks.clear();
     this.lastMover.clear();
     // Every token stays known at its real position, so the next remote move glides from there;
     // a token dragged right now rests where the server has it, not at the pointer.
@@ -347,7 +341,7 @@ export class TokenMotionController {
     this.motion.clear(id);
     this.trails.clear(id);
     this.moving.delete(id);
-    this.colors.delete(id);
+    this.looks.delete(id);
     this.lastMover.delete(id);
   }
 
@@ -438,7 +432,7 @@ export class TokenMotionController {
   _stop(object) {
     const was = this.moving.delete(object.id) || object.visualPoint;
     object.setVisualPosition(null);
-    this.colors.delete(object.id);
+    this.looks.delete(object.id);
     if (!this.moving.size && this.frame) {
       cancelAnimationFrame(this.frame);
       this.frame = 0;
@@ -447,13 +441,25 @@ export class TokenMotionController {
   }
 
   /**
+   * Lay the mover's trail along a step of a token; a mover who chose "none" leaves nothing.
    * @param {TokenObject} object @param {Point} from @param {Point} to
-   * @param {string | null} color @param {number} at @param {number} [scale]
+   * @param {MoverLook} look @param {number} at @param {number} [scale]
    */
-  _trail(object, from, to, color, at, scale = this.syncScale()) {
+  _trail(object, from, to, { color, style }, at, scale = this.syncScale()) {
     const half = { x: object.data.width / 2, y: object.data.height / 2 };
     const events = this.trails.emit(object.id, { x: from.x + half.x, y: from.y + half.y },
-      { x: to.x + half.x, y: to.y + half.y }, { style: this.trailStyle, color, at, scale });
+      { x: to.x + half.x, y: to.y + half.y }, { style, color, at, scale });
     if (events.length) this.renderer.add(events);
   }
 }
+
+/**
+ * How a user's moves show for everyone: in their colour, with the trail they chose.
+ * @param {number | null | undefined} userId  nobody known: the theme accent and the default trail
+ * @returns {MoverLook}
+ */
+function moverLook(userId) {
+  return { color: userId == null ? null : userColor(userId), style: userTrail(userId ?? null) };
+}
+
+const UNKNOWN_MOVER = moverLook(null);

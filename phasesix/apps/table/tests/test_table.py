@@ -715,8 +715,23 @@ class TableConsumerTests(TransactionTestCase):
             self.assertEqual(message["type"], "object.upserted")
             self.assertEqual(message["object"]["x"], 10)
             self.assertEqual(message["object"]["width"], 50)
+            # Who moved it, for the trail in the mover's colour and style.
+            self.assertEqual(message["by"], self.player.pk)
         obj = await self.get(self.controlled)
         self.assertEqual((obj.x, obj.y, obj.rotation), (10, 20.5, 90))
+
+        # The GM moving the player's object is named as its mover, too.
+        await gm.send_json_to(
+            {
+                "type": "object.update",
+                "id": str(self.controlled.pk),
+                "patch": {"x": 30},
+            }
+        )
+        for socket in (gm, player):
+            message = await socket.receive_json_from()
+            self.assertEqual(message["object"]["x"], 30)
+            self.assertEqual(message["by"], self.gm.pk)
 
     async def test_player_moves_token_of_own_character(self):
         await database_sync_to_async(

@@ -635,7 +635,7 @@ const ENGLISH = {
   "settings.saveError": "Could not save: {message}",
   "perf.title": "Performance",
   "trail.title": "Movement trail",
-  "trail.hint": "What tokens leave behind as they glide to a new place. Only on this device.",
+  "trail.hint": "What the tokens you move leave behind, for everyone.",
   "trail.none": "None",
   "trail.steps": "Footsteps",
   "trail.stars": "Stars",

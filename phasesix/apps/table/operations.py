@@ -432,6 +432,7 @@ def update_object(
     fields=protocol.GM_FIELDS,
     check=None,
     include_hidden=True,
+    by=None,
 ):
     """Apply an ``object.update`` patch and broadcast the change.
 
@@ -442,8 +443,9 @@ def update_object(
     on a battlemap move, turn and scale with it, keeping their cells. A player
     character's token that moves (or shows up) reveals fog, a map whose fog
     is switched on or whose range grows reveals around its tokens, and the
-    objects the change moved into or out of the fog are told so. Returns the
-    object and the tokens it carried.
+    objects the change moved into or out of the fog are told so. ``by`` is the
+    id of the user who made the change, sent along with the object. Returns
+    the object and the tokens it carried.
     """
     with transaction.atomic():
         # First, before the object's row: see fog.lock.
@@ -474,7 +476,7 @@ def update_object(
         changes = refresh_fog(table, before, obj, controllers_changed)
         for token in carried:
             token.fogged = changes.get(token.pk, token.fogged)
-    after_commit(protocol.broadcast_upserted, obj, was_hidden=was_hidden)
+    after_commit(protocol.broadcast_upserted, obj, was_hidden=was_hidden, by=by)
     moved = protocol._box(before) != protocol._box(obj)
     if (before.hidden or moved) and fog.reveals(obj):
         # A token that shows up reveals only where it stands.

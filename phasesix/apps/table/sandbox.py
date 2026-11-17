@@ -1075,6 +1075,7 @@ def sandbox_config(request, as_player):
             obj for obj in objects if not obj["hidden"] and obj["kind"] != "gminfo"
         ]
     looks = preferences.preferences(request.user)
+    me_id = PLAYER_ID if as_player else GM_ID
     hero_names = ", ".join(hero["name"] for hero in heroes)
     return {
         "table": {
@@ -1107,6 +1108,12 @@ def sandbox_config(request, as_player):
                 str(hero["id"]): frame
                 for hero, frame in zip(heroes, look["frames"], strict=False)
             },
+            # The visitor's own trail, as on a table (``preferences.table_looks``).
+            "trails": (
+                {str(me_id): looks["trail_style"]}
+                if looks["trail_style"] != preferences.DEFAULT_TRAIL_STYLE
+                else {}
+            ),
         },
         "roll": {
             "header": _("Test roll"),

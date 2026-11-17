@@ -1291,16 +1291,20 @@ def group_send(group, message, exclude=None):
     )
 
 
-def broadcast_upserted(obj, was_hidden=False):
+def broadcast_upserted(obj, was_hidden=False, by=None):
     """Send ``obj`` to the GM, and to the players only while they may see it.
 
     ``was_hidden``: whether it was hidden from players before the change
     (hidden or fogged). Players get ``object.deleted`` when it has just become
     hidden from them, so a hidden object never stays on (or reaches) a
-    player's screen.
+    player's screen. ``by``: the id of the user whose ``object.update`` this
+    is, like a preview's; the clients draw a moved token's trail in that
+    user's colour and style.
     """
     table = obj.table
     message = {"type": "object.upserted", "object": obj.as_dict()}
+    if by is not None:
+        message["by"] = by
     group_send(table.gm_group, message)
     if not obj.hidden_from_players:
         group_send(table.players_group, message)
