@@ -339,8 +339,10 @@ class RemoveTopicView(GameMasterActionView):
     def act(self, widget, data):
         topic = self.own_topic(data.get("value"))
         before = list(lists.campaign_topics(self.campaign))
+        # Its value before the delete: afterwards the topic has no pk.
+        removed = lists.target_value(topic)
         lists.remove_topic(self.campaign, topic)
-        self.focus_neighbour(widget, before, lists.target_value(topic), "delete")
+        self.focus_neighbour(widget, before, removed, "delete")
 
 
 class ParticipantActionView(WidgetActionView):

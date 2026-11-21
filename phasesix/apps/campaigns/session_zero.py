@@ -43,7 +43,9 @@ POINTS = (
     SessionZeroPoint(
         LINES_AND_VEILS,
         _("Collect lines and veils"),
-        _("Anonymously if wanted, and show everyone the combined list"),
+        _(
+            "Everyone marks them in the campaign, anonymously, and all see the combined list"
+        ),
         link=LINES_AND_VEILS,
     ),
     SessionZeroPoint(

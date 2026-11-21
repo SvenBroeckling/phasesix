@@ -6,7 +6,9 @@
   {% include "content_warnings/campaign/_loaded.html" with key="editor" %}
   {% if widget.warnings %}
     <ol class="content-warnings-editor-list" aria-label="{% trans 'Content warnings in order' %}"
-        data-content-warnings-sortable="{% url 'content_warnings:order_warnings' pk=campaign.id %}">
+        data-content-warnings-sortable="{% url 'content_warnings:order_warnings' pk=campaign.id %}"
+        data-error-title="{% trans 'Content warnings' %}"
+        data-error-label="{% trans 'The new order could not be saved. Try again, or reload the page.' %}">
       {% for topic in widget.warnings %}
         <li class="content-warnings-editor-item{% if forloop.counter <= 3 %} is-on-cards{% endif %}" data-content-warning="{{ topic.value }}">
           <form method="post" action="{% url 'content_warnings:move_warning' pk=campaign.id %}">
@@ -28,6 +30,8 @@
         </li>
       {% endfor %}
     </ol>
+    {# A failed save of a dragged order is reported here (content_warnings.js). #}
+    <p class="content-warnings-editor-status" role="status" data-content-warnings-order-status></p>
     {% if widget.warnings|length > 3 %}
       <p class="content-warnings-editor-note">{% blocktrans count counter=3 trimmed %}List cards show only the first one.{% plural %}List cards show only the first {{ counter }}.{% endblocktrans %}</p>
     {% endif %}

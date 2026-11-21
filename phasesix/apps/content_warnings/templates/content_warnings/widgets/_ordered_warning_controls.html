@@ -5,8 +5,9 @@
 <div class="ordered-warnings-topic" data-ordered-warnings-topic>
   {% if not template %}
     <div class="form-check">
-      <input class="form-check-input" type="checkbox" name="{{ widget.name }}" value="{{ pk }}" id="{{ widget.attrs.id }}-{{ pk }}" checked>
+      <input class="form-check-input" type="checkbox" name="{{ widget.name }}" value="{{ pk }}" id="{{ widget.attrs.id }}-{{ pk }}" checked{% if description %} aria-describedby="{{ widget.attrs.id }}-{{ pk }}-description"{% endif %}>
       <label class="form-check-label" for="{{ widget.attrs.id }}-{{ pk }}">{{ name }}</label>
+      {% if description %}<small class="ordered-warnings-description" id="{{ widget.attrs.id }}-{{ pk }}-description">{{ description }}</small>{% endif %}
     </div>
   {% endif %}
 </div>

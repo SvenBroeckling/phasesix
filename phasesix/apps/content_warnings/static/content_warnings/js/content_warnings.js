@@ -9,8 +9,10 @@
  *   the position fields; a ticked topic of the catalogue joins the ordered list at its end.
  *
  * In both, the first three are marked: list cards show only those. A handle drags with mouse, pen and touch
- * (pointer events); with a mouse the whole row drags too. Escape puts a dragged row back. Event delegation on
- * document, since both lists arrive after the page has loaded (htmx, modal).
+ * (pointer events); with a mouse the whole row drags too. Escape puts a dragged row back, and a drag whose
+ * release got lost ends where it is at the next pointer move. When the campaign's server refuses or cannot be reached, the rows go back
+ * to their order before the drag and a message says so (a toast, and the editor's status line for screen readers).
+ * Event delegation on document, since both lists arrive after the page has loaded (htmx, modal).
  */
 (function () {
     "use strict";
@@ -65,7 +67,7 @@
 
     function endDrag(commit) {
         if (!drag) return;
-        const { item, list, handle, pointerId, origin } = drag;
+        const { item, list, handle, pointerId, origin, original } = drag;
         if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId);
         drag = null;
         if (!commit) list.insertBefore(item, origin);
@@ -73,7 +75,7 @@
         item.classList.remove("is-dragging");
         list.classList.remove("is-sorting");
         if (commit && item.nextElementSibling !== origin) {
-            list.dispatchEvent(new CustomEvent("content-warnings:sorted", { bubbles: true, detail: { item } }));
+            list.dispatchEvent(new CustomEvent("content-warnings:sorted", { bubbles: true, detail: { item, original } }));
         }
     }
 
@@ -97,6 +99,7 @@
             pointerY: event.clientY,
             grabOffset: event.clientY - item.getBoundingClientRect().top,
             origin: item.nextElementSibling,
+            original: [...list.children],
         };
         item.classList.add("is-dragging");
         list.classList.add("is-sorting");
@@ -104,6 +107,12 @@
 
     document.addEventListener("pointermove", (event) => {
         if (!drag || event.pointerId !== drag.pointerId) return;
+        // No button down any more: the release never reached us (a lost pointerup). Not lostpointercapture: moving
+        // the row in the DOM drops the capture in the middle of every drag.
+        if (event.buttons === 0) {
+            endDrag(true);
+            return;
+        }
         drag.pointerY = event.clientY;
         place();
     });
@@ -140,15 +149,42 @@
         if (!list.matches("[data-content-warnings-sortable]") || typeof htmx === "undefined") return;
         const body = list.closest("[data-content-warnings-editor-body]");
         const values = [...list.children].map((item) => item.dataset.contentWarning);
+        const status = body.querySelector("[data-content-warnings-order-status]");
+        if (status) status.textContent = "";
         list.classList.add("is-saving");
+        // A refusal (4xx, 5xx) or no connection swaps nothing: put the rows back and say so.
+        const original = event.detail.original;
+        let settled = false;
+        const settle = (event) => {
+            if (settled || event.target !== body) return;
+            settled = true;
+            body.removeEventListener("htmx:afterRequest", settle);
+            body.removeEventListener("htmx:sendError", settle);
+            if (event.type === "htmx:afterRequest" && event.detail.successful) return;
+            list.replaceChildren(...original);
+            list.classList.remove("is-saving");
+            orderFailed(list, status);
+        };
+        body.addEventListener("htmx:afterRequest", settle);
+        body.addEventListener("htmx:sendError", settle);
         // The editor body is the source: hx-include (the loaded parts) and the CSRF header come from its ancestors.
         htmx.ajax("POST", list.dataset.contentWarningsSortable, {
             source: body,
             target: body,
             swap: "outerHTML",
             values: { value: values },
-        });
+        }).catch(() => {}); // A failed request is handled through the events above.
     });
+
+    /* A failed save of the order: a toast like the page's other messages, and the status line, which a screen
+       reader announces. */
+    function orderFailed(list, status) {
+        const message = list.dataset.errorLabel;
+        if (status) status.textContent = message;
+        if (typeof Toast !== "undefined" && typeof TOAST_STATUS !== "undefined") {
+            Toast.create({ title: list.dataset.errorTitle, message, status: TOAST_STATUS.DANGER, timeout: 6000 });
+        }
+    }
 
     /* The master plot's "Edit details" -------------------------------------------------------------------- */
 
@@ -174,6 +210,11 @@
         });
         const empty = root.querySelector("[data-ordered-warnings-empty]");
         if (empty) empty.hidden = items.length > 0;
+        // Each catalogue group counts the topics still in it.
+        for (const group of root.querySelectorAll("[data-ordered-warnings-group]")) {
+            const count = group.querySelector("[data-ordered-warnings-count]");
+            if (count) count.textContent = group.querySelectorAll("input[type=checkbox]").length;
+        }
     }
 
     function controls(root, item) {

@@ -722,12 +722,6 @@ $cw-rule: 1px solid rgba(var(--bs-primary-rgb), 0.16);
   .form-check {
     margin: 0;
   }
-
-  label[title] {
-    text-decoration: underline dotted rgba(var(--bs-body-color-rgb), 0.35);
-    text-underline-offset: 0.2em;
-    cursor: help;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -738,4 +732,36 @@ $cw-rule: 1px solid rgba(var(--bs-primary-rgb), 0.16);
   .lines-and-veils-switch label {
     transition: none;
   }
+}
+
+// The editor's status line: empty (and without height) until a dragged order could not be saved.
+.content-warnings-editor-status {
+  margin: 0;
+  color: var(--bs-danger-text-emphasis);
+  font-size: 0.8rem;
+
+  &:not(:empty) {
+    margin: 0.2rem 0 0.45rem;
+  }
+}
+
+// Under the viewer's own marks: that nobody else gets them.
+.lines-and-veils-own-private {
+  margin-top: 0.35rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.75rem;
+
+  i,
+  svg {
+    margin-right: 0.2rem;
+    font-size: 0.85em;
+  }
+}
+
+// The master form: a topic's description under its name, readable without a tooltip.
+.ordered-warnings-description {
+  display: block;
+  color: var(--bs-secondary-color);
+  font-size: 0.75rem;
+  line-height: 1.35;
 }
