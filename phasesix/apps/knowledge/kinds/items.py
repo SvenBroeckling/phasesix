@@ -237,7 +237,9 @@ def _create_item(
     master ``plot``; returns its path.
 
     ``visible`` is its ``visible_to_players`` unless the game master of
-    ``campaign`` writes the field ``visible_to_players``."""
+    ``campaign`` writes the field ``visible_to_players``: hidden for the
+    campaign's list and for an NPC, shown for a player character (brewed for
+    it, so shown to the group anyway)."""
     fields = dict(fields)
     if "visible_to_players" in fields:
         value = fields.pop("visible_to_players")
@@ -399,9 +401,9 @@ class CampaignItemsIndex(Doc):
         )
         if campaign.may_edit(self.user):
             intro += _create_hint("for the campaign") + (
-                " A new item is shown to the players, as on the campaign's "
-                "Homebrew tab; write visible_to_players: false with it, or to "
-                "its document later, to hide it. " + HIDDEN_HOMEBREW_NOTE
+                " A new item is hidden from the players until you show it: "
+                "write visible_to_players: true with it, or to its document "
+                "later. " + HIDDEN_HOMEBREW_NOTE
             )
         return index(
             f"{campaign.name}: homebrew items", {"Items": entries}, intro=intro
@@ -411,8 +413,14 @@ class CampaignItemsIndex(Doc):
         campaign = self.get_campaign()
         if not campaign.may_edit(self.user):
             raise PermissionDenied("Only the game master may create items here.")
+        # Made through the MCP, mostly for the plot (treasure, keys): hidden
+        # from players until the game master shows it, like the foe list's.
         return _create_item(
-            self.user, fields, campaign.extensions.all(), campaign=campaign
+            self.user,
+            fields,
+            campaign.extensions.all(),
+            campaign=campaign,
+            visible=False,
         )
 
 

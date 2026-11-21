@@ -631,8 +631,8 @@ class XhrHomebrewVisibilityView(View):
     (``homebrew_pk``) or all of a section (without it) to the players.
 
     POST ``visible=1`` shows, ``visible=0`` hides (a form field or a query
-    parameter); without ``visible`` one object's flag is switched (the eyes
-    of the Homebrew tab and the register). Anyone but the game
+    parameter); without ``visible`` one object is switched by what players
+    see now (the register's eye): shown is hidden, hidden is shown. Anyone but the game
     master gets 403, an unknown type or an object outside the campaign's
     homebrew 404. The answer is JSON, see ``set_homebrew_visibility``.
     """

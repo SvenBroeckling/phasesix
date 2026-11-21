@@ -895,7 +895,16 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
 
     @property
     def priest_actions(self):
-        return PriestAction.objects.all()
+        """Canon priest actions and the homebrew the character may use: its
+        own, its master's lore, and its campaign's as players see it."""
+        from apps.homebrew.models import exclude_foreign_homebrew, lore_plot_of
+
+        return exclude_foreign_homebrew(
+            PriestAction.objects.all(),
+            character=self,
+            campaign=self.pc_or_npc_campaign,
+            plot=lore_plot_of(self),
+        )
 
     @property
     def is_priest(self):

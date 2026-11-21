@@ -1094,15 +1094,21 @@ class CampaignHomebrewVisibilityTests(TestCase):
         )
         self.assertEqual(self.names(self.tab(self.player)["foe"]["objects"]), {"Hound"})
 
-    def test_register_items_carry_the_flag(self):
+    def test_register_eyes_follow_what_players_see(self):
         from apps.plots.visibility import PlotContent
 
-        items = {
-            item.name_de: (item.is_visible, bool(item.visibility_url))
-            for item in PlotContent(self.plot, self.campaign, self.gm).items
-        }
+        def register():
+            return {
+                item.name_de: item
+                for item in PlotContent(self.plot, self.campaign, self.gm).items
+            }
+
+        items = register()
         self.assertEqual(
-            items,
+            {
+                name: (item.is_visible, bool(item.visibility_url))
+                for name, item in items.items()
+            },
             {
                 "Rope": (True, True),
                 "Key": (False, True),
@@ -1110,6 +1116,89 @@ class CampaignHomebrewVisibilityTests(TestCase):
                 "Charm": (True, True),
             },
         )
+        # The eye switches what players see, not the flag: the open eye of an
+        # item a player character holds hides it. It stays shown while held,
+        # the answer says why, and it is hidden once nobody holds it.
+        self.client.force_login(self.gm)
+        lamp = self.items["held"]
+        data = self.client.post(items["Lamp"].visibility_url).json()
+        self.assertEqual(
+            (data["is_visible"], data["visible_to_players"], data["shown_because"]),
+            (True, False, "held"),
+        )
+        self.assertTrue(data["message"])
+        self.pc.characteritem_set.filter(item=lamp).delete()
+        self.assertFalse(register()["Lamp"].is_visible)
+        # A closed eye shows the item.
+        data = self.client.post(items["Key"].visibility_url).json()
+        self.assertEqual((data["is_visible"], data["visible_to_players"]), (True, True))
+
+        # A foe a scene shows: the register's eye hides its scene links, and
+        # with them the foe on the players' Homebrew tab.
+        response = self.client.post(
+            reverse(
+                "plots:plot_object_visibility",
+                kwargs={
+                    "plot_pk": self.plot.pk,
+                    "kind": "foe",
+                    "object_pk": self.foes["scene"].pk,
+                },
+            )
+        )
+        self.assertFalse(response.json()["is_visible"])
+        self.scene_link.refresh_from_db()
+        self.assertFalse(self.scene_link.is_visible)
+        self.assertNotIn("Spider", self.names(self.tab(self.player)["foe"]["objects"]))
+
+    def test_creation_info_describes_only_what_the_form_offers(self):
+        from django.test import RequestFactory
+
+        from apps.characters.views import CreateCharacterInfoView
+        from apps.pantheon.models import Entity, EntityCategory
+        from apps.rules.models import Lineage
+
+        category = EntityCategory.objects.create(name_de="Gods")
+        lineage = Lineage.objects.get(pk=self.pc.lineage_id)
+        objects = {
+            "entity": {
+                name: Entity.objects.create(
+                    name_de=name,
+                    category=category,
+                    is_homebrew=True,
+                    homebrew_campaign=self.campaign,
+                    visible_to_players=visible,
+                )
+                for name, visible in (("Shown god", True), ("Hidden god", False))
+            },
+            "lineage": {
+                name: Lineage.objects.create(
+                    name_de=name,
+                    is_homebrew=True,
+                    homebrew_campaign=self.campaign,
+                    visible_to_players=visible,
+                )
+                for name, visible in (("Shown kin", True), ("Hidden kin", False))
+            },
+        }
+        invite = {"campaign_pk": self.campaign.pk, "hash": self.campaign.campaign_hash}
+
+        def described(user, query, field, obj):
+            request = RequestFactory().get("/", query)
+            request.user = user
+            view = CreateCharacterInfoView()
+            view.setup(request, world_pk=1, epoch_pk=1)
+            return bool(getattr(view, f"{field}_info")(str(obj.pk)))
+
+        for field, pair in objects.items():
+            shown, hidden = pair.values()
+            with self.subTest(field=field):
+                # No campaign: canon only; through an invite what players see.
+                self.assertFalse(described(AnonymousUser(), {}, field, shown))
+                self.assertTrue(described(AnonymousUser(), invite, field, shown))
+                for user in (AnonymousUser(), self.player):
+                    self.assertFalse(described(user, invite, field, hidden))
+                self.assertTrue(described(self.gm, invite, field, hidden))
+        self.assertTrue(described(self.player, {}, "lineage", lineage))
 
     def test_character_creation_and_contacts_offer_only_what_the_user_sees(self):
         from apps.rules.models import Template, TemplateCategory

@@ -176,7 +176,8 @@ STILL_SHOWN = {
 
 def set_homebrew_visibility(campaign, queryset, visible, section=False):
     """Show (``visible=True``) or hide (False) the objects of ``queryset`` to
-    ``campaign``'s players; ``None`` switches each object's flag.
+    ``campaign``'s players; ``None`` switches by what players see now (the
+    register's eye): what they see is hidden, what they don't is shown.
 
     ``queryset`` is the campaign's homebrew of one type (``campaign_homebrew``).
     A section leaves out what a player brewed: the flag decides nothing for
@@ -194,15 +195,16 @@ def set_homebrew_visibility(campaign, queryset, visible, section=False):
     from apps.rules.models import Foe
 
     model = queryset.model
-    pks = [
-        pk
+    reasons = {
+        pk: reason
         for pk, reason in with_player_visibility(queryset, campaign).values_list(
             "pk", "shown_because"
         )
         # (Filtered here: excluding on the annotation would drop the hidden
         # objects too, whose reason is NULL.)
         if not (section and reason == ShownBecause.PLAYER_BREWED)
-    ]
+    }
+    pks = list(reasons)
     with transaction.atomic():
         rows = dict(
             model._base_manager.select_for_update()
@@ -210,8 +212,11 @@ def set_homebrew_visibility(campaign, queryset, visible, section=False):
             .values_list("pk", "visible_to_players")
         )
         if visible is None:
-            shown = [pk for pk, flag in rows.items() if not flag]
-            hidden = [pk for pk, flag in rows.items() if flag]
+            # By the effective state, not the flag: an object a player
+            # character holds is shown with its flag off, and the eye that
+            # shows it open must hide it (and say why it stays shown).
+            shown = [pk for pk in rows if reasons.get(pk) is None]
+            hidden = [pk for pk in rows if reasons.get(pk) is not None]
         else:
             shown, hidden = (list(rows), []) if visible else ([], list(rows))
         model._base_manager.filter(pk__in=shown).update(visible_to_players=True)

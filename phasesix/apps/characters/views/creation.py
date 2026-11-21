@@ -1,6 +1,7 @@
 """The character creation wizard."""
 
 from collections import defaultdict
+from urllib.parse import urlencode
 
 from django import forms
 from django.conf import settings
@@ -75,39 +76,29 @@ class CreateCharacterExtensionsView(FormView):
         return context
 
 
-class CreateCharacterDataView(FormView):
-    form_class = CreateCharacterDataForm
-    template_name = "characters/character_form.html"
-
-    def dispatch(self, request, *args, **kwargs):
-        # Campaign NPCs are made in the campaign plot, so a campaign link only
-        # creates player characters.
-        if kwargs.get("type", "pc") != "pc":
-            raise Http404
-        return super().dispatch(request, *args, **kwargs)
+class CreationScopeMixin:
+    """Whose homebrew a character being created may draw from: the campaign
+    of a valid invite link (URL kwargs, or the query of the creation form's
+    info requests) or the plot of a ``plot_element_pk`` its editor creates
+    an NPC for."""
 
     @cached_property
     def campaign_to_join(self):
         """The campaign of a valid invite link. A campaign whose players pick
         a predefined character and may not create their own refuses (403)."""
         campaign_pk = self.kwargs.get("campaign_pk", None)
+        campaign_hash = self.kwargs.get("hash", "")
+        if campaign_pk is None:
+            # The info view gets them from the creation form's query.
+            campaign_pk = self.request.GET.get("campaign_pk") or None
+            campaign_hash = self.request.GET.get("hash", "")
         if campaign_pk is not None:
-            campaign = Campaign.objects.get(id=campaign_pk)
-            if campaign.campaign_hash == self.kwargs.get("hash", ""):
+            campaign = Campaign.objects.filter(id=campaign_pk).first()
+            if campaign is not None and campaign.campaign_hash == campaign_hash:
                 if not campaign.allows_custom_characters:
                     raise PermissionDenied()
                 return campaign
         return None
-
-    @property
-    def selected_extensions(self):
-        return Extension.objects.filter(
-            id__in=[
-                self.kwargs["epoch_pk"],
-                self.kwargs["world_pk"],
-                *self.request.GET.getlist("extensions"),
-            ]
-        )
 
     @cached_property
     def homebrew_scope(self):
@@ -139,6 +130,38 @@ class CreateCharacterDataView(FormView):
         campaign, master, secrets = self.homebrew_scope
         return exclude_foreign_homebrew(
             queryset, campaign=campaign, plot=master, secrets=secrets
+        )
+
+    def scope_query(self):
+        """The query that hands this scope on to the info view."""
+        values = {}
+        if self.campaign_to_join is not None:
+            values["campaign_pk"] = self.campaign_to_join.pk
+            values["hash"] = self.campaign_to_join.campaign_hash
+        if self.request.GET.get("plot_element_pk"):
+            values["plot_element_pk"] = self.request.GET["plot_element_pk"]
+        return urlencode(values)
+
+
+class CreateCharacterDataView(CreationScopeMixin, FormView):
+    form_class = CreateCharacterDataForm
+    template_name = "characters/character_form.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        # Campaign NPCs are made in the campaign plot, so a campaign link only
+        # creates player characters.
+        if kwargs.get("type", "pc") != "pc":
+            raise Http404
+        return super().dispatch(request, *args, **kwargs)
+
+    @property
+    def selected_extensions(self):
+        return Extension.objects.filter(
+            id__in=[
+                self.kwargs["epoch_pk"],
+                self.kwargs["world_pk"],
+                *self.request.GET.getlist("extensions"),
+            ]
         )
 
     @property
@@ -218,8 +241,14 @@ class CreateCharacterDataView(FormView):
             for attribute in Attribute.objects.all()
         )
 
-        if self.object.lineage.template is not None:
-            self.object.add_template(self.object.lineage.template)
+        # The lineage's template, if the new character may have it (no hidden
+        # homebrew of the campaign for a player).
+        template = self.object.lineage.template
+        if (
+            template is not None
+            and self.offered(Template.objects.filter(pk=template.pk)).exists()
+        ):
+            self.object.add_template(template)
 
         if self.campaign_to_join is not None:
             for ext in self.campaign_to_join.extensions.all():
@@ -275,6 +304,7 @@ class CreateCharacterDataView(FormView):
             is_mandatory=False,
         )
         context["campaign"] = self.campaign_to_join
+        context["info_query"] = self.scope_query()
         context["world_pk"] = self.kwargs["world_pk"]
         context["epoch_pk"] = self.kwargs["epoch_pk"]
         context["creation_summary"] = {
@@ -291,7 +321,10 @@ class CreateCharacterDataView(FormView):
         )
 
 
-class CreateCharacterInfoView(TemplateView):
+class CreateCharacterInfoView(CreationScopeMixin, TemplateView):
+    """The help next to a field of the creation form. A lineage or entity is
+    described only if the form may offer it (``CreationScopeMixin``)."""
+
     template_name = "characters/_create_character_info.html"
 
     def get_context_data(self, **kwargs):
@@ -311,8 +344,10 @@ class CreateCharacterInfoView(TemplateView):
                 ),
             }
         try:
-            entity = Entity.objects.get(id=value)
-        except (Entity.DoesNotExist, ValueError):
+            entity = self.offered(Entity.objects.all()).filter(id=value).first()
+        except ValueError:
+            return {}
+        if entity is None:
             return {}
         return {
             "title": entity.name,
@@ -368,7 +403,12 @@ class CreateCharacterInfoView(TemplateView):
         }
 
     def lineage_info(self, value):
-        lineage = Lineage.objects.get(id=value)
+        try:
+            lineage = self.offered(Lineage.objects.all()).filter(id=value).first()
+        except ValueError:
+            return {}
+        if lineage is None:
+            return {}
         return {
             "title": lineage.name,
             "description": lineage.description,

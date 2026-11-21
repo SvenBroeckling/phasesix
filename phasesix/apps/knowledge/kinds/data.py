@@ -597,6 +597,18 @@ def runs_campaign_of(obj, user):
     )
 
 
+def flag_decides(obj, user):
+    """Whether ``user`` may switch ``obj``'s ``visible_to_players``: the game
+    master of its campaign, unless a player brewed it (then the group sees it
+    whatever the flag says)."""
+    from apps.homebrew.visibility import ShownBecause
+
+    return runs_campaign_of(obj, user) and (
+        obj.shown_to_players_because(obj.homebrew_campaign)
+        != ShownBecause.PLAYER_BREWED
+    )
+
+
 def visibility_values(obj, user):
     """Frontmatter for the game master of ``obj``'s campaign, else nothing:
     the flag ``visible_to_players``, whether players see it after all
@@ -621,6 +633,11 @@ def write_visibility(obj, user, value):
         raise PermissionDenied(
             "Only the game master of the campaign whose homebrew this is shows "
             "or hides it."
+        )
+    if not flag_decides(obj, user):
+        raise ValidationError(
+            "visible_to_players: a player brewed this for their character, so "
+            "the group sees it whatever the flag says."
         )
     if not isinstance(value, bool):
         raise ValidationError("visible_to_players: expected true or false")

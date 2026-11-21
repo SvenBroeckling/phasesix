@@ -183,6 +183,8 @@ class CampaignItemsTest(ItemTestCase):
                 "type": "Werkzeuge",
                 "rarity": "1",
                 "price": 0,
+                # Shown at once, so the player's sheet offers it.
+                "visible_to_players": True,
             },
             token=self.gm_token,
             lang="de",
@@ -256,15 +258,15 @@ class CampaignItemsTest(ItemTestCase):
         self.assertIn("Ember lamp", self.call("read", path=self.items, lang="en"))
         self.assertIn(f"id {self.item.pk}", self.call("read", path=available))
 
-        # New items: shown when made for the campaign, hidden when made for
-        # an NPC (plot-side material), the game master's choice either way.
+        # New items through the MCP are hidden, for the campaign as for an NPC
+        # (plot material such as treasure), unless the game master asks.
         made = {
             "campaign": self.write(
                 self.items, {"name": "Lantern", "type": "Tools"}, token=self.gm_token
             ),
-            "campaign, hidden": self.write(
+            "campaign, shown": self.write(
                 self.items,
-                {"name": "Map", "type": "Tools", "visible_to_players": False},
+                {"name": "Map", "type": "Tools", "visible_to_players": True},
                 token=self.gm_token,
             ),
             "npc": self.write(
@@ -280,7 +282,23 @@ class CampaignItemsTest(ItemTestCase):
             for where, path in made.items()
         }
         self.assertEqual(
-            flags, {"campaign": True, "campaign, hidden": False, "npc": False}
+            flags, {"campaign": False, "campaign, shown": True, "npc": False}
+        )
+
+        # What a player brews for their character the group sees anyway: the
+        # game master gets no switch for it.
+        brewed = self.write(
+            f"/characters/{self.pc.slug}/homebrew-items/",
+            {"name": "Charm", "type": "Tools"},
+        )
+        doc = self.call("read", token=self.gm_token, path=brewed)
+        self.assertIn('shown_because: "player_brewed"', doc)
+        self.assertNotIn('"visible_to_players":', doc)
+        self.write(
+            brewed,
+            {"visible_to_players": False},
+            token=self.gm_token,
+            expect_error=True,
         )
 
     def test_create_needs_name_and_type(self):

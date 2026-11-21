@@ -40,9 +40,9 @@ from apps.knowledge.kinds.data import (
     VISIBILITY_FIELD,
     _short,
     _world_ref,
+    flag_decides,
     foe_entry,
     readable_foe,
-    runs_campaign_of,
     visibility_values,
     visible_foes,
     write_visibility,
@@ -217,8 +217,9 @@ def action_line(foe, action, editable):
 
 def visibility_fields(obj, user, fields):
     """``fields`` plus ``visible_to_players`` for the game master of the
-    campaign whose homebrew ``obj`` is."""
-    if runs_campaign_of(obj, user):
+    campaign whose homebrew ``obj`` is, unless a player brewed it (the flag
+    decides nothing then; ``shown_because`` says so)."""
+    if flag_decides(obj, user):
         return {**fields, "visible_to_players": VISIBILITY_FIELD}
     return fields
 
