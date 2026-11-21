@@ -236,6 +236,8 @@ class TableObjectQuerySet(models.QuerySet):
             "foe",
             "character_foe__foe",
             "character_foe__character",
+            "handout",
+            "location",
         ).prefetch_related("controlled_by")
 
     def visible_to_players(self):
@@ -334,6 +336,27 @@ class TableObject(PhaseSixModel):
         blank=True,
         verbose_name=_("pet"),
     )
+    # The handout or location of the table's plot made from this image
+    # (``plot_items.create_plot_item``), at most one; written by the server
+    # only. Either side is deleted and renamed on its own.
+    handout = models.ForeignKey(
+        "plots.Handout",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="table_objects",
+        verbose_name=_("handout"),
+    )
+    location = models.ForeignKey(
+        "plots.Location",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="table_objects",
+        verbose_name=_("location"),
+    )
     data = models.JSONField(_("data"), default=dict, blank=True)
     # A battlemap's explored fog of war, written by the server only (see
     # ``apps.table.fog``); empty while nothing is explored. Copies start
@@ -359,6 +382,12 @@ class TableObject(PhaseSixModel):
         ordering = ("z", "created_at")
         verbose_name = _("table object")
         verbose_name_plural = _("table objects")
+        constraints = (
+            models.CheckConstraint(
+                condition=Q(handout__isnull=True) | Q(location__isnull=True),
+                name="table_object_one_plot_item",
+            ),
+        )
 
     def __str__(self):
         return self.name or f"{self.get_kind_display()} {self.pk}"
@@ -400,13 +429,30 @@ class TableObject(PhaseSixModel):
             return token_image_url(self.character)
         return None
 
-    def as_dict(self):
+    @property
+    def plot_item(self):
+        """The handout or location made from this object, or None."""
+        return self.handout if self.handout_id else self.location
+
+    def plot_item_dict(self):
+        """``{"kind": "handout" | "location", "id", "name"}`` of ``plot_item``,
+        or None; reads the item (``for_state`` selects it)."""
+        item = self.plot_item
+        if item is None:
+            return None
+        kind = "handout" if self.handout_id else "location"
+        return {"kind": kind, "id": item.pk, "name": item.name}
+
+    def as_dict(self, for_gm=False):
         """The only shape of a table object the client ever sees.
 
         A note and GM info also carry ``html``, their text rendered by the
         server: it is outside ``data``, so no client can write it. A map-layer object (and
         any object with explored fog) carries ``fog``, its explored fog of war
-        or None (``fog.wire``).
+        or None (``fog.wire``). ``for_gm`` adds ``plot_item``, the handout
+        or location made from the object (``plot_item_dict``) or None: the
+        plot's handouts are the game master's, so players never get it. It
+        is outside ``data`` and in no patch field list, so no client sets it.
         """
         shape = {
             "id": str(self.pk),
@@ -433,6 +479,8 @@ class TableObject(PhaseSixModel):
             ),
             "data": self.data,
         }
+        if for_gm:
+            shape["plot_item"] = self.plot_item_dict()
         if self.kind in (self.KIND_NOTE, self.KIND_GMINFO):
             text = self.data.get("text") if isinstance(self.data, dict) else None
             shape["html"] = note_html(text)

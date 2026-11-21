@@ -4,12 +4,16 @@ Linking a foe to an element adds it to the pool, however it is linked
 (``element.foes.add``, ``foe.plotelement_set.add``, ``PlotElementFoe.objects.create``).
 Unlinking keeps it in the pool, unassigned. ``bulk_create`` of links sends no
 signal: ``Plot.clone`` copies the pool itself.
+
+A deleted handout or location takes its image file with it, unless another
+handout or location still uses that file.
 """
 
-from django.db.models.signals import m2m_changed, post_save
+from django.db import transaction
+from django.db.models.signals import m2m_changed, post_delete, post_save
 from django.dispatch import receiver
 
-from apps.plots.models import PlotElement, PlotElementFoe, PlotFoe
+from apps.plots.models import Handout, Location, PlotElement, PlotElementFoe, PlotFoe
 
 
 def add_to_pool(pairs):
@@ -41,3 +45,26 @@ def pool_created_link(sender, instance, created, raw=False, **kwargs):
             "plot_id", flat=True
         )[0]
         add_to_pool([(plot_id, instance.foe_id)])
+
+
+@receiver(post_delete, sender=Handout)
+@receiver(post_delete, sender=Location)
+def remove_deleted_image(sender, instance, using, **kwargs):
+    """Delete the image of a deleted handout or location once committed.
+
+    Copies (``Plot.clone``, ``apps.table.plot_items.create_plot_item``) get
+    files of their own, but older rows may share one: a file another
+    handout or location names stays.
+    """
+    if not instance.image:
+        return
+    storage, name = instance.image.storage, instance.image.name
+
+    def remove():
+        if any(
+            model.objects.filter(image=name).exists() for model in (Handout, Location)
+        ):
+            return
+        storage.delete(name)
+
+    transaction.on_commit(remove, using=using, robust=True)

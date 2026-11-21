@@ -6,12 +6,17 @@ an image or a description. ``get_plot_addition`` resolves what the picker
 asked for; ``create_image``, ``create_note`` and ``create_gminfo`` add it as
 a plain image object, a note or GM info (an element's GM notes), placed where
 it covers nothing.
+
+The other way round, ``create_plot_item`` keeps an image of the table as a
+handout or location of the table's plot, not in any scene.
 """
 
+import posixpath
 import uuid
 from collections import defaultdict
 
 from django.core.files.base import ContentFile
+from django.db import transaction
 from django.db.models import Max, Prefetch
 from django.utils.translation import gettext as _
 from sorl.thumbnail import get_thumbnail
@@ -25,7 +30,7 @@ from apps.table.protocol import (
     GMINFO_SIZE,
     MAX_DATA_BYTES,
 )
-from apps.table.uploads import prepare_image, save_file
+from apps.table.uploads import prepare_image, remove_files_on_error, save_file
 
 # Longest side of a new image object, like an uploaded image.
 MAX_IMAGE_SIDE = 1024
@@ -297,3 +302,116 @@ def create_gminfo(table, user, name, text, x, y):
     obj.save()
     operations.settle_new_objects(table, [obj])
     return obj
+
+
+# What ``create_plot_item`` makes of a table image, by its ``kind``.
+PLOT_ITEM_KINDS = {"handout": Handout, "location": Location}
+# A name fits the table object and the handout or location alike.
+MAX_PLOT_ITEM_NAME = min(
+    model._meta.get_field("name").max_length
+    for model in (TableObject, Handout, Location)
+)
+
+
+class PlotItemError(Exception):
+    """Why ``create_plot_item`` refused; ``str()`` is a message for the GM."""
+
+
+class UnknownPlotItemKind(PlotItemError):
+    pass
+
+
+class InvalidPlotItemName(PlotItemError):
+    pass
+
+
+class NotAnImage(PlotItemError):
+    """Only images and maps with an uploaded file become handouts or locations."""
+
+
+class NoPlotScope(PlotItemError):
+    """The table belongs to neither a campaign nor a master plot."""
+
+
+class UnreadableImage(PlotItemError):
+    """The object's file could not be read; nothing was created."""
+
+
+class AlreadyPlotItem(PlotItemError):
+    """The object was made into a handout or location before: ``item``."""
+
+    def __init__(self, item):
+        self.item = item
+        kind = _("handout") if isinstance(item, Handout) else _("location")
+        super().__init__(
+            _("This image already is the %(kind)s “%(name)s”.")
+            % {"kind": kind, "name": item.name}
+        )
+
+
+def table_plot(table):
+    """The plot a table's handouts and locations go to: a master table's
+    plot, or its campaign's (``Campaign.get_or_create_plot`` makes a stub
+    plot for a campaign without one). Raises ``NoPlotScope``."""
+    if table.plot_id:
+        return table.plot
+    if table.campaign_id:
+        return table.campaign.get_or_create_plot()
+    raise NoPlotScope(_("This table belongs to no campaign or plot."))
+
+
+def create_plot_item(obj, kind, name):
+    """Keep the table image ``obj`` as a handout or location (``kind``) named
+    ``name``; return the new item.
+
+    The item belongs to the table's plot (``table_plot``) and no element
+    links it ("Not in any scene"), so players don't see it. Its description
+    is empty and its image is a copy of the object's file: deleting either
+    side leaves the other and its file alone, and renaming one does not
+    rename the other. The object links the item (``TableObject.handout`` or
+    ``location``) and keeps its own name; the caller broadcasts the changed
+    object (``protocol.broadcast_upserted``) after the commit.
+
+    Refuses with a ``PlotItemError``: ``UnknownPlotItemKind``,
+    ``InvalidPlotItemName`` (empty after trimming, or longer than
+    ``MAX_PLOT_ITEM_NAME``), ``NotAnImage`` (not an image or map with a
+    file: audio, video, tokens, notes, ...), ``AlreadyPlotItem`` (it links an
+    item already; ``error.item`` is that one), ``NoPlotScope`` and
+    ``UnreadableImage``. One transaction: a refusal or failure leaves no
+    row, no stub plot and no file behind.
+    """
+    model = PLOT_ITEM_KINDS.get(kind)
+    if model is None:
+        raise UnknownPlotItemKind(_("Choose a handout or a location."))
+    name = name.strip() if isinstance(name, str) else ""
+    if not name:
+        raise InvalidPlotItemName(_("Give it a name."))
+    if len(name) > MAX_PLOT_ITEM_NAME:
+        raise InvalidPlotItemName(
+            _("The name may have at most %(count)d characters.")
+            % {"count": MAX_PLOT_ITEM_NAME}
+        )
+    if obj.kind not in (TableObject.KIND_IMAGE, TableObject.KIND_MAP) or not obj.file:
+        raise NotAnImage(_("Only images can be kept as a handout or location."))
+    with remove_files_on_error(), transaction.atomic():
+        locked = (
+            TableObject.objects.select_for_update(of=("self",))
+            .select_related("table", "handout", "location")
+            .get(pk=obj.pk)
+        )
+        if locked.plot_item is not None:
+            raise AlreadyPlotItem(locked.plot_item)
+        plot = table_plot(locked.table)
+        item = model(plot=plot, name=name, description="")
+        extension = posixpath.splitext(locked.file.name)[1].lower()
+        try:
+            with locked.file.open("rb") as source:
+                content = ContentFile(source.read())
+        except OSError as error:
+            raise UnreadableImage(_("The image file could not be read.")) from error
+        save_file(item.image, f"{uuid.uuid4().hex}{extension}", content, save=False)
+        item.save()
+        setattr(locked, kind, item)
+        locked.save(update_fields=[kind, "modified_at"])
+    setattr(obj, kind, item)
+    return item
