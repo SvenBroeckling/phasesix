@@ -859,6 +859,7 @@ const ENGLISH = {
   "add.props": "Objects",
   "add.dice": "Dice",
   "die.label": "d{sides} showing {value}",
+  "die.type": "d{sides}",
   "die.title": "Die",
   "die.sides": "Sides",
   "die.value": "Value",

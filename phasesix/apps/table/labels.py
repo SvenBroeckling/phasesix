@@ -1021,6 +1021,7 @@ def table_labels() -> dict[str, str]:
         "add.props": pgettext("table", "Objects"),
         "add.dice": pgettext("table", "Dice"),
         "die.label": pgettext("table", "d{sides} showing {value}"),
+        "die.type": pgettext("table", "d{sides}"),
         "die.title": pgettext("table", "Die"),
         "die.sides": pgettext("table", "Sides"),
         "die.value": pgettext("table", "Value"),
