@@ -19,17 +19,23 @@ tokens and its pets' tokens sent again, with their new controllers.
 
 Deleted tables and objects also delete their stored files, whichever way they
 are deleted (with their campaign or master plot, in the admin, ...).
+
+An image kept as a handout or location (``plot_items.create_plot_item``)
+shows the item's name to the GM. When the item is saved (renamed) or
+deleted in the plot, the GMs of the tables with such images get them again
+(``protocol.broadcast_gm_upserted``); players never hear of it.
 """
 
 from django.db import transaction
 from django.db.models import Q
-from django.db.models.signals import post_delete, post_init, post_save
+from django.db.models.signals import post_delete, post_init, post_save, pre_delete
 from django.dispatch import receiver
 
 from apps.characters.models import Character, CharacterFoe
-from apps.table.models import Table, TableObject
+from apps.plots.models import Handout, Location
+from apps.table.models import PLOT_ITEM_RELATED, Table, TableObject
 from apps.table.preferences import broadcast_campaign_looks
-from apps.table.protocol import broadcast_upserted
+from apps.table.protocol import broadcast_gm_upserted, broadcast_upserted
 from apps.table.sources import character_health, pet_health
 
 # The fields each health depends on: the current value and what ``max`` is
@@ -221,3 +227,38 @@ def remove_deleted_files(sender, instance, using, **kwargs):
         return
     storage, name = field_file.storage, field_file.name
     transaction.on_commit(lambda: storage.delete(name), using=using, robust=True)
+
+
+def _send_to_gms(object_ids, using):
+    """Once committed, send the GM's shape of ``object_ids`` to their GMs."""
+    if not object_ids:
+        return
+
+    def send():
+        objects = TableObject.objects.filter(pk__in=object_ids).select_related(
+            "table",
+            "character",
+            "foe",
+            "character_foe__foe",
+            "character_foe__character",
+            *PLOT_ITEM_RELATED,
+        )
+        for obj in objects.prefetch_related("controlled_by"):
+            broadcast_gm_upserted(obj)
+
+    transaction.on_commit(send, using=using, robust=True)
+
+
+@receiver(post_save, sender=Handout)
+@receiver(post_save, sender=Location)
+def plot_item_saved(sender, instance, created, raw=False, using=None, **kwargs):
+    if created or raw:
+        return
+    _send_to_gms(list(instance.table_objects.values_list("pk", flat=True)), using)
+
+
+@receiver(pre_delete, sender=Handout)
+@receiver(pre_delete, sender=Location)
+def plot_item_deleted(sender, instance, using=None, **kwargs):
+    # Before the delete sets their link to null, so they can still be found.
+    _send_to_gms(list(instance.table_objects.values_list("pk", flat=True)), using)

@@ -66,7 +66,8 @@ class TableUploadTest(TableFixture):
                 "fog": {"enabled": True, "style": "stars"},
             }
         )
-        obj = self.created(self.put(url, image_bytes(size=(200, 100))))
+        response = self.put(url, image_bytes(size=(200, 100)))
+        obj = self.created(response)
 
         self.assertEqual((obj.kind, obj.layer, obj.name), ("map", "map", "Cave"))
         self.assertEqual((obj.x, obj.y, obj.width, obj.height), (1500, 0, 500, 250))
@@ -79,14 +80,42 @@ class TableUploadTest(TableFixture):
         self.assertEqual((grid["color"], grid["offsetX"]), ("#ffffff", 5))
         self.assertIs(grid["snap"], False)
         self.assertEqual(obj.data["fog"], {"enabled": True, "style": "stars"})
-        upserted = {"type": "object.upserted", "object": obj.as_dict()}
-        self.assertEqual(sent(group_send, self.table.players_group), [upserted])
-        self.assertEqual(sent(group_send, self.table.gm_group), [upserted])
+        # A map is kept as a location of the plot, which only the GM hears of.
+        self.assertEqual((obj.location.plot, obj.location.name), (self.plot, "Cave"))
+        self.assertNotEqual(obj.location.image.name, obj.file.name)
+        gm_shape = obj.as_dict(for_gm=True)
+        self.assertEqual(gm_shape["plot_item"]["kind"], "location")
+        self.assertEqual(
+            sent(group_send, self.table.players_group),
+            [{"type": "object.upserted", "object": obj.as_dict()}],
+        )
+        self.assertEqual(
+            sent(group_send, self.table.gm_group),
+            [{"type": "object.upserted", "object": gm_shape}],
+        )
+        location_path = f"/plots/{self.plot.pk}/locations/{obj.location_id}.md"
+        self.assertEqual(
+            response.json()["kept_as"],
+            {"kind": "location", "name": "Cave", "path": location_path},
+        )
+        doc = self.read(f"/tables/{self.table.pk}/objects/{obj.pk}.md")
+        self.assertIn(location_path, doc)
 
-        # Without grid fields the map's grid is off.
-        obj = self.created(self.put(self.upload_url({"kind": "map"}), image_bytes()))
+        # Without grid fields the map's grid is off; without a name (a raw
+        # body has no file name) nothing is kept.
+        response = self.put(self.upload_url({"kind": "map"}), image_bytes())
+        obj = self.created(response)
         self.assertFalse(obj.data["grid"]["enabled"])
         self.assertEqual(obj.data["grid"]["size"], 50)
+        self.assertIsNone(obj.plot_item)
+        self.assertIsNone(response.json()["kept_as"])
+        self.assertIn("no name", response.json()["not_kept"])
+
+        # keep_as "none" keeps nothing.
+        url = self.upload_url({"kind": "image", "name": "Sketch", "keep_as": "none"})
+        response = self.put(url, image_bytes())
+        self.assertIsNone(self.created(response).plot_item)
+        self.assertEqual(response.json()["not_kept"], 'keep_as is "none"')
 
         # A hidden image reaches the game master only.
         group_send.reset_mock()
@@ -103,6 +132,8 @@ class TableUploadTest(TableFixture):
         self.assertEqual(
             (obj.kind, obj.layer, obj.name), ("image", "map", "Old letter")
         )
+        # An image is kept as a handout by default, named like the object.
+        self.assertEqual(obj.handout.name, "Old letter")
         self.assertEqual((obj.width, obj.height, obj.hidden), (300, 200, True))
         self.assertTrue(obj.file.name.endswith(".gif"))
         self.assertEqual(sent(group_send, self.table.players_group), [])
@@ -168,6 +199,8 @@ class TableUploadTest(TableFixture):
                 "grid.snap: expected true or false",
             ),
             ({"kind": "image", "width": "big"}, "width: expected a number"),
+            ({"kind": "image", "keep_as": "npc"}, "keep_as: one of handout"),
+            ({"kind": "map", "keep_as": "handout"}, "name: required to keep"),
             ({"kind": "audio", "volume": 2}, "volume: must be from 0 to 1"),
             ({"kind": "video", "hidden": "yes"}, "hidden: expected true or false"),
             ({"kind": "image", "position": "left"}, "position:"),

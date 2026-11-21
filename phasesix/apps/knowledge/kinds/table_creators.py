@@ -102,10 +102,13 @@ def centred(values):
 
 @contextmanager
 def operation_errors():
-    """Turn the table operations' ``ProtocolError``/``UploadError`` into a ``ValidationError``."""
+    """Turn the table operations' ``ProtocolError``/``UploadError`` (and a
+    refused plot item, ``PlotItemError``) into a ``ValidationError``."""
+    from apps.table.plot_items import PlotItemError
+
     try:
         yield
-    except (ProtocolError, UploadError) as error:
+    except (ProtocolError, UploadError, PlotItemError) as error:
         raise ValidationError(str(error)) from error
 
 
