@@ -11942,8 +11942,8 @@ msgstr "Dieser Würfel ist gesperrt."
 #: apps/table/consumers.py:893
 msgid "Only the game master and whoever controls a die may set or roll it."
 msgstr ""
-"Einen Würfel werfen oder seinen Wert setzen dürfen nur die Spielleitung und "
-"wer ihn steuert."
+"Den Wert eines Würfels setzen oder neu würfeln dürfen nur die Spielleitung "
+"und wer ihn steuert."
 
 #: apps/table/consumers.py:904
 msgid "The game master has switched pings off."
@@ -14951,7 +14951,7 @@ msgstr "Pfade"
 #: apps/table/labels.py:718
 msgctxt "table"
 msgid "Value (set and roll)"
-msgstr "Wert (setzen und werfen)"
+msgstr "Wert (setzen und würfeln)"
 
 #: apps/table/labels.py:719 apps/table/labels.py:1033
 msgctxt "table"
@@ -16055,14 +16055,14 @@ msgstr ""
 msgctxt "table"
 msgid "The connection was lost before every die was set or rolled."
 msgstr ""
-"Die Verbindung ist abgebrochen, bevor alle Würfel gesetzt oder geworfen "
-"waren."
+"Die Verbindung ist abgebrochen, bevor alle Würfelwerte gesetzt oder "
+"gewürfelt waren."
 
 #: apps/table/labels.py:1041
 #, python-brace-format
 msgctxt "table"
 msgid "Roll {count} dice"
-msgstr "{count} Würfel werfen"
+msgstr "Würfeln ({count} Würfel)"
 
 #: apps/table/labels.py:1042
 msgctxt "table"
@@ -16078,7 +16078,8 @@ msgstr "Wert setzen"
 msgctxt "table"
 msgid "Dice can be set and rolled only while the table is connected."
 msgstr ""
-"Würfel lassen sich nur setzen oder werfen, solange der Tisch verbunden ist."
+"Würfelwerte lassen sich nur setzen oder würfeln, solange der Tisch verbunden "
+"ist."
 
 #: apps/table/labels.py:1048
 msgctxt "table"
@@ -16809,7 +16810,7 @@ msgstr "Spieler sehen Spielleiter-Infos nie"
 
 #: apps/table/operations.py:831 apps/table/protocol.py:828
 msgid "only dice can be set or rolled"
-msgstr "nur Würfel lassen sich setzen oder werfen"
+msgstr "nur bei Würfeln lässt sich ein Wert setzen oder würfeln"
 
 #: apps/table/permissions.py:104
 msgctxt "table permissions"
@@ -16920,7 +16921,7 @@ msgstr "Spieler dürfen das an einem Pfad nicht ändern."
 #: apps/table/permissions.py:168
 msgctxt "table permissions"
 msgid "Players may not set or roll a die."
-msgstr "Spieler dürfen Würfel weder werfen noch ihren Wert setzen."
+msgstr "Spieler dürfen den Wert eines Würfels weder setzen noch neu würfeln."
 
 #: apps/table/permissions.py:171
 msgctxt "table permissions"
@@ -17441,7 +17442,7 @@ msgstr "unbekannte Würfeloptik"
 
 #: apps/table/protocol.py:807
 msgid "fling must be an object with ms and optionally roll"
-msgstr "fling muss ein Objekt mit ms und höchstens noch roll sein"
+msgstr "fling muss ein Objekt mit ms und wahlweise roll sein"
 
 #: apps/table/protocol.py:811
 #, python-format
@@ -17458,7 +17459,7 @@ msgstr "nur Würfel und 3D-Objekte lassen sich werfen"
 
 #: apps/table/protocol.py:826
 msgid "a toss changes only x, y and rotation"
-msgstr "ein Wurf ändert nur x, y und rotation"
+msgstr "beim Werfen ändern sich nur x, y und rotation"
 
 #: apps/table/protocol.py:846
 #, python-format

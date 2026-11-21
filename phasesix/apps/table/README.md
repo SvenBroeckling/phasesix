@@ -927,11 +927,10 @@ dice and tells everyone, and every client draws the flight.
 Code: `protocol.clean_fling`/`check_fling`, `operations.update_object`,
 `TableConsumer.update_object`.
 
-A die or 3D object (`prop`) is tossed with an ordinary
-`object.update {id, patch}` plus `fling` `{ms, roll?}`: the thrower's client works out where it
-lands and sends that box; `ms` (a whole number, 0 to `FLING_MAX_MS` = 1500) is how long the
-clients let it fly, `roll: true` rolls a die on the way. The hint carries no position and allows
-nothing a move would not:
+A die or 3D object (`prop`) is tossed with an ordinary `object.update {id, patch}` plus
+`fling` `{ms, roll?}`: the thrower's client works out where it lands and sends that box; `ms` (a
+whole number, 0 to `FLING_MAX_MS` = 1500) is how long the clients let it fly, `roll: true` rolls
+a die on the way. The hint carries no position and allows nothing a move would not:
 
 - `fling` must be an object with `ms` and at most `roll`, which may only be `true` ("fling must
   be an object with ms and optionally roll", "fling ms must be a whole number from 0 to 1500",

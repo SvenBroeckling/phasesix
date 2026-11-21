@@ -231,7 +231,7 @@ export class OfflineSync extends Emitter {
       return;
     }
     /** @type {UpsertExtras} */
-    const extras = { by: this.me.user_id ?? undefined };
+    const extras = this.me.user_id == null ? {} : { by: this.me.user_id };
     if (fling !== undefined) {
       const roll = "roll" in fling;
       const rule = this._tossRefusal(object, patch, roll);
