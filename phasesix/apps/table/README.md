@@ -65,6 +65,7 @@ adventure and world pickers draw from it.
 | `file` | upload, stored as `table/<table_id>/<uuid4>.<ext>` |
 | `controlled_by` | M2M to users who may move the object |
 | `character`, `foe`, `character_foe` | nullable FKs (set null) for tokens: a character, a plot foe (`rules.Foe`), a pet |
+| `handout`, `location` | nullable FKs (set null, at most one set, written by the server only) to the plot's handout or location this image is kept as (see "Kept as a handout or location") |
 | `data` | JSON dict with kind-specific state, see below |
 | `fog_explored` | bytes, a battlemap's explored fog of war, written by the server only (see "Fog of war") |
 | `fogged` | bool, the object lies in unexplored fog of war; kept up to date by the server (see "Fog of war") |
@@ -81,6 +82,15 @@ adventure and world pickers draw from it.
 
 A map-layer object (and any object with explored fog) also carries `fog`: its explored fog of
 war or null (see "Fog of war").
+
+The GM's shape (`as_dict(for_gm=True)`) of an image kept as a handout or location also carries
+`plot_item`: `{"kind": "handout" | "location", "id", "name", "url"}` (`url` is the plot's page:
+the campaign page with the register, or the master plot on the curators desk). Without the key
+the object is kept as nothing; an upsert replaces the whole object, so a dropped link is an
+upsert without it.
+Only GMs get it: the GM's `state`, the GM group's `object.upserted` (`broadcast_upserted` sends
+the players' group, viewers included, `as_dict()`), and the GM endpoints' answers. Players and
+viewers get neither the key nor any hint of it, and the preview page shows the players' shape.
 
 A note and GM info also carry `html`: their `data.text` as Markdown rendered by the server
 (`note_markup.note_html`, built on `phasesix.utils.markup_html` like the site's
@@ -527,7 +537,8 @@ Touch is told apart by `pointerType === "touch"`; mouse and pen work as describe
 | `GET /table/<id>/` | `table:detail` | GM, players, viewers | full-viewport client page of a campaign's table. A master plot's table only redirects: staff to the curators desk, whoever may preview it to the preview; others get the denied page (403) |
 | `GET /table/<id>/preview/` | `table:preview` | whoever may read the plot's chronicle | read-only snapshot of a master plot's table (see "Preview"); 404 for campaign tables and for plots the user may not read |
 | `GET /curators_desk/plots/<plot id>/table/<id>/` | `curators_desk:master_table` | staff | the client page of a master plot's table (see "Master tables"); 404 unless the table is that master plot's |
-| `POST /table/<id>/upload/` | `table:upload` | GM | multipart `file`, optional `x`, `y` |
+| `POST /table/<id>/upload/` | `table:upload` | GM | multipart `file`, optional `x`, `y`, `name`, `keep_as` (`handout`, `location` or `none`): see "Upload rules" |
+| `POST /table/<id>/objects/<uuid>/keep-as/` | `table:keep_as` | GM | `keep_as` (`handout` or `location`) and `name`: keeps an image already on the table as a plot item (see "Kept as a handout or location"); 201 with the GM's object |
 | `GET /table/<id>/plot/` | `table:plot` | GM | `{"plot": {name, elements: [{id, name, depth, has_gm_notes, has_player_summary, locations: [item], handouts: [item]}]} or null}`, item = `{id, name, image_url or null, has_text}`, for the adventure picker |
 | `POST /table/<id>/cloth/` | `table:cloth` | GM | multipart image `file` (upload checks) or `clear=1`: sets or removes the table cloth image; 200 with the table dict |
 | `POST /table/<id>/plot-add/` | `table:plot_add` | GM | `element`, `what`, optional `id`, `x`, `y`: adds an image or text of the campaign plot (see "From adventure"); 201 with the object |
@@ -539,7 +550,8 @@ Touch is told apart by `pointerType === "touch"`; mouse and pen work as describe
 Anyone else gets 403 (404 for unknown tables/campaigns).
 
 The detail page renders `{{ config|json_script:"table-config" }}` with `table_id`, `ws_url`
-(absolute, `wss` behind TLS), `upload_url`, `plot_url`, `plot_add_url`, `cloth_url`, `sources_url`, `props_url`, `csrf_token` and:
+(absolute, `wss` behind TLS), `upload_url`, `plot_url`, `plot_add_url`, `keep_as_url` (with `{id}`
+for the object), `cloth_url`, `sources_url`, `props_url`, `csrf_token` and:
 - `labels` (`table_labels()`);
 - `players` `[{user_id, name}]` (PC owners without the GM);
 - `debug` (`settings.DEBUG`), which exposes the `Table` instance as `#table-root.tableClient` for
@@ -553,10 +565,51 @@ Upload rules:
   itself is not sniffed; the stored extension, and so the served type, comes from the
   allowlist). Default sizes: video 480×270, audio 320×112;
 - the object is centred on `x`/`y`;
-- the stored name is derived from the checked type, never from the client's file name.
+- the stored name is derived from the checked type, never from the client's file name;
+- `name`, when given and not blank, is the object's name (trimmed, at most 120 characters,
+  `plot_items.clean_plot_item_name`); else the file name without its extension;
+- `keep_as` `handout` or `location` also keeps an image as that item of the table's plot, named
+  `name` (required then), in the same transaction: if the item can't be made, the object isn't
+  either and the answer says why. Audio and video ignore it: the object is made, and the answer
+  carries a `notice`. Without `keep_as` (or with `none`) the upload is what it always was.
 
-The response is 201 with the object JSON, and the object is broadcast as `object.upserted`.
-Errors are `{"error": "..."}`.
+The client sends one upload per file. The response is 201 with the GM's object JSON (plus
+`notice` when `keep_as` was ignored), and the object is broadcast as `object.upserted`.
+Errors are `{"error": "..."}`; a refused plot item adds `code` (see below).
+
+### Kept as a handout or location
+
+An image or map with an uploaded file can be kept as a handout or location of the table's plot
+(`plot_items.create_plot_item`): the campaign's plot (`Campaign.get_or_create_plot` makes the
+stub plot of a campaign without one) or the master plot of a master table. The item is in no
+scene ("Not in any scene", so players don't see it), has an empty description and a copy of the
+file, and the object links it (`TableObject.handout` / `location`). Both sides are deleted and
+renamed on their own: deleting the object keeps the item and its file, deleting the item clears
+the link (and removes its own file unless another handout or location names it).
+
+- **Ways in.** The upload's `keep_as` (the name dialog), `table:keep_as` for an image already on
+  the table (the inspector, the context menu) and the MCP upload (`keep_as` on
+  `table_upload_url`; images default to a handout, maps to a location, `none` keeps nothing).
+  Copies, clones, "From adventure" and "From world" never make one; the sandbox has no server
+  upload and makes none.
+- **Refusals** (400 with `{error, code}`): `keep_as` (neither handout nor location), `name`
+  (missing, blank or longer than 120), `not_image` (audio, video, notes, tokens, an image
+  without file), `unknown_object` (deleted meanwhile), `no_plot` (a table of neither a campaign
+  nor a plot), `unreadable` (the file can't be read). An image kept already answers 409 with
+  `code: "already"` and `plot_item` (the existing item's shape), so the client can link to it
+  instead.
+- **One per image.** A duplicate (`object.duplicate`) links the same item: it is the same
+  picture. Two keeps of one image at the same moment make one item: the second waits for the
+  first's row lock and gets the 409. The lock reads the row without joining the items, and
+  `TableObject.plot_item` loads an item again when the cached one is missing or another, since a
+  row re-read after waiting for a lock carries the new link but none of the joined rows. Copies of a table (mastering, adopting) link the plot copy's items, never another
+  plot's (`cloning.clone_table`).
+- **Stale names.** Renaming or deleting the item in the plot sends the GMs of the tables with
+  linked images an `object.upserted` with the new `plot_item` (`signals.py`); players hear
+  nothing.
+- **Clients can't set it.** `handout`, `location` and `plot_item` are in no field list of
+  `object.create` or `object.update`; a patch naming one is refused like any field outside
+  the list ("not allowed to change ...").
 
 Each source is `{kind: character|pet|npc|plot_foe, id, name, image_url, owner_user_id,
 health}`. Sources are sorted by kind, then name. `id` is a Character id for `character`/`npc`, a

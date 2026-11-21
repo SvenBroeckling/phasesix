@@ -228,16 +228,35 @@ def table_object_upload_path(instance, filename):
     return posixpath.join("table", str(instance.table_id), filename)
 
 
+# What ``TableObject.plot_item_dict`` reads: the item, its plot and the
+# plot's campaign (for the URL). Select it wherever the GM's shape is built.
+PLOT_ITEM_RELATED = ("handout__plot__campaign", "location__plot__campaign")
+
+
+def plot_item_shape(item):
+    """``{"kind", "id", "name", "url"}`` of a handout or location, as the GM's
+    ``TableObject.as_dict`` shows it (``plot_item_dict``)."""
+    from apps.plots.models import Handout
+
+    return {
+        "kind": "handout" if isinstance(item, Handout) else "location",
+        "id": item.pk,
+        "name": item.name,
+        "url": item.plot.get_editor_url(),
+    }
+
+
 class TableObjectQuerySet(models.QuerySet):
-    def for_state(self):
-        """With what ``TableObject.as_dict`` reads, for a whole table's objects."""
+    def for_state(self, for_gm=False):
+        """With what ``TableObject.as_dict`` reads, for a whole table's
+        objects; ``for_gm`` also selects the plot items of
+        ``as_dict(for_gm=True)``."""
         return self.select_related(
             "character",
             "foe",
             "character_foe__foe",
             "character_foe__character",
-            "handout",
-            "location",
+            *(PLOT_ITEM_RELATED if for_gm else ()),
         ).prefetch_related("controlled_by")
 
     def visible_to_players(self):
@@ -431,17 +450,37 @@ class TableObject(PhaseSixModel):
 
     @property
     def plot_item(self):
-        """The handout or location made from this object, or None."""
-        return self.handout if self.handout_id else self.location
+        """The handout or location made from this object, or None.
+
+        A cached item that is missing or another one than the link names is
+        loaded again (with its plot and campaign): a row re-read after
+        waiting for a lock (``select_for_update`` with outer joins) has the
+        new link but still none of the joined rows.
+        """
+        for name in ("handout", "location"):
+            pk = getattr(self, f"{name}_id")
+            if pk is None:
+                continue
+            field = self._meta.get_field(name)
+            item = field.get_cached_value(self, default=None)
+            if item is None or item.pk != pk:
+                item = (
+                    field.related_model._base_manager.select_related("plot__campaign")
+                    .filter(pk=pk)
+                    .first()
+                )
+                field.set_cached_value(self, item)
+            return item
+        return None
 
     def plot_item_dict(self):
-        """``{"kind": "handout" | "location", "id", "name"}`` of ``plot_item``,
-        or None; reads the item (``for_state`` selects it)."""
+        """``{"kind": "handout" | "location", "id", "name", "url"}`` of
+        ``plot_item``, or None. ``url`` is the plot's page: the campaign page
+        (its Dramaturgy tab with the register) or the master plot on the
+        curators desk. Reads the item, its plot and campaign
+        (``PLOT_ITEM_RELATED``)."""
         item = self.plot_item
-        if item is None:
-            return None
-        kind = "handout" if self.handout_id else "location"
-        return {"kind": kind, "id": item.pk, "name": item.name}
+        return None if item is None else plot_item_shape(item)
 
     def as_dict(self, for_gm=False):
         """The only shape of a table object the client ever sees.
@@ -449,10 +488,11 @@ class TableObject(PhaseSixModel):
         A note and GM info also carry ``html``, their text rendered by the
         server: it is outside ``data``, so no client can write it. A map-layer object (and
         any object with explored fog) carries ``fog``, its explored fog of war
-        or None (``fog.wire``). ``for_gm`` adds ``plot_item``, the handout
-        or location made from the object (``plot_item_dict``) or None: the
-        plot's handouts are the game master's, so players never get it. It
-        is outside ``data`` and in no patch field list, so no client sets it.
+        or None (``fog.wire``). ``for_gm`` adds ``plot_item`` to an image kept
+        as a handout or location (``plot_item_dict``); without the key it is
+        none. The plot's handouts are the game master's, so players never get
+        it. It is outside ``data`` and in no patch field list, so no client
+        sets it.
         """
         shape = {
             "id": str(self.pk),
@@ -479,8 +519,10 @@ class TableObject(PhaseSixModel):
             ),
             "data": self.data,
         }
-        if for_gm:
-            shape["plot_item"] = self.plot_item_dict()
+        if for_gm and (self.handout_id or self.location_id):
+            plot_item = self.plot_item_dict()
+            if plot_item is not None:
+                shape["plot_item"] = plot_item
         if self.kind in (self.KIND_NOTE, self.KIND_GMINFO):
             text = self.data.get("text") if isinstance(self.data, dict) else None
             shape["html"] = note_html(text)

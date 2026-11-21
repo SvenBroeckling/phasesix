@@ -32,7 +32,7 @@ from apps.table import (
     table_settings,
     uploads,
 )
-from apps.table.models import Table, TableObject
+from apps.table.models import PLOT_ITEM_RELATED, Table, TableObject
 from apps.table.protocol import ProtocolError
 
 logger = logging.getLogger(__name__)
@@ -224,7 +224,8 @@ class TableConsumer(WebsocketConsumer):
         self.send_json({"type": "protocol", "version": protocol.PROTOCOL_VERSION})
 
     def send_state(self, people):
-        objects = self.table.tableobject_set.for_state()
+        # Only the GM learns which images are kept as plot items.
+        objects = self.table.tableobject_set.for_state(for_gm=self.is_gm)
         if not self.is_gm:
             objects = objects.visible_to_players()
         self.send_json(
@@ -238,7 +239,7 @@ class TableConsumer(WebsocketConsumer):
                     "presence_key": self.presence["key"],
                 },
                 "table": self.table.as_dict(),
-                "objects": [obj.as_dict() for obj in objects],
+                "objects": [obj.as_dict(for_gm=self.is_gm) for obj in objects],
                 "showcase": protocol.get_showcase(self.table),
                 "combat": combat.snapshot(combat.get_combat(self.table), self.is_gm),
                 "props": props.state_props(self.table),
@@ -624,7 +625,9 @@ class TableConsumer(WebsocketConsumer):
 
         The copies keep their offsets to each other, their look, links and
         controllers, and get their own copy of any uploaded file (deleting an
-        object deletes its file). Players copy what they may move and delete
+        object deletes its file). A copy of an image kept as a handout or
+        location links the same item: it is the same picture, so no second
+        handout is made from it. Players copy what they may move and delete
         (``player_may_copy_or_delete``) but no object with an uploaded file, so
         they can't multiply what the table stores; their copies are theirs.
         Combat state and explored fog of war are not copied. The sender alone
@@ -639,7 +642,11 @@ class TableConsumer(WebsocketConsumer):
         originals = {
             obj.pk: obj
             for obj in originals.select_related(
-                "character", "foe", "character_foe__foe", "character_foe__character"
+                "character",
+                "foe",
+                "character_foe__foe",
+                "character_foe__character",
+                *PLOT_ITEM_RELATED,
             ).prefetch_related("controlled_by")
         }
         if len(originals) != len(ids):
@@ -709,6 +716,8 @@ class TableConsumer(WebsocketConsumer):
                     character=source.character,
                     foe=source.foe,
                     character_foe=source.character_foe,
+                    handout=source.handout,
+                    location=source.location,
                     data=data,
                     created_by=self.user,
                 )

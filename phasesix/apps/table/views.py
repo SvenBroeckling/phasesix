@@ -41,7 +41,7 @@ from apps.table.brand import table_brand
 from apps.table.defaults import seed_default_table
 from apps.table.forms import TableForm
 from apps.table.labels import table_labels
-from apps.table.models import Table, TableObject
+from apps.table.models import Table, TableObject, plot_item_shape
 from apps.table.sources import (
     showcase_image_url,
     token_image_url,
@@ -260,6 +260,10 @@ class TableDetailView(TemplateView):
             "ws_url": websocket_url(self.request, f"/ws/table/{self.table.pk}/"),
             "upload_url": reverse("table:upload", kwargs={"pk": self.table.pk}),
             "plot_add_url": reverse("table:plot_add", kwargs={"pk": self.table.pk}),
+            "keep_as_url": reverse(
+                "table:keep_as",
+                kwargs={"pk": self.table.pk, "object_id": uuid.UUID(int=0)},
+            ).replace("/00000000-0000-0000-0000-000000000000/", "/{id}/"),
             "plot_url": reverse("table:plot", kwargs={"pk": self.table.pk}),
             "world_url": reverse("table:world", kwargs={"pk": self.table.pk}),
             "world_add_url": reverse("table:world_add", kwargs={"pk": self.table.pk}),
@@ -841,6 +845,14 @@ class TableUploadView(View):
         )
 
     def upload(self, request, table):
+        """One file: ``file``, ``x``/``y`` and optionally ``name`` (the
+        object's name, else the file name without its extension) and
+        ``keep_as`` (``handout`` or ``location``: also keep an image as that
+        item of the table's plot, named ``name``; ``none`` or nothing keeps
+        none). Answers 201 with the GM's shape of the object, plus ``notice``
+        when ``keep_as`` was ignored for audio or video; 400 with ``error``
+        and ``code`` when the plot item can't be made, and then the object
+        isn't made either."""
         upload = request.FILES.get("file")
         if upload is None:
             return self.error(_("No file uploaded."))
@@ -852,7 +864,23 @@ class TableUploadView(View):
             protocol.clean_patch(table, {"x": x, "y": y}, protocol.TRANSFORM_FIELDS)
         except (ValueError, protocol.ProtocolError):
             return self.error(_("Invalid position."))
-
+        name = request.POST.get("name")
+        try:
+            keep_as = plot_items.clean_keep_as(request.POST.get("keep_as"))
+            if keep_as is not None or (name and name.strip()):
+                name = plot_items.clean_plot_item_name(name)
+            else:
+                name = posixpath.splitext(upload.name)[0]
+        except plot_items.PlotItemError as error:
+            return plot_item_error(error)
+        notice = None
+        content_type = (upload.content_type or "").lower()
+        if keep_as is not None and not content_type.startswith("image/"):
+            keep_as = None
+            notice = _(
+                "Only images are kept as a handout or location; this file is on "
+                "the table without one."
+            )
         try:
             obj = operations.create_file_object(
                 table,
@@ -861,15 +889,66 @@ class TableUploadView(View):
                 upload.content_type,
                 x,
                 y,
-                name=posixpath.splitext(upload.name)[0],
+                name=name,
+                keep_as=keep_as,
             )
         except UploadError as error:
             return self.error(str(error))
-        return JsonResponse(obj.as_dict(), status=201)
+        except plot_items.PlotItemError as error:
+            return plot_item_error(error)
+        shape = obj.as_dict(for_gm=True)
+        if notice:
+            shape["notice"] = notice
+        return JsonResponse(shape, status=201)
 
     @staticmethod
     def error(message, status=400):
         return JsonResponse({"error": message}, status=status)
+
+
+def plot_item_error(error):
+    """The JSON answer to a ``PlotItemError``: 400 with ``error`` (the message)
+    and ``code``; 409 for ``AlreadyPlotItem``, with the existing item as
+    ``plot_item`` so the client can link to it."""
+    answer = {"error": str(error), "code": error.code}
+    if isinstance(error, plot_items.AlreadyPlotItem):
+        answer["plot_item"] = plot_item_shape(error.item)
+        return JsonResponse(answer, status=409)
+    return JsonResponse(answer, status=400)
+
+
+class TableKeepAsView(View):
+    """GM: keep an image already on the table as a handout or location.
+
+    POST ``keep_as`` (``handout`` or ``location``) and ``name`` (required, up
+    to ``plot_items.MAX_PLOT_ITEM_NAME`` characters) for the object
+    ``object_id`` of the table; ``plot_items.create_plot_item`` makes the
+    item. Answers 201 with the GM's shape of the object, which the table's
+    GMs get as ``object.upserted`` (players' view does not change); the
+    refusals as ``plot_item_error`` does, 404 for an object not on the table.
+    """
+
+    http_method_names = ["post"]
+
+    def post(self, request, pk, object_id):
+        table = get_object_or_404(
+            Table.objects.openable().select_related("campaign", "plot"), pk=pk
+        )
+        if not table.is_gm(request.user):
+            raise PermissionDenied
+        obj = get_object_or_404(TableObject, table=table, pk=object_id)
+        try:
+            kind = plot_items.clean_keep_as(request.POST.get("keep_as"))
+            if kind is None:
+                raise plot_items.UnknownPlotItemKind(
+                    _("Choose a handout or a location.")
+                )
+            plot_items.create_plot_item(obj, kind, request.POST.get("name"))
+        except plot_items.PlotItemError as error:
+            return plot_item_error(error)
+        obj = operations.get_object(table, obj.pk)
+        transaction.on_commit(lambda: protocol.broadcast_gm_upserted(obj))
+        return JsonResponse(obj.as_dict(for_gm=True), status=201)
 
 
 class TableClothView(TableUploadView):
@@ -991,7 +1070,7 @@ class TablePlotAddView(TableUploadView):
                     hidden=hidden or always_hidden,
                 )
         protocol.broadcast_upserted(obj, was_hidden=True)
-        return JsonResponse(obj.as_dict(), status=201)
+        return JsonResponse(obj.as_dict(for_gm=True), status=201)
 
 
 class TableWorldView(View):
@@ -1055,7 +1134,7 @@ class TableWorldAddView(TableUploadView):
                     table, request.user, name, text, x, y, hidden=hidden
                 )
         protocol.broadcast_upserted(obj, was_hidden=True)
-        return JsonResponse(obj.as_dict(), status=201)
+        return JsonResponse(obj.as_dict(for_gm=True), status=201)
 
 
 class TableWorldFoesView(View):
