@@ -7,7 +7,8 @@ characters and pets are left out, controllers are cleared and no combat is
 copied. Tokens of the plot's NPCs follow the NPC copies of the plot clone.
 Battlemaps keep their fog of war settings but start unexplored, so what lies
 on them is fogged. A marker without a colour of its own keeps showing its
-creator's (``data.color_user_id``), since its copy is ``created_by``'s.
+creator's (``data.color_user_id``), since its copy is ``created_by``'s. A die
+keeps its sides, value and skin; like every copy it has no controllers.
 """
 
 import copy

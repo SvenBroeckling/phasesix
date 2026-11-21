@@ -30,14 +30,16 @@ for an invalid table name.
 - ``get_object(table, object_id)``: one object of the table.
 - ``create_object(table, user, kind, values)``: an ``object.create`` message
   without its ``type``: a note, token (from ``character_id``,
-  ``character_foe_id`` or ``foe_id``), map, measure, prop, path, marker or GM
-  info, centred on ``x``/``y`` where the kind is (tokens, props, GM info), on
-  top of everything unless ``z`` is given.
+  ``character_foe_id`` or ``foe_id``), map, measure, prop, path, marker, GM
+  info or die, centred on ``x``/``y`` where the kind is (tokens, props, GM
+  info, dice), on top of everything unless ``z`` is given.
 - ``create_file_object(table, user, content, content_type, x, y, ...)``: an
   image, map, audio or video object from an uploaded file or bytes, centred on
   ``x``/``y`` (``TableUploadView``); the MCP adds size, layer, lock and grid.
 - ``update_object(table, object_id, patch)``: an ``object.update`` patch;
   tokens on a changed battlemap move with it.
+- ``change_die(table, object_id, value)``: a die set to ``value``, or rolled
+  with ``roll=True`` (``die.set``, ``die.roll``).
 - ``delete_object(table, obj)``: the object, its file and its place in combat.
 - ``reset_fog(table, obj)``: a battlemap's fog of war explored afresh.
 - ``remove_battlemap(table, obj)``: a battlemap made a plain image again.
@@ -67,7 +69,7 @@ from django.db import transaction
 from django.db.models import Max, Min
 from django.utils.translation import gettext as _
 
-from apps.table import combat, fog, props, protocol, sources, table_settings
+from apps.table import combat, dice, fog, props, protocol, sources, table_settings
 from apps.table.defaults import default_grid, seed_default_table
 from apps.table.models import Combatant, Table, TableObject
 from apps.table.protocol import ProtocolError
@@ -196,6 +198,28 @@ def gminfo_patch(patch):
     return patch
 
 
+def die_patch(patch, user):
+    """A new die: never linked to a token source, its data checked and
+    completed in ``user``'s dice skin (``protocol.die_data``), centred on
+    ``x``/``y`` (the drop point) at ``protocol.DIE_SIZE`` unless the patch
+    names a size."""
+    if any(patch.get(link) is not None for link in protocol.SOURCE_LINKS):
+        raise ProtocolError(_("dice cannot link to token sources"))
+    patch["data"] = protocol.die_data(
+        None, patch.get("data", {}), default_skin=dice.die_skin(user)
+    )
+    width = patch.get("width", patch.get("height", protocol.DIE_SIZE))
+    height = patch.get("height", width)
+    x, y = patch.get("x", 0.0), patch.get("y", 0.0)
+    patch.update(
+        x=protocol.clamp(round(x - width / 2, 2)),
+        y=protocol.clamp(round(y - height / 2, 2)),
+        width=width,
+        height=height,
+    )
+    return patch
+
+
 def check_gminfo_fields(patch):
     """Refuse what GM info can't be: on another layer than the objects layer,
     or controlled by anyone. ``hidden: false`` is refused by updates only
@@ -244,6 +268,8 @@ def create_object(
             patch = marker_patch(patch)
         if kind == TableObject.KIND_GMINFO:
             patch = gminfo_patch(patch)
+        if kind == TableObject.KIND_DIE:
+            patch = die_patch(patch, user)
         if check is not None:
             check(patch)
         # Saved through apply_patch, which also bounds the size of data.
@@ -737,7 +763,57 @@ def clean_object_patch(table, obj, patch, fields):
             patch["data"] = protocol.gminfo_data(obj.data, patch["data"])
         box = {key: getattr(obj, key) for key in protocol.TRANSFORM_FIELDS}
         patch = protocol.fixed_box(box, patch, protocol.GMINFO_SIZE)
+    if obj.kind == TableObject.KIND_DIE and "data" in patch:
+        patch["data"] = protocol.die_data(obj.data, patch["data"])
     return patch
+
+
+def change_die(
+    table,
+    object_id,
+    value=None,
+    *,
+    roll=False,
+    check=None,
+    include_hidden=True,
+    by=None,
+):
+    """Set the die ``object_id`` to ``value``, or roll it (``roll``): the
+    server draws 1 to its sides (``dice.roll_die``). Return the die.
+
+    ``check(obj)`` may refuse the locked die before it changes; without
+    ``include_hidden`` a die hidden from players is unknown. Everyone who
+    sees the die hears ``object.upserted`` with ``by`` and
+    ``die: {action, value}`` (``protocol.DIE_SET`` or ``DIE_ROLL``), so a
+    client turns a set die to its face and lets a rolled one tumble. Only the
+    die's ``data.value`` changes; there is no ``Roll``, no log entry and no
+    exploding.
+    """
+    with transaction.atomic():
+        # Only the die's value changes, never its box or visibility, so no
+        # fog lock: the die's row is the one lock this takes.
+        locked = TableObject.objects.select_for_update(of=("self",))
+        obj = get_object(table, object_id, locked, include_hidden)
+        if obj.kind != TableObject.KIND_DIE:
+            raise ProtocolError(_("only dice can be set or rolled"))
+        if check is not None:
+            check(obj)
+        sides = protocol.die_sides(obj.data)
+        if roll:
+            value = dice.roll_die(sides)
+        else:
+            value = protocol.die_value(value, sides)
+        obj.data = {**obj.data, "value": value}
+        obj.save(update_fields=["data", "modified_at"])
+    action = protocol.DIE_ROLL if roll else protocol.DIE_SET
+    after_commit(
+        protocol.broadcast_upserted,
+        obj,
+        was_hidden=obj.hidden_from_players,
+        by=by,
+        die={"action": action, "value": value},
+    )
+    return obj
 
 
 def delete_object(table, obj):

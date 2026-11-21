@@ -56,7 +56,7 @@ adventure and world pickers draw from it.
 |---|---|
 | `id` | UUID, assigned by the server; clients never choose ids |
 | `table` | FK, cascade |
-| `kind` | `image`, `map`, `token`, `audio`, `video`, `note`, `measure`, `prop`, `path`, `marker`, `gminfo` |
+| `kind` | `image`, `map`, `token`, `audio`, `video`, `note`, `measure`, `prop`, `path`, `marker`, `gminfo`, `die` |
 | `name` | up to 120 chars, may be blank |
 | `x`, `y`, `width`, `height`, `rotation` | floats, world px; `x`/`y` is the top-left corner, rotation in degrees |
 | `z` | int, stacking order inside a layer |
@@ -165,7 +165,8 @@ new JavaScript and the old consumer, no longer work together. Examples: a messag
 close code that one side now requires or reads differently, or a changed meaning of stored
 object data that old code would draw or save wrongly. Raise both constants in the same commit.
 Changes that both sides tolerate (a new optional field, a new message type that old clients
-ignore, styles, texts) need no new version; an open tab then simply keeps its old JavaScript
+ignore, styles, texts) need no new version (placed dice needed none: an old client shows a die as
+an unknown object and never sends `die.set` or `die.roll`, see "Dice on the table"); an open tab then simply keeps its old JavaScript
 until it is reloaded.
 
 **What happens:**
@@ -221,10 +222,12 @@ sandbox open no socket and need none of this.
 |---|---|---|
 | `object.update` | GM, player (restricted) | `id`, `patch`; persisted; `data` is merged shallowly (top-level keys replace) |
 | `object.preview` | same rule as update | `id`, `patch` with transform fields only; not persisted, not sent back to the sender |
-| `object.create` | GM, player (the kinds they may create; every kind but `gminfo` with `edit_all`) | `kind` (`note`, `token`, `map`, `measure`, `prop`, `path`, `marker`, `gminfo`) plus any GM field, `character_id`, `character_foe_id`, `foe_id` (plot foe, tokens only); players: transform fields, `name`, `data`, no sources (see "Player permissions"); optional `request` (≤ 64 chars): the sender alone also gets `object.created` `{request, id}` after the upsert |
+| `object.create` | GM, player (the kinds they may create; every kind but `gminfo` with `edit_all`) | `kind` (`note`, `token`, `map`, `measure`, `prop`, `path`, `marker`, `gminfo`, `die`) plus any GM field, `character_id`, `character_foe_id`, `foe_id` (plot foe, tokens only); players: transform fields, `name`, `data`, no sources (see "Player permissions"); optional `request` (≤ 64 chars): the sender alone also gets `object.created` `{request, id}` after the upsert |
 | `object.delete` | GM, player (measures they control, notes and paths they control while they may create them; every unlocked visible object with `edit_all`) | `id` |
 | `object.duplicate` | GM, player (what they may delete, but nothing with an uploaded file) | `ids` (≤ 50), `x`, `y` (centre of the copies), optional `request`; copies get their own file, the sender alone gets `object.duplicated` `{request, ids}` after the upserts |
 | `object.convert` | GM | `ids` (≤ 50), `to` (`gminfo`: every id a note; `note`: every id GM info), optional `request`; converts in place, keeping the ids (see "GM info"); each object comes back as `object.upserted` with its new kind, players who saw a note get `object.deleted`; the sender alone gets `object.converted` `{request, ids}` after the upserts |
+| `die.set` | GM, player (unlocked dice they control, see "Dice on the table") | `id`, `value` (1 to the die's sides) |
+| `die.roll` | same as `die.set` | `id`; the server draws the value |
 | `ping` | GM, player | `x`, `y` (world); see "Pings and bringing players here" |
 | `presence.ping` | everyone, viewers too | `t` (number, echoed in `presence.pong`), `rtt` (ms or null); see "Presence" |
 | `ruler` | GM, player | `from`, `to` (world points) or `clear: true`; see "Measuring" |
@@ -263,7 +266,8 @@ invalid, the whole message is rejected:
 A client-chosen `id` on create is rejected.
 
 `object.create` defaults: note 240×180 on `objects`, token 100×100 on `tokens`, map 1024×1024 on
-`map`, GM info 32×32 centred on `x`/`y` (see "GM info"), `z` = max + 1. A token with `character_id`, `character_foe_id` or `foe_id` is filled from
+`map`, GM info 32×32 centred on `x`/`y` (see "GM info"), a die 48×48 centred on `x`/`y` (see "Dice on the
+table"), `z` = max + 1. A token with `character_id`, `character_foe_id` or `foe_id` is filled from
 `sources.resolve_source` + `token_defaults`:
 - name, image, `controlled_by` (the PC's owner) and the default border/shape/health;
 - size: the grid cell of the battlemap under the drop point (see below), else 100;
@@ -353,7 +357,8 @@ Server (`protocol.py`) and client (`grid.js`, `Table.js`) share one rule:
 - `object.upserted` `{object}` after a create, update, upload or convert. After
   `object.convert` the same id arrives with another `kind`: clients replace the object. A change
   a user made (`object.update`, `tokens.gather`, the tokens a moved battlemap carries) also names
-  that user as `by` (see "Movement trails").
+  that user as `by` (see "Movement trails"). After `die.set` and `die.roll` it also carries
+  `die` `{action: "set" | "roll", value}` (see "Dice on the table").
 - `object.preview` `{id, patch, by}`.
 - `object.deleted` `{id}`.
 - `ping` `{x, y, by, name, gm}` to everyone at the table except the pinging socket; `name` is
@@ -368,7 +373,7 @@ Server (`protocol.py`) and client (`grid.js`, `Table.js`) share one rule:
   carries the current one as `combat` (or null). See "Combat tracker".
 - `state` also carries `props`, the prop definitions by identifier (see "3D props").
 - `error` `{message, id?, code?}` for a rejected message. `code` is `combat.manual` when
-  initiative has to be entered by hand. `id` is echoed when the message had a string
+  initiative has to be entered by hand and `die.throttled` for a die set or rolled too often. `id` is echoed when the message had a string
   id of at most 64 chars. The client then reverts that object to the last state the server
   confirmed.
 
@@ -788,6 +793,54 @@ On the client (GM only, since nothing else ever receives it):
   hidden and centred, never fogged, players never get it, and the adventure's GM notes become GM
   info. The sandbox shows a section above the map and a GM info beside the hidden foe; its player
   view leaves GM info out by kind, like `visible_to_players`.
+
+## Dice on the table
+
+`kind: "die"` is a die lying on the table: a d4, d6, d8, d10, d12 or d20 that shows a value until
+someone sets or rolls it. It is table state only: no campaign `Roll`, no dice log, no statistics,
+no exploding sixes, no Discord. The dice tray's rolls stay as they are.
+
+- **Data** (`protocol.die_data`, unknown keys refused, always stored complete): `sides` (one of
+  `protocol.DIE_SIDES`: 4, 6, 8, 10, 12, 20), `value` (a whole number from 1 to `sides`) and `skin`
+  (one of `dice.SKINS`). A new die without them gets 6 sides, its highest value and its creator's
+  dice skin (`dice.die_skin`, `DicePreferences.skin`, else `light`). A die that gets fewer sides
+  keeps its value when it can still show it, else it shows its new highest.
+- **Box.** `object.create` centres it on `x`/`y` (the drop point) at `protocol.DIE_SIZE` (48 px)
+  unless the message names a size (`operations.die_patch`); it lies on the `objects` layer. It
+  links no token source. Moving, resizing and rotating are those of any object; a moved
+  battlemap does not carry dice.
+- **Setting and rolling.** `die.set` `{id, value}` and `die.roll` `{id}` change `data.value` only
+  (`operations.change_die`, under the die's row lock; no fog lock, the box never changes). A roll
+  draws 1 to `sides` with `random.randint`, like a throw of the campaign roller but never
+  exploding (`dice.roll_die`). Everyone who sees the die hears `object.upserted` with
+  `by` (the user) and `die` `{action: "set" | "roll", value}`, the sender too, so a client turns a
+  set die to its face and lets a rolled one tumble and land on `value`. A plain `object.update`
+  of `data.value` (the inspector, the MCP) is an ordinary upsert without `die`.
+- **Who.** The GM sets and rolls every die, hidden and locked ones too. A player sets and rolls
+  the dice they see and control while the dice's `value` switch is on: the dice they placed (their
+  `controlled_by`, set on create like a note's) and those the GM gives them in `controlled_by`;
+  with `edit_all` every unlocked die they see. A locked die ("This die is locked."), a die they
+  don't control ("Only the game master and whoever controls a die may set or roll it.") and a
+  hidden or fogged one ("unknown object") are refused, viewers are refused like for every
+  message. Moving, copying and deleting follow the other kinds players create: they move the
+  unlocked dice they control, and copy and delete them while they may create dice.
+- **Player permission** `die` (see "Player permissions"): `create` (place dice), `value` (set and
+  roll; also guards `data.value` in `object.update`) and `skin` (`data.skin`), all on by default.
+  `sides` and the name are the GM's once a die is placed. On create a player chooses the sides
+  freely, a value or skin other than the defaults needs its switch (`permissions.check_create`
+  with the die's own defaults).
+- **Throttle.** Each socket may set or roll `DIE_LIMIT` (5) times per `DIE_WINDOW` (2 s); more
+  are answered with `error` `{code: "die.throttled", id}`, so the client puts the die back.
+- **Everywhere.** It works on campaign and master tables (on a master table only staff are
+  there). Copies (`object.duplicate`, cloned tables) keep sides, value and skin; a cloned table's
+  dice lose their controllers like every object. The preview shows them like any object, and the
+  sandbox scene has two below the heroes: the player's d6 (in the visitor's dice skin) and the
+  GM's d20.
+- **MCP** (`knowledge/kinds/tables.py`, `table_notes.DieCreator`): `"kind": "die"` with `sides`,
+  `value` and `skin` creates one; its document lists them in `data`, its summary reads
+  "die, d20 showing 17, skin bronze, ...", `data` writes change them and `"roll": true` rolls it.
+- **No protocol version.** A die is a new kind and `die.set`/`die.roll` are new messages: an old
+  client shows a die as an unknown object (`FallbackObject`) and never sends them.
 
 ## From world
 
@@ -1405,9 +1458,11 @@ SwiftShader; `--kinds` and `--viewports` limit the run.
 The settings dialog's "Players" tab (GM only) says what players may do. It is stored as
 `Table.settings["player_permissions"]` (`permissions.py`), sent complete in the table dict as
 `player_permissions` and copied with the table.
-- **Kinds:** measures, notes and paths each have a "may create" switch and one switch per property
-  (a note's text, style, font, size, colour, alignment; a path's shape, style, colour, width,
-  markers, label, motion, ...).
+- **Kinds:** measures, notes, paths and dice each have a "may create" switch and one switch per
+  property (a note's text, style, font, size, colour, alignment; a path's shape, style, colour,
+  width, markers, label, motion, ...; a die's value, which also allows `die.set` and `die.roll`,
+  and its skin). In `player_permissions` a kind is `{create, <property>...}`, the dice as
+  `die: {create, value, skin}`.
 - **Properties:** each switch guards data keys, and for text and labels the name, of the objects
   a player controls: what they create and what the GM gives them.
 - **Pings** can be switched off.
@@ -1419,7 +1474,9 @@ The settings dialog's "Players" tab (GM only) says what players may do. It is st
   battlemap stay with the GM. What a player creates or copies is theirs; objects with an uploaded
   file are copied by the GM only, so players can't multiply what the table stores.
 - **Defaults** are what players could always do: measures, restyling the paths they control,
-  pings; nothing on notes.
+  pings; nothing on notes. Dice are on: players place them, set and roll the ones they control
+  and change their skin. With `die.create` and `die.value` off they neither place nor set nor
+  roll dice. Tables saved before dice existed read the dice defaults, as for any missing part.
 
 The consumer enforces it with `permissions.check_create` and `check_update`. It reads the
 permissions from the database for each check, because a player's socket holds the table from when
@@ -1427,8 +1484,10 @@ it connected.
 - On create, a guarded value must be the kind's default (drawing the shape is free).
 - On update, it must stay as stored. The update check compares the merged data, so a client may
   send partial or whole data.
-- Players may delete their notes and paths while they may create them, as they always could
-  their measures.
+- Players may delete their notes, paths and dice while they may create them, as they always
+  could their measures.
+- A new die's defaults depend on it (its highest value, the creator's skin), so the consumer
+  passes them to `check_create`; its sides are free, like a drawn shape.
 - A drag preview's permission check is cached per socket for `PREVIEW_CACHE_SECONDS`, so after
   the GM switches `edit_all` a player's previews may follow up to that late; the final
   `object.update` reads it afresh.
@@ -1775,8 +1834,9 @@ logged in or not, play a demo scene without an account. It runs entirely in the 
     candles on the altar and a light on the table (the procedural props; an electric lamp on
     Nexus); a measure in each shape (circle, line, a hidden cone, rect); two paths (claw
     tracks, and the hidden round a foe walks, dashed with an arrow and the "march" motion);
-    an effect marker (a campfire); GM info (a section heading the map and two entries) and
-    a navigation marker at the gate.
+    an effect marker (a campfire); GM info (a section heading the map and two entries), a
+    navigation marker at the gate and two dice below the heroes (the player's d6 in the
+    visitor's dice skin, the GM's d20).
   - *The road* right of it: the travel map (`region.jpg`, generated art, an image in the
     "wood" frame) with the route (a path in the "route" style, with a label) and two
     navigation markers; below it a letter and a wanted poster (notes in their

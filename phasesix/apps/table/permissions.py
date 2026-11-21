@@ -5,8 +5,14 @@ carries it complete as ``player_permissions``. Per configurable kind there is
 a ``create`` switch and one switch per property; a property guards some data
 keys (and, for ``label``/``text``, the object's name). The defaults are what
 players could always do: create and change measures and their own markers,
-change the paths they control, nothing on notes, and ping. Marker ownership
+change the paths they control, nothing on notes, and ping; and place dice,
+set and roll the dice they control and change their skin. Marker ownership
 is fixed regardless of ``edit_all``.
+
+A die's ``value`` switch also guards ``die.set`` and ``die.roll``; its
+``sides`` and its name are the GM's (unguarded) once it is placed. A new
+die's defaults depend on what is placed (it shows its highest value in its
+creator's skin), so ``check_create`` takes them from the caller.
 
 A property switch applies to objects the player controls; moving, resizing
 and rotating them is always allowed. On create, a guarded value must be the
@@ -32,7 +38,8 @@ MEASURE = TableObject.KIND_MEASURE
 NOTE = TableObject.KIND_NOTE
 PATH = TableObject.KIND_PATH
 MARKER = TableObject.KIND_MARKER
-KINDS = (MEASURE, NOTE, PATH)
+DIE = TableObject.KIND_DIE
+KINDS = (MEASURE, NOTE, PATH, DIE)
 NAME = "name"
 
 # Per kind: property -> the data keys it guards (``NAME``: the object's name).
@@ -61,18 +68,29 @@ PROPERTIES = {
         "label": ("label", "label_side", NAME),
         "motion": ("motion", "motion_speed", "animate"),
     },
+    DIE: {
+        "value": ("value",),
+        "skin": ("skin",),
+    },
 }
 DEFAULTS = {
     MEASURE: {"create": True, **dict.fromkeys(PROPERTIES[MEASURE], True)},
     NOTE: {"create": False, **dict.fromkeys(PROPERTIES[NOTE], False)},
     PATH: {"create": False, **dict.fromkeys(PROPERTIES[PATH], True)},
+    DIE: {"create": True, **dict.fromkeys(PROPERTIES[DIE], True)},
     "ping": True,
     "edit_all": False,
 }
 # Table-wide switches beside the kinds.
 SWITCHES = ("ping", "edit_all")
-# What a new object of the kind has without the player choosing anything.
-CREATE_DEFAULTS = {MEASURE: MEASURE_DEFAULTS, NOTE: {"text": ""}, PATH: PATH_DEFAULTS}
+# What a new object of the kind has without the player choosing anything; a
+# die's are the caller's (``check_create``).
+CREATE_DEFAULTS = {
+    MEASURE: MEASURE_DEFAULTS,
+    NOTE: {"text": ""},
+    PATH: PATH_DEFAULTS,
+    DIE: {},
+}
 # Drawing a measure or path is choosing its shape.
 FREE_ON_CREATE = "shape"
 
@@ -145,6 +163,15 @@ REFUSALS = {
     ),
     (PATH, None): pgettext_lazy(
         "table permissions", "Players may not change this on a path."
+    ),
+    (DIE, "value"): pgettext_lazy(
+        "table permissions", "Players may not set or roll a die."
+    ),
+    (DIE, "skin"): pgettext_lazy(
+        "table permissions", "Players may not change the skin of a die."
+    ),
+    (DIE, None): pgettext_lazy(
+        "table permissions", "Players may not change this on a die."
     ),
 }
 
@@ -247,6 +274,15 @@ def may_create(permissions, kind):
     return kind == MARKER or (kind in KINDS and permissions[kind]["create"])
 
 
+def check_die_change(permissions):
+    """Refuse a player's ``die.set`` or ``die.roll`` while the dice's
+    ``value`` switch is off (``edit_all`` passes it, like every switch). Who
+    may move the die is checked apart (``TableConsumer.check_player_may_move``).
+    """
+    if not edits_all(permissions) and not permissions[DIE]["value"]:
+        raise ProtocolError(str(REFUSALS[DIE, "value"]))
+
+
 def may_edit_marker(obj, user, is_gm):
     """Players may change their own unlocked markers, regardless of edit_all."""
     return is_gm or (
@@ -269,12 +305,17 @@ def gatherable_character_tokens(table):
     )
 
 
-def check_create(permissions, kind, name, data):
-    """Refuse a player's new object of a kind or with a value they may not choose."""
+def check_create(permissions, kind, name, data, defaults=None):
+    """Refuse a player's new object of a kind or with a value they may not choose.
+
+    ``defaults`` replace the kind's ``CREATE_DEFAULTS``: a die's, which
+    depend on its sides and its creator (``protocol.die_data``).
+    """
     if not may_create(permissions, kind):
         raise ProtocolError(_("only the game master may do this"))
-    before = ("", dict(CREATE_DEFAULTS[kind]))
-    after = (name, {**CREATE_DEFAULTS[kind], **data})
+    defaults = CREATE_DEFAULTS[kind] if defaults is None else defaults
+    before = ("", dict(defaults))
+    after = (name, {**defaults, **data})
     _check(permissions, kind, before, after, free=(FREE_ON_CREATE,))
 
 

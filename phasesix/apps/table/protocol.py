@@ -53,8 +53,9 @@ CREATE_KINDS = (
     TableObject.KIND_PATH,
     TableObject.KIND_MARKER,
     TableObject.KIND_GMINFO,
+    TableObject.KIND_DIE,
 )
-# Players create measures, notes and paths as the table's ``permissions``
+# Players create measures, notes, paths and dice as the table's ``permissions``
 # allow, and may change the content of those they control; hidden, locked,
 # layer and controllers stay with the GM.
 PLAYER_CREATE_FIELDS = (*TRANSFORM_FIELDS, "name", "data")
@@ -67,6 +68,9 @@ MEASURE_CONE_ANGLE = 60
 PLAYER_PATH_FIELDS = (*TRANSFORM_FIELDS, "name", "data")
 PLAYER_NOTE_FIELDS = (*TRANSFORM_FIELDS, "name", "data")
 PLAYER_MARKER_FIELDS = (*TRANSFORM_FIELDS, "name", "data")
+# Players may change the dice they control as far as the table's
+# ``permissions`` allow; setting and rolling are messages of their own.
+PLAYER_DIE_FIELDS = (*TRANSFORM_FIELDS, "name", "data")
 # While the GM lets players edit everything (``permissions.edits_all``) they
 # change and create any object like the GM, but for the GM's fields and the
 # campaign sources a new token links (which would reveal hidden NPCs and foes).
@@ -212,6 +216,11 @@ CREATE_DEFAULTS = {
         "height": 32,
         "layer": TableObject.LAYER_OBJECTS,
     },
+    TableObject.KIND_DIE: {
+        "width": 48,
+        "height": 48,
+        "layer": TableObject.LAYER_OBJECTS,
+    },
 }
 # A position marker has this fixed size; an effect marker covers an area its
 # creator or the GM resizes within these bounds (``marker_box``).
@@ -240,6 +249,16 @@ GMINFO_ICONS = ("info", "clue", "person", "secret", "creature", "danger")
 GMINFO_DEFAULTS = {"text": "", "icon": "info", "section": False}
 # Four bytes per character at most, like a note from the adventure picker.
 GMINFO_MAX_TEXT = MAX_DATA_BYTES // 4 - 256
+# A placed die (``die_data``): its number of sides, the value it shows (1 to
+# sides) and its skin (``dice.SKINS``). A new die shows its highest value in
+# its creator's skin; ``DIE_SIZE`` is its box's side unless the message names
+# a size. ``die.set`` and ``die.roll`` change the value (``DIE_ACTIONS``).
+DIE_SIDES = (4, 6, 8, 10, 12, 20)
+DIE_DEFAULT_SIDES = 6
+DIE_KEYS = ("sides", "value", "skin")
+DIE_SIZE = 48
+DIE_SET = "set"
+DIE_ROLL = "roll"
 
 MAX_MEDIA_SECONDS = 1_000_000
 PLAYBACK_FLAGS = ("playing", "loop")
@@ -710,6 +729,74 @@ def gminfo_data(current, patch):
     if current is None:
         return {**GMINFO_DEFAULTS, **patch}
     return dict(patch)
+
+
+def die_value(value, sides):
+    """``value`` if it is a whole number a die of ``sides`` can show."""
+    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= sides:
+        raise ProtocolError(
+            _("a d%(sides)s shows a whole number from 1 to %(sides)s")
+            % {"sides": sides}
+        )
+    return value
+
+
+def die_data(current, patch, default_skin=None):
+    """A die's complete ``data`` after ``patch``: ``sides`` (one of
+    ``DIE_SIDES``), ``value`` (1 to sides) and ``skin`` (one of
+    ``dice.SKINS``). Unknown keys are refused.
+
+    With ``current`` None (a new die) a missing ``sides`` is
+    ``DIE_DEFAULT_SIDES``, a missing ``value`` the highest the die shows and a
+    missing ``skin`` ``default_skin`` (the creator's) or the default one.
+    A die that gets fewer sides keeps its value when it can still show it,
+    else it shows its new highest.
+    """
+    from apps.table.dice import DEFAULT_SKIN, SKINS
+
+    if not isinstance(patch, dict):
+        raise ProtocolError(_("data must be an object"))
+    unknown = set(patch) - set(DIE_KEYS)
+    if unknown:
+        raise ProtocolError(
+            _("unknown die field %(field)s") % {"field": sorted(unknown)[0]}
+        )
+    current = current if isinstance(current, dict) else {}
+    if "sides" in patch:
+        sides = patch["sides"]
+        if (
+            isinstance(sides, bool)
+            or not isinstance(sides, int)
+            or sides not in DIE_SIDES
+        ):
+            raise ProtocolError(_("a die has 4, 6, 8, 10, 12 or 20 sides"))
+    else:
+        sides = die_sides(current)
+    if "value" in patch:
+        value = die_value(patch["value"], sides)
+    else:
+        value = current.get("value")
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            value = sides
+        value = min(value, sides)
+    if "skin" in patch:
+        skin = patch["skin"]
+        if not isinstance(skin, str) or skin not in SKINS:
+            raise ProtocolError(_("unknown dice skin"))
+    else:
+        # A stored skin the server no longer knows falls back like a missing one.
+        skin = current.get("skin")
+        if skin not in SKINS:
+            skin = default_skin if default_skin in SKINS else DEFAULT_SKIN
+    return {"sides": sides, "value": value, "skin": skin}
+
+
+def die_sides(data):
+    """The sides of a stored die, ``DIE_DEFAULT_SIDES`` if its data is broken."""
+    sides = data.get("sides") if isinstance(data, dict) else None
+    if isinstance(sides, bool) or not isinstance(sides, int) or sides not in DIE_SIDES:
+        return DIE_DEFAULT_SIDES
+    return sides
 
 
 def effect_extent(value):
@@ -1320,7 +1407,7 @@ def group_send(group, message, exclude=None):
     )
 
 
-def broadcast_upserted(obj, was_hidden=False, by=None):
+def broadcast_upserted(obj, was_hidden=False, by=None, die=None):
     """Send ``obj`` to the GM, and to the players only while they may see it.
 
     ``was_hidden``: whether it was hidden from players before the change
@@ -1328,12 +1415,15 @@ def broadcast_upserted(obj, was_hidden=False, by=None):
     hidden from them, so a hidden object never stays on (or reaches) a
     player's screen. ``by``: the id of the user whose ``object.update`` this
     is, like a preview's; the clients draw a moved token's trail in that
-    user's colour and style.
+    user's colour and style. ``die``: ``{action, value}`` after ``die.set``
+    or ``die.roll``, so clients turn or tumble the die.
     """
     table = obj.table
     message = {"type": "object.upserted", "object": obj.as_dict()}
     if by is not None:
         message["by"] = by
+    if die is not None:
+        message["die"] = die
     group_send(table.gm_group, message)
     if not obj.hidden_from_players:
         group_send(table.players_group, message)

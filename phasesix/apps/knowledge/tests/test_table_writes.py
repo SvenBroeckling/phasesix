@@ -601,6 +601,65 @@ class NoteAndPathCreatorTest(TableWriteCase):
         # The box holds the handles, which reach past the corner node.
         self.assertGreater(obj.width, 300)
 
+    def test_a_die_is_placed_read_set_and_rolled(self, group_send):
+        path = self.create(kind="die", sides=20, value=4, position={"col": 2, "row": 1})
+
+        obj = self.table.tableobject_set.get(kind="die")
+        self.assertEqual(path, self.object_path(obj))
+        self.assertEqual((obj.x, obj.y, obj.width, obj.height), (100, 50, 48, 48))
+        self.assertEqual(obj.data, {"sides": 20, "value": 4, "skin": "light"})
+        values = read_frontmatter(self.read(path))
+        self.assertEqual(values["data"], obj.data)
+        self.assertTrue(
+            values["description"].startswith("die, d20 showing 4, skin light, cell 2,1")
+        )
+        self.assertIn("roll", values["fields"])
+
+        self.write(path, {"data": {"value": 17, "skin": "bronze"}})
+        with patch("apps.table.dice.random.randint", return_value=11):
+            answer = self.write(path, {"roll": True})
+
+        obj.refresh_from_db()
+        self.assertEqual(answer, f"{path}; it rolled a 11")
+        self.assertEqual(obj.data, {"sides": 20, "value": 11, "skin": "bronze"})
+        rolled = sent(group_send, self.table.players_group)[-1]
+        self.assertEqual(rolled["die"], {"action": "roll", "value": 11})
+        self.assertEqual(rolled["by"], self.user.pk)
+
+        # On a master plot's table too, for staff; a d6 without anything else.
+        master_path = self.write(
+            f"/tables/{self.master_table.pk}/objects/index.md",
+            {"kind": "die"},
+            token=self.staff_token,
+        )
+        self.assertIn(
+            "; it rolled a ",
+            self.write(master_path, {"roll": True}, token=self.staff_token),
+        )
+        master_die = self.master_table.tableobject_set.get()
+        self.assertEqual(master_die.data["sides"], 6)
+
+        for fields, message in (
+            ({"kind": "die", "sides": 7}, "sides: one of 4, 6, 8"),
+            ({"kind": "die", "value": 9}, "a d6 shows a whole number from 1 to 6"),
+            ({"kind": "die", "skin": "plush"}, "skin: one of light"),
+        ):
+            with self.subTest(fields=fields):
+                self.assertIn(message, self.create(expect_error=True, **fields))
+        for fields, message in (
+            ({"data": {"sides": 3}}, "a die has 4, 6, 8, 10, 12 or 20 sides"),
+            ({"data": {"value": 21}}, "a d20 shows"),
+            ({"data": {"color": "#ffffff"}}, "data: unknown key 'color' for a die"),
+            ({"roll": "yes"}, "roll: expected true or false"),
+        ):
+            with self.subTest(fields=fields):
+                self.assertIn(message, self.write(path, fields, expect_error=True))
+        self.assertIn(
+            "unknown field 'roll'",
+            self.write(self.object_path(self.trap), {"roll": True}, expect_error=True),
+        )
+        self.assertEqual(self.table.tableobject_set.filter(kind="die").count(), 1)
+
     def test_invalid_notes_and_paths_are_refused(self, group_send):
         for fields, message in (
             ({"kind": "note", "style": "papyrus"}, "style: one of sticky"),
