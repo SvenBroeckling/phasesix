@@ -50,5 +50,11 @@
 </aside>
 
 <div class="material-detail-stats plot-scope-stats">{% include 'plots/includes/_plot_scope.html' with variant="tiles" %}</div>
+{% if content_warnings %}
+  <section class="chronicle-content-warnings" aria-labelledby="chronicle-content-warnings-title" data-chronicle-content-warnings>
+    <h2 class="visually-hidden" id="chronicle-content-warnings-title">{% trans "Content warnings" %}</h2>
+    {% include "content_warnings/_labels.html" with entries=content_warnings more=0 %}
+  </section>
+{% endif %}
 
 {% include "plots/_chronicle.html" %}

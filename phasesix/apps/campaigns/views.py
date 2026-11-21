@@ -9,6 +9,7 @@ from django.db.models import Q
 from django.http import (
     Http404,
     HttpResponse,
+    HttpResponseBadRequest,
     HttpResponseRedirect,
     JsonResponse,
 )
@@ -56,6 +57,7 @@ from apps.campaigns.statistics import campaign_statistics
 from apps.characters.forms import CreateCharacterExtensionsForm
 from apps.characters.models import Character, Contact
 from apps.characters.utils import is_tirakan_world
+from apps.content_warnings.lists import plot_warnings_prefetch
 from apps.curators_desk.lore import field_rows, lore_form, lore_formset
 from apps.plots.kickoff import create_own_plot
 from apps.plots.models import (
@@ -110,7 +112,11 @@ class CreateCampaignView(TemplateView):
             plots = plots.filter(world_extension=world_extension)
             if world_extension.fixed_epoch:
                 plots = plots.filter(epoch_extension=world_extension.fixed_epoch)
-        context["plots"] = plots.with_has_pregens().order_by("name")
+        context["plots"] = (
+            plots.with_has_pregens()
+            .prefetch_related(plot_warnings_prefetch())
+            .order_by("name")
+        )
         context["world_extension"] = world_extension
         if world_extension:
             if world_extension.fixed_epoch:
@@ -503,6 +509,7 @@ class XhrCampaignFragmentView(DetailView):
                     .filter(world_extension=self.object.world_extension)
                     .with_has_pregens()
                     .select_related("epoch_extension")
+                    .prefetch_related(plot_warnings_prefetch())
                     .order_by("name")
                 )
                 for plot in available_plots:
@@ -1312,6 +1319,36 @@ class HideGettingStartedView(GameMasterCampaignMixin, View):
         self.campaign.getting_started_hidden = True
         self.campaign.save(update_fields=["getting_started_hidden"])
         return HttpResponse(status=204)
+
+
+class XhrSessionZeroView(GameMasterCampaignMixin, View):
+    """The game master's session zero checklist (``campaigns/plot/_session_zero.html``).
+
+    POST ticks a point: ``key`` (``apps.campaigns.session_zero.KEYS``) and
+    ``done`` ("1" ticks it, anything else unticks it); an unknown key is a
+    400. The answer is the checklist again, unfolded.
+    """
+
+    def render_checklist(self, is_open):
+        return render(
+            self.request,
+            "campaigns/plot/_session_zero.html",
+            {"campaign": self.campaign, "session_zero_open": is_open},
+        )
+
+    def get(self, request, *args, **kwargs):
+        return self.render_checklist(False)
+
+    def post(self, request, *args, **kwargs):
+        try:
+            self.campaign.set_session_zero_point(
+                request.POST.get("key"), request.POST.get("done") == "1"
+            )
+        except ValueError:
+            return HttpResponseBadRequest()
+        if not request.htmx:
+            return HttpResponseRedirect(self.campaign.get_absolute_url())
+        return self.render_checklist(True)
 
 
 def delete_campaign_summary(campaign):

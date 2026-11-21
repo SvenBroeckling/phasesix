@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n content_warnings %}
 {# The master editor's summary below its title; edits elsewhere refresh it (MasterPlotHeaderView). #}
 <div id="master-plot-header"
      class="master-plot-header"
@@ -43,6 +43,7 @@
         {% endfor %}
         {% include 'plots/includes/_plot_scope.html' with item_tag="li" %}
       </ul>
+      {% content_warning_labels plot %}
       {% if unshared_world %}
         {# Its masters' adopt links are closed to who may not use the world (own_worlds). #}
         <p class="alert alert-warning small mb-0" role="status" data-master-world-notice>

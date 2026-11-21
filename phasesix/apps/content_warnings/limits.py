@@ -216,6 +216,10 @@ def forget_former_participant(campaign_id, user_id):
     """
     if campaign_id is None or user_id is None:
         return
+    # Most characters change seats without their owner having marked
+    # anything there: then there is nothing to forget and no lock to take.
+    if not Limit.objects.filter(campaign_id=campaign_id, user_id=user_id).exists():
+        return
     Campaign = apps.get_model("campaigns", "Campaign")
     takes_part = (
         Campaign.objects.filter(pk=campaign_id)

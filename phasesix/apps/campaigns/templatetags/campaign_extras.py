@@ -54,6 +54,18 @@ def getting_started(campaign):
     return GettingStarted(campaign)
 
 
+@register.simple_tag
+def session_zero(campaign):
+    """The session zero checklist of ``campaign``: ``points`` as
+    ``[(SessionZeroPoint, done)]``, and the ``done`` and ``total`` counts."""
+    points = campaign.session_zero_checklist()
+    return {
+        "points": points,
+        "done": sum(1 for _point, done in points if done),
+        "total": len(points),
+    }
+
+
 @register.filter
 def int_with_sign(value):
     return f"{int(value):+}"

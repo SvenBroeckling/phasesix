@@ -32,6 +32,7 @@ from django.utils.text import Truncator
 from apps.armory.models import Item
 from apps.campaigns.own_worlds import generic_world_extension
 from apps.characters.models import Character
+from apps.content_warnings import lists as warning_lists
 from apps.knowledge.docs import (
     Doc,
     Entry,
@@ -46,6 +47,7 @@ from apps.knowledge.docs import (
     save_image,
     searcher,
 )
+from apps.knowledge.kinds import content_warnings
 from apps.knowledge.kinds.tables import plot_tables_path, tables_line
 from apps.knowledge.kinds.world import image_prompt_path, readable_worlds
 from apps.plots.forms import QuickNpcForm
@@ -607,11 +609,17 @@ class PlotConcept(PlotDoc):
                     "yet; hidden from players.\n\n"
                     + "\n".join(f"- {line}" for line in unassigned)
                 )
+        warnings, limits_values = self.content_warning_parts(body)
         tables = plot_tables_path(plot) if view.is_gm else None
         if tables:
             body.append("## Virtual tables\n\n" + tables_line(tables))
         body.append(f"Everything in this plot: {link('plot-index', plot=plot.pk)}")
         world = plot_world(plot, self.user)
+        fields = PLOT_FIELDS
+        if may_set_play_order(plot, self.user):
+            fields = fields | PLAY_ORDER_FIELDS
+        if plot.is_master:
+            fields = fields | {content_warnings.FIELD: content_warnings.plot_hint()}
         return document(
             "plot",
             plot.name,
@@ -619,11 +627,7 @@ class PlotConcept(PlotDoc):
             description=snippet(plot.player_abstract) or None,
             resource=view.resource(),
             editable=view.is_gm,
-            fields=view.fields(
-                PLOT_FIELDS | PLAY_ORDER_FIELDS
-                if may_set_play_order(plot, self.user)
-                else PLOT_FIELDS
-            ),
+            fields=view.fields(fields),
             language=plot.language,
             campaign=plot.campaign and link("campaign", slug=plot.campaign.slug),
             world=world,
@@ -636,15 +640,50 @@ class PlotConcept(PlotDoc):
             play_order=plot.play_order if plot.is_master else None,
             custom_characters_allowed=plot.custom_characters_allowed,
             starting_template_points=plot.starting_template_points,
+            content_warnings=content_warnings.warnings_frontmatter(warnings),
+            content_warning_catalogue=content_warnings.catalogue_path(),
+            **limits_values,
             pregens=link("pregens", plot=plot.pk),
             tables=tables,
             **view.lore_lists(),
             **view.image(plot),
         )
 
+    def content_warning_parts(self, body):
+        """Append the content warnings (a master's own, a campaign plot's
+        campaign's) and, for the campaign's participants, the combined lines
+        and veils to ``body``; returns the entries and the lines and veils
+        frontmatter."""
+        plot = self.view.plot
+        if plot.campaign_id:
+            warnings = warning_lists.campaign_warnings(plot.campaign)
+            note = (
+                f"The campaign's, read-only here; its game master sets them in "
+                f"{link('campaign', slug=plot.campaign.slug)}."
+            )
+        else:
+            warnings = warning_lists.plot_warnings(plot)
+            note = "What this plot may contain, the most important first."
+        body.append(content_warnings.warnings_section(warnings, note))
+        if not plot.campaign_id:
+            return warnings, {}
+        section, values = content_warnings.limits_parts(plot.campaign, self.user)
+        if section:
+            body.append(section)
+        return warnings, values
+
     def write(self, fields):
         self.view.require_edit()
         plot = self.view.plot
+        fields = dict(fields)
+        warnings = fields.pop(content_warnings.FIELD, None)
+        if warnings is not None and not plot.is_master:
+            raise ValidationError(
+                f"{content_warnings.FIELD}: a campaign plot has none of its own; "
+                f"set them in {link('campaign', slug=plot.campaign.slug)}"
+                if plot.campaign_id
+                else f"{content_warnings.FIELD}: only master plots have them"
+            )
         allowed = list(PLOT_FIELDS)
         if may_set_play_order(plot, self.user):
             allowed += list(PLAY_ORDER_FIELDS)
@@ -655,6 +694,10 @@ class PlotConcept(PlotDoc):
         if "play_order" in fields:
             place_in_play_order(plot, fields["play_order"])
         plot.save()
+        if warnings is not None:
+            warning_lists.set_plot_warnings(
+                plot, content_warnings.plot_warnings(warnings)
+            )
         return self.path
 
     def upload_image(self, image, *, slot="main", caption="", **copyright):

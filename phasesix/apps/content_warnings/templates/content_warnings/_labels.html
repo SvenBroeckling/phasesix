@@ -1,0 +1,15 @@
+{% load i18n %}
+{# Content warnings as plain labels (content_warning_labels): phrasing content only, so the list also fits inside the links and buttons of cards. #}
+{% if entries %}
+  <span class="content-warning-labels" role="list" aria-label="{% trans 'Content warnings' %}" data-content-warning-labels>
+    {% for entry in entries %}
+      <span class="content-warning-label" role="listitem"{% if entry.description %} title="{{ entry.description }}"{% endif %}>{{ entry.name }}</span>
+    {% endfor %}
+    {% if more %}
+      <span class="content-warning-label content-warning-label-more" role="listitem" data-content-warning-more="{{ more }}">
+        <span aria-hidden="true">+{{ more }}</span>
+        <span class="visually-hidden">{% blocktrans count counter=more trimmed %}and {{ counter }} more{% plural %}and {{ counter }} more{% endblocktrans %}</span>
+      </span>
+    {% endif %}
+  </span>
+{% endif %}

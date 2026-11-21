@@ -1,4 +1,4 @@
-{% load i18n thumbnail portal_extras rules_extras %}
+{% load i18n thumbnail portal_extras rules_extras content_warnings %}
 {% with has_table=plot.has_table %}
 {# The creation-choice-card of /campaigns/new/, with its own actions instead of one link. #}
 <article class="creation-choice-card plot-choice-card dramaturgy-choice">
@@ -41,6 +41,7 @@
     {% if plot.complexity or plot.sessions_min %}
       <div class="plot-scope-chips">{% include 'plots/includes/_plot_scope.html' %}</div>
     {% endif %}
+    {% content_warning_labels plot limit=3 %}
     {% if plot.player_abstract %}
       <p class="creation-choice-card-description mb-0">{{ plot.player_abstract|strip_wiki_tags|striptags|truncatewords:24 }}</p>
     {% endif %}

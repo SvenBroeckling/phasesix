@@ -1,0 +1,28 @@
+{% load i18n %}
+{# One topic of the viewer's lines and veils: neither, line or veil; a change saves at once. The ids stay the same across swaps, so htmx keeps the focus. #}
+<form class="lines-and-veils-row{% if topic.level %} is-marked{% endif %}" method="post"
+      action="{% url 'content_warnings:set_limit' pk=campaign.id %}{{ preview_query }}"
+      hx-post="{% url 'content_warnings:set_limit' pk=campaign.id %}{{ preview_query }}"
+      hx-trigger="change"
+      data-lines-and-veils-row="{{ topic.value }}"
+      data-level="{{ topic.level|default:'' }}">
+  {% csrf_token %}
+  <input type="hidden" name="value" value="{{ topic.value }}">
+  <fieldset>
+    <legend class="lines-and-veils-row-name"{% if topic.description %} title="{{ topic.description }}"{% endif %}>{{ topic.name }}</legend>
+    {% with key=topic.dom_key %}
+      <div class="form-check form-check-inline">
+        <input class="form-check-input" type="radio" name="level" value="" id="lv-{{ campaign.id }}-{{ key }}-none"{% if not topic.level %} checked{% endif %}>
+        <label class="form-check-label" for="lv-{{ campaign.id }}-{{ key }}-none">{% translate "Neither" context "neither line nor veil" %}</label>
+      </div>
+      <div class="form-check form-check-inline">
+        <input class="form-check-input" type="radio" name="level" value="line" id="lv-{{ campaign.id }}-{{ key }}-line"{% if topic.level == "line" %} checked{% endif %}>
+        <label class="form-check-label" for="lv-{{ campaign.id }}-{{ key }}-line">{% trans "Line" %}</label>
+      </div>
+      <div class="form-check form-check-inline">
+        <input class="form-check-input" type="radio" name="level" value="veil" id="lv-{{ campaign.id }}-{{ key }}-veil"{% if topic.level == "veil" %} checked{% endif %}>
+        <label class="form-check-label" for="lv-{{ campaign.id }}-{{ key }}-veil">{% trans "Veil" %}</label>
+      </div>
+    {% endwith %}
+  </fieldset>
+</form>

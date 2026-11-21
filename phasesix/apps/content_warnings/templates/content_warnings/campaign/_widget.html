@@ -1,0 +1,16 @@
+{% load i18n %}
+{# Content warnings and lines and veils of a campaign (widget.campaign_widget_context): every part shows only to who may see it. Every form swaps the whole widget, as its user sees it. #}
+<div class="content-warnings-widget"
+     data-content-warnings="{{ campaign.id }}"
+     hx-get="{% url 'content_warnings:campaign' pk=campaign.id %}{{ preview_query }}"
+     hx-trigger="refresh-content-warnings from:document"
+     hx-target="this"
+     hx-swap="outerHTML">
+  {% if warnings or may_edit %}
+    {% include "content_warnings/campaign/_warnings.html" %}
+  {% endif %}
+  {% if may_mark %}
+    {% include "content_warnings/campaign/_own_limits.html" %}
+    {% include "content_warnings/campaign/_combined.html" %}
+  {% endif %}
+</div>

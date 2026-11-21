@@ -34,6 +34,7 @@ Shared route names and kwargs (``link(name, **kwargs)``)::
 
     root         /index.md                                        root
     plots        /plots/index.md                                  root
+    content-warnings /content-warnings.md                         content_warnings
     worlds       /worlds/index.md                                 world
     world        /worlds/<slug:world>.md                          world
     world-index  /worlds/<slug:world>/index.md                    world

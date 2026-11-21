@@ -22,6 +22,7 @@ from apps.characters.models import (
     CharacterSkill,
     Pronoun,
 )
+from apps.content_warnings import lists as warning_lists
 from apps.knowledge.docs import (
     Doc,
     Entry,
@@ -37,6 +38,7 @@ from apps.knowledge.docs import (
     save_image,
     searcher,
 )
+from apps.knowledge.kinds import content_warnings
 from apps.knowledge.kinds.plots import PlotView
 from apps.knowledge.kinds.tables import tables_line
 from apps.knowledge.kinds.world import image_prompt_path, readable_worlds
@@ -66,9 +68,10 @@ A plot's predefined characters wait for players to pick one when they \
 join; `is_pregen` in a plot character's document turns a plot NPC into one \
 and back.
 
-As game master you can write a campaign's name and abstract, and \
+As game master you can write a campaign's name and abstract, \
 `custom_characters_allowed`: whether players who join may also create a \
-character of their own instead of taking a free predefined one.
+character of their own instead of taking a free predefined one, and its \
+`content_warnings`.
 
 Characters (including plot NPCs) and campaigns have two image slots: `main` \
 (the portrait or cover, frontmatter `image`) and `backdrop` (a wide banner \
@@ -604,6 +607,9 @@ class CampaignDoc(Doc):
         "predefined characters.",
     }
 
+    def writable_fields(self):
+        return self.fields | {content_warnings.FIELD: content_warnings.campaign_hint()}
+
     def get_campaign(self):
         campaign = get_object_or_404(Campaign, slug=self.slug)
         if not campaign.may_view(self.user):
@@ -636,6 +642,17 @@ class CampaignDoc(Doc):
                 "## Predefined characters\n\nFree for players who join:\n\n"
                 + "\n".join(bullet(entry) for entry in pregens)
             )
+        warnings = warning_lists.campaign_warnings(campaign)
+        sections.append(
+            content_warnings.warnings_section(
+                warnings, "What this campaign may contain, the most important first."
+            )
+        )
+        limits_section, limits_values = content_warnings.limits_parts(
+            campaign, self.user
+        )
+        if limits_section:
+            sections.append(limits_section)
         if editable:
             tables = link("campaign-tables", campaign=campaign.slug)
             sections.append("## Virtual tables\n\n" + tables_line(tables))
@@ -647,11 +664,14 @@ class CampaignDoc(Doc):
             description=_short(campaign.abstract),
             resource=campaign.get_absolute_url(),
             editable=editable,
-            fields=self.fields if editable else {},
+            fields=self.writable_fields() if editable else {},
             **_images(campaign, editable),
             role=role,
             plot=plot_path,
             custom_characters_allowed=campaign.custom_characters_allowed,
+            content_warnings=content_warnings.warnings_frontmatter(warnings),
+            content_warning_catalogue=content_warnings.catalogue_path(),
+            **limits_values,
             pregens=link("pregens", plot=plot.pk) if plot_path else None,
             world=(world := _world_path(resolve.campaign_world(campaign), self.user)),
             # Read before making any image for the campaign.
@@ -668,8 +688,14 @@ class CampaignDoc(Doc):
         campaign = self.get_campaign()
         if not campaign.may_edit(self.user):
             raise PermissionDenied("Only the game master may edit this campaign.")
-        assign(campaign, fields, tuple(self.fields))
+        fields = dict(fields)
+        warnings = fields.pop(content_warnings.FIELD, None)
+        assign(campaign, fields, tuple(self.writable_fields()))
         campaign.save()
+        if warnings is not None:
+            warning_lists.set_campaign_warnings(
+                campaign, content_warnings.campaign_targets(campaign, warnings)
+            )
         return link("campaign", slug=campaign.slug)
 
     def upload_image(
