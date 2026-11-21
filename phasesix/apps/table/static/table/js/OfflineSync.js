@@ -687,13 +687,14 @@ export class OfflineSync extends Emitter {
 
   /**
    * Images, audio and video become objects backed by an object URL; other files are rejected
-   * like on the server.
+   * like on the server. A given name is the object's; nothing is kept (there is no plot).
    * @param {File} file
    * @param {number} x
    * @param {number} y
-   * @returns {Promise<ObjectData>}
+   * @param {import("./types.js").UploadOptions} [options]
+   * @returns {Promise<{object: ObjectData}>}
    */
-  async upload(file, x, y) {
+  async upload(file, x, y, { name = "" } = {}) {
     const kind = ["image", "audio", "video"].find((prefix) => file.type.startsWith(`${prefix}/`));
     if (!kind) throw new Error(t("upload.unsupported", { type: file.type || "?" }));
     const url = URL.createObjectURL(file);
@@ -705,7 +706,7 @@ export class OfflineSync extends Emitter {
     // Centred on the paste / drop position.
     const object = this._complete({
       kind,
-      name: file.name,
+      name: name.trim() || file.name,
       url,
       x: Math.round(x - w / 2),
       y: Math.round(y - h / 2),
@@ -714,7 +715,7 @@ export class OfflineSync extends Emitter {
       data: kind === "image" ? {} : { playback: { playing: false, loop: false, volume: 0.8, position: 0, updated_at: 0 } },
     });
     this._insert(object);
-    return structuredClone(object);
+    return { object: structuredClone(object) };
   }
 
   /** The demo plot, if any. */

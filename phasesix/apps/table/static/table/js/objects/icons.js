@@ -67,6 +67,8 @@ const PATHS = {
   nodeDelete: "M3 9h6v6H3zM12 11.25h9v1.5h-9z",
   // An arrow pointing up; the step arrows rotate it for the other directions.
   arrowUp: "M12 3.5l7.5 7.5-1.6 1.6-4.8-4.8V20.5h-2.2V7.8l-4.8 4.8L4.5 11z",
+  // An arrow out of a box: a link that opens in a new tab.
+  external: "M13.5 3.5h7v7h-2V6.9l-7.3 7.3-1.4-1.4 7.3-7.3h-3.6zM4 6.5h7v2H6v9.5h9.5v-5h2V20H4z",
   // A globe: the campaign world (its wiki and foes).
   globe: "M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18zM12 4.6a7.4 7.4 0 1 0 0 14.8a7.4 7.4 0 1 0 0-14.8zM4 11.25h16v1.5H4zM12 3.5c2.2 2.3 3.4 5.3 3.4 8.5s-1.2 6.2-3.4 8.5c-2.2-2.3-3.4-5.3-3.4-8.5s1.2-6.2 3.4-8.5zM12 5.9c-1.2 1.8-1.8 3.9-1.8 6.1s.6 4.3 1.8 6.1c1.2-1.8 1.8-3.9 1.8-6.1s-.6-4.3-1.8-6.1z",
   // A chevron pointing right; turned down when what it opens is open.

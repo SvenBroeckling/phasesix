@@ -15,12 +15,30 @@ export class SessionExpiredError extends Error {
   }
 }
 
+/** A refusal of the server: its `error` text as the message, with `code` and the whole answer. */
+export class HttpError extends Error {
+  /**
+   * @param {string} message
+   * @param {number} status
+   * @param {Record<string, any>} body
+   */
+  constructor(message, status, body) {
+    super(message);
+    this.name = "HttpError";
+    this.status = status;
+    /** The server's reason (`code`), e.g. `already` when a picture is kept already. */
+    this.code = typeof body.code === "string" ? body.code : null;
+    this.body = body;
+  }
+}
+
 /**
  * Fetch a JSON endpoint of the table. Redirects are not followed.
  * @param {string} url
  * @param {RequestInit} [init]
  * @returns {Promise<any>}  the parsed JSON body of a 2xx answer
- * @throws {SessionExpiredError | Error}  with the server's `error` text when it sends one
+ * @throws {SessionExpiredError | HttpError | Error}  an HttpError with the server's `error` text
+ *   and `code` when it sends one
  */
 export async function fetchJson(url, init = {}) {
   const response = await fetch(url, {
@@ -37,6 +55,6 @@ export async function fetchJson(url, init = {}) {
     if (response.ok || response.status === 401 || response.status === 403) throw new SessionExpiredError();
     throw new Error(`${response.status} ${response.statusText}`);
   }
-  if (!response.ok) throw new Error(body.error || body.message || `${response.status} ${response.statusText}`);
+  if (!response.ok) throw new HttpError(body.error || body.message || `${response.status} ${response.statusText}`, response.status, body);
   return body;
 }
