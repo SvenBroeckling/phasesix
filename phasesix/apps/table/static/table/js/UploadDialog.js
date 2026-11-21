@@ -75,11 +75,22 @@ export function fileKind(file) {
 }
 
 /**
- * Names that say nothing about a picture: what the clipboard, screenshot tools and cameras call
- * their files ("image.png", "Screenshot 2026-11-21 at 10.22.33", "IMG_0042").
+ * Names that say nothing about a picture: what the clipboard, screenshot tools, cameras, phones
+ * and messengers call their files ("image.png", "Screenshot 2026-11-21 at 10.22.33",
+ * "Screenshot_20231121-101010", "IMG_0042", "IMG_20231121_101010", "PXL_20231121_101010123",
+ * "IMG-20231121-WA0001", "WhatsApp Image 2023-11-21 at 10.10.10"): a word for a picture, then
+ * only dates, times and counters (and an Android screenshot's app package), or a camera's
+ * counter. A word that goes on ("Bild Taverne", "Image of the vale") keeps the name.
  */
-const GENERIC_NAME =
-  /^(?:(?:image|img|picture|photo|pasted|clipboard|untitled|unbenannt|bild|foto|screenshot|screen shot|bildschirmfoto)\b(?:[\s\d._\-:,()]|\b(?:at|from|vom|um)\b)*|(?:img|dsc|pxl)[_-]?\d+)$/i;
+const GENERIC_NAME = new RegExp(
+  "^(?:" +
+    "(?:image|img|picture|photo|pasted|clipboard|untitled|unbenannt|bild|foto|screenshot|screen shot|bildschirmfoto|whatsapp image)" +
+    "(?=$|[\\s\\d._\\-:,()])(?:[\\s\\d._\\-:,()]|\\b(?:at|from|vom|um|am|pm)\\b|wa\\d+)*" +
+    "(?:_[a-z]+(?:\\.[a-z0-9_]+)+)?" +
+    "|(?:img|dsc|dscn|pxl|mvimg)[_-]?\\d+(?:[_.-]\\d+|[_-]wa\\d+)*" +
+    ")$",
+  "i",
+);
 
 /**
  * A file's name without its extension, as the name field starts; empty for a pasted picture
@@ -669,7 +680,8 @@ export class UploadDialog extends TableDialog {
   _outcome() {
     const sent = this.rows.filter((row) => row.state !== "refused" && row.state !== "new");
     if (!sent.length) return "cancelled";
-    if (sent.every((row) => row.state === "done") && !this.rows.some((row) => row.state === "refused")) return "done";
+    // Left-out files were never sendable: all that could go arrived, so it is done.
+    if (sent.every((row) => row.state === "done")) return "done";
     return sent.some((row) => row.state === "done") ? "partial" : "failed";
   }
 

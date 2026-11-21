@@ -69,7 +69,7 @@ URL.revokeObjectURL = (url) => revoked.push(url);
 const { defaultName, fileKind, keepHint, MAX_NAME, nameProblem, rememberedKeep, rememberKeep, UploadDialog } = await import(
   "../../static/table/js/UploadDialog.js"
 );
-const { Uploader } = await import("../../static/table/js/Uploader.js");
+const { guardFileDrops, Uploader } = await import("../../static/table/js/Uploader.js");
 const { SyncClient } = await import("../../static/table/js/SyncClient.js");
 
 const file = (name, type, size = 10) => ({ name, type, size });
@@ -83,10 +83,17 @@ test("a name is mandatory and at most 120 characters; it starts as the file name
   assert.equal(defaultName(file("README", "image/png"), false), "README");
   // A pasted picture is always "image.png": its name is typed, like one whose name says nothing.
   assert.equal(defaultName(file("image.png", "image/png"), true), "");
-  for (const name of ["image.png", "Screenshot 2026-11-21 at 10.22.33.png", "IMG_0042.JPG", "untitled.webp", "Bildschirmfoto vom 2026-11-21.png"]) {
+  // Clipboards, screenshot tools, cameras, phones and messengers: the name is typed.
+  for (const name of [
+    "image.png", "image (1).png", "Bild 3.png", "Screenshot 2026-11-21 at 10.22.33.png", "Screen Shot 2020-01-01 at 1.02.03 PM.png",
+    "Bildschirmfoto vom 2026-11-21 um 10.22.33.png", "Screenshot from 2026-11-21 10-22-33.png", "IMG_0042.JPG", "DSC01234.jpg",
+    "untitled.webp", "Unbenannt.png", "IMG_20231121_101010.jpg", "PXL_20231121_101010123.jpg", "MVIMG_20231121_101010.jpg",
+    "IMG-20231121-WA0001.jpg", "Screenshot_20231121-101010.png", "Screenshot_2023-11-21-10-10-10-123_com.android.chrome.jpg",
+    "Screenshot_20231121_101010_com.whatsapp.png", "WhatsApp Image 2023-11-21 at 10.10.10.jpeg", "WhatsApp Image 2023-11-21 at 10.10.10 (1).jpeg",
+  ]) {
     assert.equal(defaultName(file(name, "image/png"), false), "", name);
   }
-  for (const name of ["Imagery of the vale", "Photo of the inn", "Scan of the letter"]) {
+  for (const name of ["Imagery of the vale", "Photo of the inn", "Scan of the letter", "Bild Taverne", "Bild am Meer", "map 3", "Handout 1", "Screenshot of the map", "img_taverne"]) {
     assert.equal(defaultName(file(`${name}.png`, "image/png"), false), name);
   }
   assert.equal(defaultName(file(`${"y".repeat(200)}.jpg`, "image/jpeg"), false).length, MAX_NAME);
@@ -298,8 +305,8 @@ test("failed files are tried again alone; Close says not everything arrived; oth
   broken = false;
   await dialog._confirm();
   assert.deepEqual(sent, ["Map", "Scan", "Scan"]);
-  // All that could go arrived, the PDF never went: the caller hears "partial".
-  assert.equal(await result, "partial");
+  // All that could go arrived, the PDF could never go: the caller hears "done".
+  assert.equal(await result, "done");
 
   const failing = dialog.open([file("Scan.png", "image/png")], {}, async () => { throw new Error("no"); });
   await dialog._confirm();
@@ -313,4 +320,46 @@ test("the hint names what happens to the pictures, also when their choices diffe
   assert.match(keepHint(["location"], "adventure"), /^Maps go to the adventure's register/);
   assert.match(keepHint(["handout", "location", "none"], "campaign"), /^Handouts and maps go to the campaign's/);
   assert.equal(keepHint(["none", "none"], "campaign"), "The pictures stay on the table only.");
+});
+
+test("a file dropped anywhere on the page but the board or the dialog is ignored; the table's own drags pass", () => {
+  const listeners = {};
+  guardFileDrops(/** @type {any} */ ({ addEventListener: (type, listener) => (listeners[type] ??= []).push(listener) }));
+  const drag = (type, types, defaultPrevented = false) => {
+    const event = { type, defaultPrevented, dataTransfer: { types, dropEffect: "move" }, prevented: false, preventDefault() { this.prevented = true; } };
+    for (const listener of listeners[type]) listener(event);
+    return event;
+  };
+  // A file over a panel, the HUD or another modal: not opened by the browser, refused.
+  for (const type of ["dragover", "drop"]) {
+    const event = drag(type, ["Files"]);
+    assert.equal(event.prevented, true, type);
+    assert.equal(event.dataTransfer.dropEffect, "none", type);
+  }
+  // The board took it already: its "copy" stays.
+  const taken = drag("dragover", ["Files"], true);
+  assert.equal(taken.dataTransfer.dropEffect, "move");
+  // A die, a token or a prop being dragged: untouched.
+  const die = drag("dragover", ["application/x-table-die"]);
+  assert.deepEqual([die.prevented, die.dataTransfer.dropEffect], [false, "move"]);
+});
+
+test("a picture pasted into the upload dialog's name field joins it; a text paste stays text", async () => {
+  const asked = [];
+  const { instance } = uploader({ ask: async (files, pasted) => asked.push({ files: files.map((f) => f.name), pasted }) });
+  const field = (inDialog) => Object.assign(new Element("input"), { closest: (selector) => (inDialog && selector === ".table-upload-dialog" ? {} : null) });
+  const paste = (target, files, text = "") => {
+    const event = { target, clipboardData: { files, getData: () => text }, prevented: false, preventDefault() { this.prevented = true; } };
+    instance._onPaste(event);
+    return event;
+  };
+  const shot = file("image.png", "image/png");
+  assert.equal(paste(field(true), [shot]).prevented, true);
+  await flush();
+  assert.deepEqual(asked, [{ files: ["image.png"], pasted: true }]);
+  // Text into the dialog's field, and a picture into another text field (the chat, a note): left alone.
+  assert.equal(paste(field(true), [], "Taverne").prevented, false);
+  assert.equal(paste(field(false), [shot]).prevented, false);
+  await flush();
+  assert.equal(asked.length, 1);
 });

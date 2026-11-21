@@ -197,9 +197,9 @@ def set_homebrew_visibility(campaign, queryset, visible, section=False):
     it. Showing a section switches on only what players do not see yet: an
     object a scene or a player character already shows keeps its flag, so
     it is hidden again once the scene or the character lets go of it (its
-    card offers no switch either). Hiding a foe also hides its scene links in the campaign's plot,
-    otherwise the scenes would keep showing it; showing leaves the links as
-    they are. An object players still see after hiding (a player brewed it,
+    card offers no switch either). Hiding a foe also hides its scene links
+    in the campaign's plot, otherwise the scenes would keep showing it;
+    showing leaves the links as they are. An object players still see after hiding (a player brewed it,
     a player character holds it) keeps its flag off and says why.
 
     Returns one dict per object: ``id``, ``visible_to_players`` (the flag),

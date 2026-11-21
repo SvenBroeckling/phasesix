@@ -128,8 +128,10 @@ export class Uploader {
 
   /** @param {ClipboardEvent} event */
   _onPaste(event) {
-    if (isEditable(event.target)) return;
     const files = [...(event.clipboardData?.files || [])];
+    // A paste into a text field stays a text paste, except clipboard files in the upload
+    // dialog (its name field has the focus when it opens): they join it as rows.
+    if (isEditable(event.target) && !(files.length && inUploadDialog(event.target))) return;
     const at = this._pointer
       ? this.camera.screenToWorld(this._pointer.x, this._pointer.y)
       : this.camera.center();
@@ -184,6 +186,31 @@ export class Uploader {
 /** @param {DragEvent} event */
 function hasFiles(event) {
   return !!event.dataTransfer && [...event.dataTransfer.types].includes("Files");
+}
+
+/** @param {EventTarget | null} target */
+function inUploadDialog(target) {
+  return target instanceof HTMLElement && !!target.closest(".table-upload-dialog");
+}
+
+/**
+ * Keeps files dragged over the table page from leaving it. A file dropped where nothing takes
+ * it (a side panel, the HUD, a modal other than the upload dialog) would make the browser open
+ * it in the tab and leave the table. The board (the Uploader) and the upload dialog take their
+ * drops first and prevent the default; any other file drop is refused (`dropEffect` "none") and
+ * does nothing, whoever drags. Drags of the table's own things (the dice bag, the token and prop
+ * pickers) carry no "Files" and pass untouched.
+ * @param {EventTarget} target  the table page's document
+ */
+export function guardFileDrops(target) {
+  for (const type of ["dragover", "drop"]) {
+    target.addEventListener(type, (event) => {
+      const drag = /** @type {DragEvent} */ (event);
+      if (drag.defaultPrevented || !hasFiles(drag)) return;
+      drag.preventDefault();
+      if (drag.dataTransfer) drag.dataTransfer.dropEffect = "none";
+    });
+  }
 }
 
 /** @param {EventTarget | null} target */

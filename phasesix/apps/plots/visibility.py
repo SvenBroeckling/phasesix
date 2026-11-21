@@ -298,7 +298,14 @@ class PlotContent:
                 anyway[pk] = ShownBecause.HELD.value
         for foe in foes:
             foe.shown_anyway = anyway.get(foe.pk)
-        return foes
+        # What players see first (by a scene or anyway), as in ``_items``.
+        return sorted(
+            foes,
+            key=lambda foe: (
+                not (foe.is_visible or foe.shown_anyway),
+                str(foe).casefold(),
+            ),
+        )
 
     @cached_property
     def unassigned_locations(self):

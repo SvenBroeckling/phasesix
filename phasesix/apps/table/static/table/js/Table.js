@@ -76,7 +76,7 @@ import { TouchTaps } from "./TouchTaps.js";
 import { LAYERS } from "./types.js";
 import { Transformer } from "./Transformer.js";
 import { div } from "./ui.js";
-import { Uploader } from "./Uploader.js";
+import { guardFileDrops, Uploader } from "./Uploader.js";
 import { setUserColor, setUserColors, userColor } from "./userColors.js";
 import { setUserTrail, setUserTrails } from "./userTrails.js";
 import { WorldPicker } from "./WorldPicker.js";
@@ -596,6 +596,9 @@ export class Table {
     });
     /** @type {(() => void) | null} */
     this._busyToast = null;
+    // A file dropped anywhere else on the page than the board or the upload dialog is ignored,
+    // never opened by the browser in place of the table.
+    guardFileDrops(root.ownerDocument || document);
     this.uploader = new Uploader({
       viewport: this.viewport,
       camera: this.camera,
@@ -1801,10 +1804,20 @@ export class Table {
     this._labelsToFit.add(object.id);
   }
 
-  /** @param {string} id */
-  _fitLabel(id) {
+  /**
+   * @param {string} id
+   * @param {boolean} [waited]  its font was waited for already
+   */
+  _fitLabel(id, waited = false) {
     const object = this.store.get(id);
     if (!(object instanceof NoteObject) || !this.access.mayEdit(object)) return;
+    // A web font that has not arrived yet would measure the fallback font's lines and write a
+    // wrong height: measure once it is there (or failed to come).
+    const font = waited ? "" : labelFont(object);
+    if (font) {
+      document.fonts.load(font).catch(() => []).then(() => this._fitLabel(id, true));
+      return;
+    }
     const fit = object.labelFit();
     // Not laid out (off screen, being edited): try again at its next change.
     if (fit === undefined) this._labelFits.delete(id);
@@ -2488,4 +2501,21 @@ function isEditable(target) {
  */
 function lookKind(object) {
   return object.kind === "note" && isLabel(object.data.data) ? "label" : object.kind;
+}
+
+/**
+ * The CSS font of a label's text when the browser has not loaded it yet, else "".
+ * @param {NoteObject} object
+ */
+function labelFont(object) {
+  /** @type {HTMLElement | null} */
+  const text = object.content.querySelector(".table-note__text");
+  if (!text?.isConnected || !document.fonts) return "";
+  const font = getComputedStyle(text).font;
+  try {
+    return font && !document.fonts.check(font) ? font : "";
+  } catch {
+    // Not a font the browser can check: measure as it is.
+    return "";
+  }
 }
