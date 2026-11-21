@@ -316,6 +316,7 @@ function carriedTokenBoxCentre(object, before, after) {
     toss: {
       enabled: () => hooks.on,
       cell: () => 64,
+      view: () => hooks.view?.() ?? camera.viewRect(),
       fling: (id, options) => { log.push(["fling", id, options]); return true; },
       mayRoll: (object) => hooks.mayRoll(object),
     },
@@ -389,6 +390,41 @@ function carriedTokenBoxCentre(object, before, after) {
   const slid = drag(["die1"], { distance: 200, ms: 100 })[0];
   assert.deepEqual(Object.keys(slid.fling), ["ms"], "a die without the right to roll slides");
   hooks.mayRoll = () => true;
+  // The landing stays clear of what covers the view (the inspector on the right: from x 500).
+  hooks.view = () => ({ x: 0, y: 0, width: 500, height: 600 });
+  const covered = drag(["die1"], { distance: 200, ms: 100 })[0];
+  assert.ok(covered.fling && covered.patch.x + 64 <= 500 - 24, `clear of the covered strip: ${JSON.stringify(covered)}`);
+  delete hooks.view;
+  // Shoved fast against the view's edge (it ends right of the free area): it goes nowhere, so it
+  // is placed, not rolled; a set with the pressed die there too.
+  const edge = (ids) => {
+    tossSelection.set(ids);
+    updates.length = 0;
+    for (const [index, id] of ids.entries()) Object.assign(boxes.get(id), { x: 560 + index * 70, y: 300 });
+    const at = (t, x) => ({ pointerId: 9, pointerType: "mouse", clientX: 592 + x, clientY: 332, timeStamp: t, altKey: false, preventDefault() {}, type: "pointermove" });
+    tosser.startMove(at(1000, 0), ids[0]);
+    for (let i = 1; i <= 8; i++) tosser._onMove(at(1000 + i * 12, i * 20));
+    tosser._onUp({ ...at(1100, 160), type: "pointerup" });
+    return updates.map((args) => args.length);
+  };
+  assert.deepEqual(edge(["die1"]), [2], "a toss that goes nowhere is a plain drop");
+  assert.deepEqual(edge(["die1", "die2"]), [2, 2], "the pressed die decides for the set");
+  // Dragged far (1600 px), held still 300 ms, nudged slowly and let go: no toss (the samples keep where
+  // the pointer stood when the hold began).
+  {
+    tossSelection.set(["die1"]);
+    updates.length = 0;
+    hooks.view = () => ({ x: -5000, y: -5000, width: 10000, height: 10000 });
+    Object.assign(boxes.get("die1"), { x: 0, y: 0 });
+    const at = (t, x) => ({ pointerId: 9, pointerType: "mouse", clientX: 32 + x, clientY: 32, timeStamp: t, altKey: false, preventDefault() {}, type: "pointermove" });
+    tosser.startMove(at(1000, 0), "die1");
+    for (let i = 1; i <= 50; i++) tosser._onMove(at(1000 + i * 16, i * 32));
+    // No moves for 300 ms, then 12 px over three frames.
+    for (let i = 1; i <= 3; i++) tosser._onMove(at(1800 + 300 + i * 16, 1600 + i * 4));
+    tosser._onUp({ ...at(2100 + 48 + 4, 1612), type: "pointerup" });
+    assert.deepEqual(updates.map((args) => args.length), [2], "drag, hold, nudge: placed");
+    delete hooks.view;
+  }
   // A pinch's finish() is no release: it places.
   tossSelection.set(["die1"]);
   updates.length = 0;

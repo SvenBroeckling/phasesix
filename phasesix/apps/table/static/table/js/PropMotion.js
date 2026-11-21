@@ -60,8 +60,11 @@ import { clamp, fnv1a, mulberry32 } from "./math.js";
  * (plan-table-toss.md, "Motion").
  */
 export const MOTION = Object.freeze({
-  /** The release speed is the pointer's average over its last this long of moves (ms). */
+  /** The release speed is the pointer's average over this long (ms)… */
   SAMPLE_MS: 80,
+  /** …up to the release less this (ms): the one frame a browser may deliver the release after
+   * the last move does not count as standing still, any longer stop does. */
+  RELEASE_FRAME_MS: 17,
   /** A toss needs at least this release speed (screen px/s)… */
   MIN_SPEED: 900,
   /** …a pointer move this recently before the release (ms)… */
@@ -70,6 +73,9 @@ export const MOTION = Object.freeze({
   MIN_DRAG: 24,
   /** At most this many objects fly together; a bigger set is dropped where it is. */
   MAX_OBJECTS: 12,
+  /** A toss whose pressed object (or every object) would travel less than this many cells is a
+   * plain drop: no flight, no roll (a die shoved to the view's edge keeps its value). */
+  MIN_TRAVEL_CELLS: 0.5,
   /** Reach: the release speed in world px/s times this (s), within MIN_CELLS…MAX_CELLS cells. */
   THROW_S: 0.25,
   MIN_CELLS: 1.5,
@@ -120,18 +126,21 @@ export function mayFly(kind) {
 }
 
 /**
- * The pointer's average velocity over its last `SAMPLE_MS` of samples: its way since the spot
- * where it was then (between two samples) divided by that time. Browsers deliver moves once per
- * frame and the release a frame later, so the window ends at the last move; whether the pointer
- * still moved at the release is `tossVelocity`'s `RECENT_MS`.
+ * The pointer's average velocity over the `SAMPLE_MS` before the release: its way since the
+ * spot where it was then (between two samples) divided by that time. Browsers deliver moves
+ * once per frame and may deliver the release a frame later, so the window ends
+ * `RELEASE_FRAME_MS` before the release (not before the last move): a pointer that stood still
+ * for longer than that frame counts as standing still for the rest.
  * @param {PointerSample[]} samples  oldest first
+ * @param {number} [now]  the release time; the last move's by default
  * @returns {Velocity | null}  null without two samples or time between them
  */
-export function releaseVelocity(samples) {
+export function releaseVelocity(samples, now) {
   if (samples.length < 2) return null;
   const last = /** @type {PointerSample} */ (samples.at(-1));
-  const from = Math.max(last.t - MOTION.SAMPLE_MS, samples[0].t);
-  const elapsed = last.t - from;
+  const end = now === undefined ? last.t : Math.max(last.t, now - MOTION.RELEASE_FRAME_MS);
+  const from = Math.max(end - MOTION.SAMPLE_MS, samples[0].t);
+  const elapsed = end - from;
   if (elapsed <= 0) return null;
   // The pointer's position at `from`: on the line between the samples around it.
   let base = samples[0];
@@ -144,6 +153,7 @@ export function releaseVelocity(samples) {
     base = { x: before.x + (sample.x - before.x) * k, y: before.y + (sample.y - before.y) * k, t: from };
     break;
   }
+  if (last.t < from) base = last;
   const x = ((last.x - base.x) / elapsed) * 1000;
   const y = ((last.y - base.y) / elapsed) * 1000;
   return { x, y, speed: Math.hypot(x, y) };
@@ -161,8 +171,34 @@ export function tossVelocity(samples, now) {
   if (!last || samples.length < 2) return null;
   if (Math.hypot(last.x - samples[0].x, last.y - samples[0].y) < MOTION.MIN_DRAG) return null;
   if (now - last.t > MOTION.RECENT_MS) return null;
-  const velocity = releaseVelocity(samples);
+  const velocity = releaseVelocity(samples, now);
   return velocity && velocity.speed >= MOTION.MIN_SPEED ? velocity : null;
+}
+
+/**
+ * The part of the viewport the table chrome leaves free (screen px): each panel or bar that
+ * lies over it pushes the nearest side in. A tall one (over 40 % of the viewport's height: the
+ * inspector, a side panel) pushes the left or right edge, a flat one (the HUD bar) the top or
+ * bottom. Should that leave less than 30 % of the width or height (a panel over the whole
+ * phone), the viewport counts whole: the toss lands under the panel rather than nowhere.
+ * @param {{left: number, top: number, right: number, bottom: number}} viewport
+ * @param {{left: number, top: number, right: number, bottom: number}[]} covers
+ * @returns {{left: number, top: number, right: number, bottom: number}}
+ */
+export function uncoveredArea(viewport, covers) {
+  const width = viewport.right - viewport.left;
+  const height = viewport.bottom - viewport.top;
+  let { left, top, right, bottom } = viewport;
+  for (const cover of covers) {
+    if (!(cover.right > viewport.left && cover.left < viewport.right && cover.bottom > viewport.top && cover.top < viewport.bottom)) continue;
+    if (cover.bottom - cover.top > height * 0.4) {
+      if (cover.left - viewport.left > viewport.right - cover.right) right = Math.min(right, cover.left);
+      else left = Math.max(left, cover.right);
+    } else if (cover.top - viewport.top > viewport.bottom - cover.bottom) bottom = Math.min(bottom, cover.top);
+    else top = Math.max(top, cover.bottom);
+  }
+  if (right - left < width * 0.3 || bottom - top < height * 0.3) return { ...viewport };
+  return { left, top, right, bottom };
 }
 
 /**

@@ -69,7 +69,7 @@ export function fakeStore({ me = {}, table = null, objects = [] } = {}) {
 export const TABLE_FIELDS = Object.freeze([
   "root", "sync", "access", "accessDialog", "_dialogLinks", "playerNames", "myCharacters", "viewport", "dots",
   "world", "layers", "overlay", "marquee", "pings", "_glideTarget", "camera",
-  "cloth", "clothPattern", "effects", "ghostCursors", "cursorsOn", "_online", "cursorShare", "store",
+  "cloth", "clothPattern", "effects", "ghostCursors", "cursorsOn", "_online", "_syncStatus", "cursorShare", "store",
   "tokenMotion", "imageEffects", "offscreen", "propLayer", "rulers", "measureLabels", "selection",
   "transformer", "stepArrows", "menu", "tableMenu", "markerTool", "gmInfos", "uploader", "looks", "actions", "inspector", "measureBar",
   "pathBar", "rulerTool", "pathTool", "dice", "dicePanel", "diceLog", "looksPanel", "settings",

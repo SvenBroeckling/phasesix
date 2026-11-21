@@ -19,6 +19,7 @@ import {
   tossLandings,
   tossVelocity,
   tumbleAngle,
+  uncoveredArea,
 } from "../../static/table/js/PropMotion.js";
 
 const near = (actual, expected, message, digits = 6) => assert.ok(Math.abs(actual - expected) < 10 ** -digits, `${message}: ${actual} ≠ ${expected}`);
@@ -43,16 +44,21 @@ test("only dice and props can fly", () => {
   }
 });
 
-test("the release speed is the average over the pointer's last 80 ms", () => {
-  for (const [name, samples, expected] of [
+test("the release speed is the average over the 80 ms before the release, a late frame allowed", () => {
+  for (const [name, samples, expected, now] of [
     ["steady 1500 px/s", line(10, 1500), { x: 1500, y: 0 }],
     ["diagonal", line(10, 1200, 16, -900), { x: 1200, y: -900 }],
     ["fast, then slow for the last 80 ms", [...line(6, 3000), { x: 240 + 8, t: 96 }, { x: 240 + 16, t: 112 }, { x: 240 + 24, t: 128 }, { x: 240 + 32, t: 144 }, { x: 240 + 40, t: 160 }], { x: 500, y: 0 }],
     ["slow, then fast for the last 80 ms", [{ x: 0, t: 0 }, { x: 10, t: 200 }, { x: 50, t: 240 }, { x: 130, t: 280 }], { x: 1500, y: 0 }],
     ["moves once per frame at 30 fps", line(8, 900, 33), { x: 900, y: 0 }],
     ["only 32 ms of samples", line(3, 2000), { x: 2000, y: 0 }],
+    // The release a frame after the last move is no stop; any longer stop counts.
+    ["released at once", line(10, 1500), { x: 1500, y: 0 }, 144],
+    ["released one frame later", line(10, 1500), { x: 1500, y: 0 }, 144 + 17],
+    ["released three frames later: two of them standing still", line(10, 1500), { x: 1500 * (47 / 80), y: 0 }, 144 + 50],
+    ["standing still for longer than the window", line(10, 1500), { x: 0, y: 0 }, 144 + 17 + 100],
   ]) {
-    const velocity = releaseVelocity(samples.map((sample) => ({ y: 0, ...sample })));
+    const velocity = releaseVelocity(samples.map((sample) => ({ y: 0, ...sample })), now);
     assert.ok(velocity, name);
     near(velocity.x, expected.x, `${name} x`, 3);
     near(velocity.y, expected.y, `${name} y`, 3);
@@ -68,13 +74,29 @@ test("a toss needs 900 px/s, a move in the last 50 ms and 24 px of drag", () => 
     ["just fast enough", line(10, 905), 144, true],
     ["too slow", line(10, 880), 144, false],
     ["released 60 ms after the last move", line(10, 1500), 144 + 60, false],
-    ["30 fps moves, released a frame later", line(8, 1000, 33), 231 + 33, true],
+    ["30 fps moves at 1200 px/s, released a frame later", line(8, 1200, 33), 231 + 33, true],
+    ["30 fps moves at 1000 px/s, released a frame later: the late frame counts", line(8, 1000, 33), 231 + 33, false],
     ["released 50 ms after the last move, still fast", line(20, 3000), 304 + 50, true],
     ["fast but only 20 px of drag", [{ x: 0, y: 0, t: 0 }, { x: 10, y: 0, t: 5 }, { x: 20, y: 0, t: 10 }], 10, false],
     ["fast over 24 px", [{ x: 0, y: 0, t: 0 }, { x: 12, y: 0, t: 5 }, { x: 24, y: 0, t: 10 }], 10, true],
     ["a press only", [{ x: 0, y: 0, t: 0 }], 0, false],
   ]) {
     assert.equal(!!tossVelocity(samples, now), tossed, name);
+  }
+});
+
+test("the free part of the view leaves out the panels and bars over it", () => {
+  const viewport = { left: 0, top: 0, right: 1400, bottom: 900 };
+  for (const [name, covers, expected] of [
+    ["nothing over it", [], viewport],
+    ["the inspector on the right", [{ left: 1144, top: 64, right: 1384, bottom: 555 }], { ...viewport, right: 1144 }],
+    ["and the HUD bar at the bottom", [{ left: 1144, top: 64, right: 1384, bottom: 555 }, { left: 822, top: 848, right: 1384, bottom: 884 }], { left: 0, top: 0, right: 1144, bottom: 848 }],
+    ["a side panel on the left", [{ left: 0, top: 0, right: 380, bottom: 900 }], { ...viewport, left: 380 }],
+    ["a bar at the top", [{ left: 400, top: 10, right: 1000, bottom: 60 }], { ...viewport, top: 60 }],
+    ["a panel off the screen", [{ left: 1400, top: 0, right: 1820, bottom: 900 }], viewport],
+    ["a panel over almost the whole phone: the viewport counts whole", [{ left: 40, top: 0, right: 1400, bottom: 900 }], viewport],
+  ]) {
+    assert.deepEqual(uncoveredArea(viewport, covers), expected, name);
   }
 });
 

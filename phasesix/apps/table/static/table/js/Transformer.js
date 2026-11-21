@@ -54,6 +54,8 @@ const SAMPLE_KEEP_MS = 200;
  * @typedef {Object} TossHooks  what a toss needs from the table
  * @property {() => boolean} enabled  tosses fly on this device (the switch, effects not reduced)
  * @property {(x: number, y: number) => number} cell  the grid cell (world px) at a world point
+ * @property {() => import("./PropMotion.js").Rect} [view]  the world rectangle the user sees of
+ *   the table, without what panels and bars cover (`camera.viewRect()` without one)
  * @property {(id: string, options: {ms: number, to: {x: number, y: number}, roll: boolean}) => boolean} fling
  *   start the flight before the store takes the landing (`PropLayer.fling`)
  * @property {(object: TableObject) => boolean} mayRoll  whether a tossed die is rolled too
@@ -76,6 +78,7 @@ const SAMPLE_KEEP_MS = 200;
  * @property {ReturnType<typeof setInterval>} keepAlive  repeats `sent` while the drag is held still
  * @property {(event: PointerEvent) => void} move  computes and applies the new transforms
  * @property {boolean} [drag]  a move of the selection (not a resize or rotation), see `onDrag`
+ * @property {string} [primary]  the object the move was pressed on
  * @property {import("./PropMotion.js").PointerSample[]} samples  the press, then the pointer's
  *   moves of the last `SAMPLE_KEEP_MS` (client px, `event.timeStamp`): the release speed
  */
@@ -414,6 +417,7 @@ export class Transformer {
     const gesture = this._gesture;
     if (gesture) {
       gesture.drag = true;
+      gesture.primary = primary.id;
       references = this._guideReferences(new Set([...selected, ...gesture.carried.keys()]));
       this.onDrag.started([...gesture.start.keys()], [...gesture.carried.keys()]);
     }
@@ -709,10 +713,12 @@ export class Transformer {
   _onMove(event) {
     const gesture = this._gesture;
     if (!gesture || event.pointerId !== gesture.pointerId) return;
-    // The press stays first (the drag's length), the rest is the last moments.
+    // The press stays first (the drag's length), then the newest move older than the kept time
+    // (where the pointer was when the kept time began, should it have stood still since), then
+    // the last moments.
     const samples = gesture.samples;
     samples.push({ x: event.clientX, y: event.clientY, t: event.timeStamp });
-    while (samples.length > 2 && samples[1].t < event.timeStamp - SAMPLE_KEEP_MS) samples.splice(1, 1);
+    while (samples.length > 3 && samples[2].t < event.timeStamp - SAMPLE_KEEP_MS) samples.splice(1, 1);
     if (!gesture.started) {
       const distance = Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY);
       if (distance < gesture.threshold) return;
@@ -849,6 +855,8 @@ export class Transformer {
    * landing (`tossLandings`, in the thrower's view, snapped like a drop) and a die is rolled
    * where the user may roll it. Not with Alt (a precise drop), a token or anything else among
    * them, more than `MOTION.MAX_OBJECTS`, or the switch off: then the release places them.
+   * The landings lie in the part of the view the panels and bars leave free (`toss.view`), and a
+   * toss whose pressed object would travel less than half a cell is a plain drop.
    * @param {Gesture} gesture
    * @param {PointerEvent} release
    * @returns {boolean}  whether it was a toss (sent); false: place as usual
@@ -865,13 +873,14 @@ export class Transformer {
     if (!velocity) return false;
     const moved = /** @type {TableObject[]} */ (objects);
     const point = this.camera.screenToWorld(release.clientX, release.clientY);
+    const cell = toss.cell(point.x, point.y);
     const landings = tossLandings(
       moved.map((object) => ({ id: object.id, kind: object.kind, ...object.serializeTransform() })),
       {
         velocity,
         scale: this.camera.scale,
-        view: this.camera.viewRect(),
-        cell: toss.cell(point.x, point.y),
+        view: toss.view?.() ?? this.camera.viewRect(),
+        cell,
         snap: (tossed, box) => {
           const object = this.store.get(tossed.id);
           return object ? this.snap(object, { ...box, rotation: object.data.rotation }, false) : null;
@@ -879,6 +888,11 @@ export class Transformer {
       },
     );
     if (!landings.every((landing) => landing.ms > 0)) return false;
+    // Going nowhere (shoved against the view's edge): placed, not tossed, so no die is rolled.
+    // The set decides as one: the pressed object, or all of them, too short.
+    const short = (/** @type {import("./PropMotion.js").Landing} */ landing) => landing.distance < MOTION.MIN_TRAVEL_CELLS * cell;
+    const pressed = landings.find((landing) => landing.id === gesture.primary);
+    if ((pressed && short(pressed)) || landings.every(short)) return false;
     for (const landing of landings) {
       const object = /** @type {TableObject} */ (this.store.get(landing.id));
       const roll = object.kind === "die" && toss.mayRoll(object);
