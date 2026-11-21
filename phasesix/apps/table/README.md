@@ -266,7 +266,7 @@ invalid, the whole message is rejected:
 A client-chosen `id` on create is rejected.
 
 `object.create` defaults: note 240×180 on `objects`, token 100×100 on `tokens`, map 1024×1024 on
-`map`, GM info 32×32 centred on `x`/`y` (see "GM info"), a die 48×48 centred on `x`/`y` (see "Dice on the
+`map`, GM info 32×32 centred on `x`/`y` (see "GM info"), a die 64×64 centred on `x`/`y` (see "Dice on the
 table"), `z` = max + 1. A token with `character_id`, `character_foe_id` or `foe_id` is filled from
 `sources.resolve_source` + `token_defaults`:
 - name, image, `controlled_by` (the PC's owner) and the default border/shape/health;
@@ -805,7 +805,7 @@ no exploding sixes, no Discord. The dice tray's rolls stay as they are.
   (one of `dice.SKINS`). A new die without them gets 6 sides, its highest value and its creator's
   dice skin (`dice.die_skin`, `DicePreferences.skin`, else `light`). A die that gets fewer sides
   keeps its value when it can still show it, else it shows its new highest.
-- **Box.** `object.create` centres it on `x`/`y` (the drop point) at `protocol.DIE_SIZE` (48 px)
+- **Box.** `object.create` centres it on `x`/`y` (the drop point) at `protocol.DIE_SIZE` (64 px, one cell of the default grid)
   unless the message names a size (`operations.die_patch`); it lies on the `objects` layer. It
   links no token source. Moving, resizing and rotating are those of any object; a moved
   battlemap does not carry dice.

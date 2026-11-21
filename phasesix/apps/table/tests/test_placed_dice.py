@@ -142,7 +142,7 @@ class DieSocketTests(TransactionTestCase):
         # Centred on the drop point, in the GM's skin, controlled by nobody.
         self.assertEqual(
             (die["kind"], die["x"], die["y"], die["width"], die["height"]),
-            ("die", 76, 76, protocol.DIE_SIZE, protocol.DIE_SIZE),
+            ("die", 68, 68, 64, 64),
         )
         self.assertEqual(die["data"], {"sides": 20, "value": 20, "skin": "jade"})
         self.assertEqual(die["controlled_by"], [])

@@ -607,7 +607,7 @@ class NoteAndPathCreatorTest(TableWriteCase):
 
         obj = self.table.tableobject_set.get(kind="die")
         self.assertEqual(path, self.object_path(obj))
-        self.assertEqual((obj.x, obj.y, obj.width, obj.height), (100, 50, 48, 48))
+        self.assertEqual((obj.x, obj.y, obj.width, obj.height), (100, 50, 64, 64))
         self.assertEqual(obj.data, {"sides": 20, "value": 4, "skin": "light"})
         values = read_frontmatter(self.read(path))
         self.assertEqual(values["title"], "d20 die")
