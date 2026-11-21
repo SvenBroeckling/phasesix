@@ -258,6 +258,11 @@ class Campaign(ModelWithImage):
     getting_started_hidden = models.BooleanField(
         _("getting started checklist hidden"), default=False
     )
+    # Keys of the session zero points the game master ticked
+    # (``apps.campaigns.session_zero``).
+    session_zero_done = models.JSONField(
+        _("session zero points done"), default=list, blank=True
+    )
 
     class Meta:
         verbose_name = _("Campaign")
@@ -457,6 +462,45 @@ class Campaign(ModelWithImage):
         else:
             self.archives.filter(user=user).delete()
 
+    def session_zero_checklist(self):
+        """The session zero points as ``[(SessionZeroPoint, done)]``, in order."""
+        from apps.campaigns.session_zero import POINTS
+
+        done = set(self.session_zero_done or ())
+        return [(point, point.key in done) for point in POINTS]
+
+    def set_session_zero_point(self, key, done):
+        """Tick a session zero point (``done=True``), untick it (``False``)
+        or flip it (``None``); returns whether it is ticked now.
+
+        An unknown key raises ``ValueError``. The stored list keeps the
+        checklist's order and only known keys. Only the game master ticks;
+        the views check that.
+        """
+        from apps.campaigns.session_zero import KEYS
+
+        if key not in KEYS:
+            raise ValueError(f"Unknown session zero point: {key!r}")
+        with transaction.atomic():
+            stored = (
+                Campaign.objects.select_for_update()
+                .values_list("session_zero_done", flat=True)
+                .get(pk=self.pk)
+            )
+            ticked = set(stored or ())
+            if done is None:
+                done = key not in ticked
+            ticked.discard(key)
+            if done:
+                ticked.add(key)
+            self.session_zero_done = [k for k in KEYS if k in ticked]
+            self.save(update_fields=["session_zero_done"])
+        return done
+
+    def toggle_session_zero_point(self, key):
+        """Flip a session zero point; returns whether it is ticked now."""
+        return self.set_session_zero_point(key, None)
+
     def may_view(self, user):
         """Anyone may view a world viewable campaign, only participants the others."""
         return self.visibility == self.Visibility.PUBLIC or self.is_participant(user)
@@ -566,6 +610,12 @@ class Campaign(ModelWithImage):
 
             for cr in self.campaignrecipe_set.all():
                 CampaignRecipe.objects.create(campaign=clone, recipe=cr.recipe)
+
+            # Content warnings and own topics come along, nobody's lines and
+            # veils, and the session zero starts afresh.
+            from apps.content_warnings.lists import copy_campaign_warnings
+
+            copy_campaign_warnings(self, clone)
 
             # The plot clones the NPCs of its elements; the plot's NPCs that
             # are in no element follow.
