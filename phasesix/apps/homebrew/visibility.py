@@ -8,19 +8,22 @@ own player preview) sees an object of a campaign if one of these holds:
 - or it is homebrew of the campaign (not of another campaign, character or
   master plot) and
 
-  - a player brewed it (``homebrew_character`` is set),
+  - a player brewed it: ``homebrew_character`` is a player character of
+    the campaign (see below). Homebrew of an NPC is the game master's and
+    counts like any other they made,
   - or the game master shows it (``visible_to_players``),
   - or it is a foe a scene of the campaign's plot shows: a visible
     ``PlotElementFoe`` link, the rule of the Dramaturgy tab
     (``apps.plots.visibility.PlotContent``). A visible link shows its
     element at least by title, so a hidden element does not hide the foe,
-  - or a player character of the campaign holds it: a character with the
-    campaign and no plot (``Campaign.player_characters``), through any
+  - or a player character of the campaign holds it
+    (``Campaign.player_characters``), through any
     relation of ``apps.plots.canon.NPC_RELATIONS`` (gear, spells,
     templates, a contact's occupation, quirks, languages, pets, lineage,
     entity, ...). NPCs do not count, archived player characters do.
 
-The last two are derived in the query (``Exists`` subqueries), never stored,
+A player character is a character with the campaign and no plot, the same
+for brewing and holding. The last two reasons are derived in the query (``Exists`` subqueries), never stored,
 so hiding a scene link or taking an item away hides the object again unless
 the flag shows it. Every function here costs one query for a whole
 queryset, none per object.
@@ -35,6 +38,10 @@ clone: the clone's homebrew never lists them, whatever its scenes show (its
 Dramaturgy tab shows them by their links, as before). A scene of the clone
 does not reveal them in the source campaign either, since only the
 campaign's own plot counts.
+
+Every function here needs a campaign: ``None`` raises ``ValueError``
+instead of matching campaign-less rows (``homebrew_campaign IS NULL``),
+so a caller's mistake cannot widen a listing.
 """
 
 from django.db import models
@@ -59,17 +66,27 @@ def has_player_visibility(model):
     )
 
 
+def _require_campaign(campaign):
+    if campaign is None:
+        raise ValueError("Visibility for players needs a campaign")
+
+
 def sees_campaign_secrets(campaign, user=None, *, request=None, as_player=False):
     """Whether the viewer sees ``campaign``'s hidden homebrew: its game master.
 
-    Pass ``user``, or ``request`` (its user, and its ``?as_player=1``
-    preview, ``apps.plots.visibility.is_player_preview``). ``as_player``
-    (the game master's player preview) always answers False.
+    Pass either ``user`` or ``request`` (then the viewer is ``request.user``
+    and ``?as_player=1`` asks for the player preview,
+    ``apps.plots.visibility.is_player_preview``); both at once raise
+    ``ValueError``. No user (``None``) sees no secrets. ``as_player`` (the
+    game master's player preview) always answers False.
     """
+    _require_campaign(campaign)
     if request is not None:
         from apps.plots.visibility import is_player_preview
 
-        user = request.user if user is None else user
+        if user is not None:
+            raise ValueError("Pass the user or the request, not both")
+        user = request.user
         as_player = as_player or is_player_preview(request, campaign)
     if as_player or user is None:
         return False
@@ -79,6 +96,7 @@ def sees_campaign_secrets(campaign, user=None, *, request=None, as_player=False)
 def _own_q(model, campaign):
     from apps.homebrew.models import has_lore
 
+    _require_campaign(campaign)
     q = Q(is_homebrew=True, homebrew_campaign=campaign)
     if has_lore(model):
         q &= Q(homebrew_plot__isnull=True)
@@ -147,14 +165,22 @@ def _require_flag(model):
         raise TypeError(f"{model._meta.label} has no visibility for players")
 
 
+def _player_brewed_q(campaign):
+    """Brewed for a player character of ``campaign``, not for an NPC."""
+    return Q(
+        homebrew_character__campaign=campaign, homebrew_character__plot__isnull=True
+    )
+
+
 def players_see_q(model, campaign):
     """The rule of this module for objects of ``model``, as one condition."""
     _require_flag(model)
-    reasons = Q(homebrew_character__isnull=False) | Q(visible_to_players=True)
+    own = _own_q(model, campaign)
+    reasons = _player_brewed_q(campaign) | Q(visible_to_players=True)
     for derived in (_scene_exists(model, campaign), _held_exists(model, campaign)):
         if derived is not None:
             reasons |= Q(derived)
-    return Q(is_homebrew=False) | (_own_q(model, campaign) & reasons)
+    return Q(is_homebrew=False) | (own & reasons)
 
 
 def shown_to_players(queryset, campaign):
@@ -190,7 +216,7 @@ def with_player_visibility(queryset, campaign):
         shown_because=Case(
             When(is_homebrew=False, then=Value(ShownBecause.CANON.value)),
             When(
-                own & Q(homebrew_character__isnull=False),
+                own & _player_brewed_q(campaign),
                 then=Value(ShownBecause.PLAYER_BREWED.value),
             ),
             When(own & Q(visible_to_players=True), then=Value(ShownBecause.FLAG.value)),
@@ -213,11 +239,13 @@ def shown_to_players_because(obj, campaign):
     """Why ``campaign``'s players see ``obj`` (a ``ShownBecause``), or None.
 
     No query when ``obj`` comes from ``with_player_visibility`` for the same
-    campaign or decides it itself; one query for the derived reasons
-    otherwise.
+    campaign or decides it itself (canon, another owner's, flagged and not
+    brewed for a character, or brewed for a character loaded with it,
+    ``select_related("homebrew_character")``); one query otherwise.
     """
     model = type(obj)
     _require_flag(model)
+    _require_campaign(campaign)
     campaign_pk = getattr(campaign, "pk", campaign)
     if not obj.is_homebrew:
         return ShownBecause.CANON
@@ -225,13 +253,24 @@ def shown_to_players_because(obj, campaign):
         obj, "homebrew_plot_id", None
     ):
         return None
-    if obj.homebrew_character_id:
-        return ShownBecause.PLAYER_BREWED
-    if obj.visible_to_players:
-        return ShownBecause.FLAG
     if obj.__dict__.get("player_visibility_campaign_pk") == campaign_pk:
         reason = obj.shown_because
-    elif _scene_exists(model, campaign) is None and not holding_relations(model):
+        return None if reason is None else ShownBecause(reason)
+    needs_query = False
+    if obj.homebrew_character_id:
+        if model.homebrew_character.is_cached(obj):
+            character = obj.homebrew_character
+            if character.campaign_id == campaign_pk and character.plot_id is None:
+                return ShownBecause.PLAYER_BREWED
+        else:
+            needs_query = True
+    if obj.visible_to_players and not needs_query:
+        return ShownBecause.FLAG
+    if (
+        not needs_query
+        and _scene_exists(model, campaign) is None
+        and not holding_relations(model)
+    ):
         return None
     else:
         reason = (
@@ -244,7 +283,7 @@ def shown_to_players_because(obj, campaign):
 
 def adopted_copies(model):
     """Campaign homebrew of ``model`` copied from plot lore when the campaign
-    adopted a master, not brewed by a player: what the data migration
+    adopted a master, brewed for no character: what the data migration
     ``homebrew.0002_hide_adopted_copies`` hides. Copies whose lore original
     was deleted cannot be told from hand-made homebrew and are not in it."""
     return model._base_manager.filter(

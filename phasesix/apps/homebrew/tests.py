@@ -456,12 +456,18 @@ class PlayerVisibilityTests(TestCase):
             "player-brewed": item(
                 "Amulett", homebrew_character=cls.hero, visible_to_players=False
             ),
+            # The game master brews for NPCs from their sheets.
+            "an NPC's, shown": item("Schürze", homebrew_character=npc),
+            "an NPC's, hidden and held by it": item(
+                "Schlüssel", homebrew_character=npc, visible_to_players=False
+            ),
             "canon": item("Kerze", is_homebrew=False, homebrew_campaign=None),
             "another campaign's": item("Truhe", homebrew_campaign=cls.other),
             "plot lore": lore,
         }
         cls.hero.characteritem_set.create(item=cls.items["held by a player character"])
         npc.characteritem_set.create(item=cls.items["held only by an NPC"])
+        npc.characteritem_set.create(item=cls.items["an NPC's, hidden and held by it"])
 
         hidden_scene = PlotElement.objects.create(plot=plot, name="Hidden scene")
         shown_scene = PlotElement.objects.create(
@@ -501,6 +507,8 @@ class PlayerVisibilityTests(TestCase):
             (Item, "held by a player character"): ShownBecause.HELD,
             (Item, "held only by an NPC"): None,
             (Item, "player-brewed"): ShownBecause.PLAYER_BREWED,
+            (Item, "an NPC's, shown"): ShownBecause.FLAG,
+            (Item, "an NPC's, hidden and held by it"): None,
             (Item, "canon"): ShownBecause.CANON,
             (Item, "another campaign's"): None,
             (Item, "plot lore"): None,
@@ -537,13 +545,20 @@ class PlayerVisibilityTests(TestCase):
                         annotated[obj.pk].shown_to_players, reason is not None
                     )
                     self.assertEqual(reasons[obj.pk], reason)
-                    obj = model.objects.get(pk=obj.pk)
-                    self.assertEqual(
-                        obj.shown_to_players_because(self.campaign), reason
-                    )
-                    self.assertEqual(
-                        obj.is_shown_to_players(self.campaign), reason is not None
-                    )
+                    # Fresh, and with the brewing character loaded.
+                    for loaded in (
+                        model.objects.get(pk=obj.pk),
+                        model.objects.select_related("homebrew_character").get(
+                            pk=obj.pk
+                        ),
+                    ):
+                        self.assertEqual(
+                            loaded.shown_to_players_because(self.campaign), reason
+                        )
+                        self.assertEqual(
+                            loaded.is_shown_to_players(self.campaign),
+                            reason is not None,
+                        )
 
         foe = Foe.objects.with_player_visibility(self.campaign).get(
             pk=self.foes["with a visible link on a hidden scene"].pk
@@ -597,3 +612,23 @@ class PlayerVisibilityTests(TestCase):
                 )
                 request.user = self.player
                 self.assertFalse(sees_campaign_secrets(self.campaign, request=request))
+
+        # Without a campaign, or with a user and a request, nothing is
+        # decided: the caller made a mistake, and no listing widens.
+        mistakes = {
+            "shown_to_players": lambda: Item.objects.shown_to_players(None),
+            "with_player_visibility": lambda: Item.objects.with_player_visibility(None),
+            "homebrew_seen_by": lambda: Item.objects.homebrew_seen_by(None, self.gm),
+            "homebrew without a campaign": lambda: Item.objects.homebrew(
+                character=self.hero, secrets=False
+            ),
+            "is_shown_to_players": lambda: self.items[
+                "hand-made, hidden"
+            ].is_shown_to_players(None),
+            "user and request": lambda: sees_campaign_secrets(
+                self.campaign, self.gm, request=request
+            ),
+        }
+        for name, mistake in mistakes.items():
+            with self.subTest(mistake=name), self.assertRaises(ValueError):
+                mistake()

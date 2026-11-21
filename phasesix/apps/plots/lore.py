@@ -528,6 +528,12 @@ def turn_canon_into_lore(master, objects):
     tables, recipes and forbidden templates link it. Each original goes back to the source campaign's
     homebrew, reviewed, unless ``canon_to_lore_plan`` says it stays canon.
     Nothing is deleted. Returns the plan.
+
+    An adopter's new copies start hidden from its players like every
+    adopted lore (``_give_to``), although the canon they replace was visible:
+    that is intended. Players keep seeing a copy their characters hold or a
+    visible scene link shows, both repointed to it; the game master shows the
+    rest.
     """
     from apps.table.models import Table
 

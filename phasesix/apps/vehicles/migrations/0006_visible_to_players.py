@@ -14,6 +14,7 @@ class Migration(migrations.Migration):
             model_name="mountpoint",
             name="visible_to_players",
             field=models.BooleanField(
+                db_default=True,
                 default=True,
                 help_text="Whether the campaign's players see this homebrew. Players also see a hidden foe once a scene shows it, and whatever a player character holds.",
                 verbose_name="visible to players",
@@ -23,6 +24,7 @@ class Migration(migrations.Migration):
             model_name="vehicle",
             name="visible_to_players",
             field=models.BooleanField(
+                db_default=True,
                 default=True,
                 help_text="Whether the campaign's players see this homebrew. Players also see a hidden foe once a scene shows it, and whatever a player character holds.",
                 verbose_name="visible to players",
@@ -32,6 +34,7 @@ class Migration(migrations.Migration):
             model_name="vehiclemachinery",
             name="visible_to_players",
             field=models.BooleanField(
+                db_default=True,
                 default=True,
                 help_text="Whether the campaign's players see this homebrew. Players also see a hidden foe once a scene shows it, and whatever a player character holds.",
                 verbose_name="visible to players",
@@ -41,6 +44,7 @@ class Migration(migrations.Migration):
             model_name="vehicletype",
             name="visible_to_players",
             field=models.BooleanField(
+                db_default=True,
                 default=True,
                 help_text="Whether the campaign's players see this homebrew. Players also see a hidden foe once a scene shows it, and whatever a player character holds.",
                 verbose_name="visible to players",

@@ -39,18 +39,23 @@ class HomebrewQuerySet(models.QuerySet):
         e.g. for an NPC of the master.
 
         ``secrets=False`` keeps only what the campaign's players may see
-        (``shown_to_players``): safe for player-facing code. The default
+        (``shown_to_players``, never ``plot``'s lore): safe for player-facing
+        code. It needs a campaign and raises ``ValueError`` without one: a
+        character's or master's homebrew alone has no players to hide it
+        from, so the caller has to say ``secrets=True``. The default
         ``secrets=True`` returns everything, hidden objects included, and is
         for the game master's code alone; it is the default only until every
         caller says which one it wants.
         """
+        if not secrets and campaign is None:
+            raise ValueError("secrets=False needs a campaign")
         if character is None and campaign is None and plot is None:
             return self.none()
         lore = has_lore(self.model)
         if campaign is not None:
             character = None
         queryset = self.filter(_own_q(character, campaign, plot, lore))
-        if not secrets and campaign is not None:
+        if not secrets:
             queryset = queryset.shown_to_players(campaign)
         return queryset
 
@@ -67,8 +72,10 @@ class HomebrewQuerySet(models.QuerySet):
 
         The game master gets everything, everyone else (players, visitors,
         the game master's player preview) what players see. The viewer is
-        ``user``, or ``request.user`` with the preview flag of ``request``
-        (``apps.homebrew.visibility.sees_campaign_secrets``).
+        ``user`` or, in views, ``request.user`` with the preview flag of
+        ``request``; passing both raises ``ValueError``
+        (``apps.homebrew.visibility.sees_campaign_secrets``). ``campaign``
+        must not be None.
         """
         from apps.homebrew.visibility import sees_campaign_secrets
 
@@ -83,6 +90,7 @@ class HomebrewQuerySet(models.QuerySet):
         Canon content and the campaign's homebrew its players see by the rule
         of ``apps.homebrew.visibility.players_see_q``; other campaigns',
         characters' and plots' homebrew never. One query, no query per object.
+        ``campaign=None`` raises ``ValueError``.
         """
         from apps.homebrew.visibility import shown_to_players
 
@@ -91,11 +99,11 @@ class HomebrewQuerySet(models.QuerySet):
     def with_player_visibility(self, campaign):
         """Annotate whether and why ``campaign``'s players see each object.
 
-        ``shown_to_players`` (bool), ``shown_to_players_because`` (a
-        ``ShownBecause`` value or None), ``revealed_in_scene`` and
-        ``held_by_player_character`` (bools), see
-        ``apps.homebrew.visibility.with_player_visibility``. It filters
-        nothing: for the game master's listing of everything.
+        ``shown_to_players`` (bool), ``shown_because`` (a ``ShownBecause``
+        value or None), ``revealed_in_scene`` and ``held_by_player_character``
+        (bools), see ``apps.homebrew.visibility.with_player_visibility``. It
+        filters nothing: for the game master's listing of everything.
+        ``campaign=None`` raises ``ValueError``.
         """
         from apps.homebrew.visibility import with_player_visibility
 
@@ -259,6 +267,9 @@ class HomebrewModel(models.Model):
             "holds."
         ),
         default=True,
+        # Containers still running the code without the field insert rows
+        # during a deploy; the database fills it in for them.
+        db_default=True,
     )
 
     class Meta:
@@ -280,7 +291,9 @@ class HomebrewModel(models.Model):
 
         No query on an object of a ``with_player_visibility`` queryset for
         the same campaign, nor when the object itself decides it (canon,
-        player-brewed, flagged visible, another owner's); one query otherwise.
+        another owner's, flagged visible and brewed for no character, or
+        with its ``homebrew_character`` loaded); one query otherwise.
+        ``campaign=None`` raises ``ValueError``.
         """
         from apps.homebrew.visibility import shown_to_players_because
 
