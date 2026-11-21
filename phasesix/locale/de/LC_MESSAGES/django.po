@@ -1277,8 +1277,8 @@ msgstr "Gegner"
 #: apps/campaigns/homebrew.py:180
 msgid "A player brewed it, so the players see it whatever you choose."
 msgstr ""
-"Ein Spieler hat es erstellt, deshalb sehen es die Spieler immer, egal was du "
-"einstellst."
+"Ein Spieler hat es erstellt, deshalb sehen es die Spieler immer, egal, was "
+"du einstellst."
 
 #: apps/campaigns/homebrew.py:182
 msgid "A scene shows it, so the players still see it."
@@ -1289,8 +1289,8 @@ msgid ""
 "A player character holds it, so the players still see it. It is hidden again "
 "once no player character holds it."
 msgstr ""
-"Ein Spielercharakter besitzt es, deshalb sehen es die Spieler weiterhin. "
-"Verborgen ist es erst wieder, wenn kein Spielercharakter es mehr besitzt."
+"Ein Spielercharakter hat es, deshalb sehen es die Spieler weiterhin. "
+"Verborgen ist es erst wieder, wenn kein Spielercharakter es mehr hat."
 
 #: apps/campaigns/homebrew.py:320
 #, python-format
@@ -2313,16 +2313,16 @@ msgid_plural ""
 "and those scenes hide them too. Show all does not bring the scenes back."
 msgstr[0] ""
 "Diese Gegner vor deinen Spielern verbergen? Einer davon wird in einer Szene "
-"gezeigt, und auch diese Szene verbirgt ihn dann. Wenn du später alle zeigst, "
-"kommt er in die Szene nicht zurück."
+"gezeigt, dort sehen ihn die Spieler dann auch nicht mehr. Wenn du später "
+"alle zeigst, bleibt er in der Szene verborgen."
 msgstr[1] ""
 "Diese Gegner vor deinen Spielern verbergen? %(counter)s davon werden in "
-"Szenen gezeigt, und auch diese Szenen verbergen sie dann. Wenn du später "
-"alle zeigst, kommen sie in die Szenen nicht zurück."
+"Szenen gezeigt, dort sehen die Spieler sie dann auch nicht mehr. Wenn du "
+"später alle zeigst, bleiben sie in den Szenen verborgen."
 
 #: apps/campaigns/templates/campaigns/fragments/homebrew.html:129
 msgid "The scenes that showed these foes hide them now too."
-msgstr "Die Szenen, die diese Gegner gezeigt haben, verbergen sie jetzt auch."
+msgstr "Auch in den Szenen sehen die Spieler diese Gegner jetzt nicht mehr."
 
 #: apps/campaigns/templates/campaigns/fragments/homebrew.html:134
 msgid "Hide all"
@@ -2335,7 +2335,7 @@ msgstr "Neu: %(type)s"
 
 #: apps/campaigns/templates/campaigns/fragments/homebrew.html:173
 msgid "The scenes that showed it hide it now too."
-msgstr "Die Szenen, die es gezeigt haben, verbergen es jetzt auch."
+msgstr "Auch in den Szenen sehen die Spieler es jetzt nicht mehr."
 
 #: apps/campaigns/templates/campaigns/fragments/homebrew.html:176
 #: apps/campaigns/templates/campaigns/plot/_content_link.html:58
@@ -2363,7 +2363,7 @@ msgstr "%(name)s den Spielern zeigen"
 
 #: apps/campaigns/templates/campaigns/fragments/homebrew.html:183
 msgid "Players see it whatever you choose"
-msgstr "Die Spieler sehen es, egal was du einstellst"
+msgstr "Die Spieler sehen es, egal, was du einstellst"
 
 #: apps/campaigns/templates/campaigns/fragments/homebrew.html:190
 msgid "Players see it"
@@ -2371,8 +2371,7 @@ msgstr "Die Spieler sehen es"
 
 #: apps/campaigns/templates/campaigns/fragments/homebrew.html:201
 msgid "It is hidden again once no player character holds it."
-msgstr ""
-"Verborgen ist es erst wieder, wenn kein Spielercharakter es mehr besitzt."
+msgstr "Verborgen ist es erst wieder, wenn kein Spielercharakter es mehr hat."
 
 #: apps/campaigns/templates/campaigns/fragments/homebrew.html:203
 msgid "The group always sees it."
@@ -2380,18 +2379,19 @@ msgstr "Die Gruppe sieht es immer."
 
 #: apps/campaigns/templates/campaigns/fragments/homebrew.html:205
 msgid "Hiding it hides it in those scenes too."
-msgstr "Wenn du es verbirgst, verschwindet es auch aus diesen Szenen."
+msgstr ""
+"Wenn du es verbirgst, sehen die Spieler es auch in diesen Szenen nicht mehr."
 
 #: apps/campaigns/templates/campaigns/fragments/homebrew.html:207
 msgid "A player character holds it too, so it stays visible if you hide it."
 msgstr ""
-"Ein Spielercharakter besitzt es auch, deshalb bleibt es sichtbar, wenn du es "
+"Ein Spielercharakter hat es auch, deshalb bleibt es sichtbar, wenn du es "
 "verbirgst."
 
 #: apps/campaigns/templates/campaigns/fragments/homebrew.html:209
 msgid "Hiding it also hides it in the scenes that show it."
 msgstr ""
-"Wenn du es verbirgst, verschwindet es auch aus den Szenen, die es zeigen."
+"Wenn du es verbirgst, sehen die Spieler es auch in den Szenen nicht mehr."
 
 #: apps/campaigns/templates/campaigns/fragments/homebrew.html:213
 #: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:59
@@ -3452,8 +3452,7 @@ msgstr "Zu den Grenzen und Schleiern"
 
 #: apps/campaigns/templates/campaigns/plot/_shown_anyway_mark.html:7
 msgid "Players see it on the Homebrew tab: a player character holds it."
-msgstr ""
-"Die Spieler sehen es unter Homebrew, weil ein Spielercharakter es besitzt."
+msgstr "Die Spieler sehen es unter Homebrew, weil ein Spielercharakter es hat."
 
 #: apps/campaigns/templates/campaigns/plot/_shown_anyway_mark.html:9
 msgid "Players see it on the Homebrew tab: you show it to them."
@@ -8535,8 +8534,8 @@ msgid ""
 "player character holds it."
 msgstr ""
 "Die Spieler sehen es unter Homebrew in der Kampagne und dürfen es ihren "
-"Charakteren geben. Verborgen siehst nur du es, bis du es zeigst, eine Szene "
-"es zeigt oder ein Spielercharakter es besitzt."
+"Charakteren geben. Ist es verborgen, siehst nur du es, bis du es zeigst, "
+"eine Szene es zeigt oder ein Spielercharakter es hat."
 
 #: apps/homebrew/forms.py:69
 msgid ""
@@ -8545,8 +8544,8 @@ msgid ""
 "holds it."
 msgstr ""
 "Die Spieler sehen es unter Homebrew in der Kampagne und dürfen es ihren "
-"Charakteren geben. Verborgen siehst nur du es, bis du es zeigst oder ein "
-"Spielercharakter es besitzt."
+"Charakteren geben. Ist es verborgen, siehst nur du es, bis du es zeigst oder "
+"ein Spielercharakter es hat."
 
 #: apps/homebrew/forms.py:135
 msgid "Leave blank for non-chargeable items"
@@ -8586,7 +8585,7 @@ msgstr "Eine Szene zeigt es."
 
 #: apps/homebrew/visibility.py:61
 msgid "A player character holds it."
-msgstr "Ein Spielercharakter besitzt es."
+msgstr "Ein Spielercharakter hat es."
 
 #: apps/horror/models.py:21
 msgid "quirk category"
@@ -10347,7 +10346,7 @@ msgstr[1] "Es bleibt mit %(counter)s weiteren Teilen verknüpft."
 #: apps/plots/templates/plots/xhr_remove_plot_element_link_modal.html:21
 msgid ""
 "It stays in the plot and is listed under “Not in any scene” in the register."
-msgstr "Es bleibt im Plot und steht im Register unter „In keiner Szene“."
+msgstr "Es bleibt im Abenteuer und steht im Register unter „In keiner Szene“."
 
 #: apps/plots/templates/plots/xhr_remove_plot_element_link_modal.html:23
 msgid "It is not deleted."

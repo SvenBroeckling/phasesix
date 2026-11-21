@@ -93,7 +93,7 @@ test("a name is mandatory and at most 120 characters; it starts as the file name
   ]) {
     assert.equal(defaultName(file(name, "image/png"), false), "", name);
   }
-  for (const name of ["Imagery of the vale", "Photo of the inn", "Scan of the letter", "Bild Taverne", "Bild am Meer", "map 3", "Handout 1", "Screenshot of the map", "img_taverne"]) {
+  for (const name of ["Imagery of the vale", "Photo of the inn", "Scan of the letter", "Bild Taverne", "Bild am Meer", "Bild_Taverne.final", "Foto_hafen.v2", "map 3", "Handout 1", "Screenshot of the map", "img_taverne"]) {
     assert.equal(defaultName(file(`${name}.png`, "image/png"), false), name);
   }
   assert.equal(defaultName(file(`${"y".repeat(200)}.jpg`, "image/jpeg"), false).length, MAX_NAME);
