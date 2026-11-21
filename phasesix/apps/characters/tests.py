@@ -1502,7 +1502,7 @@ class NpcOnlyTemplateTests(TestCase):
 
         def offered(character):
             options = CharacterRandomFillService(
-                character
+                character, self.owner
             )._openai_random_fill_options()
             return {option["pk"] for option in options["Template"]}
 
@@ -2291,7 +2291,8 @@ class PlotNpcSheetAccessTests(TestCase):
 
 class CharacterRandomFillHomebrewTests(TestCase):
     """The AI random fill offers and adds canon content and the homebrew of the
-    character and its campaign, never other characters' or campaigns' homebrew."""
+    character and its campaign, never other characters' or campaigns' homebrew,
+    and the campaign's hidden homebrew only when its game master asks."""
 
     @classmethod
     def setUpTestData(cls):
@@ -2300,6 +2301,8 @@ class CharacterRandomFillHomebrewTests(TestCase):
         from apps.rules.models import Foe, FoeType
 
         player = User.objects.create_user("fill-player")
+        cls.game_master = player
+        cls.member = User.objects.create_user("fill-member")
         world = Extension.objects.create(
             name_de="World", identifier="fill-world", type="w"
         )
@@ -2353,6 +2356,12 @@ class CharacterRandomFillHomebrewTests(TestCase):
         cls.campaign_homebrew = content(
             "Campaign", is_homebrew=True, homebrew_campaign=cls.campaign
         )
+        cls.hidden = content(
+            "Hidden",
+            is_homebrew=True,
+            homebrew_campaign=cls.campaign,
+            visible_to_players=False,
+        )
         cls.foreign = [
             content(
                 "Other campaign", is_homebrew=True, homebrew_campaign=other_campaign
@@ -2361,18 +2370,29 @@ class CharacterRandomFillHomebrewTests(TestCase):
             content("Orphaned", is_homebrew=True),
         ]
 
-    def options(self, character):
+    def options(self, character, user=None):
         from apps.characters.openai import CharacterRandomFillService
 
-        options = CharacterRandomFillService(character)._openai_random_fill_options()
+        options = CharacterRandomFillService(
+            character, user or self.game_master
+        )._openai_random_fill_options()
         return {
             model: {option["name"] for option in options[model]}
             for model in ("Item", "Foe")
         }
 
     def test_options_leave_out_foreign_homebrew(self):
+        # The game master is offered the campaign's hidden homebrew too.
         self.assertEqual(
             self.options(self.character),
+            {
+                "Item": {"Canon", "Own", "Campaign", "Hidden"},
+                "Foe": {"Canon", "Own", "Campaign", "Hidden"},
+            },
+        )
+        # Anyone else only what the campaign's players see.
+        self.assertEqual(
+            self.options(self.character, self.member),
             {
                 "Item": {"Canon", "Own", "Campaign"},
                 "Foe": {"Canon", "Own", "Campaign"},
@@ -2381,16 +2401,22 @@ class CharacterRandomFillHomebrewTests(TestCase):
         # An NPC is offered the homebrew of its plot's campaign.
         self.assertEqual(
             self.options(self.npc),
-            {"Item": {"Canon", "Campaign"}, "Foe": {"Canon", "Campaign"}},
+            {
+                "Item": {"Canon", "Campaign", "Hidden"},
+                "Foe": {"Canon", "Campaign", "Hidden"},
+            },
         )
 
     def test_foreign_homebrew_is_not_added_by_id(self):
         from apps.characters.openai import CharacterRandomFillService
 
         allowed = [self.canon, self.own, self.campaign_homebrew]
-        everything = allowed + self.foreign
+        # A player cannot add hidden homebrew either: holding it would show it.
+        everything = allowed + self.foreign + [self.hidden]
 
-        added = CharacterRandomFillService(self.character)._apply_openai_random_fill(
+        added = CharacterRandomFillService(
+            self.character, self.member
+        )._apply_openai_random_fill(
             {
                 "items": [{"pk": item.pk} for item, _foe in everything],
                 "foes": [{"pk": foe.pk} for _item, foe in everything],

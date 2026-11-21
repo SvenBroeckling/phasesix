@@ -3596,7 +3596,7 @@ class UnassignedPoolTests(PlotNpcTestCase):
         items = content.groups[-1]
         create_url = (
             reverse("characters:xhr_character_objects", kwargs={"object_type": "item"})
-            + f"?campaign_pk={self.campaign.pk}&omit_category_list=true"
+            + f"?campaign_pk={self.campaign.pk}&omit_category_list=true&place=plot"
         )
         self.assertEqual(
             (items["kind"], items["items"], items["create_url"], items["create_in"]),

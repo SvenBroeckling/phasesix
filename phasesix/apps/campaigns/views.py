@@ -51,6 +51,7 @@ from apps.campaigns.homebrew import (
     characters_using,
     delete_effects,
     homebrew_sections,
+    set_homebrew_visibility,
 )
 from apps.campaigns.models import Campaign, Roll
 from apps.campaigns.statistics import campaign_statistics
@@ -59,6 +60,7 @@ from apps.characters.models import Character, Contact
 from apps.characters.utils import is_tirakan_world
 from apps.content_warnings.lists import plot_warnings_prefetch
 from apps.curators_desk.lore import field_rows, lore_form, lore_formset
+from apps.homebrew.visibility import sees_campaign_secrets
 from apps.plots.kickoff import create_own_plot
 from apps.plots.models import (
     Handout,
@@ -483,7 +485,14 @@ class XhrCampaignFragmentView(DetailView):
         context["may_edit"] = self.object.may_edit(self.request.user)
         fragment = self.kwargs["fragment_template"]
         if fragment == "homebrew":
-            sections = homebrew_sections(self.object)
+            # The game master sees everything with why players see it or not;
+            # players, visitors and the GM's player preview what players see.
+            secrets = sees_campaign_secrets(self.object, request=self.request)
+            as_player = is_player_preview(self.request, self.object)
+            sections = homebrew_sections(self.object, secrets=secrets)
+            context["as_player"] = as_player
+            context["may_edit"] = context["may_edit"] and not as_player
+            context["sees_homebrew_secrets"] = secrets
             context["homebrew_sections"] = sections
             context["homebrew_has_objects"] = any(s["objects"] for s in sections)
         if fragment == "settings":
@@ -615,6 +624,64 @@ class XhrDeleteCampaignHomebrewView(CampaignHomebrewMixin, View):
                 return self.render_confirmation(status=409)
             locked.delete()
         return self.done()
+
+
+class XhrHomebrewVisibilityView(View):
+    """The game master shows or hides one homebrew object of the Homebrew tab
+    (``homebrew_pk``) or all of a section (without it) to the players.
+
+    POST ``visible=1`` shows, ``visible=0`` hides (a form field or a query
+    parameter); without ``visible`` one object's flag is switched (the eyes
+    of the Homebrew tab and the register). Anyone but the game
+    master gets 403, an unknown type or an object outside the campaign's
+    homebrew 404. The answer is JSON, see ``set_homebrew_visibility``.
+    """
+
+    def post(self, request, *args, **kwargs):
+        campaign = get_object_or_404(Campaign, pk=kwargs["pk"])
+        if not campaign.may_edit(request.user):
+            raise PermissionDenied()
+        queryset = campaign_homebrew(campaign, kwargs["object_type"])
+        homebrew_pk = kwargs.get("homebrew_pk")
+        # A form field, or in the URL for an action trigger (no body).
+        value = request.POST.get("visible", request.GET.get("visible"))
+        if value not in (None, "0", "1"):
+            return JsonResponse({"error": "visible: 1 or 0"}, status=400)
+        if homebrew_pk is None:
+            if value is None:
+                return JsonResponse({"error": "visible: 1 or 0"}, status=400)
+        else:
+            queryset = queryset.filter(pk=homebrew_pk)
+            if not queryset.exists():
+                raise Http404("No such homebrew of this campaign.")
+        visible = None if value is None else value == "1"
+        objects = set_homebrew_visibility(
+            campaign, queryset, visible, section=homebrew_pk is None
+        )
+        if homebrew_pk is None:
+            return JsonResponse(
+                {
+                    "status": "ok",
+                    "object_type": kwargs["object_type"],
+                    "visible": visible,
+                    "objects": objects,
+                }
+            )
+        state = objects[0]
+        return JsonResponse(
+            {
+                "status": "ok",
+                "object_type": kwargs["object_type"],
+                **state,
+                # The register's eye (plot-object-visibility-toggled): items
+                # are in no scene, so no parts change.
+                "kind": kwargs["object_type"],
+                "object_id": state["id"],
+                "is_visible": state["shown_to_players"],
+                "element_ids": [],
+                "parts": {},
+            }
+        )
 
 
 class XhrCampaignPlotPreviewView(View):
@@ -758,17 +825,19 @@ class XhrCloneCampaignModalView(View):
 
 
 class XhrSwitchCharacterNPCView(View):
+    """The game master turns a PC into an NPC of the campaign plot or back
+    (the character sidebar's action trigger, a POST). Anyone else is refused."""
+
     def post(self, request, *args, **kwargs):
-        campaign = Campaign.objects.get(id=kwargs["pk"])
-        if campaign.may_edit(request.user):
-            character = get_object_or_404(
-                # A free predefined character changes player instead.
-                campaign.characters().exclude(
-                    id__in=campaign.free_pregens().values("id")
-                ),
-                id=kwargs["character_pk"],
-            )
-            character.switch_pc_npc_campaign()
+        campaign = get_object_or_404(Campaign, id=kwargs["pk"])
+        if not campaign.may_edit(request.user):
+            raise PermissionDenied()
+        character = get_object_or_404(
+            # A free predefined character changes player instead.
+            campaign.characters().exclude(id__in=campaign.free_pregens().values("id")),
+            id=kwargs["character_pk"],
+        )
+        character.switch_pc_npc_campaign()
         return JsonResponse({"status": "ok"})
 
 

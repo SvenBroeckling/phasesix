@@ -270,6 +270,61 @@ class CampaignFoesTest(FoeEditTestCase):
         )
         self.assertEqual(foe.foeaction_set.get().name_de, "Touch")
 
+    def test_hidden_foes_are_the_game_masters_alone(self):
+        """A foe made through the list starts hidden: players neither list nor
+        read it, nor take it as a pet, until the game master shows it or a
+        scene does. Hiding it again hides its scene links."""
+        from apps.plots.models import PlotElement, PlotElementFoe
+
+        path = self.write(
+            self.foes, {"name": "Ember wraith", "type": "Undead"}, token=self.gm_token
+        ).removeprefix("Saved ")
+        foe = Foe.objects.get(name_en="Ember wraith")
+        self.assertFalse(foe.visible_to_players)
+        pets = f"/characters/{self.pc.slug}/foes/available.md"
+
+        self.assertNotIn("Ember wraith", self.call("read", path=self.foes))
+        self.assertNotIn(f"id {foe.pk};", self.call("read", path=pets))
+        self.call("read", path=path, expect_error=True)
+        self.write(
+            f"/characters/{self.pc.slug}/foes/index.md",
+            {"id": foe.pk},
+            expect_error=True,
+        )
+        self.write(path, {"visible_to_players": True}, expect_error=True)
+
+        gm_list = self.call("read", token=self.gm_token, path=self.foes)
+        self.assertIn("hidden from players", gm_list)
+        gm_doc = self.call("read", token=self.gm_token, path=path)
+        self.assertIn("visible_to_players: false", gm_doc)
+        self.assertIn("shown_to_players: false", gm_doc)
+        self.assertIn('"visible_to_players":', gm_doc)  # a writable field
+        # The game master's pets catalog offers it.
+        self.assertIn(
+            f"id {foe.pk};", self.call("read", token=self.gm_token, path=pets)
+        )
+
+        self.write(path, {"visible_to_players": True}, token=self.gm_token)
+        self.assertIn("Ember wraith", self.call("read", path=self.foes))
+        self.assertIn(f"id {foe.pk};", self.call("read", path=pets))
+        self.assertIn("Ember wraith", self.call("read", path=path))
+
+        # Hiding it again also hides the scene that showed it.
+        element = PlotElement.objects.create(plot=self.plot, name="Ambush")
+        link = PlotElementFoe.objects.create(
+            plotelement=element, foe=foe, is_visible=True
+        )
+        self.write(path, {"visible_to_players": False}, token=self.gm_token)
+        link.refresh_from_db()
+        self.assertFalse(link.is_visible)
+        self.assertNotIn("Ember wraith", self.call("read", path=self.foes))
+        # A scene shown again reveals it, and says so to the game master.
+        PlotElementFoe.objects.filter(pk=link.pk).update(is_visible=True)
+        self.assertIn("Ember wraith", self.call("read", path=self.foes))
+        self.assertIn(
+            'shown_because: "scene"', self.call("read", token=self.gm_token, path=path)
+        )
+
     def test_create_needs_name_and_type(self):
         cases = [
             ({"name": "Nameless"}, "type: required; use a name or id of: "),

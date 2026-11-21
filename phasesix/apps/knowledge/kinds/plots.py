@@ -1081,7 +1081,7 @@ class NpcList(PlotDoc):
         form = QuickNpcForm(fields, plot=view.plot, pregen=pregen)
         if not form.is_valid():
             raise ValidationError(form.errors.as_data())
-        relation = LanguagesRelation()
+        relation = LanguagesRelation().for_user(self.user)
         # The languages are looked up in the new NPC's own scope; a wrong one
         # rolls the NPC back.
         with transaction.atomic():

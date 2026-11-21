@@ -181,7 +181,9 @@ class CharacterFillRandomView(View):
             raise PermissionDenied()
 
         try:
-            added = CharacterRandomFillService(character).fill_randomly_from_openai()
+            added = CharacterRandomFillService(
+                character, request.user
+            ).fill_randomly_from_openai()
         except ValueError as exc:
             messages.error(request, gettext(str(exc)))
             return HttpResponseRedirect(character.get_absolute_url())
@@ -457,14 +459,14 @@ class XhrContactView(CharacterSheetAccessMixin, DetailView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["form"] = ContactForm(character=self.object)
+        context["form"] = ContactForm(character=self.object, user=self.request.user)
         return context
 
     def post(self, request, *args, **kwargs):
         character = self.get_object()
         if not character.may_edit(request.user):
             return JsonResponse({"status": "forbidden"})
-        form = ContactForm(request.POST, character=character)
+        form = ContactForm(request.POST, character=character, user=request.user)
         if form.is_valid():
             form.save()
         return HttpResponseRedirect(character.get_absolute_url())

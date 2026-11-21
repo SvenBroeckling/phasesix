@@ -46,6 +46,7 @@ from apps.homebrew.forms import (
     CreateWeaponKeywordFormSet,
 )
 from apps.homebrew.models import exclude_homebrew, lore_plot_of
+from apps.homebrew.visibility import sees_campaign_secrets
 from apps.horror.models import Quirk, QuirkCategory, QuirkModifier
 from apps.magic.models import BaseSpell, SpellOrigin
 from apps.potions.models import Recipe, RecipeCategory, RecipeIngredient
@@ -143,10 +144,14 @@ class CharacterObject:
         except (TypeError, ValueError):
             return False
 
-    def __init__(self, request, character, campaign=None, omit_category_qs=False):
+    def __init__(
+        self, request, character, campaign=None, omit_category_qs=False, user=None
+    ):
         self.character = character
         self.campaign = campaign
         self.request = request
+        # Who acts: decides whether the campaign's hidden homebrew is offered.
+        self.user = user if user is not None else getattr(request, "user", None)
         self.omit_category_qs = omit_category_qs
         self._objects = {}  # get_object's catalog objects by pk
         self._extension_qs = None
@@ -239,13 +244,31 @@ class CharacterObject:
         """The picker's homebrew tab: ``get_homebrew_qs`` with the cards' relations."""
         return list(self.prefetch_cards(self.get_homebrew_qs()))
 
+    @cached_property
+    def sees_secrets(self):
+        """Whether the acting user is offered the campaign's hidden homebrew:
+        its game master (``sees_campaign_secrets``). Without a campaign (a
+        character of its own, an NPC of a master plot) nothing is hidden."""
+        if self.campaign is None:
+            return True
+        return sees_campaign_secrets(self.campaign, self.user)
+
     def get_homebrew_qs(self):
-        """The character's or campaign's homebrew, and for an NPC of a master
-        plot that master's plot lore (``lore_plot_of``)."""
+        """The campaign's homebrew as the acting user sees it (everything for
+        its game master, what players see for anyone else), else the
+        character's own homebrew, and for an NPC of a master plot that
+        master's plot lore (``lore_plot_of``).
+
+        It is the picker's homebrew tab and, through ``catalog``, what
+        ``get_object`` accepts by id: a player can neither see nor add a
+        hidden object (holding it would show it to the whole group). The
+        sheet's rows of what a character already holds are not filtered.
+        """
         return self.child_model.objects.homebrew(
             character=self.character,
             campaign=self.campaign,
             plot=lore_plot_of(self.character),
+            secrets=self.sees_secrets,
         )
 
     def catalog(self):

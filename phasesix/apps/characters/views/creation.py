@@ -1,5 +1,7 @@
 """The character creation wizard."""
 
+from collections import defaultdict
+
 from django import forms
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
@@ -21,6 +23,8 @@ from apps.characters.forms import (
 )
 from apps.characters.models import Character, CharacterAttribute, CharacterSkill
 from apps.characters.views.base import CharacterEditView
+from apps.homebrew.models import exclude_foreign_homebrew, homebrew_for_character
+from apps.homebrew.visibility import sees_campaign_secrets
 from apps.pantheon.models import Entity
 from apps.plots.models import PlotElement
 from apps.rules.models import (
@@ -31,6 +35,13 @@ from apps.rules.models import (
     Template,
     TemplateCategory,
 )
+
+
+def offered_templates(character, user):
+    """The templates ``user`` may give ``character`` while creating it."""
+    return homebrew_for_character(
+        Template.objects.choosable_for(character), character, user
+    )
 
 
 class CreateCharacterView(TemplateView):
@@ -98,17 +109,51 @@ class CreateCharacterDataView(FormView):
             ]
         )
 
+    @cached_property
+    def homebrew_scope(self):
+        """``(campaign, master, secrets)``: whose homebrew lineages and
+        entities the new character may have.
+
+        An NPC of a plot element its editor creates gets the homebrew of the
+        plot's campaign, hidden objects included, or the lore of its master;
+        a character joining a campaign that campaign's homebrew as the user
+        sees it (``sees_campaign_secrets``: what players see, unless the game
+        master creates it); any other character canon content only.
+        """
+        element_pk = self.request.GET.get("plot_element_pk")
+        if element_pk:
+            element = (
+                PlotElement.objects.filter(pk=element_pk).select_related("plot").first()
+            )
+            if element is not None and element.plot.may_edit(self.request.user):
+                plot = element.plot
+                return plot.campaign, (plot if plot.is_master else None), True
+        campaign = self.campaign_to_join
+        secrets = campaign is not None and sees_campaign_secrets(
+            campaign, self.request.user
+        )
+        return campaign, None, secrets
+
+    def offered(self, queryset):
+        """``queryset`` without the homebrew the new character may not have."""
+        campaign, master, secrets = self.homebrew_scope
+        return exclude_foreign_homebrew(
+            queryset, campaign=campaign, plot=master, secrets=secrets
+        )
+
     @property
     def lineages(self):
         lineages = Lineage.objects.for_extensions(self.selected_extensions)
         # NPC-only lineages are for the NPCs of a plot element, not for players.
         if not self.request.GET.get("plot_element_pk"):
             lineages = lineages.playable()
-        return lineages.distinct()
+        return self.offered(lineages).distinct()
 
     @property
     def entities(self):
-        return Entity.objects.for_extensions(self.selected_extensions).distinct()
+        return self.offered(
+            Entity.objects.for_extensions(self.selected_extensions)
+        ).distinct()
 
     def get_form(self, form_class=None):
         form = super().get_form(form_class)
@@ -377,9 +422,20 @@ class CreateCharacterConstructedView(CharacterCreationAccessMixin, DetailView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["template_categories"] = TemplateCategory.objects.filter(
-            allow_at_character_creation=True
+        categories = list(
+            TemplateCategory.objects.filter(allow_at_character_creation=True)
         )
+        # Canon templates and the homebrew the user may give the character
+        # (no hidden homebrew of the campaign for a player, no other
+        # campaign's), by category.
+        offered = defaultdict(list)
+        for template in offered_templates(self.object, self.request.user).filter(
+            category__in=categories
+        ):
+            offered[template.category_id].append(template)
+        for category in categories:
+            category.offered_templates = offered[category.pk]
+        context["template_categories"] = categories
         context["warnings"] = self.object.warnings(self.request.world)
         context["character_template_ids"] = [
             ct.template.id for ct in self.object.charactertemplate_set.all()
@@ -408,7 +464,7 @@ class XhrConstructedAddTemplateView(CharacterEditView):
 
     def edit(self, request, character, **kwargs):
         template = get_object_or_404(
-            Template.objects.choosable_for(character),
+            offered_templates(character, request.user),
             id=request.POST.get("template_id"),
         )
         remaining_points = character.remaining_template_points

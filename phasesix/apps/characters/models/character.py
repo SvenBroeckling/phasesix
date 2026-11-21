@@ -860,9 +860,15 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
             )
 
     def remove_from_campaign(self):
-        """A PC leaves its campaign; an NPC leaves the campaign plot."""
+        """A PC leaves its campaign; an NPC leaves the campaign plot.
+
+        The tokens of a PC and of its pets stay on the tables, but its player
+        no longer controls them (``_hand_tokens_over``, as when it changes
+        player); controllers the game master added by hand stay.
+        """
         with transaction.atomic():
             if self.campaign is not None:
+                self._hand_tokens_over(self.created_by_id, None)
                 self.campaign = None
             else:
                 self._leave_plot()

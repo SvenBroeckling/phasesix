@@ -713,6 +713,7 @@ class CampaignPermissionTests(TestCase):
             name=pc.name,
             character=pc,
         )
+        token.controlled_by.add(self.player, self.game_master)
         stranger = User.objects.create_user("remove-stranger")
         for user in (None, pc.created_by, stranger):
             with self.subTest(user=user):
@@ -735,6 +736,8 @@ class CampaignPermissionTests(TestCase):
             Limit.objects.filter(campaign=self.campaign, user=self.player).exists()
         )
         self.assertTrue(TableObject.objects.filter(pk=token.pk).exists())
+        # The former player no longer controls it; the game master still does.
+        self.assertEqual(list(token.controlled_by.all()), [self.game_master])
 
         # An NPC leaves the campaign plot and stays the game master's.
         npc = Character.objects.create(
@@ -753,7 +756,21 @@ class CampaignPermissionTests(TestCase):
         self.assertEqual(npc.created_by, self.game_master)
 
     def test_game_master_cannot_switch_character_of_another_campaign(self):
+        # Nobody but the game master switches; an unknown campaign is a 404.
+        url = reverse(
+            "campaigns:xhr_switch_npc",
+            kwargs={
+                "pk": self.other_campaign.pk,
+                "character_pk": self.player_character.pk,
+            },
+        )
         self.client.force_login(self.game_master)
+        self.assertEqual(self.client.post(url).status_code, 403)
+        unknown = reverse(
+            "campaigns:xhr_switch_npc",
+            kwargs={"pk": 0, "character_pk": self.player_character.pk},
+        )
+        self.assertEqual(self.client.post(unknown).status_code, 404)
 
         response = self.client.post(
             reverse(
@@ -769,6 +786,459 @@ class CampaignPermissionTests(TestCase):
         self.player_character.refresh_from_db()
         self.assertEqual(self.player_character.campaign, self.other_campaign)
         self.assertIsNone(self.player_character.npc_campaign)
+
+
+class CampaignHomebrewVisibilityTests(TestCase):
+    """A campaign's homebrew as each viewer sees it (``apps.homebrew.visibility``):
+    the Homebrew tab, the sheet pickers, the register, the game master's
+    switch and where new homebrew starts hidden."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.armory.models import Item, ItemType
+        from apps.knowledge.tests.utils import (
+            create_campaign,
+            create_plot,
+            create_user,
+        )
+        from apps.plots.models import PlotElement, PlotElementFoe
+        from apps.rules.models import Foe, FoeType
+
+        cls.gm = create_user("hb-gm")
+        cls.player = create_user("hb-player")
+        cls.stranger = create_user("hb-stranger")
+        cls.campaign = create_campaign("Moor", cls.gm, players=[cls.player])
+        cls.campaign.visibility = Campaign.Visibility.PUBLIC
+        cls.campaign.save()
+        cls.pc = cls.campaign.character_set.get()
+        cls.other_campaign = create_campaign("Fen", cls.stranger)
+        cls.plot = create_plot("Moor plot", cls.gm, campaign=cls.campaign)
+        cls.npc = Character.objects.create(
+            name="Guide",
+            plot=cls.plot,
+            created_by=cls.gm,
+            lineage=cls.pc.lineage,
+            pronoun=cls.pc.pronoun,
+            currency_map=cls.pc.currency_map,
+        )
+        gear = ItemType.objects.create(name_de="Gear")
+        beasts = FoeType.objects.create(name_de="Beasts")
+
+        def item(name, campaign=None, **fields):
+            return Item.objects.create(
+                name_de=name,
+                type=gear,
+                weight=1,
+                price=1,
+                is_homebrew=True,
+                homebrew_campaign=campaign or cls.campaign,
+                created_by=cls.gm,
+                **fields,
+            )
+
+        def foe(name, **fields):
+            return Foe.objects.create(
+                name_de=name,
+                type=beasts,
+                is_homebrew=True,
+                homebrew_campaign=cls.campaign,
+                created_by=cls.gm,
+                **fields,
+            )
+
+        cls.items = {
+            "shown": item("Rope"),
+            "hidden": item("Key", visible_to_players=False),
+            "held": item("Lamp", visible_to_players=False),
+            "brewed": item(
+                "Charm", homebrew_character=cls.pc, visible_to_players=False
+            ),
+        }
+        cls.foreign_item = item("Foreign", campaign=cls.other_campaign)
+        cls.pc.characteritem_set.create(item=cls.items["held"])
+        cls.foes = {
+            "shown": foe("Wolf"),
+            "hidden": foe("Wraith", visible_to_players=False),
+            "scene": foe("Spider", visible_to_players=False),
+            "held": foe("Hound", visible_to_players=False),
+        }
+        cls.pc.characterfoe_set.create(foe=cls.foes["held"], health=5, max_health=5)
+        element = PlotElement.objects.create(plot=cls.plot, name="Ambush")
+        cls.scene_link = PlotElementFoe.objects.create(
+            plotelement=element, foe=cls.foes["scene"], is_visible=True
+        )
+        cls.hidden_link = PlotElementFoe.objects.create(
+            plotelement=element, foe=cls.foes["hidden"], is_visible=False
+        )
+        cls.shown_item_names = {"Rope", "Lamp", "Charm"}
+        cls.shown_foe_names = {"Wolf", "Spider", "Hound"}
+
+    def ids(self, objects):
+        return {obj.pk for obj in objects}
+
+    def names(self, objects):
+        return {obj.name_de for obj in objects}
+
+    def tab(self, user, query=""):
+        if user is not None:
+            self.client.force_login(user)
+        else:
+            self.client.logout()
+        response = self.client.get(
+            reverse(
+                "campaigns:xhr_campaign_fragment",
+                kwargs={"pk": self.campaign.pk, "fragment_template": "homebrew"},
+            )
+            + query
+        )
+        self.assertEqual(response.status_code, 200)
+        return {s["key"]: s for s in response.context["homebrew_sections"]}
+
+    def test_homebrew_tab_shows_each_viewer_what_they_may_see(self):
+        readers = {
+            "player": (self.player, ""),
+            "visitor of the public campaign": (None, ""),
+            "game master's player preview": (self.gm, "?as_player=1"),
+        }
+        for name, (user, query) in readers.items():
+            with self.subTest(viewer=name):
+                sections = self.tab(user, query)
+                self.assertEqual(
+                    self.names(sections["item"]["objects"]), self.shown_item_names
+                )
+                self.assertEqual(
+                    self.names(sections["foe"]["objects"]), self.shown_foe_names
+                )
+                self.assertNotIn("visibility_url", sections["item"])
+
+        # The game master sees everything, and whether and why players do.
+        sections = self.tab(self.gm)
+        reasons = {
+            obj.name_de: (obj.shown_because, obj.visibility_url is not None)
+            for key in ("item", "foe")
+            for obj in sections[key]["objects"]
+        }
+        self.assertEqual(
+            reasons,
+            {
+                "Rope": ("flag", True),
+                "Key": (None, True),
+                "Lamp": ("held", True),
+                "Charm": ("player_brewed", False),
+                "Wolf": ("flag", True),
+                "Wraith": (None, True),
+                "Spider": ("scene", True),
+                "Hound": ("held", True),
+            },
+        )
+        self.assertEqual(sections["item"]["hidden_count"], 1)
+        self.assertTrue(sections["foe"]["visibility_url"])
+        # A foe's actions come with it, never filtered.
+        wraith = self.foes["hidden"]
+        wraith.foeaction_set.create(name_de="Claw", skill=3, visible_to_players=False)
+        player = self.tab(self.player)
+        self.assertNotIn(wraith.pk, self.ids(player["foe"]["objects"]))
+        self.foes["shown"].foeaction_set.create(
+            name_de="Bite", skill=3, visible_to_players=False
+        )
+        wolf = next(
+            foe
+            for foe in self.tab(self.player)["foe"]["objects"]
+            if foe.pk == self.foes["shown"].pk
+        )
+        self.assertEqual(
+            [action.name_de for action in wolf.foeaction_set.all()], ["Bite"]
+        )
+
+    def picker(self, user, character, object_type):
+        self.client.force_login(user)
+        url = reverse(
+            "characters:xhr_character_objects",
+            kwargs={"pk": character.pk, "object_type": object_type},
+        )
+        listing = (
+            self.client.get(url + "?omit_category_list=true")
+            .context["character_object"]
+            .homebrew_listing
+        )
+        return url, self.names(listing)
+
+    def test_pickers_offer_and_add_only_what_the_user_sees(self):
+        for object_type, objects, shown in (
+            ("item", self.items, self.shown_item_names),
+            ("foe", self.foes, self.shown_foe_names),
+        ):
+            with self.subTest(object_type=object_type):
+                url, offered = self.picker(self.player, self.pc, object_type)
+                self.assertEqual(offered, shown)
+                # A hidden object cannot be added by id either: holding it
+                # would show it to the whole group.
+                response = self.client.post(
+                    url, {"action": "add", "object_id": objects["hidden"].pk}
+                )
+                self.assertEqual(response.status_code, 404)
+                for name in ("shown", "held"):
+                    response = self.client.post(
+                        url, {"action": "add", "object_id": objects[name].pk}
+                    )
+                    self.assertEqual(response.status_code, 302)
+                # The game master sees and adds everything, on a PC as on an NPC.
+                for character in (self.pc, self.npc):
+                    url, offered = self.picker(self.gm, character, object_type)
+                    self.assertEqual(offered, self.names(objects.values()) | shown)
+                response = self.client.post(
+                    url, {"action": "add", "object_id": objects["hidden"].pk}
+                )
+                self.assertEqual(response.status_code, 302)
+        response = self.client.post(
+            self.picker(self.player, self.pc, "foe")[0],
+            {"action": "add", "object_id": self.foes["scene"].pk},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            self.pc.characterfoe_set.filter(foe=self.foes["scene"]).count(), 1
+        )
+        self.assertFalse(
+            self.pc.characteritem_set.filter(item=self.items["hidden"]).exists()
+        )
+
+    def visibility(self, user, object_type, obj=None, query=""):
+        self.client.force_login(user)
+        if obj is None:
+            url = reverse(
+                "campaigns:xhr_homebrew_section_visibility",
+                kwargs={"pk": self.campaign.pk, "object_type": object_type},
+            )
+        else:
+            url = reverse(
+                "campaigns:xhr_homebrew_visibility",
+                kwargs={
+                    "pk": self.campaign.pk,
+                    "object_type": object_type,
+                    "homebrew_pk": obj.pk,
+                },
+            )
+        return self.client.post(url + query)
+
+    def test_game_master_shows_and_hides_homebrew(self):
+        from apps.plots.models import PlotElementFoe
+
+        key = self.items["hidden"]
+        for user in (self.player, self.stranger):
+            with self.subTest(user=user.username):
+                response = self.visibility(user, "item", key, "?visible=1")
+                self.assertEqual(response.status_code, 403)
+        self.assertEqual(
+            self.visibility(
+                self.gm, "item", self.foreign_item, "?visible=1"
+            ).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.visibility(self.gm, "lineage", key, "?visible=1").status_code, 404
+        )
+        self.assertEqual(
+            self.visibility(self.gm, "item", key, "?visible=maybe").status_code, 400
+        )
+        key.refresh_from_db()
+        self.assertFalse(key.visible_to_players)
+
+        # Show one object; without "visible" the switch flips it.
+        data = self.visibility(self.gm, "item", key, "?visible=1").json()
+        self.assertEqual(
+            (
+                data["visible_to_players"],
+                data["shown_to_players"],
+                data["shown_because"],
+            ),
+            (True, True, "flag"),
+        )
+        data = self.visibility(self.gm, "item", key).json()
+        self.assertEqual(
+            (data["visible_to_players"], data["is_visible"]), (False, False)
+        )
+
+        # Showing a foe leaves its scene links alone; hiding it hides them,
+        # or the scene would keep showing it.
+        data = self.visibility(self.gm, "foe", self.foes["hidden"], "?visible=1").json()
+        self.assertTrue(data["shown_to_players"])
+        self.hidden_link.refresh_from_db()
+        self.assertFalse(self.hidden_link.is_visible)
+        data = self.visibility(self.gm, "foe", self.foes["scene"], "?visible=0").json()
+        self.assertEqual((data["shown_to_players"], data["message"]), (False, None))
+        self.scene_link.refresh_from_db()
+        self.assertFalse(self.scene_link.is_visible)
+
+        # What a player character holds stays shown, and the answer says why.
+        data = self.visibility(self.gm, "item", self.items["held"], "?visible=0").json()
+        self.assertEqual(
+            (data["visible_to_players"], data["shown_because"]), (False, "held")
+        )
+        self.assertTrue(data["message"])
+
+        # A whole section; what a player brewed is left as it is.
+        data = self.visibility(self.gm, "item", query="?visible=1").json()
+        self.assertEqual(
+            {state["id"] for state in data["objects"]},
+            self.ids(self.items.values()) - {self.items["brewed"].pk},
+        )
+        self.assertTrue(all(state["shown_to_players"] for state in data["objects"]))
+        self.items["brewed"].refresh_from_db()
+        self.assertFalse(self.items["brewed"].visible_to_players)
+        self.assertEqual(self.visibility(self.gm, "item").status_code, 400)
+        self.visibility(self.gm, "foe", query="?visible=0")
+        self.assertFalse(
+            PlotElementFoe.objects.filter(
+                plotelement__plot=self.plot, is_visible=True
+            ).exists()
+        )
+        self.assertEqual(self.names(self.tab(self.player)["foe"]["objects"]), {"Hound"})
+
+    def test_register_items_carry_the_flag(self):
+        from apps.plots.visibility import PlotContent
+
+        items = {
+            item.name_de: (item.is_visible, bool(item.visibility_url))
+            for item in PlotContent(self.plot, self.campaign, self.gm).items
+        }
+        self.assertEqual(
+            items,
+            {
+                "Rope": (True, True),
+                "Key": (False, True),
+                "Lamp": (True, True),
+                "Charm": (True, True),
+            },
+        )
+
+    def test_character_creation_and_contacts_offer_only_what_the_user_sees(self):
+        from apps.rules.models import Template, TemplateCategory
+
+        # The category contacts take their occupations from, offered at creation.
+        category = TemplateCategory.objects.create(
+            name_de="Beruf", name_en="Occupation", allow_at_character_creation=True
+        )
+        world = self.campaign.world_extension
+        self.pc.extensions.add(world, self.campaign.epoch_extension)
+        for name, fields in (
+            ("Sailor", {}),
+            ("Smuggler", {"is_homebrew": True, "homebrew_campaign": self.campaign}),
+            (
+                "Spy",
+                {
+                    "is_homebrew": True,
+                    "homebrew_campaign": self.campaign,
+                    "visible_to_players": False,
+                },
+            ),
+            (
+                "Stranger",
+                {"is_homebrew": True, "homebrew_campaign": self.other_campaign},
+            ),
+        ):
+            template = Template.objects.create(
+                name_de=name, category=category, cost=0, **fields
+            )
+            template.extensions.add(world)
+        spy = Template.objects.get(name_de="Spy")
+
+        def offered(user):
+            self.client.force_login(user)
+            page = self.client.get(
+                reverse(
+                    "characters:create_character_constructed", kwargs={"pk": self.pc.pk}
+                )
+            )
+            (origins,) = [
+                c for c in page.context["template_categories"] if c.pk == category.pk
+            ]
+            contact = self.client.get(
+                reverse("characters:xhr_contact", kwargs={"pk": self.pc.pk})
+            )
+            occupations = contact.context["form"].fields["occupation"].queryset
+            return self.names(origins.offered_templates), self.names(occupations)
+
+        self.assertEqual(offered(self.player), ({"Sailor", "Smuggler"},) * 2)
+        self.assertEqual(offered(self.gm), ({"Sailor", "Smuggler", "Spy"},) * 2)
+        add = reverse(
+            "characters:xhr_constructed_add_template", kwargs={"pk": self.pc.pk}
+        )
+        self.client.force_login(self.player)
+        self.assertEqual(
+            self.client.post(add, {"template_id": spy.pk}).status_code, 404
+        )
+        self.assertFalse(self.pc.charactertemplate_set.filter(template=spy).exists())
+
+    def test_new_homebrew_is_hidden_when_made_for_the_plot(self):
+        from apps.armory.models import Item, ItemType
+
+        base = reverse(
+            "characters:xhr_character_objects", kwargs={"object_type": "item"}
+        )
+        tab = f"{base}?campaign_pk={self.campaign.pk}&omit_category_list=true"
+
+        def field(user, url):
+            self.client.force_login(user)
+            form = self.client.get(url).context["character_object"].homebrew_form
+            visible = form.fields.get("visible_to_players")
+            return None if visible is None else visible.initial
+
+        npc_sheet = reverse(
+            "characters:xhr_character_objects",
+            kwargs={"pk": self.npc.pk, "object_type": "item"},
+        )
+        pc_sheet = reverse(
+            "characters:xhr_character_objects",
+            kwargs={"pk": self.pc.pk, "object_type": "item"},
+        )
+        self.assertEqual(
+            {
+                "Homebrew tab": field(self.gm, tab),
+                "plot register": field(self.gm, tab + "&place=plot"),
+                "NPC sheet": field(self.gm, npc_sheet),
+                "player's own sheet": field(self.player, pc_sheet),
+                "game master on a PC's sheet": field(self.gm, pc_sheet),
+            },
+            {
+                "Homebrew tab": True,
+                "plot register": False,
+                "NPC sheet": False,
+                "player's own sheet": None,
+                "game master on a PC's sheet": None,
+            },
+        )
+
+        gear = ItemType.objects.get(name_de="Gear")
+
+        def create(user, url, name, **extra):
+            self.client.force_login(user)
+            fields = {
+                "action": "create_homebrew",
+                "name_de": name,
+                "rarity": "c",
+                "type": gear.pk,
+                "weight": 1,
+                "price": 1,
+                "concealment": 0,
+                **extra,
+            }
+            self.client.post(url, fields)
+            return Item.objects.get(name_de=name).visible_to_players
+
+        self.assertEqual(
+            {
+                "tab, ticked": create(self.gm, tab, "Flute", visible_to_players="on"),
+                "register, unticked": create(self.gm, tab + "&place=plot", "Drum"),
+                "NPC, unticked": create(self.gm, npc_sheet, "Bell"),
+                "player for their character": create(self.player, pc_sheet, "Horn"),
+            },
+            {
+                "tab, ticked": True,
+                "register, unticked": False,
+                "NPC, unticked": False,
+                "player for their character": True,
+            },
+        )
 
 
 class CampaignArchiveTests(TestCase):
@@ -3569,11 +4039,17 @@ class CampaignHomebrewTabTests(TestCase):
 
     def test_only_the_campaigns_game_master_reaches_its_homebrew(self):
         from django.contrib.auth.models import User
+        from django.db.models import Max
 
-        from apps.armory.models import Item
+        from apps.armory.models import Item, Weapon
 
         self.brew(1)
         item = Item.objects.get(homebrew_campaign=self.campaign)
+        # The item's id through the weapon type: an id no weapon has, since
+        # items and weapons count their ids apart and may share one (in
+        # parallel runs the item's own id was sometimes a weapon's).
+        weapon_ids = Weapon.objects.aggregate(top=Max("pk"))["top"] or 0
+        no_weapon = SimpleNamespace(pk=max(item.pk, weapon_ids) + 1)
         other_gm = User.objects.create_user("brew-other-gm")
         other_campaign = Campaign.objects.create(
             name="Other brew campaign",
@@ -3594,7 +4070,7 @@ class CampaignHomebrewTabTests(TestCase):
             ("other game master", other_gm, item, self.campaign, "item", 403),
             ("through own campaign", other_gm, item, other_campaign, "item", 404),
             ("canon content", self.game_master, canon, self.campaign, "item", 404),
-            ("wrong type", self.game_master, item, self.campaign, "weapon", 404),
+            ("wrong type", self.game_master, no_weapon, self.campaign, "weapon", 404),
             ("unknown type", self.game_master, item, self.campaign, "vehicle", 404),
         )
         for label, user, obj, campaign, object_type, status in cases:
