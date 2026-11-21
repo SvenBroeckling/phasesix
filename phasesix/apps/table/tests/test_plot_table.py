@@ -1,3 +1,4 @@
+from django.core.files.base import ContentFile
 from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
@@ -7,8 +8,10 @@ from apps.plots.forms import MasterPlotForm
 from apps.plots.models import Plot
 from apps.table.cloning import clone_table
 from apps.table.models import Combat, Table, TableObject
+from apps.table.plot_items import create_plot_item
 from apps.table.tests.utils import (
     build_plot_table_world,
+    image_bytes,
     stored_table_files,
 )
 from apps.worlds.models import World
@@ -254,4 +257,57 @@ class AdoptPlotTableTests(TestCase):
         npc = campaign.plot.plot_npc_set.get()
         self.assertEqual(
             table.tableobject_set.get(kind="token", name="Innkeeper").character, npc
+        )
+
+
+class PlotItemLinkCopyTests(TestCase):
+    """Copies of a table link the plot copy's handouts and locations, never others."""
+
+    def setUp(self):
+        build_plot_table_world(self)
+        self.map_handout = create_plot_item(self.map, "handout", "Inn map")
+        self.image = TableObject(table=self.table, kind="image", name="Tower", z=9)
+        self.image.file.save("tower.png", ContentFile(image_bytes()), save=False)
+        self.image.save()
+        self.tower = create_plot_item(self.image, "location", "Tower")
+
+    def links(self, table):
+        return {
+            obj.name: obj.plot_item
+            for obj in table.tableobject_set.select_related("handout", "location")
+            if obj.plot_item
+        }
+
+    def test_mastering_and_adopting_link_the_copies(self):
+        # A copy without the plot copy's items links nothing.
+        self.assertEqual(self.links(clone_table(self.table, plot=self.plot)), {})
+
+        master = self.plot.make_master(self.gm, with_table=True)
+        links = self.links(master.tables.get())
+        self.assertEqual(set(links), {"Inn map", "Tower"})
+        self.assertEqual(links["Inn map"], master.handouts.get(name="Inn map"))
+        self.assertEqual(links["Tower"], master.locations.get(name="Tower"))
+
+        target = Campaign.objects.create(
+            name="Target",
+            created_by=self.gm,
+            world_extension=self.campaign.world_extension,
+            epoch_extension=self.campaign.epoch_extension,
+            currency_map=self.campaign.currency_map,
+        )
+        self.client.force_login(self.gm)
+        response = self.client.post(
+            reverse(
+                "campaigns:xhr_assign_plot",
+                kwargs={"pk": target.pk, "plot_pk": master.pk},
+            )
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        target.refresh_from_db()
+        links = self.links(target.table_set.get())
+        self.assertEqual(links["Inn map"], target.plot.handouts.get(name="Inn map"))
+        self.assertEqual(links["Tower"], target.plot.locations.get(name="Tower"))
+        # The originals keep their links.
+        self.assertEqual(
+            self.links(self.table), {"Inn map": self.map_handout, "Tower": self.tower}
         )

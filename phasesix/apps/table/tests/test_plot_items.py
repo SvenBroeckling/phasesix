@@ -1,21 +1,26 @@
 """Plot images and texts on the table, their free placement, scene removal."""
 
 import math
+import os
 import random
 from unittest import mock
 
 from asgiref.sync import sync_to_async
 from channels.db import database_sync_to_async
 from channels.routing import URLRouter
+from django.conf import settings
+from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
 from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from PIL import Image
 
 from apps.campaigns.models import Campaign
 from apps.plots.models import Handout, Location, Plot, PlotElement
 from apps.table import placement, plot_items, protocol
-from apps.table.models import TableObject
+from apps.table.models import Table, TableObject
 from apps.table.routing import websocket_urlpatterns
 from apps.table.tests.utils import (
     IN_MEMORY_LAYERS,
@@ -25,6 +30,16 @@ from apps.table.tests.utils import (
     image_bytes,
     stored_table_files,
 )
+
+
+def stored_files():
+    """Every file below MEDIA_ROOT, as relative paths."""
+    root = settings.MEDIA_ROOT
+    return {
+        os.path.relpath(os.path.join(folder, name), root)
+        for folder, _dirs, names in os.walk(root)
+        for name in names
+    }
 
 
 def create_plot_world(test):
@@ -529,3 +544,172 @@ class PlotAddBroadcastTests(TransactionTestCase):
             await gm.receive_json_from(), {"type": "error", "message": "unknown kind"}
         )
         self.assertFalse(await database_sync_to_async(TableObject.objects.exists)())
+
+
+class PlotItemFromTableTests(TestCase):
+    """``plot_items.create_plot_item``: a table image kept as a handout or location."""
+
+    def setUp(self):
+        create_table_world(self)
+
+    def image(self, table=None, kind=TableObject.KIND_IMAGE, name="Scan", **fields):
+        obj = TableObject(
+            table=table or self.table,
+            kind=kind,
+            name=name,
+            created_by=self.gm,
+            **fields,
+        )
+        obj.file.save("scan.png", ContentFile(image_bytes((40, 20))), save=False)
+        obj.save()
+        return obj
+
+    def master_table(self):
+        master = Plot.objects.create(
+            name="Master",
+            player_abstract="",
+            gm_description="",
+            epoch_extension=self.campaign.epoch_extension,
+            world_extension=self.campaign.world_extension,
+            created_by=self.gm,
+        )
+        return Table.objects.create(plot=master, name="Master table")
+
+    def test_an_image_becomes_an_unassigned_handout_or_location_of_the_tables_plot(
+        self,
+    ):
+        cases = {
+            # The campaign has no plot yet: its stub plot appears.
+            "campaign without a plot": ("location", self.table),
+            "campaign with a plot": ("handout", self.table),
+            "master table": ("handout", self.master_table()),
+        }
+        for case, (kind, table) in cases.items():
+            with self.subTest(case=case):
+                obj = self.image(table, kind=TableObject.KIND_MAP)
+
+                item = plot_items.create_plot_item(obj, kind, "  Old map ")
+
+                plot = table.plot or Plot.objects.get(campaign=self.campaign)
+                self.assertIsInstance(item, plot_items.PLOT_ITEM_KINDS[kind])
+                self.assertEqual(
+                    (item.plot, item.name, item.description), (plot, "Old map", "")
+                )
+                self.assertIn(item, getattr(plot, f"unassigned_{kind}s")())
+                # A file of its own with the same picture.
+                self.assertNotEqual(item.image.name, obj.file.name)
+                with item.image.open("rb") as copy, obj.file.open("rb") as original:
+                    self.assertEqual(copy.read(), original.read())
+                obj.refresh_from_db()
+                self.assertEqual(obj.plot_item, item)
+                self.assertEqual(obj.name, "Scan")
+                self.assertEqual(
+                    obj.as_dict(for_gm=True)["plot_item"],
+                    {"kind": kind, "id": item.pk, "name": "Old map"},
+                )
+                # The plot's handouts are the game master's.
+                self.assertNotIn("plot_item", obj.as_dict())
+        self.assertEqual(Plot.objects.filter(campaign=self.campaign).count(), 1)
+
+    def test_what_cannot_become_a_handout_is_refused_and_leaves_nothing(self):
+        # A failed copy leaves no stub plot behind either.
+        missing = TableObject.objects.create(table=self.table, kind="image", data={})
+        missing.file.name = "table/missing.png"
+        missing.save()
+        with self.assertRaises(plot_items.UnreadableImage):
+            plot_items.create_plot_item(missing, "location", "Map")
+        self.assertFalse(Plot.objects.filter(campaign=self.campaign).exists())
+
+        image = self.image()
+        linked = self.image()
+        handout = plot_items.create_plot_item(linked, "handout", "Letter")
+        audio = self.image(kind=TableObject.KIND_AUDIO)
+        note = TableObject.objects.create(table=self.table, kind="note", data={})
+        bare = TableObject.objects.create(table=self.table, kind="image", data={})
+        refusals = {
+            "unknown kind": (image, "npc", "Letter", plot_items.UnknownPlotItemKind),
+            "no name": (image, "handout", "   ", plot_items.InvalidPlotItemName),
+            "name not a string": (
+                image,
+                "handout",
+                None,
+                plot_items.InvalidPlotItemName,
+            ),
+            "name too long": (
+                image,
+                "handout",
+                "x" * (plot_items.MAX_PLOT_ITEM_NAME + 1),
+                plot_items.InvalidPlotItemName,
+            ),
+            "audio": (audio, "handout", "Song", plot_items.NotAnImage),
+            "note": (note, "handout", "Clue", plot_items.NotAnImage),
+            "image without file": (bare, "location", "Map", plot_items.NotAnImage),
+            "already a handout": (
+                linked,
+                "location",
+                "Map",
+                plot_items.AlreadyPlotItem,
+            ),
+        }
+        handouts, locations = Handout.objects.count(), Location.objects.count()
+        files = stored_files()
+        for case, (obj, kind, name, error) in refusals.items():
+            with self.subTest(case=case), self.assertRaises(error) as raised:
+                plot_items.create_plot_item(obj, kind, name)
+            self.assertTrue(str(raised.exception))
+        self.assertEqual(raised.exception.item, handout)
+        self.assertEqual(
+            (Handout.objects.count(), Location.objects.count()), (handouts, locations)
+        )
+        self.assertEqual(stored_files(), files)
+        with self.assertRaises(plot_items.NoPlotScope):
+            plot_items.table_plot(Table(name="Sandbox"))
+
+    def test_both_sides_are_deleted_on_their_own(self):
+        obj = self.image()
+        handout = plot_items.create_plot_item(obj, "handout", "Letter")
+        storage = handout.image.storage
+
+        # Deleting the handout keeps the object, its file and other handouts' files.
+        shared = Handout.objects.create(
+            plot=handout.plot, name="Old copy", image=handout.image.name
+        )
+        with self.captureOnCommitCallbacks(execute=True):
+            shared.delete()
+        self.assertTrue(storage.exists(handout.image.name))
+        with self.captureOnCommitCallbacks(execute=True):
+            handout.delete()
+        self.assertFalse(storage.exists(handout.image.name))
+        obj.refresh_from_db()
+        self.assertIsNone(obj.plot_item)
+        self.assertIsNone(obj.as_dict(for_gm=True)["plot_item"])
+        self.assertTrue(obj.file.storage.exists(obj.file.name))
+
+        # The image is free again, and deleting it keeps its location.
+        location = plot_items.create_plot_item(obj, "location", "Tower")
+        with self.captureOnCommitCallbacks(execute=True):
+            obj.delete()
+        location.refresh_from_db()
+        self.assertTrue(storage.exists(location.image.name))
+
+    def test_a_table_with_linked_images_loads_in_the_same_queries(self):
+        def load():
+            with CaptureQueriesContext(connection) as queries:
+                shapes = [
+                    obj.as_dict(for_gm=True)
+                    for obj in self.table.tableobject_set.for_state()
+                ]
+            return len(queries), shapes
+
+        plot_items.create_plot_item(self.image(), "handout", "One")
+        before, _shapes = load()
+        for name in ("Two", "Three"):
+            plot_items.create_plot_item(self.image(), "location", name)
+        self.image()
+
+        after, shapes = load()
+        self.assertEqual(after, before)
+        self.assertEqual(
+            sorted((s["plot_item"] or {}).get("name", "") for s in shapes),
+            ["", "One", "Three", "Two"],
+        )
