@@ -33,6 +33,7 @@ from django.views.generic import (
 from apps.campaigns.access import require_campaign_visible
 from apps.campaigns.models import Campaign
 from apps.characters.models import Character
+from apps.content_warnings.lists import plot_warnings_prefetch
 from apps.plots.canon import mastering_preview, report_messages
 from apps.plots.chronicle import (
     chronicle_context,
@@ -1807,7 +1808,10 @@ class PlotLibraryView(TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        plots = library_plots(self.request.user, self.request.world)
+        # The cards show their content warnings (content_warning_labels).
+        plots = library_plots(self.request.user, self.request.world).prefetch_related(
+            plot_warnings_prefetch()
+        )
         selected = self.selected_filters()
         one_world = self.request.world is not None
         if "world" in selected:

@@ -45,6 +45,11 @@ class RootIndex(Doc):
                     "Campaigns",
                     "The campaigns you run or play in.",
                 ),
+                Entry(
+                    link("content-warnings"),
+                    "Content warnings",
+                    "The catalogue of content warnings for campaigns and master plots.",
+                ),
             ],
         }
         intro = (

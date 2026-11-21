@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load i18n portal_extras rules_extras thumbnail %}
+{% load i18n portal_extras rules_extras thumbnail content_warnings %}
 
 {% block title %}{% trans "Plots" %} - {{ block.super }}{% endblock %}
 {% block in_page_title %}{% trans "Plots" %}{% endblock %}
@@ -57,6 +57,7 @@
                 {% if plot.has_pregens %}{% include 'plots/includes/_pregen_badge.html' %}{% endif %}
               </div>
             {% endif %}
+            {% content_warning_labels plot limit=3 %}
             {% if plot.player_abstract %}
               <div class="catalog-card-description">
                 <p>{{ plot.player_abstract|strip_wiki_tags|striptags|truncatewords:40 }}</p>

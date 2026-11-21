@@ -183,6 +183,11 @@ urlpatterns = [
         name="xhr_getting_started",
     ),
     path(
+        "session_zero/<int:pk>",
+        views.XhrSessionZeroView.as_view(),
+        name="xhr_session_zero",
+    ),
+    path(
         "getting_started/<int:pk>/hide",
         views.HideGettingStartedView.as_view(),
         name="hide_getting_started",

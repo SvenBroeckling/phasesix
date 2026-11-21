@@ -1531,9 +1531,58 @@ class MasterPlotHeaderTests(TestCase):
         for legend in ("Setting", "Language", "Image", "Backdrop image"):
             with self.subTest(legend=legend):
                 self.assertContains(response, f"<legend>{legend}</legend>", html=True)
-        self.assertContains(response, 'type="checkbox"', count=2)
+        self.assertContains(response, 'name="extensions"', count=2)
         self.assertContains(response, 'type="file"', count=2)
         self.assertNotContains(response, '<option value="">---------</option>')
+
+    def test_details_set_the_content_warnings_in_the_authors_order(self):
+        from apps.content_warnings.lists import plot_warnings
+        from apps.content_warnings.models import (
+            ContentWarning,
+            ContentWarningCategory,
+        )
+
+        category = ContentWarningCategory.objects.create(
+            identifier="desk-test", name_de="Testkategorie", ordering=1
+        )
+        moons, tides, wells = (
+            ContentWarning.objects.create(
+                identifier=f"desk-{name}", name_de=name, category=category, ordering=n
+            )
+            for n, name in enumerate(("Testmonde", "Testgezeiten", "Testbrunnen"))
+        )
+
+        def warnings():
+            return [entry.warning for entry in plot_warnings(self.master)]
+
+        # Ticked in catalogue order; the positions decide, an unnumbered one
+        # goes last.
+        self.client.post(
+            self.url("master_plot_details"),
+            self.details_data(
+                content_warnings=[moons.pk, tides.pk, wells.pk],
+                **{
+                    f"content_warnings-position-{wells.pk}": "1",
+                    f"content_warnings-position-{moons.pk}": "2",
+                },
+            ),
+        )
+        self.assertEqual(warnings(), [wells, moons, tides])
+        form = self.get("master_plot_details").context["form"]
+        self.assertEqual(form.initial["content_warnings"], [wells, moons, tides])
+        header = self.client.get(self.url("master_plot_header"))
+        self.assertContains(header, "data-content-warning-labels")
+
+        response = self.client.post(
+            self.url("master_plot_details"),
+            self.details_data(content_warnings=[moons.pk, "999999999"]),
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("content_warnings", response.context["form"].errors)
+        self.assertEqual(warnings(), [wells, moons, tides])
+        # Unticking all of them clears the list.
+        self.client.post(self.url("master_plot_details"), self.details_data())
+        self.assertEqual(warnings(), [])
 
     def test_details_ask_for_own_characters_only_with_pregens(self):
         form = self.get("master_plot_details").context["form"]

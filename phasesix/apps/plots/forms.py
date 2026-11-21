@@ -5,6 +5,8 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.campaigns.own_worlds import generic_world_extension
 from apps.characters.models import Character
+from apps.content_warnings import lists
+from apps.content_warnings.forms import ContentWarningsField
 from apps.plots.models import MAX_SESSIONS, Handout, Location, Plot, PlotElement
 from apps.plots.npcs import default_lineage, plot_lineages
 from apps.portal.widgets import BootstrapTextarea
@@ -139,8 +141,11 @@ class MasterPlotSettingsForm(MasterPlotCreateForm):
 
     As on creation, a world's fixed epoch and extensions win. The master's
     current world, epoch and extensions stay choosable even if they are no
-    longer offered to new masters.
+    longer offered to new masters. ``content_warnings`` are the master's
+    content warnings in the author's order (``lists.set_plot_warnings``).
     """
+
+    content_warnings = ContentWarningsField(label=_("Content warnings"))
 
     class Meta(MasterPlotCreateForm.Meta):
         fields = (
@@ -176,9 +181,19 @@ class MasterPlotSettingsForm(MasterPlotCreateForm):
         if plot.pk:
             field = self.fields["extensions"]
             field.queryset = (field.queryset | plot.extensions.all()).distinct()
+            self.initial.setdefault(
+                "content_warnings",
+                [entry.warning for entry in lists.plot_warnings(plot)],
+            )
 
     def clean_starting_template_points(self):
         return self.cleaned_data.get("starting_template_points") or 0
+
+    def save(self, commit=True):
+        plot = super().save(commit=commit)
+        if commit:
+            lists.set_plot_warnings(plot, self.cleaned_data["content_warnings"])
+        return plot
 
 
 class PlotElementForm(forms.ModelForm):

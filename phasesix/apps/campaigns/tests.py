@@ -3979,6 +3979,31 @@ class PlotRegisterGettingStartedTests(TestCase):
         self.assertTrue(self.campaign.getting_started_hidden)
         self.assertNotContains(self.dramaturgy(self.gm), "getting-started-steps")
 
+    def test_session_zero_is_ticked_by_the_gm_only(self):
+        url = reverse("campaigns:xhr_session_zero", kwargs={"pk": self.campaign.pk})
+        self.character("Hero", self.player, campaign=self.campaign)
+        for user in (self.player, self.stranger):
+            with self.subTest(user=user):
+                self.client.force_login(user)
+                self.assertEqual(self.client.get(url).status_code, 403)
+                response = self.client.post(url, {"key": "pitch", "done": "1"})
+                self.assertEqual(response.status_code, 403)
+
+        self.client.force_login(self.gm)
+        htmx = {"HX-Request": "true"}
+        response = self.client.post(url, {"key": "pitch", "done": "1"}, headers=htmx)
+        self.assertTrue(response.context["session_zero_open"])
+        self.client.post(url, {"key": "lines_and_veils", "done": "1"}, headers=htmx)
+        # An unticked checkbox sends no "done".
+        self.client.post(url, {"key": "pitch"}, headers=htmx)
+        self.assertEqual(self.client.post(url, {"key": "nope"}).status_code, 400)
+        self.campaign.refresh_from_db()
+        self.assertEqual(self.campaign.session_zero_done, ["lines_and_veils"])
+        self.assertFalse(self.client.get(url).context["session_zero_open"])
+        # The checklist sits beside the plot for the game master only.
+        self.assertContains(self.dramaturgy(self.gm), 'data-session-zero="')
+        self.assertNotContains(self.dramaturgy(self.player), "data-session-zero")
+
 
 class PlotMasterScopeTests(TestCase):
     """Adopting a master switches the campaign and its PCs to the master's rules."""

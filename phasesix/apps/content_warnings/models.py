@@ -289,6 +289,10 @@ class Limit(models.Model):
     anyway), and ``apps.content_warnings.signals`` deletes a campaign's,
     user's or topic's marks in ``pre_delete`` instead. A catalogue topic in use
     is protected (``PROTECT``): staff rename it rather than delete it.
+
+    Historical models in migrations send no signals: a data migration that
+    deletes users, campaigns or own topics must delete their ``Limit`` rows
+    first, or the deferred foreign keys fail at commit.
     """
 
     class Level(models.TextChoices):

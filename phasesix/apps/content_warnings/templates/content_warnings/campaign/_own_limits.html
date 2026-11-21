@@ -1,0 +1,51 @@
+{% load i18n %}
+{# The viewer's own lines and veils; nobody else ever gets these marks. The campaign's warnings, its own topics and the common topics come first, the rest of the catalogue by category. #}
+<section class="lines-and-veils" id="lines-and-veils-{{ campaign.id }}" aria-labelledby="lines-and-veils-title-{{ campaign.id }}" data-lines-and-veils>
+  <h3 class="lines-and-veils-title" id="lines-and-veils-title-{{ campaign.id }}">{% trans "Your lines and veils" %}</h3>
+  <p class="lines-and-veils-explanation">{% trans "A line never appears in the game. A veil may happen, but only off-screen." %}</p>
+  <p class="lines-and-veils-anonymity" data-lines-and-veils-anonymity>{% trans "Your game master and group see only the combined list of lines and veils, never who chose what. In a small group, others may still guess. You never have to explain a choice, and you can change it at any time." %}</p>
+
+  <details class="lines-and-veils-choice" data-lines-and-veils-choice{% if opened == "choice" %} open{% endif %}>
+    <summary>{% trans "Choose lines and veils" %}</summary>
+    {% for group in mark_groups %}
+      {% if group.key == "campaign" or group.key == "own" or group.key == "common" %}
+        <section class="lines-and-veils-group" data-lines-and-veils-group="{{ group.key }}" aria-labelledby="lv-{{ campaign.id }}-{{ group.key }}">
+          <h4 id="lv-{{ campaign.id }}-{{ group.key }}">{{ group.title }}</h4>
+          {% for topic in group.topics %}{% include "content_warnings/campaign/_limit_row.html" %}{% endfor %}
+        </section>
+      {% else %}
+        <details class="lines-and-veils-group" data-lines-and-veils-group="{{ group.key }}"{% if group.is_open %} open{% endif %}>
+          <summary>{{ group.title }}</summary>
+          {% for topic in group.topics %}{% include "content_warnings/campaign/_limit_row.html" %}{% endfor %}
+        </details>
+      {% endif %}
+    {% endfor %}
+
+    <form class="lines-and-veils-add" method="post"
+          action="{% url 'content_warnings:add_limit' pk=campaign.id %}{{ preview_query }}"
+          hx-post="{% url 'content_warnings:add_limit' pk=campaign.id %}{{ preview_query }}">
+      {% csrf_token %}
+      <fieldset>
+        <legend>{% trans "Add a topic that is not in the list" %}</legend>
+        <p class="small text-body-secondary" id="lv-{{ campaign.id }}-add-hint">{% trans "Your own wording can give you away. If a topic in the list fits, choose that one instead." %}</p>
+        <label class="form-label" for="lv-{{ campaign.id }}-add-name">{% trans "Topic" %}</label>
+        <input type="text" class="form-control{% if limit_topic_error %} is-invalid{% endif %}" name="name" maxlength="80" required
+               id="lv-{{ campaign.id }}-add-name"
+               value="{{ limit_topic_error.1|default:'' }}"
+               aria-describedby="lv-{{ campaign.id }}-add-hint{% if limit_topic_error %} lv-{{ campaign.id }}-add-error{% endif %}">
+        {% if limit_topic_error %}<div class="invalid-feedback" id="lv-{{ campaign.id }}-add-error">{{ limit_topic_error.0 }}</div>{% endif %}
+        <div class="lines-and-veils-add-level">
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="radio" name="level" value="line" id="lv-{{ campaign.id }}-add-line" checked>
+            <label class="form-check-label" for="lv-{{ campaign.id }}-add-line">{% trans "Line" %}</label>
+          </div>
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="radio" name="level" value="veil" id="lv-{{ campaign.id }}-add-veil">
+            <label class="form-check-label" for="lv-{{ campaign.id }}-add-veil">{% trans "Veil" %}</label>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-sm btn-outline-primary">{% trans "Add" %}</button>
+      </fieldset>
+    </form>
+  </details>
+</section>

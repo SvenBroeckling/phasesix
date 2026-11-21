@@ -1,4 +1,4 @@
-{% load i18n rules_extras plots_kickoff %}
+{% load i18n rules_extras plots_kickoff content_warnings %}
 {# A master plot (curators desk) is shown without a campaign. #}
 <div class="dramaturgy row g-4{% if as_player %} is-player-view{% endif %}"
      data-dramaturgy
@@ -114,7 +114,9 @@
   <div class="col-12 col-lg-4 order-1 order-lg-2" data-dramaturgy-aside>
     {% if campaign and is_game_master and not as_player %}
       {% include 'campaigns/plot/_getting_started.html' %}
+      {% include 'campaigns/plot/_session_zero.html' %}
     {% endif %}
+    {% if campaign %}{% campaign_content_warnings campaign %}{% endif %}
     {% include 'campaigns/plot/_register.html' %}
   </div>
 </div>

@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n content_warnings %}
 
 <div class="campaign-dramaturgy">
   {% if plot %}
@@ -88,7 +88,9 @@
       <div class="col-12 col-lg-4">
         {% if may_edit %}
           {% include 'campaigns/plot/_getting_started.html' with campaign=object %}
+          {% include 'campaigns/plot/_session_zero.html' with campaign=object %}
         {% endif %}
+        {% campaign_content_warnings object %}
         {% include 'campaigns/plot/_register.html' with campaign=object can_edit=may_edit %}
         {% if may_edit %}
           <div class="mt-3 text-end">{% include "campaigns/_delete_campaign_button.html" with campaign=object %}</div>

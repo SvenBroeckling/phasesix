@@ -1,4 +1,4 @@
-{% load i18n portal_extras rules_extras thumbnail %}
+{% load i18n portal_extras rules_extras thumbnail content_warnings %}
 {% comment %}
   The world's master plots, told as chronicles (see apps.plots.chronicle). A plot with a place in the world's
   suggested play order carries its rank among the listed plots as a numeral (play_rank/play_numeral, see
@@ -42,6 +42,7 @@
               {% if plot.is_homebrew %}{% include 'plots/includes/_private_badge.html' %}{% endif %}
               {% if plot.has_pregens %}{% include 'plots/includes/_pregen_badge.html' %}{% endif %}
             </p>
+            {% content_warning_labels plot limit=3 %}
             {% if plot.player_abstract %}
               <p>{{ plot.player_abstract|strip_wiki_tags|striptags|truncatewords:32 }}</p>
             {% endif %}

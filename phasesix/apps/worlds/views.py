@@ -30,6 +30,7 @@ from django_htmx.http import HttpResponseClientRedirect
 from transmeta import fallback_language, get_real_fieldname_in_each_language
 
 from apps.characters.models import Character
+from apps.content_warnings.lists import plot_warnings_prefetch
 from apps.plots.chronicle import (
     chronicle_context,
     ranked_chronicles,
@@ -260,8 +261,11 @@ class WorldDetailView(VisibleMixin, DetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["may_edit"] = self.object.may_edit(self.request.user)
+        # The cards show their content warnings (content_warning_labels).
         context["chronicles"] = ranked_chronicles(
-            world_chronicles(self.object, self.request.user)
+            world_chronicles(self.object, self.request.user).prefetch_related(
+                plot_warnings_prefetch()
+            )
         )
         context["chronicles_ordered"] = any(
             plot.play_rank for plot in context["chronicles"]

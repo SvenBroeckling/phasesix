@@ -47,6 +47,15 @@
     {% if form.custom_characters_allowed %}{% bootstrap_field form.custom_characters_allowed %}{% endif %}
   </fieldset>
 
+  <fieldset class="master-plot-details-group" data-master-plot-content-warnings>
+    <legend>{% trans "Content warnings" %}</legend>
+    <p class="text-body-secondary small">
+      {% trans "Sensitive topics this plot may contain. Campaigns that adopt it add them to their own content warnings." %}
+    </p>
+    {{ form.content_warnings }}
+    {% if form.content_warnings.errors %}<div class="invalid-feedback d-block">{{ form.content_warnings.errors|join:" " }}</div>{% endif %}
+  </fieldset>
+
   <fieldset class="master-plot-details-group">
     <legend>{% trans "Language" %}</legend>
     {% bootstrap_field form.language show_label=False %}
