@@ -68,6 +68,12 @@ VIEW_PULL_MIN_INTERVAL = 0.5
 DIE_LIMIT = 5
 DIE_WINDOW = 2
 DIE_THROTTLED = "die.throttled"
+# At most FLING_LIMIT tossed objects (``object.update`` with ``fling``) per
+# FLING_WINDOW seconds and socket, apart from DIE_LIMIT: a handful of a dozen
+# rolling dice passes. More are refused with the error code FLING_THROTTLED.
+FLING_LIMIT = 24
+FLING_WINDOW = 2
+FLING_THROTTLED = "fling.throttled"
 # What a master plot's table, which has no players, does without.
 PLAYER_ONLY_MESSAGES = ("view.pull",)
 # What viewers, who change nothing, may still send.
@@ -159,6 +165,8 @@ class TableConsumer(WebsocketConsumer):
         self.ping_times = deque(maxlen=PING_LIMIT)
         # monotonic times of the last accepted die sets and rolls
         self.die_times = deque(maxlen=DIE_LIMIT)
+        # monotonic times of the last accepted tosses, one per object
+        self.fling_times = deque(maxlen=FLING_LIMIT)
         self.ruler_at = None
         self.view_pulled_at = None
         # Ghost cursors: whether the table shares them (kept current from
@@ -387,6 +395,28 @@ class TableConsumer(WebsocketConsumer):
             raise ProtocolError(_("not allowed to move this object"))
 
     def update_object(self, content):
+        """``object.update``; with ``fling`` a toss (``protocol.clean_fling``,
+        ``operations.update_object``): it moves like any update, rolls a die
+        only where ``die.roll`` would (``check_die_change``) and counts
+        against the toss budget, not ``DIE_LIMIT``.
+        """
+        fling = None
+        now = time.monotonic()
+        if "fling" in content:
+            fling = protocol.clean_fling(content["fling"])
+            if (
+                len(self.fling_times) == FLING_LIMIT
+                and now - self.fling_times[0] < FLING_WINDOW
+            ):
+                object_id = content.get("id")
+                self.send_error(
+                    _("Not so fast: wait a moment before you toss again."),
+                    object_id
+                    if isinstance(object_id, str) and len(object_id) <= 64
+                    else None,
+                    code=FLING_THROTTLED,
+                )
+                return
         # The player's permissions, read once the object is locked.
         allowed = None
 
@@ -429,7 +459,11 @@ class TableConsumer(WebsocketConsumer):
             check=check,
             include_hidden=self.is_gm,
             by=self.user.pk if self.user else None,
+            fling=fling,
+            roll_check=lambda obj: self.check_die_change(obj, allowed),
         )
+        if fling is not None:
+            self.fling_times.append(now)
         if carried:
             self.preview_checks.pop(obj.pk, None)
         for token in carried:
@@ -832,32 +866,32 @@ class TableConsumer(WebsocketConsumer):
             )
             return
         allowed = None if self.is_gm else permissions.current_permissions(self.table)
-
-        def check(obj):
-            if self.is_gm:
-                return
-            if obj.locked:
-                raise ProtocolError(_("This die is locked."))
-            try:
-                self.check_player_may_move(obj, allowed)
-            except ProtocolError:
-                raise ProtocolError(
-                    _(
-                        "Only the game master and whoever controls a die may set or roll it."
-                    )
-                ) from None
-            permissions.check_die_change(allowed)
-
         operations.change_die(
             self.table,
             content.get("id"),
             None if roll else content.get("value"),
             roll=roll,
-            check=check,
+            check=lambda obj: self.check_die_change(obj, allowed),
             include_hidden=self.is_gm,
             by=self.user.pk,
         )
         self.die_times.append(now)
+
+    def check_die_change(self, obj, allowed):
+        """Refuse unless this user may set or roll the die ``obj`` (``allowed``:
+        a player's permissions): the GM every die, a player the unlocked dice
+        they may move while the dice's ``value`` switch is on."""
+        if self.is_gm:
+            return
+        if obj.locked:
+            raise ProtocolError(_("This die is locked."))
+        try:
+            self.check_player_may_move(obj, allowed)
+        except ProtocolError:
+            raise ProtocolError(
+                _("Only the game master and whoever controls a die may set or roll it.")
+            ) from None
+        permissions.check_die_change(allowed)
 
     def ping(self, content):
         """Show a world position to everyone, GM and players alike.
