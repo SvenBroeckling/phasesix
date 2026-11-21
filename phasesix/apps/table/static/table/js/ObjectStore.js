@@ -21,7 +21,7 @@ const TRANSFORM_KEYS = new Set(["x", "y", "width", "height", "rotation"]);
  * @property {TableObject} removed
  * @property {{me: Me, table: TableInfo, first: boolean}} state  full (re-)sync received
  * @property {TableInfo} table  the table's settings changed (`table.updated`)
- * @property {{message: string, id?: string}} error
+ * @property {{message: string, id?: string, code?: string}} error
  * @property {{id: string, action: "set" | "roll", value: number, by: number | null}} die  a die
  *   was set or rolled; emitted right before its upsert, so it can animate to the new value
  */
@@ -115,7 +115,7 @@ export class ObjectStore extends Emitter {
         break;
       case "error":
         if (message.id) this.revert(message.id);
-        this.emit("error", { message: message.message, id: message.id });
+        this.emit("error", { message: message.message, id: message.id, code: message.code });
         break;
       default:
         console.warn("[table] unknown message", message);

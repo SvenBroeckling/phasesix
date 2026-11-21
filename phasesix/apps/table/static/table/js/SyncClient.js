@@ -423,9 +423,10 @@ export class SyncClient extends Emitter {
   /**
    * @param {import("./types.js").Rect} rect
    * @param {{x: number, y: number}} center  the players' new view centre
+   * @returns {boolean} whether it went out
    */
   pullView(rect, center) {
-    this._send({ type: "view.pull", rect, x: center.x, y: center.y });
+    return this._send({ type: "view.pull", rect, x: center.x, y: center.y });
   }
 
   /** Number of changes waiting for the connection. */

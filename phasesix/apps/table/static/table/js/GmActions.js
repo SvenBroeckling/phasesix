@@ -1,4 +1,5 @@
 // @ts-check
+import { DiePacer } from "./dieInput.js";
 import { readImageEffect } from "./ImageEffects.js";
 import { readGrid } from "./objects/grid.js";
 import { readBorder } from "./objects/token.js";
@@ -42,6 +43,8 @@ export class GmActions {
     this.noteLook = noteLook;
     this.canArrange = canArrange;
     this.snap = snap;
+    /** Sets and rolls, kept under the server's limit (dieInput.js). */
+    this.diePacer = new DiePacer({ send: (id, action, value) => this.sync.die?.(id, action, value) ?? false });
   }
 
   /** Objects the GM may arrange. A battlemap (any map-layer object with a grid on, as the
@@ -241,7 +244,8 @@ export class GmActions {
   }
 
   /**
-   * Set or roll dice (`die.set`, `die.roll`): they turn or tumble when the server answers.
+   * Set or roll dice (`die.set`, `die.roll`): they turn or tumble when the server answers. Paced
+   * under the server's limit (`DiePacer`): a roll of many dice goes out five at a time.
    * @param {Iterable<string>} ids
    * @param {"set" | "roll"} action
    * @param {number} [value]
@@ -251,7 +255,7 @@ export class GmActions {
     if (this.store.access.readOnly || !this.sync.die) return false;
     let sent = true;
     for (const id of [...ids]) {
-      if (this.store.get(id)?.kind === "die") sent = this.sync.die(id, action, value) && sent;
+      if (this.store.get(id)?.kind === "die") sent = this.diePacer.request(id, action, value) && sent;
     }
     return sent;
   }

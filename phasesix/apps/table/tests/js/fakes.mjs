@@ -76,8 +76,8 @@ export const TABLE_FIELDS = Object.freeze([
   "combat", "initiativePrompt", "characterPanel", "showcase", "hud", "masterLock", "diceBag", "addMenu", "savedViewsMenu", "gmSearch",
   "tokenPicker", "propPicker", "markerPicker", "adventurePicker", "worldPicker", "mapPanel",
   "savedViews", "startView", "pingStyle", "cursorSection", "_busyToast",
-  "_queuedNotice", "touch", "_spaceHeld", "_panKeysHeld", "_keyPanFast", "taps",
-  "_lastPaste",
+  "_queuedNotice", "touch", "_spaceHeld", "_panKeysHeld", "_keyPanFast", "taps", "diceKeys", "dieValuePrompt",
+  "_lastPaste", "_throttledAt",
 ]);
 
 /** Fields that stay null until their feature exists (no URL, no preferences, a viewer, ...). */

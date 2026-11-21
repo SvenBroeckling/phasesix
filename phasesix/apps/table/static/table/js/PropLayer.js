@@ -130,9 +130,12 @@ export class PropLayer {
     if (object.kind === "die") {
       if (this.entries.has(object.id)) this.untrack(object.id);
       if (!this.dice) {
-        this._load().then(() => {
-          if (this.store.get(object.id) === object) this.track(object);
-        });
+        this._load().then(
+          () => {
+            if (this.store.get(object.id) === object) this.track(object);
+          },
+          (error) => this._failed(error),
+        );
         return;
       }
       this.dice.track(object);
@@ -162,7 +165,7 @@ export class PropLayer {
       return;
     }
     if (!this.three) {
-      this._load().then(() => this.track(object));
+      this._load().then(() => this.track(object), (error) => this._failed(error));
       return;
     }
     let entry = this.entries.get(object.id);
@@ -296,6 +299,17 @@ export class PropLayer {
       this.invalidate();
     }
     return thumbs;
+  }
+
+  /**
+   * three.js could not load or WebGL could not start: the dice show flat in their boxes
+   * (`DieObject`), props as their boxes. Said once.
+   * @param {unknown} error
+   */
+  _failed(error) {
+    if (this.world.classList.contains("is-without-3d")) return;
+    this.world.classList.add("is-without-3d");
+    console.warn("[table] 3D objects cannot be drawn", error);
   }
 
   /** Load three.js and the glTF loader, and set up the renderer (once). */

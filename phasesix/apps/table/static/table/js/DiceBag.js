@@ -1,5 +1,6 @@
 // @ts-check
 import { DIE_SIDES } from "./diceModels.js";
+import { DEFAULT_SKIN } from "./diceSkins.js";
 import { t } from "./i18n.js";
 import { battlemapAt } from "./objects/grid.js";
 import { button } from "./ui.js";
@@ -31,11 +32,14 @@ const COLUMNS = 3;
 export class DiceBag {
   /**
    * @param {{root: HTMLElement, viewport: HTMLElement, anchor: HTMLElement, camera: Camera,
-   *   sync: Sync, layer: PropLayer, objects: () => ObjectData[], skin: () => string,
-   *   mayPlace: () => boolean, onPlaced: (id: string) => void}} options  `anchor`: the button
-   *   the bag opens above; `objects`: the table's, for the grid under a drop
+   *   sync: Sync, layer: PropLayer, objects: () => ObjectData[], skin: () => string | null,
+   *   mayPlace: () => boolean, mayChooseSkin: () => boolean, onPlaced: (id: string) => void}} options
+   *   `anchor`: the button the bag opens above; `objects`: the table's, for the grid under a drop;
+   *   `skin`: the user's dice skin (null: the page doesn't know it, the default shows), which the
+   *   bag shows and, where the user may choose a die's skin, sends along, so the placed die is
+   *   the one in the picture
    */
-  constructor({ root, viewport, anchor, camera, sync, layer, objects, skin, mayPlace, onPlaced }) {
+  constructor({ root, viewport, anchor, camera, sync, layer, objects, skin, mayPlace, mayChooseSkin, onPlaced }) {
     this.root = root;
     this.anchor = anchor;
     this.camera = camera;
@@ -44,7 +48,10 @@ export class DiceBag {
     this.objects = objects;
     this.skin = skin;
     this.mayPlace = mayPlace;
+    this.mayChooseSkin = mayChooseSkin;
     this.onPlaced = onPlaced;
+    /** The anchor's `aria-controls` while the bag is closed (the Add menu's). */
+    this._controls = null;
     /** The skin the pictures show. */
     this._drawn = "";
 
@@ -108,6 +115,9 @@ export class DiceBag {
     if (this.isOpen || !this.mayPlace()) return;
     this.element.hidden = false;
     this.anchor.classList.add("is-active");
+    this._controls = this.anchor.getAttribute("aria-controls");
+    this.anchor.setAttribute("aria-controls", this.element.id);
+    this.anchor.setAttribute("aria-expanded", "true");
     this._position();
     this._draw();
     this.dice[0].focus({ preventScroll: true });
@@ -120,6 +130,8 @@ export class DiceBag {
     if (!this.isOpen) return;
     this.element.hidden = true;
     this.anchor.classList.remove("is-active");
+    this.anchor.setAttribute("aria-expanded", "false");
+    if (this._controls) this.anchor.setAttribute("aria-controls", this._controls);
     window.removeEventListener("pointerdown", this._onOutside, true);
     window.removeEventListener("resize", this._onResize);
     if (returnFocus) this.anchor.focus({ preventScroll: true });
@@ -138,7 +150,7 @@ export class DiceBag {
       y: Math.round(at.y),
       width: size,
       height: size,
-      data: { sides },
+      data: this.skin() && this.mayChooseSkin() ? { sides, skin: this.skin() } : { sides },
     });
     if (id) this.onPlaced(id);
   }
@@ -178,7 +190,7 @@ export class DiceBag {
 
   /** The dice in the user's skin; until they are drawn (or without WebGL) their names alone. */
   _draw() {
-    const skin = this.skin();
+    const skin = this.skin() || DEFAULT_SKIN;
     if (skin === this._drawn) return;
     this._drawn = skin;
     this.element.classList.add("is-drawing");

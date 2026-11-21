@@ -434,7 +434,7 @@ export class Transformer {
 
   /**
    * Resize with a handle; the opposite handle stays put. The aspect ratio is kept (an edge handle
-   * scales the other side around the centre line) unless Shift is held.
+   * scales the other side around the centre line) unless Shift is held; a die stays square.
    * @param {PointerEvent} event
    * @param {string} id
    * @param {number} hx  -1, 0 or 1
@@ -455,7 +455,9 @@ export class Transformer {
     const minSize = object.minSize;
     /** An effect marker has an upper bound too (`MarkerObject.maxSize`). */
     const maxSize = /** @type {{maxSize?: number}} */ (object).maxSize ?? Infinity;
-    const aspect = start.width / start.height;
+    // A die is drawn in the smaller side of its box: a longer box would only catch clicks beside it.
+    const square = object.kind === "die";
+    const aspect = square ? 1 : start.width / start.height;
     // A battlemap grid is scaled along, so it stays aligned with the image.
     const grid = this.canEditContent(object) ? readGrid(object.data.data) : null;
     // A path's nodes scale with its box.
@@ -470,8 +472,10 @@ export class Transformer {
       let height = hy ? Math.max(minSize, hy * vy) : start.height;
       // The aspect ratio stays unless Shift is held; an edge handle scales the other side around
       // the box's centre line.
-      if (!move.shiftKey) {
-        if (hx && hy) {
+      if (!move.shiftKey || square) {
+        if (square && hx && hy) {
+          width = height = Math.max(width, height);
+        } else if (hx && hy) {
           const scale = Math.max(width / start.width, height / start.height);
           width = start.width * scale;
           height = start.height * scale;

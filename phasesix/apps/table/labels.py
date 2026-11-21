@@ -1026,6 +1026,10 @@ def table_labels() -> dict[str, str]:
         "die.value": pgettext("table", "Value"),
         "die.skin": pgettext("table", "Skin"),
         "die.roll": pgettext("table", "Roll"),
+        "die.rollCount": pgettext("table", "Roll {count} dice"),
+        "die.setValue": pgettext("table", "Set value…"),
+        "die.setTitle": pgettext("table", "Set value"),
+        "die.cancel": pgettext("table", "Cancel"),
         "die.offline": pgettext(
             "table", "Dice can be set and rolled only while the table is connected."
         ),

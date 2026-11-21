@@ -262,11 +262,24 @@ test("a GM's long press with Shift pings and pulls the players' view there, anyo
   };
   const ping = ["ping", 100, 50];
   const pull = ["pullView", { x: -100, y: -50, width: 400, height: 200 }, { x: 100, y: 50 }];
+  // The press as the table starts it: Shift's state comes from the pointer event, then follows
+  // the key until the press fires (`setShift`, also on the window's blur).
+  const pressed = ({ start, during }) => {
+    table.camera.rect = { left: 0, top: 0 };
+    taps.ring = { hidden: true, offsetWidth: 0, style: { transform: "", setProperty() {} } };
+    taps.startLongPress({ pointerId: 1, clientX: 100.4, clientY: 49.6, shiftKey: start, pointerType: "mouse" }, null);
+    if (during !== undefined) taps.setShift(during);
+    taps._fire(/** @type {any} */ (taps.press));
+    return sent.splice(0);
+  };
   const window = globalThis.window;
-  globalThis.window = { clearTimeout() {} };
+  globalThis.window = { clearTimeout() {}, setTimeout: () => 0 };
   try {
     assert.deepEqual(longPress({ shift: false }), [ping]);
     assert.deepEqual(longPress({ shift: true }), [ping, pull], "centred on the ping, the GM's view size");
+    assert.deepEqual(pressed({ start: true }), [ping, pull], "Shift already held when the press starts");
+    assert.deepEqual(pressed({ start: true, during: false }), [ping], "Shift let go before the press fires");
+    assert.deepEqual(pressed({ start: false }), [ping]);
     table.store.table = { id: 1, master: true };
     assert.deepEqual(longPress({ shift: true }), [ping], "a master table has no players to pull");
     table.store.table = { id: 1 };
