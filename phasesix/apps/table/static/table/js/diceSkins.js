@@ -18,7 +18,7 @@ import { seededRandom } from "./math.js";
  * @property {(context: CanvasRenderingContext2D, size: number, random: () => number) => void} [paint]
  *   draws the face's material instead of the plain gradient; `random` is seeded per face
  * @property {(context: CanvasRenderingContext2D, size: number, text: string, color: string) => void} [numeral]
- *   draws a numeral face's value (centred on the face)
+ *   draws a numeral face's value (centred on the face); a pips skin's is for the other dice than the d6
  * @property {(context: CanvasRenderingContext2D, x: number, y: number, radius: number, color: string,
  *   value: number) => void} [pipShape]  draws one pip of a pips face instead of the round, sunken one
  * @property {DiceSkinFamily} [family]  the group the skin picker files it under, "classic" by default
@@ -615,6 +615,7 @@ const SKINS = {
     metalness: 0,
     paint: paintPixel,
     pipShape: pixelPip,
+    numeral: pixelNumeral,
     family: "tech",
   },
   // Tumbled sea glass: frosted aqua-green, sand-pitted, numerals frosted into it.
@@ -851,6 +852,244 @@ export function faceCanvas(name, value, size = 256) {
   }
   faceCache.set(cacheKey, canvas);
   return canvas;
+}
+
+/**
+ * One numeral on a face of another shape than the d6's square (see `polygonFaceCanvas`).
+ * @typedef {Object} FaceGlyph
+ * @property {number} value
+ * @property {number} x  where the middle of the numeral's ink goes, cell px
+ * @property {number} y
+ * @property {number} size  drawn as the skin draws it on a square face of this many px
+ * @property {number} angle  rad, clockwise; 0 is upright in the cell
+ * @property {number} [stretch]  along the numeral's up direction (1 by default)
+ *
+ * @typedef {Object} FaceLayout
+ * @property {number} size  of the square cell, px
+ * @property {number[][]} outline  the face's sharp corners in order around it, cell px
+ * @property {number[][]} flat  where its flat part ends and the rounded edge begins
+ * @property {FaceGlyph[]} glyphs
+ * @property {string} seed  of the material's pattern
+ */
+
+/** Height and gap of the bar under a 6 or a 9 on the other dice, of the numeral's size. */
+const MARK_HEIGHT = 0.045;
+const MARK_GAP = 0.04;
+
+/** @type {Map<string, {left: number, right: number, top: number, bottom: number}>} */
+const extentCache = new Map();
+
+/**
+ * The ink box of a numeral as `numeral`s draw it on a square face of size 1, the bar under a
+ * lone 6 or 9 included, so dice of other shapes can fit it into their faces. The glow and
+ * outline of some skins reach a little beyond it.
+ * @param {string} text
+ * @param {string | null} [name]  the skin, for one whose numerals are no book numerals
+ */
+export function numeralExtent(text, name = null) {
+  const pixels = diceSkin(name).skin.numeral === pixelNumeral;
+  const cacheKey = pixels ? `pixel:${text}` : text;
+  let extent = extentCache.get(cacheKey);
+  if (extent) return extent;
+  if (pixels) {
+    // See pixelNumeral: blocks of 0.085 with a shadow a quarter block down and right.
+    const width = (text.length * 4 - 1) * PIXEL_BLOCK;
+    extent = { left: 0.5 - width / 2, right: 0.5 + width / 2 + PIXEL_BLOCK / 4, top: 0.53 - PIXEL_BLOCK * 2.5, bottom: 0.53 + PIXEL_BLOCK * 2.75 };
+    if (marked(text)) extent.bottom += MARK_GAP + MARK_HEIGHT;
+    extentCache.set(cacheKey, extent);
+    return extent;
+  }
+  const size = 200;
+  const context = /** @type {CanvasRenderingContext2D} */ (document.createElement("canvas").getContext("2d"));
+  setNumeralFont(context, size);
+  const metrics = context.measureText(text);
+  extent = {
+    left: (size / 2 - metrics.actualBoundingBoxLeft) / size,
+    right: (size / 2 + metrics.actualBoundingBoxRight) / size,
+    top: (size * 0.53 - metrics.actualBoundingBoxAscent) / size,
+    bottom: (size * 0.53 + metrics.actualBoundingBoxDescent) / size,
+  };
+  if (marked(text)) extent.bottom += MARK_GAP + MARK_HEIGHT;
+  extentCache.set(text, extent);
+  return extent;
+}
+
+/** @param {string} text  a 6 or a 9 alone gets a bar, so it never reads as the other upside down */
+function marked(text) {
+  return text === "6" || text === "9";
+}
+
+/**
+ * A face of a d4, d8, d10, d12 or d20 in a skin: the material over the whole cell, the face's
+ * rim shaded towards the skin's edge colour, and its numerals in the skin's numeral style
+ * (pips skins get plain numerals in their pip colour). Not cached: the dice models keep the
+ * atlas they copy it into.
+ * @param {string | null | undefined} name
+ * @param {FaceLayout} layout
+ */
+export function polygonFaceCanvas(name, layout) {
+  const { skin } = diceSkin(name);
+  const { size, outline, flat, glyphs, seed } = layout;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
+  if (skin.paint) {
+    // One of a few swatches of the material, turned and mirrored at random: painting every
+    // face of every die anew took seconds for the elaborate skins.
+    const random = seededRandom(seed);
+    const swatch = materialSwatch(name, Math.floor(random() * SWATCHES));
+    context.save();
+    context.translate(size / 2, size / 2);
+    context.rotate(Math.floor(random() * 4) * (Math.PI / 2));
+    context.scale(random() < 0.5 ? -1 : 1, 1);
+    context.drawImage(swatch, -size / 2, -size / 2, size, size);
+    context.restore();
+  } else {
+    context.fillStyle = skin.face;
+    context.fillRect(0, 0, size, size);
+  }
+  shadeRim(context, size, outline, flat, skin.edge);
+  for (const glyph of glyphs) {
+    const text = String(glyph.value);
+    const color = glyph.value === 1 && skin.oneColor ? skin.oneColor : skin.pip;
+    const extent = numeralExtent(text, name);
+    context.save();
+    context.translate(glyph.x, glyph.y);
+    context.rotate(glyph.angle);
+    context.scale(1, glyph.stretch || 1);
+    context.scale(glyph.size, glyph.size);
+    context.translate(-(extent.left + extent.right) / 2, -(extent.top + extent.bottom) / 2);
+    // The numerals draw on a face of `size` px; drawn at size 1 and scaled, blurs and widths
+    // would shrink to nothing, so scale back and let them draw at their size.
+    context.scale(1 / glyph.size, 1 / glyph.size);
+    const numeral = skin.numeral || (skin.glyph === "numerals" ? plainNumeral : pipNumeral);
+    context.save();
+    numeral(context, glyph.size, text, color);
+    context.restore();
+    if (marked(text)) {
+      const bar = (extent.bottom - MARK_HEIGHT) * glyph.size;
+      context.fillStyle = color;
+      context.beginPath();
+      context.roundRect(glyph.size * 0.4, bar, glyph.size * 0.2, glyph.size * MARK_HEIGHT, glyph.size * 0.02);
+      context.fill();
+    }
+    context.restore();
+  }
+  return canvas;
+}
+
+/** Material swatches per skin for the faces of the other dice, and their size in px. */
+const SWATCHES = 3;
+const SWATCH_SIZE = 256;
+
+/** @type {Map<string, HTMLCanvasElement>} */
+const swatchCache = new Map();
+
+/**
+ * A skin's material without a numeral (cached).
+ * @param {string | null | undefined} name
+ * @param {number} variant  0…SWATCHES - 1, each seeded on its own
+ */
+function materialSwatch(name, variant) {
+  const { name: key, skin } = diceSkin(name);
+  const cacheKey = `${key}:${variant}`;
+  let canvas = swatchCache.get(cacheKey);
+  if (canvas) return canvas;
+  canvas = document.createElement("canvas");
+  canvas.width = canvas.height = SWATCH_SIZE;
+  // In memory, not on the GPU: the per-pixel painters read their canvas back.
+  const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d", { willReadFrequently: true }));
+  context.fillStyle = skin.face;
+  context.fillRect(0, 0, SWATCH_SIZE, SWATCH_SIZE);
+  skin.paint?.(context, SWATCH_SIZE, seededRandom(`${key}:swatch:${variant}`));
+  swatchCache.set(cacheKey, canvas);
+  return canvas;
+}
+
+/**
+ * Towards each edge of the face the edge colour comes in, as on the d6 towards its rim; outside
+ * the face (which only the filtering of far away dice reaches) it is the edge colour.
+ * @param {CanvasRenderingContext2D} context
+ * @param {number} size
+ * @param {number[][]} outline
+ * @param {number[][]} flat
+ * @param {string} edge
+ */
+function shadeRim(context, size, outline, flat, edge) {
+  const centre = outline.reduce((sum, [x, y]) => [sum[0] + x / outline.length, sum[1] + y / outline.length], [0, 0]);
+  const flatCentre = flat.reduce((sum, [x, y]) => [sum[0] + x / flat.length, sum[1] + y / flat.length], [0, 0]);
+  context.save();
+  context.beginPath();
+  context.rect(0, 0, size, size);
+  polygonPath(context, outline);
+  context.fillStyle = edge;
+  context.fill("evenodd");
+  context.restore();
+  outline.forEach((a, index) => {
+    const b = outline[(index + 1) % outline.length];
+    // Inward normal of the edge, and how far in the flat face starts.
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const normal = [(a[1] - b[1]) / length, (b[0] - a[0]) / length];
+    if (normal[0] * (centre[0] - a[0]) + normal[1] * (centre[1] - a[1]) < 0) {
+      normal[0] = -normal[0];
+      normal[1] = -normal[1];
+    }
+    const flatA = flat[index];
+    const inset = Math.max(1, normal[0] * (flatA[0] - a[0]) + normal[1] * (flatA[1] - a[1]));
+    const reach = Math.min(inset * 1.6, Math.hypot(flatCentre[0] - a[0], flatCentre[1] - a[1]) * 0.5);
+    const gradient = context.createLinearGradient(a[0], a[1], a[0] + normal[0] * reach, a[1] + normal[1] * reach);
+    gradient.addColorStop(0, rgba(edge, 0.95));
+    gradient.addColorStop(0.55, rgba(edge, 0.45));
+    gradient.addColorStop(1, rgba(edge, 0));
+    context.save();
+    context.beginPath();
+    context.moveTo(centre[0], centre[1]);
+    context.lineTo(a[0], a[1]);
+    context.lineTo(b[0], b[1]);
+    context.closePath();
+    context.clip();
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, size, size);
+    context.restore();
+  });
+}
+
+/**
+ * @param {CanvasRenderingContext2D} context
+ * @param {number[][]} points
+ */
+function polygonPath(context, points) {
+  points.forEach(([x, y], index) => (index ? context.lineTo(x, y) : context.moveTo(x, y)));
+  context.closePath();
+}
+
+/**
+ * @param {string} hex  #rrggbb
+ * @param {number} alpha
+ */
+function rgba(hex, alpha) {
+  const value = Number.parseInt(hex.slice(1, 7), 16);
+  return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})`;
+}
+
+/**
+ * A pips skin's numeral: in the pip colour and sunk in like its pips, with a soft shadow on the
+ * upper rim.
+ * @param {CanvasRenderingContext2D} context
+ * @param {number} size
+ * @param {string} text
+ * @param {string} color
+ */
+function pipNumeral(context, size, text, color) {
+  setNumeralFont(context, size);
+  const x = size / 2;
+  const y = size * 0.53;
+  context.lineJoin = "round";
+  context.strokeStyle = "rgba(0, 0, 0, 0.25)";
+  context.lineWidth = size * 0.02;
+  context.strokeText(text, x, y - size * 0.008);
+  context.fillStyle = color;
+  context.fillText(text, x, y);
 }
 
 /**
@@ -3672,6 +3911,50 @@ function paintPixel(context, size, random) {
   context.fillRect(0, size - cell, size, cell);
   context.fillRect(0, 0, cell, size);
   context.fillRect(size - cell, 0, cell, size);
+}
+
+/** A pixel of the pixel numerals, of the face. */
+const PIXEL_BLOCK = 0.085;
+/** Digits of 3 × 5 pixels, a row per string. */
+const PIXEL_DIGITS = {
+  0: ["###", "#.#", "#.#", "#.#", "###"],
+  1: [".#.", "##.", ".#.", ".#.", "###"],
+  2: ["###", "..#", "###", "#..", "###"],
+  3: ["###", "..#", ".##", "..#", "###"],
+  4: ["#.#", "#.#", "###", "..#", "..#"],
+  5: ["###", "#..", "###", "..#", "###"],
+  6: ["###", "#..", "###", "#.#", "###"],
+  7: ["###", "..#", ".#.", ".#.", ".#."],
+  8: ["###", "#.#", "###", "#.#", "###"],
+  9: ["###", "#.#", "###", "..#", "###"],
+};
+
+/**
+ * Pixel art numerals: each pixel a little block with a hard drop shadow like the skin's pips,
+ * about as tall as the book numerals of the other skins.
+ * @param {CanvasRenderingContext2D} context
+ * @param {number} size
+ * @param {string} text
+ * @param {string} color
+ */
+function pixelNumeral(context, size, text, color) {
+  const block = size * PIXEL_BLOCK;
+  const width = (text.length * 4 - 1) * block;
+  const left = size / 2 - width / 2;
+  const top = size * 0.53 - block * 2.5;
+  [...text].forEach((digit, index) => {
+    PIXEL_DIGITS[/** @type {keyof PIXEL_DIGITS} */ (Number(digit))].forEach((row, y) => {
+      [...row].forEach((cell, x) => {
+        if (cell !== "#") return;
+        const px = left + (index * 4 + x) * block;
+        const py = top + y * block;
+        context.fillStyle = "#0b0d24";
+        context.fillRect(px + block * 0.25, py + block * 0.25, block, block);
+        context.fillStyle = color;
+        context.fillRect(px, py, block, block);
+      });
+    });
+  });
 }
 
 /**

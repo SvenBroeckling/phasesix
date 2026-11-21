@@ -2146,9 +2146,9 @@ everything again.
     capture listener still closes first and the panel only on the next Escape.
 - **Dice skins** (`diceSkins.js`, `dice.SKINS` on the server; the two lists must match) paint
   each face on a canvas, seeded per skin and value so every client sees the same die: a `paint`
-  for the material, then a `numeral` (or, for pips skins, an optional `pipShape`). There are 43,
-  each in a `family` (classic, gem, metal, nature, arcane, crafted, tech). Faces are painted on
-  the main thread when a skin is first needed, so keep painters cheap: the per-pixel ones
+  for the material, then a `numeral` (or, for pips skins, an optional `pipShape`). There are 52,
+  each in a `family` (classic, gem, metal, nature, arcane, crafted, tech, seafaring). Faces are
+  painted on the main thread when a skin is first needed, so keep painters cheap: the per-pixel ones
   (malachite, titanium) compute their smooth bands at half resolution and scale them up.
   `DicePanel` (settings → Dice) shows one family at a time,
   chosen with chips that carry counts, and opens on the family of the current skin. Its
@@ -2156,6 +2156,38 @@ everything again.
   matches under their family's heading; an empty search goes back to the chosen family.
   Swatches are drawn when they scroll into view, and only the large picture of the hovered
   or checked skin uses WebGL.
+- **Dice models** (`diceModels.js`) build a 3D die of every type (d4, d6, d8, d10, d12, d20) in
+  every skin, for dice lying on the table; the tray's d6 is made of the same parts (`roundedBox`,
+  `faceValues`, `skinMaterial`, `skinTexture`). `dieMesh(THREE, sides, skin)` gives a mesh in the
+  model frame: y up, the centre at the origin (at rest `dieShape(sides).inradius` above the
+  table), one unit the d6's edge; every type is about as wide from above (the d4 wider, see
+  below). `dieOrientation(sides, value, turn)` is the quaternion that puts `value` on top with
+  its numeral upright when -z points up the screen; in `PropLayer` a group turned +90° about x
+  stands the model up towards the camera. `dieValueOnTop` reads a turned die back, and
+  `dieShape`, `dieTop` and these two need no three.js (`tests/js/test_dice_models.mjs`).
+  - Shapes: the polyhedra with rounded edges and corners (shrunk, then grown by a sphere), flat
+    faces, opposite faces adding up to sides + 1; the d10 shows 1–10 (odd numbers around one
+    pole, even around the other). The d6 is the tray's rounded cube and keeps its pips.
+  - The d4 is read at its top corner: each face carries three numerals, one per corner and
+    pointing at it, and the three faces around the top corner show the value there. Seen from
+    straight above those faces are steep, so the corner numerals are drawn 2.5 times taller
+    (they read about square from above) and the d4 is the widest die; still, at zoom 1 on a
+    screen of pixel ratio 1 its numerals are only about 7 px tall.
+  - Faces: one texture atlas per type and skin, one cell per face, so a die is one draw call.
+    The d6 takes the tray's `faceCanvas`; the other shapes get `polygonFaceCanvas`: one of three
+    swatches of the skin's material (turned and mirrored at random; painting each face anew took
+    seconds for the elaborate skins), the face's rim shaded to the skin's edge colour, numerals
+    in the skin's `numeral` style, colours and `oneColor`. Pips skins get numerals in their pip
+    colour, the pixel skin pixel numerals. A lone 6 or 9 has a bar under it. All numerals of a
+    type have one size, the largest at which the widest fits its face. The rounded edges take the
+    texture of their nearest face, laid onto its plane.
+  - Cost: geometries are cached per type (100 triangles for the d4 to 516 for the d12),
+    atlases and materials per type and skin (shared: clone a material to fade one die).
+    Painting a type in a skin takes about 30 ms (the d6 of the per-pixel skins longer); a d20
+    atlas is 880 × 704 px. Metal skins reflect a soft generated room (`surroundings`): lit only
+    from above, a gold die was nearly black.
+  - `js/dev/diceModels.html` draws contact sheets as `PropLayer` would (`?skins=`, `?values=`,
+    `?atlas=20,wood`, `?lean=`).
 - **Dice effects** (`DiceEffects.js`, `dice.EFFECTS`; the lists must match) play on the dice
   layer for an event (a 1, a 6, an exploding die, a critical, a mega critical): 16 of them, any
   of which can go with any event. Each one is short (about 1.5 s), uses a few dozen elements
