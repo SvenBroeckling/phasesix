@@ -7,6 +7,7 @@ from asgiref.sync import sync_to_async
 from channels.db import database_sync_to_async
 from channels.routing import URLRouter
 from django.contrib.auth.models import AnonymousUser
+from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import (
     SimpleTestCase,
@@ -17,6 +18,7 @@ from django.test import (
 from django.urls import reverse
 from PIL import Image, ImageFile
 
+from apps.table import plot_items
 from apps.table.consumers import TableConsumer
 from apps.table.models import Table, TableObject
 from apps.table.permissions import DEFAULTS as PERMISSION_DEFAULTS
@@ -1003,6 +1005,124 @@ class TableConsumerTests(TransactionTestCase):
         message = await player.receive_json_from()
         self.assertEqual(
             message, {"type": "object.upserted", "object": response.json()}
+        )
+
+    def kept_images(self):
+        """A visible image kept as the handout "Letter", and one kept as nothing."""
+        images = []
+        for name in ("Letter", "Sketch"):
+            image = TableObject(table=self.table, kind="image", name=name, z=5)
+            image.file.save("scan.png", ContentFile(image_bytes()), save=False)
+            image.save()
+            images.append(image)
+        plot_items.create_plot_item(images[0], "handout", "Letter")
+        return images
+
+    async def test_only_the_gm_learns_which_images_are_kept_as_plot_items(self):
+        kept, other = await database_sync_to_async(self.kept_images)()
+        gm, gm_state = await self.join(self.gm)
+        player, player_state = await self.join(self.player)
+        viewer, viewer_state = await self.join(self.stranger)
+        others = (player, viewer)
+        by_id = {obj["id"]: obj for obj in gm_state["objects"]}
+        self.assertEqual(by_id[str(kept.pk)]["plot_item"]["name"], "Letter")
+        self.assertNotIn("plot_item", by_id[str(other.pk)])
+        for state in (player_state, viewer_state):
+            self.assertFalse(any("plot_item" in obj for obj in state["objects"]))
+
+        async def upserted(expect_players=True):
+            """The GM's upsert (with its plot item); the players' lacks it."""
+            gm_object = (await gm.receive_json_from())["object"]
+            for socket in others:
+                if expect_players:
+                    message = await socket.receive_json_from()
+                    self.assertEqual(message["type"], "object.upserted")
+                    self.assertNotIn("plot_item", message["object"])
+                else:
+                    self.assertTrue(await socket.receive_nothing())
+            return gm_object
+
+        # A rename and a move of the image keep its link, for the GM alone.
+        for patch in ({"name": "Old letter"}, {"x": 5}):
+            await gm.send_json_to(
+                {"type": "object.update", "id": str(kept.pk), "patch": patch}
+            )
+            self.assertEqual((await upserted())["plot_item"]["name"], "Letter")
+
+        # A duplicate links the same handout.
+        await gm.send_json_to(
+            {
+                "type": "object.duplicate",
+                "ids": [str(kept.pk)],
+                "x": 0,
+                "y": 0,
+                "request": "r",
+            }
+        )
+        copy = await upserted()
+        self.assertEqual((await gm.receive_json_from())["type"], "object.duplicated")
+        self.assertEqual(copy["plot_item"]["id"], kept.handout_id)
+        copy = await database_sync_to_async(TableObject.objects.get)(pk=copy["id"])
+        self.assertEqual(copy.handout_id, kept.handout_id)
+
+        # An upload kept as a location, and the "keep as" endpoint.
+        await sync_to_async(self.client.force_login)(self.gm)
+        response = await sync_to_async(self.client.post)(
+            reverse("table:upload", kwargs={"pk": self.table.pk}),
+            {
+                "file": SimpleUploadedFile("tower.png", image_bytes(), "image/png"),
+                "name": "Tower",
+                "keep_as": "location",
+            },
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual((await upserted())["plot_item"]["kind"], "location")
+        response = await sync_to_async(self.client.post)(
+            reverse(
+                "table:keep_as", kwargs={"pk": self.table.pk, "object_id": other.pk}
+            ),
+            {"keep_as": "handout", "name": "Sketch"},
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(
+            (await upserted(expect_players=False))["plot_item"]["name"], "Sketch"
+        )
+
+        # Renaming the handout in the plot tells the GM, not the players.
+        handout = await database_sync_to_async(lambda: kept.handout)()
+        handout.name = "Sealed letter"
+        await database_sync_to_async(handout.save)()
+        names = {
+            (await upserted(expect_players=False))["plot_item"]["name"]
+            for _copy in range(2)
+        }
+        self.assertEqual(names, {"Sealed letter"})
+
+        # Clients can't set the link.
+        for patch in (
+            {"handout": handout.pk},
+            {"handout_id": handout.pk},
+            {"location": handout.pk},
+            {"plot_item": {"kind": "handout", "id": handout.pk}},
+        ):
+            with self.subTest(patch=patch):
+                await gm.send_json_to(
+                    {"type": "object.update", "id": str(other.pk), "patch": patch}
+                )
+                self.assertEqual((await gm.receive_json_from())["type"], "error")
+                await gm.send_json_to(
+                    {"type": "object.create", "kind": "note", "x": 0, "y": 0, **patch}
+                )
+                self.assertEqual((await gm.receive_json_from())["type"], "error")
+        other = await database_sync_to_async(
+            TableObject.objects.select_related("handout").get
+        )(pk=other.pk)
+        self.assertEqual(other.handout.name, "Sketch")
+        self.assertEqual(
+            await database_sync_to_async(
+                TableObject.objects.filter(kind="note").count
+            )(),
+            0,
         )
 
     async def assert_still_serving(self, socket):

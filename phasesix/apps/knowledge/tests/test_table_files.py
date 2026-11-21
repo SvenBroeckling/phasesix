@@ -79,14 +79,32 @@ class TableUploadTest(TableFixture):
         self.assertEqual((grid["color"], grid["offsetX"]), ("#ffffff", 5))
         self.assertIs(grid["snap"], False)
         self.assertEqual(obj.data["fog"], {"enabled": True, "style": "stars"})
-        upserted = {"type": "object.upserted", "object": obj.as_dict()}
-        self.assertEqual(sent(group_send, self.table.players_group), [upserted])
-        self.assertEqual(sent(group_send, self.table.gm_group), [upserted])
+        # A map is kept as a location of the plot, which only the GM hears of.
+        self.assertEqual((obj.location.plot, obj.location.name), (self.plot, "Cave"))
+        self.assertNotEqual(obj.location.image.name, obj.file.name)
+        gm_shape = obj.as_dict(for_gm=True)
+        self.assertEqual(gm_shape["plot_item"]["kind"], "location")
+        self.assertEqual(
+            sent(group_send, self.table.players_group),
+            [{"type": "object.upserted", "object": obj.as_dict()}],
+        )
+        self.assertEqual(
+            sent(group_send, self.table.gm_group),
+            [{"type": "object.upserted", "object": gm_shape}],
+        )
+        doc = self.read(f"/tables/{self.table.pk}/objects/{obj.pk}.md")
+        self.assertIn(f"/plots/{self.plot.pk}/locations/{obj.location_id}.md", doc)
 
-        # Without grid fields the map's grid is off.
+        # Without grid fields the map's grid is off; without a name (a raw
+        # body has no file name) nothing is kept.
         obj = self.created(self.put(self.upload_url({"kind": "map"}), image_bytes()))
         self.assertFalse(obj.data["grid"]["enabled"])
         self.assertEqual(obj.data["grid"]["size"], 50)
+        self.assertIsNone(obj.plot_item)
+
+        # keep_as "none" keeps nothing.
+        url = self.upload_url({"kind": "image", "name": "Sketch", "keep_as": "none"})
+        self.assertIsNone(self.created(self.put(url, image_bytes())).plot_item)
 
         # A hidden image reaches the game master only.
         group_send.reset_mock()
@@ -103,6 +121,8 @@ class TableUploadTest(TableFixture):
         self.assertEqual(
             (obj.kind, obj.layer, obj.name), ("image", "map", "Old letter")
         )
+        # An image is kept as a handout by default, named like the object.
+        self.assertEqual(obj.handout.name, "Old letter")
         self.assertEqual((obj.width, obj.height, obj.hidden), (300, 200, True))
         self.assertTrue(obj.file.name.endswith(".gif"))
         self.assertEqual(sent(group_send, self.table.players_group), [])
@@ -168,6 +188,8 @@ class TableUploadTest(TableFixture):
                 "grid.snap: expected true or false",
             ),
             ({"kind": "image", "width": "big"}, "width: expected a number"),
+            ({"kind": "image", "keep_as": "npc"}, "keep_as: one of handout"),
+            ({"kind": "map", "keep_as": "handout"}, "name: required to keep"),
             ({"kind": "audio", "volume": 2}, "volume: must be from 0 to 1"),
             ({"kind": "video", "hidden": "yes"}, "hidden: expected true or false"),
             ({"kind": "image", "position": "left"}, "position:"),

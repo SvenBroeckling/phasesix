@@ -71,7 +71,7 @@ from django.utils.translation import gettext as _
 
 from apps.table import combat, dice, fog, props, protocol, sources, table_settings
 from apps.table.defaults import default_grid, seed_default_table
-from apps.table.models import Combatant, Table, TableObject
+from apps.table.models import PLOT_ITEM_RELATED, Combatant, Table, TableObject
 from apps.table.protocol import ProtocolError
 from apps.table.uploads import (
     MEDIA_EXTENSIONS,
@@ -154,6 +154,7 @@ def get_object(table, object_id, queryset=None, include_hidden=True):
         "foe",
         "character_foe__foe",
         "character_foe__character",
+        *PLOT_ITEM_RELATED,
     ).first()
     if obj is None:
         raise ProtocolError(_("unknown object"))
@@ -380,6 +381,7 @@ def create_file_object(
     kind=None,
     hidden=False,
     fields=None,
+    keep_as=None,
 ):
     """Create an image, map, audio or video object from a file and broadcast it.
 
@@ -394,6 +396,12 @@ def create_file_object(
     kind's data (a map's grid, media playback). The object is centred on
     ``x``/``y`` and put on top. The stored name never comes from the caller,
     so the file is always served with the type that was checked here.
+
+    ``keep_as`` (``"handout"`` or ``"location"``, ``plot_items.KEEP_AS``)
+    also keeps an image or map as that item of the table's plot, named
+    ``name`` (``plot_items.create_plot_item``), in the same transaction: a
+    ``PlotItemError`` leaves neither the object nor the item. Audio and
+    video ignore it; the caller tells them apart by the object's kind.
     """
     if isinstance(content, bytes):
         content = ContentFile(content)
@@ -453,6 +461,13 @@ def create_file_object(
         # Saved through apply_patch, which also bounds the size of data.
         protocol.apply_patch(obj, {"data": data})
         settle_new_objects(table, [obj])
+        if keep_as is not None and kind in (
+            TableObject.KIND_IMAGE,
+            TableObject.KIND_MAP,
+        ):
+            from apps.table.plot_items import create_plot_item
+
+            create_plot_item(obj, keep_as, name)
     after_commit(protocol.broadcast_upserted, obj, was_hidden=True)
     return obj
 
@@ -626,6 +641,7 @@ def broadcast_fog_changes(table, changes, told=()):
                     "foe",
                     "character_foe__foe",
                     "character_foe__character",
+                    *PLOT_ITEM_RELATED,
                 )
                 .prefetch_related("controlled_by")
             )

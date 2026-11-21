@@ -15,8 +15,8 @@ import posixpath
 import uuid
 from collections import defaultdict
 
-from django.core.files.base import ContentFile
-from django.db import transaction
+from django.core.files.base import ContentFile, File
+from django.db import IntegrityError, transaction
 from django.db.models import Max, Prefetch
 from django.utils.translation import gettext as _
 from sorl.thumbnail import get_thumbnail
@@ -304,8 +304,12 @@ def create_gminfo(table, user, name, text, x, y):
     return obj
 
 
-# What ``create_plot_item`` makes of a table image, by its ``kind``.
-PLOT_ITEM_KINDS = {"handout": Handout, "location": Location}
+# What ``create_plot_item`` keeps a table image as, by the ``keep_as``
+# choice of the upload, the "keep as" endpoint and the MCP (not the MCP's
+# ``plot_item`` token sources, which are something else).
+KEEP_AS = {"handout": Handout, "location": Location}
+# The ``keep_as`` values that keep nothing.
+KEEP_NOTHING = ("", "none")
 # A name fits the table object and the handout or location alike.
 MAX_PLOT_ITEM_NAME = min(
     model._meta.get_field("name").max_length
@@ -314,50 +318,109 @@ MAX_PLOT_ITEM_NAME = min(
 
 
 class PlotItemError(Exception):
-    """Why ``create_plot_item`` refused; ``str()`` is a message for the GM."""
+    """Why ``create_plot_item`` refused; ``str()`` is a message for the GM and
+    ``code`` a short id for clients."""
+
+    code = "plot_item"
 
 
 class UnknownPlotItemKind(PlotItemError):
-    pass
+    code = "keep_as"
 
 
 class InvalidPlotItemName(PlotItemError):
-    pass
+    code = "name"
 
 
 class NotAnImage(PlotItemError):
     """Only images and maps with an uploaded file become handouts or locations."""
 
+    code = "not_image"
+
+
+class UnknownTableObject(PlotItemError):
+    """The object is gone (deleted meanwhile)."""
+
+    code = "unknown_object"
+
 
 class NoPlotScope(PlotItemError):
     """The table belongs to neither a campaign nor a master plot."""
+
+    code = "no_plot"
 
 
 class UnreadableImage(PlotItemError):
     """The object's file could not be read; nothing was created."""
 
+    code = "unreadable"
+
 
 class AlreadyPlotItem(PlotItemError):
     """The object was made into a handout or location before: ``item``."""
 
+    code = "already"
+
     def __init__(self, item):
         self.item = item
-        kind = _("handout") if isinstance(item, Handout) else _("location")
-        super().__init__(
-            _("This image already is the %(kind)s “%(name)s”.")
-            % {"kind": kind, "name": item.name}
+        if isinstance(item, Handout):
+            message = _("This image is already the handout “%(name)s”.")
+        else:
+            message = _("This image is already the location “%(name)s”.")
+        super().__init__(message % {"name": item.name})
+
+
+def clean_keep_as(value):
+    """The ``KEEP_AS`` kind ``value`` asks for, or None for "keep nothing".
+
+    Raises ``UnknownPlotItemKind`` for anything else.
+    """
+    value = value.strip().lower() if isinstance(value, str) else value
+    if value is None or value in KEEP_NOTHING:
+        return None
+    if value not in KEEP_AS:
+        raise UnknownPlotItemKind(_("Choose a handout or a location."))
+    return value
+
+
+def clean_plot_item_name(name):
+    """``name`` trimmed; raises ``InvalidPlotItemName`` when it is empty, no
+    string or longer than ``MAX_PLOT_ITEM_NAME``. The table object's name
+    from an upload is checked the same way."""
+    name = name.strip() if isinstance(name, str) else ""
+    if not name:
+        raise InvalidPlotItemName(_("Give it a name."))
+    if len(name) > MAX_PLOT_ITEM_NAME:
+        raise InvalidPlotItemName(
+            _("The name may have at most %(count)d characters.")
+            % {"count": MAX_PLOT_ITEM_NAME}
         )
+    return name
 
 
 def table_plot(table):
     """The plot a table's handouts and locations go to: a master table's
     plot, or its campaign's (``Campaign.get_or_create_plot`` makes a stub
-    plot for a campaign without one). Raises ``NoPlotScope``."""
+    plot for a campaign without one; a stub made at the same moment by
+    another request is taken instead). Raises ``NoPlotScope``."""
     if table.plot_id:
         return table.plot
     if table.campaign_id:
-        return table.campaign.get_or_create_plot()
+        try:
+            with transaction.atomic():
+                return table.campaign.get_or_create_plot()
+        except IntegrityError:
+            plot = Plot.objects.filter(campaign_id=table.campaign_id).first()
+            if plot is None:
+                raise
+            return plot
     raise NoPlotScope(_("This table belongs to no campaign or plot."))
+
+
+def is_keepable(obj):
+    """Whether ``obj`` can become a handout or location: an image or map with
+    a file."""
+    return obj.kind in (TableObject.KIND_IMAGE, TableObject.KIND_MAP) and bool(obj.file)
 
 
 def create_plot_item(obj, kind, name):
@@ -373,32 +436,30 @@ def create_plot_item(obj, kind, name):
     object (``protocol.broadcast_upserted``) after the commit.
 
     Refuses with a ``PlotItemError``: ``UnknownPlotItemKind``,
-    ``InvalidPlotItemName`` (empty after trimming, or longer than
-    ``MAX_PLOT_ITEM_NAME``), ``NotAnImage`` (not an image or map with a
-    file: audio, video, tokens, notes, ...), ``AlreadyPlotItem`` (it links an
-    item already; ``error.item`` is that one), ``NoPlotScope`` and
-    ``UnreadableImage``. One transaction: a refusal or failure leaves no
-    row, no stub plot and no file behind.
+    ``InvalidPlotItemName`` (``clean_plot_item_name``), ``NotAnImage`` (not
+    an image or map with a file: audio, video, tokens, notes, ...),
+    ``UnknownTableObject`` (deleted meanwhile), ``AlreadyPlotItem`` (it
+    links an item already; ``error.item`` is that one), ``NoPlotScope`` and
+    ``UnreadableImage``. Kind and file are checked on the locked row. One
+    transaction: a refusal or failure leaves no row, no stub plot and no
+    file behind; a caller with a transaction of its own wraps it in
+    ``remove_files_on_error()`` too, so its rollback removes the copy.
     """
-    model = PLOT_ITEM_KINDS.get(kind)
+    model = KEEP_AS.get(kind)
     if model is None:
         raise UnknownPlotItemKind(_("Choose a handout or a location."))
-    name = name.strip() if isinstance(name, str) else ""
-    if not name:
-        raise InvalidPlotItemName(_("Give it a name."))
-    if len(name) > MAX_PLOT_ITEM_NAME:
-        raise InvalidPlotItemName(
-            _("The name may have at most %(count)d characters.")
-            % {"count": MAX_PLOT_ITEM_NAME}
-        )
-    if obj.kind not in (TableObject.KIND_IMAGE, TableObject.KIND_MAP) or not obj.file:
-        raise NotAnImage(_("Only images can be kept as a handout or location."))
+    name = clean_plot_item_name(name)
     with remove_files_on_error(), transaction.atomic():
         locked = (
             TableObject.objects.select_for_update(of=("self",))
             .select_related("table", "handout", "location")
-            .get(pk=obj.pk)
+            .filter(pk=obj.pk)
+            .first()
         )
+        if locked is None:
+            raise UnknownTableObject(_("The object is gone."))
+        if not is_keepable(locked):
+            raise NotAnImage(_("Only images can be kept as a handout or location."))
         if locked.plot_item is not None:
             raise AlreadyPlotItem(locked.plot_item)
         plot = table_plot(locked.table)
@@ -406,10 +467,14 @@ def create_plot_item(obj, kind, name):
         extension = posixpath.splitext(locked.file.name)[1].lower()
         try:
             with locked.file.open("rb") as source:
-                content = ContentFile(source.read())
+                save_file(
+                    item.image,
+                    f"{uuid.uuid4().hex}{extension}",
+                    File(source),
+                    save=False,
+                )
         except OSError as error:
             raise UnreadableImage(_("The image file could not be read.")) from error
-        save_file(item.image, f"{uuid.uuid4().hex}{extension}", content, save=False)
         item.save()
         setattr(locked, kind, item)
         locked.save(update_fields=[kind, "modified_at"])

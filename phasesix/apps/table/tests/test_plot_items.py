@@ -28,6 +28,7 @@ from apps.table.tests.utils import (
     create_table_world,
     disconnect_sockets,
     image_bytes,
+    media_bytes,
     stored_table_files,
 )
 
@@ -591,7 +592,7 @@ class PlotItemFromTableTests(TestCase):
                 item = plot_items.create_plot_item(obj, kind, "  Old map ")
 
                 plot = table.plot or Plot.objects.get(campaign=self.campaign)
-                self.assertIsInstance(item, plot_items.PLOT_ITEM_KINDS[kind])
+                self.assertIsInstance(item, plot_items.KEEP_AS[kind])
                 self.assertEqual(
                     (item.plot, item.name, item.description), (plot, "Old map", "")
                 )
@@ -605,7 +606,12 @@ class PlotItemFromTableTests(TestCase):
                 self.assertEqual(obj.name, "Scan")
                 self.assertEqual(
                     obj.as_dict(for_gm=True)["plot_item"],
-                    {"kind": kind, "id": item.pk, "name": "Old map"},
+                    {
+                        "kind": kind,
+                        "id": item.pk,
+                        "name": "Old map",
+                        "url": plot.get_editor_url(),
+                    },
                 )
                 # The plot's handouts are the game master's.
                 self.assertNotIn("plot_item", obj.as_dict())
@@ -677,12 +683,25 @@ class PlotItemFromTableTests(TestCase):
         with self.captureOnCommitCallbacks(execute=True):
             shared.delete()
         self.assertTrue(storage.exists(handout.image.name))
-        with self.captureOnCommitCallbacks(execute=True):
+        with (
+            mock.patch("apps.table.protocol.group_send") as group_send,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
             handout.delete()
         self.assertFalse(storage.exists(handout.image.name))
         obj.refresh_from_db()
         self.assertIsNone(obj.plot_item)
-        self.assertIsNone(obj.as_dict(for_gm=True)["plot_item"])
+        self.assertNotIn("plot_item", obj.as_dict(for_gm=True))
+        # The GM's table forgets the handout; the players hear nothing.
+        self.assertEqual(
+            [call.args for call in group_send.call_args_list],
+            [
+                (
+                    self.table.gm_group,
+                    {"type": "object.upserted", "object": obj.as_dict(for_gm=True)},
+                )
+            ],
+        )
         self.assertTrue(obj.file.storage.exists(obj.file.name))
 
         # The image is free again, and deleting it keeps its location.
@@ -697,7 +716,7 @@ class PlotItemFromTableTests(TestCase):
             with CaptureQueriesContext(connection) as queries:
                 shapes = [
                     obj.as_dict(for_gm=True)
-                    for obj in self.table.tableobject_set.for_state()
+                    for obj in self.table.tableobject_set.for_state(for_gm=True)
                 ]
             return len(queries), shapes
 
@@ -710,6 +729,140 @@ class PlotItemFromTableTests(TestCase):
         after, shapes = load()
         self.assertEqual(after, before)
         self.assertEqual(
-            sorted((s["plot_item"] or {}).get("name", "") for s in shapes),
+            sorted(s.get("plot_item", {}).get("name", "") for s in shapes),
             ["", "One", "Three", "Two"],
         )
+        # Players pay no joins for it and never see it.
+        with CaptureQueriesContext(connection) as queries:
+            shapes = [obj.as_dict() for obj in self.table.tableobject_set.for_state()]
+        self.assertNotIn("plots_handout", " ".join(q["sql"] for q in queries))
+        self.assertFalse(any("plot_item" in shape for shape in shapes))
+
+    def upload(self, table=None, user=None, content=None, **fields):
+        self.client.force_login(user or self.gm)
+        file = fields.pop("file", None) or SimpleUploadedFile(
+            "Old scan.png", content or image_bytes(), "image/png"
+        )
+        return self.client.post(
+            reverse("table:upload", kwargs={"pk": (table or self.table).pk}),
+            {"file": file, "x": 0, "y": 0, **fields},
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+
+    def test_an_upload_keeps_its_image_as_a_handout_or_location(self):
+        # Without the new fields an upload is what it was.
+        response = self.upload()
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["name"], "Old scan")
+        self.assertNotIn("plot_item", response.json())
+        self.assertEqual(self.upload(name="  Tower ").json()["name"], "Tower")
+        self.assertFalse(Plot.objects.exists())
+
+        # The campaign's (stub) plot and a master table's plot get the item.
+        self.gm.is_staff = True
+        self.gm.save()
+        master_table = self.master_table()
+        for table, keep_as in ((self.table, "handout"), (master_table, "location")):
+            with self.subTest(table=table.name):
+                response = self.upload(table, name=" Letter ", keep_as=keep_as)
+                self.assertEqual(response.status_code, 201, response.content)
+                obj = TableObject.objects.get(pk=response.json()["id"])
+                item = obj.plot_item
+                self.assertEqual((obj.name, item.name), ("Letter", "Letter"))
+                self.assertIsInstance(item, plot_items.KEEP_AS[keep_as])
+                self.assertEqual(item.plot, plot_items.table_plot(table))
+                self.assertEqual(response.json(), obj.as_dict(for_gm=True))
+
+        # Audio ignores the choice, with a notice.
+        response = self.upload(
+            file=SimpleUploadedFile("drone.ogg", media_bytes("audio/ogg"), "audio/ogg"),
+            name="Drone",
+            keep_as="handout",
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertIn("Only images are kept", response.json()["notice"])
+        self.assertNotIn("plot_item", response.json())
+
+        # Refusals make nothing, not even the object or a file.
+        objects, files = TableObject.objects.count(), stored_files()
+        refusals = {
+            "unknown choice": ({"keep_as": "npc", "name": "X"}, "keep_as"),
+            "no name": ({"keep_as": "handout"}, "name"),
+            "blank name": ({"keep_as": "location", "name": "  "}, "name"),
+            "long name": ({"name": "x" * 121}, "name"),
+        }
+        for case, (fields, code) in refusals.items():
+            with self.subTest(case=case):
+                response = self.upload(**fields)
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.json()["code"], code)
+                self.assertTrue(response.json()["error"])
+        with mock.patch(
+            "apps.table.plot_items.table_plot",
+            side_effect=plot_items.NoPlotScope("No plot."),
+        ):
+            response = self.upload(name="Map", keep_as="handout")
+        self.assertEqual(
+            (response.status_code, response.json()),
+            (400, {"error": "No plot.", "code": "no_plot"}),
+        )
+        self.assertEqual(TableObject.objects.count(), objects)
+        self.assertEqual(stored_files(), files)
+        # The game master's alone.
+        response = self.upload(user=self.player, name="Map", keep_as="handout")
+        self.assertEqual(response.status_code, 403)
+
+    def test_an_image_on_the_table_is_kept_through_the_endpoint(self):
+        image = self.image()
+        note = TableObject.objects.create(table=self.table, kind="note", data={})
+        elsewhere = self.image(Table.objects.create(campaign=self.campaign, name="B"))
+
+        def keep(obj, user=None, **fields):
+            self.client.force_login(user or self.gm)
+            return self.client.post(
+                reverse(
+                    "table:keep_as",
+                    kwargs={"pk": self.table.pk, "object_id": obj.pk},
+                ),
+                fields,
+                HTTP_ACCEPT_LANGUAGE="en",
+            )
+
+        for user in (self.player, self.stranger):
+            with self.subTest(user=user.username):
+                response = keep(image, user, keep_as="handout", name="Letter")
+                self.assertEqual(response.status_code, 403)
+        self.assertEqual(keep(elsewhere, keep_as="handout", name="L").status_code, 404)
+        for obj, fields, code in (
+            (image, {"name": "Letter"}, "keep_as"),
+            (image, {"keep_as": "none", "name": "Letter"}, "keep_as"),
+            (image, {"keep_as": "handout"}, "name"),
+            (note, {"keep_as": "handout", "name": "Clue"}, "not_image"),
+        ):
+            with self.subTest(fields=fields, kind=obj.kind):
+                response = keep(obj, **fields)
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.json()["code"], code)
+        self.assertFalse(Handout.objects.exists())
+
+        response = keep(image, keep_as="handout", name="Letter")
+        self.assertEqual(response.status_code, 201, response.content)
+        handout = Handout.objects.get()
+        self.assertEqual(
+            response.json()["plot_item"],
+            {
+                "kind": "handout",
+                "id": handout.pk,
+                "name": "Letter",
+                "url": handout.plot.get_editor_url(),
+            },
+        )
+        # A second time names the item it is already.
+        response = keep(image, keep_as="location", name="Map")
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["code"], "already")
+        self.assertEqual(response.json()["plot_item"]["id"], handout.pk)
+        self.assertEqual(
+            response.json()["error"], "This image is already the handout “Letter”."
+        )
+        self.assertFalse(Location.objects.exists())

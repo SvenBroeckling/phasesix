@@ -472,7 +472,12 @@ class Layout:
 
 def table_objects(table):
     return table.tableobject_set.select_related(
-        "character", "foe", "character_foe__foe", "character_foe__character"
+        "character",
+        "foe",
+        "character_foe__foe",
+        "character_foe__character",
+        "handout",
+        "location",
     ).order_by("z", "created_at")
 
 
@@ -498,6 +503,21 @@ def token_source(obj):
         kind = "character" if character.campaign_id else "npc"
         return {"kind": kind, "id": character.pk, "name": character.name}
     return None
+
+
+def plot_item(obj):
+    """``{kind, id, name, path}`` of the handout or location the image is kept
+    as in the plot (``plot_items.create_plot_item``), else ``None``."""
+    item = obj.plot_item
+    if item is None:
+        return None
+    kind = "handout" if obj.handout_id else "location"
+    return {
+        "kind": kind,
+        "id": item.pk,
+        "name": item.name,
+        "path": link(kind, plot=item.plot_id, id=item.pk),
+    }
 
 
 def map_grid(obj):
@@ -917,6 +937,7 @@ class ObjectDoc(Doc):
             grid=map_grid(obj),
             fog=map_fog(obj),
             source=token_source(obj),
+            plot_item=plot_item(obj),
             url=absolute_url(obj.get_url()),
             controlled_by=sorted(user.username for user in obj.controlled_by.all()),
             data=data,

@@ -9,6 +9,12 @@ checks both again and places the object again, as the table may have
 changed since, then makes it with ``operations.create_file_object`` (the
 upload view's checks of the file, broadcast to open tables) as its last step.
 
+An image is also kept as a handout of the table's plot, a map as a location
+(``keep_as``, as the table's upload dialog offers it; ``"none"`` keeps
+nothing): named like the object, not in any scene, with a copy of the file
+(``plot_items.create_plot_item``). If that fails, the object isn't made
+either.
+
 The kinds are registered as creators, so the object list documents their
 fields; writing one there answers with how to upload it instead.
 """
@@ -33,6 +39,7 @@ from apps.knowledge.kinds.tables import ObjectsIndex, gm_table
 from apps.table import operations, protocol
 from apps.table.defaults import default_grid
 from apps.table.models import TableObject
+from apps.table.plot_items import KEEP_AS, KEEP_NOTHING
 from apps.table.protocol import ProtocolError
 from apps.table.table_settings import (
     MAX_GRID_SIZE,
@@ -109,6 +116,9 @@ class FileCreator(Creator):
         return {}
 
 
+KEEP_AS_CHOICES = (*KEEP_AS, "none")
+
+
 @register
 class ImageCreator(FileCreator):
     kind = TableObject.KIND_IMAGE
@@ -116,16 +126,30 @@ class ImageCreator(FileCreator):
         f"A picture ({FORMATS[TableObject.KIND_IMAGE]}) uploaded with "
         "table_upload_url: a handout, portrait or scenery on the table."
     )
+    # What the upload keeps the picture as in the table's plot by default.
+    keep_as = "handout"
     fields = {
         "width": f"Width in px, up to {MAX_WIDTH}; the height follows the "
         "picture. Default: its own size, at most "
         f"{operations.MAX_IMAGE_SIDE} px on its longest side.",
+        "keep_as": "Also keep the picture in the table's plot, not in any scene "
+        "and hidden from the players: handout, location or none (default: "
+        "handout for an image, location for a map). The item gets the "
+        "object's name (give a name when you set this) and a copy of the "
+        "file; the object document links it.",
     }
 
     def clean(self, own):
         if "width" in own:
             own = {**own, "width": _number("width", own["width"], 8, MAX_WIDTH)}
+        if "keep_as" in own and own["keep_as"] not in KEEP_AS_CHOICES:
+            raise ValidationError(f"keep_as: one of {', '.join(KEEP_AS_CHOICES)}")
         return own
+
+    def keep(self, own):
+        """The ``plot_items.KEEP_AS`` kind to keep the picture as, or None."""
+        keep_as = own.get("keep_as", self.keep_as)
+        return None if keep_as in KEEP_NOTHING else keep_as
 
     def prepare(self, file):
         extension, width, height, content = prepare_image(file)
@@ -142,6 +166,7 @@ class ImageCreator(FileCreator):
 class MapCreator(ImageCreator):
     kind = TableObject.KIND_MAP
     layer = TableObject.LAYER_MAP
+    keep_as = "location"
     description = (
         f"A battlemap ({FORMATS[TableObject.KIND_MAP]}) uploaded with "
         "table_upload_url, on the map layer. Tokens on a map with a grid take "
@@ -314,6 +339,10 @@ def check_fields(fields):
         raise ValidationError(
             f"unknown field '{unknown[0]}' for a {kind}; writable: {', '.join(writable)}"
         )
+    if own.get("keep_as") in KEEP_AS and not fields.get("name"):
+        raise ValidationError(
+            "name: required to keep the picture as a handout or location"
+        )
     # The common fields are checked as the object list checks them.
     values = _common(fields, creator)
     position = parse_position(fields.get("position"))
@@ -345,8 +374,10 @@ def check_upload(doc, fields):
 def upload(doc, fields, file, filename=""):
     """Create the object of signed ``fields`` from ``file`` on ``doc``'s table.
 
-    Runs inside the caller's transaction (``place`` locks the table row).
-    The name defaults to the file name without its suffix, as on the table.
+    Runs inside the caller's transaction (``place`` locks the table row),
+    which wraps it in ``remove_files_on_error``. The name defaults to the
+    file name without its suffix, as on the table; an image or map kept in
+    the plot (``ImageCreator.keep``) gives its item that name too.
     """
     table = upload_table(doc)
     creator, own, values, position = check_fields(fields)
@@ -355,6 +386,10 @@ def upload(doc, fields, file, filename=""):
         width, height = creator.box_size(table, own, width, height)
         box = place(table, position, width, height)
         name = values["name"] or PurePosixPath(filename).stem[:MAX_NAME]
+        keep_as = creator.keep(own) if isinstance(creator, ImageCreator) else None
+        if not name.strip():
+            # Nothing to name the item by (a raw body without a file name).
+            keep_as = None
         return operations.create_file_object(
             table,
             doc.user,
@@ -365,6 +400,7 @@ def upload(doc, fields, file, filename=""):
             name=name,
             kind=creator.kind if isinstance(creator, ImageCreator) else None,
             hidden=values["hidden"],
+            keep_as=keep_as,
             fields={
                 "width": box["width"],
                 "height": box["height"],

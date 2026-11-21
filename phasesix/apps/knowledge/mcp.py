@@ -240,6 +240,8 @@ TOOLS = [
             'columns and grid for a map). curl -T map.jpg "<url>" or curl -F '
             'file=@map.jpg "<url>" uploads the file without an Authorization '
             "header and creates the object; the answer is JSON with its path. "
+            "An image is also kept as a handout of the table's plot and a map "
+            'as a location, unless keep_as is "none". '
             "The URL works for one upload and expires after "
             f"{UPLOAD_URL_MAX_AGE // 60} minutes. Generate maps and images as "
             "the image prompt of the campaign's world "

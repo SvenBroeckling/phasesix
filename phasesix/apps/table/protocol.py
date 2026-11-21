@@ -1499,20 +1499,34 @@ def broadcast_upserted(obj, was_hidden=False, by=None, die=None, fling=None):
     user's colour and style. ``die``: ``{action, value}`` after ``die.set``
     or ``die.roll`` (and a toss that rolls), so clients turn or tumble the
     die. ``fling``: ``{ms}`` after a toss, so clients let it fly to its box.
+    The GM's message carries ``as_dict(for_gm=True)`` (the object's plot
+    item), the players' (viewers included) ``as_dict()``.
     """
     table = obj.table
-    message = {"type": "object.upserted", "object": obj.as_dict()}
+    extra = {}
     if by is not None:
-        message["by"] = by
+        extra["by"] = by
     if die is not None:
-        message["die"] = die
+        extra["die"] = die
     if fling is not None:
-        message["fling"] = fling
-    group_send(table.gm_group, message)
+        extra["fling"] = fling
+    broadcast_gm_upserted(obj, **extra)
     if not obj.hidden_from_players:
-        group_send(table.players_group, message)
+        group_send(
+            table.players_group,
+            {"type": "object.upserted", "object": obj.as_dict(), **extra},
+        )
     elif not was_hidden:
         group_send(table.players_group, {"type": "object.deleted", "id": str(obj.pk)})
+
+
+def broadcast_gm_upserted(obj, **extra):
+    """Send ``obj`` in the GM's shape to the GM group alone, e.g. after its
+    plot item changed, which players never learn of."""
+    group_send(
+        obj.table.gm_group,
+        {"type": "object.upserted", "object": obj.as_dict(for_gm=True), **extra},
+    )
 
 
 def broadcast_deleted(table, object_id, was_hidden):
