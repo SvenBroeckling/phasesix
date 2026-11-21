@@ -24,6 +24,8 @@
 //   .content-warning-labels-empty     the text of a list without entries (the tag's ``empty``)
 //   .content-warnings-tile            the detail pages' tile beside the scope tiles (a .material-detail-stat)
 //
+// --content-warning-tint sets the labels' fill (default 0.07; a brand override may raise it).
+//
 // The marks of .is-line and .is-veil are glyphs without alt text: pair them with a heading or text that says which
 // is which ("Lines: never in the game"), never with the mark alone.
 
@@ -87,7 +89,7 @@ $content-warning-icon-font: "Font Awesome 5 Free";
   color: var(--bs-body-color);
   overflow-wrap: break-word;
   hyphens: auto;
-  background: rgba(var(--bs-warning-rgb), 0.07);
+  background: rgba(var(--bs-warning-rgb), var(--content-warning-tint, 0.07));
   border: 1px solid rgba(var(--bs-warning-rgb), 0.3);
   border-radius: var(--bs-border-radius-sm);
 
@@ -119,6 +121,31 @@ $content-warning-icon-font: "Font Awesome 5 Free";
 
   &.is-veil::before {
     @include content-warning-glyph("\f070");
+  }
+}
+
+// In running text (.wiki-page sets p and li larger and justified, _worlds.scss) a label keeps the list's size and
+// starts its lines at the left: two classes outweigh the prose rules.
+.content-warning-labels .content-warning-label {
+  font-size: inherit;
+  line-height: inherit;
+  text-align: start;
+}
+
+// The last label and "+n" in one piece, so "+n" never wraps into a row of its own (span variant on cards).
+.content-warning-labels-tail {
+  display: inline-flex;
+  gap: 0.3rem;
+  align-items: baseline;
+  max-width: 100%;
+
+  > .content-warning-label:not(.content-warning-label-more) {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  > .content-warning-label-more {
+    flex: none;
   }
 }
 
@@ -240,8 +267,10 @@ $content-warning-icon-font: "Font Awesome 5 Free";
   align-items: flex-start;
   margin-bottom: 2rem;
 
+  // The scope tiles keep the width they had alone (.plot-scope-stats); the content warnings take the rest.
   > .material-detail-stats {
-    flex: 0 1 24rem;
+    flex: 0 0 24rem;
+    max-width: 100%;
     margin-bottom: 0;
   }
 }
@@ -269,14 +298,20 @@ $content-warning-icon-font: "Font Awesome 5 Free";
   }
 }
 
-.content-warnings-tile-empty {
+// Two classes, so .wiki-page p (larger, justified) does not reach the tile's own text.
+.content-warnings-tile .content-warnings-tile-empty,
+.content-warnings-tile .content-warnings-tile-note {
   margin: 0;
-  color: var(--bs-body-color);
+  line-height: 1.5;
+  text-align: start;
 }
 
-.content-warnings-tile-note {
-  margin: 0;
+.content-warnings-tile .content-warnings-tile-empty {
+  color: var(--bs-body-color);
+  font-size: 0.95rem;
+}
+
+.content-warnings-tile .content-warnings-tile-note {
   color: var(--bs-secondary-color);
-  font-size: 0.85rem;
-  line-height: 1.5;
+  font-size: 0.82rem;
 }

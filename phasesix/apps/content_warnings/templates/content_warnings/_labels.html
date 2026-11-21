@@ -3,15 +3,18 @@
   Content warnings as labels (content_warning_labels, styles in _content_warnings.scss). Without a variant the list is
   phrasing content (spans with list roles), so it also fits inside the links and buttons of cards; "list", "aside" and
   "detail" are a real <ul>. All but "aside" and "detail" start with the warning mark (a CSS glyph, hidden from screen
-  readers: the list's label names it). "detail" writes each topic's description out next to its name, the others
-  carry it as a tooltip. "+n" is a quiet label with its text for screen readers. ``cut``: the labels past it are set
-  off and a note says that list cards show only the first ones. Nothing at all without entries, unless ``empty``.
+  readers: the list's label names it). "detail" sits in a section whose heading names it, so it has no label of its
+  own, and writes each topic's description out next to its name; the others carry it as a tooltip. "+n" is a quiet
+  label with its text for screen readers, kept on one row with the last label in the span variant. ``cut``: the
+  labels past it are set off and a note says that list cards show only the first ones. Nothing at all without
+  entries, unless ``empty``.
 {% endcomment %}
 {% with list_tag=variant|yesno:"ul,span" item_tag=variant|yesno:"li,span" %}
   {% if entries %}
     {% trans "Content warnings" as list_label %}
-    <{{ list_tag }} class="content-warning-labels{% if variant %} is-{{ variant }}{% endif %}"{% if not variant %} role="list"{% endif %} aria-label="{{ list_label }}"{% if variant != "detail" and variant != "aside" %} title="{{ list_label }}"{% endif %} data-content-warning-labels>
+    <{{ list_tag }} class="content-warning-labels{% if variant %} is-{{ variant }}{% endif %}"{% if not variant %} role="list"{% endif %}{% if variant != "detail" %} aria-label="{{ list_label }}"{% endif %} data-content-warning-labels>
       {% for entry in entries %}
+        {% if more and forloop.last and not variant %}<span class="content-warning-labels-tail">{% endif %}
         <{{ item_tag }} class="content-warning-label{% if cut and forloop.counter > cut %} is-past-cut{% endif %}"{% if not variant %} role="listitem"{% endif %}{% if entry.description and variant != "detail" %} title="{{ entry.description }}"{% endif %}>
           {% if variant == "detail" and entry.description %}
             <span class="content-warning-label-name">{{ entry.name }}</span><span class="visually-hidden">: </span><span class="content-warning-label-note">{{ entry.description }}</span>
@@ -26,6 +29,7 @@
           <span aria-hidden="true">+{{ more }}</span>
           <span class="visually-hidden">{{ more_text }}</span>
         </{{ item_tag }}>
+        {% if not variant %}</span>{% endif %}
       {% endif %}
     </{{ list_tag }}>
     {% if cut %}
