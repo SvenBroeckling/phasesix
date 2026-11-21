@@ -15,7 +15,13 @@ import math
 from django.core.exceptions import ValidationError
 
 from apps.knowledge.kinds.table_creators import Creator, centred, register
-from apps.knowledge.kinds.tables import DATA_KEYS, choices
+from apps.knowledge.kinds.tables import (
+    DATA_KEYS,
+    DIE_SIDES_TEXT,
+    choices,
+    die_sides,
+    die_value,
+)
 from apps.table import operations, protocol
 from apps.table.dice import SKINS as DICE_SKINS
 from apps.table.models import TableObject
@@ -296,14 +302,20 @@ class PathCreator(Creator):
 class DieCreator(Creator):
     kind = TableObject.KIND_DIE
     description = (
-        "A die lying on the table, showing a value. The game master sets and "
-        "rolls it; a player too once the game master makes them its controller "
-        "on the table. Write its value or roll it on its own document."
+        "A die lying on the table, showing a value until someone sets or rolls "
+        "it: for what the group tracks in play, such as a counter, a countdown "
+        "or the rounds left. It is a square of "
+        f"{protocol.DIE_SIZE} px whose top-left corner goes to position. On its "
+        'document, "data": {"value": n} sets it and "roll": true rolls it (the '
+        "server draws the value; it is no campaign roll). The game master sets "
+        "and rolls every die, a player those they control: the ones they placed "
+        "and those the game master gives them on the table."
     )
     fields = {
-        "sides": f"The number of sides: {choices(map(str, protocol.DIE_SIDES))} "
-        f"(default {protocol.DIE_DEFAULT_SIDES}).",
-        "value": "The value it shows, 1 to its sides (default: its highest).",
+        "sides": f"The number of sides: {DIE_SIDES_TEXT} (default "
+        f"{protocol.DIE_DEFAULT_SIDES}).",
+        "value": "The value it shows, a whole number from 1 to its sides "
+        "(default: its highest).",
         "skin": f"Its dice skin (default: your own dice skin): {choices(DICE_SKINS)}.",
     }
 
@@ -312,15 +324,11 @@ class DieCreator(Creator):
 
     def create(self, table, user, fields, values):
         data = {}
+        sides = protocol.DIE_DEFAULT_SIDES
         if "sides" in fields:
-            sides = fields["sides"]
-            if isinstance(sides, bool) or sides not in protocol.DIE_SIDES:
-                raise ValidationError(
-                    f"sides: one of {choices(map(str, protocol.DIE_SIDES))}"
-                )
-            data["sides"] = sides
+            sides = data["sides"] = die_sides("sides", fields["sides"])
         if "value" in fields:
-            data["value"] = fields["value"]
+            data["value"] = die_value("value", fields["value"], sides)
         if "skin" in fields:
             data["skin"] = _choice(fields, "skin", DICE_SKINS)
         # The operation takes the centre, like for tokens.

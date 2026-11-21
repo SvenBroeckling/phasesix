@@ -533,6 +533,8 @@ class TableConsumer(WebsocketConsumer):
             fields = protocol.PLAYER_EDIT_FIELDS
         else:
             fields = protocol.PLAYER_CREATE_FIELDS
+        # Read once: the new die's default skin and the player's check use it.
+        die_skin = dice.die_skin(self.user) if kind == TableObject.KIND_DIE else None
 
         def check(patch):
             if kind == TableObject.KIND_MARKER:
@@ -550,7 +552,7 @@ class TableConsumer(WebsocketConsumer):
                     defaults = protocol.die_data(
                         None,
                         {"sides": patch["data"]["sides"]},
-                        default_skin=dice.die_skin(self.user),
+                        default_skin=die_skin,
                     )
                 permissions.check_create(
                     allowed,
@@ -563,7 +565,13 @@ class TableConsumer(WebsocketConsumer):
             patch["controlled_by"] = [self.user]
 
         obj = operations.create_object(
-            self.table, self.user, kind, values, fields=fields, check=check
+            self.table,
+            self.user,
+            kind,
+            values,
+            fields=fields,
+            check=check,
+            die_skin=die_skin,
         )
         if request is not None:
             self.reply_after_broadcasts(
