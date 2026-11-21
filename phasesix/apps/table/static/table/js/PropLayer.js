@@ -1,8 +1,9 @@
 // @ts-check
-import { effectEnabled, EFFECTS_EVENT, onMotionReducedChange } from "./effectSettings.js";
+import { effectEnabled, EFFECTS_EVENT, effectsReduced, onMotionReducedChange } from "./effectSettings.js";
 import { dieMesh, dieOrientation, dieShape, DIE_SIDES } from "./diceModels.js";
 import { battlemapAt } from "./objects/grid.js";
 import { DIE_LEAN, PropDice } from "./PropDice.js";
+import { angleBetween, flatTurn, mayFly, MOTION, sampleFlight } from "./PropMotion.js";
 import { buildCandle } from "./props/candle.js";
 import { buildLamp } from "./props/lamp.js";
 import { propLibrary } from "./props/library.js";
@@ -32,6 +33,11 @@ const DEFAULT_PX_PER_METRE = 64;
  * full-screen 3D render and a repaint of the lit maps (T24).
  */
 const FLICKER_STEPS_PER_SECOND = 12;
+/** A `fling` announced by the store waits this long for its upsert (it follows at once). */
+const FLING_PENDING_MS = 250;
+/** A landing this close (world px, degrees) to a flight's is that flight's: an echo, not a move. */
+const SAME_PX = 0.5;
+const SAME_DEGREES = 0.01;
 
 /**
  * @typedef {Object} Built
@@ -52,6 +58,28 @@ const FLICKER_STEPS_PER_SECOND = 12;
  * @property {HTMLElement | null} pool
  * @property {any} shadow
  * @property {number} phase  of the flicker noise
+ * @property {number} radius  of its light pool (world px), while it has one
+ * @property {{x: number, y: number, rotation: number} | null} drawn  the box centre and rotation
+ *   it is drawn at (a flight's position, not the stored one)
+ */
+
+/**
+ * A die or prop in flight (`PropMotion.js`): from where it was drawn to its landing, which the
+ * store holds. Only the drawn position flies: `_place` puts the mesh at `to + offset`.
+ * @typedef {Object} Flight
+ * @property {string} id
+ * @property {string} kind
+ * @property {number} start  performance.now()
+ * @property {number} ms
+ * @property {{x: number, y: number, rotation: number}} from  drawn box centre and rotation at the start
+ * @property {{x: number, y: number, rotation: number}} to  the landing's centre and rotation
+ * @property {number} turn  degrees of flat spin (whole turns), 0 for a tumbling die
+ * @property {boolean} hidden  as it flew off; hiding or showing it ends the flight
+ * @property {{x: number, y: number, rotation: number}} offset  drawn minus landing, now
+ * @property {number} s  time 0…1, now
+ * @property {number} p  way 0…1, now
+ * @property {import("./PropDice.js").Tumble | null} tumble  a rolled die's
+ * @property {boolean} fresh  started by the upsert being tracked right now
  */
 
 /**
@@ -66,14 +94,20 @@ const FLICKER_STEPS_PER_SECOND = 12;
  * It renders on demand (a change, a camera move); only while a visible flickering light is on
  * does it run a loop, in steps of `FLICKER_STEPS_PER_SECOND`, and never while the page is hidden
  * or effects are reduced.
+ *
+ * Tossed dice and props fly (`fling`, or an upsert with `fling`): the store holds the landing,
+ * the mesh flies there from where it was drawn. Flights and the dice's animations share one
+ * animation loop that draws one frame per screen frame and stops when the last one rests.
  */
 export class PropLayer {
   /**
    * @param {{world: HTMLElement, viewport: HTMLElement, camera: Camera, store: ObjectStore,
-   *   before: HTMLElement, poolsBefore: HTMLElement}} options  the canvas goes in front of
-   *   `before` (the tokens layer), the light pools in front of `poolsBefore` (the objects layer)
+   *   before: HTMLElement, poolsBefore: HTMLElement, tossEnabled?: () => boolean}} options  the
+   *   canvas goes in front of `before` (the tokens layer), the light pools in front of
+   *   `poolsBefore` (the objects layer); `tossEnabled` says whether tosses fly on this device
+   *   (the table's switch; on by default), asked at every flight's start
    */
-  constructor({ world, viewport, camera, store, before, poolsBefore }) {
+  constructor({ world, viewport, camera, store, before, poolsBefore, tossEnabled = () => true }) {
     this.world = world;
     this.viewport = viewport;
     this.camera = camera;
@@ -105,6 +139,20 @@ export class PropLayer {
     /** @type {Map<string, Promise<Record<number, string>>>} the dice bag's pictures per skin and size */
     this._dieThumbs = new Map();
     this.size = { width: 0, height: 0 };
+    /** Whether tosses fly here; the table may set another (T60: the effect switch). */
+    this.tossEnabled = tossEnabled;
+    /** @type {Map<string, Flight>} by object id */
+    this.flights = new Map();
+    /** @type {Map<string, {ms: number, at: number}>} flings announced for the next upsert */
+    this._flings = new Map();
+    /** The animation loop's frame while it runs (flights, the dice's animations). */
+    this._anim = 0;
+    /** Something changed for the loop's next frame to draw. */
+    this._dirty = false;
+    /** The camera moved the animations to this frame already and drew it. */
+    this._advanced = false;
+    /** The animations want another frame. */
+    this._busy = false;
 
     store.on("added", (object) => this.track(object));
     store.on("changed", (object) => this.track(object));
@@ -112,6 +160,10 @@ export class PropLayer {
     store.on("removed", (object) => this.untrack(object.id));
     // A set or rolled die animates to its new value when its upsert follows.
     store.on("die", ({ id, action, value }) => this.dice?.expect(id, { action, value }));
+    // A tossed die or prop flies to its new box when its upsert follows.
+    store.on("fling", ({ id, ms }) => this._flings.set(id, { ms, at: performance.now() }));
+    // A full sync shows where everything is now.
+    store.on("state", () => this.cancelFlights());
     propLibrary.on("change", () => {
       for (const object of store.all()) this.track(object);
     });
@@ -138,11 +190,14 @@ export class PropLayer {
         );
         return;
       }
+      const flight = this._follow(object, this.dice.entries.get(object.id)?.drawn ?? null);
       this.dice.track(object);
+      if (flight) flight.fresh = false;
       this.invalidate();
       return;
     }
     if (this.dice?.entries.has(object.id)) {
+      this.flights.delete(object.id);
       this.dice.untrack(object.id);
       this.invalidate();
     }
@@ -176,12 +231,16 @@ export class PropLayer {
     }
     if (!entry) entry = this._create(object, def, key);
     entry.object = object;
+    const flight = this._follow(object, entry.drawn);
     this._place(entry, def);
+    if (flight) flight.fresh = false;
     this.invalidate();
   }
 
   /** @param {string} id */
   untrack(id) {
+    this.flights.delete(id);
+    this._flings.delete(id);
     if (this.dice?.entries.has(id)) {
       this.dice.untrack(id);
       this.invalidate();
@@ -198,11 +257,221 @@ export class PropLayer {
 
   /** Draw once on the next frame. */
   invalidate() {
+    // The animation loop draws the next frame anyway.
+    if (this._anim) {
+      this._dirty = true;
+      return;
+    }
     if (this._frame || !this.renderer) return;
     this._frame = requestAnimationFrame(() => {
       this._frame = 0;
       this._render();
     });
+  }
+
+  /**
+   * Fly a die or prop from where it is drawn to a landing, for the thrower, who knows the
+   * landing at the release (T60). Call it before the store gets the landing (`patchLocal`), or
+   * pass `from`: the store's patch and the server's echo then find the flight on its way and
+   * leave it. A rolled die (`roll`) tumbles onto the face it shows until the echo brings the
+   * server's value, which the tumble then turns to (`retarget`).
+   * @param {string} id
+   * @param {{ms: number, to?: {x: number, y: number, rotation?: number},
+   *   from?: {x: number, y: number, rotation?: number}, roll?: boolean}} options  `to` and
+   *   `from` are box positions (top left, as in a patch); `to` defaults to the stored box,
+   *   `from` to where the object is drawn
+   * @returns {boolean}  whether it flies (not when tosses are off or effects reduced)
+   */
+  fling(id, { ms, to, from, roll = false }) {
+    const object = this.store.get(id);
+    if (!object) return false;
+    const { width, height, rotation } = object.data;
+    const centre = (/** @type {{x: number, y: number, rotation?: number}} */ box) => ({ x: box.x + width / 2, y: box.y + height / 2, rotation: box.rotation ?? rotation });
+    const die = object.kind === "die" ? this.dice?.entries.get(id) : null;
+    const drawn = from ? centre(from) : object.kind === "die" ? die?.drawn : this.entries.get(id)?.drawn;
+    if (!drawn) return false;
+    const flight = this._startFlight(object, ms, drawn, centre(to ?? object.data));
+    if (!flight) return false;
+    flight.fresh = false;
+    if (die) {
+      if (roll) this.dice?.beginTumble(id);
+      this.dice?.move(id);
+    } else {
+      const entry = this.entries.get(id);
+      const def = propLibrary.get(object.data.data.prop);
+      if (entry && def) this._position(entry, def);
+    }
+    this.invalidate();
+    return true;
+  }
+
+  /**
+   * The value a flying die lands on is known before its upsert (`PropDice.retarget`). The
+   * server's echo needs no call: its upsert with `die` turns the tumble by itself.
+   * @param {string} id
+   * @param {number} value
+   */
+  retarget(id, value) {
+    this.dice?.retarget(id, value);
+  }
+
+  /**
+   * End an object's flight: it shows at its stored box at once.
+   * @param {string} id
+   */
+  cancelFlight(id) {
+    if (!this.flights.has(id)) return;
+    this._settle(id);
+    this.invalidate();
+  }
+
+  /** End every flight (a full sync, a teardown). */
+  cancelFlights() {
+    for (const id of [...this.flights.keys()]) this._settle(id);
+    this._flings.clear();
+    this.invalidate();
+  }
+
+  /** @param {string} id */
+  flying(id) {
+    return this.flights.has(id);
+  }
+
+  /**
+   * An object's upsert, move or preview: start, keep or end its flight before it is placed. A
+   * fling announced for this upsert starts one from where the object is drawn (`drawn`), unless
+   * a flight to this very landing is on its way (the thrower's echo); any other change of the box
+   * or of `hidden` (a newer move or preview, a revert after an error) ends it.
+   * @param {TableObject} object
+   * @param {{x: number, y: number, rotation: number} | null} drawn
+   * @returns {Flight | null}  the flight it starts
+   */
+  _follow(object, drawn) {
+    const pending = this._flings.get(object.id);
+    this._flings.delete(object.id);
+    const fling = pending && performance.now() - pending.at < FLING_PENDING_MS ? pending : null;
+    const flight = this.flights.get(object.id);
+    const { x, y, width, height, rotation, hidden } = object.data;
+    const to = { x: x + width / 2, y: y + height / 2, rotation };
+    if (flight) {
+      const same =
+        Math.abs(flight.to.x - to.x) < SAME_PX &&
+        Math.abs(flight.to.y - to.y) < SAME_PX &&
+        Math.abs(angleBetween(flight.to.rotation, rotation)) < SAME_DEGREES &&
+        flight.hidden === hidden;
+      if (same) return null;
+      this.flights.delete(object.id);
+      // A die's tumble ends with it; the caller places the object where it now is.
+      if (object.kind === "die") this.dice?.settle(object.id);
+    }
+    if (!fling || !drawn) return null;
+    return this._startFlight(object, fling.ms, drawn, to);
+  }
+
+  /**
+   * @param {TableObject} object
+   * @param {number} ms
+   * @param {{x: number, y: number, rotation: number}} from  centre
+   * @param {{x: number, y: number, rotation: number}} to  centre
+   * @returns {Flight | null}  null where nothing flies: another kind, tosses off, effects
+   *   reduced, a hidden page (no frames would come), no time or no way to go
+   */
+  _startFlight(object, ms, from, to) {
+    if (!mayFly(object.kind) || !(ms > 0) || effectsReduced() || document.hidden || !this.tossEnabled()) return null;
+    if (Math.hypot(to.x - from.x, to.y - from.y) < SAME_PX && Math.abs(angleBetween(to.rotation, from.rotation)) < SAME_DEGREES) return null;
+    const turn = flatTurn(object.kind, from, to, this._cellAt(to.x, to.y));
+    /** @type {Flight} */
+    const flight = {
+      id: object.id,
+      kind: object.kind,
+      start: performance.now(),
+      ms: Math.min(ms, MOTION.WIRE_MS),
+      from,
+      to,
+      turn,
+      hidden: object.data.hidden,
+      offset: { x: from.x - to.x, y: from.y - to.y, rotation: angleBetween(to.rotation, from.rotation) + turn },
+      s: 0,
+      p: 0,
+      tumble: null,
+      fresh: true,
+    };
+    this.flights.set(object.id, flight);
+    this._schedule();
+    return flight;
+  }
+
+  /**
+   * A flight landed or was cancelled: the object lies on its stored box.
+   * @param {string} id
+   */
+  _settle(id) {
+    this.flights.delete(id);
+    if (this.dice?.entries.has(id)) {
+      this.dice.settle(id);
+      return;
+    }
+    const entry = this.entries.get(id);
+    const def = entry && propLibrary.get(entry.object.data.data.prop);
+    if (entry && def) this._place(entry, def);
+  }
+
+  /**
+   * Move every flight and the dice's animations to `now`.
+   * @param {number} now
+   * @returns {boolean}  whether anything still moves
+   */
+  _advance(now) {
+    for (const flight of this.flights.values()) {
+      const sample = sampleFlight(flight, now);
+      if (sample.done) {
+        this._settle(flight.id);
+        continue;
+      }
+      flight.s = sample.s;
+      flight.p = sample.p;
+      flight.offset = { x: sample.dx, y: sample.dy, rotation: sample.rotation };
+      if (flight.kind === "die") this.dice?.move(flight.id);
+      else {
+        const entry = this.entries.get(flight.id);
+        const def = entry && propLibrary.get(entry.object.data.data.prop);
+        if (entry && def) this._position(entry, def);
+      }
+    }
+    const dice = this.dice?.step(now) ?? false;
+    return this.flights.size > 0 || dice;
+  }
+
+  /** Ask the animation loop for a frame. */
+  _schedule() {
+    if (this._anim || !this.renderer) return;
+    this._anim = requestAnimationFrame(() => this._animationFrame());
+  }
+
+  /** One frame of the animation loop: move, draw once, go on while anything moves. */
+  _animationFrame() {
+    this._anim = 0;
+    if (this._advanced) this._advanced = false;
+    else {
+      this._busy = this._advance(performance.now());
+      this._dirty = true;
+    }
+    if (this._dirty) this._render();
+    if (this._busy) this._schedule();
+  }
+
+  /**
+   * A grid cell's size (world px) at a point: the battlemap's there, else `MOTION.CELL`.
+   * @param {number} x
+   * @param {number} y
+   */
+  _cellAt(x, y) {
+    const grid = battlemapAt(
+      this.store.all().map((object) => object.data),
+      x,
+      y,
+    )?.grid;
+    return grid?.size || MOTION.CELL;
   }
 
   /**
@@ -341,7 +610,7 @@ export class PropLayer {
     this.view = new THREE.OrthographicCamera(0, 1, 0, -1, 1, 20000);
     this.view.position.z = 10000;
     this._shadowTexture = shadowTexture(THREE);
-    this.dice = new PropDice({ three: THREE, scene: this.scene, shadowTexture: this._shadowTexture, render: () => this._render() });
+    this.dice = new PropDice({ three: THREE, scene: this.scene, shadowTexture: this._shadowTexture, flights: this.flights, schedule: () => this._schedule() });
     this._resize();
   }
 
@@ -366,7 +635,7 @@ export class PropLayer {
     root.add(shadow);
     this.scene.add(root);
     /** @type {Entry} */
-    const entry = { object, key, root, spin, built: null, light: null, pool: null, shadow, phase: Math.random() * 100 };
+    const entry = { object, key, root, spin, built: null, light: null, pool: null, shadow, phase: Math.random() * 100, radius: 0, drawn: null };
     this.entries.set(object.id, entry);
     this._build(def).then(
       (built) => {
@@ -435,12 +704,8 @@ export class PropLayer {
    * @param {PropDef} def
    */
   _place(entry, def) {
-    const { x, y, width, height, rotation, hidden, data } = entry.object.data;
-    // The mesh fills its box (which may be bigger than the prop, see the server's minimum).
-    const pxPerMetre = Math.min(width, height) / (def.size || 1);
-    entry.root.position.set(x + width / 2, -(y + height / 2), 0);
-    entry.root.scale.setScalar(pxPerMetre);
-    entry.spin.rotation.y = (-rotation * Math.PI) / 180;
+    const { x, y, width, height, hidden, data } = entry.object.data;
+    this._position(entry, def);
     entry.shadow.scale.setScalar(def.size * 1.25);
     entry.shadow.position.set(0, def.size * 0.12, 0.001);
     setOpacity(entry.root, hidden ? 0.45 : 1);
@@ -456,6 +721,7 @@ export class PropLayer {
       entry.light.position.copy(/** @type {Built} */ (entry.built).anchor);
       // The light's radius in metres on the grid under the prop.
       const radius = def.light.radius * this._gridScale(x + width / 2, y + height / 2);
+      entry.radius = radius;
       entry.light.distance = radius;
       entry.light.userData.base = def.light.intensity * 1.6;
       entry.light.intensity = entry.light.userData.base;
@@ -464,11 +730,8 @@ export class PropLayer {
         entry.pool.className = "table-prop-light";
         this.pools.append(entry.pool);
       }
-      Object.assign(entry.pool.style, {
-        width: `${radius * 2}px`,
-        height: `${radius * 2}px`,
-        transform: `translate(${x + width / 2 - radius}px, ${y + height / 2 - radius}px)`,
-      });
+      Object.assign(entry.pool.style, { width: `${radius * 2}px`, height: `${radius * 2}px` });
+      this._position(entry, def);
       entry.pool.style.setProperty("--light-color", def.light.color);
       entry.pool.style.setProperty("--light-strength", String(Math.min(1, 0.35 + def.light.intensity * 0.4)));
       entry.pool.classList.toggle("is-hidden", hidden);
@@ -483,6 +746,25 @@ export class PropLayer {
       entry.pool = null;
     }
     this._updateLoop();
+  }
+
+  /**
+   * Where the prop is drawn: its box, or where its flight is (with its light and pool).
+   * @param {Entry} entry
+   * @param {PropDef} def
+   */
+  _position(entry, def) {
+    const { x, y, width, height, rotation } = entry.object.data;
+    const flight = this.flights.get(entry.object.id);
+    const centreX = flight ? flight.to.x + flight.offset.x : x + width / 2;
+    const centreY = flight ? flight.to.y + flight.offset.y : y + height / 2;
+    const turned = flight ? flight.to.rotation + flight.offset.rotation : rotation;
+    entry.drawn = { x: centreX, y: centreY, rotation: turned };
+    // The mesh fills its box (which may be bigger than the prop, see the server's minimum).
+    entry.root.position.set(centreX, -centreY, 0);
+    entry.root.scale.setScalar(Math.min(width, height) / (def.size || 1));
+    entry.spin.rotation.y = (-turned * Math.PI) / 180;
+    if (entry.pool) entry.pool.style.transform = `translate(${centreX - entry.radius}px, ${centreY - entry.radius}px)`;
   }
 
   /**
@@ -528,7 +810,12 @@ export class PropLayer {
     });
     Object.assign(this.view, { left, right: left + w, top: -top, bottom: -(top + h) });
     this.view.updateProjectionMatrix();
-    // In the same frame as the world's transform, so props never lag behind a pan.
+    // In the same frame as the world's transform, so props never lag behind a pan; flights and
+    // dice move on to this frame too, and the loop's own frame then draws nothing more.
+    if (this._anim) {
+      this._busy = this._advance(performance.now());
+      this._advanced = true;
+    }
     if (this.entries.size || this.dice?.entries.size) this._render();
     this._updateLoop();
   }
@@ -541,6 +828,7 @@ export class PropLayer {
     }
     this.renderer.render(this.scene, this.view);
     this.renders += 1;
+    this._dirty = false;
   }
 
   /** Whether a visible flickering light needs every frame. */
@@ -573,7 +861,9 @@ export class PropLayer {
         if (step !== loop.step) {
           loop.step = step;
           this._flicker(step / FLICKER_STEPS_PER_SECOND);
-          this._render();
+          // While the animation loop runs, its frame draws the flicker too.
+          if (this._anim) this._dirty = true;
+          else this._render();
         }
         // Wake up for the frame of the next step; nothing is drawn in between.
         const wait = ((step + 1) * 1000) / FLICKER_STEPS_PER_SECOND - performance.now();
