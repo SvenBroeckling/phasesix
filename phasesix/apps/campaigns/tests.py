@@ -892,6 +892,7 @@ class CampaignHomebrewVisibilityTests(TestCase):
             + query
         )
         self.assertEqual(response.status_code, 200)
+        self.tab_context = response.context
         return {s["key"]: s for s in response.context["homebrew_sections"]}
 
     def test_homebrew_tab_shows_each_viewer_what_they_may_see(self):
@@ -932,6 +933,14 @@ class CampaignHomebrewVisibilityTests(TestCase):
             },
         )
         self.assertEqual(sections["item"]["hidden_count"], 1)
+        # The summary line: how many of the eight players see.
+        self.assertEqual(
+            (
+                self.tab_context["homebrew_shown_count"],
+                self.tab_context["homebrew_hidden_count"],
+            ),
+            (6, 2),
+        )
         self.assertTrue(sections["foe"]["visibility_url"])
         # A foe's actions come with it, never filtered.
         wraith = self.foes["hidden"]

@@ -2,6 +2,39 @@
 
 .campaign-homebrew {
   --campaign-homebrew-rule: rgba(var(--bs-primary-rgb), 0.22);
+  // A hidden card's veil: dashed edges in the muted text colour, like the plot's hidden parts.
+  --campaign-homebrew-veil: var(--bs-secondary-color);
+}
+
+// The game master's bar: how much players see, and the player preview of this tab.
+.campaign-homebrew-gm-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin: -0.75rem 0 1.25rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid rgba(var(--bs-primary-rgb), 0.18);
+
+  .form-check {
+    min-width: 0;
+    margin: 0;
+  }
+}
+
+.campaign-homebrew-summary {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--bs-secondary-color);
+
+  svg,
+  i {
+    flex: none;
+    color: rgba(var(--bs-primary-rgb), 0.8);
+  }
 }
 
 .campaign-homebrew-section {
@@ -18,11 +51,52 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.25rem 1rem;
+  gap: 0.5rem 1rem;
   margin-bottom: 0.85rem;
 
   .campaign-tab-section-title {
+    flex-wrap: wrap;
     margin: 0;
+  }
+}
+
+// "2 hidden" beside a section's count, for the game master: icon and words, not colour alone.
+.campaign-homebrew-hidden-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.05rem 0.5rem;
+  border: 1px dashed var(--campaign-homebrew-veil);
+  border-radius: 999px;
+  color: var(--bs-secondary-color);
+  font-family: $font-family-sans-serif;
+  font-size: 0.75rem;
+  font-weight: 400;
+  white-space: nowrap;
+  align-self: center;
+}
+
+.campaign-homebrew-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.campaign-homebrew-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+
+  // The spinner stands in for the icon while the request runs.
+  .action-trigger-spinner {
+    width: 0.8rem;
+    height: 0.8rem;
+    border-width: 0.15em;
+  }
+
+  &:has(.action-trigger-spinner:not(.d-none)) > svg {
+    display: none;
   }
 }
 
@@ -49,24 +123,220 @@
   > .foe-card,
   > .card {
     margin-bottom: 0 !important;
+    border-bottom-right-radius: 0 !important;
+    border-bottom-left-radius: 0 !important;
+    transition: opacity 180ms ease, filter 180ms ease;
+  }
+
+  // Hidden from players: the card recedes behind a dashed veil, the foot keeps full strength
+  // so the eye, edit and delete stay as usable as on any other card.
+  &.is-hidden {
+    > .catalog-card,
+    > .item-card,
+    > .foe-card,
+    > .card {
+      border-style: dashed !important;
+      border-color: var(--campaign-homebrew-veil) !important;
+      opacity: 0.55;
+      filter: saturate(0.35);
+    }
+
+    > .campaign-homebrew-foot {
+      border-style: dashed;
+      border-color: var(--campaign-homebrew-veil);
+      background: transparent;
+    }
+  }
+}
+
+// Everything under a card: who sees it (game master), who brewed it, edit and delete.
+.campaign-homebrew-foot {
+  border: 1px solid var(--campaign-homebrew-rule);
+  border-top: 0;
+  border-radius: 0 0 var(--bs-border-radius) var(--bs-border-radius);
+  background: rgba(var(--bs-primary-rgb), 0.04);
+
+  > * + * {
+    border-top: 1px solid rgba(var(--bs-primary-rgb), 0.1);
+  }
+}
+
+.campaign-homebrew-visibility {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.6rem 0.75rem;
+}
+
+// The card's eye: the same open/closed meaning as the plot's eyes (open = players see it),
+// a size up because it is the card's main control for the game master.
+.campaign-homebrew-eye {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.3);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--bs-secondary-color);
+  font-size: 0.95rem;
+
+  &[aria-pressed="true"] {
+    border-color: rgba(var(--bs-primary-rgb), 0.6);
+    background: rgba(var(--bs-primary-rgb), 0.14);
+    color: var(--bs-primary);
+  }
+
+  &[aria-pressed="false"] {
+    border-style: dashed;
+    border-color: var(--campaign-homebrew-veil);
+  }
+
+  &:is(button):hover,
+  &:is(button):focus-visible {
+    border-color: var(--bs-primary);
+    background: rgba(var(--bs-primary-rgb), 0.2);
+    color: var(--bs-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--bs-primary);
+    outline-offset: 2px;
+  }
+
+  // Busy: the spinner takes the icon's place; the button is disabled meanwhile.
+  .action-trigger-spinner {
+    position: absolute;
+    width: 1.1rem;
+    height: 1.1rem;
+    border-width: 0.15em;
+  }
+
+  &:has(.action-trigger-spinner:not(.d-none)) > svg {
+    visibility: hidden;
+  }
+
+  &:disabled {
+    opacity: 1;
+    cursor: progress;
+  }
+
+  // Nothing to switch (a player brewed it, a player character holds it): a mark, not a button.
+  &.is-locked {
+    border-style: solid;
+    border-color: rgba(var(--bs-primary-rgb), 0.3);
+    color: rgba(var(--bs-primary-rgb), 0.75);
+    cursor: default;
+  }
+}
+
+.campaign-homebrew-eye-lock {
+  position: absolute;
+  right: -0.2rem;
+  bottom: -0.2rem;
+  padding: 0.12rem;
+  border-radius: 50%;
+  background: var(--bs-body-bg);
+  color: var(--bs-secondary-color);
+  font-size: 0.55rem;
+  box-sizing: content-box;
+}
+
+.campaign-homebrew-why {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
+
+  strong {
+    font-weight: 600;
+  }
+}
+
+.campaign-homebrew-reason {
+  color: var(--bs-secondary-color);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+
+  svg,
+  i {
+    margin-right: 0.2rem;
+    color: rgba(var(--bs-primary-rgb), 0.8);
+  }
+}
+
+// What an eye or "Show all" / "Hide all" left behind: why something is still shown, or an error.
+.campaign-homebrew-note {
+  display: flex;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--bs-primary);
+  background: rgba(var(--bs-primary-rgb), 0.08);
+  font-size: 0.8rem;
+  line-height: 1.45;
+
+  &[hidden] {
+    display: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--bs-primary);
+    outline-offset: -2px;
+  }
+
+  &.is-error {
+    border-left-color: var(--bs-danger);
+    background: rgba(var(--bs-danger-rgb), 0.1);
+    color: var(--bs-danger-text-emphasis);
+  }
+
+  &[data-homebrew-section-note] {
+    margin-bottom: 0.85rem;
+    border-radius: var(--bs-border-radius-sm);
   }
 }
 
 .campaign-homebrew-creator {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem;
   margin: 0;
   padding: 0.4rem 0.75rem;
   color: var(--bs-secondary-color);
   font-size: 0.8rem;
-  border: 1px solid var(--campaign-homebrew-rule);
-  border-top: 0;
-  background: rgba(var(--bs-primary-rgb), 0.04);
 
   svg,
   i {
     color: rgba(var(--bs-primary-rgb), 0.8);
+  }
+}
+
+.campaign-homebrew-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .campaign-homebrew-entry > * {
+    transition: none !important;
+  }
+
+  // A still ring instead of a spinning one: the disabled eye still says "busy".
+  .campaign-homebrew .action-trigger-spinner {
+    animation: none;
+    border-right-color: currentcolor;
+    opacity: 0.6;
   }
 }
 

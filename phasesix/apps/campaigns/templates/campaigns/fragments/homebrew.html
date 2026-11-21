@@ -1,5 +1,18 @@
 {% load armory_extras i18n %}
-<div class="campaign-homebrew">
+{% comment %}
+  The campaign's Homebrew tab. The game master (sees_homebrew_secrets) sees every object with whether and why the
+  players see it, an eye per card and "Show all" / "Hide all" per section; players, visitors and the game master's
+  player preview (as_player) only what players see, without any trace of the rest. campaign_homebrew.js keeps the
+  answers of the eyes (notes on the card, focus) across the tab's refresh.
+
+  The eyes follow what players see now (shown_to_players), like the plot register's eyes: open while players see
+  the object, a click hides what is shown and shows what is hidden. Where hiding cannot work (a player brewed it, a
+  player character holds it) the eye is a locked mark with the reason.
+{% endcomment %}
+<div class="campaign-homebrew{% if as_player %} is-player-view{% endif %}"
+     {% if sees_homebrew_secrets %}data-homebrew-gm{% endif %}
+     data-homebrew-announce-shown="{% trans 'Players see it now.' %}"
+     data-homebrew-announce-hidden="{% trans 'Hidden from players now.' %}">
   <header class="campaign-tab-header">
     <div>
       <h2 class="campaign-tab-title">{% trans "Homebrew" %}</h2>
@@ -32,105 +45,208 @@
     {% endif %}
   </header>
 
+  {% if sees_homebrew_secrets or as_player %}
+    {# The game master's bar: how much of it players see, and the player preview (this tab only). #}
+    <div class="campaign-homebrew-gm-bar">
+      <p class="campaign-homebrew-summary">
+        {% if as_player %}
+          <i class="fas fa-user-friends" aria-hidden="true"></i>
+          {% trans "This is what your players see on this tab." %}
+        {% elif not homebrew_object_count %}
+          <i class="fas fa-eye-slash" aria-hidden="true"></i>
+          {% trans "Your players see what you make here unless you hide it." %}
+        {% elif homebrew_hidden_count == homebrew_object_count %}
+          <i class="fas fa-eye-slash" aria-hidden="true"></i>
+          {% trans "Players see none of it yet. Open the eye on a card to show it to them." %}
+        {% elif not homebrew_hidden_count %}
+          <i class="fas fa-eye" aria-hidden="true"></i>
+          {% blocktrans count counter=homebrew_object_count %}Players see it.{% plural %}Players see all {{ counter }} entries.{% endblocktrans %}
+        {% else %}
+          <i class="fas fa-eye" aria-hidden="true"></i>
+          {% blocktrans count counter=homebrew_object_count with shown=homebrew_shown_count %}Players see {{ shown }} of {{ counter }} entry.{% plural %}Players see {{ shown }} of {{ counter }} entries.{% endblocktrans %}
+        {% endif %}
+      </p>
+      <div class="form-check form-switch">
+        <input class="form-check-input"
+               type="checkbox"
+               role="switch"
+               id="homebrew-as-player-{{ object.id }}"
+               data-homebrew-preview
+               {% if as_player %}checked{% endif %}
+               hx-get="{% url 'campaigns:xhr_campaign_fragment' pk=object.id fragment_template='homebrew' %}{% if not as_player %}?as_player=1{% endif %}"
+               hx-trigger="change"
+               hx-target="closest [data-pane-loader]"
+               hx-swap="innerHTML">
+        <label class="form-check-label" for="homebrew-as-player-{{ object.id }}">{% trans "Player preview" %}</label>
+      </div>
+    </div>
+  {% endif %}
+
   {% for section in homebrew_sections %}
     {% if section.objects %}
-      <section class="campaign-homebrew-section" aria-labelledby="homebrew-{{ section.key }}">
+      <section class="campaign-homebrew-section"
+               aria-labelledby="homebrew-{{ section.key }}"
+               data-homebrew-section="{{ section.key }}">
         <header class="campaign-homebrew-heading">
           <h3 class="campaign-tab-section-title" id="homebrew-{{ section.key }}">
             <i class="gi {{ section.icon }}" aria-hidden="true"></i>
             {{ section.title }}
             <span class="campaign-tab-count">{{ section.objects|length }}</span>
+            {% if sees_homebrew_secrets and section.hidden_count %}
+              <span class="campaign-homebrew-hidden-count">
+                <i class="fas fa-eye-slash" aria-hidden="true"></i>
+                {% blocktrans count counter=section.hidden_count %}{{ counter }} hidden{% plural %}{{ counter }} hidden{% endblocktrans %}
+              </span>
+            {% endif %}
           </h3>
-          {% if sees_homebrew_secrets %}
-            {# Show or hide the whole section to the players (XhrHomebrewVisibilityView). #}
-            <div class="btn-group btn-group-sm" role="group" data-homebrew-section-visibility="{{ section.key }}">
+          <div class="campaign-homebrew-tools">
+            {% if sees_homebrew_secrets %}
+              {# Show or hide the whole section to the players (XhrHomebrewVisibilityView). #}
+              <div class="btn-group btn-group-sm"
+                   role="group"
+                   aria-label="{% blocktrans with title=section.title %}Who sees {{ title }}{% endblocktrans %}"
+                   data-homebrew-section-visibility="{{ section.key }}">
+                <button type="button"
+                        class="btn btn-outline-secondary campaign-homebrew-all"
+                        data-homebrew-all="show"
+                        data-action-trigger-url="{{ section.visibility_url }}?visible=1"
+                        data-action-trigger-confirm="{% blocktrans count counter=section.hidden_count with title=section.title %}Show the hidden entry in {{ title }} to your players? They see it at once.{% plural %}Show all {{ counter }} hidden entries in {{ title }} to your players? They see them at once.{% endblocktrans %}"
+                        data-action-trigger-response-event="homebrew-visibility-changed"
+                        data-action-trigger-event-after="refresh-campaign-homebrew"
+                        {% if not section.hidden_count %}disabled{% endif %}>
+                  <i class="fas fa-eye" aria-hidden="true"></i>
+                  <span class="spinner-border spinner-border-sm action-trigger-spinner d-none" aria-hidden="true"></span>
+                  {% trans "Show all" %}
+                </button>
+                <button type="button"
+                        class="btn btn-outline-secondary campaign-homebrew-all"
+                        data-homebrew-all="hide"
+                        data-action-trigger-url="{{ section.visibility_url }}?visible=0"
+                        data-action-trigger-response-event="homebrew-visibility-changed"
+                        data-action-trigger-event-after="refresh-campaign-homebrew"
+                        {% if section.key == "foe" %}data-homebrew-scene-note="{% trans 'The scenes that showed these foes hide them now too.' %}"{% endif %}
+                        {% if section.hidden_count == section.objects|length %}disabled{% endif %}>
+                  <i class="fas fa-eye-slash" aria-hidden="true"></i>
+                  <span class="spinner-border spinner-border-sm action-trigger-spinner d-none" aria-hidden="true"></span>
+                  {% trans "Hide all" %}
+                </button>
+              </div>
+            {% endif %}
+            {% if may_edit %}
               <button type="button"
-                      class="btn btn-outline-secondary"
-                      data-action-trigger-url="{{ section.visibility_url }}?visible=1"
-                      data-action-trigger-event-after="refresh-campaign-homebrew">
-                <i class="fas fa-eye me-1" aria-hidden="true"></i>{% trans "Show all" %}
+                      class="btn btn-link btn-sm campaign-homebrew-add"
+                      data-modal-url="{% url 'characters:xhr_character_objects' object_type=section.key %}?campaign_pk={{ object.id }}&omit_category_list=true"
+                      data-modal-size-class="modal-xl"
+                      data-modal-event-after="refresh-campaign-homebrew"
+                      data-modal-title="{% blocktrans with type=section.create_label %}Create {{ type }}{% endblocktrans %}">
+                <i class="fas fa-plus" aria-hidden="true"></i>
+                <span>{% blocktrans with type=section.create_label %}New {{ type }}{% endblocktrans %}</span>
               </button>
-              <button type="button"
-                      class="btn btn-outline-secondary"
-                      data-action-trigger-url="{{ section.visibility_url }}?visible=0"
-                      data-action-trigger-event-after="refresh-campaign-homebrew">
-                <i class="fas fa-eye-slash me-1" aria-hidden="true"></i>{% trans "Hide all" %}
-              </button>
-            </div>
-          {% endif %}
-          {% if may_edit %}
-            <button type="button"
-                    class="btn btn-link btn-sm campaign-homebrew-add"
-                    data-modal-url="{% url 'characters:xhr_character_objects' object_type=section.key %}?campaign_pk={{ object.id }}&omit_category_list=true"
-                    data-modal-size-class="modal-xl"
-                    data-modal-event-after="refresh-campaign-homebrew"
-                    data-modal-title="{% blocktrans with type=section.create_label %}Create {{ type }}{% endblocktrans %}">
-              <i class="fas fa-plus" aria-hidden="true"></i>
-              <span>{% blocktrans with type=section.create_label %}New {{ type }}{% endblocktrans %}</span>
-            </button>
-          {% endif %}
+            {% endif %}
+          </div>
         </header>
+        {% if sees_homebrew_secrets %}
+          <p class="campaign-homebrew-note" data-homebrew-section-note hidden></p>
+        {% endif %}
         <div class="column-container column-layout-3">
           {% for obj in section.objects %}
-            <div class="campaign-homebrew-entry"
-                 {% if sees_homebrew_secrets %}data-homebrew-shown="{{ obj.shown_to_players|yesno:'true,false' }}"{% endif %}>
+            <div class="campaign-homebrew-entry{% if sees_homebrew_secrets and not obj.shown_to_players %} is-hidden{% endif %}"
+                 {% if sees_homebrew_secrets %}
+                   data-homebrew-entry="{{ section.key }}-{{ obj.pk }}"
+                   data-homebrew-shown="{{ obj.shown_to_players|yesno:'true,false' }}"
+                   {% if obj.revealed_in_scene %}data-homebrew-in-scene{% endif %}
+                 {% endif %}>
               {% object_widget obj %}
-              {% if sees_homebrew_secrets %}
-                <p class="campaign-homebrew-visibility" data-homebrew-visibility-state>
-                  {% if obj.shown_to_players %}
-                    <i class="fas fa-eye" aria-hidden="true"></i>
-                    {% blocktrans with reason=obj.shown_because_label %}Players see it: {{ reason }}{% endblocktrans %}
+              <div class="campaign-homebrew-foot">
+                {% if sees_homebrew_secrets %}
+                  <div class="campaign-homebrew-visibility{% if obj.shown_to_players %} is-shown{% endif %}" data-homebrew-visibility-state>
+                    {% if obj.visibility_url and obj.shown_because != "held" %}
+                      <button type="button"
+                              class="campaign-homebrew-eye"
+                              data-homebrew-visibility-toggle
+                              data-homebrew-eye="{{ section.key }}-{{ obj.pk }}"
+                              data-action-trigger-url="{{ obj.visibility_url }}?visible={{ obj.shown_to_players|yesno:'0,1' }}"
+                              data-action-trigger-response-event="homebrew-visibility-changed"
+                              data-action-trigger-event-after="refresh-campaign-homebrew"
+                              {% if obj.revealed_in_scene and obj.shown_to_players %}data-homebrew-scene-note="{% trans 'The scenes that showed it hide it now too.' %}"{% endif %}
+                              aria-pressed="{{ obj.shown_to_players|yesno:'true,false' }}"
+                              aria-describedby="homebrew-why-{{ section.key }}-{{ obj.pk }}"
+                              title="{% if obj.shown_to_players %}{% trans 'Visible to players: click to hide' %}{% else %}{% trans 'Hidden from players: click to show' %}{% endif %}">
+                        <i class="fas {% if obj.shown_to_players %}fa-eye{% else %}fa-eye-slash{% endif %}" aria-hidden="true"></i>
+                        <span class="spinner-border action-trigger-spinner d-none" aria-hidden="true"></span>
+                        <span class="visually-hidden">{% blocktrans with name=obj %}Show {{ name }} to players{% endblocktrans %}</span>
+                      </button>
+                    {% else %}
+                      {# Nothing to switch: the players see it whatever the switch says. #}
+                      <span class="campaign-homebrew-eye is-locked" title="{% trans 'Players see it whatever you choose' %}">
+                        <i class="fas fa-eye" aria-hidden="true"></i>
+                        <i class="fas fa-lock campaign-homebrew-eye-lock" aria-hidden="true"></i>
+                      </span>
+                    {% endif %}
+                    <p class="campaign-homebrew-why" id="homebrew-why-{{ section.key }}-{{ obj.pk }}">
+                      {% if obj.shown_to_players %}
+                        <strong>{% trans "Players see it" %}</strong>
+                        <span class="campaign-homebrew-reason">
+                          {% if obj.shown_because == "scene" %}
+                            <i class="fas fa-theater-masks" aria-hidden="true"></i>
+                          {% elif obj.shown_because == "held" %}
+                            <i class="fas fa-hand-holding" aria-hidden="true"></i>
+                          {% elif obj.shown_because == "player_brewed" %}
+                            <i class="fas fa-user" aria-hidden="true"></i>
+                          {% endif %}
+                          {{ obj.shown_because_label }}
+                          {% if obj.shown_because == "held" %}
+                            {% trans "It is hidden again once no player character holds it." %}
+                          {% elif obj.shown_because == "player_brewed" %}
+                            {% trans "The group always sees it." %}
+                          {% elif obj.shown_because == "scene" %}
+                            {% trans "Hiding it hides it in those scenes too." %}
+                          {% elif obj.shown_because == "flag" and obj.held_by_player_character %}
+                            {% trans "A player character holds it too, so it stays visible if you hide it." %}
+                          {% elif obj.shown_because == "flag" and obj.revealed_in_scene %}
+                            {% trans "Hiding it also hides it in the scenes that show it." %}
+                          {% endif %}
+                        </span>
+                      {% else %}
+                        <strong>{% trans "Hidden from players" %}</strong>
+                        <span class="campaign-homebrew-reason">{% trans "Only you can see this" %}</span>
+                      {% endif %}
+                    </p>
+                  </div>
+                  <p class="campaign-homebrew-note" data-homebrew-note tabindex="-1" hidden></p>
+                {% endif %}
+                <p class="campaign-homebrew-creator">
+                  {% if obj.homebrew_character %}
+                    <i class="fas fa-user" aria-hidden="true"></i>
+                    {% blocktrans with character=obj.homebrew_character %}Brewed by player character {{ character }}{% endblocktrans %}
                   {% else %}
-                    <i class="fas fa-eye-slash" aria-hidden="true"></i>
-                    {% trans "Hidden from players" %}
+                    <i class="fas fa-crown" aria-hidden="true"></i>
+                    {% trans "Brewed by the game master" %}
+                  {% endif %}
+                  {% if not obj.is_homebrew %}
+                    <span class="badge text-bg-success ms-1"
+                          title="{% trans 'Canon content now, no longer homebrew of this campaign alone.' %}"
+                          data-canon-badge>{% trans "Canon" %}</span>
                   {% endif %}
                 </p>
-                {% if obj.visibility_url %}
-                  <button type="button"
-                          class="btn btn-sm btn-outline-secondary"
-                          data-homebrew-visibility-toggle
-                          data-action-trigger-url="{{ obj.visibility_url }}?visible={{ obj.visible_to_players|yesno:'0,1' }}"
-                          data-action-trigger-event-after="refresh-campaign-homebrew"
-                          aria-pressed="{{ obj.visible_to_players|yesno:'true,false' }}">
-                    {% if obj.visible_to_players %}
-                      <i class="fas fa-eye-slash me-1" aria-hidden="true"></i>{% trans "Hide from players" %}
-                    {% else %}
-                      <i class="fas fa-eye me-1" aria-hidden="true"></i>{% trans "Show to players" %}
-                    {% endif %}
-                  </button>
+                {% if may_edit and obj.is_homebrew %}
+                  <div class="campaign-homebrew-actions" data-homebrew-actions>
+                    <button type="button"
+                            class="btn btn-sm btn-outline-primary"
+                            data-modal-url="{% url 'campaigns:xhr_update_homebrew' pk=object.pk object_type=section.key homebrew_pk=obj.pk %}"
+                            data-modal-size-class="modal-lg"
+                            data-modal-title="{% blocktrans with name=obj %}Edit {{ name }}{% endblocktrans %}">
+                      <i class="fas fa-pen me-1" aria-hidden="true"></i>{% trans "Edit" %}
+                    </button>
+                    <button type="button"
+                            class="btn btn-sm btn-outline-danger ms-auto"
+                            data-modal-url="{% url 'campaigns:xhr_delete_homebrew' pk=object.pk object_type=section.key homebrew_pk=obj.pk %}"
+                            data-modal-title="{% blocktrans with name=obj %}Delete {{ name }}{% endblocktrans %}">
+                      <i class="fas fa-trash me-1" aria-hidden="true"></i>{% trans "Delete" %}
+                    </button>
+                  </div>
                 {% endif %}
-              {% endif %}
-              <p class="campaign-homebrew-creator">
-                {% if obj.homebrew_character %}
-                  <i class="fas fa-user" aria-hidden="true"></i>
-                  {% blocktrans with character=obj.homebrew_character %}Brewed by player character {{ character }}{% endblocktrans %}
-                {% else %}
-                  <i class="fas fa-crown" aria-hidden="true"></i>
-                  {% trans "Brewed by the game master" %}
-                {% endif %}
-                {% if not obj.is_homebrew %}
-                  <span class="badge text-bg-success ms-1"
-                        title="{% trans 'Canon content now, no longer homebrew of this campaign alone.' %}"
-                        data-canon-badge>{% trans "Canon" %}</span>
-                {% endif %}
-              </p>
-              {% if may_edit and obj.is_homebrew %}
-                <div class="d-flex flex-wrap gap-2" data-homebrew-actions>
-                  <button type="button"
-                          class="btn btn-sm btn-outline-primary"
-                          data-modal-url="{% url 'campaigns:xhr_update_homebrew' pk=object.pk object_type=section.key homebrew_pk=obj.pk %}"
-                          data-modal-size-class="modal-lg"
-                          data-modal-title="{% blocktrans with name=obj %}Edit {{ name }}{% endblocktrans %}">
-                    <i class="fas fa-pen me-1" aria-hidden="true"></i>{% trans "Edit" %}
-                  </button>
-                  <button type="button"
-                          class="btn btn-sm btn-outline-danger ms-auto"
-                          data-modal-url="{% url 'campaigns:xhr_delete_homebrew' pk=object.pk object_type=section.key homebrew_pk=obj.pk %}"
-                          data-modal-title="{% blocktrans with name=obj %}Delete {{ name }}{% endblocktrans %}">
-                    <i class="fas fa-trash me-1" aria-hidden="true"></i>{% trans "Delete" %}
-                  </button>
-                </div>
-              {% endif %}
+              </div>
             </div>
           {% endfor %}
         </div>
@@ -141,11 +257,16 @@
   {% if not homebrew_has_objects %}
     <div class="campaign-homebrew-empty">
       <i class="gi gi-lorc-cauldron" aria-hidden="true"></i>
-      <h3>{% trans "No homebrew yet" %}</h3>
-      {% if may_edit %}
-        <p>{% trans "Make your own items, weapons, spells, foes and more for this campaign. Use Create homebrew above." %}</p>
+      {% if as_player %}
+        <h3>{% trans "Your players see no homebrew yet" %}</h3>
+        <p>{% trans "Leave the preview to make homebrew or to show your players what you made." %}</p>
       {% else %}
-        <p>{% trans "Items, spells, foes and other things made for this campaign appear here." %}</p>
+        <h3>{% trans "No homebrew yet" %}</h3>
+        {% if may_edit %}
+          <p>{% trans "Make your own items, weapons, spells, foes and more for this campaign. Use Create homebrew above." %}</p>
+        {% else %}
+          <p>{% trans "Items, spells, foes and other things made for this campaign appear here." %}</p>
+        {% endif %}
       {% endif %}
     </div>
   {% endif %}

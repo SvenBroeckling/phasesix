@@ -837,6 +837,31 @@
         Object.keys(data.parts || {}).forEach(function (elementId) {
             applyPartState(root, elementId, data.parts[elementId]);
         });
+        if (data.kind === "item") {
+            // A campaign item is in no scene (no element_ids): its eye and
+            // entry follow what players see now. An item a player character
+            // holds stays shown; the answer's message says so below the row.
+            applyRegisterSwitch(root, data.kind, data.object_id, data.is_visible);
+            const entry = root.querySelector('[data-plot-register-item="item-' + data.object_id + '"]');
+            if (entry) {
+                entry.classList.toggle("is-veiled", !data.is_visible);
+            }
+            const row = trigger.closest(".dramaturgy-register-row");
+            const old = row && row.nextElementSibling;
+            if (old && old.matches("[data-register-note]")) {
+                old.remove();
+            }
+            if (row && data.message) {
+                const note = document.createElement("li");
+                note.className = "dramaturgy-register-note";
+                note.dataset.registerNote = "";
+                note.textContent = data.message;
+                row.after(note);
+                document.dispatchEvent(
+                    new CustomEvent("campaign-announce", { detail: { message: data.message } }),
+                );
+            }
+        }
         // The trigger is disabled while its request runs, which may drop
         // focus. Nothing here may scroll, fold or re-render the spine.
         setTimeout(function () {

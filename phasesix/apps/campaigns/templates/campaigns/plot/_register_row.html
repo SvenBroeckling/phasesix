@@ -5,7 +5,9 @@
   sidebar. Items (a master's lore, a campaign's homebrew) have no scene
   links; the game master edits them here. Entries with a delete_url (the
   unassigned ones, items) get a delete button, entries with a
-  visibility_url (linked by a scene) the switch that shows or hides them.
+  visibility_url (linked by a scene, a campaign's items) the switch that
+  shows or hides them. An item's switch, like the Homebrew tab's eye,
+  follows what players see now (item.is_visible).
 {% endcomment %}
 <li class="dramaturgy-register-row{% if overflow > 8 %} is-overflow{% endif %}" data-register-name="{{ item|lower }}">
   {% include 'campaigns/plot/_content_link.html' with variant="entry" visible=item.is_visible %}
@@ -52,7 +54,34 @@
       <span class="visually-hidden">{{ give_label }}</span>
     </button>
   {% endif %}
-  {% if can_edit and item.visibility_url %}
+  {% if can_edit and item.visibility_url and kind == "item" %}
+    {# A campaign item: what players see now (campaign_plot.js updates it in place). A player's brew and an item a player character holds stay shown whatever the switch says: a mark, no switch. #}
+    {% if item.shown_because == "player_brewed" or item.shown_because == "held" %}
+      {% if item.shown_because == "held" %}
+        {% trans "A player character holds it." as why %}
+      {% else %}
+        {% trans "A player brewed it." as why %}
+      {% endif %}
+      <span class="dramaturgy-chip-tool is-eye is-locked" title="{% trans 'Players see it' %}: {{ why }}">
+        <i class="fas fa-eye" aria-hidden="true"></i>
+        <i class="fas fa-lock dramaturgy-eye-lock" aria-hidden="true"></i>
+        <span class="visually-hidden">{% trans "Players see it" %}: {{ why }}</span>
+      </span>
+    {% else %}
+      <button type="button"
+              class="dramaturgy-chip-tool is-eye"
+              data-action-trigger-url="{{ item.visibility_url }}"
+              data-action-trigger-response-event="plot-object-visibility-toggled"
+              data-register-visibility="{{ kind }}-{{ item.id }}"
+              data-title-visible="{% trans 'Visible to players: click to hide' %}"
+              data-title-hidden="{% trans 'Hidden from players: click to show' %}"
+              aria-pressed="{% if item.is_visible %}true{% else %}false{% endif %}"
+              title="{% if item.is_visible %}{% trans 'Visible to players: click to hide' %}{% else %}{% trans 'Hidden from players: click to show' %}{% endif %}">
+        <i class="fas {% if item.is_visible %}fa-eye{% else %}fa-eye-slash{% endif %}" aria-hidden="true"></i>
+        <span class="visually-hidden">{% blocktrans with name=item %}Show {{ name }} to players{% endblocktrans %}</span>
+      </button>
+    {% endif %}
+  {% elif can_edit and item.visibility_url %}
     {# Shows or hides the object in every part that links it (campaign_plot.js updates it in place). #}
     <button type="button"
             class="dramaturgy-chip-tool is-eye"
