@@ -24,6 +24,8 @@ const TRANSFORM_KEYS = new Set(["x", "y", "width", "height", "rotation"]);
  * @property {{message: string, id?: string, code?: string}} error
  * @property {{id: string, action: "set" | "roll", value: number, by: number | null}} die  a die
  *   was set or rolled; emitted right before its upsert, so it can animate to the new value
+ * @property {{id: string, ms: number}} fling  a die or prop was tossed (`fling` on the upsert):
+ *   emitted right before its upsert, after `die`, so it can fly to its new box
  */
 
 /**
@@ -91,6 +93,7 @@ export class ObjectStore extends Emitter {
         break;
       case "object.upserted":
         if (message.die) this.emit("die", { id: message.object.id, action: message.die.action, value: message.die.value, by: message.by ?? null });
+        if (message.fling) this.emit("fling", { id: message.object.id, ms: Number(message.fling.ms) || 0 });
         this.upsert(message.object);
         break;
       case "object.preview": {

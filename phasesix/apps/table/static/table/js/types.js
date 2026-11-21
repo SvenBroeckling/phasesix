@@ -149,7 +149,7 @@
  *   | {type: "showcase", showcase: ShowcaseData | null}
  *   | {type: "looks", looks: TableLooks}
  *   | {type: "combat", combat: Combat | null}
- *   | {type: "object.upserted", object: ObjectData, by?: number, die?: DieAction}
+ *   | {type: "object.upserted", object: ObjectData, by?: number, die?: DieAction, fling?: {ms: number}}
  *   | {type: "object.preview", id: string, patch: ObjectPatch, by: number}
  *   | {type: "object.deleted", id: string}
  *   | {type: "object.duplicated", request: string, ids: string[]}
