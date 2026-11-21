@@ -7,6 +7,21 @@ app_name = "content_warnings"
 urlpatterns = [
     path("campaign/<int:pk>/", views.CampaignWidgetView.as_view(), name="campaign"),
     path(
+        "campaign/<int:pk>/warnings/editor",
+        views.WarningEditorView.as_view(),
+        name="warning_editor",
+    ),
+    path(
+        "campaign/<int:pk>/warnings/catalogue",
+        views.WarningCatalogueView.as_view(),
+        name="warning_catalogue",
+    ),
+    path(
+        "campaign/<int:pk>/limits/group/<str:key>",
+        views.LimitGroupView.as_view(),
+        name="limit_group",
+    ),
+    path(
         "campaign/<int:pk>/warnings/add",
         views.AddWarningView.as_view(),
         name="add_warning",

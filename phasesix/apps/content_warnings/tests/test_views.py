@@ -1,6 +1,9 @@
+import re
 import uuid
+from unittest import mock
 
 from django.contrib.auth.models import User
+from django.contrib.messages import get_messages
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
@@ -26,9 +29,24 @@ def names(campaign):
     return [str(entry.name) for entry in campaign_warnings(campaign)]
 
 
+def ids(response):
+    """The ids of the parts a response swaps, the out of band ones marked."""
+    html = response.content.decode()
+    return re.findall(r'<\w+[^>]*\sid="([^"]+)"[^>]*hx-swap-oob', html)
+
+
+def focused(response):
+    """The id of the control a response gives the focus (``autofocus``)."""
+    found = re.findall(
+        r'<[^<>]*\sid="([^"]+)"[^<>]*\sautofocus', response.content.decode()
+    )
+    return found[0] if len(found) == 1 else found
+
+
 class CampaignWidgetTests(ContentWarningFixtures, TestCase):
     """The campaign widget's endpoints: who gets which part, who may change
-    what, and that nobody's marks reach anybody else."""
+    or load what, that nobody's marks reach anybody else, and that a change
+    answers with the parts it changed."""
 
     @classmethod
     def setUpTestData(cls):
@@ -38,9 +56,9 @@ class CampaignWidgetTests(ContentWarningFixtures, TestCase):
         cls.create_character(cls.former_player).delete()
         add_campaign_warning(cls.campaign, cls.krakens)
 
-    def url(self, name, campaign=None):
+    def url(self, name, campaign=None, **kwargs):
         campaign = campaign or self.campaign
-        return reverse(f"content_warnings:{name}", kwargs={"pk": campaign.pk})
+        return reverse(f"content_warnings:{name}", kwargs={"pk": campaign.pk, **kwargs})
 
     def as_user(self, user):
         self.client.logout()
@@ -51,12 +69,21 @@ class CampaignWidgetTests(ContentWarningFixtures, TestCase):
         self.as_user(user)
         return self.client.get(self.url("campaign") + query, headers=HTMX)
 
+    def group(self, user, key):
+        self.as_user(user)
+        return self.client.get(self.url("limit_group", key=key), headers=HTMX)
+
+    def levels(self, user, key):
+        """``{value: level}`` of the rows ``user`` gets in group ``key``."""
+        group = self.group(user, key).context["group"]
+        return {topic.value: topic.level for topic in group.topics}
+
     def post(self, user, name, data=None, campaign=None):
         self.as_user(user)
         return self.client.post(self.url(name, campaign), data or {}, headers=HTMX)
 
     def test_each_role_gets_only_its_part_of_the_widget(self):
-        # role: (may_edit, may_mark)
+        # role: (user, may_edit, may_mark)
         roles = {
             "game master": (self.game_master, True, True),
             "player": (self.player, False, True),
@@ -67,15 +94,50 @@ class CampaignWidgetTests(ContentWarningFixtures, TestCase):
         }
         for role, (user, may_edit, may_mark) in roles.items():
             with self.subTest(role):
-                context = self.widget(user).context
+                response = self.widget(user)
+                context = response.context
+                widget = context["widget"]
                 self.assertEqual(
-                    [topic.target for topic in context["warnings"]], [self.krakens]
+                    [topic.target for topic in widget.warnings], [self.krakens]
                 )
                 self.assertEqual(context["may_edit"], may_edit)
                 self.assertEqual(context["may_mark"], may_mark)
-                self.assertEqual("add_groups" in context, may_edit)
-                for key in ("mark_groups", "lines", "veils"):
-                    self.assertEqual(key in context, may_mark)
+                html = response.content.decode()
+                self.assertEqual("data-content-warnings-editor" in html, may_edit)
+                self.assertEqual("data-lines-and-veils-choice" in html, may_mark)
+                # The catalogues load on demand, for their users only.
+                status = self.group(user, "common").status_code
+                self.assertEqual(status, 200 if may_mark else 403)
+                for name in ("warning_catalogue", "warning_editor"):
+                    self.as_user(user)
+                    status = self.client.get(self.url(name)).status_code
+                    self.assertEqual(status, 200 if may_edit else 403)
+
+        # Whether the player takes part is asked once per render.
+        self.as_user(self.player)
+        with CaptureQueriesContext(connection) as captured:
+            self.client.get(self.url("campaign"), headers=HTMX)
+        participation = [
+            query["sql"]
+            for query in captured.captured_queries
+            if query["sql"].startswith('SELECT 1 AS "a" FROM "characters_character"')
+        ]
+        self.assertEqual(len(participation), 1, participation)
+
+        # The page holds no catalogue: the groups are placeholders, the
+        # campaign's warnings and the common topics first, then the
+        # categories in catalogue order.
+        response = self.widget(self.player)
+        keys = [group.key for group in response.context["widget"].mark_groups]
+        self.assertEqual(keys[:3], ["campaign", "own", "common"])
+        self.assertLess(
+            keys.index("category-test-fears"), keys.index("category-test-oddities")
+        )
+        html = response.content.decode()
+        self.assertNotIn("data-lines-and-veils-row", html)
+        self.assertNotIn("<select", self.widget(self.game_master).content.decode())
+        self.assertEqual(self.group(self.player, "nonsense").status_code, 404)
+        self.assertEqual(self.group(self.player, "category-nonsense").status_code, 404)
 
         # The player preview shows the game master what a player sees.
         context = self.widget(self.game_master, "?as_player=1").context
@@ -99,7 +161,7 @@ class CampaignWidgetTests(ContentWarningFixtures, TestCase):
         }
         session.save()
         context = self.client.get(self.url("campaign"), headers=HTMX).context
-        self.assertEqual(len(context["warnings"]), 1)
+        self.assertEqual(len(context["widget"].warnings), 1)
         self.assertFalse(context["may_mark"])
         response = self.client.post(
             self.url("set_limit"),
@@ -107,49 +169,45 @@ class CampaignWidgetTests(ContentWarningFixtures, TestCase):
             headers=HTMX,
         )
         self.assertEqual(response.status_code, 403)
+        self.assertEqual(
+            self.client.get(self.url("limit_group", key="campaign")).status_code, 403
+        )
 
     def test_nobody_gets_another_users_marks_or_a_count(self):
-        self.post(
-            self.player,
-            "set_limit",
-            {"value": target_value(self.krakens), "level": LINE},
-        )
-        self.post(
-            self.other_player,
-            "set_limit",
-            {"value": target_value(self.krakens), "level": VEIL},
-        )
+        krakens = target_value(self.krakens)
+        self.post(self.player, "set_limit", {"value": krakens, "level": LINE})
+        self.post(self.other_player, "set_limit", {"value": krakens, "level": VEIL})
         response = self.post(self.player, "add_limit", {"name": "Moths", "level": VEIL})
         moths = get_or_add_topic(self.campaign, "Moths")
 
         for user in (self.other_player, self.game_master):
             with self.subTest(user=user.username):
-                context = self.widget(user).context
-                levels = {
-                    topic.value: topic.level
-                    for group in context["mark_groups"]
-                    for topic in group.topics
-                }
                 # Only the viewer's own mark, not the player's.
                 expected = VEIL if user == self.other_player else None
-                self.assertEqual(levels[target_value(self.krakens)], expected)
-                self.assertIsNone(levels[target_value(moths)])
+                self.assertEqual(self.levels(user, "campaign")[krakens], expected)
+                self.assertIsNone(self.levels(user, "own")[target_value(moths)])
+                widget = self.widget(user).context["widget"]
+                self.assertEqual(
+                    [topic.target for topic in widget.own_marks],
+                    [self.krakens] if expected else [],
+                )
                 # The combined list: a line beats a veil, no names, no counts.
                 self.assertEqual(
-                    [entry.target for entry in context["lines"]], [self.krakens]
+                    [entry.target for entry in widget.lines], [self.krakens]
                 )
-                self.assertEqual([entry.target for entry in context["veils"]], [moths])
+                self.assertEqual([entry.target for entry in widget.veils], [moths])
+                for part in ("campaign", "own"):
+                    html = self.group(user, part).content.decode()
+                    self.assertNotIn(self.player.username, html)
                 self.assertNotIn(
                     self.player.username, self.widget(user).content.decode()
                 )
         # The player gets their own marks back.
-        levels = {
-            topic.value: topic.level
-            for group in response.context["mark_groups"]
-            for topic in group.topics
-        }
-        self.assertEqual(levels[target_value(self.krakens)], LINE)
-        self.assertEqual(levels[target_value(moths)], VEIL)
+        widget = response.context["widget"]
+        self.assertEqual(
+            {(topic.target, topic.level) for topic in widget.own_marks},
+            {(self.krakens, LINE), (moths, VEIL)},
+        )
 
     def test_only_the_game_master_edits_and_only_participants_mark(self):
         value = {"value": target_value(self.glass_eyes)}
@@ -161,7 +219,7 @@ class CampaignWidgetTests(ContentWarningFixtures, TestCase):
             "order_warnings": value,
         }
         mark_endpoints = {
-            "set_limit": {**value, "level": LINE},
+            "set_limit": {**value, "level": LINE, "group": "category-test-fears"},
             "add_limit": {"name": "Moths", "level": LINE},
         }
         allowed = {
@@ -178,9 +236,16 @@ class CampaignWidgetTests(ContentWarningFixtures, TestCase):
                     response = self.post(user, name, data)
                     self.assertEqual(response.status_code, 200 if name in may else 403)
         self.assertEqual(self.widget(self.game_master).status_code, 200)
-        # The GET-only widget takes no POST, the actions no GET.
-        self.assertEqual(self.post(self.game_master, "campaign").status_code, 405)
-        self.as_user(self.game_master)
+        # The GET-only views take no POST, the actions no GET.
+        for name, kwargs in (
+            ("campaign", {}),
+            ("warning_catalogue", {}),
+            ("warning_editor", {}),
+            ("limit_group", {"key": "common"}),
+        ):
+            self.as_user(self.game_master)
+            response = self.client.post(self.url(name, **kwargs), headers=HTMX)
+            self.assertEqual(response.status_code, 405)
         self.assertEqual(self.client.get(self.url("set_limit")).status_code, 405)
 
     def test_malformed_unknown_and_foreign_values_are_refused_alike(self):
@@ -222,7 +287,31 @@ class CampaignWidgetTests(ContentWarningFixtures, TestCase):
 
     def test_game_master_orders_and_extends_the_content_warnings(self):
         gm = self.game_master
-        self.post(gm, "add_warning", {"value": target_value(self.time_loops)})
+        response = self.post(
+            gm,
+            "add_warning",
+            {"value": target_value(self.time_loops), "loaded": ["add-list"]},
+        )
+        # The catalogue comes back without the new warning; the labels and
+        # the ordered list out of band, nothing of the lines and veils choice
+        # that is not loaded.
+        self.assertNotIn(
+            target_value(self.time_loops),
+            [
+                topic.value
+                for group in response.context["widget"].add_groups
+                for topic in group.topics
+            ],
+        )
+        self.assertEqual(
+            ids(response),
+            [
+                f"cw-{self.campaign.pk}-current",
+                f"cw-{self.campaign.pk}-editor-body",
+                f"lv-{self.campaign.pk}-own-marks",
+                f"lines-and-veils-combined-{self.campaign.pk}",
+            ],
+        )
         # A catalogue name in either language finds the catalogue topic.
         self.post(gm, "add_warning_topic", {"name": "glasaugen"})
         response = self.post(gm, "add_warning_topic", {"name": "  Moths   at night "})
@@ -230,20 +319,25 @@ class CampaignWidgetTests(ContentWarningFixtures, TestCase):
             names(self.campaign),
             ["Tiefseekraken", "Zeitschleifen", "Glasaugen", "Moths at night"],
         )
-        self.assertEqual(response.context["opened"], "editor")
-        moths = response.context["own_topics"][0]
+        moths = response.context["widget"].own_topics[0]
         self.assertEqual(moths.name, "Moths at night")
 
-        self.post(gm, "move_warning", {"value": moths.value, "direction": "up"})
-        self.post(
+        # Moving: the moved item keeps the focus on the same control, or on
+        # the other one when the first is gone.
+        response = self.post(
             gm,
             "move_warning",
-            {"value": target_value(self.krakens), "direction": "up"},
+            {"value": target_value(self.time_loops), "direction": "up"},
         )
         self.assertEqual(
             names(self.campaign),
-            ["Tiefseekraken", "Zeitschleifen", "Moths at night", "Glasaugen"],
+            ["Zeitschleifen", "Tiefseekraken", "Glasaugen", "Moths at night"],
         )
+        self.assertEqual(
+            focused(response),
+            f"cw-{self.campaign.pk}-down-warning-{self.time_loops.pk}",
+        )
+        self.post(gm, "move_warning", {"value": moths.value, "direction": "up"})
         # A drag and drop order: the given ones first; it adds and drops nothing.
         self.post(
             gm,
@@ -252,7 +346,7 @@ class CampaignWidgetTests(ContentWarningFixtures, TestCase):
         )
         self.assertEqual(
             names(self.campaign),
-            ["Glasaugen", "Moths at night", "Tiefseekraken", "Zeitschleifen"],
+            ["Glasaugen", "Moths at night", "Zeitschleifen", "Tiefseekraken"],
         )
 
         # Rejected input comes back with its message and the typed text.
@@ -262,17 +356,22 @@ class CampaignWidgetTests(ContentWarningFixtures, TestCase):
         response = self.post(
             gm, "rename_topic", {"value": moths.value, "name": "Zeitschleifen"}
         )
-        renamed = response.context["own_topics"][0]
+        renamed = response.context["widget"].own_topics[0]
         self.assertTrue(renamed.error)
         self.assertEqual(renamed.typed, "Zeitschleifen")
 
-        # Renaming keeps the marks; taking it off the list keeps them too;
-        # deleting the topic takes them along.
+        # Renaming keeps the marks; taking it off the list keeps them too and
+        # focuses the next item's remove button; deleting the topic takes the
+        # marks along.
         self.post(self.player, "set_limit", {"value": moths.value, "level": VEIL})
         self.post(gm, "rename_topic", {"value": moths.value, "name": "Moths"})
-        self.post(gm, "remove_warning", {"value": moths.value})
+        response = self.post(gm, "remove_warning", {"value": moths.value})
         self.assertEqual(
-            names(self.campaign), ["Glasaugen", "Tiefseekraken", "Zeitschleifen"]
+            focused(response),
+            f"cw-{self.campaign.pk}-remove-warning-{self.time_loops.pk}",
+        )
+        self.assertEqual(
+            names(self.campaign), ["Glasaugen", "Zeitschleifen", "Tiefseekraken"]
         )
         self.assertEqual(
             [str(entry.name) for entry in combined_limits(self.campaign, gm)],
@@ -281,7 +380,8 @@ class CampaignWidgetTests(ContentWarningFixtures, TestCase):
         self.post(gm, "remove_topic", {"value": moths.value})
         self.assertEqual(combined_limits(self.campaign, gm), [])
 
-        # Without htmx, the browser goes back to the campaign page.
+        # Without htmx, the browser goes back to the campaign page, with a
+        # rejected name as a message.
         self.as_user(gm)
         response = self.client.post(
             self.url("remove_warning"), {"value": target_value(self.krakens)}
@@ -291,36 +391,95 @@ class CampaignWidgetTests(ContentWarningFixtures, TestCase):
             f"{self.campaign.get_absolute_url()}#content-warnings-{self.campaign.pk}",
             fetch_redirect_response=False,
         )
+        response = self.client.post(self.url("add_warning_topic"), {"name": " "})
+        self.assertEqual(len(list(get_messages(response.wsgi_request))), 1)
 
     def test_participants_mark_change_and_clear_lines_and_veils(self):
         krakens = target_value(self.krakens)
         self.post(self.player, "set_limit", {"value": krakens, "level": LINE})
+        # A mark answers with its row and, out of band, its loaded copies,
+        # the viewer's marks and the combined list.
         response = self.post(
-            self.player, "set_limit", {"value": krakens, "level": VEIL}
+            self.player,
+            "set_limit",
+            {
+                "value": krakens,
+                "level": VEIL,
+                "group": "campaign",
+                "loaded": ["campaign", "category-test-fears"],
+            },
         )
         self.assertEqual(
             own_limits(self.campaign, self.player).warnings, {self.krakens.pk: VEIL}
         )
-        self.assertEqual(response.context["opened"], "choice")
+        row = f"lv-{self.campaign.pk}-campaign-warning-{self.krakens.pk}"
+        html = response.content.decode()
+        self.assertTrue(html.lstrip().startswith("<form"))
+        self.assertEqual(focused(response), f"{row}-veil")
+        self.assertEqual(
+            ids(response),
+            [
+                f"lv-{self.campaign.pk}-category-test-fears-warning-{self.krakens.pk}",
+                f"lv-{self.campaign.pk}-own-marks",
+                f"lines-and-veils-combined-{self.campaign.pk}",
+            ],
+        )
         self.post(self.player, "set_limit", {"value": krakens, "level": ""})
         self.assertFalse(own_limits(self.campaign, self.player))
 
         # An own topic with a level; a catalogue name finds the catalogue topic.
         self.post(self.player, "add_limit", {"name": "Zeitschleifen", "level": LINE})
         self.post(self.game_master, "add_limit", {"name": "Moths", "level": VEIL})
+        self.post(self.game_master, "add_limit", {"name": "Ants", "level": VEIL})
         self.assertEqual(
             [
                 (str(entry.name), entry.level)
                 for entry in combined_limits(self.campaign, self.player)
             ],
-            [("Zeitschleifen", LINE), ("Moths", VEIL)],
+            [("Zeitschleifen", LINE), ("Ants", VEIL), ("Moths", VEIL)],
         )
         response = self.post(self.player, "add_limit", {"name": "", "level": LINE})
         self.assertTrue(response.context["limit_topic_error"][0])
-        # A group with the viewer's marks stays unfolded.
-        groups = {group.key: group for group in response.context["mark_groups"]}
-        self.assertTrue(groups["category-test-oddities"].is_open)
-        self.assertFalse(groups["category-test-fears"].is_open)
+
+        # Clearing the last mark on an own topic removes it: its group comes
+        # back whole and the focus moves to the neighbouring row.
+        ants = get_or_add_topic(self.campaign, "Ants")
+        response = self.post(
+            self.game_master,
+            "set_limit",
+            {"value": target_value(ants), "level": "", "group": "own"},
+        )
+        self.assertEqual(
+            response.headers["HX-Retarget"], f"#lv-{self.campaign.pk}-group-own"
+        )
+        moths = get_or_add_topic(self.campaign, "Moths")
+        self.assertEqual(
+            [topic.target for topic in response.context["group"].topics], [moths]
+        )
+        self.assertEqual(
+            focused(response), f"lv-{self.campaign.pk}-own-topic-{moths.pk}-veil"
+        )
+
+        # A campaign has at most so many own topics.
+        with mock.patch("apps.content_warnings.lists.OWN_TOPICS_LIMIT", 1):
+            response = self.post(
+                self.player, "add_limit", {"name": "Bees", "level": LINE}
+            )
+        self.assertIn("own topics already", response.context["limit_topic_error"][0])
+        self.assertFalse(lists.campaign_topics(self.campaign).filter(name="Bees"))
+
+    def test_confirmations_are_escaped_whole(self):
+        topic = get_or_add_topic(self.campaign, 'Say "boo"')
+        add_campaign_warning(self.campaign, topic)
+        with mock.patch(
+            "apps.content_warnings.widget.gettext",
+            return_value='Das Thema "%(name)s" löschen?',
+        ):
+            self.as_user(self.game_master)
+            html = self.client.get(self.url("warning_editor")).content.decode()
+        self.assertIn(
+            'hx-confirm="Das Thema &quot;Say &quot;boo&quot;&quot; löschen?"', html
+        )
 
 
 class ContentWarningLabelsTests(ContentWarningFixtures, TestCase):
@@ -386,6 +545,9 @@ class ContentWarningLabelsTests(ContentWarningFixtures, TestCase):
                 ]
                 self.assertEqual(len(plot_queries), 1, plot_queries)
                 content = response.content.decode()
+                # All three cards show their first label, one a "+1".
+                self.assertEqual(content.count("Zeitschleifen"), 3)
+                self.assertEqual(content.count("Tiefseekraken"), 3)
                 self.assertIn('data-content-warning-more="1"', content)
         # Detail pages show all of a master's warnings in its order.
         response = self.client.get(
