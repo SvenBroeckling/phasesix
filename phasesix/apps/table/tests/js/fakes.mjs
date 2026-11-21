@@ -71,7 +71,7 @@ export const TABLE_FIELDS = Object.freeze([
   "world", "layers", "overlay", "marquee", "pings", "_glideTarget", "camera",
   "cloth", "clothPattern", "effects", "ghostCursors", "cursorsOn", "_online", "_syncStatus", "cursorShare", "store",
   "tokenMotion", "imageEffects", "offscreen", "propLayer", "rulers", "measureLabels", "selection",
-  "transformer", "stepArrows", "menu", "tableMenu", "markerTool", "gmInfos", "uploader", "looks", "actions", "inspector", "measureBar",
+  "transformer", "stepArrows", "menu", "tableMenu", "markerTool", "gmInfos", "uploader", "looks", "_labelFits", "_labelsToFit", "actions", "inspector", "measureBar",
   "pathBar", "rulerTool", "pathTool", "dice", "dicePanel", "diceLog", "looksPanel", "settings",
   "combat", "initiativePrompt", "characterPanel", "showcase", "hud", "masterLock", "diceBag", "addMenu", "savedViewsMenu", "gmSearch",
   "tokenPicker", "propPicker", "markerPicker", "adventurePicker", "worldPicker", "mapPanel",
@@ -118,6 +118,8 @@ export function fakeTable(overrides = {}) {
     _spaceHeld: false,
     _keyPanFast: false,
     _panKeysHeld: new Set(),
+    _labelFits: new Map(),
+    _labelsToFit: new Set(),
   });
   Object.defineProperties(table, Object.getOwnPropertyDescriptors(overrides));
   return table;

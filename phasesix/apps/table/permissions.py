@@ -54,7 +54,8 @@ PROPERTIES = {
         "style": ("style",),
         "font": ("font",),
         "size": ("size",),
-        "color": ("color",),
+        # A paper's colour and a text label's ink.
+        "color": ("color", "ink"),
         "align": ("align",),
     },
     PATH: {

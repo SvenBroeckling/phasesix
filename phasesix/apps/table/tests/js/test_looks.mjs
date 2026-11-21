@@ -1,5 +1,6 @@
 // What a table shows of its members' looks: the presence dots' colours, markers that follow their
-// creator's colour, and whose frame the game master's tokens wear.
+// creator's colour, and whose frame the game master's tokens wear; and the looks a user last gave
+// notes and text labels, remembered for the next one.
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -7,6 +8,7 @@ const { fakeStore, fakeTable } = await import("./fakes.mjs");
 const { PresenceDots } = await import("../../static/table/js/PresenceDots.js");
 const { tokenLooks } = await import("../../static/table/js/objects/tokenFrames.js");
 const { automaticColor, setUserColors } = await import("../../static/table/js/userColors.js");
+const { RememberedLooks } = await import("../../static/table/js/rememberedLooks.js");
 
 /** @param {object} fields */
 const person = (fields) => ({ key: "u7", user_id: 7, name: "x", role: "player", color: null, rtt: null, count: 1, ...fields });
@@ -75,4 +77,16 @@ test("the game master's tokens wear one frame: only its owner's choice shows on 
   assert.equal(tokenLooks.gm, "arcane");
   assert.equal(tokenLooks.gmId, 1);
   assert.equal(tokenLooks.characters.get(5), "neon");
+});
+
+test("a paper's look and a text label's are remembered apart", () => {
+  const looks = new RememberedLooks(() => 1);
+  looks.remember("note", { style: "parchment", font: "serif", color: "#ffeeaa" });
+  looks.remember("label", { size: "3xl", ink: "red", font: "pirate", style: "label", color: "#000000" });
+  // A label's look never names its style or a paper colour.
+  assert.deepEqual(looks.get("note"), { style: "parchment", font: "serif", color: "#ffeeaa" });
+  assert.deepEqual(looks.get("label"), { size: "3xl", ink: "red", font: "pirate" });
+  // A paper's look never takes the label style, even from a stale entry: "Note" adds a paper.
+  looks.remember("note", { style: "label", ink: "blue" });
+  assert.deepEqual(looks.get("note"), { font: "serif", color: "#ffeeaa" });
 });

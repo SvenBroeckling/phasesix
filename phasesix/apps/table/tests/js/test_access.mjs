@@ -226,6 +226,7 @@ test("locking the table closes every gate, and unlocking opens them again", () =
   table.store.patchLocal("n", { x: 99 });
   table.actions.setHidden(["n"], true);
   table.addNote({ x: 0, y: 0 });
+  table.addLabel({ x: 0, y: 0 });
   table.setStartView({ x: 0, y: 0, scale: 1 });
   table.saveView("here");
   table.pullPlayers({ x: 0, y: 0 });
@@ -306,6 +307,7 @@ test("a server of another protocol version closes every gate until the page relo
   assert.deepEqual([note.viewer.canEdit, note.viewer.canEditContent], [false, false]);
   table.store.patchLocal("n", { x: 99 });
   table.addNote({ x: 0, y: 0 });
+  table.addLabel({ x: 0, y: 0 });
   table.deleteSelection();
   assert.equal(note.data.x, undefined);
   assert.deepEqual(sent, []);

@@ -4,6 +4,8 @@ import { round2 } from "./math.js";
 import { icon } from "./objects/icons.js";
 import { boxForEnd, MEASURE_KIND, readMeasure } from "./objects/measure.js";
 import { battlemapAt, carriedPatch, carryChange, readGrid, scaledTokenBox, scaleGrid, tokensOn } from "./objects/grid.js";
+import { isLabel } from "./objects/noteStyles.js";
+import { NoteObject } from "./objects/NoteObject.js";
 import { cleanNodes } from "./objects/pathData.js";
 import { cloneNode, fitBox, roundNodes, scaleNodes } from "./objects/pathGeometry.js";
 import { PATH_KIND } from "./objects/PathObject.js";
@@ -479,6 +481,9 @@ export class Transformer {
     const maxSize = /** @type {{maxSize?: number}} */ (object).maxSize ?? Infinity;
     // A die is drawn in the smaller side of its box: a longer box would only catch clicks beside it.
     const square = object.kind === "die";
+    // A text label's height follows its text (fitted when the resize ends): only its width,
+    // where the text wraps, is the user's.
+    const label = object.kind === "note" && isLabel(object.data.data);
     const aspect = square ? 1 : start.width / start.height;
     // A battlemap grid is scaled along, so it stays aligned with the image.
     const grid = this.canEditContent(object) ? readGrid(object.data.data) : null;
@@ -491,10 +496,10 @@ export class Transformer {
       const vx = cos * (point.x - ax) + sin * (point.y - ay);
       const vy = -sin * (point.x - ax) + cos * (point.y - ay);
       let width = hx ? Math.max(minSize, hx * vx) : start.width;
-      let height = hy ? Math.max(minSize, hy * vy) : start.height;
+      let height = hy && !label ? Math.max(minSize, hy * vy) : start.height;
       // The aspect ratio stays unless Shift is held; an edge handle scales the other side around
       // the box's centre line.
-      if (!move.shiftKey || square) {
+      if ((!move.shiftKey && !label) || square) {
         if (square && hx && hy) {
           width = height = Math.max(width, height);
         } else if (hx && hy) {
@@ -846,6 +851,12 @@ export class Transformer {
       }
       const grid = object.data.data.grid;
       if (JSON.stringify(grid) !== gesture.startGrids.get(id)) patch.data = { grid };
+      // A text label that got wider or narrower takes the height of its rewrapped text.
+      const fit = "width" in patch && object instanceof NoteObject ? object.labelFit() : null;
+      if (fit) {
+        this.store.patchLocal(id, fit);
+        Object.assign(patch, fit);
+      }
       if (Object.keys(patch).length) this.sync.update(id, patch);
     }
   }

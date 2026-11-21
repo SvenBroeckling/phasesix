@@ -29,7 +29,7 @@ NOTE_STYLES_JS = (
 def js_keys(source, name):
     """The keys of the object literal ``export const <name> = {...}``."""
     body = re.search(rf"export const {name} = \{{(.*?)\n\}};", source, re.S).group(1)
-    return tuple(re.findall(r"^  (\w+):", body, re.M))
+    return tuple(re.findall(r'^  "?(\w+)"?:', body, re.M))
 
 
 class NoteDataTests(SimpleTestCase):
@@ -41,6 +41,12 @@ class NoteDataTests(SimpleTestCase):
             {"font": "comic"},
             {"size": "xxl"},
             {"style": None},
+            {"ink": "gold"},
+            {"ink": None},
+            {"color": "red"},
+            {"color": "#fff"},
+            {"color": 16777215},
+            {"color": "#ffeeaa; background: url(x)"},
             {"size": 3},
             {"align": "middle"},
             {"align": None},
@@ -56,9 +62,22 @@ class NoteDataTests(SimpleTestCase):
         self.assertEqual(js_keys(source, "NOTE_FONTS"), protocol.NOTE_FONTS)
         self.assertEqual(js_keys(source, "NOTE_SIZES"), protocol.NOTE_SIZES)
         self.assertEqual(js_keys(source, "NOTE_ALIGNS"), protocol.NOTE_ALIGNS)
+        self.assertEqual(js_keys(source, "NOTE_INKS"), protocol.NOTE_INKS)
+        sizes = re.findall(
+            r'^  "?(\w+)"?: \{ label: "[\w.]+", px: (\d+) \}', source, re.M
+        )
+        self.assertEqual({size: int(px) for size, px in sizes}, protocol.NOTE_SIZE_PX)
+        # A label's own font, size and alignment, used where the note names none.
+        label = re.search(r"^  label: \{ (.*) \},$", source, re.M).group(1)
+        self.assertEqual(
+            dict(re.findall(r'(font|size|align): "(\w+)"', label)),
+            protocol.LABEL_DEFAULTS,
+        )
         for patch in (
             {"text": "Hi", "style": "slate", "font": "chalk", "size": "xl"},
             {"text": "Hi", "color": "#ffeeaa"},
+            {"color": None},
+            {"text": "The Old Mill", "style": "label", "size": "4xl", "ink": "black"},
             *({"align": align} for align in protocol.NOTE_ALIGNS),
         ):
             with self.subTest(patch=patch):

@@ -187,7 +187,9 @@ class TableSandboxTests(TestCase):
                 "map": 1,
                 # The travel map; the wanted portrait comes with a foe's image.
                 "image": 1,
-                "note": 4,
+                # The note to try, the letter, the wanted poster and two text labels:
+                # the music's caption and the lake's name on the travel map.
+                "note": 5,
                 "audio": 1,
                 "token": sandbox.HERO_COUNT + sandbox.FOE_COUNT + 1,
                 "measure": 4,
@@ -310,6 +312,12 @@ class TableSandboxTests(TestCase):
         self.assertEqual(music["name"], "Yavonian Folk Music (efka)")
         caption = by_id["sandbox-note-music"]
         self.assertFalse(caption["hidden"])
+        self.assertEqual(caption["data"]["style"], "label")
+        # The lake's name lies on the travel map.
+        lake = by_id["sandbox-label-lake"]
+        self.assertEqual(lake["data"]["style"], "label")
+        self.assertTrue(region["x"] < lake["x"] < region["x"] + region["width"])
+        self.assertTrue(region["y"] < lake["y"] < region["y"] + region["height"])
         # Right under the card, as its caption.
         self.assertEqual(caption["x"], music["x"])
         gap = caption["y"] - (music["y"] + music["height"])

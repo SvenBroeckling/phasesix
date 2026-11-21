@@ -80,7 +80,7 @@ test("every entry has an icon and a group with a heading", () => {
 test("the GM sees every group under its heading, a player only the groups with entries left", () => {
   assert.deepEqual(outline(menuFor(gmTable())), [
     "## Pieces", "tokens", "props", "dice", "---",
-    "## Notes & media", "media", "note", "gminfo", "---",
+    "## Notes & media", "media", "note", "label", "gminfo", "---",
     "## Draw & mark", "marker", "measure", "path", "---",
     "## Sources", "adventure", "world",
   ]);
@@ -89,6 +89,14 @@ test("the GM sees every group under its heading, a player only the groups with e
   assert.deepEqual(outline(menuFor(playerTable())), ["## Pieces", "dice", "---", "## Draw & mark", "marker", "measure"]);
   assert.deepEqual(outline(menuFor(playerTable({ note: { create: true }, path: { create: true }, die: { create: false } }))), [
     "## Notes & media", "note", "---", "## Draw & mark", "marker", "measure", "path",
+  ]);
+  // "Text" makes a label: a note of the style "label" that starts with its text being written,
+  // so it needs the style and text switches too.
+  assert.deepEqual(outline(menuFor(playerTable({ note: { create: true, style: true }, die: { create: false } }))), [
+    "## Notes & media", "note", "---", "## Draw & mark", "marker", "measure",
+  ]);
+  assert.deepEqual(outline(menuFor(playerTable({ note: { create: true, style: true, text: true }, die: { create: false } }))), [
+    "## Notes & media", "note", "label", "---", "## Draw & mark", "marker", "measure",
   ]);
 
   // A group is named by its heading, which is no entry.
@@ -115,4 +123,26 @@ test("the arrows move over the entries only, across the groups and around", () =
   assert.equal(focused(), "world");
   press("Home");
   assert.equal(focused(), "tokens");
+});
+
+test("Text sends only what the user may set: the label style's defaults do the rest", async () => {
+  const remembered = { font: "pirate", size: "3xl", align: "right", ink: "red" };
+  /** The data and box a new label is created with by a user of `table`. */
+  const created = async (table) => {
+    let sent = null;
+    table.sync = { create: async (kind, props) => { sent = { kind, ...props }; return null; } };
+    table.looks = { get: (kind) => (kind === "label" ? remembered : {}) };
+    await table.addLabel({ x: 0, y: 0 });
+    return sent;
+  };
+  // A player with just the switches that show "Text": style and text, nothing of the look.
+  const minimal = await created(playerTable({ note: { create: true, style: true, text: true } }));
+  assert.deepEqual(minimal.data, { style: "label", text: "" });
+  // The box is sized for what the label shows then: the label style's own size (xl, 32 px).
+  assert.deepEqual([minimal.kind, minimal.width, minimal.height], ["note", 339, 40]);
+  // With the look switches, the remembered look comes along.
+  const all = await created(playerTable({ note: { create: true, style: true, text: true, font: true, size: true, align: true, color: true } }));
+  assert.deepEqual(all.data, { ...remembered, style: "label", text: "" });
+  assert.equal(all.height, 90);
+  assert.deepEqual((await created(gmTable())).data, { ...remembered, style: "label", text: "" });
 });

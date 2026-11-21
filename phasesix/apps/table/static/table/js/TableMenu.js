@@ -166,7 +166,7 @@ export class TableMenu {
 
   /**
    * The menu of the empty table at the clicked world point: everyone places a marker there, the
-   * GM also adds a note, gathers the characters or pulls the players' views there.
+   * GM also adds a note or a text label, gathers the characters or pulls the players' views there.
    * @param {number} clientX
    * @param {number} clientY
    * @returns {MenuItem[]}
@@ -177,6 +177,7 @@ export class TableMenu {
     const items = [{ label: t("marker.addHere"), action: () => this.table.markerTool.add(at) }];
     if (!this.table.access.mayManage) return items;
     items.push({ label: t("menu.addNote"), action: () => this.table.addNote(at) });
+    items.push({ label: t("menu.addLabel"), action: () => this.table.addLabel(at) });
     items.push({ label: t("gminfo.addHere"), action: () => this.table.gmInfos.add(at) });
     if (!this.table.isMaster) items.push(this.gatherItem(at), { label: t("menu.pull"), action: () => this.table.pullPlayers(at) });
     return items;
