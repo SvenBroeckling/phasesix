@@ -1,0 +1,18 @@
+{% load i18n %}
+{# The game master adds a content warning by name (a catalogue name finds the catalogue topic). Swaps itself: cleared, or with the error. #}
+<form class="content-warnings-editor-add-topic" id="cw-{{ campaign.id }}-add-topic-form" method="post"
+      action="{% url 'content_warnings:add_warning_topic' pk=campaign.id %}"
+      hx-post="{% url 'content_warnings:add_warning_topic' pk=campaign.id %}"
+      hx-target="this" hx-swap="outerHTML"{% if oob %} hx-swap-oob="true"{% endif %}>
+  {% csrf_token %}
+  <label class="form-label" for="cw-{{ campaign.id }}-add-topic">{% trans "Add a topic that is not in the list" %}</label>
+  <div class="input-group has-validation">
+    <input type="text" class="form-control{% if warning_topic_error %} is-invalid{% endif %}" name="name" maxlength="80" required
+           id="cw-{{ campaign.id }}-add-topic"
+           value="{{ warning_topic_error.1|default:'' }}"
+           {% if warning_topic_error %}aria-invalid="true" aria-describedby="cw-{{ campaign.id }}-add-topic-error"{% endif %}
+           {% if focus_id == "add-topic" %}autofocus{% endif %}>
+    <button type="submit" class="btn btn-outline-primary">{% trans "Add" %}</button>
+    {% if warning_topic_error %}<div class="invalid-feedback" id="cw-{{ campaign.id }}-add-topic-error">{{ warning_topic_error.0 }}</div>{% endif %}
+  </div>
+</form>

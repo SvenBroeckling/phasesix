@@ -7,6 +7,8 @@ the positions (topics without one after those with one), then the order of
 the checkboxes, so a newly ticked topic goes to the end.
 """
 
+import re
+
 from django import forms
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
@@ -80,7 +82,9 @@ class ContentWarningsField(forms.Field):
 
     def to_python(self, value):
         values = [str(item) for item in value or ()]
-        if not all(item.isdigit() for item in values):
+        # Plain ASCII digits only: str.isdigit() also takes "²", which int()
+        # refuses.
+        if not all(re.fullmatch(r"[0-9]{1,18}", item) for item in values):
             raise ValidationError(self.error_messages["invalid_choice"])
         found = ContentWarning.objects.in_bulk([int(item) for item in values])
         if len(found) != len(set(values)):

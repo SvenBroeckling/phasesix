@@ -13,6 +13,8 @@ everybody else gets no trace of them. Nobody's own marks are readable or
 settable here.
 """
 
+import re
+
 from django.core.exceptions import ValidationError
 from django.urls import path
 
@@ -48,17 +50,17 @@ def catalogue_path():
 def campaign_hint():
     return (
         "The complete list of content warnings in order, the most important "
-        f"first: ids or names (German or English) of {catalogue_path()}, or own "
-        "topics by name, which become topics of this campaign. What you leave "
-        "out is removed."
+        'first: ids (numbers, also as strings such as "12") or names (German '
+        f"or English) of {catalogue_path()}; any other name is an own topic of "
+        "this campaign, added if new. What you leave out is removed."
     )
 
 
 def plot_hint():
     return (
         "The complete list of content warnings in order, the most important "
-        f"first: ids or names (German or English) of {catalogue_path()}. What "
-        "you leave out is removed."
+        'first: ids (numbers, also as strings such as "12") or names (German '
+        f"or English) of {catalogue_path()}. What you leave out is removed."
     )
 
 
@@ -105,10 +107,22 @@ def limits_parts(campaign, user):
     return section, {"lines": lines, "veils": veils}
 
 
-def _catalogue_choice(value):
-    """The catalogue topic with id ``value`` or a name in any language, or None."""
+def _catalogue_id(value):
+    """The catalogue id ``value`` stands for: an integer or a string of
+    digits ("12"); None for anything else, which is a name."""
     if isinstance(value, int) and not isinstance(value, bool):
-        return ContentWarning.objects.filter(pk=value).first()
+        return value
+    if isinstance(value, str) and re.fullmatch(r"\s*[0-9]{1,18}\s*", value):
+        return int(value)
+    return None
+
+
+def _catalogue_choice(value):
+    """The catalogue topic with id ``value`` (``_catalogue_id``) or a name in
+    any language, or None."""
+    pk = _catalogue_id(value)
+    if pk is not None:
+        return ContentWarning.objects.filter(pk=pk).first()
     if isinstance(value, str) and value.strip():
         name = " ".join(value.split())
         return ContentWarning.objects.filter(catalogue_name_q([name])).first()
@@ -126,7 +140,7 @@ def campaign_targets(campaign, values):
     _check_list(values)
     targets = []
     for value in values:
-        if isinstance(value, int) and not isinstance(value, bool):
+        if _catalogue_id(value) is not None:
             warning = _catalogue_choice(value)
             if warning is None:
                 raise ValidationError(

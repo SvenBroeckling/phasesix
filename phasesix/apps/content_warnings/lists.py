@@ -33,6 +33,9 @@ from apps.content_warnings.models import (
 )
 
 ENTRIES = "content_warning_entries"
+# Most own topics a campaign can have (``get_or_add_topic``): enough for any
+# group, and a stop to a flood of topics.
+OWN_TOPICS_LIMIT = 50
 
 
 def lock_campaign(campaign_id):
@@ -113,7 +116,9 @@ def get_or_add_topic(campaign, name):
     ``ValidationError``). A catalogue topic of that name in any language
     wins, then an own topic of the campaign with that name, ignoring case;
     only otherwise a new ``CampaignTopic`` is created. So two people typing
-    "Spiders" and "spiders" end up on the same topic, the catalogue's.
+    "Spiders" and "spiders" end up on the same topic, the catalogue's. A
+    campaign has at most ``OWN_TOPICS_LIMIT`` own topics: a new one beyond
+    that raises ``ValidationError``.
     """
     name = normalize_topic_name(name)
     warning = _catalogue_named(name)
@@ -124,6 +129,16 @@ def get_or_add_topic(campaign, name):
         topics = CampaignTopic.objects.filter(campaign=campaign)
         topic = topics.filter(name__iexact=name).first()
         if topic is None:
+            if topics.count() >= OWN_TOPICS_LIMIT:
+                raise ValidationError(
+                    _(
+                        "This campaign has %(limit)d own topics already, the "
+                        "most it can have. Choose a topic from the list, or ask "
+                        "the game master to remove one."
+                    ),
+                    code="limit",
+                    params={"limit": OWN_TOPICS_LIMIT},
+                )
             topic = CampaignTopic.objects.create(campaign=campaign, name=name)
         return topic
 

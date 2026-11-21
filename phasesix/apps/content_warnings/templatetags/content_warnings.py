@@ -5,7 +5,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.template import Library
 
 from apps.content_warnings import lists
-from apps.content_warnings.widget import campaign_widget_context
+from apps.content_warnings.widget import CampaignWidget
 
 register = Library()
 
@@ -67,6 +67,5 @@ def campaign_content_warnings(context, campaign):
     request = context.get("request")
     user = getattr(request, "user", None) or AnonymousUser()
     as_player = bool(context.get("as_player")) and campaign.may_edit(user)
-    widget = campaign_widget_context(campaign, user, as_player=as_player)
-    widget["request"] = request
-    return widget
+    widget = CampaignWidget(campaign, user, as_player=as_player)
+    return widget.context(campaign_key=str(campaign.pk), request=request)
