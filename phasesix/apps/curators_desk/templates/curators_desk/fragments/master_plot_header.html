@@ -43,7 +43,9 @@
         {% endfor %}
         {% include 'plots/includes/_plot_scope.html' with item_tag="li" %}
       </ul>
-      {% content_warning_labels plot %}
+      {# The content warnings in the author's order; the note says where the list cards cut them off. #}
+      {% trans "No content warnings stated." as no_content_warnings %}
+      {% content_warning_labels plot variant="list" cut=3 empty=no_content_warnings %}
       {% if unshared_world %}
         {# Its masters' adopt links are closed to who may not use the world (own_worlds). #}
         <p class="alert alert-warning small mb-0" role="status" data-master-world-notice>

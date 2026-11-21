@@ -19,7 +19,7 @@
     <div class="wiki-page-index-grid">
       {% for plot in chronicles %}
         {% url 'world:chronicle' world_slug=world.slug pk=plot.id as chronicle_url %}
-        <article class="wiki-page-index-card">
+        <article class="wiki-page-index-card chronicle-index-card">
           <a class="wiki-page-index-visual" href="{{ chronicle_url }}" aria-label="{{ plot }}">
             {% if plot.image %}
               {% focal_crop plot as image_crop %}
@@ -42,10 +42,11 @@
               {% if plot.is_homebrew %}{% include 'plots/includes/_private_badge.html' %}{% endif %}
               {% if plot.has_pregens %}{% include 'plots/includes/_pregen_badge.html' %}{% endif %}
             </p>
-            {% content_warning_labels plot limit=3 %}
             {% if plot.player_abstract %}
               <p>{{ plot.player_abstract|strip_wiki_tags|striptags|truncatewords:32 }}</p>
             {% endif %}
+            {# Last in the excerpt, level across a row of cards. #}
+            {% content_warning_labels plot limit=3 %}
           </div>
 
           <div class="chronicle-index-foot">

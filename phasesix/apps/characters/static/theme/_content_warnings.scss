@@ -1,0 +1,282 @@
+// Content warnings (apps/content_warnings): what a master plot or campaign may contain, and the group's lines and
+// veils. Markup: content_warnings/_labels.html through the tag content_warning_labels.
+//
+// The colour is Bootstrap's warning, the semantic colour for cautions: a content warning tells a group what may
+// come up so it can decide, it does not report damage. Danger stays reserved for destructive or harmful states
+// (AGENTS.md). The warning colour only tints borders, backgrounds and the mark; the names stay in the body colour
+// for contrast, and the warning mark (a triangle) and the list's label say what the labels are, not the colour.
+//
+// Classes
+//   .content-warning-labels           the list: wrapping labels, led by the warning mark (variants without a class)
+//     .is-list                        a <ul> outside links (curators' desk header): same look, list reset
+//     .is-aside                       a <ul> as the content of a box whose heading names it (the campaign's aside
+//                                     card, T68): no mark, labels a little larger
+//     .is-detail                      a <ul> on a detail page: no mark, each description written out in the label
+//   .content-warning-label            one topic
+//     .content-warning-label-name     with .is-detail: the topic's name ...
+//     .content-warning-label-note     ... and its description, quieter, after a thin rule
+//     .content-warning-label-more     "+n": the ones a list card leaves out, quiet and dashed
+//     .is-past-cut                    a label that list cards leave out (with the tag's ``cut``): fainter
+//     .is-line                        lines and veils (T68): a line, never in the game; marked with a ban sign
+//     .is-veil                        a veil, only off-screen; marked with a crossed-out eye
+//     .is-own                         an own topic of the campaign (not from the catalogue): dotted border
+//   .content-warning-labels-hint      the note under a list with ``cut``
+//   .content-warning-labels-empty     the text of a list without entries (the tag's ``empty``)
+//   .content-warnings-tile            the detail pages' tile beside the scope tiles (a .material-detail-stat)
+//
+// The marks of .is-line and .is-veil are glyphs without alt text: pair them with a heading or text that says which
+// is which ("Lines: never in the game"), never with the mark alone.
+
+$content-warning-icon-font: "Font Awesome 5 Free";
+
+@mixin content-warning-glyph($glyph) {
+  font-family: $content-warning-icon-font;
+  font-weight: 900;
+  font-style: normal;
+  line-height: 1;
+  content: $glyph;
+  content: $glyph / "";
+}
+
+.content-warning-labels {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  align-items: baseline;
+  min-width: 0;
+  margin: 0;
+  // Space above the list comes from this variable (placement rules below), not from padding, so the mark keeps its
+  // place beside the first row.
+  padding: var(--content-warning-labels-space, 0px) 0 0 1.1em;
+  font-size: 0.75rem;
+  line-height: 1.3;
+  text-align: start;
+  list-style: none;
+
+  // The warning mark: a small triangle hanging left of the first row, so a label as wide as the row stays beside it
+  // instead of leaving the mark alone on a line.
+  &::before {
+    @include content-warning-glyph("\f071");
+
+    position: absolute;
+    top: calc(var(--content-warning-labels-space, 0px) + 0.7em);
+    left: 0;
+    color: rgba(var(--bs-warning-rgb), 0.85);
+    font-size: 0.8em;
+  }
+
+  &.is-aside,
+  &.is-detail {
+    padding-left: 0;
+
+    &::before {
+      content: none;
+    }
+  }
+
+  &.is-aside {
+    font-size: 0.8rem;
+  }
+}
+
+.content-warning-label {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0.18rem 0.5rem;
+  color: var(--bs-body-color);
+  overflow-wrap: break-word;
+  hyphens: auto;
+  background: rgba(var(--bs-warning-rgb), 0.07);
+  border: 1px solid rgba(var(--bs-warning-rgb), 0.3);
+  border-radius: var(--bs-border-radius-sm);
+
+  &[title]:not(.content-warning-label-more) {
+    cursor: help;
+  }
+
+  &.is-own {
+    border-style: dotted;
+  }
+
+  &.is-line,
+  &.is-veil {
+    &::before {
+      margin-right: 0.35rem;
+      color: rgba(var(--bs-warning-rgb), 0.9);
+      font-size: 0.85em;
+    }
+  }
+
+  &.is-line {
+    background: rgba(var(--bs-warning-rgb), 0.12);
+    border-color: rgba(var(--bs-warning-rgb), 0.6);
+
+    &::before {
+      @include content-warning-glyph("\f05e");
+    }
+  }
+
+  &.is-veil::before {
+    @include content-warning-glyph("\f070");
+  }
+}
+
+// "+n": quiet, without a fill, so it does not read as one more topic.
+.content-warning-label-more {
+  color: var(--bs-secondary-color);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  background: none;
+  border-color: rgba(var(--bs-body-color-rgb), 0.3);
+  border-style: dashed;
+  cursor: default;
+}
+
+// The labels list cards leave out: fainter, without the fill; the note below the list says why.
+.content-warning-label.is-past-cut {
+  color: var(--bs-secondary-color);
+  background: none;
+  border-color: rgba(var(--bs-warning-rgb), 0.2);
+}
+
+.content-warning-labels-hint,
+.content-warning-labels-empty {
+  margin: 0.35rem 0 0;
+  color: var(--bs-secondary-color);
+  font-size: 0.78rem;
+}
+
+// The detail pages: a description written out after its name.
+.content-warning-labels.is-detail {
+  gap: 0.4rem;
+  font-size: 0.85rem;
+
+  .content-warning-label {
+    padding: 0.25rem 0.6rem;
+  }
+}
+
+.content-warning-label-note {
+  margin-left: 0.5rem;
+  padding-left: 0.5rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.92em;
+  border-left: 1px solid rgba(var(--bs-warning-rgb), 0.35);
+}
+
+// Placement --------------------------------------------------------------------------------------------------------
+
+// The plot library cards (plots/library.html): the labels and the link at the card's foot, so the title, scope and
+// abstract keep their place, and the feet of a row of cards line up whether a plot has content warnings or not.
+.plot-library-card {
+  display: flex;
+  flex-direction: column;
+
+  > .catalog-card-body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+  }
+}
+
+.plot-library-card-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: auto;
+
+  > .catalog-card-action {
+    margin-top: 0;
+  }
+
+  > .content-warning-labels {
+    --content-warning-labels-space: 0.25rem;
+  }
+}
+
+// The world's chronicles (worlds/_chronicle_index.html): last in the excerpt, above the foot.
+.chronicle-index-card {
+  display: flex;
+  flex-direction: column;
+
+  > .wiki-page-index-excerpt {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+
+    > .content-warning-labels {
+      --content-warning-labels-space: 0.85rem;
+
+      margin-top: auto;
+    }
+  }
+}
+
+// The plot chooser (campaigns/plot/_plot_choice.html, create_campaign_start.html): right above the footer or the
+// actions, which the card pushes to its bottom.
+.creation-choice-card-body > .content-warning-labels {
+  --content-warning-labels-space: 0.25rem;
+
+  margin-top: auto;
+
+  + .creation-choice-card-footer,
+  + .dramaturgy-choice-actions {
+    margin-top: 0;
+  }
+}
+
+// The curators' desk master header: below the setting chips, as part of the summary.
+.master-plot-summary-body > .content-warning-labels {
+  margin-top: 0.5rem;
+}
+
+// The detail pages (plots/_chronicle_page.html): a tile beside the scope tiles, as wide as the row allows; below
+// them on narrow screens. The tile takes the stat tile's frame, its corner and mark in the warning colour.
+.chronicle-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-start;
+  margin-bottom: 2rem;
+
+  > .material-detail-stats {
+    flex: 0 1 24rem;
+    margin-bottom: 0;
+  }
+}
+
+.content-warnings-tile {
+  flex: 1 1 20rem;
+  min-width: 0;
+  text-align: start;
+  gap: 0.55rem;
+
+  &::before {
+    border-color: rgba(var(--bs-warning-rgb), 0.6);
+  }
+
+  .content-warnings-tile-title {
+    margin: 0;
+    font-family: var(--bs-body-font-family);
+    font-weight: 400;
+    line-height: 1.3;
+
+    i,
+    svg {
+      color: rgba(var(--bs-warning-rgb), 0.85);
+    }
+  }
+}
+
+.content-warnings-tile-empty {
+  margin: 0;
+  color: var(--bs-body-color);
+}
+
+.content-warnings-tile-note {
+  margin: 0;
+  color: var(--bs-secondary-color);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}

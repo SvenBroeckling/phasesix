@@ -1,11 +1,13 @@
-{% load i18n %}
+{% load i18n content_warnings %}
 {% comment %}
   The story of a master plot as both public pages tell it: the world's chronicle page and the library page
   (apps.plots.chronicle.chronicle_context). A notice about the page with the play button and, with ``gm_view``, a
   button that opens or closes every spoiler (static plots/js/chronicle_spoilers.js), the plot's scope tiles and the
   chronicle itself. The notice carries the predefined characters badge, a link to their gallery, and a button per
   virtual table of the plot, which opens as a read-only preview (apps.table.preview) that leads back to this page.
-  Needs ``plot``, ``chronicle``, ``gm_view``, ``tables`` and ``wiki_links``.
+  Beside the scope tiles a tile with the plot's content warnings, each with its description written out; without any it
+  says that none are stated, which is not the same as none occurring.
+  Needs ``plot``, ``chronicle``, ``gm_view``, ``tables``, ``content_warnings`` and ``wiki_links``.
 {% endcomment %}
 <aside class="chronicle-gm-notice" aria-label="{% trans 'About this page' %}">
   <i class="fas fa-user-secret chronicle-gm-notice-icon" aria-hidden="true"></i>
@@ -49,12 +51,19 @@
   </div>
 </aside>
 
-<div class="material-detail-stats plot-scope-stats">{% include 'plots/includes/_plot_scope.html' with variant="tiles" %}</div>
-{% if content_warnings %}
-  <section class="chronicle-content-warnings" aria-labelledby="chronicle-content-warnings-title" data-chronicle-content-warnings>
-    <h2 class="visually-hidden" id="chronicle-content-warnings-title">{% trans "Content warnings" %}</h2>
-    {% include "content_warnings/_labels.html" with entries=content_warnings more=0 %}
+<div class="chronicle-facts">
+  <div class="material-detail-stats plot-scope-stats">{% include 'plots/includes/_plot_scope.html' with variant="tiles" %}</div>
+  <section class="material-detail-stat content-warnings-tile{% if not content_warnings %} is-empty{% endif %}" aria-labelledby="chronicle-content-warnings-title" data-chronicle-content-warnings>
+    <h2 class="material-detail-stat-label content-warnings-tile-title" id="chronicle-content-warnings-title">
+      <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>{% trans "Content warnings" %}
+    </h2>
+    {% if content_warnings %}
+      {% content_warning_labels plot entries=content_warnings variant="detail" %}
+    {% else %}
+      <p class="content-warnings-tile-empty">{% trans "The author has not stated any content warnings." %}</p>
+      <p class="content-warnings-tile-note">{% trans "That does not mean the story avoids difficult topics. Agree on your group's lines and veils before you play." %}</p>
+    {% endif %}
   </section>
-{% endif %}
+</div>
 
 {% include "plots/_chronicle.html" %}
