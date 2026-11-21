@@ -4,8 +4,13 @@ rolling user's dice preferences (skin, effects and their colour).
 Every roll goes through ``apps.campaigns.consumers.roll_and_send``, which calls
 ``broadcast_roll`` once the ``Roll`` is saved, so rolls made on the sheet or
 the campaign page play on the open tables of the campaign too.
+
+A die placed on the table (``TableObject.KIND_DIE``) is table state only:
+``roll_die`` draws its value with the campaign roller's RNG, without a
+``Roll``, a log entry or exploding sixes.
 """
 
+import random
 import uuid
 
 from django.db import transaction
@@ -134,6 +139,18 @@ def dice_preferences(user):
             if event in EVENTS and name in EFFECTS
         )
     return {"skin": skin, "effects": effects, "effect_tint": effect_tint}
+
+
+def die_skin(user):
+    """The skin a new die of ``user`` gets: their dice skin, else the default."""
+    return dice_preferences(user)["skin"]
+
+
+def roll_die(sides):
+    """One throw of a placed die: 1 to ``sides``, drawn like a throw of the
+    campaign roller (``apps.characters.dice``, Python's ``random``), but never
+    exploding."""
+    return random.randint(1, sides)
 
 
 def clean_preferences(data):

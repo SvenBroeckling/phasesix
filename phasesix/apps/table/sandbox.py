@@ -26,7 +26,7 @@ from django.views.generic import TemplateView
 
 from apps.characters.models import Character
 from apps.rules.models import Extension, Foe
-from apps.table import dice, preferences
+from apps.table import dice, preferences, protocol
 from apps.table.brand import table_brand
 from apps.table.labels import table_labels
 from apps.table.note_markup import note_html
@@ -116,6 +116,10 @@ PATROL = ((12.2, 8.2), (13.3, 9.5), (12.0, 10.3), (10.5, 9.6), (10.7, 8.3))
 # GM info on the battlemap: beside the hidden foe and on the altar.
 SECRET_CELL = (12.6, 1.5)
 ALTAR_CELL = (17.4, 3.6)
+# Two dice below the heroes: the player's d6 and the game master's d20.
+PLAYER_DIE_POINT = (5.6, 12.6)
+GM_DIE_POINT = (7.4, 12.6)
+GM_DIE_SKIN = "bronze"
 
 # The travel map (static/table/sandbox/region.jpg, 1800 × 1208) right of the battlemap. What
 # lies on it is placed in fractions of its width and height, so another picture needs only
@@ -365,6 +369,22 @@ def marker(object_id, name, at, z, group, style, size=None, navigation=False):
         z,
         data=data,
         created_by_id=GM_ID,
+    )
+
+
+def die(object_id, at, z, sides, skin, value=None, owner=None):
+    """A die centred on ``at`` (a point in cells), as ``protocol.die_data`` completes one:
+    showing ``value``, else its highest. ``owner`` controls it."""
+    return table_object(
+        object_id,
+        "die",
+        "",
+        *centred(*at, protocol.DIE_SIZE),
+        protocol.DIE_SIZE,
+        protocol.DIE_SIZE,
+        z,
+        controlled_by=[owner] if owner else [],
+        data={"sides": sides, "value": value or sides, "skin": skin},
     )
 
 
@@ -935,7 +955,7 @@ def road_objects(wanted):
     return objects
 
 
-def scene(heroes, foes, pet, brand, as_player=False):
+def scene(heroes, foes, pet, brand, as_player=False, die_skin=dice.DEFAULT_SKIN):
     """The demo scene and the views it opens with.
 
     Left to right: the note that says what to try (its text depends on the view), the
@@ -944,7 +964,8 @@ def scene(heroes, foes, pet, brand, as_player=False):
     boxes the camera fits (the note and the battlemap; on a portrait screen the heroes'
     corner), ``portrait_objects`` puts the note below the map on a portrait screen,
     ``small_landscape`` and ``small_landscape_objects`` are the same for a phone held
-    sideways, and ``small_without`` names what a phone leaves out.
+    sideways, and ``small_without`` names what a phone leaves out. The player's die is in
+    the visitor's ``die_skin``.
     """
     # The player's list is shorter than the game master's.
     note_size = (380, 600) if as_player else (380, 855)
@@ -973,6 +994,10 @@ def scene(heroes, foes, pet, brand, as_player=False):
             navigation=True,
         )
     )
+    objects.append(
+        die("sandbox-die-player", PLAYER_DIE_POINT, 8, 6, die_skin, 4, owner=PLAYER_ID)
+    )
+    objects.append(die("sandbox-die-gm", GM_DIE_POINT, 9, 20, GM_DIE_SKIN, 17))
     z = 10
     for source, (column, row) in zip(heroes, HERO_CELLS, strict=False):
         objects.append(token(source, column, row, z))
@@ -1064,7 +1089,8 @@ def sandbox_config(request, as_player):
     brand_foe_list = brand_foes(world)
     foes = foe_sources(brand_foe_list)
     pet = pet_source(brand_foe_list)
-    objects, views = scene(heroes, foes, pet, brand, as_player)
+    dice_prefs = dice.dice_preferences(request.user)
+    objects, views = scene(heroes, foes, pet, brand, as_player, dice_prefs["skin"])
     if as_player:
         # Like the server: players never receive hidden objects, nor GM info whatever its
         # hidden flag says (``TableObject.visible_to_players``). What lies in unexplored
@@ -1121,7 +1147,7 @@ def sandbox_config(request, as_player):
             "minimum": ROLL_MINIMUM,
         },
         "labels": {**table_labels(), "status.offline": pgettext("table", "Sandbox")},
-        "dice_prefs": dice.dice_preferences(request.user),
+        "dice_prefs": dice_prefs,
         "prefs": looks,
         "max_upload_mb": settings.TABLE_MAX_UPLOAD_MB,
         "debug": settings.DEBUG,

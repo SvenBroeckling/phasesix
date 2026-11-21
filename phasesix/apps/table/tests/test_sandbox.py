@@ -145,10 +145,11 @@ class TableSandboxTests(TestCase):
         )
 
         self.assertIn("You are a player now", config["objects"][1]["html"])
-        # The player's own pieces: the heroes and their companion.
+        # The player's own pieces: the heroes, their companion and a die.
         own = [obj for obj in config["objects"] if obj["controlled_by"]]
         self.assertEqual(
-            sorted(obj["kind"] for obj in own), ["token"] * (sandbox.HERO_COUNT + 1)
+            sorted(obj["kind"] for obj in own),
+            ["die"] + ["token"] * (sandbox.HERO_COUNT + 1),
         )
         self.assertTrue(all(obj["controlled_by"] == [sandbox.PLAYER_ID] for obj in own))
 
@@ -194,6 +195,7 @@ class TableSandboxTests(TestCase):
                 "path": 3,
                 "marker": 4,
                 "gminfo": 4,
+                "die": 2,
             },
         )
         by_id = {obj["id"]: obj for obj in objects}
@@ -256,6 +258,8 @@ class TableSandboxTests(TestCase):
                     self.assertTrue(obj["hidden"])
                 elif obj["kind"] == "image":
                     self.assertIn(data["imageFrame"], protocol.IMAGE_FRAMES)
+                elif obj["kind"] == "die":
+                    self.assertEqual(protocol.die_data(data, {}), data)
         self.assertEqual(
             sum(
                 1

@@ -1,12 +1,13 @@
-"""Creators of the table objects drawn by hand: notes, GM info and paths.
+"""Creators of the table objects drawn or placed by hand: notes, GM info,
+paths and dice.
 
 A note is sized for its text like the notes the adventure picker adds
 (``plot_items.note_height``). GM info is a pin of a fixed size; the server
 keeps it hidden (``operations.gminfo_patch``). A path's ``nodes`` give its
 shape in cells of the table grid or in px; the shape keeps its proportions
-and its box's top-left corner goes to ``position`` like any object's. All
-are made with ``operations.create_object``, which checks their data like
-the websocket.
+and its box's top-left corner goes to ``position`` like any object's. A die
+is a square of ``protocol.DIE_SIZE``. All are made with
+``operations.create_object``, which checks their data like the websocket.
 """
 
 import math
@@ -16,6 +17,7 @@ from django.core.exceptions import ValidationError
 from apps.knowledge.kinds.table_creators import Creator, centred, register
 from apps.knowledge.kinds.tables import DATA_KEYS, choices
 from apps.table import operations, protocol
+from apps.table.dice import SKINS as DICE_SKINS
 from apps.table.models import TableObject
 from apps.table.path_styles import PATH_MARKERS, PATH_STYLES
 from apps.table.plot_items import MAX_NOTE_CHARACTERS, NOTE_WIDTH, note_height
@@ -287,4 +289,41 @@ class PathCreator(Creator):
             data["label"] = fields["label"]
         return operations.create_object(
             table, user, self.kind, {**values, "data": data}
+        )
+
+
+@register
+class DieCreator(Creator):
+    kind = TableObject.KIND_DIE
+    description = (
+        "A die lying on the table, showing a value. The game master sets and "
+        "rolls it; a player too once the game master makes them its controller "
+        "on the table. Write its value or roll it on its own document."
+    )
+    fields = {
+        "sides": f"The number of sides: {choices(map(str, protocol.DIE_SIDES))} "
+        f"(default {protocol.DIE_DEFAULT_SIDES}).",
+        "value": "The value it shows, 1 to its sides (default: its highest).",
+        "skin": f"Its dice skin (default: your own dice skin): {choices(DICE_SKINS)}.",
+    }
+
+    def size(self, table, fields, position):
+        return protocol.DIE_SIZE, protocol.DIE_SIZE
+
+    def create(self, table, user, fields, values):
+        data = {}
+        if "sides" in fields:
+            sides = fields["sides"]
+            if isinstance(sides, bool) or sides not in protocol.DIE_SIDES:
+                raise ValidationError(
+                    f"sides: one of {choices(map(str, protocol.DIE_SIDES))}"
+                )
+            data["sides"] = sides
+        if "value" in fields:
+            data["value"] = fields["value"]
+        if "skin" in fields:
+            data["skin"] = _choice(fields, "skin", DICE_SKINS)
+        # The operation takes the centre, like for tokens.
+        return operations.create_object(
+            table, user, self.kind, {**centred(values), "data": data}
         )

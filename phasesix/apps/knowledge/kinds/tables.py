@@ -14,7 +14,8 @@ table's ``grid_defaults.size`` px (the grid new battlemaps get), with cell
 one holding its top-left corner. An object lying on a battlemap also shows
 the cell of the map's own grid (``protocol.battlemap_at``, as the table's
 token rule finds it). GM info (``gminfo``: a pin with a heading and a
-Markdown text, never sent to players) is listed apart from the layers.
+Markdown text, never sent to players) is listed apart from the layers. A
+die (``die``) shows its sides, value and skin; ``roll`` rolls it.
 ``table_creators`` creates objects through the object list,
 ``table_placement`` turns a ``position`` into a box. ``convert_to`` turns a
 note into GM info and back (``apps.table.convert``).
@@ -64,6 +65,7 @@ from apps.knowledge.kinds.table_placement import (
 from apps.knowledge.kinds.world import readable_worlds
 from apps.plots.models import Plot
 from apps.table import convert, fog, operations, protocol
+from apps.table.dice import SKINS as DICE_SKINS
 from apps.table.models import Table, TableObject
 from apps.table.path_styles import PATH_MARKERS, PATH_MOTIONS, PATH_STYLES
 from apps.table.permissions import player_permissions
@@ -100,6 +102,7 @@ KIND_TITLES = {
     TableObject.KIND_MEASURE: "Measures",
     TableObject.KIND_MARKER: "Markers",
     TableObject.KIND_GMINFO: "GM info",
+    TableObject.KIND_DIE: "Dice",
 }
 # The kinds whose ``data.text`` is the object document's body.
 TEXT_KINDS = (TableObject.KIND_NOTE, TableObject.KIND_GMINFO)
@@ -194,8 +197,13 @@ CONVERT_HINTS = {
     "top-left corner lies 24 px left of and above the pin, sized for the "
     "text; icon and section go. Write it alone.",
 }
+ROLL_HINT = (
+    "true rolls the die: the server draws its value (1 to its sides), and open "
+    "tables see it tumble. Like a roll on the table, it is no campaign roll and "
+    "never explodes."
+)
 # Row write fields that act instead of changing a value, in the order they run.
-ACTION_FIELDS = ("reset_fog", "remove_battlemap")
+ACTION_FIELDS = ("reset_fog", "remove_battlemap", "roll")
 IMAGE_DATA = {
     "grid": GRID_HINT,
     "fog": FOG_HINT,
@@ -256,6 +264,14 @@ DATA_KEYS = {
         "icon": f"its sigil: {choices(protocol.GMINFO_ICONS)}",
         "section": "true makes it the heading of a part of the table (a chapter, "
         "a map) that stays readable zoomed out",
+    },
+    TableObject.KIND_DIE: {
+        "sides": f"the number of sides: {choices(map(str, protocol.DIE_SIDES))}; "
+        "a die with fewer sides shows its highest value unless it can show its "
+        "current one",
+        "value": "the value it shows, 1 to its sides; open tables turn it to that "
+        'face (use "roll": true for a random one)',
+        "skin": f"its dice skin: {choices(DICE_SKINS)}",
     },
 }
 
@@ -351,6 +367,12 @@ class Layout:
             if data.get("section"):
                 parts.append("section")
             parts.append(f"icon {data.get('icon', 'info')}")
+        if obj.kind == TableObject.KIND_DIE:
+            data = obj.data if isinstance(obj.data, dict) else {}
+            parts.append(
+                f"d{protocol.die_sides(data)} showing {data.get('value')}, "
+                f"skin {data.get('skin')}"
+            )
         parts.append(place)
         on_map = self.map_cell(obj)
         if on_map:
@@ -848,6 +870,10 @@ class ObjectDoc(Doc):
             with operation_errors():
                 operations.remove_battlemap(table, obj)
             answer += "; it is a plain image now"
+        if "roll" in actions:
+            with operation_errors():
+                obj = operations.change_die(table, obj.pk, roll=True, by=self.user.pk)
+            answer += f"; it rolled a {obj.data['value']}"
         return answer
 
     def convert(self, table, obj, fields):
@@ -895,6 +921,8 @@ def object_fields(kind):
     if kind in (TableObject.KIND_MAP, TableObject.KIND_IMAGE):
         fields["reset_fog"] = RESET_FOG_HINT
         fields["remove_battlemap"] = REMOVE_BATTLEMAP_HINT
+    if kind == TableObject.KIND_DIE:
+        fields["roll"] = ROLL_HINT
     return fields
 
 

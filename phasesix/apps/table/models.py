@@ -260,6 +260,9 @@ class TableObject(PhaseSixModel):
     # Text for the game master alone, anchored at a point (see the README's
     # "GM info"); always hidden from players.
     KIND_GMINFO = "gminfo"
+    # A placed die of 4 to 20 sides showing a value (see the README's "Dice
+    # on the table").
+    KIND_DIE = "die"
     KIND_CHOICES = (
         (KIND_IMAGE, _("image")),
         (KIND_MAP, _("map")),
@@ -272,6 +275,7 @@ class TableObject(PhaseSixModel):
         (KIND_PATH, _("path")),
         (KIND_MARKER, _("marker")),
         (KIND_GMINFO, _("GM info")),
+        (KIND_DIE, _("die")),
     )
 
     LAYER_MAP = "map"
