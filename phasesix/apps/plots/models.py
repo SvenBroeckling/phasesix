@@ -166,9 +166,12 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         INTRICATE = 3, _("Intricate")
 
     # A plot owns plot lore (see ``lore``), it is never lore itself, and
-    # records its source in ``cloned_from``.
+    # records its source in ``cloned_from``. Its parts have their own
+    # visibility for players (``PlotElement.is_visible``), so it has no
+    # ``visible_to_players`` either.
     homebrew_plot = None
     copied_from = None
+    visible_to_players = None
 
     name = models.CharField(_("name"), max_length=128)
     language = models.CharField(

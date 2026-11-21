@@ -1,9 +1,9 @@
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from django.contrib.auth.models import User
+from django.contrib.auth.models import AnonymousUser, User
 from django.core.exceptions import ValidationError
-from django.test import TestCase
+from django.test import RequestFactory, TestCase
 
 from apps.armory.models import CurrencyMap, Item, ItemType, Weapon
 from apps.campaigns.models import Campaign
@@ -19,8 +19,9 @@ from apps.homebrew.models import (
     make_lore,
     own_homebrew_q,
 )
+from apps.homebrew.visibility import ShownBecause, sees_campaign_secrets
 from apps.horror.models import Quirk, QuirkCategory
-from apps.plots.models import Plot
+from apps.plots.models import Plot, PlotElement, PlotElementFoe
 from apps.potions.models import RecipeCategory, RecipeDifficulty
 from apps.rules.models import Extension, Foe, FoeAction, FoeType, Lineage
 
@@ -375,3 +376,224 @@ class PlotLoreTests(TestCase):
         self.assertFalse(self.lore_foe.is_homebrew)
         self.assertIsNone(self.lore_foe.homebrew_plot)
         self.assertIn(self.world, self.lore_foe.extensions.all())
+
+
+class PlayerVisibilityTests(TestCase):
+    """Which campaign homebrew players see (``apps.homebrew.visibility``)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.gm = User.objects.create_user("visibility-gm")
+        cls.player = User.objects.create_user("visibility-player")
+        epoch = Extension.objects.create(
+            name_de="Epoch", identifier="visibility-epoch", type="e"
+        )
+        world = Extension.objects.create(
+            name_de="World", identifier="visibility-world", type="w"
+        )
+        currency = CurrencyMap.objects.create(name="Coins")
+
+        def campaign(name):
+            return Campaign.objects.create(
+                name=name,
+                created_by=cls.gm,
+                world_extension=world,
+                epoch_extension=epoch,
+                currency_map=currency,
+            )
+
+        cls.campaign = campaign("Visible campaign")
+        cls.other = campaign("Other campaign")
+        plot = cls.campaign.get_or_create_plot()
+        cls.master = Plot.objects.create(
+            name="Master",
+            player_abstract="",
+            gm_description="",
+            epoch_extension=epoch,
+            world_extension=world,
+            created_by=cls.gm,
+        )
+        character_fields = {
+            "pronoun": Pronoun.objects.create(nominative_de="they", dative_de="them"),
+            "lineage": Lineage.objects.create(name_de="Mensch"),
+            "currency_map": currency,
+        }
+        cls.hero = Character.objects.create(
+            name="Hero",
+            campaign=cls.campaign,
+            created_by=cls.player,
+            **character_fields,
+        )
+        npc = Character.objects.create(
+            name="Innkeeper", plot=plot, created_by=cls.gm, **character_fields
+        )
+
+        item_type = ItemType.objects.create(name_de="Werkzeug")
+        foe_type = FoeType.objects.create(name_de="Geister")
+
+        def item(name, **fields):
+            fields.setdefault("is_homebrew", True)
+            fields.setdefault("homebrew_campaign", cls.campaign)
+            return Item.objects.create(
+                name_de=name, type=item_type, weight=1, price=1, **fields
+            )
+
+        def foe(name, **fields):
+            fields.setdefault("homebrew_campaign", cls.campaign)
+            fields.setdefault("visible_to_players", False)
+            return Foe.objects.create(
+                name_de=name, type=foe_type, is_homebrew=True, **fields
+            )
+
+        lore = make_lore(item("Moorlaterne", homebrew_campaign=None), cls.master)
+        cls.items = {
+            "hand-made, visible": item("Seil"),
+            "hand-made, hidden": item("Karte", visible_to_players=False),
+            "adopted copy": item("Laterne", copied_from=lore, visible_to_players=False),
+            "adopted copy, shown": item("Fackel", copied_from=lore),
+            "held by a player character": item("Dolch", visible_to_players=False),
+            "held only by an NPC": item("Krug", visible_to_players=False),
+            "player-brewed": item(
+                "Amulett", homebrew_character=cls.hero, visible_to_players=False
+            ),
+            "canon": item("Kerze", is_homebrew=False, homebrew_campaign=None),
+            "another campaign's": item("Truhe", homebrew_campaign=cls.other),
+            "plot lore": lore,
+        }
+        cls.hero.characteritem_set.create(item=cls.items["held by a player character"])
+        npc.characteritem_set.create(item=cls.items["held only by an NPC"])
+
+        hidden_scene = PlotElement.objects.create(plot=plot, name="Hidden scene")
+        shown_scene = PlotElement.objects.create(
+            plot=plot, name="Shown scene", is_visible=True
+        )
+        cls.foes = {
+            "with a visible link on a hidden scene": foe("Moorgeist"),
+            "with hidden links only": foe("Irrlicht"),
+            "held by a player character": foe("Hund"),
+            # Campaign.clone: the clone's plot links the source campaign's foes.
+            "another campaign's, linked visibly": foe(
+                "Golem", homebrew_campaign=cls.other, visible_to_players=True
+            ),
+        }
+        PlotElementFoe.objects.create(
+            plotelement=hidden_scene,
+            foe=cls.foes["with a visible link on a hidden scene"],
+            is_visible=True,
+        )
+        for scene in (hidden_scene, shown_scene):
+            PlotElementFoe.objects.create(
+                plotelement=scene, foe=cls.foes["with hidden links only"]
+            )
+        PlotElementFoe.objects.create(
+            plotelement=shown_scene,
+            foe=cls.foes["another campaign's, linked visibly"],
+            is_visible=True,
+        )
+        cls.hero.characterfoe_set.create(foe=cls.foes["held by a player character"])
+
+    def test_players_see_shown_player_brewed_revealed_and_held_homebrew(self):
+        expected = {
+            (Item, "hand-made, visible"): ShownBecause.FLAG,
+            (Item, "hand-made, hidden"): None,
+            (Item, "adopted copy"): None,
+            (Item, "adopted copy, shown"): ShownBecause.FLAG,
+            (Item, "held by a player character"): ShownBecause.HELD,
+            (Item, "held only by an NPC"): None,
+            (Item, "player-brewed"): ShownBecause.PLAYER_BREWED,
+            (Item, "canon"): ShownBecause.CANON,
+            (Item, "another campaign's"): None,
+            (Item, "plot lore"): None,
+            (Foe, "with a visible link on a hidden scene"): ShownBecause.SCENE,
+            (Foe, "with hidden links only"): None,
+            (Foe, "held by a player character"): ShownBecause.HELD,
+            (Foe, "another campaign's, linked visibly"): None,
+        }
+        objects = {Item: self.items, Foe: self.foes}
+        for model in (Item, Foe):
+            shown = set(model.objects.shown_to_players(self.campaign))
+            seen = set(model.objects.homebrew(campaign=self.campaign, secrets=False))
+            # The game master's listing says why, in the same one query.
+            with self.assertNumQueries(1):
+                annotated = {
+                    obj.pk: obj
+                    for obj in model.objects.all().with_player_visibility(self.campaign)
+                }
+                reasons = {
+                    pk: obj.shown_to_players_because(self.campaign)
+                    for pk, obj in annotated.items()
+                }
+            for (expected_model, case), reason in expected.items():
+                if expected_model is not model:
+                    continue
+                obj = objects[model][case]
+                with self.subTest(model=model.__name__, case=case):
+                    self.assertEqual(obj in shown, reason is not None)
+                    self.assertEqual(
+                        obj in seen, reason is not None and obj.is_homebrew
+                    )
+                    self.assertEqual(annotated[obj.pk].shown_because, reason)
+                    self.assertEqual(
+                        annotated[obj.pk].shown_to_players, reason is not None
+                    )
+                    self.assertEqual(reasons[obj.pk], reason)
+                    obj = model.objects.get(pk=obj.pk)
+                    self.assertEqual(
+                        obj.shown_to_players_because(self.campaign), reason
+                    )
+                    self.assertEqual(
+                        obj.is_shown_to_players(self.campaign), reason is not None
+                    )
+
+        foe = Foe.objects.with_player_visibility(self.campaign).get(
+            pk=self.foes["with a visible link on a hidden scene"].pk
+        )
+        self.assertTrue(foe.revealed_in_scene)
+        self.assertFalse(foe.held_by_player_character)
+        # Showing it keeps the flag first; hiding the link hides it again.
+        Foe.objects.filter(pk=foe.pk).update(visible_to_players=True)
+        self.assertEqual(
+            Foe.objects.get(pk=foe.pk).shown_to_players_because(self.campaign),
+            ShownBecause.FLAG,
+        )
+        Foe.objects.filter(pk=foe.pk).update(visible_to_players=False)
+        PlotElementFoe.objects.filter(foe=foe).update(is_visible=False)
+        self.assertFalse(Foe.objects.get(pk=foe.pk).is_shown_to_players(self.campaign))
+
+        # Listing what players see is one query, however many objects.
+        with self.assertNumQueries(1):
+            list(Item.objects.homebrew(campaign=self.campaign, secrets=False))
+
+    def test_only_the_game_master_sees_the_campaigns_secrets(self):
+        everything = set(Item.objects.homebrew(campaign=self.campaign))
+        shown = set(Item.objects.homebrew(campaign=self.campaign, secrets=False))
+        self.assertLess(shown, everything)
+        self.assertEqual(
+            set(Item.objects.homebrew_with_secrets(self.campaign)), everything
+        )
+        factory = RequestFactory()
+        viewers = {
+            "game master": ({"user": self.gm}, everything),
+            "game master's player preview": (
+                {"user": self.gm, "as_player": True},
+                shown,
+            ),
+            "player": ({"user": self.player}, shown),
+            "visitor": ({"user": AnonymousUser()}, shown),
+            "nobody": ({}, shown),
+        }
+        for name, (viewer, expected) in viewers.items():
+            with self.subTest(viewer=name):
+                self.assertEqual(
+                    set(Item.objects.homebrew_seen_by(self.campaign, **viewer)),
+                    expected,
+                )
+        for query, expected in (("", True), ("?as_player=1", False)):
+            with self.subTest(request=query):
+                request = factory.get(f"/{query}")
+                request.user = self.gm
+                self.assertEqual(
+                    sees_campaign_secrets(self.campaign, request=request), expected
+                )
+                request.user = self.player
+                self.assertFalse(sees_campaign_secrets(self.campaign, request=request))

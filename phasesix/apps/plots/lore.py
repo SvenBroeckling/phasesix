@@ -117,7 +117,11 @@ def _give_to(copy, campaign, plot):
     """Make the unsaved ``copy`` homebrew of ``campaign`` or lore of ``plot``.
 
     A campaign's copy is of content staff already reviewed (a master's lore),
-    so it stays out of the review queue (``keep_as_homebrew``).
+    so it stays out of the review queue (``keep_as_homebrew``). It is the
+    game master's secret until they show it (``visible_to_players``; a scene
+    showing a foe or a player character holding the object shows it too,
+    ``apps.homebrew.visibility``). A lore copy keeps the flag of its
+    original: on lore it means nothing.
     """
     if plot is not None:
         make_lore(copy, plot, save=False)
@@ -125,6 +129,7 @@ def _give_to(copy, campaign, plot):
         return
     copy.is_homebrew = True
     copy.keep_as_homebrew = True
+    copy.visible_to_players = False
     copy.homebrew_campaign = campaign
     copy.homebrew_character = None
     copy.homebrew_plot = None
@@ -318,7 +323,9 @@ def campaign_copies(objects, campaign):
     """``{original: copy}`` of ``objects`` the campaign already has copies of.
 
     Copies it still owns (``copied_from``, homebrew of ``campaign``), the
-    newest one per original, edited or not. Child models are left out.
+    newest one per original, edited or not, and shown to players or not:
+    reusing them keeps their ``visible_to_players``. Child models are left
+    out.
     """
     children = child_models()
     by_model = {}

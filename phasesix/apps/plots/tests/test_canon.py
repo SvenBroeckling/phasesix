@@ -871,8 +871,13 @@ class AdoptionCopiesTests(CanonTestCase):
         self.assertTrue(copy.keep_as_homebrew)
         self.assertEqual(copy.created_by, adopter_gm)
         self.assertEqual(copy.copied_from, master.lore()[Foe].get(name_de="Moorgeist"))
+        # Adopted copies start hidden; this one the game master showed.
+        self.assertFalse(copy.visible_to_players)
         copy.name_de = "Edited ghost"
+        copy.visible_to_players = True
         copy.save()
+        hidden = Foe.objects.filter(homebrew_campaign=adopter).exclude(pk=copy.pk)
+        hidden_pks = set(hidden.values_list("pk", flat=True))
         count = Foe.objects.filter(homebrew_campaign=adopter).count()
 
         first.delete_with_content()
@@ -882,3 +887,8 @@ class AdoptionCopiesTests(CanonTestCase):
         self.assertIn(copy, Foe.objects.filter(plotelement__plot=second))
         copy.refresh_from_db()
         self.assertEqual(copy.name_de, "Edited ghost")
+        # Reused copies keep their visibility.
+        self.assertTrue(copy.visible_to_players)
+        self.assertFalse(
+            Foe.objects.filter(pk__in=hidden_pks, visible_to_players=True).exists()
+        )
