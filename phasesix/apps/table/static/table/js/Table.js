@@ -442,6 +442,7 @@ export class Table {
       canArrange: (object) => this.access.mayEdit(object),
       snap: (object, box) => this._snap(object, box),
     });
+    this.actions.onDiceDropped = () => this.hud.notify(t("die.dropped"), "error");
     this.inspector = new Inspector({
       root,
       store: this.store,
@@ -793,6 +794,8 @@ export class Table {
       this.ghostCursors.clear();
       this.cursorShare.shown = false;
       this.hud.presence.set(null);
+      // Sets and rolls waiting for a slot are not sent after the outage (one toast says so).
+      this.actions.diePacer.drop();
     }
     if (status === "open") this._queuedNotice = false;
     if (status === "denied") this.denyAccess();
@@ -1138,7 +1141,8 @@ export class Table {
    * @param {TableObject} die
    */
   async askDieValue(die) {
-    const value = await this.dieValuePrompt.open(die);
+    // Back to the table afterwards: the menu that opened it is gone.
+    const value = await this.dieValuePrompt.open(die, this.viewport);
     if (value === null || !this.store.get(die.id) || !this.access.mayRollDie(die)) return;
     if (!this.actions.dice([die.id], "set", value)) this.hud.notify(t("die.offline"), "error");
   }
@@ -1302,10 +1306,12 @@ export class Table {
       }
     });
     store.on("table", (table) => this._applyTable(table));
-    store.on("error", ({ message, code }) => {
+    store.on("error", ({ message, id, code }) => {
       // The dice are paced under the server's limit; should a refusal still come (another tab of
       // the user's), one toast says it, not one per die.
       if (code === "die.throttled") {
+        // Sent once more when a slot frees; only a second refusal shows.
+        if (id && this.actions.diePacer.refused(id)) return;
         const now = performance.now();
         if (now - this._throttledAt < THROTTLE_TOAST_MS) return;
         this._throttledAt = now;

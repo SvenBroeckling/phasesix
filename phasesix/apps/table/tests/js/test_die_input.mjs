@@ -149,6 +149,23 @@ test("sets and rolls stay under the server's limit: the rest waits, one request 
   pacer.request("held", "roll");
   time.run(5000);
   assert.deepEqual(sent.slice(13), ["field:set6", "held:roll"]);
+  // A refusal the server still sends: that request goes out once more when a slot frees, a
+  // second refusal of it does not.
+  time.run(5000);
+  pacer.request("late", "set", 4);
+  assert.equal(pacer.refused("late"), true);
+  time.run(5000);
+  assert.equal(sent.at(-1), "late:set4");
+  assert.equal(pacer.refused("late"), false);
+  assert.equal(pacer.refused("never-sent"), false);
+  // The connection goes: what waits is given up, and said once.
+  /** @type {number[]} */
+  const dropped = [];
+  const busy = new DiePacer({ send: () => true, onDropped: (count) => dropped.push(count), limit: 1, windowMs: 2000, now: time.now, timers: time.timers });
+  for (const id of ["a", "b", "c"]) busy.request(id, "roll");
+  busy.drop();
+  busy.drop();
+  assert.deepEqual([busy.waiting, dropped], [0, [2]]);
   // Offline: nothing goes out and the caller hears so.
   const offline = new DiePacer({ send: () => false, now: time.now, timers: time.timers });
   assert.equal(offline.request("a", "roll"), false);

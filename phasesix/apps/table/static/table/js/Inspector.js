@@ -336,7 +336,7 @@ export class Inspector {
     group.className = "table-panel__group table-inspector__dice";
     const legend = document.createElement("legend");
     legend.textContent = t("die.title");
-    const sidesSelect = select(DIE_SIDES.map((sides) => [String(sides), `d${sides}`]));
+    const sidesSelect = select(DIE_SIDES.map((sides) => [String(sides), t("die.type", { sides })]));
     const sidesField = field(t("die.sides"), sidesSelect);
     sidesSelect.addEventListener("change", () => {
       const sides = Number(sidesSelect.value);
@@ -376,6 +376,7 @@ export class Inspector {
     });
     valueInput.addEventListener("blur", send);
     const rollButton = button(t("die.roll"), () => this._dice("roll"), "table-panel__button table-inspector__roll");
+    rollButton.title = t("die.keysHint");
     const row = document.createElement("div");
     row.className = "table-inspector__die-value";
     row.append(valueField, rollButton);

@@ -55,7 +55,7 @@ export class DieObject extends TableObject {
     shown.textContent = String(value);
     const type = document.createElement("span");
     type.className = "table-die__type";
-    type.textContent = `d${sides}`;
+    type.textContent = t("die.type", { sides });
     flat.append(shown, type);
     content.replaceChildren(flat);
     if (this._pending) content.append(this._pending);

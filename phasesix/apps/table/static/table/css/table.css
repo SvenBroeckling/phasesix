@@ -5699,6 +5699,14 @@ body.is-transforming .table-step-arrows {
   line-height: 1.35;
 }
 
+/* The dice keys, below the dice: smaller, set off by a thin line. */
+.table-dice-bag__keys {
+  margin: 10px 2px 0;
+  padding-top: 8px;
+  font-size: 11.5px;
+  border-top: 1px solid rgba(var(--table-white-rgb), 0.08);
+}
+
 .table-dice-bag__well {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

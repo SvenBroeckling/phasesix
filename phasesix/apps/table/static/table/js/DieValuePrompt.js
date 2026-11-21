@@ -68,9 +68,11 @@ export class DieValuePrompt {
   /**
    * Ask for a value of a die; resolves with it, or null when cancelled.
    * @param {TableObject} die
+   * @param {HTMLElement | null} [returnTo]  focused when it closes (else what was focused before,
+   *   if it is still there to take it)
    * @returns {Promise<number | null>}
    */
-  open(die) {
+  open(die, returnTo = null) {
     this.close(null);
     const { sides, value } = readDie(die.data.data);
     this.subtitle.textContent = dieLabel(die.data);
@@ -88,7 +90,7 @@ export class DieValuePrompt {
         return choice;
       }),
     );
-    this._returnFocus = document.activeElement;
+    this._returnFocus = returnTo || document.activeElement;
     this.element.hidden = false;
     window.addEventListener("keydown", this._onKey, true);
     /** @type {HTMLElement} */ (this.grid.children[value - 1] || this.grid.firstElementChild)?.focus({ preventScroll: true });
@@ -106,7 +108,8 @@ export class DieValuePrompt {
     this._digit = "";
     const resolve = this._resolve;
     this._resolve = null;
-    if (this._returnFocus instanceof HTMLElement && this._returnFocus.isConnected) this._returnFocus.focus({ preventScroll: true });
+    const back = this._returnFocus;
+    if (back instanceof HTMLElement && back.isConnected && back.getClientRects().length) back.focus({ preventScroll: true });
     resolve?.(value);
   }
 

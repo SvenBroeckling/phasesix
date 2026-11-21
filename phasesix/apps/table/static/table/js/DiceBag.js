@@ -76,6 +76,10 @@ export class DiceBag {
     hint.className = "table-dice-bag__hint";
     hint.id = "table-dice-bag-hint";
     hint.textContent = t("diceBag.hint");
+    // The dice keys, where the dice come from: found nowhere else but in the README.
+    const keys = document.createElement("p");
+    keys.className = "table-dice-bag__hint table-dice-bag__keys";
+    keys.textContent = t("die.keysHint");
 
     this.well = document.createElement("div");
     this.well.className = "table-dice-bag__well";
@@ -86,7 +90,7 @@ export class DiceBag {
     /** @type {HTMLButtonElement[]} */
     this.dice = DIE_SIDES.map((sides) => this._die(sides));
     this.well.append(...this.dice);
-    this.element.append(mouth, hint, this.well);
+    this.element.append(mouth, hint, this.well, keys);
     root.append(this.element);
 
     this._onOutside = (/** @type {Event} */ event) => {
@@ -174,7 +178,7 @@ export class DiceBag {
     this.pictures.set(sides, picture);
     const name = document.createElement("span");
     name.className = "table-dice-bag__name";
-    name.textContent = `d${sides}`;
+    name.textContent = t("die.type", { sides });
     name.setAttribute("aria-hidden", "true");
     die.append(picture, name);
     die.addEventListener("click", () => this.place(sides, this.camera.center()));
@@ -182,7 +186,7 @@ export class DiceBag {
       if (!event.dataTransfer) return;
       event.dataTransfer.effectAllowed = "copy";
       event.dataTransfer.setData(DRAG_TYPE, String(sides));
-      event.dataTransfer.setData("text/plain", `d${sides}`);
+      event.dataTransfer.setData("text/plain", t("die.type", { sides }));
       if (picture.complete && picture.naturalWidth) event.dataTransfer.setDragImage(picture, PICTURE_SIZE / 2, PICTURE_SIZE / 2);
     });
     return die;
