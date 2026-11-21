@@ -92,7 +92,7 @@ if (locked) table.access.setLocked(true);
 /** @type {string[]} */
 const leaks = [];
 for (const method of ["update", "create", "delete", "duplicate", "convert", "upload", "updateTable", "setCloth",
-  "setSavedViews", "showcase", "combat", "fogReset", "removeBattlemap", "addFromPlot", "addFromWorld", "ping", "pullView"]) {
+  "setSavedViews", "showcase", "combat", "fogReset", "removeBattlemap", "addFromPlot", "addFromWorld", "ping", "pullView", "die"]) {
   const original = /** @type {any} */ (sync)[method];
   if (typeof original !== "function") continue;
   /** @type {any} */ (sync)[method] = (/** @type {any[]} */ ...args) => {

@@ -7,6 +7,7 @@ import { activeFog, emptyMask, encodeMask, isFogged, maskSize, revealCapsule, re
 import { battlemapAt, carriedPatch, carryChange, keptOnGridChange, readGridDefaults, toLocal, tokensOn } from "./objects/grid.js";
 import { converted, convertRefusal, MAX_CONVERT } from "./objects/convert.js";
 import { GM_INFO_KIND, GM_INFO_SIZE } from "./objects/GmInfoObject.js";
+import { readDie } from "./objects/DieObject.js";
 import { DEFAULT_BORDER } from "./objects/token.js";
 import { playerMay, readPermissions } from "./permissions.js";
 import { MAX_SAVED_VIEWS, MAX_VIEW_NAME } from "./SavedViewsMenu.js";
@@ -25,6 +26,8 @@ import { readEffect } from "./TableEffects.js";
 /** @typedef {import("./objects/fog.js").FogMask} FogMask */
 
 const MAX_IMAGE_SIDE = 1024;
+/** A new die's box without a size of its own (`protocol.DIE_SIZE`). */
+const DIE_SIZE = 48;
 /** Most pages one wiki search lists (`world_items.MAX_RESULTS`). */
 const WIKI_RESULTS = 30;
 /** The demo world foe search answers at most this many, like the server (`WORLD_FOE_LIMIT`). */
@@ -396,6 +399,7 @@ export class OfflineSync extends Emitter {
     if (kind === "token") return this._createToken(props);
     if (kind === "prop") return this._createProp(props);
     if (kind === GM_INFO_KIND) return this._createGmInfo(props);
+    if (kind === "die") props = this._dieProps(props);
     /** @type {Record<string, any>} */
     let extra = {};
     const permissions = readPermissions(this.table.player_permissions);
@@ -416,6 +420,71 @@ export class OfflineSync extends Emitter {
     const object = this._complete({ ...props, ...extra, kind });
     this._insert(object);
     return object.id;
+  }
+
+  /**
+   * Like the server's `die_patch`: complete data (the creator's dice skin), the box centred on
+   * x/y, 48 px unless the request names a size.
+   * @param {Record<string, any>} props
+   */
+  _dieProps(props) {
+    const width = Number(props.width ?? props.height) || DIE_SIZE;
+    const height = Number(props.height) || width;
+    const asked = props.data || {};
+    const data = readDie({ skin: this._dieSkin(), ...asked });
+    return {
+      ...props,
+      layer: "objects",
+      x: (Number(props.x) || 0) - width / 2,
+      y: (Number(props.y) || 0) - height / 2,
+      width,
+      height,
+      data: { ...data, value: Number.isInteger(asked.value) ? data.value : data.sides },
+    };
+  }
+
+  /** The skin of a die the user places without naming one; the sandbox takes the visitor's. */
+  _dieSkin() {
+    return "light";
+  }
+
+  /**
+   * Like the consumer's `die.set` and `die.roll`: the GM any die, a player the unlocked ones they
+   * control (or every one while players edit everything) while the value switch is on. A roll
+   * draws the value here. Everyone (here: this client) gets the upsert with the action.
+   * @param {string} id
+   * @param {"set" | "roll"} action
+   * @param {number} [value]
+   */
+  die(id, action, value) {
+    const object = this.objects.get(id);
+    if (!object || object.kind !== "die" || !this._visible(object)) {
+      this._reply({ type: "error", message: "unknown object", id });
+      return true;
+    }
+    const permissions = readPermissions(this.table.player_permissions);
+    if (!this.me.is_gm) {
+      const refusal = object.locked
+        ? "This die is locked."
+        : !permissions.edit_all && !object.controlled_by.includes(/** @type {number} */ (this.me.user_id))
+          ? "Only the game master and whoever controls a die may set or roll it."
+          : !permissions.edit_all && !playerMay(permissions, "die", "value")
+            ? "Players may not set or roll a die."
+            : "";
+      if (refusal) {
+        this._reply({ type: "error", message: refusal, id });
+        return true;
+      }
+    }
+    const { sides } = readDie(object.data);
+    const shown = action === "roll" ? 1 + Math.floor(Math.random() * sides) : Number(value);
+    if (!Number.isInteger(shown) || shown < 1 || shown > sides) {
+      this._reply({ type: "error", message: `a d${sides} shows a whole number from 1 to ${sides}`, id });
+      return true;
+    }
+    object.data = { ...object.data, value: shown };
+    this._reply({ type: "object.upserted", object: structuredClone(object), by: this.me.user_id ?? undefined, die: { action, value: shown } });
+    return true;
   }
 
   /**

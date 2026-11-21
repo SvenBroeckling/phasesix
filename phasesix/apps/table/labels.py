@@ -714,6 +714,9 @@ def table_labels() -> dict[str, str]:
         "perm.measure": pgettext("table", "Measures"),
         "perm.note": pgettext("table", "Notes"),
         "perm.path": pgettext("table", "Paths"),
+        "perm.die": pgettext("table", "Dice"),
+        "perm.prop.value": pgettext("table", "Value (set and roll)"),
+        "perm.prop.skin": pgettext("table", "Skin"),
         "perm.prop.shape": pgettext("table", "Shape"),
         "perm.prop.color": pgettext("table", "Colour"),
         "perm.prop.label": pgettext("table", "Label"),
@@ -1016,6 +1019,21 @@ def table_labels() -> dict[str, str]:
         "unit.ft": pgettext("table", "feet"),
         "add.measure": pgettext("table", "Measurement"),
         "add.props": pgettext("table", "Objects"),
+        "add.dice": pgettext("table", "Dice"),
+        "die.label": pgettext("table", "d{sides} showing {value}"),
+        "die.title": pgettext("table", "Die"),
+        "die.sides": pgettext("table", "Sides"),
+        "die.value": pgettext("table", "Value"),
+        "die.skin": pgettext("table", "Skin"),
+        "die.roll": pgettext("table", "Roll"),
+        "die.offline": pgettext(
+            "table", "Dice can be set and rolled only while the table is connected."
+        ),
+        "diceBag.title": pgettext("table", "Dice bag"),
+        "diceBag.hint": pgettext(
+            "table", "Drag a die onto the table, or press it to put it in the middle."
+        ),
+        "diceBag.place": pgettext("table", "Put a d{sides} on the table"),
         "props.title": pgettext("table", "Objects"),
         "props.empty": pgettext("table", "No objects for this world yet"),
         # Its own context: "Light" of the dice skins is the colour (Hell).

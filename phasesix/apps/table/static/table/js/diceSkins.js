@@ -880,25 +880,14 @@ const MARK_GAP = 0.04;
 const extentCache = new Map();
 
 /**
- * The ink box of a numeral as `numeral`s draw it on a square face of size 1, the bar under a
- * lone 6 or 9 included, so dice of other shapes can fit it into their faces. The glow and
- * outline of some skins reach a little beyond it.
+ * The ink box of a numeral in the book font, as `numeral`s draw it on a square face of size 1,
+ * the bar under a lone 6 or 9 included: dice of other shapes fit the widest one of a type into
+ * their faces. The glow and outline of some skins reach a little beyond it.
  * @param {string} text
- * @param {string | null} [name]  the skin, for one whose numerals are no book numerals
  */
-export function numeralExtent(text, name = null) {
-  const pixels = diceSkin(name).skin.numeral === pixelNumeral;
-  const cacheKey = pixels ? `pixel:${text}` : text;
-  let extent = extentCache.get(cacheKey);
+export function numeralExtent(text) {
+  let extent = extentCache.get(text);
   if (extent) return extent;
-  if (pixels) {
-    // See pixelNumeral: blocks of 0.085 with a shadow a quarter block down and right.
-    const width = (text.length * 4 - 1) * PIXEL_BLOCK;
-    extent = { left: 0.5 - width / 2, right: 0.5 + width / 2 + PIXEL_BLOCK / 4, top: 0.53 - PIXEL_BLOCK * 2.5, bottom: 0.53 + PIXEL_BLOCK * 2.75 };
-    if (marked(text)) extent.bottom += MARK_GAP + MARK_HEIGHT;
-    extentCache.set(cacheKey, extent);
-    return extent;
-  }
   const size = 200;
   const context = /** @type {CanvasRenderingContext2D} */ (document.createElement("canvas").getContext("2d"));
   setNumeralFont(context, size);
@@ -912,6 +901,101 @@ export function numeralExtent(text, name = null) {
   if (marked(text)) extent.bottom += MARK_GAP + MARK_HEIGHT;
   extentCache.set(text, extent);
   return extent;
+}
+
+/** Size of the canvas a skin's numeral is measured on, px. */
+const INK_SIZE = 160;
+/** A skin whose numerals are drawn smaller than this, of the book font, is scaled up to it. */
+const SMALL_INK = 0.85;
+/** Below this contrast ratio of numeral and face colour a numeral gets a halo. */
+const LOW_CONTRAST = 2.5;
+
+/** @type {Map<string, {left: number, right: number, top: number, bottom: number, scale: number}>} */
+const glyphCache = new Map();
+
+/**
+ * Where a skin's numeral really puts its ink on a square face of size 1 (without the bar under a
+ * 6 or 9), and how much to scale it so it is as big as the book font's (1 for most skins; the
+ * clockwork's dial numerals are drawn smaller). Pixel numerals are measured by their blocks,
+ * the others drawn once and scanned (cached).
+ * @param {string} name  a skin
+ * @param {string} text
+ */
+function glyphBox(name, text) {
+  const { name: key, skin } = diceSkin(name);
+  const cacheKey = `${key}:${text}`;
+  let box = glyphCache.get(cacheKey);
+  if (box) return box;
+  if (skin.numeral === pixelNumeral) {
+    // Blocks of PIXEL_BLOCK with a shadow a quarter block down and right.
+    const width = (text.length * 4 - 1) * PIXEL_BLOCK;
+    box = { left: 0.5 - width / 2, right: 0.5 + width / 2 + PIXEL_BLOCK / 4, top: 0.53 - PIXEL_BLOCK * 2.5, bottom: 0.53 + PIXEL_BLOCK * 2.75, scale: 1 };
+  } else {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = INK_SIZE;
+    const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d", { willReadFrequently: true }));
+    numeralOf(skin)(context, INK_SIZE, text, skin.pip);
+    const pixels = context.getImageData(0, 0, INK_SIZE, INK_SIZE).data;
+    let [left, top, right, bottom] = [INK_SIZE, INK_SIZE, -1, -1];
+    for (let y = 0; y < INK_SIZE; y++) {
+      for (let x = 0; x < INK_SIZE; x++) {
+        // Half opaque and more: the numeral, not its glow.
+        if (pixels[(y * INK_SIZE + x) * 4 + 3] < 128) continue;
+        left = Math.min(left, x);
+        right = Math.max(right, x + 1);
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y + 1);
+      }
+    }
+    const font = numeralExtent(text);
+    const fontBottom = font.bottom - (marked(text) ? MARK_GAP + MARK_HEIGHT : 0);
+    if (right < 0) {
+      box = { ...font, bottom: fontBottom, scale: 1 };
+    } else {
+      box = { left: left / INK_SIZE, right: right / INK_SIZE, top: top / INK_SIZE, bottom: bottom / INK_SIZE, scale: 1 };
+      const inkHeight = box.bottom - box.top;
+      const fontHeight = fontBottom - font.top;
+      if (inkHeight < fontHeight * SMALL_INK) {
+        box.scale = Math.min(1.5, fontHeight / inkHeight, (font.right - font.left) / (box.right - box.left));
+      }
+    }
+  }
+  glyphCache.set(cacheKey, box);
+  return box;
+}
+
+/**
+ * How a skin draws a numeral: its own way, the book font for numeral skins, sunk in like the
+ * pips for pips skins.
+ * @param {DiceSkin} skin
+ */
+function numeralOf(skin) {
+  return skin.numeral || (skin.glyph === "numerals" ? plainNumeral : pipNumeral);
+}
+
+/**
+ * Whether a skin's numerals stand out too little from its face (bloodmoon's dark silhouettes,
+ * doubloon's struck gold): on the small faces of the other dice they get a halo.
+ * @param {DiceSkin} skin
+ */
+function needsHalo(skin) {
+  if (skin.numeral === pixelNumeral) return false;
+  const a = luminance(skin.pip);
+  const b = luminance(skin.face);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) < LOW_CONTRAST;
+}
+
+/**
+ * Relative luminance of a #rrggbb colour (WCAG).
+ * @param {string} hex
+ */
+function luminance(hex) {
+  const value = Number.parseInt(hex.slice(1, 7), 16);
+  const [r, g, b] = [16, 8, 0].map((shift) => {
+    const channel = ((value >> shift) & 255) / 255;
+    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
 /** @param {string} text  a 6 or a 9 alone gets a bar, so it never reads as the other upside down */
@@ -949,28 +1033,41 @@ export function polygonFaceCanvas(name, layout) {
     context.fillRect(0, 0, size, size);
   }
   shadeRim(context, size, outline, flat, skin.edge);
+  const halo = needsHalo(skin);
   for (const glyph of glyphs) {
     const text = String(glyph.value);
     const color = glyph.value === 1 && skin.oneColor ? skin.oneColor : skin.pip;
-    const extent = numeralExtent(text, name);
+    const box = glyphBox(name || "", text);
+    // The size the skin draws this numeral at, so its ink matches the book font's.
+    const size = glyph.size * box.scale;
+    const bottom = marked(text) ? box.bottom + (MARK_GAP + MARK_HEIGHT) / box.scale : box.bottom;
     context.save();
     context.translate(glyph.x, glyph.y);
     context.rotate(glyph.angle);
     context.scale(1, glyph.stretch || 1);
-    context.scale(glyph.size, glyph.size);
-    context.translate(-(extent.left + extent.right) / 2, -(extent.top + extent.bottom) / 2);
-    // The numerals draw on a face of `size` px; drawn at size 1 and scaled, blurs and widths
-    // would shrink to nothing, so scale back and let them draw at their size.
-    context.scale(1 / glyph.size, 1 / glyph.size);
-    const numeral = skin.numeral || (skin.glyph === "numerals" ? plainNumeral : pipNumeral);
+    // The middle of the ink (and bar) on the glyph's point; the numerals draw on a face of
+    // `size` px, at their own scale, so their blurs and widths stay as on the d6.
+    context.translate(-((box.left + box.right) / 2) * size, -((box.top + bottom) / 2) * size);
+    if (halo) {
+      // A soft rim in the opposite brightness, under the numeral.
+      setNumeralFont(context, size);
+      context.lineJoin = "round";
+      context.lineWidth = size * 0.07;
+      context.strokeStyle = luminance(color) > 0.3 ? "rgba(30, 18, 4, 0.75)" : "rgba(255, 226, 200, 0.7)";
+      context.shadowColor = context.strokeStyle;
+      context.shadowBlur = size * 0.04;
+      context.strokeText(text, size / 2, size * 0.53);
+      context.shadowColor = "transparent";
+    }
     context.save();
-    numeral(context, glyph.size, text, color);
+    numeralOf(skin)(context, size, text, color);
     context.restore();
     if (marked(text)) {
-      const bar = (extent.bottom - MARK_HEIGHT) * glyph.size;
       context.fillStyle = color;
       context.beginPath();
-      context.roundRect(glyph.size * 0.4, bar, glyph.size * 0.2, glyph.size * MARK_HEIGHT, glyph.size * 0.02);
+      const middle = (box.left + box.right) / 2;
+      context.roundRect((middle - 0.1 / box.scale) * size, (box.bottom + MARK_GAP / box.scale) * size, (0.2 / box.scale) * size, (MARK_HEIGHT / box.scale) * size, (0.02 / box.scale) * size);
+      if (halo) context.stroke();
       context.fill();
     }
     context.restore();

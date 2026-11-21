@@ -1,5 +1,6 @@
 // @ts-check
 import { AudioObject } from "./AudioObject.js";
+import { DieObject } from "./DieObject.js";
 import { FallbackObject } from "./FallbackObject.js";
 import { GmInfoObject } from "./GmInfoObject.js";
 import { ImageObject } from "./ImageObject.js";
@@ -27,6 +28,7 @@ const classes = new Map(/** @type {[string, ObjectClass][]} */ ([
   ["path", PathObject],
   ["marker", MarkerObject],
   ["gminfo", GmInfoObject],
+  ["die", DieObject],
 ]));
 
 /**

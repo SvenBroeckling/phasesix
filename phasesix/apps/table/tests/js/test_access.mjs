@@ -347,3 +347,27 @@ test("a preview sees the GM's content and changes nothing", () => {
   assert.deepEqual([last(calls, "add"), last(calls, "readOnly"), last(calls, "gmSearch"), last(calls, "viewOnly")], [false, true, true, false]);
   assert.deepEqual([table.access.seesHidden, table.access.mayManage], [true, false]);
 });
+
+test("dice: the GM sets, rolls and reskins any; a player their own unlocked ones, as the switches say", () => {
+  const dice = {
+    own: row("die", { controlled_by: [2] }),
+    foreign: row("die", { controlled_by: [3] }),
+    locked: row("die", { controlled_by: [2], locked: true }),
+    hidden: row("die", { controlled_by: [2], hidden: true }),
+  };
+  const ask = (access, question) => Object.keys(dice).filter((name) => access[question](dice[name]));
+  const gm = new Access({ me: GM });
+  assert.deepEqual(ask(gm, "mayRollDie"), ["own", "foreign", "locked", "hidden"]);
+  assert.deepEqual(ask(gm, "mayChangeDieSkin"), ["own", "foreign", "locked", "hidden"]);
+  assert.deepEqual(ask(new Access({ me: GM, locked: true }), "mayRollDie"), []);
+  const player = new Access({ me: PLAYER });
+  assert.deepEqual([ask(player, "mayRollDie"), ask(player, "mayChangeDieSkin")], [["own"], ["own"]]);
+  assert.ok(player.may("die", "create"), "players place dice by default");
+  player.update({ permissions: { die: { create: false, value: false, skin: false } } });
+  assert.deepEqual([ask(player, "mayRollDie"), ask(player, "mayChangeDieSkin"), player.may("die", "create")], [[], [], false]);
+  player.update({ permissions: { edit_all: true } });
+  assert.deepEqual(ask(player, "mayRollDie"), ["own", "foreign"]);
+  assert.deepEqual(ask(new Access({ role: "viewer", me: { user_id: 4, is_gm: false, role: "viewer" } }), "mayRollDie"), []);
+  // Not a die: nothing to roll.
+  assert.equal(gm.mayRollDie(row("token")), false);
+});

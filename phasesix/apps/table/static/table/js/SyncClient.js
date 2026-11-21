@@ -274,6 +274,19 @@ export class SyncClient extends Emitter {
   }
 
   /**
+   * Set or roll a die; live only, like a showcase: a roll replayed after an outage would surprise
+   * everyone. The server answers everyone who sees it with its upsert and the action.
+   * @param {string} id
+   * @param {"set" | "roll"} action
+   * @param {number} [value]  for a set
+   * @returns {boolean} whether it was sent
+   */
+  die(id, action, value) {
+    if (this.readOnly) return false;
+    return this._send(action === "set" ? { type: "die.set", id, value } : { type: "die.roll", id });
+  }
+
+  /**
    * Change the table's settings (GM only); live only, like a showcase.
    * @param {import("./types.js").TablePatch} patch
    */

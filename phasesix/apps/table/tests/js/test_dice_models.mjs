@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { BOX_FACE_AXES, DIE_SIDES, dieOrientation, dieShape, dieTop, dieValueOnTop, faceValues } from "../../static/table/js/diceModels.js";
+import { BOX_FACE_AXES, DIE_SIDES, dieAtlasCell, dieGeometry, dieOrientation, dieShape, dieTop, dieValueOnTop, faceValues } from "../../static/table/js/diceModels.js";
+import * as THREE from "../../static/table/js/vendor/three-0.169.0.module.min.js";
 
 const range = (count) => Array.from({ length: count }, (_, index) => index + 1);
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -37,8 +38,17 @@ test("every value of every die has its own face or corner, and its turn puts it 
       const rest = dieOrientation(sides, value);
       if (sides === 4) {
         // At rest on the face opposite the top corner.
-        const bottom = shape.faces[shape.vertexValues.indexOf(value)];
-        close(rotate(rest, bottom.normal), [0, -1, 0], `d4 ${value}: the face below`);
+        const vertex = shape.vertexValues.indexOf(value);
+        close(rotate(rest, shape.faces[vertex].normal), [0, -1, 0], `d4 ${value}: the face below`);
+        // A face around the top corner looks at the viewer (+z), and its numeral in that corner
+        // points at the corner: up the screen (-z), not sideways.
+        const front = shape.faces.filter((face) => face.corners.includes(vertex)).map((face) => rotate(rest, face.normal));
+        const facing = front.filter(([x, , z]) => z > 0.9 && Math.abs(x) < 1e-9);
+        assert.equal(facing.length, 1, `d4 ${value}: one face towards the viewer`);
+        const face = shape.faces.find((one) => one.corners.includes(vertex) && rotate(rest, one.normal)[2] > 0.9);
+        const centre = face.corners.reduce((sum, corner) => sum.map((part, axis) => part + shape.vertices[corner][axis] / 3), [0, 0, 0]);
+        const towards = rotate(rest, shape.vertices[vertex].map((part, axis) => part - centre[axis]));
+        assert.ok(towards[2] < 0 && Math.abs(towards[0]) < 1e-9, `d4 ${value}: its numeral is not upright`);
         continue;
       }
       // The face's numeral reads upright: its top towards -z.
@@ -85,6 +95,46 @@ test("the tray's d6 numbering puts any value on any face, opposites adding up to
       assert.equal(values[upFace], value);
       assert.deepEqual([...values].sort(), range(6));
       for (let face = 0; face < 6; face += 2) assert.equal(values[face] + values[face + 1], 7);
+    }
+  }
+});
+
+test("the face on top shows its value's texture cell, upright and not mirrored", () => {
+  for (const sides of DIE_SIDES) {
+    const shape = dieShape(sides);
+    const geometry = dieGeometry(THREE, sides);
+    const position = geometry.attributes.position;
+    const normal = geometry.attributes.normal;
+    const uv = geometry.attributes.uv;
+    // The values shown on top: d4 reads its corners, every other face's value its own cell.
+    if (sides === 4) continue;
+    for (const value of range(sides)) {
+      const quaternion = new THREE.Quaternion().fromArray(dieOrientation(sides, value));
+      const face = shape.faces.findIndex((one) => one.value === value);
+      const [u0, v0, u1, v1] = dieAtlasCell(sides, face);
+      const top = [];
+      const n = new THREE.Vector3();
+      const p = new THREE.Vector3();
+      for (let index = 0; index < position.count; index++) {
+        n.fromBufferAttribute(normal, index).applyQuaternion(quaternion);
+        if (n.y < 0.9999) continue;
+        p.fromBufferAttribute(position, index).applyQuaternion(quaternion);
+        top.push({ x: p.x, z: p.z, u: uv.getX(index), v: uv.getY(index) });
+      }
+      assert.ok(top.length >= 3, `d${sides} ${value}: no flat top`);
+      for (const point of top) {
+        assert.ok(point.u >= u0 && point.u <= u1 && point.v >= v0 && point.v <= v1, `d${sides} ${value}: top textured from another cell`);
+      }
+      // Right on the screen is right in the texture, up the screen (-z) is up in it.
+      const fit = (key) => {
+        const spread = Math.max(...top.map((point) => point.x)) - Math.min(...top.map((point) => point.x));
+        const [a, b] = [...top].sort((p1, p2) => p1[key] - p2[key]).filter((_, i, all) => i === 0 || i === all.length - 1);
+        return { a, b, spread };
+      };
+      const across = fit("x");
+      if (across.spread > 1e-3) assert.ok(across.b.u > across.a.u, `d${sides} ${value}: mirrored`);
+      const down = fit("z");
+      assert.ok(down.b.v < down.a.v, `d${sides} ${value}: upside down`);
     }
   }
 });
