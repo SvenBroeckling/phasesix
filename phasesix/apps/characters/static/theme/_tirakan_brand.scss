@@ -12,3 +12,9 @@
         color: var(--bs-primary);
     }
 }
+
+// Content warning labels: Tirakan's warning colour is a muted gold close to the near-black panels, so its fill needs
+// a little more weight to show at all (_content_warnings.scss).
+.content-warning-labels {
+    --content-warning-tint: 0.12;
+}

@@ -55,10 +55,11 @@
           {% if plot.complexity or plot.sessions_min %}
             <span class="plot-scope-chips">{% include 'plots/includes/_plot_scope.html' %}</span>
           {% endif %}
-          {% content_warning_labels plot limit=3 %}
           {% if plot.player_abstract %}
             <span class="creation-choice-card-description">{{ plot.player_abstract|strip_wiki_tags|striptags|truncatewords:24 }}</span>
           {% endif %}
+          {# Right above the footer, level across a row of cards. #}
+          {% content_warning_labels plot limit=3 %}
           <span class="creation-choice-card-footer">
             <span></span>
             <span>{% translate "Choose plot" context "campaign creation card CTA" %}<i class="fas fa-arrow-right" aria-hidden="true"></i></span>
