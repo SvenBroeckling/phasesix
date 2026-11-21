@@ -777,10 +777,14 @@
             '[data-plot-register-item="' + data.kind + "-" + data.object_id + '"]',
         );
         if (entry) {
-            entry.classList.toggle("is-veiled", !data.register_visible);
+            // A campaign foe players see on the Homebrew tab all the same (its
+            // locked eye, data-shown-anyway) is never veiled by its scenes.
+            const row = entry.closest(".dramaturgy-register-row");
+            const shown = data.register_visible || !!(row && row.querySelector("[data-shown-anyway]"));
+            entry.classList.toggle("is-veiled", !shown);
             const mark = entry.querySelector("[data-visibility-mark]");
             if (mark) {
-                mark.hidden = data.register_visible;
+                mark.hidden = shown;
             }
         }
         applyRegisterSwitch(root, data.kind, data.object_id, data.register_visible);

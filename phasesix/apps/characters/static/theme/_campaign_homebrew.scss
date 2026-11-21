@@ -128,8 +128,9 @@
     transition: opacity 180ms ease, filter 180ms ease;
   }
 
-  // Hidden from players: the card recedes behind a dashed veil, the foot keeps full strength
-  // so the eye, edit and delete stay as usable as on any other card.
+  // Hidden from players: the card recedes behind a dashed veil. Its picture fades and loses
+  // its colour, its text only dims a little so small text keeps 4.5:1 in every brand; the foot
+  // keeps full strength so the eye, edit and delete stay as usable as on any other card.
   &.is-hidden {
     > .catalog-card,
     > .item-card,
@@ -137,8 +138,12 @@
     > .card {
       border-style: dashed !important;
       border-color: var(--campaign-homebrew-veil) !important;
-      opacity: 0.55;
-      filter: saturate(0.35);
+      opacity: 0.85;
+    }
+
+    :is(.catalog-card-visual, .item-card-visual, .foe-card-visual) :is(img, .catalog-card-sigil, .item-card-sigil, .foe-card-sigil) {
+      opacity: 0.5;
+      filter: grayscale(0.8);
     }
 
     > .campaign-homebrew-foot {
@@ -241,8 +246,8 @@
   padding: 0.12rem;
   border-radius: 50%;
   background: var(--bs-body-bg);
-  color: var(--bs-secondary-color);
-  font-size: 0.55rem;
+  color: var(--bs-body-color);
+  font-size: 0.65rem;
   box-sizing: content-box;
 }
 

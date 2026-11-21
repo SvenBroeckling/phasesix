@@ -1085,15 +1085,16 @@ class CampaignHomebrewVisibilityTests(TestCase):
         )
         self.assertTrue(data["message"])
 
-        # A whole section; what a player brewed is left as it is.
+        # A whole section shows only what players do not see yet: what a
+        # player brewed and what a player character holds keep their flag.
         data = self.visibility(self.gm, "item", query="?visible=1").json()
         self.assertEqual(
-            {state["id"] for state in data["objects"]},
-            self.ids(self.items.values()) - {self.items["brewed"].pk},
+            {state["id"] for state in data["objects"]}, {self.items["hidden"].pk}
         )
         self.assertTrue(all(state["shown_to_players"] for state in data["objects"]))
-        self.items["brewed"].refresh_from_db()
-        self.assertFalse(self.items["brewed"].visible_to_players)
+        for name in ("brewed", "held"):
+            self.items[name].refresh_from_db()
+            self.assertFalse(self.items[name].visible_to_players)
         self.assertEqual(self.visibility(self.gm, "item").status_code, 400)
         self.visibility(self.gm, "foe", query="?visible=0")
         self.assertFalse(
@@ -1104,6 +1105,7 @@ class CampaignHomebrewVisibilityTests(TestCase):
         self.assertEqual(self.names(self.tab(self.player)["foe"]["objects"]), {"Hound"})
 
     def test_register_eyes_follow_what_players_see(self):
+        from apps.plots.models import PlotElementFoe
         from apps.plots.visibility import PlotContent
 
         def register():
@@ -1157,6 +1159,29 @@ class CampaignHomebrewVisibilityTests(TestCase):
         self.assertFalse(response.json()["is_visible"])
         self.scene_link.refresh_from_db()
         self.assertFalse(self.scene_link.is_visible)
+
+        # A foe's eye stays its scene switch; a foe players see on the
+        # Homebrew tab all the same carries why (the register's locked eye),
+        # also with only a hidden scene link or in no scene at all.
+        PlotElementFoe.objects.create(
+            plotelement=self.scene_link.plotelement,
+            foe=self.foes["shown"],
+            is_visible=False,
+        )
+        self.plot.foes.add(self.foes["held"])
+        content = PlotContent(self.plot, self.campaign, self.gm)
+        self.assertEqual(
+            {
+                foe.name_de: (foe.is_visible, foe.shown_anyway)
+                for foe in content.foes + content.unassigned_foes
+            },
+            {
+                "Wolf": (False, "flag"),
+                "Spider": (False, None),
+                "Wraith": (False, None),
+                "Hound": (False, "held"),
+            },
+        )
         self.assertNotIn("Spider", self.names(self.tab(self.player)["foe"]["objects"]))
 
     def test_creation_info_describes_only_what_the_form_offers(self):

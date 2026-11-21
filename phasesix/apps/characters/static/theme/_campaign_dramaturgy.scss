@@ -1102,15 +1102,22 @@ article.dramaturgy-choice:hover {
 // character holds it): the open eye as a mark, no switch.
 .dramaturgy-chip-tool.is-locked {
   position: relative;
-  color: rgba(var(--bs-primary-rgb), 0.7);
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.35);
+  color: rgba(var(--bs-primary-rgb), 0.85);
   cursor: default;
 
+  // The lock sits on the eye's corner on a disc of the page colour, big enough to tell the
+  // mark from a live eye at a glance.
   .dramaturgy-eye-lock {
     position: absolute;
-    right: 0;
-    bottom: 0.05rem;
-    color: var(--bs-secondary-color);
-    font-size: 0.5rem;
+    right: -0.15rem;
+    bottom: -0.1rem;
+    padding: 0.1rem;
+    border-radius: 50%;
+    background: var(--bs-body-bg);
+    color: var(--bs-body-color);
+    font-size: 0.62rem;
+    box-sizing: content-box;
   }
 
   &:hover {

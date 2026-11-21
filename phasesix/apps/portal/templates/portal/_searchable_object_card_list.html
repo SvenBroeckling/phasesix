@@ -95,7 +95,8 @@
                   data-fetch-form="true"
                   data-fetch-form-close="all"
               {% if character_object.campaign %}
-                  action="{{ the_url }}?campaign_pk={{ character_object.campaign.id }}"
+                  {# The place (?place=plot) stays on the POST, so a form shown again keeps its default and its "why" line. #}
+                  action="{{ the_url }}?campaign_pk={{ character_object.campaign.id }}{% if character_object.homebrew_form.request.GET.place == 'plot' %}&place=plot{% endif %}"
               {% else %}
                   action="{{ the_url }}"
               {% endif %}>

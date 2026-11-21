@@ -41,6 +41,14 @@
         return span.innerHTML;
     }
 
+    // In place before the first message: a region inserted together with its text is missed by
+    // some screen readers.
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", liveRegion);
+    } else {
+        liveRegion();
+    }
+
     document.addEventListener("campaign-announce", function (event) {
         const detail = event.detail || {};
         announce(detail.message, detail.assertive);

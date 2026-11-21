@@ -161,6 +161,16 @@
         }
     });
 
+    // The refresh failed: what was kept for it must not land on a later one.
+    function dropPending(event) {
+        const target = event.detail && event.detail.elt;
+        if (pending && target && target.closest && target.closest("#v-homebrew")) {
+            pending = null;
+        }
+    }
+    document.addEventListener("htmx:responseError", dropPending);
+    document.addEventListener("htmx:sendError", dropPending);
+
     // A refused eye or "Show all" / "Hide all": the error where the game master is looking.
     document.addEventListener("campaign-action-error", function (event) {
         const detail = event.detail || {};

@@ -60,7 +60,7 @@
           {% trans "Players see none of it yet. Open the eye on a card to show it to them." %}
         {% elif not homebrew_hidden_count %}
           <i class="fas fa-eye" aria-hidden="true"></i>
-          {% blocktrans count counter=homebrew_object_count %}Players see it.{% plural %}Players see all {{ counter }} entries.{% endblocktrans %}
+          {% blocktrans count counter=homebrew_object_count %}Players see your one entry.{% plural %}Players see all {{ counter }} entries.{% endblocktrans %}
         {% else %}
           <i class="fas fa-eye" aria-hidden="true"></i>
           {% blocktrans count counter=homebrew_object_count with shown=homebrew_shown_count %}Players see {{ shown }} of {{ counter }} entry.{% plural %}Players see {{ shown }} of {{ counter }} entries.{% endblocktrans %}
@@ -124,8 +124,11 @@
                         data-action-trigger-url="{{ section.visibility_url }}?visible=0"
                         data-action-trigger-response-event="homebrew-visibility-changed"
                         data-action-trigger-event-after="refresh-campaign-homebrew"
-                        {% if section.key == "foe" %}data-homebrew-scene-note="{% trans 'The scenes that showed these foes hide them now too.' %}"{% endif %}
-                        {% if section.hidden_count == section.objects|length %}disabled{% endif %}>
+                        {% if section.in_scene_count %}
+                          data-action-trigger-confirm="{% blocktrans count counter=section.in_scene_count %}Hide these foes from your players? One of them is shown in a scene, and that scene hides it too. Show all does not bring the scene back.{% plural %}Hide these foes from your players? {{ counter }} of them are shown in scenes, and those scenes hide them too. Show all does not bring the scenes back.{% endblocktrans %}"
+                          data-homebrew-scene-note="{% trans 'The scenes that showed these foes hide them now too.' %}"
+                        {% endif %}
+                        {% if not section.hideable_count %}disabled{% endif %}>
                   <i class="fas fa-eye-slash" aria-hidden="true"></i>
                   <span class="spinner-border spinner-border-sm action-trigger-spinner d-none" aria-hidden="true"></span>
                   {% trans "Hide all" %}
@@ -159,11 +162,10 @@
               {% object_widget obj %}
               <div class="campaign-homebrew-foot">
                 {% if sees_homebrew_secrets %}
-                  <div class="campaign-homebrew-visibility{% if obj.shown_to_players %} is-shown{% endif %}" data-homebrew-visibility-state>
+                  <div class="campaign-homebrew-visibility{% if obj.shown_to_players %} is-shown{% endif %}">
                     {% if obj.visibility_url and obj.shown_because != "held" %}
                       <button type="button"
                               class="campaign-homebrew-eye"
-                              data-homebrew-visibility-toggle
                               data-homebrew-eye="{{ section.key }}-{{ obj.pk }}"
                               data-action-trigger-url="{{ obj.visibility_url }}?visible={{ obj.shown_to_players|yesno:'0,1' }}"
                               data-action-trigger-response-event="homebrew-visibility-changed"
@@ -209,7 +211,7 @@
                         </span>
                       {% else %}
                         <strong>{% trans "Hidden from players" %}</strong>
-                        <span class="campaign-homebrew-reason">{% trans "Only you can see this" %}</span>
+                        <span class="campaign-homebrew-reason">{% trans "Only you see it." %}</span>
                       {% endif %}
                     </p>
                   </div>
