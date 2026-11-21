@@ -9,9 +9,18 @@ An *entry* is a ``PlotContentWarning`` or a ``CampaignContentWarning``; its
 the target's name. Functions that take a *target* take either kind; forms
 carry it as an opaque value (``target_value``, ``target_from_value``).
 
+A campaign's list is changed whole (``set_campaign_warnings``), one topic at
+a time (``add_campaign_warning``, ``add_campaign_topic``,
+``remove_campaign_warning``) or reordered (``move_campaign_warning``,
+``order_campaign_warnings``). Own topics have a name check
+(``normalize_topic_name``: trimmed, not digits only), a cap
+(``OWN_TOPICS_LIMIT``) and the game master's ``rename_topic`` and
+``remove_topic``.
+
 Every function that writes takes a row lock on the campaign first
 (``lock_campaign``), so two saves of the same campaign's lists, or a mark
-and the pruning of its topic, run one after the other.
+and the pruning of its topic, run one after the other. Callers never need to
+lock themselves.
 """
 
 import uuid
@@ -23,6 +32,7 @@ from django.db import models, transaction
 from django.utils.translation import gettext_lazy as _
 
 from apps.content_warnings.models import (
+    DIGITS_ONLY_MESSAGE,
     TOPIC_NAME_MAX_LENGTH,
     CampaignContentWarning,
     CampaignTopic,
@@ -30,6 +40,7 @@ from apps.content_warnings.models import (
     Limit,
     PlotContentWarning,
     catalogue_name_q,
+    is_digits,
 )
 
 ENTRIES = "content_warning_entries"
@@ -84,12 +95,16 @@ def target_from_value(campaign, value):
 def normalize_topic_name(name):
     """``name`` trimmed, with single spaces inside.
 
-    Raises ``ValidationError`` for an empty name and for one longer than
-    ``TOPIC_NAME_MAX_LENGTH``.
+    Raises ``ValidationError`` for an empty name, for one longer than
+    ``TOPIC_NAME_MAX_LENGTH`` and for one of digits only: the MCP documents
+    read digits as a catalogue id, so an own topic "12" would turn into
+    catalogue topic 12 when a client writes back what it read.
     """
     name = " ".join(str(name or "").split())
     if not name:
         raise ValidationError(_("Enter a topic."), code="required")
+    if is_digits(name):
+        raise ValidationError(DIGITS_ONLY_MESSAGE, code="digits")
     if len(name) > TOPIC_NAME_MAX_LENGTH:
         raise ValidationError(
             _("Keep the topic to %(limit)d characters."),
@@ -356,6 +371,54 @@ def set_campaign_warnings(campaign, targets):
         )
         if any(entry.topic_id for entry in dropped):
             prune_topics(campaign.pk)
+
+
+def move_campaign_warning(campaign, target, direction):
+    """Move ``target`` one place ``"up"`` or ``"down"`` among the campaign's
+    content warnings, read and written under the campaign's lock.
+
+    Returns ``(targets, index)``: the list after the move and the place of
+    ``target`` in it. ``index`` is None when ``target`` is not among the
+    warnings (nothing changes); at either end the list stays as it is. An
+    unknown direction and a topic of another campaign raise ``ValueError``.
+    """
+    if direction not in ("up", "down"):
+        raise ValueError(f"Unknown direction: {direction!r}")
+    _check_topics(campaign, [target])
+    key = _key(target)
+    with transaction.atomic():
+        lock_campaign(campaign.pk)
+        current = [entry.target for entry in campaign_warnings(campaign)]
+        keys = [_key(item) for item in current]
+        if key not in keys:
+            return current, None
+        index = keys.index(key)
+        other = index - 1 if direction == "up" else index + 1
+        if 0 <= other < len(current):
+            current[index], current[other] = current[other], current[index]
+            set_campaign_warnings(campaign, current)
+            index = other
+    return current, index
+
+
+def order_campaign_warnings(campaign, targets):
+    """Put ``targets`` first among the campaign's content warnings, in their
+    order, and the others after them as they were; for a drag and drop list.
+
+    Adds and removes nothing: targets that are no content warning of the
+    campaign are left out, duplicates count once. A topic of another
+    campaign raises ``ValueError``. Returns the new list of targets.
+    """
+    _check_topics(campaign, targets)
+    with transaction.atomic():
+        lock_campaign(campaign.pk)
+        current = [entry.target for entry in campaign_warnings(campaign)]
+        listed = {_key(item) for item in current}
+        first = [target for target in _unique(targets) if _key(target) in listed]
+        chosen = {_key(target) for target in first}
+        ordered = first + [item for item in current if _key(item) not in chosen]
+        set_campaign_warnings(campaign, ordered)
+    return ordered
 
 
 def set_plot_warnings(plot, warnings):

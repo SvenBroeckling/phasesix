@@ -426,6 +426,26 @@ class CampaignWidgetTests(ContentWarningFixtures, TestCase):
         )
         self.post(self.player, "set_limit", {"value": krakens, "level": ""})
         self.assertFalse(own_limits(self.campaign, self.player))
+        # One mark of a catalogue topic checks participation once and reads
+        # no own topics.
+        self.as_user(self.player)
+        with CaptureQueriesContext(connection) as queries:
+            self.client.post(
+                self.url("set_limit"),
+                {"value": krakens, "level": LINE, "group": "campaign"},
+                headers=HTMX,
+            )
+        sql = [query["sql"] for query in queries]
+        # 24 before the Viewer carried the check into the mark.
+        self.assertEqual(len(sql), 21, sql)
+        self.assertEqual(
+            len([q for q in sql if q.startswith('SELECT 1 AS "a" FROM "characters')]),
+            1,
+        )
+        self.assertFalse(
+            [q for q in sql if q.startswith('SELECT "content_warnings_campaigntopic"')]
+        )
+        self.post(self.player, "set_limit", {"value": krakens, "level": ""})
 
         # An own topic with a level; a catalogue name finds the catalogue topic.
         self.post(self.player, "add_limit", {"name": "Zeitschleifen", "level": LINE})

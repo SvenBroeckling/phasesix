@@ -7,6 +7,12 @@ list of everybody's (``combined_limits``), which holds topics and levels only:
 no users, no counts, no order of arrival. These functions are the only way
 views, the MCP and templates touch ``Limit`` rows.
 
+A ``Viewer`` is one user in one campaign for one request: it checks
+participation once (``may_mark``) and then reads (``own``, ``combined``) and
+writes (``set_limit``, ``add_topic_limit``) without asking again. The module
+functions of the same names build a ``Viewer`` each, so they are safe to call
+alone; a request that does several things uses one ``Viewer``.
+
 Marks count only while their user takes part: the combined list leaves out
 everybody else's, and a user's marks are deleted once they leave the campaign
 (``forget_former_participant``, run by the signals of
@@ -88,7 +94,9 @@ def _participant_q(campaign):
 class Viewer:
     """One user's view of a campaign's lines and veils, with the permission
     (``may_mark``) checked once: a page that shows both the user's own marks
-    and the combined list asks the database once, not per list."""
+    and the combined list, or a mark and the parts it changes, asks the
+    database once, not per step. Make one per request: the check is not
+    repeated, so a ``Viewer`` kept longer would miss a user leaving."""
 
     def __init__(self, campaign, user):
         self.campaign = campaign
@@ -106,6 +114,24 @@ class Viewer:
         if not self.may_mark:
             return []
         return _combined_limits(self.campaign)
+
+    def set_limit(self, target, level):
+        """``set_limit`` for this user."""
+        if not self.may_mark:
+            raise PermissionDenied
+        _set_limit(self.campaign, self.user, target, level)
+
+    def add_topic_limit(self, name, level):
+        """``add_topic_limit`` for this user."""
+        if not self.may_mark:
+            raise PermissionDenied
+        if level not in Limit.Level.values:
+            raise ValueError(f"Unknown level: {level!r}")
+        with transaction.atomic():
+            lock_campaign(self.campaign.pk)
+            target = get_or_add_topic(self.campaign, name)
+            _set_limit(self.campaign, self.user, target, level)
+        return target
 
 
 def combined_limits(campaign, user):
@@ -191,10 +217,14 @@ def set_limit(campaign, user, target, level):
     Only participants may (``may_mark``), others raise ``PermissionDenied``;
     an unknown level raises ``ValueError``. Clearing the last mark on an own
     topic that is no content warning of the campaign removes the topic.
-    Returns nothing, so callers cannot pass a row around.
+    Returns nothing, so callers cannot pass a row around. A request that
+    already has a ``Viewer`` calls ``Viewer.set_limit``, which skips the
+    second participation check.
     """
-    if not may_mark(campaign, user):
-        raise PermissionDenied
+    Viewer(campaign, user).set_limit(target, level)
+
+
+def _set_limit(campaign, user, target, level):
     if level is not None and level not in Limit.Level.values:
         raise ValueError(f"Unknown level: {level!r}")
     fields = _target_fields(campaign, target)
@@ -216,17 +246,10 @@ def add_topic_limit(campaign, user, name, level):
     (``get_or_add_topic``, which may raise ``ValidationError``).
 
     Only participants may (``PermissionDenied``). Returns the topic, a
-    ``ContentWarning`` or ``CampaignTopic``.
+    ``ContentWarning`` or ``CampaignTopic``. With a ``Viewer`` at hand, call
+    ``Viewer.add_topic_limit``.
     """
-    if not may_mark(campaign, user):
-        raise PermissionDenied
-    if level not in Limit.Level.values:
-        raise ValueError(f"Unknown level: {level!r}")
-    with transaction.atomic():
-        lock_campaign(campaign.pk)
-        target = get_or_add_topic(campaign, name)
-        set_limit(campaign, user, target, level)
-    return target
+    return Viewer(campaign, user).add_topic_limit(name, level)
 
 
 def forget_former_participant(campaign_id, user_id):

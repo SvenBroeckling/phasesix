@@ -14,10 +14,17 @@ are read by everybody else only as the combined list of
 directly, in views, the MCP and templates.
 
 The functions working on these models live in ``apps.content_warnings.lists``
-(content warnings, own topics, copying) and ``apps.content_warnings.limits``
-(lines and veils).
+(content warnings, own topics, their order, form values, copying) and
+``apps.content_warnings.limits`` (lines and veils, read and set through a
+``limits.Viewer`` per request). ``views`` and ``widget`` build the campaign
+widget on them, ``apps.knowledge.kinds.content_warnings`` the MCP documents.
+
+A name of digits only is never a topic name, in the catalogue or among a
+campaign's own topics (``is_digits``): in the MCP documents, digits are a
+catalogue topic's id.
 """
 
+import re
 import uuid
 
 from django.conf import settings
@@ -29,6 +36,13 @@ from transmeta import TransMeta
 
 # Longest name of a campaign's own topic.
 TOPIC_NAME_MAX_LENGTH = 80
+DIGITS_ONLY_MESSAGE = _("Write the topic in words, not only in digits.")
+
+
+def is_digits(name):
+    """Whether ``name`` is only digits (spaces around them aside), which the
+    MCP documents read as a catalogue id."""
+    return bool(re.fullmatch(r"\s*[0-9]+\s*", str(name or "")))
 
 
 class ContentWarningCategory(models.Model, metaclass=TransMeta):
@@ -68,7 +82,9 @@ class ContentWarning(models.Model, metaclass=TransMeta):
 
     A name belongs to one topic only, in all languages and ignoring case
     (``clean``, and a database constraint per language), so looking a topic up
-    by name (``lists.get_or_add_topic``) finds at most one.
+    by name (``lists.get_or_add_topic``) finds at most one. Empty names (a
+    language not translated yet, stored as "" or NULL) count as no name.
+    Digits alone are no name (``is_digits``).
     """
 
     objects = ContentWarningQuerySet.as_manager()
@@ -103,6 +119,7 @@ class ContentWarning(models.Model, metaclass=TransMeta):
         constraints = [
             models.UniqueConstraint(
                 Lower(f"name_{language}"),
+                condition=~models.Q(**{f"name_{language}": ""}),
                 name=f"content_warnings_unique_name_{language}",
             )
             for language, _name in settings.LANGUAGES
@@ -119,6 +136,8 @@ class ContentWarning(models.Model, metaclass=TransMeta):
             for language, _name in settings.LANGUAGES
             if (name := getattr(self, f"name_{language}", None))
         ]
+        if any(is_digits(name) for name in names):
+            raise ValidationError(DIGITS_ONLY_MESSAGE)
         if (
             names
             and ContentWarning.objects.filter(catalogue_name_q(names))
@@ -135,10 +154,15 @@ class CampaignTopic(models.Model):
     whoever added it.
 
     It stores no author and no timestamps: a player's own topic must not
-    give the player away. The game master may rename or remove it
-    (``lists.rename_topic``, ``lists.remove_topic``). A topic lives while it
-    is among the campaign's content warnings or someone marked it; otherwise
-    it is removed (``lists.prune_topics``).
+    give the player away. Participants add one by name
+    (``lists.get_or_add_topic``, through ``Viewer.add_topic_limit`` or the
+    game master's ``lists.add_campaign_topic``); a name is trimmed, at most
+    ``TOPIC_NAME_MAX_LENGTH`` long, not digits only, and reused when the
+    catalogue or the campaign has it already. A campaign has at most
+    ``lists.OWN_TOPICS_LIMIT`` own topics. The game master may rename or
+    remove one (``lists.rename_topic``, ``lists.remove_topic``). A topic lives
+    while it is among the campaign's content warnings or someone marked it;
+    otherwise it is removed (``lists.prune_topics``).
 
     The key is a random UUID, not a sequence: forms carry it, and a sequence
     would tell participants in which order the topics were added.
@@ -275,9 +299,14 @@ class CampaignContentWarning(ContentWarningEntry):
 class Limit(models.Model):
     """One user's line or veil on one topic in one campaign.
 
-    Only ``apps.content_warnings.limits`` reads and writes these rows: a user
-    gets their own marks, everybody else the combined list, which holds no
-    user data. On purpose there are no timestamps (when a mark appeared would
+    Only ``apps.content_warnings.limits`` reads and writes these rows,
+    through a ``limits.Viewer`` (one user in one campaign, participation
+    checked once): a user gets and sets their own marks
+    (``Viewer.own``, ``Viewer.set_limit``, ``Viewer.add_topic_limit``),
+    participants the combined list (``Viewer.combined``), which holds no user
+    data; others get nothing. Lists prune own topics (``lists.prune_topics``)
+    by looking for rows here, and ``signals`` deletes rows; nothing else
+    touches them. On purpose there are no timestamps (when a mark appeared would
     tell who set it), no reverse accessors (``related_name="+"``, so no
     ``campaign.limit_set`` or ``user.limit_set`` hands out other users'
     marks) and no admin.

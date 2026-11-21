@@ -7,6 +7,8 @@ from apps.content_warnings.lists import (
     add_campaign_warning,
     campaign_warnings,
     get_or_add_topic,
+    move_campaign_warning,
+    order_campaign_warnings,
     plot_warnings,
     plot_warnings_prefetch,
     remove_campaign_warning,
@@ -51,19 +53,39 @@ class ContentWarningListTests(ContentWarningFixtures, TestCase):
                 self.assertEqual(get_or_add_topic(self.campaign, name), self.krakens)
         other = self.create_campaign("Other")
         self.assertNotEqual(get_or_add_topic(other, "Deep water"), topic)
-        for name in ("", "   ", "x" * (TOPIC_NAME_MAX_LENGTH + 1)):
+        # Digits alone would read as a catalogue id in the MCP documents.
+        for name in ("", "   ", "x" * (TOPIC_NAME_MAX_LENGTH + 1), "12", " 1984 "):
             with self.subTest(name=name), self.assertRaises(ValidationError):
                 get_or_add_topic(self.campaign, name)
+        self.assertEqual(get_or_add_topic(self.campaign, "Year 1984").name, "Year 1984")
         # So that a name finds one catalogue topic, names are unique in all
-        # languages.
-        twin = ContentWarning(
-            identifier="test-twin",
-            name_de="Zwilling",
-            name_en="tiefseeKRAKEN",
-            category=self.krakens.category,
+        # languages; an untranslated (empty) name is no name, digits are none.
+        category = self.krakens.category
+        for name_de, name_en, valid in (
+            ("Zwilling", "tiefseeKRAKEN", False),
+            ("Zwilling", "42", False),
+            ("Zwilling", "", True),
+        ):
+            with self.subTest(name_en=name_en):
+                twin = ContentWarning(
+                    identifier="test-twin",
+                    name_de=name_de,
+                    name_en=name_en,
+                    category=category,
+                )
+                if valid:
+                    twin.full_clean()
+                else:
+                    with self.assertRaises(ValidationError):
+                        twin.full_clean()
+        self.krakens.name_en = ""
+        self.krakens.save()
+        ContentWarning.objects.create(
+            identifier="test-untranslated",
+            name_de="Nur deutsch",
+            name_en="",
+            category=category,
         )
-        with self.assertRaises(ValidationError):
-            twin.full_clean()
 
         # Form values name a topic of this campaign or the catalogue only.
         for target in (topic, self.krakens):
@@ -97,7 +119,7 @@ class ContentWarningListTests(ContentWarningFixtures, TestCase):
 
         self.assertEqual(topic.name, "Restless ghosts")
         self.assertEqual(Limit.objects.get(topic=topic).level, LINE)
-        for name in ("bats", "Deep sea krakens", ""):
+        for name in ("bats", "Deep sea krakens", "", "7"):
             with self.subTest(name=name), self.assertRaises(ValidationError):
                 rename_topic(self.campaign, topic, name)
         other = self.create_campaign("Other")
@@ -142,10 +164,38 @@ class ContentWarningListTests(ContentWarningFixtures, TestCase):
         self.assertEqual(
             targets(campaign_warnings(self.campaign)), [self.krakens, self.glass_eyes]
         )
+        foreign = get_or_add_topic(self.create_campaign("X"), "Y")
         with self.assertRaises(ValueError):
-            set_campaign_warnings(
-                self.campaign, [get_or_add_topic(self.create_campaign("X"), "Y")]
-            )
+            set_campaign_warnings(self.campaign, [foreign])
+
+        # Moving one place and reordering keep the list's members.
+        add_campaign_warning(self.campaign, marked)
+        self.assertEqual(
+            move_campaign_warning(self.campaign, marked, "up"),
+            ([self.krakens, marked, self.glass_eyes], 1),
+        )
+        self.assertEqual(
+            move_campaign_warning(self.campaign, self.krakens, "up"),
+            ([self.krakens, marked, self.glass_eyes], 0),
+        )
+        self.assertEqual(
+            move_campaign_warning(self.campaign, self.time_loops, "down")[1], None
+        )
+        for call in (
+            lambda: move_campaign_warning(self.campaign, marked, "left"),
+            lambda: move_campaign_warning(self.campaign, foreign, "up"),
+            lambda: order_campaign_warnings(self.campaign, [foreign]),
+        ):
+            with self.subTest(call=call), self.assertRaises(ValueError):
+                call()
+        order_campaign_warnings(
+            self.campaign, [self.glass_eyes, self.time_loops, self.glass_eyes]
+        )
+        self.assertEqual(
+            targets(campaign_warnings(self.campaign)),
+            [self.glass_eyes, self.krakens, marked],
+        )
+        remove_campaign_warning(self.campaign, marked)
 
         master = self.create_plot("Master")
         set_plot_warnings(master, [self.glass_eyes, self.time_loops, self.krakens])

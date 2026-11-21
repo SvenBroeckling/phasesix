@@ -29,7 +29,6 @@ other users.
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
 from django.http import (
     Http404,
     HttpResponse,
@@ -145,13 +144,14 @@ class WarningCatalogueView(CampaignWidgetMixin, View):
 
 
 class WidgetActionView(CampaignWidgetMixin, View):
-    """A POST that changes the widget. Subclasses check ``allowed``, change
-    things in ``act`` (setting the widget's ``errors`` and ``focus``) and
-    name the parts to send back in ``respond``."""
+    """A POST that changes the widget. Subclasses check ``allowed`` (with the
+    request's widget, whose ``Viewer`` has checked participation already),
+    change things in ``act`` (setting the widget's ``errors`` and ``focus``)
+    and name the parts to send back in ``respond``."""
 
     http_method_names = ["post"]
 
-    def allowed(self, user):
+    def allowed(self, widget):
         raise NotImplementedError
 
     def act(self, widget, data):
@@ -173,9 +173,9 @@ class WidgetActionView(CampaignWidgetMixin, View):
         return topic
 
     def post(self, request, *args, **kwargs):
-        if not self.allowed(request.user):
-            raise PermissionDenied
         widget = self.make_widget()
+        if not self.allowed(widget):
+            raise PermissionDenied
         try:
             self.act(widget, request.POST)
         except BadRequest:
@@ -205,8 +205,9 @@ class GameMasterActionView(WidgetActionView):
 
     main = "_editor_body.html"
 
-    def allowed(self, user):
-        return self.campaign.may_edit(user)
+    def allowed(self, widget):
+        # Not ``widget.may_edit``: the game master edits in the preview too.
+        return self.campaign.may_edit(self.request.user)
 
     def respond(self, widget):
         oob = [("_current.html", {})]
@@ -280,50 +281,29 @@ class RemoveWarningView(GameMasterActionView):
 
 
 class MoveWarningView(GameMasterActionView):
-    """Move the content warning ``value`` one place ``up`` or ``down``. The
-    list is read and written under the campaign's lock, so a warning added
-    at the same moment is kept."""
+    """Move the content warning ``value`` one place ``up`` or ``down``
+    (``lists.move_campaign_warning``)."""
 
     def act(self, widget, data):
         direction = data.get("direction")
         if direction not in ("up", "down"):
             raise BadRequest
-        value = lists.target_value(self.target(data.get("value")))
-        with transaction.atomic():
-            lists.lock_campaign(self.campaign.pk)
-            current = [entry.target for entry in lists.campaign_warnings(self.campaign)]
-            values = [lists.target_value(target) for target in current]
-            if value not in values:
-                return
-            index = values.index(value)
-            other = index - 1 if direction == "up" else index + 1
-            if 0 <= other < len(current):
-                current[index], current[other] = current[other], current[index]
-                lists.set_campaign_warnings(self.campaign, current)
-                index = other
+        target = self.target(data.get("value"))
+        current, index = lists.move_campaign_warning(self.campaign, target, direction)
+        if index is None:
+            return
         opposite = "down" if direction == "up" else "up"
         self.move_focus(widget, current, index, [direction, opposite, "remove"])
 
 
 class OrderWarningsView(GameMasterActionView):
     """Reorder the content warnings: the ``value`` list first, in its order,
-    then those it leaves out; adds and removes nothing. For a drag and drop
-    list. Read and written under the campaign's lock."""
+    then those it leaves out; adds and removes nothing
+    (``lists.order_campaign_warnings``). For a drag and drop list."""
 
     def act(self, widget, data):
         targets = [self.target(value) for value in data.getlist("value")]
-        with transaction.atomic():
-            lists.lock_campaign(self.campaign.pk)
-            current = [entry.target for entry in lists.campaign_warnings(self.campaign)]
-            keys = {lists.target_value(target) for target in current}
-            first, seen = [], set()
-            for target in targets:
-                key = lists.target_value(target)
-                if key in keys and key not in seen:
-                    seen.add(key)
-                    first.append(target)
-            rest = [t for t in current if lists.target_value(t) not in seen]
-            lists.set_campaign_warnings(self.campaign, first + rest)
+        lists.order_campaign_warnings(self.campaign, targets)
 
 
 class RenameTopicView(GameMasterActionView):
@@ -350,8 +330,11 @@ class RemoveTopicView(GameMasterActionView):
 
 
 class ParticipantActionView(WidgetActionView):
-    def allowed(self, user):
-        return limits.may_mark(self.campaign, user)
+    """A participant's change of their own marks, through the widget's
+    ``Viewer``, so participation is checked once per request."""
+
+    def allowed(self, widget):
+        return widget.may_mark
 
     def mark_parts(self, widget, target, skip=None):
         """``oob`` entries for ``target``'s rows in the loaded groups (all
@@ -388,10 +371,12 @@ class SetLimitView(ParticipantActionView):
         self.group = data.get("group", "")
         self.target_obj = target
         widget.focus = (lists.target_value(target), level or "none")
-        own_before = list(widget.topics)
-        limits.set_limit(self.campaign, self.request.user, target, level or None)
+        # Only an own topic can disappear with its mark.
+        is_own = isinstance(target, CampaignTopic)
+        own_before = list(widget.topics) if is_own else []
+        widget.viewer.set_limit(target, level or None)
         widget.forget()
-        if isinstance(target, CampaignTopic) and target not in widget.topics:
+        if is_own and target not in widget.topics:
             # Its last mark went, and the topic with it: focus a neighbour.
             self.target_obj = None
             self.focus_next_own_topic(widget, own_before, target)
@@ -451,9 +436,7 @@ class AddLimitView(ParticipantActionView):
         name = data.get("name", "")
         self.target_obj = None
         try:
-            self.target_obj = limits.add_topic_limit(
-                self.campaign, self.request.user, name, level
-            )
+            self.target_obj = widget.viewer.add_topic_limit(name, level)
         except ValidationError as error:
             widget.errors["limit_topic"] = (_message(error), name)
             return
