@@ -852,6 +852,11 @@ no exploding sixes, no Discord. The dice tray's rolls stay as they are.
     where `die.roll` would be allowed (`TableConsumer.check_die_change`: the GM every die, a
     player the unlocked dice they may move while the `value` switch is on, or with `edit_all`).
     Any refusal refuses the whole toss: nothing moves, the `error` carries the `id`.
+  - Order of the checks, the first refusal answers: the hint's shape and the budget (before the
+    object is looked up, so a throttled toss of an unknown id answers `fling.throttled`), the
+    object ("unknown object"), the move rules, kind and patch, the values, then the roll. So a
+    player's locked die tossed with `roll` answers "not allowed to move this object", not
+    "This die is locked."
   - A roll is drawn like `die.roll` (`dice.roll_die`, 1 to `sides`, never exploding) in the
     transaction that moves the box, under the same fog and row locks; no `Roll`, no dice log.
   - One `object.upserted` goes to everyone who gets the move today, the sender too, with `by`,
@@ -864,6 +869,9 @@ no exploding sixes, no Discord. The dice tray's rolls stay as they are.
     again."), and nothing moves. Refused tosses do not count.
   - No protocol version: an old consumer reads only `id` and `patch`, an old client ignores
     `fling` and `die` on the upsert and shows the end position.
+  - Offline and in the sandbox `OfflineSync.update(id, patch, fling)` applies the same checks in
+    the same order with the same messages, draws a roll's value itself and answers with the same
+    upsert (`by`, `fling`, `die`); only the budget is not mirrored.
 - **Everywhere.** It works on campaign and master tables (on a master table only staff are
   there). Copies (`object.duplicate`, cloned tables) keep sides, value and skin; a cloned table's
   dice lose their controllers like every object. The preview shows them like any object, and the

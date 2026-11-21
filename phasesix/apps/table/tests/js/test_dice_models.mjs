@@ -164,3 +164,81 @@ test("OfflineSync keeps the server's dice rules: fewer sides clamp the value, pl
   player.updateTable({ player_permissions: { die: { create: false } } });
   assert.deepEqual(await player.duplicate(["own"], 200, 200), []);
 });
+
+test("OfflineSync tosses like the server: in one upsert, a die rolls on the way, a broken rule moves nothing", async () => {
+  globalThis.document ??= { documentElement: { lang: "en" } };
+  globalThis.window ??= /** @type {any} */ ({ setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout, addEventListener() {}, removeEventListener() {} });
+  const { OfflineSync } = await import("../../static/table/js/OfflineSync.js");
+  const object = (id, kind, fields = {}) => ({ id, kind, x: 0, y: 0, width: 64, height: 64, controlled_by: [], ...fields });
+  const objects = [
+    object("gm", "die", { data: { sides: 20, value: 20, skin: "light" } }),
+    object("own", "die", { controlled_by: [2], data: { sides: 20, value: 17, skin: "light" } }),
+    object("locked", "die", { controlled_by: [2], locked: true, data: { sides: 6, value: 6, skin: "light" } }),
+    object("hidden", "die", { controlled_by: [2], hidden: true, data: { sides: 6, value: 6, skin: "light" } }),
+    object("candle", "prop", { data: { prop: "old-candle" } }),
+    object("note", "note"),
+  ];
+  /** Every message `update` answers with. */
+  const answers = async (sync, ...args) => {
+    const messages = [];
+    const stop = sync.on("message", (message) => messages.push(message));
+    sync.update(...args);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    stop();
+    return messages;
+  };
+  const random = Math.random;
+  Math.random = () => 0.6; // 1 + floor(0.6 * 20): a 13 on a d20
+  try {
+    const gm = new OfflineSync({ table: { id: 1 }, objects: structuredClone(objects) });
+    const [rolled] = await answers(gm, "gm", { x: 300, y: 200.5, rotation: 45 }, { ms: 800, roll: true });
+    assert.deepEqual([rolled.type, rolled.by, rolled.fling, rolled.die], ["object.upserted", 1, { ms: 800 }, { action: "roll", value: 13 }]);
+    assert.deepEqual([rolled.object.x, rolled.object.y, rolled.object.rotation, rolled.object.data.value], [300, 200.5, 45, 13]);
+    for (const [id, patch, fling, value] of [["gm", { x: 10 }, { ms: 0 }, 13], ["candle", { x: 40, y: 50 }, { ms: 1500 }, undefined]]) {
+      const [slid] = await answers(gm, id, patch, fling);
+      assert.deepEqual([slid.fling, "die" in slid, slid.object.data.value], [fling, false, value], `${id} flies without a roll`);
+    }
+    const [moved] = await answers(gm, "gm", { y: 0 });
+    assert.deepEqual(["fling" in moved, "die" in moved, "by" in moved], [false, false, false], "a plain update is as before");
+    const stored = gm.objects.get("gm");
+    assert.deepEqual([stored.x, stored.y, stored.data.value, "fling" in stored], [10, 0, 13, false], "the hint is not stored");
+
+    const badToss = "a toss changes only x, y and rotation";
+    const badFling = "fling must be an object with ms and optionally roll";
+    const badMs = "fling ms must be a whole number from 0 to 1500";
+    const badRoll = "fling roll may only be true";
+    const move = { x: 500 };
+    const toss = { ms: 500 };
+    const refused = [
+      [gm, "note", move, toss, "only dice and 3D objects can be tossed"],
+      [gm, "candle", move, { ms: 5, roll: true }, "only dice can be set or rolled"],
+      ...[{}, [1], { x: 1, width: 9 }, { data: { value: 3 } }].map((patch) => [gm, "gm", patch, toss, badToss]),
+      ...[null, [], {}, { ms: 5, spin: 1 }].map((fling) => [gm, "gm", move, fling, badFling]),
+      ...["8", true, -1, 1501, null, 1.5].map((ms) => [gm, "gm", move, { ms }, badMs]),
+      [gm, "gm", move, { roll: true }, badMs],
+      ...[false, "yes", 1].map((roll) => [gm, "gm", move, { ms: 5, roll }, badRoll]),
+      [gm, "nope", move, toss, "unknown object"],
+    ];
+    // A player whose dice may not be set or rolled: their own die slides, but a roll is refused.
+    const player = new OfflineSync({
+      table: { id: 1, player_permissions: { die: { value: false } } },
+      me: { user_id: 2, is_gm: false },
+      objects: structuredClone(objects),
+    });
+    refused.push(
+      [player, "own", move, { ms: 5, roll: true }, "Players may not set or roll a die."],
+      [player, "gm", move, toss, "not allowed to move this object"],
+      [player, "locked", move, { ms: 5, roll: true }, "not allowed to move this object"],
+      [player, "hidden", move, toss, "unknown object"],
+    );
+    const before = [structuredClone([...gm.objects.values()]), structuredClone([...player.objects.values()])];
+    for (const [sync, id, patch, fling, message] of refused) {
+      assert.deepEqual(await answers(sync, id, patch, fling), [{ type: "error", message, id }], `${id} ${JSON.stringify([patch, fling])}`);
+    }
+    assert.deepEqual([[...gm.objects.values()], [...player.objects.values()]], before, "nothing moved");
+    const [slides] = await answers(player, "own", { x: 600 }, toss);
+    assert.deepEqual([slides.by, slides.fling, "die" in slides, slides.object.x, slides.object.data.value], [2, toss, false, 600, 17]);
+  } finally {
+    Math.random = random;
+  }
+});

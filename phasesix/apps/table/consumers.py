@@ -880,7 +880,8 @@ class TableConsumer(WebsocketConsumer):
     def check_die_change(self, obj, allowed):
         """Refuse unless this user may set or roll the die ``obj`` (``allowed``:
         a player's permissions): the GM every die, a player the unlocked dice
-        they may move while the dice's ``value`` switch is on."""
+        they control while the dice's ``value`` switch is on; with ``edit_all``
+        every unlocked die they see, whatever the switch."""
         if self.is_gm:
             return
         if obj.locked:
