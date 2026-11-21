@@ -260,6 +260,23 @@ class TableSandboxTests(TestCase):
                     self.assertIn(data["imageFrame"], protocol.IMAGE_FRAMES)
                 elif obj["kind"] == "die":
                     self.assertEqual(protocol.die_data(data, {}), data)
+                    self.assertEqual(obj["width"], protocol.DIE_SIZE)
+        # The dice lie apart from everything else on the battlemap: heroes,
+        # foes, markers, measures, each other.
+
+        def box(obj):
+            return obj["x"], obj["y"], obj["x"] + obj["width"], obj["y"] + obj["height"]
+
+        def overlap(a, b):
+            return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+        dice = [obj for obj in objects if obj["kind"] == "die"]
+        for die in dice:
+            for other in objects:
+                if other is die or other["layer"] == "map":
+                    continue
+                with self.subTest(die=die["id"], other=other["id"]):
+                    self.assertFalse(overlap(box(die), box(other)))
         self.assertEqual(
             sum(
                 1

@@ -149,7 +149,7 @@ DICE_RULE = (
     'whatever "die" says.'
 )
 DICE_HELP = (
-    f'{DIE_BASICS} Place one ("kind": "die") by writing {{"kind": "die", '
+    f'{DIE_BASICS} Place one by writing {{"kind": "die", '
     '"sides": 6, "value": 3, "position": ...} to the table\'s object list: '
     f"sides (default {protocol.DIE_DEFAULT_SIDES}), value a "
     "whole number from 1 to its sides (default its highest), skin one of the "

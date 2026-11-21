@@ -116,9 +116,10 @@ PATROL = ((12.2, 8.2), (13.3, 9.5), (12.0, 10.3), (10.5, 9.6), (10.7, 8.3))
 # GM info on the battlemap: beside the hidden foe and on the altar.
 SECRET_CELL = (12.6, 1.5)
 ALTAR_CELL = (17.4, 3.6)
-# Two dice below the heroes: the player's d6 and the game master's d20.
-PLAYER_DIE_POINT = (5.6, 12.6)
-GM_DIE_POINT = (7.4, 12.6)
+# Two dice (one cell each) below the heroes, clear of their tokens and frames: the
+# player's d6 and the game master's d20.
+PLAYER_DIE_POINT = (5.5, 13.2)
+GM_DIE_POINT = (7.5, 13.2)
 GM_DIE_SKIN = "bronze"
 
 # The travel map (static/table/sandbox/region.jpg, 1800 × 1208) right of the battlemap. What

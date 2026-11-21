@@ -217,8 +217,8 @@ CREATE_DEFAULTS = {
         "layer": TableObject.LAYER_OBJECTS,
     },
     TableObject.KIND_DIE: {
-        "width": 48,
-        "height": 48,
+        "width": 64,
+        "height": 64,
         "layer": TableObject.LAYER_OBJECTS,
     },
 }
@@ -256,7 +256,7 @@ GMINFO_MAX_TEXT = MAX_DATA_BYTES // 4 - 256
 DIE_SIDES = (4, 6, 8, 10, 12, 20)
 DIE_DEFAULT_SIDES = 6
 DIE_KEYS = ("sides", "value", "skin")
-DIE_SIZE = 48
+DIE_SIZE = 64
 DIE_SET = "set"
 DIE_ROLL = "roll"
 
