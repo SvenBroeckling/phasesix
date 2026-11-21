@@ -427,7 +427,8 @@ class ContentWarningsTest(DataTestCase):
             token=self.gm_token,
             path=path,
             fields={
-                "content_warnings": ["test MIRRORS", "Moths", self.comets.pk],
+                # A string of digits is a catalogue id, not an own topic.
+                "content_warnings": ["test MIRRORS", "Moths", f" {self.comets.pk}"],
                 "name": "Embers",
             },
         )
@@ -503,7 +504,7 @@ class ContentWarningsTest(DataTestCase):
             "write",
             token=self.admin_token,
             path=path,
-            fields={"content_warnings": ["Testspiegel", self.comets.pk]},
+            fields={"content_warnings": ["Testspiegel", str(self.comets.pk)]},
         )
         values = self.frontmatter(path, self.admin_token)
         self.assertEqual(values["content_warnings"], ["Test mirrors", "Test comets"])

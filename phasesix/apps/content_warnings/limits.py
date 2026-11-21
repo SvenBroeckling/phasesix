@@ -85,6 +85,29 @@ def _participant_q(campaign):
     return models.Q(user_id=campaign.created_by_id) | models.Q(plays)
 
 
+class Viewer:
+    """One user's view of a campaign's lines and veils, with the permission
+    (``may_mark``) checked once: a page that shows both the user's own marks
+    and the combined list asks the database once, not per list."""
+
+    def __init__(self, campaign, user):
+        self.campaign = campaign
+        self.user = user
+        self.may_mark = may_mark(campaign, user)
+
+    def own(self):
+        """``own_limits`` for this user."""
+        if not self.may_mark:
+            return OwnLimits(warnings={}, topics={})
+        return _own_limits(self.campaign, self.user)
+
+    def combined(self):
+        """``combined_limits`` for this user."""
+        if not self.may_mark:
+            return []
+        return _combined_limits(self.campaign)
+
+
 def combined_limits(campaign, user):
     """The lines and veils of everybody taking part in ``campaign`` now, as
     ``user`` may see them: only participants do (``may_mark``), everybody
@@ -99,9 +122,7 @@ def combined_limits(campaign, user):
     topics and levels, nothing about users, not even how many marked a topic.
     Marks of users who no longer take part never show.
     """
-    if not may_mark(campaign, user):
-        return []
-    return _combined_limits(campaign)
+    return Viewer(campaign, user).combined()
 
 
 def _combined_limits(campaign):
@@ -138,8 +159,10 @@ def _combined_limits(campaign):
 def own_limits(campaign, user):
     """``user``'s own lines and veils in ``campaign`` (``OwnLimits``), empty
     for anybody who does not take part. Never anybody else's."""
-    if not may_mark(campaign, user):
-        return OwnLimits(warnings={}, topics={})
+    return Viewer(campaign, user).own()
+
+
+def _own_limits(campaign, user):
     warnings, topics = {}, {}
     for warning_id, topic_id, level in Limit.objects.filter(
         campaign=campaign, user=user

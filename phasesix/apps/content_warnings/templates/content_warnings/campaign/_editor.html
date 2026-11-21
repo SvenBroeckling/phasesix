@@ -1,124 +1,18 @@
 {% load i18n %}
-{# The game master's editor: order and remove the content warnings, add from the catalogue or by name, rename or delete the campaign's own topics. #}
-<details class="content-warnings-editor" data-content-warnings-editor{% if opened == "editor" %} open{% endif %}>
+{# The game master's editor. Its parts swap on their own, so it stays open: the ordered list with the own topics (loads when the editor opens), the form to add by name, and the catalogue (loads when "Add from the list" opens). #}
+<details class="content-warnings-editor" data-content-warnings-editor>
   <summary>{% trans "Edit content warnings" %}</summary>
-
-  {% if warnings %}
-    <ol class="content-warnings-editor-list" aria-label="{% trans 'Content warnings in order' %}">
-      {% for topic in warnings %}
-        <li class="content-warnings-editor-item" data-content-warning="{{ topic.value }}">
-          <span class="content-warnings-editor-name">{{ topic.name }}</span>
-          {% if topic.is_own %}<span class="content-warnings-editor-own">({% trans "own topic" %})</span>{% endif %}
-          <span class="content-warnings-editor-actions">
-            {% if not forloop.first %}
-              <form method="post" action="{% url 'content_warnings:move_warning' pk=campaign.id %}" hx-post="{% url 'content_warnings:move_warning' pk=campaign.id %}">
-                {% csrf_token %}
-                <input type="hidden" name="value" value="{{ topic.value }}">
-                <input type="hidden" name="direction" value="up">
-                <button type="submit" class="btn btn-sm btn-outline-secondary" id="cw-{{ campaign.id }}-up-{{ topic.dom_key }}">
-                  <i class="fas fa-arrow-up" aria-hidden="true"></i>
-                  <span class="visually-hidden">{% blocktrans with name=topic.name %}Move {{ name }} up{% endblocktrans %}</span>
-                </button>
-              </form>
-            {% endif %}
-            {% if not forloop.last %}
-              <form method="post" action="{% url 'content_warnings:move_warning' pk=campaign.id %}" hx-post="{% url 'content_warnings:move_warning' pk=campaign.id %}">
-                {% csrf_token %}
-                <input type="hidden" name="value" value="{{ topic.value }}">
-                <input type="hidden" name="direction" value="down">
-                <button type="submit" class="btn btn-sm btn-outline-secondary" id="cw-{{ campaign.id }}-down-{{ topic.dom_key }}">
-                  <i class="fas fa-arrow-down" aria-hidden="true"></i>
-                  <span class="visually-hidden">{% blocktrans with name=topic.name %}Move {{ name }} down{% endblocktrans %}</span>
-                </button>
-              </form>
-            {% endif %}
-            <form method="post" action="{% url 'content_warnings:remove_warning' pk=campaign.id %}" hx-post="{% url 'content_warnings:remove_warning' pk=campaign.id %}">
-              {% csrf_token %}
-              <input type="hidden" name="value" value="{{ topic.value }}">
-              <button type="submit" class="btn btn-sm btn-outline-secondary">
-                <i class="fas fa-times" aria-hidden="true"></i>
-                <span class="visually-hidden">{% blocktrans with name=topic.name %}Remove {{ name }} from the content warnings{% endblocktrans %}</span>
-              </button>
-            </form>
-          </span>
-        </li>
-      {% endfor %}
-    </ol>
-  {% endif %}
-
-  {% if add_groups %}
-    <form class="content-warnings-editor-add" method="post"
-          action="{% url 'content_warnings:add_warning' pk=campaign.id %}"
-          hx-post="{% url 'content_warnings:add_warning' pk=campaign.id %}">
-      {% csrf_token %}
-      <label class="form-label" for="cw-{{ campaign.id }}-add">{% trans "Add from the list" %}</label>
-      <div class="input-group">
-        <select class="form-select" name="value" id="cw-{{ campaign.id }}-add" required>
-          <option value="">{% trans "Choose a topic" %}</option>
-          {% for group in add_groups %}
-            <optgroup label="{{ group.title }}">
-              {% for topic in group.topics %}
-                <option value="{{ topic.value }}">{{ topic.name }}</option>
-              {% endfor %}
-            </optgroup>
-          {% endfor %}
-        </select>
-        <button type="submit" class="btn btn-outline-primary">{% trans "Add" %}</button>
-      </div>
-    </form>
-  {% endif %}
-
-  <form class="content-warnings-editor-add-topic" method="post"
-        action="{% url 'content_warnings:add_warning_topic' pk=campaign.id %}"
-        hx-post="{% url 'content_warnings:add_warning_topic' pk=campaign.id %}">
-    {% csrf_token %}
-    <label class="form-label" for="cw-{{ campaign.id }}-add-topic">{% trans "Add a topic that is not in the list" %}</label>
-    <div class="input-group has-validation">
-      <input type="text" class="form-control{% if warning_topic_error %} is-invalid{% endif %}" name="name" maxlength="80" required
-             id="cw-{{ campaign.id }}-add-topic"
-             value="{{ warning_topic_error.1|default:'' }}"
-             {% if warning_topic_error %}aria-describedby="cw-{{ campaign.id }}-add-topic-error"{% endif %}>
-      <button type="submit" class="btn btn-outline-primary">{% trans "Add" %}</button>
-      {% if warning_topic_error %}<div class="invalid-feedback" id="cw-{{ campaign.id }}-add-topic-error">{{ warning_topic_error.0 }}</div>{% endif %}
+  {% include "content_warnings/campaign/_editor_body.html" with loaded=False %}
+  {% include "content_warnings/campaign/_editor_add_topic.html" %}
+  <details class="content-warnings-editor-add" data-content-warnings-add>
+    <summary>{% trans "Add from the list" %}</summary>
+    <div id="cw-{{ campaign.id }}-add-list"
+         hx-get="{% url 'content_warnings:warning_catalogue' pk=campaign.id %}"
+         hx-trigger="toggle once from:closest details"
+         hx-target="this"
+         hx-swap="outerHTML"
+         data-content-warnings-add-list>
+      <p class="content-warnings-loading" role="status">{% trans "Loading…" %}</p>
     </div>
-  </form>
-
-  {% if own_topics %}
-    <section class="content-warnings-own-topics" aria-labelledby="cw-{{ campaign.id }}-own-topics-title">
-      <h4 id="cw-{{ campaign.id }}-own-topics-title">{% trans "Own topics of this campaign" %}</h4>
-      <p class="small text-body-secondary">{% trans "Topics you or the players added in their own words. Renaming one keeps everyone's lines and veils on it, deleting it removes them." %}</p>
-      <ul class="content-warnings-own-topics-list">
-        {% for topic in own_topics %}
-          <li data-content-warning-topic="{{ topic.value }}">
-            <form class="content-warnings-rename" method="post"
-                  action="{% url 'content_warnings:rename_topic' pk=campaign.id %}"
-                  hx-post="{% url 'content_warnings:rename_topic' pk=campaign.id %}">
-              {% csrf_token %}
-              <input type="hidden" name="value" value="{{ topic.value }}">
-              <label class="visually-hidden" for="cw-{{ campaign.id }}-rename-{{ topic.dom_key }}">{% blocktrans with name=topic.name %}New name for {{ name }}{% endblocktrans %}</label>
-              <div class="input-group input-group-sm has-validation">
-                <input type="text" class="form-control{% if topic.error %} is-invalid{% endif %}" name="name" maxlength="80" required
-                       id="cw-{{ campaign.id }}-rename-{{ topic.dom_key }}"
-                       value="{% if topic.error %}{{ topic.typed }}{% else %}{{ topic.name }}{% endif %}"
-                       {% if topic.error %}aria-describedby="cw-{{ campaign.id }}-rename-{{ topic.dom_key }}-error"{% endif %}>
-                <button type="submit" class="btn btn-outline-primary">{% trans "Rename" %}</button>
-                {% if topic.error %}<div class="invalid-feedback" id="cw-{{ campaign.id }}-rename-{{ topic.dom_key }}-error">{{ topic.error }}</div>{% endif %}
-              </div>
-            </form>
-            <form method="post"
-                  action="{% url 'content_warnings:remove_topic' pk=campaign.id %}"
-                  hx-post="{% url 'content_warnings:remove_topic' pk=campaign.id %}"
-                  hx-confirm="{% blocktrans with name=topic.name %}Delete the topic {{ name }} with everyone's lines and veils on it?{% endblocktrans %}">
-              {% csrf_token %}
-              <input type="hidden" name="value" value="{{ topic.value }}">
-              <button type="submit" class="btn btn-sm btn-outline-danger">
-                <i class="fas fa-trash" aria-hidden="true"></i>
-                <span class="visually-hidden">{% blocktrans with name=topic.name %}Delete the topic {{ name }}{% endblocktrans %}</span>
-              </button>
-            </form>
-          </li>
-        {% endfor %}
-      </ul>
-    </section>
-  {% endif %}
+  </details>
 </details>

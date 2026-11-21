@@ -2,12 +2,7 @@
 {# What the campaign may contain, in the game master's order; the game master edits the list below it. #}
 <section class="content-warnings" id="content-warnings-{{ campaign.id }}" aria-labelledby="content-warnings-title-{{ campaign.id }}" data-content-warnings-list>
   <h3 class="content-warnings-title" id="content-warnings-title-{{ campaign.id }}">{% trans "Content warnings" %}</h3>
-  {% if warnings %}
-    <p class="content-warnings-intro">{% trans "This campaign may contain:" %}</p>
-    {% include "content_warnings/_labels.html" with entries=warnings more=0 %}
-  {% else %}
-    <p class="content-warnings-empty">{% trans "No content warnings yet." %}</p>
-  {% endif %}
+  {% include "content_warnings/campaign/_current.html" %}
   {% if may_edit %}
     {% include "content_warnings/campaign/_editor.html" %}
   {% endif %}

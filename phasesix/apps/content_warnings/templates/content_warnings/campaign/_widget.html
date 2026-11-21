@@ -1,12 +1,15 @@
 {% load i18n %}
-{# Content warnings and lines and veils of a campaign (widget.campaign_widget_context): every part shows only to who may see it. Every form swaps the whole widget, as its user sees it. #}
+{# Content warnings and lines and veils of a campaign (widget.CampaignWidget). The page gets what shows at once; the topic groups and the game master's catalogue load when opened, and a change answers with the parts it changed (views.py). Every form includes the keys of the loaded parts ([data-content-warnings-loaded]). #}
 <div class="content-warnings-widget"
      data-content-warnings="{{ campaign.id }}"
      hx-get="{% url 'content_warnings:campaign' pk=campaign.id %}{{ preview_query }}"
      hx-trigger="refresh-content-warnings from:document"
      hx-target="this"
-     hx-swap="outerHTML">
-  {% if warnings or may_edit %}
+     hx-swap="outerHTML"
+     hx-include="[data-content-warnings-loaded='{{ campaign.id }}']">
+  {# Keeps hx-include from coming back empty before anything loads. #}
+  {% include "content_warnings/campaign/_loaded.html" with key="page" %}
+  {% if widget.warnings or may_edit %}
     {% include "content_warnings/campaign/_warnings.html" %}
   {% endif %}
   {% if may_mark %}

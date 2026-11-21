@@ -1579,6 +1579,12 @@ class MasterPlotHeaderTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertIn("content_warnings", response.context["form"].errors)
+        # Digits other than 0 to 9 are refused, not a server error.
+        response = self.client.post(
+            self.url("master_plot_details"),
+            self.details_data(content_warnings=["²"]),
+        )
+        self.assertIn("content_warnings", response.context["form"].errors)
         self.assertEqual(warnings(), [wells, moons, tides])
         # Unticking all of them clears the list.
         self.client.post(self.url("master_plot_details"), self.details_data())
