@@ -290,3 +290,111 @@ function carriedTokenBoxCentre(object, before, after) {
   const box = carriedTokenBox(object, before, after, { measure: true });
   return box.x + box.width / 2;
 }
+
+// Tossing: a fast release of dice and props flies them on; everything else places as before.
+{
+  const boxes = new Map();
+  const tossObjects = new Map();
+  const thing = (id, kind, x = 0) => {
+    boxes.set(id, { x, y: 0, width: 64, height: 64, rotation: 0 });
+    const object = { id, kind, minSize: 1, data: { id, kind, layer: kind === "token" ? "tokens" : "objects", rotation: 0, data: {} }, serializeTransform: () => ({ ...boxes.get(id) }) };
+    tossObjects.set(id, object);
+    return object;
+  };
+  const log = [];
+  const tossStore = {
+    access: new Access({ me: { user_id: 1, is_gm: true } }),
+    get: (id) => tossObjects.get(id), all: () => [...tossObjects.values()], on() {},
+    patchLocal(id, patch) { Object.assign(boxes.get(id), patch); log.push(["patch", id]); }, beginInteraction() {}, endInteraction() {}, revert() {},
+  };
+  const updates = [];
+  const hooks = { on: true, mayRoll: () => true };
+  const tossSelection = new Selection();
+  const tosser = new Transformer({
+    overlay, camera, store: tossStore, selection: tossSelection, canEdit: () => true,
+    sync: { preview() {}, update(...args) { updates.push(args); } },
+    toss: {
+      enabled: () => hooks.on,
+      cell: () => 64,
+      fling: (id, options) => { log.push(["fling", id, options]); return true; },
+      mayRoll: (object) => hooks.mayRoll(object),
+    },
+  });
+  /** Press on the first object, move `distance` px right in `ms`, release `late` ms after the last move. */
+  const drag = (ids, { distance, ms, late = 4, alt = false, type = "pointerup", pointerType = "mouse" }) => {
+    tossSelection.set(ids);
+    updates.length = 0;
+    log.length = 0;
+    for (const [index, id] of ids.entries()) Object.assign(boxes.get(id), { x: index * 70, y: 0 });
+    const at = (t, x) => ({ pointerId: 9, pointerType, clientX: 32 + x, clientY: 32, timeStamp: t, altKey: false, preventDefault() {}, type: "pointermove" });
+    tosser.startMove(at(1000, 0), ids[0]);
+    const steps = Math.max(2, Math.round(ms / 16));
+    for (let i = 1; i <= steps; i++) tosser._onMove(at(1000 + (ms * i) / steps, (distance * i) / steps));
+    tosser._onUp({ ...at(1000 + ms + late, distance), type, altKey: alt });
+    return updates.map(([id, patch, fling]) => ({ id, patch, fling, args: fling === undefined ? 2 : 3 }));
+  };
+  for (const kind of ["die", "prop"]) thing(`${kind}1`, kind);
+  for (let i = 2; i <= 13; i++) thing(`die${i}`, "die", i * 70);
+  thing("token1", "token");
+  const dice12 = Array.from({ length: 12 }, (_, i) => `die${i + 1}`);
+
+  for (const [name, ids, options, expected] of [
+    ["a slow drag places exactly", ["die1"], { distance: 100, ms: 500 }, "place"],
+    ["a fast release tosses and rolls the die", ["die1"], { distance: 200, ms: 100 }, "toss"],
+    ["just below 900 px/s places", ["die1"], { distance: 70, ms: 80 }, "place"],
+    ["released 60 ms after the last move places", ["die1"], { distance: 200, ms: 100, late: 60 }, "place"],
+    ["Alt places precisely", ["die1"], { distance: 200, ms: 100, alt: true }, "place"],
+    ["a token among them: all are placed", ["die1", "token1"], { distance: 200, ms: 100 }, "place"],
+    ["a die and a prop fly together", ["die1", "prop1"], { distance: 200, ms: 100 }, "toss"],
+    ["twelve dice fly", dice12, { distance: 300, ms: 100 }, "toss"],
+    ["thirteen are placed", [...dice12, "die13"], { distance: 300, ms: 100 }, "place"],
+    ["touch tosses alike", ["die1"], { distance: 200, ms: 100, pointerType: "touch" }, "toss"],
+    ["a cancelled pointer sends nothing", ["die1"], { distance: 200, ms: 100, type: "pointercancel" }, "nothing"],
+  ]) {
+    const sent = drag(ids, options);
+    if (expected === "nothing") {
+      assert.deepEqual(sent, [], name);
+      continue;
+    }
+    assert.equal(sent.length, ids.length, `${name}: one update per object`);
+    if (expected === "place") {
+      // Byte for byte the old messages: the moved x, no third argument.
+      for (const message of sent) {
+        assert.equal(message.args, 2, `${name}: no fling`);
+        assert.deepEqual(Object.keys(message.patch), ["x"], `${name}: ${JSON.stringify(message.patch)}`);
+      }
+      assert.ok(!log.some(([what]) => what === "fling"), `${name}: nothing flies`);
+      continue;
+    }
+    for (const message of sent) {
+      const object = tossObjects.get(message.id);
+      assert.deepEqual(Object.keys(message.patch).sort(), ["x", "y"], `${name}: x and y`);
+      assert.ok(message.fling.ms > 0, `${name}: ms`);
+      assert.equal(message.fling.roll, object.kind === "die" ? true : undefined, `${name}: roll on dice only`);
+      assert.ok(!("roll" in message.fling) || message.fling.roll === true, `${name}: never roll: false`);
+      // The flight starts before the store takes the landing, towards the same landing.
+      const flung = log.findIndex(([what, id]) => what === "fling" && id === message.id);
+      const patched = log.findLastIndex(([what, id]) => what === "patch" && id === message.id);
+      assert.ok(flung >= 0 && flung < patched, `${name}: fling before the store's patch`);
+      assert.deepEqual(log[flung][2].to, message.patch, `${name}: the same landing`);
+      assert.ok(message.patch.x > 200, `${name}: it flew on (${message.patch.x})`);
+    }
+  }
+  // Switched off (or effects reduced): a fast release places.
+  hooks.on = false;
+  assert.equal(drag(["die1"], { distance: 200, ms: 100 })[0].args, 2, "switch off: placed");
+  hooks.on = true;
+  // A die the user may move but not roll slides: no roll key at all.
+  hooks.mayRoll = () => false;
+  const slid = drag(["die1"], { distance: 200, ms: 100 })[0];
+  assert.deepEqual(Object.keys(slid.fling), ["ms"], "a die without the right to roll slides");
+  hooks.mayRoll = () => true;
+  // A pinch's finish() is no release: it places.
+  tossSelection.set(["die1"]);
+  updates.length = 0;
+  const press = (t, x) => ({ pointerId: 9, pointerType: "touch", clientX: 32 + x, clientY: 32, timeStamp: t, preventDefault() {} });
+  tosser.startMove(press(0, 0), "die1");
+  for (let i = 1; i <= 6; i++) tosser._onMove(press(i * 16, i * 40));
+  tosser.finish(9);
+  assert.deepEqual(updates.map((args) => args.length), [2], "finish places");
+}

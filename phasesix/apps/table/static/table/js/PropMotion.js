@@ -60,7 +60,7 @@ import { clamp, fnv1a, mulberry32 } from "./math.js";
  * (plan-table-toss.md, "Motion").
  */
 export const MOTION = Object.freeze({
-  /** The release speed is the pointer's average over this long before the release (ms). */
+  /** The release speed is the pointer's average over its last this long of moves (ms). */
   SAMPLE_MS: 80,
   /** A toss needs at least this release speed (screen px/s)… */
   MIN_SPEED: 900,
@@ -120,18 +120,18 @@ export function mayFly(kind) {
 }
 
 /**
- * The pointer's average velocity over the `SAMPLE_MS` before `now` (the release): its way since
- * the spot where it was then (between two samples) divided by that time. A pointer that stopped
- * before the release counts as standing still since its last sample.
+ * The pointer's average velocity over its last `SAMPLE_MS` of samples: its way since the spot
+ * where it was then (between two samples) divided by that time. Browsers deliver moves once per
+ * frame and the release a frame later, so the window ends at the last move; whether the pointer
+ * still moved at the release is `tossVelocity`'s `RECENT_MS`.
  * @param {PointerSample[]} samples  oldest first
- * @param {number} [now]  the release time; the last sample's by default
  * @returns {Velocity | null}  null without two samples or time between them
  */
-export function releaseVelocity(samples, now = samples.at(-1)?.t ?? 0) {
+export function releaseVelocity(samples) {
   if (samples.length < 2) return null;
   const last = /** @type {PointerSample} */ (samples.at(-1));
-  const from = Math.max(now - MOTION.SAMPLE_MS, samples[0].t);
-  const elapsed = now - from;
+  const from = Math.max(last.t - MOTION.SAMPLE_MS, samples[0].t);
+  const elapsed = last.t - from;
   if (elapsed <= 0) return null;
   // The pointer's position at `from`: on the line between the samples around it.
   let base = samples[0];
@@ -144,7 +144,6 @@ export function releaseVelocity(samples, now = samples.at(-1)?.t ?? 0) {
     base = { x: before.x + (sample.x - before.x) * k, y: before.y + (sample.y - before.y) * k, t: from };
     break;
   }
-  if (last.t < from) base = last;
   const x = ((last.x - base.x) / elapsed) * 1000;
   const y = ((last.y - base.y) / elapsed) * 1000;
   return { x, y, speed: Math.hypot(x, y) };
@@ -162,7 +161,7 @@ export function tossVelocity(samples, now) {
   if (!last || samples.length < 2) return null;
   if (Math.hypot(last.x - samples[0].x, last.y - samples[0].y) < MOTION.MIN_DRAG) return null;
   if (now - last.t > MOTION.RECENT_MS) return null;
-  const velocity = releaseVelocity(samples, now);
+  const velocity = releaseVelocity(samples);
   return velocity && velocity.speed >= MOTION.MIN_SPEED ? velocity : null;
 }
 
@@ -248,7 +247,18 @@ export function flightMs(kind, distance, cell = MOTION.CELL) {
  */
 export function tossLandings(objects, { velocity, scale, view, cell = MOTION.CELL, snap }) {
   const speed = Math.hypot(velocity.x, velocity.y);
-  if (!objects.length || !(speed > 0) || !(scale > 0)) return objects.map(({ id, x, y }) => ({ id, x, y, distance: 0, ms: 0 }));
+  const finite = (/** @type {number[]} */ ...values) => values.every(Number.isFinite);
+  // Nothing sensible to throw with: a plain drop (no time), never NaN.
+  if (
+    !objects.length ||
+    !(speed > 0) ||
+    !finite(speed, scale, cell, view.x, view.y, view.width, view.height) ||
+    !(scale > 0) ||
+    !(cell > 0) ||
+    !objects.every((object) => finite(object.x, object.y, object.width, object.height))
+  ) {
+    return objects.map(({ id, x, y }) => ({ id, x, y, distance: 0, ms: 0 }));
+  }
   const along = { x: velocity.x / speed, y: velocity.y / speed };
   const across = { x: -along.y, y: along.x };
   const reach = tossDistance(speed, scale, cell);
@@ -282,7 +292,7 @@ export function tossLandings(objects, { velocity, scale, view, cell = MOTION.CEL
       if (reachable >= reach * factor * MOTION.FAN_KEEP) break;
     }
     const aim = { x: start.x + direction.x * length, y: start.y + direction.y * length };
-    const box = place(object, aim, area, taken, snap);
+    const box = place(object, aim, area, cell, taken, snap);
     taken.push(box);
     const distance = Math.hypot(box.x + object.width / 2 - start.x, box.y + object.height / 2 - start.y);
     const jitter = set ? 1 + MOTION.JITTER * (random() * 2 - 1) : 1;
@@ -295,19 +305,41 @@ export function tossLandings(objects, { velocity, scale, view, cell = MOTION.CEL
 /**
  * The landing box of one object of a set: centred on `aim` (snapped), or the nearest spot of the
  * rings around it that overlaps no landing so far and lies in the area. None free: `aim` itself.
+ * A snapped box whose centre the grid moved out of the area (it may move it by half a cell)
+ * aims one cell further in and snaps again; should that not do, it lies unsnapped where it
+ * aimed. Nothing lands further out than `aim` (a start outside the area stays where it is).
  * @param {TossObject} object
  * @param {Point} aim  the centre it aims at
  * @param {{left: number, top: number, right: number, bottom: number}} area  for centres
+ * @param {number} cell  world px of a cell: the step back into the area
  * @param {Rect[]} taken
  * @param {((object: TossObject, box: Rect) => {x: number, y: number} | null) | undefined} snap
  * @returns {Rect}
  */
-function place(object, aim, area, taken, snap) {
+function place(object, aim, area, cell, taken, snap) {
   const { width, height } = object;
+  const bounds = {
+    left: Math.min(area.left, aim.x),
+    right: Math.max(area.right, aim.x),
+    top: Math.min(area.top, aim.y),
+    bottom: Math.max(area.bottom, aim.y),
+  };
+  const inside = (/** @type {Point} */ c) => c.x >= bounds.left - 1e-6 && c.x <= bounds.right + 1e-6 && c.y >= bounds.top - 1e-6 && c.y <= bounds.bottom + 1e-6;
   const at = (/** @type {Point} */ point) => {
     const box = { x: point.x - width / 2, y: point.y - height / 2, width, height };
-    const snapped = snap?.(object, box);
-    return snapped ? { ...box, x: snapped.x, y: snapped.y } : box;
+    if (!snap) return box;
+    let target = point;
+    for (let tries = 0; tries < 3; tries++) {
+      const snapped = snap(object, { x: target.x - width / 2, y: target.y - height / 2, width, height });
+      if (!snapped) return box;
+      const centre = { x: snapped.x + width / 2, y: snapped.y + height / 2 };
+      if (inside(centre)) return { ...box, x: snapped.x, y: snapped.y };
+      target = {
+        x: target.x + (centre.x < bounds.left ? cell : centre.x > bounds.right ? -cell : 0),
+        y: target.y + (centre.y < bounds.top ? cell : centre.y > bounds.bottom ? -cell : 0),
+      };
+    }
+    return box;
   };
   const first = at(aim);
   if (!taken.some((other) => overlap(first, other))) return first;

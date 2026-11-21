@@ -43,23 +43,23 @@ test("only dice and props can fly", () => {
   }
 });
 
-test("the release speed is the average over the last 80 ms before the release", () => {
-  for (const [name, samples, now, expected] of [
-    ["steady 1500 px/s", line(10, 1500), 144, { x: 1500, y: 0 }],
-    ["diagonal", line(10, 1200, 16, -900), 144, { x: 1200, y: -900 }],
-    ["fast, then slow for the last 80 ms", [...line(6, 3000), { x: 240 + 8, t: 96 }, { x: 240 + 16, t: 112 }, { x: 240 + 24, t: 128 }, { x: 240 + 32, t: 144 }, { x: 240 + 40, t: 160 }], 160, { x: 500, y: 0 }],
-    ["a stop before the release counts as standing still", line(10, 1500), 144 + 40, { x: 1500 * 0.5, y: 0 }],
-    ["only 32 ms of samples", line(3, 2000), 32, { x: 2000, y: 0 }],
-    ["standing still for longer than the window", line(10, 1500), 144 + 200, { x: 0, y: 0 }],
+test("the release speed is the average over the pointer's last 80 ms", () => {
+  for (const [name, samples, expected] of [
+    ["steady 1500 px/s", line(10, 1500), { x: 1500, y: 0 }],
+    ["diagonal", line(10, 1200, 16, -900), { x: 1200, y: -900 }],
+    ["fast, then slow for the last 80 ms", [...line(6, 3000), { x: 240 + 8, t: 96 }, { x: 240 + 16, t: 112 }, { x: 240 + 24, t: 128 }, { x: 240 + 32, t: 144 }, { x: 240 + 40, t: 160 }], { x: 500, y: 0 }],
+    ["slow, then fast for the last 80 ms", [{ x: 0, t: 0 }, { x: 10, t: 200 }, { x: 50, t: 240 }, { x: 130, t: 280 }], { x: 1500, y: 0 }],
+    ["moves once per frame at 30 fps", line(8, 900, 33), { x: 900, y: 0 }],
+    ["only 32 ms of samples", line(3, 2000), { x: 2000, y: 0 }],
   ]) {
-    const velocity = releaseVelocity(samples.map((sample) => ({ y: 0, ...sample })), now);
+    const velocity = releaseVelocity(samples.map((sample) => ({ y: 0, ...sample })));
     assert.ok(velocity, name);
     near(velocity.x, expected.x, `${name} x`, 3);
     near(velocity.y, expected.y, `${name} y`, 3);
     near(velocity.speed, Math.hypot(expected.x, expected.y), `${name} speed`, 3);
   }
   assert.equal(releaseVelocity([{ x: 0, y: 0, t: 0 }]), null, "one sample");
-  assert.equal(releaseVelocity([{ x: 0, y: 0, t: 5 }, { x: 9, y: 0, t: 5 }], 5), null, "no time between them");
+  assert.equal(releaseVelocity([{ x: 0, y: 0, t: 5 }, { x: 9, y: 0, t: 5 }]), null, "no time between them");
 });
 
 test("a toss needs 900 px/s, a move in the last 50 ms and 24 px of drag", () => {
@@ -68,6 +68,7 @@ test("a toss needs 900 px/s, a move in the last 50 ms and 24 px of drag", () => 
     ["just fast enough", line(10, 905), 144, true],
     ["too slow", line(10, 880), 144, false],
     ["released 60 ms after the last move", line(10, 1500), 144 + 60, false],
+    ["30 fps moves, released a frame later", line(8, 1000, 33), 231 + 33, true],
     ["released 50 ms after the last move, still fast", line(20, 3000), 304 + 50, true],
     ["fast but only 20 px of drag", [{ x: 0, y: 0, t: 0 }, { x: 10, y: 0, t: 5 }, { x: 20, y: 0, t: 10 }], 10, false],
     ["fast over 24 px", [{ x: 0, y: 0, t: 0 }, { x: 12, y: 0, t: 5 }, { x: 24, y: 0, t: 10 }], 10, true],
@@ -133,8 +134,8 @@ test("props fly 350-700 ms and dice 700-1000 ms, longer the further they go", ()
 
 const view = { x: -500, y: -400, width: 1600, height: 1000 };
 const die = (id, x, y, size = 64) => ({ id, kind: "die", x, y, width: size, height: size });
-const centreOf = (landing, size = 64) => ({ x: landing.x + size / 2, y: landing.y + size / 2 });
-const overlapping = (a, b, size = 64) => Math.abs(a.x - b.x) < size - 0.5 && Math.abs(a.y - b.y) < size - 0.5;
+/** Two boxes overlap by more than a hair. */
+const overlapping = (a, b) => a.x + a.width - 0.5 > b.x && b.x + b.width - 0.5 > a.x && a.y + a.height - 0.5 > b.y && b.y + b.height - 0.5 > a.y;
 
 test("one object flies straight along the throw, as far as the speed says", () => {
   for (const [name, object, velocity, scale, expected] of [
@@ -151,39 +152,71 @@ test("one object flies straight along the throw, as far as the speed says", () =
   }
 });
 
-test("a tossed set fans out, lands clear of each other and flies for varied times", () => {
-  for (const [name, objects, velocity, snap] of [
+/** Snaps a box's centre to the centre of its 64 px cell, like a battlemap at the origin. */
+const grid64 = (_object, box) => {
+  const cell = (c) => Math.floor(c / 64) * 64 + 32;
+  return { x: cell(box.x + box.width / 2) - box.width / 2, y: cell(box.y + box.height / 2) - box.height / 2 };
+};
+/** The view of an 1600×1000 px screen at a zoom, its top left at a world point. */
+const viewAt = (x, y, scale) => ({ x, y, width: 1600 / scale, height: 1000 / scale });
+
+test("a tossed set fans out, lands clear of each other and in the view, and flies for varied times", () => {
+  for (const [name, objects, velocity, { snap, scale = 1, area: rect = view } = {}] of [
     ["three dice in a row across the throw", [die("a", 0, 0), die("b", 0, 70), die("c", 0, 140)], { x: 2400, y: 0 }],
     ["twelve dice in a clump", Array.from({ length: 12 }, (_, i) => die(`d${i}`, (i % 4) * 20, Math.floor(i / 4) * 20)), { x: 1800, y: -600 }],
-    [
-      "twelve dice on a 64 px grid",
-      Array.from({ length: 12 }, (_, i) => die(`g${i}`, (i % 4) * 64, Math.floor(i / 4) * 64)),
-      { x: 0, y: 2000 },
-      (_object, box) => ({ x: Math.round(box.x / 64) * 64, y: Math.round(box.y / 64) * 64 }),
-    ],
+    ["twelve dice on a 64 px grid", Array.from({ length: 12 }, (_, i) => die(`g${i}`, (i % 4) * 64, Math.floor(i / 4) * 64)), { x: 0, y: 2000 }, { snap: grid64 }],
     ["two stacked on each other", [die("a", 0, 0), die("b", 0, 0)], { x: 2000, y: 0 }],
+    [
+      "mixed sizes on a 64 px grid",
+      [die("s1", 0, 0, 32), die("s2", 40, 0, 32), die("m", 0, 40, 64), { ...die("crate", 80, 0, 128), kind: "prop" }, die("s3", 0, 120, 24)],
+      { x: 2400, y: 600 },
+      { snap: grid64 },
+    ],
+    ["mixed sizes, free", [die("s1", 0, 0, 32), { ...die("crate", 0, 0, 192), kind: "prop" }, die("m", 0, 0, 64)], { x: -2400, y: 0 }],
+    ["zoom 0.1, twelve on a grid", Array.from({ length: 12 }, (_, i) => die(`z${i}`, (i % 4) * 64, Math.floor(i / 4) * 64)), { x: 4000, y: 0 }, { snap: grid64, scale: 0.1, area: viewAt(-8000, -5000, 0.1) }],
+    // Zoomed in on a grid's corner: a snapped landing beyond the inset steps a cell back in.
+    ["zoom 6, small dice at the right edge", [die("e1", 120, -20, 24), die("e2", 120, 30, 24), die("e3", 90, 0, 24)], { x: 6000, y: 0 }, { snap: grid64, scale: 6, area: viewAt(-100, -80, 6) }],
+    ["zoom 2, a die at the bottom edge", [die("b1", 0, 100)], { x: 300, y: 6000 }, { snap: grid64, scale: 2, area: viewAt(-300, -300, 2) }],
   ]) {
-    const landings = tossLandings(objects, { velocity, scale: 1, view, snap });
+    const landings = tossLandings(objects, { velocity, scale, view: rect, snap });
     assert.equal(landings.length, objects.length, name);
     assert.deepEqual(landings.map((landing) => landing.id), objects.map((object) => object.id), `${name}: in the given order`);
+    const boxes = landings.map((landing, i) => ({ x: landing.x, y: landing.y, width: objects[i].width, height: objects[i].height }));
     for (let i = 0; i < landings.length; i++) {
       for (let j = i + 1; j < landings.length; j++) {
-        assert.ok(!overlapping(landings[i], landings[j]), `${name}: ${landings[i].id} and ${landings[j].id} overlap`);
+        assert.ok(!overlapping(boxes[i], boxes[j]), `${name}: ${landings[i].id} and ${landings[j].id} overlap`);
       }
-      const centre = centreOf(landings[i]);
-      // In the view; snapping may move a landing up to half a cell further.
-      const area = landingArea(view, objects[i], 1);
-      const slack = snap ? 32 : 1e-6;
-      assert.ok(centre.x >= area.left - slack && centre.x <= area.right + slack && centre.y >= area.top - slack && centre.y <= area.bottom + slack, `${name}: ${landings[i].id} in the view`);
-      if (snap) assert.ok(landings[i].x % 64 === 0 && landings[i].y % 64 === 0, `${name}: ${landings[i].id} snapped`);
-      // ±15 % around the time its own distance takes.
-      const own = flightMs("die", landings[i].distance);
-      assert.ok(landings[i].ms >= Math.floor(own * 0.85) && landings[i].ms <= Math.ceil(own * 1.15), `${name}: ${landings[i].id} ${landings[i].ms} ms`);
+      const centre = { x: boxes[i].x + boxes[i].width / 2, y: boxes[i].y + boxes[i].height / 2 };
+      const area = landingArea(rect, objects[i], scale);
+      assert.ok(centre.x >= area.left - 1e-6 && centre.x <= area.right + 1e-6 && centre.y >= area.top - 1e-6 && centre.y <= area.bottom + 1e-6, `${name}: ${landings[i].id} at ${centre.x}, ${centre.y} in the view`);
+      if (snap) assert.ok((centre.x - 32) % 64 === 0 && (centre.y - 32) % 64 === 0, `${name}: ${landings[i].id} snapped`);
+      // ±15 % around the time its own distance takes (one object: exactly that).
+      const own = flightMs(objects[i].kind, landings[i].distance);
+      const spread = objects.length > 1 ? 0.15 : 0;
+      assert.ok(landings[i].ms >= Math.floor(own * (1 - spread)) && landings[i].ms <= Math.ceil(own * (1 + spread)), `${name}: ${landings[i].id} ${landings[i].ms} ms`);
     }
-    assert.ok(new Set(landings.map((landing) => landing.ms)).size > 1, `${name}: the times differ`);
+    if (objects.length > 2) assert.ok(new Set(landings.map((landing) => landing.ms)).size > 1, `${name}: the times differ`);
     // Deterministic, whatever order the selection had.
-    const again = tossLandings([...objects].reverse(), { velocity, scale: 1, view, snap }).reverse();
+    const again = tossLandings([...objects].reverse(), { velocity, scale, view: rect, snap }).reverse();
     assert.deepEqual(again, landings, `${name}: the same again`);
+  }
+  // A view too small for the set: every landing stays in it, finite (they may overlap).
+  for (const landing of tossLandings([die("a", 30, 43), die("b", 40, 43), die("c", 50, 43)], { velocity: { x: 3000, y: 0 }, scale: 1, view: { x: 0, y: 0, width: 200, height: 150 }, snap: grid64 })) {
+    const centre = { x: landing.x + 32, y: landing.y + 32 };
+    assert.ok(Number.isFinite(landing.x) && Number.isFinite(landing.y) && landing.ms > 0, `tiny view: ${JSON.stringify(landing)}`);
+    assert.ok(centre.x >= 56 - 1e-6 && centre.x <= 144 + 1e-6 && centre.y >= 56 - 1e-6 && centre.y <= 94 + 1e-6, `tiny view: ${landing.id} at ${centre.x}, ${centre.y}`);
+  }
+  // Nonsense in: a plain drop out, never NaN.
+  for (const [name, objects, toss] of [
+    ["infinite speed", [die("a", 3, 4)], { velocity: { x: Infinity, y: 0 }, scale: 1, view }],
+    ["NaN speed", [die("a", 3, 4)], { velocity: { x: NaN, y: 1000 }, scale: 1, view }],
+    ["NaN position", [die("a", 3, 4), { ...die("b", 0, 0), x: NaN }], { velocity: { x: 2000, y: 0 }, scale: 1, view }],
+    ["zero scale", [die("a", 3, 4)], { velocity: { x: 2000, y: 0 }, scale: 0, view }],
+    ["NaN view", [die("a", 3, 4)], { velocity: { x: 2000, y: 0 }, scale: 1, view: { ...view, width: NaN } }],
+  ]) {
+    const landings = tossLandings(objects, toss);
+    assert.deepEqual(landings.map(({ id, distance, ms }) => ({ id, distance, ms })), objects.map(({ id }) => ({ id, distance: 0, ms: 0 })), name);
+    assert.deepEqual(landings.map(({ x, y }) => [x, y]), objects.map(({ x, y }) => [x, y]), `${name}: where it lies`);
   }
   // The fan: the object on the left of the throw goes left of it, the right one right.
   const [left, middle, right] = tossLandings([die("a", 0, -70), die("b", 0, 0), die("c", 0, 70)], { velocity: { x: 2400, y: 0 }, scale: 1, view });

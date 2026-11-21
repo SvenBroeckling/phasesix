@@ -77,12 +77,12 @@ export const TABLE_FIELDS = Object.freeze([
   "tokenPicker", "propPicker", "markerPicker", "adventurePicker", "worldPicker", "mapPanel",
   "savedViews", "startView", "pingStyle", "cursorSection", "_busyToast",
   "_queuedNotice", "touch", "_spaceHeld", "_panKeysHeld", "_keyPanFast", "taps", "diceKeys", "dieValuePrompt",
-  "_lastPaste", "_throttledAt",
+  "_lastPaste", "_throttledAt", "_flingThrottledAt", "_tossed",
 ]);
 
 /** Fields that stay null until their feature exists (no URL, no preferences, a viewer, ...). */
 const OPTIONAL = new Set(["accessDialog", "pings", "_glideTarget", "dicePanel", "diceLog", "looksPanel",
-  "characterPanel", "startView", "cursorSection", "_busyToast", "_lastPaste"]);
+  "characterPanel", "startView", "cursorSection", "_busyToast", "_lastPaste", "_tossed"]);
 
 /**
  * A `Table` for one test. `overrides` replace fields (getters too: `isMaster: true` shadows the

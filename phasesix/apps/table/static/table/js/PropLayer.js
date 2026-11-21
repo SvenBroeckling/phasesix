@@ -161,7 +161,9 @@ export class PropLayer {
     // A set or rolled die animates to its new value when its upsert follows.
     store.on("die", ({ id, action, value }) => this.dice?.expect(id, { action, value }));
     // A tossed die or prop flies to its new box when its upsert follows.
-    store.on("fling", ({ id, ms }) => this._flings.set(id, { ms, at: performance.now() }));
+    store.on("fling", ({ id, ms, kind }) => {
+      if (mayFly(kind)) this._flings.set(id, { ms, at: performance.now() });
+    });
     // A full sync shows where everything is now.
     store.on("state", () => this.cancelFlights());
     propLibrary.on("change", () => {
@@ -361,8 +363,13 @@ export class PropLayer {
         flight.hidden === hidden;
       if (same) return null;
       this.flights.delete(object.id);
-      // A die's tumble ends with it; the caller places the object where it now is.
-      if (object.kind === "die") this.dice?.settle(object.id);
+      // Tossed again in flight: the new flight takes over from how it is drawn now, a tumbling
+      // die tumbles on from its current turn (onto its value, unless a roll retargets it).
+      const next = fling && drawn ? this._startFlight(object, fling.ms, drawn, to) : null;
+      if (next && flight.tumble) this.dice?.beginTumble(object.id);
+      // Otherwise it ends: a die rests on its value; the caller places the object.
+      else if (!next && object.kind === "die") this.dice?.settle(object.id);
+      return next;
     }
     if (!fling || !drawn) return null;
     return this._startFlight(object, fling.ms, drawn, to);
@@ -445,6 +452,12 @@ export class PropLayer {
   /** Ask the animation loop for a frame. */
   _schedule() {
     if (this._anim || !this.renderer) return;
+    // A frame `invalidate` asked for is drawn by the loop's.
+    if (this._frame) {
+      cancelAnimationFrame(this._frame);
+      this._frame = 0;
+      this._dirty = true;
+    }
     this._anim = requestAnimationFrame(() => this._animationFrame());
   }
 

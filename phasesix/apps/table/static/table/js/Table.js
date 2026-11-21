@@ -48,6 +48,7 @@ import { PathBar } from "./PathBar.js";
 import { PathTool } from "./PathTool.js";
 import { Pings, readPingStyle } from "./Ping.js";
 import { PropLayer } from "./PropLayer.js";
+import { MOTION } from "./PropMotion.js";
 import { PropPicker } from "./PropPicker.js";
 import { RememberedLooks } from "./rememberedLooks.js";
 import { propLibrary } from "./props/library.js";
@@ -88,7 +89,7 @@ import { WorldPicker } from "./WorldPicker.js";
 const ZOOM_STEP = 1.25;
 /** Arrow keys, WASD and hjkl pan this fast (screen px/s), with Shift `KEY_PAN_FAST`. */
 const KEY_PAN_SPEED = 600;
-/** A die refused for going too fast says so once in this while (ms). */
+/** A die or toss refused for going too fast says so once in this while (ms); so does a refused toss. */
 const THROTTLE_TOAST_MS = 2500;
 const KEY_PAN_FAST = 1800;
 /**
@@ -263,6 +264,8 @@ export class Table {
       store: this.store,
       before: this.layers.tokens,
       poolsBefore: this.layers.objects,
+      // Others' tosses fly here while the switch is on (and effects are not reduced).
+      tossEnabled: () => effectEnabled("toss"),
     });
     /** Measuring lines: the ruler tool's, everyone else's and a dragged token's trail. */
     this.rulers = new Rulers({
@@ -353,6 +356,16 @@ export class Table {
           return;
         }
         this.rulers.remove("trail");
+      },
+      // Dice and props let go of fast fly on and land; a die is rolled where the user may.
+      toss: {
+        enabled: () => effectEnabled("toss"),
+        cell: (x, y) => battlemapAt(this.store.all().map((object) => object.data), x, y)?.grid.size || MOTION.CELL,
+        fling: (id, options) => this.propLayer.fling(id, options),
+        mayRoll: (object) => this.access.mayRollDie(object),
+        tossed: (ids) => {
+          this._tossed = { ids: new Set(ids), at: performance.now(), shown: new Set() };
+        },
       },
     });
     /** Touch devices: arrows around the selected token step it one cell; `suspend()` hides them. */
@@ -570,6 +583,14 @@ export class Table {
     this._lastPaste = null;
     /** When a `die.throttled` refusal was last shown (performance.now()). */
     this._throttledAt = -Infinity;
+    /** When a `fling.throttled` refusal was last shown. */
+    this._flingThrottledAt = -Infinity;
+    /**
+     * The user's last toss: its objects and the refusals already shown for it, so a refused toss
+     * of eight dice says why once, not eight times.
+     * @type {{ids: Set<string>, at: number, shown: Set<string>} | null}
+     */
+    this._tossed = null;
     this.dice = new DiceTray({ root, viewport: this.viewport, camera: this.camera, store: this.store, players });
     // The server supplies this URL on every campaign table, to everyone who may open it
     // (viewers too). A master plot's table has none: no panel, but DiceTray still animates.
@@ -1315,6 +1336,14 @@ export class Table {
         const now = performance.now();
         if (now - this._throttledAt < THROTTLE_TOAST_MS) return;
         this._throttledAt = now;
+      }
+      if (code === "fling.throttled") {
+        const now = performance.now();
+        if (now - this._flingThrottledAt < THROTTLE_TOAST_MS) return;
+        this._flingThrottledAt = now;
+      } else if (id && this._tossed?.ids.has(id) && performance.now() - this._tossed.at < THROTTLE_TOAST_MS) {
+        if (this._tossed.shown.has(message)) return;
+        this._tossed.shown.add(message);
       }
       this.hud.notify(message, "error");
     });
