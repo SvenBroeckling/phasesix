@@ -63,6 +63,84 @@ def table_labels() -> dict[str, str]:
         "upload.tooLarge": pgettext(
             "table", "{name} is too large ({size} MB); the limit is {limit} MB"
         ),
+        "upload.title": pgettext("table", "Add to the table"),
+        "upload.add": pgettext("table", "Add"),
+        "upload.adding": pgettext("table", "Adding…"),
+        "upload.done": pgettext("table", "Added"),
+        "upload.close": pgettext("table", "Close"),
+        "upload.cancel": pgettext("table", "Cancel"),
+        "upload.files": pgettext("table", "Files"),
+        "upload.name": pgettext("table", "Name"),
+        "upload.pasted": pgettext("table", "Pasted picture"),
+        "upload.nameMissing": pgettext("table", "Give it a name."),
+        "upload.nameTooLong": pgettext(
+            "table",
+            "The name may have at most {count} characters.",
+        ),
+        "upload.keepCampaign": pgettext("table", "Keep in the campaign"),
+        "upload.keepAdventure": pgettext("table", "Keep in the adventure"),
+        "upload.keepThis": pgettext("table", "Keep {name}"),
+        "upload.keepNoneHint": pgettext(
+            "table",
+            "The pictures stay on the table only.",
+        ),
+        "upload.audioStays": pgettext("table", "Audio stays on the table only."),
+        "upload.videoStays": pgettext("table", "Video stays on the table only."),
+        "upload.retry": pgettext("table", "Try again"),
+        "upload.wait": pgettext(
+            "table", "Finish the open upload first, then add more files."
+        ),
+        "upload.unsupportedFile": pgettext(
+            "table",
+            "Only pictures, audio and video go on the table: this file is left out.",
+        ),
+        "keep.hintCampaignMixed": pgettext(
+            "table",
+            "Handouts and maps go to the campaign's register under “Not in any scene”, where only you see them until you show them.",
+        ),
+        "keep.hintAdventureMixed": pgettext(
+            "table",
+            "Handouts and maps go to the adventure's register under “Not in any scene”.",
+        ),
+        "keep.handout": pgettext("table", "As handout"),
+        "keep.location": pgettext("table", "As map"),
+        "keep.none": pgettext("table", "Don't keep"),
+        "keep.hintCampaignHandout": pgettext(
+            "table",
+            "Handouts go to the campaign's register under “Not in any scene”, where only you see them until you show them.",
+        ),
+        "keep.hintCampaignMap": pgettext(
+            "table",
+            "Maps go to the campaign's register as locations, under “Not in any scene”, where only you see them until you show them.",
+        ),
+        "keep.hintAdventureHandout": pgettext(
+            "table", "Handouts go to the adventure's register under “Not in any scene”."
+        ),
+        "keep.hintAdventureMap": pgettext(
+            "table",
+            "Maps go to the adventure's register as locations, under “Not in any scene”.",
+        ),
+        "keep.asHandout": pgettext("table", "Keep as handout…"),
+        "keep.asMap": pgettext("table", "Keep as map…"),
+        "keep.asHandoutTitle": pgettext("table", "Keep as handout"),
+        "keep.asMapTitle": pgettext("table", "Keep as map"),
+        "keep.confirm": pgettext("table", "Keep"),
+        "keep.renameHint": pgettext(
+            "table",
+            "Renaming the picture or its entry in the register later changes only that one.",
+        ),
+        "keep.doneHandout": pgettext("table", "Kept as the handout “{name}”."),
+        "keep.doneMap": pgettext("table", "Kept as the map “{name}”."),
+        "kept.title": pgettext("table", "Plot"),
+        "kept.handout": pgettext("table", "Handout"),
+        "kept.map": pgettext("table", "Map"),
+        "kept.opens": pgettext("table", "Opens the plot in a new tab."),
+        "kept.renameHint": pgettext(
+            "table",
+            "Renaming the picture here leaves this name as it is.",
+        ),
+        "kept.openHandout": pgettext("table", "Open handout “{name}”"),
+        "kept.openMap": pgettext("table", "Open map “{name}”"),
         "paste.offline": pgettext(
             "table", "Not connected – the copies could not be pasted"
         ),

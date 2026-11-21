@@ -61,7 +61,10 @@ const VALUE_PAUSE_MS = 450;
 export class Inspector {
   /**
    * @param {{root: HTMLElement, store: ObjectStore, selection: Selection, actions: GmActions,
-   *   players: Player[], camera?: Camera, onError?: (message: string) => void}} options
+   *   players: Player[], camera?: Camera, onError?: (message: string) => void,
+   *   mayKeep?: (object: TableObject) => boolean,
+   *   onKeep?: (object: TableObject, kind: "handout" | "location") => void}} options
+   *   `mayKeep`/`onKeep`: whether a picture can be kept as a handout or location, and keeping it
    *   What shows follows the store's `access`: the whole panel for who manages the table; for a
    *   player the look controls the GM allows for the notes they control, or, while players edit
    *   everything, the whole panel for objects they may move, but for the GM's fields
@@ -74,8 +77,12 @@ export class Inspector {
     players,
     camera,
     onError = () => {},
+    mayKeep = () => false,
+    onKeep = () => {},
   }) {
     this.onError = onError;
+    this.mayKeep = mayKeep;
+    this.onKeep = onKeep;
     this.camera = camera || null;
     this.store = store;
     this.selection = selection;
@@ -281,6 +288,13 @@ export class Inspector {
     });
     this.imageFrameGroup.append(imageFrameLegend, field(t("imageFrame.title"), this.imageFrameSelect), imageFrameHint);
 
+    const kept = this._buildKept();
+    this.keptGroup = kept.group;
+    this.keptLink = kept.link;
+    this.keptKind = kept.kind;
+    this.keptActions = kept.actions;
+    this.keptHint = kept.hint;
+
     const dice = this._buildDice();
     this.dieGroup = dice.group;
     this.dieSidesSelect = dice.sidesSelect;
@@ -321,6 +335,7 @@ export class Inspector {
       this.noteGroup,
       this.effectGroup,
       this.imageFrameGroup,
+      this.keptGroup,
       this.dieGroup,
       this.audioMixField,
     );
@@ -380,6 +395,75 @@ export class Inspector {
     name.className = "table-inspector__frame-name";
     group.append(title, tiles, name);
     return { group, inputs, name };
+  }
+
+  /**
+   * A picture's handout or map in the plot (the GM's): its name, linking to the plot in a new
+   * tab, or the buttons that keep it.
+   */
+  _buildKept() {
+    const group = document.createElement("fieldset");
+    group.className = "table-panel__group table-inspector__kept table-inspector__gm";
+    const legend = document.createElement("legend");
+    legend.textContent = t("kept.title");
+    const line = document.createElement("p");
+    line.className = "table-inspector__kept-line";
+    const kind = document.createElement("span");
+    kind.className = "table-inspector__kept-kind";
+    const link = document.createElement("a");
+    link.className = "table-inspector__kept-link";
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.title = t("kept.opens");
+    const opens = document.createElement("span");
+    opens.className = "table-inspector__kept-opens";
+    opens.id = "table-inspector-kept-opens";
+    opens.textContent = t("kept.opens");
+    opens.hidden = true;
+    link.setAttribute("aria-describedby", opens.id);
+    const linkText = document.createElement("span");
+    link.append(linkText, icon("external"));
+    link.lastElementChild?.setAttribute("aria-hidden", "true");
+    line.append(kind, link, opens);
+    const hint = document.createElement("p");
+    hint.className = "table-panel__muted";
+    hint.textContent = t("kept.renameHint");
+    const actions = document.createElement("div");
+    actions.className = "table-panel__row";
+    actions.append(
+      button(t("keep.asHandout"), () => this._keep("handout"), "table-panel__button"),
+      button(t("keep.asMap"), () => this._keep("location"), "table-panel__button"),
+    );
+    group.append(legend, line, hint, actions);
+    return { group, link, kind, actions, hint, line };
+  }
+
+  /** @param {"handout" | "location"} kind */
+  _keep(kind) {
+    const object = this.objects.length === 1 ? this.objects[0] : null;
+    if (object && this.mayKeep(object)) this.onKeep(object, kind);
+  }
+
+  /**
+   * Show the selected picture's handout or map, or the buttons to keep it; hidden for anything
+   * else, several objects, players and tables that keep nothing.
+   * @param {TableObject[]} objects
+   * @param {boolean} gm
+   */
+  _showKept(objects, gm) {
+    const object = objects.length === 1 && gm && IMAGE_KINDS.has(objects[0].kind) ? objects[0] : null;
+    const item = object?.data.plot_item;
+    const keepable = !!object && this.mayKeep(object);
+    this.keptGroup.hidden = !item && !keepable;
+    if (this.keptGroup.hidden) return;
+    const line = /** @type {HTMLElement} */ (this.keptLink.parentElement);
+    line.hidden = !item;
+    this.keptHint.hidden = !item;
+    this.keptActions.hidden = !!item;
+    if (!item) return;
+    this.keptKind.textContent = t(item.kind === "location" ? "kept.map" : "kept.handout");
+    /** @type {HTMLElement} */ (this.keptLink.firstElementChild).textContent = item.name;
+    this.keptLink.href = item.url;
   }
 
   /**
@@ -669,6 +753,7 @@ export class Inspector {
     }
     this.dieGroup.hidden = !dice.length;
     if (dice.length) this._showDice(dice);
+    this._showKept(objects, gm);
     this.imageFrameGroup.hidden = !images.length;
     if (images.length) {
       const frames = new Set(images.map((image) => readImageFrame(image.data.data) || "none"));

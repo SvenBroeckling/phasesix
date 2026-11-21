@@ -2,6 +2,7 @@
 import { t } from "./i18n.js";
 
 /** @typedef {import("./Camera.js").Camera} Camera */
+/** @typedef {import("./UploadDialog.js").UploadEntry} UploadEntry */
 /** @typedef {import("./types.js").Sync} Sync */
 /** @typedef {import("./types.js").ObjectData} ObjectData */
 
@@ -18,18 +19,25 @@ const MB_FORMAT = new Intl.NumberFormat(document.documentElement.lang || undefin
 /**
  * Turns pasted images (Ctrl+V) and files dropped onto the table into uploads at the world
  * position of the cursor or the drop. Other pastes go to `onPasteText` (copied table objects).
+ * With `ask` (a table that keeps pictures in its plot) the files are named first
+ * (UploadDialog.js) and each upload carries its name and keep choice; without it (the sandbox,
+ * offline) they go up as they are.
  */
 export class Uploader {
   /**
    * @param {{viewport: HTMLElement, camera: Camera, sync: Sync, enabled: () => boolean,
    *   onUploaded: (object: ObjectData) => void, onError: (message: string) => void,
    *   onBusy: (busy: boolean) => void, maxUploadMb?: number,
-   *   onPasteText?: (text: string, at: {x: number, y: number}) => boolean}} options
+   *   onPasteText?: (text: string, at: {x: number, y: number}) => boolean,
+   *   onNotice?: (message: string) => void,
+   *   ask?: (files: File[], pasted: boolean, upload: (entry: UploadEntry, index: number) => Promise<void>) => Promise<unknown>}} options
    *   `enabled`: whether files may be uploaded; `onPasteText`: a paste without files outside
    *   text fields, with the cursor's world position (the camera centre when it is off the
-   *   viewport); true when it was handled
+   *   viewport); true when it was handled; `onNotice`: what the server says about an upload
+   *   that went through (an audio file is not kept); `ask`: names the files and uploads each
+   *   with the given function, showing each file's progress itself (no busy toast then)
    */
-  constructor({ viewport, camera, sync, enabled, onUploaded, onError, onBusy, maxUploadMb, onPasteText }) {
+  constructor({ viewport, camera, sync, enabled, onUploaded, onError, onBusy, maxUploadMb, onPasteText, onNotice, ask }) {
     this.viewport = viewport;
     this.camera = camera;
     this.sync = sync;
@@ -38,6 +46,8 @@ export class Uploader {
     this.onError = onError;
     this.onBusy = onBusy;
     this.onPasteText = onPasteText;
+    this.onNotice = onNotice || (() => {});
+    this.ask = ask || null;
     /** Files above this size are refused before uploading (the server would reject them too). */
     this.maxUploadMb =
       typeof maxUploadMb === "number" && Number.isFinite(maxUploadMb) && maxUploadMb > 0
@@ -63,11 +73,13 @@ export class Uploader {
   }
 
   /**
-   * Upload files, cascading them from the given world position.
+   * Upload files, cascading them from the given world position; with `ask`, after their names
+   * and keep choices were confirmed.
    * @param {File[]} files
    * @param {{x: number, y: number}} at
+   * @param {boolean} [pasted]  from the clipboard, whose file names say nothing
    */
-  async uploadFiles(files, at) {
+  async uploadFiles(files, at, pasted = false) {
     if (!this.enabled()) return;
     // Same unit as the server: TABLE_MAX_UPLOAD_MB * 1024 * 1024 bytes.
     const maxBytes = this.maxUploadMb * 1024 * 1024;
@@ -82,16 +94,33 @@ export class Uploader {
       );
       return false;
     });
+    if (!accepted.length) return;
+    /** @param {UploadEntry} entry @param {number} index */
+    const upload = async (entry, index) => {
+      // The dialog shows each file's progress; the busy toast is for uploads without it.
+      const toast = !this.ask;
+      if (toast) this._setPending(1);
+      try {
+        const { object, notice } = await this.sync.upload(entry.file, at.x + index * CASCADE, at.y + index * CASCADE, {
+          name: entry.name,
+          keepAs: entry.keepAs,
+        });
+        this.onUploaded(object);
+        if (notice) this.onNotice(notice);
+      } finally {
+        if (toast) this._setPending(-1);
+      }
+    };
+    if (this.ask) {
+      await this.ask(accepted, pasted, upload);
+      return;
+    }
     await Promise.all(
       accepted.map(async (file, index) => {
-        this._setPending(1);
         try {
-          const object = await this.sync.upload(file, at.x + index * CASCADE, at.y + index * CASCADE);
-          this.onUploaded(object);
+          await upload({ file, name: "", keepAs: "none" }, index);
         } catch (error) {
           this.onError(`${file.name}: ${error instanceof Error ? error.message : error}`);
-        } finally {
-          this._setPending(-1);
         }
       }),
     );
@@ -107,7 +136,7 @@ export class Uploader {
     if (files.length) {
       if (!this.enabled()) return;
       event.preventDefault();
-      this.uploadFiles(files, at);
+      this.uploadFiles(files, at, true);
       return;
     }
     const text = event.clipboardData?.getData("text/plain") || "";

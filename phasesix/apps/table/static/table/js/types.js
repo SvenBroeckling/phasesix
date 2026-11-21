@@ -48,6 +48,19 @@
  * @property {FogWire | null} [fog]  map-layer objects: the explored part of their fog of war (server-owned, see
  *   `objects/fog.js`), null while nothing is explored
  * @property {boolean} [fogged]  the object lies in unexplored fog; only the GM receives such objects
+ * @property {PlotItemLink} [plot_item]  a picture kept as a handout or location of the plot; only
+ *   the GM receives it, and an object without the key has no link
+ */
+
+/**
+ * The handout or location a picture on the table is kept as (README "Kept as a handout or
+ * location"); `url` opens the plot.
+ * @typedef {{kind: "handout" | "location", id: number, name: string, url: string}} PlotItemLink
+ */
+
+/**
+ * What an upload brings besides the file: the object's name and how its picture is kept.
+ * @typedef {{name?: string, keepAs?: "handout" | "location" | "none"}} UploadOptions
  */
 
 /**
@@ -335,6 +348,8 @@
  * @property {Player[]} [players]  campaign players, for `controlled_by`
  * @property {number[]} [gm_user_ids]  the users whose role here is GM (whose markers are the GM's)
  * @property {string} [sources_url]  token sources (GET, GM only)
+ * @property {string} [keep_as_url]  keep a picture on the table as a handout or location (POST
+ *   keep_as, name; `{id}` is the object's id; GM only)
  * @property {string} [portrait_url]  a visible character, foe or pet token's whole image (GET, `{id}` is the
  *   token's id)
  * @property {string} [props_url]  the campaign's 3D props (GET, GM only)
@@ -475,7 +490,12 @@
  * @property {(ids: string[], to: "gminfo" | "note") => Promise<string[]>} convert  notes to GM
  *   info or back, same ids; resolves with them after their upserts (none when refused), rejects
  *   when not connected
- * @property {(file: File, x: number, y: number) => Promise<ObjectData>} upload
+ * @property {(file: File, x: number, y: number, options?: UploadOptions) => Promise<{object: ObjectData, notice?: string}>} upload
+ *   a file as a new object; the server's `notice` (an audio file not kept) apart from it
+ * @property {boolean} [canKeep]  pictures can be kept as handouts or locations of the plot (a
+ *   real table; never the sandbox or offline)
+ * @property {(id: string, keepAs: "handout" | "location", name: string) => Promise<ObjectData>} [keepAs]
+ *   keep a picture on the table as a handout or location (GM only; `canKeep`)
  * @property {() => Promise<TokenSource[]>} fetchSources  campaign token sources (GM only)
  * @property {(tokenId: string) => Promise<string | null>} [fetchPortrait]  the whole portrait of a
  *   character token the user sees, null without one

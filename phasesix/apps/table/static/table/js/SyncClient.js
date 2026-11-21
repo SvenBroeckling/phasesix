@@ -438,18 +438,46 @@ export class SyncClient extends Emitter {
   }
 
   /**
-   * Upload a file over HTTP; the server answers with the new object and broadcasts it.
+   * Upload a file over HTTP; the server answers with the new object and broadcasts it. A name
+   * becomes the object's; `keepAs` keeps a picture as a handout or location of the plot. The
+   * server's `notice` (an audio file is not kept) comes apart from the object.
    * @param {File} file
    * @param {number} x
    * @param {number} y
-   * @returns {Promise<ObjectData>}
+   * @param {import("./types.js").UploadOptions} [options]
+   * @returns {Promise<{object: ObjectData, notice?: string}>}
    */
-  async upload(file, x, y) {
+  async upload(file, x, y, { name = "", keepAs = "none" } = {}) {
     const body = new FormData();
     body.append("file", file);
     body.append("x", String(Math.round(x)));
     body.append("y", String(Math.round(y)));
-    return this._post(this.config.upload_url, body);
+    if (name.trim()) body.append("name", name.trim());
+    if (keepAs !== "none") body.append("keep_as", keepAs);
+    const answer = /** @type {ObjectData & {notice?: unknown}} */ (await this._post(this.config.upload_url, body));
+    const { notice, ...object } = answer;
+    return typeof notice === "string" && notice ? { object, notice } : { object };
+  }
+
+  /** Whether pictures on this table can be kept as handouts or locations of its plot. */
+  get canKeep() {
+    return !!this.config.keep_as_url;
+  }
+
+  /**
+   * Keep a picture already on the table as a handout or location (GM only); resolves with the
+   * object as the GM sees it, its `plot_item` set. A picture kept already is refused with an
+   * HttpError whose code is `already` and whose body names the item (`plot_item`).
+   * @param {string} id
+   * @param {"handout" | "location"} keepAs
+   * @param {string} name
+   * @returns {Promise<ObjectData>}
+   */
+  async keepAs(id, keepAs, name) {
+    const body = new FormData();
+    body.append("keep_as", keepAs);
+    body.append("name", name);
+    return this._post((this.config.keep_as_url || "").replace("{id}", encodeURIComponent(id)), body);
   }
 
   /**

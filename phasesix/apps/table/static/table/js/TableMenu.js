@@ -133,6 +133,7 @@ export class TableMenu {
         label: t(`arrange.${action}`), action: () => actions.arrange(ids, action), separator: index === 0,
       }));
     }
+    items.push(...this.keptItems(objects));
     // The notes among the objects become GM info (each keeps its place, the pin at its corner).
     const notes = objects.filter((o) => o.kind === "note").map((o) => o.id);
     if (notes.length) {
@@ -162,6 +163,30 @@ export class TableMenu {
       },
     });
     return { items, select: selected ? null : [object.id] };
+  }
+
+  /**
+   * A single picture's handout or map in the plot: open it (in a new tab, the table stays), or
+   * keep the picture as one (the GM's touch path to the inspector's buttons).
+   * @param {TableObject[]} objects
+   * @returns {MenuItem[]}
+   */
+  keptItems(objects) {
+    if (objects.length !== 1) return [];
+    const [object] = objects;
+    const item = object.data.plot_item;
+    if (item && this.table.access.mayManage) {
+      return [{
+        label: t(item.kind === "location" ? "kept.openMap" : "kept.openHandout", { name: item.name }),
+        action: () => window.open(item.url, "_blank", "noopener"),
+        separator: true,
+      }];
+    }
+    if (!this.table.mayKeep(object)) return [];
+    return [
+      { label: t("keep.asHandout"), action: () => this.table.keepAs(object, "handout"), separator: true },
+      { label: t("keep.asMap"), action: () => this.table.keepAs(object, "location") },
+    ];
   }
 
   /**

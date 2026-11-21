@@ -13,6 +13,7 @@ import { DiceLog } from "./DiceLog.js";
 import { DiceBag } from "./DiceBag.js";
 import { DiceKeys } from "./DiceKeys.js";
 import { DieValuePrompt } from "./DieValuePrompt.js";
+import { KeepAsPrompt, UploadDialog } from "./UploadDialog.js";
 import { DicePanel } from "./DicePanel.js";
 import { DiceTray } from "./DiceTray.js";
 import { CursorSection } from "./CursorSection.js";
@@ -22,6 +23,7 @@ import { GmActions } from "./GmActions.js";
 import { GmInfos } from "./GmInfos.js";
 import { GmInfoSearch } from "./GmInfoSearch.js";
 import { Hud } from "./Hud.js";
+import { HttpError } from "./http.js";
 import { t } from "./i18n.js";
 import { ImageEffects } from "./ImageEffects.js";
 import { InitiativePrompt } from "./InitiativePrompt.js";
@@ -495,6 +497,8 @@ export class Table {
       players,
       camera: this.camera,
       onError: (message) => this.hud.notify(message, "error"),
+      mayKeep: (object) => this.mayKeep(object),
+      onKeep: (object, kind) => this.keepAs(object, kind),
     });
     this.menu = new ContextMenu(root);
     /** The context menu's entries (opened by `_openMenu`). */
@@ -608,7 +612,25 @@ export class Table {
         this._busyToast = busy ? this.hud.notify(t("upload.busy"), "info", true) : null;
       },
       onPasteText: (text, at) => this._pasteObjects(text, at),
+      onNotice: (message) => this.hud.notify(message, "info"),
+      // A table whose pictures can be kept in its plot names every file first; the sandbox and
+      // offline tables keep nothing and upload as they always did.
+      ask: sync.canKeep
+        ? async (files, pasted, upload) => {
+          const outcome = await this.uploadDialog.open(files, { pasted, scope: this.keepScope, keep: true }, upload);
+          // Files while the open dialog's files are on their way (or wait to be tried again).
+          if (outcome === "busy") this.hud.notify(t("upload.wait"), "info");
+          return outcome;
+        }
+        : undefined,
     });
+    /** The name dialog of uploads (UploadDialog.js) and the name prompt of "Keep as…". */
+    this.uploadDialog = new UploadDialog({
+      root,
+      // Files dropped onto the open dialog join it, as a drop onto the table would.
+      onDrop: (files) => this.uploader.uploadFiles(files, this.camera.center()),
+    });
+    this.keepAsPrompt = new KeepAsPrompt({ root });
     /** The last paste of copied objects, to cascade the next one at the same spot. */
     /** @type {{text: string, at: {x: number, y: number}, count: number} | null} */
     this._lastPaste = null;
@@ -1807,6 +1829,51 @@ export class Table {
     this.sync.update(id, fit);
   }
 
+  /** Where this table's kept pictures go: a master plot's ("adventure") or the campaign's. */
+  get keepScope() {
+    return this.store.table?.master ? "adventure" : "campaign";
+  }
+
+  /**
+   * Whether the GM may keep this object as a handout or location: a picture with an uploaded
+   * file, not kept yet, on a table that keeps (not the sandbox or offline).
+   * @param {import("./objects/TableObject.js").TableObject} object
+   */
+  mayKeep(object) {
+    return (
+      this.access.mayManage &&
+      !!this.sync.canKeep &&
+      (object.kind === "image" || object.kind === "map") &&
+      !!object.data.url &&
+      !object.data.plot_item
+    );
+  }
+
+  /**
+   * "Keep as handout…" / "Keep as map…": ask the name (the object's to start with), then keep the
+   * picture in the plot. A picture kept meanwhile (another tab, a copy) shows the existing link.
+   * @param {import("./objects/TableObject.js").TableObject} object
+   * @param {"handout" | "location"} kind
+   */
+  async keepAs(object, kind) {
+    if (!this.mayKeep(object) || !this.sync.keepAs) return;
+    const name = await this.keepAsPrompt.open(object.data.name || "", kind, this.keepScope);
+    if (name === null || !this.mayKeep(object)) return;
+    try {
+      const kept = await this.sync.keepAs(object.id, kind, name);
+      this.store.upsert(kept);
+      this.hud.notify(t(kind === "location" ? "keep.doneMap" : "keep.doneHandout", { name }), "info");
+    } catch (error) {
+      const body = error instanceof HttpError ? error.body : null;
+      if (body?.code === "already" && body.plot_item && this.store.get(object.id)) {
+        this.store.upsert({ ...object.data, plot_item: body.plot_item });
+        this.hud.notify(body.error || String(error), "info");
+        return;
+      }
+      this.hud.notify(error instanceof Error ? error.message : String(error), "error");
+    }
+  }
+
   /**
    * The entries of the HUD's "Add" menu, in menu order; entries of one group stay together under
    * the group's heading (`ADD_GROUPS`). Groups and the entries in them run from the most used down.
@@ -2195,7 +2262,8 @@ export class Table {
   /** Whether a modal layer is open: the marker picker, a private portrait, a dialog. */
   _modalOpen() {
     return [this.markerPicker?.pending, this.showcase?.isModal, this.settings?.isOpen, this.accessDialog?.isOpen,
-      this.adventurePicker?.isOpen, this.worldPicker?.isOpen, this.diceBag?.isOpen, this.dieValuePrompt?.isOpen].some((open) => open === true || open instanceof Promise);
+      this.adventurePicker?.isOpen, this.worldPicker?.isOpen, this.diceBag?.isOpen, this.dieValuePrompt?.isOpen,
+      this.uploadDialog?.isOpen, this.keepAsPrompt?.isOpen].some((open) => open === true || open instanceof Promise);
   }
 
   /**
