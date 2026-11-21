@@ -2380,7 +2380,7 @@ msgstr "Die Gruppe sieht es immer."
 #: apps/campaigns/templates/campaigns/fragments/homebrew.html:205
 msgid "Hiding it hides it in those scenes too."
 msgstr ""
-"Wenn du es verbirgst, sehen die Spieler es auch in diesen Szenen nicht mehr."
+"Wenn du es verbirgst, sehen die Spieler es auch in den Szenen nicht mehr."
 
 #: apps/campaigns/templates/campaigns/fragments/homebrew.html:207
 msgid "A player character holds it too, so it stays visible if you hide it."

@@ -87,7 +87,7 @@ const GENERIC_NAME = new RegExp(
     "(?:image|img|picture|photo|pasted|clipboard|untitled|unbenannt|bild|foto|screenshot|screen shot|bildschirmfoto|whatsapp image)" +
     "(?=$|[\\s\\d._\\-:,()])(?:[\\s\\d._\\-:,()]|\\b(?:at|from|vom|um|am|pm)\\b|wa\\d+)*" +
     // An Android screenshot's app package, only right after the numbers ("…-123_com.android.chrome").
-    "(?:(?<=\\d)_[a-z]+(?:\\.[a-z0-9_]+)+)?" +
+    "(?:\\d_[a-z]+(?:\\.[a-z0-9_]+)+)?" +
     "|(?:img|dsc|dscn|pxl|mvimg)[_-]?\\d+(?:[_.-]\\d+|[_-]wa\\d+)*" +
     ")$",
   "i",
