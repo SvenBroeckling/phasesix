@@ -1,14 +1,14 @@
 {% load i18n %}
-{# The viewer's own marks at a glance; swapped after each of their changes. #}
+{# The viewer's own marks at a glance, lines and veils apart; swapped after each of their changes. #}
 <div class="lines-and-veils-own" id="lv-{{ campaign.id }}-own-marks" data-lines-and-veils-own{% if oob %} hx-swap-oob="true"{% endif %}>
   {% if widget.own_marks %}
-    <h4 class="lines-and-veils-own-title">{% trans "Your choices" %}</h4>
-    <ul class="lines-and-veils-own-list">
-      {% for topic in widget.own_marks %}
-        <li data-level="{{ topic.level }}"><span class="lines-and-veils-own-name">{{ topic.name }}</span>: {% if topic.level == "line" %}{% trans "Line" %}{% else %}{% trans "Veil" %}{% endif %}</li>
-      {% endfor %}
-    </ul>
+    <h4 class="visually-hidden">{% trans "Your choices" %}</h4>
+    {% regroup widget.own_marks|dictsort:"level" by level as marks %}
+    {% for mark in marks %}
+      {% include "content_warnings/campaign/_level.html" with level=mark.grouper items=mark.list prefix="lv-"|add:campaign_key|add:"-own" list_class="lines-and-veils-own-list" %}
+    {% endfor %}
   {% else %}
     <p class="lines-and-veils-own-empty">{% trans "You have not chosen any line or veil." %}</p>
   {% endif %}
+  <p class="lines-and-veils-own-private"><i class="fas fa-lock" aria-hidden="true"></i> {% trans "Only you see this." %}</p>
 </div>

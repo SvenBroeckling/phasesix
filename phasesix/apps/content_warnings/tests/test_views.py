@@ -235,6 +235,17 @@ class CampaignWidgetTests(ContentWarningFixtures, TestCase):
                 with self.subTest(user=user and user.username, endpoint=name):
                     response = self.post(user, name, data)
                     self.assertEqual(response.status_code, 200 if name in may else 403)
+        # Renaming and deleting an own topic: the game master only.
+        topic = {"value": target_value(get_or_add_topic(self.campaign, "Wasps"))}
+        for user in allowed:
+            if user == self.game_master:
+                continue
+            for name, data in (
+                ("rename_topic", {**topic, "name": "Hornets"}),
+                ("remove_topic", topic),
+            ):
+                with self.subTest(user=user and user.username, endpoint=name):
+                    self.assertEqual(self.post(user, name, data).status_code, 403)
         self.assertEqual(self.widget(self.game_master).status_code, 200)
         # The GET-only views take no POST, the actions no GET.
         for name, kwargs in (
@@ -377,7 +388,13 @@ class CampaignWidgetTests(ContentWarningFixtures, TestCase):
             [str(entry.name) for entry in combined_limits(self.campaign, gm)],
             ["Moths"],
         )
-        self.post(gm, "remove_topic", {"value": moths.value})
+        # Deleting an own topic focuses the delete button of the next one.
+        wasps = get_or_add_topic(self.campaign, "Wasps")
+        response = self.post(gm, "remove_topic", {"value": moths.value})
+        self.assertEqual(
+            focused(response),
+            f"cw-{self.campaign.pk}-delete-{target_value(wasps).replace(':', '-')}",
+        )
         self.assertEqual(combined_limits(self.campaign, gm), [])
 
         # Without htmx, the browser goes back to the campaign page, with a
@@ -485,7 +502,15 @@ class CampaignWidgetTests(ContentWarningFixtures, TestCase):
             response = self.post(
                 self.player, "add_limit", {"name": "Bees", "level": LINE}
             )
+            # The game master is not told to ask the game master.
+            gm_response = self.post(
+                self.game_master, "add_limit", {"name": "Wasps", "level": LINE}
+            )
         self.assertIn("own topics already", response.context["limit_topic_error"][0])
+        self.assertIn("ask the game master", response.context["limit_topic_error"][0])
+        gm_error = gm_response.context["limit_topic_error"][0]
+        self.assertIn("delete an own topic", gm_error)
+        self.assertNotIn("ask the game master", gm_error)
         self.assertFalse(lists.campaign_topics(self.campaign).filter(name="Bees"))
 
     def test_confirmations_are_escaped_whole(self):

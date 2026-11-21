@@ -5,8 +5,8 @@
       hx-post="{% url 'content_warnings:add_warning_topic' pk=campaign.id %}"
       hx-target="this" hx-swap="outerHTML"{% if oob %} hx-swap-oob="true"{% endif %}>
   {% csrf_token %}
-  <label class="form-label" for="cw-{{ campaign.id }}-add-topic">{% trans "Add a topic that is not in the list" %}</label>
-  <div class="input-group has-validation">
+  <label class="content-warnings-subtitle" for="cw-{{ campaign.id }}-add-topic">{% trans "Add a topic that is not in the list" %}</label>
+  <div class="input-group input-group-sm has-validation">
     <input type="text" class="form-control{% if warning_topic_error %} is-invalid{% endif %}" name="name" maxlength="80" required
            id="cw-{{ campaign.id }}-add-topic"
            value="{{ warning_topic_error.1|default:'' }}"

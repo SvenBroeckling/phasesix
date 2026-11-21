@@ -14,8 +14,8 @@
     {% trans "Content warnings" as list_label %}
     <{{ list_tag }} class="content-warning-labels{% if variant %} is-{{ variant }}{% endif %}"{% if not variant %} role="list"{% endif %}{% if variant != "detail" %} aria-label="{{ list_label }}"{% endif %} data-content-warning-labels>
       {% for entry in entries %}
-        {% if more and forloop.last and not variant %}<span class="content-warning-labels-tail">{% endif %}
-        <{{ item_tag }} class="content-warning-label{% if cut and forloop.counter > cut %} is-past-cut{% endif %}"{% if not variant %} role="listitem"{% endif %}{% if entry.description and variant != "detail" %} title="{{ entry.description }}"{% endif %}>
+        {% if more and forloop.last and not variant %}<span class="content-warning-labels-tail" role="none">{% endif %}
+        <{{ item_tag }} class="content-warning-label{% if entry.is_own %} is-own{% endif %}{% if cut and forloop.counter > cut %} is-past-cut{% endif %}"{% if not variant %} role="listitem"{% endif %}{% if entry.description and variant != "detail" %} title="{{ entry.description }}"{% endif %}>
           {% if variant == "detail" and entry.description %}
             <span class="content-warning-label-name">{{ entry.name }}</span><span class="visually-hidden">: </span><span class="content-warning-label-note">{{ entry.description }}</span>
           {% else %}

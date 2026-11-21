@@ -4,19 +4,9 @@
   <h3 class="lines-and-veils-combined-title" id="lines-and-veils-combined-title-{{ campaign.id }}">{% trans "Lines and veils of the group" %}</h3>
   {% with lines=widget.lines veils=widget.veils %}
     {% if lines or veils %}
-      <p class="small text-body-secondary">{% trans "Everyone's choices together, without names." %}</p>
-      {% if lines %}
-        <h4>{% trans "Lines: never in the game" %}</h4>
-        <ul class="lines-and-veils-combined-list" data-level="line">
-          {% for entry in lines %}<li>{{ entry.name }}</li>{% endfor %}
-        </ul>
-      {% endif %}
-      {% if veils %}
-        <h4>{% trans "Veils: only off-screen" %}</h4>
-        <ul class="lines-and-veils-combined-list" data-level="veil">
-          {% for entry in veils %}<li>{{ entry.name }}</li>{% endfor %}
-        </ul>
-      {% endif %}
+      <p class="lines-and-veils-note">{% trans "Everyone's choices together, without names, sorted like the topic list." %}</p>
+      {% if lines %}{% include "content_warnings/campaign/_level.html" with level="line" items=lines prefix="lv-"|add:campaign_key|add:"-combined" list_class="lines-and-veils-combined-list" %}{% endif %}
+      {% if veils %}{% include "content_warnings/campaign/_level.html" with level="veil" items=veils prefix="lv-"|add:campaign_key|add:"-combined" list_class="lines-and-veils-combined-list" %}{% endif %}
     {% else %}
       <p class="lines-and-veils-combined-empty">{% trans "Nobody has chosen a line or veil yet." %}</p>
     {% endif %}

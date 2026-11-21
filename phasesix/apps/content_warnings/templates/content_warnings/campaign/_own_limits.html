@@ -1,19 +1,30 @@
 {% load i18n %}
-{# The viewer's own lines and veils; nobody else ever gets these marks. Their current marks show at once; the topic groups load when opened (limit_group). #}
+{# The viewer's own lines and veils; nobody else ever gets these marks. Their current marks show at once; the choice opens below them with what lines and veils are and that a choice is anonymous, then the topic groups, which load when opened (limit_group), and the form for an own topic. #}
 <section class="lines-and-veils" id="lines-and-veils-{{ campaign.id }}" aria-labelledby="lines-and-veils-title-{{ campaign.id }}" data-lines-and-veils>
   <h3 class="lines-and-veils-title" id="lines-and-veils-title-{{ campaign.id }}">{% trans "Your lines and veils" %}</h3>
-  <p class="lines-and-veils-explanation">{% trans "A line never appears in the game. A veil may happen, but only off-screen." %}</p>
-  <p class="lines-and-veils-anonymity" data-lines-and-veils-anonymity>{% trans "Your choice is anonymous. Your game master and group see only the combined list of lines and veils, never who chose what. In a small group, others may still guess. You never have to explain a choice, and you can change it at any time." %}</p>
   {% include "content_warnings/campaign/_own_marks.html" %}
 
   <details class="lines-and-veils-choice" data-lines-and-veils-choice>
-    <summary>{% trans "Choose lines and veils" %}</summary>
-    {% for group in widget.mark_groups %}
-      <details class="lines-and-veils-group" data-lines-and-veils-group="{{ group.key }}">
-        <summary>{{ group.title }}</summary>
-        {% include "content_warnings/campaign/_group_body.html" with loaded=False %}
-      </details>
-    {% endfor %}
-    {% include "content_warnings/campaign/_add_limit.html" %}
+    <summary class="content-warnings-toggle"><i class="fas fa-sliders-h" aria-hidden="true"></i><span>{% trans "Choose lines and veils" %}</span></summary>
+    <div class="lines-and-veils-choice-panel">
+      <dl class="lines-and-veils-legend">
+        <div><dt class="content-warning-label is-line">{% trans "Line" %}</dt><dd>{% trans "The topic never appears in the game." %}</dd></div>
+        <div><dt class="content-warning-label is-veil">{% trans "Veil" %}</dt><dd>{% trans "The topic may happen, but only off-screen." %}</dd></div>
+      </dl>
+      <p class="lines-and-veils-anonymity" data-lines-and-veils-anonymity>
+        <i class="fas fa-user-secret" aria-hidden="true"></i>
+        <span><strong>{% trans "Your choice is anonymous." %}</strong>
+        {% if may_edit %}{% trans "The players see only the combined list, never who chose what. In a small group, others may still guess. You can change your choice at any time." %}{% else %}{% trans "Your game master and group see only the combined list, never who chose what. In a small group, others may still guess. You never have to explain a choice, and you can change it at any time." %}{% endif %}</span>
+      </p>
+      <div class="lines-and-veils-groups">
+        {% for group in widget.mark_groups %}
+          <details class="lines-and-veils-group" data-lines-and-veils-group="{{ group.key }}">
+            <summary>{{ group.title }}</summary>
+            {% include "content_warnings/campaign/_group_body.html" with loaded=False %}
+          </details>
+        {% endfor %}
+      </div>
+      {% include "content_warnings/campaign/_add_limit.html" %}
+    </div>
   </details>
 </section>

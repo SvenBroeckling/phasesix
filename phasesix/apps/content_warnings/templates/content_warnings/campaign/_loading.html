@@ -1,0 +1,4 @@
+{% load i18n %}
+{# The placeholder of a part that loads when it opens: "Loading…" shows only while the request runs (htmx-indicator), and without JavaScript the note says why nothing comes. #}
+<p class="{{ class }} htmx-indicator" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span>{% trans "Loading…" %}</p>
+<noscript><p class="content-warnings-noscript">{% trans "This list needs JavaScript." %}</p></noscript>

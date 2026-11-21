@@ -1,0 +1,26 @@
+{% load i18n %}
+{# One chosen topic of ContentWarningsField (ordered_warnings.html): handle, place, the topic's checkbox, the position field (the order without JavaScript) and the arrow buttons (with it). As ``template`` the slot stays empty, the field has no name and the labels carry %(name)s: content_warnings.js fills them for a topic ticked in the catalogue. #}
+<span class="ordered-warnings-handle" data-content-warnings-handle aria-hidden="true"><i class="fas fa-grip-vertical"></i></span>
+<span class="ordered-warnings-place" data-ordered-warnings-place aria-hidden="true">{{ place }}</span>
+<div class="ordered-warnings-topic" data-ordered-warnings-topic>
+  {% if not template %}
+    <div class="form-check">
+      <input class="form-check-input" type="checkbox" name="{{ widget.name }}" value="{{ pk }}" id="{{ widget.attrs.id }}-{{ pk }}" checked{% if description %} aria-describedby="{{ widget.attrs.id }}-{{ pk }}-description"{% endif %}>
+      <label class="form-check-label" for="{{ widget.attrs.id }}-{{ pk }}">{{ name }}</label>
+      {% if description %}<small class="ordered-warnings-description" id="{{ widget.attrs.id }}-{{ pk }}-description">{{ description }}</small>{% endif %}
+    </div>
+  {% endif %}
+</div>
+{% blocktrans asvar position_label %}Position of {{ name }}{% endblocktrans %}
+{% if template %}
+  <input class="form-control form-control-sm ordered-warnings-position" type="number" min="1" data-label="{{ position_label }}">
+{% else %}
+  <label class="visually-hidden" for="{{ widget.attrs.id }}-position-{{ pk }}">{{ position_label }}</label>
+  <input class="form-control form-control-sm ordered-warnings-position" type="number" min="1" name="{{ position_name }}" value="{{ position }}" id="{{ widget.attrs.id }}-position-{{ pk }}" aria-describedby="{{ widget.attrs.id }}-order-hint">
+{% endif %}
+<span class="ordered-warnings-move">
+  {% blocktrans asvar up_label %}Move {{ name }} up{% endblocktrans %}
+  {% blocktrans asvar down_label %}Move {{ name }} down{% endblocktrans %}
+  <button type="button" class="btn btn-sm btn-outline-secondary" data-ordered-warnings-move="up" aria-label="{{ up_label }}"{% if template %} data-label="{{ up_label }}"{% endif %}><i class="fas fa-arrow-up" aria-hidden="true"></i></button>
+  <button type="button" class="btn btn-sm btn-outline-secondary" data-ordered-warnings-move="down" aria-label="{{ down_label }}"{% if template %} data-label="{{ down_label }}"{% endif %}><i class="fas fa-arrow-down" aria-hidden="true"></i></button>
+</span>
