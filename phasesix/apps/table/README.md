@@ -220,7 +220,7 @@ sandbox open no socket and need none of this.
 
 | type | who | payload |
 |---|---|---|
-| `object.update` | GM, player (restricted) | `id`, `patch`; persisted; `data` is merged shallowly (top-level keys replace); optional `fling` `{ms, roll?}` makes it a toss of a die or 3D object (see "Tossing" under "Dice on the table") |
+| `object.update` | GM, player (restricted) | `id`, `patch`; persisted; `data` is merged shallowly (top-level keys replace); optional `fling` `{ms, roll?}` makes it a toss of a die or 3D object (see "Tossing") |
 | `object.preview` | same rule as update | `id`, `patch` with transform fields only; not persisted, not sent back to the sender |
 | `object.create` | GM, player (the kinds they may create; every kind but `gminfo` with `edit_all`) | `kind` (`note`, `token`, `map`, `measure`, `prop`, `path`, `marker`, `gminfo`, `die`) plus any GM field, `character_id`, `character_foe_id`, `foe_id` (plot foe, tokens only); players: transform fields, `name`, `data`, no sources (see "Player permissions"); optional `request` (≤ 64 chars): the sender alone also gets `object.created` `{request, id}` after the upsert |
 | `object.delete` | GM, player (measures they control, notes and paths they control while they may create them; every unlocked visible object with `edit_all`) | `id` |
@@ -836,42 +836,8 @@ no exploding sixes, no Discord. The dice tray's rolls stay as they are.
   with the die's own defaults).
 - **Throttle.** Each socket may set or roll `DIE_LIMIT` (5) times per `DIE_WINDOW` (2 s); more
   are answered with `error` `{code: "die.throttled", id}`, so the client puts the die back.
-- **Tossing** (server: `protocol.clean_fling`/`check_fling`, `operations.update_object`,
-  `TableConsumer.update_object`). A die or 3D object (`prop`) is tossed with an ordinary
-  `object.update {id, patch}` plus `fling` `{ms, roll?}`: the thrower's client works out where it
-  lands and sends that box; `ms` (a whole number, 0 to `FLING_MAX_MS` = 1500) is how long the
-  clients let it fly, `roll: true` rolls a die on the way. The hint carries no position and
-  allows nothing a move would not:
-  - `fling` must be an object with `ms` and at most `roll`, which may only be `true` ("fling must
-    be an object with ms and optionally roll", "fling ms must be a whole number from 0 to 1500",
-    "fling roll may only be true"); only `die` and `prop` fly ("only dice and 3D objects can be
-    tossed"); the patch holds one or more of `x`, `y`, `rotation` and nothing else ("a toss
-    changes only x, y and rotation").
-  - Every rule of a move applies unchanged (locked, hidden, fog, viewers, player control,
-    `edit_all`), checked first. `roll` only on a die ("only dice can be set or rolled") and only
-    where `die.roll` would be allowed (`TableConsumer.check_die_change`: the GM every die, a
-    player the unlocked dice they may move while the `value` switch is on, or with `edit_all`).
-    Any refusal refuses the whole toss: nothing moves, the `error` carries the `id`.
-  - Order of the checks, the first refusal answers: the hint's shape and the budget (before the
-    object is looked up, so a throttled toss of an unknown id answers `fling.throttled`), the
-    object ("unknown object"), the move rules, kind and patch, the values, then the roll. So a
-    player's locked die tossed with `roll` answers "not allowed to move this object", not
-    "This die is locked."
-  - A roll is drawn like `die.roll` (`dice.roll_die`, 1 to `sides`, never exploding) in the
-    transaction that moves the box, under the same fog and row locks; no `Roll`, no dice log.
-  - One `object.upserted` goes to everyone who gets the move today, the sender too, with `by`,
-    `fling` `{ms}` and, for a roll, `die` `{action: "roll", value}`. Hidden objects' tosses stay
-    with the GM, and a GM object tossed into unexplored fog reaches players as `object.deleted`,
-    as a drag does. `fling` is never stored: `state` holds the final box and value.
-  - Budget: tosses do not count against `DIE_LIMIT`; each socket may toss `FLING_LIMIT` (24)
-    objects per `FLING_WINDOW` (2 s), so a handful of 12 rolling dice passes. More are answered
-    with `error` `{code: "fling.throttled", id}` ("Not so fast: wait a moment before you toss
-    again."), and nothing moves. Refused tosses do not count.
-  - No protocol version: an old consumer reads only `id` and `patch`, an old client ignores
-    `fling` and `die` on the upsert and shows the end position.
-  - Offline and in the sandbox `OfflineSync.update(id, patch, fling)` applies the same checks in
-    the same order with the same messages, draws a roll's value itself and answers with the same
-    upsert (`by`, `fling`, `die`); only the budget is not mirrored.
+- **Tossing.** A die let go of fast flies on and is rolled on the way: an `object.update` with
+  `fling`, see "Tossing".
 - **Everywhere.** It works on campaign and master tables (on a master table only staff are
   there). Copies (`object.duplicate`, cloned tables) keep sides, value and skin; a cloned table's
   dice lose their controllers like every object. The preview shows them like any object, and the
@@ -906,8 +872,9 @@ On the client:
   Enter or Space puts it in the middle of the view; it is one grid cell large (the battlemap's
   under it, else 64 px, sent as its size, like the server's default) and selected once it
   arrives. Where the user may choose a die's skin the bag sends its own skin along, so the die
-  is the one in its picture; "Add" carries `aria-expanded` and `aria-controls` while it is open. The bag stays open for more, counts as a modal for the table's
-  keys (`Table._modalOpen`), and its arrow keys move over the dice.
+  is the one in its picture; "Add" carries `aria-expanded` and `aria-controls` while it is
+  open. The bag stays open for more, counts as a modal for the table's keys
+  (`Table._modalOpen`), and its arrow keys move over the dice.
 - **Inspector.** A die's part: its type (the GM's), its value (sends `die.set`) with "Roll"
   (`die.roll`, every selected die) and its skin, the families as in the dice settings. A player
   who selects dice gets this part alone; what they may not do is disabled (`Access.mayRollDie`,
@@ -923,11 +890,11 @@ On the client:
   for "10" and a lone "0" sets 10; elsewhere "0" and digits above the sides do nothing. The
   waiting digit shows at the die's corner. Moving the mouse off the die (or onto another)
   sets it at once rather than dropping it: it was typed over that die, and the window would
-  have set it a moment later anyway; R drops it and only rolls. The die under the mouse is looked up at the mouse's last
-  position after every mouse, camera or object move (once per frame, only while the mouse is
-  on the table, and never on a table without dice), so a die sliding under a resting mouse
-  counts; it shows a dashed ring. The dice bag and the Inspector's "Roll" (its tooltip) name the
-  keys.
+  have set it a moment later anyway; R drops it and only rolls. The die under the mouse is
+  looked up at the mouse's last position after every mouse, camera or object move (once per
+  frame, only while the mouse is on the table, and never on a table without dice), so a die
+  sliding under a resting mouse counts; it shows a dashed ring. The dice bag and the
+  Inspector's "Roll" (its tooltip) name the keys.
 - **Context menu.** On dice the user may roll: "Roll" (every such die of the selection) and,
   for one die, "Set value…" (`DieValuePrompt`: a button per face, the shown one marked; arrows
   and digits move over them), the touch path to the keys.
@@ -951,9 +918,53 @@ On the client:
 
 Dice and 3D objects can be tossed: let go of them while the pointer still moves fast and they
 fly on over the table and come to rest, a tossed die rolled on the way. Only `die` and `prop`
-fly (`PropMotion.mayFly`, the one place that says so); nothing collides in flight. The
-message and the server's rules are the "Tossing" bullet under "Dice on the table"; this part is
-the client: the gesture, what it sends and the motion.
+fly (`PropMotion.mayFly`, the one place that says so); nothing collides in flight. The thrower's
+client works out where the objects land; the server checks the toss like a move, rolls the
+dice and tells everyone, and every client draws the flight.
+
+### On the server
+
+Code: `protocol.clean_fling`/`check_fling`, `operations.update_object`,
+`TableConsumer.update_object`.
+
+A die or 3D object (`prop`) is tossed with an ordinary `object.update {id, patch}` plus
+`fling` `{ms, roll?}`: the thrower's client works out where it lands and sends that box; `ms` (a
+whole number, 0 to `FLING_MAX_MS` = 1500) is how long the clients let it fly, `roll: true` rolls
+a die on the way. The hint carries no position and allows nothing a move would not:
+
+- `fling` must be an object with `ms` and at most `roll`, which may only be `true` ("fling must
+  be an object with ms and optionally roll", "fling ms must be a whole number from 0 to 1500",
+  "fling roll may only be true"); only `die` and `prop` fly ("only dice and 3D objects can be
+  tossed"); the patch holds one or more of `x`, `y`, `rotation` and nothing else ("a toss
+  changes only x, y and rotation").
+- Every rule of a move applies unchanged (locked, hidden, fog, viewers, player control,
+  `edit_all`), checked first. `roll` only on a die ("only dice can be set or rolled") and only
+  where `die.roll` would be allowed (`TableConsumer.check_die_change`: the GM every die, a
+  player the unlocked dice they may move while the `value` switch is on, or with `edit_all`).
+  Any refusal refuses the whole toss: nothing moves, the `error` carries the `id`.
+- Order of the checks, the first refusal answers: the hint's shape and the budget (before the
+  object is looked up, so a throttled toss of an unknown id answers `fling.throttled`), the
+  object ("unknown object"), the move rules, kind and patch, the values, then the roll. So a
+  player's locked die tossed with `roll` answers "not allowed to move this object", not
+  "This die is locked."
+- A roll is drawn like `die.roll` (`dice.roll_die`, 1 to `sides`, never exploding) in the
+  transaction that moves the box, under the same fog and row locks; no `Roll`, no dice log.
+- One `object.upserted` goes to everyone who gets the move today, the sender too, with `by`,
+  `fling` `{ms}` and, for a roll, `die` `{action: "roll", value}`. Hidden objects' tosses stay
+  with the GM, and a GM object tossed into unexplored fog reaches players as `object.deleted`,
+  as a drag does. `fling` is never stored: `state` holds the final box and value.
+- Budget: tosses do not count against `DIE_LIMIT`; each socket may toss `FLING_LIMIT` (24)
+  objects per `FLING_WINDOW` (2 s), so a handful of 12 rolling dice passes. More are answered
+  with `error` `{code: "fling.throttled", id}` ("Not so fast: wait a moment before you toss
+  again."), and nothing moves. Refused tosses do not count.
+- No protocol version: an old consumer reads only `id` and `patch`, an old client ignores
+  `fling` and `die` on the upsert and shows the end position.
+- Offline and in the sandbox `OfflineSync.update(id, patch, fling)` applies the same rules in
+  the same order with the same messages, draws a roll's value itself and answers with the same
+  upsert (`by`, `fling`, `die`). Not mirrored: the budget, and the patch's values are not
+  cleaned (as in every update of the mirror).
+
+### In the client
 
 - **Gesture** (`Transformer._toss`). A drag of the selection keeps the press, the pointer's
   moves of the last 200 ms and the newest move before them, where the pointer was when they

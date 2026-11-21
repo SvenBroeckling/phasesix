@@ -1,5 +1,6 @@
 // The dice models' shapes and turns: every value of every die type has a face (the d4 a
 // corner) of its own, and the turn for a value puts exactly that one on top, numeral upright.
+// Also OfflineSync's dice rules (setting, rolling and tossing dice as the server does).
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -199,7 +200,7 @@ test("OfflineSync tosses like the server: in one upsert, a die rolls on the way,
       assert.deepEqual([slid.fling, "die" in slid, slid.object.data.value], [fling, false, value], `${id} flies without a roll`);
     }
     const [moved] = await answers(gm, "gm", { y: 0 });
-    assert.deepEqual(["fling" in moved, "die" in moved, "by" in moved], [false, false, false], "a plain update is as before");
+    assert.deepEqual(["fling" in moved, "die" in moved, moved.by], [false, false, 1], "a plain update: no hint, no roll, by like the server's");
     const stored = gm.objects.get("gm");
     assert.deepEqual([stored.x, stored.y, stored.data.value, "fling" in stored], [10, 0, 13, false], "the hint is not stored");
 

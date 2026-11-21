@@ -177,10 +177,11 @@ export function tossVelocity(samples, now) {
 
 /**
  * The part of the viewport the table chrome leaves free (screen px): each panel or bar that
- * lies over it pushes the nearest side in. A tall one (over 40 % of the viewport's height: the
- * inspector, a side panel) pushes the left or right edge, a flat one (the HUD bar) the top or
- * bottom. Should that leave less than 30 % of the width or height (a panel over the whole
- * phone), the viewport counts whole: the toss lands under the panel rather than nowhere.
+ * lies over it pushes the nearest side in, chosen by its shape. One at least as tall as wide
+ * (the inspector, a side panel, a player's short inspector) pushes the left or right edge, a
+ * wider one (the HUD bar, the dice log or inspector as a sheet on a phone) the top or bottom.
+ * Should that leave less than 30 % of the width or height, the viewport counts whole: the toss
+ * lands under the panel rather than nowhere.
  * @param {{left: number, top: number, right: number, bottom: number}} viewport
  * @param {{left: number, top: number, right: number, bottom: number}[]} covers
  * @returns {{left: number, top: number, right: number, bottom: number}}
@@ -191,7 +192,10 @@ export function uncoveredArea(viewport, covers) {
   let { left, top, right, bottom } = viewport;
   for (const cover of covers) {
     if (!(cover.right > viewport.left && cover.left < viewport.right && cover.bottom > viewport.top && cover.top < viewport.bottom)) continue;
-    if (cover.bottom - cover.top > height * 0.4) {
+    // Its part over the viewport decides.
+    const coverWidth = Math.min(cover.right, viewport.right) - Math.max(cover.left, viewport.left);
+    const coverHeight = Math.min(cover.bottom, viewport.bottom) - Math.max(cover.top, viewport.top);
+    if (coverHeight >= coverWidth) {
       if (cover.left - viewport.left > viewport.right - cover.right) right = Math.min(right, cover.left);
       else left = Math.max(left, cover.right);
     } else if (cover.top - viewport.top > viewport.bottom - cover.bottom) bottom = Math.min(bottom, cover.top);

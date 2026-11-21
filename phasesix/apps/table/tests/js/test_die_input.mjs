@@ -153,9 +153,10 @@ test("sets and rolls stay under the server's limit: the rest waits, one request 
   // second refusal of it does not.
   time.run(5000);
   pacer.request("late", "set", 4);
+  assert.equal(sent.filter((request) => request === "late:set4").length, 1);
   assert.equal(pacer.refused("late"), true);
   time.run(5000);
-  assert.equal(sent.at(-1), "late:set4");
+  assert.equal(sent.filter((request) => request === "late:set4").length, 2, "sent once more");
   assert.equal(pacer.refused("late"), false);
   assert.equal(pacer.refused("never-sent"), false);
   // The connection goes: what waits is given up, and said once.
