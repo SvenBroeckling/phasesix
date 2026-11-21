@@ -415,10 +415,16 @@ export class Inspector {
     link.target = "_blank";
     link.rel = "noopener";
     link.title = t("kept.opens");
+    const opens = document.createElement("span");
+    opens.className = "table-inspector__kept-opens";
+    opens.id = "table-inspector-kept-opens";
+    opens.textContent = t("kept.opens");
+    opens.hidden = true;
+    link.setAttribute("aria-describedby", opens.id);
     const linkText = document.createElement("span");
     link.append(linkText, icon("external"));
     link.lastElementChild?.setAttribute("aria-hidden", "true");
-    line.append(kind, link);
+    line.append(kind, link, opens);
     const hint = document.createElement("p");
     hint.className = "table-panel__muted";
     hint.textContent = t("kept.renameHint");
@@ -458,7 +464,6 @@ export class Inspector {
     this.keptKind.textContent = t(item.kind === "location" ? "kept.map" : "kept.handout");
     /** @type {HTMLElement} */ (this.keptLink.firstElementChild).textContent = item.name;
     this.keptLink.href = item.url;
-    this.keptLink.setAttribute("aria-label", `${item.name} (${t("kept.opens")})`);
   }
 
   /**

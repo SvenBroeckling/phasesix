@@ -86,6 +86,22 @@ def table_labels() -> dict[str, str]:
         ),
         "upload.audioStays": pgettext("table", "Audio stays on the table only."),
         "upload.videoStays": pgettext("table", "Video stays on the table only."),
+        "upload.retry": pgettext("table", "Try again"),
+        "upload.wait": pgettext(
+            "table", "Finish the open upload first, then add more files."
+        ),
+        "upload.unsupportedFile": pgettext(
+            "table",
+            "Only pictures, audio and video go on the table: this file is left out.",
+        ),
+        "keep.hintCampaignMixed": pgettext(
+            "table",
+            "Handouts and maps go to the campaign's register under “Not in any scene”, where only you see them until you show them.",
+        ),
+        "keep.hintAdventureMixed": pgettext(
+            "table",
+            "Handouts and maps go to the adventure's register under “Not in any scene”.",
+        ),
         "keep.handout": pgettext("table", "As handout"),
         "keep.location": pgettext("table", "As map"),
         "keep.none": pgettext("table", "Don't keep"),
@@ -118,7 +134,7 @@ def table_labels() -> dict[str, str]:
         "kept.title": pgettext("table", "Plot"),
         "kept.handout": pgettext("table", "Handout"),
         "kept.map": pgettext("table", "Map"),
-        "kept.opens": pgettext("table", "opens the plot in a new tab"),
+        "kept.opens": pgettext("table", "Opens the plot in a new tab."),
         "kept.renameHint": pgettext(
             "table",
             "Renaming the picture here leaves this name as it is.",

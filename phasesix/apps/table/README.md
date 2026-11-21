@@ -612,21 +612,31 @@ the link (and removes its own file unless another handout or location names it).
   the list ("not allowed to change ...").
 - **In the client.** Every upload of the GM on a table that keeps (`SyncClient.canKeep`: the
   page config has `keep_as_url`) opens the name dialog first (`UploadDialog.js`), whether the
-  files come from the Add menu, a drop or a paste. Each file has a row with a preview and its
-  name: the file name without its extension, empty for a pasted picture (always
-  "image.png"); a name is required for every file and at most 120 characters, and "Add" with
-  an empty one marks that row and focuses it. One choice above the rows keeps the pictures as
-  handouts (the default), as maps (locations) or not at all, and says where they go (the
-  campaign's or, on a master table, the adventure's register, under "Not in any scene"). The
-  device remembers the choice once a dialog with pictures is confirmed (localStorage
-  `table:keep-as`). With several pictures each row has its own choice, which the one above
-  sets for all. Audio and video are listed with their name and the line that they stay on the
-  table. Every file goes up on its own (`upload` with `name` and `keep_as`); the rows show
-  their progress, a failure stays listed with the server's message while the other files
-  arrive, and the dialog closes when all arrived. Escape and "Cancel" upload nothing. The
-  upload's `notice` is shown as a toast and never stored in the object. The sandbox and
-  offline tables have no dialog: their files go up as before, named after the file, and
-  nothing is kept.
+  files come from the Add menu, a drop or a paste.
+  - Each file has a row with a small preview (decoded at preview size) and its name: the file
+    name without its extension, empty and focused for a pasted picture and for a file whose
+    name says nothing ("image.png", "Screenshot 2026-…", "IMG_0042"). A name is required for
+    every file and at most 120 characters; "Add" with an empty one marks that row and focuses
+    it. Audio and video say they stay on the table; any other file is listed as left out and
+    never sent.
+  - One choice above the rows keeps the pictures as handouts (the default), as maps
+    (locations) or not at all, and says where they go (the campaign's or, on a master table,
+    the adventure's register, under "Not in any scene"; one neutral line when rows differ).
+    The device remembers it once a dialog with pictures is confirmed (localStorage
+    `table:keep-as`). With several pictures each row has its own choice, which the one above
+    sets for all.
+  - Every file goes up on its own (`upload` with `name` and `keep_as`) and its row shows the
+    progress (no busy toast then). The dialog closes when all arrived; failed rows say why,
+    "Try again" sends them alone (their names may be corrected; a file that arrived is never
+    sent twice) and "Close" ends the dialog, telling the caller not everything arrived
+    (`partial` or `failed`). Escape and "Cancel" upload nothing.
+  - More files while the dialog is open (a second paste, a drop onto the dialog, which never
+    leaves the table) join it as rows before "Add"; while its files are on their way, or failures
+    wait, they are refused with "Finish the open upload first, then add more files." Every
+    opening is a session: a run that ends late never changes a newer dialog.
+  - The upload's `notice` is shown as a toast and never stored in the object. The sandbox and
+    offline tables have no dialog: their files go up as before, named after the file, and
+    nothing is kept.
 - **The link.** The GM's inspector shows a kept picture's "Handout" or "Map" with its name,
   linking `plot_item.url` in a new tab, and the line that renaming the picture leaves that name
   alone; a picture with an uploaded file that is not kept offers "Keep as handout…" and "Keep

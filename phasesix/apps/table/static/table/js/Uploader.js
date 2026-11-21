@@ -30,12 +30,12 @@ export class Uploader {
    *   onBusy: (busy: boolean) => void, maxUploadMb?: number,
    *   onPasteText?: (text: string, at: {x: number, y: number}) => boolean,
    *   onNotice?: (message: string) => void,
-   *   ask?: (files: File[], pasted: boolean, upload: (entry: UploadEntry, index: number) => Promise<void>) => Promise<boolean>}} options
+   *   ask?: (files: File[], pasted: boolean, upload: (entry: UploadEntry, index: number) => Promise<void>) => Promise<unknown>}} options
    *   `enabled`: whether files may be uploaded; `onPasteText`: a paste without files outside
    *   text fields, with the cursor's world position (the camera centre when it is off the
    *   viewport); true when it was handled; `onNotice`: what the server says about an upload
    *   that went through (an audio file is not kept); `ask`: names the files and uploads each
-   *   with the given function (resolves false when cancelled)
+   *   with the given function, showing each file's progress itself (no busy toast then)
    */
   constructor({ viewport, camera, sync, enabled, onUploaded, onError, onBusy, maxUploadMb, onPasteText, onNotice, ask }) {
     this.viewport = viewport;
@@ -97,7 +97,9 @@ export class Uploader {
     if (!accepted.length) return;
     /** @param {UploadEntry} entry @param {number} index */
     const upload = async (entry, index) => {
-      this._setPending(1);
+      // The dialog shows each file's progress; the busy toast is for uploads without it.
+      const toast = !this.ask;
+      if (toast) this._setPending(1);
       try {
         const { object, notice } = await this.sync.upload(entry.file, at.x + index * CASCADE, at.y + index * CASCADE, {
           name: entry.name,
@@ -106,7 +108,7 @@ export class Uploader {
         this.onUploaded(object);
         if (notice) this.onNotice(notice);
       } finally {
-        this._setPending(-1);
+        if (toast) this._setPending(-1);
       }
     };
     if (this.ask) {

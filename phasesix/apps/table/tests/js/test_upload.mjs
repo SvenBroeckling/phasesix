@@ -13,9 +13,62 @@ globalThis.window = {
     removeItem: (key) => stored.delete(key),
   },
 };
-globalThis.document = { documentElement: { lang: "en" }, addEventListener() {}, removeEventListener() {}, visibilityState: "visible" };
+/** Just enough DOM for the dialogs: elements with children, attributes, classes and listeners. */
+class Element {
+  constructor(tag) {
+    this.tagName = tag.toUpperCase();
+    this.children = [];
+    this.parent = null;
+    this.attributes = {};
+    this.dataset = {};
+    this.style = { setProperty() {} };
+    this.listeners = {};
+    this.hidden = false;
+    this.disabled = false;
+    this.readOnly = false;
+    this.value = "";
+    this.textContent = "";
+    const classes = new Set();
+    this.classList = {
+      add: (...names) => names.forEach((name) => classes.add(name)),
+      remove: (...names) => names.forEach((name) => classes.delete(name)),
+      toggle: (name, on) => (on ?? !classes.has(name) ? classes.add(name) : classes.delete(name)),
+      contains: (name) => classes.has(name),
+    };
+  }
+  setAttribute(name, value) { this.attributes[name] = String(value); }
+  getAttribute(name) { return this.attributes[name] ?? null; }
+  removeAttribute(name) { delete this.attributes[name]; }
+  append(...nodes) { for (const node of nodes) { node.parent = this; this.children.push(node); } }
+  prepend(...nodes) { for (const node of nodes) node.parent = this; this.children.unshift(...nodes); }
+  after(node) { node.parent = this.parent; this.parent.children.splice(this.parent.children.indexOf(this) + 1, 0, node); }
+  replaceChildren(...nodes) { this.children = []; this.append(...nodes); }
+  replaceWith(node) { this.parent.children[this.parent.children.indexOf(this)] = node; }
+  addEventListener(type, listener) { (this.listeners[type] ??= []).push(listener); }
+  focus() { globalThis.document.activeElement = this; }
+  select() {}
+  scrollIntoView() {}
+  getClientRects() { return [{}]; }
+  querySelectorAll() { return []; }
+}
+globalThis.document = {
+  documentElement: { lang: "en" },
+  activeElement: null,
+  addEventListener() {},
+  removeEventListener() {},
+  visibilityState: "visible",
+  createElement: (tag) => new Element(tag),
+  createElementNS: (_ns, tag) => new Element(tag),
+};
+globalThis.HTMLElement = Element;
+// Previews: object URLs of the fake files, revoked when the dialog closes.
+const revoked = [];
+URL.createObjectURL = (blob) => `blob:${blob.name}`;
+URL.revokeObjectURL = (url) => revoked.push(url);
 
-const { defaultName, fileKind, MAX_NAME, nameProblem, rememberedKeep, rememberKeep } = await import("../../static/table/js/UploadDialog.js");
+const { defaultName, fileKind, keepHint, MAX_NAME, nameProblem, rememberedKeep, rememberKeep, UploadDialog } = await import(
+  "../../static/table/js/UploadDialog.js"
+);
 const { Uploader } = await import("../../static/table/js/Uploader.js");
 const { SyncClient } = await import("../../static/table/js/SyncClient.js");
 
@@ -28,8 +81,14 @@ test("a name is mandatory and at most 120 characters; it starts as the file name
   assert.equal(nameProblem(` ${"x".repeat(MAX_NAME)} `), null);
   assert.equal(defaultName(file("Old letter.final.png", "image/png"), false), "Old letter.final");
   assert.equal(defaultName(file("README", "image/png"), false), "README");
-  // A pasted picture is always "image.png": its name is typed.
+  // A pasted picture is always "image.png": its name is typed, like one whose name says nothing.
   assert.equal(defaultName(file("image.png", "image/png"), true), "");
+  for (const name of ["image.png", "Screenshot 2026-11-21 at 10.22.33.png", "IMG_0042.JPG", "untitled.webp", "Bildschirmfoto vom 2026-11-21.png"]) {
+    assert.equal(defaultName(file(name, "image/png"), false), "", name);
+  }
+  for (const name of ["Imagery of the vale", "Photo of the inn", "Scan of the letter"]) {
+    assert.equal(defaultName(file(`${name}.png`, "image/png"), false), name);
+  }
   assert.equal(defaultName(file(`${"y".repeat(200)}.jpg`, "image/jpeg"), false).length, MAX_NAME);
   assert.deepEqual(["image/webp", "audio/ogg", "video/webm", "application/pdf", ""].map((type) => fileKind({ type })), [
     "image", "audio", "video", "other", "other",
@@ -158,4 +217,100 @@ test("SyncClient sends name and keep_as only when given and drops the notice fro
   });
   assert.equal(requests.at(-1).url, "/t/1/objects/abc/keep-as/");
   assert.equal(new SyncClient({ upload_url: "/up/" }).canKeep, false);
+});
+
+/** A promise and the functions that settle it. */
+function deferred() {
+  let resolve;
+  let reject;
+  const promise = new Promise((ok, fail) => {
+    resolve = ok;
+    reject = fail;
+  });
+  return { promise, resolve, reject };
+}
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+test("more files while the dialog is open join it; while it uploads they are refused", async () => {
+  const dialog = new UploadDialog({ root: new Element("div") });
+  const sent = [];
+  const upload = (batch) => async (entry, index) => sent.push(`${batch}:${entry.name}:${index}`);
+  const first = dialog.open([file("Cellar.png", "image/png")], {}, upload("drop"));
+  // A paste before "Add": the pasted picture is a row of its own, its name empty and focused.
+  const second = dialog.open([file("image.png", "image/png")], { pasted: true }, upload("paste"));
+  assert.equal(first, second);
+  assert.deepEqual(dialog.rows.map((row) => row.input.value), ["Cellar", ""]);
+  assert.equal(document.activeElement, dialog.rows[1].input);
+  dialog.rows[1].input.value = "Sketch";
+  await dialog._confirm();
+  assert.deepEqual(sent, ["drop:Cellar:0", "paste:Sketch:0"]);
+  assert.equal(await first, "done");
+  assert.equal(dialog.isOpen, false);
+  assert.deepEqual(revoked, ["blob:Cellar.png", "blob:image.png"]);
+
+  // While its files are on their way, another batch is refused and the dialog stays as it is.
+  const slow = deferred();
+  const running = dialog.open([file("Hall.png", "image/png")], {}, () => slow.promise);
+  const run = dialog._confirm();
+  assert.equal(dialog.phase, "running");
+  assert.equal(await dialog.open([file("image.png", "image/png")], { pasted: true }, upload("late")), "busy");
+  assert.equal(dialog.rows.length, 1);
+  slow.resolve();
+  await run;
+  assert.equal(await running, "done");
+  assert.deepEqual(sent, ["drop:Cellar:0", "paste:Sketch:0"]);
+});
+
+test("a run that ends late never changes a newer dialog", async () => {
+  const dialog = new UploadDialog({ root: new Element("div") });
+  const slow = deferred();
+  const old = dialog.open([file("Hall.png", "image/png")], {}, () => slow.promise);
+  const run = dialog._confirm();
+  // The dialog is closed under the running upload (only a run could, so force it) and opened
+  // again for other files.
+  dialog._finish("cancelled");
+  assert.equal(await old, "cancelled");
+  const fresh = dialog.open([file("Crypt.png", "image/png")], {}, async () => {});
+  slow.reject(new Error("too late"));
+  await run;
+  assert.equal(dialog.isOpen, true);
+  assert.equal(dialog.phase, "editing");
+  assert.deepEqual(dialog.rows.map((row) => [row.input.value, row.state, row.status.hidden]), [["Crypt", "new", true]]);
+  dialog.cancel();
+  assert.equal(await fresh, "cancelled");
+});
+
+test("failed files are tried again alone; Close says not everything arrived; other files are left out", async () => {
+  const dialog = new UploadDialog({ root: new Element("div") });
+  const sent = [];
+  let broken = true;
+  const upload = async (entry) => {
+    sent.push(entry.name);
+    if (entry.name === "Scan" && broken) throw new Error("The image could not be read");
+  };
+  const result = dialog.open([file("Map.png", "image/png"), file("Scan.png", "image/png"), file("notes.pdf", "application/pdf")], {}, upload);
+  assert.deepEqual(dialog.rows.map((row) => row.state), ["new", "new", "refused"]);
+  await dialog._confirm();
+  assert.deepEqual(sent, ["Map", "Scan"]);
+  assert.equal(dialog.phase, "failed");
+  assert.equal(dialog.okButton.textContent, "Try again");
+  broken = false;
+  await dialog._confirm();
+  assert.deepEqual(sent, ["Map", "Scan", "Scan"]);
+  // All that could go arrived, the PDF never went: the caller hears "partial".
+  assert.equal(await result, "partial");
+
+  const failing = dialog.open([file("Scan.png", "image/png")], {}, async () => { throw new Error("no"); });
+  await dialog._confirm();
+  dialog.cancel();
+  assert.equal(await failing, "failed");
+  await flush();
+});
+
+test("the hint names what happens to the pictures, also when their choices differ", () => {
+  assert.match(keepHint(["handout", "handout"], "campaign"), /^Handouts go to the campaign's register/);
+  assert.match(keepHint(["location"], "adventure"), /^Maps go to the adventure's register/);
+  assert.match(keepHint(["handout", "location", "none"], "campaign"), /^Handouts and maps go to the campaign's/);
+  assert.equal(keepHint(["none", "none"], "campaign"), "The pictures stay on the table only.");
 });

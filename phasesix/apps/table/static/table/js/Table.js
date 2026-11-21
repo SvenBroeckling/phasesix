@@ -616,11 +616,20 @@ export class Table {
       // A table whose pictures can be kept in its plot names every file first; the sandbox and
       // offline tables keep nothing and upload as they always did.
       ask: sync.canKeep
-        ? (files, pasted, upload) => this.uploadDialog.open(files, { pasted, scope: this.keepScope, keep: true }, upload)
+        ? async (files, pasted, upload) => {
+          const outcome = await this.uploadDialog.open(files, { pasted, scope: this.keepScope, keep: true }, upload);
+          // Files while the open dialog's files are on their way (or wait to be tried again).
+          if (outcome === "busy") this.hud.notify(t("upload.wait"), "info");
+          return outcome;
+        }
         : undefined,
     });
     /** The name dialog of uploads (UploadDialog.js) and the name prompt of "Keep as…". */
-    this.uploadDialog = new UploadDialog({ root });
+    this.uploadDialog = new UploadDialog({
+      root,
+      // Files dropped onto the open dialog join it, as a drop onto the table would.
+      onDrop: (files) => this.uploader.uploadFiles(files, this.camera.center()),
+    });
     this.keepAsPrompt = new KeepAsPrompt({ root });
     /** The last paste of copied objects, to cascade the next one at the same spot. */
     /** @type {{text: string, at: {x: number, y: number}, count: number} | null} */

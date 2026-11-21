@@ -5899,7 +5899,7 @@ body.is-transforming .table-step-arrows {
   border-radius: 8px;
 }
 
-.table-upload-dialog__thumb img {
+.table-upload-dialog__thumb :is(img, canvas) {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -6009,6 +6009,15 @@ body.is-transforming .table-step-arrows {
   color: var(--table-danger);
 }
 
+/* A file that can't go on the table: listed, dimmed, never sent. */
+.table-upload-dialog__row.is-refused {
+  opacity: 0.75;
+}
+
+.table-upload-dialog__row.is-refused .table-upload-dialog__note {
+  color: var(--table-danger);
+}
+
 .table-file-dialog__actions {
   display: flex;
   justify-content: flex-end;
@@ -6080,6 +6089,14 @@ body.is-transforming .table-step-arrows {
 
   .table-file-dialog__actions .table-file-dialog__button {
     flex: 1;
+  }
+
+  /* Touch targets of at least 44 px. */
+  .table-file-dialog input[type="text"],
+  .table-upload-dialog__choice,
+  .table-file-dialog__segment,
+  .table-file-dialog__button {
+    min-height: 44px;
   }
 }
 
