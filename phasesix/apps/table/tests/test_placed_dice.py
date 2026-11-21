@@ -208,6 +208,11 @@ class DieSocketTests(TransactionTestCase):
         await viewer.receive_json_from()
         await self.change(die_id, locked=False, hidden=True)
         hidden = await self.set(player, die_id, 4)
+        # The GM rolls the hidden die: only the GM group hears it.
+        gm_rolls_hidden = await self.roll(gm, die_id)
+        self.assertEqual(gm_rolls_hidden["die"]["action"], "roll")
+        self.assertTrue(await player.receive_nothing())
+        self.assertTrue(await viewer.receive_nothing())
 
         self.assertEqual(
             not_theirs["message"],

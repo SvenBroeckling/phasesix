@@ -1,6 +1,7 @@
 from unittest.mock import patch
 
 from apps.knowledge.docs import read_frontmatter
+from apps.knowledge.kinds.tables import DICE_HELP, DICE_RULE, TABLE_HOLDS
 from apps.knowledge.tests.test_tables import TableFixture
 from apps.table import fog, protocol
 from apps.table.models import Table, TableObject
@@ -609,11 +610,42 @@ class NoteAndPathCreatorTest(TableWriteCase):
         self.assertEqual((obj.x, obj.y, obj.width, obj.height), (100, 50, 48, 48))
         self.assertEqual(obj.data, {"sides": 20, "value": 4, "skin": "light"})
         values = read_frontmatter(self.read(path))
+        self.assertEqual(values["title"], "d20 die")
         self.assertEqual(values["data"], obj.data)
         self.assertTrue(
             values["description"].startswith("die, d20 showing 4, skin light, cell 2,1")
         )
         self.assertIn("roll", values["fields"])
+        self.assertIn("1 to its sides", values["fields"]["data"])
+        # The table and the object list say what a die is and how to use it,
+        # on a campaign table and on a master plot's table alike.
+        for table, token in ((self.table, None), (self.master_table, self.staff_token)):
+            with self.subTest(table=table.name):
+                doc = self.read(f"/tables/{table.pk}.md", token)
+                self.assertIn(DICE_HELP, doc)
+                listing = self.read(f"/tables/{table.pk}/objects/index.md", token)
+                self.assertIn("### die", listing)
+                self.assertIn("counters, countdowns", listing)
+                # Who sets and rolls, as the server decides, in both texts.
+                self.assertIn(DICE_RULE, DICE_HELP)
+                self.assertIn(DICE_RULE, listing)
+                for words in (
+                    "unlocked dice they see",
+                    '"die": {"value": true}',
+                    '"edit_all" is true',
+                ):
+                    self.assertIn(words, DICE_RULE)
+                self.assertIn("4, 6, 8, 10, 12, 20 (default 6)", listing)
+        self.assertIn(
+            ".md) - die, d20 showing 4, skin light, cell 2,1 (x 100, y 50)",
+            self.read(f"/tables/{self.table.pk}.md"),
+        )
+        for listing, token in (
+            (f"/campaigns/{self.campaign.slug}/tables/index.md", None),
+            (f"/plots/{self.master_plot.pk}/tables/index.md", self.staff_token),
+        ):
+            with self.subTest(listing=listing):
+                self.assertIn(f"A table holds {TABLE_HOLDS}", self.read(listing, token))
 
         self.write(path, {"data": {"value": 17, "skin": "bronze"}})
         with patch("apps.table.dice.random.randint", return_value=11):
@@ -640,15 +672,30 @@ class NoteAndPathCreatorTest(TableWriteCase):
         self.assertEqual(master_die.data["sides"], 6)
 
         for fields, message in (
-            ({"kind": "die", "sides": 7}, "sides: one of 4, 6, 8"),
-            ({"kind": "die", "value": 9}, "a d6 shows a whole number from 1 to 6"),
+            ({"kind": "die", "sides": 7}, "sides: a whole number, one of 4, 6, 8"),
+            ({"kind": "die", "sides": 6.0}, "sides: a whole number, one of 4, 6"),
+            ({"kind": "die", "sides": True}, "sides: a whole number"),
+            ({"kind": "die", "value": 9}, "value: a whole number from 1 to 6 for a d6"),
+            (
+                {"kind": "die", "sides": 4, "value": 5},
+                "value: a whole number from 1 to 4 for a d4",
+            ),
             ({"kind": "die", "skin": "plush"}, "skin: one of light"),
         ):
             with self.subTest(fields=fields):
                 self.assertIn(message, self.create(expect_error=True, **fields))
         for fields, message in (
-            ({"data": {"sides": 3}}, "a die has 4, 6, 8, 10, 12 or 20 sides"),
-            ({"data": {"value": 21}}, "a d20 shows"),
+            (
+                {"data": {"sides": 3}},
+                "data.sides: a whole number, one of 4, 6, 8, 10, 12, 20",
+            ),
+            ({"data": {"sides": 6.0}}, "data.sides: a whole number"),
+            ({"data": {"value": 21}}, "data.value: a whole number from 1 to 20"),
+            (
+                {"data": {"sides": 6, "value": 8}},
+                "data.value: a whole number from 1 to 6 for a d6",
+            ),
+            ({"data": {"skin": "plush"}}, "data.skin: one of light"),
             ({"data": {"color": "#ffffff"}}, "data: unknown key 'color' for a die"),
             ({"roll": "yes"}, "roll: expected true or false"),
         ):

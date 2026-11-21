@@ -38,6 +38,7 @@ from apps.knowledge.docs import (
     searcher,
 )
 from apps.knowledge.kinds.plots import PlotView
+from apps.knowledge.kinds.tables import tables_line
 from apps.knowledge.kinds.world import image_prompt_path, readable_worlds
 from apps.plots.models import Plot
 from apps.rules.models import Foe
@@ -635,6 +636,9 @@ class CampaignDoc(Doc):
                 "## Predefined characters\n\nFree for players who join:\n\n"
                 + "\n".join(bullet(entry) for entry in pregens)
             )
+        if editable:
+            tables = link("campaign-tables", campaign=campaign.slug)
+            sections.append("## Virtual tables\n\n" + tables_line(tables))
         body = "\n\n".join(sections)
         return document(
             "campaign",

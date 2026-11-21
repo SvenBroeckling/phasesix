@@ -46,7 +46,7 @@ from apps.knowledge.docs import (
     save_image,
     searcher,
 )
-from apps.knowledge.kinds.tables import plot_tables_path
+from apps.knowledge.kinds.tables import plot_tables_path, tables_line
 from apps.knowledge.kinds.world import image_prompt_path, readable_worlds
 from apps.plots.forms import QuickNpcForm
 from apps.plots.models import (
@@ -607,6 +607,9 @@ class PlotConcept(PlotDoc):
                     "yet; hidden from players.\n\n"
                     + "\n".join(f"- {line}" for line in unassigned)
                 )
+        tables = plot_tables_path(plot) if view.is_gm else None
+        if tables:
+            body.append("## Virtual tables\n\n" + tables_line(tables))
         body.append(f"Everything in this plot: {link('plot-index', plot=plot.pk)}")
         world = plot_world(plot, self.user)
         return document(
@@ -634,7 +637,7 @@ class PlotConcept(PlotDoc):
             custom_characters_allowed=plot.custom_characters_allowed,
             starting_template_points=plot.starting_template_points,
             pregens=link("pregens", plot=plot.pk),
-            tables=plot_tables_path(plot) if view.is_gm else None,
+            tables=tables,
             **view.lore_lists(),
             **view.image(plot),
         )

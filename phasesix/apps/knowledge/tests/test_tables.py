@@ -25,7 +25,7 @@ from apps.knowledge.kinds.table_placement import (
     parse_position,
     table_box,
 )
-from apps.knowledge.kinds.tables import FOG_KEYS, object_fields
+from apps.knowledge.kinds.tables import FOG_KEYS, object_fields, tables_line
 from apps.knowledge.models import AccessToken
 from apps.knowledge.prompts import INSTRUCTIONS, PROMPTS, plot_prompt
 from apps.knowledge.tests.utils import (
@@ -193,15 +193,18 @@ class TablePermissionTest(TableFixture):
             f"/plots/{self.plot.pk}.md",
         ):
             with self.subTest(path=path):
-                self.assertEqual(read_frontmatter(self.read(path))["tables"], tables)
-                player_view = read_frontmatter(self.read(path, self.player_token))
-                self.assertNotIn("tables", player_view)
-        master = read_frontmatter(
-            self.read(f"/plots/{self.master_plot.pk}.md", self.staff_token)
-        )
-        self.assertEqual(
-            master["tables"], f"/plots/{self.master_plot.pk}/tables/index.md"
-        )
+                doc = self.read(path)
+                self.assertEqual(read_frontmatter(doc)["tables"], tables)
+                # The body says where they are and what they hold, dice too.
+                self.assertIn(f"## Virtual tables\n\n{tables_line(tables)}", doc)
+                player_doc = self.read(path, self.player_token)
+                self.assertNotIn("tables", read_frontmatter(player_doc))
+                self.assertNotIn("Virtual tables", player_doc)
+        master_doc = self.read(f"/plots/{self.master_plot.pk}.md", self.staff_token)
+        master_tables = f"/plots/{self.master_plot.pk}/tables/index.md"
+        self.assertEqual(read_frontmatter(master_doc)["tables"], master_tables)
+        self.assertIn(tables_line(master_tables), master_doc)
+        self.assertIn("and dice (values the group tracks", tables_line(tables))
 
     def test_unknown_tables_and_objects_of_other_tables_are_404(self):
         self.assertEqual(self.mirror("/tables/999999.md").status_code, 404)
@@ -657,6 +660,7 @@ class TablePromptNamesTest(TableFixture):
         # A battlemap's object document and the keys of its data.fog.
         names |= {*object_fields(TableObject.KIND_MAP), *FOG_KEYS}
         names |= set(object_fields(TableObject.KIND_NOTE))
+        names |= set(object_fields(TableObject.KIND_DIE))
         # A value of plot_item's show, checked below.
         names.add("gm_notes")
         for path in (

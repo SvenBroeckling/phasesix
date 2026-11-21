@@ -198,16 +198,14 @@ def gminfo_patch(patch):
     return patch
 
 
-def die_patch(patch, user):
+def die_patch(patch, skin):
     """A new die: never linked to a token source, its data checked and
-    completed in ``user``'s dice skin (``protocol.die_data``), centred on
-    ``x``/``y`` (the drop point) at ``protocol.DIE_SIZE`` unless the patch
-    names a size."""
+    completed in ``skin``, its creator's dice skin (``protocol.die_data``),
+    centred on ``x``/``y`` (the drop point) at ``protocol.DIE_SIZE`` unless
+    the patch names a size."""
     if any(patch.get(link) is not None for link in protocol.SOURCE_LINKS):
         raise ProtocolError(_("dice cannot link to token sources"))
-    patch["data"] = protocol.die_data(
-        None, patch.get("data", {}), default_skin=dice.die_skin(user)
-    )
+    patch["data"] = protocol.die_data(None, patch.get("data", {}), default_skin=skin)
     width = patch.get("width", patch.get("height", protocol.DIE_SIZE))
     height = patch.get("height", width)
     x, y = patch.get("x", 0.0), patch.get("y", 0.0)
@@ -238,14 +236,23 @@ def next_z(table):
 
 
 def create_object(
-    table, user, kind, values, *, fields=protocol.CREATE_FIELDS, check=None
+    table,
+    user,
+    kind,
+    values,
+    *,
+    fields=protocol.CREATE_FIELDS,
+    check=None,
+    die_skin=None,
 ):
     """Create an object of ``kind`` from ``values`` and broadcast it.
 
     ``values`` are the fields of an ``object.create`` message (without
     ``type``, ``kind`` and ``request``), cleaned to ``fields``. ``check``,
     called with the completed values inside the transaction, may refuse
-    them or add ``controlled_by``. Returns the saved object.
+    them or add ``controlled_by``. ``die_skin`` is the skin a new die gets
+    unless ``values`` name one; without it, ``user``'s dice skin is read.
+    Returns the saved object.
     """
     if kind not in protocol.CREATE_KINDS:
         raise ProtocolError(_("unknown kind"))
@@ -269,7 +276,7 @@ def create_object(
         if kind == TableObject.KIND_GMINFO:
             patch = gminfo_patch(patch)
         if kind == TableObject.KIND_DIE:
-            patch = die_patch(patch, user)
+            patch = die_patch(patch, die_skin or dice.die_skin(user))
         if check is not None:
             check(patch)
         # Saved through apply_patch, which also bounds the size of data.
