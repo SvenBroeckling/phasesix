@@ -788,6 +788,36 @@ class CampaignArchiveTests(TestCase):
         self.assertEqual(list(Campaign.objects.archived_by(AnonymousUser())), [])
 
 
+class SessionZeroChecklistTests(TestCase):
+    """The game master's session zero ticks, stored per campaign."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.knowledge.tests.utils import create_campaign, create_user
+
+        cls.campaign = create_campaign("Session zero", gm=create_user("zero-gm"))
+
+    def test_points_are_ticked_and_unticked_in_checklist_order(self):
+        from apps.campaigns.session_zero import KEYS, LINES_AND_VEILS
+
+        self.assertEqual(len(KEYS), 13)
+        self.assertTrue(self.campaign.set_session_zero_point(LINES_AND_VEILS, True))
+        self.assertTrue(self.campaign.toggle_session_zero_point("pitch"))
+        self.assertTrue(self.campaign.set_session_zero_point("pitch", True))
+        self.assertFalse(self.campaign.toggle_session_zero_point(LINES_AND_VEILS))
+        self.assertTrue(self.campaign.toggle_session_zero_point("feedback"))
+        with self.assertRaises(ValueError):
+            self.campaign.set_session_zero_point("unknown", True)
+
+        campaign = Campaign.objects.get(pk=self.campaign.pk)
+        self.assertEqual(campaign.session_zero_done, ["pitch", "feedback"])
+        checklist = campaign.session_zero_checklist()
+        self.assertEqual([point.key for point, done in checklist], list(KEYS))
+        self.assertEqual(
+            [point.key for point, done in checklist if done], ["pitch", "feedback"]
+        )
+
+
 class PregenJoinTests(TestCase):
     """Joining players pick a free predefined character; the game master
     hands characters to other players or back to the plot."""

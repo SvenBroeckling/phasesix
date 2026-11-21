@@ -97,6 +97,7 @@ INSTALLED_APPS = [
     "apps.vehicles",
     "apps.campaigns",
     "apps.plots",
+    "apps.content_warnings",
     "apps.potions",
     "apps.api",
     "apps.table",

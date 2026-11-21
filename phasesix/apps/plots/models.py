@@ -649,6 +649,7 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                 # create their own characters.
                 campaign.custom_characters_allowed = custom_characters_allowed
                 campaign.save(update_fields=["custom_characters_allowed"])
+            self._copy_content_warnings(clone, campaign, master)
 
             if master:
                 clone.plot_npc_set.update(may_appear_on_start_page=False)
@@ -661,6 +662,36 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                 )
 
             return clone
+
+    def _copy_content_warnings(self, clone, campaign, master):
+        """The content warnings of a copy made by ``clone``.
+
+        A campaign adopting a master adds the master's to its own list
+        (existing ones keep their order). A master made from a campaign plot
+        takes the campaign's catalogue topics in the campaign's order; the
+        campaign's own topics stay behind. Other copies without a campaign
+        keep this plot's. A campaign plot holds none itself: copying one into
+        a campaign (``Campaign.clone``) leaves the warnings to the campaign.
+        """
+        from apps.content_warnings.lists import (
+            catalogue_warnings,
+            merge_campaign_warnings,
+            plot_warnings,
+            set_plot_warnings,
+        )
+
+        if campaign is not None:
+            if self.is_master:
+                merge_campaign_warnings(
+                    campaign, [entry.warning for entry in plot_warnings(self)]
+                )
+            return
+        if master and self.campaign_id:
+            warnings = catalogue_warnings(self.campaign)
+        else:
+            warnings = [entry.warning for entry in plot_warnings(self)]
+        if warnings:
+            set_plot_warnings(clone, warnings)
 
     def make_master(
         self, user, name=None, reset_visibility=True, with_table=False, canon=()
