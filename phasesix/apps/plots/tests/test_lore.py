@@ -196,11 +196,14 @@ class AdoptLoreTests(PlotLoreTestCase):
         plot = self.adopt(campaign)
 
         self.assert_links_only_copies(campaign, plot)
-        for model in (Foe, Lineage, Template, Item, Recipe):
+        for model in (Foe, FoeAction, Lineage, Template, Item, Recipe):
             copy = model.objects.get(homebrew_campaign=campaign)
             self.assertTrue(copy.is_homebrew)
             self.assertIsNone(copy.homebrew_plot)
             self.assertIsNone(copy.homebrew_character)
+            # The copies are the game master's secret until they show them.
+            self.assertFalse(copy.visible_to_players)
+            self.assertTrue(copy.copied_from.visible_to_players)
         # The master keeps its lore and its links.
         self.assertEqual(len(self.master_lore()), 6)
         self.assertEqual(self.npc.lineage, self.lineage)

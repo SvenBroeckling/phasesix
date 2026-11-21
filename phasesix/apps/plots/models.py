@@ -166,9 +166,12 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         INTRICATE = 3, _("Intricate")
 
     # A plot owns plot lore (see ``lore``), it is never lore itself, and
-    # records its source in ``cloned_from``.
+    # records its source in ``cloned_from``. Its parts have their own
+    # visibility for players (``PlotElement.is_visible``), so it has no
+    # ``visible_to_players`` either.
     homebrew_plot = None
     copied_from = None
+    visible_to_players = None
 
     name = models.CharField(_("name"), max_length=128)
     language = models.CharField(
@@ -489,9 +492,10 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         ``master`` makes a published template (see ``make_master``).
         A master copied into ``campaign`` gives the campaign its own copies
         of the master's plot lore, and the copy and its NPCs link them
-        (``apps.plots.lore.adopt_lore``); ``lore_map`` receives
-        ``{original: copy}`` for the table copied after it
-        (``apps.table.cloning.clone_plot_table``).
+        (``apps.plots.lore.adopt_lore``). ``lore_map`` receives
+        ``{original: copy}`` of what the table copied after it must point
+        at (``apps.table.cloning.clone_table``): that plot lore, and the
+        copies of every handout and location.
         """
         npc_map = {} if npc_map is None else npc_map
         lore_map = {} if lore_map is None else lore_map
@@ -567,7 +571,7 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                     element_map[element.id].save(update_fields=["parent"])
 
             def copy_handout(handout):
-                return Handout.objects.create(
+                lore_map[handout] = Handout.objects.create(
                     plot=clone,
                     name=handout.name,
                     description=handout.description,
@@ -575,9 +579,10 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                     image_focal_x=handout.image_focal_x,
                     image_focal_y=handout.image_focal_y,
                 )
+                return lore_map[handout]
 
             def copy_location(location):
-                return Location.objects.create(
+                lore_map[location] = Location.objects.create(
                     plot=clone,
                     name=location.name,
                     description=location.description,
@@ -585,6 +590,7 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                     image_focal_x=location.image_focal_x,
                     image_focal_y=location.image_focal_y,
                 )
+                return lore_map[location]
 
             def copy_npc(npc):
                 # A player's character the plot links (a taken predefined
@@ -728,7 +734,7 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         to_canon = [obj for obj in homebrew if obj in canon]
         to_lore = [obj for obj in homebrew if obj not in canon]
         translations = english_translations(to_canon, user)
-        npc_map = {}
+        npc_map, item_map = {}, {}
         with remove_files_on_error(), transaction.atomic():
             master = self.clone(
                 npc_map=npc_map,
@@ -736,6 +742,7 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                 reset_visibility=reset_visibility,
                 master=True,
                 name=name,
+                lore_map=item_map,
             )
             if not self.image and self.campaign and self.campaign.image:
                 master.image = _copy_field_file(self.campaign.image)
@@ -758,7 +765,13 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                     ]
                 )
             if table is not None:
-                clone_table(table, plot=master, npc_map=npc_map, created_by=user)
+                clone_table(
+                    table,
+                    plot=master,
+                    npc_map=npc_map,
+                    created_by=user,
+                    lore_map=item_map,
+                )
             master.lore_copies = copy_homebrew(to_lore, plot=master)
             repoint(
                 master.lore_copies,
@@ -824,7 +837,7 @@ class Location(ImageFocalPointMixin, metaclass=TransMeta):
         Plot, verbose_name=_("plot"), on_delete=models.CASCADE, related_name="locations"
     )
     name = models.CharField(_("name"), max_length=128)
-    description = models.TextField(_("description"))
+    description = models.TextField(_("description"), blank=True)
     image = models.ImageField(
         _("image"),
         upload_to="plot_location_images",
@@ -843,7 +856,7 @@ class Handout(ImageFocalPointMixin, metaclass=TransMeta):
         Plot, verbose_name=_("plot"), on_delete=models.CASCADE, related_name="handouts"
     )
     name = models.CharField(_("name"), max_length=128)
-    description = models.TextField(_("description"))
+    description = models.TextField(_("description"), blank=True)
     image = models.ImageField(
         _("image"),
         upload_to="plot_handout_images",

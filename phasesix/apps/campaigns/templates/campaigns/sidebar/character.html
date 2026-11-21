@@ -35,16 +35,21 @@
           </button>
         {% endif %}
         {% if object.pc_or_npc_campaign and not object.is_unclaimed_pregen %}
-          <button class="btn btn-warning btn-sm"
-                  data-message="{% trans 'Switch character NPC status?' %}"
+          <button type="button"
+                  class="btn btn-warning btn-sm"
+                  data-action-trigger-confirm="{% trans 'Switch character NPC status?' %}"
                   data-action-trigger-event-after="sidebar-right-refresh"
                   data-action-trigger-url="{% url 'campaigns:xhr_switch_npc' pk=object.pc_or_npc_campaign.id character_pk=object.id %}">
             <i class="fas fa-times fa-fw"></i> {% trans 'Switch NPC status' %}
           </button>
-          <a class="btn btn-danger btn-sm remove-character-from-campaign"
-             data-message="{% trans 'Remove character from campaign?' %}"
-             href="{% url 'campaigns:xhr_remove_character' pk=object.pc_or_npc_campaign.id character_pk=object.id %}"><i
-            class="fas fa-times fa-fw"></i> {% trans 'Remove from campaign' %}</a>
+          {# A POST (action trigger): the view takes no GET. The character is no longer in the campaign, so its sidebar closes. #}
+          <button type="button"
+                  class="btn btn-danger btn-sm"
+                  data-action-trigger-confirm="{% trans 'Remove character from campaign?' %}"
+                  data-action-trigger-event-after="sidebar-right-hide,refresh-campaign-dramaturgy"
+                  data-action-trigger-url="{% url 'campaigns:xhr_remove_character' pk=object.pc_or_npc_campaign.id character_pk=object.id %}">
+            <i class="fas fa-times fa-fw" aria-hidden="true"></i> {% trans 'Remove from campaign' %}
+          </button>
         {% endif %}
       </div>
     {% endif %}

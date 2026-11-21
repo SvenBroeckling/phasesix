@@ -805,13 +805,16 @@ class ClaimPregenView(LoginRequiredMixin, View):
 
 
 class XhrRemoveCharacterView(View):
+    """The game master takes a PC or an NPC out of the campaign
+    (``Character.remove_from_campaign``; the character sidebar's action
+    trigger, a POST). Anyone else is refused."""
+
     def post(self, request, *args, **kwargs):
-        campaign = Campaign.objects.get(id=kwargs["pk"])
-        if campaign.may_edit(request.user):
-            character = get_object_or_404(
-                campaign.characters(), id=kwargs["character_pk"]
-            )
-            character.remove_from_campaign()
+        campaign = get_object_or_404(Campaign, id=kwargs["pk"])
+        if not campaign.may_edit(request.user):
+            raise PermissionDenied()
+        character = get_object_or_404(campaign.characters(), id=kwargs["character_pk"])
+        character.remove_from_campaign()
         return JsonResponse({"status": "ok"})
 
 
