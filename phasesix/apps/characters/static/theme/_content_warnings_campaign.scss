@@ -285,6 +285,12 @@ $cw-rule: 1px solid rgba(var(--bs-primary-rgb), 0.16);
 .content-warnings-editor-list.is-saving {
   opacity: 0.6;
   transition: opacity 150ms ease;
+
+  // Saving a dropped order: no new drag until it is through.
+  .content-warnings-editor-handle,
+  .content-warnings-editor-item {
+    cursor: progress;
+  }
 }
 
 .content-warnings-own-topics {

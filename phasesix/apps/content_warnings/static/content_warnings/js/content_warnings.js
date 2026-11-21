@@ -84,6 +84,8 @@
         const list = event.target.closest(SORTABLE);
         const item = list && event.target.closest("li");
         if (!item || item.parentElement !== list) return;
+        // One order at a time: while a dropped order is saving, the list takes no new drag.
+        if (list.classList.contains("is-saving")) return;
         const onHandle = event.target.closest("[data-content-warnings-handle]");
         // Touch and pen drag by the handle only, so the list still scrolls under a finger.
         if (!onHandle && (event.pointerType !== "mouse" || event.target.closest("button, a, input, label"))) return;
@@ -151,7 +153,12 @@
         const values = [...list.children].map((item) => item.dataset.contentWarning);
         const status = body.querySelector("[data-content-warnings-order-status]");
         if (status) status.textContent = "";
+        // While it saves, the list takes no drag (pointerdown) and its buttons no click, so no second change races
+        // this one: a success swaps the whole editor body, a failure puts the rows back and frees the buttons.
         list.classList.add("is-saving");
+        list.setAttribute("aria-busy", "true");
+        const buttons = [...list.querySelectorAll("button:not([disabled])")];
+        for (const button of buttons) button.disabled = true;
         // A refusal (4xx, 5xx) or no connection swaps nothing: put the rows back and say so.
         const original = event.detail.original;
         let settled = false;
@@ -163,6 +170,8 @@
             if (event.type === "htmx:afterRequest" && event.detail.successful) return;
             list.replaceChildren(...original);
             list.classList.remove("is-saving");
+            list.removeAttribute("aria-busy");
+            for (const button of buttons) button.disabled = false;
             orderFailed(list, status);
         };
         body.addEventListener("htmx:afterRequest", settle);
@@ -176,8 +185,8 @@
         }).catch(() => {}); // A failed request is handled through the events above.
     });
 
-    /* A failed save of the order: a toast like the page's other messages, and the status line, which a screen
-       reader announces. */
+    /* A failed save of the order: a toast like the page's other messages (a danger toast is an assertive alert, so
+       screen readers hear it once), and the status line in the editor for the eye, which is no live region. */
     function orderFailed(list, status) {
         const message = list.dataset.errorLabel;
         if (status) status.textContent = message;

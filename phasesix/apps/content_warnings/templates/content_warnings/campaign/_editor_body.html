@@ -30,8 +30,8 @@
         </li>
       {% endfor %}
     </ol>
-    {# A failed save of a dragged order is reported here (content_warnings.js). #}
-    <p class="content-warnings-editor-status" role="status" data-content-warnings-order-status></p>
+    {# A failed save of a dragged order is shown here (content_warnings.js); the toast is what screen readers hear. #}
+    <p class="content-warnings-editor-status" data-content-warnings-order-status></p>
     {% if widget.warnings|length > 3 %}
       <p class="content-warnings-editor-note">{% blocktrans count counter=3 trimmed %}List cards show only the first one.{% plural %}List cards show only the first {{ counter }}.{% endblocktrans %}</p>
     {% endif %}
