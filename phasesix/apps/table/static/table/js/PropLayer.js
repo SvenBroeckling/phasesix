@@ -1,6 +1,8 @@
 // @ts-check
 import { effectEnabled, EFFECTS_EVENT, onMotionReducedChange } from "./effectSettings.js";
+import { dieMesh, dieOrientation, dieShape, DIE_SIDES } from "./diceModels.js";
 import { battlemapAt } from "./objects/grid.js";
+import { DIE_LEAN, PropDice } from "./PropDice.js";
 import { buildCandle } from "./props/candle.js";
 import { buildLamp } from "./props/lamp.js";
 import { propLibrary } from "./props/library.js";
@@ -54,7 +56,8 @@ const FLICKER_STEPS_PER_SECOND = 12;
 
 /**
  * The 3D props of the table, drawn by one shared three.js canvas inside the world between the
- * objects and the tokens layer, so props stand above maps and 2D objects and below tokens.
+ * objects and the tokens layer, so props stand above maps and 2D objects and below tokens. The
+ * dice lying on the table (`kind: "die"`) are drawn there too (`PropDice`).
  * The canvas covers exactly the visible world rectangle; an orthographic camera looks straight
  * down on it. Each prop's mesh follows its `PropObject` box (position, size, rotation), which
  * does the hit-testing, selection and handles. Lit props add a point light for the meshes and a
@@ -97,12 +100,18 @@ export class PropLayer {
     this._loop = null;
     /** Frames drawn, for performance checks. */
     this.renders = 0;
+    /** @type {PropDice | null} the dice, once three.js is loaded */
+    this.dice = null;
+    /** @type {Map<string, Promise<Record<number, string>>>} the dice bag's pictures per skin and size */
+    this._dieThumbs = new Map();
     this.size = { width: 0, height: 0 };
 
     store.on("added", (object) => this.track(object));
     store.on("changed", (object) => this.track(object));
     store.on("moved", (object) => this.track(object));
     store.on("removed", (object) => this.untrack(object.id));
+    // A set or rolled die animates to its new value when its upsert follows.
+    store.on("die", ({ id, action, value }) => this.dice?.expect(id, { action, value }));
     propLibrary.on("change", () => {
       for (const object of store.all()) this.track(object);
     });
@@ -118,6 +127,22 @@ export class PropLayer {
 
   /** @param {TableObject} object  any object; non-props are ignored */
   track(object) {
+    if (object.kind === "die") {
+      if (this.entries.has(object.id)) this.untrack(object.id);
+      if (!this.dice) {
+        this._load().then(() => {
+          if (this.store.get(object.id) === object) this.track(object);
+        });
+        return;
+      }
+      this.dice.track(object);
+      this.invalidate();
+      return;
+    }
+    if (this.dice?.entries.has(object.id)) {
+      this.dice.untrack(object.id);
+      this.invalidate();
+    }
     if (object.kind !== "prop") {
       if (this.entries.has(object.id)) this.untrack(object.id);
       // A battlemap's grid sets the props' light radius.
@@ -154,6 +179,10 @@ export class PropLayer {
 
   /** @param {string} id */
   untrack(id) {
+    if (this.dice?.entries.has(id)) {
+      this.dice.untrack(id);
+      this.invalidate();
+    }
     const entry = this.entries.get(id);
     if (!entry) return;
     this.entries.delete(id);
@@ -187,6 +216,88 @@ export class PropLayer {
     return thumb;
   }
 
+  /**
+   * Pictures of the six dice in a skin for the dice bag, as data URLs by sides (cached): drawn
+   * by this layer's renderer into a texture, so they cost no WebGL context of their own.
+   * @param {string} skin
+   * @param {number} size  CSS px
+   * @returns {Promise<Record<number, string>>}
+   */
+  dieThumbnails(skin, size) {
+    const key = `${skin}:${size}`;
+    let thumbs = this._dieThumbs.get(key);
+    if (!thumbs) {
+      thumbs = this._load().then(() => this._renderDieThumbnails(skin, size));
+      this._dieThumbs.set(key, thumbs);
+      thumbs.catch(() => this._dieThumbs.delete(key));
+    }
+    return thumbs;
+  }
+
+  /**
+   * @param {string} skin
+   * @param {number} size
+   */
+  _renderDieThumbnails(skin, size) {
+    const THREE = this.three;
+    // Twice the pixels, scaled down on a canvas: a texture has no antialiasing of its own.
+    const ratio = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+    const px = Math.round(size * ratio);
+    const big = px * 2;
+    const target = new THREE.WebGLRenderTarget(big, big, { colorSpace: THREE.SRGBColorSpace });
+    const scene = new THREE.Scene();
+    scene.add(new THREE.HemisphereLight(0xf2f0ea, 0x3a3630, 1.7));
+    const key = new THREE.DirectionalLight(0xfff6e8, 1.7);
+    key.position.set(-0.6, 0.8, 1);
+    scene.add(key);
+    const view = new THREE.OrthographicCamera(-0.8, 0.8, 0.8, -0.8, 0.1, 10);
+    view.position.z = 5;
+    const stand = new THREE.Group();
+    // Leaning back further than on the table: the bag shows them as things to pick up.
+    stand.rotation.x = Math.PI / 2 - DIE_LEAN * 1.6;
+    scene.add(stand);
+    const pixels = new Uint8Array(big * big * 4);
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = big;
+    const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
+    const small = document.createElement("canvas");
+    small.width = small.height = px;
+    const smallContext = /** @type {CanvasRenderingContext2D} */ (small.getContext("2d"));
+    /** @type {Record<number, string>} */
+    const thumbs = {};
+    const renderer = this.renderer;
+    try {
+      for (const sides of DIE_SIDES) {
+        const mesh = dieMesh(THREE, sides, skin);
+        const fit = 1 / (sides === 4 ? 1.45 : 1.15);
+        mesh.quaternion.fromArray(dieOrientation(sides, sides, -0.35));
+        mesh.position.set(0, dieShape(sides).inradius - 0.5, 0);
+        stand.scale.setScalar(fit);
+        stand.add(mesh);
+        renderer.setRenderTarget(target);
+        renderer.setClearColor(0x000000, 0);
+        renderer.clear();
+        renderer.render(scene, view);
+        renderer.readRenderTargetPixels(target, 0, 0, big, big, pixels);
+        stand.remove(mesh);
+        // WebGL rows run bottom up.
+        const image = context.createImageData(big, big);
+        for (let row = 0; row < big; row++) {
+          image.data.set(pixels.subarray((big - 1 - row) * big * 4, (big - row) * big * 4), row * big * 4);
+        }
+        context.putImageData(image, 0, 0);
+        smallContext.clearRect(0, 0, px, px);
+        smallContext.drawImage(canvas, 0, 0, px, px);
+        thumbs[sides] = small.toDataURL("image/png");
+      }
+    } finally {
+      renderer.setRenderTarget(null);
+      target.dispose();
+      this.invalidate();
+    }
+    return thumbs;
+  }
+
   /** Load three.js and the glTF loader, and set up the renderer (once). */
   _load() {
     if (!this._loading) {
@@ -216,6 +327,7 @@ export class PropLayer {
     this.view = new THREE.OrthographicCamera(0, 1, 0, -1, 1, 20000);
     this.view.position.z = 10000;
     this._shadowTexture = shadowTexture(THREE);
+    this.dice = new PropDice({ three: THREE, scene: this.scene, shadowTexture: this._shadowTexture, render: () => this._render() });
     this._resize();
   }
 
@@ -403,7 +515,7 @@ export class PropLayer {
     Object.assign(this.view, { left, right: left + w, top: -top, bottom: -(top + h) });
     this.view.updateProjectionMatrix();
     // In the same frame as the world's transform, so props never lag behind a pan.
-    if (this.entries.size) this._render();
+    if (this.entries.size || this.dice?.entries.size) this._render();
     this._updateLoop();
   }
 

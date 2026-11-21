@@ -1,9 +1,12 @@
 // @ts-check
+import { DIE_SIDES } from "./diceModels.js";
+import { DICE_SKIN_FAMILIES, diceSkinFamily, diceSkinNames } from "./diceSkins.js";
 import { IMAGE_KINDS } from "./GmActions.js";
-import { t } from "./i18n.js";
+import { t, tOr } from "./i18n.js";
 import { readImageEffect } from "./ImageEffects.js";
 import { icon } from "./objects/icons.js";
 import { AudioObject } from "./objects/AudioObject.js";
+import { dieLabel, readDie } from "./objects/DieObject.js";
 import { IMAGE_FRAME_NAMES, readImageFrame } from "./objects/imageFrames.js";
 import { readPlayback } from "./objects/PlaybackSync.js";
 import { NOTE_ALIGNS, NOTE_FONTS, NOTE_SIZES, NOTE_STYLES, readNoteLook } from "./objects/noteStyles.js";
@@ -43,8 +46,10 @@ const REVEAL_TOP = 56;
 /**
  * GM panel for the selected object(s): name, visibility, lock, layer, stacking, which players
  * control them, for tokens their frame, colour and shape, for notes their paper, font, size and alignment and for images and battlemaps their
- * animated effect and frame. With several objects selected, every change applies to
- * all of them; mixed values show as indeterminate / empty.
+ * animated effect and frame, for dice their type, value (set or rolled) and skin. With several
+ * objects selected, every change applies to all of them; mixed values show as indeterminate /
+ * empty. A player who selects dice gets their part alone, its controls as far as they may use
+ * them (access.js `mayRollDie`, `mayChangeDieSkin`).
  *
  * On phones it is a bottom sheet that shows only its title until expanded. When a new selection
  * or expanding it would put the selection (with its step arrows) under the sheet, the camera
@@ -262,6 +267,15 @@ export class Inspector {
     });
     this.imageFrameGroup.append(imageFrameLegend, field(t("imageFrame.title"), this.imageFrameSelect), imageFrameHint);
 
+    const dice = this._buildDice();
+    this.dieGroup = dice.group;
+    this.dieSidesSelect = dice.sidesSelect;
+    this.dieSidesField = dice.sidesField;
+    this.dieValueInput = dice.valueInput;
+    this.dieValueField = dice.valueField;
+    this.dieRollButton = dice.rollButton;
+    this.dieSkinSelect = dice.skinSelect;
+
     this.audioMixInput = input("range", { min: "0", max: "100", step: "1" });
     this.audioMixField = field(t("inspector.audioMix"), this.audioMixInput);
     this.audioMixField.classList.add("table-inspector__gm");
@@ -293,6 +307,7 @@ export class Inspector {
       this.noteGroup,
       this.effectGroup,
       this.imageFrameGroup,
+      this.dieGroup,
       this.audioMixField,
     );
     root.append(this.element);
@@ -308,6 +323,94 @@ export class Inspector {
     tokenLooks.on("change", () => {
       if (!this.element.hidden) this.update();
     });
+  }
+
+  /**
+   * A die's type (the GM's), its value with "Roll" beside it, and its skin, the skins grouped
+   * by their families as in the dice settings.
+   */
+  _buildDice() {
+    const group = document.createElement("fieldset");
+    group.className = "table-panel__group table-inspector__dice";
+    const legend = document.createElement("legend");
+    legend.textContent = t("die.title");
+    const sidesSelect = select(DIE_SIDES.map((sides) => [String(sides), `d${sides}`]));
+    const sidesField = field(t("die.sides"), sidesSelect);
+    sidesSelect.addEventListener("change", () => {
+      const sides = Number(sidesSelect.value);
+      if (DIE_SIDES.includes(sides)) this.actions.setDieSides(this._dieIds(), sides);
+    });
+    const valueInput = input("number", { min: "1", max: "20", step: "1" });
+    const valueField = field(t("die.value"), valueInput);
+    valueInput.addEventListener("change", () => {
+      const die = this.objects.length === 1 ? this.objects[0] : null;
+      if (!die || die.kind !== "die") return;
+      const { sides, value } = readDie(die.data.data);
+      const wanted = Math.round(Number(valueInput.value));
+      if (!Number.isFinite(wanted) || wanted < 1 || wanted > sides) {
+        setValue(valueInput, String(value), true);
+        return;
+      }
+      if (wanted !== value) this._dice("set", wanted);
+    });
+    const rollButton = button(t("die.roll"), () => this._dice("roll"), "table-panel__button table-inspector__roll");
+    const row = document.createElement("div");
+    row.className = "table-inspector__die-value";
+    row.append(valueField, rollButton);
+    const skinSelect = document.createElement("select");
+    const names = diceSkinNames();
+    for (const family of DICE_SKIN_FAMILIES) {
+      const optgroup = document.createElement("optgroup");
+      optgroup.label = tOr(`dice.family.${family}`, family);
+      for (const name of names.filter((one) => diceSkinFamily(one) === family)) {
+        const option = document.createElement("option");
+        option.value = name;
+        option.textContent = tOr(`dice.skin.${name}`, name);
+        optgroup.append(option);
+      }
+      skinSelect.append(optgroup);
+    }
+    const skinField = field(t("die.skin"), skinSelect, "is-wide");
+    skinSelect.addEventListener("change", () => {
+      if (names.includes(skinSelect.value)) this.actions.setDieSkin(this._dieIds(), skinSelect.value);
+    });
+    group.append(legend, sidesField, row, skinField);
+    return { group, sidesSelect, sidesField, valueInput, valueField, rollButton, skinSelect };
+  }
+
+  /**
+   * Set or roll the selected dice; offline nothing is sent.
+   * @param {"set" | "roll"} action
+   * @param {number} [value]
+   */
+  _dice(action, value) {
+    if (!this.actions.dice(this._dieIds(), action, value)) this.onError(t("die.offline"));
+  }
+
+  /**
+   * Show the selected dice: the shared type and skin, the value of a single one; what the user
+   * may not change is disabled.
+   * @param {TableObject[]} dice
+   */
+  _showDice(dice) {
+    const access = this.store.access;
+    const read = dice.map((die) => readDie(die.data.data));
+    const sides = new Set(read.map((die) => die.sides));
+    const skins = new Set(read.map((die) => die.skin));
+    this.dieSidesField.hidden = !access.mayManage;
+    setValue(this.dieSidesSelect, sides.size === 1 ? String(read[0].sides) : "", true);
+    const single = dice.length === 1;
+    this.dieValueField.hidden = !single;
+    if (single) {
+      this.dieValueInput.max = String(read[0].sides);
+      setValue(this.dieValueInput, String(read[0].value), true);
+    }
+    const mayRoll = dice.every((die) => access.mayRollDie(die));
+    this.dieValueInput.disabled = !mayRoll;
+    this.dieRollButton.disabled = !mayRoll;
+    // A skin outside the list (an older client's) shows blank.
+    this.dieSkinSelect.value = skins.size === 1 ? read[0].skin : "";
+    this.dieSkinSelect.disabled = !dice.every((die) => access.mayChangeDieSkin(die));
   }
 
   /**
@@ -393,14 +496,17 @@ export class Inspector {
       movable &&
       objects.every((object) => object.kind === "note") &&
       Object.keys(this.noteControls).some((what) => playerMay(what));
-    this.element.classList.toggle("is-player", playerNotes);
+    // A player gets the dice part for the dice they select, its controls as far as they may.
+    const dice = objects.filter((object) => object.kind === "die");
+    const playerDice = !gm && !editor && objects.length > 0 && dice.length === objects.length && !access.readOnly;
+    this.element.classList.toggle("is-player", playerNotes || playerDice);
     this.element.classList.toggle("is-editor", editor);
     for (const [what, control] of Object.entries(this.noteControls)) {
       const row = control.closest("label");
       if (row) row.hidden = !gm && !editor && !playerMay(what);
     }
     // GM info is edited in its card (GmInfos), which knows its rules (always hidden, no layer).
-    this.element.hidden = !(gm || editor || playerNotes) || !objects.length || objects.some((object) => object.kind === "gminfo");
+    this.element.hidden = !(gm || editor || playerNotes || playerDice) || !objects.length || objects.some((object) => object.kind === "gminfo");
     if (this.element.hidden) {
       this._revealed = "";
       return;
@@ -414,7 +520,7 @@ export class Inspector {
     const single = objects.length === 1;
     // A marker without a name of its own is called by its style.
     const style = single && objects[0].kind === "marker" ? objects[0].data.data?.style : null;
-    const fallback = style ? t(`marker.style.${style}`) : t("inspector.title");
+    const fallback = style ? t(`marker.style.${style}`) : objects[0].kind === "die" ? dieLabel(objects[0].data) : t("inspector.title");
     this.title.textContent = single ? objects[0].data.name || fallback : t("inspector.titleMany", { count: objects.length });
     this.nameField.hidden = !single;
     if (single) setValue(this.nameInput, objects[0].data.name, true);
@@ -472,6 +578,8 @@ export class Inspector {
       setValue(this.effectIntensityInput, String(Math.round(effects[0].intensity * 100)), true);
       this.effectIntensityField.hidden = kinds.size === 1 && kinds.has("none");
     }
+    this.dieGroup.hidden = !dice.length;
+    if (dice.length) this._showDice(dice);
     this.imageFrameGroup.hidden = !images.length;
     if (images.length) {
       const frames = new Set(images.map((image) => readImageFrame(image.data.data) || "none"));
@@ -559,6 +667,10 @@ export class Inspector {
 
   _imageIds() {
     return this.objects.filter((object) => IMAGE_KINDS.has(object.kind)).map((object) => object.id);
+  }
+
+  _dieIds() {
+    return this.objects.filter((object) => object.kind === "die").map((object) => object.id);
   }
 
   _tokenIds() {

@@ -4,8 +4,13 @@
  */
 
 /**
- * @typedef {"image" | "map" | "token" | "audio" | "video" | "note" | "measure" | "prop" | "gminfo" | string} ObjectKind
+ * @typedef {"image" | "map" | "token" | "audio" | "video" | "note" | "measure" | "prop" | "gminfo" | "die" | string} ObjectKind
  * @typedef {"map" | "objects" | "tokens"} Layer
+ */
+
+/**
+ * What happened to a die, sent with its upsert (`die.set`, `die.roll`); `value` is what it shows.
+ * @typedef {{action: "set" | "roll", value: number}} DieAction
  */
 
 /**
@@ -144,7 +149,7 @@
  *   | {type: "showcase", showcase: ShowcaseData | null}
  *   | {type: "looks", looks: TableLooks}
  *   | {type: "combat", combat: Combat | null}
- *   | {type: "object.upserted", object: ObjectData, by?: number}
+ *   | {type: "object.upserted", object: ObjectData, by?: number, die?: DieAction}
  *   | {type: "object.preview", id: string, patch: ObjectPatch, by: number}
  *   | {type: "object.deleted", id: string}
  *   | {type: "object.duplicated", request: string, ids: string[]}
@@ -503,6 +508,9 @@
  *   character tokens on it explore around them anew (GM only; dropped while offline)
  * @property {(id: string) => void} removeBattlemap  make a battlemap a plain image again: the
  *   objects layer, no grid, no fog of war; the tokens on it stay (GM only; dropped while offline)
+ * @property {(id: string, action: "set" | "roll", value?: number) => boolean} [die]  set a die
+ *   (`die.set`) or roll it (`die.roll`); everyone who sees it gets its upsert with the action.
+ *   Live only: false when it could not be sent
  * @property {<K extends keyof SyncEvents>(event: K, handler: (payload: SyncEvents[K]) => void) => () => void} on
  */
 

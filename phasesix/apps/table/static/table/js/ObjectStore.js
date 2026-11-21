@@ -22,6 +22,8 @@ const TRANSFORM_KEYS = new Set(["x", "y", "width", "height", "rotation"]);
  * @property {{me: Me, table: TableInfo, first: boolean}} state  full (re-)sync received
  * @property {TableInfo} table  the table's settings changed (`table.updated`)
  * @property {{message: string, id?: string}} error
+ * @property {{id: string, action: "set" | "roll", value: number, by: number | null}} die  a die
+ *   was set or rolled; emitted right before its upsert, so it can animate to the new value
  */
 
 /**
@@ -88,6 +90,7 @@ export class ObjectStore extends Emitter {
         this._reset(message);
         break;
       case "object.upserted":
+        if (message.die) this.emit("die", { id: message.object.id, action: message.die.action, value: message.die.value, by: message.by ?? null });
         this.upsert(message.object);
         break;
       case "object.preview": {

@@ -222,6 +222,41 @@ export class GmActions {
   }
 
   /**
+   * Give the dice among the objects another skin.
+   * @param {Iterable<string>} ids
+   * @param {string} skin
+   */
+  setDieSkin(ids, skin) {
+    this.apply(ids, (object) => (object.kind === "die" && object.data.data?.skin !== skin ? { data: { skin } } : null));
+  }
+
+  /**
+   * Make the dice among the objects another type (the GM's); a value the new type cannot show
+   * becomes its highest, on the server.
+   * @param {Iterable<string>} ids
+   * @param {number} sides
+   */
+  setDieSides(ids, sides) {
+    this.apply(ids, (object) => (object.kind === "die" && object.data.data?.sides !== sides ? { data: { sides } } : null));
+  }
+
+  /**
+   * Set or roll dice (`die.set`, `die.roll`): they turn or tumble when the server answers.
+   * @param {Iterable<string>} ids
+   * @param {"set" | "roll"} action
+   * @param {number} [value]
+   * @returns {boolean} false when nothing could be sent (offline)
+   */
+  dice(ids, action, value) {
+    if (this.store.access.readOnly || !this.sync.die) return false;
+    let sent = true;
+    for (const id of [...ids]) {
+      if (this.store.get(id)?.kind === "die") sent = this.sync.die(id, action, value) && sent;
+    }
+    return sent;
+  }
+
+  /**
    * Put the objects above everything else on their layer, keeping their own order.
    * @param {Iterable<string>} ids
    */

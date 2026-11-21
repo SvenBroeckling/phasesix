@@ -842,6 +842,40 @@ no exploding sixes, no Discord. The dice tray's rolls stay as they are.
 - **No protocol version.** A die is a new kind and `die.set`/`die.roll` are new messages: an old
   client shows a die as an unknown object (`FallbackObject`) and never sends them.
 
+On the client:
+
+- **Object and drawing.** `DieObject` is an invisible box like a prop's (hit-testing, selection,
+  transformer, context menu), labelled for screen readers by what it shows ("d20 showing 17",
+  `dieLabel`). `PropLayer` draws its die (`PropDice`, `diceModels.js`) in the props' canvas, so
+  dice lie above the maps and 2D objects and below the tokens whatever their z. Each die gets
+  its own copy of its type's and skin's material (a hidden die shows faintly to the GM), shares
+  geometry and texture, and fills 0.72 of its box (`DIE_UNIT`: a d6's edge). Dice lean back
+  0.35 rad (`DIE_LEAN`, the props 0.62): straight from above the d4's top-corner numerals were
+  7 px at zoom 1, leaning back shows its front face and the value reads at pixel ratio 1. Each
+  lies turned by up to 0.14 rad, the same on every client (seeded by its id and value).
+- **Animations.** `ObjectStore` emits `die` with an upsert that carries one, right before it;
+  the die turns to its new face (set, 320 ms) or hops and tumbles in place onto it (roll,
+  about one second), and only then does the layer draw frames. An upsert without `die` (a data
+  write, the state) shows the value at once, as do both with reduced motion or "reduce effects"
+  (`effectsReduced`). A die at rest costs no frames.
+- **Dice bag.** "Add" → "Dice" (group Pieces, for whoever `may("die", "create")`) opens
+  `DiceBag`, a pouch above the "Add" button with the six dice drawn in the user's dice skin by
+  `PropLayer.dieThumbnails` (a render target of the layer's own renderer, no WebGL context of
+  its own). A die dragged out (`application/x-phasesix-die`) lies where it is dropped, a click,
+  Enter or Space puts it in the middle of the view; it is one grid cell large (the battlemap's
+  under it, else 64 px, sent as its size: the server's 48 px default is small for reading) and
+  selected once it arrives. The bag stays open for more, counts as a modal for the table's
+  keys (`Table._modalOpen`), and its arrow keys move over the dice.
+- **Inspector.** A die's part: its type (the GM's), its value (sends `die.set`) with "Roll"
+  (`die.roll`, every selected die) and its skin, the families as in the dice settings. A player
+  who selects dice gets this part alone; what they may not do is disabled (`Access.mayRollDie`,
+  `mayChangeDieSkin`: locked, not theirs, a switch off). Offline nothing is sent and a toast
+  says so; the server's refusals (`die.throttled` too) show like any table error.
+- **Offline and sandbox.** `OfflineSync` creates dice like `die_patch` and answers `die.set`
+  and `die.roll` with the server's rules, drawing a roll's value itself; the sandbox's new dice
+  take the visitor's skin. The permission switches show in the settings' Players tab
+  (`PERMISSION_KINDS`).
+
 ## From world
 
 "From world" in the GM's Add menu opens `WorldPicker.js`, a dialog with tabs. **Wiki** searches
@@ -2171,14 +2205,18 @@ everything again.
   - The d4 is read at its top corner: each face carries three numerals, one per corner and
     pointing at it, and the three faces around the top corner show the value there. Seen from
     straight above those faces are steep, so the corner numerals are drawn 2.5 times taller
-    (they read about square from above) and the d4 is the widest die; still, at zoom 1 on a
-    screen of pixel ratio 1 its numerals are only about 7 px tall.
+    (they read about square from above) and the d4 is the widest die; still, straight from
+    above at zoom 1 its numerals are only about 7 px tall, so the table leans dice back a little
+    (see "Dice on the table").
   - Faces: one texture atlas per type and skin, one cell per face, so a die is one draw call.
     The d6 takes the tray's `faceCanvas`; the other shapes get `polygonFaceCanvas`: one of three
     swatches of the skin's material (turned and mirrored at random; painting each face anew took
     seconds for the elaborate skins), the face's rim shaded to the skin's edge colour, numerals
     in the skin's `numeral` style, colours and `oneColor`. Pips skins get numerals in their pip
-    colour, the pixel skin pixel numerals. A lone 6 or 9 has a bar under it. All numerals of a
+    colour, the pixel skin pixel numerals. A lone 6 or 9 has a bar under it. Each numeral is
+    placed by its real ink (drawn once and scanned), and one drawn smaller than the book font
+    (clockwork's dial) is scaled up to it; numerals that barely stand out from their face
+    (contrast below 2.5: bloodmoon, doubloon) get a halo in the opposite brightness. All numerals of a
     type have one size, the largest at which the widest fits its face. The rounded edges take the
     texture of their nearest face, laid onto its plane.
   - Cost: geometries are cached per type (100 triangles for the d4 to 516 for the d12),

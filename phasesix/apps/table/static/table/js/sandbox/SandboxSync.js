@@ -64,6 +64,11 @@ export class SandboxSync extends OfflineSync {
     });
   }
 
+  /** A die the visitor places is in their dice skin, like the scene's own die. */
+  _dieSkin() {
+    return this.rollLook()?.skin || super._dieSkin();
+  }
+
   /**
    * Every roll, the combat tracker's too, in the visitor's dice settings.
    * @param {ServerMessage} message

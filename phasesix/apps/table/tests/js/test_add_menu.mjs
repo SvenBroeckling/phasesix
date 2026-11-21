@@ -79,14 +79,15 @@ test("every entry has an icon and a group with a heading", () => {
 
 test("the GM sees every group under its heading, a player only the groups with entries left", () => {
   assert.deepEqual(outline(menuFor(gmTable())), [
-    "## Pieces", "tokens", "props", "---",
+    "## Pieces", "tokens", "props", "dice", "---",
     "## Notes & media", "media", "note", "gminfo", "---",
     "## Draw & mark", "marker", "measure", "path", "---",
     "## Sources", "adventure", "world",
   ]);
-  // By default players may not add notes or paths: their group is gone with its heading and line.
-  assert.deepEqual(outline(menuFor(playerTable())), ["## Draw & mark", "marker", "measure"]);
-  assert.deepEqual(outline(menuFor(playerTable({ note: { create: true }, path: { create: true } }))), [
+  // By default players may place dice but not add notes or paths: that group is gone with its
+  // heading and line.
+  assert.deepEqual(outline(menuFor(playerTable())), ["## Pieces", "dice", "---", "## Draw & mark", "marker", "measure"]);
+  assert.deepEqual(outline(menuFor(playerTable({ note: { create: true }, path: { create: true }, die: { create: false } }))), [
     "## Notes & media", "note", "---", "## Draw & mark", "marker", "measure", "path",
   ]);
 
@@ -105,7 +106,9 @@ test("the arrows move over the entries only, across the groups and around", () =
   assert.equal(focused(), "tokens");
   press("ArrowDown");
   press("ArrowDown");
+  press("ArrowDown");
   assert.equal(focused(), "media");
+  press("ArrowUp");
   press("ArrowUp");
   press("ArrowUp");
   press("ArrowUp");

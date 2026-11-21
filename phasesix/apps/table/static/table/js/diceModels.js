@@ -775,6 +775,20 @@ function atlasBox(THREE) {
 }
 
 /**
+ * The rectangle of a face's cell in its type's atlas, as UVs [u0, v0, u1, v1] (v grows upwards,
+ * towards the canvas's top row).
+ * @param {number} sides
+ * @param {number} face  index in `dieShape(sides).faces`
+ * @returns {[number, number, number, number]}
+ */
+export function dieAtlasCell(sides, face) {
+  const { width, height, cell, columns } = atlasSize(sides);
+  const x = (face % columns) * cell;
+  const y = Math.floor(face / columns) * cell;
+  return [x / width, 1 - (y + cell) / height, (x + cell) / width, 1 - y / height];
+}
+
+/**
  * Columns and rows of a type's atlas.
  * @param {number} sides
  */

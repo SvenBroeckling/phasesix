@@ -10,7 +10,9 @@ import { ClothPattern } from "./ClothPattern.js";
 import { CombatTracker } from "./CombatTracker.js";
 import { ContextMenu } from "./ContextMenu.js";
 import { DiceLog } from "./DiceLog.js";
+import { DiceBag } from "./DiceBag.js";
 import { DicePanel } from "./DicePanel.js";
+import { DEFAULT_SKIN } from "./diceSkins.js";
 import { DiceTray } from "./DiceTray.js";
 import { CursorSection } from "./CursorSection.js";
 import { applyEffectClasses, effectEnabled, EFFECTS_EVENT, effectsReduced, motionReduced, onMotionReducedChange } from "./effectSettings.js";
@@ -443,6 +445,7 @@ export class Table {
       actions: this.actions,
       players,
       camera: this.camera,
+      onError: (message) => this.hud.notify(message, "error"),
     });
     this.menu = new ContextMenu(root);
     /** The context menu's entries (opened by `_openMenu`). */
@@ -626,6 +629,21 @@ export class Table {
       looksPanel: this.looksPanel,
       maxUploadMb,
       notify: (message) => this.hud.notify(message, "error"),
+    });
+    /** Players who may and the GM put dice on the table from it ("Add" → "Dice"). */
+    this.diceBag = new DiceBag({
+      root,
+      viewport: this.viewport,
+      anchor: this.hud.add,
+      camera: this.camera,
+      sync,
+      layer: this.propLayer,
+      objects: () => this.store.all().map((object) => object.data),
+      skin: () => this.dicePanel?.saved.skin || DEFAULT_SKIN,
+      mayPlace: () => this.access.may("die", "create"),
+      onPlaced: (id) => {
+        if (this.store.get(id)) this.selection.set([id]);
+      },
     });
     this.addMenu = new AddMenu(root, this.hud.add, this._addEntries(), {
       headings: ADD_GROUPS,
@@ -1562,6 +1580,7 @@ export class Table {
       // The campaign's characters, NPCs, foes and pets as tokens: the GM's most used entry.
       { id: "tokens", label: "tokens.open", icon: "pawn", group: "pieces", when: () => access.mayManage, run: () => this.openPicker("tokens") },
       { id: "props", label: "add.props", icon: "cube", group: "pieces", when: () => access.mayManage, run: () => this.openPicker("props") },
+      { id: "dice", label: "add.dice", icon: "dice", group: "pieces", when: () => access.may("die", "create"), run: () => this.diceBag.open() },
       { id: "media", label: "add.media", icon: "image", group: "content", when: gm, run: () => this.addMenu.chooseFiles() },
       { id: "note", label: "add.note", icon: "note", group: "content", when: () => access.may("note", "create"), run: () => this.addNote(this.camera.center()) },
       { id: "gminfo", label: "gminfo.add", icon: "gmInfo", group: "content", when: () => access.mayManage, run: () => this.gmInfos.add(this.camera.center()) },
@@ -1932,7 +1951,7 @@ export class Table {
   /** Whether a modal layer is open: the marker picker, a private portrait, a dialog. */
   _modalOpen() {
     return [this.markerPicker?.pending, this.showcase?.isModal, this.settings?.isOpen, this.accessDialog?.isOpen,
-      this.adventurePicker?.isOpen, this.worldPicker?.isOpen].some((open) => open === true || open instanceof Promise);
+      this.adventurePicker?.isOpen, this.worldPicker?.isOpen, this.diceBag?.isOpen].some((open) => open === true || open instanceof Promise);
   }
 
   /**

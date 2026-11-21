@@ -264,6 +264,31 @@ export class Access extends Emitter {
   }
 
   /**
+   * Whether the user may set or roll a die (the server's `may_set_die`): the GM any, hidden and
+   * locked ones too; a player an unlocked one they see and control while the dice's value switch
+   * is on, or every unlocked one they see while players edit everything.
+   * @param {AccessObject} die
+   */
+  mayRollDie(die) {
+    if (this.readOnly || die.kind !== "die") return false;
+    if (this.mayManage) return true;
+    const userId = this.userId;
+    if (userId == null || die.data.locked || !this.sees(die)) return false;
+    if (this.permissions.edit_all) return true;
+    return die.data.controlled_by.includes(userId) && playerMay(this.permissions, "die", "value");
+  }
+
+  /**
+   * Whether the user may give a die another skin: the GM any, a player one they may move while
+   * the dice's skin switch is on (or while they edit everything).
+   * @param {AccessObject} die
+   */
+  mayChangeDieSkin(die) {
+    if (this.mayManage) return true;
+    return die.kind === "die" && this.mayEdit(die) && this.may("die", "skin");
+  }
+
+  /**
    * Whether a click or tap selects the object: the GM any, locked ones too (for their inspector);
    * a player an unlocked one they see.
    * @param {AccessObject | null | undefined} object
