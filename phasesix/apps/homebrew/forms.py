@@ -19,8 +19,25 @@ from apps.potions.models import Recipe
 from apps.rules.models import Foe, FoeAction, Template, TemplateModifier
 from apps.worlds.models import Language
 
+#: ``?place=plot`` on the creation modal's URL: opened from the campaign
+#: plot (the register, a scene's foe picker), so new homebrew starts hidden.
+PLACE_PLOT = "plot"
+
 
 class CreateHomebrewForm(forms.ModelForm):
+    """Create homebrew for a character, or for a campaign without one.
+
+    Whether the campaign's players see the new object
+    (``visible_to_players``): the game master chooses it in the field
+    ``visible_to_players`` when creating for the campaign or for one of its
+    plot's characters (an NPC, a predefined character). Its initial value is
+    the default by place: shown when made on the campaign's Homebrew tab,
+    hidden when made from the campaign plot (``?place=plot``) or for a plot
+    character, whose homebrew is plot-side material. What a player makes for
+    their own character, and what anyone makes for a player character, is
+    brewed for a player character and always shown to the group: no field.
+    """
+
     formset_class = None
 
     add_to_character = forms.BooleanField(
@@ -32,6 +49,36 @@ class CreateHomebrewForm(forms.ModelForm):
         self.campaign = kwargs.pop("campaign")
         self.request = kwargs.pop("request")
         super().__init__(*args, **kwargs)
+        if self.offers_visibility:
+            self.fields["visible_to_players"] = forms.BooleanField(
+                label=_("Visible to players"),
+                help_text=_(
+                    "Players see it on the campaign's Homebrew tab and may add it "
+                    "to their characters. Hidden homebrew is for you alone until "
+                    "you show it, a scene shows the foe or a player character "
+                    "holds it."
+                ),
+                initial=self.visible_by_default,
+                required=False,
+            )
+
+    @property
+    def for_plot_character(self):
+        return self.character is not None and self.character.is_plot_character
+
+    @property
+    def offers_visibility(self):
+        """Whether the creator chooses who sees it: the campaign's game master
+        creating for the campaign or for a character of its plot."""
+        if self.campaign is None or not self.campaign.may_edit(self.request.user):
+            return False
+        return self.character is None or self.for_plot_character
+
+    @property
+    def visible_by_default(self):
+        if self.for_plot_character:
+            return False
+        return getattr(self.request, "GET", {}).get("place") != PLACE_PLOT
 
     def save(self, commit=True):
         obj = super().save(commit=False)
@@ -39,6 +86,12 @@ class CreateHomebrewForm(forms.ModelForm):
         obj.is_homebrew = True
         obj.homebrew_character = self.character
         obj.homebrew_campaign = self.campaign
+        if self.offers_visibility:
+            obj.visible_to_players = self.cleaned_data["visible_to_players"]
+        else:
+            # A plot character's homebrew without a campaign (an NPC of a
+            # master) starts hidden like any other plot-side material.
+            obj.visible_to_players = not self.for_plot_character
         if commit:
             obj.save()
             if hasattr(obj, "extensions"):

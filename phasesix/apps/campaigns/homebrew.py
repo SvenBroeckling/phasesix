@@ -1,9 +1,17 @@
 """The campaign's homebrew, grouped by object type for the homebrew tab."""
 
 from django.core.exceptions import FieldDoesNotExist
+from django.db import transaction
 from django.http import Http404
+from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext_lazy
+
+from apps.homebrew.visibility import (
+    ShownBecause,
+    shown_to_players,
+    with_player_visibility,
+)
 
 #: (related name on Campaign, character object type, section title, create label, Game Icon)
 HOMEBREW_TYPES = (
@@ -84,24 +92,161 @@ def _queryset(campaign, related_name):
     return queryset.select_related(*select).prefetch_related(*prefetch)
 
 
-def homebrew_sections(campaign):
-    """Every homebrew type with the campaign's objects of that type.
+def homebrew_sections(campaign, secrets=False):
+    """Every homebrew type with the campaign's objects of that type, as the
+    viewer may see them.
 
     Each section carries ``objects`` (possibly empty), so the game master can
     offer creating any type while readers only see the filled sections.
+
+    Without ``secrets`` (players, visitors of a public campaign, invite-link
+    holders, the game master's player preview) only what players see
+    (``apps.homebrew.visibility.shown_to_players``). With ``secrets`` (the
+    game master, ``sees_campaign_secrets``) every object, each annotated by
+    ``with_player_visibility``: ``shown_to_players``, ``shown_because`` (a
+    ``ShownBecause`` value or None), ``revealed_in_scene`` and
+    ``held_by_player_character``; ``visible_to_players`` is the flag itself.
+    The game master's objects also get ``shown_because_label`` and
+    ``visibility_url`` (``campaigns:xhr_homebrew_visibility``, None where the
+    flag decides nothing: canon content and what a player brewed), and each
+    section its ``visibility_url`` for showing or hiding all of it.
+
+    A section's child rows (a foe's actions, a template's modifiers) come
+    with their object and are never filtered by the rule.
     """
     sections = []
     for related_name, object_type, title, create_label, icon in HOMEBREW_TYPES:
-        sections.append(
+        queryset = _queryset(campaign, related_name)
+        if secrets:
+            queryset = with_player_visibility(queryset, campaign)
+        else:
+            queryset = shown_to_players(queryset, campaign)
+        objects = list(queryset)
+        section = {
+            "key": object_type,
+            "title": title,
+            "create_label": create_label,
+            "icon": icon,
+            "objects": objects,
+        }
+        if secrets:
+            for obj in objects:
+                _annotate_for_game_master(obj, campaign, object_type)
+            section["visibility_url"] = reverse(
+                "campaigns:xhr_homebrew_section_visibility",
+                kwargs={"pk": campaign.pk, "object_type": object_type},
+            )
+            section["hidden_count"] = sum(
+                1 for obj in objects if not obj.shown_to_players
+            )
+        sections.append(section)
+    return sections
+
+
+def _annotate_for_game_master(obj, campaign, object_type):
+    reason = obj.shown_because
+    obj.shown_because_label = ShownBecause(reason).label if reason else None
+    switchable = obj.is_homebrew and reason != ShownBecause.PLAYER_BREWED
+    obj.visibility_url = (
+        reverse(
+            "campaigns:xhr_homebrew_visibility",
+            kwargs={
+                "pk": campaign.pk,
+                "object_type": object_type,
+                "homebrew_pk": obj.pk,
+            },
+        )
+        if switchable
+        else None
+    )
+
+
+#: What the game master is told when hiding leaves an object shown, by reason.
+STILL_SHOWN = {
+    ShownBecause.PLAYER_BREWED: _(
+        "A player brewed it, so the players see it whatever you choose."
+    ),
+    ShownBecause.SCENE: _("A scene shows it, so the players still see it."),
+    ShownBecause.HELD: _(
+        "A player character holds it, so the players still see it. It is hidden "
+        "again once no player character holds it."
+    ),
+}
+
+
+def set_homebrew_visibility(campaign, queryset, visible, section=False):
+    """Show (``visible=True``) or hide (False) the objects of ``queryset`` to
+    ``campaign``'s players; ``None`` switches by what players see now (the
+    register's eye): what they see is hidden, what they don't is shown.
+
+    ``queryset`` is the campaign's homebrew of one type (``campaign_homebrew``).
+    A section leaves out what a player brewed: the flag decides nothing for
+    it. Hiding a foe also hides its scene links in the campaign's plot,
+    otherwise the scenes would keep showing it; showing leaves the links as
+    they are. An object players still see after hiding (a player brewed it,
+    a player character holds it) keeps its flag off and says why.
+
+    Returns one dict per object: ``id``, ``visible_to_players`` (the flag),
+    ``shown_to_players``, ``shown_because`` (a ``ShownBecause`` value or
+    None), ``shown_because_label`` and ``message`` (why hiding did not hide
+    it, else None).
+    """
+    from apps.plots.models import PlotElementFoe
+    from apps.rules.models import Foe
+
+    model = queryset.model
+    reasons = {
+        pk: reason
+        for pk, reason in with_player_visibility(queryset, campaign).values_list(
+            "pk", "shown_because"
+        )
+        # (Filtered here: excluding on the annotation would drop the hidden
+        # objects too, whose reason is NULL.)
+        if not (section and reason == ShownBecause.PLAYER_BREWED)
+    }
+    pks = list(reasons)
+    with transaction.atomic():
+        rows = dict(
+            model._base_manager.select_for_update()
+            .filter(pk__in=pks)
+            .values_list("pk", "visible_to_players")
+        )
+        if visible is None:
+            # By the effective state, not the flag: an object a player
+            # character holds is shown with its flag off, and the eye that
+            # shows it open must hide it (and say why it stays shown).
+            shown = [pk for pk in rows if reasons.get(pk) is None]
+            hidden = [pk for pk in rows if reasons.get(pk) is not None]
+        else:
+            shown, hidden = (list(rows), []) if visible else ([], list(rows))
+        model._base_manager.filter(pk__in=shown).update(visible_to_players=True)
+        model._base_manager.filter(pk__in=hidden).update(visible_to_players=False)
+        if model is Foe and hidden:
+            PlotElementFoe.objects.filter(
+                foe_id__in=hidden, plotelement__plot__campaign=campaign
+            ).update(is_visible=False)
+    states = []
+    result = with_player_visibility(
+        model._base_manager.filter(pk__in=list(rows)).order_by("pk"), campaign
+    )
+    for pk, flag, reason in result.values_list(
+        "pk", "visible_to_players", "shown_because"
+    ):
+        reason = ShownBecause(reason) if reason else None
+        message = None
+        if reason and not flag and pk in hidden:
+            message = STILL_SHOWN.get(reason)
+        states.append(
             {
-                "key": object_type,
-                "title": title,
-                "create_label": create_label,
-                "icon": icon,
-                "objects": list(_queryset(campaign, related_name)),
+                "id": pk,
+                "visible_to_players": flag,
+                "shown_to_players": reason is not None,
+                "shown_because": reason.value if reason else None,
+                "shown_because_label": str(reason.label) if reason else None,
+                "message": str(message) if message else None,
             }
         )
-    return sections
+    return states
 
 
 def homebrew_model(object_type):
@@ -116,10 +261,11 @@ def homebrew_model(object_type):
 def campaign_homebrew(campaign, object_type):
     """The objects of ``object_type`` the game master may edit and delete.
 
-    The campaign's own homebrew, whoever brewed it; canon content that came
-    from the campaign and other campaigns' homebrew are not in it.
+    The campaign's own homebrew, whoever brewed it, hidden objects included
+    (for the game master's views alone); canon content that came from the
+    campaign and other campaigns' homebrew are not in it.
     """
-    return homebrew_model(object_type).objects.homebrew(campaign=campaign)
+    return homebrew_model(object_type).objects.homebrew_with_secrets(campaign)
 
 
 def characters_using(obj):

@@ -8,7 +8,7 @@
     </thead>
     {% for template in object.templates_with_rules.all %}
       <tr data-sidebar-right-title="{{ template.template.name }}"
-          data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=template.template.id sidebar_template="template_shadow" %}">
+          data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=template.id sidebar_template="template_shadow" %}">
         <td>{{ template.template.name }}</td>
       </tr>
     {% endfor %}

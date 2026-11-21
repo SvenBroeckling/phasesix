@@ -860,9 +860,15 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
             )
 
     def remove_from_campaign(self):
-        """A PC leaves its campaign; an NPC leaves the campaign plot."""
+        """A PC leaves its campaign; an NPC leaves the campaign plot.
+
+        The tokens of a PC and of its pets stay on the tables, but its player
+        no longer controls them (``_hand_tokens_over``, as when it changes
+        player); controllers the game master added by hand stay.
+        """
         with transaction.atomic():
             if self.campaign is not None:
+                self._hand_tokens_over(self.created_by_id, None)
                 self.campaign = None
             else:
                 self._leave_plot()
@@ -889,7 +895,16 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
 
     @property
     def priest_actions(self):
-        return PriestAction.objects.all()
+        """Canon priest actions and the homebrew the character may use: its
+        own, its master's lore, and its campaign's as players see it."""
+        from apps.homebrew.models import exclude_foreign_homebrew, lore_plot_of
+
+        return exclude_foreign_homebrew(
+            PriestAction.objects.all(),
+            character=self,
+            campaign=self.pc_or_npc_campaign,
+            plot=lore_plot_of(self),
+        )
 
     @property
     def is_priest(self):

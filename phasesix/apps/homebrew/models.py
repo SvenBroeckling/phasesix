@@ -31,21 +31,21 @@ from django.utils.translation import gettext_lazy as gt
 
 
 class HomebrewQuerySet(models.QuerySet):
-    def homebrew(self, character=None, campaign=None, plot=None, *, secrets=True):
+    def homebrew(self, character=None, campaign=None, plot=None, *, secrets=False):
         """The homebrew of ``campaign`` (else of ``character``), plus ``plot``'s lore.
 
         Nothing without any of them. A campaign's or character's homebrew
         never includes plot lore; pass ``plot`` (a master) to add its lore,
         e.g. for an NPC of the master.
 
-        ``secrets=False`` keeps only what the campaign's players may see
-        (``shown_to_players``, never ``plot``'s lore): safe for player-facing
-        code. It needs a campaign and raises ``ValueError`` without one: a
-        character's or master's homebrew alone has no players to hide it
-        from, so the caller has to say ``secrets=True``. The default
-        ``secrets=True`` returns everything, hidden objects included, and is
-        for the game master's code alone; it is the default only until every
-        caller says which one it wants.
+        By default (``secrets=False``) it keeps only what the campaign's
+        players may see (``shown_to_players``, never ``plot``'s lore), so it
+        is safe for player-facing code. That needs a campaign and raises
+        ``ValueError`` without one: a character's or master's homebrew alone
+        has no players to hide it from, so such a caller has to say
+        ``secrets=True``. ``secrets=True`` returns everything, hidden objects
+        included: for the game master's code alone (``homebrew_with_secrets``,
+        ``homebrew_seen_by``).
         """
         if not secrets and campaign is None:
             raise ValueError("secrets=False needs a campaign")
@@ -149,17 +149,52 @@ def exclude_homebrew(queryset):
     return queryset
 
 
-def exclude_foreign_homebrew(queryset, character=None, campaign=None, plot=None):
+def exclude_foreign_homebrew(
+    queryset, character=None, campaign=None, plot=None, *, secrets=False
+):
     """Drop other characters' and campaigns' homebrew and other masters' lore.
 
-    Models without homebrew pass through.
+    What stays: canon content, the homebrew of ``character`` and the lore of
+    ``plot``, and of ``campaign``'s homebrew by default only what its players
+    see (``apps.homebrew.visibility.players_see_q``); ``secrets=True`` keeps
+    all of it, for the game master's code alone. Models without homebrew pass
+    through.
     """
-    if issubclass(queryset.model, HomebrewModel):
-        return queryset.filter(
-            Q(is_homebrew=False)
-            | _own_q(character, campaign, plot, lore=has_lore(queryset.model))
-        )
-    return queryset
+    from apps.homebrew.visibility import has_player_visibility, players_see_q
+
+    model = queryset.model
+    if not issubclass(model, HomebrewModel):
+        return queryset
+    lore = has_lore(model)
+    q = Q(is_homebrew=False) | _own_q(character, None, plot, lore)
+    if campaign is not None:
+        if secrets or not has_player_visibility(model):
+            q |= _own_q(None, campaign, None, lore)
+        else:
+            q |= players_see_q(model, campaign)
+    return queryset.filter(q)
+
+
+def homebrew_for_character(queryset, character, user):
+    """``queryset`` without what ``user``, acting on ``character``'s sheet,
+    may not give it: canon content, the character's own homebrew, the lore
+    of the master it is an NPC of, and its campaign's homebrew as ``user``
+    sees it (``sees_campaign_secrets``: everything for the game master, what
+    players see for anyone else). For every place that offers or accepts
+    objects for a character by id, so nobody adds an object they do not see
+    (holding it would show it to the group).
+    """
+    from apps.homebrew.visibility import sees_campaign_secrets
+
+    campaign = character.pc_or_npc_campaign
+    secrets = campaign is not None and sees_campaign_secrets(campaign, user)
+    return exclude_foreign_homebrew(
+        queryset,
+        character=character,
+        campaign=campaign,
+        plot=lore_plot_of(character),
+        secrets=secrets,
+    )
 
 
 def has_lore(model):

@@ -23,6 +23,7 @@ from apps.characters.models import (
     Pronoun,
 )
 from apps.content_warnings import lists as warning_lists
+from apps.homebrew.visibility import campaigns_seen_by_q
 from apps.knowledge.docs import (
     Doc,
     Entry,
@@ -514,12 +515,20 @@ class NoteDoc(Doc):
 # Foes
 
 
+def campaign_homebrew_q(model, user):
+    """The homebrew of the campaigns ``user`` runs or plays in, as they see it:
+    all of a campaign they run, what players see of the others
+    (``apps.homebrew.visibility.campaigns_seen_by_q``)."""
+    return campaigns_seen_by_q(model, user, participated_campaigns(user))
+
+
 def visible_foes(user):
-    """Core foes, homebrew of participated campaigns, the plot lore of the
-    master plots ``user`` may edit, and the user's own."""
+    """Core foes, homebrew of participated campaigns as ``user`` sees it
+    (``campaign_homebrew_q``: no hidden foe for a player), the plot lore of
+    the master plots ``user`` may edit, and the user's own."""
     return Foe.objects.filter(
         Q(is_homebrew=False)
-        | Q(is_homebrew=True, homebrew_campaign__in=participated_campaigns(user))
+        | campaign_homebrew_q(Foe, user)
         | Q(pk__in=Foe.objects.lore().filter(homebrew_plot__in=editable_plots(user)))
         | Q(created_by=user)
     ).distinct()
@@ -555,7 +564,96 @@ def readable_foe(user, slug):
 
 
 def foe_entry(foe):
-    return Entry(link("foe", slug=foe.slug), foe.name, _short(foe.short_description))
+    return Entry(
+        link("foe", slug=foe.slug),
+        foe.name,
+        _with_visibility(foe, _short(foe.short_description)),
+    )
+
+
+# Whether a campaign's players see its homebrew (apps.homebrew.visibility)
+
+HIDDEN_HOMEBREW_NOTE = (
+    "Hidden homebrew is the game master's alone: players, visitors and the "
+    "MCP acting for them neither list nor read it, and cannot add it to a "
+    "character. Players still see a hidden foe once a scene shows it, and "
+    "anything a player character holds."
+)
+VISIBILITY_FIELD = (
+    "true shows it to the campaign's players, false hides it (game master "
+    "only). Hiding a foe also hides its scene links in the campaign's plot. "
+    + HIDDEN_HOMEBREW_NOTE
+)
+
+
+def runs_campaign_of(obj, user):
+    """Whether ``user`` is the game master of the campaign whose homebrew
+    ``obj`` is: whose switch ``visible_to_players`` is."""
+    return bool(
+        obj.is_homebrew
+        and obj.homebrew_campaign_id
+        and not getattr(obj, "homebrew_plot_id", None)
+        and obj.homebrew_campaign.may_edit(user)
+    )
+
+
+def flag_decides(obj, user):
+    """Whether ``user`` may switch ``obj``'s ``visible_to_players``: the game
+    master of its campaign, unless a player brewed it (then the group sees it
+    whatever the flag says)."""
+    from apps.homebrew.visibility import ShownBecause
+
+    return runs_campaign_of(obj, user) and (
+        obj.shown_to_players_because(obj.homebrew_campaign)
+        != ShownBecause.PLAYER_BREWED
+    )
+
+
+def visibility_values(obj, user):
+    """Frontmatter for the game master of ``obj``'s campaign, else nothing:
+    the flag ``visible_to_players``, whether players see it after all
+    (``shown_to_players``) and why (``shown_because``, a ``ShownBecause``
+    value: player_brewed, flag, scene or held)."""
+    if not runs_campaign_of(obj, user):
+        return {}
+    reason = obj.shown_to_players_because(obj.homebrew_campaign)
+    return {
+        "visible_to_players": obj.visible_to_players,
+        "shown_to_players": reason is not None,
+        "shown_because": reason.value if reason else None,
+    }
+
+
+def write_visibility(obj, user, value):
+    """Set ``obj``'s ``visible_to_players`` as its campaign's game master; a
+    hidden foe's scene links are hidden too (``set_homebrew_visibility``)."""
+    from apps.campaigns.homebrew import set_homebrew_visibility
+
+    if not runs_campaign_of(obj, user):
+        raise PermissionDenied(
+            "Only the game master of the campaign whose homebrew this is shows "
+            "or hides it."
+        )
+    if not flag_decides(obj, user):
+        raise ValidationError(
+            "visible_to_players: a player brewed this for their character, so "
+            "the group sees it whatever the flag says."
+        )
+    if not isinstance(value, bool):
+        raise ValidationError("visible_to_players: expected true or false")
+    set_homebrew_visibility(
+        obj.homebrew_campaign, type(obj)._base_manager.filter(pk=obj.pk), value
+    )
+    obj.visible_to_players = value
+
+
+def _with_visibility(obj, description):
+    """``description`` led by "hidden from players" for an object of a
+    ``with_player_visibility`` listing (the game master's) that players do
+    not see."""
+    if obj.__dict__.get("shown_to_players") is False:
+        return "hidden from players" + (f"; {description}" if description else "")
+    return description
 
 
 # Campaigns

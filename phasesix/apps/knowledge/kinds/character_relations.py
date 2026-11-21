@@ -69,6 +69,7 @@ Hooks raise a ``ValidationError`` for anything the LLM can fix, naming the
 valid choice. Never write computed counters (health, arcana, ...) here.
 """
 
+import copy
 from types import SimpleNamespace
 
 from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, ValidationError
@@ -111,6 +112,15 @@ class Relation:
     addable = True
     fields = {}
     create_fields = {}
+    #: Who reads or writes (``for_user``): decides which of a campaign's
+    #: homebrew the catalog offers (``CharacterObject.sees_secrets``).
+    user = None
+
+    def for_user(self, user):
+        """This relation acting for ``user``; the registered one stays unbound."""
+        bound = copy.copy(self)
+        bound.user = user
+        return bound
 
     @property
     def has_catalog(self):
@@ -244,9 +254,14 @@ class SheetObjectRelation(Relation):
     add_refused = "The sheet does not allow adding this."
 
     def sheet_object(self, character, post=None):
-        request = SimpleNamespace(world=character_world(character), POST=post or {})
+        """The sheet's ``CharacterObject`` acting for ``user`` (``for_user``):
+        the game master is offered the campaign's hidden homebrew, anyone
+        else only what players see, for listing and adding alike."""
+        request = SimpleNamespace(
+            world=character_world(character), POST=post or {}, user=self.user
+        )
         return self.character_object(
-            request, character, campaign=character.pc_or_npc_campaign
+            request, character, campaign=character.pc_or_npc_campaign, user=self.user
         )
 
     def sheet_post(self, character, obj, fields):
@@ -333,7 +348,7 @@ class RelationIndex(Doc):
     """The character's rows of ``relation``; ``write`` adds one."""
 
     def read(self):
-        relation = self.relation
+        relation = self.relation.for_user(self.user)
         character = readable_character(self.user, self.character)
         entries = [
             Entry(
@@ -358,7 +373,7 @@ class RelationIndex(Doc):
         )
 
     def editing_hint(self, character):
-        relation = self.relation
+        relation = self.relation.for_user(self.user)
         if not relation.addable:
             return (
                 f"Write a row's document to change it; {relation.title.lower()} "
@@ -377,7 +392,7 @@ class RelationIndex(Doc):
         )
 
     def write(self, fields):
-        relation = self.relation
+        relation = self.relation.for_user(self.user)
         character = editable_character(self.user, self.character, "change")
         if not relation.addable:
             raise ValidationError(
@@ -413,7 +428,7 @@ class RelationRow(Doc):
         return get_object_or_404(self.relation.rows(character), pk=self.id)
 
     def read(self):
-        relation = self.relation
+        relation = self.relation.for_user(self.user)
         character = readable_character(self.user, self.character)
         row = self.get_row(character)
         editable = character.may_edit(self.user)
@@ -434,7 +449,7 @@ class RelationRow(Doc):
         )
 
     def write(self, fields):
-        relation = self.relation
+        relation = self.relation.for_user(self.user)
         character = editable_character(self.user, self.character, "change")
         row = self.get_row(character)
         hints = relation.field_hints(row)
@@ -448,7 +463,7 @@ class RelationRow(Doc):
         return relation.row_link(row)
 
     def delete(self):
-        relation = self.relation
+        relation = self.relation.for_user(self.user)
         character = editable_character(self.user, self.character, "change")
         row = self.get_row(character)
         if not relation.addable:
@@ -463,7 +478,7 @@ class RelationAvailable(Doc):
     """What ``relation`` may add to the character, with the ids ``write`` takes."""
 
     def read(self):
-        relation = self.relation
+        relation = self.relation.for_user(self.user)
         character = readable_character(self.user, self.character)
         sections = {}
         for obj in relation.catalog(character):

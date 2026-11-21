@@ -41,6 +41,23 @@
             {{ section.title }}
             <span class="campaign-tab-count">{{ section.objects|length }}</span>
           </h3>
+          {% if sees_homebrew_secrets %}
+            {# Show or hide the whole section to the players (XhrHomebrewVisibilityView). #}
+            <div class="btn-group btn-group-sm" role="group" data-homebrew-section-visibility="{{ section.key }}">
+              <button type="button"
+                      class="btn btn-outline-secondary"
+                      data-action-trigger-url="{{ section.visibility_url }}?visible=1"
+                      data-action-trigger-event-after="refresh-campaign-homebrew">
+                <i class="fas fa-eye me-1" aria-hidden="true"></i>{% trans "Show all" %}
+              </button>
+              <button type="button"
+                      class="btn btn-outline-secondary"
+                      data-action-trigger-url="{{ section.visibility_url }}?visible=0"
+                      data-action-trigger-event-after="refresh-campaign-homebrew">
+                <i class="fas fa-eye-slash me-1" aria-hidden="true"></i>{% trans "Hide all" %}
+              </button>
+            </div>
+          {% endif %}
           {% if may_edit %}
             <button type="button"
                     class="btn btn-link btn-sm campaign-homebrew-add"
@@ -55,8 +72,34 @@
         </header>
         <div class="column-container column-layout-3">
           {% for obj in section.objects %}
-            <div class="campaign-homebrew-entry">
+            <div class="campaign-homebrew-entry"
+                 {% if sees_homebrew_secrets %}data-homebrew-shown="{{ obj.shown_to_players|yesno:'true,false' }}"{% endif %}>
               {% object_widget obj %}
+              {% if sees_homebrew_secrets %}
+                <p class="campaign-homebrew-visibility" data-homebrew-visibility-state>
+                  {% if obj.shown_to_players %}
+                    <i class="fas fa-eye" aria-hidden="true"></i>
+                    {% blocktrans with reason=obj.shown_because_label %}Players see it: {{ reason }}{% endblocktrans %}
+                  {% else %}
+                    <i class="fas fa-eye-slash" aria-hidden="true"></i>
+                    {% trans "Hidden from players" %}
+                  {% endif %}
+                </p>
+                {% if obj.visibility_url %}
+                  <button type="button"
+                          class="btn btn-sm btn-outline-secondary"
+                          data-homebrew-visibility-toggle
+                          data-action-trigger-url="{{ obj.visibility_url }}?visible={{ obj.visible_to_players|yesno:'0,1' }}"
+                          data-action-trigger-event-after="refresh-campaign-homebrew"
+                          aria-pressed="{{ obj.visible_to_players|yesno:'true,false' }}">
+                    {% if obj.visible_to_players %}
+                      <i class="fas fa-eye-slash me-1" aria-hidden="true"></i>{% trans "Hide from players" %}
+                    {% else %}
+                      <i class="fas fa-eye me-1" aria-hidden="true"></i>{% trans "Show to players" %}
+                    {% endif %}
+                  </button>
+                {% endif %}
+              {% endif %}
               <p class="campaign-homebrew-creator">
                 {% if obj.homebrew_character %}
                   <i class="fas fa-user" aria-hidden="true"></i>
