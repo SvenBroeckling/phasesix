@@ -27,7 +27,7 @@ import { readEffect } from "./TableEffects.js";
 
 const MAX_IMAGE_SIDE = 1024;
 /** A new die's box without a size of its own (`protocol.DIE_SIZE`). */
-const DIE_SIZE = 48;
+const DIE_SIZE = 64;
 /** Most pages one wiki search lists (`world_items.MAX_RESULTS`). */
 const WIKI_RESULTS = 30;
 /** The demo world foe search answers at most this many, like the server (`WORLD_FOE_LIMIT`). */
@@ -217,6 +217,9 @@ export class OfflineSync extends Emitter {
     const { data, ...rest } = patch;
     Object.assign(object, rest);
     if (data) object.data = { ...object.data, ...data };
+    // Like `protocol.die_data`: fewer sides keep the value when the die can show it, else the new
+    // highest.
+    if (object.kind === "die" && data && "sides" in data) object.data = { ...object.data, ...readDie(object.data) };
     if (object.kind === GM_INFO_KIND) {
       // Like the server (protocol.fixed_box): a square around the anchor, upright.
       const cx = object.x + object.width / 2;
@@ -349,7 +352,10 @@ export class OfflineSync extends Emitter {
    * @param {import("./types.js").Rect} _rect
    * @param {{x: number, y: number}} _center
    */
-  pullView(_rect, _center) {}
+  pullView(_rect, _center) {
+    // Nobody else is at this table: nothing to pull.
+    return false;
+  }
 
   /**
    * Like the consumer's `object.convert` (GM only, all or nothing): notes become GM info or GM
@@ -424,7 +430,7 @@ export class OfflineSync extends Emitter {
 
   /**
    * Like the server's `die_patch`: complete data (the creator's dice skin), the box centred on
-   * x/y, 48 px unless the request names a size.
+   * x/y, 64 px unless the request names a size.
    * @param {Record<string, any>} props
    */
   _dieProps(props) {
@@ -558,14 +564,19 @@ export class OfflineSync extends Emitter {
    */
   async duplicate(ids, x, y) {
     const sources = ids.map((id) => this.objects.get(id));
-    const editsAll = readPermissions(this.table.player_permissions).edit_all;
+    const permissions = readPermissions(this.table.player_permissions);
+    const editsAll = permissions.edit_all;
+    // Like the server: a player copies the measures they control, and those of a kind they may
+    // create (notes, paths, dice).
     const allowed = (/** @type {ObjectData | undefined} */ object) =>
       !!object &&
       (this.me.is_gm ||
         (!object.hidden &&
           !object.locked &&
           (editsAll ||
-            (object.kind === "measure" && this.me.user_id !== null && object.controlled_by.includes(this.me.user_id)))));
+            ((object.kind === "measure" || playerMay(permissions, object.kind, "create")) &&
+              this.me.user_id !== null &&
+              object.controlled_by.includes(this.me.user_id)))));
     if (!ids.length || ids.length > 50 || !sources.every(allowed)) {
       this._reply({ type: "error", message: "not allowed to copy these objects" });
       return [];

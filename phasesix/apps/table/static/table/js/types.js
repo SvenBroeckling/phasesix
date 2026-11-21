@@ -478,8 +478,8 @@
  * @property {(x: number, y: number) => void} cursor  show the user's pointer (a world position) to
  *   everyone else
  * @property {() => void} cursorLeave  the pointer left the table: others drop it
- * @property {(rect: Rect, center: {x: number, y: number}) => void} pullView  move every
- *   player's camera to this rect, centred on `center` (GM only)
+ * @property {(rect: Rect, center: {x: number, y: number}) => boolean} pullView  move every
+ *   player's camera to this rect, centred on `center` (GM only); false when nothing went out
  * @property {() => Promise<PlotListing | null>} fetchPlot  the campaign plot, null without one (GM only)
  * @property {(request: PlotAddRequest) => Promise<ObjectData>} addFromPlot  a new image or note
  *   object at (or, when that is taken, next to) x/y; the server answers with it and broadcasts

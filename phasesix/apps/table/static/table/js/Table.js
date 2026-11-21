@@ -11,8 +11,9 @@ import { CombatTracker } from "./CombatTracker.js";
 import { ContextMenu } from "./ContextMenu.js";
 import { DiceLog } from "./DiceLog.js";
 import { DiceBag } from "./DiceBag.js";
+import { DiceKeys } from "./DiceKeys.js";
+import { DieValuePrompt } from "./DieValuePrompt.js";
 import { DicePanel } from "./DicePanel.js";
-import { DEFAULT_SKIN } from "./diceSkins.js";
 import { DiceTray } from "./DiceTray.js";
 import { CursorSection } from "./CursorSection.js";
 import { applyEffectClasses, effectEnabled, EFFECTS_EVENT, effectsReduced, motionReduced, onMotionReducedChange } from "./effectSettings.js";
@@ -87,11 +88,14 @@ import { WorldPicker } from "./WorldPicker.js";
 const ZOOM_STEP = 1.25;
 /** Arrow keys, WASD and hjkl pan this fast (screen px/s), with Shift `KEY_PAN_FAST`. */
 const KEY_PAN_SPEED = 600;
+/** A die refused for going too fast says so once in this while (ms). */
+const THROTTLE_TOAST_MS = 2500;
 const KEY_PAN_FAST = 1800;
 /**
  * Direction the view moves for each pan key (the camera moves the other way), by `event.code`:
  * the key's position, so AZERTY gets ZQSD and Shift does not change the key on keyup. Bare
- * letters are reserved for panning; other table shortcuts take a modifier (M is older).
+ * letters are reserved for panning; other table shortcuts take a modifier (M is older; R and
+ * the digits go to the die under the mouse, `DiceKeys`, and pan nothing).
  */
 const KEY_PAN_DIRECTIONS = {
   ArrowLeft: [-1, 0],
@@ -563,6 +567,8 @@ export class Table {
     /** The last paste of copied objects, to cascade the next one at the same spot. */
     /** @type {{text: string, at: {x: number, y: number}, count: number} | null} */
     this._lastPaste = null;
+    /** When a `die.throttled` refusal was last shown (performance.now()). */
+    this._throttledAt = -Infinity;
     this.dice = new DiceTray({ root, viewport: this.viewport, camera: this.camera, store: this.store, players });
     // The server supplies this URL on every campaign table, to everyone who may open it
     // (viewers too). A master plot's table has none: no panel, but DiceTray still animates.
@@ -639,8 +645,9 @@ export class Table {
       sync,
       layer: this.propLayer,
       objects: () => this.store.all().map((object) => object.data),
-      skin: () => this.dicePanel?.saved.skin || DEFAULT_SKIN,
+      skin: () => this.dicePanel?.saved.skin || null,
       mayPlace: () => this.access.may("die", "create"),
+      mayChooseSkin: () => this.access.may("die", "skin"),
       onPlaced: (id) => {
         if (this.store.get(id)) this.selection.set([id]);
       },
@@ -656,6 +663,10 @@ export class Table {
     this._keyPanFast = false;
     /** Held presses, taps, double-taps and finger pans (its press ring sits in the overlay). */
     this.taps = new TouchTaps(this);
+    /** R and digits over a die (set and roll it), and the ring on the die they would hit. */
+    this.diceKeys = new DiceKeys(this);
+    /** "Set value…" of a die's context menu. */
+    this.dieValuePrompt = new DieValuePrompt({ root });
 
     this._bindStore();
     // Before the table's own pointerdown (`_bindInput`): a second finger becomes a pinch, nothing else.
@@ -1115,6 +1126,24 @@ export class Table {
   }
 
   /**
+   * Roll dice (the context menu's "Roll"), paced under the server's limit.
+   * @param {string[]} ids
+   */
+  rollDice(ids) {
+    if (!this.actions.dice(ids, "roll")) this.hud.notify(t("die.offline"), "error");
+  }
+
+  /**
+   * Ask for a die's value ("Set value…") and set it.
+   * @param {TableObject} die
+   */
+  async askDieValue(die) {
+    const value = await this.dieValuePrompt.open(die);
+    if (value === null || !this.store.get(die.id) || !this.access.mayRollDie(die)) return;
+    if (!this.actions.dice([die.id], "set", value)) this.hud.notify(t("die.offline"), "error");
+  }
+
+  /**
    * GM: move every player's camera to a view of the GM's current size centred on a world point.
    * A master table has no players: the server would refuse it.
    * @param {{x: number, y: number}} at
@@ -1123,7 +1152,7 @@ export class Table {
     if (!this.access.mayManage || this.isMaster) return;
     const { width, height } = this._glideTarget || this.camera.viewRect();
     const center = { x: round2(at.x), y: round2(at.y) };
-    this.sync.pullView(
+    const sent = this.sync.pullView(
       {
         x: round2(at.x - width / 2),
         y: round2(at.y - height / 2),
@@ -1132,7 +1161,8 @@ export class Table {
       },
       center,
     );
-    this.hud.notify(t("pull.done"));
+    // Offline and in the sandbox no pull goes out, so nobody's view moves.
+    if (sent) this.hud.notify(t("pull.done"));
   }
 
   /**
@@ -1272,7 +1302,16 @@ export class Table {
       }
     });
     store.on("table", (table) => this._applyTable(table));
-    store.on("error", ({ message }) => this.hud.notify(message, "error"));
+    store.on("error", ({ message, code }) => {
+      // The dice are paced under the server's limit; should a refusal still come (another tab of
+      // the user's), one toast says it, not one per die.
+      if (code === "die.throttled") {
+        const now = performance.now();
+        if (now - this._throttledAt < THROTTLE_TOAST_MS) return;
+        this._throttledAt = now;
+      }
+      this.hud.notify(message, "error");
+    });
     this.selection.on("change", (ids) => {
       for (const object of store.all()) {
         object.element.classList.toggle("is-selected", ids.includes(object.id));
@@ -1454,6 +1493,8 @@ export class Table {
     window.addEventListener("blur", () => {
       this._setSpace(false);
       this._stopKeyPan();
+      // Shift may be let go elsewhere: a long press firing later would pull the players' view.
+      this.taps.setShift(false);
     });
   }
 
@@ -1896,6 +1937,8 @@ export class Table {
       return;
     }
     if (this._onPathKey(event)) return;
+    // Before the pan keys: on a layout where R or a digit lies on one, the die still gets it.
+    if (this.diceKeys.key(event)) return;
     if (event.code in KEY_PAN_DIRECTIONS) {
       // Menus, pickers and tabs move their focus with the arrows themselves; panels scroll.
       if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented || event.isComposing) return;
@@ -1951,7 +1994,7 @@ export class Table {
   /** Whether a modal layer is open: the marker picker, a private portrait, a dialog. */
   _modalOpen() {
     return [this.markerPicker?.pending, this.showcase?.isModal, this.settings?.isOpen, this.accessDialog?.isOpen,
-      this.adventurePicker?.isOpen, this.worldPicker?.isOpen, this.diceBag?.isOpen].some((open) => open === true || open instanceof Promise);
+      this.adventurePicker?.isOpen, this.worldPicker?.isOpen, this.diceBag?.isOpen, this.dieValuePrompt?.isOpen].some((open) => open === true || open instanceof Promise);
   }
 
   /**

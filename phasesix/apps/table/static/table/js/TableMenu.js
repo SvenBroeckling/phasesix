@@ -55,7 +55,7 @@ export class TableMenu {
       // Players get a menu only on the tokens they control: their character, the combat. While
       // they edit everything, also the light switch and delete.
       const own = object && this.table.selection.has(object.id) ? this.table._selectedObjects() : object ? [object] : [];
-      const items = [...(openCharacter ? [openCharacter] : []), ...this.combatItems(own)];
+      const items = [...(openCharacter ? [openCharacter] : []), ...this.diceItems(own), ...this.combatItems(own)];
       if (!object) return { items: this.tableItems(clientX, clientY), select: null };
       items.push(...this.markerItems(object, clientX, clientY));
       if (access.editsAll && own.length && own.every((o) => access.mayCopyOrDelete(o))) {
@@ -99,14 +99,16 @@ export class TableMenu {
     // The marker entries form their own group, between the sheet and the visibility entries.
     const markerItems = this.markerItems(object, clientX, clientY);
     if (openCharacter && markerItems.length) markerItems[0].separator = true;
+    const diceItems = this.diceItems(objects);
     /** @type {MenuItem[]} */
     const items = [
       ...(openCharacter ? [openCharacter] : []),
+      ...diceItems,
       ...markerItems,
       {
         label: t(allHidden ? "menu.show" : "menu.hide"),
         action: () => actions.setHidden(visibleIds, !allHidden),
-        separator: !!openCharacter || markerItems.length > 0,
+        separator: !!openCharacter || diceItems.length > 0 || markerItems.length > 0,
       },
       { label: t(allLocked ? "menu.unlock" : "menu.lock"), action: () => actions.setLocked(ids, !allLocked) },
       { label: t("menu.front"), action: () => actions.bringToFront(ids), separator: true },
@@ -285,6 +287,29 @@ export class TableMenu {
       items.push({ label: t("combat.remove"), action: () => this.table.sync.combat({ type: "combat.remove", token_ids: inCombat }) });
     }
     if (items.length) items[0].separator = true;
+    return items;
+  }
+
+  /**
+   * "Roll" for the dice among `objects` the user may roll (all of them at once), and "Set value…"
+   * for a single one: the touch path to the dice keys (`DiceKeys`).
+   * @param {TableObject[]} objects
+   * @returns {MenuItem[]}
+   */
+  diceItems(objects) {
+    const access = this.table.access;
+    const dice = objects.filter((object) => object.kind === "die" && access.mayRollDie(object));
+    if (!dice.length) return [];
+    const ids = dice.map((die) => die.id);
+    /** @type {MenuItem[]} */
+    const items = [
+      {
+        label: dice.length > 1 ? t("die.rollCount", { count: dice.length }) : t("die.roll"),
+        separator: true,
+        action: () => this.table.rollDice(ids),
+      },
+    ];
+    if (dice.length === 1) items.push({ label: t("die.setValue"), action: () => this.table.askDieValue(dice[0]) });
     return items;
   }
 

@@ -43,6 +43,8 @@ const SHEET_STORAGE_KEY = "table.inspectorExpanded";
 const REVEAL_MARGIN = 60;
 const REVEAL_BELOW = 92;
 const REVEAL_TOP = 56;
+/** A die's value field sends once it rests this long (ms). */
+const VALUE_PAUSE_MS = 450;
 /**
  * GM panel for the selected object(s): name, visibility, lock, layer, stacking, which players
  * control them, for tokens their frame, colour and shape, for notes their paper, font, size and alignment and for images and battlemaps their
@@ -342,17 +344,37 @@ export class Inspector {
     });
     const valueInput = input("number", { min: "1", max: "20", step: "1" });
     const valueField = field(t("die.value"), valueInput);
-    valueInput.addEventListener("change", () => {
-      const die = this.objects.length === 1 ? this.objects[0] : null;
-      if (!die || die.kind !== "die") return;
+    // Sent once the value rests (a spinner or arrow keys step through several), at once on
+    // Enter or when the field is left.
+    let timer = 0;
+    /** @type {TableObject | null} */
+    let editing = null;
+    const send = () => {
+      window.clearTimeout(timer);
+      const die = editing;
+      editing = null;
+      if (!die || !this.store.get(die.id)) return;
       const { sides, value } = readDie(die.data.data);
       const wanted = Math.round(Number(valueInput.value));
       if (!Number.isFinite(wanted) || wanted < 1 || wanted > sides) {
-        setValue(valueInput, String(value), true);
+        if (this.objects.includes(die)) setValue(valueInput, String(value), true);
         return;
       }
-      if (wanted !== value) this._dice("set", wanted);
+      if (wanted !== value && !this.actions.dice([die.id], "set", wanted)) this.onError(t("die.offline"));
+    };
+    for (const type of ["input", "change"]) {
+      valueInput.addEventListener(type, () => {
+        const die = this.objects.length === 1 ? this.objects[0] : null;
+        if (!die || die.kind !== "die") return;
+        editing = die;
+        window.clearTimeout(timer);
+        timer = window.setTimeout(send, VALUE_PAUSE_MS);
+      });
+    }
+    valueInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") send();
     });
+    valueInput.addEventListener("blur", send);
     const rollButton = button(t("die.roll"), () => this._dice("roll"), "table-panel__button table-inspector__roll");
     const row = document.createElement("div");
     row.className = "table-inspector__die-value";

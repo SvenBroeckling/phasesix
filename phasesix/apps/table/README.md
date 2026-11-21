@@ -419,15 +419,18 @@ Robustness and language:
   like object coordinates (finite numbers, |v| ≤ 1e6). A ping carries only a position and who
   sent it, so it reveals nothing about hidden objects.
 - **Bring players' view here.** "Bring players' view here" in the GM's right-click menu on the
-  empty table and on objects sends the world rectangle the GM sees (`Camera.viewRect`, during a `Table.glideTo` the
-  rectangle the glide ends on) with the clicked point as `x`/`y`; the server centres the
+  empty table and on objects sends the world rectangle the GM sees (`Camera.viewRect`, during
+  a `Table.glideTo` the rectangle the glide ends on) with a point as `x`/`y`: the clicked one
+  on the empty table, the centre of the objects' bounds on objects. The server centres the
   rectangle there (`protocol.centre_rect`, clamped to the coordinate range) and keeps its
   size. Players are refused with "only the game
   master may do this", and a GM socket's pulls closer than 0.5 s are dropped. Every player
   camera `flyTo`s the rectangle: fitted and centred without a margin (the other axis shows
   more), eased over 700 ms with the zoom interpolated in log space, as compositor transforms
   only. Reduced motion jumps. A pan, wheel zoom or fit by the player stops the flight. It is
-  one-shot: there is no follow mode, and pulls are not queued while offline.
+  one-shot: there is no follow mode, and pulls are not queued while offline. The toast "The
+  players now see your view" shows only when the pull went out (not offline, not in the
+  sandbox, where `OfflineSync.pullView` sends nothing).
 - **Shift+ping (GM, mouse).** With Shift held when the long press fires (pressed before or
   during the hold, `TouchTaps.setShift`), the GM's ping also sends the same `view.pull`,
   centred on the pinged point (`Table.ping(at, {pull})`): players and viewers see the ping and
@@ -863,16 +866,43 @@ On the client:
   `PropLayer.dieThumbnails` (a render target of the layer's own renderer, no WebGL context of
   its own). A die dragged out (`application/x-phasesix-die`) lies where it is dropped, a click,
   Enter or Space puts it in the middle of the view; it is one grid cell large (the battlemap's
-  under it, else 64 px, sent as its size: the server's 48 px default is small for reading) and
-  selected once it arrives. The bag stays open for more, counts as a modal for the table's
+  under it, else 64 px, sent as its size, like the server's default) and selected once it
+  arrives. Where the user may choose a die's skin the bag sends its own skin along, so the die
+  is the one in its picture; "Add" carries `aria-expanded` and `aria-controls` while it is open. The bag stays open for more, counts as a modal for the table's
   keys (`Table._modalOpen`), and its arrow keys move over the dice.
 - **Inspector.** A die's part: its type (the GM's), its value (sends `die.set`) with "Roll"
   (`die.roll`, every selected die) and its skin, the families as in the dice settings. A player
   who selects dice gets this part alone; what they may not do is disabled (`Access.mayRollDie`,
   `mayChangeDieSkin`: locked, not theirs, a switch off). Offline nothing is sent and a toast
   says so; the server's refusals (`die.throttled` too) show like any table error.
+- **Dice keys** (`DiceKeys`, `dieInput.js`), as in Tabletop Simulator: with the mouse over a die
+  the user may set or roll (`Access.mayRollDie`), R rolls it and digits set it (the number row
+  and the numpad, by `event.key`). They act on the die under the mouse, never on the selection,
+  and not in a field, behind a modal, with Ctrl, ⌘ or Alt, or on a read-only table. A first
+  digit waits 600 ms for a second only when one could still make a valid value of it
+  (`dieDigit`): on a d20 "3" to "9" set at once, "1" and "2" wait (alone they set 1 and 2), on a
+  d12 "1" waits and "1" "3" sets 3 (no 13: the second digit starts afresh), on a d10 "1" waits
+  for "10" and a lone "0" sets 10; elsewhere "0" and digits above the sides do nothing. The
+  waiting digit shows at the die's corner. Moving the mouse off the die (or onto another)
+  sets it at once rather than dropping it: it was typed over that die, and the window would
+  have set it a moment later anyway. The die under the mouse is looked up at the mouse's last
+  position after every mouse, camera or object move (once per frame, only while the mouse is
+  on the table), so a die sliding under a resting mouse counts; it shows a dashed ring.
+- **Context menu.** On dice the user may roll: "Roll" (every such die of the selection) and,
+  for one die, "Set value…" (`DieValuePrompt`: a button per face, the shown one marked; arrows
+  and digits move over them), the touch path to the keys.
+- **Pace.** Sets and rolls go through `DiePacer` (GmActions): at most 5 per 2.15 s, the rest
+  waits for a free slot, one request per die (the newest: a held R rolls once more, a spinning
+  value field sends its last value). A roll of eight selected dice goes out five now, three two
+  seconds later. The Inspector's value field sends once it rests for 450 ms, on Enter or when
+  left. Should the server still refuse one (`die.throttled`, e.g. from another tab), one toast
+  shows in 2.5 s.
+- **Without 3D** (no WebGL, three.js failed to load: `PropLayer._failed`, `.is-without-3d` on
+  the world) a die is a flat tile in its box with its value and type.
+- **Box.** A die's box stays square when resized (Transformer): the die fills its smaller side.
 - **Offline and sandbox.** `OfflineSync` creates dice like `die_patch` and answers `die.set`
-  and `die.roll` with the server's rules, drawing a roll's value itself; the sandbox's new dice
+  and `die.roll` with the server's rules, drawing a roll's value itself; fewer sides clamp the
+  value, a player copies their own dice, a die without a size is 64 px; the sandbox's new dice
   take the visitor's skin. The permission switches show in the settings' Players tab
   (`PERMISSION_KINDS`).
 
@@ -2047,8 +2077,10 @@ everything again.
 
 - **`Table`** builds the DOM (viewport, world, one element per layer) and wires the other parts
   together. It handles pointer input on the table (marquee selection on the empty table, pan;
-  a right click on the empty table opens the GM's table menu) and the keyboard: Delete/Backspace deletes the selection (GM), Escape deselects or cancels "fit grid",
-  Home fits everything into view, `+`/`-` zoom. It also turns held presses into pings (a
+  a right click on the empty table opens the GM's table menu) and the keyboard: Delete/Backspace
+  deletes the selection (GM), Escape deselects or cancels "fit grid", Home fits everything into
+  view, `+`/`-` zoom, M toggles the ruler, the arrows, WASD and hjkl pan, and over a die R rolls
+  it and digits set it (`DiceKeys`, see "Dice on the table"). It also turns held presses into pings (a
   finger: double-taps into pings, long presses into the context menu) and handles
   `ping`/`view.pull` messages, which pass the store by.
 - **`Camera`** owns the world element's transform: `screen = world * scale + (x, y)`. It pans
