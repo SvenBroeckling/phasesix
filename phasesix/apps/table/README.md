@@ -599,7 +599,10 @@ the link (and removes its own file unless another handout or location names it).
   `code: "already"` and `plot_item` (the existing item's shape), so the client can link to it
   instead.
 - **One per image.** A duplicate (`object.duplicate`) links the same item: it is the same
-  picture. Copies of a table (mastering, adopting) link the plot copy's items, never another
+  picture. Two keeps of one image at the same moment make one item: the second waits for the
+  first's row lock and gets the 409. The lock reads the row without joining the items, and
+  `TableObject.plot_item` loads an item again when the cached one is missing or another, since a
+  row re-read after waiting for a lock carries the new link but none of the joined rows. Copies of a table (mastering, adopting) link the plot copy's items, never another
   plot's (`cloning.clone_table`).
 - **Stale names.** Renaming or deleting the item in the plot sends the GMs of the tables with
   linked images an `object.upserted` with the new `plot_item` (`signals.py`); players hear

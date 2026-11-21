@@ -450,9 +450,11 @@ def create_plot_item(obj, kind, name):
         raise UnknownPlotItemKind(_("Choose a handout or a location."))
     name = clean_plot_item_name(name)
     with remove_files_on_error(), transaction.atomic():
+        # No outer joins: a request that waited for this lock re-reads only
+        # the locked row, so joined items would still read as none.
         locked = (
             TableObject.objects.select_for_update(of=("self",))
-            .select_related("table", "handout", "location")
+            .select_related("table")
             .filter(pk=obj.pk)
             .first()
         )
@@ -460,8 +462,9 @@ def create_plot_item(obj, kind, name):
             raise UnknownTableObject(_("The object is gone."))
         if not is_keepable(locked):
             raise NotAnImage(_("Only images can be kept as a handout or location."))
-        if locked.plot_item is not None:
-            raise AlreadyPlotItem(locked.plot_item)
+        existing = locked.plot_item
+        if existing is not None:
+            raise AlreadyPlotItem(existing)
         plot = table_plot(locked.table)
         item = model(plot=plot, name=name, description="")
         extension = posixpath.splitext(locked.file.name)[1].lower()
@@ -477,6 +480,14 @@ def create_plot_item(obj, kind, name):
             raise UnreadableImage(_("The image file could not be read.")) from error
         item.save()
         setattr(locked, kind, item)
-        locked.save(update_fields=[kind, "modified_at"])
+        try:
+            with transaction.atomic():
+                locked.save(update_fields=[kind, "modified_at"])
+        except IntegrityError:
+            # Linked meanwhile past the lock (``table_object_one_plot_item``).
+            existing = TableObject.objects.get(pk=obj.pk).plot_item
+            if existing is None:
+                raise
+            raise AlreadyPlotItem(existing) from None
     setattr(obj, kind, item)
     return item

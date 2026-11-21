@@ -66,7 +66,8 @@ class TableUploadTest(TableFixture):
                 "fog": {"enabled": True, "style": "stars"},
             }
         )
-        obj = self.created(self.put(url, image_bytes(size=(200, 100))))
+        response = self.put(url, image_bytes(size=(200, 100)))
+        obj = self.created(response)
 
         self.assertEqual((obj.kind, obj.layer, obj.name), ("map", "map", "Cave"))
         self.assertEqual((obj.x, obj.y, obj.width, obj.height), (1500, 0, 500, 250))
@@ -92,19 +93,29 @@ class TableUploadTest(TableFixture):
             sent(group_send, self.table.gm_group),
             [{"type": "object.upserted", "object": gm_shape}],
         )
+        location_path = f"/plots/{self.plot.pk}/locations/{obj.location_id}.md"
+        self.assertEqual(
+            response.json()["kept_as"],
+            {"kind": "location", "name": "Cave", "path": location_path},
+        )
         doc = self.read(f"/tables/{self.table.pk}/objects/{obj.pk}.md")
-        self.assertIn(f"/plots/{self.plot.pk}/locations/{obj.location_id}.md", doc)
+        self.assertIn(location_path, doc)
 
         # Without grid fields the map's grid is off; without a name (a raw
         # body has no file name) nothing is kept.
-        obj = self.created(self.put(self.upload_url({"kind": "map"}), image_bytes()))
+        response = self.put(self.upload_url({"kind": "map"}), image_bytes())
+        obj = self.created(response)
         self.assertFalse(obj.data["grid"]["enabled"])
         self.assertEqual(obj.data["grid"]["size"], 50)
         self.assertIsNone(obj.plot_item)
+        self.assertIsNone(response.json()["kept_as"])
+        self.assertIn("no name", response.json()["not_kept"])
 
         # keep_as "none" keeps nothing.
         url = self.upload_url({"kind": "image", "name": "Sketch", "keep_as": "none"})
-        self.assertIsNone(self.created(self.put(url, image_bytes())).plot_item)
+        response = self.put(url, image_bytes())
+        self.assertIsNone(self.created(response).plot_item)
+        self.assertEqual(response.json()["not_kept"], 'keep_as is "none"')
 
         # A hidden image reaches the game master only.
         group_send.reset_mock()

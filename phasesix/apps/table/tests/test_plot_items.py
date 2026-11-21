@@ -1,8 +1,11 @@
 """Plot images and texts on the table, their free placement, scene removal."""
 
+import functools
 import math
 import os
 import random
+import threading
+import time
 from unittest import mock
 
 from asgiref.sync import sync_to_async
@@ -11,7 +14,7 @@ from channels.routing import URLRouter
 from django.conf import settings
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import connection
+from django.db import connection, transaction
 from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
@@ -19,7 +22,7 @@ from PIL import Image
 
 from apps.campaigns.models import Campaign
 from apps.plots.models import Handout, Location, Plot, PlotElement
-from apps.table import placement, plot_items, protocol
+from apps.table import operations, placement, plot_items, protocol
 from apps.table.models import Table, TableObject
 from apps.table.routing import websocket_urlpatterns
 from apps.table.tests.utils import (
@@ -866,3 +869,81 @@ class PlotItemFromTableTests(TestCase):
             response.json()["error"], "This image is already the handout “Letter”."
         )
         self.assertFalse(Location.objects.exists())
+
+
+class PlotItemRaceTests(TransactionTestCase):
+    """Requests that wait for the lock of a keep see what it kept."""
+
+    def setUp(self):
+        create_table_world(self)
+
+    def waiting_for_a_lock(self):
+        """Whether another connection of this database waits for a lock."""
+        with connection.cursor() as cursor:
+            # The statistics are a snapshot per transaction otherwise.
+            cursor.execute("SELECT pg_stat_clear_snapshot()")
+            cursor.execute(
+                "SELECT count(*) FROM pg_stat_activity WHERE datname = "
+                "current_database() AND wait_event_type = 'Lock'"
+            )
+            return cursor.fetchone()[0] > 0
+
+    def while_kept(self, obj, second):
+        """Run ``second()`` in another connection while a keep of ``obj`` as
+        the handout "First" holds its lock; return the keep and the outcome."""
+        outcome = {}
+
+        def run():
+            try:
+                outcome["value"] = second()
+            except Exception as error:  # noqa: BLE001
+                outcome["error"] = error
+            finally:
+                connection.close()
+
+        thread = threading.Thread(target=run)
+        with transaction.atomic():
+            first = plot_items.create_plot_item(obj, "handout", "First")
+            thread.start()
+            deadline = time.monotonic() + 10
+            while not self.waiting_for_a_lock():
+                self.assertLess(time.monotonic(), deadline, f"never waited: {outcome}")
+        thread.join(10)
+        self.assertFalse(thread.is_alive())
+        return first, outcome
+
+    def image(self):
+        obj = TableObject(table=self.table, kind="image", name="Scan")
+        obj.file.save("scan.png", ContentFile(image_bytes()), save=False)
+        obj.save()
+        return obj
+
+    def test_a_second_keep_finds_the_first_one(self):
+        for kind in ("handout", "location"):
+            with self.subTest(kind=kind):
+                obj = self.image()
+                stale = TableObject.objects.get(pk=obj.pk)
+                first, outcome = self.while_kept(
+                    obj,
+                    functools.partial(
+                        plot_items.create_plot_item, stale, kind, "Second"
+                    ),
+                )
+                self.assertIsInstance(outcome.get("error"), plot_items.AlreadyPlotItem)
+                self.assertEqual(outcome["error"].item, first)
+                self.assertEqual(TableObject.objects.get(pk=obj.pk).handout, first)
+        self.assertEqual(Handout.objects.count(), 2)
+        self.assertFalse(Location.objects.exists())
+
+    def test_an_update_that_waited_shows_the_new_link(self):
+        obj = self.image()
+
+        def update():
+            with transaction.atomic():
+                locked = TableObject.objects.select_for_update(of=("self",))
+                got = operations.get_object(self.table, obj.pk, locked)
+                return got.as_dict(for_gm=True).get("plot_item")
+
+        first, outcome = self.while_kept(obj, update)
+        self.assertNotIn("error", outcome)
+        self.assertEqual(outcome["value"]["id"], first.pk)

@@ -241,7 +241,9 @@ TOOLS = [
             'file=@map.jpg "<url>" uploads the file without an Authorization '
             "header and creates the object; the answer is JSON with its path. "
             "An image is also kept as a handout of the table's plot and a map "
-            'as a location, unless keep_as is "none". '
+            'as a location, unless keep_as is "none" or it has no name (the '
+            "name field or the uploaded file's name); the answer's kept_as "
+            "says what was kept. "
             "The URL works for one upload and expires after "
             f"{UPLOAD_URL_MAX_AGE // 60} minutes. Generate maps and images as "
             "the image prompt of the campaign's world "
@@ -886,7 +888,8 @@ class TableUploadUrlView(UploadUrlView):
 
     The file comes as the raw body or the multipart field ``file``, up to
     ``TABLE_MAX_UPLOAD_MB``; ``table_files.upload`` makes the object from
-    the signed fields. Answers 201 with the object's path.
+    the signed fields. Answers 201 with the object's path and, for an image
+    or map, what it was kept as in the plot (``table_files.kept_answer``).
     """
 
     salt = TABLE_UPLOAD_URL_SALT
@@ -904,6 +907,7 @@ class TableUploadUrlView(UploadUrlView):
             "id": str(obj.pk),
             "kind": obj.kind,
             "file": absolute_url(obj.file.url),
+            **table_files.kept_answer(obj, payload["options"]),
         }
 
 

@@ -25,6 +25,7 @@ from pathlib import PurePosixPath
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
+from apps.knowledge.docs import link
 from apps.knowledge.kinds.table_creators import (
     COMMON_FIELDS,
     CREATORS,
@@ -135,8 +136,9 @@ class ImageCreator(FileCreator):
         "keep_as": "Also keep the picture in the table's plot, not in any scene "
         "and hidden from the players: handout, location or none (default: "
         "handout for an image, location for a map). The item gets the "
-        "object's name (give a name when you set this) and a copy of the "
-        "file; the object document links it.",
+        "object's name (give a name when you set this; without the name field "
+        "or a file name nothing is kept) and a copy of the file; the upload's "
+        "answer (kept_as) and the object document say what it was kept as.",
     }
 
     def clean(self, own):
@@ -410,3 +412,29 @@ def upload(doc, fields, file, filename=""):
                 "data": creator.data(table, own),
             },
         )
+
+
+def kept_answer(obj, fields):
+    """What the upload answer says about keeping the picture in the plot.
+
+    ``{"kept_as": {kind, name, path}}`` for an image or map kept as a
+    handout or location; ``{"kept_as": None, "not_kept": why}`` for one
+    kept as nothing; nothing for audio and video.
+    """
+    if obj.kind not in (TableObject.KIND_IMAGE, TableObject.KIND_MAP):
+        return {}
+    item = obj.plot_item
+    if item is not None:
+        kind = "handout" if obj.handout_id else "location"
+        return {
+            "kept_as": {
+                "kind": kind,
+                "name": item.name,
+                "path": link(kind, plot=item.plot_id, id=item.pk),
+            }
+        }
+    if fields.get("keep_as") == "none":
+        why = 'keep_as is "none"'
+    else:
+        why = "no name: give the name field (or upload the file with its name)"
+    return {"kept_as": None, "not_kept": why}

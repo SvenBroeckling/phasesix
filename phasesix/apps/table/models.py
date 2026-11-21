@@ -450,8 +450,28 @@ class TableObject(PhaseSixModel):
 
     @property
     def plot_item(self):
-        """The handout or location made from this object, or None."""
-        return self.handout if self.handout_id else self.location
+        """The handout or location made from this object, or None.
+
+        A cached item that is missing or another one than the link names is
+        loaded again (with its plot and campaign): a row re-read after
+        waiting for a lock (``select_for_update`` with outer joins) has the
+        new link but still none of the joined rows.
+        """
+        for name in ("handout", "location"):
+            pk = getattr(self, f"{name}_id")
+            if pk is None:
+                continue
+            field = self._meta.get_field(name)
+            item = field.get_cached_value(self, default=None)
+            if item is None or item.pk != pk:
+                item = (
+                    field.related_model._base_manager.select_related("plot__campaign")
+                    .filter(pk=pk)
+                    .first()
+                )
+                field.set_cached_value(self, item)
+            return item
+        return None
 
     def plot_item_dict(self):
         """``{"kind": "handout" | "location", "id", "name", "url"}`` of
@@ -500,7 +520,9 @@ class TableObject(PhaseSixModel):
             "data": self.data,
         }
         if for_gm and (self.handout_id or self.location_id):
-            shape["plot_item"] = self.plot_item_dict()
+            plot_item = self.plot_item_dict()
+            if plot_item is not None:
+                shape["plot_item"] = plot_item
         if self.kind in (self.KIND_NOTE, self.KIND_GMINFO):
             text = self.data.get("text") if isinstance(self.data, dict) else None
             shape["html"] = note_html(text)
