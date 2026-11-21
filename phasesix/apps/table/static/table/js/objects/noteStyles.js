@@ -19,8 +19,10 @@
 /** @typedef {import("../i18n.js").LabelKey} LabelKey */
 
 /**
- * Each paper with its own font, used while the note names none.
- * @type {Record<NoteStyle, {label: LabelKey, font: NoteFont}>}
+ * Each paper with its own font, used while the note names none; the text label also with its
+ * own size and alignment (the server's `LABEL_DEFAULTS`), so a label whose creator may set only
+ * its style still looks like one.
+ * @type {Record<NoteStyle, {label: LabelKey, font: NoteFont, size?: NoteSize, align?: NoteAlign}>}
  */
 export const NOTE_STYLES = {
   sticky: { label: "note.style.sticky", font: "default" },
@@ -33,7 +35,7 @@ export const NOTE_STYLES = {
   hologram: { label: "note.style.hologram", font: "tech" },
   wanted: { label: "note.style.wanted", font: "pirate" },
   logbook: { label: "note.style.logbook", font: "oldprint" },
-  label: { label: "note.style.label", font: "oldprint" },
+  label: { label: "note.style.label", font: "oldprint", size: "xl", align: "center" },
 };
 
 /** The style that is no paper: a text label. */
@@ -55,7 +57,8 @@ export const NOTE_FONTS = {
 
 /**
  * Text sizes in world px (the server's `NOTE_SIZE_PX`); `m` is the original size. 2xl to 4xl
- * are headings, to name a room or a region on a battlemap.
+ * are headings, to name a room or a region on a battlemap: the inspector offers them for text
+ * labels only (`LABEL_SIZES`).
  * @type {Record<NoteSize, {label: LabelKey, px: number}>}
  */
 export const NOTE_SIZES = {
@@ -67,6 +70,9 @@ export const NOTE_SIZES = {
   "3xl": { label: "note.size.3xl", px: 72 },
   "4xl": { label: "note.size.4xl", px: 112 },
 };
+
+/** The sizes only text labels are offered. */
+export const LABEL_SIZES = new Set(["2xl", "3xl", "4xl"]);
 
 /**
  * Text alignments; `left` is the original.
@@ -105,8 +111,8 @@ const NOTE_COLOR = /^#[0-9a-f]{6}$/i;
 export function readNoteLook(data) {
   const style = /** @type {NoteStyle} */ (Object.hasOwn(NOTE_STYLES, data.style) ? data.style : "sticky");
   const font = /** @type {NoteFont} */ (Object.hasOwn(NOTE_FONTS, data.font) ? data.font : NOTE_STYLES[style].font);
-  const size = /** @type {NoteSize} */ (Object.hasOwn(NOTE_SIZES, data.size) ? data.size : "m");
-  const align = /** @type {NoteAlign} */ (Object.hasOwn(NOTE_ALIGNS, data.align) ? data.align : "left");
+  const size = /** @type {NoteSize} */ (Object.hasOwn(NOTE_SIZES, data.size) ? data.size : NOTE_STYLES[style].size ?? "m");
+  const align = /** @type {NoteAlign} */ (Object.hasOwn(NOTE_ALIGNS, data.align) ? data.align : NOTE_STYLES[style].align ?? "left");
   const ink = /** @type {NoteInk} */ (Object.hasOwn(NOTE_INKS, data.ink) ? data.ink : "light");
   const color = typeof data.color === "string" && NOTE_COLOR.test(data.color) ? data.color : null;
   return { style, font, size, align, ink, color };

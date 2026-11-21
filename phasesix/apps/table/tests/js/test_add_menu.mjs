@@ -124,3 +124,25 @@ test("the arrows move over the entries only, across the groups and around", () =
   press("Home");
   assert.equal(focused(), "tokens");
 });
+
+test("Text sends only what the user may set: the label style's defaults do the rest", async () => {
+  const remembered = { font: "pirate", size: "3xl", align: "right", ink: "red" };
+  /** The data and box a new label is created with by a user of `table`. */
+  const created = async (table) => {
+    let sent = null;
+    table.sync = { create: async (kind, props) => { sent = { kind, ...props }; return null; } };
+    table.looks = { get: (kind) => (kind === "label" ? remembered : {}) };
+    await table.addLabel({ x: 0, y: 0 });
+    return sent;
+  };
+  // A player with just the switches that show "Text": style and text, nothing of the look.
+  const minimal = await created(playerTable({ note: { create: true, style: true, text: true } }));
+  assert.deepEqual(minimal.data, { style: "label", text: "" });
+  // The box is sized for what the label shows then: the label style's own size (xl, 32 px).
+  assert.deepEqual([minimal.kind, minimal.width, minimal.height], ["note", 339, 40]);
+  // With the look switches, the remembered look comes along.
+  const all = await created(playerTable({ note: { create: true, style: true, text: true, font: true, size: true, align: true, color: true } }));
+  assert.deepEqual(all.data, { ...remembered, style: "label", text: "" });
+  assert.equal(all.height, 90);
+  assert.deepEqual((await created(gmTable())).data, { ...remembered, style: "label", text: "" });
+});

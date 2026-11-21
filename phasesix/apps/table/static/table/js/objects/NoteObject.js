@@ -96,9 +96,12 @@ export class NoteObject extends TableObject {
       this.element.classList.remove("is-editing");
       const value = text.innerText.replace(/\n$/, "");
       if (isLabel(this.data.data) && !value.trim()) {
-        // A label without text shows nothing: the table removes it.
         this.renderContent();
-        this.element.dispatchEvent(new CustomEvent("table-label-empty", { bubbles: true, detail: { id: this.id } }));
+        // A new label left without text shows nothing: the table removes it. One that had text
+        // keeps it (the table has no undo; deleting is the Delete key's job).
+        if (!(this.data.data.text || "").trim()) {
+          this.element.dispatchEvent(new CustomEvent("table-label-empty", { bubbles: true, detail: { id: this.id } }));
+        }
         return;
       }
       if (value !== (this.data.data.text || "")) this.emitEdit({ data: { text: value } });
@@ -111,18 +114,19 @@ export class NoteObject extends TableObject {
 
   /**
    * For a text label whose box is not as high as its text, the patch that makes it so, keeping
-   * the box's centre (the text stays where it is, rotated or not). Null for a paper, while
-   * editing, when it fits, or when the text is not laid out (off screen).
-   * @returns {{y: number, height: number} | null}
+   * the box's centre (the text stays where it is, rotated or not). Null for a paper or when it
+   * fits (to 2 px, so browsers that measure a pixel apart leave it be); undefined while editing
+   * or when the text is not laid out (off screen).
+   * @returns {{y: number, height: number} | null | undefined}
    */
   labelFit() {
-    if (!isLabel(this.data.data) || this.editing) return null;
+    if (!isLabel(this.data.data)) return null;
     /** @type {HTMLElement | null} */
     const text = this.content.querySelector(".table-note__text");
-    if (!text?.isConnected || !text.offsetHeight) return null;
+    if (this.editing || !text?.isConnected || !text.offsetHeight) return undefined;
     const needed = Math.max(LABEL_MIN_HEIGHT, Math.ceil(text.offsetHeight));
     const { y, height } = this.data;
-    if (Math.abs(needed - height) < 1) return null;
+    if (Math.abs(needed - height) < 2) return null;
     return { y: round2(y + (height - needed) / 2), height: needed };
   }
 

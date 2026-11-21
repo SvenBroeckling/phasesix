@@ -67,6 +67,12 @@ class NoteDataTests(SimpleTestCase):
             r'^  "?(\w+)"?: \{ label: "[\w.]+", px: (\d+) \}', source, re.M
         )
         self.assertEqual({size: int(px) for size, px in sizes}, protocol.NOTE_SIZE_PX)
+        # A label's own font, size and alignment, used where the note names none.
+        label = re.search(r"^  label: \{ (.*) \},$", source, re.M).group(1)
+        self.assertEqual(
+            dict(re.findall(r'(font|size|align): "(\w+)"', label)),
+            protocol.LABEL_DEFAULTS,
+        )
         for patch in (
             {"text": "Hi", "style": "slate", "font": "chalk", "size": "xl"},
             {"text": "Hi", "color": "#ffeeaa"},

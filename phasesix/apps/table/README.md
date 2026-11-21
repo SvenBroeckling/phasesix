@@ -133,20 +133,34 @@ keys the server checks as well, among them the grid's `unit`, `amount` and `snap
 - **Text labels** are notes of the style `label`: no paper, the text alone, to name what lies
   on a map or picture. The text keeps its world size (it scales with the map) and is drawn in
   its `ink` (`light`, the default, `parchment`, `red`, `blue`, `green`, `black`) with an outline
-  in the opposite tone behind the letters (`-webkit-text-stroke` with `paint-order`, at least
-  about 2 screen px through `--cam-scale`), so it reads on bright, dark and busy maps. It has no
-  blurred halo: with one, 40 labels on a battlemap cost frames of up to 100 ms at zoom steps and
-  at the start of a pan; with the outline alone, panning and zooming measured as without labels
-  (but for the first pan after loading). Only the text takes clicks: the rest of the box lets them through to the map. The width
-  is the user's (where the text wraps); the height follows the text: after the user's own
-  change (text, look, width, turning a paper into a label) the client fits it, around the box's
-  centre, and once more when the server's rendered Markdown arrives (`NoteObject.labelFit`,
-  `Table._fitNote`). A label is everything else a note is: the same permissions (its ink is the
-  `color` switch), fog, hiding, copies, the MCP. "Text" in the Add menu (and "Add text here" in
-  the GM's table menu) creates one at the view centre and starts writing in it, for whoever may
-  create notes and set their style and text; a label left without text is removed. An empty
-  label shows a placeholder to whoever may write in it, and nothing to others. A client from
-  before labels draws one as a sticky note (it reads an unknown style and size as the defaults).
+  in the opposite tone behind the letters (`-webkit-text-stroke` with `paint-order`, 0.14em,
+  at least 0.8 screen px through `--cam-scale` but at most 0.2em, so small letters stay open). It
+  reads on bright, dark and busy maps. It has no blurred halo: with one, 40 labels on a
+  battlemap cost frames of up to 100 ms at zoom steps and at the start of a pan; with the
+  outline alone, panning and zooming measured as without labels (but for the first pan after
+  loading).
+  - Without its own font, size or alignment a label shows the style's: Old print, `xl`,
+    centred (`NOTE_STYLES.label`, `protocol.LABEL_DEFAULTS`). So "Text" sends only the style,
+    the text and what of the remembered label look the user may set, and a player with just
+    the create, style and text switches makes a proper label. The heading sizes `2xl` to `4xl`
+    are offered in the inspector for labels only (the server takes them for any note).
+  - Only the text takes clicks: the rest of the box lets them through to the map. The width is
+    the user's (where the text wraps); the height follows the text. Whenever a label's text,
+    rendered text, style, size, font or width changes, here, in another tab or through the
+    MCP, every client that may move it fits the height on the next frame, around the box's
+    centre (`Table._watchLabel`, `NoteObject.labelFit`). Height and position are not watched,
+    so that write ends there; tabs that measure alike write the same height, and a difference
+    under 2 px is left be. Labels of a fresh `state` are not refitted, so opening a table writes
+    nothing. A resize of a label changes only its width.
+  - "Text" in the Add menu (and "Add text here" in the GM's table menu) creates one at the view
+    centre and starts writing in it, for whoever may create notes and set their style and text.
+    A new label left without text is removed; clearing the text of a label that had one keeps
+    the old text (the table has no undo; deleting is the Delete key's job). An empty label
+    shows a placeholder to whoever may write in it, and nothing to others. One whose author
+    leaves while writing it stays as such a placeholder.
+  - A label is everything else a note is: the same permissions (its ink is the `color` switch),
+    fog, hiding, copies, the MCP. A client from before labels draws one as a sticky note (it
+    reads an unknown style and size as the defaults).
 - **Remembered looks.** The look a user last gave a note (style, font, size, alignment,
   colour), a text label (font, size, alignment, ink, kept apart from the papers' look, so "Note"
   never makes a label and "Text" never a paper) or a path (style, colour, width, spacing, opacity, markers, label side, motion and its

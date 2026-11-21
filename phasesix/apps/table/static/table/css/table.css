@@ -1079,10 +1079,12 @@
   overflow: visible;
   font-size: calc(var(--note-size, 18px) * var(--note-font-scale, 1));
   line-height: 1.25;
-  /* At least about 2 screen px of outline (1 outside the letters), so small text far out
-     keeps it; --cam-scale is the camera's zoom. No blurred halo: with one, 40 labels cost frames
-     of up to 100 ms at zoom steps and at the start of a pan. */
-  -webkit-text-stroke: max(0.14em, calc(2.2px / var(--cam-scale, 1))) rgba(var(--note-halo-rgb), 0.92);
+  /* 0.14em of outline, half of it outside the letters; at least 0.8 screen px, so tiny text far
+     out keeps an edge, but never more than 0.2em, so small letters stay open instead of filling
+     in. --cam-scale is the camera's zoom. No blurred halo: with one, 40 labels cost frames of
+     up to 100 ms at zoom steps and at the start of a pan. */
+  -webkit-text-stroke-width: max(0.14em, min(calc(0.8px / var(--cam-scale, 1)), 0.2em));
+  -webkit-text-stroke-color: rgba(var(--note-halo-rgb), 0.92);
   paint-order: stroke fill;
   pointer-events: auto;
 }

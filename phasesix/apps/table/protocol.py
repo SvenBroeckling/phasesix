@@ -159,6 +159,9 @@ NOTE_SIZE_PX = {
 NOTE_SIZES = tuple(NOTE_SIZE_PX)
 NOTE_ALIGNS = ("left", "center", "right", "justify")
 NOTE_INKS = ("light", "parchment", "red", "blue", "green", "black")
+# What a text label without its own font, size or alignment shows (noteStyles.js): a player
+# who may set only a note's style still makes a label that looks like one.
+LABEL_DEFAULTS = {"font": "oldprint", "size": "xl", "align": "center"}
 # The letters a line of a text label's box holds at least and at most (``label_size``).
 LABEL_MIN_LETTERS = 4
 LABEL_MAX_LETTERS = 40
@@ -654,13 +657,14 @@ def note_data(patch):
 
 
 def label_size(text, size=None):
-    """A box ``(width, height)`` around a text label's ``text`` in ``size``.
+    """A box ``(width, height)`` around a text label's ``text`` in ``size`` (a checked id;
+    without one, the label's default).
 
     An estimate from the text's length (a letter is about 0.6 em wide, a line 1.25 em
     high, as table.css sets it): the label wraps at most 40 letters a line. The client
     fits the height to the drawn text after each change (``NoteObject.labelFit``).
     """
-    px = NOTE_SIZE_PX.get(size, NOTE_SIZE_PX["m"])
+    px = NOTE_SIZE_PX[size or LABEL_DEFAULTS["size"]]
     lines = text.splitlines() or [""]
     letters = min(LABEL_MAX_LETTERS, max(LABEL_MIN_LETTERS, *map(len, lines)))
     rows = sum(max(1, -(-len(line) // letters)) for line in lines)

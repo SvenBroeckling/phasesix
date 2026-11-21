@@ -9,7 +9,7 @@ import { AudioObject } from "./objects/AudioObject.js";
 import { dieLabel, readDie } from "./objects/DieObject.js";
 import { IMAGE_FRAME_NAMES, readImageFrame } from "./objects/imageFrames.js";
 import { readPlayback } from "./objects/PlaybackSync.js";
-import { isLabel, NOTE_ALIGNS, NOTE_FONTS, NOTE_INKS, NOTE_SIZES, NOTE_STYLES, readNoteLook } from "./objects/noteStyles.js";
+import { isLabel, LABEL_SIZES, NOTE_ALIGNS, NOTE_FONTS, NOTE_INKS, NOTE_SIZES, NOTE_STYLES, readNoteLook } from "./objects/noteStyles.js";
 import { MAX_BORDER_WIDTH, readBorder, readShape, SHAPES } from "./objects/token.js";
 import { previewToken, readTokenFrame, setPreview, TOKEN_FRAMES, tokenLooks } from "./objects/tokenFrames.js";
 import { readStoredFlag, writeStoredFlag } from "./storedFlag.js";
@@ -646,6 +646,10 @@ export class Inspector {
       // Text labels alone: the group is called "Text" and has the ink; a paper has none.
       const labels = notes.every((note) => isLabel(note.data.data));
       this.noteLegend.textContent = t(labels ? "note.labelTitle" : "note.title");
+      // The heading sizes are for labels: a paper shows a word or two of them.
+      for (const option of this.noteSizeSelect.options) {
+        if (LABEL_SIZES.has(option.value)) option.hidden = !labels && option.value !== shared("size");
+      }
       if (!labels) this.inkField.hidden = true;
       else {
         const ink = /** @type {NoteInk | ""} */ (shared("ink"));

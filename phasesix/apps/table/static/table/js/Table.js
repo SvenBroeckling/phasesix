@@ -42,7 +42,7 @@ import { GM_INFO_KIND } from "./objects/GmInfoObject.js";
 import { MARKER_STYLES, objectMarkerColor } from "./objects/markerStyles.js";
 import { COLORS, LINE_HEIGHT, lineBox, MEASURE_KIND, MIN_EXTENT, newMeasureBox } from "./objects/measure.js";
 import { NoteObject } from "./objects/NoteObject.js";
-import { isLabel, LABEL_STYLE, NOTE_SIZES, NOTE_STYLES } from "./objects/noteStyles.js";
+import { isLabel, LABEL_STYLE, NOTE_SIZES, readNoteLook } from "./objects/noteStyles.js";
 import { ObjectStore } from "./ObjectStore.js";
 import { OffscreenObjects } from "./OffscreenObjects.js";
 import { PATH_KIND, setPathCameraScale } from "./objects/PathObject.js";
@@ -135,14 +135,8 @@ const MAX_COPY = 50;
 const OBJECTS_MIME = "application/x-phasesix-table-objects";
 /** World size of a new note, as the server's default. */
 const NOTE_SIZE = { width: 240, height: 180 };
-/**
- * A new text label's look unless the user gave labels another one: a heading-like line in the
- * map lettering font, centred, in light ink. Its box holds about 16 letters a line.
- */
-const LABEL_LOOK = { font: NOTE_STYLES.label.font, size: "xl", align: "center", ink: "light" };
+/** A new text label's box holds about 16 letters a line of its text size. */
 const LABEL_LETTERS = 16;
-/** How long the table waits for the server's rendered text of an edited label to fit it again. */
-const LABEL_REFIT_MS = 5000;
 
 /**
  * The groups of the "Add" menu and their headings: pieces on the table, notes and media, what
@@ -441,6 +435,11 @@ export class Table {
     /** Paths: the GM's pen tool, edit mode, and the bar of a selected path. */
     /** The last look given to a note or path, for the next one (`addNote`, the path tool). */
     this.looks = new RememberedLooks(() => this.store.table?.id);
+    /** The text and look each text label's box was last fitted to (`_watchLabel`). */
+    /** @type {Map<string, string>} */
+    this._labelFits = new Map();
+    /** @type {Set<string>} */
+    this._labelsToFit = new Set();
     this.pathTool = new PathTool({
       world: this.world,
       viewport: this.viewport,
@@ -480,9 +479,8 @@ export class Table {
     this.camera.on("change", (camera) => setPathCameraScale(camera.scale));
     this.actions = new GmActions(this.store, sync, (object, change) => {
       this.looks.remember(lookKind(object), change.data);
-      // A text label takes the height of its text in the new look; a label made a paper again
-      // gets room for its padding.
-      if (change.data && object.kind === "note") this._fitNote(object.id, change.data);
+      // A label made a paper again gets room for its padding (labels fit in `_watchLabel`).
+      if (change.data && "style" in change.data && object.kind === "note") this._fitPaper(object.id);
     }, {
       noteLook: (change) => this.access.allowedLook("note", change),
       canArrange: (object) => this.access.mayEdit(object),
@@ -1340,7 +1338,11 @@ export class Table {
       this._applyPermissions(object);
       if (object.kind === "token") this.combat.refresh();
     });
+    // Text labels take the height of their text whenever it changes, whoever changed it.
+    store.on("added", (object) => this._watchLabel(object));
+    store.on("changed", (object) => this._watchLabel(object));
     store.on("removed", (object) => {
+      this._labelFits.delete(object.id);
       this.tokenMotion.removed(object);
       this.selection.remove(object.id);
       this.combat.refresh();
@@ -1568,7 +1570,6 @@ export class Table {
       if (this.access.readOnly || (patch.data && !this.access.mayEditContent(this.store.get(id)))) return;
       this.store.patchLocal(id, patch);
       this.sync.update(id, patch);
-      if (patch.data && "text" in patch.data) this._fitLabelText(id);
     });
     // Editing a text label ended without text: it would show nothing, so it goes.
     viewport.addEventListener("table-label-empty", (event) => {
@@ -1705,14 +1706,15 @@ export class Table {
   }
 
   /**
-   * A text label centred on a world position, in the look the user last gave a label; it is
-   * selected and its text edited once it arrives (a label without text would show nothing).
+   * A text label centred on a world position, in the look the user last gave a label as far as
+   * they may set it (without one, the label style's own: noteStyles.js); it is selected and its
+   * text edited once it arrives (a label without text would show nothing).
    * @param {{x: number, y: number}} at
    */
   async addLabel(at) {
     if (!this.mayAddLabel) return;
-    const look = { ...LABEL_LOOK, ...this.access.allowedLook("note", this.looks.get("label")) };
-    const px = NOTE_SIZES[/** @type {import("./objects/noteStyles.js").NoteSize} */ (look.size)]?.px ?? NOTE_SIZES.xl.px;
+    const data = { ...this.access.allowedLook("note", this.looks.get("label")), style: LABEL_STYLE, text: "" };
+    const px = NOTE_SIZES[readNoteLook(data).size].px;
     const width = Math.round(LABEL_LETTERS * px * 0.6 + px);
     const height = Math.round(px * 1.25);
     const id = await this.sync.create("note", {
@@ -1720,7 +1722,7 @@ export class Table {
       y: Math.round(at.y - height / 2),
       width,
       height,
-      data: { ...look, style: LABEL_STYLE, text: "" },
+      data,
     });
     if (!id) return;
     const ready = () => {
@@ -1742,7 +1744,8 @@ export class Table {
 
   /**
    * Whether the user may add a text label: create notes, choose their style (a label is one)
-   * and write their text (a label without text is removed).
+   * and write their text (a label without text is removed). The rest of its look takes the
+   * label style's defaults where they may not choose it.
    */
   get mayAddLabel() {
     const access = this.access;
@@ -1750,44 +1753,58 @@ export class Table {
   }
 
   /**
-   * After the user's own change of a note's look: a text label takes the height of its text
-   * (`NoteObject.labelFit`); a label that became a paper gets at least a paper's small size,
-   * around its centre.
-   * @param {string} id
-   * @param {Record<string, unknown>} change  the change's `data`
+   * A text label whose text, rendered text, look or width changed (here, on the server, in
+   * another tab) takes the height of its text on the next frame: `NoteObject.labelFit` keeps
+   * the centre. Whoever may move it writes the height; height and position are not part of what
+   * is watched, so the write ends there (two tabs that measure alike write the same height).
+   * Labels of a fresh state are noted, not refitted, so opening a table writes nothing.
+   * @param {import("./objects/TableObject.js").TableObject} object
    */
-  _fitNote(id, change) {
+  _watchLabel(object) {
+    if (!(object instanceof NoteObject) || !isLabel(object.data.data)) {
+      this._labelFits.delete(object.id);
+      return;
+    }
+    const { data, html, width } = object.data;
+    const key = JSON.stringify([data.text, html, data.style, data.size, data.font, width]);
+    if (this._labelFits.get(object.id) === key) return;
+    this._labelFits.set(object.id, key);
+    if (this.store.applyingState) return;
+    if (!this._labelsToFit.size) {
+      requestAnimationFrame(() => {
+        for (const id of this._labelsToFit) this._fitLabel(id);
+        this._labelsToFit.clear();
+      });
+    }
+    this._labelsToFit.add(object.id);
+  }
+
+  /** @param {string} id */
+  _fitLabel(id) {
     const object = this.store.get(id);
     if (!(object instanceof NoteObject) || !this.access.mayEdit(object)) return;
-    /** @type {Partial<import("./types.js").Transform> | null} */
-    let fit = object.labelFit();
-    if (!fit && "style" in change && !isLabel(object.data.data)) {
-      const { x, y, width, height } = object.data;
-      const w = Math.max(width, NOTE_SIZE.width / 2);
-      const h = Math.max(height, NOTE_SIZE.height / 2);
-      if (w !== width || h !== height) fit = { x: round2(x - (w - width) / 2), y: round2(y - (h - height) / 2), width: w, height: h };
-    }
+    const fit = object.labelFit();
+    // Not laid out (off screen, being edited): try again at its next change.
+    if (fit === undefined) this._labelFits.delete(id);
     if (!fit) return;
     this.store.patchLocal(id, fit);
     this.sync.update(id, fit);
   }
 
   /**
-   * After the user edited a text label: fit its box to the plain text now, and once more to the
-   * text as the server renders it (Markdown may be higher or lower), when that arrives.
+   * A text label that became a paper gets at least a paper's small size, around its centre.
    * @param {string} id
    */
-  _fitLabelText(id) {
+  _fitPaper(id) {
     const object = this.store.get(id);
-    if (!(object instanceof NoteObject) || !isLabel(object.data.data)) return;
-    this._fitNote(id, {});
-    const off = this.store.on("changed", (changed) => {
-      if (changed.id !== id || !changed.data.html) return;
-      off();
-      window.clearTimeout(timer);
-      this._fitNote(id, {});
-    });
-    const timer = window.setTimeout(off, LABEL_REFIT_MS);
+    if (!(object instanceof NoteObject) || isLabel(object.data.data) || !this.access.mayEdit(object)) return;
+    const { x, y, width, height } = object.data;
+    const w = Math.max(width, NOTE_SIZE.width / 2);
+    const h = Math.max(height, NOTE_SIZE.height / 2);
+    if (w === width && h === height) return;
+    const fit = { x: round2(x - (w - width) / 2), y: round2(y - (h - height) / 2), width: w, height: h };
+    this.store.patchLocal(id, fit);
+    this.sync.update(id, fit);
   }
 
   /**

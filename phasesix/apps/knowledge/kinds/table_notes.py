@@ -75,7 +75,12 @@ class NoteCreator(Creator):
 
     def size(self, table, fields, position):
         if fields.get("style") == protocol.NOTE_LABEL:
-            return protocol.label_size(self.text(fields), fields.get("size"))
+            size = (
+                _choice(fields, "size", protocol.NOTE_SIZES)
+                if "size" in fields
+                else None
+            )
+            return protocol.label_size(self.text(fields), size)
         return NOTE_WIDTH, note_height(self.text(fields))
 
     def create(self, table, user, fields, values):
