@@ -220,7 +220,7 @@ sandbox open no socket and need none of this.
 
 | type | who | payload |
 |---|---|---|
-| `object.update` | GM, player (restricted) | `id`, `patch`; persisted; `data` is merged shallowly (top-level keys replace) |
+| `object.update` | GM, player (restricted) | `id`, `patch`; persisted; `data` is merged shallowly (top-level keys replace); optional `fling` `{ms, roll?}` makes it a toss of a die or 3D object (see "Tossing" under "Dice on the table") |
 | `object.preview` | same rule as update | `id`, `patch` with transform fields only; not persisted, not sent back to the sender |
 | `object.create` | GM, player (the kinds they may create; every kind but `gminfo` with `edit_all`) | `kind` (`note`, `token`, `map`, `measure`, `prop`, `path`, `marker`, `gminfo`, `die`) plus any GM field, `character_id`, `character_foe_id`, `foe_id` (plot foe, tokens only); players: transform fields, `name`, `data`, no sources (see "Player permissions"); optional `request` (≤ 64 chars): the sender alone also gets `object.created` `{request, id}` after the upsert |
 | `object.delete` | GM, player (measures they control, notes and paths they control while they may create them; every unlocked visible object with `edit_all`) | `id` |
@@ -358,7 +358,8 @@ Server (`protocol.py`) and client (`grid.js`, `Table.js`) share one rule:
   `object.convert` the same id arrives with another `kind`: clients replace the object. A change
   a user made (`object.update`, `tokens.gather`, the tokens a moved battlemap carries) also names
   that user as `by` (see "Movement trails"). After `die.set` and `die.roll` it also carries
-  `die` `{action: "set" | "roll", value}` (see "Dice on the table").
+  `die` `{action: "set" | "roll", value}` (see "Dice on the table"). After a toss it carries
+  `fling` `{ms}`, and for a rolling toss also `die` `{action: "roll", value}` (see "Tossing").
 - `object.preview` `{id, patch, by}`.
 - `object.deleted` `{id}`.
 - `ping` `{x, y, by, name, gm}` to everyone at the table except the pinging socket; `name` is
@@ -373,7 +374,8 @@ Server (`protocol.py`) and client (`grid.js`, `Table.js`) share one rule:
   carries the current one as `combat` (or null). See "Combat tracker".
 - `state` also carries `props`, the prop definitions by identifier (see "3D props").
 - `error` `{message, id?, code?}` for a rejected message. `code` is `combat.manual` when
-  initiative has to be entered by hand and `die.throttled` for a die set or rolled too often. `id` is echoed when the message had a string
+  initiative has to be entered by hand, `die.throttled` for a die set or rolled too often and
+  `fling.throttled` for too many tosses. `id` is echoed when the message had a string
   id of at most 64 chars. The client then reverts that object to the last state the server
   confirmed.
 
@@ -834,6 +836,34 @@ no exploding sixes, no Discord. The dice tray's rolls stay as they are.
   with the die's own defaults).
 - **Throttle.** Each socket may set or roll `DIE_LIMIT` (5) times per `DIE_WINDOW` (2 s); more
   are answered with `error` `{code: "die.throttled", id}`, so the client puts the die back.
+- **Tossing** (server: `protocol.clean_fling`/`check_fling`, `operations.update_object`,
+  `TableConsumer.update_object`). A die or 3D object (`prop`) is tossed with an ordinary
+  `object.update {id, patch}` plus `fling` `{ms, roll?}`: the thrower's client works out where it
+  lands and sends that box; `ms` (a whole number, 0 to `FLING_MAX_MS` = 1500) is how long the
+  clients let it fly, `roll: true` rolls a die on the way. The hint carries no position and
+  allows nothing a move would not:
+  - `fling` must be an object with `ms` and at most `roll`, which may only be `true` ("fling must
+    be an object with ms and optionally roll", "fling ms must be a whole number from 0 to 1500",
+    "fling roll may only be true"); only `die` and `prop` fly ("only dice and 3D objects can be
+    tossed"); the patch holds one or more of `x`, `y`, `rotation` and nothing else ("a toss
+    changes only x, y and rotation").
+  - Every rule of a move applies unchanged (locked, hidden, fog, viewers, player control,
+    `edit_all`), checked first. `roll` only on a die ("only dice can be set or rolled") and only
+    where `die.roll` would be allowed (`TableConsumer.check_die_change`: the GM every die, a
+    player the unlocked dice they may move while the `value` switch is on, or with `edit_all`).
+    Any refusal refuses the whole toss: nothing moves, the `error` carries the `id`.
+  - A roll is drawn like `die.roll` (`dice.roll_die`, 1 to `sides`, never exploding) in the
+    transaction that moves the box, under the same fog and row locks; no `Roll`, no dice log.
+  - One `object.upserted` goes to everyone who gets the move today, the sender too, with `by`,
+    `fling` `{ms}` and, for a roll, `die` `{action: "roll", value}`. Hidden objects' tosses stay
+    with the GM, and a GM object tossed into unexplored fog reaches players as `object.deleted`,
+    as a drag does. `fling` is never stored: `state` holds the final box and value.
+  - Budget: tosses do not count against `DIE_LIMIT`; each socket may toss `FLING_LIMIT` (24)
+    objects per `FLING_WINDOW` (2 s), so a handful of 12 rolling dice passes. More are answered
+    with `error` `{code: "fling.throttled", id}` ("Not so fast: wait a moment before you toss
+    again."), and nothing moves. Refused tosses do not count.
+  - No protocol version: an old consumer reads only `id` and `patch`, an old client ignores
+    `fling` and `die` on the upsert and shows the end position.
 - **Everywhere.** It works on campaign and master tables (on a master table only staff are
   there). Copies (`object.duplicate`, cloned tables) keep sides, value and skin; a cloned table's
   dice lose their controllers like every object. The preview shows them like any object, and the

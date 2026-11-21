@@ -466,6 +466,8 @@ def update_object(
     check=None,
     include_hidden=True,
     by=None,
+    fling=None,
+    roll_check=None,
 ):
     """Apply an ``object.update`` patch and broadcast the change.
 
@@ -479,7 +481,15 @@ def update_object(
     objects the change moved into or out of the fog are told so. ``by`` is the
     id of the user who made the change, sent along with the object and with
     the tokens it carried. Returns the object and the tokens it carried.
+
+    ``fling`` (from ``protocol.clean_fling``) makes it a toss: only a die or
+    3D object, a patch of ``x``, ``y`` and ``rotation`` only
+    (``protocol.check_fling``), and the upsert carries ``fling: {ms}``. With
+    ``roll`` the die is rolled in the same transaction, after
+    ``roll_check(obj)`` allowed it (it refuses the whole toss), like
+    ``change_die``: the upsert also carries ``die: {action: "roll", value}``.
     """
+    die = None
     with transaction.atomic():
         # First, before the object's row: see fog.lock.
         fog.lock(table)
@@ -488,9 +498,18 @@ def update_object(
         locked = TableObject.objects.select_for_update(of=("self",))
         obj = get_object(table, object_id, locked, include_hidden)
         allowed = fields(obj) if callable(fields) else fields
+        if fling is not None:
+            protocol.check_fling(obj, patch, fling)
         patch = clean_object_patch(table, obj, patch, allowed)
         if check is not None:
             check(obj, patch)
+        if fling is not None and fling["roll"]:
+            if roll_check is not None:
+                roll_check(obj)
+            value = dice.roll_die(protocol.die_sides(obj.data))
+            # apply_patch merges it into the stored data.
+            patch["data"] = {"value": value}
+            die = {"action": protocol.DIE_ROLL, "value": value}
         was_hidden = obj.hidden_from_players
         # apply_patch takes controlled_by out of the patch.
         controllers_changed = "controlled_by" in patch
@@ -509,7 +528,14 @@ def update_object(
         changes = refresh_fog(table, before, obj, controllers_changed)
         for token in carried:
             token.fogged = changes.get(token.pk, token.fogged)
-    after_commit(protocol.broadcast_upserted, obj, was_hidden=was_hidden, by=by)
+    after_commit(
+        protocol.broadcast_upserted,
+        obj,
+        was_hidden=was_hidden,
+        by=by,
+        die=die,
+        fling=None if fling is None else {"ms": fling["ms"]},
+    )
     moved = protocol._box(before) != protocol._box(obj)
     if (before.hidden or moved) and fog.reveals(obj):
         # A token that shows up reveals only where it stands.

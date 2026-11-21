@@ -259,6 +259,14 @@ DIE_KEYS = ("sides", "value", "skin")
 DIE_SIZE = 64
 DIE_SET = "set"
 DIE_ROLL = "roll"
+# A toss (``object.update`` with ``fling: {ms, roll?}``, see ``clean_fling``):
+# a die or 3D object flung over the table. The patch moves and turns it only;
+# ``ms`` is how long the clients let it fly (0 to ``FLING_MAX_MS``) and
+# ``roll`` rolls a die on the way, as ``die.roll`` does.
+FLING_KINDS = (TableObject.KIND_DIE, TableObject.KIND_PROP)
+FLING_FIELDS = ("x", "y", "rotation")
+FLING_KEYS = ("ms", "roll")
+FLING_MAX_MS = 1500
 
 MAX_MEDIA_SECONDS = 1_000_000
 PLAYBACK_FLAGS = ("playing", "loop")
@@ -789,6 +797,35 @@ def die_data(current, patch, default_skin=None):
         if skin not in SKINS:
             skin = default_skin if default_skin in SKINS else DEFAULT_SKIN
     return {"sides": sides, "value": value, "skin": skin}
+
+
+def clean_fling(fling):
+    """The ``fling`` hint of an ``object.update``: ``{ms, roll}`` with ``ms`` a
+    whole number from 0 to ``FLING_MAX_MS`` and ``roll`` true or left out
+    (read as False). Anything else is refused."""
+    if not isinstance(fling, dict) or not fling or set(fling) - set(FLING_KEYS):
+        raise ProtocolError(_("fling must be an object with ms and optionally roll"))
+    ms = fling.get("ms")
+    if isinstance(ms, bool) or not isinstance(ms, int) or not 0 <= ms <= FLING_MAX_MS:
+        raise ProtocolError(
+            _("fling ms must be a whole number from 0 to %(max)s")
+            % {"max": FLING_MAX_MS}
+        )
+    if "roll" in fling and fling["roll"] is not True:
+        raise ProtocolError(_("fling roll may only be true"))
+    return {"ms": ms, "roll": "roll" in fling}
+
+
+def check_fling(obj, patch, fling):
+    """Refuse a toss of ``obj`` that is no plain flight: only dice and 3D
+    objects fly, the patch (not cleaned yet) moves and turns them only, and
+    only a die rolls on the way."""
+    if obj.kind not in FLING_KINDS:
+        raise ProtocolError(_("only dice and 3D objects can be tossed"))
+    if not isinstance(patch, dict) or not patch or set(patch) - set(FLING_FIELDS):
+        raise ProtocolError(_("a toss changes only x, y and rotation"))
+    if fling["roll"] and obj.kind != TableObject.KIND_DIE:
+        raise ProtocolError(_("only dice can be set or rolled"))
 
 
 def die_sides(data):
@@ -1407,7 +1444,7 @@ def group_send(group, message, exclude=None):
     )
 
 
-def broadcast_upserted(obj, was_hidden=False, by=None, die=None):
+def broadcast_upserted(obj, was_hidden=False, by=None, die=None, fling=None):
     """Send ``obj`` to the GM, and to the players only while they may see it.
 
     ``was_hidden``: whether it was hidden from players before the change
@@ -1416,7 +1453,8 @@ def broadcast_upserted(obj, was_hidden=False, by=None, die=None):
     player's screen. ``by``: the id of the user whose ``object.update`` this
     is, like a preview's; the clients draw a moved token's trail in that
     user's colour and style. ``die``: ``{action, value}`` after ``die.set``
-    or ``die.roll``, so clients turn or tumble the die.
+    or ``die.roll`` (and a toss that rolls), so clients turn or tumble the
+    die. ``fling``: ``{ms}`` after a toss, so clients let it fly to its box.
     """
     table = obj.table
     message = {"type": "object.upserted", "object": obj.as_dict()}
@@ -1424,6 +1462,8 @@ def broadcast_upserted(obj, was_hidden=False, by=None, die=None):
         message["by"] = by
     if die is not None:
         message["die"] = die
+    if fling is not None:
+        message["fling"] = fling
     group_send(table.gm_group, message)
     if not obj.hidden_from_players:
         group_send(table.players_group, message)
