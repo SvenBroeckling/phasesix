@@ -1,0 +1,17 @@
+{% load i18n %}
+{% comment %}
+  The register's locked eye: campaign homebrew (an item, a foe) players see on the Homebrew tab whatever the scenes
+  or the register's switch say. Context: reason, a ShownBecause value (player_brewed, flag, held).
+{% endcomment %}
+{% if reason == "held" %}
+  {% trans "Players see it on the Homebrew tab: a player character holds it." as why %}
+{% elif reason == "flag" %}
+  {% trans "Players see it on the Homebrew tab: you show it to them." as why %}
+{% else %}
+  {% trans "Players see it on the Homebrew tab: a player brewed it." as why %}
+{% endif %}
+<span class="dramaturgy-chip-tool is-eye is-locked" title="{{ why }}" data-shown-anyway="{{ reason }}">
+  <i class="fas fa-eye" aria-hidden="true"></i>
+  <i class="fas fa-lock dramaturgy-eye-lock" aria-hidden="true"></i>
+  <span class="visually-hidden">{{ why }}</span>
+</span>

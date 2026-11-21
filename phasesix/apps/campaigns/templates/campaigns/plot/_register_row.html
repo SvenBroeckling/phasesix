@@ -5,10 +5,19 @@
   sidebar. Items (a master's lore, a campaign's homebrew) have no scene
   links; the game master edits them here. Entries with a delete_url (the
   unassigned ones, items) get a delete button, entries with a
-  visibility_url (linked by a scene) the switch that shows or hides them.
+  visibility_url (linked by a scene, a campaign's items) the switch that
+  shows or hides them. An item's switch, like the Homebrew tab's eye,
+  follows what players see now (item.is_visible). A foe's switch shows or
+  hides its scene links; a campaign foe players see on the Homebrew tab all
+  the same (item.shown_anyway: its switch is on, a player character holds
+  it, a player brewed it) gets the locked eye too and no veil.
 {% endcomment %}
 <li class="dramaturgy-register-row{% if overflow > 8 %} is-overflow{% endif %}" data-register-name="{{ item|lower }}">
-  {% include 'campaigns/plot/_content_link.html' with variant="entry" visible=item.is_visible %}
+  {% if item.shown_anyway %}
+    {% include 'campaigns/plot/_content_link.html' with variant="entry" visible=True %}
+  {% else %}
+    {% include 'campaigns/plot/_content_link.html' with variant="entry" visible=item.is_visible %}
+  {% endif %}
   {% if kind == "item" %}
     {% if can_edit and item.edit_url %}
       {% blocktrans with name=item asvar edit_label %}Edit {{ name }}{% endblocktrans %}
@@ -52,7 +61,42 @@
       <span class="visually-hidden">{{ give_label }}</span>
     </button>
   {% endif %}
-  {% if can_edit and item.visibility_url %}
+  {% if can_edit and item.visibility_url and kind == "item" %}
+    {# A campaign item: what players see now (campaign_plot.js updates it in place). A player's brew and an item a player character holds stay shown whatever the switch says: a mark, no switch. #}
+    {% if item.shown_because == "player_brewed" or item.shown_because == "held" %}
+      {% include 'campaigns/plot/_shown_anyway_mark.html' with reason=item.shown_because %}
+    {% else %}
+      <button type="button"
+              class="dramaturgy-chip-tool is-eye"
+              data-action-trigger-url="{{ item.visibility_url }}"
+              data-action-trigger-response-event="plot-object-visibility-toggled"
+              data-register-visibility="{{ kind }}-{{ item.id }}"
+              data-title-visible="{% trans 'Visible to players: click to hide' %}"
+              data-title-hidden="{% trans 'Hidden from players: click to show' %}"
+              aria-pressed="{% if item.is_visible %}true{% else %}false{% endif %}"
+              title="{% if item.is_visible %}{% trans 'Visible to players: click to hide' %}{% else %}{% trans 'Hidden from players: click to show' %}{% endif %}">
+        <i class="fas {% if item.is_visible %}fa-eye{% else %}fa-eye-slash{% endif %}" aria-hidden="true"></i>
+        <span class="visually-hidden">{% blocktrans with name=item %}Show {{ name }} to players{% endblocktrans %}</span>
+      </button>
+    {% endif %}
+  {% elif can_edit and item.visibility_url and kind == "foe" %}
+    {# A foe's switch shows or hides its scene links (campaign_plot.js updates it in place); worded about scenes, since players may see the foe on the Homebrew tab all the same (the locked eye beside it). #}
+    <button type="button"
+            class="dramaturgy-chip-tool is-eye"
+            data-action-trigger-url="{{ item.visibility_url }}"
+            data-action-trigger-response-event="plot-object-visibility-toggled"
+            data-register-visibility="{{ kind }}-{{ item.id }}"
+            data-title-visible="{% trans 'Shown in a scene: click to hide it in every scene' %}"
+            data-title-hidden="{% trans 'Shown in no scene: click to show it in every scene' %}"
+            aria-pressed="{% if item.is_visible %}true{% else %}false{% endif %}"
+            title="{% if item.is_visible %}{% trans 'Shown in a scene: click to hide it in every scene' %}{% else %}{% trans 'Shown in no scene: click to show it in every scene' %}{% endif %}">
+      <i class="fas {% if item.is_visible %}fa-eye{% else %}fa-eye-slash{% endif %}" aria-hidden="true"></i>
+      <span class="visually-hidden">{% blocktrans with name=item %}Show {{ name }} in every scene{% endblocktrans %}</span>
+    </button>
+    {% if item.shown_anyway %}
+      {% include 'campaigns/plot/_shown_anyway_mark.html' with reason=item.shown_anyway %}
+    {% endif %}
+  {% elif can_edit and item.visibility_url %}
     {# Shows or hides the object in every part that links it (campaign_plot.js updates it in place). #}
     <button type="button"
             class="dramaturgy-chip-tool is-eye"
@@ -66,6 +110,10 @@
       <i class="fas {% if item.is_visible %}fa-eye{% else %}fa-eye-slash{% endif %}" aria-hidden="true"></i>
       <span class="visually-hidden">{% blocktrans with name=item %}Show {{ name }} to players in every scene{% endblocktrans %}</span>
     </button>
+  {% endif %}
+  {% if can_edit and kind == "foe" and item.shown_anyway and not item.visibility_url %}
+    {# A foe in no scene that players see on the Homebrew tab all the same. #}
+    {% include 'campaigns/plot/_shown_anyway_mark.html' with reason=item.shown_anyway %}
   {% endif %}
   {% if can_edit and item.delete_url %}
     {% blocktrans with name=item asvar delete_label %}Delete {{ name }}{% endblocktrans %}

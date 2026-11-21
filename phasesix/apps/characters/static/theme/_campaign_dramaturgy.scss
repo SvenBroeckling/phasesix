@@ -1098,6 +1098,45 @@ article.dramaturgy-choice:hover {
   }
 }
 
+// A register item players see whatever the switch says (a player brewed it, a player
+// character holds it): the open eye as a mark, no switch.
+.dramaturgy-chip-tool.is-locked {
+  position: relative;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.35);
+  color: rgba(var(--bs-primary-rgb), 0.85);
+  cursor: default;
+
+  // The lock sits on the eye's corner on a disc of the page colour, big enough to tell the
+  // mark from a live eye at a glance.
+  .dramaturgy-eye-lock {
+    position: absolute;
+    right: -0.15rem;
+    bottom: -0.1rem;
+    padding: 0.1rem;
+    border-radius: 50%;
+    background: var(--bs-body-bg);
+    color: var(--bs-body-color);
+    font-size: 0.62rem;
+    box-sizing: content-box;
+  }
+
+  &:hover {
+    color: rgba(var(--bs-primary-rgb), 0.7);
+    background: transparent;
+  }
+}
+
+// Why a register item stayed shown after its eye was clicked (campaign_plot.js).
+.dramaturgy-register-note {
+  margin: 0 0 0.35rem 2.8rem;
+  padding: 0.3rem 0.5rem;
+  border-left: 2px solid var(--bs-primary);
+  background: rgba(var(--bs-primary-rgb), 0.08);
+  color: var(--bs-secondary-color);
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
 .dramaturgy-chip-tools {
   position: absolute;
   z-index: 3;

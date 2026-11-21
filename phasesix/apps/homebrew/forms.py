@@ -52,15 +52,24 @@ class CreateHomebrewForm(forms.ModelForm):
         if self.offers_visibility:
             self.fields["visible_to_players"] = forms.BooleanField(
                 label=_("Visible to players"),
-                help_text=_(
-                    "Players see it on the campaign's Homebrew tab and may add it "
-                    "to their characters. Hidden homebrew is for you alone until "
-                    "you show it, a scene shows the foe or a player character "
-                    "holds it."
-                ),
+                help_text=self.visibility_help_text,
                 initial=self.visible_by_default,
                 required=False,
             )
+
+    @property
+    def visibility_help_text(self):
+        if self._meta.model is Foe:
+            return _(
+                "Players see it on the campaign's Homebrew tab and may add it to "
+                "their characters. Hidden, only you see it until you show it, a "
+                "scene shows it or a player character holds it."
+            )
+        return _(
+            "Players see it on the campaign's Homebrew tab and may add it to "
+            "their characters. Hidden, only you see it until you show it or a "
+            "player character holds it."
+        )
 
     @property
     def for_plot_character(self):

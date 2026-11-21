@@ -495,6 +495,13 @@ class XhrCampaignFragmentView(DetailView):
             context["sees_homebrew_secrets"] = secrets
             context["homebrew_sections"] = sections
             context["homebrew_has_objects"] = any(s["objects"] for s in sections)
+            if secrets:
+                # The game master's summary line: how much of it players see.
+                count = sum(len(s["objects"]) for s in sections)
+                hidden = sum(s["hidden_count"] for s in sections)
+                context["homebrew_object_count"] = count
+                context["homebrew_hidden_count"] = hidden
+                context["homebrew_shown_count"] = count - hidden
         if fragment == "settings":
             if not self.object.may_view_settings(self.request.user):
                 raise PermissionDenied()

@@ -259,7 +259,46 @@ class PlotContent:
     @cached_property
     def unassigned_foes(self):
         """The foes of the plot's pool that no element links (game master)."""
-        return self._unassigned("foes")
+        return self._shown_anyway(self._unassigned("foes"))
+
+    def _shown_anyway(self, foes):
+        """Mark the campaign's homebrew foes that players see whatever the
+        scenes say, for the game master's register: ``shown_anyway`` is the
+        ``ShownBecause`` value (``player_brewed``, ``flag`` or ``held``), else
+        None. The register's foe eye switches the scene links; this says
+        where players see the foe all the same (its Homebrew tab). One query.
+        """
+        from apps.homebrew.visibility import ShownBecause
+        from apps.rules.models import Foe
+
+        for foe in foes:
+            foe.shown_anyway = None
+        if self.campaign is None or not self.may_edit or not foes:
+            return foes
+        rows = with_player_visibility(
+            Foe.objects.filter(pk__in=[foe.pk for foe in foes]), self.campaign
+        ).values_list(
+            "pk",
+            "shown_because",
+            "visible_to_players",
+            "held_by_player_character",
+            "is_homebrew",
+            "homebrew_campaign_id",
+            "homebrew_plot_id",
+        )
+        anyway = {}
+        for pk, reason, flag, held, brewed, campaign_id, plot_id in rows:
+            if not brewed or campaign_id != self.campaign.pk or plot_id:
+                continue
+            if reason == ShownBecause.PLAYER_BREWED:
+                anyway[pk] = ShownBecause.PLAYER_BREWED.value
+            elif flag:
+                anyway[pk] = ShownBecause.FLAG.value
+            elif held:
+                anyway[pk] = ShownBecause.HELD.value
+        for foe in foes:
+            foe.shown_anyway = anyway.get(foe.pk)
+        return foes
 
     @cached_property
     def unassigned_locations(self):
@@ -464,7 +503,7 @@ class PlotContent:
 
     @cached_property
     def foes(self):
-        return self._items("foes")
+        return self._shown_anyway(self._items("foes"))
 
     @cached_property
     def locations(self):

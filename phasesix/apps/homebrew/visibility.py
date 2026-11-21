@@ -50,13 +50,15 @@ from django.utils.translation import gettext_lazy as _
 
 
 class ShownBecause(models.TextChoices):
-    """Why players see an object, most telling reason first."""
+    """Why players see an object, most telling reason first. The labels are
+    sentences for the line below "Players see it" on the game master's
+    Homebrew tab."""
 
-    CANON = "canon", _("canon content")
-    PLAYER_BREWED = "player_brewed", _("brewed by a player")
-    FLAG = "flag", _("shown to players")
-    SCENE = "scene", _("shown in a scene")
-    HELD = "held", _("held by a player character")
+    CANON = "canon", _("It is canon content.")
+    PLAYER_BREWED = "player_brewed", _("A player brewed it.")
+    FLAG = "flag", _("You show it to them.")
+    SCENE = "scene", _("A scene shows it.")
+    HELD = "held", _("A player character holds it.")
 
 
 def has_player_visibility(model):

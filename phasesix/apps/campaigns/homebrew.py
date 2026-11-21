@@ -109,7 +109,9 @@ def homebrew_sections(campaign, secrets=False):
     The game master's objects also get ``shown_because_label`` and
     ``visibility_url`` (``campaigns:xhr_homebrew_visibility``, None where the
     flag decides nothing: canon content and what a player brewed), and each
-    section its ``visibility_url`` for showing or hiding all of it.
+    section its ``visibility_url`` for showing or hiding all of it,
+    ``hidden_count`` (what "Show all" shows), ``hideable_count`` (what "Hide
+    all" hides) and ``in_scene_count`` (foes a scene shows).
 
     A section's child rows (a foe's actions, a template's modifiers) come
     with their object and are never filtered by the rule.
@@ -138,6 +140,17 @@ def homebrew_sections(campaign, secrets=False):
             )
             section["hidden_count"] = sum(
                 1 for obj in objects if not obj.shown_to_players
+            )
+            # What "Hide all" changes: objects shown by their switch or a
+            # scene (held and player-brewed ones stay shown), and of those
+            # the foes a scene shows, whose links it hides too.
+            section["hideable_count"] = sum(
+                1
+                for obj in objects
+                if obj.shown_because in (ShownBecause.FLAG, ShownBecause.SCENE)
+            )
+            section["in_scene_count"] = sum(
+                1 for obj in objects if obj.revealed_in_scene
             )
         sections.append(section)
     return sections
@@ -181,7 +194,10 @@ def set_homebrew_visibility(campaign, queryset, visible, section=False):
 
     ``queryset`` is the campaign's homebrew of one type (``campaign_homebrew``).
     A section leaves out what a player brewed: the flag decides nothing for
-    it. Hiding a foe also hides its scene links in the campaign's plot,
+    it. Showing a section switches on only what players do not see yet: an
+    object a scene or a player character already shows keeps its flag, so
+    it is hidden again once the scene or the character lets go of it (its
+    card offers no switch either). Hiding a foe also hides its scene links in the campaign's plot,
     otherwise the scenes would keep showing it; showing leaves the links as
     they are. An object players still see after hiding (a player brewed it,
     a player character holds it) keeps its flag off and says why.
@@ -203,6 +219,7 @@ def set_homebrew_visibility(campaign, queryset, visible, section=False):
         # (Filtered here: excluding on the annotation would drop the hidden
         # objects too, whose reason is NULL.)
         if not (section and reason == ShownBecause.PLAYER_BREWED)
+        and not (section and visible and reason is not None)
     }
     pks = list(reasons)
     with transaction.atomic():
