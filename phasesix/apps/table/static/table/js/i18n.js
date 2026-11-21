@@ -687,6 +687,8 @@ const ENGLISH = {
   "perf.pings.hint": "Off: a pinged spot shows a still ring.",
   "perf.dice": "Dice effects",
   "perf.dice.hint": "Off: a still glow instead of sparks and shakes. The dice still roll.",
+  "perf.toss": "Tossed dice and objects",
+  "perf.toss.hint": "Off: dice and objects stay where you let go of them, and other people's tosses land at once.",
   "perf.token-motion": "Gliding tokens",
   "perf.token-motion.hint": "Off: moved tokens jump to their new place, without a trail.",
   "perf.cloth-pattern": "Cloth pattern",

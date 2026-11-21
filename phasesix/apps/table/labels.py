@@ -820,6 +820,11 @@ def table_labels() -> dict[str, str]:
             "table",
             "Off: a still glow instead of sparks and shakes. The dice still roll.",
         ),
+        "perf.toss": pgettext("table", "Tossed dice and objects"),
+        "perf.toss.hint": pgettext(
+            "table",
+            "Off: dice and objects stay where you let go of them, and other people's tosses land at once.",
+        ),
         "perf.token-motion": pgettext("table", "Gliding tokens"),
         "perf.token-motion.hint": pgettext(
             "table", "Off: moved tokens jump to their new place, without a trail."

@@ -184,10 +184,13 @@ export class SyncClient extends Emitter {
   /**
    * @param {string} id
    * @param {ObjectPatch} patch
+   * @param {import("./types.js").Fling} [fling]  a toss: it flies there (and rolls, a die with
+   *   `roll`). Queued while offline it becomes a plain move: the patch is kept, the hint and the
+   *   roll are not replayed
    */
-  update(id, patch) {
+  update(id, patch, fling) {
     this._pendingPreviews.delete(id);
-    if (this._send({ type: "object.update", id, patch })) return;
+    if (this._send(fling ? { type: "object.update", id, patch, fling } : { type: "object.update", id, patch })) return;
     const queued = this._queuedUpdates.get(id);
     this._queuedUpdates.set(id, mergePatch(queued, patch));
     this._emitQueued();

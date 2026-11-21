@@ -117,7 +117,8 @@ export class PropDice {
    */
   track(object) {
     const THREE = this.three;
-    const { sides, value, skin } = readDie(object.data.data);
+    const { sides, skin } = readDie(object.data.data);
+    let { value } = readDie(object.data.data);
     const look = `${sides}:${diceSkin(skin).name}`;
     let entry = this.entries.get(object.id);
     if (!entry) {
@@ -150,9 +151,15 @@ export class PropDice {
     const pending = this.pending.get(object.id);
     this.pending.delete(object.id);
     let action = pending && performance.now() - pending.at < PENDING_MS ? pending : null;
-    const retargeted = entry.retargeted;
-    entry.retargeted = null;
-    if (action && retargeted && retargeted.value === value && action.value === value && performance.now() - retargeted.at < PENDING_MS) action = null;
+    // A value `retarget` already turned to waits for its upsert's action (any re-place before it
+    // keeps it): that action has been shown. It lapses with the action's own wait.
+    if (entry.retargeted && performance.now() - entry.retargeted.at >= PENDING_MS) entry.retargeted = null;
+    // Until then the die shows that value, whatever the store still holds.
+    if (!action && entry.retargeted) value = entry.retargeted.value;
+    if (action && entry.retargeted) {
+      if (entry.retargeted.value === value && action.value === value) action = null;
+      entry.retargeted = null;
+    }
     if (value !== entry.value || (action && action.value === value)) {
       entry.value = value;
       const animate = !!action && action.value === value && !effectsReduced();

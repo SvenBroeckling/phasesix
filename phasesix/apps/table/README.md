@@ -952,24 +952,61 @@ On the client:
 Dice and 3D objects can be tossed: let go of them while the pointer still moves fast and they
 fly on over the table and come to rest, a tossed die rolled on the way. Only `die` and `prop`
 fly (`PropMotion.mayFly`, the one place that says so); nothing collides in flight. The
-messages and the server's rules are under "Websocket protocol"; this part is the client's
-motion.
+message and the server's rules are the "Tossing" bullet under "Dice on the table"; this part is
+the client: the gesture, what it sends and the motion.
+
+- **Gesture** (`Transformer._toss`). A drag of the selection keeps the press, the pointer's
+  moves of the last 200 ms and the newest move before them, where the pointer was when they
+  began (`{x, y, t}`, client px and `event.timeStamp`). At `pointerup` it is a
+  toss when `tossVelocity` says so (below) and every moved object is a die or a prop, there are
+  at most 12 of them (`MOTION.MAX_OBJECTS`), the switch is on and effects are not reduced, and
+  Alt is not held (Alt is the precise drop). A pinch's end (`finish`), Escape (`cancel`) and
+  `pointercancel` never toss. Touch and pen go the same way with the same thresholds. Anything
+  else is a plain drop with exactly the messages as before. A toss computes the landings with
+  `tossLandings` (the release velocity, the part of the view the inspector, side panels and the
+  HUD bar leave free (`Table._uncoveredView`, `uncoveredArea`), the camera's scale, the grid cell
+  under the release point and `Table._snap`). If the pressed object, or every one, would travel
+  less than half a cell (`MOTION.MIN_TRAVEL_CELLS`: shoved against the view's edge), it is a
+  plain drop too, so no die loses its value without going anywhere. Else it starts each flight
+  with `PropLayer.fling` while
+  the store still holds the drag's position, patches the store to the landing and sends one
+  `sync.update(id, {x, y}, {ms, roll?})` per object. `roll: true` goes with a die exactly where
+  `Access.mayRollDie` allows it; a die the user may move but not roll slides and keeps its face
+  (the key is left out, `roll: false` would be refused), and props never carry it.
+- **Sending.** `SyncClient.update(id, patch, fling)` puts `fling` on the `object.update`. While
+  offline the update is queued as before, without the hint: a queued toss becomes a plain move
+  on reconnect and a die is not rolled (rolls are not replayed). Its die slides there without
+  tumbling. `OfflineSync` and the sandbox
+  answer a toss like the server; `PreviewSync` sends nothing.
+- **Refusals.** The server answers a refused toss per object with an `error` carrying the `id`:
+  the store puts the object back and its flight ends. `fling.throttled` (more than 24 tossed
+  objects in 2 s) shows one toast in 2.5 s, and any other refusal of the same toss shows its
+  text once, not once per die. Twelve objects a toss keep normal play well below the budget,
+  so tosses are not paced.
+- **Switch.** "Tossed dice and objects" (`toss`) in the settings' Performance tab, on by
+  default, covered by "reduce effects". Off, a release never tosses, and other people's tosses
+  land at once (`PropLayer.tossEnabled`).
 
 - **Motion module** (`PropMotion.js`, pure, tested in node by `tests/js/test_prop_motion.mjs`).
   Every number is in `MOTION`. `tossVelocity(samples, now)` is the release gate: the pointer's
-  average velocity over the 80 ms before the release (`releaseVelocity`; a pointer that stopped
-  counts as standing since its last sample) is at least 900 screen px/s, it moved within the
-  last 50 ms and is at least 24 px from the press. `tossLandings(objects, {velocity, scale, view,
-  cell, snap})` gives each object's landing and flight time: the reach is a quarter second of
+  average velocity over 80 ms (`releaseVelocity`) is at least 900 screen px/s, it moved within
+  the 50 ms before the release and is at least 24 px from the press. The 80 ms end 17 ms before
+  the release (`RELEASE_FRAME_MS`): browsers deliver the release up to a frame after the last
+  move, which is no stop, while a longer stop counts as standing still. `tossLandings(objects,
+  {velocity, scale, view, cell, snap})` gives each object's landing and flight time: the reach
+  is a quarter second of
   the release speed in world px (`tossDistance`, 1.5 to 8 cells of 64 px or of the grid under
   the release), shortened where the ray would leave the thrower's view inset by half the box
   plus 24 screen px (`landingArea`, `clipRay`: shortened, never turned). A set fans out over
   0.5 rad across the throw (an object whose fanned ray the edge would cut short flies at half
   its angle, then straight), reaches up to 12 % further or shorter, and a landing that would
   overlap an earlier one moves to the nearest free spot in up to four rings around it, snapped
-  when `snap` is given, so dice on a snapping grid end in distinct cells. Durations grow with
-  the root of the distance (`flightMs`: props 350-700 ms, dice 700-1000 ms), a set's objects
-  ±15 % each. Seeds come from the object ids, so the same toss gives the same landings.
+  when `snap` is given, so dice on a snapping grid end in distinct cells. A snapped landing whose
+  centre the grid moved out of the view aims one cell further in and snaps again, else it lies
+  unsnapped where it aimed. Nonsense in (an infinite speed, NaN boxes) gives a plain drop.
+  Durations grow with the root of the distance (`flightMs`: props 350-700 ms, dice 700-1000
+  ms), a set's objects ±15 % each. Seeds come from the object ids, so the same toss gives the
+  same landings.
 - **Curve.** A flight brakes evenly: `flightProgress(s) = 1 - (1 - s)²`, full speed at the
   release, none at the landing. `sampleFlight(flight, now)` gives the drawn box's offset from
   its landing and its rotation's, both running down to nothing. A prop turns once flat about
@@ -988,22 +1025,29 @@ motion.
   (`PropLayer._animationFrame`, `PropDice.step`): one render per screen frame, none once the
   last one rests. A camera move during a flight moves the flights to that frame and draws it,
   and the loop's own frame then draws nothing more.
-- **Starting one.** `ObjectStore` emits `fling` `{id, ms}` right before an upsert that carries
-  `fling` (after `die`). The upsert then flies from where the object is drawn at that moment
-  (for everyone else that is the thrower's last preview) to its new box. The thrower starts
+- **Starting one.** `ObjectStore` emits `fling` `{id, kind, ms}` right before an upsert that
+  carries `fling` (after `die`); the layer keeps it for dice and props only. The upsert then
+  flies from where the object is drawn at that moment (for everyone else that is the thrower's
+  last preview) to its new box. The thrower starts
   the flight at the release with `PropLayer.fling(id, {ms, to, from?, roll})` before the store
   takes the landing (or with `from`); a rolled die tumbles onto the face it shows until the
   echo's `die` value arrives, which turns the tumble to it in 220 ms (`MOTION.RETARGET_MS`),
   or, with less than 140 ms left, lets it roll in place as it arrives; after the landing the
   usual in-place roll runs. `PropLayer.retarget(id, value)` does the same for a value known
-  before its upsert (the echo then does not roll it again).
+  before its upsert (the echo then does not roll it again; the die shows that value until its
+  echo arrives or 2 s pass); the toss itself does not need it. Tossed again in flight, an
+  object flies on from where it is drawn, a tumbling die from its current turn.
+- **Grabbing one in flight.** Its box (hit area, selection frame) lies at the landing from the
+  start, so a press where the die is drawn mid-flight hits the table (a marquee), and a press
+  on the landing picks it up.
 - **Ending one.** A flight ends at once, the object at its stored box (a die resting on its
   value), when the object is deleted or hidden, another move or preview of it arrives, an error
   reverts it, a full `state` arrives, or `cancelFlight(id)` / `cancelFlights()` is called.
 - **When nothing flies.** Without `fling`, with "reduce effects" or reduced motion
-  (`effectsReduced`), on a hidden page, or while the table's switch says no
-  (`PropLayer.tossEnabled`, a function the table passes in or sets; on by default), the end
-  shows at once. A rolled die then still rolls in place like a die rolled with R.
+  (`effectsReduced`), on a hidden page, or while the switch is off (`PropLayer.tossEnabled`,
+  `effectEnabled("toss")` from the table), the end shows at once. With the switch off and
+  effects on, a rolled die then rolls in place like a die rolled with R; with effects reduced it
+  shows its value at once, as every roll does.
 - **Dev harness.** `js/dev/toss.html` (served like `dev.html`) tosses the crate, a d20 rolled
   and not rolled, and twelve dice as the thrower (value 300 ms late or after the landing) or as
   someone else, by injected upserts with landings from `tossLandings`; `window.toss` drives it
@@ -1493,6 +1537,7 @@ server or other people at the table, and every change applies at once.
   | `cursors` | the others' pointers are not shown (CSS); "reduce effects" only stills them | no |
   | `pings` | the still ring and dot | yes |
   | `dice` | a still glow instead of the moving dice effects; the dice still roll | yes |
+  | `toss` | a fast release places dice and props, others' tosses land at once (see "Tossing") | yes |
   | `cloth-pattern` | the pattern layer is hidden (CSS); colour and cloth image stay | no |
 
 - **Code:** effects ask `effectEnabled(key)` (switched on and not covered by "reduce effects")
