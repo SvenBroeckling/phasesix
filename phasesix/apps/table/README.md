@@ -808,10 +808,10 @@ no exploding sixes, no Discord. The dice tray's rolls stay as they are.
   (one of `dice.SKINS`). A new die without them gets 6 sides, its highest value and its creator's
   dice skin (`dice.die_skin`, `DicePreferences.skin`, else `light`). A die that gets fewer sides
   keeps its value when it can still show it, else it shows its new highest.
-- **Box.** `object.create` centres it on `x`/`y` (the drop point) at `protocol.DIE_SIZE` (64 px, one cell of the default grid)
-  unless the message names a size (`operations.die_patch`); it lies on the `objects` layer. It
-  links no token source. Moving, resizing and rotating are those of any object; a moved
-  battlemap does not carry dice.
+- **Box.** `object.create` centres it on `x`/`y` (the drop point) at `protocol.DIE_SIZE` (64 px,
+  one cell of the default grid) unless the message names a size (`operations.die_patch`); it
+  lies on the `objects` layer. It links no token source. Moving, resizing and rotating are those
+  of any object; a moved battlemap does not carry dice.
 - **Setting and rolling.** `die.set` `{id, value}` and `die.roll` `{id}` change `data.value` only
   (`operations.change_die`, under the die's row lock; no fog lock, the box never changes). A roll
   draws 1 to `sides` with `random.randint`, like a throw of the campaign roller but never
@@ -885,9 +885,11 @@ On the client:
   for "10" and a lone "0" sets 10; elsewhere "0" and digits above the sides do nothing. The
   waiting digit shows at the die's corner. Moving the mouse off the die (or onto another)
   sets it at once rather than dropping it: it was typed over that die, and the window would
-  have set it a moment later anyway. The die under the mouse is looked up at the mouse's last
+  have set it a moment later anyway; R drops it and only rolls. The die under the mouse is looked up at the mouse's last
   position after every mouse, camera or object move (once per frame, only while the mouse is
-  on the table), so a die sliding under a resting mouse counts; it shows a dashed ring.
+  on the table, and never on a table without dice), so a die sliding under a resting mouse
+  counts; it shows a dashed ring. The dice bag and the Inspector's "Roll" (its tooltip) name the
+  keys.
 - **Context menu.** On dice the user may roll: "Roll" (every such die of the selection) and,
   for one die, "Set value…" (`DieValuePrompt`: a button per face, the shown one marked; arrows
   and digits move over them), the touch path to the keys.
@@ -895,8 +897,9 @@ On the client:
   waits for a free slot, one request per die (the newest: a held R rolls once more, a spinning
   value field sends its last value). A roll of eight selected dice goes out five now, three two
   seconds later. The Inspector's value field sends once it rests for 450 ms, on Enter or when
-  left. Should the server still refuse one (`die.throttled`, e.g. from another tab), one toast
-  shows in 2.5 s.
+  left. Should the server still refuse one (`die.throttled`: its clock starts on arrival, the
+  pacer's on sending), that request goes out once more when a slot frees; a second refusal shows
+  one toast in 2.5 s. When the connection goes, what still waits is given up with one toast.
 - **Without 3D** (no WebGL, three.js failed to load: `PropLayer._failed`, `.is-without-3d` on
   the world) a die is a flat tile in its box with its value and type.
 - **Box.** A die's box stays square when resized (Transformer): the die fills its smaller side.

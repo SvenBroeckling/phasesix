@@ -138,3 +138,29 @@ test("the face on top shows its value's texture cell, upright and not mirrored",
     }
   }
 });
+
+test("OfflineSync keeps the server's dice rules: fewer sides clamp the value, players copy their own dice", async () => {
+  globalThis.document ??= { documentElement: { lang: "en" } };
+  globalThis.window ??= /** @type {any} */ ({ setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout, addEventListener() {}, removeEventListener() {} });
+  const { OfflineSync } = await import("../../static/table/js/OfflineSync.js");
+  const die = (id, controlled_by, data) => ({ id, kind: "die", x: 0, y: 0, width: 64, height: 64, controlled_by, data });
+  const objects = [die("own", [2], { sides: 20, value: 17, skin: "light" }), die("gm", [], { sides: 20, value: 3, skin: "light" })];
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+  const gm = new OfflineSync({ table: { id: 1 }, objects: structuredClone(objects) });
+  gm.update("own", { data: { sides: 6 } });
+  gm.update("gm", { data: { sides: 8 } });
+  assert.deepEqual([gm.objects.get("own").data.value, gm.objects.get("gm").data.value], [6, 3], "17 can't stay on a d6, 3 can on a d8");
+
+  const player = new OfflineSync({ table: { id: 1 }, me: { user_id: 2, is_gm: false }, objects: structuredClone(objects) });
+  /** @type {any[]} */
+  const errors = [];
+  player.on("message", (message) => message.type === "error" && errors.push(message.message));
+  assert.equal((await player.duplicate(["own"], 200, 200)).length, 1, "a player copies their own die");
+  assert.deepEqual(await player.duplicate(["gm"], 200, 200), [], "but not the GM's");
+  await settle();
+  assert.equal(errors.length, 1);
+  // Without the create switch, not even their own.
+  player.updateTable({ player_permissions: { die: { create: false } } });
+  assert.deepEqual(await player.duplicate(["own"], 200, 200), []);
+});

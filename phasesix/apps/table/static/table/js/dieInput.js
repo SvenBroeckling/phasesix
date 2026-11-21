@@ -107,30 +107,38 @@ export class DieDigits {
   }
 }
 
+/** @typedef {{id: string, action: "set" | "roll", value?: number, retry?: boolean}} DieRequest  `retry`: sent again after a refusal */
+
 /**
  * Keeps the client's sets and rolls under the server's limit, so no `die.throttled` comes back:
  * what fits goes out at once, the rest waits for a free slot. Of what waits, a die keeps only
  * its newest request (a held R or a spinning value field sends one roll or the last value, not a
- * backlog); a roll of a whole selection goes out die by die as the slots free up.
+ * backlog); a roll of a whole selection goes out die by die as the slots free up. Should the
+ * server still refuse one (its clock starts on arrival, this one on sending), `refused` sends it
+ * once more; what waits when the connection goes (`drop`) is given up, and `onDropped` says so.
  */
 export class DiePacer {
   /**
    * @param {{send: (id: string, action: "set" | "roll", value?: number) => boolean,
-   *   limit?: number, windowMs?: number, now?: () => number,
+   *   onDropped?: (count: number) => void, limit?: number, windowMs?: number, now?: () => number,
    *   timers?: {set: (fn: () => void, ms: number) => any, clear: (handle: any) => void}}} options
-   *   `send`: puts one message on the socket, false when it could not (offline)
+   *   `send`: puts one message on the socket, false when it could not (offline); `onDropped`:
+   *   waiting requests were given up
    */
-  constructor({ send, limit = DIE_LIMIT, windowMs = DIE_WINDOW_MS, now = () => performance.now(),
+  constructor({ send, onDropped = () => {}, limit = DIE_LIMIT, windowMs = DIE_WINDOW_MS, now = () => performance.now(),
     timers = { set: (fn, ms) => setTimeout(fn, ms), clear: (handle) => clearTimeout(handle) } }) {
     this.send = send;
+    this.onDropped = onDropped;
     this.limit = limit;
     this.windowMs = windowMs;
     this.now = now;
     this.timers = timers;
     /** When the last sends went out. @type {number[]} */
     this.sent = [];
-    /** Waiting requests, oldest first, one per die. @type {{id: string, action: "set" | "roll", value?: number}[]} */
+    /** Waiting requests, oldest first, one per die. @type {DieRequest[]} */
     this.queue = [];
+    /** The last request sent per die, for `refused`; dropped once sent again. @type {Map<string, DieRequest>} */
+    this.last = new Map();
     this._timer = null;
   }
 
@@ -153,6 +161,32 @@ export class DiePacer {
     return true;
   }
 
+  /**
+   * The server refused a die's last request as too fast: it waits for the next slot, once. The
+   * refused send still counts against the window, from now.
+   * @param {string} id
+   * @returns {boolean} whether it was sent again (false: nothing to send, or it was a repeat)
+   */
+  refused(id) {
+    const entry = this.last.get(id);
+    this.last.delete(id);
+    if (!entry || entry.retry) return false;
+    this.sent.push(this.now());
+    if (!this.queue.some((waiting) => waiting.id === id)) this.queue.unshift({ ...entry, retry: true });
+    this._schedule();
+    return true;
+  }
+
+  /** The connection is gone: what waits is given up (`onDropped` hears how much). */
+  drop() {
+    const count = this.queue.length;
+    this.queue = [];
+    this.last.clear();
+    if (this._timer !== null) this.timers.clear(this._timer);
+    this._timer = null;
+    if (count) this.onDropped(count);
+  }
+
   /** Requests still waiting for a slot. */
   get waiting() {
     return this.queue.length;
@@ -165,10 +199,13 @@ export class DiePacer {
     return this.sent.length < this.limit;
   }
 
-  /** @param {{id: string, action: "set" | "roll", value?: number}} entry */
+  /** @param {DieRequest} entry */
   _send(entry) {
     const ok = this.send(entry.id, entry.action, entry.value);
-    if (ok) this.sent.push(this.now());
+    if (ok) {
+      this.sent.push(this.now());
+      this.last.set(entry.id, entry);
+    }
     return ok;
   }
 
@@ -179,9 +216,13 @@ export class DiePacer {
     this._timer = this.timers.set(() => {
       this._timer = null;
       while (this.queue.length && this._free()) {
-        const entry = /** @type {{id: string, action: "set" | "roll", value?: number}} */ (this.queue.shift());
-        // Offline now: what waits is dropped, like a set or roll sent offline.
-        if (!this._send(entry)) this.queue = [];
+        const entry = /** @type {DieRequest} */ (this.queue.shift());
+        // Offline now: what waits is given up, like a set or roll sent offline.
+        if (!this._send(entry)) {
+          this.queue.unshift(entry);
+          this.drop();
+          return;
+        }
       }
       this._schedule();
     }, wait);

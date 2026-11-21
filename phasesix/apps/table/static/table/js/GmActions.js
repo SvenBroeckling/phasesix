@@ -44,7 +44,12 @@ export class GmActions {
     this.canArrange = canArrange;
     this.snap = snap;
     /** Sets and rolls, kept under the server's limit (dieInput.js). */
-    this.diePacer = new DiePacer({ send: (id, action, value) => this.sync.die?.(id, action, value) ?? false });
+    /** Told when sets or rolls waiting for a slot were given up (the connection went). */
+    this.onDiceDropped = () => {};
+    this.diePacer = new DiePacer({
+      send: (id, action, value) => this.sync.die?.(id, action, value) ?? false,
+      onDropped: () => this.onDiceDropped(),
+    });
   }
 
   /** Objects the GM may arrange. A battlemap (any map-layer object with a grid on, as the

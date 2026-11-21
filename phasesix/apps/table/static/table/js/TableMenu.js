@@ -100,6 +100,8 @@ export class TableMenu {
     const markerItems = this.markerItems(object, clientX, clientY);
     if (openCharacter && markerItems.length) markerItems[0].separator = true;
     const diceItems = this.diceItems(objects);
+    // A line only below the sheet entry, never at the top of the menu.
+    if (diceItems.length) diceItems[0].separator = !!openCharacter;
     /** @type {MenuItem[]} */
     const items = [
       ...(openCharacter ? [openCharacter] : []),

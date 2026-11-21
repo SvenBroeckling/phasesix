@@ -76,6 +76,10 @@ export class DiceBag {
     hint.className = "table-dice-bag__hint";
     hint.id = "table-dice-bag-hint";
     hint.textContent = t("diceBag.hint");
+    // The dice keys, where the dice come from: found nowhere else but in the README.
+    const keys = document.createElement("p");
+    keys.className = "table-dice-bag__hint table-dice-bag__keys";
+    keys.textContent = t("die.keysHint");
 
     this.well = document.createElement("div");
     this.well.className = "table-dice-bag__well";
@@ -86,7 +90,7 @@ export class DiceBag {
     /** @type {HTMLButtonElement[]} */
     this.dice = DIE_SIDES.map((sides) => this._die(sides));
     this.well.append(...this.dice);
-    this.element.append(mouth, hint, this.well);
+    this.element.append(mouth, hint, this.well, keys);
     root.append(this.element);
 
     this._onOutside = (/** @type {Event} */ event) => {

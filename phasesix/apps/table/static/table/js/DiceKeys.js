@@ -26,6 +26,8 @@ export class DiceKeys {
     this.pointer = null;
     /** @type {DieObject | null} the die the keys go to */
     this.target = null;
+    /** The dice on the table: without any, nothing is looked up. @type {Set<string>} */
+    this.dice = new Set();
     this._frame = 0;
     this.digits = new DieDigits({
       set: (id, value) => this._send(id, "set", value),
@@ -46,8 +48,16 @@ export class DiceKeys {
       this.schedule();
     });
     table.camera.on("change", () => this.schedule());
-    for (const event of /** @type {const} */ (["added", "changed", "moved", "state"])) table.store.on(event, () => this.schedule());
+    for (const event of /** @type {const} */ (["added", "changed"])) {
+      table.store.on(event, (object) => {
+        if (object.kind === "die") this.dice.add(object.id);
+        else this.dice.delete(object.id);
+        this.schedule();
+      });
+    }
+    for (const event of /** @type {const} */ (["moved", "state"])) table.store.on(event, () => this.schedule());
     table.store.on("removed", (object) => {
+      this.dice.delete(object.id);
       if (this.digits.pending?.id === object.id) this.digits.drop();
       this.schedule();
     });
@@ -55,7 +65,7 @@ export class DiceKeys {
 
   /** Look for the die under the mouse on the next frame. */
   schedule() {
-    if (this._frame) return;
+    if (this._frame || (!this.dice.size && !this.target)) return;
     this._frame = requestAnimationFrame(() => {
       this._frame = 0;
       this.update();
@@ -92,7 +102,8 @@ export class DiceKeys {
     const { sides } = readDie(die.data.data);
     if (digit) this.digits.press(die.id, sides, key);
     else {
-      this.digits.leave(null);
+      // R wins over a waiting digit: the die only tumbles.
+      this.digits.drop();
       this._send(die.id, "roll");
     }
     return true;
@@ -100,7 +111,7 @@ export class DiceKeys {
 
   /** @returns {DieObject | null} */
   _dieUnderPointer() {
-    if (!this.pointer) return null;
+    if (!this.pointer || !this.dice.size) return null;
     const hit = document.elementFromPoint(this.pointer.x, this.pointer.y);
     const element = /** @type {HTMLElement | null} */ (hit?.closest?.("[data-object-id]") ?? null);
     if (!element || !this.table.viewport.contains(element)) return null;
@@ -117,7 +128,6 @@ export class DiceKeys {
     const die = this.table.store.get(id);
     // The die may have gone, or the user lost the right, while a digit waited.
     if (!die || !this.table.access.mayRollDie(die)) return;
-    if (action === "set" && readDie(die.data.data).value === value) return;
     if (!this.table.actions.dice([id], action, value)) this.table.hud.notify(t("die.offline"), "error");
   }
 }

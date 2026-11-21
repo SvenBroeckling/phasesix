@@ -864,6 +864,8 @@ const ENGLISH = {
   "die.value": "Value",
   "die.skin": "Skin",
   "die.roll": "Roll",
+  "die.keysHint": "Mouse over a die: digits set it, R rolls it.",
+  "die.dropped": "The connection was lost before every die was set or rolled.",
   "die.rollCount": "Roll {count} dice",
   "die.setValue": "Set value…",
   "die.setTitle": "Set value",

@@ -376,6 +376,7 @@ export class Inspector {
     });
     valueInput.addEventListener("blur", send);
     const rollButton = button(t("die.roll"), () => this._dice("roll"), "table-panel__button table-inspector__roll");
+    rollButton.title = t("die.keysHint");
     const row = document.createElement("div");
     row.className = "table-inspector__die-value";
     row.append(valueField, rollButton);
