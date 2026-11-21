@@ -9,8 +9,16 @@
  */
 
 /**
- * What happened to a die, sent with its upsert (`die.set`, `die.roll`); `value` is what it shows.
+ * What happened to a die, sent with its upsert (`die.set`, `die.roll`, a rolling toss); `value` is
+ * what it shows.
  * @typedef {{action: "set" | "roll", value: number}} DieAction
+ */
+
+/**
+ * The hint that makes an `object.update` a toss of a die or 3D object (README, "Tossing"): `ms`
+ * (a whole number, 0 to 1500) is how long the clients let it fly, `roll: true` rolls a die on the
+ * way. The patch then holds only `x`, `y` and `rotation`. The upsert carries `{ms}` back.
+ * @typedef {{ms: number, roll?: true}} Fling
  */
 
 /**
@@ -149,7 +157,7 @@
  *   | {type: "showcase", showcase: ShowcaseData | null}
  *   | {type: "looks", looks: TableLooks}
  *   | {type: "combat", combat: Combat | null}
- *   | {type: "object.upserted", object: ObjectData, by?: number, die?: DieAction}
+ *   | {type: "object.upserted", object: ObjectData, by?: number, die?: DieAction, fling?: {ms: number}}
  *   | {type: "object.preview", id: string, patch: ObjectPatch, by: number}
  *   | {type: "object.deleted", id: string}
  *   | {type: "object.duplicated", request: string, ids: string[]}
@@ -455,7 +463,8 @@
  * The interface shared by SyncClient (websocket) and OfflineSync (in memory).
  * @typedef {Object} Sync
  * @property {() => void} connect
- * @property {(id: string, patch: ObjectPatch) => void} update  persisted change; cancels a pending preview
+ * @property {(id: string, patch: ObjectPatch, fling?: Fling) => void} update  persisted change; cancels a
+ *   pending preview; with `fling` a toss (all or nothing, see `Fling`)
  * @property {(id: string, patch: ObjectPatch) => void} preview  live drag feedback, throttled
  * @property {(kind: ObjectKind, props: Record<string, any>) => Promise<string | null>} create  the new
  *   object's id once it is broadcast; null if refused, queued offline or unanswered

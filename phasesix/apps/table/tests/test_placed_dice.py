@@ -7,7 +7,7 @@ from channels.db import database_sync_to_async
 from channels.routing import URLRouter
 from django.test import SimpleTestCase, TransactionTestCase, override_settings
 
-from apps.table import consumers, protocol
+from apps.table import consumers, operations, protocol
 from apps.table.cloning import clone_table
 from apps.table.models import DicePreferences, TableObject
 from apps.table.protocol import ProtocolError
@@ -123,6 +123,22 @@ class DieSocketTests(TransactionTestCase):
     def box(self, object_id):
         obj = TableObject.objects.get(pk=object_id)
         return obj.x, obj.y, obj.rotation, obj.data
+
+    @database_sync_to_async
+    def fog_map(self, x):
+        """A 1000 px map at ``x``, 0 with fog on and nothing explored."""
+        operations.reset_fog(
+            self.table,
+            TableObject.objects.create(
+                table=self.table,
+                kind=TableObject.KIND_MAP,
+                layer=TableObject.LAYER_MAP,
+                x=x,
+                width=1000,
+                height=1000,
+                data={"grid": {"enabled": True, "size": 50}, "fog": {"enabled": True}},
+            ),
+        )
 
     @database_sync_to_async
     def gm_prop(self):
@@ -291,6 +307,7 @@ class DieSocketTests(TransactionTestCase):
         self.assertEqual(answers[5]["id"], die_id)
 
     async def test_a_toss_moves_and_rolls_in_one_upsert_for_everyone_who_sees_it(self):
+        await self.fog_map(x=5000)
         gm = await self.join(self.gm)
         player = await self.join(self.player)
         viewer = await self.join(self.stranger)
@@ -334,9 +351,19 @@ class DieSocketTests(TransactionTestCase):
             (10, 0, 45, {"sides": 20, "value": 13, "skin": "jade"}),
         )
 
-        # A hidden die's toss stays with the GM.
-        await self.change(die_id, hidden=True)
-        hidden = await self.toss(gm, die_id, {"x": 20}, {"ms": 700, "roll": True})
+        # Tossed into unexplored fog, the GM's die leaves the players' tables
+        # without its value or flight; a hidden die's toss stays with the GM.
+        fogged = await self.toss(gm, die_id, {"x": 5400}, {"ms": 700, "roll": True})
+        self.assertEqual(
+            (fogged["die"]["action"], fogged["fling"]), ("roll", {"ms": 700})
+        )
+        for socket in (player, viewer):
+            self.assertEqual(
+                await socket.receive_json_from(),
+                {"type": "object.deleted", "id": die_id},
+            )
+        await self.change(die_id, hidden=True, x=20)
+        hidden = await self.toss(gm, die_id, {"x": 30}, {"ms": 700, "roll": True})
         self.assertEqual(hidden["die"]["action"], "roll")
         self.assertTrue(await player.receive_nothing())
         self.assertTrue(await viewer.receive_nothing())

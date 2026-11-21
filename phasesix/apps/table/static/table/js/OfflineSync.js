@@ -14,6 +14,7 @@ import { MAX_SAVED_VIEWS, MAX_VIEW_NAME } from "./SavedViewsMenu.js";
 import { readEffect } from "./TableEffects.js";
 
 /** @typedef {import("./types.js").ObjectPatch} ObjectPatch */
+/** @typedef {import("./types.js").Fling} Fling */
 /** @typedef {import("./types.js").ObjectData} ObjectData */
 /** @typedef {import("./types.js").ObjectKind} ObjectKind */
 /** @typedef {import("./types.js").ServerMessage} ServerMessage */
@@ -32,6 +33,11 @@ const DIE_SIZE = 64;
 const WIKI_RESULTS = 30;
 /** The demo world foe search answers at most this many, like the server (`WORLD_FOE_LIMIT`). */
 const WORLD_FOE_RESULTS = 50;
+/** What flies when tossed, and what a toss may change (`protocol.FLING_KINDS`, `FLING_FIELDS`). */
+const FLING_KINDS = ["die", "prop"];
+const FLING_FIELDS = ["x", "y", "rotation"];
+/** The longest flight a toss names (`protocol.FLING_MAX_MS`). */
+const FLING_MAX_MS = 1500;
 
 /**
  * The campaign world's wiki for the dev harness: its pages with their texts.
@@ -198,15 +204,42 @@ export class OfflineSync extends Emitter {
   }
 
   /**
+   * With `fling` a toss, checked like the consumer does, in its order, all or nothing: the hint,
+   * the object, the move, its kind and patch (`protocol.check_fling`), a roll's permission. The
+   * server's toss budget (`FLING_LIMIT` per socket) is not mirrored: there is no one else here.
+   * A rolling toss draws the value here; the upsert carries `by`, `fling: {ms}` and, for a roll,
+   * `die`, like the server's. `fling` is not stored.
    * @param {string} id
    * @param {ObjectPatch} patch
+   * @param {Fling} [fling]
    */
-  update(id, patch) {
+  update(id, patch, fling) {
     this.stats.updates += 1;
-    const object = this.objects.get(id);
-    if (!object) {
-      this._reply({ type: "error", message: "Unknown object", id });
+    const refusal = fling === undefined ? "" : flingRefusal(fling);
+    if (refusal) {
+      this._reply({ type: "error", message: refusal, id });
       return;
+    }
+    const object = this.objects.get(id);
+    if (!object || (fling !== undefined && !this._visible(object))) {
+      this._reply({ type: "error", message: fling === undefined ? "Unknown object" : "unknown object", id });
+      return;
+    }
+    /** @type {{by?: number, fling?: {ms: number}, die?: import("./types.js").DieAction} | null} */
+    let tossed = null;
+    if (fling !== undefined) {
+      const roll = "roll" in fling;
+      const rule = this._tossRefusal(object, patch, roll);
+      if (rule) {
+        this._reply({ type: "error", message: rule, id });
+        return;
+      }
+      tossed = { by: this.me.user_id ?? undefined, fling: { ms: fling.ms } };
+      if (roll) {
+        const value = 1 + Math.floor(Math.random() * readDie(object.data).sides);
+        patch = { ...patch, data: { value } };
+        tossed.die = { action: "roll", value };
+      }
     }
     if (object.kind === GM_INFO_KIND && patch.hidden === false) {
       this._reply({ type: "error", message: "GM info is never shown to players", id });
@@ -254,7 +287,7 @@ export class OfflineSync extends Emitter {
       const map = this._revealBy(object, before.hidden ? null : { x: before.x + before.width / 2, y: before.y + before.height / 2 });
       if (map) changed.push(map.id);
     }
-    this._publish([...changed, ...this._refreshFogged()], visibility);
+    this._publish([...changed, ...this._refreshFogged()], visibility, tossed ? { [object.id]: tossed } : {});
     // Players get a fresh snapshot when a combatant's token is hidden or shown.
     if (before.hidden !== object.hidden && this.combatRules.state) {
       this._reply({ type: "combat", combat: this.combatRules.snapshot() });
@@ -468,19 +501,10 @@ export class OfflineSync extends Emitter {
       this._reply({ type: "error", message: "unknown object", id });
       return true;
     }
-    const permissions = readPermissions(this.table.player_permissions);
-    if (!this.me.is_gm) {
-      const refusal = object.locked
-        ? "This die is locked."
-        : !permissions.edit_all && !object.controlled_by.includes(/** @type {number} */ (this.me.user_id))
-          ? "Only the game master and whoever controls a die may set or roll it."
-          : !permissions.edit_all && !playerMay(permissions, "die", "value")
-            ? "Players may not set or roll a die."
-            : "";
-      if (refusal) {
-        this._reply({ type: "error", message: refusal, id });
-        return true;
-      }
+    const refusal = this._dieRefusal(object);
+    if (refusal) {
+      this._reply({ type: "error", message: refusal, id });
+      return true;
     }
     const { sides } = readDie(object.data);
     const shown = action === "roll" ? 1 + Math.floor(Math.random() * sides) : Number(value);
@@ -491,6 +515,42 @@ export class OfflineSync extends Emitter {
     object.data = { ...object.data, value: shown };
     this._reply({ type: "object.upserted", object: structuredClone(object), by: this.me.user_id ?? undefined, die: { action, value: shown } });
     return true;
+  }
+
+  /**
+   * Why this user may not set or roll the die `object`, "" when they may
+   * (`TableConsumer.check_die_change`): the GM any, a player the unlocked ones they control (or
+   * every one while players edit everything) while the value switch is on.
+   * @param {ObjectData} object
+   */
+  _dieRefusal(object) {
+    if (this.me.is_gm) return "";
+    const permissions = readPermissions(this.table.player_permissions);
+    if (object.locked) return "This die is locked.";
+    if (!permissions.edit_all && !object.controlled_by.includes(/** @type {number} */ (this.me.user_id))) {
+      return "Only the game master and whoever controls a die may set or roll it.";
+    }
+    if (!permissions.edit_all && !playerMay(permissions, "die", "value")) return "Players may not set or roll a die.";
+    return "";
+  }
+
+  /**
+   * Why the visible `object` may not be tossed with `patch`, "" when it may: the move
+   * (`check_player_may_move`: the GM any, a player the unlocked ones they control or, with
+   * `edit_all`, every unlocked one), then `protocol.check_fling`, then a roll's permission.
+   * @param {ObjectData} object
+   * @param {any} patch
+   * @param {boolean} roll
+   */
+  _tossRefusal(object, patch, roll) {
+    const permissions = readPermissions(this.table.player_permissions);
+    const controls = object.controlled_by.includes(/** @type {number} */ (this.me.user_id));
+    if (!this.me.is_gm && (object.locked || (!controls && !permissions.edit_all))) return "not allowed to move this object";
+    if (!FLING_KINDS.includes(object.kind)) return "only dice and 3D objects can be tossed";
+    const keys = patch && typeof patch === "object" && !Array.isArray(patch) ? Object.keys(patch) : [];
+    if (!keys.length || keys.some((key) => !FLING_FIELDS.includes(key))) return "a toss changes only x, y and rotation";
+    if (roll && object.kind !== "die") return "only dice can be set or rolled";
+    return roll ? this._dieRefusal(object) : "";
   }
 
   /**
@@ -913,12 +973,15 @@ export class OfflineSync extends Emitter {
    * a deletion when it just went out of sight (into the fog). Each id once, in order.
    * @param {string[]} ids
    * @param {Map<string, boolean>} visibility  from before the change
+   * @param {Record<string, {by?: number, fling?: {ms: number}, die?: import("./types.js").DieAction}>} [extras]
+   *   what an object's upsert carries besides it (a toss's `by`, `fling` and `die`); a deletion
+   *   carries none
    */
-  _publish(ids, visibility) {
+  _publish(ids, visibility, extras = {}) {
     for (const id of new Set(ids)) {
       const object = this.objects.get(id);
       if (!object) continue;
-      if (this._visible(object)) this._reply({ type: "object.upserted", object: structuredClone(object) });
+      if (this._visible(object)) this._reply({ type: "object.upserted", object: structuredClone(object), ...extras[id] });
       else if (visibility.get(id)) this._reply({ type: "object.deleted", id });
     }
   }
@@ -1092,4 +1155,19 @@ function mergePattern(current, patch) {
   if (typeof patch.opacity === "number" && patch.opacity >= 0 && patch.opacity <= 1) pattern.opacity = patch.opacity;
   if (typeof patch.scale === "number" && patch.scale >= 0.25 && patch.scale <= 4) pattern.scale = patch.scale;
   return pattern;
+}
+
+/**
+ * Why a toss's hint is refused, "" when it is valid (`protocol.clean_fling`): an object with a
+ * whole `ms` from 0 to `FLING_MAX_MS` and, at most, `roll: true`.
+ * @param {any} fling
+ */
+function flingRefusal(fling) {
+  const keys = fling && typeof fling === "object" && !Array.isArray(fling) ? Object.keys(fling) : [];
+  if (!keys.length || keys.some((key) => key !== "ms" && key !== "roll")) return "fling must be an object with ms and optionally roll";
+  if (!Number.isInteger(fling.ms) || fling.ms < 0 || fling.ms > FLING_MAX_MS) {
+    return `fling ms must be a whole number from 0 to ${FLING_MAX_MS}`;
+  }
+  if ("roll" in fling && fling.roll !== true) return "fling roll may only be true";
+  return "";
 }
