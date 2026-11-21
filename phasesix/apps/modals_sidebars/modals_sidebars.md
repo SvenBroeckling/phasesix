@@ -234,6 +234,7 @@ The default event of the element is disabled in this case.
 
 * `data-action-trigger-url`: **Required** This URL is fetched via `fetch()` with the method POST.
 * `data-action-trigger-method`: The HTTP method to use, defaults to `POST`.
+* `data-action-trigger-confirm`: If set, the request is sent only after this question is accepted via `confirm()`.
 * `data-action-trigger-event-type`: When to trigger, defaults to `click`. Can be set to `change`.
 * `data-action-trigger-event-after`: If set to a name, a CustomEvent with the given name from `document` is dispatched, once the post request is sent. If set to a comma separated list of event names, each event is dispatched after the modal is closed.
 

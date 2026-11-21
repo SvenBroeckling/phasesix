@@ -677,25 +677,80 @@ class CampaignPermissionTests(TestCase):
             self.campaign.discord_webhook_url, "https://discord.example/secret"
         )
 
-    def test_owner_can_remove_own_campaign_character(self):
-        url = reverse(
-            "campaigns:xhr_remove_character",
-            kwargs={"pk": self.campaign.pk, "character_pk": self.player_character.pk},
-        )
-        self.client.force_login(self.game_master)
+    def test_game_master_removes_a_character_from_the_campaign(self):
+        """The character sidebar's action trigger POSTs; the view takes no GET.
+        The game master takes a PC or an NPC out: the character, its tokens
+        and its player's other campaigns stay, the player's lines and veils
+        there go with their last character. Everyone else is refused."""
+        from django.contrib.auth.models import User
+
+        from apps.characters.models import Character
+        from apps.content_warnings.limits import VEIL, add_topic_limit
+        from apps.content_warnings.models import Limit
+        from apps.table.models import Table, TableObject
+
+        pc = self.player_character
+
+        def url(character):
+            return reverse(
+                "campaigns:xhr_remove_character",
+                kwargs={"pk": self.campaign.pk, "character_pk": character.pk},
+            )
 
         # A character of another campaign stays where it is.
-        self.client.post(url)
-        self.player_character.refresh_from_db()
-        self.assertEqual(self.player_character.campaign, self.other_campaign)
+        self.client.force_login(self.game_master)
+        self.assertEqual(self.client.post(url(pc)).status_code, 404)
+        pc.refresh_from_db()
+        self.assertEqual(pc.campaign, self.other_campaign)
 
-        self.player_character.campaign = self.campaign
-        self.player_character.save()
+        pc.campaign = self.campaign
+        pc.save()
+        add_topic_limit(self.campaign, self.player, "Wasps", VEIL)
+        token = TableObject.objects.create(
+            table=Table.objects.create(campaign=self.campaign, name="Harbour"),
+            kind=TableObject.KIND_TOKEN,
+            layer="tokens",
+            name=pc.name,
+            character=pc,
+        )
+        stranger = User.objects.create_user("remove-stranger")
+        for user in (None, pc.created_by, stranger):
+            with self.subTest(user=user):
+                self.client.logout()
+                if user is not None:
+                    self.client.force_login(user)
+                self.assertEqual(self.client.post(url(pc)).status_code, 403)
+                pc.refresh_from_db()
+                self.assertEqual(pc.campaign, self.campaign)
 
-        self.client.post(url)
+        self.client.force_login(self.game_master)
+        self.assertEqual(self.client.get(url(pc)).status_code, 405)
+        response = self.client.post(url(pc))
 
-        self.player_character.refresh_from_db()
-        self.assertIsNone(self.player_character.campaign)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"status": "ok"})
+        pc.refresh_from_db()
+        self.assertIsNone(pc.campaign)
+        self.assertFalse(
+            Limit.objects.filter(campaign=self.campaign, user=self.player).exists()
+        )
+        self.assertTrue(TableObject.objects.filter(pk=token.pk).exists())
+
+        # An NPC leaves the campaign plot and stays the game master's.
+        npc = Character.objects.create(
+            name="Harbour master",
+            pronoun=pc.pronoun,
+            lineage=pc.lineage,
+            currency_map=pc.currency_map,
+            created_by=self.game_master,
+            plot=self.campaign.get_or_create_plot(),
+        )
+        response = self.client.post(url(npc))
+
+        self.assertEqual(response.status_code, 200)
+        npc.refresh_from_db()
+        self.assertIsNone(npc.plot)
+        self.assertEqual(npc.created_by, self.game_master)
 
     def test_game_master_cannot_switch_character_of_another_campaign(self):
         self.client.force_login(self.game_master)
