@@ -95,8 +95,19 @@ test("the free part of the view leaves out the panels and bars over it", () => {
     ["a bar at the top", [{ left: 400, top: 10, right: 1000, bottom: 60 }], { ...viewport, top: 60 }],
     ["a panel off the screen", [{ left: 1400, top: 0, right: 1820, bottom: 900 }], viewport],
     ["a panel over almost the whole phone: the viewport counts whole", [{ left: 40, top: 0, right: 1400, bottom: 900 }], viewport],
+    // A player's short inspector at the top right cuts the right strip, not the whole top.
+    ["a short inspector at the top right", [{ left: 1144, top: 64, right: 1384, bottom: 304 }], { ...viewport, right: 1144 }],
   ]) {
     assert.deepEqual(uncoveredArea(viewport, covers), expected, name);
+  }
+  // A phone: the dice log or the inspector as a sheet over the full width, up to 42 % high.
+  const phone = { left: 0, top: 0, right: 390, bottom: 800 };
+  for (const [name, covers, expected] of [
+    ["the dice log as a sheet at the bottom", [{ left: 0, top: 464, right: 390, bottom: 800 }], { ...phone, bottom: 464 }],
+    ["and the HUD bar above it", [{ left: 0, top: 464, right: 390, bottom: 800 }, { left: 8, top: 410, right: 382, bottom: 456 }], { ...phone, bottom: 410 }],
+    ["a sheet a little wider than the screen", [{ left: -10, top: 500, right: 400, bottom: 900 }], { ...phone, bottom: 500 }],
+  ]) {
+    assert.deepEqual(uncoveredArea(phone, covers), expected, name);
   }
 });
 

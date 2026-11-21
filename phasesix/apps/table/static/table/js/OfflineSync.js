@@ -23,6 +23,11 @@ import { readEffect } from "./TableEffects.js";
 /** @typedef {import("./types.js").Me} Me */
 /** @typedef {import("./types.js").TableInfo} TableInfo */
 /** @typedef {import("./types.js").TokenSource} TokenSource */
+/**
+ * What an object's upsert carries besides the object, like the server's `broadcast_upserted`:
+ * who changed it, and for a toss `fling` and a roll's `die`.
+ * @typedef {{by?: number, fling?: {ms: number}, die?: import("./types.js").DieAction}} UpsertExtras
+ */
 /** @typedef {import("./types.js").PlotListing} PlotListing */
 /** @typedef {import("./objects/fog.js").FogMask} FogMask */
 
@@ -225,8 +230,8 @@ export class OfflineSync extends Emitter {
       this._reply({ type: "error", message: fling === undefined ? "Unknown object" : "unknown object", id });
       return;
     }
-    /** @type {{by?: number, fling?: {ms: number}, die?: import("./types.js").DieAction} | null} */
-    let tossed = null;
+    /** @type {UpsertExtras} */
+    const extras = { by: this.me.user_id ?? undefined };
     if (fling !== undefined) {
       const roll = "roll" in fling;
       const rule = this._tossRefusal(object, patch, roll);
@@ -234,11 +239,11 @@ export class OfflineSync extends Emitter {
         this._reply({ type: "error", message: rule, id });
         return;
       }
-      tossed = { by: this.me.user_id ?? undefined, fling: { ms: fling.ms } };
+      extras.fling = { ms: fling.ms };
       if (roll) {
         const value = 1 + Math.floor(Math.random() * readDie(object.data).sides);
         patch = { ...patch, data: { value } };
-        tossed.die = { action: "roll", value };
+        extras.die = { action: "roll", value };
       }
     }
     if (object.kind === GM_INFO_KIND && patch.hidden === false) {
@@ -287,7 +292,7 @@ export class OfflineSync extends Emitter {
       const map = this._revealBy(object, before.hidden ? null : { x: before.x + before.width / 2, y: before.y + before.height / 2 });
       if (map) changed.push(map.id);
     }
-    this._publish([...changed, ...this._refreshFogged()], visibility, tossed ? { [object.id]: tossed } : {});
+    this._publish([...changed, ...this._refreshFogged()], visibility, { [object.id]: extras });
     // Players get a fresh snapshot when a combatant's token is hidden or shown.
     if (before.hidden !== object.hidden && this.combatRules.state) {
       this._reply({ type: "combat", combat: this.combatRules.snapshot() });
@@ -519,8 +524,9 @@ export class OfflineSync extends Emitter {
 
   /**
    * Why this user may not set or roll the die `object`, "" when they may
-   * (`TableConsumer.check_die_change`): the GM any, a player the unlocked ones they control (or
-   * every one while players edit everything) while the value switch is on.
+   * (`TableConsumer.check_die_change`): the GM any; a player an unlocked one they control while
+   * the value switch is on, or, while players edit everything, every unlocked one whatever the
+   * switch says.
    * @param {ObjectData} object
    */
   _dieRefusal(object) {
@@ -973,9 +979,8 @@ export class OfflineSync extends Emitter {
    * a deletion when it just went out of sight (into the fog). Each id once, in order.
    * @param {string[]} ids
    * @param {Map<string, boolean>} visibility  from before the change
-   * @param {Record<string, {by?: number, fling?: {ms: number}, die?: import("./types.js").DieAction}>} [extras]
-   *   what an object's upsert carries besides it (a toss's `by`, `fling` and `die`); a deletion
-   *   carries none
+   * @param {Record<string, UpsertExtras>} [extras]  what an object's upsert carries besides it
+   *   (the updated object's `by`, a toss's `fling` and `die`); a deletion carries none
    */
   _publish(ids, visibility, extras = {}) {
     for (const id of new Set(ids)) {

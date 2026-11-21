@@ -89,6 +89,17 @@ import { WorldPicker } from "./WorldPicker.js";
 const ZOOM_STEP = 1.25;
 /** Arrow keys, WASD and hjkl pan this fast (screen px/s), with Shift `KEY_PAN_FAST`. */
 const KEY_PAN_SPEED = 600;
+/**
+ * Whether an element is shown: `checkVisibility`, or where a browser lacks it (Safari before
+ * 17.4) its layout box and computed visibility.
+ * @param {HTMLElement} element
+ */
+function shown(element) {
+  if (typeof element.checkVisibility === "function") return element.checkVisibility();
+  const style = getComputedStyle(element);
+  return style.display !== "none" && style.visibility !== "hidden" && element.getClientRects().length > 0;
+}
+
 /** Table chrome that covers the world where it is shown: panels, side panels, the HUD bar. */
 const TABLE_CHROME = ".table-panel, .table-hud__bar, .table-character-panel.is-open, .table-combat, .table-dice-log, .table-measure-bar";
 /** A die or toss refused for going too fast says so once in this while (ms); so does a refused toss. */
@@ -1467,7 +1478,7 @@ export class Table {
     /** @type {{left: number, top: number, right: number, bottom: number}[]} */
     const covers = [];
     for (const element of this.root.querySelectorAll(TABLE_CHROME)) {
-      if (!(element instanceof HTMLElement) || element.hidden || !element.checkVisibility?.()) continue;
+      if (!(element instanceof HTMLElement) || element.hidden || !shown(element)) continue;
       const rect = element.getBoundingClientRect();
       if (rect.width > 0 && rect.height > 0) covers.push(rect);
     }
