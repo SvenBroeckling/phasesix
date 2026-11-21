@@ -413,8 +413,8 @@ Robustness and language:
   silently; the client counts the same way and shows nothing beyond that. `x`/`y` are checked
   like object coordinates (finite numbers, |v| ≤ 1e6). A ping carries only a position and who
   sent it, so it reveals nothing about hidden objects.
-- **Bring players here.** "Bring players here" in the GM's right-click menu on the empty table
-  sends the world rectangle the GM sees (`Camera.viewRect`, during a `Table.glideTo` the
+- **Bring players' view here.** "Bring players' view here" in the GM's right-click menu on the
+  empty table and on objects sends the world rectangle the GM sees (`Camera.viewRect`, during a `Table.glideTo` the
   rectangle the glide ends on) with the clicked point as `x`/`y`; the server centres the
   rectangle there (`protocol.centre_rect`, clamped to the coordinate range) and keeps its
   size. Players are refused with "only the game
@@ -423,6 +423,12 @@ Robustness and language:
   more), eased over 700 ms with the zoom interpolated in log space, as compositor transforms
   only. Reduced motion jumps. A pan, wheel zoom or fit by the player stops the flight. It is
   one-shot: there is no follow mode, and pulls are not queued while offline.
+- **Shift+ping (GM, mouse).** With Shift held when the long press fires (pressed before or
+  during the hold, `TouchTaps.setShift`), the GM's ping also sends the same `view.pull`,
+  centred on the pinged point (`Table.ping(at, {pull})`): players and viewers see the ping and
+  their cameras fly there; the GM's own view stays. A player's Shift+ping is a plain ping. On a
+  master table `Table.pullPlayers` sends nothing (the server would refuse it), so only the ping
+  goes out. A finger has no Shift: touch pings never pull.
 - **Gestures.** The press starts its normal gesture (select, drag, marquee) as always. Moving 3 px, the drag threshold, cancels the long press, so the gesture
   takes over and a press either drags or pings, never both. When the ping fires, the press's
   gesture is dropped (`Transformer.abandon`, the marquee ends) and the selection is restored
@@ -1653,7 +1659,7 @@ campaign table to prepare it for adopting campaigns (`clone_plot_table`):
   `preview_url`). It carries no `?back=`: the preview's back link leads to the chronicle as for
   every visitor, and "Open master table" there is the way back.
 - The table has no players: `players`, `my_characters` and `controlled_by` stay empty, and
-  `state.table.master` is true, so the client hides the Players settings, "Bring players here",
+  `state.table.master` is true, so the client hides the Players settings, "Bring players' view here",
   the showcase and the combat menu. The socket refuses `combat.*` and `view.pull`.
 - The token picker offers the plot's NPCs (`plot.plot_npc_set`) and plot foes, the world picker
   the foes of its world, epoch and extensions; the adventure picker shows the plot itself. A

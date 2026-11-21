@@ -1082,21 +1082,27 @@ export class Table {
 
   /**
    * Ping a world position: shown here at once, and to everyone else through the server. Over the
-   * server's limit (3 per 2 s) nothing happens, as the server would drop it.
+   * server's limit (3 per 2 s) nothing happens, as the server would drop it. With `pull` (the GM
+   * held Shift) the players' view also flies there (`pullPlayers`); for anyone else, and on a
+   * master table, it is just a ping.
    * @param {{x: number, y: number}} at
+   * @param {{pull?: boolean}} [options]
    */
-  ping(at) {
+  ping(at, { pull = false } = {}) {
     if (!this.access.mayPing || !this.pings?.take()) return;
     this.pings.show({ ...at, name: t("ping.you"), userId: this.store.me.user_id, style: this.pingStyle });
-    this.sync.ping(Math.round(at.x), Math.round(at.y));
+    const spot = { x: Math.round(at.x), y: Math.round(at.y) };
+    this.sync.ping(spot.x, spot.y);
+    if (pull) this.pullPlayers(spot);
   }
 
   /**
    * GM: move every player's camera to a view of the GM's current size centred on a world point.
+   * A master table has no players: the server would refuse it.
    * @param {{x: number, y: number}} at
    */
   pullPlayers(at) {
-    if (!this.access.mayManage) return;
+    if (!this.access.mayManage || this.isMaster) return;
     const { width, height } = this._glideTarget || this.camera.viewRect();
     const center = { x: round2(at.x), y: round2(at.y) };
     this.sync.pullView(
@@ -1422,7 +1428,10 @@ export class Table {
     window.addEventListener("keyup", (event) => {
       if (event.code === "Space") this._setSpace(false);
       if (event.code in KEY_PAN_DIRECTIONS) this._setPanKey(event.code, false);
-      else if (event.key === "Shift") this._setKeyPanFast(false);
+      else if (event.key === "Shift") {
+        this._setKeyPanFast(false);
+        this.taps.setShift(false);
+      }
     });
     window.addEventListener("blur", () => {
       this._setSpace(false);
@@ -1685,7 +1694,7 @@ export class Table {
     const start = { scale: camera.scale, x: camera.x, y: camera.y };
     const duration = motionReduced() ? 0 : 600;
     const begin = performance.now();
-    // While gliding, "Bring players here" sends where the glide ends, not the half-way view.
+    // While gliding, "Bring players' view here" sends where the glide ends, not the half-way view.
     const glide = {
       x: -target.x / scale,
       y: -target.y / scale,
@@ -1856,7 +1865,10 @@ export class Table {
     // A modal layer owns its keys, including Backspace and Escape; none may delete the
     // selection or run a table shortcut behind it.
     if (this._modalOpen()) return;
-    if (event.key === "Shift") this._setKeyPanFast(true);
+    if (event.key === "Shift") {
+      this._setKeyPanFast(true);
+      this.taps.setShift(true);
+    }
     if (isEditable(event.target)) return;
     // Ctrl/⌘+K: the GM info search (bare letters pan the table).
     if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k" && this.gmSearch.enabled) {

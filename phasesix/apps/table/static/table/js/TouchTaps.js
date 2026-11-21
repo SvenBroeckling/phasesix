@@ -21,8 +21,10 @@ const PING_VIBRATE_MS = 15;
 const LONG_PRESS_TOLERANCE = CLICK_TOLERANCE;
 
 /**
+ * `shift`: whether Shift is held, from the press on (pointer moves and Shift's keydown/keyup
+ * update it); a GM's ping then also pulls the players' view there.
  * @typedef {{pointerId: number, x: number, y: number, tolerance: number, touch: boolean, timer: number,
- *   selection: string[], object: TableObject | null}} LongPress
+ *   selection: string[], object: TableObject | null, shift: boolean}} LongPress
  */
 
 /**
@@ -91,7 +93,8 @@ export class TouchTaps {
    * user. A ring under the cursor fills meanwhile. The normal gesture (select, drag, marquee,
    * pan) starts as usual and takes over once the pointer moves the tolerance. When the press
    * fires, that gesture is dropped: the press drags nothing, and a ping puts the selection back
-   * to what it was before the press, so the release neither selects nor deselects.
+   * to what it was before the press, so the release neither selects nor deselects. With Shift
+   * held when it fires, the GM's ping also brings the players' view there (`Table.ping`).
    * @param {PointerEvent} event
    * @param {TableObject | null} object  the object under the press
    */
@@ -111,6 +114,7 @@ export class TouchTaps {
       touch,
       selection: [...table.selection.ids],
       object,
+      shift: event.shiftKey,
       timer: window.setTimeout(() => this._fire(press), LONG_PRESS_MS),
     };
     this.press = press;
@@ -146,7 +150,15 @@ export class TouchTaps {
     }
     table.marquee.drop(press.pointerId);
     table.selection.set(press.selection);
-    table.ping(table.camera.screenToWorld(press.x, press.y));
+    table.ping(table.camera.screenToWorld(press.x, press.y), { pull: press.shift });
+  }
+
+  /**
+   * Shift went down or up (the table's key listeners): a held press fires with that state.
+   * @param {boolean} held
+   */
+  setShift(held) {
+    if (this.press) this.press.shift = held;
   }
 
   /** @param {number} [pointerId]  only this pointer's press; any press when omitted */
@@ -162,6 +174,7 @@ export class TouchTaps {
   longPressMove(event) {
     const press = this.press;
     if (!press || event.pointerId !== press.pointerId) return;
+    press.shift = event.shiftKey;
     if (Math.hypot(event.clientX - press.x, event.clientY - press.y) >= press.tolerance) this.cancelLongPress();
   }
 

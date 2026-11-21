@@ -572,7 +572,7 @@ def table_labels() -> dict[str, str]:
         "ping.you": pgettext("table", "You"),
         "ping.gm": pgettext("table", "{name} (GM)"),
         "pull.done": pgettext("table", "The players now see your view"),
-        "gather.here": pgettext("table", "Bring character tokens here"),
+        "gather.here": pgettext("table", "Gather party tokens here"),
         "gather.done": pgettext(
             "table", "Tokens moved: {moved}. Locked left in place: {locked}."
         ),
@@ -632,7 +632,7 @@ def table_labels() -> dict[str, str]:
         "world.placeFoe": pgettext("table", "Place {name} as a token"),
         "adventure.noPlot": pgettext("table", "This campaign has no adventure."),
         "adventure.error": pgettext("table", "Could not load the adventure: {message}"),
-        "menu.pull": pgettext("table", "Bring players here"),
+        "menu.pull": pgettext("table", "Bring players' view here"),
         "settings.open": pgettext("table", "Settings"),
         "settings.title": pgettext("table", "Settings"),
         "settings.dice": pgettext("table", "Dice"),
