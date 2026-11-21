@@ -25,8 +25,8 @@ own player preview) sees an object of a campaign if one of these holds:
 A player character is a character with the campaign and no plot, the same
 for brewing and holding. The last two reasons are derived in the query
 (``Exists`` subqueries), never stored, so hiding a scene link or taking an
-item away hides the object again unless the flag shows it. Every function here costs one query for a whole
-queryset, none per object.
+item away hides the object again unless the flag shows it. Every function
+here costs one query for a whole queryset, none per object.
 
 Child rows that are homebrew themselves (a foe's actions, a book's chapters)
 carry a flag too (adopted ones start hidden), but are shown with their

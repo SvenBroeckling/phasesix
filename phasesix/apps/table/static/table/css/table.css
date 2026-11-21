@@ -5558,9 +5558,10 @@ body.is-transforming .table-step-arrows {
 }
 
 /* Choices like "Typewritten page" need more room than a number: after a short label column,
-   so the selects line up, the select takes the rest. */
+   so the selects line up, the select takes the rest. The column fits the longest German label
+   ("Schriftgröße"). */
 .table-inspector .table-panel__field:has(> select) {
-  grid-template-columns: 64px minmax(0, 1fr);
+  grid-template-columns: 84px minmax(0, 1fr);
 }
 
 .table-panel__row {

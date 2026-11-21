@@ -615,7 +615,11 @@ the link (and removes its own file unless another handout or location names it).
   files come from the Add menu, a drop or a paste.
   - Each file has a row with a small preview (decoded at preview size) and its name: the file
     name without its extension, empty and focused for a pasted picture and for a file whose
-    name says nothing ("image.png", "Screenshot 2026-…", "IMG_0042"). A name is required for
+    name says nothing: a word for a picture followed only by dates, times and counters, or a
+    camera counter ("image.png", "Bild 3", "Screenshot 2026-… at …", "Screenshot_20231121-101010",
+    an Android screenshot ending in its app package, "IMG_0042", "IMG_20231121_101010",
+    "PXL_20231121_101010123", "IMG-20231121-WA0001", "WhatsApp Image 2023-11-21 at …").
+    Names that go on ("Bild Taverne", "map 3", "Handout 1") stay prefilled. A name is required for
     every file and at most 120 characters; "Add" with an empty one marks that row and focuses
     it. Audio and video say they stay on the table; any other file is listed as left out and
     never sent.
@@ -629,9 +633,13 @@ the link (and removes its own file unless another handout or location names it).
     progress (no busy toast then). The dialog closes when all arrived; failed rows say why,
     "Try again" sends them alone (their names may be corrected; a file that arrived is never
     sent twice) and "Close" ends the dialog, telling the caller not everything arrived
-    (`partial` or `failed`). Escape and "Cancel" upload nothing.
-  - More files while the dialog is open (a second paste, a drop onto the dialog, which never
-    leaves the table) join it as rows before "Add"; while its files are on their way, or failures
+    (`partial` or `failed`; files left out as unsendable do not count). Escape and "Cancel"
+    upload nothing.
+  - A file dropped anywhere else on the table page (a side panel, the HUD, another modal) is
+    ignored (`guardFileDrops` in `Uploader.js` on the document): the browser never opens it in
+    place of the table. The table's own drags (dice, tokens, props) carry no files and pass.
+  - More files while the dialog is open (a second paste, also into a name field, a drop onto
+    the dialog, which never leaves the table) join it as rows before "Add"; while its files are on their way, or failures
     wait, they are refused with "Finish the open upload first, then add more files." Every
     opening is a session: a run that ends late never changes a newer dialog.
   - The upload's `notice` is shown as a toast and never stored in the object. The sandbox and

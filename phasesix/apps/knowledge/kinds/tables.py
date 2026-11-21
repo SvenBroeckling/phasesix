@@ -286,7 +286,8 @@ DATA_KEYS = {
         "color": f"a paper's colour, {COLOR_HINT}",
         "style": f"the paper: {choices(protocol.NOTE_STYLES)}; label is no paper, "
         "only the outlined text, to name what lies on a map or picture (size the box "
-        "to the text)",
+        "to the text); a label without font, size or align shows oldprint, xl and "
+        "center",
         "font": choices(protocol.NOTE_FONTS),
         "size": f"the text size: {choices(protocol.NOTE_SIZES)} (s 14 px to 4xl 112 "
         "px, scaling with the map; 2xl to 4xl are headings for a room or a region)",
