@@ -52,7 +52,8 @@ def campaign_hint():
         "The complete list of content warnings in order, the most important "
         'first: ids (numbers, also as strings such as "12") or names (German '
         f"or English) of {catalogue_path()}; any other name is an own topic of "
-        "this campaign, added if new. What you leave out is removed."
+        "this campaign, added if new. An own topic needs a word: digits alone "
+        "are always a catalogue id. What you leave out is removed."
     )
 
 

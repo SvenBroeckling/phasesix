@@ -440,6 +440,28 @@ class ContentWarningsTest(DataTestCase):
                     self.frontmatter(path, token)["content_warnings"],
                     ["Test mirrors", "Moths", "Test comets"],
                 )
+        # Writing back what was read keeps every topic: an own topic is never
+        # digits only, so it cannot turn into a catalogue id.
+        self.call(
+            "write",
+            token=self.gm_token,
+            path=path,
+            fields={"content_warnings": ["Year 1984", "Moths", str(self.comets.pk)]},
+        )
+        read = self.frontmatter(path, self.gm_token)["content_warnings"]
+        self.call(
+            "write", token=self.gm_token, path=path, fields={"content_warnings": read}
+        )
+        self.assertEqual(
+            self.frontmatter(path, self.gm_token)["content_warnings"],
+            ["Year 1984", "Moths", "Test comets"],
+        )
+        self.call(
+            "write",
+            token=self.gm_token,
+            path=path,
+            fields={"content_warnings": ["Test mirrors", "Moths", self.comets.pk]},
+        )
         for fields in (
             {"content_warnings": [999999999]},
             {"content_warnings": "Moths"},
