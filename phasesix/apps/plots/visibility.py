@@ -6,6 +6,7 @@ from django.urls import reverse
 from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
 
+from apps.homebrew.visibility import with_player_visibility
 from apps.plots.models import PLOT_ELEMENT_LINKS, PlotElement
 from apps.worlds.wiki_links import WikiLinks
 
@@ -274,8 +275,9 @@ class PlotContent:
         if self.plot is None or not self.may_edit:
             return Item.objects.none()
         if self.campaign is not None:
-            # Lore copies of an adopted master are campaign homebrew too.
-            return Item.objects.homebrew(campaign=self.campaign)
+            # Lore copies of an adopted master are campaign homebrew too. The
+            # game master's alone (may_edit), hidden ones included.
+            return Item.objects.homebrew_with_secrets(self.campaign)
         if self.plot.is_master:
             return Item.objects.lore(self.plot)
         return Item.objects.none()
@@ -285,11 +287,28 @@ class PlotContent:
         """The plot's items by name, for the game master alone: a master's
         plot lore or a campaign's homebrew items. Each carries the
         ``edit_url`` and ``delete_url`` of its form (modals)."""
-        items = list(self.queryset("items").select_related("type"))
+        items = self.queryset("items").select_related("type")
+        if self.campaign is not None:
+            items = with_player_visibility(items, self.campaign)
+        items = list(items)
         for item in items:
             item.element_ids = []
-            # No scene shows or hides items.
-            item.is_visible = True
+            if self.campaign is not None:
+                # No scene shows items: the game master's switch (or a
+                # player character holding it) does. The register's eye
+                # switches the flag (campaigns:xhr_homebrew_visibility).
+                item.is_visible = item.shown_to_players
+                item.visibility_url = reverse(
+                    "campaigns:xhr_homebrew_visibility",
+                    kwargs={
+                        "pk": self.campaign.pk,
+                        "object_type": "item",
+                        "homebrew_pk": item.pk,
+                    },
+                )
+            else:
+                # A master's lore has no players.
+                item.is_visible = True
             if self.campaign is None:
                 kwargs = {"pk": self.plot.pk, "object_type": "item", "lore_pk": item.pk}
                 edit, delete = (
@@ -321,7 +340,11 @@ class PlotContent:
                 url = reverse(
                     "characters:xhr_character_objects", kwargs={"object_type": "item"}
                 )
-                return f"{url}?campaign_pk={self.campaign.pk}&omit_category_list=true"
+                # Made from the plot: hidden from players at first.
+                return (
+                    f"{url}?campaign_pk={self.campaign.pk}"
+                    "&omit_category_list=true&place=plot"
+                )
             if not plot.is_master:
                 return None
             return reverse(

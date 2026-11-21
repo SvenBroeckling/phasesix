@@ -36,10 +36,9 @@ from apps.characters.models import (
 from apps.characters.openai import CharacterLeadImageService, CharacterRandomFillService
 from apps.characters.sheet_pdf import render_character_sheet
 from apps.characters.views.base import CharacterEditView
-from apps.pantheon.models import PriestAction
 from apps.portal.models import user_may_use_ai
 from apps.portal.profile import render_own_profile_lists
-from apps.rules.models import Knowledge, StatusEffect, Template
+from apps.rules.models import Knowledge, StatusEffect
 from apps.worlds.models import WorldLeadImage
 from phasesix.utils import archive_response
 
@@ -181,7 +180,9 @@ class CharacterFillRandomView(View):
             raise PermissionDenied()
 
         try:
-            added = CharacterRandomFillService(character).fill_randomly_from_openai()
+            added = CharacterRandomFillService(
+                character, request.user
+            ).fill_randomly_from_openai()
         except ValueError as exc:
             messages.error(request, gettext(str(exc)))
             return HttpResponseRedirect(character.get_absolute_url())
@@ -252,7 +253,9 @@ class XhrSidebarView(CharacterSheetAccessMixin, DetailView):
         "skill": CharacterSkill,
         "spell": CharacterSpell,
         "template": CharacterTemplate,
-        "template_shadow": Template,
+        # A template's shadow by the character's row, so the sheet's access
+        # rule applies (a template by id would reach any homebrew).
+        "template_shadow": CharacterTemplate,
         "weapon": CharacterWeapon,
         "weaponless": Character,
         "wounds": Character,
@@ -302,8 +305,9 @@ class XhrSidebarView(CharacterSheetAccessMixin, DetailView):
         elif sidebar_template == "knowledge":
             context["knowledge"] = Knowledge.objects.get(id=self.kwargs["knowledge_pk"])
         elif sidebar_template == "priest_action":
-            context["priest_action"] = PriestAction.objects.get(
-                id=self.kwargs["priest_action_pk"]
+            # Only one the character may use, not any priest action by id.
+            context["priest_action"] = get_object_or_404(
+                self.object.priest_actions, id=self.kwargs["priest_action_pk"]
             )
         return context
 
@@ -457,14 +461,14 @@ class XhrContactView(CharacterSheetAccessMixin, DetailView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["form"] = ContactForm(character=self.object)
+        context["form"] = ContactForm(character=self.object, user=self.request.user)
         return context
 
     def post(self, request, *args, **kwargs):
         character = self.get_object()
         if not character.may_edit(request.user):
             return JsonResponse({"status": "forbidden"})
-        form = ContactForm(request.POST, character=character)
+        form = ContactForm(request.POST, character=character, user=request.user)
         if form.is_valid():
             form.save()
         return HttpResponseRedirect(character.get_absolute_url())

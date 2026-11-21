@@ -183,6 +183,8 @@ class CampaignItemsTest(ItemTestCase):
                 "type": "Werkzeuge",
                 "rarity": "1",
                 "price": 0,
+                # Shown at once, so the player's sheet offers it.
+                "visible_to_players": True,
             },
             token=self.gm_token,
             lang="de",
@@ -214,6 +216,89 @@ class CampaignItemsTest(ItemTestCase):
         )
         self.assertNotIn(
             "untranslated", self.call("read", token=self.gm_token, path=path)
+        )
+
+    def test_hidden_items_are_the_game_masters_alone(self):
+        """Players neither list nor read nor add a hidden item; the game master
+        sees it marked, shows it through its document, and learns when a
+        player character holding it keeps it shown."""
+        # The game master's, as hand-made campaign homebrew is.
+        Item.objects.filter(pk=self.item.pk).update(
+            visible_to_players=False, created_by=self.gm
+        )
+        available = f"/characters/{self.pc.slug}/items/available.md"
+        sheet = f"/characters/{self.pc.slug}/items/index.md"
+
+        self.assertNotIn("Ember lamp", self.call("read", path=self.items, lang="en"))
+        self.call("read", path=self.path, expect_error=True)
+        self.assertNotIn(f"id {self.item.pk}", self.call("read", path=available))
+        self.write(sheet, {"id": self.item.pk}, expect_error=True)
+        self.assertFalse(self.pc.characteritem_set.exists())
+        self.write(self.path, {"visible_to_players": True}, expect_error=True)
+
+        gm_list = self.call("read", token=self.gm_token, path=self.items, lang="en")
+        self.assertIn("Ember lamp", gm_list)
+        self.assertIn("hidden from players", gm_list)
+        gm_doc = self.call("read", token=self.gm_token, path=self.path)
+        self.assertIn("visible_to_players: false", gm_doc)
+        self.assertIn("shown_to_players: false", gm_doc)
+
+        # The game master may give it to a player character: then the group
+        # sees it, whatever the flag says, and the document tells why.
+        self.write(sheet, {"id": self.item.pk}, token=self.gm_token)
+        self.assertIn("Ember lamp", self.call("read", path=self.items, lang="en"))
+        self.assertIn(
+            'shown_because: "held"',
+            self.call("read", token=self.gm_token, path=self.path),
+        )
+        self.pc.characteritem_set.all().delete()
+        self.assertNotIn("Ember lamp", self.call("read", path=self.items, lang="en"))
+
+        self.write(self.path, {"visible_to_players": True}, token=self.gm_token)
+        self.assertIn("Ember lamp", self.call("read", path=self.items, lang="en"))
+        self.assertIn(f"id {self.item.pk}", self.call("read", path=available))
+
+        # New items through the MCP are hidden, for the campaign as for an NPC
+        # (plot material such as treasure), unless the game master asks.
+        made = {
+            "campaign": self.write(
+                self.items, {"name": "Lantern", "type": "Tools"}, token=self.gm_token
+            ),
+            "campaign, shown": self.write(
+                self.items,
+                {"name": "Map", "type": "Tools", "visible_to_players": True},
+                token=self.gm_token,
+            ),
+            "npc": self.write(
+                f"/characters/{self.npc.slug}/homebrew-items/",
+                {"name": "Dagger", "type": "Tools"},
+                token=self.gm_token,
+            ),
+        }
+        flags = {
+            where: Item.objects.get(
+                pk=path.split("/")[-1].removesuffix(".md")
+            ).visible_to_players
+            for where, path in made.items()
+        }
+        self.assertEqual(
+            flags, {"campaign": False, "campaign, shown": True, "npc": False}
+        )
+
+        # What a player brews for their character the group sees anyway: the
+        # game master gets no switch for it.
+        brewed = self.write(
+            f"/characters/{self.pc.slug}/homebrew-items/",
+            {"name": "Charm", "type": "Tools"},
+        )
+        doc = self.call("read", token=self.gm_token, path=brewed)
+        self.assertIn('shown_because: "player_brewed"', doc)
+        self.assertNotIn('"visible_to_players":', doc)
+        self.write(
+            brewed,
+            {"visible_to_players": False},
+            token=self.gm_token,
+            expect_error=True,
         )
 
     def test_create_needs_name_and_type(self):

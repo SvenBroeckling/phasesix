@@ -58,9 +58,10 @@ def default_pronoun():
 
 def plot_lineages(plot):
     """The lineages an NPC of ``plot`` may have, NPC-only ones and the
-    campaign's homebrew included."""
+    campaign's homebrew included, hidden ones too: only the plot's editors
+    create its NPCs."""
     lineages = Lineage.objects.for_extensions(_plot_extensions(plot)).distinct()
-    return exclude_foreign_homebrew(lineages, campaign=plot.campaign)
+    return exclude_foreign_homebrew(lineages, campaign=plot.campaign, secrets=True)
 
 
 def default_lineage(plot):

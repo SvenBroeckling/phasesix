@@ -91,7 +91,10 @@ character of their own. Where a plot's own foes and \
 items go depends on the plot. A campaign plot links the campaign's foes; as \
 game master, create a missing foe as campaign homebrew in \
 /campaigns/<slug>/foes/, and items the party can find, such as treasure, keys \
-or artefacts, as campaign homebrew in /campaigns/<slug>/items/. A master plot \
+or artefacts, as campaign homebrew in /campaigns/<slug>/items/. Both start \
+hidden from the players until the game master shows them \
+(`visible_to_players`), a scene shows the foe or a player character holds the \
+item. A master plot \
 (frontmatter `is_master: true`) has no campaign: campaigns adopt copies of \
 it. Its elements link the world's foes and its plot lore: create its unique \
 foes in /plots/<id>/foes/ and its items in /plots/<id>/items/, never as a \
@@ -1081,7 +1084,7 @@ class NpcList(PlotDoc):
         form = QuickNpcForm(fields, plot=view.plot, pregen=pregen)
         if not form.is_valid():
             raise ValidationError(form.errors.as_data())
-        relation = LanguagesRelation()
+        relation = LanguagesRelation().for_user(self.user)
         # The languages are looked up in the new NPC's own scope; a wrong one
         # rolls the NPC back.
         with transaction.atomic():

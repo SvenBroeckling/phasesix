@@ -4,6 +4,7 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.armory.models import CurrencyMap
 from apps.characters.models import Character, CharacterFoe, Contact, Pronoun
+from apps.homebrew.models import homebrew_for_character
 from apps.pantheon.models import Entity
 from apps.portal.widgets import BootstrapTextarea
 from apps.rules.models import Extension, Lineage
@@ -32,11 +33,16 @@ class ContactForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         character = kwargs.pop("character")
+        user = kwargs.pop("user")
         self.character = character
         super().__init__(*args, **kwargs)
-        self.fields["occupation"].queryset = self.fields[
-            "occupation"
-        ].queryset.for_extensions(character.extensions)
+        # Canon occupations and the homebrew ``user`` may give the character:
+        # a player is offered no hidden homebrew of the campaign.
+        self.fields["occupation"].queryset = homebrew_for_character(
+            self.fields["occupation"].queryset.for_extensions(character.extensions),
+            character,
+            user,
+        )
 
     def save(self, *args, **kwargs):
         obj = super().save(commit=False)

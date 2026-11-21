@@ -23,9 +23,9 @@ own player preview) sees an object of a campaign if one of these holds:
     entity, ...). NPCs do not count, archived player characters do.
 
 A player character is a character with the campaign and no plot, the same
-for brewing and holding. The last two reasons are derived in the query (``Exists`` subqueries), never stored,
-so hiding a scene link or taking an item away hides the object again unless
-the flag shows it. Every function here costs one query for a whole
+for brewing and holding. The last two reasons are derived in the query
+(``Exists`` subqueries), never stored, so hiding a scene link or taking an
+item away hides the object again unless the flag shows it. Every function here costs one query for a whole
 queryset, none per object.
 
 Child rows that are homebrew themselves (a foe's actions, a book's chapters)
@@ -181,6 +181,33 @@ def players_see_q(model, campaign):
         if derived is not None:
             reasons |= Q(derived)
     return Q(is_homebrew=False) | (own & reasons)
+
+
+def campaigns_seen_by_q(model, user, campaigns):
+    """The homebrew of ``campaigns`` as ``user`` sees it, as one condition.
+
+    Everything of the campaigns ``user`` runs (``sees_campaign_secrets``),
+    what players see (``players_see_q``) of the others; no canon content.
+    For listings across several campaigns, such as the MCP's (one query for
+    the campaigns, then one condition per campaign the user plays in).
+    """
+    _require_flag(model)
+    run = []
+    q = Q(pk__in=[])
+    if isinstance(campaigns, models.QuerySet):
+        # may_edit compares the game master: no query per campaign.
+        campaigns = campaigns.select_related("created_by")
+    for campaign in campaigns:
+        if sees_campaign_secrets(campaign, user):
+            run.append(campaign.pk)
+        else:
+            q |= Q(is_homebrew=True) & players_see_q(model, campaign)
+    if run:
+        own = Q(is_homebrew=True, homebrew_campaign__in=run)
+        if any(field.name == "homebrew_plot" for field in model._meta.concrete_fields):
+            own &= Q(homebrew_plot__isnull=True)
+        q |= own
+    return q
 
 
 def shown_to_players(queryset, campaign):

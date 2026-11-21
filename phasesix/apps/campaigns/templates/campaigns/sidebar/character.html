@@ -38,7 +38,7 @@
           <button type="button"
                   class="btn btn-warning btn-sm"
                   data-action-trigger-confirm="{% trans 'Switch character NPC status?' %}"
-                  data-action-trigger-event-after="sidebar-right-refresh"
+                  data-action-trigger-event-after="sidebar-right-refresh,refresh-campaign-dramaturgy"
                   data-action-trigger-url="{% url 'campaigns:xhr_switch_npc' pk=object.pc_or_npc_campaign.id character_pk=object.id %}">
             <i class="fas fa-times fa-fw"></i> {% trans 'Switch NPC status' %}
           </button>

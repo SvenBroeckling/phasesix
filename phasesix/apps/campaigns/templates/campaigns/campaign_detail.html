@@ -52,7 +52,7 @@
           <div
             data-pane-loader
             hx-trigger="pane-shown, refresh-fragments from:document, refresh-campaign-homebrew from:document"
-            hx-get="{% url 'campaigns:xhr_campaign_fragment' pk=object.id fragment_template="homebrew" %}">
+            hx-get="{% url 'campaigns:xhr_campaign_fragment' pk=object.id fragment_template="homebrew" %}{% if request.GET.as_player %}?as_player=1{% endif %}">
           </div>
         </div>
 

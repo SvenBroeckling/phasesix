@@ -1,5 +1,8 @@
 """The character creation wizard."""
 
+from collections import defaultdict
+from urllib.parse import urlencode
+
 from django import forms
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
@@ -21,6 +24,8 @@ from apps.characters.forms import (
 )
 from apps.characters.models import Character, CharacterAttribute, CharacterSkill
 from apps.characters.views.base import CharacterEditView
+from apps.homebrew.models import exclude_foreign_homebrew, homebrew_for_character
+from apps.homebrew.visibility import sees_campaign_secrets
 from apps.pantheon.models import Entity
 from apps.plots.models import PlotElement
 from apps.rules.models import (
@@ -31,6 +36,13 @@ from apps.rules.models import (
     Template,
     TemplateCategory,
 )
+
+
+def offered_templates(character, user):
+    """The templates ``user`` may give ``character`` while creating it."""
+    return homebrew_for_character(
+        Template.objects.choosable_for(character), character, user
+    )
 
 
 class CreateCharacterView(TemplateView):
@@ -64,7 +76,74 @@ class CreateCharacterExtensionsView(FormView):
         return context
 
 
-class CreateCharacterDataView(FormView):
+class CreationScopeMixin:
+    """Whose homebrew a character being created may draw from: the campaign
+    of a valid invite link (URL kwargs, or the query of the creation form's
+    info requests) or the plot of a ``plot_element_pk`` its editor creates
+    an NPC for."""
+
+    @cached_property
+    def campaign_to_join(self):
+        """The campaign of a valid invite link. A campaign whose players pick
+        a predefined character and may not create their own refuses (403)."""
+        campaign_pk = self.kwargs.get("campaign_pk", None)
+        campaign_hash = self.kwargs.get("hash", "")
+        if campaign_pk is None:
+            # The info view gets them from the creation form's query.
+            campaign_pk = self.request.GET.get("campaign_pk") or None
+            campaign_hash = self.request.GET.get("hash", "")
+        if campaign_pk is not None:
+            campaign = Campaign.objects.filter(id=campaign_pk).first()
+            if campaign is not None and campaign.campaign_hash == campaign_hash:
+                if not campaign.allows_custom_characters:
+                    raise PermissionDenied()
+                return campaign
+        return None
+
+    @cached_property
+    def homebrew_scope(self):
+        """``(campaign, master, secrets)``: whose homebrew lineages and
+        entities the new character may have.
+
+        An NPC of a plot element its editor creates gets the homebrew of the
+        plot's campaign, hidden objects included, or the lore of its master;
+        a character joining a campaign that campaign's homebrew as the user
+        sees it (``sees_campaign_secrets``: what players see, unless the game
+        master creates it); any other character canon content only.
+        """
+        element_pk = self.request.GET.get("plot_element_pk")
+        if element_pk:
+            element = (
+                PlotElement.objects.filter(pk=element_pk).select_related("plot").first()
+            )
+            if element is not None and element.plot.may_edit(self.request.user):
+                plot = element.plot
+                return plot.campaign, (plot if plot.is_master else None), True
+        campaign = self.campaign_to_join
+        secrets = campaign is not None and sees_campaign_secrets(
+            campaign, self.request.user
+        )
+        return campaign, None, secrets
+
+    def offered(self, queryset):
+        """``queryset`` without the homebrew the new character may not have."""
+        campaign, master, secrets = self.homebrew_scope
+        return exclude_foreign_homebrew(
+            queryset, campaign=campaign, plot=master, secrets=secrets
+        )
+
+    def scope_query(self):
+        """The query that hands this scope on to the info view."""
+        values = {}
+        if self.campaign_to_join is not None:
+            values["campaign_pk"] = self.campaign_to_join.pk
+            values["hash"] = self.campaign_to_join.campaign_hash
+        if self.request.GET.get("plot_element_pk"):
+            values["plot_element_pk"] = self.request.GET["plot_element_pk"]
+        return urlencode(values)
+
+
+class CreateCharacterDataView(CreationScopeMixin, FormView):
     form_class = CreateCharacterDataForm
     template_name = "characters/character_form.html"
 
@@ -74,19 +153,6 @@ class CreateCharacterDataView(FormView):
         if kwargs.get("type", "pc") != "pc":
             raise Http404
         return super().dispatch(request, *args, **kwargs)
-
-    @cached_property
-    def campaign_to_join(self):
-        """The campaign of a valid invite link. A campaign whose players pick
-        a predefined character and may not create their own refuses (403)."""
-        campaign_pk = self.kwargs.get("campaign_pk", None)
-        if campaign_pk is not None:
-            campaign = Campaign.objects.get(id=campaign_pk)
-            if campaign.campaign_hash == self.kwargs.get("hash", ""):
-                if not campaign.allows_custom_characters:
-                    raise PermissionDenied()
-                return campaign
-        return None
 
     @property
     def selected_extensions(self):
@@ -104,11 +170,13 @@ class CreateCharacterDataView(FormView):
         # NPC-only lineages are for the NPCs of a plot element, not for players.
         if not self.request.GET.get("plot_element_pk"):
             lineages = lineages.playable()
-        return lineages.distinct()
+        return self.offered(lineages).distinct()
 
     @property
     def entities(self):
-        return Entity.objects.for_extensions(self.selected_extensions).distinct()
+        return self.offered(
+            Entity.objects.for_extensions(self.selected_extensions)
+        ).distinct()
 
     def get_form(self, form_class=None):
         form = super().get_form(form_class)
@@ -173,8 +241,14 @@ class CreateCharacterDataView(FormView):
             for attribute in Attribute.objects.all()
         )
 
-        if self.object.lineage.template is not None:
-            self.object.add_template(self.object.lineage.template)
+        # The lineage's template, if the new character may have it (no hidden
+        # homebrew of the campaign for a player).
+        template = self.object.lineage.template
+        if (
+            template is not None
+            and self.offered(Template.objects.filter(pk=template.pk)).exists()
+        ):
+            self.object.add_template(template)
 
         if self.campaign_to_join is not None:
             for ext in self.campaign_to_join.extensions.all():
@@ -230,6 +304,7 @@ class CreateCharacterDataView(FormView):
             is_mandatory=False,
         )
         context["campaign"] = self.campaign_to_join
+        context["info_query"] = self.scope_query()
         context["world_pk"] = self.kwargs["world_pk"]
         context["epoch_pk"] = self.kwargs["epoch_pk"]
         context["creation_summary"] = {
@@ -246,7 +321,10 @@ class CreateCharacterDataView(FormView):
         )
 
 
-class CreateCharacterInfoView(TemplateView):
+class CreateCharacterInfoView(CreationScopeMixin, TemplateView):
+    """The help next to a field of the creation form. A lineage or entity is
+    described only if the form may offer it (``CreationScopeMixin``)."""
+
     template_name = "characters/_create_character_info.html"
 
     def get_context_data(self, **kwargs):
@@ -266,8 +344,10 @@ class CreateCharacterInfoView(TemplateView):
                 ),
             }
         try:
-            entity = Entity.objects.get(id=value)
-        except (Entity.DoesNotExist, ValueError):
+            entity = self.offered(Entity.objects.all()).filter(id=value).first()
+        except ValueError:
+            return {}
+        if entity is None:
             return {}
         return {
             "title": entity.name,
@@ -323,7 +403,12 @@ class CreateCharacterInfoView(TemplateView):
         }
 
     def lineage_info(self, value):
-        lineage = Lineage.objects.get(id=value)
+        try:
+            lineage = self.offered(Lineage.objects.all()).filter(id=value).first()
+        except ValueError:
+            return {}
+        if lineage is None:
+            return {}
         return {
             "title": lineage.name,
             "description": lineage.description,
@@ -377,9 +462,20 @@ class CreateCharacterConstructedView(CharacterCreationAccessMixin, DetailView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["template_categories"] = TemplateCategory.objects.filter(
-            allow_at_character_creation=True
+        categories = list(
+            TemplateCategory.objects.filter(allow_at_character_creation=True)
         )
+        # Canon templates and the homebrew the user may give the character
+        # (no hidden homebrew of the campaign for a player, no other
+        # campaign's), by category.
+        offered = defaultdict(list)
+        for template in offered_templates(self.object, self.request.user).filter(
+            category__in=categories
+        ):
+            offered[template.category_id].append(template)
+        for category in categories:
+            category.offered_templates = offered[category.pk]
+        context["template_categories"] = categories
         context["warnings"] = self.object.warnings(self.request.world)
         context["character_template_ids"] = [
             ct.template.id for ct in self.object.charactertemplate_set.all()
@@ -408,7 +504,7 @@ class XhrConstructedAddTemplateView(CharacterEditView):
 
     def edit(self, request, character, **kwargs):
         template = get_object_or_404(
-            Template.objects.choosable_for(character),
+            offered_templates(character, request.user),
             id=request.POST.get("template_id"),
         )
         remaining_points = character.remaining_template_points

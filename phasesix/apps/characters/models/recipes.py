@@ -83,6 +83,14 @@ class CharacterRecipe(models.Model):
         return not self.missing_ingredients
 
     def add_ingredient(self, ingredient):
+        """Put one of ``ingredient``'s item on the sheet.
+
+        The item is added whatever the campaign's players may see of it
+        (``apps.homebrew.visibility``): a hidden homebrew item becomes "held"
+        and so shown to the group. Only the admin sets a recipe's
+        ingredients (no form does), so that is no player's way around the
+        rule.
+        """
         obj = self.character.characteritem_set.filter(
             item=ingredient.ingredient,
             in_container=None,

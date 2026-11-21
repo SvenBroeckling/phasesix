@@ -36,11 +36,16 @@ from apps.knowledge.docs import (
     save_image,
 )
 from apps.knowledge.kinds.data import (
+    HIDDEN_HOMEBREW_NOTE,
+    VISIBILITY_FIELD,
     _short,
     _world_ref,
+    flag_decides,
     foe_entry,
     readable_foe,
+    visibility_values,
     visible_foes,
+    write_visibility,
 )
 from apps.knowledge.kinds.plots import LoreList, lore_extensions
 from apps.knowledge.kinds.world import untranslated
@@ -210,10 +215,20 @@ def action_line(foe, action, editable):
     return f"* {name} (skill {action.skill}): {action.effect}"
 
 
+def visibility_fields(obj, user, fields):
+    """``fields`` plus ``visible_to_players`` for the game master of the
+    campaign whose homebrew ``obj`` is, unless a player brewed it (the flag
+    decides nothing then; ``shown_because`` says so)."""
+    if flag_decides(obj, user):
+        return {**fields, "visible_to_players": VISIBILITY_FIELD}
+    return fields
+
+
 class FoeDoc(Doc):
     def read(self):
         foe = readable_foe(self.user, self.slug)
         editable = may_write(foe, self.user)
+        fields = visibility_fields(foe, self.user, foe_fields() if editable else {})
         values = foe.as_dict()
         for key in ("name", "short_description", "type", "extensions", "actions"):
             values.pop(key)
@@ -243,8 +258,8 @@ class FoeDoc(Doc):
             body,
             description=_short(foe.short_description),
             resource=foe.get_absolute_url(),
-            editable=editable,
-            fields=foe_fields() if editable else {},
+            editable=bool(fields),
+            fields=fields,
             image=image_url(foe.image),
             image_slots=IMAGE_SLOTS if editable else None,
             lang=self.ctx.lang,
@@ -254,9 +269,16 @@ class FoeDoc(Doc):
             is_homebrew=foe.is_homebrew,
             plot=link("plot", plot=foe.homebrew_plot_id) if foe.is_lore else None,
             action_list=link("foe-actions", foe=foe.slug),
+            **visibility_values(foe, self.user),
         )
 
     def write(self, fields):
+        fields = dict(fields)
+        if "visible_to_players" in fields:
+            foe = readable_foe(self.user, self.slug)
+            write_visibility(foe, self.user, fields.pop("visible_to_players"))
+            if not fields:
+                return link("foe", slug=foe.slug)
         foe = editable_foe(self.user, self.slug)
         relations = _assign_foe(foe, fields)
         foe.save()
@@ -365,9 +387,14 @@ class CampaignFoesIndex(Doc):
 
     def read(self):
         campaign = self.get_campaign()
-        foes = visible_foes(self.user).filter(
-            pk__in=Foe.objects.homebrew(campaign=campaign)
+        # What the reader sees of the campaign's homebrew: all of it for the
+        # game master, marked where players do not see it; the rest only
+        # what players see.
+        foes = Foe.objects.homebrew_seen_by(campaign, self.user).filter(
+            pk__in=visible_foes(self.user).values("pk")
         )
+        if campaign.may_edit(self.user):
+            foes = foes.with_player_visibility(campaign)
         entries = sorted(map(foe_entry, foes), key=lambda e: e.title.lower())
         intro = (
             f"Homebrew foes of [{campaign.name}]"
@@ -377,12 +404,12 @@ class CampaignFoesIndex(Doc):
             intro += (
                 " Write here to create one with the fields of a foe document "
                 "(name and type required; "
-                f"types: {_names(FoeType.objects.all())}). It is on the "
-                "campaign plot in no scene, hidden from players, until an "
-                "element links it; "
-                "the players still see the campaign's homebrew foes here and "
-                "on the campaign page. Add its actions afterwards in its "
-                "actions list."
+                f"types: {_names(FoeType.objects.all())}; visible_to_players: "
+                "true to show it to the players at once). It is on the "
+                "campaign plot in no scene and hidden from players until you "
+                "show it (`visible_to_players` in its document) or a scene "
+                "shows it. " + HIDDEN_HOMEBREW_NOTE + " Add its actions "
+                "afterwards in its actions list."
             )
         return index(f"{campaign.name}: homebrew foes", {"Foes": entries}, intro=intro)
 
@@ -394,10 +421,16 @@ class CampaignFoesIndex(Doc):
             raise ValidationError(
                 f"type: required; use a name or id of: {_names(FoeType.objects.all())}"
             )
+        fields = dict(fields)
+        visible = fields.pop("visible_to_players", False)
+        if not isinstance(visible, bool):
+            raise ValidationError("visible_to_players: expected true or false")
+        # Made for the plot: hidden from players until the game master shows it.
         foe = Foe(
             created_by=self.user,
             is_homebrew=True,
             homebrew_campaign=campaign,
+            visible_to_players=visible,
         )
         relations = _assign_foe(foe, fields)
         _fill_fallback(foe, ("name",))

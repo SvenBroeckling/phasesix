@@ -300,14 +300,20 @@ class PlotLoreTests(TestCase):
         self.assertIsNone(foe.homebrew_character)
 
     def test_the_master_and_its_npcs_own_its_lore(self):
-        self.assertEqual(list(Foe.objects.homebrew(plot=self.master)), [self.lore_foe])
+        self.assertEqual(
+            list(Foe.objects.homebrew(plot=self.master, secrets=True)), [self.lore_foe]
+        )
         self.assertEqual(list(Foe.objects.lore(self.master)), [self.lore_foe])
         self.assertCountEqual(
-            Foe.objects.homebrew(character=self.npc, plot=lore_plot_of(self.npc)),
+            Foe.objects.homebrew(
+                character=self.npc, plot=lore_plot_of(self.npc), secrets=True
+            ),
             [self.npc_foe, self.lore_foe],
         )
         self.assertCountEqual(Foe.objects.lore(), [self.lore_foe, self.other_lore_foe])
-        self.assertFalse(Foe.objects.homebrew(plot=self.campaign_plot).exists())
+        self.assertFalse(
+            Foe.objects.homebrew(plot=self.campaign_plot, secrets=True).exists()
+        )
         # Only NPCs of a master use its lore.
         self.assertEqual(lore_plot_of(self.npc), self.master)
         self.assertIsNone(lore_plot_of(self.campaign_npc))
@@ -334,7 +340,8 @@ class PlotLoreTests(TestCase):
             [self.campaign_foe],
         )
         self.assertEqual(
-            list(Foe.objects.homebrew(character=self.hero)), [self.hero_foe]
+            list(Foe.objects.homebrew(character=self.hero, secrets=True)),
+            [self.hero_foe],
         )
         self.assertNotIn(
             self.lore_foe,
@@ -580,9 +587,15 @@ class PlayerVisibilityTests(TestCase):
             list(Item.objects.homebrew(campaign=self.campaign, secrets=False))
 
     def test_only_the_game_master_sees_the_campaigns_secrets(self):
-        everything = set(Item.objects.homebrew(campaign=self.campaign))
+        everything = set(Item.objects.homebrew(campaign=self.campaign, secrets=True))
         shown = set(Item.objects.homebrew(campaign=self.campaign, secrets=False))
         self.assertLess(shown, everything)
+        # The default is the safe one: a caller that forgets to choose gets
+        # what players see, and a character's or master's homebrew alone
+        # needs an explicit secrets=True.
+        self.assertEqual(set(Item.objects.homebrew(campaign=self.campaign)), shown)
+        with self.assertRaises(ValueError):
+            Item.objects.homebrew(character=self.hero)
         self.assertEqual(
             set(Item.objects.homebrew_with_secrets(self.campaign)), everything
         )
