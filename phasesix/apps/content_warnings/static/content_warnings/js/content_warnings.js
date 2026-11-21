@@ -157,6 +157,8 @@
         // this one: a success swaps the whole editor body, a failure puts the rows back and frees the buttons.
         list.classList.add("is-saving");
         list.setAttribute("aria-busy", "true");
+        // Disabling a focused button drops the focus to the page: remember it for a failure.
+        const focused = document.activeElement;
         const buttons = [...list.querySelectorAll("button:not([disabled])")];
         for (const button of buttons) button.disabled = true;
         // A refusal (4xx, 5xx) or no connection swaps nothing: put the rows back and say so.
@@ -172,6 +174,7 @@
             list.classList.remove("is-saving");
             list.removeAttribute("aria-busy");
             for (const button of buttons) button.disabled = false;
+            if (focused && focused !== document.body && focused.isConnected) focused.focus();
             orderFailed(list, status);
         };
         body.addEventListener("htmx:afterRequest", settle);
@@ -191,7 +194,10 @@
         const message = list.dataset.errorLabel;
         if (status) status.textContent = message;
         if (typeof Toast !== "undefined" && typeof TOAST_STATUS !== "undefined") {
-            Toast.create({ title: list.dataset.errorTitle, message, status: TOAST_STATUS.DANGER, timeout: 6000 });
+            // The toaster puts the message in as HTML: pass it escaped, so a translation stays text.
+            const text = document.createElement("span");
+            text.textContent = message;
+            Toast.create({ title: list.dataset.errorTitle, message: text.innerHTML, status: TOAST_STATUS.DANGER, timeout: 6000 });
         }
     }
 
