@@ -1,0 +1,6 @@
+{% load i18n %}
+{# One level of a lines and veils list (the viewer's own marks, the group's): its heading in words and the topics as labels with the line or veil mark, so neither depends on colour. Needs ``level`` ("line" or "veil"), ``items`` (with .name) and ``prefix`` for the ids. #}
+<div class="lines-and-veils-level is-{{ level }}">
+  <p class="lines-and-veils-level-title" id="{{ prefix }}-{{ level }}-title">{% if level == "line" %}{% trans "Lines: never in the game" %}{% else %}{% trans "Veils: only off-screen" %}{% endif %}</p>
+  <ul class="content-warning-labels is-aside {{ list_class }}" data-level="{{ level }}" aria-labelledby="{{ prefix }}-{{ level }}-title">{% for item in items %}<li class="content-warning-label is-{{ level }}" data-level="{{ level }}">{{ item.name }}</li>{% endfor %}</ul>
+</div>

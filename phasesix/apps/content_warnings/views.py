@@ -37,6 +37,7 @@ from django.http import (
 )
 from django.shortcuts import get_object_or_404, render
 from django.template.loader import render_to_string
+from django.utils.translation import gettext
 from django.views import View
 
 from apps.campaigns.access import require_campaign_visible
@@ -61,7 +62,20 @@ class BadRequest(Exception):
     """The request names no valid topic, level or direction (answered 400)."""
 
 
-def _message(error):
+def _message(error, widget=None):
+    """The messages of ``error`` as one text. The cap on own topics tells a
+    player to ask the game master; the game master reads what they can do
+    themselves."""
+    if (
+        widget is not None
+        and widget.may_edit
+        and getattr(error, "code", None) == "limit"
+    ):
+        return gettext(
+            "This campaign has %(limit)d own topics already, the most it can "
+            "have. Choose a topic from the list, or delete an own topic in "
+            "the editor."
+        ) % {"limit": lists.OWN_TOPICS_LIMIT}
     return " ".join(str(message) for message in error.messages)
 
 
@@ -267,7 +281,7 @@ class AddWarningTopicView(GameMasterActionView):
         try:
             lists.add_campaign_topic(self.campaign, name)
         except ValidationError as error:
-            widget.errors["warning_topic"] = (_message(error), name)
+            widget.errors["warning_topic"] = (_message(error, widget), name)
 
 
 class RemoveWarningView(GameMasterActionView):
@@ -438,7 +452,7 @@ class AddLimitView(ParticipantActionView):
         try:
             self.target_obj = widget.viewer.add_topic_limit(name, level)
         except ValidationError as error:
-            widget.errors["limit_topic"] = (_message(error), name)
+            widget.errors["limit_topic"] = (_message(error, widget), name)
             return
         widget.focus_id = "add-limit"
         widget.forget()

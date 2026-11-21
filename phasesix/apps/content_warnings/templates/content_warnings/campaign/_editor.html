@@ -1,18 +1,22 @@
 {% load i18n %}
 {# The game master's editor. Its parts swap on their own, so it stays open: the ordered list with the own topics (loads when the editor opens), the form to add by name, and the catalogue (loads when "Add from the list" opens). #}
 <details class="content-warnings-editor" data-content-warnings-editor>
-  <summary>{% trans "Edit content warnings" %}</summary>
-  {% include "content_warnings/campaign/_editor_body.html" with loaded=False %}
-  {% include "content_warnings/campaign/_editor_add_topic.html" %}
-  <details class="content-warnings-editor-add" data-content-warnings-add>
-    <summary>{% trans "Add from the list" %}</summary>
-    <div id="cw-{{ campaign.id }}-add-list"
-         hx-get="{% url 'content_warnings:warning_catalogue' pk=campaign.id %}"
-         hx-trigger="toggle once from:closest details"
-         hx-target="this"
-         hx-swap="outerHTML"
-         data-content-warnings-add-list>
-      <p class="content-warnings-loading" role="status">{% trans "Loading…" %}</p>
-    </div>
-  </details>
+  <summary class="content-warnings-toggle">
+    <i class="fas fa-pen" aria-hidden="true"></i><span>{% trans "Edit content warnings" %}</span>
+  </summary>
+  <div class="content-warnings-editor-panel">
+    {% include "content_warnings/campaign/_editor_body.html" with loaded=False %}
+    <details class="content-warnings-editor-add" data-content-warnings-add>
+      <summary class="content-warnings-toggle is-minor"><i class="fas fa-plus" aria-hidden="true"></i><span>{% trans "Add from the list" %}</span></summary>
+      <div id="cw-{{ campaign.id }}-add-list"
+           hx-get="{% url 'content_warnings:warning_catalogue' pk=campaign.id %}"
+           hx-trigger="toggle once from:closest details"
+           hx-target="this"
+           hx-swap="outerHTML"
+           data-content-warnings-add-list>
+        {% include "content_warnings/campaign/_loading.html" with class="content-warnings-loading" %}
+      </div>
+    </details>
+    {% include "content_warnings/campaign/_editor_add_topic.html" %}
+  </div>
 </details>

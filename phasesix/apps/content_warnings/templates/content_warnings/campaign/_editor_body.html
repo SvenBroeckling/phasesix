@@ -1,18 +1,20 @@
 {% load i18n %}
-{# The content warnings in order (move, remove) and the campaign's own topics (rename, delete). Loads when the editor opens (warning_editor); the forms swap this part, and the control the server names (topic.focus) gets the focus. One form per item: its buttons post to their own URLs (hx-post, formaction without JavaScript). #}
+{# The content warnings in order (move, remove) and the campaign's own topics (rename, delete). Loads when the editor opens (warning_editor); the forms swap this part, and the control the server names (topic.focus) gets the focus. One form per item: its buttons post to their own URLs (hx-post, formaction without JavaScript). The list also sorts by dragging its handles (content_warnings.js, posting to warnings/order); the buttons stay the keyboard way. The first three are marked: list cards show only those. #}
 {% if loaded %}
 <div class="content-warnings-editor-body" id="cw-{{ campaign.id }}-editor-body" data-content-warnings-editor-body
      hx-target="this" hx-swap="outerHTML"{% if oob %} hx-swap-oob="true"{% endif %}>{% spaceless %}
   {% include "content_warnings/campaign/_loaded.html" with key="editor" %}
   {% if widget.warnings %}
-    <ol class="content-warnings-editor-list" aria-label="{% trans 'Content warnings in order' %}">
+    <ol class="content-warnings-editor-list" aria-label="{% trans 'Content warnings in order' %}"
+        data-content-warnings-sortable="{% url 'content_warnings:order_warnings' pk=campaign.id %}">
       {% for topic in widget.warnings %}
-        <li class="content-warnings-editor-item" data-content-warning="{{ topic.value }}">
+        <li class="content-warnings-editor-item{% if forloop.counter <= 3 %} is-on-cards{% endif %}" data-content-warning="{{ topic.value }}">
           <form method="post" action="{% url 'content_warnings:move_warning' pk=campaign.id %}">
             {% csrf_token %}
             <input type="hidden" name="value" value="{{ topic.value }}">
-            <span class="content-warnings-editor-name">{{ topic.name }}</span>
-            {% if topic.is_own %}<span class="content-warnings-editor-own">({% trans "own topic" %})</span>{% endif %}
+            <span class="content-warnings-editor-handle" data-content-warnings-handle hidden aria-hidden="true"><i class="fas fa-grip-vertical"></i></span>
+            <span class="content-warnings-editor-place" aria-hidden="true">{{ forloop.counter }}</span>
+            <span class="content-warnings-editor-name">{{ topic.name }}{% if topic.is_own %} <span class="content-warnings-editor-own">({% trans "own topic" %})</span>{% endif %}</span>
             <span class="content-warnings-editor-actions">
               {% if not forloop.first %}
                 <button type="submit" name="direction" value="up" class="btn btn-sm btn-outline-secondary" id="cw-{{ campaign.id }}-up-{{ topic.dom_key }}" hx-post="{% url 'content_warnings:move_warning' pk=campaign.id %}"{% if topic.focus == "up" %} autofocus{% endif %}><i class="fas fa-arrow-up" aria-hidden="true"></i><span class="visually-hidden">{% blocktrans with name=topic.name %}Move {{ name }} up{% endblocktrans %}</span></button>
@@ -26,12 +28,15 @@
         </li>
       {% endfor %}
     </ol>
+    {% if widget.warnings|length > 3 %}
+      <p class="content-warnings-editor-note">{% blocktrans count counter=3 trimmed %}List cards show only the first one.{% plural %}List cards show only the first {{ counter }}.{% endblocktrans %}</p>
+    {% endif %}
   {% endif %}
 
   {% if widget.own_topics %}
     <section class="content-warnings-own-topics" aria-labelledby="cw-{{ campaign.id }}-own-topics-title">
-      <h4 id="cw-{{ campaign.id }}-own-topics-title">{% trans "Own topics of this campaign" %}</h4>
-      <p class="small text-body-secondary">{% trans "Topics you or the players added in their own words. Renaming one keeps everyone's lines and veils on it, deleting it removes them." %}</p>
+      <h4 class="content-warnings-subtitle" id="cw-{{ campaign.id }}-own-topics-title">{% trans "Own topics of this campaign" %}</h4>
+      <p class="content-warnings-note">{% trans "Topics you or the players added in their own words. Renaming one keeps everyone's lines and veils on it, deleting it removes them." %}</p>
       <ul class="content-warnings-own-topics-list">
         {% for topic in widget.own_topics %}
           <li data-content-warning-topic="{{ topic.value }}">
@@ -42,7 +47,7 @@
               <div class="input-group input-group-sm has-validation">
                 <input type="text" class="form-control{% if topic.error %} is-invalid{% endif %}" name="name" maxlength="80" required id="cw-{{ campaign.id }}-rename-{{ topic.dom_key }}" value="{% if topic.error %}{{ topic.typed }}{% else %}{{ topic.name }}{% endif %}"{% if topic.error %} aria-invalid="true" aria-describedby="cw-{{ campaign.id }}-rename-{{ topic.dom_key }}-error"{% endif %}>
                 <button type="submit" class="btn btn-outline-primary" hx-post="{% url 'content_warnings:rename_topic' pk=campaign.id %}">{% trans "Rename" %}</button>
-                <button type="submit" class="btn btn-sm btn-outline-danger" id="cw-{{ campaign.id }}-delete-{{ topic.dom_key }}" formaction="{% url 'content_warnings:remove_topic' pk=campaign.id %}" formnovalidate hx-post="{% url 'content_warnings:remove_topic' pk=campaign.id %}" hx-confirm="{{ topic.delete_confirmation }}"{% if topic.focus == "delete" %} autofocus{% endif %}><i class="fas fa-trash" aria-hidden="true"></i><span class="visually-hidden">{% blocktrans with name=topic.name %}Delete the topic {{ name }}{% endblocktrans %}</span></button>
+                <button type="submit" class="btn btn-outline-danger" id="cw-{{ campaign.id }}-delete-{{ topic.dom_key }}" formaction="{% url 'content_warnings:remove_topic' pk=campaign.id %}" formnovalidate hx-post="{% url 'content_warnings:remove_topic' pk=campaign.id %}" hx-confirm="{{ topic.delete_confirmation }}"{% if topic.focus == "delete" %} autofocus{% endif %}><i class="fas fa-trash" aria-hidden="true"></i><span class="visually-hidden">{% blocktrans with name=topic.name %}Delete the topic {{ name }}{% endblocktrans %}</span></button>
                 {% if topic.error %}<div class="invalid-feedback" id="cw-{{ campaign.id }}-rename-{{ topic.dom_key }}-error">{{ topic.error }}</div>{% endif %}
               </div>
             </form>
@@ -57,6 +62,6 @@
      hx-get="{% url 'content_warnings:warning_editor' pk=campaign.id %}"
      hx-trigger="toggle once from:closest details"
      hx-target="this" hx-swap="outerHTML">
-  <p class="content-warnings-loading" role="status">{% trans "Loading…" %}</p>
+  {% include "content_warnings/campaign/_loading.html" with class="content-warnings-loading" %}
 </div>
 {% endif %}

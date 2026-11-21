@@ -1,7 +1,9 @@
 {% load i18n %}
-{# What the campaign may contain, in the game master's order; the game master edits the list below it. #}
+{# What the campaign may contain, in the game master's order; the game master edits the list below it. The card's head. #}
 <section class="content-warnings" id="content-warnings-{{ campaign.id }}" aria-labelledby="content-warnings-title-{{ campaign.id }}" data-content-warnings-list>
-  <h3 class="content-warnings-title" id="content-warnings-title-{{ campaign.id }}">{% trans "Content warnings" %}</h3>
+  <h3 class="content-warnings-title" id="content-warnings-title-{{ campaign.id }}">
+    <i class="fas fa-exclamation-triangle content-warnings-title-icon" aria-hidden="true"></i>{% trans "Content warnings" %}
+  </h3>
   {% include "content_warnings/campaign/_current.html" %}
   {% if may_edit %}
     {% include "content_warnings/campaign/_editor.html" %}

@@ -12,8 +12,11 @@
   <summary class="session-zero-header">
     <span class="session-zero-title" role="heading" aria-level="3">{% trans "Session zero" %}</span>
     <span class="session-zero-count">{% blocktrans with done=checklist.done total=checklist.total %}{{ done }} of {{ total }} done{% endblocktrans %}</span>
+    <i class="fas fa-chevron-down session-zero-toggle" aria-hidden="true"></i>
+    {# The count says it in words; the bar is for the eye. #}
+    <span class="session-zero-progress" aria-hidden="true"><span style="width: {% widthratio checklist.done checklist.total 100 %}%"></span></span>
   </summary>
-  <p class="session-zero-intro small text-body-secondary">{% trans "What the group settles together before the first session." %}</p>
+  <p class="session-zero-intro">{% trans "What the group settles together before the first session." %}</p>
   <ol class="session-zero-points">
     {% for point, done in checklist.points %}
       <li class="session-zero-point{% if done %} is-done{% endif %}" data-session-zero-point="{{ point.key }}">

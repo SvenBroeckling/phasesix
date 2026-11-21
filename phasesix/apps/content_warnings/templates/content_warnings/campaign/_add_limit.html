@@ -1,31 +1,28 @@
 {% load i18n %}
-{# The viewer marks a topic by name, added as an own topic if the list lacks it. Swaps itself: cleared, or with the error. #}
+{# The viewer marks a topic by name, added as an own topic if the list lacks it. The hint on own wording sits at the field. Swaps itself: cleared, or with the error. #}
 <form class="lines-and-veils-add" id="lv-{{ campaign.id }}-add-form" method="post"
       action="{% url 'content_warnings:add_limit' pk=campaign.id %}{{ preview_query }}"
       hx-post="{% url 'content_warnings:add_limit' pk=campaign.id %}{{ preview_query }}"
       hx-target="this" hx-swap="outerHTML"{% if oob %} hx-swap-oob="true"{% endif %}>
   {% csrf_token %}
   <fieldset>
-    <legend>{% trans "Add a topic that is not in the list" %}</legend>
-    <p class="small text-body-secondary" id="lv-{{ campaign.id }}-add-hint">{% trans "Your own wording can give you away. If a topic in the list fits, choose that one instead." %}</p>
-    <label class="form-label" for="lv-{{ campaign.id }}-add-name">{% trans "Topic" %}</label>
-    <input type="text" class="form-control{% if limit_topic_error %} is-invalid{% endif %}" name="name" maxlength="80" required
+    <legend class="content-warnings-subtitle">{% trans "Add a topic that is not in the list" %}</legend>
+    <label class="visually-hidden" for="lv-{{ campaign.id }}-add-name">{% trans "Topic" %}</label>
+    <input type="text" class="form-control form-control-sm{% if limit_topic_error %} is-invalid{% endif %}" name="name" maxlength="80" required
            id="lv-{{ campaign.id }}-add-name"
+           placeholder="{% trans 'Topic' %}"
            value="{{ limit_topic_error.1|default:'' }}"
            aria-describedby="lv-{{ campaign.id }}-add-hint{% if limit_topic_error %} lv-{{ campaign.id }}-add-error{% endif %}"
            {% if limit_topic_error %}aria-invalid="true"{% endif %}
            {% if focus_id == "add-limit" %}autofocus{% endif %}>
     {% if limit_topic_error %}<div class="invalid-feedback" id="lv-{{ campaign.id }}-add-error">{{ limit_topic_error.0 }}</div>{% endif %}
-    <div class="lines-and-veils-add-level">
-      <div class="form-check form-check-inline">
-        <input class="form-check-input" type="radio" name="level" value="line" id="lv-{{ campaign.id }}-add-line" checked>
-        <label class="form-check-label" for="lv-{{ campaign.id }}-add-line">{% trans "Line" %}</label>
-      </div>
-      <div class="form-check form-check-inline">
-        <input class="form-check-input" type="radio" name="level" value="veil" id="lv-{{ campaign.id }}-add-veil">
-        <label class="form-check-label" for="lv-{{ campaign.id }}-add-veil">{% trans "Veil" %}</label>
-      </div>
+    <p class="lines-and-veils-add-hint" id="lv-{{ campaign.id }}-add-hint">{% trans "Your own wording can give you away. If a topic in the list fits, choose that one instead." %}</p>
+    <div class="lines-and-veils-add-actions">
+      <span class="lines-and-veils-switch" role="radiogroup" aria-label="{% trans 'Line or veil' %}">
+        <input type="radio" name="level" value="line" id="lv-{{ campaign.id }}-add-line" checked><label for="lv-{{ campaign.id }}-add-line">{% trans "Line" %}</label>
+        <input type="radio" name="level" value="veil" id="lv-{{ campaign.id }}-add-veil"><label for="lv-{{ campaign.id }}-add-veil">{% trans "Veil" %}</label>
+      </span>
+      <button type="submit" class="btn btn-sm btn-outline-primary">{% trans "Add" %}</button>
     </div>
-    <button type="submit" class="btn btn-sm btn-outline-primary">{% trans "Add" %}</button>
   </fieldset>
 </form>

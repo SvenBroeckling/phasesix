@@ -1,0 +1,741 @@
+// The campaign page's content warnings and lines and veils (content_warnings/campaign/), the master plot's ordered
+// choice in "Edit details" (content_warnings/widgets/ordered_warnings.html). The labels, their line and veil marks and
+// the warning colour come from _content_warnings.scss.
+//
+// The widget is one card in the dramaturgy aside, in the frame of the getting-started card: the content warnings
+// as its head, then the viewer's own lines and veils and the group's, apart by thin rules. What a participant must
+// see shows at once (the labels, their own choices, the group's list); the choice, the editor and each topic group
+// open with one click each and load then.
+
+$cw-rule: 1px solid rgba(var(--bs-primary-rgb), 0.16);
+
+// The FA glyph of a toggle's chevron (the icon font is loaded; FA's JS replaces only <i> elements).
+@mixin cw-chevron {
+  font-family: "Font Awesome 5 Free";
+  font-weight: 900;
+  content: "\f078";
+  content: "\f078" / "";
+  font-size: 0.65rem;
+  line-height: 1;
+}
+
+.content-warnings-widget {
+  position: relative;
+  margin-bottom: 1.25rem;
+  padding: 1rem;
+  font-size: 0.9rem;
+  background:
+    linear-gradient(145deg, rgba(var(--bs-primary-rgb), 0.07), transparent 55%),
+    var(--bs-tertiary-bg);
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.28);
+  border-radius: var(--bs-border-radius);
+  box-shadow: 0 0.4rem 1.2rem rgba(var(--bs-black-rgb), 0.14);
+
+  // A visitor of a campaign without content warnings gets no card at all.
+  &:not(:has(> section)) {
+    display: none;
+  }
+
+  > section + section {
+    margin-top: 0.95rem;
+    padding-top: 0.85rem;
+    border-top: $cw-rule;
+  }
+
+  // Session zero's links land here, clear of the sticky toolbar.
+  > section {
+    scroll-margin-top: calc(var(--page-toolbar-height, 0px) + 1rem);
+  }
+
+  // No paragraph margins of its own: the parts set their spacing (:where keeps this below any class).
+  :where(p) {
+    margin-bottom: 0;
+  }
+}
+
+.content-warnings-title,
+.lines-and-veils-title,
+.lines-and-veils-combined-title {
+  display: flex;
+  gap: 0.45rem;
+  align-items: baseline;
+  margin: 0 0 0.55rem;
+  font-family: $font-family-sans-serif;
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+
+.content-warnings-title-icon,
+.content-warnings-title svg {
+  color: rgba(var(--bs-warning-rgb), 0.85);
+  font-size: 0.85em;
+}
+
+.content-warnings-intro,
+.content-warnings-note,
+.lines-and-veils-note,
+.content-warnings-editor-note {
+  margin-bottom: 0.4rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.8rem;
+}
+
+.content-warnings-empty,
+.lines-and-veils-own-empty,
+.lines-and-veils-combined-empty,
+.lines-and-veils-group-empty {
+  color: var(--bs-secondary-color);
+  font-size: 0.85rem;
+}
+
+.content-warnings-subtitle {
+  display: block;
+  margin: 0 0 0.35rem;
+  font-family: $font-family-sans-serif;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+// Toggles: the editor, the choice, "Add from the list". A quiet button with a chevron that turns when open.
+.content-warnings-toggle {
+  display: inline-flex;
+  gap: 0.45rem;
+  align-items: center;
+  margin-top: 0.7rem;
+  padding: 0.3rem 0.65rem;
+  color: var(--bs-link-color);
+  font-size: 0.82rem;
+  list-style: none;
+  cursor: pointer;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.3);
+  border-radius: var(--bs-border-radius-sm);
+  transition: background-color 140ms ease, border-color 140ms ease;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  &::after {
+    @include cw-chevron;
+
+    margin-left: 0.15rem;
+    transition: transform 150ms ease;
+  }
+
+  &:hover {
+    background: rgba(var(--bs-primary-rgb), 0.08);
+    border-color: rgba(var(--bs-primary-rgb), 0.5);
+  }
+
+  &:focus-visible {
+    outline: 0;
+    box-shadow: 0 0 0 0.2rem rgba(var(--bs-primary-rgb), 0.35);
+  }
+
+  details[open] > & {
+    background: rgba(var(--bs-primary-rgb), 0.1);
+
+    &::after {
+      transform: rotate(180deg);
+    }
+  }
+
+  &.is-minor {
+    margin-top: 0.6rem;
+    padding: 0.15rem 0;
+    border-color: transparent;
+
+    &:hover,
+    details[open] > & {
+      background: none;
+    }
+  }
+}
+
+// The panel a toggle opens: set in by a rule on its left.
+.content-warnings-editor-panel,
+.lines-and-veils-choice-panel {
+  margin-top: 0.6rem;
+  padding-left: 0.75rem;
+  border-left: 2px solid rgba(var(--bs-primary-rgb), 0.25);
+}
+
+// A part that loads when it opens: "Loading…" only while it loads (htmx-indicator), the room for it kept, so
+// nothing jumps; without JavaScript the note says why nothing comes.
+.content-warnings-loading,
+.lines-and-veils-loading,
+.content-warnings-noscript {
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+  min-height: 1.75rem;
+  margin: 0.3rem 0;
+  color: var(--bs-secondary-color);
+  font-size: 0.8rem;
+
+  .spinner-border {
+    --bs-spinner-width: 0.8rem;
+    --bs-spinner-height: 0.8rem;
+    --bs-spinner-border-width: 0.12em;
+
+    color: rgba(var(--bs-primary-rgb), 0.8);
+  }
+}
+
+// The editor ------------------------------------------------------------------------------------------------------
+
+.content-warnings-editor-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin: 0 0 0.4rem;
+  padding: 0;
+  list-style: none;
+}
+
+.content-warnings-editor-item {
+  border-radius: var(--bs-border-radius-sm);
+
+  form {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    gap: 0.45rem;
+    align-items: center;
+    padding: 0.25rem 0.3rem 0.25rem 0.35rem;
+    background: rgba(var(--bs-body-bg-rgb), 0.45);
+    border: 1px solid rgba(var(--bs-body-color-rgb), 0.1);
+    border-radius: inherit;
+  }
+
+  &.is-dragging {
+    position: relative;
+    z-index: 2;
+    box-shadow: 0 0.5rem 1.2rem rgba(var(--bs-black-rgb), 0.45);
+
+    form {
+      border-color: rgba(var(--bs-primary-rgb), 0.6);
+    }
+  }
+}
+
+.content-warnings-editor-handle,
+.ordered-warnings-handle {
+  display: grid;
+  place-items: center;
+  width: 1.4rem;
+  min-height: 1.75rem;
+  color: var(--bs-secondary-color);
+  cursor: grab;
+  touch-action: none;
+
+  &[hidden] {
+    display: none;
+  }
+
+  .is-sorting & {
+    cursor: grabbing;
+  }
+}
+
+// The place; the first three, which list cards show, in the warning colour's frame.
+.content-warnings-editor-place,
+.ordered-warnings-place {
+  display: grid;
+  place-items: center;
+  min-width: 1.45rem;
+  height: 1.45rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid rgba(var(--bs-body-color-rgb), 0.15);
+  border-radius: 50%;
+
+  .is-on-cards > form > &,
+  .is-on-cards > & {
+    color: var(--bs-body-color);
+    background: rgba(var(--bs-warning-rgb), 0.12);
+    border-color: rgba(var(--bs-warning-rgb), 0.55);
+  }
+}
+
+.content-warnings-editor-name {
+  min-width: 0;
+  overflow-wrap: break-word;
+  hyphens: auto;
+  font-size: 0.85rem;
+  line-height: 1.3;
+}
+
+.content-warnings-editor-own {
+  color: var(--bs-secondary-color);
+  font-size: 0.75rem;
+}
+
+.content-warnings-editor-actions {
+  display: inline-flex;
+  gap: 0.2rem;
+
+  .btn {
+    --bs-btn-padding-y: 0.1rem;
+    --bs-btn-padding-x: 0.4rem;
+    --bs-btn-font-size: 0.72rem;
+  }
+}
+
+.content-warnings-editor-list.is-saving {
+  opacity: 0.6;
+  transition: opacity 150ms ease;
+}
+
+.content-warnings-own-topics {
+  margin-top: 0.85rem;
+}
+
+.content-warnings-own-topics-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0.45rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.content-warnings-editor-add-list form,
+.content-warnings-editor-add-topic {
+  margin-top: 0.45rem;
+}
+
+.content-warnings-editor-add-topic {
+  margin-top: 0.85rem;
+}
+
+// Lines and veils ---------------------------------------------------------------------------------------------------
+
+// One level (own marks, the group's): its heading in words, then the labels with the mark.
+.lines-and-veils-level + .lines-and-veils-level {
+  margin-top: 0.5rem;
+}
+
+.lines-and-veils-level-title {
+  margin: 0 0 0.25rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.78rem;
+}
+
+// What a line and a veil are, as a small legend with the marks the lists use.
+.lines-and-veils-legend {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0 0 0.6rem;
+  font-size: 0.8rem;
+
+  > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    align-items: baseline;
+  }
+
+  dt {
+    font-size: 0.75rem;
+    font-weight: 400;
+  }
+
+  dd {
+    margin: 0;
+    color: var(--bs-secondary-color);
+  }
+}
+
+// "Your choice is anonymous.": a calm note at the top of the choice, before the first topic.
+.lines-and-veils-anonymity {
+  display: flex;
+  gap: 0.55rem;
+  align-items: baseline;
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.65rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.8rem;
+  line-height: 1.45;
+  background: rgba(var(--bs-primary-rgb), 0.06);
+  border-radius: var(--bs-border-radius-sm);
+
+  > i,
+  > svg {
+    flex: none;
+    color: rgba(var(--bs-primary-rgb), 0.85);
+  }
+
+  strong {
+    color: var(--bs-body-color);
+    font-weight: 600;
+  }
+}
+
+// The topic groups as an accordion: a row per group, the chevron on the right.
+.lines-and-veils-groups {
+  border-top: $cw-rule;
+}
+
+.lines-and-veils-group {
+  border-bottom: $cw-rule;
+
+  > summary {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.5rem 0.1rem;
+    font-size: 0.85rem;
+    list-style: none;
+    cursor: pointer;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &::after {
+      @include cw-chevron;
+
+      color: var(--bs-secondary-color);
+      transition: transform 150ms ease;
+    }
+
+    &:hover {
+      color: var(--bs-emphasis-color);
+    }
+
+    &:focus-visible {
+      outline: 0;
+      box-shadow: inset 0 0 0 2px rgba(var(--bs-primary-rgb), 0.45);
+    }
+  }
+
+  &[open] > summary {
+    font-weight: 600;
+
+    &::after {
+      transform: rotate(180deg);
+    }
+  }
+}
+
+.lines-and-veils-group-body {
+  padding-bottom: 0.35rem;
+}
+
+// One topic: its name (and description) and the three-way switch; the switch moves below a long name.
+.lines-and-veils-row {
+  padding: 0.35rem 0 0.35rem 0.5rem;
+  border-left: 2px solid transparent;
+
+  & + & {
+    border-top: 1px solid rgba(var(--bs-body-color-rgb), 0.06);
+  }
+
+  &[data-level="line"] {
+    border-left-color: rgba(var(--bs-warning-rgb), 0.75);
+  }
+
+  &[data-level="veil"] {
+    border-left-color: rgba(var(--bs-warning-rgb), 0.35);
+  }
+
+  fieldset {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.75rem;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  // Bootstrap floats a legend; in a flex fieldset that makes it an ordinary flex item.
+  legend {
+    flex: 1 1 8rem;
+    width: auto;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    font-size: 0.85rem;
+    line-height: 1.3;
+    overflow-wrap: break-word;
+    hyphens: auto;
+
+    small {
+      display: block;
+      margin-top: 0.1rem;
+      color: var(--bs-secondary-color);
+      font-size: 0.75rem;
+    }
+  }
+}
+
+// The switch: radios under their labels, so arrow keys, screen readers and forms work as usual.
+.lines-and-veils-switch {
+  display: inline-flex;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid rgba(var(--bs-body-color-rgb), 0.2);
+  border-radius: var(--bs-border-radius-sm);
+
+  input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  label {
+    display: inline-flex;
+    gap: 0.3rem;
+    align-items: center;
+    min-height: 1.85rem;
+    padding: 0.2rem 0.55rem;
+    color: var(--bs-secondary-color);
+    font-size: 0.75rem;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 120ms ease, color 120ms ease;
+
+    @media (pointer: coarse) {
+      min-height: 2.5rem;
+      padding-inline: 0.75rem;
+    }
+
+    &:hover {
+      color: var(--bs-body-color);
+      background: rgba(var(--bs-body-color-rgb), 0.06);
+    }
+  }
+
+  input + label + input + label,
+  input + label + input + label + input + label {
+    border-left: 1px solid rgba(var(--bs-body-color-rgb), 0.15);
+  }
+
+  input:checked + label {
+    color: var(--bs-emphasis-color);
+    background: rgba(var(--bs-body-color-rgb), 0.1);
+  }
+
+  input[value="line"] + label::before,
+  input[value="veil"] + label::before {
+    font-family: "Font Awesome 5 Free";
+    font-weight: 900;
+    font-size: 0.85em;
+    line-height: 1;
+    color: rgba(var(--bs-warning-rgb), 0.9);
+  }
+
+  input[value="line"] + label::before {
+    content: "\f05e";
+    content: "\f05e" / "";
+  }
+
+  input[value="veil"] + label::before {
+    content: "\f070";
+    content: "\f070" / "";
+  }
+
+  input[value="line"]:checked + label {
+    background: rgba(var(--bs-warning-rgb), 0.24);
+  }
+
+  input[value="veil"]:checked + label {
+    background: rgba(var(--bs-warning-rgb), 0.13);
+  }
+
+  input:focus-visible + label {
+    position: relative;
+    box-shadow: inset 0 0 0 2px rgba(var(--bs-primary-rgb), 0.7);
+  }
+}
+
+.lines-and-veils-add {
+  margin-top: 0.85rem;
+
+  fieldset {
+    display: grid;
+    gap: 0.4rem;
+  }
+
+  // Bootstrap floats a legend: keep it a plain heading above the field.
+  legend {
+    float: none;
+    margin-bottom: 0;
+  }
+}
+
+.lines-and-veils-add-hint {
+  color: var(--bs-secondary-color);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.lines-and-veils-add-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+// The master plot's "Edit details" ----------------------------------------------------------------------------------
+
+.ordered-warnings-hint {
+  margin-bottom: 0.5rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.85rem;
+}
+
+.ordered-warnings-chosen {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin: 0 0 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.ordered-warnings-item {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.3rem 0.45rem;
+  background: rgba(var(--bs-body-bg-rgb), 0.45);
+  border: 1px solid rgba(var(--bs-body-color-rgb), 0.1);
+  border-radius: var(--bs-border-radius-sm);
+
+  .form-check {
+    margin: 0;
+  }
+
+  &.is-off .ordered-warnings-topic {
+    color: var(--bs-secondary-color);
+    text-decoration: line-through;
+  }
+
+  &.is-dragging {
+    position: relative;
+    z-index: 2;
+    border-color: rgba(var(--bs-primary-rgb), 0.6);
+    box-shadow: 0 0.5rem 1.2rem rgba(var(--bs-black-rgb), 0.45);
+  }
+}
+
+.ordered-warnings-position {
+  width: 4.5rem;
+}
+
+.ordered-warnings-move {
+  display: inline-flex;
+  gap: 0.2rem;
+
+  .btn {
+    --bs-btn-padding-y: 0.1rem;
+    --bs-btn-padding-x: 0.45rem;
+    --bs-btn-font-size: 0.75rem;
+  }
+}
+
+.ordered-warnings-empty {
+  color: var(--bs-secondary-color);
+  font-size: 0.85rem;
+}
+
+// Without JavaScript: the numbers. With it: handles, places and arrows.
+.ordered-warnings:not(.is-enhanced) {
+  .ordered-warnings-hint.is-moves,
+  .ordered-warnings-handle,
+  .ordered-warnings-place,
+  .ordered-warnings-move {
+    display: none;
+  }
+
+  .ordered-warnings-item {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+.ordered-warnings.is-enhanced {
+  .ordered-warnings-hint.is-numbers,
+  .ordered-warnings-position {
+    display: none;
+  }
+}
+
+.ordered-warnings-groups {
+  margin-top: 0.75rem;
+  border-top: $cw-rule;
+}
+
+.ordered-warnings-group {
+  border-bottom: $cw-rule;
+
+  > summary {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    padding: 0.45rem 0.1rem;
+    font-size: 0.9rem;
+    list-style: none;
+    cursor: pointer;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &::after {
+      @include cw-chevron;
+
+      margin-left: auto;
+      color: var(--bs-secondary-color);
+      transition: transform 150ms ease;
+    }
+  }
+
+  &[open] > summary {
+    font-weight: 600;
+
+    &::after {
+      transform: rotate(180deg);
+    }
+  }
+}
+
+.ordered-warnings-group-count {
+  color: var(--bs-secondary-color);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+// Compact checkboxes in columns.
+.ordered-warnings-group-topics {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: 0.15rem 1rem;
+  padding: 0.1rem 0 0.6rem;
+  font-size: 0.875rem;
+
+  .form-check {
+    margin: 0;
+  }
+
+  label[title] {
+    text-decoration: underline dotted rgba(var(--bs-body-color-rgb), 0.35);
+    text-underline-offset: 0.2em;
+    cursor: help;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .content-warnings-toggle,
+  .content-warnings-toggle::after,
+  .lines-and-veils-group > summary::after,
+  .ordered-warnings-group > summary::after,
+  .lines-and-veils-switch label {
+    transition: none;
+  }
+}

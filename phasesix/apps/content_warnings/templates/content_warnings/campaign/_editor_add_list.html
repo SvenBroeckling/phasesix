@@ -8,8 +8,8 @@
           hx-post="{% url 'content_warnings:add_warning' pk=campaign.id %}"
           hx-target="#cw-{{ campaign.id }}-add-list" hx-swap="outerHTML">
       {% csrf_token %}
-      <label class="form-label" for="cw-{{ campaign.id }}-add">{% trans "Topic" %}</label>
-      <div class="input-group">
+      <label class="visually-hidden" for="cw-{{ campaign.id }}-add">{% trans "Topic" %}</label>
+      <div class="input-group input-group-sm">
         <select class="form-select" name="value" id="cw-{{ campaign.id }}-add" required>
           <option value="">{% trans "Choose a topic" %}</option>
           {% for group in widget.add_groups %}

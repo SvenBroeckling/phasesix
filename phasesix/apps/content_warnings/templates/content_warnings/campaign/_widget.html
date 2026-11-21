@@ -9,7 +9,8 @@
      hx-include="[data-content-warnings-loaded='{{ campaign.id }}']">
   {# Keeps hx-include from coming back empty before anything loads. #}
   {% include "content_warnings/campaign/_loaded.html" with key="page" %}
-  {% if widget.warnings or may_edit %}
+  {# One card in the aside: the content warnings first, then for participants their own lines and veils and the group's. Visitors see the labels only, and nothing without them. #}
+  {% if widget.warnings or may_edit or may_mark %}
     {% include "content_warnings/campaign/_warnings.html" %}
   {% endif %}
   {% if may_mark %}

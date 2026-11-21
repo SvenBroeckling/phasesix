@@ -1,14 +1,13 @@
 {% load i18n %}
-{# One topic of the viewer's lines and veils in one group: neither, line or veil; a change saves at once (htmx, which sends the CSRF header) and swaps this row and its copies in other loaded groups. Ids carry the group, so a topic can show in two groups, and stay the same across swaps, so htmx keeps the focus. #}
+{# One topic of the viewer's lines and veils in one group: neither, line or veil as a three-way switch (radios, so arrow keys and screen readers work as usual); a change saves at once (htmx, which sends the CSRF header) and swaps this row and its copies in other loaded groups. The description shows under the name. Ids carry the group, so a topic can show in two groups, and stay the same across swaps, so htmx keeps the focus. Kept short: a group can have dozens of rows (hx-swap comes from the group body). #}
 {% with row_id="lv-"|add:campaign_key|add:"-"|add:topic.group|add:"-"|add:topic.dom_key %}{% spaceless %}
-<form class="lines-and-veils-row{% if topic.level %} is-marked{% endif %}" id="{{ row_id }}" hx-post="{% url 'content_warnings:set_limit' pk=campaign.id %}{{ preview_query }}" hx-trigger="change" hx-target="this" hx-swap="outerHTML" data-lines-and-veils-row="{{ topic.value }}" data-level="{{ topic.level|default:'' }}"{% if oob %} hx-swap-oob="true"{% endif %}>
-  <input type="hidden" name="value" value="{{ topic.value }}">
-  <input type="hidden" name="group" value="{{ topic.group }}">
-  <fieldset>
-    <legend class="lines-and-veils-row-name"{% if topic.description %} title="{{ topic.description }}"{% endif %}>{{ topic.name }}</legend>
-    <span class="form-check form-check-inline"><input class="form-check-input" type="radio" name="level" value="" id="{{ row_id }}-none"{% if not topic.level %} checked{% endif %}{% if topic.focus == "none" %} autofocus{% endif %}> <label class="form-check-label" for="{{ row_id }}-none">{% translate "Neither" context "neither line nor veil" %}</label></span>
-    <span class="form-check form-check-inline"><input class="form-check-input" type="radio" name="level" value="line" id="{{ row_id }}-line"{% if topic.level == "line" %} checked{% endif %}{% if topic.focus == "line" %} autofocus{% endif %}> <label class="form-check-label" for="{{ row_id }}-line">{% trans "Line" %}</label></span>
-    <span class="form-check form-check-inline"><input class="form-check-input" type="radio" name="level" value="veil" id="{{ row_id }}-veil"{% if topic.level == "veil" %} checked{% endif %}{% if topic.focus == "veil" %} autofocus{% endif %}> <label class="form-check-label" for="{{ row_id }}-veil">{% trans "Veil" %}</label></span>
-  </fieldset>
+<form class="lines-and-veils-row" id="{{ row_id }}" hx-post="{% url 'content_warnings:set_limit' pk=campaign.id %}{{ preview_query }}" hx-trigger="change" hx-target="this" data-lines-and-veils-row="{{ topic.value }}" data-level="{{ topic.level|default:'' }}"{% if oob %} hx-swap-oob="true"{% endif %}>
+<input type="hidden" name="value" value="{{ topic.value }}"><input type="hidden" name="group" value="{{ topic.group }}">
+<fieldset><legend>{{ topic.name }}{% if topic.description %}<span class="visually-hidden">: </span><small>{{ topic.description }}</small>{% endif %}</legend>
+<span class="lines-and-veils-switch">
+<input type="radio" name="level" value="" id="{{ row_id }}-none"{% if not topic.level %} checked{% endif %}{% if topic.focus == "none" %} autofocus{% endif %}><label for="{{ row_id }}-none">{% translate "Neither" context "neither line nor veil" %}</label>
+<input type="radio" name="level" value="line" id="{{ row_id }}-line"{% if topic.level == "line" %} checked{% endif %}{% if topic.focus == "line" %} autofocus{% endif %}><label for="{{ row_id }}-line">{% trans "Line" %}</label>
+<input type="radio" name="level" value="veil" id="{{ row_id }}-veil"{% if topic.level == "veil" %} checked{% endif %}{% if topic.focus == "veil" %} autofocus{% endif %}><label for="{{ row_id }}-veil">{% trans "Veil" %}</label>
+</span></fieldset>
 </form>
 {% endspaceless %}{% endwith %}

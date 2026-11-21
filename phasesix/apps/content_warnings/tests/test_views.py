@@ -485,7 +485,15 @@ class CampaignWidgetTests(ContentWarningFixtures, TestCase):
             response = self.post(
                 self.player, "add_limit", {"name": "Bees", "level": LINE}
             )
+            # The game master is not told to ask the game master.
+            gm_response = self.post(
+                self.game_master, "add_limit", {"name": "Wasps", "level": LINE}
+            )
         self.assertIn("own topics already", response.context["limit_topic_error"][0])
+        self.assertIn("ask the game master", response.context["limit_topic_error"][0])
+        gm_error = gm_response.context["limit_topic_error"][0]
+        self.assertIn("delete an own topic", gm_error)
+        self.assertNotIn("ask the game master", gm_error)
         self.assertFalse(lists.campaign_topics(self.campaign).filter(name="Bees"))
 
     def test_confirmations_are_escaped_whole(self):
