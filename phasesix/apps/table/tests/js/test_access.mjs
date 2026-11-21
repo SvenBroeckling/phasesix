@@ -3,10 +3,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { fakeStore, fakeTable } from "./fakes.mjs";
+import { fakeCamera, fakeStore, fakeTable } from "./fakes.mjs";
 
 const { Access } = await import("../../static/table/js/access.js");
 const { PathTool } = await import("../../static/table/js/PathTool.js");
+const { TouchTaps } = await import("../../static/table/js/TouchTaps.js");
 
 const GM = { user_id: 1, is_gm: true };
 const PLAYER = { user_id: 2, is_gm: false };
@@ -245,6 +246,35 @@ test("locking the table closes every gate, and unlocking opens them again", () =
 
   table.access.setLocked(true);
   assert.equal(last(calls, "add"), false);
+});
+
+test("a GM's long press with Shift pings and pulls the players' view there, anyone else just pings", () => {
+  const { table, sent } = gateTable();
+  table.camera = fakeCamera({ viewRect: () => ({ x: 0, y: 0, width: 400, height: 200 }) });
+  // Only its long press: the ring and the timer stay out of the way.
+  const taps = Object.assign(Object.create(TouchTaps.prototype), { table, ring: {}, press: null });
+  const longPress = ({ shift }) => {
+    const press = { pointerId: 1, x: 100.4, y: 49.6, tolerance: 3, touch: false, timer: 0, selection: [], object: null, shift: false };
+    taps.press = press;
+    taps.setShift(shift); // Shift pressed while holding
+    taps._fire(press);
+    return sent.splice(0);
+  };
+  const ping = ["ping", 100, 50];
+  const pull = ["pullView", { x: -100, y: -50, width: 400, height: 200 }, { x: 100, y: 50 }];
+  const window = globalThis.window;
+  globalThis.window = { clearTimeout() {} };
+  try {
+    assert.deepEqual(longPress({ shift: false }), [ping]);
+    assert.deepEqual(longPress({ shift: true }), [ping, pull], "centred on the ping, the GM's view size");
+    table.store.table = { id: 1, master: true };
+    assert.deepEqual(longPress({ shift: true }), [ping], "a master table has no players to pull");
+    table.store.table = { id: 1 };
+    table.access.update({ me: PLAYER });
+    assert.deepEqual(longPress({ shift: true }), [ping]);
+  } finally {
+    globalThis.window = window;
+  }
 });
 
 test("a server of another protocol version closes every gate until the page reloads", () => {

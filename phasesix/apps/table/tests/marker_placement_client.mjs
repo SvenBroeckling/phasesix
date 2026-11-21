@@ -124,6 +124,6 @@ assert.notEqual(table._snap({ kind: "marker", data: { id: "pin", layer: "objects
 table.store.me.is_gm = true;
 const gathered = [];
 table.actions.gatherTokens = (at) => { gathered.push(at); return true; };
-table.tableMenu.menuAt(battlemap, 10, 10).items.find((item) => item.label === "Bring character tokens here").action();
+table.tableMenu.menuAt(battlemap, 10, 10).items.find((item) => item.label === "Gather party tokens here").action();
 assert.deepEqual(gathered, [{ x: 110, y: -40 }]);
 table.store.me.is_gm = false;
