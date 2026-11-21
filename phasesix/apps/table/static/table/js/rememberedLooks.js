@@ -1,11 +1,11 @@
 // @ts-check
-import { NOTE_ALIGNS, NOTE_FONTS, NOTE_SIZES, NOTE_STYLES } from "./objects/noteStyles.js";
+import { LABEL_STYLE, NOTE_ALIGNS, NOTE_FONTS, NOTE_INKS, NOTE_SIZES, NOTE_STYLES } from "./objects/noteStyles.js";
 import { PATH_LIMITS } from "./objects/pathData.js";
 import { PATH_MARKERS } from "./objects/pathExtras.js";
 import { PATH_MOTIONS } from "./objects/pathMotions.js";
 import { PATH_STYLES } from "./objects/pathStyles.js";
 
-/** @typedef {"note" | "path"} LookKind */
+/** @typedef {"note" | "label" | "path"} LookKind */
 
 const COLOR = /^#[0-9a-f]{6}$/i;
 
@@ -25,16 +25,23 @@ const color = (value) => typeof value === "string" && COLOR.test(value);
 
 /**
  * The style keys of each kind's `data` that are remembered, each with its check. Text, name,
- * nodes and geometry never are.
+ * nodes and geometry never are. Text labels (notes of the style `label`) keep a look of their
+ * own: a paper's never names that style, a label's has no paper and no paper colour.
  * @type {Record<LookKind, Record<string, (value: unknown) => boolean>>}
  */
 const LOOK_KEYS = {
   note: {
-    style: oneOf(NOTE_STYLES),
+    style: (value) => value !== LABEL_STYLE && oneOf(NOTE_STYLES)(value),
     font: oneOf(NOTE_FONTS),
     size: oneOf(NOTE_SIZES),
     align: oneOf(NOTE_ALIGNS),
     color,
+  },
+  label: {
+    font: oneOf(NOTE_FONTS),
+    size: oneOf(NOTE_SIZES),
+    align: oneOf(NOTE_ALIGNS),
+    ink: oneOf(NOTE_INKS),
   },
   path: {
     style: oneOf(PATH_STYLES),
@@ -51,8 +58,8 @@ const LOOK_KEYS = {
 };
 
 /**
- * The look the user last gave a note or a path on this table, for the next one they create:
- * a parchment note makes the next note parchment too. Kept in this browser's localStorage per
+ * The look the user last gave a note, a text label or a path on this table, for the next one
+ * they create: a parchment note makes the next note parchment too. Kept in this browser's localStorage per
  * table; without storage it lasts for the page. Values are checked when read, so a stale
  * entry (a style that no longer exists) is dropped instead of making the server refuse the
  * new object.

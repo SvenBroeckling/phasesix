@@ -9,7 +9,7 @@ import { AudioObject } from "./objects/AudioObject.js";
 import { dieLabel, readDie } from "./objects/DieObject.js";
 import { IMAGE_FRAME_NAMES, readImageFrame } from "./objects/imageFrames.js";
 import { readPlayback } from "./objects/PlaybackSync.js";
-import { NOTE_ALIGNS, NOTE_FONTS, NOTE_SIZES, NOTE_STYLES, readNoteLook } from "./objects/noteStyles.js";
+import { isLabel, LABEL_SIZES, NOTE_ALIGNS, NOTE_FONTS, NOTE_INKS, NOTE_SIZES, NOTE_STYLES, readNoteLook } from "./objects/noteStyles.js";
 import { MAX_BORDER_WIDTH, readBorder, readShape, SHAPES } from "./objects/token.js";
 import { previewToken, readTokenFrame, setPreview, TOKEN_FRAMES, tokenLooks } from "./objects/tokenFrames.js";
 import { readStoredFlag, writeStoredFlag } from "./storedFlag.js";
@@ -31,6 +31,7 @@ import { button, field, input, setValue } from "./ui.js";
 /** @typedef {import("./objects/noteStyles.js").NoteFont} NoteFont */
 /** @typedef {import("./objects/noteStyles.js").NoteSize} NoteSize */
 /** @typedef {import("./objects/noteStyles.js").NoteAlign} NoteAlign */
+/** @typedef {import("./objects/noteStyles.js").NoteInk} NoteInk */
 
 /** Phones: the panel is a bottom sheet (see table.css), collapsed to its title by default. */
 const SHEET_QUERY = "(max-width: 576px)";
@@ -47,7 +48,7 @@ const REVEAL_TOP = 56;
 const VALUE_PAUSE_MS = 450;
 /**
  * GM panel for the selected object(s): name, visibility, lock, layer, stacking, which players
- * control them, for tokens their frame, colour and shape, for notes their paper, font, size and alignment and for images and battlemaps their
+ * control them, for tokens their frame, colour and shape, for notes their paper, font, size and alignment (text labels also their ink) and for images and battlemaps their
  * animated effect and frame, for dice their type, value (set or rolled) and skin. With several
  * objects selected, every change applies to all of them; mixed values show as indeterminate /
  * empty. A player who selects dice gets their part alone, its controls as far as they may use
@@ -197,7 +198,7 @@ export class Inspector {
     this.noteGroup = document.createElement("fieldset");
     this.noteGroup.className = "table-panel__group table-inspector__notes";
     const noteLegend = document.createElement("legend");
-    noteLegend.textContent = t("note.title");
+    this.noteLegend = noteLegend;
     this.noteStyleSelect = select(Object.entries(NOTE_STYLES).map(([id, style]) => [id, t(style.label)]));
     this.noteFontSelect = select(Object.entries(NOTE_FONTS).map(([id, label]) => [id, t(label)]));
     this.noteSizeSelect = select(Object.entries(NOTE_SIZES).map(([id, size]) => [id, t(size.label)]));
@@ -209,8 +210,19 @@ export class Inspector {
       field(t("note.size"), this.noteSizeSelect),
       field(t("note.align"), this.noteAlignSelect),
     );
-    /** The note look controls by the permission (permissions.js) that guards them. */
-    this.noteControls = { style: this.noteStyleSelect, font: this.noteFontSelect, size: this.noteSizeSelect, align: this.noteAlignSelect };
+    const inks = this._buildInks();
+    this.inkField = inks.group;
+    this.inkInputs = inks.inputs;
+    this.inkName = inks.name;
+    this.noteGroup.append(inks.group);
+    /** The note look controls (their rows) by the permission (permissions.js) that guards them. */
+    this.noteControls = {
+      style: this.noteStyleSelect.closest("label") || this.noteStyleSelect,
+      font: this.noteFontSelect.closest("label") || this.noteFontSelect,
+      size: this.noteSizeSelect.closest("label") || this.noteSizeSelect,
+      align: this.noteAlignSelect.closest("label") || this.noteAlignSelect,
+      color: this.inkField,
+    };
     this.noteStyleSelect.addEventListener("change", () => {
       const style = /** @type {NoteStyle} */ (this.noteStyleSelect.value);
       // A new paper brings its own font.
@@ -325,6 +337,49 @@ export class Inspector {
     tokenLooks.on("change", () => {
       if (!this.element.hidden) this.update();
     });
+  }
+
+  /**
+   * A text label's inks as tiles: each shows letters in that ink with its outline, the way the
+   * label draws them, and is named by the ink. Only for text labels: a paper has no ink.
+   */
+  _buildInks() {
+    const group = document.createElement("div");
+    group.className = "table-panel__field is-wide table-inspector__ink-field";
+    const title = document.createElement("span");
+    title.id = "table-inspector-ink-title";
+    title.textContent = t("note.ink");
+    const tiles = document.createElement("div");
+    tiles.className = "table-inspector__inks";
+    tiles.setAttribute("role", "radiogroup");
+    tiles.setAttribute("aria-labelledby", title.id);
+    /** @type {Map<NoteInk, HTMLInputElement>} */
+    const inputs = new Map();
+    for (const [ink, { label }] of /** @type {[NoteInk, {label: any}][]} */ (Object.entries(NOTE_INKS))) {
+      const name = t(label);
+      const tile = document.createElement("label");
+      tile.className = "table-inspector__ink";
+      tile.dataset.noteInk = ink;
+      tile.title = name;
+      const radio = input("radio");
+      radio.name = "table-inspector-ink";
+      radio.value = ink;
+      radio.setAttribute("aria-label", name);
+      radio.addEventListener("change", () => {
+        if (radio.checked) this.actions.setNoteLook(this._labelIds(), { ink });
+      });
+      const sample = document.createElement("span");
+      sample.className = "table-inspector__ink-sample";
+      sample.setAttribute("aria-hidden", "true");
+      sample.textContent = "Aa";
+      tile.append(radio, sample);
+      tiles.append(tile);
+      inputs.set(ink, radio);
+    }
+    const name = document.createElement("span");
+    name.className = "table-inspector__frame-name";
+    group.append(title, tiles, name);
+    return { group, inputs, name };
   }
 
   /**
@@ -518,16 +573,14 @@ export class Inspector {
       !editor &&
       movable &&
       objects.every((object) => object.kind === "note") &&
-      Object.keys(this.noteControls).some((what) => playerMay(what));
+      // The colour switch guards a label's ink; a paper's colour has no control here.
+      Object.keys(this.noteControls).some((what) => playerMay(what) && (what !== "color" || objects.every((object) => isLabel(object.data.data))));
     // A player gets the dice part for the dice they select, its controls as far as they may.
     const dice = objects.filter((object) => object.kind === "die");
     const playerDice = !gm && !editor && objects.length > 0 && dice.length === objects.length && !access.readOnly;
     this.element.classList.toggle("is-player", playerNotes || playerDice);
     this.element.classList.toggle("is-editor", editor);
-    for (const [what, control] of Object.entries(this.noteControls)) {
-      const row = control.closest("label");
-      if (row) row.hidden = !gm && !editor && !playerMay(what);
-    }
+    for (const [what, row] of Object.entries(this.noteControls)) row.hidden = !gm && !editor && !playerMay(what);
     // GM info is edited in its card (GmInfos), which knows its rules (always hidden, no layer).
     this.element.hidden = !(gm || editor || playerNotes || playerDice) || !objects.length || objects.some((object) => object.kind === "gminfo");
     if (this.element.hidden) {
@@ -584,12 +637,25 @@ export class Inspector {
     this.noteGroup.hidden = !notes.length;
     if (notes.length) {
       const looks = notes.map((note) => readNoteLook(note.data.data));
-      /** @param {"style" | "font" | "size" | "align"} key */
+      /** @param {"style" | "font" | "size" | "align" | "ink"} key */
       const shared = (key) => (looks.every((look) => look[key] === looks[0][key]) ? looks[0][key] : "");
       setValue(this.noteStyleSelect, shared("style"), true);
       setValue(this.noteFontSelect, shared("font"), true);
       setValue(this.noteSizeSelect, shared("size"), true);
       setValue(this.noteAlignSelect, shared("align"), true);
+      // Text labels alone: the group is called "Text" and has the ink; a paper has none.
+      const labels = notes.every((note) => isLabel(note.data.data));
+      this.noteLegend.textContent = t(labels ? "note.labelTitle" : "note.title");
+      // The heading sizes are for labels: a paper shows a word or two of them.
+      for (const option of this.noteSizeSelect.options) {
+        if (LABEL_SIZES.has(option.value)) option.hidden = !labels && option.value !== shared("size");
+      }
+      if (!labels) this.inkField.hidden = true;
+      else {
+        const ink = /** @type {NoteInk | ""} */ (shared("ink"));
+        for (const [value, radio] of this.inkInputs) radio.checked = value === ink;
+        this.inkName.textContent = ink ? t(NOTE_INKS[ink].label) : "–";
+      }
     }
 
     const images = objects.filter((object) => IMAGE_KINDS.has(object.kind));
@@ -686,6 +752,10 @@ export class Inspector {
 
   _noteIds() {
     return this.objects.filter((object) => object.kind === "note").map((object) => object.id);
+  }
+
+  _labelIds() {
+    return this.objects.filter((object) => object.kind === "note" && isLabel(object.data.data)).map((object) => object.id);
   }
 
   _imageIds() {

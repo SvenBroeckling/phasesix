@@ -283,11 +283,16 @@ IMAGE_DATA = {
 DATA_KEYS = {
     TableObject.KIND_NOTE: {
         "text": f"the note's Markdown text, up to {MAX_NOTE_CHARACTERS} characters",
-        "color": COLOR_HINT,
-        "style": f"the paper: {choices(protocol.NOTE_STYLES)}",
+        "color": f"a paper's colour, {COLOR_HINT}",
+        "style": f"the paper: {choices(protocol.NOTE_STYLES)}; label is no paper, "
+        "only the outlined text, to name what lies on a map or picture (size the box "
+        "to the text)",
         "font": choices(protocol.NOTE_FONTS),
-        "size": f"the text size: {choices(protocol.NOTE_SIZES)}",
+        "size": f"the text size: {choices(protocol.NOTE_SIZES)} (s 14 px to 4xl 112 "
+        "px, scaling with the map; 2xl to 4xl are headings for a room or a region)",
         "align": choices(protocol.NOTE_ALIGNS),
+        "ink": f"a label's text colour: {choices(protocol.NOTE_INKS)} (default light; "
+        "each is outlined in the opposite tone)",
     },
     TableObject.KIND_PATH: {
         "nodes": "2 to 200 nodes {x, y, in, out, type} in px from the box's "
