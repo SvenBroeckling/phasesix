@@ -497,15 +497,20 @@ class CampaignWidgetTests(ContentWarningFixtures, TestCase):
             focused(response), f"lv-{self.campaign.pk}-own-topic-{moths.pk}-veil"
         )
 
-        # A campaign has at most so many own topics.
+        # A campaign has at most so many own topics. The messages are read in
+        # English, whatever the site's default language.
+        def add_in_english(user, name):
+            self.as_user(user)
+            return self.client.post(
+                self.url("add_limit"),
+                {"name": name, "level": LINE},
+                headers={**HTMX, "Accept-Language": "en"},
+            )
+
         with mock.patch("apps.content_warnings.lists.OWN_TOPICS_LIMIT", 1):
-            response = self.post(
-                self.player, "add_limit", {"name": "Bees", "level": LINE}
-            )
+            response = add_in_english(self.player, "Bees")
             # The game master is not told to ask the game master.
-            gm_response = self.post(
-                self.game_master, "add_limit", {"name": "Wasps", "level": LINE}
-            )
+            gm_response = add_in_english(self.game_master, "Wasps")
         self.assertIn("own topics already", response.context["limit_topic_error"][0])
         self.assertIn("ask the game master", response.context["limit_topic_error"][0])
         gm_error = gm_response.context["limit_topic_error"][0]
