@@ -1,7 +1,7 @@
 from unittest.mock import patch
 
 from apps.knowledge.docs import read_frontmatter
-from apps.knowledge.kinds.tables import DICE_HELP, TABLE_HOLDS
+from apps.knowledge.kinds.tables import DICE_HELP, DICE_RULE, TABLE_HOLDS
 from apps.knowledge.tests.test_tables import TableFixture
 from apps.table import fog, protocol
 from apps.table.models import Table, TableObject
@@ -625,7 +625,16 @@ class NoteAndPathCreatorTest(TableWriteCase):
                 self.assertIn(DICE_HELP, doc)
                 listing = self.read(f"/tables/{table.pk}/objects/index.md", token)
                 self.assertIn("### die", listing)
-                self.assertIn("a counter, a countdown", listing)
+                self.assertIn("counters, countdowns", listing)
+                # Who sets and rolls, as the server decides, in both texts.
+                self.assertIn(DICE_RULE, DICE_HELP)
+                self.assertIn(DICE_RULE, listing)
+                for words in (
+                    "unlocked dice they see",
+                    '"die": {"value": true}',
+                    '"edit_all" is true',
+                ):
+                    self.assertIn(words, DICE_RULE)
                 self.assertIn("4, 6, 8, 10, 12, 20 (default 6)", listing)
         self.assertIn(
             ".md) - die, d20 showing 4, skin light, cell 2,1 (x 100, y 50)",
@@ -663,7 +672,7 @@ class NoteAndPathCreatorTest(TableWriteCase):
         self.assertEqual(master_die.data["sides"], 6)
 
         for fields, message in (
-            ({"kind": "die", "sides": 7}, "sides: one of 4, 6, 8"),
+            ({"kind": "die", "sides": 7}, "sides: a whole number, one of 4, 6, 8"),
             ({"kind": "die", "sides": 6.0}, "sides: a whole number, one of 4, 6"),
             ({"kind": "die", "sides": True}, "sides: a whole number"),
             ({"kind": "die", "value": 9}, "value: a whole number from 1 to 6 for a d6"),
@@ -676,7 +685,10 @@ class NoteAndPathCreatorTest(TableWriteCase):
             with self.subTest(fields=fields):
                 self.assertIn(message, self.create(expect_error=True, **fields))
         for fields, message in (
-            ({"data": {"sides": 3}}, "data.sides: one of 4, 6, 8, 10, 12, 20"),
+            (
+                {"data": {"sides": 3}},
+                "data.sides: a whole number, one of 4, 6, 8, 10, 12, 20",
+            ),
             ({"data": {"sides": 6.0}}, "data.sides: a whole number"),
             ({"data": {"value": 21}}, "data.value: a whole number from 1 to 20"),
             (

@@ -119,44 +119,63 @@ def choices(values):
 
 
 DIE_SIDES_TEXT = choices(map(str, protocol.DIE_SIDES))
+# What dice are for, in the server instructions, the table lists, the
+# campaign and plot documents, the table document and the object list.
+DICE_PURPOSE = (
+    "values the group tracks in play, such as counters, countdowns or the rounds left"
+)
 # What a table holds, for the server instructions, the table lists and the
 # campaign and plot documents.
 TABLE_HOLDS = (
     "maps, tokens, notes, GM info (text only the game master sees) and dice "
-    "(values the group tracks in play, such as counters and countdowns) on a grid"
+    f"({DICE_PURPOSE}) on a grid"
+)
+DIE_BASICS = (
+    "A die lies on the table and shows a value until someone sets or rolls it; "
+    f"it has {DIE_SIDES_TEXT} sides and is for {DICE_PURPOSE}."
+)
+DIE_SET_AND_ROLL = (
+    'On its document, write "data": {"value": n} to set it and "roll": true to '
+    "roll it: the server draws the value and open tables show the die tumble; "
+    "it is no campaign roll and never explodes."
+)
+# Who may set and roll a die, in the words of the table document's
+# ``player_permissions`` (``consumers.change_die``, ``permissions.check_die_change``).
+DICE_RULE = (
+    "The game master sets and rolls every die. A player sets and rolls only "
+    "unlocked dice they see: those they control (they placed it, or the game "
+    'master gave it to them on the table) while the table\'s "player_permissions" '
+    'has "die": {"value": true}, and every one while "edit_all" is true, '
+    'whatever "die" says.'
 )
 DICE_HELP = (
-    'A die ("kind": "die") lies on the table and shows a value until someone '
-    "sets or rolls it: a d4, d6, d8, d10, d12 or d20 for what the group tracks "
-    "in play, such as a counter, a countdown or the rounds left. Place one by "
-    'writing {"kind": "die", "sides": 6, "value": 3, "position": ...} to the '
-    f"table's object list: sides {DIE_SIDES_TEXT} (default "
-    f"{protocol.DIE_DEFAULT_SIDES}), value a whole number from 1 to its sides "
-    "(default its highest), skin one of the dice skins the list names "
-    '(default your own). On its document, write "data": {"value": n} to set it '
-    'and "roll": true to roll it: the server draws the value and open tables '
-    "show the die tumble; it is no campaign roll and never explodes. Players "
-    "set and roll only the dice they control: those they placed and those the "
-    "game master gives them on the table."
+    f'{DIE_BASICS} Place one ("kind": "die") by writing {{"kind": "die", '
+    '"sides": 6, "value": 3, "position": ...} to the table\'s object list: '
+    f"sides (default {protocol.DIE_DEFAULT_SIDES}), value a "
+    "whole number from 1 to its sides (default its highest), skin one of the "
+    f"dice skins the list names (default your own). {DIE_SET_AND_ROLL} "
+    f"{DICE_RULE}"
 )
 
 
 def die_sides(name, value):
-    """``value`` if it is a number of sides a die can have."""
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValidationError(f"{name}: a whole number, one of {DIE_SIDES_TEXT}")
-    if value not in protocol.DIE_SIDES:
-        raise ValidationError(f"{name}: one of {DIE_SIDES_TEXT}")
-    return value
+    """``value`` if a die can have that many sides (``protocol.die_data``)."""
+    try:
+        return protocol.die_data(None, {"sides": value})["sides"]
+    except ProtocolError:
+        raise ValidationError(
+            f"{name}: a whole number, one of {DIE_SIDES_TEXT}"
+        ) from None
 
 
 def die_value(name, value, sides):
-    """``value`` if a die of ``sides`` can show it."""
-    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= sides:
+    """``value`` if a die of ``sides`` can show it (``protocol.die_value``)."""
+    try:
+        return protocol.die_value(value, sides)
+    except ProtocolError:
         raise ValidationError(
             f"{name}: a whole number from 1 to {sides} for a d{sides}"
-        )
-    return value
+        ) from None
 
 
 def tables_line(tables_path):
@@ -1156,9 +1175,8 @@ document to turn it into GM info.
 spot that covers nothing, so they never land on a map. Keep foes and secret \
 NPCs hidden until they appear.
 - Use props and paths sparingly, where they help play. Place a die ("kind": \
-"die", "sides", "value") where the group tracks a number during play, such \
-as a countdown, a counter or the rounds left; write "data": {"value": n} on \
-its document to set it and "roll": true to roll it.
+"die", "sides", "value") where the group tracks a number during play; write \
+"data": {"value": n} on its document to set it and "roll": true to roll it.
 - Set the table's "start_view" on the first scene.
 - Change or move an object through its own document \
 (/tables/<id>/objects/<uuid>.md). Read the table again at the end and check \

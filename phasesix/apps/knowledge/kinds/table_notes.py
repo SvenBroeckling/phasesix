@@ -17,6 +17,9 @@ from django.core.exceptions import ValidationError
 from apps.knowledge.kinds.table_creators import Creator, centred, register
 from apps.knowledge.kinds.tables import (
     DATA_KEYS,
+    DICE_RULE,
+    DIE_BASICS,
+    DIE_SET_AND_ROLL,
     DIE_SIDES_TEXT,
     choices,
     die_sides,
@@ -302,14 +305,8 @@ class PathCreator(Creator):
 class DieCreator(Creator):
     kind = TableObject.KIND_DIE
     description = (
-        "A die lying on the table, showing a value until someone sets or rolls "
-        "it: for what the group tracks in play, such as a counter, a countdown "
-        "or the rounds left. It is a square of "
-        f"{protocol.DIE_SIZE} px whose top-left corner goes to position. On its "
-        'document, "data": {"value": n} sets it and "roll": true rolls it (the '
-        "server draws the value; it is no campaign roll). The game master sets "
-        "and rolls every die, a player those they control: the ones they placed "
-        "and those the game master gives them on the table."
+        f"{DIE_BASICS} It is a square of {protocol.DIE_SIZE} px whose top-left "
+        f"corner goes to position. {DIE_SET_AND_ROLL} {DICE_RULE}"
     )
     fields = {
         "sides": f"The number of sides: {DIE_SIDES_TEXT} (default "
