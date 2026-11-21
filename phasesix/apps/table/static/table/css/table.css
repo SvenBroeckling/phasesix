@@ -1028,6 +1028,121 @@
   text-shadow: 0 0 6px rgba(90, 230, 255, 0.85);
 }
 
+/*
+ * Text label (data-note-style="label"): no paper, the text alone, to name what lies on a map. It
+ * keeps the world size of its text (it scales with the map) and draws an outline in the opposite
+ * tone of its ink, behind the letters (paint-order): light inks get a dark one, the black ink a
+ * light one. Only the text takes clicks (the box's empty part
+ * lets them through to the map), and its height follows the text (NoteObject.labelFit).
+ */
+.table-object.is-label {
+  pointer-events: none;
+}
+
+.table-object.is-label > .table-object__content {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* The inks, shared with the inspector's tiles: light (the default), then the others. */
+:is(.table-note[data-note-style="label"], .table-inspector__ink) {
+  --note-ink: #f6f1e6;
+  --note-halo-rgb: 24, 19, 14;
+}
+
+.table-note[data-note-style="label"] {
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 0;
+  overflow: visible;
+  color: var(--note-ink);
+  background: none;
+  border: 0;
+}
+
+.table-note[data-note-style="label"][data-note-align="center"] {
+  align-items: center;
+}
+
+.table-note[data-note-style="label"][data-note-align="right"] {
+  align-items: flex-end;
+}
+
+.table-note[data-note-style="label"][data-note-align="justify"] {
+  align-items: stretch;
+}
+
+.table-note[data-note-style="label"] .table-note__text {
+  flex: none;
+  max-width: 100%;
+  overflow: visible;
+  font-size: calc(var(--note-size, 18px) * var(--note-font-scale, 1));
+  line-height: 1.25;
+  /* At least about 2 screen px of outline (1 outside the letters), so small text far out
+     keeps it; --cam-scale is the camera's zoom. No blurred halo: with one, 40 labels cost frames
+     of up to 100 ms at zoom steps and at the start of a pan. */
+  -webkit-text-stroke: max(0.14em, calc(2.2px / var(--cam-scale, 1))) rgba(var(--note-halo-rgb), 0.92);
+  paint-order: stroke fill;
+  pointer-events: auto;
+}
+
+.table-object.is-editing.is-label .table-note__text {
+  overflow: visible;
+}
+
+:is(.table-note, .table-inspector__ink)[data-note-ink="parchment"] {
+  --note-ink: #f0d9a0;
+}
+
+:is(.table-note, .table-inspector__ink)[data-note-ink="red"] {
+  --note-ink: #ff7a66;
+}
+
+:is(.table-note, .table-inspector__ink)[data-note-ink="blue"] {
+  --note-ink: #7fc6ff;
+}
+
+:is(.table-note, .table-inspector__ink)[data-note-ink="green"] {
+  --note-ink: #9be08a;
+}
+
+:is(.table-note, .table-inspector__ink)[data-note-ink="black"] {
+  --note-ink: #1d1a17;
+  --note-halo-rgb: 250, 245, 232;
+}
+
+/*
+ * An empty label shows where it is to whoever may write in it, to others nothing. The
+ * placeholder lies over the empty line (one line high, so the caret shows) on the side the text
+ * will start, and catches the clicks of those who may write.
+ */
+.table-note[data-note-style="label"] .table-note__text:empty {
+  position: relative;
+  min-width: 1px;
+  min-height: 1.25em;
+}
+
+.table-note.is-editable[data-note-style="label"] .table-note__text:empty::before,
+.table-object.is-editing.is-label .table-note__text:empty::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  content: attr(data-placeholder);
+  white-space: nowrap;
+  opacity: 0.55;
+}
+
+.table-note[data-note-align="center"] .table-note__text:empty::before {
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.table-note[data-note-align="right"] .table-note__text:empty::before {
+  right: 0;
+  left: auto;
+}
+
 .table-fallback {
   display: flex;
   flex-direction: column;
@@ -5364,6 +5479,58 @@ body.is-transforming .table-step-arrows {
 .table-inspector__frame-name {
   color: var(--table-muted);
   font-size: 12px;
+}
+
+/* A text label's inks: letters in each ink with its outline, on a ground between light and dark. */
+.table-inspector__ink-field {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.table-inspector__inks {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.table-inspector__ink {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 34px;
+  background:
+    linear-gradient(135deg, rgba(var(--table-white-rgb), 0.16), rgba(var(--table-black-rgb), 0.2)),
+    #6b6459;
+  border: 1px solid rgba(var(--table-white-rgb), 0.12);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.table-inspector__ink input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.table-inspector__ink:has(input:checked) {
+  border-color: var(--table-accent);
+  box-shadow: 0 0 0 1px var(--table-accent);
+}
+
+.table-inspector__ink:has(input:focus-visible) {
+  outline: 2px solid var(--table-accent);
+  outline-offset: 1px;
+}
+
+.table-inspector__ink-sample {
+  color: var(--note-ink);
+  font-family: "Table MetaMorphous", Georgia, serif;
+  font-size: 17px;
+  line-height: 1;
+  -webkit-text-stroke: 0.14em rgba(var(--note-halo-rgb), 0.92);
+  paint-order: stroke fill;
 }
 
 /* A player's panel: only the look of the notes they control (Inspector.js, permissions.js). */

@@ -242,6 +242,15 @@ class PlayerPermissionTests(SocketTestMixin, TransactionTestCase):
         )
         self.assertEqual(restyled["object"]["data"]["style"], "slate")
 
+        # A text label's ink follows the colour switch.
+        label = await self.update(player, note["id"], {"data": {"style": "label"}})
+        ink = await self.update(player, note["id"], {"data": {"ink": "red"}})
+        await self.allow({"note": {"color": True}})
+        inked = await self.update(player, note["id"], {"data": {"ink": "red"}})
+        self.assertEqual(label["object"]["data"]["style"], "label")
+        self.assertEqual(ink["message"], "Players may not change the colour of a note.")
+        self.assertEqual(inked["object"]["data"]["ink"], "red")
+
     @database_sync_to_async
     def restyle(self, object_id, style):
         TableObject.objects.filter(pk=object_id).update(

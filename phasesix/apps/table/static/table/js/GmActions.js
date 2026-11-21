@@ -193,11 +193,12 @@ export class GmActions {
   }
 
   /**
-   * Change the paper, font, text size or alignment of the notes among the objects.
+   * Change the paper, font, text size, alignment or (of a text label) ink of the notes among the
+   * objects.
    * @param {Iterable<string>} ids
    * @param {Partial<{style: import("./objects/noteStyles.js").NoteStyle,
    *   font: import("./objects/noteStyles.js").NoteFont, size: import("./objects/noteStyles.js").NoteSize,
-   *   align: import("./objects/noteStyles.js").NoteAlign}>} change
+   *   align: import("./objects/noteStyles.js").NoteAlign, ink: import("./objects/noteStyles.js").NoteInk}>} change
    */
   setNoteLook(ids, change) {
     const allowed = this.noteLook(change);

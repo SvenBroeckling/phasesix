@@ -41,6 +41,8 @@ import { MAX_CONVERT } from "./objects/convert.js";
 import { GM_INFO_KIND } from "./objects/GmInfoObject.js";
 import { MARKER_STYLES, objectMarkerColor } from "./objects/markerStyles.js";
 import { COLORS, LINE_HEIGHT, lineBox, MEASURE_KIND, MIN_EXTENT, newMeasureBox } from "./objects/measure.js";
+import { NoteObject } from "./objects/NoteObject.js";
+import { isLabel, LABEL_STYLE, NOTE_SIZES, NOTE_STYLES } from "./objects/noteStyles.js";
 import { ObjectStore } from "./ObjectStore.js";
 import { OffscreenObjects } from "./OffscreenObjects.js";
 import { PATH_KIND, setPathCameraScale } from "./objects/PathObject.js";
@@ -133,6 +135,14 @@ const MAX_COPY = 50;
 const OBJECTS_MIME = "application/x-phasesix-table-objects";
 /** World size of a new note, as the server's default. */
 const NOTE_SIZE = { width: 240, height: 180 };
+/**
+ * A new text label's look unless the user gave labels another one: a heading-like line in the
+ * map lettering font, centred, in light ink. Its box holds about 16 letters a line.
+ */
+const LABEL_LOOK = { font: NOTE_STYLES.label.font, size: "xl", align: "center", ink: "light" };
+const LABEL_LETTERS = 16;
+/** How long the table waits for the server's rendered text of an edited label to fit it again. */
+const LABEL_REFIT_MS = 5000;
 
 /**
  * The groups of the "Add" menu and their headings: pieces on the table, notes and media, what
@@ -468,7 +478,12 @@ export class Table {
       },
     });
     this.camera.on("change", (camera) => setPathCameraScale(camera.scale));
-    this.actions = new GmActions(this.store, sync, (object, change) => this.looks.remember(object.kind, change.data), {
+    this.actions = new GmActions(this.store, sync, (object, change) => {
+      this.looks.remember(lookKind(object), change.data);
+      // A text label takes the height of its text in the new look; a label made a paper again
+      // gets room for its padding.
+      if (change.data && object.kind === "note") this._fitNote(object.id, change.data);
+    }, {
       noteLook: (change) => this.access.allowedLook("note", change),
       canArrange: (object) => this.access.mayEdit(object),
       snap: (object, box) => this._snap(object, box),
@@ -1553,6 +1568,14 @@ export class Table {
       if (this.access.readOnly || (patch.data && !this.access.mayEditContent(this.store.get(id)))) return;
       this.store.patchLocal(id, patch);
       this.sync.update(id, patch);
+      if (patch.data && "text" in patch.data) this._fitLabelText(id);
+    });
+    // Editing a text label ended without text: it would show nothing, so it goes.
+    viewport.addEventListener("table-label-empty", (event) => {
+      const object = this.store.get(/** @type {CustomEvent} */ (event).detail.id);
+      if (!object || !this.access.mayCopyOrDelete(object)) return;
+      this.sync.delete(object.id);
+      this.selection.remove(object.id);
     });
     window.addEventListener("keydown", (event) => this._onKeyDown(event));
     window.addEventListener("copy", (event) => this._onCopy(event));
@@ -1682,6 +1705,92 @@ export class Table {
   }
 
   /**
+   * A text label centred on a world position, in the look the user last gave a label; it is
+   * selected and its text edited once it arrives (a label without text would show nothing).
+   * @param {{x: number, y: number}} at
+   */
+  async addLabel(at) {
+    if (!this.mayAddLabel) return;
+    const look = { ...LABEL_LOOK, ...this.access.allowedLook("note", this.looks.get("label")) };
+    const px = NOTE_SIZES[/** @type {import("./objects/noteStyles.js").NoteSize} */ (look.size)]?.px ?? NOTE_SIZES.xl.px;
+    const width = Math.round(LABEL_LETTERS * px * 0.6 + px);
+    const height = Math.round(px * 1.25);
+    const id = await this.sync.create("note", {
+      x: Math.round(at.x - width / 2),
+      y: Math.round(at.y - height / 2),
+      width,
+      height,
+      data: { ...look, style: LABEL_STYLE, text: "" },
+    });
+    if (!id) return;
+    const ready = () => {
+      const object = this.store.get(id);
+      if (!(object instanceof NoteObject)) return false;
+      this.selection.set([id]);
+      // Once its element is on the table, where the text can take the focus.
+      requestAnimationFrame(() => {
+        if (object.element.isConnected && this.access.mayEditContent(object)) object.startEditing();
+      });
+      return true;
+    };
+    if (ready()) return;
+    const off = this.store.on("added", () => {
+      if (ready()) off();
+    });
+    window.setTimeout(off, 5000);
+  }
+
+  /**
+   * Whether the user may add a text label: create notes, choose their style (a label is one)
+   * and write their text (a label without text is removed).
+   */
+  get mayAddLabel() {
+    const access = this.access;
+    return access.may("note", "create") && access.may("note", "style") && access.may("note", "text");
+  }
+
+  /**
+   * After the user's own change of a note's look: a text label takes the height of its text
+   * (`NoteObject.labelFit`); a label that became a paper gets at least a paper's small size,
+   * around its centre.
+   * @param {string} id
+   * @param {Record<string, unknown>} change  the change's `data`
+   */
+  _fitNote(id, change) {
+    const object = this.store.get(id);
+    if (!(object instanceof NoteObject) || !this.access.mayEdit(object)) return;
+    /** @type {Partial<import("./types.js").Transform> | null} */
+    let fit = object.labelFit();
+    if (!fit && "style" in change && !isLabel(object.data.data)) {
+      const { x, y, width, height } = object.data;
+      const w = Math.max(width, NOTE_SIZE.width / 2);
+      const h = Math.max(height, NOTE_SIZE.height / 2);
+      if (w !== width || h !== height) fit = { x: round2(x - (w - width) / 2), y: round2(y - (h - height) / 2), width: w, height: h };
+    }
+    if (!fit) return;
+    this.store.patchLocal(id, fit);
+    this.sync.update(id, fit);
+  }
+
+  /**
+   * After the user edited a text label: fit its box to the plain text now, and once more to the
+   * text as the server renders it (Markdown may be higher or lower), when that arrives.
+   * @param {string} id
+   */
+  _fitLabelText(id) {
+    const object = this.store.get(id);
+    if (!(object instanceof NoteObject) || !isLabel(object.data.data)) return;
+    this._fitNote(id, {});
+    const off = this.store.on("changed", (changed) => {
+      if (changed.id !== id || !changed.data.html) return;
+      off();
+      window.clearTimeout(timer);
+      this._fitNote(id, {});
+    });
+    const timer = window.setTimeout(off, LABEL_REFIT_MS);
+  }
+
+  /**
    * The entries of the HUD's "Add" menu, in menu order; entries of one group stay together under
    * the group's heading (`ADD_GROUPS`). Groups and the entries in them run from the most used down.
    * A new kind of content is one more entry here.
@@ -1698,6 +1807,7 @@ export class Table {
       { id: "dice", label: "add.dice", icon: "dice", group: "pieces", when: () => access.may("die", "create"), run: () => this.diceBag.open() },
       { id: "media", label: "add.media", icon: "image", group: "content", when: gm, run: () => this.addMenu.chooseFiles() },
       { id: "note", label: "add.note", icon: "note", group: "content", when: () => access.may("note", "create"), run: () => this.addNote(this.camera.center()) },
+      { id: "label", label: "add.label", icon: "label", group: "content", when: () => this.mayAddLabel, run: () => this.addLabel(this.camera.center()) },
       { id: "gminfo", label: "gminfo.add", icon: "gmInfo", group: "content", when: () => access.mayManage, run: () => this.gmInfos.add(this.camera.center()) },
       {
         id: "marker",
@@ -2284,4 +2394,13 @@ function isEditable(target) {
     target instanceof HTMLElement &&
     (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
   );
+}
+
+/**
+ * The kind whose remembered look an object's change feeds: a text label's look is kept apart
+ * from the papers', so "Note" never makes a label and "Text" never a paper.
+ * @param {{kind: string, data: {data: Record<string, any>}}} object
+ */
+function lookKind(object) {
+  return object.kind === "note" && isLabel(object.data.data) ? "label" : object.kind;
 }

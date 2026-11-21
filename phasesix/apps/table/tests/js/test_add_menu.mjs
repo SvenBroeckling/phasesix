@@ -80,7 +80,7 @@ test("every entry has an icon and a group with a heading", () => {
 test("the GM sees every group under its heading, a player only the groups with entries left", () => {
   assert.deepEqual(outline(menuFor(gmTable())), [
     "## Pieces", "tokens", "props", "dice", "---",
-    "## Notes & media", "media", "note", "gminfo", "---",
+    "## Notes & media", "media", "note", "label", "gminfo", "---",
     "## Draw & mark", "marker", "measure", "path", "---",
     "## Sources", "adventure", "world",
   ]);
@@ -89,6 +89,14 @@ test("the GM sees every group under its heading, a player only the groups with e
   assert.deepEqual(outline(menuFor(playerTable())), ["## Pieces", "dice", "---", "## Draw & mark", "marker", "measure"]);
   assert.deepEqual(outline(menuFor(playerTable({ note: { create: true }, path: { create: true }, die: { create: false } }))), [
     "## Notes & media", "note", "---", "## Draw & mark", "marker", "measure", "path",
+  ]);
+  // "Text" makes a label: a note of the style "label" that starts with its text being written,
+  // so it needs the style and text switches too.
+  assert.deepEqual(outline(menuFor(playerTable({ note: { create: true, style: true }, die: { create: false } }))), [
+    "## Notes & media", "note", "---", "## Draw & mark", "marker", "measure",
+  ]);
+  assert.deepEqual(outline(menuFor(playerTable({ note: { create: true, style: true, text: true }, die: { create: false } }))), [
+    "## Notes & media", "note", "label", "---", "## Draw & mark", "marker", "measure",
   ]);
 
   // A group is named by its heading, which is no entry.

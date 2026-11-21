@@ -116,7 +116,9 @@ PATH_RANGES = {
     "motion_speed": (0.25, 4),
 }
 PATH_MAX_LABEL = 120
-# A note's paper, font, text size and alignment; see static/table/js/objects/noteStyles.js.
+# A note's paper, font, text size, alignment and a text label's ink; see
+# static/table/js/objects/noteStyles.js. "label" is no paper: the text alone, outlined, to
+# name what lies on a map; its colour is the ink.
 NOTE_STYLES = (
     "sticky",
     "parchment",
@@ -128,6 +130,7 @@ NOTE_STYLES = (
     "hologram",
     "wanted",
     "logbook",
+    "label",
 )
 NOTE_FONTS = (
     "default",
@@ -141,8 +144,24 @@ NOTE_FONTS = (
     "pirate",
     "oldprint",
 )
-NOTE_SIZES = ("s", "m", "l", "xl")
+NOTE_LABEL = "label"
+# Text sizes in world px (s to xl for papers, 2xl to 4xl headings to name a room or a
+# region on a map); the client's NOTE_SIZES, and "m" for a note without one.
+NOTE_SIZE_PX = {
+    "s": 14,
+    "m": 18,
+    "l": 24,
+    "xl": 32,
+    "2xl": 48,
+    "3xl": 72,
+    "4xl": 112,
+}
+NOTE_SIZES = tuple(NOTE_SIZE_PX)
 NOTE_ALIGNS = ("left", "center", "right", "justify")
+NOTE_INKS = ("light", "parchment", "red", "blue", "green", "black")
+# The letters a line of a text label's box holds at least and at most (``label_size``).
+LABEL_MIN_LETTERS = 4
+LABEL_MAX_LETTERS = 40
 MARKER_STYLES = {
     "position": (
         "pin",
@@ -610,9 +629,10 @@ def path_data(current, patch):
 def note_data(patch):
     """A note's ``data`` patch with its look checked.
 
-    ``style``, ``font``, ``size`` and ``align`` must be known ids when present; a note
-    without them keeps the original sticky look. Text and colour stay as
-    they are.
+    ``style``, ``font``, ``size``, ``align`` and ``ink`` must be known ids when present; a
+    note without them keeps the original sticky look. ``color`` (a paper's colour) is a
+    colour like #1a2b3c or null; it is checked on write only, so notes stored before keep
+    theirs (the client draws only a valid one). The text stays as it is.
     """
     if not isinstance(patch, dict):
         raise ProtocolError(_("data must be an object"))
@@ -621,10 +641,30 @@ def note_data(patch):
         ("font", NOTE_FONTS),
         ("size", NOTE_SIZES),
         ("align", NOTE_ALIGNS),
+        ("ink", NOTE_INKS),
     ):
         if field in patch:
             _choice(field, patch[field], choices)
+    color = patch.get("color")
+    if color is not None and not (
+        isinstance(color, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", color)
+    ):
+        raise ProtocolError(_("color must be a colour like #1a2b3c"))
     return patch
+
+
+def label_size(text, size=None):
+    """A box ``(width, height)`` around a text label's ``text`` in ``size``.
+
+    An estimate from the text's length (a letter is about 0.6 em wide, a line 1.25 em
+    high, as table.css sets it): the label wraps at most 40 letters a line. The client
+    fits the height to the drawn text after each change (``NoteObject.labelFit``).
+    """
+    px = NOTE_SIZE_PX.get(size, NOTE_SIZE_PX["m"])
+    lines = text.splitlines() or [""]
+    letters = min(LABEL_MAX_LETTERS, max(LABEL_MIN_LETTERS, *map(len, lines)))
+    rows = sum(max(1, -(-len(line) // letters)) for line in lines)
+    return round(letters * px * 0.6 + px), round(rows * px * 1.25)
 
 
 def marker_color(user):

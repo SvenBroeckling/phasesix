@@ -121,14 +121,35 @@ keys the server checks as well, among them the grid's `unit`, `amount` and `snap
 - `border` `{color, width}`, `shape` `round|square` and `health` `{value, max}` describe
   tokens. The server drops a border's retired `style` and `glow` (`protocol.clean_border`);
   token frames (`frame`) replaced them.
-- `text` (Markdown, shown as the `html` above) and an optional `color` belong to notes, with
-  their look: `style` (paper), `font`, `size` and `align` (`left`, `center`, `right`,
-  `justify`), all optional ids that the server checks (`protocol.note_data`, lists in
-  `noteStyles.js`). Notes too small for a line of their text shrink their padding and frame in
-  CSS (container query units on the note's element); notes with room for a line look exactly
-  as before.
+- `text` (Markdown, shown as the `html` above) and an optional `color` (a paper's colour,
+  `#rrggbb` or null) belong to notes, with their look: `style` (paper), `font`, `size` (`s`, `m`,
+  `l`, `xl`, and the headings `2xl`, `3xl`, `4xl`: 14 to 112 world px, `protocol.NOTE_SIZE_PX`)
+  and `align` (`left`, `center`, `right`, `justify`), and a text label's `ink`, all optional ids
+  that the server checks (`protocol.note_data`, lists in `noteStyles.js`). `color` is checked
+  when it is written; notes stored before keep what they have, and the client draws only a valid
+  colour. Notes too small for a line of their text shrink their padding and frame in CSS
+  (container query units on the note's element); notes with room for a line look exactly as
+  before.
+- **Text labels** are notes of the style `label`: no paper, the text alone, to name what lies
+  on a map or picture. The text keeps its world size (it scales with the map) and is drawn in
+  its `ink` (`light`, the default, `parchment`, `red`, `blue`, `green`, `black`) with an outline
+  in the opposite tone behind the letters (`-webkit-text-stroke` with `paint-order`, at least
+  about 2 screen px through `--cam-scale`), so it reads on bright, dark and busy maps. It has no
+  blurred halo: with one, 40 labels on a battlemap cost frames of up to 100 ms at zoom steps and
+  at the start of a pan; with the outline alone, panning and zooming measured as without labels
+  (but for the first pan after loading). Only the text takes clicks: the rest of the box lets them through to the map. The width
+  is the user's (where the text wraps); the height follows the text: after the user's own
+  change (text, look, width, turning a paper into a label) the client fits it, around the box's
+  centre, and once more when the server's rendered Markdown arrives (`NoteObject.labelFit`,
+  `Table._fitNote`). A label is everything else a note is: the same permissions (its ink is the
+  `color` switch), fog, hiding, copies, the MCP. "Text" in the Add menu (and "Add text here" in
+  the GM's table menu) creates one at the view centre and starts writing in it, for whoever may
+  create notes and set their style and text; a label left without text is removed. An empty
+  label shows a placeholder to whoever may write in it, and nothing to others. A client from
+  before labels draws one as a sticky note (it reads an unknown style and size as the defaults).
 - **Remembered looks.** The look a user last gave a note (style, font, size, alignment,
-  colour) or a path (style, colour, width, spacing, opacity, markers, label side, motion and its
+  colour), a text label (font, size, alignment, ink, kept apart from the papers' look, so "Note"
+  never makes a label and "Text" never a paper) or a path (style, colour, width, spacing, opacity, markers, label side, motion and its
   speed) in the inspector, context menu or path bar is kept in their browser per table
   (`rememberedLooks.js`, localStorage `table.looks.<id>`) and given to the next note or path
   they create. Text, labels, nodes and geometry are never carried over, and stale values are
@@ -166,7 +187,9 @@ close code that one side now requires or reads differently, or a changed meaning
 object data that old code would draw or save wrongly. Raise both constants in the same commit.
 Changes that both sides tolerate (a new optional field, a new message type that old clients
 ignore, styles, texts) need no new version (placed dice needed none: an old client shows a die as
-an unknown object and never sends `die.set` or `die.roll`, see "Dice on the table"); an open tab then simply keeps its old JavaScript
+an unknown object and never sends `die.set` or `die.roll`, see "Dice on the table"; text labels
+needed none either: an old client draws a note of the style `label` as a sticky note and the
+heading sizes as the medium size); an open tab then simply keeps its old JavaScript
 until it is reloaded.
 
 **What happens:**
@@ -1682,7 +1705,8 @@ The settings dialog's "Players" tab (GM only) says what players may do. It is st
 `Table.settings["player_permissions"]` (`permissions.py`), sent complete in the table dict as
 `player_permissions` and copied with the table.
 - **Kinds:** measures, notes, paths and dice each have a "may create" switch and one switch per
-  property (a note's text, style, font, size, colour, alignment; a path's shape, style, colour,
+  property (a note's text, style, font, size, colour (a paper's colour and a text label's ink),
+  alignment; a path's shape, style, colour,
   width, markers, label, motion, ...; a die's value, which also allows `die.set` and `die.roll`,
   and its skin). In `player_permissions` a kind is `{create, <property>...}`, the dice as
   `die: {create, value, skin}`.

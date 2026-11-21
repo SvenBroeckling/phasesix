@@ -20,7 +20,8 @@ export const PERMISSION_KINDS = ["measure", "note", "path", "die"];
 /** Per kind: property -> the data keys it guards (in display order). */
 export const PERMISSION_PROPERTIES = /** @type {Record<PermissionKind, Record<string, string[]>>} */ ({
   measure: { shape: ["shape", "angle"], color: ["color"], label: ["name"] },
-  note: { text: ["text", "name"], style: ["style"], font: ["font"], size: ["size"], color: ["color"], align: ["align"] },
+  // `color` guards a paper's colour and a text label's ink.
+  note: { text: ["text", "name"], style: ["style"], font: ["font"], size: ["size"], color: ["color", "ink"], align: ["align"] },
   path: {
     shape: ["nodes", "closed"],
     style: ["style"],

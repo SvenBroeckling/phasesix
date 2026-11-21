@@ -124,7 +124,7 @@ GM_DIE_SKIN = "bronze"
 
 # The travel map (static/table/sandbox/region.jpg, 1800 × 1208) right of the battlemap. What
 # lies on it is placed in fractions of its width and height, so another picture needs only
-# these four values: the road from the village to the outpost, and the two places.
+# these values: the road from the village to the outpost, the two places and the lake's name.
 REGION_SIZE = (720, 483)
 REGION_ROUTE = (
     (0.19, 0.74),
@@ -139,6 +139,7 @@ REGION_ROUTE = (
 )
 REGION_VILLAGE = (0.13, 0.76)
 REGION_OUTPOST = (0.83, 0.13)
+REGION_LAKE = (0.81, 0.77)
 
 # What differs by brand: the cloth, the heroes' token frames and the light on the hall's
 # table (``brand.table_brand``). The table has no animated effect: the note invites to pick one.
@@ -241,6 +242,22 @@ def note(object_id, name, text, box, z, rotation=0, **look):
         rotation=rotation,
         data={"text": text, **look},
         html=note_html(text),
+    )
+
+
+def label(object_id, text, at, z, **look):
+    """A text label (``protocol.NOTE_LABEL``) centred on the world point ``at``, its box
+    around its text (``protocol.label_size``); ``look`` is its size, ink, ..."""
+    width, height = protocol.label_size(text, look.get("size"))
+    return note(
+        object_id,
+        text,
+        text,
+        (at[0] - width / 2, at[1] - height / 2, width, height),
+        z,
+        style=protocol.NOTE_LABEL,
+        align="center",
+        **look,
     )
 
 
@@ -882,6 +899,14 @@ def road_objects(wanted):
             "waypoint",
             navigation=True,
         ),
+        # A text label names the lake, written on the map itself.
+        label(
+            "sandbox-label-lake",
+            _("Mirror Lake"),
+            region_point(REGION_LAKE),
+            6,
+            size="xl",
+        ),
         marker(
             "sandbox-marker-outpost",
             _("The outpost"),
@@ -913,15 +938,15 @@ def road_objects(wanted):
             url=static("table/sandbox/yavonian-folk-music.mp3"),
             data={"playback": dict(STOPPED)},
         ),
-        # A caption of the card, not another note to read: one small line right under it.
+        # The card's caption: a text label, one line right under it.
         note(
             "sandbox-note-music",
             _("Music"),
             music_caption_text(),
-            (side, below + 112, 380, 44),
+            (side, below + 112 + 6, 380, 24),
             3,
-            style="index",
-            size="s",
+            style="label",
+            size="m",
             align="center",
         ),
         note(

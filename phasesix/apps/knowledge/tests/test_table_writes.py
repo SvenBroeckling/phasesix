@@ -458,6 +458,16 @@ class NoteAndPathCreatorTest(TableWriteCase):
         self.assertEqual((obj.width, obj.height), (360, 200))
         self.assertEqual(obj.data, {"text": ""})
 
+        # A text label gets a box around its text, in its size.
+        self.create(
+            kind="note", name="Mill", text="The Old Mill", style="label", size="2xl"
+        )
+        obj = self.table.tableobject_set.get(name="Mill")
+        self.assertEqual((obj.width, obj.height), (394, 60))
+        self.create(kind="note", name="Ink", text="x", style="label", ink="black")
+        obj = self.table.tableobject_set.get(name="Ink")
+        self.assertEqual(obj.data["ink"], "black")
+
     def test_gm_info_is_a_hidden_pin_whose_text_is_its_body(self, group_send):
         path = self.create(
             kind="gminfo",
@@ -712,6 +722,7 @@ class NoteAndPathCreatorTest(TableWriteCase):
             ({"kind": "note", "style": "papyrus"}, "style: one of sticky"),
             ({"kind": "note", "text": 5}, "text: expected a string"),
             ({"kind": "note", "color": "blue"}, "color: expected a colour"),
+            ({"kind": "note", "ink": "gold"}, "ink: one of light, parchment"),
             ({"kind": "gminfo", "icon": "skull"}, "icon: one of info"),
             ({"kind": "gminfo", "section": "yes"}, "section: expected true or false"),
             ({"kind": "gminfo", "layer": "tokens"}, "GM info lies on the objects"),
