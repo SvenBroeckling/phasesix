@@ -1,4 +1,11 @@
-"""Delete a user's lines and veils when their last character leaves a campaign.
+"""Delete lines and veils that lose their campaign, user or topic.
+
+``Limit`` rows are invisible to Django's collector (``DO_NOTHING`` keys, see
+the model), so the admin's delete confirmation never lists them. Deleting a
+campaign, a user or an own topic removes their marks here, in ``pre_delete``,
+before the row itself goes.
+
+A user's marks also go when their last character leaves a campaign.
 
 A character's seat is its campaign and its owner (``campaign_id``,
 ``created_by_id``). When a saved or deleted character gave up a seat, the old
@@ -8,16 +15,20 @@ That covers every path: removing a character, handing it to another player,
 turning a PC into an NPC, deleting it, and any later one that saves the model.
 
 ``QuerySet.update`` and campaign deletion (``Character.campaign`` is
-``SET_NULL``) send no signals. Campaign deletion cascades to the marks anyway,
-and ``combined_limits`` and ``own_limits`` count current participants only,
-so a mark left behind by an update never shows.
+``SET_NULL``) send no signals. Campaign deletion removes the marks anyway
+(``delete_campaign_limits``), and ``combined_limits`` and ``own_limits``
+count current participants only, so a mark left behind by an update never
+shows.
 """
 
-from django.db.models.signals import post_delete, post_init, post_save
+from django.contrib.auth.models import User
+from django.db.models.signals import post_delete, post_init, post_save, pre_delete
 from django.dispatch import receiver
 
+from apps.campaigns.models import Campaign
 from apps.characters.models import Character
 from apps.content_warnings.limits import forget_former_participant
+from apps.content_warnings.models import CampaignTopic, Limit
 
 SEAT = "_content_warnings_seat"
 
@@ -53,3 +64,18 @@ def forget_on_delete(sender, instance, **kwargs):
     seat = getattr(instance, SEAT, None) or _seat(instance)
     if seat is not None:
         forget_former_participant(*seat)
+
+
+@receiver(pre_delete, sender=Campaign)
+def delete_campaign_limits(sender, instance, **kwargs):
+    Limit.objects.filter(campaign_id=instance.pk).delete()
+
+
+@receiver(pre_delete, sender=User)
+def delete_user_limits(sender, instance, **kwargs):
+    Limit.objects.filter(user_id=instance.pk).delete()
+
+
+@receiver(pre_delete, sender=CampaignTopic)
+def delete_topic_limits(sender, instance, **kwargs):
+    Limit.objects.filter(topic_id=instance.pk).delete()

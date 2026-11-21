@@ -103,7 +103,7 @@ CATALOGUE = (
             (
                 "parasites",
                 "Parasites, infestation",
-                "Parasiten, Befall des Körpers",
+                "Parasiten, befallene Körper",
                 "",
                 "",
                 False,
@@ -203,7 +203,7 @@ CATALOGUE = (
     ),
     (
         "abuse",
-        "Abuse and the vulnerable",
+        "Abuse and harm to the vulnerable",
         "Missbrauch und Gewalt gegen Schutzlose",
         (
             (
@@ -289,7 +289,7 @@ CATALOGUE = (
             (
                 "homophobia-transphobia",
                 "Homophobia, transphobia",
-                "Homo- und Transfeindlichkeit",
+                "Queerfeindlichkeit",
                 "",
                 "",
                 True,
@@ -298,8 +298,8 @@ CATALOGUE = (
                 "other-discrimination",
                 "Classism and other discrimination",
                 "Klassismus und andere Diskriminierung",
-                "For example disability, body or age",
-                "Etwa wegen Behinderung, Körper oder Alter",
+                "For example disability, looks or age",
+                "Etwa wegen einer Behinderung, des Aussehens oder des Alters",
                 False,
             ),
             (
@@ -401,9 +401,9 @@ CATALOGUE = (
         ),
     ),
     (
-        "substances-and-language",
-        "Substances and language",
-        "Rauschmittel und Sprache",
+        "substances-gambling-language",
+        "Substances, gambling and language",
+        "Rauschmittel, Glücksspiel und Sprache",
         (
             ("alcohol", "Alcohol", "Alkohol", "", "", False),
             ("drug-use", "Drug use, addiction", "Drogenkonsum, Sucht", "", "", True),

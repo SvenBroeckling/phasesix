@@ -19,7 +19,7 @@ from django.apps import apps
 from django.core.exceptions import PermissionDenied
 from django.db import models, transaction
 
-from apps.content_warnings.lists import get_or_add_topic, prune_topics
+from apps.content_warnings.lists import get_or_add_topic, lock_campaign, prune_topics
 from apps.content_warnings.models import CampaignTopic, ContentWarning, Limit
 
 LINE = Limit.Level.LINE
@@ -85,8 +85,12 @@ def _participant_q(campaign):
     return models.Q(user_id=campaign.created_by_id) | models.Q(plays)
 
 
-def combined_limits(campaign):
-    """The lines and veils of everybody taking part in ``campaign`` now.
+def combined_limits(campaign, user):
+    """The lines and veils of everybody taking part in ``campaign`` now, as
+    ``user`` may see them: only participants do (``may_mark``), everybody
+    else (visitors of a public campaign, invite holders, staff, the MCP
+    acting for an outsider) gets an empty list rather than an error, so a
+    page can always call it.
 
     Each topic appears once, as a line when any participant drew a line on
     it, else as a veil. Catalogue topics come in catalogue order, then the
@@ -95,6 +99,12 @@ def combined_limits(campaign):
     topics and levels, nothing about users, not even how many marked a topic.
     Marks of users who no longer take part never show.
     """
+    if not may_mark(campaign, user):
+        return []
+    return _combined_limits(campaign)
+
+
+def _combined_limits(campaign):
     rows = (
         Limit.objects.filter(campaign=campaign)
         .filter(_participant_q(campaign))
@@ -166,6 +176,7 @@ def set_limit(campaign, user, target, level):
         raise ValueError(f"Unknown level: {level!r}")
     fields = _target_fields(campaign, target)
     with transaction.atomic():
+        lock_campaign(campaign.pk)
         if level is None:
             Limit.objects.filter(campaign=campaign, user=user, **fields).delete()
             if "topic" in fields:
@@ -189,6 +200,7 @@ def add_topic_limit(campaign, user, name, level):
     if level not in Limit.Level.values:
         raise ValueError(f"Unknown level: {level!r}")
     with transaction.atomic():
+        lock_campaign(campaign.pk)
         target = get_or_add_topic(campaign, name)
         set_limit(campaign, user, target, level)
     return target
@@ -215,6 +227,7 @@ def forget_former_participant(campaign_id, user_id):
     if takes_part:
         return
     with transaction.atomic():
+        lock_campaign(campaign_id)
         _count, deleted = Limit.objects.filter(
             campaign_id=campaign_id, user_id=user_id
         ).delete()

@@ -16,15 +16,28 @@ class ContentWarningFixtures:
     @classmethod
     def create_fixtures(cls):
         cls.phobias = ContentWarningCategory.objects.create(
-            identifier="test-phobias", name_de="Phobien", name_en="Phobias", ordering=1
+            identifier="test-fears",
+            name_de="Testängste",
+            name_en="Test fears",
+            ordering=1,
         )
         cls.real = ContentWarningCategory.objects.create(
-            identifier="test-real", name_de="Reale Themen", name_en="Real", ordering=2
+            identifier="test-oddities",
+            name_de="Testkuriositäten",
+            name_en="Test oddities",
+            ordering=2,
         )
-        # Catalogue order: spiders, snakes (phobias), then war.
-        cls.war = cls.warning("test-war", "Krieg", "War", cls.real, 1)
-        cls.snakes = cls.warning("test-snakes", "Schlangen", "Snakes", cls.phobias, 2)
-        cls.spiders = cls.warning("test-spiders", "Spinnen", "Spiders", cls.phobias, 1)
+        # Names the seeded catalogue lacks. Catalogue order: krakens,
+        # glass eyes (phobias), then time loops.
+        cls.time_loops = cls.warning(
+            "test-time-loops", "Zeitschleifen", "Time loops", cls.real, 1
+        )
+        cls.glass_eyes = cls.warning(
+            "test-glass-eyes", "Glasaugen", "Glass eyes", cls.phobias, 2
+        )
+        cls.krakens = cls.warning(
+            "test-krakens", "Tiefseekraken", "Deep sea krakens", cls.phobias, 1
+        )
 
         cls.game_master = User.objects.create_user("cw-gm")
         cls.player = User.objects.create_user("cw-player")

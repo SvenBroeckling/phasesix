@@ -6,14 +6,20 @@ campaign's list, staff a master's) are the views' business.
 
 An *entry* is a ``PlotContentWarning`` or a ``CampaignContentWarning``; its
 ``target`` is the ``ContentWarning`` or ``CampaignTopic`` it names, ``name``
-the target's name. Functions that take a *target* take either kind.
+the target's name. Functions that take a *target* take either kind; forms
+carry it as an opaque value (``target_value``, ``target_from_value``).
+
+Every function that writes takes a row lock on the campaign first
+(``lock_campaign``), so two saves of the same campaign's lists, or a mark
+and the pruning of its topic, run one after the other.
 """
 
+import uuid
 from dataclasses import dataclass
 
-from django.conf import settings
+from django.apps import apps
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError, models, transaction
+from django.db import models, transaction
 from django.utils.translation import gettext_lazy as _
 
 from apps.content_warnings.models import (
@@ -23,9 +29,50 @@ from apps.content_warnings.models import (
     ContentWarning,
     Limit,
     PlotContentWarning,
+    catalogue_name_q,
 )
 
 ENTRIES = "content_warning_entries"
+
+
+def lock_campaign(campaign_id):
+    """Lock the campaign's row until the transaction ends (call it inside
+    ``transaction.atomic``)."""
+    Campaign = apps.get_model("campaigns", "Campaign")
+    list(
+        Campaign.objects.select_for_update()
+        .filter(pk=campaign_id)
+        .values_list("pk", flat=True)
+    )
+
+
+# Form values
+
+
+def target_value(target):
+    """The form value of a catalogue topic or own topic: ``"warning:<pk>"``
+    or ``"topic:<uuid>"``. Own topics have random keys, so the value tells
+    nothing about when the topic was added."""
+    kind, pk = _key(target)
+    return f"{kind}:{pk}"
+
+
+def target_from_value(campaign, value):
+    """The topic a form value (``target_value``) names, for ``campaign``.
+
+    Raises ``ValueError`` for a malformed value, an unknown topic and an own
+    topic of another campaign, so a view answers all three alike (400 or
+    404) and never acts on another campaign's topic.
+    """
+    kind, _sep, key = str(value or "").partition(":")
+    try:
+        if kind == "warning":
+            return ContentWarning.objects.get(pk=int(key))
+        if kind == "topic":
+            return CampaignTopic.objects.get(pk=uuid.UUID(key), campaign=campaign)
+    except (ValueError, ContentWarning.DoesNotExist, CampaignTopic.DoesNotExist):
+        pass
+    raise ValueError(f"No topic of this campaign: {value!r}")
 
 
 # Own topics
@@ -50,11 +97,12 @@ def normalize_topic_name(name):
 
 
 def _catalogue_named(name):
-    """The catalogue topic called ``name`` in any language, ignoring case."""
-    named = models.Q()
-    for language, _name in settings.LANGUAGES:
-        named |= models.Q(**{f"name_{language}__iexact": name})
-    return ContentWarning.objects.filter(named).first()
+    """The catalogue topic called ``name`` in any language, ignoring case.
+
+    Names are unique (``ContentWarning.clean`` and its constraints); should
+    two topics share one anyway, the first in catalogue order wins.
+    """
+    return ContentWarning.objects.filter(catalogue_name_q([name])).first()
 
 
 def get_or_add_topic(campaign, name):
@@ -71,16 +119,13 @@ def get_or_add_topic(campaign, name):
     warning = _catalogue_named(name)
     if warning is not None:
         return warning
-    topics = CampaignTopic.objects.filter(campaign=campaign)
-    topic = topics.filter(name__iexact=name).first()
-    if topic is not None:
+    with transaction.atomic():
+        lock_campaign(campaign.pk)
+        topics = CampaignTopic.objects.filter(campaign=campaign)
+        topic = topics.filter(name__iexact=name).first()
+        if topic is None:
+            topic = CampaignTopic.objects.create(campaign=campaign, name=name)
         return topic
-    try:
-        with transaction.atomic():
-            return CampaignTopic.objects.create(campaign=campaign, name=name)
-    except IntegrityError:
-        # Someone added the same name meanwhile.
-        return topics.get(name__iexact=name)
 
 
 def campaign_topics(campaign):
@@ -88,34 +133,48 @@ def campaign_topics(campaign):
     return CampaignTopic.objects.filter(campaign=campaign)
 
 
-def rename_topic(topic, name):
-    """The game master renames an own topic; its marks and its place among
-    the campaign's content warnings stay.
+def _check_topic(campaign, topic):
+    if not isinstance(topic, CampaignTopic) or topic.campaign_id != campaign.pk:
+        raise ValueError(f"Not an own topic of this campaign: {topic!r}")
+
+
+def rename_topic(campaign, topic, name):
+    """The game master renames an own topic of ``campaign``; its marks and its
+    place among the campaign's content warnings stay.
 
     Raises ``ValidationError`` for an invalid name and for a name that
-    another own topic of the campaign or a catalogue topic has already.
+    another own topic of the campaign or a catalogue topic has already, and
+    ``ValueError`` for a topic of another campaign.
     """
+    _check_topic(campaign, topic)
     name = normalize_topic_name(name)
-    taken = (
-        CampaignTopic.objects.filter(campaign_id=topic.campaign_id, name__iexact=name)
-        .exclude(pk=topic.pk)
-        .exists()
-    )
-    if taken or _catalogue_named(name) is not None:
-        raise ValidationError(_("This topic exists already."), code="unique")
-    topic.name = name
-    topic.save(update_fields=["name"])
+    with transaction.atomic():
+        lock_campaign(campaign.pk)
+        taken = (
+            CampaignTopic.objects.filter(campaign=campaign, name__iexact=name)
+            .exclude(pk=topic.pk)
+            .exists()
+        )
+        if taken or _catalogue_named(name) is not None:
+            raise ValidationError(_("This topic exists already."), code="unique")
+        topic.name = name
+        topic.save(update_fields=["name"])
 
 
-def remove_topic(topic):
-    """The game master removes an own topic: everybody's marks on it and its
-    place among the campaign's content warnings go with it."""
-    topic.delete()
+def remove_topic(campaign, topic):
+    """The game master removes an own topic of ``campaign``: everybody's marks
+    on it and its place among the campaign's content warnings go with it.
+    A topic of another campaign raises ``ValueError``."""
+    _check_topic(campaign, topic)
+    with transaction.atomic():
+        lock_campaign(campaign.pk)
+        topic.delete()
 
 
 def prune_topics(campaign_id):
     """Remove the campaign's own topics nobody needs any more: those that are
-    not among its content warnings and that nobody marked."""
+    not among its content warnings and that nobody marked. Callers hold the
+    campaign's lock (``lock_campaign``)."""
     CampaignTopic.objects.filter(campaign_id=campaign_id).exclude(
         models.Exists(
             CampaignContentWarning.objects.filter(topic=models.OuterRef("pk"))
@@ -270,6 +329,7 @@ def set_campaign_warnings(campaign, targets):
     targets = _unique(targets)
     _check_topics(campaign, targets)
     with transaction.atomic():
+        lock_campaign(campaign.pk)
         existing = list(CampaignContentWarning.objects.filter(campaign=campaign))
         dropped = _set_entries(
             CampaignContentWarning,
@@ -320,11 +380,13 @@ def add_campaign_warning(campaign, target):
     """Append ``target`` to the campaign's content warnings, unless it is
     there already. Returns its entry."""
     _check_topics(campaign, [target])
-    entry, _created = CampaignContentWarning.objects.get_or_create(
-        campaign=campaign,
-        **_target_fields(target),
-        defaults={"position": _next_position(campaign)},
-    )
+    with transaction.atomic():
+        lock_campaign(campaign.pk)
+        entry, _created = CampaignContentWarning.objects.get_or_create(
+            campaign=campaign,
+            **_target_fields(target),
+            defaults={"position": _next_position(campaign)},
+        )
     return entry
 
 
@@ -333,6 +395,7 @@ def add_campaign_topic(campaign, name):
     own topic of that name (``get_or_add_topic``, which may raise
     ``ValidationError``), appended to the list. Returns its entry."""
     with transaction.atomic():
+        lock_campaign(campaign.pk)
         return add_campaign_warning(campaign, get_or_add_topic(campaign, name))
 
 
@@ -340,6 +403,7 @@ def remove_campaign_warning(campaign, target):
     """Take ``target`` off the campaign's content warnings. An own topic
     nobody marked goes with it (``prune_topics``); marks stay."""
     with transaction.atomic():
+        lock_campaign(campaign.pk)
         CampaignContentWarning.objects.filter(
             campaign=campaign, **_target_fields(target)
         ).delete()
@@ -355,6 +419,7 @@ def merge_campaign_warnings(campaign, warnings):
     campaign's content warnings. Existing entries keep their order; new ones
     are appended in the given order."""
     with transaction.atomic():
+        lock_campaign(campaign.pk)
         present = set(
             CampaignContentWarning.objects.filter(
                 campaign=campaign, warning__isnull=False

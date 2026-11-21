@@ -18,6 +18,10 @@ The functions working on these models live in ``apps.content_warnings.lists``
 (lines and veils).
 """
 
+import uuid
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models.functions import Lower
 from django.utils.translation import gettext_lazy as _
@@ -50,8 +54,22 @@ class ContentWarningQuerySet(models.QuerySet):
         return self.filter(is_common=True)
 
 
+def catalogue_name_q(names):
+    """Catalogue topics called one of ``names`` in any language, ignoring case."""
+    named = models.Q()
+    for name in names:
+        for language, _name in settings.LANGUAGES:
+            named |= models.Q(**{f"name_{language}__iexact": name})
+    return named
+
+
 class ContentWarning(models.Model, metaclass=TransMeta):
-    """A topic of the catalogue, such as "Spiders". Staff extend it in the admin."""
+    """A topic of the catalogue, such as "Spiders". Staff extend it in the admin.
+
+    A name belongs to one topic only, in all languages and ignoring case
+    (``clean``, and a database constraint per language), so looking a topic up
+    by name (``lists.get_or_add_topic``) finds at most one.
+    """
 
     objects = ContentWarningQuerySet.as_manager()
 
@@ -82,11 +100,34 @@ class ContentWarning(models.Model, metaclass=TransMeta):
         translate = ("name", "description")
         # The catalogue order: by category, then within it.
         ordering = ("category__ordering", "category_id", "ordering", "pk")
+        constraints = [
+            models.UniqueConstraint(
+                Lower(f"name_{language}"),
+                name=f"content_warnings_unique_name_{language}",
+            )
+            for language, _name in settings.LANGUAGES
+        ]
         verbose_name = _("content warning")
         verbose_name_plural = _("content warnings")
 
     def __str__(self):
         return self.name
+
+    def clean(self):
+        names = [
+            name
+            for language, _name in settings.LANGUAGES
+            if (name := getattr(self, f"name_{language}", None))
+        ]
+        if (
+            names
+            and ContentWarning.objects.filter(catalogue_name_q(names))
+            .exclude(pk=self.pk)
+            .exists()
+        ):
+            raise ValidationError(
+                _("Another topic of the catalogue has this name already.")
+            )
 
 
 class CampaignTopic(models.Model):
@@ -98,8 +139,12 @@ class CampaignTopic(models.Model):
     (``lists.rename_topic``, ``lists.remove_topic``). A topic lives while it
     is among the campaign's content warnings or someone marked it; otherwise
     it is removed (``lists.prune_topics``).
+
+    The key is a random UUID, not a sequence: forms carry it, and a sequence
+    would tell participants in which order the topics were added.
     """
 
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     campaign = models.ForeignKey(
         "campaigns.Campaign",
         on_delete=models.CASCADE,
@@ -162,7 +207,7 @@ class PlotContentWarning(ContentWarningEntry):
     warning = models.ForeignKey(
         ContentWarning,
         verbose_name=_("content warning"),
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="+",
     )
 
@@ -195,7 +240,7 @@ class CampaignContentWarning(ContentWarningEntry):
     warning = models.ForeignKey(
         ContentWarning,
         verbose_name=_("content warning"),
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         blank=True,
         null=True,
         related_name="+",
@@ -236,6 +281,14 @@ class Limit(models.Model):
     tell who set it), no reverse accessors (``related_name="+"``, so no
     ``campaign.limit_set`` or ``user.limit_set`` hands out other users'
     marks) and no admin.
+
+    The admin's delete confirmation must not list these rows either: under a
+    user it would show what that user marked, under a topic how many did. So
+    the campaign, user and topic keys are ``DO_NOTHING`` for Django's
+    collector (``DB_CASCADE`` would not do, the admin collects those rows
+    anyway), and ``apps.content_warnings.signals`` deletes a campaign's,
+    user's or topic's marks in ``pre_delete`` instead. A catalogue topic in use
+    is protected (``PROTECT``): staff rename it rather than delete it.
     """
 
     class Level(models.TextChoices):
@@ -243,19 +296,19 @@ class Limit(models.Model):
         VEIL = "veil", _("Veil")
 
     campaign = models.ForeignKey(
-        "campaigns.Campaign", on_delete=models.CASCADE, related_name="+"
+        "campaigns.Campaign", on_delete=models.DO_NOTHING, related_name="+"
     )
-    user = models.ForeignKey("auth.User", on_delete=models.CASCADE, related_name="+")
+    user = models.ForeignKey("auth.User", on_delete=models.DO_NOTHING, related_name="+")
     warning = models.ForeignKey(
         ContentWarning,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         blank=True,
         null=True,
         related_name="+",
     )
     topic = models.ForeignKey(
         CampaignTopic,
-        on_delete=models.CASCADE,
+        on_delete=models.DO_NOTHING,
         blank=True,
         null=True,
         related_name="+",
@@ -283,6 +336,6 @@ class Limit(models.Model):
         verbose_name_plural = _("lines and veils")
 
     def __str__(self):
-        # No user: Django's delete confirmation lists these rows by name.
-        target = self.warning if self.warning_id else self.topic
-        return f"{self.get_level_display()}: {target}"
+        # Neither level nor topic: where the admin lists a protected row
+        # (deleting a catalogue topic in use), it shows only that one exists.
+        return str(_("line or veil"))

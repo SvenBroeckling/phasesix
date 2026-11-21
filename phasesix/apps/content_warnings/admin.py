@@ -1,5 +1,9 @@
 """The catalogue only: staff extend it here.
 
+A topic that campaigns, master plots or lines and veils use cannot be deleted
+(``PROTECT``): deleting it would silently drop everybody's lines on it.
+Rename or reword such a topic instead.
+
 The campaigns' and plots' entries, own topics and above all the lines and
 veils (``Limit``) get no admin on purpose: a mark's owner must stay unknown,
 also to staff who run campaigns themselves.

@@ -15,11 +15,14 @@ from apps.content_warnings.lists import (
     set_campaign_warnings,
     set_plot_warnings,
     summarize,
+    target_from_value,
+    target_value,
 )
 from apps.content_warnings.models import (
     TOPIC_NAME_MAX_LENGTH,
     CampaignContentWarning,
     CampaignTopic,
+    ContentWarning,
     Limit,
 )
 from apps.content_warnings.tests.utils import ContentWarningFixtures
@@ -43,14 +46,45 @@ class ContentWarningListTests(ContentWarningFixtures, TestCase):
             with self.subTest(name=name):
                 self.assertEqual(get_or_add_topic(self.campaign, name), topic)
         # A catalogue name in either language is the catalogue topic.
-        for name in ("spinnen", "Spiders"):
+        for name in ("tiefseekraken", "Deep Sea Krakens"):
             with self.subTest(name=name):
-                self.assertEqual(get_or_add_topic(self.campaign, name), self.spiders)
+                self.assertEqual(get_or_add_topic(self.campaign, name), self.krakens)
         other = self.create_campaign("Other")
         self.assertNotEqual(get_or_add_topic(other, "Deep water"), topic)
         for name in ("", "   ", "x" * (TOPIC_NAME_MAX_LENGTH + 1)):
             with self.subTest(name=name), self.assertRaises(ValidationError):
                 get_or_add_topic(self.campaign, name)
+        # So that a name finds one catalogue topic, names are unique in all
+        # languages.
+        twin = ContentWarning(
+            identifier="test-twin",
+            name_de="Zwilling",
+            name_en="tiefseeKRAKEN",
+            category=self.krakens.category,
+        )
+        with self.assertRaises(ValidationError):
+            twin.full_clean()
+
+        # Form values name a topic of this campaign or the catalogue only.
+        for target in (topic, self.krakens):
+            with self.subTest(target=str(target)):
+                value = target_value(target)
+                self.assertEqual(target_from_value(self.campaign, value), target)
+                if target is topic:
+                    with self.assertRaises(ValueError):
+                        target_from_value(other, value)
+        self.assertEqual(target_value(topic), f"topic:{topic.pk}")
+        for value in (
+            "",
+            "topic:",
+            "topic:not-a-uuid",
+            "warning:x",
+            "warning:0",
+            f"topic:{target_value(get_or_add_topic(other, 'Foreign'))[6:]}",
+            None,
+        ):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                target_from_value(self.campaign, value)
 
     def test_game_master_renames_and_removes_own_topics(self):
         entry = add_campaign_topic(self.campaign, "Ghosts")
@@ -58,16 +92,23 @@ class ContentWarningListTests(ContentWarningFixtures, TestCase):
         set_limit(self.campaign, self.player, topic, LINE)
         bats = add_topic_limit(self.campaign, self.other_player, "Bats", VEIL)
 
-        rename_topic(topic, " Restless  ghosts ")
+        rename_topic(self.campaign, topic, " Restless  ghosts ")
         topic.refresh_from_db()
 
         self.assertEqual(topic.name, "Restless ghosts")
         self.assertEqual(Limit.objects.get(topic=topic).level, LINE)
-        for name in ("bats", "Spiders", ""):
+        for name in ("bats", "Deep sea krakens", ""):
             with self.subTest(name=name), self.assertRaises(ValidationError):
-                rename_topic(topic, name)
+                rename_topic(self.campaign, topic, name)
+        other = self.create_campaign("Other")
+        for call in (
+            lambda: rename_topic(other, topic, "Elsewhere"),
+            lambda: remove_topic(other, topic),
+        ):
+            with self.subTest(call=call), self.assertRaises(ValueError):
+                call()
 
-        remove_topic(topic)
+        remove_topic(self.campaign, topic)
         self.assertFalse(Limit.objects.filter(topic_id=topic.pk).exists())
         self.assertFalse(
             CampaignContentWarning.objects.filter(topic_id=topic.pk).exists()
@@ -80,25 +121,26 @@ class ContentWarningListTests(ContentWarningFixtures, TestCase):
         set_limit(self.campaign, self.player, marked, VEIL)
 
         set_campaign_warnings(
-            self.campaign, [self.war, marked, self.spiders, unmarked, self.war]
+            self.campaign,
+            [self.time_loops, marked, self.krakens, unmarked, self.time_loops],
         )
         self.assertEqual(
             targets(campaign_warnings(self.campaign)),
-            [self.war, marked, self.spiders, unmarked],
+            [self.time_loops, marked, self.krakens, unmarked],
         )
-        set_campaign_warnings(self.campaign, [self.spiders, self.war])
+        set_campaign_warnings(self.campaign, [self.krakens, self.time_loops])
         self.assertEqual(
-            targets(campaign_warnings(self.campaign)), [self.spiders, self.war]
+            targets(campaign_warnings(self.campaign)), [self.krakens, self.time_loops]
         )
         # A dropped own topic stays while someone marked it.
         self.assertTrue(CampaignTopic.objects.filter(pk=marked.pk).exists())
         self.assertFalse(CampaignTopic.objects.filter(pk=unmarked.pk).exists())
 
-        add_campaign_warning(self.campaign, self.snakes)
-        add_campaign_warning(self.campaign, self.spiders)
-        remove_campaign_warning(self.campaign, self.war)
+        add_campaign_warning(self.campaign, self.glass_eyes)
+        add_campaign_warning(self.campaign, self.krakens)
+        remove_campaign_warning(self.campaign, self.time_loops)
         self.assertEqual(
-            targets(campaign_warnings(self.campaign)), [self.spiders, self.snakes]
+            targets(campaign_warnings(self.campaign)), [self.krakens, self.glass_eyes]
         )
         with self.assertRaises(ValueError):
             set_campaign_warnings(
@@ -106,17 +148,19 @@ class ContentWarningListTests(ContentWarningFixtures, TestCase):
             )
 
         master = self.create_plot("Master")
-        set_plot_warnings(master, [self.snakes, self.war, self.spiders])
-        set_plot_warnings(master, [self.war, self.snakes])
-        self.assertEqual(targets(plot_warnings(master)), [self.war, self.snakes])
+        set_plot_warnings(master, [self.glass_eyes, self.time_loops, self.krakens])
+        set_plot_warnings(master, [self.time_loops, self.glass_eyes])
+        self.assertEqual(
+            targets(plot_warnings(master)), [self.time_loops, self.glass_eyes]
+        )
         campaign_plot = self.create_plot("Campaign plot", campaign=self.campaign)
         with self.assertRaises(ValueError):
-            set_plot_warnings(campaign_plot, [self.war])
+            set_plot_warnings(campaign_plot, [self.time_loops])
         with self.assertRaises(TypeError):
             set_plot_warnings(master, [marked])
 
     def test_summary_shows_the_first_ones_without_a_query_per_card(self):
-        warnings = [self.war, self.spiders, self.snakes]
+        warnings = [self.time_loops, self.krakens, self.glass_eyes]
         for count in range(5):
             plot = self.create_plot(f"Master {count}")
             set_plot_warnings(plot, warnings[:count])
@@ -136,14 +180,14 @@ class ContentWarningListTests(ContentWarningFixtures, TestCase):
             [(targets(s.shown), s.more) for s in summaries],
             [
                 ([], 0),
-                ([self.war], 0),
-                ([self.war, self.spiders], 0),
-                ([self.war, self.spiders], 1),
-                ([self.war, self.spiders], 1),
+                ([self.time_loops], 0),
+                ([self.time_loops, self.krakens], 0),
+                ([self.time_loops, self.krakens], 1),
+                ([self.time_loops, self.krakens], 1),
             ],
         )
         summary = summarize(self.campaign)
         self.assertEqual(
             ([entry.name for entry in summary.shown], summary.more, summary.total),
-            (["Ghosts", self.war.name, self.spiders.name], 1, 4),
+            (["Ghosts", self.time_loops.name, self.krakens.name], 1, 4),
         )
