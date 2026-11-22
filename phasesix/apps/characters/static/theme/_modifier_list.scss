@@ -1,0 +1,75 @@
+/*
+ * What one object gives (rules/_modifier_widget.html): the sibling of the sidebar's
+ * breakdown ledger (_sidebar.scss). Same rows: a kind sigil, the name, the signed
+ * amount in a right-hand column. Compact, without a frame, because it also sits in
+ * catalog cards and on rules pages.
+ */
+.modifier-list {
+  --modifier-sigil-size: 1.55rem;
+
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.modifier-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--modifier-sigil-size) minmax(0, 1fr) auto;
+  gap: 0 0.6rem;
+  align-items: center;
+  padding: 0.28rem 0;
+
+  + .modifier-row::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: calc(var(--modifier-sigil-size) + 0.6rem);
+    border-top: 1px dotted rgba(var(--bs-primary-rgb), 0.22);
+  }
+}
+
+.modifier-sigil {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--modifier-sigil-size);
+  height: var(--modifier-sigil-size);
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.3);
+  border-radius: var(--sidebar-radius, 0);
+  color: rgba(var(--bs-primary-rgb), 0.95);
+  background: rgba(var(--bs-primary-rgb), 0.08);
+  font-size: 0.9rem;
+  line-height: 1;
+}
+
+.modifier-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+
+.modifier-amount {
+  min-width: 2.6rem;
+  padding-left: 0.5rem;
+  border-left: 1px solid rgba(var(--bs-primary-rgb), 0.14);
+  font-family: var(--sidebar-small-font, #{$headings-font-family});
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+
+  .is-negative & {
+    color: var(--bs-danger-text-emphasis);
+  }
+}
+
+// A spell origin is unlocked, not counted: no amount, the origin's name in the magic colour.
+.modifier-row.is-spell-origin .modifier-name {
+  grid-column: 2 / -1;
+}
+
+.modifier-origin {
+  color: var(--bs-warning-text-emphasis);
+}

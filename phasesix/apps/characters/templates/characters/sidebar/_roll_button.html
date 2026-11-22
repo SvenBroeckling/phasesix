@@ -1,14 +1,15 @@
 {% load i18n %}
 {% comment %}
-  The roll of a sidebar: the primary action, first in `.sidebar-actions`.
-  Takes `dice` (number of d6), `header`, `character` (id), optional `description` and `label`.
+  A roll of a sidebar: the primary action, first in `.sidebar-actions`.
+  Takes `dice` (number of d6) or `dice_roll` (a whole roll string such as "2d6+1"), `header`,
+  `character` (id), optional `description` and `label`.
 {% endcomment %}
 <button type="button" class="btn btn-primary sidebar-roll dice-roll"
-        data-dice-roll="{{ dice }}d6"
+        data-dice-roll="{% if dice_roll %}{{ dice_roll }}{% else %}{{ dice }}d6{% endif %}"
         data-dice-header="{{ header }}"
         data-dice-description="{{ description|default:'' }}"
         data-dice-character="{{ character }}">
   <i class="fas fa-dice-five fa-fw" aria-hidden="true"></i>
   <span class="sidebar-roll-label">{% if label %}{{ label }}{% else %}{% trans "Roll" %}{% endif %}</span>
-  <span class="sidebar-roll-dice">{{ dice }}d6</span>
+  <span class="sidebar-roll-dice">{% if dice_roll %}{{ dice_roll }}{% else %}{{ dice }}d6{% endif %}</span>
 </button>

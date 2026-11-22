@@ -1,144 +1,152 @@
-{% load armory_extras %}
-{% load characters_extras rules_extras i18n thumbnail %}
+{% load i18n armory_extras characters_extras rules_extras thumbnail %}
 
-{% if may_edit %}
-  <div class="row">
-    {% for am in object.weapon.attack_modes.all %}
-      <div class="col-12">
-        <div class="btn-group w-100">
-          <button class="btn btn-primary btn-sm mb-1"
-                  data-action-trigger-event-after="refresh-character-gear,refresh-character-combat,sidebar-right-refresh"
-                  data-action-trigger-url="{% url 'characters:attack' characterweapon_pk=object.id attack_mode_pk=am.id %}">
-            {% trans 'Attack:' %} {{ am.name }}
-            {% color_value_span object|value_for_attack_mode:am 8 %} <i class="fas fa-dice-five"></i></button>
-        </div>
-      </div>
-    {% endfor %}
-
-    {% if object.capacity %}
-      <div class="col-12">
-        <div class="btn-group w-100">
-          <button class="btn btn-secondary btn-sm mb-1"
-                  data-action-trigger-event-after="refresh-character-gear,refresh-character-combat,sidebar-right-refresh"
-                  data-action-trigger-url="{% url 'characters:reload' characterweapon_pk=object.id %}"><i
-            class="fas fa-redo fa-fw"></i> {% trans 'Reload' %}</button>
-        </div>
+<div class="sidebar-stack">
+  <div class="sidebar-hero">
+    {% if object.modified_keywords.capacity %}
+      <div class="sidebar-figure">
+        <span class="sidebar-figure-value">{% color_value_span object.capacity_available object.modified_keywords.capacity.value %}<span class="sidebar-figure-of">/ {{ object.modified_keywords.capacity.value }}</span></span>
+        <span class="sidebar-figure-label">{% trans 'Ammunition' %}</span>
       </div>
     {% endif %}
+    <div class="sidebar-figure">
+      <span class="sidebar-figure-value">{% color_value_span object.condition 100 %}<span class="sidebar-figure-of">%</span></span>
+      <span class="sidebar-figure-label">{% trans 'Condition' %}</span>
+    </div>
+  </div>
 
-    <div class="col-12">
-      <div class="btn-group w-100">
-        <button class="btn btn-warning btn-sm"
+  {% if may_edit %}
+    <div class="sidebar-actions">
+      {% for am in object.weapon.attack_modes.all %}
+        <button type="button" class="btn btn-primary sidebar-roll"
+                data-action-trigger-event-after="refresh-character-gear,refresh-character-combat,sidebar-right-refresh"
+                data-action-trigger-url="{% url 'characters:attack' characterweapon_pk=object.id attack_mode_pk=am.id %}">
+          <i class="fas fa-dice-five fa-fw" aria-hidden="true"></i>
+          <span class="sidebar-roll-label">{% trans 'Attack:' %} {{ am.name }}</span>
+          <span class="sidebar-roll-dice">{{ object|value_for_attack_mode:am }}d6</span>
+        </button>
+      {% endfor %}
+
+      {% if object.capacity %}
+        <button type="button" class="btn btn-outline-primary"
+                data-action-trigger-event-after="refresh-character-gear,refresh-character-combat,sidebar-right-refresh"
+                data-action-trigger-url="{% url 'characters:reload' characterweapon_pk=object.id %}">
+          <i class="fas fa-redo fa-fw" aria-hidden="true"></i> {% trans 'Reload' %}</button>
+      {% endif %}
+
+      <div class="sidebar-action-row">
+        <button type="button" class="btn sidebar-step"
                 data-action-trigger-event-after="refresh-character-gear,refresh-character-combat,sidebar-right-refresh"
                 data-action-trigger-url="{% url 'characters:xhr_weapon_condition' pk=object.character.id weapon_pk=object.id mode="damage" %}">
-          <i class="fas fa-times fa-fw"></i> {% trans 'Damage' %}</button>
-        <button class="btn btn-success btn-sm"
+          <i class="fas fa-times fa-fw" aria-hidden="true"></i> {% trans 'Damage' %}</button>
+        <button type="button" class="btn sidebar-step"
                 data-action-trigger-event-after="refresh-character-gear,refresh-character-combat,sidebar-right-refresh"
                 data-action-trigger-url="{% url 'characters:xhr_weapon_condition' pk=object.character.id weapon_pk=object.id mode="repair" %}">
-          <i class="fas fa-wrench fa-fw"></i> {% trans 'Repair' %}</button>
+          <i class="fas fa-wrench fa-fw" aria-hidden="true"></i> {% trans 'Repair' %}</button>
       </div>
+
+      {% has_valid_weaponmodifications object.weapon object.character as has_valid_wm %}
+      {% if has_valid_wm %}
+        <a class="btn btn-outline-primary"
+           data-modal-url="{% url 'characters:xhr_add_weapon_modification' pk=object.character.id %}?character_weapon_id={{ object.id }}"
+           data-modal-event-show="sidebar-right-hide"
+           data-modal-size-class="modal-xl"
+           data-modal-event-after="refresh-character-gear,refresh-character-combat"
+           data-modal-title="{% trans 'Add Modification' %}"
+           href=""><i class="fas fa-puzzle-piece fa-fw" aria-hidden="true"></i> {% trans 'Modifications' %}</a>
+      {% endif %}
     </div>
+  {% endif %}
 
-    <div class="col-12">
-      <div class="btn-group w-100">
-        {% has_valid_weaponmodifications object.weapon object.character as has_valid_wm %}
-        {% if has_valid_wm %}
-          <a class="btn btn-primary btn-sm mt-1"
-             data-modal-url="{% url 'characters:xhr_add_weapon_modification' pk=object.character.id %}?character_weapon_id={{ object.id }}"
-             data-modal-event-show="sidebar-right-hide"
-             data-modal-size-class="modal-xl"
-             data-modal-event-after="refresh-character-gear,refresh-character-combat"
-             data-modal-title="{% trans 'Add Modification' %}"
-             href=""><i class="fas fa-puzzle-piece"></i> {% trans 'Modifications' %}</a>
-        {% endif %}
-      </div>
+  {% if object.weapon.image %}
+    <figure class="sidebar-image">
+      {% thumbnail object.weapon.image "500" as thumb %}
+        <img src="{{ thumb.url }}" alt="{{ object.weapon }}">
+      {% endthumbnail %}
+    </figure>
+  {% endif %}
+
+  {% if object.weapon.description %}
+    <div class="sidebar-prose">
+      {{ object.weapon.description|phasesix_markup }}
     </div>
+  {% endif %}
 
-    <div class="col-12">
-      <div class="btn-group w-100">
-        <button class="btn btn-danger btn-sm close-sidebar mt-1"
-                data-action-trigger-method="DELETE"
-                data-action-trigger-event-after="refresh-character-gear,refresh-character-combat,sidebar-right-hide"
-                data-action-trigger-url="{% url 'characters:xhr_character_objects' pk=object.character.id object_type="weapon" %}?object_id={{ object.id }}">
-          <i class="fas fa-trash"></i> {% trans 'Remove' %}</button>
-      </div>
-    </div>
-  </div>
-{% endif %}
+  {% if object.modified_keywords %}
+    <section class="sidebar-section">
+      <h3 class="sidebar-section-title">{% trans "Keywords" %}</h3>
+      <dl class="sidebar-facts">
+        {% for identifier, kw in object.modified_keywords.items %}
+          <div class="sidebar-fact">
+            <dt>
+              <span class="sidebar-fact-text">
+                <span class="{% if kw.is_rare %}text-primary{% endif %}">{{ kw.name }}</span>
+                <span class="sidebar-fact-note">{{ kw.description|replace_keyword_value:kw.value }}</span>
+              </span>
+            </dt>
+            <dd>{% color_value_span kw.value 6 %}</dd>
+          </div>
+        {% endfor %}
+      </dl>
+    </section>
+  {% endif %}
 
-{% if object.weapon.image %}
-  {% thumbnail object.weapon.image "500" as thumb %}
-    <img src="{{ thumb.url }}" class="rounded img-fluid mt-4" alt="{{ object.weapon }}">
-  {% endthumbnail %}
-{% endif %}
+  {% if object.character.currency_map %}
+    {% with cmu=object.character.currency_map.currencymapunit_set.earliest %}
+      <dl class="sidebar-facts">
+        <div class="sidebar-fact">
+          <dt><i class="{{ cmu.fa_icon_class }} {{ cmu.color_class }} fa-fw" aria-hidden="true"></i> {% trans 'Price' %}</dt>
+          <dd>{% color_value_span object.weapon.price 100 invert=True %}</dd>
+        </div>
+      </dl>
+    {% endwith %}
+  {% endif %}
 
-
-<div class="row mt-4">
-  <div class="col-12">
-    {{ object.weapon.description|phasesix_markup }}
-  </div>
-</div>
-
-<div class="row mb-3">
-  <div class="col-12">
-    <div class="card mb-2 mt-2">
-      <ul class="list-group list-group-flush">
-        {% if object.modified_keywords.capacity %}
-          <li class="list-group-item">
-            <i class="fas fa-arrows-alt-h fa-fw"></i>
-            {% trans 'Ammunition' %}
-            <span class="float-end">
-                {% color_value_span object.capacity_available object.modified_keywords.capacity.value %} /
-                {% color_value_span object.modified_keywords.capacity.value object.modified_keywords.capacity.value %}
-            </span>
+  {% if object.modifications.all %}
+    <section class="sidebar-section">
+      <h3 class="sidebar-section-title">{% trans "Modifications" %}</h3>
+      <ul class="sidebar-entries">
+        {% for wm in object.modifications.all %}
+          <li class="sidebar-entry">
+            <div class="sidebar-entry-head">
+              <h4 class="sidebar-entry-title">{{ wm }}</h4>
+            </div>
+            {% if wm.rules %}
+              <div class="sidebar-prose">{{ wm.rules|phasesix_markup }}</div>
+            {% endif %}
+            {% if wm.weaponmodificationkeyword_set.all %}
+              <dl class="sidebar-facts">
+                {% for keyword in wm.weaponmodificationkeyword_set.all %}
+                  <div class="sidebar-fact">
+                    <dt class="{% if keyword.keyword.is_rare %}text-primary{% endif %}">{{ keyword.keyword.name }}</dt>
+                    <dd>{% color_value_span keyword.value 6 %}</dd>
+                  </div>
+                {% endfor %}
+              </dl>
+            {% endif %}
+            {% if may_edit %}
+              <div class="sidebar-actions">
+                <button type="button" class="btn btn-outline-danger"
+                        data-action-trigger-event-after="refresh-character-gear,refresh-character-combat,sidebar-right-refresh"
+                        data-action-trigger-url="{% url 'characters:xhr_remove_weapon_modification' pk=object.character.id weapon_pk=object.id weapon_modification_pk=wm.id %}">
+                  <i class="fas fa-trash fa-fw" aria-hidden="true"></i> {% trans 'Remove Modification' %}</button>
+              </div>
+            {% endif %}
           </li>
-        {% endif %}
-        <li class="list-group-item">
-          <i class="fas fa-arrows-alt-h fa-fw"></i>
-          {% trans 'Condition' %}
-          <span class="float-end">{% color_value_span object.condition 100 %}%</span>
-        </li>
-        {% if object.character.currency_map %}
-          {% with cmu=object.character.currency_map.currencymapunit_set.earliest %}
-            <li class="list-group-item">
-              <i class="{{ cmu.fa_icon_class }} {{ cmu.color_class }} fa-fw"></i>
-              {% trans 'Price' %}
-              <span class="float-end">{% color_value_span object.weapon.price 100 invert=True %}</span>
-            </li>
-          {% endwith %}
-        {% endif %}
+        {% endfor %}
       </ul>
+    </section>
+  {% endif %}
+
+  {% if may_edit %}
+    <div class="sidebar-actions is-footer">
+      <button type="button" class="btn btn-outline-danger"
+              data-action-trigger-method="DELETE"
+              data-action-trigger-event-after="refresh-character-gear,refresh-character-combat,sidebar-right-hide"
+              data-action-trigger-url="{% url 'characters:xhr_character_objects' pk=object.character.id object_type="weapon" %}?object_id={{ object.id }}">
+        <i class="fas fa-trash fa-fw" aria-hidden="true"></i> {% trans 'Remove' %}</button>
     </div>
-  </div>
-</div>
+  {% endif %}
 
-<div class="row">
-  <div class="col-12">
-    {% for identifier, kw in object.modified_keywords.items %}
-      <span class="fw-bold {% if kw.is_rare %}text-primary{% endif %}">{{ kw.name }}</span>
-      {% color_value_span kw.value 6 %}
-      <i class="text-muted">({{ kw.description|replace_keyword_value:kw.value }})</i><br>
-    {% endfor %}
-    {% if user.is_superuser %}
-      <a href="{% url 'admin:armory_weapon_change' object.weapon.id %}"
-         style="font-size: xx-small">admin</a>
-    {% endif %}
-  </div>
+  {% url 'admin:armory_weapon_change' object.weapon.id as admin_url %}
+  {% include "characters/sidebar/_admin_link.html" with url=admin_url %}
 </div>
-
-{% for wm in object.modifications.all %}
-  <hr>
-  <h5 class="mt-4">{{ wm }}</h5>
-  <p>
-    {{ wm.rules|phasesix_markup }}
-  </p>
-  {% for keyword in wm.weaponmodificationkeyword_set.all %}
-    <span class="fw-bold {% if keyword.keyword.is_rare %}text-primary{% endif %}">{{ keyword.keyword.name }}</span>
-    {% color_value_span keyword.value 6 %}<br>
-  {% endfor %}
-  <button class="btn btn-danger btn-sm w-100 mt-2 mb-3"
-          title="{% trans 'Remove Modification' %}"
-          data-action-trigger-event-after="refresh-character-gear,refresh-character-combat,sidebar-right-refresh"
-          data-action-trigger-url="{% url 'characters:xhr_remove_weapon_modification' pk=object.character.id weapon_pk=object.id weapon_modification_pk=wm.id %}">
-    <i class="fas fa-trash"></i> {% trans 'Remove' %}</button>
-{% endfor %}

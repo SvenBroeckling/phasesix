@@ -1,4 +1,4 @@
-// Theme build marker: 2026-11-22 T80 sidebar building blocks and breakdown ledger
+// Theme build marker: 2026-11-22 T81 object sidebars and the modifier list
 
 @import "palette_phasesix";
 
@@ -194,6 +194,7 @@ $phasesix-panel-cards:
 }
 
 // Sidebar building blocks (_sidebar.scss) take the toolkit's softer corners.
-.atmospheric-sidebar {
+.atmospheric-sidebar,
+.modifier-list {
     --sidebar-radius: #{$border-radius-sm};
 }

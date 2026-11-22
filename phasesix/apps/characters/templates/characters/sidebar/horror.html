@@ -114,27 +114,28 @@
     {% endif %}
 
     {% for cq in object.characterquirk_set.all %}
-      <div class="card">
-        <div class="card-header">{{ cq.quirk }}</div>
-        <div class="card-body sidebar-section">
-          <div class="text-body-secondary fst-italic">{{ cq.quirk.description|phasesix_markup }}</div>
-          <div class="text-success">{{ cq.quirk.positive_effects|phasesix_markup }}</div>
-          <div class="text-danger">{{ cq.quirk.negative_effects|phasesix_markup }}</div>
-
-          {% modifier_widget cq.quirk.quirkmodifier_set.all %}
-
-          {% if may_edit %}
-            <div class="sidebar-actions">
-              <a class="btn btn-outline-danger"
-                 data-action-trigger-method="DELETE"
-                 data-action-trigger-event-after="refresh-character-horror,sidebar-right-hide"
-                 data-action-trigger-url="{% url 'characters:xhr_character_objects' pk=object.id object_type="quirk" %}?object_id={{ cq.id }}">
-                <i class="far fa-meh fa-fw" aria-hidden="true"></i> {% trans 'Remove Quirk' %}
-              </a>
-            </div>
-          {% endif %}
+      {% if forloop.first %}<ul class="sidebar-entries">{% endif %}
+      <li class="sidebar-entry">
+        <div class="sidebar-entry-head">
+          <h4 class="sidebar-entry-title">{{ cq.quirk }}</h4>
         </div>
-      </div>
+        {% if cq.quirk.description %}
+          <div class="sidebar-quote">{{ cq.quirk.description|phasesix_markup }}</div>
+        {% endif %}
+        {% include "characters/sidebar/_quirk_effects.html" with quirk=cq.quirk %}
+        {% modifier_widget cq.quirk.quirkmodifier_set.all %}
+        {% if may_edit %}
+          <div class="sidebar-actions">
+            <a class="btn btn-outline-danger"
+               data-action-trigger-method="DELETE"
+               data-action-trigger-event-after="refresh-character-horror,sidebar-right-hide"
+               data-action-trigger-url="{% url 'characters:xhr_character_objects' pk=object.id object_type="quirk" %}?object_id={{ cq.id }}">
+              <i class="far fa-meh fa-fw" aria-hidden="true"></i> {% trans 'Remove Quirk' %}
+            </a>
+          </div>
+        {% endif %}
+      </li>
+      {% if forloop.last %}</ul>{% endif %}
     {% empty %}
       <p class="sidebar-empty">{% trans "You don't have any quirks." %}</p>
     {% endfor %}

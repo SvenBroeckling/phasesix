@@ -1,67 +1,5 @@
 /* Shared sidebar content */
 
-.character-management-sidebar {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-
-  .character-management-portrait {
-    position: relative;
-    margin: 0;
-    padding: 0.3rem;
-    border: 1px solid rgba(var(--bs-primary-rgb), 0.36);
-    background:
-      linear-gradient(145deg, rgba(var(--bs-primary-rgb), 0.1), transparent 52%),
-      var(--bs-tertiary-bg);
-    box-shadow: 0 0.7rem 1.8rem rgba(var(--bs-black-rgb), 0.28);
-
-    img {
-      display: block;
-      width: 100%;
-      aspect-ratio: 1;
-      object-fit: cover;
-      filter: saturate(0.76) contrast(1.08);
-    }
-  }
-
-  .character-management-section {
-    padding: 1.15rem;
-    border: 1px solid rgba(var(--bs-primary-rgb), 0.25);
-    background:
-      linear-gradient(145deg, rgba(var(--bs-primary-rgb), 0.055), transparent 55%),
-      var(--bs-tertiary-bg);
-    box-shadow: 0 0.55rem 1.5rem rgba(var(--bs-black-rgb), 0.18);
-  }
-
-  .character-management-section-heading {
-    margin-bottom: 1rem;
-    padding-bottom: 0.65rem;
-    border-bottom: 1px solid rgba(var(--bs-primary-rgb), 0.22);
-
-    h3 {
-      margin: 0.2rem 0 0;
-      font-size: 1.2rem;
-    }
-  }
-
-  .character-management-copy-list {
-    margin-top: 1rem;
-    padding-top: 1rem;
-    border-top: 1px solid rgba(var(--bs-primary-rgb), 0.16);
-  }
-
-  .character-management-danger {
-    border-color: rgba(var(--bs-danger-rgb), 0.42);
-    background:
-      linear-gradient(145deg, rgba(var(--bs-danger-rgb), 0.06), transparent 55%),
-      var(--bs-tertiary-bg);
-
-    .character-management-section-heading {
-      border-bottom-color: rgba(var(--bs-danger-rgb), 0.28);
-    }
-  }
-}
-
 .atmospheric-sidebar {
   --sidebar-border: rgba(var(--bs-primary-rgb), 0.25);
   --sidebar-border-strong: rgba(var(--bs-primary-rgb), 0.55);
@@ -476,14 +414,25 @@
     display: none;
   }
 
-  a {
+  // A token that does something (spend a protection point): a bare button around the icon.
+  .sidebar-token {
+    display: inline-flex;
+    padding: 0;
+    border: 0;
     color: inherit;
-    text-decoration: none;
+    font: inherit;
+    line-height: 1;
+    background: none;
     cursor: pointer;
     transition: transform 120ms ease;
 
     &:hover {
       transform: translateY(-0.08rem);
+    }
+
+    &:focus-visible {
+      outline: 2px solid rgba(var(--bs-primary-rgb), 0.7);
+      outline-offset: 2px;
     }
   }
 }
@@ -523,7 +472,8 @@
   flex-direction: column;
   gap: 0.5rem;
 
-  > .btn {
+  > .btn,
+  > form > .btn {
     width: 100%;
   }
 }
@@ -619,8 +569,19 @@
     background: rgba(var(--bs-primary-rgb), 0.16);
   }
 
+  &:focus-visible {
+    outline: 2px solid rgba(var(--bs-primary-rgb), 0.7);
+    outline-offset: 1px;
+    box-shadow: none;
+  }
+
   &:active {
     background: rgba(var(--bs-primary-rgb), 0.24);
+  }
+
+  &.disabled,
+  &:disabled {
+    opacity: 0.4;
   }
 }
 
@@ -971,9 +932,250 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sidebar-tokens a,
+  .sidebar-tokens .sidebar-token,
   .sidebar-breakdown-row,
   .sidebar-breakdown-go {
     transition: none;
+  }
+}
+
+/*
+ * Object sidebar blocks (T81): what a sidebar about one thing (a template, a weapon,
+ * a spell, a note) needs on top of the value blocks. Its own actions come first,
+ * the removal of the thing last in a footer bar.
+ */
+
+// The picture of the thing: artwork, portrait.
+.sidebar-image {
+  margin: 0;
+  padding: 0.3rem;
+  border: 1px solid var(--sidebar-border);
+  border-radius: var(--sidebar-radius);
+  background:
+    radial-gradient(circle at 50% 40%, rgba(var(--bs-primary-rgb), 0.1), transparent 65%),
+    var(--bs-tertiary-bg);
+
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 22rem;
+    object-fit: contain;
+    border-radius: calc(var(--sidebar-radius) * 0.6);
+    filter: saturate(0.85) contrast(1.05);
+  }
+
+  &.is-portrait img {
+    aspect-ratio: 1;
+    max-height: none;
+    object-fit: cover;
+  }
+}
+
+// Removing the thing: the last block, apart from what the thing does.
+.sidebar-actions.is-footer {
+  padding-top: 1rem;
+  border-top: 1px solid var(--sidebar-rule);
+}
+
+// A dropdown as an action (put an item into a container).
+.sidebar-actions .dropdown {
+  > .btn {
+    width: 100%;
+  }
+
+  .dropdown-menu {
+    width: 100%;
+  }
+}
+
+// A switch as an action (riot gear equipped).
+.sidebar-switch {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.5rem;
+  margin: 0;
+  padding-left: 0;
+
+  .form-check-input {
+    flex: 0 0 auto;
+    margin: 0;
+    float: none;
+  }
+
+  .form-check-label {
+    font-family: var(--sidebar-small-font);
+  }
+}
+
+// A fact's label with a short explanation under it (weapon keywords).
+.sidebar-fact-note {
+  display: block;
+  color: var(--sidebar-muted);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.sidebar-fact dt > .sidebar-fact-text {
+  min-width: 0;
+}
+
+// Entry: one of several things in a section (a quirk, a foe action, a weapon modification).
+.sidebar-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sidebar-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.85rem 0.95rem;
+  border: 1px solid var(--sidebar-border);
+  border-radius: var(--sidebar-radius);
+  background:
+    linear-gradient(145deg, var(--sidebar-surface), transparent 52%),
+    var(--bs-tertiary-bg);
+
+  > * {
+    margin-bottom: 0;
+  }
+
+  > .sidebar-image {
+    float: none;
+  }
+}
+
+.sidebar-entry-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.atmospheric-sidebar h4.sidebar-entry-title {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.3;
+}
+
+.sidebar-entry-aside {
+  flex: 0 0 auto;
+  color: var(--sidebar-muted);
+  font-family: var(--sidebar-small-font);
+  font-size: 0.85rem;
+}
+
+.sidebar-entry-media {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+
+  img {
+    width: 4rem;
+    height: 4rem;
+    flex: 0 0 4rem;
+    object-fit: cover;
+    border: 1px solid var(--sidebar-border);
+    border-radius: var(--sidebar-radius);
+  }
+
+  > :last-child {
+    min-width: 0;
+  }
+
+  p {
+    margin-bottom: 0.25rem;
+  }
+}
+
+// A quote from the thing's text (template quote, flavour description).
+.sidebar-quote {
+  margin: 0;
+  color: var(--sidebar-muted);
+  font-style: italic;
+  line-height: 1.55;
+
+  > :last-child {
+    margin-bottom: 0;
+  }
+
+  footer {
+    margin-top: 0.35rem;
+    font-size: 0.88rem;
+    font-style: normal;
+  }
+}
+
+// What a quirk does for and against the character.
+.sidebar-effects {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sidebar-effect {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  gap: 0.6rem;
+  font-size: 0.95rem;
+  line-height: 1.55;
+
+  > :last-child > :last-child {
+    margin-bottom: 0;
+  }
+
+  svg,
+  i {
+    margin-top: 0.3rem;
+  }
+
+  &.is-positive svg {
+    color: var(--bs-success);
+  }
+
+  &.is-negative svg {
+    color: var(--bs-danger);
+  }
+}
+
+// Help that stays folded until asked for.
+.sidebar-disclosure {
+  color: var(--sidebar-muted);
+  font-size: 0.92rem;
+
+  summary {
+    cursor: pointer;
+  }
+
+  > :last-child {
+    margin-bottom: 0;
+  }
+
+  p {
+    margin: 0.5rem 0 0;
+  }
+}
+
+// A form inside a section: fields in a column, the submit at the end.
+.sidebar-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+
+  > * {
+    margin-bottom: 0;
+  }
+
+  .form-text {
+    margin-top: 0;
   }
 }

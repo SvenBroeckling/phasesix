@@ -1,101 +1,108 @@
 {% load i18n characters_extras %}
 {% trans "Add character templates" as add_templates_title %}
 
-<section class="reputation-ledger" aria-label="{% trans 'Reputation' %}">
-  <div class="reputation-ledger-available">
-    <span class="reputation-ledger-number">{% color_value_span object.reputation_available 40 %}</span>
-    <span class="reputation-ledger-label">{% trans "Reputation available" %}</span>
+<div class="sidebar-stack">
+  <div class="sidebar-hero">
+    <div class="sidebar-figure">
+      <span class="sidebar-figure-value">{% color_value_span object.reputation_available 40 %}</span>
+      <span class="sidebar-figure-label">{% trans "Reputation available" %}</span>
+    </div>
+    <div class="sidebar-figure">
+      <span class="sidebar-figure-value">{{ object.reputation_gained }}</span>
+      <span class="sidebar-figure-label">{% trans "Gained" %}</span>
+    </div>
+    <div class="sidebar-figure">
+      <span class="sidebar-figure-value">{{ object.reputation_spent }}</span>
+      <span class="sidebar-figure-label">{% trans "Spent on templates" %}</span>
+    </div>
   </div>
-  <dl class="reputation-ledger-totals">
-    <div><dt>{% trans "Gained" %}</dt><dd>{{ object.reputation_gained }}</dd></div>
-    <div><dt>{% trans "Spent on templates" %}</dt><dd>{{ object.reputation_spent }}</dd></div>
-  </dl>
 
   {% if may_edit %}
-    <button type="button"
-            class="btn {% if object.reputation_available > 0 %}btn-primary{% else %}btn-outline-primary{% endif %} w-100"
-            data-modal-url="{% url 'characters:xhr_character_objects' pk=object.id object_type="template" %}"
-            data-modal-event-show="sidebar-right-hide"
-            data-modal-size-class="modal-xl"
-            data-modal-event-after="refresh-character-advancement,refresh-character-status"
-            data-modal-title="{{ add_templates_title }}">
-      <i class="gi gi-delapouite-upgrade me-1" aria-hidden="true"></i>
-      {% trans "Choose templates" %}
-    </button>
+    <div class="sidebar-actions">
+      <button type="button"
+              class="btn {% if object.reputation_available > 0 %}btn-primary{% else %}btn-outline-primary{% endif %}"
+              data-modal-url="{% url 'characters:xhr_character_objects' pk=object.id object_type="template" %}"
+              data-modal-event-show="sidebar-right-hide"
+              data-modal-size-class="modal-xl"
+              data-modal-event-after="refresh-character-advancement,refresh-character-status"
+              data-modal-title="{{ add_templates_title }}">
+        <i class="gi gi-delapouite-upgrade" aria-hidden="true"></i>
+        {% trans "Choose templates" %}
+      </button>
+    </div>
+
+    <section class="sidebar-section" aria-labelledby="reputation-award-title">
+      <h3 class="sidebar-section-title" id="reputation-award-title">{% trans "Award reputation" %}</h3>
+      <form class="sidebar-form"
+            action="{% url 'characters:xhr_modify_reputation' pk=object.id %}"
+            method="post"
+            data-fetch-form="true"
+            data-fetch-form-event-after="sidebar-right-refresh,refresh-character-advancement,refresh-character-status">
+        {% csrf_token %}
+        <div>
+          <label class="form-label" for="reputation-reason">{% trans "What for?" %}</label>
+          <input type="text"
+                 class="form-control"
+                 id="reputation-reason"
+                 name="reason"
+                 maxlength="200"
+                 autocomplete="off"
+                 placeholder="{% trans 'e.g. Session 12: saved the mill from the flood' %}">
+        </div>
+        <div class="input-group">
+          <input type="number"
+                 class="form-control"
+                 name="amount"
+                 required
+                 inputmode="numeric"
+                 aria-label="{% trans 'Amount' %}"
+                 placeholder="{% trans 'Amount' %}">
+          <button type="submit" class="btn btn-primary">{% trans "Award" %}</button>
+        </div>
+        <p class="form-text">{% trans "Use a negative amount to correct a mistake." %}</p>
+      </form>
+    </section>
   {% endif %}
-</section>
 
-{% if may_edit %}
-  <section class="reputation-award mt-4" aria-labelledby="reputation-award-title">
-    <h3 class="h5" id="reputation-award-title">{% trans "Award reputation" %}</h3>
-    <form action="{% url 'characters:xhr_modify_reputation' pk=object.id %}"
-          method="post"
-          data-fetch-form="true"
-          data-fetch-form-event-after="sidebar-right-refresh,refresh-character-advancement,refresh-character-status">
-      {% csrf_token %}
-      <label class="form-label" for="reputation-reason">{% trans "What for?" %}</label>
-      <input type="text"
-             class="form-control mb-2"
-             id="reputation-reason"
-             name="reason"
-             maxlength="200"
-             autocomplete="off"
-             placeholder="{% trans 'e.g. Session 12: saved the mill from the flood' %}">
-
-      <div class="input-group mb-2">
-        <input type="number"
-               class="form-control"
-               name="amount"
-               required
-               inputmode="numeric"
-               aria-label="{% trans 'Amount' %}"
-               placeholder="{% trans 'Amount' %}">
-        <button type="submit" class="btn btn-primary"
-                data-success="{% trans 'Awarded' %}" data-danger="{% trans 'Not possible' %}">
-          {% trans "Award" %}
-        </button>
-      </div>
-      <p class="form-text mb-0">{% trans "Use a negative amount to correct a mistake." %}</p>
-    </form>
+  <section class="sidebar-section" aria-labelledby="reputation-chronicle-title">
+    <h3 class="sidebar-section-title" id="reputation-chronicle-title">{% trans "Chronicle" %}</h3>
+    {% with awards=object.reputation_awards.all|slice:":20" %}
+      {% if awards %}
+        <div class="sidebar-breakdown">
+          <ol class="sidebar-breakdown-list">
+            {% for award in awards %}
+              <li class="sidebar-breakdown-entry{% if award.amount < 0 %} is-negative{% endif %}">
+                <div class="sidebar-breakdown-row">
+                  <span class="sidebar-breakdown-sigil" aria-hidden="true"><i class="gi gi-lorc-laurel-crown"></i></span>
+                  <span class="sidebar-breakdown-source">
+                    <span class="sidebar-breakdown-label">{{ award.reason|default:_("No reason given") }}</span>
+                    <span class="sidebar-breakdown-kind"><time datetime="{{ award.created_at|date:'c' }}">{{ award.created_at|date:"SHORT_DATE_FORMAT" }}</time>{% if award.awarded_by %}, {{ award.awarded_by }}{% endif %}</span>
+                  </span>
+                  <span class="sidebar-breakdown-amount">{% if award.amount < 0 %}&minus;{{ award.amount|stringformat:"d"|cut:"-" }}{% else %}+{{ award.amount }}{% endif %}</span>
+                </div>
+              </li>
+            {% endfor %}
+          </ol>
+        </div>
+      {% else %}
+        <p class="sidebar-empty">{% trans "No reputation awarded yet. Awards will be listed here." %}</p>
+      {% endif %}
+    {% endwith %}
   </section>
-{% endif %}
 
-<section class="reputation-chronicle mt-4" aria-labelledby="reputation-chronicle-title">
-  <h3 class="h5" id="reputation-chronicle-title">{% trans "Chronicle" %}</h3>
-  {% with awards=object.reputation_awards.all|slice:":20" %}
-    {% if awards %}
-      <ol class="reputation-chronicle-list">
-        {% for award in awards %}
-          <li>
-            <span class="reputation-chronicle-amount {% if award.amount < 0 %}is-negative{% endif %}">{% if award.amount > 0 %}+{% endif %}{{ award.amount }}</span>
-            <div class="reputation-chronicle-entry">
-              <div>{{ award.reason|default:_("No reason given") }}</div>
-              <small class="text-body-secondary">
-                <time datetime="{{ award.created_at|date:'c' }}">{{ award.created_at|date:"SHORT_DATE_FORMAT" }}</time>
-                {% if award.awarded_by %}· {{ award.awarded_by }}{% endif %}
-              </small>
-            </div>
-          </li>
-        {% endfor %}
-      </ol>
-    {% else %}
-      <p class="text-body-secondary fst-italic mb-0">{% trans "No reputation awarded yet. Awards will be listed here." %}</p>
-    {% endif %}
-  {% endwith %}
-</section>
-
-<details class="reputation-help mt-4">
-  <summary>{% trans "How does reputation work?" %}</summary>
-  <p class="mt-2">
-    {% blocktrans trimmed %}
-      Reputation represents the characters degree of popularity. Reputation may be
-      spent to get new character templates.
-    {% endblocktrans %}
-  </p>
-  <p class="mb-0">
-    {% blocktrans trimmed %}
-      The game master distributes reputation after each game session and for
-      special events.
-    {% endblocktrans %}
-  </p>
-</details>
+  <details class="sidebar-disclosure">
+    <summary>{% trans "How does reputation work?" %}</summary>
+    <p>
+      {% blocktrans trimmed %}
+        Reputation represents the characters degree of popularity. Reputation may be
+        spent to get new character templates.
+      {% endblocktrans %}
+    </p>
+    <p>
+      {% blocktrans trimmed %}
+        The game master distributes reputation after each game session and for
+        special events.
+      {% endblocktrans %}
+    </p>
+  </details>
+</div>

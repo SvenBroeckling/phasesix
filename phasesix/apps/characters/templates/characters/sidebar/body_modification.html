@@ -1,204 +1,128 @@
-{% load armory_extras %}
-{% load thumbnail %}
-{% load body_modification_extras %}
-{% load rules_extras %}
-{% load characters_extras %}
-{% load i18n %}
+{% load i18n armory_extras characters_extras rules_extras thumbnail %}
 
 {% with body_modification=object.body_modification %}
-  {% if may_edit %}
-    {% if body_modification.charges is not None %}
-      <div class="row mt-2">
-        <div class="col-12">
-          <div class="btn-group w-100">
-            <button
-              data-action-trigger-url="{% url 'characters:xhr_modify_body_modification' pk=object.character.id body_modification_pk=object.id mode="remove_charge" %}"
-              data-action-trigger-event-after="refresh-character-body_modifications,sidebar-right-refresh"
-              class="btn btn-sm btn-warning">
-              <i class="fas fa-fw fa-minus" title="{% trans 'Remove Charge' %}"></i>{% trans 'Remove Charge' %}
-            </button>
-            <button
-              data-action-trigger-url="{% url 'characters:xhr_modify_body_modification' pk=object.character.id body_modification_pk=object.id mode="add_charge" %}"
-              data-action-trigger-event-after="refresh-character-body_modifications,sidebar-right-refresh"
-              class="btn btn-sm btn-success">
-              <i class="fas fa-fw fa-plus" title="{% trans 'Add Charge' %}"></i>{% trans 'Add Charge' %}
-            </button>
-          </div>
+  <div class="sidebar-stack">
+    <div class="sidebar-hero">
+      <div class="sidebar-figure">
+        <span class="sidebar-figure-value">{% color_value_span body_modification.energy_consumption_ma 2 invert=True %}<span class="sidebar-figure-of">mA</span></span>
+        <span class="sidebar-figure-label"><i class="gi gi-lorc-power-lightning text-warning" aria-hidden="true"></i> {% trans 'Energy' %}</span>
+      </div>
+      <div class="sidebar-figure">
+        <span class="sidebar-figure-value">{% color_value_span body_modification.bio_strain 4 invert=True %}</span>
+        <span class="sidebar-figure-label"><i class="gi gi-lorc-broken-heart text-danger" aria-hidden="true"></i> {% trans 'Biostrain' %}</span>
+      </div>
+      {% if body_modification.charges %}
+        <div class="sidebar-figure">
+          <span class="sidebar-figure-value">{% color_value_span object.charges_left body_modification.charges %}<span class="sidebar-figure-of">/ {{ body_modification.charges }}</span></span>
+          <span class="sidebar-figure-label"><i class="gi gi-lorc-bolt-shield text-info" aria-hidden="true"></i> {% trans 'Charges' %}</span>
         </div>
+      {% endif %}
+    </div>
+
+    {% if may_edit %}
+      <div class="sidebar-actions">
+        {% if body_modification.activation == "p" %}
+          <button type="button" class="btn btn-primary"
+                  data-action-trigger-url="{% url 'characters:xhr_modify_body_modification' pk=object.character.id body_modification_pk=object.id mode="switch_active" %}"
+                  data-action-trigger-event-after="refresh-character-body_modifications,sidebar-right-refresh">
+            {% if object.is_active %}
+              <i class="gi gi-lord-berandas-power-button" aria-hidden="true"></i> {% trans 'Turn off' %}
+            {% else %}
+              <i class="gi gi-guard13007-play-button" aria-hidden="true"></i> {% trans 'Turn on' %}
+            {% endif %}
+          </button>
+        {% endif %}
+
+        {% if body_modification.dice_roll_string %}
+          {% include "characters/sidebar/_roll_button.html" with dice_roll=body_modification.dice_roll_string header=body_modification description=body_modification.dice_roll_string character=object.character.id %}
+        {% endif %}
+
+        {% if body_modification.attribute %}
+          {% character_attribute_value object.character body_modification.attribute as roll_dice %}
+          {% trans 'Roll' as roll_word %}{% trans 'd6' as d6 %}
+          {% with header=body_modification|stringformat:"s"|add:" - "|add:body_modification.attribute.name roll_dice_text=roll_dice|stringformat:"d" %}
+            {% include "characters/sidebar/_roll_button.html" with dice=roll_dice header=header description=roll_dice_text|add:d6 label=roll_word|add:" "|add:body_modification.attribute.name character=object.character.id %}
+          {% endwith %}
+        {% endif %}
+
+        {% if body_modification.skill %}
+          {% character_skill_value object.character body_modification.skill as roll_dice %}
+          {% trans 'Roll' as roll_word %}{% trans 'd6' as d6 %}
+          {% with header=body_modification|stringformat:"s"|add:" - "|add:body_modification.skill.name roll_dice_text=roll_dice|stringformat:"d" %}
+            {% include "characters/sidebar/_roll_button.html" with dice=roll_dice header=header description=roll_dice_text|add:d6 label=roll_word|add:" "|add:body_modification.skill.name character=object.character.id %}
+          {% endwith %}
+        {% endif %}
+
+        {% if body_modification.knowledge and object.character|has_knowledge:body_modification.knowledge %}
+          {% character_knowledge_value object.character body_modification.knowledge as roll_dice %}
+          {% trans 'Roll' as roll_word %}{% trans 'd6' as d6 %}
+          {% with header=body_modification|stringformat:"s"|add:" - "|add:body_modification.knowledge.name roll_dice_text=roll_dice|stringformat:"d" %}
+            {% include "characters/sidebar/_roll_button.html" with dice=roll_dice header=header description=roll_dice_text|add:d6 label=roll_word|add:" "|add:body_modification.knowledge.name character=object.character.id %}
+          {% endwith %}
+        {% endif %}
+
+        {% if body_modification.charges is not None %}
+          {% trans "Charges" as stepper_label %}{% trans "Remove Charge" as minus_label %}{% trans "Add Charge" as plus_label %}
+          {% url 'characters:xhr_modify_body_modification' pk=object.character.id body_modification_pk=object.id mode="remove_charge" as minus_url %}
+          {% url 'characters:xhr_modify_body_modification' pk=object.character.id body_modification_pk=object.id mode="add_charge" as plus_url %}
+          {% include "characters/sidebar/_stepper.html" with label=stepper_label events="refresh-character-body_modifications,sidebar-right-refresh" %}
+        {% endif %}
       </div>
     {% endif %}
 
-    <div class="row mt-2">
-      {% if body_modification.activation == "p" %}
-        <div class="col-12">
-          <div class="btn-group w-100">
-            <button
-              class="btn btn-primary btn-sm dice-roll mb-2 d-flex align-items-center justify-content-center"
-              data-action-trigger-url="{% url 'characters:xhr_modify_body_modification' pk=object.character.id body_modification_pk=object.id mode="switch_active" %}"
-              data-action-trigger-event-after="refresh-character-body_modifications,sidebar-right-refresh">
-              {% if object.is_active %}
-                <i class="gi gi-lord-berandas-power-button me-1"></i> {% trans 'Turn off' %}
-              {% else %}
-                <i class="gi gi-guard13007-play-button me-1"></i> {% trans 'Turn on' %}
-              {% endif %}
-            </button>
-          </div>
-        </div>
-      {% endif %}
+    {% if body_modification.image %}
+      <figure class="sidebar-image">
+        {% thumbnail body_modification.image "500" as thumb %}
+          <img src="{{ thumb.url }}" alt="{{ body_modification }}">
+        {% endthumbnail %}
+      </figure>
+    {% endif %}
 
-      {% if body_modification.dice_roll_string %}
-        <div class="col-12">
-          <div class="btn-group w-100">
-            <button class="btn btn-primary btn-sm dice-roll mb-2"
-                    data-dice-roll="{{ body_modification.dice_roll_string }}"
-                    data-dice-header="{{ body_modification }}"
-                    data-dice-description="{{ body_modification.dice_roll_string }}"
-                    data-dice-character="{{ object.character.id }}"><i
-              class="fas fa-dice-five fa-fw"></i> {% trans 'Roll' %} {{ body_modification.dice_roll_string }}
-            </button>
-          </div>
-        </div>
-      {% endif %}
-
-      {% if body_modification.attribute %}
-        <div class="col-12">
-          <div class="btn-group w-100">
-            <button class="btn btn-primary btn-sm dice-roll mb-2"
-                    data-dice-roll="{% character_attribute_value object.character body_modification.attribute %}d6"
-                    data-dice-header="{{ body_modification }} - {{ body_modification.attribute }}"
-                    data-dice-description="
-                      {% character_attribute_value object.character body_modification.attribute %}{% trans 'd6' %}"
-                    data-dice-character="{{ object.character.id }}"><i
-              class="fas fa-dice-five fa-fw"></i> {% trans 'Roll' %} {{ body_modification.attribute }}
-            </button>
-          </div>
-        </div>
-      {% endif %}
-
-      {% if body_modification.skill %}
-        <div class="col-12">
-          <div class="btn-group w-100">
-            <button class="btn btn-primary btn-sm dice-roll mb-2"
-                    data-dice-roll="{% character_skill_value object.character body_modification.skill %}d6"
-                    data-dice-header="{{ body_modification }} - {{ body_modification.skill }}"
-                    data-dice-description="
-                          {% character_skill_value object.character body_modification.skill %}{% trans 'd6' %}"
-                    data-dice-character="{{ object.character.id }}"><i
-              class="fas fa-dice-five fa-fw"></i> {% trans 'Roll' %} {{ body_modification.skill }}</button>
-          </div>
-        </div>
-      {% endif %}
-
-      {% if body_modification.knowledge and object.character|has_knowledge:body_modification.knowledge %}
-        <div class="col-12">
-          <div class="btn-group w-100">
-            <button class="btn btn-primary btn-sm dice-roll mb-2"
-                    data-dice-roll="{% character_knowledge_value object.character body_modification.knowledge %}d6"
-                    data-dice-header="{{ body_modification }} - {{ body_modification.knowledge }}"
-                    data-dice-description="
-                      {% character_knowledge_value object.character body_modification.knowledge %}{% trans 'd6' %}"
-                    data-dice-character="{{ object.character.id }}"><i
-              class="fas fa-dice-five fa-fw"></i> {% trans 'Roll' %} {{ body_modification.knowledge }}
-            </button>
-          </div>
-        </div>
-      {% endif %}
-    </div>
-
-    <div class="btn-group w-100">
-      <button
-        data-action-trigger-url="{% url 'characters:xhr_character_objects' pk=object.character.id object_type="body_modification" %}?object_id={{ object.id }}"
-        data-action-trigger-event-after="refresh-character-body_modifications,sidebar-right-hide"
-        data-action-trigger-method="DELETE"
-        class="btn btn-sm btn-danger">
-        <i class="fas fa-fw fa-trash" title="{% trans 'Remove' %}"></i>{% trans 'Remove' %}
-      </button>
-    </div>
-
-  {% endif %}
-
-  {% if body_modification.image %}
-    {% thumbnail body_modification.image "500" as thumb %}
-      <img src="{{ thumb.url }}" class="rounded img-fluid mt-4" alt="{{ body_modification }}">
-    {% endthumbnail %}
-  {% endif %}
-
-
-  {% if body_modification.rules %}
-    <div class="my-3">
-      {{ body_modification.rules|phasesix_markup }}
-    </div>
-  {% endif %}
-
-  {% if body_modification.description %}
-    <div class="my-3 fst-italic">
-      {{ body_modification.description|phasesix_markup }}
-    </div>
-  {% endif %}
-
-  {% if body_modification.bodymodificationmodifier_set.exists %}
-    <div class="mb-3">
-      {% modifier_widget body_modification.bodymodificationmodifier_set.all %}
-    </div>
-  {% endif %}
-
-  <div class="row">
-    <div class="col-12">
-      <div class="card mb-2 mt-2">
-        <ul class="list-group list-group-flush">
-          <li class="list-group-item d-flex align-items-center justify-content-between">
-            <span>
-            <i class="fas fa-angle-double-right fa-fw"></i>
-            {% trans 'Type' %}
-            </span>
-            <span>{{ body_modification.type }}</span>
-          </li>
-          <li class="list-group-item d-flex align-items-center justify-content-between">
-            <span>
-            <i class="fas fa-angle-double-right fa-fw"></i>
-            {% trans 'Rarity' %}
-            </span>
-            <span
-              class="text-{% rarity_color_class body_modification.rarity %}">{{ body_modification.get_rarity_display }}</span>
-          </li>
-          <li class="list-group-item d-flex align-items-center justify-content-between">
-            <span>
-            <i class="gi gi-lorc-power-lightning"></i>
-            {% trans 'Energy' %}
-            </span>
-            <span>{% color_value_span body_modification.energy_consumption_ma 2 invert=True %}</span>
-          </li>
-          <li class="list-group-item d-flex align-items-center justify-content-between">
-            <span>
-            <i class="gi gi-lorc-broken-heart"></i>
-            {% trans 'Biostrain' %}
-            </span>
-            <span>{% color_value_span body_modification.bio_strain 4 invert=True %}</span>
-          </li>
-          {% if body_modification.charges %}
-            <li class="list-group-item d-flex align-items-center justify-content-between">
-            <span>
-            <i class="gi gi-lorc-bolt-shield"></i>
-            {% trans 'Charges' %}
-            </span>
-              <span>{% color_value_span object.charges_left body_modification.charges %} / {% color_value_span body_modification.charges 4 %}</span>
-            </li>
-          {% endif %}
-          <li class="list-group-item d-flex align-items-center justify-content-between">
-            <span>
-            <i class="gi gi-guard13007-play-button"></i>
-            {% trans 'Activation' %}
-            </span>
-            <span>
-             {% if body_modification.activation == "a" %}
-               {% trans "Manual" %}
-             {% else %}
-               {% trans "Automatic" %}
-             {% endif %}
-            </span>
-          </li>
-        </ul>
+    {% if body_modification.rules %}
+      <div class="sidebar-prose">
+        {{ body_modification.rules|phasesix_markup }}
       </div>
-    </div>
+    {% endif %}
+
+    {% if body_modification.description %}
+      <div class="sidebar-quote">
+        {{ body_modification.description|phasesix_markup }}
+      </div>
+    {% endif %}
+
+    {% if body_modification.bodymodificationmodifier_set.exists %}
+      <section class="sidebar-section">
+        <h3 class="sidebar-section-title">{% trans "Modifiers" %}</h3>
+        {% modifier_widget body_modification.bodymodificationmodifier_set.all %}
+      </section>
+    {% endif %}
+
+    <dl class="sidebar-facts">
+      <div class="sidebar-fact">
+        <dt><i class="fas fa-angle-double-right fa-fw" aria-hidden="true"></i> {% trans 'Type' %}</dt>
+        <dd>{{ body_modification.type }}</dd>
+      </div>
+      <div class="sidebar-fact">
+        <dt><i class="fas fa-angle-double-right fa-fw" aria-hidden="true"></i> {% trans 'Rarity' %}</dt>
+        <dd class="text-{% rarity_color_class body_modification.rarity %}">{{ body_modification.get_rarity_display }}</dd>
+      </div>
+      <div class="sidebar-fact">
+        <dt><i class="gi gi-guard13007-play-button fa-fw" aria-hidden="true"></i> {% trans 'Activation' %}</dt>
+        <dd>{% if body_modification.activation == "a" %}{% trans "Manual" %}{% else %}{% trans "Automatic" %}{% endif %}</dd>
+      </div>
+    </dl>
+
+    {% if may_edit %}
+      <div class="sidebar-actions is-footer">
+        <button type="button" class="btn btn-outline-danger"
+                data-action-trigger-url="{% url 'characters:xhr_character_objects' pk=object.character.id object_type="body_modification" %}?object_id={{ object.id }}"
+                data-action-trigger-event-after="refresh-character-body_modifications,sidebar-right-hide"
+                data-action-trigger-method="DELETE">
+          <i class="fas fa-trash fa-fw" aria-hidden="true"></i> {% trans 'Remove' %}</button>
+      </div>
+    {% endif %}
+
+    {% url 'admin:body_modifications_bodymodification_change' body_modification.id as admin_url %}
+    {% include "characters/sidebar/_admin_link.html" with url=admin_url %}
   </div>
 {% endwith %}

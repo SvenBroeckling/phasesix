@@ -1,121 +1,79 @@
-{% load armory_extras %}
-{% load i18n characters_extras characters_extras rules_extras thumbnail %}
+{% load i18n armory_extras characters_extras rules_extras thumbnail %}
 
-{% if may_edit %}
-  <div class="row">
-    <div class="col-12">
-      <div class="btn-group w-100">
-        <button
-          data-action-trigger-url="{% url 'characters:xhr_modify_item' pk=object.character.id item_pk=object.id mode="remove" %}"
-          data-action-trigger-event-after="refresh-character-gear,sidebar-right-hide"
-          class="btn btn-sm btn-danger"><i class="fas fa-fw fa-times"
-                                           title="{% trans 'Remove' %}"></i>{% trans 'Remove' %}
-        </button>
-        <button
-          data-action-trigger-url="{% url 'characters:xhr_modify_item' pk=object.character.id item_pk=object.id mode="decrease_quantity" %}"
-          data-action-trigger-event-after="refresh-character-gear,sidebar-right-refresh"
-          class="btn btn-sm btn-warning {% if object.quantity <= 1 %}disabled{% endif %}"><i class="fas fa-fw fa-minus"
-                                                                                             title="{% trans 'Less' %}"></i>{% trans 'Less' %}
-        </button>
-        {% if not object.item.is_container %}
-          <button
-            data-action-trigger-url="{% url 'characters:xhr_modify_item' pk=object.character.id item_pk=object.id mode="increase_quantity" %}"
-            data-action-trigger-event-after="refresh-character-gear,sidebar-right-refresh"
-            class="btn btn-sm btn-success"><i class="fas fa-fw fa-plus"
-                                              title="{% trans 'More' %}"></i>{% trans 'More' %}
-          </button>
-        {% endif %}
-      </div>
+<div class="sidebar-stack">
+  <div class="sidebar-hero">
+    <div class="sidebar-figure">
+      <span class="sidebar-figure-value">{{ object.quantity }}</span>
+      <span class="sidebar-figure-label">{% trans 'Quantity' %}</span>
     </div>
+    {% if object.item.charges is not None %}
+      <div class="sidebar-figure">
+        <span class="sidebar-figure-value">{% color_value_span object.charges_available 100 invert=True %}<span class="sidebar-figure-of">/ {{ object.item.charges }}</span></span>
+        <span class="sidebar-figure-label">{% trans 'Charges' %}</span>
+      </div>
+    {% endif %}
   </div>
 
-  {% if object.item.charges is not None %}
-    <div class="row mt-2">
-      <div class="col-12">
-        <div class="btn-group w-100">
-          <button
-            data-action-trigger-url="{% url 'characters:xhr_modify_item' pk=object.character.id item_pk=object.id mode="add_charge" %}"
-            data-action-trigger-event-after="refresh-character-gear,sidebar-right-refresh"
-            class="btn btn-sm btn-success"><i class="fas fa-fw fa-plus"
-                                              title="{% trans 'Add Charge' %}"></i>{% trans 'Add Charge' %}
-          </button>
-        </div>
-      </div>
-      <div class="col-12 mt-2">
-        <div class="btn-group w-100">
-          <button
-            data-action-trigger-url="{% url 'characters:xhr_modify_item' pk=object.character.id item_pk=object.id mode="remove_charge" %}"
-            data-action-trigger-event-after="refresh-character-gear,sidebar-right-refresh"
-            class="btn btn-sm btn-warning"><i class="fas fa-fw fa-minus"
-                                              title="{% trans 'Remove Charge' %}"></i>{% trans 'Remove Charge' %}
-          </button>
-        </div>
-      </div>
-    </div>
-  {% endif %}
+  {% if may_edit %}
+    <div class="sidebar-actions">
+      {% if object.item.dice_roll_string %}
+        {% include "characters/sidebar/_roll_button.html" with dice_roll=object.item.dice_roll_string header=object.item description=object.item.dice_roll_string character=object.character.id %}
+      {% endif %}
 
-  <div class="row mt-2">
-    {% if object.item.dice_roll_string %}
-      <div class="col-12">
-        <div class="btn-group w-100">
-          <button class="btn btn-primary btn-sm dice-roll mb-2"
-                  data-dice-roll="{{ object.item.dice_roll_string }}"
-                  data-dice-header="{{ object.item }}"
-                  data-dice-description="{{ object.item.dice_roll_string }}"
-                  data-dice-character="{{ object.character.id }}"><i
-            class="fas fa-dice-five fa-fw"></i> {% trans 'Roll' %} {{ object.item.dice_roll_string }}
-          </button>
+      {% if object.item.attribute %}
+        {% character_attribute_value object.character object.item.attribute as roll_dice %}
+        {% trans 'Roll' as roll_word %}{% trans 'd6' as d6 %}
+        {% with header=object.item|stringformat:"s"|add:" - "|add:object.item.attribute.name roll_dice_text=roll_dice|stringformat:"d" %}
+          {% include "characters/sidebar/_roll_button.html" with dice=roll_dice header=header description=roll_dice_text|add:d6 label=roll_word|add:" "|add:object.item.attribute.name character=object.character.id %}
+        {% endwith %}
+      {% endif %}
+
+      {% if object.item.skill %}
+        {% character_skill_value object.character object.item.skill as roll_dice %}
+        {% trans 'Roll' as roll_word %}{% trans 'd6' as d6 %}
+        {% with header=object.item|stringformat:"s"|add:" - "|add:object.item.skill.name roll_dice_text=roll_dice|stringformat:"d" %}
+          {% include "characters/sidebar/_roll_button.html" with dice=roll_dice header=header description=roll_dice_text|add:d6 label=roll_word|add:" "|add:object.item.skill.name character=object.character.id %}
+        {% endwith %}
+      {% endif %}
+
+      {% if object.item.knowledge and object.character|has_knowledge:object.item.knowledge %}
+        {% character_knowledge_value object.character object.item.knowledge as roll_dice %}
+        {% trans 'Roll' as roll_word %}{% trans 'd6' as d6 %}
+        {% with header=object.item|stringformat:"s"|add:" - "|add:object.item.knowledge.name roll_dice_text=roll_dice|stringformat:"d" %}
+          {% include "characters/sidebar/_roll_button.html" with dice=roll_dice header=header description=roll_dice_text|add:d6 label=roll_word|add:" "|add:object.item.knowledge.name character=object.character.id %}
+        {% endwith %}
+      {% endif %}
+
+      <div class="sidebar-stepper">
+        <div class="sidebar-stepper-text">
+          <span class="sidebar-stepper-label">{% trans 'Quantity' %}</span>
+        </div>
+        <div class="sidebar-stepper-buttons">
+          <button type="button" class="btn sidebar-step{% if object.quantity <= 1 %} disabled{% endif %}"
+                  title="{% trans 'Less' %}" aria-label="{% trans 'Less' %}"
+                  data-action-trigger-url="{% url 'characters:xhr_modify_item' pk=object.character.id item_pk=object.id mode="decrease_quantity" %}"
+                  data-action-trigger-event-after="refresh-character-gear,sidebar-right-refresh"><i class="fas fa-minus" aria-hidden="true"></i></button>
+          {% if not object.item.is_container %}
+            <button type="button" class="btn sidebar-step"
+                    title="{% trans 'More' %}" aria-label="{% trans 'More' %}"
+                    data-action-trigger-url="{% url 'characters:xhr_modify_item' pk=object.character.id item_pk=object.id mode="increase_quantity" %}"
+                    data-action-trigger-event-after="refresh-character-gear,sidebar-right-refresh"><i class="fas fa-plus" aria-hidden="true"></i></button>
+          {% endif %}
         </div>
       </div>
-    {% endif %}
 
-    {% if object.item.attribute %}
-      <div class="col-12">
-        <div class="btn-group w-100">
-          <button class="btn btn-primary btn-sm dice-roll mb-1"
-                  data-dice-roll="{% character_attribute_value object.character object.item.attribute %}d6"
-                  data-dice-header="{{ object.item }} - {{ object.item.attribute }}"
-                  data-dice-description="
-                          {% character_attribute_value object.character object.item.attribute %}{% trans 'd6' %}"
-                  data-dice-character="{{ object.character.id }}"><i
-            class="fas fa-dice-five fa-fw"></i> {% trans 'Roll' %} {{ object.item.attribute }}</button>
-        </div>
-      </div>
-    {% endif %}
+      {% if object.item.charges is not None %}
+        {% trans "Charges" as stepper_label %}{% trans "Remove Charge" as minus_label %}{% trans "Add Charge" as plus_label %}
+        {% url 'characters:xhr_modify_item' pk=object.character.id item_pk=object.id mode="remove_charge" as minus_url %}
+        {% url 'characters:xhr_modify_item' pk=object.character.id item_pk=object.id mode="add_charge" as plus_url %}
+        {% include "characters/sidebar/_stepper.html" with label=stepper_label events="refresh-character-gear,sidebar-right-refresh" %}
+      {% endif %}
 
-    {% if object.item.skill %}
-      <div class="col-12">
-        <div class="btn-group w-100">
-          <button class="btn btn-primary btn-sm dice-roll mb-1"
-                  data-dice-roll="{% character_skill_value object.character object.item.skill %}d6"
-                  data-dice-header="{{ object.item }} - {{ object.item.skill }}"
-                  data-dice-description="{% character_skill_value object.character object.item.skill %}{% trans 'd6' %}"
-                  data-dice-character="{{ object.character.id }}"><i
-            class="fas fa-dice-five fa-fw"></i> {% trans 'Roll' %} {{ object.item.skill }}</button>
-        </div>
-      </div>
-    {% endif %}
-
-    {% if object.item.knowledge and object.character|has_knowledge:object.item.knowledge %}
-      <div class="col-12">
-        <div class="btn-group w-100">
-          <button class="btn btn-primary btn-sm dice-roll mb-1"
-                  data-dice-roll="{% character_knowledge_value object.character object.item.knowledge %}d6"
-                  data-dice-header="{{ object.item }} - {{ object.item.knowledge }}"
-                  data-dice-description="
-                          {% character_knowledge_value object.character object.item.knowledge %}{% trans 'd6' %}"
-                  data-dice-character="{{ object.character.id }}"><i
-            class="fas fa-dice-five fa-fw"></i> {% trans 'Roll' %} {{ object.item.knowledge }}</button>
-        </div>
-      </div>
-    {% endif %}
-
-    {% if not object.item.is_container %}
-      {% if object.in_container is not None or object.other_containers %}
-        <div class="col-12">
-          <div class="dropdown mt-1">
-            <button class="btn btn-primary dropdown-toggle w-100" type="button" data-bs-toggle="dropdown">
-              <i class="fas fa-arrow-right"></i>
+      {% if not object.item.is_container %}
+        {% if object.in_container is not None or object.other_containers %}
+          <div class="dropdown">
+            <button class="btn btn-outline-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+              <i class="fas fa-arrow-right fa-fw" aria-hidden="true"></i>
               {% trans 'Put into container' %}
             </button>
             <div class="dropdown-menu">
@@ -123,82 +81,71 @@
                 <a
                   data-action-trigger-url="{% url 'characters:xhr_put_into' pk=object.character.id item_pk=object.id %}"
                   data-action-trigger-event-after="refresh-character-gear,sidebar-right-refresh"
-                  class="dropdown-item">{% trans 'On Body' %}</a>
+                  class="dropdown-item" href="#">{% trans 'On Body' %}</a>
               {% endif %}
               {% for container in object.other_containers %}
                 <a
                   data-action-trigger-url="{% url 'characters:xhr_put_into' pk=object.character.id item_pk=object.id container_pk=container.id %}"
                   data-action-trigger-event-after="refresh-character-gear,sidebar-right-refresh"
-                  class="dropdown-item">{{ container.item }}</a>
+                  class="dropdown-item" href="#">{{ container.item }}</a>
               {% endfor %}
             </div>
           </div>
-        </div>
+        {% endif %}
       {% endif %}
-    {% endif %}
-  </div>
-{% endif %}
-
-{% if object.item.image %}
-  {% thumbnail object.item.image "500" as thumb %}
-    <img src="{{ thumb.url }}" class="rounded img-fluid mt-4" alt="{{ object.item }}">
-  {% endthumbnail %}
-{% endif %}
-
-
-<div class="row mt-4">
-  <div class="col-12">
-    {{ object.item.description|phasesix_markup }}
-  </div>
-</div>
-
-<div class="row">
-  <div class="col-12">
-    <div class="card mb-2 mt-2">
-      <ul class="list-group list-group-flush">
-        <li class="list-group-item">
-          <i class="fas fa-angle-double-right fa-fw"></i>
-          {% trans 'Type' %}
-          <span class="float-end">{{ object.item.type }}</span>
-        </li>
-        <li class="list-group-item">
-          <i class="fas fa-angle-double-right fa-fw"></i>
-          {% trans 'Rarity' %}
-          <span
-            class="float-end text-{% rarity_color_class object.item.rarity %}">{{ object.item.get_rarity_display }}</span>
-        </li>
-        {% if object.item.charges is not None %}
-          <li class="list-group-item">
-            <i class="fas fa-bolt fa-fw"></i>
-            {% trans 'Charges' %}
-            <span
-              class="float-end">{% color_value_span object.charges_available 100 invert=True %}/{{ object.item.charges }}</span>
-          </li>
-        {% endif %}
-        <li class="list-group-item">
-          <i class="fas fa-balance-scale fa-fw"></i>
-          {% trans 'Weight' %}
-          <span class="float-end">{% color_value_span object.item.weight 100 invert=True %}</span>
-        </li>
-        <li class="list-group-item">
-          <i class="fas fa-eye-slash fa-fw"></i>
-          {% trans 'Concealment' %}
-          <span class="float-end">{% color_value_span object.item.concealment 5 invert=True %}</span>
-        </li>
-        {% if object.character.currency_map %}
-          {% with cmu=object.character.currency_map.currencymapunit_set.earliest %}
-            <li class="list-group-item">
-              <i class="{{ cmu.fa_icon_class }} {{ cmu.color_class }} fa-fw"></i>
-              {% trans 'Price' %}
-              <span class="float-end">{% color_value_span object.item.price 100 invert=True %}</span>
-            </li>
-          {% endwith %}
-        {% endif %}
-      </ul>
     </div>
-    {% if user.is_superuser %}
-      <a href="{% url 'admin:armory_item_change' object.item.id %}"
-         style="font-size: xx-small">admin</a>
+  {% endif %}
+
+  {% if object.item.image %}
+    <figure class="sidebar-image">
+      {% thumbnail object.item.image "500" as thumb %}
+        <img src="{{ thumb.url }}" alt="{{ object.item }}">
+      {% endthumbnail %}
+    </figure>
+  {% endif %}
+
+  {% if object.item.description %}
+    <div class="sidebar-prose">
+      {{ object.item.description|phasesix_markup }}
+    </div>
+  {% endif %}
+
+  <dl class="sidebar-facts">
+    <div class="sidebar-fact">
+      <dt><i class="fas fa-angle-double-right fa-fw" aria-hidden="true"></i> {% trans 'Type' %}</dt>
+      <dd>{{ object.item.type }}</dd>
+    </div>
+    <div class="sidebar-fact">
+      <dt><i class="fas fa-angle-double-right fa-fw" aria-hidden="true"></i> {% trans 'Rarity' %}</dt>
+      <dd class="text-{% rarity_color_class object.item.rarity %}">{{ object.item.get_rarity_display }}</dd>
+    </div>
+    <div class="sidebar-fact">
+      <dt><i class="fas fa-balance-scale fa-fw" aria-hidden="true"></i> {% trans 'Weight' %}</dt>
+      <dd>{% color_value_span object.item.weight 100 invert=True %}</dd>
+    </div>
+    <div class="sidebar-fact">
+      <dt><i class="fas fa-eye-slash fa-fw" aria-hidden="true"></i> {% trans 'Concealment' %}</dt>
+      <dd>{% color_value_span object.item.concealment 5 invert=True %}</dd>
+    </div>
+    {% if object.character.currency_map %}
+      {% with cmu=object.character.currency_map.currencymapunit_set.earliest %}
+        <div class="sidebar-fact">
+          <dt><i class="{{ cmu.fa_icon_class }} {{ cmu.color_class }} fa-fw" aria-hidden="true"></i> {% trans 'Price' %}</dt>
+          <dd>{% color_value_span object.item.price 100 invert=True %}</dd>
+        </div>
+      {% endwith %}
     {% endif %}
-  </div>
+  </dl>
+
+  {% if may_edit %}
+    <div class="sidebar-actions is-footer">
+      <button type="button" class="btn btn-outline-danger"
+              data-action-trigger-url="{% url 'characters:xhr_modify_item' pk=object.character.id item_pk=object.id mode="remove" %}"
+              data-action-trigger-event-after="refresh-character-gear,sidebar-right-hide">
+        <i class="fas fa-trash fa-fw" aria-hidden="true"></i> {% trans 'Remove' %}</button>
+    </div>
+  {% endif %}
+
+  {% url 'admin:armory_item_change' object.item.id as admin_url %}
+  {% include "characters/sidebar/_admin_link.html" with url=admin_url %}
 </div>
