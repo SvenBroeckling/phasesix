@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-22 20:28+0000\n"
+"POT-Creation-Date: 2026-11-22 20:52+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -681,7 +681,7 @@ msgstr "Kaufen"
 #: apps/characters/templates/characters/includes/character_riot_gear_cards.html:28
 #: apps/characters/templates/characters/pdf/cards/gear/armour.html:9
 #: apps/characters/templates/characters/sidebar/riot_gear.html:83
-#: apps/characters/templatetags/characters_extras.py:345
+#: apps/characters/templatetags/characters_extras.py:348
 #: apps/rulebook/templates/rulebook/pdf/appendix/riot_gear.html:16
 msgid "Encumbrance"
 msgstr "Belastung"
@@ -775,7 +775,7 @@ msgstr "Verwendung"
 #: apps/characters/templates/characters/modals/add_spell_template.html:32
 #: apps/characters/templates/characters/pdf/cards/background/background.html:24
 #: apps/characters/templates/characters/sidebar/attribute.html:7
-#: apps/characters/templatetags/characters_extras.py:342
+#: apps/characters/templatetags/characters_extras.py:345
 #: apps/rulebook/templates/rulebook/pdf/appendix/spell_templates.html:23
 #: apps/rules/templates/rules/_modifier_widget.html:19
 msgid "Attribute"
@@ -784,7 +784,7 @@ msgstr "Attribut"
 #: apps/armory/templates/armory/_usage_card.html:11
 #: apps/characters/templates/characters/pdf/cards/background/background.html:30
 #: apps/characters/templates/characters/sidebar/skill.html:7
-#: apps/characters/templatetags/characters_extras.py:343
+#: apps/characters/templatetags/characters_extras.py:346
 #: apps/rules/models.py:557
 #: apps/rules/templates/rules/_foe_card_stat_block.html:73
 #: apps/rules/templates/rules/_modifier_widget.html:26
@@ -1254,7 +1254,7 @@ msgstr "Eigenarten"
 
 #: apps/campaigns/homebrew.py:47
 #: apps/characters/templates/characters/includes/shadows_table.html:18
-#: apps/characters/templatetags/characters_extras.py:340
+#: apps/characters/templatetags/characters_extras.py:343
 msgid "Quirk"
 msgstr "Eigenart"
 
@@ -3995,7 +3995,7 @@ msgstr "Pronomen"
 
 #: apps/characters/forms.py:85
 #: apps/characters/templates/characters/pdf/character_pdf.html:155
-#: apps/characters/templatetags/characters_extras.py:336
+#: apps/characters/templatetags/characters_extras.py:339
 #: apps/plots/forms.py:253
 msgid "Lineage"
 msgstr "Abstammung"
@@ -4306,13 +4306,13 @@ msgid "Modifier"
 msgstr "Modifikator"
 
 #: apps/characters/models/traits.py:110
-#: apps/characters/templatetags/characters_extras.py:335
+#: apps/characters/templatetags/characters_extras.py:338
 msgid "Base value"
 msgstr "Basiswert"
 
 #: apps/characters/models/traits.py:112
 #: apps/characters/templates/characters/sidebar/attribute.html:17
-#: apps/characters/templatetags/characters_extras.py:344
+#: apps/characters/templatetags/characters_extras.py:347
 #: apps/characters/tests.py:2260
 msgid "Manual adjustment"
 msgstr "Manuelle Anpassung"
@@ -5342,7 +5342,7 @@ msgstr ""
 "\n"
 "Du hast eine Eigenart durch Stress bekommen, die du noch nicht gewählt "
 "hast. \n"
-"Wähle eine Eigenart aus der Liste der verfügbaren eigenarten oder erstelle "
+"Wähle eine Eigenart aus der Liste der verfügbaren Eigenarten oder erstelle "
 "eine neue.\n"
 "Sprich dich mit deinem Spielleiter ab, welche Eigenart am besten zur "
 "Situation passt.\n"
@@ -6109,7 +6109,7 @@ msgstr ""
 "desto höher ist seine Biolast.\n"
 "\n"
 "Die Biolast beginnt bei 0, zu Beginn belastet keine Körpermodifikation den "
-"Charakter. Jede Körpermodifikation hat einen Biolast-Wert, der zum Wert des "
+"Charakter. Jede Körpermodifikation hat einen Biolastwert, der zum Wert des "
 "Charakters addiert wird.\n"
 "        "
 
@@ -6318,7 +6318,7 @@ msgid ""
 msgstr ""
 "Schicksalswürfel können, wie Bonuswürfel, zu jedem Wurf hinzugefügt werden, "
 "sie erreichen allerdings immer auf 4+ einen Erfolg. Zusätzlich können sie "
-"jederzeit im Kampf verwendet werden um eine Aktion zu stehlen."
+"jederzeit im Kampf verwendet werden, um eine Aktion zu stehlen."
 "<br><br>Schicksalswürfel werden bei der Verwendung erschöpft und frischen "
 "sich bei jeder Rast wieder auf."
 
@@ -6482,7 +6482,7 @@ msgstr ""
 "\n"
 "Du hast eine Eigenart durch Stress bekommen, die du noch nicht gewählt "
 "hast. \n"
-"Wähle eine Eigenart aus der Liste der verfügbaren eigenarten oder erstelle "
+"Wähle eine Eigenart aus der Liste der verfügbaren Eigenarten oder erstelle "
 "eine neue.\n"
 "Sprich dich mit deinem Spielleiter ab, welche Eigenart am besten zur "
 "Situation passt.\n"
@@ -6799,8 +6799,8 @@ msgid ""
 msgstr ""
 "\n"
 "Greift der Charakter ohne Waffe an, wirft der Spieler so viele "
-"Trefferwürfel, wie sein Wert in Nahkampf angibt. Der Mindestwurf ist der "
-"Mindestwurf des Charakters, in der Regel also 5+.\n"
+"Trefferwürfel, wie der Nahkampfwert des Charakters angibt. Der Mindestwurf "
+"ist der Mindestwurf des Charakters, in der Regel also 5+.\n"
 "      "
 
 #: apps/characters/templates/characters/sidebar/weaponless.html:34
@@ -6964,28 +6964,33 @@ msgstr ""
 "werden.\n"
 "          "
 
-#: apps/characters/templatetags/characters_extras.py:337
+#: apps/characters/templatetags/characters_extras.py:340
 msgid "Lineage template"
 msgstr "Abstammungsschablone"
 
-#: apps/characters/templatetags/characters_extras.py:338
+#: apps/characters/templatetags/characters_extras.py:341
 #: apps/search/providers/content.py:190
 msgid "Character template"
 msgstr "Charakterschablone"
 
-#: apps/characters/templatetags/characters_extras.py:339
+#: apps/characters/templatetags/characters_extras.py:342
 #: apps/curators_desk/views.py:519 phasesix/settings.py:440
 msgid "Riot gear"
 msgstr "Rüstung"
 
-#: apps/characters/templatetags/characters_extras.py:341
+#: apps/characters/templatetags/characters_extras.py:344
 #: apps/search/providers/content.py:180
 msgid "Body modification"
 msgstr "Körpermodifikation"
 
-#: apps/characters/templatetags/characters_extras.py:366
+#: apps/characters/templatetags/characters_extras.py:369
 msgid "Other"
 msgstr "Sonstiges"
+
+#: apps/characters/templatetags/characters_extras.py:445
+msgctxt "dice notation, the d of 2d6"
+msgid "d"
+msgstr "W"
 
 #: apps/characters/views/counters.py:46
 msgid "Rest wound roll"
@@ -12461,7 +12466,7 @@ msgid ""
 "Most stress a character of this lineage can take; the base stress counts "
 "towards it."
 msgstr ""
-"Der meiste Stress, den ein Charakter dieser Abstammung aushält. Der "
+"So viel Stress hält ein Charakter dieser Abstammung höchstens aus. Der "
 "Basisstress zählt mit."
 
 #: apps/rules/models.py:473

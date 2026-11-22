@@ -4043,3 +4043,18 @@ class CompanionSidebarTests(TestCase):
             response, 'class="foe-attribute-tile foe-attribute-', count=3
         )
         self.assertEqual(rolls, [])
+
+
+class RollButtonLabelTests(SimpleTestCase):
+    def test_a_whole_roll_string_is_labelled_in_the_pages_language(self):
+        from django.template.loader import render_to_string
+
+        for language, label in (("en", "2d6+1"), ("de", "2W6+1")):
+            with self.subTest(language=language), translation.override(language):
+                html = render_to_string(
+                    "characters/sidebar/_roll_button.html",
+                    {"dice_roll": "2d6+1", "header": "Heilung", "character": 7},
+                )
+                # The roll sent to the server keeps its notation.
+                self.assertIn('data-dice-roll="2d6+1"', html)
+                self.assertIn(f'<span class="sidebar-roll-dice">{label}</span>', html)

@@ -1,8 +1,11 @@
+import re
+
 from django.template import Library
 from django.urls import reverse
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext
 
 from apps.armory.models import WeaponModificationType
 from apps.rules.models import filter_for_extensions
@@ -430,3 +433,14 @@ def shields_ready(character):
         total["available_protection"] for total in character.total_protection_available
     )
     return max(character.base_protection, 0) + gear
+
+
+DICE_NOTATION_RE = re.compile(r"(?<![A-Za-z])(\d*)d(\d+)")
+
+
+@register.filter
+def dice_label(roll):
+    """A roll string such as "2d6+1" as the page's language writes it ("2W6+1" in
+    German), for the label only: the roll sent to the server keeps its "d"."""
+    die = pgettext("dice notation, the d of 2d6", "d")
+    return DICE_NOTATION_RE.sub(lambda match: f"{match[1]}{die}{match[2]}", str(roll))
