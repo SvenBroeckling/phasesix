@@ -1,91 +1,102 @@
-{% load i18n characters_extras rules_extras %}
+{% load i18n characters_extras breakdown_sample %}
+{% breakdown_sample object as breakdown %}
+{% trans "Base protection" as base_protection_title %}
 
-
-<div class="row">
-  <div class="col-12 text-center mt-1 mb-3">
-    {% if object.base_protection %}
-      {% trans "Base protection" as base_protection_title %}
-      {% for i in object.base_protection|to_range %}
-        {% protection_symbol icon_class="gi-delapouite-roman-shield" color_class="text-info" letter="B" title=base_protection_title %}
-      {% endfor %}
-    {% endif %}
-
-    {% for total in object.total_protection_available %}
-      {% with rgp=total.riot_gear_protection %}
-        {% for i in total.available_protection|to_range %}
-          {% if may_edit %}
-            <a data-action-trigger-event-after="refresh-character-status,sidebar-right-refresh"
-               data-action-trigger-url="{% url 'characters:spend_protection' pk=object.id protection_type_pk=rgp.protection_type.id riot_gear_pk=rgp.riot_gear.id %}">
-          {% endif %}
-          {% protection_type_symbol rgp.protection_type %}
-          {% if may_edit %}
-            </a>
-          {% endif %}
+<div class="sidebar-stack">
+  <div class="sidebar-hero">
+    <div class="sidebar-tokens">
+      {% if object.base_protection %}
+        {% for i in object.base_protection|to_range %}
+          {% protection_symbol icon_class="gi-delapouite-roman-shield" color_class="text-info" letter="B" title=base_protection_title size_class="" %}
         {% endfor %}
-      {% endwith %}
-    {% endfor %}
+      {% endif %}
 
-    {% for total in object.total_protection_available %}
-      {% if total.used_protection %}
+      {% for total in object.total_protection_available %}
         {% with rgp=total.riot_gear_protection %}
-          {% for i in total.used_protection|to_range %}
+          {% for i in total.available_protection|to_range %}
             {% if may_edit %}
               <a data-action-trigger-event-after="refresh-character-status,sidebar-right-refresh"
-                 data-action-trigger-url="{% url 'characters:unspend_protection' pk=object.id protection_type_pk=rgp.protection_type.id riot_gear_pk=rgp.riot_gear.id %}">
+                 data-action-trigger-url="{% url 'characters:spend_protection' pk=object.id protection_type_pk=rgp.protection_type.id riot_gear_pk=rgp.riot_gear.id %}">
             {% endif %}
-            {% protection_type_symbol rgp.protection_type color_class="text-secondary opacity-50" %}
+            {% protection_type_symbol rgp.protection_type size_class="" %}
             {% if may_edit %}
               </a>
             {% endif %}
           {% endfor %}
         {% endwith %}
-      {% endif %}
-    {% endfor %}
-  </div>
-</div>
+      {% endfor %}
 
-{% if may_edit %}
-  <div class="row">
-    <div class="col-12">
-      <button
-        data-action-trigger-event-after="refresh-character-status,sidebar-right-refresh"
-        data-action-trigger-url="{% url "characters:restore_protection" pk=object.id %}"
-        class="btn btn-primary w-100 mb-2">{% trans "Restore all" %}</button>
-      {% blocktrans %}
-        Click on the shield icons above to spend protection points.
-        You can spend protection points whenever a hit is taken and not otherwise prevented.
-      {% endblocktrans %}
+      {% for total in object.total_protection_available %}
+        {% if total.used_protection %}
+          {% with rgp=total.riot_gear_protection %}
+            {% for i in total.used_protection|to_range %}
+              {% if may_edit %}
+                <a data-action-trigger-event-after="refresh-character-status,sidebar-right-refresh"
+                   data-action-trigger-url="{% url 'characters:unspend_protection' pk=object.id protection_type_pk=rgp.protection_type.id riot_gear_pk=rgp.riot_gear.id %}">
+              {% endif %}
+              {% protection_type_symbol rgp.protection_type size_class="" color_class="text-secondary opacity-50" %}
+              {% if may_edit %}
+                </a>
+              {% endif %}
+            {% endfor %}
+          {% endwith %}
+        {% endif %}
+      {% endfor %}
     </div>
-  </div>
-{% endif %}
-
-<div class="row">
-  <div class="col-12 text-center mt-3">
-    <h3>{% trans "Protection Types" %}</h3>
-  </div>
-</div>
-
-<div class="row">
-  {% if object.base_protection %}
-    {% trans "Base protection" as base_protection_title %}
-    <div class="col-2 mb-2">
-      {% protection_symbol icon_class="gi-delapouite-roman-shield" color_class="text-info" letter="B" title=base_protection_title %}
+    <div class="sidebar-figure">
+      <span class="sidebar-figure-value">{{ object.base_protection }}</span>
+      <span class="sidebar-figure-label">{% trans "Base protection" %}</span>
     </div>
-    <div class="col-10 mb-2">
-      {% blocktrans %}
-        This is an innate protection that comes from your character's lineage. Unlike the other protection types, this
-        protection does not deplete until the end of combat; it refreshes at the start of the player's combat round.
-      {% endblocktrans %}
+    {% if may_edit %}
+      <p class="sidebar-hero-note">
+        {% blocktrans %}
+          Click on the shield icons above to spend protection points.
+          You can spend protection points whenever a hit is taken and not otherwise prevented.
+        {% endblocktrans %}
+      </p>
+    {% endif %}
+  </div>
+
+  {% if may_edit %}
+    <div class="sidebar-actions">
+      <button type="button"
+              data-action-trigger-event-after="refresh-character-status,sidebar-right-refresh"
+              data-action-trigger-url="{% url "characters:restore_protection" pk=object.id %}"
+              class="btn btn-outline-primary"><i class="fas fa-undo-alt fa-fw" aria-hidden="true"></i> {% trans "Restore all" %}</button>
     </div>
   {% endif %}
 
-  {% for protection_type in protection_types %}
-    <div class="col-2 mb-2">
-      {% protection_type_symbol protection_type size_class="fs-1" %}
-    </div>
-    <div class="col-10 mb-2">
-      <b>{{ protection_type.name }}</b>:<br>
-      {{ protection_type.description }}
-    </div>
-  {% endfor %}
+  {% if breakdown %}
+    <section class="sidebar-section">
+      <h3 class="sidebar-section-title">{% trans "Where the base protection comes from" %}</h3>
+      {% include "characters/sidebar/_breakdown.html" with breakdown=breakdown %}
+    </section>
+  {% endif %}
+
+  <section class="sidebar-section">
+    <h3 class="sidebar-section-title">{% trans "Protection Types" %}</h3>
+    <dl class="sidebar-legend">
+      {% if object.base_protection %}
+        <div class="sidebar-legend-item">
+          <dt>{% protection_symbol icon_class="gi-delapouite-roman-shield" color_class="text-info" letter="B" title=base_protection_title size_class="" %}</dt>
+          <dd>
+            <span class="sidebar-legend-name">{{ base_protection_title }}</span>
+            {% blocktrans %}
+              This is an innate protection that comes from your character's lineage. Unlike the other protection types, this
+              protection does not deplete until the end of combat; it refreshes at the start of the player's combat round.
+            {% endblocktrans %}
+          </dd>
+        </div>
+      {% endif %}
+      {% for protection_type in protection_types %}
+        <div class="sidebar-legend-item">
+          <dt>{% protection_type_symbol protection_type size_class="" %}</dt>
+          <dd>
+            <span class="sidebar-legend-name">{{ protection_type.name }}</span>
+            {{ protection_type.description }}
+          </dd>
+        </div>
+      {% endfor %}
+    </dl>
+  </section>
 </div>

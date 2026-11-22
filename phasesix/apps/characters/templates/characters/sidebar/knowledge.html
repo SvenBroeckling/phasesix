@@ -1,20 +1,44 @@
-{% load i18n django_bootstrap5 rules_extras characters_extras %}
+{% load i18n characters_extras portal_extras rules_extras breakdown_sample %}
+{% breakdown_sample object as breakdown %}
+{% character_knowledge_value object knowledge as knowledge_value %}
 
-{% if may_edit %}
-  <div class="row">
-    <div class="col-12">
-      <button data-dice-roll="{% character_knowledge_value object knowledge %}d6"
-              data-dice-header="{{ knowledge }}"
-              data-dice-description=""
-              data-dice-character="{{ object.id }}"
-              class="btn btn-primary btn-sm w-100 dice-roll">
-        <i class="fas fa-dice-five fa-fw"></i> {% trans 'Roll' %}</button>
+<div class="sidebar-stack">
+  <div class="sidebar-hero">
+    <div class="sidebar-figure">
+      <span class="sidebar-figure-value">{% color_value_span knowledge_value 5 %}</span>
+      <span class="sidebar-figure-label">{% trans "Knowledge" %}</span>
     </div>
   </div>
-{% endif %}
 
-<div class="row">
-  <div class="col-12 {% if may_edit %}mt-3{% endif %}">
+  {% if may_edit %}
+    <div class="sidebar-actions">
+      {% include "characters/sidebar/_roll_button.html" with dice=knowledge_value header=knowledge character=object.id %}
+    </div>
+  {% endif %}
+
+  {% if breakdown %}
+    <section class="sidebar-section">
+      <h3 class="sidebar-section-title">{% trans "Where the value comes from" %}</h3>
+      {% include "characters/sidebar/_breakdown.html" with breakdown=breakdown %}
+    </section>
+  {% elif knowledge.skill %}
+    {% character_knowledge_skill_value object knowledge as skill_value %}
+    <dl class="sidebar-facts">
+      <div class="sidebar-fact">
+        <dt>{% trans "Knowledge" %}</dt>
+        <dd>{{ knowledge_value|subtract:skill_value }}</dd>
+      </div>
+      <div class="sidebar-fact">
+        <dt>{% trans "Skill" %}: {{ knowledge.skill }}</dt>
+        <dd>{{ skill_value|stringformat:"+d" }}</dd>
+      </div>
+    </dl>
+  {% endif %}
+
+  <div class="sidebar-prose">
     {{ knowledge.description|phasesix_markup }}
   </div>
+
+  {% url 'admin:rules_knowledge_change' knowledge.id as admin_url %}
+  {% include "characters/sidebar/_admin_link.html" with url=admin_url %}
 </div>

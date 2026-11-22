@@ -18,3 +18,30 @@
 .content-warning-labels {
     --content-warning-tint: 0.12;
 }
+
+// Character sidebars (_sidebar.scss): Morris Roman stays for headings and the hero's numbers, the small labels and the
+// ledger's figures use the text face, which reads at 0.8rem. The hero and the breakdown carry the slim corner curve of
+// Tirakan's sidebar cards.
+.atmospheric-sidebar {
+    --sidebar-small-font: #{$font-family-sans-serif};
+}
+
+.sidebar-hero,
+.sidebar-breakdown {
+    position: relative;
+
+    &::before {
+        content: "";
+        position: absolute;
+        z-index: 1;
+        top: 0.3rem;
+        left: 0.3rem;
+        width: 2.3rem;
+        height: 1.1rem;
+        border-top: 1px solid rgba(var(--bs-primary-rgb), 0.5);
+        border-left: 1px solid rgba(var(--bs-primary-rgb), 0.32);
+        border-radius: 1.2rem 0 0;
+        pointer-events: none;
+        transform: rotate(-4deg);
+    }
+}
