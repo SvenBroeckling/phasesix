@@ -2,77 +2,84 @@
 {% trans "Base protection" as base_protection_title %}
 
 <div class="sidebar-stack">
-  <div class="sidebar-hero">
-    <div class="sidebar-tokens">
-      {% if object.base_protection %}
-        {% for i in object.base_protection|to_range %}
-          {% protection_symbol icon_class="gi-delapouite-roman-shield" color_class="text-info" letter="B" title=base_protection_title size_class="" %}
-        {% endfor %}
-      {% endif %}
-
-      {% for total in object.total_protection_available %}
-        {% with rgp=total.riot_gear_protection %}
-          {% for i in total.available_protection|to_range %}
-            {% if may_edit %}
-              <button type="button" class="sidebar-token"
-                      aria-label="{% trans 'Spend protection' %}: {{ rgp.protection_type.name }}"
-                      data-action-trigger-event-after="refresh-character-status,sidebar-right-refresh"
-                      data-action-trigger-url="{% url 'characters:spend_protection' pk=object.id protection_type_pk=rgp.protection_type.id riot_gear_pk=rgp.riot_gear.id %}">
-            {% endif %}
-            {% protection_type_symbol rgp.protection_type size_class="" %}
-            {% if may_edit %}
-              </button>
-            {% endif %}
+  {% with protections=object.total_protection_available|dictsort:"riot_gear_protection.riot_gear.name" %}
+    <div class="sidebar-hero">
+      {% if object.base_protection or protections %}
+        <ul class="sidebar-shields">
+          {% if object.base_protection > 0 %}
+            <li class="sidebar-shield-row">
+              <span class="sidebar-shield-source">
+                <span class="sidebar-shield-name">{% trans "Innate shields" %}</span>
+                <span class="sidebar-shield-note">{% blocktrans count counter=object.base_protection %}Your base protection of {{ counter }} gives one shield; it refreshes at the start of each of your combat rounds.{% plural %}Your base protection of {{ counter }} gives {{ counter }} shields; they refresh at the start of each of your combat rounds.{% endblocktrans %}</span>
+              </span>
+              <span class="sidebar-shield-tokens">
+                {% for i in object.base_protection|to_range %}
+                  {% protection_symbol icon_class="gi-delapouite-roman-shield" color_class="text-info" letter="B" title=base_protection_title size_class="" %}
+                {% endfor %}
+              </span>
+            </li>
+          {% endif %}
+          {% regroup protections by riot_gear_protection.riot_gear as gear_list %}
+          {% for gear in gear_list %}
+            <li class="sidebar-shield-row">
+              <span class="sidebar-shield-source">
+                <span class="sidebar-shield-name">{{ gear.grouper }}</span>
+              </span>
+              <span class="sidebar-shield-tokens">
+                {% for total in gear.list %}
+                  {% with rgp=total.riot_gear_protection %}
+                    {% for i in total.available_protection|to_range %}
+                      {% if may_edit %}
+                        <button type="button" class="sidebar-token"
+                                aria-label="{% trans 'Spend protection' %}: {{ rgp.protection_type.name }}"
+                                data-action-trigger-event-after="refresh-character-status,sidebar-right-refresh"
+                                data-action-trigger-url="{% url 'characters:spend_protection' pk=object.id protection_type_pk=rgp.protection_type.id riot_gear_pk=rgp.riot_gear.id %}">
+                      {% endif %}
+                      {% protection_type_symbol rgp.protection_type size_class="" %}
+                      {% if may_edit %}
+                        </button>
+                      {% endif %}
+                    {% endfor %}
+                    {% for i in total.used_protection|to_range %}
+                      {% if may_edit %}
+                        <button type="button" class="sidebar-token is-used"
+                                aria-label="{% trans 'Restore protection' %}: {{ rgp.protection_type.name }}"
+                                data-action-trigger-event-after="refresh-character-status,sidebar-right-refresh"
+                                data-action-trigger-url="{% url 'characters:unspend_protection' pk=object.id protection_type_pk=rgp.protection_type.id riot_gear_pk=rgp.riot_gear.id %}">
+                      {% endif %}
+                      {% protection_type_symbol rgp.protection_type size_class="" color_class="text-secondary opacity-50" %}
+                      {% if may_edit %}
+                        </button>
+                      {% endif %}
+                    {% endfor %}
+                  {% endwith %}
+                {% endfor %}
+              </span>
+            </li>
           {% endfor %}
-        {% endwith %}
-      {% endfor %}
-
-      {% for total in object.total_protection_available %}
-        {% if total.used_protection %}
-          {% with rgp=total.riot_gear_protection %}
-            {% for i in total.used_protection|to_range %}
-              {% if may_edit %}
-                <button type="button" class="sidebar-token"
-                        aria-label="{% trans 'Restore protection' %}: {{ rgp.protection_type.name }}"
-                        data-action-trigger-event-after="refresh-character-status,sidebar-right-refresh"
-                        data-action-trigger-url="{% url 'characters:unspend_protection' pk=object.id protection_type_pk=rgp.protection_type.id riot_gear_pk=rgp.riot_gear.id %}">
-              {% endif %}
-              {% protection_type_symbol rgp.protection_type size_class="" color_class="text-secondary opacity-50" %}
-              {% if may_edit %}
-                </button>
-              {% endif %}
-            {% endfor %}
-          {% endwith %}
+        </ul>
+        {% if may_edit and protections %}
+          <p class="sidebar-hero-note">
+            {% blocktrans %}
+              Click on the shield icons above to spend protection points.
+              You can spend protection points whenever a hit is taken and not otherwise prevented.
+            {% endblocktrans %}
+          </p>
         {% endif %}
-      {% endfor %}
+      {% else %}
+        <p class="sidebar-hero-note">{% trans "No shields: no base protection and no equipped riot gear that protects." %}</p>
+      {% endif %}
     </div>
-    <div class="sidebar-figure">
-      <span class="sidebar-figure-value">{{ object.base_protection }}</span>
-      <span class="sidebar-figure-label">{% trans "Base protection" %}</span>
-    </div>
-    {% if may_edit %}
-      <p class="sidebar-hero-note">
-        {% blocktrans %}
-          Click on the shield icons above to spend protection points.
-          You can spend protection points whenever a hit is taken and not otherwise prevented.
-        {% endblocktrans %}
-      </p>
+
+    {% if may_edit and protections %}
+      <div class="sidebar-actions">
+        <button type="button"
+                data-action-trigger-event-after="refresh-character-status,sidebar-right-refresh"
+                data-action-trigger-url="{% url "characters:restore_protection" pk=object.id %}"
+                class="btn btn-outline-primary"><i class="fas fa-undo-alt fa-fw" aria-hidden="true"></i> {% trans "Restore all" %}</button>
+      </div>
     {% endif %}
-  </div>
-
-  {% if may_edit %}
-    <div class="sidebar-actions">
-      <button type="button"
-              data-action-trigger-event-after="refresh-character-status,sidebar-right-refresh"
-              data-action-trigger-url="{% url "characters:restore_protection" pk=object.id %}"
-              class="btn btn-outline-primary"><i class="fas fa-undo-alt fa-fw" aria-hidden="true"></i> {% trans "Restore all" %}</button>
-    </div>
-  {% endif %}
-
-  <section class="sidebar-section">
-    <h3 class="sidebar-section-title">{% trans "Where the base protection comes from" %}</h3>
-    {% include "characters/sidebar/_breakdown.html" with breakdown=base_protection_breakdown %}
-  </section>
+  {% endwith %}
 
   <section class="sidebar-section">
     <h3 class="sidebar-section-title">{% trans "Protection Types" %}</h3>
@@ -100,4 +107,9 @@
       {% endfor %}
     </dl>
   </section>
+
+  <details class="sidebar-disclosure">
+    <summary>{% trans "Where the base protection comes from" %}</summary>
+    {% include "characters/sidebar/_breakdown.html" with breakdown=base_protection_breakdown %}
+  </details>
 </div>

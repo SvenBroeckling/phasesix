@@ -63,7 +63,9 @@
           <h3 class="story-subheading">
             <i class="gi gi-delapouite-hieroglyph-y" aria-hidden="true"></i>
             {% trans "Languages" %}
+            {% blocktrans asvar languages_count_label with count=language_count maximum=object.max_languages %}Languages: {{ count }} of {{ maximum }}, where they come from{% endblocktrans %}
             <button type="button" class="story-slot-count"
+                    aria-label="{{ languages_count_label }}"
                     title="{% trans 'Where the languages come from' %}"
                     data-sidebar-right-title="{% trans 'Languages' %}"
                     data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=object.id sidebar_template='languages' %}">{{ language_count }}/{{ object.max_languages }}</button>
@@ -172,7 +174,9 @@
     <h2 class="h4 d-flex align-items-center gap-2" id="story-contacts-title">
       <i class="gi gi-delapouite-three-friends" aria-hidden="true"></i>
       {% trans "Contacts" %}
+      {% blocktrans asvar contacts_count_label with count=contact_count maximum=object.max_contacts %}Contacts: {{ count }} of {{ maximum }}, where they come from{% endblocktrans %}
       <button type="button" class="story-slot-count"
+              aria-label="{{ contacts_count_label }}"
               title="{% trans 'Where the contacts come from' %}"
               data-sidebar-right-title="{% trans 'Contacts' %}"
               data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=object.id sidebar_template='contacts' %}">{{ contact_count }}/{{ object.max_contacts }}</button>

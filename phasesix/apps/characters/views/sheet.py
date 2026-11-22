@@ -422,6 +422,9 @@ class XhrSidebarView(CharacterSheetAccessMixin, DetailView):
                     ),
                 )
                 for location in SocketLocation.objects.all()
+                # A location added in the admin has no ``base_sockets_*`` field
+                # on the lineage yet, so it has no breakdown to show.
+                if hasattr(self.object.lineage, f"base_sockets_{location.identifier}")
             ]
         return context
 

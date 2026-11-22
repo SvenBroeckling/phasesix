@@ -2323,6 +2323,81 @@ class CharacterValueBreakdownTests(TestCase):
         )
         self.assertEqual(response.status_code, 404)
 
+    def test_status_bar_combat_box_shows_evasion_and_opens_the_combat_sidebar(self):
+        self.client.force_login(self.owner)
+        response = self.client.get(
+            reverse(
+                "characters:xhr_detail_fragment",
+                kwargs={"pk": self.data.character.pk, "fragment_template": "status"},
+            )
+        )
+        combat = re.search(
+            r"<button[^>]*character-vital-combat.*?</button>",
+            response.content.decode(),
+            re.DOTALL,
+        ).group(0)
+        self.assertIn(
+            reverse(
+                "characters:xhr_sidebar",
+                kwargs={"pk": self.data.character.pk, "sidebar_template": "combat"},
+            ),
+            combat,
+        )
+        numbers = re.findall(
+            r'character-vital-number"><span class="color-[a-z0-9]+">(-?\d+)', combat
+        )
+        self.assertEqual(
+            numbers[:3],
+            [
+                str(self.SHEET_VALUES[name])
+                for name in ("evasion", "actions", "minimum_roll")
+            ],
+        )
+
+    def test_dice_sidebar_offers_a_custom_roll_to_its_editors(self):
+        viewer = User.objects.create_user("custom-roll-viewer")
+        for user, expected in ((self.owner, True), (viewer, False)):
+            self.client.force_login(user)
+            with self.subTest(user=user.username):
+                html = self.sidebar(self.data.character.pk, "dice").content.decode()
+                button = re.search(r"<button[^>]*data-custom-roll-button[^>]*>", html)
+                self.assertEqual(button is not None, expected)
+                if expected:
+                    tag = button.group(0)
+                    self.assertIn("dice-roll", tag)
+                    self.assertIn('data-dice-roll="5d6"', tag)
+                    self.assertIn('data-dice-header="5d6"', tag)
+                    self.assertIn(
+                        f'data-dice-character="{self.data.character.pk}"', tag
+                    )
+                    self.assertIn('data-custom-roll-pick="12"', html)
+
+    def test_stress_sidebar_hero_shows_the_calculated_base_stress(self):
+        character = self.fresh()
+        self.assertNotEqual(character.base_stress, character.calculated_base_stress)
+        self.client.force_login(self.owner)
+        html = self.sidebar(character.pk, "horror").content.decode()
+        hero = re.search(
+            r'<div class="sidebar-hero">.*?</div>\s*</div>\s*</div>', html, re.DOTALL
+        ).group(0)
+        figures = re.findall(r'sidebar-figure-value">(\d+)', hero)
+        self.assertEqual(figures[-1], str(character.calculated_base_stress))
+        # The stepper still changes the part gained in play and shows it.
+        self.assertIn(
+            f'<span class="sidebar-stepper-value">{character.base_stress}</span>', html
+        )
+
+    def test_biostrain_sidebar_skips_a_socket_location_without_a_lineage_field(self):
+        from apps.body_modifications.models import SocketLocation
+
+        SocketLocation.objects.create(name_de="Schwanz", identifier="tail")
+        self.client.force_login(self.owner)
+        response = self.sidebar(self.data.character.pk, "biostrain")
+        self.assertEqual(response.status_code, 200)
+        names = [item.name for item in response.context["socket_items"]]
+        self.assertIn("sockets_torso", names)
+        self.assertNotIn("sockets_tail", names)
+
     def test_knowledge_sidebar_without_the_skill(self):
         from apps.rules.models import Knowledge, Skill, TemplateModifier
 

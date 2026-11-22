@@ -414,26 +414,27 @@
     display: none;
   }
 
-  // A token that does something (spend a protection point): a bare button around the icon.
-  .sidebar-token {
-    display: inline-flex;
-    padding: 0;
-    border: 0;
-    color: inherit;
-    font: inherit;
-    line-height: 1;
-    background: none;
-    cursor: pointer;
-    transition: transform 120ms ease;
+}
 
-    &:hover {
-      transform: translateY(-0.08rem);
-    }
+// A token that does something (spend a protection point): a bare button around the icon.
+.sidebar-token {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  line-height: 1;
+  background: none;
+  cursor: pointer;
+  transition: transform 120ms ease;
 
-    &:focus-visible {
-      outline: 2px solid rgba(var(--bs-primary-rgb), 0.7);
-      outline-offset: 2px;
-    }
+  &:hover {
+    transform: translateY(-0.08rem);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(var(--bs-primary-rgb), 0.7);
+    outline-offset: 2px;
   }
 }
 
@@ -956,7 +957,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sidebar-tokens .sidebar-token,
+  .sidebar-token,
   .sidebar-breakdown-row,
   .sidebar-breakdown-go {
     transition: none;
@@ -1227,5 +1228,212 @@
 
   .form-text {
     margin-top: 0;
+  }
+}
+
+/*
+ * T87: the protection, dice and combat sidebars lead with what a player uses at the table.
+ */
+
+// A hero of four figures (combat): two by two.
+.sidebar-hero.is-quad .sidebar-figure {
+  flex-basis: 40%;
+
+  &:nth-child(odd) {
+    border-left: 0;
+  }
+
+  &:nth-child(n + 3) {
+    border-top: 1px solid var(--sidebar-rule);
+  }
+}
+
+// Shields by source (protection): the source on the left, its shields on the right.
+.sidebar-shields {
+  flex: 1 1 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sidebar-shield-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.8rem 1rem;
+
+  + .sidebar-shield-row {
+    border-top: 1px solid var(--sidebar-rule);
+  }
+}
+
+.sidebar-shield-source {
+  display: flex;
+  flex: 1 1 9rem;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sidebar-shield-name {
+  font-family: var(--sidebar-small-font);
+  font-weight: 600;
+}
+
+.sidebar-shield-note {
+  color: var(--sidebar-muted);
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.sidebar-shield-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.3rem 0.4rem;
+  font-size: 1.55rem;
+  line-height: 1;
+
+  .sidebar-token.is-used {
+    opacity: 0.85;
+  }
+}
+
+// Custom roll (dice): a number with - / +, one roll button, quick picks below.
+.sidebar-custom-roll {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem 1rem;
+  border: 1px solid var(--sidebar-border-strong);
+  border-radius: var(--sidebar-radius);
+  background:
+    linear-gradient(145deg, rgba(var(--bs-primary-rgb), 0.12), transparent 60%),
+    var(--bs-tertiary-bg);
+  box-shadow: 0 0.55rem 1.5rem rgba(var(--bs-black-rgb), 0.18);
+
+  .sidebar-section-title {
+    padding-bottom: 0.4rem;
+  }
+}
+
+.sidebar-custom-roll-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+
+  .sidebar-roll {
+    flex: 1 1 9rem;
+    min-height: 2.75rem;
+  }
+}
+
+.sidebar-custom-roll-count {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.3rem;
+
+  .sidebar-step {
+    min-height: 2.75rem;
+  }
+}
+
+.atmospheric-sidebar .sidebar-custom-roll-input {
+  width: 4.25rem;
+  min-height: 2.75rem;
+  font-family: $headings-font-family;
+  font-size: 1.35rem;
+  font-weight: 600;
+  text-align: center;
+  appearance: textfield;
+
+  &::-webkit-inner-spin-button,
+  &::-webkit-outer-spin-button {
+    margin: 0;
+    appearance: none;
+  }
+}
+
+.sidebar-custom-roll-picks {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 0.3rem;
+}
+
+.sidebar-custom-roll-pick {
+  min-height: 2.4rem;
+  padding: 0;
+  border: 1px solid var(--sidebar-border);
+  border-radius: var(--sidebar-radius);
+  color: var(--bs-body-color);
+  background: transparent;
+  font-family: var(--sidebar-small-font);
+  font-weight: 600;
+  transition: background-color 120ms ease, border-color 120ms ease;
+
+  &:hover {
+    border-color: var(--sidebar-border-strong);
+    background: rgba(var(--bs-primary-rgb), 0.1);
+  }
+
+  &[aria-pressed="true"] {
+    border-color: var(--bs-primary);
+    background: rgba(var(--bs-primary-rgb), 0.22);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(var(--bs-primary-rgb), 0.7);
+    outline-offset: 1px;
+  }
+}
+
+// A dice kind (dice): its explanation leads, the free count with - / + beside the name.
+.sidebar-dice-kind {
+  > p {
+    color: var(--bs-body-color);
+    font-size: 0.93rem;
+    line-height: 1.55;
+  }
+
+  .sidebar-entry-head {
+    align-items: center;
+  }
+}
+
+.sidebar-entry-figure {
+  min-width: 3.4rem;
+  font-family: $headings-font-family;
+  font-size: 1.45rem;
+  font-weight: 600;
+  line-height: 1;
+  text-align: center;
+
+  .sidebar-figure-of {
+    color: var(--sidebar-muted);
+    font-size: 0.85rem;
+  }
+}
+
+// Where the numbers come from, after what the numbers are for: a step quieter.
+.sidebar-quiet {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  opacity: 0.9;
+
+  .sidebar-section-title {
+    color: var(--sidebar-muted);
+    font-size: 0.95rem;
+  }
+}
+
+.sidebar-disclosure > .sidebar-breakdown {
+  margin-top: 0.6rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-custom-roll-pick {
+    transition: none;
   }
 }
