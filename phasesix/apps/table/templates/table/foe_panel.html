@@ -75,7 +75,7 @@
                       {% include "characters/sidebar/_roll_button.html" with dice=action.skill header=header description=action.effect campaign=token.table.campaign_id foe_token=token.pk compact=True aria_label=roll_label %}
                     {% endwith %}
                   {% elif action.skill > 0 %}
-                    <span class="sidebar-entry-aside">{{ action.skill }}d6</span>
+                    <span class="sidebar-entry-aside">{{ action.skill }}{% trans "d6" %}</span>
                   {% endif %}
                 </div>
                 {% if action.effect %}<div class="panel-action-effect">{{ action.effect|phasesix_markup }}</div>{% endif %}

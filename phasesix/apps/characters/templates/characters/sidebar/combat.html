@@ -56,10 +56,10 @@
         <li class="sidebar-breakdown-entry">
           {% include "characters/sidebar/_breakdown_row.html" with row_title=row_label row_icon="gi-delapouite-roman-shield" row_amount=ready %}
         </li>
-        {% trans "Weaponless Attack" as row_label %}{% trans "Piercing" as piercing_word %}
+        {% trans "Weaponless Attack" as row_label %}{% trans "Piercing" as piercing_word %}{% trans "d6" as d6 %}
         {% url 'characters:xhr_sidebar' pk=object.id sidebar_template="weaponless" as row_url %}
         <li class="sidebar-breakdown-entry">
-          {% with piercing=object.weaponless_piercing|stringformat:"d" %}{% with row_caption=piercing_word|add:" "|add:piercing amount=object.weaponless_attack_dice|stringformat:"d"|add:"d6" %}
+          {% with piercing=object.weaponless_piercing|stringformat:"d" %}{% with row_caption=piercing_word|add:" "|add:piercing amount=object.weaponless_attack_dice|stringformat:"d"|add:d6 %}
             {% include "characters/sidebar/_breakdown_row.html" with row_title=row_label row_icon="gi-lorc-mailed-fist" row_amount=amount %}
           {% endwith %}{% endwith %}
         </li>

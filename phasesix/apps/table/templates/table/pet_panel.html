@@ -45,7 +45,7 @@
                     data-action-trigger-url="{% url 'table:pet_roll' pk=token.pk mode='initiative' %}">
               <i class="fas fa-dice-five fa-fw" aria-hidden="true"></i>
               <span class="sidebar-roll-label">{% trans "Roll Initiative" %}</span>
-              <span class="sidebar-roll-dice">{{ foe.dexterity }}d6</span>
+              <span class="sidebar-roll-dice">{{ foe.dexterity }}{% trans "d6" %}</span>
             </button>
           </div>
           {% include "rules/_foe_figures.html" %}
@@ -66,7 +66,7 @@
                               aria-label="{{ roll_label }}"
                               data-action-trigger-url="{% url 'table:pet_action_roll' pk=token.pk action_pk=action.pk %}">
                         <i class="fas fa-dice-five fa-fw" aria-hidden="true"></i>
-                        <span class="sidebar-roll-dice">{{ action.skill }}d6</span>
+                        <span class="sidebar-roll-dice">{{ action.skill }}{% trans "d6" %}</span>
                       </button>
                     {% endif %}
                   </div>

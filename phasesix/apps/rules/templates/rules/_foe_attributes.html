@@ -35,7 +35,7 @@
       {% endif %}
         <span class="foe-attribute-tile-label">{{ attribute.label }}</span>
         <span class="foe-attribute-tile-value">{{ attribute.value }}<i class="gi {{ attribute.icon }}" aria-hidden="true"></i></span>
-        <span class="foe-attribute-tile-roll text-bg-primary" aria-hidden="true"><i class="fas fa-dice-five" aria-hidden="true"></i> {{ attribute.value }}d6</span>
+        <span class="foe-attribute-tile-roll text-bg-primary" aria-hidden="true"><i class="fas fa-dice-five" aria-hidden="true"></i> {{ attribute.value }}{% trans "d6" %}</span>
       </button>
     {% else %}
       <div class="foe-attribute-tile foe-attribute-{{ attribute.key }}">

@@ -15,7 +15,7 @@
                 data-action-trigger-event-after="refresh-character-status,sidebar-right-refresh"
                 data-action-trigger-url="{{ minus_url }}"><i class="fas fa-minus" aria-hidden="true"></i></button>
       {% endif %}
-      <span class="sidebar-entry-figure" title="{% trans 'free' %} / {% trans 'total' %}">{% color_value_span free 3 %}<span class="sidebar-figure-of">/ {{ total }}</span></span>
+      <span class="sidebar-entry-figure" title="{% trans 'free' context 'dice count' %} / {% trans 'total' context 'dice count' %}">{% color_value_span free 3 %}<span class="sidebar-figure-of">/ {{ total }}</span></span>
       {% if may_edit %}
         <button type="button" class="btn sidebar-step"
                 title="{{ plus_label }}" aria-label="{{ plus_label }}"
