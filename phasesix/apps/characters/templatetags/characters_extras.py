@@ -411,3 +411,22 @@ def max_currency_quantity():
     from apps.characters.views.counters import MAX_CURRENCY_QUANTITY
 
     return MAX_CURRENCY_QUANTITY
+
+
+# The numbers of dice the custom roll offers with one tap (sidebar/_custom_roll.html).
+CUSTOM_ROLL_PICKS = (2, 3, 4, 5, 6, 8, 10, 12)
+
+
+@register.simple_tag
+def custom_roll_picks():
+    return CUSTOM_ROLL_PICKS
+
+
+@register.simple_tag
+def shields_ready(character):
+    """The protection points a character can spend now: the innate shields of the
+    base protection and the unspent ones of the equipped riot gear."""
+    gear = sum(
+        total["available_protection"] for total in character.total_protection_available
+    )
+    return max(character.base_protection, 0) + gear

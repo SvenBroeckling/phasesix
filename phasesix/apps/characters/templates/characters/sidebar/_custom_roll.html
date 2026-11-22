@@ -1,0 +1,36 @@
+{% load i18n characters_extras %}
+{% comment %}
+  A roll of any number of d6 (dice sidebar). js/custom_roll.js keeps the roll button's
+  data-dice-* on the chosen number; the button itself is a plain `.dice-roll`, so
+  campaign_socket.js sends it like every other roll. Takes `character` (id).
+{% endcomment %}
+<section class="sidebar-custom-roll" data-custom-roll aria-labelledby="custom-roll-title">
+  <h3 class="sidebar-section-title" id="custom-roll-title">{% trans "Custom roll" %}</h3>
+  <div class="sidebar-custom-roll-controls">
+    <div class="sidebar-custom-roll-count">
+      <button type="button" class="btn sidebar-step" data-custom-roll-step="-1"
+              title="{% trans 'One die less' %}" aria-label="{% trans 'One die less' %}"><i class="fas fa-minus" aria-hidden="true"></i></button>
+      <input type="number" class="form-control sidebar-custom-roll-input" data-custom-roll-input
+             id="custom-roll-count" value="5" min="1" max="36" step="1" inputmode="numeric"
+             aria-label="{% trans 'Number of dice' %}">
+      <button type="button" class="btn sidebar-step" data-custom-roll-step="1"
+              title="{% trans 'One die more' %}" aria-label="{% trans 'One die more' %}"><i class="fas fa-plus" aria-hidden="true"></i></button>
+    </div>
+    <button type="button" class="btn btn-primary sidebar-roll dice-roll" data-custom-roll-button
+            data-dice-roll="5d6"
+            data-dice-header="5d6"
+            data-dice-description="{% trans 'Custom Roll' %}"
+            data-dice-character="{{ character }}">
+      <i class="fas fa-dice-five fa-fw" aria-hidden="true"></i>
+      <span class="sidebar-roll-label">{% trans "Roll" %}</span>
+      <span class="sidebar-roll-dice" data-custom-roll-label>5d6</span>
+    </button>
+  </div>
+  <div class="sidebar-custom-roll-picks" role="group" aria-label="{% trans 'Number of dice' %}">
+    {% custom_roll_picks as picks %}
+    {% for count in picks %}
+      <button type="button" class="sidebar-custom-roll-pick" data-custom-roll-pick="{{ count }}"
+              aria-pressed="{% if count == 5 %}true{% else %}false{% endif %}">{{ count }}</button>
+    {% endfor %}
+  </div>
+</section>

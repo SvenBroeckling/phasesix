@@ -7,11 +7,11 @@
       <span class="sidebar-figure-label"><i class="gi gi-lorc-broken-heart text-danger" aria-hidden="true"></i> {% trans "Biostrain" %}</span>
     </div>
     <div class="sidebar-figure">
-      <span class="sidebar-figure-value">{{ energy_produced_breakdown.total|signed_amount }}<span class="sidebar-figure-of">mA</span></span>
+      <span class="sidebar-figure-value">{{ energy_produced_breakdown.total }}<span class="sidebar-figure-of">mA</span></span>
       <span class="sidebar-figure-label"><i class="gi gi-lorc-power-lightning text-warning" aria-hidden="true"></i> {% trans "Energy produced" %}</span>
     </div>
     <div class="sidebar-figure">
-      <span class="sidebar-figure-value">{% if energy_consumed_breakdown.total %}&minus;{% endif %}{{ energy_consumed_breakdown.total }}<span class="sidebar-figure-of">mA</span></span>
+      <span class="sidebar-figure-value">{{ energy_consumed_breakdown.total }}<span class="sidebar-figure-of">mA</span></span>
       <span class="sidebar-figure-label"><i class="gi gi-lorc-power-lightning text-danger" aria-hidden="true"></i> {% trans "Energy consumed" %}</span>
     </div>
   </div>

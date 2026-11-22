@@ -1,6 +1,7 @@
 import html
 import re
 from functools import lru_cache
+from pathlib import Path
 
 from django.contrib.staticfiles import finders
 from django.template import Context, Library, Template
@@ -100,13 +101,13 @@ GAME_ICONS_FONT_FACE_RE = re.compile(r"@font-face\s*{.*?}", re.DOTALL)
 
 @lru_cache(maxsize=1)
 def _game_icons_css():
-    css_path = finders.find("vendor/game-icons/gameicons.css")
-    font_path = finders.find("vendor/game-icons/gameicons.ttf")
+    css_path = local_static("vendor/game-icons/gameicons.css")
+    font_url = Path(local_static("vendor/game-icons/gameicons.ttf")).as_uri()
     with open(css_path, encoding="utf-8") as css_file:
         rules = GAME_ICONS_FONT_FACE_RE.sub("", css_file.read(), count=1)
     font_face = (
         '@font-face { font-family: "gameicons"; '
-        f'src: url("file://{font_path}") format("truetype"); }}'
+        f'src: url("{font_url}") format("truetype"); }}'
     )
     return mark_safe(font_face + rules)
 

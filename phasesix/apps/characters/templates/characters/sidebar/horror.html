@@ -1,12 +1,13 @@
 {% load i18n characters_extras portal_extras rules_extras %}
 
 <div class="sidebar-stack">
+  {% with base_stress=object.calculated_base_stress %}
   <div class="sidebar-hero">
     <div class="sidebar-tokens">
-      {% for i in object.base_stress|to_range %}
+      {% for i in base_stress|to_range %}
         <i class="fas fa-frown text-danger" title="{% trans 'Base stress' %}"></i>
       {% endfor %}
-      {% for i in object.stress|subtract:object.base_stress|to_range %}
+      {% for i in object.stress|subtract:base_stress|to_range %}
         <i class="fas fa-meh text-warning" title="{% trans 'Stress' %}"></i>
       {% endfor %}
       {% for i in object.available_stress|to_range %}
@@ -18,10 +19,11 @@
       <span class="sidebar-figure-label">{% trans "Stress" %}</span>
     </div>
     <div class="sidebar-figure">
-      <span class="sidebar-figure-value">{{ object.base_stress }}</span>
+      <span class="sidebar-figure-value">{{ base_stress }}</span>
       <span class="sidebar-figure-label">{% trans "Base stress" %}</span>
     </div>
   </div>
+  {% endwith %}
 
   {% if object.is_consumed_by_dread %}
     <p class="sidebar-callout consumed-by-dread-effect">{% trans "You are consumed by dread" %}</p>
@@ -37,10 +39,10 @@
       {% url 'characters:modify_stress' pk=object.id kind="stress" mode='gain' as plus_url %}
       {% include "characters/sidebar/_stepper.html" with label=stepper_label icon="fas fa-meh text-warning" events="refresh-character-horror,refresh-character-status,sidebar-right-refresh" %}
 
-      {% trans "Base Stress" as stepper_label %}{% trans "Lower base stress" as minus_label %}{% trans "Raise base stress" as plus_label %}
+      {% trans "Base stress gained in play" as stepper_label %}{% trans "Lower base stress" as minus_label %}{% trans "Raise base stress" as plus_label %}
       {% url 'characters:modify_stress' pk=object.id kind="base_stress" mode='remove' as minus_url %}
       {% url 'characters:modify_stress' pk=object.id kind="base_stress" mode='gain' as plus_url %}
-      {% include "characters/sidebar/_stepper.html" with label=stepper_label icon="fas fa-frown text-danger" events="refresh-character-horror,refresh-character-status,sidebar-right-refresh" %}
+      {% include "characters/sidebar/_stepper.html" with label=stepper_label value=object.base_stress icon="fas fa-frown text-danger" events="refresh-character-horror,refresh-character-status,sidebar-right-refresh" %}
 
       {% trans "Quirks" as stepper_label %}{% trans "Heal Quirk" as minus_label %}{% trans "Gain Quirk" as plus_label %}
       {% url 'characters:modify_stress' pk=object.id kind="quirks_healed" mode='gain' as minus_url %}

@@ -1,7 +1,7 @@
 {% load i18n characters_extras %}
 
 <div class="sidebar-stack">
-  <div class="sidebar-hero">
+  <div class="sidebar-hero is-quad">
     <div class="sidebar-figure">
       <span class="sidebar-figure-value">{% color_value_span evasion_breakdown.total 6 %}</span>
       <span class="sidebar-figure-label">{% trans "Evasion" %}</span>
@@ -14,14 +14,83 @@
       <span class="sidebar-figure-value">{% color_value_span minimum_roll_breakdown.total 5 invert=True %}+</span>
       <span class="sidebar-figure-label">{% trans "Minimum Roll" %}</span>
     </div>
+    <div class="sidebar-figure">
+      <span class="sidebar-figure-value">{% color_value_span object.total_encumbrance 6 invert=True %}</span>
+      <span class="sidebar-figure-label">{% trans "Total encumbrance" %}</span>
+    </div>
   </div>
 
-  {% if may_edit and evasion_breakdown.total > 0 %}
-    <div class="sidebar-actions">
-      {% trans "Evasion" as roll_header %}{% trans "Roll Evasion" as roll_label %}
-      {% include "characters/sidebar/_roll_button.html" with dice=evasion_breakdown.total header=roll_header label=roll_label character=object.id %}
-    </div>
+  {% if may_edit %}
+    {% with quickness=object.attributes.quickness %}
+      {% if quickness or evasion_breakdown.total > 0 %}
+        <div class="sidebar-actions">
+          {% if quickness %}
+            {% trans "Initiative" as initiative_header %}{% trans "Initiative (*Quickness*d6)" as initiative_description %}{% trans "Roll Initiative" as initiative_label %}
+            {% include "characters/sidebar/_roll_button.html" with dice=quickness header=initiative_header description=initiative_description label=initiative_label save_to="initiative" character=object.id %}
+          {% endif %}
+          {% if evasion_breakdown.total > 0 %}
+            {% trans "Evasion" as roll_header %}{% trans "Roll Evasion" as roll_label %}
+            {% include "characters/sidebar/_roll_button.html" with dice=evasion_breakdown.total header=roll_header label=roll_label character=object.id %}
+          {% endif %}
+        </div>
+      {% endif %}
+    {% endwith %}
   {% endif %}
+
+  <section class="sidebar-section">
+    <h3 class="sidebar-section-title">{% trans "At a glance" %}</h3>
+    <div class="sidebar-breakdown">
+      <ul class="sidebar-breakdown-list is-compact">
+        {% trans "Wounds" as row_label %}{% trans "Health" as row_caption %}
+        {% url 'characters:xhr_sidebar' pk=object.id sidebar_template="wounds" as row_url %}
+        <li class="sidebar-breakdown-entry">
+          {% with max_health=object.max_health|stringformat:"d" %}
+            {% with amount=object.health|stringformat:"d"|add:" / "|add:max_health %}
+              {% include "characters/sidebar/_breakdown_row.html" with row_title=row_label row_icon="gi-delapouite-heart-beats" row_amount=amount %}
+            {% endwith %}
+          {% endwith %}
+        </li>
+        {% trans "Protection" as row_label %}{% trans "Shields ready" as row_caption %}
+        {% url 'characters:xhr_sidebar' pk=object.id sidebar_template="protection" as row_url %}
+        {% shields_ready object as ready %}
+        <li class="sidebar-breakdown-entry">
+          {% include "characters/sidebar/_breakdown_row.html" with row_title=row_label row_icon="gi-delapouite-roman-shield" row_amount=ready %}
+        </li>
+        {% trans "Weaponless Attack" as row_label %}{% trans "Piercing" as piercing_word %}
+        {% url 'characters:xhr_sidebar' pk=object.id sidebar_template="weaponless" as row_url %}
+        <li class="sidebar-breakdown-entry">
+          {% with piercing=object.weaponless_piercing|stringformat:"d" %}{% with row_caption=piercing_word|add:" "|add:piercing amount=object.weaponless_attack_dice|stringformat:"d"|add:"d6" %}
+            {% include "characters/sidebar/_breakdown_row.html" with row_title=row_label row_icon="gi-lorc-mailed-fist" row_amount=amount %}
+          {% endwith %}{% endwith %}
+        </li>
+        {% if object.latest_initiative %}
+          {% trans "Initiative" as row_label %}{% trans "Latest roll" as row_caption %}
+          <li class="sidebar-breakdown-entry">
+            {% include "characters/sidebar/_breakdown_row.html" with row_url="" row_icon="gi-lorc-stopwatch" row_amount=object.latest_initiative %}
+          </li>
+        {% endif %}
+        {% trans "Movement" as row_caption %}
+        {% trans "Walk" as row_label %}
+        <li class="sidebar-breakdown-entry">
+          {% with amount=object.combat_walking_range|stringformat:"d"|add:" m" %}
+            {% include "characters/sidebar/_breakdown_row.html" with row_url="" row_icon="gi-delapouite-walk" row_amount=amount %}
+          {% endwith %}
+        </li>
+        {% trans "Run" as row_label %}
+        <li class="sidebar-breakdown-entry">
+          {% with amount=object.combat_running_range|stringformat:"d"|add:" m" %}
+            {% include "characters/sidebar/_breakdown_row.html" with row_url="" row_icon="gi-lorc-run" row_amount=amount %}
+          {% endwith %}
+        </li>
+        {% trans "Crawl" as row_label %}
+        <li class="sidebar-breakdown-entry">
+          {% with amount=object.combat_crawling_range|stringformat:"d"|add:" m" %}
+            {% include "characters/sidebar/_breakdown_row.html" with row_url="" row_icon="gi-lorc-footprint" row_amount=amount %}
+          {% endwith %}
+        </li>
+      </ul>
+    </div>
+  </section>
 
   {% include "characters/sidebar/_breakdown_group.html" with items=breakdown_items %}
 
