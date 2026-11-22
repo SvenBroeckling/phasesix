@@ -11,10 +11,11 @@
     <p class="sidebar-callout">{% trans "Allows to perform the acts of a priest." %}</p>
   {% endif %}
 
-  {% if object.template.templatemodifier_set.exists %}
+  {% object_modifiers object.template.templatemodifier_set.all as modifiers %}
+  {% if modifiers %}
     <section class="sidebar-section">
       <h3 class="sidebar-section-title">{% trans "Modifiers" %}</h3>
-      {% modifier_widget object.template.templatemodifier_set.all %}
+      {% include "rules/_modifier_widget.html" %}
     </section>
   {% endif %}
 

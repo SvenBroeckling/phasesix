@@ -22,6 +22,18 @@ def modifier_widget(qs):
     return {"modifiers": modifiers_for_qs(qs)}
 
 
+@register.simple_tag
+def object_modifiers(qs):
+    """What an object's modifier rows give, as ``modifier_widget`` shows it; empty
+    when nothing is left after zero sums and rows without a value are dropped.
+
+    ``{% object_modifiers qs as modifiers %}{% if modifiers %}…{% include
+    "rules/_modifier_widget.html" %}{% endif %}`` shows a heading only above a
+    list that has rows.
+    """
+    return modifiers_for_qs(qs)
+
+
 @register.inclusion_tag("rules/_template_widget.html", takes_context=True)
 def template_widget(
     context, template, character=None, add_button=False, link_to_detail=False

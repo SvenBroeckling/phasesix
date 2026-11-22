@@ -4,6 +4,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.template import Context
+from django.template import Template as Template_
 from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
@@ -25,7 +26,7 @@ from apps.rules.models import (
     TemplateRequirement,
     modifiers_for_qs,
 )
-from apps.rules.templatetags.rules_extras import replace_wiki_tags
+from apps.rules.templatetags.rules_extras import object_modifiers, replace_wiki_tags
 from apps.worlds.models import WikiPage, WikiPageImage, World
 
 
@@ -333,6 +334,38 @@ class RulesDetailViewTests(TestCase):
         self.assertContains(detail, "fa-user-lock")
         self.assertContains(listing, f'href="{self.template.get_absolute_url()}"')
         self.assertContains(listing, "fa-user-lock")
+
+
+class ObjectModifiersTests(TestCase):
+    """A sidebar shows its "Modifiers" section only when the list has rows."""
+
+    def test_rows_that_give_nothing_leave_the_modifiers_empty(self):
+        strength = Attribute.objects.create(
+            name_de="Stärke", identifier="strength", kind="phy"
+        )
+        category = TemplateCategory.objects.create(name_de="Charakter")
+        template = Template.objects.create(name_de="Glück", category=category)
+        TemplateModifier.objects.create(
+            template=template, attribute=strength, attribute_modifier=1
+        )
+        TemplateModifier.objects.create(
+            template=template, attribute=strength, attribute_modifier=-1
+        )
+        TemplateModifier.objects.create(template=template)
+        TemplateModifier.objects.create(template=template, allows_priest_actions=True)
+        rows = template.templatemodifier_set.all()
+
+        self.assertFalse(object_modifiers(rows))
+        widget = Template_("{% load rules_extras %}{% modifier_widget rows %}")
+        self.assertNotIn("modifier-row", widget.render(Context({"rows": rows})))
+
+        TemplateModifier.objects.create(
+            template=template, attribute=strength, attribute_modifier=2
+        )
+        self.assertEqual(
+            object_modifiers(template.templatemodifier_set.all()),
+            {"attributes": {"Stärke": "+2"}},
+        )
 
 
 class TemplateListQueryTests(TestCase):

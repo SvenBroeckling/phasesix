@@ -57,7 +57,8 @@
                  inputmode="numeric"
                  aria-label="{% trans 'Amount' %}"
                  placeholder="{% trans 'Amount' %}">
-          <button type="submit" class="btn btn-primary">{% trans "Award" %}</button>
+          <button type="submit" class="btn btn-primary"
+                  data-success="{% trans 'Awarded' %}" data-danger="{% trans 'Not possible' %}">{% trans "Award" %}</button>
         </div>
         <p class="form-text">{% trans "Use a negative amount to correct a mistake." %}</p>
       </form>
