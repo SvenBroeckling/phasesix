@@ -1,0 +1,51 @@
+{% load i18n %}
+{% comment %}
+  The health card of the foe and pet panels: current of maximum health in words and as a notched
+  gauge (views.health_gauge), Damage and Heal, and what the foe resists or is weak against (what
+  matters when the damage is dealt).
+  Takes `card_id`, `health`, `max_health`, `gauge`, `wound_url`, `heal_url`, `refresh_event`
+  (sent after a change; the card then reloads itself from the page) and `resistances`, `weaknesses`.
+  The buttons keep their ids, so htmx gives the focus back to them after the reload.
+{% endcomment %}
+<section id="{{ card_id }}" class="panel-vitals is-{{ gauge.level }}" aria-label="{% trans 'Health' %}"
+         hx-get="{{ request.path }}" hx-select="#{{ card_id }}" hx-swap="outerHTML settle:700ms"
+         hx-trigger="{{ refresh_event }} from:document">
+  <div class="panel-vitals-reading">
+    <p class="panel-vitals-figure">
+      <span class="panel-vitals-label">{% trans "Health" %}</span>
+      <span class="panel-vitals-value">{{ health }}</span>
+      <span class="panel-vitals-of"><span class="visually-hidden">{% trans "of" %}</span><span aria-hidden="true">/</span> {{ max_health }}</span>
+    </p>
+    <p class="panel-vitals-state">
+      {% if gauge.level == "out" %}
+        <i class="gi gi-lorc-skull-crack" aria-hidden="true"></i>
+      {% elif health >= max_health %}
+        <i class="gi gi-skoll-hearts" aria-hidden="true"></i>
+      {% else %}
+        <i class="gi gi-lorc-broken-heart" aria-hidden="true"></i>
+      {% endif %}
+      {{ gauge.state }}
+    </p>
+  </div>
+
+  <div class="panel-vitals-gauge" aria-hidden="true">
+    {% for filled in gauge.notches %}<span{% if filled %} class="is-filled"{% endif %}></span>{% endfor %}
+  </div>
+
+  <div class="panel-vitals-actions">
+    <button type="button" id="{{ card_id }}-damage" class="btn sidebar-step panel-vitals-damage"
+            data-action-trigger-event-after="{{ refresh_event }}"
+            data-action-trigger-url="{{ wound_url }}"
+            {% if health <= 0 %}disabled{% endif %}>
+      <i class="far fa-heart fa-fw" aria-hidden="true"></i> {% trans 'Damage' %}
+    </button>
+    <button type="button" id="{{ card_id }}-heal" class="btn sidebar-step panel-vitals-heal"
+            data-action-trigger-event-after="{{ refresh_event }}"
+            data-action-trigger-url="{{ heal_url }}"
+            {% if health >= max_health %}disabled{% endif %}>
+      <i class="fas fa-heart fa-fw" aria-hidden="true"></i> {% trans 'Heal' %}
+    </button>
+  </div>
+
+  {% include "rules/_foe_defences.html" %}
+</section>

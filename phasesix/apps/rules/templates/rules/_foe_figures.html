@@ -1,0 +1,32 @@
+{% load i18n %}
+{% comment %}
+  A foe's smaller numbers in one strip: its wounds (only with `show_wounds`; a table token shows
+  its current health instead), movement, actions per round (always, so the default 2 need not be
+  known), and the stress of a stress test when the foe causes any.
+{% endcomment %}
+<dl class="foe-figures">
+  {% if show_wounds %}
+    <div class="foe-figure">
+      <dt>{% trans "Wounds" %}</dt>
+      <dd><i class="gi gi-skoll-hearts text-danger" aria-hidden="true"></i>{{ foe.health }}</dd>
+    </div>
+  {% endif %}
+  <div class="foe-figure">
+    <dt>{% trans "Movement" %}</dt>
+    <dd><i class="gi gi-lorc-run text-success" aria-hidden="true"></i>{{ foe.movement }}</dd>
+  </div>
+  <div class="foe-figure">
+    <dt>{% trans "Actions per round" %}</dt>
+    <dd><i class="gi gi-lorc-hourglass text-warning" aria-hidden="true"></i>{{ foe.actions }}</dd>
+  </div>
+  {% if foe.stress_test_succeeded_stress > 0 or foe.stress_test_failed_stress > 0 %}
+    {% blocktrans with passed=foe.stress_test_succeeded_stress failed=foe.stress_test_failed_stress asvar stress_title %}{{ passed }} stress if the stress test is passed, {{ failed }} if it is failed{% endblocktrans %}
+    <div class="foe-figure" title="{{ stress_title }}">
+      <dt>{% trans "Stress test" %}</dt>
+      <dd>
+        <i class="gi gi-lorc-brain-freeze text-info" aria-hidden="true"></i><span aria-hidden="true">{{ foe.stress_test_succeeded_stress }}<span class="foe-figure-of">/ {{ foe.stress_test_failed_stress }}</span></span>
+        <span class="visually-hidden">{{ stress_title }}</span>
+      </dd>
+    </div>
+  {% endif %}
+</dl>

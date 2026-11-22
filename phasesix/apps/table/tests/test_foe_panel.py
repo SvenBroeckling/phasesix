@@ -1,4 +1,5 @@
 import uuid
+from html.parser import HTMLParser
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
@@ -10,8 +11,16 @@ from django.urls import reverse
 from apps.armory.models import CurrencyMap
 from apps.campaigns.models import Campaign
 from apps.characters.models import Character, Pronoun
-from apps.rules.models import Extension, Foe, FoeAction, FoeType, Lineage
+from apps.rules.models import (
+    Extension,
+    Foe,
+    FoeAction,
+    FoeResistanceOrWeakness,
+    FoeType,
+    Lineage,
+)
 from apps.table.models import Table, TableObject
+from apps.table.views import health_gauge
 
 
 class FoePanelFixtures(TestCase):
@@ -50,10 +59,24 @@ class FoePanelFixtures(TestCase):
             name_de="Gruftghul",
             type=FoeType.objects.create(name_en="Undead"),
             health=14,
+            strength=5,
             dexterity=3,
+            mind=1,
+        )
+        # The same name in both languages, whichever the request renders.
+        cls.foe.resistances.add(
+            FoeResistanceOrWeakness.objects.create(name_en="Cold", name_de="Cold")
+        )
+        cls.foe.weaknesses.add(
+            FoeResistanceOrWeakness.objects.create(name_en="Fire", name_de="Fire")
         )
         FoeAction.objects.create(
-            foe=cls.foe, name_en="Claw", name_de="Klaue", skill=7, effect_en="Rends"
+            foe=cls.foe,
+            name_en="Claw",
+            name_de="Klaue",
+            skill=7,
+            effect_en="Rends",
+            effect_de="Reißt",
         )
         cls.table = Table.objects.create(campaign=cls.campaign, name="Crypt")
         cls.token = TableObject.objects.create(
@@ -64,6 +87,22 @@ class FoePanelFixtures(TestCase):
             foe=cls.foe,
             data={"health": {"value": 9, "max": 14}},
         )
+
+
+class DiceRolls(HTMLParser):
+    """The ``data-*`` attributes of every ``.dice-roll`` element of a page."""
+
+    def __init__(self, html):
+        super().__init__()
+        self.rolls = []
+        self.feed(html)
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if "dice-roll" in (attrs.get("class") or "").split():
+            self.rolls.append(
+                {k: v for k, v in attrs.items() if k.startswith("data-dice-")}
+            )
 
 
 class FoePanelTest(FoePanelFixtures):
@@ -88,6 +127,52 @@ class FoePanelTest(FoePanelFixtures):
             config["foe_panel_url"].replace("{id}", str(self.token.pk)),
             reverse("table:foe_panel", kwargs={"pk": self.token.pk}),
         )
+
+    def test_panel_shows_the_tokens_health_and_rolls_on_the_token(self):
+        response = self.get_panel(self.gm)
+        context = response.context
+        self.assertEqual((context["health"], context["max_health"]), (9, 14))
+        self.assertEqual(context["gauge"]["level"], "high")
+        self.assertEqual(context["gauge"]["notches"], [True] * 9 + [False] * 5)
+        self.assertEqual([str(r) for r in context["resistances"]], ["Cold"])
+        self.assertEqual([str(w) for w in context["weaknesses"]], ["Fire"])
+        self.assertContains(response, "Cold")
+        self.assertContains(response, "Fire")
+
+        # Strength, dexterity, mind, initiative and the action all roll for the
+        # campaign, with the dice landing on the token.
+        rolls = DiceRolls(response.content.decode()).rolls
+        self.assertEqual(
+            [roll["data-dice-roll"] for roll in rolls],
+            ["5d6", "3d6", "1d6", "3d6", "7d6"],
+        )
+        for roll in rolls:
+            with self.subTest(roll=roll["data-dice-header"]):
+                self.assertEqual(roll["data-dice-campaign"], str(self.campaign.pk))
+                self.assertEqual(roll["data-dice-foe-token"], str(self.token.pk))
+                self.assertNotIn("data-dice-character", roll)
+                self.assertTrue(roll["data-dice-header"])
+                self.assertTrue(roll["data-dice-description"])
+
+    def test_health_gauge_follows_the_token_bar(self):
+        cases = [
+            # value, maximum, level, filled notches, notches
+            (1, 1, "high", 1, 1),
+            (0, 12, "out", 0, 12),
+            (9, 14, "high", 9, 14),
+            (5, 14, "mid", 5, 14),
+            (3, 16, "low", 3, 16),
+            (40, 40, "high", 25, 25),
+            (21, 40, "high", 14, 25),
+            (1, 40, "low", 1, 25),
+        ]
+        for value, maximum, level, filled, count in cases:
+            with self.subTest(value=value, maximum=maximum):
+                gauge = health_gauge(value, maximum)
+                self.assertEqual(gauge["level"], level)
+                self.assertEqual(len(gauge["notches"]), count)
+                self.assertEqual(sum(gauge["notches"]), filled)
+                self.assertEqual(gauge["notches"][:filled], [True] * filled)
 
     def test_player_outsider_and_anonymous_are_refused(self):
         self.assertEqual(self.get_panel().status_code, 403)

@@ -3,6 +3,7 @@ import re
 from django.template import Library
 from django.utils.html import conditional_escape, format_html
 from django.utils.safestring import mark_safe
+from django.utils.translation import gettext as _
 from sorl.thumbnail import get_thumbnail
 
 from apps.characters.models import Character
@@ -32,6 +33,27 @@ def object_modifiers(qs):
     list that has rows.
     """
     return modifiers_for_qs(qs)
+
+
+@register.simple_tag
+def foe_attributes(foe):
+    """A foe's three attributes for ``rules/_foe_attributes.html``: key, label,
+    game icon and value, in the order of the stat block."""
+    return [
+        {
+            "key": "strength",
+            "label": _("Strength"),
+            "icon": "gi-lorc-muscle-up",
+            "value": foe.strength,
+        },
+        {
+            "key": "dexterity",
+            "label": _("Dexterity"),
+            "icon": "gi-lorc-feather",
+            "value": foe.dexterity,
+        },
+        {"key": "mind", "label": _("Mind"), "icon": "gi-lorc-brain", "value": foe.mind},
+    ]
 
 
 @register.inclusion_tag("rules/_template_widget.html", takes_context=True)

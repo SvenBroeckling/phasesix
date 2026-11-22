@@ -1,5 +1,6 @@
 import json
 import logging
+import math
 import posixpath
 import uuid
 from urllib.parse import urlencode
@@ -474,10 +475,48 @@ def token_health(token):
     return value, maximum
 
 
+#: Up to this maximum the panels' health gauge has one notch per point.
+GAUGE_NOTCHES_PER_POINT_UP_TO = 30
+#: Above it, this many notches share the maximum.
+GAUGE_NOTCHES = 25
+
+
+def health_gauge(value, maximum):
+    """How hurt a foe or pet is, for the health card of the table's panels.
+
+    ``level`` is the token bar's colour step (TokenObject.js: above half
+    ``high``, above a quarter ``mid``, else ``low``) plus ``out`` at 0; ``state``
+    says it in words; ``notches`` is one bool per notch of the gauge, true while
+    filled: one notch per point up to 30, else 25 notches that each stand for a
+    share and fill as soon as any of it is left.
+    """
+    ratio = value / maximum if maximum > 0 else 0
+    if value <= 0:
+        level, state = "out", _("Down")
+    elif value >= maximum:
+        level, state = "high", _("Unhurt")
+    elif ratio > 0.5:
+        level, state = "high", _("Wounded")
+    elif ratio > 0.25:
+        level, state = "mid", _("Badly wounded")
+    else:
+        level, state = "low", _("Nearly dead")
+    count = (
+        max(maximum, 0) if maximum <= GAUGE_NOTCHES_PER_POINT_UP_TO else GAUGE_NOTCHES
+    )
+    filled = min(math.ceil(ratio * count), count) if value > 0 else 0
+    return {
+        "level": level,
+        "state": state,
+        "notches": [index < filled for index in range(count)],
+    }
+
+
 @method_decorator(xframe_options_sameorigin, name="dispatch")
 class FoePanelView(TemplateView):
     """The GM's compact panel for a foe token, embedded in the table's fly-in:
-    initiative and action rolls anchored to the token, and its health ±."""
+    its health with damage and heal, attribute, initiative and action rolls
+    anchored to the token, and its rules."""
 
     template_name = "table/foe_panel.html"
 
@@ -491,7 +530,10 @@ class FoePanelView(TemplateView):
         context["token"] = self.token
         context["foe"] = foe
         context["health"], context["max_health"] = token_health(self.token)
+        context["gauge"] = health_gauge(context["health"], context["max_health"])
         context["actions"] = foe.foeaction_set.all()
+        context["resistances"] = list(foe.resistances.all())
+        context["weaknesses"] = list(foe.weaknesses.all())
         # A master plot's table has no campaign to roll through.
         campaign = self.token.table.campaign
         context["room_url"] = (
@@ -555,7 +597,10 @@ class PetPanelView(TemplateView):
             token=self.token,
             pet=pet,
             foe=pet.foe,
+            gauge=health_gauge(pet.health, pet.max_health),
             actions=pet.foe.foeaction_set.all(),
+            resistances=list(pet.foe.resistances.all()),
+            weaknesses=list(pet.foe.weaknesses.all()),
             room_url=room_url(self.request, pet.character.ws_room_name),
         )
         return context

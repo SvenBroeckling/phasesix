@@ -1,0 +1,29 @@
+{% load i18n %}
+{% comment %}
+  What a foe resists and what it is weak against, as two rows of names; nothing when it has
+  neither. Takes `resistances` and `weaknesses` (lists or querysets).
+{% endcomment %}
+{% if resistances or weaknesses %}
+  <dl class="foe-defences">
+    {% if resistances %}
+      <div class="foe-defence is-resistance">
+        <dt><i class="gi gi-lorc-checked-shield" aria-hidden="true"></i>{% trans "Resistances" %}</dt>
+        <dd>
+          <ul class="foe-defence-list">
+            {% for resistance in resistances %}<li>{{ resistance }}</li>{% endfor %}
+          </ul>
+        </dd>
+      </div>
+    {% endif %}
+    {% if weaknesses %}
+      <div class="foe-defence is-weakness">
+        <dt><i class="gi gi-lorc-cracked-shield" aria-hidden="true"></i>{% trans "Weaknesses" %}</dt>
+        <dd>
+          <ul class="foe-defence-list">
+            {% for weakness in weaknesses %}<li>{{ weakness }}</li>{% endfor %}
+          </ul>
+        </dd>
+      </div>
+    {% endif %}
+  </dl>
+{% endif %}
