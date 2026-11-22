@@ -15,12 +15,14 @@
         {% with rgp=total.riot_gear_protection %}
           {% for i in total.available_protection|to_range %}
             {% if may_edit %}
-              <a data-action-trigger-event-after="refresh-character-status,sidebar-right-refresh"
-                 data-action-trigger-url="{% url 'characters:spend_protection' pk=object.id protection_type_pk=rgp.protection_type.id riot_gear_pk=rgp.riot_gear.id %}">
+              <button type="button" class="sidebar-token"
+                      aria-label="{% trans 'Spend protection' %}: {{ rgp.protection_type.name }}"
+                      data-action-trigger-event-after="refresh-character-status,sidebar-right-refresh"
+                      data-action-trigger-url="{% url 'characters:spend_protection' pk=object.id protection_type_pk=rgp.protection_type.id riot_gear_pk=rgp.riot_gear.id %}">
             {% endif %}
             {% protection_type_symbol rgp.protection_type size_class="" %}
             {% if may_edit %}
-              </a>
+              </button>
             {% endif %}
           {% endfor %}
         {% endwith %}
@@ -31,12 +33,14 @@
           {% with rgp=total.riot_gear_protection %}
             {% for i in total.used_protection|to_range %}
               {% if may_edit %}
-                <a data-action-trigger-event-after="refresh-character-status,sidebar-right-refresh"
-                   data-action-trigger-url="{% url 'characters:unspend_protection' pk=object.id protection_type_pk=rgp.protection_type.id riot_gear_pk=rgp.riot_gear.id %}">
+                <button type="button" class="sidebar-token"
+                        aria-label="{% trans 'Restore protection' %}: {{ rgp.protection_type.name }}"
+                        data-action-trigger-event-after="refresh-character-status,sidebar-right-refresh"
+                        data-action-trigger-url="{% url 'characters:unspend_protection' pk=object.id protection_type_pk=rgp.protection_type.id riot_gear_pk=rgp.riot_gear.id %}">
               {% endif %}
               {% protection_type_symbol rgp.protection_type size_class="" color_class="text-secondary opacity-50" %}
               {% if may_edit %}
-                </a>
+                </button>
               {% endif %}
             {% endfor %}
           {% endwith %}

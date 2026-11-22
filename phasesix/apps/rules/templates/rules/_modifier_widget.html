@@ -1,37 +1,45 @@
-{% load characters_extras %}
 {% load i18n %}
-
-{% if modifiers.aspects %}
-  {% for name, value in modifiers.aspects.items %}
-    <i class="fas fa-sun fa-fw" title="{% trans 'Aspect' %}"></i> {{ name|capfirst }}
-    {% color_value_span value 3 algebraic_sign=True %}<br>
-  {% endfor %}
-{% endif %}
-
-{% if modifiers.attributes %}
-  {% for name, value in modifiers.attributes.items %}
-    <i class="fas fa-asterisk fa-fw" title="{% trans 'Attribute' %}"></i> {{ name }}
-    {% color_value_span value 3 algebraic_sign=True %}<br>
-  {% endfor %}
-{% endif %}
-
-{% if modifiers.skills %}
-  {% for name, value in modifiers.skills.items %}
-    <i class="fas fa-hand-scissors fa-fw" title="{% trans 'Skill' %}"></i> {{ name }}
-    {% color_value_span value 3 algebraic_sign=True %}<br>
-  {% endfor %}
-{% endif %}
-
-{% if modifiers.knowledge %}
-  {% for name, value in modifiers.knowledge.items %}
-    <i class="fas fa-book fa-fw" title="{% trans 'Knowledge' %}"></i> {{ name }}
-    {% color_value_span value 3 algebraic_sign=True %}<br>
-  {% endfor %}
-{% endif %}
-
-{% if modifiers.spell_origins %}
-  {% for name, value in modifiers.spell_origins.items %}
-    <i class="gi-lorc-fairy-wand" title="{% trans 'Magic Origin' %}"></i> {% trans 'Magic Origin' %}:
-    <span class="text-warning">{{ name }}</span><br>
-  {% endfor %}
+{% comment %}
+  The amounts come signed as text from rules.models.modifiers_for_qs ("+2", "-1").
+  What one object (template, riot gear, quirk, body modification) gives: a row per modified
+  value with its kind's sigil, the name and the signed amount. The sibling of the sidebar's
+  breakdown ledger (characters/sidebar/_breakdown.html); styles in theme/_modifier_list.scss.
+{% endcomment %}
+{% if modifiers.aspects or modifiers.attributes or modifiers.skills or modifiers.knowledge or modifiers.spell_origins %}
+  <ul class="modifier-list">
+    {% for name, value in modifiers.aspects.items %}
+      <li class="modifier-row is-aspect{% if value|slice:":1" == "-" %} is-negative{% endif %}">
+        <span class="modifier-sigil" title="{% trans 'Aspect' %}"><i class="gi gi-lorc-sun" aria-hidden="true"></i><span class="visually-hidden">{% trans 'Aspect' %}:</span></span>
+        <span class="modifier-name">{{ name|capfirst }}</span>
+        <span class="modifier-amount">{% if value|slice:":1" == "-" %}&minus;{{ value|cut:"-" }}{% else %}{{ value }}{% endif %}</span>
+      </li>
+    {% endfor %}
+    {% for name, value in modifiers.attributes.items %}
+      <li class="modifier-row is-attribute{% if value|slice:":1" == "-" %} is-negative{% endif %}">
+        <span class="modifier-sigil" title="{% trans 'Attribute' %}"><i class="gi gi-delapouite-muscular-torso" aria-hidden="true"></i><span class="visually-hidden">{% trans 'Attribute' %}:</span></span>
+        <span class="modifier-name">{{ name }}</span>
+        <span class="modifier-amount">{% if value|slice:":1" == "-" %}&minus;{{ value|cut:"-" }}{% else %}{{ value }}{% endif %}</span>
+      </li>
+    {% endfor %}
+    {% for name, value in modifiers.skills.items %}
+      <li class="modifier-row is-skill{% if value|slice:":1" == "-" %} is-negative{% endif %}">
+        <span class="modifier-sigil" title="{% trans 'Skill' %}"><i class="gi gi-lorc-brain" aria-hidden="true"></i><span class="visually-hidden">{% trans 'Skill' %}:</span></span>
+        <span class="modifier-name">{{ name }}</span>
+        <span class="modifier-amount">{% if value|slice:":1" == "-" %}&minus;{{ value|cut:"-" }}{% else %}{{ value }}{% endif %}</span>
+      </li>
+    {% endfor %}
+    {% for name, value in modifiers.knowledge.items %}
+      <li class="modifier-row is-knowledge{% if value|slice:":1" == "-" %} is-negative{% endif %}">
+        <span class="modifier-sigil" title="{% trans 'Knowledge' %}"><i class="gi gi-lorc-book-cover" aria-hidden="true"></i><span class="visually-hidden">{% trans 'Knowledge' %}:</span></span>
+        <span class="modifier-name">{{ name }}</span>
+        <span class="modifier-amount">{% if value|slice:":1" == "-" %}&minus;{{ value|cut:"-" }}{% else %}{{ value }}{% endif %}</span>
+      </li>
+    {% endfor %}
+    {% for name, value in modifiers.spell_origins.items %}
+      <li class="modifier-row is-spell-origin">
+        <span class="modifier-sigil" title="{% trans 'Magic Origin' %}"><i class="gi gi-lorc-fairy-wand" aria-hidden="true"></i></span>
+        <span class="modifier-name">{% trans 'Magic Origin' %}: <span class="modifier-origin">{{ name }}</span></span>
+      </li>
+    {% endfor %}
+  </ul>
 {% endif %}
