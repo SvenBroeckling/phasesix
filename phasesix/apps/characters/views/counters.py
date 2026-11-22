@@ -33,9 +33,7 @@ class XhrCharacterRestView(CharacterEditView, TemplateView):
         return context
 
     def edit(self, request, character, **kwargs):
-        minimum_roll = character.minimum_roll + character.get_aspect_modifier(
-            "base_rest_minimum_roll"
-        )
+        minimum_roll = character.rest_minimum_roll
 
         character.bonus_dice_used = 0
         character.destiny_dice_used = 0

@@ -227,10 +227,11 @@ def character_knowledge_skill_value(character, knowledge):
 
 @register.simple_tag
 def character_knowledge_value(character, knowledge):
-    cnd = character.knowledge_dict().get(knowledge, None)
-    if cnd is None:
+    """The knowledge's dice (``Character.knowledge_breakdown``), None when no
+    template gives the character this knowledge."""
+    if knowledge not in character.knowledge_dict():
         return None
-    return character.characterskill_set.get(skill=knowledge.skill).value + cnd
+    return character.knowledge_breakdown(knowledge).total
 
 
 @register.simple_tag

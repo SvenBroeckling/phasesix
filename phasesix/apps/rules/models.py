@@ -42,6 +42,20 @@ CHARACTER_ASPECT_CHOICES = (
 )
 
 
+# Riot gear modifiers count whether the gear is equipped or not (protection and
+# encumbrance only count equipped gear). Set to False to count only equipped
+# gear: ``for_character`` and the value breakdowns
+# (``apps.characters.breakdown``) both read it through ``riot_gear_that_counts``.
+RIOT_GEAR_MODIFIERS_COUNT_UNEQUIPPED = True
+
+
+def riot_gear_that_counts(character_riot_gear):
+    """The rows of a ``CharacterRiotGear`` queryset whose modifiers count."""
+    if RIOT_GEAR_MODIFIERS_COUNT_UNEQUIPPED:
+        return character_riot_gear
+    return character_riot_gear.filter(is_equipped=True)
+
+
 class ModifierBaseQuerySet(models.QuerySet):
     def for_character(self, character):
         if hasattr(self.model, "template"):
@@ -49,9 +63,8 @@ class ModifierBaseQuerySet(models.QuerySet):
                 template__charactertemplate__in=character.charactertemplate_set.all(),
             )
         if hasattr(self.model, "riot_gear"):
-            return self.filter(
-                riot_gear__characterriotgear__in=character.characterriotgear_set.all()
-            )
+            riot_gear = riot_gear_that_counts(character.characterriotgear_set.all())
+            return self.filter(riot_gear__characterriotgear__in=riot_gear)
         if hasattr(self.model, "quirk"):
             return self.filter(quirk__in=character.quirks.all())
         if hasattr(self.model, "body_modification"):
