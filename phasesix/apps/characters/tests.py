@@ -1270,6 +1270,65 @@ class CharacterCurrencyTests(TestCase):
         self.assertFalse(self.character.subtract_currency(17))
         self.assertEqual(self.purse(), {"Copper": 6, "Gold": 1})
 
+    def post_purse(self, data, user=None):
+        self.client.force_login(user or self.character.created_by)
+        return self.client.post(
+            reverse("characters:xhr_modify_currency", kwargs={"pk": self.character.pk}),
+            data,
+        )
+
+    def test_saving_sets_the_own_units_and_ignores_every_other_field(self):
+        self.set_purse(copper=1, gold=2)
+        silver = CurrencyMapUnit.objects.create(
+            currency_map=self.character.currency_map, name_de="Silver", value=5
+        )
+        foreign = CurrencyMapUnit.objects.create(
+            currency_map=CurrencyMap.objects.create(name="Shells"),
+            name_de="Shell",
+            value=1,
+        )
+
+        response = self.post_purse(
+            {
+                "csrfmiddlewaretoken": "token",
+                f"currency-unit-{self.copper.pk}": "5",
+                # An empty field leaves the unit as it is.
+                f"currency-unit-{self.gold.pk}": "",
+                f"currency-unit-{silver.pk}": "4",
+                f"currency-unit-{foreign.pk}": "9",
+                "currency-unit-999999": "3",
+                "note": "abc",
+            }
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.purse(), {"Copper": 5, "Gold": 2, "Silver": 4})
+
+    def test_an_invalid_quantity_changes_nothing(self):
+        self.set_purse(copper=1, gold=2)
+        for value in ("abc", "-1", "1.5", "99999999999"):
+            with self.subTest(value=value):
+                response = self.post_purse(
+                    {
+                        f"currency-unit-{self.copper.pk}": "7",
+                        f"currency-unit-{self.gold.pk}": value,
+                    }
+                )
+
+                self.assertEqual(response.status_code, 400)
+                self.assertTemplateUsed(response, "characters/sidebar/currency.html")
+                self.assertIn("Gold", response.context["error_message"])
+                self.assertEqual(self.purse(), {"Copper": 1, "Gold": 2})
+
+    def test_only_editors_set_the_purse(self):
+        self.set_purse(copper=1)
+        stranger = User.objects.create_user("purse-stranger")
+
+        response = self.post_purse({f"currency-unit-{self.copper.pk}": "9"}, stranger)
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(self.purse(), {"Copper": 1, "Gold": 0})
+
 
 class CharacterCloneCoverageTests(SimpleTestCase):
     """Fail when a new Character field is neither cloned nor explicitly skipped."""
@@ -1837,8 +1896,9 @@ class CharacterValueBreakdownTests(TestCase):
         ("energy_consumed", "energy_consumed"),
     )
     # The sheet's numbers for make_modified_character before the breakdowns
-    # existed; only the knowledge changed (its templates add up now, before
-    # the last one won: -1).
+    # existed; only the knowledge changed: its three templates (+1, +2, -1) add
+    # up now, before one row won and which one depended on the row order (runs
+    # showed -1 and 1).
     SHEET_VALUES = {
         "max_health": 25,
         "base_protection": 21,
@@ -2050,6 +2110,15 @@ class CharacterValueBreakdownTests(TestCase):
         base_stress = plain.base_stress_breakdown()
         self.assertEqual((base_stress.total, len(base_stress.entries)), (0, 1))
         self.assertEqual(plain.energy_consumed_breakdown().entries, ())
+
+    def test_adding_or_removing_a_quirk_reads_the_modifiers_again(self):
+        character = self.fresh()
+        self.assertEqual(character.max_health, 25)
+
+        character.remove_quirk(self.data.quirk)
+        self.assertEqual(character.max_health, 25 - 1)
+        character.add_quirk(self.data.quirk)
+        self.assertEqual(character.max_health, 25)
 
     def test_knowledge_of_two_templates_adds_up_and_is_loaded_once(self):
         character = self.fresh()

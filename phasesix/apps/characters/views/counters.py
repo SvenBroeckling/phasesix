@@ -1,14 +1,15 @@
 """Character sheet counters: health, dice, stress, protection, money, rest and foes."""
 
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.http import HttpResponseRedirect, JsonResponse
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils.translation import gettext
 from django.views import View
 from django.views.generic import TemplateView, UpdateView
 
-from apps.armory.models import CurrencyMapUnit, ProtectionType
+from apps.armory.models import ProtectionType
 from apps.campaigns.consumers import roll_and_send
 from apps.characters.forms import CharacterFoeForm
 from apps.characters.models import (
@@ -230,19 +231,54 @@ class XhrCharacterModifyReputationView(CharacterEditView):
         )
 
 
+# The largest quantity ``CharacterCurrency.quantity`` (an IntegerField) holds.
+MAX_CURRENCY_QUANTITY = 2147483647
+
+
 class XhrModifyCurrencyView(CharacterEditView):
+    """Set the quantity of each unit of the character's currency map.
+
+    Reads ``currency-unit-<id>`` for the map's own units and ignores every other
+    field. An empty or missing field leaves that unit as it is. A value that is
+    not a whole number from 0 to ``MAX_CURRENCY_QUANTITY`` changes nothing and renders the currency
+    sidebar again with ``error_message`` (status 400).
+    """
+
     def edit(self, request, character, **kwargs):
-        for k, v in request.POST.items():
-            unit_id = k.split("-")[-1]
-            qs = character.charactercurrency_set.filter(currency_map_unit__id=unit_id)
-            if qs.exists():
-                qs.update(quantity=int(v))
-            else:
-                character.charactercurrency_set.create(
-                    currency_map_unit=CurrencyMapUnit.objects.get(id=unit_id),
-                    quantity=v,
+        units = list(character.currency_map.currencymapunit_set.all())
+        quantities = {}
+        for unit in units:
+            raw = request.POST.get(f"currency-unit-{unit.id}", "").strip()
+            if not raw:
+                continue
+            try:
+                quantity = int(raw)
+            except ValueError:
+                quantity = -1
+            if not 0 <= quantity <= MAX_CURRENCY_QUANTITY:
+                return self.invalid(
+                    request,
+                    character,
+                    gettext("%(unit)s: enter a whole number from 0 to %(max)s.")
+                    % {"unit": unit.name, "max": MAX_CURRENCY_QUANTITY},
                 )
+            quantities[unit] = quantity
+        with transaction.atomic():
+            for unit, quantity in quantities.items():
+                rows = character.charactercurrency_set.filter(currency_map_unit=unit)
+                if not rows.update(quantity=quantity):
+                    character.charactercurrency_set.create(
+                        currency_map_unit=unit, quantity=quantity
+                    )
         return HttpResponseRedirect(character.get_absolute_url())
+
+    def invalid(self, request, character, error_message):
+        return render(
+            request,
+            "characters/sidebar/currency.html",
+            {"object": character, "may_edit": True, "error_message": error_message},
+            status=400,
+        )
 
 
 class CharacterModifyGraceView(CharacterEditView):

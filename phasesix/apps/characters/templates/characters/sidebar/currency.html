@@ -4,6 +4,7 @@
       data-fetch-form="true"
       data-fetch-form-event-after="sidebar-right-hide,refresh-character-gear"
       action="{% url 'characters:xhr_modify_currency' pk=object.id %}" method="post">
+  {% csrf_token %}
   <ul class="sidebar-list">
     {% for unit in object.currency_map.currencymapunit_set.all %}
       <li class="sidebar-list-item">
