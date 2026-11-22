@@ -1306,7 +1306,7 @@ class CharacterCurrencyTests(TestCase):
 
     def test_an_invalid_quantity_changes_nothing(self):
         self.set_purse(copper=1, gold=2)
-        for value in ("abc", "-1", "1.5"):
+        for value in ("abc", "-1", "1.5", "99999999999"):
             with self.subTest(value=value):
                 response = self.post_purse(
                     {

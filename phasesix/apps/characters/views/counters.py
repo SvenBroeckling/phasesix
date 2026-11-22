@@ -231,12 +231,16 @@ class XhrCharacterModifyReputationView(CharacterEditView):
         )
 
 
+# The largest quantity ``CharacterCurrency.quantity`` (an IntegerField) holds.
+MAX_CURRENCY_QUANTITY = 2147483647
+
+
 class XhrModifyCurrencyView(CharacterEditView):
     """Set the quantity of each unit of the character's currency map.
 
     Reads ``currency-unit-<id>`` for the map's own units and ignores every other
     field. An empty or missing field leaves that unit as it is. A value that is
-    not a whole number from 0 up changes nothing and renders the currency
+    not a whole number from 0 to ``MAX_CURRENCY_QUANTITY`` changes nothing and renders the currency
     sidebar again with ``error_message`` (status 400).
     """
 
@@ -251,12 +255,12 @@ class XhrModifyCurrencyView(CharacterEditView):
                 quantity = int(raw)
             except ValueError:
                 quantity = -1
-            if quantity < 0:
+            if not 0 <= quantity <= MAX_CURRENCY_QUANTITY:
                 return self.invalid(
                     request,
                     character,
-                    gettext("%(unit)s: enter a whole number from 0 up.")
-                    % {"unit": unit.name},
+                    gettext("%(unit)s: enter a whole number from 0 to %(max)s.")
+                    % {"unit": unit.name, "max": MAX_CURRENCY_QUANTITY},
                 )
             quantities[unit] = quantity
         with transaction.atomic():
