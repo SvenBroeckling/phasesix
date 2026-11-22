@@ -89,6 +89,8 @@ class TemplatesRelationTest(DataTestCase):
 
         self.call("delete", path=path)
         self.assertFalse(self.pc.charactertemplate_set.exists())
+        # The delete ran on another object; reload what this one cached.
+        self.pc.refresh_from_db()
         self.assertEqual(self.pc.reputation_available, 3)
 
     def test_add_refuses_out_of_scope_owned_and_unaffordable_ids(self):
