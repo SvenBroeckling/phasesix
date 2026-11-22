@@ -2630,6 +2630,16 @@ class CharacterValueQueryTests(TestCase):
             (character.max_health, character.total_encumbrance), (24 + 4, 1 + 2)
         )
 
+        # A write through another object: a full reload reads it, loading
+        # single fields keeps the rows.
+        Character.objects.get(pk=character.pk).remove_quirk(self.data.quirk)
+        self.assertEqual(character.max_health, 24 + 4)
+        character.refresh_from_db(fields=["health"])
+        with self.assertNumQueries(0):
+            self.assertEqual(character.max_health, 24 + 4)
+        character.refresh_from_db()
+        self.assertEqual(character.max_health, 24 + 4 - 1)
+
         # Damage and healing change the wounds against the cached maximum.
         character.health = character.max_health
         character.modify_health("wound")

@@ -990,6 +990,14 @@ class Character(
         self.charactertemplate_set.filter(template=template).delete()
         self.clear_aspect_modifiers_cache()
 
+    def refresh_from_db(self, using=None, fields=None, from_queryset=None):
+        """A full reload also forgets the rows loaded once per object
+        (``clear_aspect_modifiers_cache``); loading some fields (a deferred
+        one, say) keeps them."""
+        super().refresh_from_db(using=using, fields=fields, from_queryset=from_queryset)
+        if fields is None:
+            self.clear_aspect_modifiers_cache()
+
     def clear_aspect_modifiers_cache(self):
         """Forget the rows loaded once per character object (``modifier_ledger``
         with the templates and equipped riot gear, ``attribute_rows``, the
@@ -1393,8 +1401,11 @@ class Character(
                 protections[protection.riot_gear_id].append(protection)
             used = defaultdict(int)
             if protections:
-                used_model = equipped[0].characterriotgearprotectionused_set.model
-                for spent in used_model.objects.filter(
+                from apps.characters.models.gear import (
+                    CharacterRiotGearProtectionUsed,
+                )
+
+                for spent in CharacterRiotGearProtectionUsed.objects.filter(
                     character_riot_gear__in=list(first.values())
                 ):
                     used[(spent.character_riot_gear_id, spent.protection_type_id)] += (
