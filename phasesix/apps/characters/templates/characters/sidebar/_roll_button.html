@@ -18,5 +18,5 @@
         data-dice-save-to="{{ save_to }}"{% endif %}>
   <i class="fas fa-dice-five fa-fw" aria-hidden="true"></i>
   {% if not compact %}<span class="sidebar-roll-label">{% if label %}{{ label }}{% else %}{% trans "Roll" %}{% endif %}</span>{% endif %}
-  <span class="sidebar-roll-dice">{% if dice_roll %}{{ dice_roll }}{% else %}{{ dice }}d6{% endif %}</span>
+  <span class="sidebar-roll-dice">{% if dice_roll %}{{ dice_roll }}{% else %}{{ dice }}{% trans "d6" %}{% endif %}</span>
 </button>

@@ -44,7 +44,7 @@
           <li class="sidebar-entry">
             <div class="sidebar-entry-head">
               <h4 class="sidebar-entry-title">{{ action.name }}</h4>
-              {% if not may_edit %}<span class="sidebar-entry-aside">{{ action.skill }}d6</span>{% endif %}
+              {% if not may_edit %}<span class="sidebar-entry-aside">{{ action.skill }}{% trans "d6" %}</span>{% endif %}
             </div>
             {% if action.effect %}<p>{{ action.effect }}</p>{% endif %}
             {% if may_edit %}

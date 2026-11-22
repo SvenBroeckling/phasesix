@@ -20,6 +20,7 @@ from django.template import Context
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import translation
 from django.utils.text import slugify
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import (
@@ -2253,6 +2254,10 @@ class CharacterValueBreakdownTests(TestCase):
                 "characters:xhr_sidebar", kwargs={"pk": pk, "sidebar_template": sidebar}
             )
 
+        # The sidebars render in the site's default language, German.
+        with translation.override("de"):
+            total_label = translation.gettext("Total")
+            manual_label = translation.gettext("Manual adjustment")
         template_labels = [
             "Zwergenblut",
             "Bergsteiger",
@@ -2266,7 +2271,7 @@ class CharacterValueBreakdownTests(TestCase):
                 "Lichtauge",
                 "Muskelfaser",
                 url(data.body_modifications["Herzpumpe"].pk, "body_modification"),
-                "Total",
+                total_label,
             ],
         }
         sidebars = [
@@ -2285,7 +2290,7 @@ class CharacterValueBreakdownTests(TestCase):
                 "attribute",
                 {},
                 [("attribute", 6)],
-                [*template_labels, "Manual adjustment"],
+                [*template_labels, manual_label],
             ),
             (
                 data.character_skill.pk,
@@ -2339,7 +2344,9 @@ class CharacterValueBreakdownTests(TestCase):
                 self.assertEqual(blocks[name].split()[-1], str(amount))
         biostrain = self.sidebar(plain.pk, "biostrain")
         self.assertEqual(biostrain.context["energy_consumed_breakdown"].entries, ())
-        self.assertContains(biostrain, "Nothing changes this value.", count=1)
+        with translation.override("de"):
+            nothing = translation.gettext("Nothing changes this value.")
+        self.assertContains(biostrain, nothing, count=1)
         self.assertNotContains(biostrain, "sidebar-breakdown-total")
         # Without attributes evasion has no breakdown, and the sidebar still opens.
         combat = self.sidebar(plain.pk, "combat")

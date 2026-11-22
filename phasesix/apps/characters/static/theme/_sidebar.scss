@@ -1399,6 +1399,20 @@
   .sidebar-entry-head {
     align-items: center;
   }
+
+  // The icon stays beside a long name ("Wiederholungswürfe"), which breaks at a hyphen instead.
+  .sidebar-entry-title {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 0;
+    hyphens: auto;
+    overflow-wrap: break-word;
+
+    svg {
+      flex: 0 0 auto;
+    }
+  }
 }
 
 .sidebar-entry-figure {

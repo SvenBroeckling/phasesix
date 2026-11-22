@@ -22,7 +22,7 @@
                 data-action-trigger-url="{% url 'characters:attack' characterweapon_pk=object.id attack_mode_pk=am.id %}">
           <i class="fas fa-dice-five fa-fw" aria-hidden="true"></i>
           <span class="sidebar-roll-label">{% trans 'Attack:' %} {{ am.name }}</span>
-          <span class="sidebar-roll-dice">{{ object|value_for_attack_mode:am }}d6</span>
+          <span class="sidebar-roll-dice">{{ object|value_for_attack_mode:am }}{% trans "d6" %}</span>
         </button>
       {% endfor %}
 

@@ -24,7 +24,7 @@
               data-action-trigger-url="{% url 'characters:cast_spell' pk=object.id %}">
         <i class="fas fa-fw fa-dice-five" aria-hidden="true"></i>
         <span class="sidebar-roll-label">{% trans 'Cast' %}</span>
-        <span class="sidebar-roll-dice">{{ object.dice_value }}d6</span>
+        <span class="sidebar-roll-dice">{{ object.dice_value }}{% trans "d6" %}</span>
       </button>
       <button type="button" class="btn btn-outline-primary"
               data-modal-url="{% url 'characters:xhr_add_spell_template' pk=object.id %}"

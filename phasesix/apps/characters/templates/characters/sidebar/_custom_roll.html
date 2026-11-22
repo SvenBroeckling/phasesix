@@ -23,7 +23,7 @@
             data-dice-character="{{ character }}">
       <i class="fas fa-dice-five fa-fw" aria-hidden="true"></i>
       <span class="sidebar-roll-label">{% trans "Roll" %}</span>
-      <span class="sidebar-roll-dice" data-custom-roll-label>5d6</span>
+      <span class="sidebar-roll-dice" data-custom-roll-label data-custom-roll-die="{% trans 'd6' %}">5{% trans "d6" %}</span>
     </button>
   </div>
   <div class="sidebar-custom-roll-picks" role="group" aria-label="{% trans 'Number of dice' %}">

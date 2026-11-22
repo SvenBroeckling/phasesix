@@ -33,7 +33,9 @@
         const roll = `${count}d6`;
         button.dataset.diceRoll = roll;
         button.dataset.diceHeader = roll;
-        widget.querySelector("[data-custom-roll-label]").textContent = roll;
+        // The label in the page's language ("5W6" in German); the roll itself stays "5d6".
+        const label = widget.querySelector("[data-custom-roll-label]");
+        label.textContent = `${count}${label.dataset.customRollDie || "d6"}`;
         // campaign_socket.js reads the attributes through jQuery's .data(), which caches them.
         if (window.jQuery) {
             window.jQuery(button).removeData();
