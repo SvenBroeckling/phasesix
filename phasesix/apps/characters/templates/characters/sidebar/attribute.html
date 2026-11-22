@@ -1,43 +1,48 @@
-{% load characters_extras %}
-{% load i18n django_bootstrap5 %}
+{% load i18n characters_extras rules_extras breakdown_sample %}
+{% breakdown_sample object as breakdown %}
 
-<div class="row mb-3">
-  <div class="col-12 text-center">
-    <span class="fs-1">
-      {% color_value_span object.base_value 5 %} +
-      {% color_value_span object.modifier 2 %} =
-      {% color_value_span object.value 5 %}
-    </span>
-  </div>
-</div>
-
-{% if may_edit %}
-  <div class="row">
-    <div class="col-12">
-      <div class="btn-group mb-1 w-100">
-        <button class="btn btn-warning btn-sm"
-                data-action-trigger-event-after="refresh-fragments,sidebar-right-refresh"
-                data-action-trigger-url="{% url 'characters:modify_attribute' character_attribute_pk=object.id mode='malus' %}">{% trans 'Minus' %}</button>
-        <button class="btn btn-primary btn-sm"
-                data-action-trigger-event-after="refresh-fragments,sidebar-right-refresh"
-                data-action-trigger-url="{% url 'characters:modify_attribute' character_attribute_pk=object.id mode='set_zero' %}">{% trans 'Reset' %}</button>
-        <button class="btn btn-success btn-sm"
-                data-action-trigger-event-after="refresh-fragments,sidebar-right-refresh"
-                data-action-trigger-url="{% url 'characters:modify_attribute' character_attribute_pk=object.id mode='bonus' %}">{% trans 'Plus' %}</button>
-      </div>
-      <button
-        data-dice-roll="{{ object.value }}d6"
-        data-dice-header="{{ object.attribute }}"
-        data-dice-description=""
-        data-dice-character="{{ object.character.id }}"
-        class="btn btn-primary btn-sm w-100 dice-roll">
-        <i class="fas fa-dice-five fa-fw"></i> {% trans 'Roll' %}</button>
+<div class="sidebar-stack">
+  <div class="sidebar-hero">
+    <div class="sidebar-figure">
+      <span class="sidebar-figure-value">{% color_value_span object.value 5 %}</span>
+      <span class="sidebar-figure-label">{% trans "Attribute" %}</span>
     </div>
   </div>
-{% endif %}
 
-<div class="row">
-  <div class="col-12 {% if may_edit %}mt-3{% endif %}">
-    {{ object.attribute.description }}
+  {% if may_edit %}
+    <div class="sidebar-actions">
+      {% include "characters/sidebar/_roll_button.html" with dice=object.value header=object.attribute character=object.character.id %}
+      {% url 'characters:modify_attribute' character_attribute_pk=object.id mode='malus' as minus_url %}
+      {% url 'characters:modify_attribute' character_attribute_pk=object.id mode='set_zero' as reset_url %}
+      {% url 'characters:modify_attribute' character_attribute_pk=object.id mode='bonus' as plus_url %}
+      {% trans "Manual adjustment" as stepper_label %}
+      {% trans "Minus" as minus_label %}{% trans "Reset" as reset_label %}{% trans "Plus" as plus_label %}
+      {% include "characters/sidebar/_stepper.html" with label=stepper_label value=object.modifier|stringformat:"+d" events="refresh-fragments,sidebar-right-refresh" %}
+    </div>
+  {% endif %}
+
+  {% if breakdown %}
+    <section class="sidebar-section">
+      <h3 class="sidebar-section-title">{% trans "Where the value comes from" %}</h3>
+      {% include "characters/sidebar/_breakdown.html" with breakdown=breakdown %}
+    </section>
+  {% else %}
+    <dl class="sidebar-facts">
+      <div class="sidebar-fact">
+        <dt>{% trans "Base value" %}</dt>
+        <dd>{{ object.base_value }}</dd>
+      </div>
+      <div class="sidebar-fact">
+        <dt>{% trans "Manual adjustment" %}</dt>
+        <dd>{{ object.modifier|stringformat:"+d" }}</dd>
+      </div>
+    </dl>
+  {% endif %}
+
+  <div class="sidebar-prose">
+    {{ object.attribute.description|phasesix_markup }}
   </div>
+
+  {% url 'admin:rules_attribute_change' object.attribute.id as admin_url %}
+  {% include "characters/sidebar/_admin_link.html" with url=admin_url %}
 </div>

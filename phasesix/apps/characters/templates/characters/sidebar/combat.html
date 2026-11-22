@@ -1,56 +1,47 @@
-{% load i18n django_bootstrap5 rules_extras characters_extras %}
+{% load i18n characters_extras breakdown_sample %}
+{% breakdown_sample object as breakdown %}
 
-{% if may_edit %}
-    <div class="row">
-        <div class="col-12">
-            <button
-                    data-dice-roll="{{ object.evasion }}d6"
-                    data-dice-header="{% trans 'Evasion' %}"
-                    data-dice-description=""
-                    data-dice-character="{{ object.id }}"
-                    class="btn btn-primary btn-sm w-100 dice-roll">
-                <i class="fas fa-dice-five fa-fw"></i> {% trans 'Roll Evasion' %}</button>
-        </div>
+<div class="sidebar-stack">
+  <div class="sidebar-hero">
+    <div class="sidebar-figure">
+      <span class="sidebar-figure-value">{% color_value_span object.evasion 6 %}</span>
+      <span class="sidebar-figure-label">{% trans "Evasion" %}</span>
     </div>
-{% endif %}
-
-<div class="row">
-    <div class="col-12">
-        <div class="card mb-2">
-            <ul class="list-group list-group-flush">
-                <li class="list-group-item">
-                    <i class="fas fa-fw fa-running" title="{% trans 'Evasion' %}"></i>
-                    {% trans 'Evasion' %}
-                    <span class="float-end">{% color_value_span object.evasion 6 %}</span>
-                </li>
-                <li class="list-group-item">
-                    <i class="fas fa-fw fa-weight" title="{% trans 'Total encumbrance' %}"></i>
-                    {% trans 'Total encumbrance' %}
-                    <span class="float-end">{% color_value_span object.total_encumbrance 6 invert=True %}</span>
-                </li>
-            </ul>
-        </div>
+    <div class="sidebar-figure">
+      <span class="sidebar-figure-value">{% color_value_span object.total_encumbrance 6 invert=True %}</span>
+      <span class="sidebar-figure-label">{% trans "Total encumbrance" %}</span>
     </div>
-</div>
+  </div>
 
-<div class="row">
-    <div class="col-12 {% if may_edit %}mt-3{% endif %}">
-        <p>
-            {% blocktrans %}
-                The attacked character can dodge a melee attack as a reaction. This requires that the attacked character has an action available and can perceive the attacker. Thus, an attack from behind cannot be dodged.
-            {% endblocktrans %}
-        </p>
-
-        <p>
-            {% blocktrans %}
-                The Evasion value is equal to the Evasion value of the lineage plus the average of Quickness and Deftness (rounded up). The load of armor and weapons reduces this value. Character templates can change it.
-            {% endblocktrans %}
-        </p>
-
-        <p>
-            {% blocktrans %}
-                To evade an attack, the character rolls dice equal to his value in evasion. The minimum roll (5) for this is increased by the number of hits the opponent has. If the attacked person scores at least one success, he has completely dodged the attack.
-            {% endblocktrans %}
-        </p>
+  {% if may_edit %}
+    <div class="sidebar-actions">
+      {% trans "Evasion" as roll_header %}{% trans "Roll Evasion" as roll_label %}
+      {% include "characters/sidebar/_roll_button.html" with dice=object.evasion header=roll_header label=roll_label character=object.id %}
     </div>
+  {% endif %}
+
+  {% if breakdown %}
+    <section class="sidebar-section">
+      <h3 class="sidebar-section-title">{% trans "Where the value comes from" %}</h3>
+      {% include "characters/sidebar/_breakdown.html" with breakdown=breakdown %}
+    </section>
+  {% endif %}
+
+  <div class="sidebar-prose">
+    <p>
+      {% blocktrans %}
+        The attacked character can dodge a melee attack as a reaction. This requires that the attacked character has an action available and can perceive the attacker. Thus, an attack from behind cannot be dodged.
+      {% endblocktrans %}
+    </p>
+    <p>
+      {% blocktrans %}
+        The Evasion value is equal to the Evasion value of the lineage plus the average of Quickness and Deftness (rounded up). The load of armor and weapons reduces this value. Character templates can change it.
+      {% endblocktrans %}
+    </p>
+    <p>
+      {% blocktrans %}
+        To evade an attack, the character rolls dice equal to his value in evasion. The minimum roll (5) for this is increased by the number of hits the opponent has. If the attacked person scores at least one success, he has completely dodged the attack.
+      {% endblocktrans %}
+    </p>
+  </div>
 </div>

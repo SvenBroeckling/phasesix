@@ -1,0 +1,82 @@
+{% load i18n %}
+{% comment %}
+  Where a value comes from: one row per source, then the total.
+  Takes `breakdown` (total, entries of kind/label/amount/source/note; see
+  .claude-herdr/plan-character-sidebars.md, "The breakdown contract").
+  An entry with a `source` opens that row's own sidebar.
+{% endcomment %}
+<div class="sidebar-breakdown">
+  {% with entries=breakdown.entries %}
+    {% if entries|length == 1 and entries.0.kind == "base" or entries|length == 1 and entries.0.kind == "lineage" %}
+      {% with entry=entries.0 %}
+        <p class="sidebar-breakdown-single">
+          <span class="sidebar-breakdown-sigil" aria-hidden="true"><i class="gi {% if entry.kind == "lineage" %}gi-lorc-dna1{% else %}gi-delapouite-cube{% endif %}"></i></span>
+          <span class="sidebar-breakdown-source">
+            <span class="sidebar-breakdown-label">{{ entry.label }}</span>
+            <span class="sidebar-breakdown-kind">{% trans "No template, gear or quirk changes this value." %}</span>
+          </span>
+          <span class="sidebar-breakdown-amount">{{ breakdown.total }}</span>
+        </p>
+      {% endwith %}
+    {% else %}
+      <ol class="sidebar-breakdown-list" aria-label="{% trans 'Where the value comes from' %}">
+        {% for entry in entries %}
+          {% if entry.kind == "base" %}{% trans "Base value" as kind_label %}
+          {% elif entry.kind == "lineage" %}{% trans "Lineage" as kind_label %}
+          {% elif entry.kind == "lineage_template" %}{% trans "Lineage template" as kind_label %}
+          {% elif entry.kind == "template" %}{% trans "Character template" as kind_label %}
+          {% elif entry.kind == "riot_gear" %}{% trans "Riot gear" as kind_label %}
+          {% elif entry.kind == "quirk" %}{% trans "Quirk" as kind_label %}
+          {% elif entry.kind == "body_modification" %}{% trans "Body modification" as kind_label %}
+          {% elif entry.kind == "attribute" %}{% trans "Attribute" as kind_label %}
+          {% elif entry.kind == "skill" %}{% trans "Skill" as kind_label %}
+          {% elif entry.kind == "manual" %}{% trans "Manual adjustment" as kind_label %}
+          {% elif entry.kind == "encumbrance" %}{% trans "Encumbrance" as kind_label %}
+          {% else %}{% trans "Other" as kind_label %}
+          {% endif %}
+          {% with source_url="" %}
+          <li class="sidebar-breakdown-entry is-{{ entry.kind }}{% if entry.amount < 0 %} is-negative{% endif %}">
+            {% if entry.source %}
+              {% if entry.kind == "template" or entry.kind == "lineage_template" %}{% url 'characters:xhr_sidebar' pk=entry.source.id sidebar_template="template" as source_url %}
+              {% elif entry.kind == "riot_gear" %}{% url 'characters:xhr_sidebar' pk=entry.source.id sidebar_template="riot_gear" as source_url %}
+              {% elif entry.kind == "quirk" %}{% url 'characters:xhr_sidebar' pk=entry.source.id sidebar_template="quirk" as source_url %}
+              {% elif entry.kind == "body_modification" %}{% url 'characters:xhr_sidebar' pk=entry.source.id sidebar_template="body_modification" as source_url %}
+              {% elif entry.kind == "attribute" %}{% url 'characters:xhr_sidebar' pk=entry.source.id sidebar_template="attribute" as source_url %}
+              {% elif entry.kind == "skill" %}{% url 'characters:xhr_sidebar' pk=entry.source.id sidebar_template="skill" as source_url %}
+              {% endif %}
+            {% endif %}
+            {% if source_url %}
+              <button type="button" class="sidebar-breakdown-row is-link"
+                      data-sidebar-right-title="{{ entry.label }}"
+                      data-sidebar-right-url="{{ source_url }}">
+            {% else %}
+              <div class="sidebar-breakdown-row">
+            {% endif %}
+            <span class="sidebar-breakdown-sigil" aria-hidden="true">
+              <i class="gi {% if entry.kind == "base" %}gi-delapouite-cube{% elif entry.kind == "lineage" %}gi-lorc-dna1{% elif entry.kind == "lineage_template" %}gi-delapouite-family-tree{% elif entry.kind == "template" %}gi-lorc-bookmark{% elif entry.kind == "riot_gear" %}gi-delapouite-chest-armor{% elif entry.kind == "quirk" %}gi-lorc-monster-grasp{% elif entry.kind == "body_modification" %}gi-delapouite-cyber-eye{% elif entry.kind == "attribute" %}gi-delapouite-muscular-torso{% elif entry.kind == "skill" %}gi-lorc-brain{% elif entry.kind == "manual" %}gi-lorc-quill{% elif entry.kind == "encumbrance" %}gi-delapouite-weight{% else %}gi-lorc-cog{% endif %}"></i>
+            </span>
+            <span class="sidebar-breakdown-source">
+              <span class="sidebar-breakdown-label">{{ entry.label }}</span>
+              {% if kind_label != entry.label or entry.note %}
+                <span class="sidebar-breakdown-kind">{% if kind_label != entry.label %}{{ kind_label }}{% if entry.note %}, {% endif %}{% endif %}{% if entry.note %}<em class="sidebar-breakdown-note">{{ entry.note }}</em>{% endif %}</span>
+              {% endif %}
+            </span>
+            <span class="sidebar-breakdown-amount">{% if entry.amount < 0 %}&minus;{{ entry.amount|stringformat:"d"|cut:"-" }}{% elif forloop.first %}{{ entry.amount }}{% else %}+{{ entry.amount }}{% endif %}</span>
+            {% if source_url %}
+              <span class="sidebar-breakdown-go" aria-hidden="true"><i class="fas fa-chevron-right"></i></span>
+              </button>
+            {% else %}
+              </div>
+            {% endif %}
+          </li>
+          {% endwith %}
+        {% endfor %}
+      </ol>
+      <p class="sidebar-breakdown-total">
+        <span class="sidebar-breakdown-sigil" aria-hidden="true">=</span>
+        <span class="sidebar-breakdown-label">{% trans "Total" %}</span>
+        <span class="sidebar-breakdown-amount">{% if breakdown.total < 0 %}&minus;{{ breakdown.total|stringformat:"d"|cut:"-" }}{% else %}{{ breakdown.total }}{% endif %}</span>
+      </p>
+    {% endif %}
+  {% endwith %}
+</div>

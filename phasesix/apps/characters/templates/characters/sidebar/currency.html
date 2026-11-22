@@ -1,26 +1,27 @@
-{% load i18n characters_extras django_bootstrap5 %}
+{% load i18n characters_extras %}
 
-<div class="row">
-  <div class="col-12">
-    <div class="card">
-      <form
-        data-fetch-form="true"
-        data-fetch-form-event-after="sidebar-right-hide,refresh-character-gear"
-        action="{% url 'characters:xhr_modify_currency' pk=object.id %}" method="post">
-        <ul class="list-group list-group-flush">
-          {% for unit in object.currency_map.currencymapunit_set.all %}
-            <li class="list-group-item">
-              <i class="{{ unit.fa_icon_class }} fa-fw {{ unit.color_class }} me-1"></i> {{ unit.name }}
-              <input class="form-control float-end form-control-sm w-25 currency-unit-input"
-                     name="currency-unit-{{ unit.id }}"
-                     type="number"
-                     value="{{ object|currency_quantity:unit }}">
-            </li>
-          {% endfor %}
-        </ul>
-        <button data-refresh-fragments="yes" data-success="{% trans 'Currency changed' %}" data-danger="Not possible"
-                class="btn btn-primary mt-2 w-100">{% trans 'Set Currency' %}</button>
-      </form>
-    </div>
+<form class="sidebar-stack"
+      data-fetch-form="true"
+      data-fetch-form-event-after="sidebar-right-hide,refresh-character-gear"
+      action="{% url 'characters:xhr_modify_currency' pk=object.id %}" method="post">
+  <ul class="sidebar-list">
+    {% for unit in object.currency_map.currencymapunit_set.all %}
+      <li class="sidebar-list-item">
+        <label class="sidebar-fact-label" for="currency-unit-{{ unit.id }}">
+          <i class="{{ unit.fa_icon_class }} fa-fw {{ unit.color_class }}" aria-hidden="true"></i> {{ unit.name }}
+        </label>
+        <input class="form-control currency-unit-input"
+               id="currency-unit-{{ unit.id }}"
+               name="currency-unit-{{ unit.id }}"
+               type="number"
+               value="{{ object|currency_quantity:unit }}">
+      </li>
+    {% endfor %}
+  </ul>
+  <div class="sidebar-actions">
+    <button type="submit" class="btn btn-primary">
+      <span class="form-submit-spinner spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+      {% trans 'Set Currency' %}
+    </button>
   </div>
-</div>
+</form>

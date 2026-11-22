@@ -1,51 +1,57 @@
-{% load rules_extras %}
-{% load i18n %}
-{% load characters_extras %}
+{% load i18n breakdown_sample %}
+{% breakdown_sample object "short" as breakdown %}
 
-<div class="row mb-3">
-  <div class="col-12 text-center">
-    <div class="fs-3 mb-3">
-      <i class="gi gi-lorc-broken-heart text-danger fs-2" title="{% trans 'Body Modifications' %}"></i>
-      {{ object.bio_strain }} {% trans "Biostrain" %}
+<div class="sidebar-stack">
+  <div class="sidebar-hero">
+    <div class="sidebar-figure">
+      <span class="sidebar-figure-value">{{ object.bio_strain }}</span>
+      <span class="sidebar-figure-label"><i class="gi gi-lorc-broken-heart text-danger" aria-hidden="true"></i> {% trans "Biostrain" %}</span>
     </div>
-    <div class="fs-3 mb-3 d-flex align-items-center justify-content-center gap-2">
-      <span>
-      <i class="gi gi-lorc-power-lightning text-warning fs-2" title="{% trans 'Biostrain' %}"></i>
-      +{{ object.energy_produced }} mA
-      </span>
-      <span>
-      <i class="gi gi-lorc-power-lightning text-danger fs-2" title="{% trans 'Biostrain' %}"></i>
-      -{{ object.energy_consumed }} mA
-      </span>
+    <div class="sidebar-figure">
+      <span class="sidebar-figure-value">+{{ object.energy_produced }}<span class="sidebar-figure-of">mA</span></span>
+      <span class="sidebar-figure-label"><i class="gi gi-lorc-power-lightning text-warning" aria-hidden="true"></i> {% trans "Energy produced" %}</span>
+    </div>
+    <div class="sidebar-figure">
+      <span class="sidebar-figure-value">&minus;{{ object.energy_consumed }}<span class="sidebar-figure-of">mA</span></span>
+      <span class="sidebar-figure-label"><i class="gi gi-lorc-power-lightning text-danger" aria-hidden="true"></i> {% trans "Energy consumed" %}</span>
     </div>
   </div>
+
+  {% if breakdown %}
+    <section class="sidebar-section">
+      <h3 class="sidebar-section-title">{% trans "Where the biostrain comes from" %}</h3>
+      {% include "characters/sidebar/_breakdown.html" with breakdown=breakdown %}
+    </section>
+    <section class="sidebar-section">
+      <h3 class="sidebar-section-title">{% trans "Where the energy comes from" %}</h3>
+      {% include "characters/sidebar/_breakdown.html" with breakdown=breakdown %}
+    </section>
+  {% endif %}
+
+  <dl class="sidebar-legend">
+    <div class="sidebar-legend-item">
+      <dt><i class="gi gi-lorc-power-lightning text-warning" aria-hidden="true"></i><span class="visually-hidden">{% trans 'Energy' %}</span></dt>
+      <dd>
+        {% blocktrans %}
+          Body modifications require energy to function. Some body modifications feed energy into the local power grid.
+          However, functional body modifications usually require energy to function.
+          <br>
+          <br>
+          Energy is measured in milliamperes (mA).
+        {% endblocktrans %}
+      </dd>
+    </div>
+    <div class="sidebar-legend-item">
+      <dt><i class="gi gi-lorc-broken-heart text-danger" aria-hidden="true"></i><span class="visually-hidden">{% trans 'Biostrain' %}</span></dt>
+      <dd>
+        {% blocktrans %}
+          Each body modification affects the character's biological load. As a character integrates body modifications,
+          their biostrain increases.
+
+          Biostrain starts at 0; each character is initially unburdened by body modifications. Each body modification has a
+          biostrain value. This is added to the character's value.
+        {% endblocktrans %}
+      </dd>
+    </div>
+  </dl>
 </div>
-
-<div class="row mt-3">
-  <div class="col-2 mb-2">
-    <i class="fs-2 gi gi-lorc-power-lightning text-warning" title="{% trans 'Energy' %}"></i>
-  </div>
-  <div class="col-10 mb-2">
-    {% blocktrans %}
-      Body modifications require energy to function. Some body modifications feed energy into the local power grid.
-      However, functional body modifications usually require energy to function.
-      <br>
-      <br>
-      Energy is measured in milliamperes (mA).
-    {% endblocktrans %}
-  </div>
-
-  <div class="col-2 mb-2">
-    <i class="fs-2 gi gi-lorc-broken-heart text-danger" title="{% trans 'Biostrain' %}"></i>
-  </div>
-  <div class="col-10 mb-2">
-    {% blocktrans %}
-      Each body modification affects the character's biological load. As a character integrates body modifications,
-      their biostrain increases.
-
-      Biostrain starts at 0; each character is initially unburdened by body modifications. Each body modification has a
-      biostrain value. This is added to the character's value.
-    {% endblocktrans %}
-  </div>
-</div>
-
