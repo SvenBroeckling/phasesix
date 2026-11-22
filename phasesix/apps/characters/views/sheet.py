@@ -227,6 +227,19 @@ class XhrDeleteCharacterView(View):
         return HttpResponseRedirect(reverse("index"))
 
 
+# The value breakdowns (``apps.characters.breakdown``) each character sidebar
+# gets: ``<name>_breakdown`` in its context is ``character.<name>_breakdown()``.
+SIDEBAR_BREAKDOWNS = {
+    "wounds": ("max_health",),
+    "protection": ("base_protection",),
+    "combat": ("evasion",),
+    "dice": ("bonus_dice", "destiny_dice", "rerolls"),
+    "horror": ("base_stress", "max_stress"),
+    "magic": ("max_arcana", "spell_points"),
+    "biostrain": ("bio_strain", "energy_produced", "energy_consumed"),
+}
+
+
 class XhrSidebarView(CharacterSheetAccessMixin, DetailView):
     # Mapping from sidebar_template to model
     template_model_map = {
@@ -303,12 +316,20 @@ class XhrSidebarView(CharacterSheetAccessMixin, DetailView):
         elif sidebar_template == "protection":
             context["protection_types"] = ProtectionType.objects.all()
         elif sidebar_template == "knowledge":
-            context["knowledge"] = Knowledge.objects.get(id=self.kwargs["knowledge_pk"])
+            knowledge = Knowledge.objects.get(id=self.kwargs["knowledge_pk"])
+            context["knowledge"] = knowledge
+            context["knowledge_breakdown"] = self.object.knowledge_breakdown(knowledge)
+        elif sidebar_template == "attribute":
+            context["attribute_breakdown"] = self.object.breakdown()
+        elif sidebar_template == "skill":
+            context["skill_breakdown"] = self.object.breakdown()
         elif sidebar_template == "priest_action":
             # Only one the character may use, not any priest action by id.
             context["priest_action"] = get_object_or_404(
                 self.object.priest_actions, id=self.kwargs["priest_action_pk"]
             )
+        for name in SIDEBAR_BREAKDOWNS.get(sidebar_template, ()):
+            context[f"{name}_breakdown"] = getattr(self.object, f"{name}_breakdown")()
         return context
 
     def get_template_names(self):
