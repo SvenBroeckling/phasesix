@@ -675,8 +675,9 @@ class Character(
         }
 
     def knowledge_dict(self):
-        """``{Knowledge: modifier}`` of every knowledge the templates give; two
-        templates giving the same knowledge add up."""
+        """``{Knowledge: modifier}`` of every knowledge a template, equipped riot
+        gear, quirk or active body modification gives; sources of the same
+        knowledge add up."""
         return self.modifier_ledger().knowledge_totals()
 
     @property
@@ -1061,15 +1062,18 @@ class Character(
             if self.stress < self.max_stress:
                 self.stress += 1
         elif mode == "remove":
-            if self.stress > self.base_stress:
+            # Stress never drops below the base stress (lineage, gained in
+            # play and modifiers).
+            if self.stress > self.calculated_base_stress:
                 self.stress -= 1
 
     def _modify_base_stress(self, mode):
+        """Change the base stress gained in play (``base_stress``); the whole
+        base stress stays at most the maximum."""
         if mode == "gain":
-            if self.base_stress < self.max_stress:
+            if self.calculated_base_stress < self.max_stress:
                 self.base_stress += 1
-                if self.stress < self.base_stress:
-                    self.stress = self.base_stress
+                self.stress = max(self.stress, self.calculated_base_stress)
         elif mode == "remove":
             if self.base_stress > 0:
                 self.base_stress -= 1
