@@ -468,10 +468,12 @@ class RiotGearObject(CurrencyBudgetMixin, CharacterObject):
 
     def remove(self, pk):
         self.character.characterriotgear_set.filter(id=pk).delete()
+        self.character.clear_aspect_modifiers_cache()
 
     def add(self, pk):
         obj = self.get_object(pk)
         self.character.characterriotgear_set.create(riot_gear=obj)
+        self.character.clear_aspect_modifiers_cache()
 
 
 class SpellObject(CharacterObject):
@@ -566,6 +568,7 @@ class TemplateObject(CharacterObject):
 
     def remove(self, pk):
         self.character.charactertemplate_set.filter(id=pk).delete()
+        self.character.clear_aspect_modifiers_cache()
 
     def add(self, pk):
         template = self.get_object(pk)
@@ -597,6 +600,7 @@ class QuirkObject(CharacterObject):
     def remove(self, pk):
         # pk refers to CharacterQuirk.id
         self.character.characterquirk_set.filter(id=pk).delete()
+        self.character.clear_aspect_modifiers_cache()
 
     def add(self, pk):
         obj = self.get_object(pk)
@@ -664,6 +668,7 @@ class BodyModificationObject(CurrencyBudgetMixin, CharacterObject):
 
     def remove(self, pk):
         self.character.characterbodymodification_set.filter(id=pk).delete()
+        self.character.clear_aspect_modifiers_cache()
 
     def add(self, pk):
         obj = self.get_object(pk)
@@ -679,6 +684,7 @@ class BodyModificationObject(CurrencyBudgetMixin, CharacterObject):
             socket_location=socket_location,
             socket_amount=bm_socket_location.socket_amount,
         )
+        self.character.clear_aspect_modifiers_cache()
 
 
 class FoeObject(CharacterObject):

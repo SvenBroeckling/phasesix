@@ -299,6 +299,7 @@ class CharacterRandomFillService:
                         riot_gear=gear
                     ).exists():
                         self.character.characterriotgear_set.create(riot_gear=gear)
+                        self.character.clear_aspect_modifiers_cache()
                         added["riot_gear"] += 1
 
             item_entries = normalize_item_list(data.get("items", []))
@@ -351,6 +352,7 @@ class CharacterRandomFillService:
                         socket_location=socket_location.socket_location,
                         socket_amount=socket_location.socket_amount,
                     )
+                    self.character.clear_aspect_modifiers_cache()
                     added["body_modifications"] += 1
 
             quirk_pks = normalize_pk_list(data.get("quirks", []))

@@ -142,7 +142,7 @@ class CharacterSkill(models.Model):
 
     def reference_attribute(self):
         """The character's row of the skill's (first) reference attribute."""
-        return self.character.characterattribute_set.select_related("attribute").get(
+        return self.character.attribute_row(
             attribute_id=self.skill.reference_attribute_1_id
         )
 

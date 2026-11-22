@@ -178,6 +178,7 @@ class CreateRiotGearForm(CreateHomebrewForm):
         riot_gear = super().save(commit=commit)
         if self.character is not None and self.cleaned_data["add_to_character"]:
             self.character.characterriotgear_set.create(riot_gear=riot_gear)
+            self.character.clear_aspect_modifiers_cache()
         return riot_gear
 
 
@@ -283,6 +284,7 @@ class CreateBodyModificationForm(CreateHomebrewForm):
                 socket_location=bl.socket_location,
                 socket_amount=bl.socket_amount,
             )
+            self.character.clear_aspect_modifiers_cache()
         return body_modification
 
 
@@ -326,6 +328,7 @@ class CreateTemplateForm(CreateHomebrewForm):
         template = super().save(commit=commit)
         if self.character is not None and self.cleaned_data["add_to_character"]:
             self.character.charactertemplate_set.create(template=template)
+            self.character.clear_aspect_modifiers_cache()
         return template
 
 
