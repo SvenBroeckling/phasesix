@@ -1,10 +1,10 @@
 """The character itself, plus pronouns and contacts."""
 
-import itertools
 import math
 import os
 import random
 import uuid
+from collections import defaultdict
 from decimal import ROUND_FLOOR, Decimal
 
 from django.core.files.base import ContentFile
@@ -23,17 +23,15 @@ from apps.armory.models import (
     CurrencyMapUnit,
     Item,
     RiotGear,
-    RiotGearModifier,
     RiotGearProtection,
     Weapon,
 )
-from apps.body_modifications.models import BodyModificationModifier
 from apps.campaigns.ws_rooms import room_name
 from apps.characters.breakdown import CharacterBreakdownMixin
-from apps.horror.models import Quirk, QuirkModifier
+from apps.horror.models import Quirk
 from apps.magic.models import SpellOrigin
 from apps.pantheon.models import PriestAction
-from apps.rules.models import Extension, Template, TemplateModifier
+from apps.rules.models import Extension, Template
 from apps.worlds.unique_slugify import unique_slugify
 from phasesix.models import ModelWithImage, PhaseSixModel
 from phasesix.utils import static_thumbnail
@@ -664,14 +662,11 @@ class Character(
         return self.modifier_ledger().aspect_total(aspect_name)
 
     def get_attribute_value(self, attribute_identifier):
-        return self.characterattribute_set.get(
-            attribute__identifier=attribute_identifier
-        ).value
+        return self.attribute_row(attribute_identifier).value
 
     def attributes(self) -> dict:
         return {
-            a.attribute.identifier: a.value
-            for a in self.characterattribute_set.prefetch_related("attribute")
+            identifier: row.value for identifier, row in self.attribute_rows().items()
         }
 
     def knowledge_dict(self):
@@ -858,16 +853,8 @@ class Character(
 
     @property
     def is_priest(self):
-        return any(
-            [
-                TemplateModifier.objects.for_character(self).allows_priest_actions(),
-                RiotGearModifier.objects.for_character(self).allows_priest_actions(),
-                QuirkModifier.objects.for_character(self).allows_priest_actions(),
-                BodyModificationModifier.objects.for_character(
-                    self
-                ).allows_priest_actions(),
-            ]
-        )
+        """Whether a counted modifier allows priest actions (``modifier_ledger``)."""
+        return self.modifier_ledger().allows_priest_actions
 
     @property
     def is_magical(self):
@@ -1004,8 +991,18 @@ class Character(
         self.clear_aspect_modifiers_cache()
 
     def clear_aspect_modifiers_cache(self):
-        """Forget the loaded modifiers (``modifier_ledger``) to read them again."""
-        self.__dict__.pop("_modifier_ledger", None)
+        """Forget the rows loaded once per character object (``modifier_ledger``
+        with the templates and equipped riot gear, ``attribute_rows``, the
+        protection of the equipped riot gear, the body modification rows, the
+        reputation spent) to read them again."""
+        for name in (
+            "_modifier_ledger",
+            "_attribute_rows",
+            "_protection_rows_cache",
+            "_body_modification_rows_cache",
+            "_reputation_spent",
+        ):
+            self.__dict__.pop(name, None)
 
     # Character sheet counters. Each method applies one click and saves.
 
@@ -1132,9 +1129,20 @@ class Character(
 
     @property
     def reputation_spent(self):
-        ts = self.charactertemplate_set.aggregate(Sum("template__cost"))
-        tc = ts["template__cost__sum"] if ts is not None else 0
-        return tc or 0
+        """The cost of the character's templates: from the ledger's rows when
+        it is loaded, else one query, kept per character object."""
+        ledger = self.__dict__.get("_modifier_ledger")
+        if ledger is not None:
+            return sum(row.template.cost for row in ledger.templates.values())
+        spent = self.__dict__.get("_reputation_spent")
+        if spent is None:
+            spent = self._reputation_spent = (
+                self.charactertemplate_set.aggregate(Sum("template__cost"))[
+                    "template__cost__sum"
+                ]
+                or 0
+            )
+        return spent
 
     @property
     def reputation_available(self):
@@ -1165,12 +1173,7 @@ class Character(
 
     @property
     def remaining_template_points(self):
-        spent_points = (
-            self.charactertemplate_set.aggregate(Sum("template__cost"))[
-                "template__cost__sum"
-            ]
-            or 0
-        )
+        spent_points = self.reputation_spent
         campaign_points = (
             self.pc_or_npc_campaign.starting_template_points
             if self.pc_or_npc_campaign
@@ -1254,13 +1257,10 @@ class Character(
 
     @property
     def unlocked_spell_origins(self):
-        t = TemplateModifier.objects.for_character(self).unlocked_spell_origins()
-        r = RiotGearModifier.objects.for_character(self).unlocked_spell_origins()
-        q = QuirkModifier.objects.for_character(self).unlocked_spell_origins()
-        b = BodyModificationModifier.objects.for_character(
-            self
-        ).unlocked_spell_origins()
-        return SpellOrigin.objects.filter(id__in=itertools.chain(t, r, q, b))
+        """The spell origins counted modifiers unlock (``modifier_ledger``)."""
+        return SpellOrigin.objects.filter(
+            id__in=self.modifier_ledger().spell_origin_ids
+        )
 
     @property
     def max_arcana(self):
@@ -1371,6 +1371,46 @@ class Character(
     def base_protection(self):
         return self.base_protection_breakdown().total
 
+    def _protection_rows(self):
+        """``(riot gear protection, the equipped row it counts for, used)`` for
+        each protection of each equipped riot gear row. Loaded once per
+        character object, two queries at most (reset by
+        ``clear_aspect_modifiers_cache``)."""
+        cached = self.__dict__.get("_protection_rows_cache")
+        if cached is not None:
+            return cached
+        equipped = self._equipped_riot_gear()
+        rows = []
+        if equipped:
+            # Used protection counts on the first equipped row of a riot gear.
+            first = {}
+            for row in sorted(equipped, key=lambda row: row.pk):
+                first.setdefault(row.riot_gear_id, row)
+            protections = defaultdict(list)
+            for protection in RiotGearProtection.objects.filter(
+                riot_gear_id__in=first
+            ).select_related("protection_type"):
+                protections[protection.riot_gear_id].append(protection)
+            used = defaultdict(int)
+            if protections:
+                used_model = equipped[0].characterriotgearprotectionused_set.model
+                for spent in used_model.objects.filter(
+                    character_riot_gear__in=list(first.values())
+                ):
+                    used[(spent.character_riot_gear_id, spent.protection_type_id)] += (
+                        spent.value
+                    )
+            for row in equipped:
+                for protection in protections[row.riot_gear_id]:
+                    protection.riot_gear = row.riot_gear
+                    owner = first[row.riot_gear_id]
+                    rows.append(
+                        (protection, used[(owner.pk, protection.protection_type_id)])
+                    )
+            rows.sort(key=lambda item: (item[0].protection_type.ordering, item[0].pk))
+        self._protection_rows_cache = rows
+        return rows
+
     @property
     def total_protection_available(self):
         """
@@ -1382,30 +1422,13 @@ class Character(
         },]
         Only considers equipped riot gear.
         """
-        rgp = RiotGearProtection.objects.filter(
-            riot_gear__characterriotgear__character=self,
-            riot_gear__characterriotgear__is_equipped=True,
-        ).order_by("protection_type__ordering")
         res = []
-        for r in rgp:
-            character_riot_gear = self.characterriotgear_set.filter(
-                riot_gear=r.riot_gear, is_equipped=True
-            ).first()
-
-            used_protection = (
-                character_riot_gear.characterriotgearprotectionused_set.filter(
-                    protection_type=r.protection_type
-                ).aggregate(Sum("value", default=0))["value__sum"]
-                if character_riot_gear is not None
-                else 0
-            )
-
-            available_protection = r.value - used_protection
-
+        for protection, used_protection in self._protection_rows():
+            available_protection = protection.value - used_protection
             if available_protection or used_protection:
                 res.append(
                     {
-                        "riot_gear_protection": r,
+                        "riot_gear_protection": protection,
                         "available_protection": available_protection,
                         "used_protection": used_protection,
                     }

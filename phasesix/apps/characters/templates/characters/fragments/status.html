@@ -20,7 +20,7 @@
           data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=object.id sidebar_template="combat" %}">
     <span class="character-vital-label">{% trans "Combat" %}</span>
     <span class="character-vital-value">
-      <span class="character-vital-stat">
+      <span class="character-vital-stat" title="{% trans 'The dice you roll to evade a melee attack.' %}">
         <span class="character-vital-number">{% color_value_span object.evasion 6 %}</span>
         {% trans "Evasion" %}
       </span>

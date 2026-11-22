@@ -169,6 +169,7 @@ class CharacterSpendProtectionView(CharacterEditView):
                 protection_type=protection_type,
                 value=1,
             )
+        character.clear_aspect_modifiers_cache()
         return JsonResponse(OK)
 
 
@@ -188,6 +189,7 @@ class CharacterUnspendProtectionView(CharacterEditView):
                 obj.save()
             else:
                 obj.delete()
+        character.clear_aspect_modifiers_cache()
         return JsonResponse(OK)
 
 
@@ -198,6 +200,7 @@ class CharacterRestoreAllProtectionView(CharacterEditView):
         CharacterRiotGearProtectionUsed.objects.filter(
             character_riot_gear__character=character
         ).delete()
+        character.clear_aspect_modifiers_cache()
         return JsonResponse(OK)
 
 

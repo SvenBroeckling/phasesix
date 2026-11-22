@@ -2530,6 +2530,114 @@ class CharacterValueBreakdownTests(TestCase):
                         self.assertContains(response, 'data-dice-roll="2d6"')
 
 
+class CharacterValueQueryTests(TestCase):
+    """The status bar and the combat sidebar read each row once per request,
+    and what they cache is fresh after the writes that change it."""
+
+    # Queries of one request for make_modified_character with a protecting
+    # helmet, as a logged-in owner (session and user included).
+    STATUS_FRAGMENT_QUERIES = 14
+    COMBAT_SIDEBAR_QUERIES = 13
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.armory.models import ProtectionType, RiotGearProtection
+
+        cls.owner = User.objects.create_user("value-query-owner")
+        cls.data = make_modified_character(cls.owner)
+        cls.data.character.extensions.add(
+            Extension.objects.create(name_de="Epoch", identifier="vq-epoch", type="e")
+        )
+        cls.types = [
+            ProtectionType.objects.create(name_de=f"Schutz {n}", ordering=n)
+            for n in range(4)
+        ]
+        cls.helmet = cls.data.riot_gear["Helm"]
+        RiotGearProtection.objects.create(
+            riot_gear=cls.helmet.riot_gear, protection_type=cls.types[0], value=2
+        )
+
+    def setUp(self):
+        self.client.force_login(self.owner)
+
+    def fresh(self):
+        return Character.objects.get(pk=self.data.character.pk)
+
+    def count(self, url):
+        with CaptureQueriesContext(connection) as queries:
+            self.assertEqual(self.client.get(url).status_code, 200)
+        return len(queries)
+
+    def test_status_fragment_and_combat_sidebar_queries_stay_pinned(self):
+        from apps.armory.models import RiotGearProtection
+
+        pk = self.data.character.pk
+        status = reverse(
+            "characters:xhr_detail_fragment",
+            kwargs={"pk": pk, "fragment_template": "status"},
+        )
+        combat = reverse(
+            "characters:xhr_sidebar", kwargs={"pk": pk, "sidebar_template": "combat"}
+        )
+        self.assertEqual(self.count(status), self.STATUS_FRAGMENT_QUERIES)
+        self.assertEqual(self.count(combat), self.COMBAT_SIDEBAR_QUERIES)
+
+        # More protections of the equipped riot gear cost nothing more.
+        for protection_type in self.types[1:]:
+            RiotGearProtection.objects.create(
+                riot_gear=self.helmet.riot_gear, protection_type=protection_type
+            )
+        self.assertEqual(self.count(status), self.STATUS_FRAGMENT_QUERIES)
+        self.assertEqual(self.count(combat), self.COMBAT_SIDEBAR_QUERIES)
+
+    def test_cached_values_are_fresh_after_the_writes_of_a_request(self):
+        from apps.characters.views.counters import (
+            CharacterRestoreAllProtectionView,
+            CharacterSpendProtectionView,
+        )
+        from apps.characters.views.gear import XhrToggleRiotGearEquippedView
+
+        request = RequestFactory().post("/")
+        request.user = self.owner
+        character = self.fresh()
+
+        def shields():
+            return [
+                (total["available_protection"], total["used_protection"])
+                for total in character.total_protection_available
+            ]
+
+        self.assertEqual(shields(), [(2, 0)])
+        # Read twice, from the rows loaded once.
+        with self.assertNumQueries(0):
+            self.assertEqual(shields(), [(2, 0)])
+        CharacterSpendProtectionView().edit(
+            request,
+            character,
+            protection_type_pk=self.types[0].pk,
+            riot_gear_pk=self.helmet.riot_gear_id,
+        )
+        self.assertEqual(shields(), [(1, 1)])
+        CharacterRestoreAllProtectionView().edit(request, character)
+        self.assertEqual(shields(), [(2, 0)])
+
+        # Equipping the coat brings its modifiers and encumbrance.
+        self.assertEqual((character.max_health, character.total_encumbrance), (24, 1))
+        XhrToggleRiotGearEquippedView().edit(
+            request, character, riot_gear_pk=self.data.riot_gear["Mantel"].pk
+        )
+        self.assertEqual(
+            (character.max_health, character.total_encumbrance), (24 + 4, 1 + 2)
+        )
+
+        # Damage and healing change the wounds against the cached maximum.
+        character.health = character.max_health
+        character.modify_health("wound")
+        self.assertEqual(character.wounds_taken, 1)
+        character.modify_health("heal")
+        self.assertEqual(character.wounds_taken, 0)
+
+
 class CharacterStoryFragmentTests(TestCase):
     """The background tab invites owners to fill in an empty character."""
 

@@ -118,6 +118,8 @@ MODIFIER_COLUMNS = (
     "skill_modifier",
     "knowledge",
     "knowledge_modifier",
+    "allows_priest_actions",
+    "unlocks_spell_origin",
 )
 
 
@@ -138,6 +140,12 @@ class ModifierLedger:
     knows the row it came from. It counts what ``for_character`` counts: every
     template row, equipped riot gear row, quirk and active body modification
     row, for aspects, attributes, skills and knowledge alike.
+
+    It also keeps the rows it read, with or without modifiers: ``templates``
+    (every ``CharacterTemplate`` with its template) and ``equipped_riot_gear``
+    (every equipped ``CharacterRiotGear`` with its riot gear), by pk; and
+    whether a modifier allows priest actions and which spell origins they
+    unlock.
     """
 
     def __init__(self, character):
@@ -147,7 +155,14 @@ class ModifierLedger:
         # Knowledge id -> its entries, in the order the sources bring them.
         self.knowledge = defaultdict(list)
         self._knowledge_totals = None
+        self.templates = {}
+        self.equipped_riot_gear = {}
+        self.allows_priest_actions = False
+        self.spell_origin_ids = set()
         for entry, row in self._modifier_rows(character):
+            self.allows_priest_actions |= bool(row.m_allows_priest_actions)
+            if row.m_unlocks_spell_origin is not None:
+                self.spell_origin_ids.add(row.m_unlocks_spell_origin)
             self._file(self.aspects, row.m_aspect, entry, row.m_aspect_modifier)
             self._file(
                 self.attributes, row.m_attribute, entry, row.m_attribute_modifier
@@ -160,8 +175,7 @@ class ModifierLedger:
         if key is not None:
             table[key].append(replace(entry, amount=amount or 0))
 
-    @staticmethod
-    def _modifier_rows(character):
+    def _modifier_rows(self, character):
         """``(entry without amount, row)`` per modifier that reaches ``character``."""
         owners = {}
 
@@ -175,6 +189,7 @@ class ModifierLedger:
             "template__templatemodifier",
         ).annotate(m_lineage_template=F("character__lineage__template"))
         for row in templates:
+            self.templates.setdefault(row.pk, row)
             if row.m_id is not None:
                 kind = (
                     LINEAGE_TEMPLATE
@@ -187,6 +202,7 @@ class ModifierLedger:
             is_equipped=True
         ).select_related("riot_gear")
         for row in _with_modifiers(riot_gear, "riot_gear__riotgearmodifier"):
+            self.equipped_riot_gear.setdefault(row.pk, row)
             if row.m_id is not None:
                 yield entry(RIOT_GEAR, row, row.riot_gear.name), row
 
@@ -285,14 +301,39 @@ class CharacterBreakdownMixin:
         entries += extra
         return Breakdown.from_entries(entries)
 
+    def attribute_rows(self):
+        """The character's ``CharacterAttribute`` rows with their attributes,
+        ``{identifier: row}``, loaded once per character object (reset by
+        ``clear_aspect_modifiers_cache``)."""
+        rows = self.__dict__.get("_attribute_rows")
+        if rows is None:
+            rows = self._attribute_rows = {
+                row.attribute.identifier: row
+                for row in self.characterattribute_set.select_related("attribute")
+            }
+        return rows
+
+    def attribute_row(self, identifier=None, attribute_id=None):
+        """One row of ``attribute_rows``, by identifier or attribute id; a
+        missing one raises ``CharacterAttribute.DoesNotExist`` (templates
+        render it as empty)."""
+        rows = self.attribute_rows()
+        if identifier is not None:
+            row = rows.get(identifier)
+        else:
+            row = next(
+                (r for r in rows.values() if r.attribute_id == attribute_id), None
+            )
+        if row is None:
+            raise self.characterattribute_set.model.DoesNotExist(
+                "CharacterAttribute matching query does not exist."
+            )
+        return row
+
     def _attribute_terms(self, *identifiers):
-        """The values of the attributes, one entry each; a missing attribute
-        raises ``CharacterAttribute.DoesNotExist`` as ``get_attribute_value``
-        does (templates render it as empty)."""
-        rows = self.characterattribute_set.select_related("attribute")
+        """The values of the attributes, one entry each (see ``attribute_row``)."""
         return [
-            attribute_term(rows.get(attribute__identifier=identifier))
-            for identifier in identifiers
+            attribute_term(self.attribute_row(identifier)) for identifier in identifiers
         ]
 
     def max_health_breakdown(self):
@@ -351,9 +392,8 @@ class CharacterBreakdownMixin:
         )
 
     def _equipped_riot_gear(self):
-        return self.characterriotgear_set.filter(is_equipped=True).select_related(
-            "riot_gear"
-        )
+        """The equipped riot gear rows the ledger read."""
+        return list(self.modifier_ledger().equipped_riot_gear.values())
 
     def encumbrance_entries(self):
         """Each equipped riot gear's encumbrance, as negative amounts."""
@@ -380,10 +420,18 @@ class CharacterBreakdownMixin:
         )
         return self._aspect_breakdown("base_evasion", half, *self.encumbrance_entries())
 
-    def _body_modification_rows(self, **filters):
-        return self.characterbodymodification_set.filter(**filters).select_related(
-            "body_modification"
-        )
+    def _body_modification_rows(self, keep):
+        """The character's body modification rows for which ``keep(row)`` is
+        true. All rows are loaded once per character object (reset by
+        ``clear_aspect_modifiers_cache``)."""
+        rows = self.__dict__.get("_body_modification_rows_cache")
+        if rows is None:
+            rows = self._body_modification_rows_cache = list(
+                self.characterbodymodification_set.select_related(
+                    "body_modification", "socket_location"
+                )
+            )
+        return [row for row in rows if keep(row)]
 
     def _body_modification_entry(self, row, amount):
         return BreakdownEntry(
@@ -392,7 +440,9 @@ class CharacterBreakdownMixin:
 
     def bio_strain_breakdown(self):
         """Every body modification's bio strain, active or not."""
-        rows = self._body_modification_rows(body_modification__bio_strain__isnull=False)
+        rows = self._body_modification_rows(
+            lambda row: row.body_modification.bio_strain is not None
+        )
         return self._aspect_breakdown(
             "base_bio_strain",
             *(
@@ -405,7 +455,9 @@ class CharacterBreakdownMixin:
         """The lineage's energy, its modifiers and the active body
         modifications that feed energy (a negative consumption)."""
         rows = self._body_modification_rows(
-            is_active=True, body_modification__energy_consumption_ma__lt=0
+            lambda row: (
+                row.is_active and (row.body_modification.energy_consumption_ma or 0) < 0
+            )
         )
         return self._aspect_breakdown(
             "base_energy",
@@ -420,7 +472,9 @@ class CharacterBreakdownMixin:
     def energy_consumed_breakdown(self):
         """The active body modifications that consume energy (in mA)."""
         rows = self._body_modification_rows(
-            is_active=True, body_modification__energy_consumption_ma__gt=0
+            lambda row: (
+                row.is_active and (row.body_modification.energy_consumption_ma or 0) > 0
+            )
         )
         return Breakdown.from_entries(
             [
@@ -435,7 +489,7 @@ class CharacterBreakdownMixin:
         """The free sockets at a location: the lineage's, its modifiers, minus
         the sockets the body modifications there take."""
         rows = self._body_modification_rows(
-            socket_location__identifier=location_identifier
+            lambda row: row.socket_location.identifier == location_identifier
         )
         return self._aspect_breakdown(
             f"base_sockets_{location_identifier}",
