@@ -451,11 +451,25 @@ class Lineage(HomebrewModel, PhaseSixModel, metaclass=TransMeta):
 
     # Base Values
     base_evasion = models.IntegerField(_("base evasion"), default=0)
-    base_protection = models.IntegerField(_("base armor"), default=0)
+    base_protection = models.IntegerField(_("base protection"), default=0)
 
     # horror
-    base_base_stress = models.IntegerField(_("max stress"), default=0)  # Yes, base_base
-    base_max_stress = models.IntegerField(_("max stress"), default=10)
+    base_base_stress = models.IntegerField(  # Yes, base_base
+        _("base stress"),
+        default=0,
+        help_text=_(
+            "Stress every character of this lineage starts with; "
+            "it adds to the stress gained in play."
+        ),
+    )
+    base_max_stress = models.IntegerField(
+        _("max stress"),
+        default=10,
+        help_text=_(
+            "Most stress a character of this lineage can take; "
+            "the base stress counts towards it."
+        ),
+    )
     template_points = models.IntegerField(_("template points"), default=20)
 
     # Body Modifications
