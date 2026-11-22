@@ -31,9 +31,8 @@ from dataclasses import dataclass, replace
 
 from django.db.models import F
 from django.utils.translation import gettext, pgettext_lazy
-from django.utils.translation import gettext_lazy as _
 
-from apps.rules.models import Knowledge, riot_gear_that_counts
+from apps.rules.models import Knowledge
 
 BASE = "base"
 LINEAGE = "lineage"
@@ -65,9 +64,6 @@ KINDS = (
 )
 # Kept with amount 0 when a value has no other entry, so it shows one line.
 KEPT_WHEN_ALONE = frozenset({BASE, LINEAGE, MANUAL})
-# Knowledge modifiers are read from templates only (riot gear, quirks and body
-# modifications that carry one are ignored), as they always were.
-KNOWLEDGE_KINDS = frozenset({LINEAGE_TEMPLATE, TEMPLATE})
 
 
 @dataclass(frozen=True)
@@ -101,7 +97,13 @@ class Breakdown:
         kept = [entry for entry in merged.values() if entry.amount]
         if not kept:
             kept = [e for e in merged.values() if e.kind in KEPT_WHEN_ALONE][:1]
-        kept.sort(key=lambda e: (KINDS.index(e.kind), str(e.label).casefold()))
+        kept.sort(
+            key=lambda e: (
+                KINDS.index(e.kind),
+                str(e.label).casefold(),
+                e.source.pk if e.source is not None else 0,
+            )
+        )
         return cls(total=total, entries=tuple(kept))
 
 
@@ -134,16 +136,15 @@ class ModifierLedger:
     One query per source model (templates, riot gear, quirks, body
     modifications), joined from the character's own rows, so each modifier
     knows the row it came from. It counts what ``for_character`` counts: every
-    template and riot gear row (see ``riot_gear_that_counts``),
-    every quirk, and each body modification once while one of its rows is
-    active.
+    template row, equipped riot gear row, quirk and active body modification
+    row, for aspects, attributes, skills and knowledge alike.
     """
 
     def __init__(self, character):
         self.aspects = defaultdict(list)
         self.attributes = defaultdict(list)
         self.skills = defaultdict(list)
-        # Knowledge id -> its entries, in the order the templates bring them.
+        # Knowledge id -> its entries, in the order the sources bring them.
         self.knowledge = defaultdict(list)
         self._knowledge_totals = None
         for entry, row in self._modifier_rows(character):
@@ -152,10 +153,7 @@ class ModifierLedger:
                 self.attributes, row.m_attribute, entry, row.m_attribute_modifier
             )
             self._file(self.skills, row.m_skill, entry, row.m_skill_modifier)
-            if entry.kind in KNOWLEDGE_KINDS:
-                self._file(
-                    self.knowledge, row.m_knowledge, entry, row.m_knowledge_modifier
-                )
+            self._file(self.knowledge, row.m_knowledge, entry, row.m_knowledge_modifier)
 
     @staticmethod
     def _file(table, key, entry, amount):
@@ -185,13 +183,12 @@ class ModifierLedger:
                 )
                 yield entry(kind, row, row.template.name), row
 
-        riot_gear = riot_gear_that_counts(
-            character.characterriotgear_set.select_related("riot_gear")
-        )
+        riot_gear = character.characterriotgear_set.filter(
+            is_equipped=True
+        ).select_related("riot_gear")
         for row in _with_modifiers(riot_gear, "riot_gear__riotgearmodifier"):
             if row.m_id is not None:
-                note = "" if row.is_equipped else _("not equipped")
-                yield entry(RIOT_GEAR, row, row.riot_gear.name, note), row
+                yield entry(RIOT_GEAR, row, row.riot_gear.name), row
 
         quirks = _with_modifiers(
             character.characterquirk_set.select_related("quirk"),
@@ -201,8 +198,6 @@ class ModifierLedger:
             if row.m_id is not None:
                 yield entry(QUIRK, row, row.quirk.name), row
 
-        # Two active rows of one body modification count its modifiers once.
-        seen = set()
         body_modifications = _with_modifiers(
             character.characterbodymodification_set.filter(
                 is_active=True
@@ -210,8 +205,7 @@ class ModifierLedger:
             "body_modification__bodymodificationmodifier",
         )
         for row in body_modifications:
-            if row.m_id is not None and row.m_id not in seen:
-                seen.add(row.m_id)
+            if row.m_id is not None:
                 label = row.body_modification.name
                 yield entry(BODY_MODIFICATION, row, label), row
 
@@ -241,7 +235,7 @@ class ModifierLedger:
         return list(self.knowledge.get(knowledge.pk, ()))
 
     def knowledge_totals(self):
-        """``{Knowledge: modifier sum}`` of every knowledge a template gives;
+        """``{Knowledge: modifier sum}`` of every knowledge a source gives;
         the knowledge (with its skill) is loaded on the first call."""
         if self._knowledge_totals is None:
             objects = (
@@ -349,11 +343,12 @@ class CharacterBreakdownMixin:
         )
 
     def base_stress_breakdown(self):
-        """The base stress gained in play (stored on the sheet) and its
-        modifiers. ``Lineage.base_base_stress`` has never counted."""
-        entries = [BreakdownEntry(MANUAL, gettext("Gained in play"), self.base_stress)]
-        entries += self.modifier_ledger().aspect_entries("base_base_stress")
-        return Breakdown.from_entries(entries)
+        """The lineage's base stress, the base stress gained in play (stored on
+        the sheet) and the modifiers."""
+        return self._aspect_breakdown(
+            "base_base_stress",
+            BreakdownEntry(MANUAL, gettext("Gained in play"), self.base_stress),
+        )
 
     def _equipped_riot_gear(self):
         return self.characterriotgear_set.filter(is_equipped=True).select_related(
@@ -448,7 +443,7 @@ class CharacterBreakdownMixin:
         )
 
     def knowledge_breakdown(self, knowledge):
-        """The knowledge modifiers of the templates plus the value of the
+        """The knowledge modifiers of every source plus the value of the
         knowledge's skill, when it has one and the character has that skill."""
         entries = self.modifier_ledger().knowledge_entries(knowledge)
         if knowledge.skill_id is not None:
