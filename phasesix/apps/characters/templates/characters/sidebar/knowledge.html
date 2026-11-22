@@ -1,6 +1,5 @@
-{% load i18n characters_extras portal_extras rules_extras breakdown_sample %}
-{% breakdown_sample object as breakdown %}
-{% character_knowledge_value object knowledge as knowledge_value %}
+{% load i18n characters_extras portal_extras rules_extras %}
+{% with knowledge_value=knowledge_breakdown.total %}
 
 <div class="sidebar-stack">
   <div class="sidebar-hero">
@@ -10,30 +9,16 @@
     </div>
   </div>
 
-  {% if may_edit %}
+  {% if may_edit and knowledge_value > 0 %}
     <div class="sidebar-actions">
       {% include "characters/sidebar/_roll_button.html" with dice=knowledge_value header=knowledge character=object.id %}
     </div>
   {% endif %}
 
-  {% if breakdown %}
-    <section class="sidebar-section">
-      <h3 class="sidebar-section-title">{% trans "Where the value comes from" %}</h3>
-      {% include "characters/sidebar/_breakdown.html" with breakdown=breakdown %}
-    </section>
-  {% elif knowledge.skill %}
-    {% character_knowledge_skill_value object knowledge as skill_value %}
-    <dl class="sidebar-facts">
-      <div class="sidebar-fact">
-        <dt>{% trans "Knowledge" %}</dt>
-        <dd>{{ knowledge_value|subtract:skill_value }}</dd>
-      </div>
-      <div class="sidebar-fact">
-        <dt>{% trans "Skill" %}: {{ knowledge.skill }}</dt>
-        <dd>{{ skill_value|stringformat:"+d" }}</dd>
-      </div>
-    </dl>
-  {% endif %}
+  <section class="sidebar-section">
+    <h3 class="sidebar-section-title">{% trans "Where the value comes from" %}</h3>
+    {% include "characters/sidebar/_breakdown.html" with breakdown=knowledge_breakdown %}
+  </section>
 
   <div class="sidebar-prose">
     {{ knowledge.description|phasesix_markup }}
@@ -42,3 +27,4 @@
   {% url 'admin:rules_knowledge_change' knowledge.id as admin_url %}
   {% include "characters/sidebar/_admin_link.html" with url=admin_url %}
 </div>
+{% endwith %}

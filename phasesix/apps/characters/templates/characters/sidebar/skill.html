@@ -1,5 +1,4 @@
-{% load i18n characters_extras rules_extras breakdown_sample %}
-{% breakdown_sample object as breakdown %}
+{% load i18n characters_extras rules_extras %}
 
 <div class="sidebar-stack">
   <div class="sidebar-hero">
@@ -15,23 +14,10 @@
     </div>
   {% endif %}
 
-  {% if breakdown %}
-    <section class="sidebar-section">
-      <h3 class="sidebar-section-title">{% trans "Where the value comes from" %}</h3>
-      {% include "characters/sidebar/_breakdown.html" with breakdown=breakdown %}
-    </section>
-  {% else %}
-    <dl class="sidebar-facts">
-      <div class="sidebar-fact">
-        <dt>{% trans "Skill" %}</dt>
-        <dd>{{ object.base_value }}</dd>
-      </div>
-      <div class="sidebar-fact">
-        <dt>{% trans "Attribute" %}: {{ object.skill.reference_attribute_1 }}</dt>
-        <dd>{{ object.modifier|stringformat:"+d" }}</dd>
-      </div>
-    </dl>
-  {% endif %}
+  <section class="sidebar-section">
+    <h3 class="sidebar-section-title">{% trans "Where the value comes from" %}</h3>
+    {% include "characters/sidebar/_breakdown.html" with breakdown=skill_breakdown %}
+  </section>
 
   <div class="sidebar-prose">
     {{ object.skill.description|phasesix_markup }}

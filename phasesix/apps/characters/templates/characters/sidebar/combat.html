@@ -1,10 +1,9 @@
-{% load i18n characters_extras breakdown_sample %}
-{% breakdown_sample object as breakdown %}
+{% load i18n characters_extras %}
 
 <div class="sidebar-stack">
   <div class="sidebar-hero">
     <div class="sidebar-figure">
-      <span class="sidebar-figure-value">{% color_value_span object.evasion 6 %}</span>
+      <span class="sidebar-figure-value">{% color_value_span evasion_breakdown.total 6 %}</span>
       <span class="sidebar-figure-label">{% trans "Evasion" %}</span>
     </div>
     <div class="sidebar-figure">
@@ -16,16 +15,18 @@
   {% if may_edit %}
     <div class="sidebar-actions">
       {% trans "Evasion" as roll_header %}{% trans "Roll Evasion" as roll_label %}
-      {% include "characters/sidebar/_roll_button.html" with dice=object.evasion header=roll_header label=roll_label character=object.id %}
+      {% include "characters/sidebar/_roll_button.html" with dice=evasion_breakdown.total header=roll_header label=roll_label character=object.id %}
     </div>
   {% endif %}
 
-  {% if breakdown %}
-    <section class="sidebar-section">
-      <h3 class="sidebar-section-title">{% trans "Where the value comes from" %}</h3>
-      {% include "characters/sidebar/_breakdown.html" with breakdown=breakdown %}
-    </section>
-  {% endif %}
+  <section class="sidebar-section">
+    <h3 class="sidebar-section-title">{% trans "Where the evasion comes from" %}</h3>
+    {% include "characters/sidebar/_breakdown.html" with breakdown=evasion_breakdown %}
+  </section>
+  <section class="sidebar-section">
+    <h3 class="sidebar-section-title">{% trans "Where the actions come from" %}</h3>
+    {% include "characters/sidebar/_breakdown.html" with breakdown=actions_breakdown %}
+  </section>
 
   <div class="sidebar-prose">
     <p>

@@ -1,21 +1,25 @@
 {% load i18n %}
 {% comment %}
   Where a value comes from: one row per source, then the total.
-  Takes `breakdown` (total, entries of kind/label/amount/source/note; see
-  .claude-herdr/plan-character-sidebars.md, "The breakdown contract").
-  An entry with a `source` opens that row's own sidebar.
+  Takes `breakdown`, an `apps.characters.breakdown.Breakdown` (total, entries
+  of kind/label/amount/source/note).
+  An entry with a `source` opens that row's own sidebar. A breakdown without
+  entries (nothing adds to the value, total 0) shows one empty line; one base,
+  lineage or manual entry alone shows one calm line.
 {% endcomment %}
 <div class="sidebar-breakdown">
   {% with entries=breakdown.entries %}
-    {% if entries|length == 1 and entries.0.kind == "base" or entries|length == 1 and entries.0.kind == "lineage" %}
+    {% if not entries %}
+      <p class="sidebar-empty">{% trans "Nothing changes this value." %}</p>
+    {% elif entries|length == 1 and entries.0.kind == "base" or entries|length == 1 and entries.0.kind == "lineage" or entries|length == 1 and entries.0.kind == "manual" %}
       {% with entry=entries.0 %}
         <p class="sidebar-breakdown-single">
-          <span class="sidebar-breakdown-sigil" aria-hidden="true"><i class="gi {% if entry.kind == "lineage" %}gi-lorc-dna1{% else %}gi-delapouite-cube{% endif %}"></i></span>
+          <span class="sidebar-breakdown-sigil" aria-hidden="true"><i class="gi {% if entry.kind == "lineage" %}gi-lorc-dna1{% elif entry.kind == "manual" %}gi-lorc-quill{% else %}gi-delapouite-cube{% endif %}"></i></span>
           <span class="sidebar-breakdown-source">
             <span class="sidebar-breakdown-label">{{ entry.label }}</span>
             <span class="sidebar-breakdown-kind">{% trans "No template, gear or quirk changes this value." %}</span>
           </span>
-          <span class="sidebar-breakdown-amount">{{ breakdown.total }}</span>
+          <span class="sidebar-breakdown-amount">{% if breakdown.total < 0 %}&minus;{{ breakdown.total|stringformat:"d"|cut:"-" }}{% else %}{{ breakdown.total }}{% endif %}</span>
         </p>
       {% endwith %}
     {% else %}
@@ -38,7 +42,7 @@
           <li class="sidebar-breakdown-entry is-{{ entry.kind }}{% if entry.amount < 0 %} is-negative{% endif %}">
             {% if entry.source %}
               {% if entry.kind == "template" or entry.kind == "lineage_template" %}{% url 'characters:xhr_sidebar' pk=entry.source.id sidebar_template="template" as source_url %}
-              {% elif entry.kind == "riot_gear" %}{% url 'characters:xhr_sidebar' pk=entry.source.id sidebar_template="riot_gear" as source_url %}
+              {% elif entry.kind == "riot_gear" or entry.kind == "encumbrance" %}{% url 'characters:xhr_sidebar' pk=entry.source.id sidebar_template="riot_gear" as source_url %}
               {% elif entry.kind == "quirk" %}{% url 'characters:xhr_sidebar' pk=entry.source.id sidebar_template="quirk" as source_url %}
               {% elif entry.kind == "body_modification" %}{% url 'characters:xhr_sidebar' pk=entry.source.id sidebar_template="body_modification" as source_url %}
               {% elif entry.kind == "attribute" %}{% url 'characters:xhr_sidebar' pk=entry.source.id sidebar_template="attribute" as source_url %}

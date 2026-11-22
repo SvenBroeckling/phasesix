@@ -1,5 +1,4 @@
-{% load i18n characters_extras portal_extras rules_extras breakdown_sample %}
-{% breakdown_sample object "short" as breakdown %}
+{% load i18n characters_extras portal_extras rules_extras %}
 
 <div class="sidebar-stack">
   <div class="sidebar-hero">
@@ -50,16 +49,14 @@
     </div>
   {% endif %}
 
-  {% if breakdown %}
-    <section class="sidebar-section">
-      <h3 class="sidebar-section-title">{% trans "Where the base stress comes from" %}</h3>
-      {% include "characters/sidebar/_breakdown.html" with breakdown=breakdown %}
-    </section>
-    <section class="sidebar-section">
-      <h3 class="sidebar-section-title">{% trans "Where the maximum comes from" %}</h3>
-      {% include "characters/sidebar/_breakdown.html" with breakdown=breakdown %}
-    </section>
-  {% endif %}
+  <section class="sidebar-section">
+    <h3 class="sidebar-section-title">{% trans "Where the base stress comes from" %}</h3>
+    {% include "characters/sidebar/_breakdown.html" with breakdown=base_stress_breakdown %}
+  </section>
+  <section class="sidebar-section">
+    <h3 class="sidebar-section-title">{% trans "Where the maximum comes from" %}</h3>
+    {% include "characters/sidebar/_breakdown.html" with breakdown=max_stress_breakdown %}
+  </section>
 
   <dl class="sidebar-legend">
     <div class="sidebar-legend-item">

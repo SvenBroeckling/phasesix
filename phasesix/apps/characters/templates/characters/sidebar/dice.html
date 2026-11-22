@@ -1,5 +1,4 @@
-{% load i18n characters_extras breakdown_sample %}
-{% breakdown_sample object "short" as breakdown %}
+{% load i18n characters_extras %}
 
 <div class="sidebar-stack">
   <div class="sidebar-hero">
@@ -38,20 +37,26 @@
     </div>
   {% endif %}
 
-  {% if breakdown %}
-    <section class="sidebar-section">
-      <h3 class="sidebar-section-title">{% trans "Where the bonus dice come from" %}</h3>
-      {% include "characters/sidebar/_breakdown.html" with breakdown=breakdown %}
-    </section>
-    <section class="sidebar-section">
-      <h3 class="sidebar-section-title">{% trans "Where the destiny dice come from" %}</h3>
-      {% include "characters/sidebar/_breakdown.html" with breakdown=breakdown %}
-    </section>
-    <section class="sidebar-section">
-      <h3 class="sidebar-section-title">{% trans "Where the rerolls come from" %}</h3>
-      {% include "characters/sidebar/_breakdown.html" with breakdown=breakdown %}
-    </section>
-  {% endif %}
+  <section class="sidebar-section">
+    <h3 class="sidebar-section-title">{% trans "Where the bonus dice come from" %}</h3>
+    {% include "characters/sidebar/_breakdown.html" with breakdown=bonus_dice_breakdown %}
+  </section>
+  <section class="sidebar-section">
+    <h3 class="sidebar-section-title">{% trans "Where the destiny dice come from" %}</h3>
+    {% include "characters/sidebar/_breakdown.html" with breakdown=destiny_dice_breakdown %}
+  </section>
+  <section class="sidebar-section">
+    <h3 class="sidebar-section-title">{% trans "Where the rerolls come from" %}</h3>
+    {% include "characters/sidebar/_breakdown.html" with breakdown=rerolls_breakdown %}
+  </section>
+  <section class="sidebar-section">
+    <h3 class="sidebar-section-title">{% trans "Where the minimum roll comes from" %}</h3>
+    {% include "characters/sidebar/_breakdown.html" with breakdown=minimum_roll_breakdown %}
+  </section>
+  <section class="sidebar-section">
+    <h3 class="sidebar-section-title">{% trans "Where the rest minimum roll comes from" %}</h3>
+    {% include "characters/sidebar/_breakdown.html" with breakdown=rest_minimum_roll_breakdown %}
+  </section>
 
   {% if may_edit %}
     <section class="sidebar-section">

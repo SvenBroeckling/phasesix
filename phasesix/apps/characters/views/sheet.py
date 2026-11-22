@@ -2,7 +2,7 @@
 
 from django.conf import settings
 from django.contrib import messages
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import ObjectDoesNotExist, PermissionDenied
 from django.http import Http404, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -232,12 +232,27 @@ class XhrDeleteCharacterView(View):
 SIDEBAR_BREAKDOWNS = {
     "wounds": ("max_health",),
     "protection": ("base_protection",),
-    "combat": ("evasion",),
-    "dice": ("bonus_dice", "destiny_dice", "rerolls"),
+    "combat": ("evasion", "actions"),
+    "dice": (
+        "bonus_dice",
+        "destiny_dice",
+        "rerolls",
+        "minimum_roll",
+        "rest_minimum_roll",
+    ),
     "horror": ("base_stress", "max_stress"),
     "magic": ("max_arcana", "spell_points"),
     "biostrain": ("bio_strain", "energy_produced", "energy_consumed"),
 }
+
+
+def breakdown_or_none(method, *args):
+    """``method(*args)``, or None for a character that lacks a row the value
+    reads (an attribute or skill); the sidebar then shows no sources."""
+    try:
+        return method(*args)
+    except ObjectDoesNotExist:
+        return None
 
 
 class XhrSidebarView(CharacterSheetAccessMixin, DetailView):
@@ -318,18 +333,22 @@ class XhrSidebarView(CharacterSheetAccessMixin, DetailView):
         elif sidebar_template == "knowledge":
             knowledge = Knowledge.objects.get(id=self.kwargs["knowledge_pk"])
             context["knowledge"] = knowledge
-            context["knowledge_breakdown"] = self.object.knowledge_breakdown(knowledge)
+            context["knowledge_breakdown"] = breakdown_or_none(
+                self.object.knowledge_breakdown, knowledge
+            )
         elif sidebar_template == "attribute":
-            context["attribute_breakdown"] = self.object.breakdown()
+            context["attribute_breakdown"] = breakdown_or_none(self.object.breakdown)
         elif sidebar_template == "skill":
-            context["skill_breakdown"] = self.object.breakdown()
+            context["skill_breakdown"] = breakdown_or_none(self.object.breakdown)
         elif sidebar_template == "priest_action":
             # Only one the character may use, not any priest action by id.
             context["priest_action"] = get_object_or_404(
                 self.object.priest_actions, id=self.kwargs["priest_action_pk"]
             )
         for name in SIDEBAR_BREAKDOWNS.get(sidebar_template, ()):
-            context[f"{name}_breakdown"] = getattr(self.object, f"{name}_breakdown")()
+            context[f"{name}_breakdown"] = breakdown_or_none(
+                getattr(self.object, f"{name}_breakdown")
+            )
         return context
 
     def get_template_names(self):
