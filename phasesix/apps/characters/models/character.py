@@ -1203,9 +1203,11 @@ class Character(
 
     def add_quirk(self, quirk):
         self.characterquirk_set.get_or_create(quirk=quirk)
+        self.clear_aspect_modifiers_cache()
 
     def remove_quirk(self, quirk):
         self.characterquirk_set.filter(quirk=quirk).delete()
+        self.clear_aspect_modifiers_cache()
 
     @property
     def quirks_active(self):
@@ -1494,3 +1496,4 @@ class Character(
                 item=Item.objects.for_extensions(self.extensions).order_by("?").first(),
                 quantity=random.randint(1, 3),
             )
+        self.clear_aspect_modifiers_cache()
