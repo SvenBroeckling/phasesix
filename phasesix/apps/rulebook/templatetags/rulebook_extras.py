@@ -1,5 +1,6 @@
 import html
 import re
+from functools import lru_cache
 
 from django.contrib.staticfiles import finders
 from django.template import Context, Library, Template
@@ -92,6 +93,30 @@ def local_static(path):
 @register.simple_tag
 def font_kits():
     return get_accumulated_fonts_css()
+
+
+GAME_ICONS_FONT_FACE_RE = re.compile(r"@font-face\s*{.*?}", re.DOTALL)
+
+
+@lru_cache(maxsize=1)
+def _game_icons_css():
+    css_path = finders.find("vendor/game-icons/gameicons.css")
+    font_path = finders.find("vendor/game-icons/gameicons.ttf")
+    with open(css_path, encoding="utf-8") as css_file:
+        rules = GAME_ICONS_FONT_FACE_RE.sub("", css_file.read(), count=1)
+    font_face = (
+        '@font-face { font-family: "gameicons"; '
+        f'src: url("file://{font_path}") format("truetype"); }}'
+    )
+    return mark_safe(font_face + rules)
+
+
+@register.simple_tag
+def game_icons_css():
+    """The game icons (``gi gi-…``) for the PDF: the site's icon rules with the
+    font loaded from the local TrueType file, which WeasyPrint reads reliably
+    (the stylesheet's own @font-face starts with an EOT file)."""
+    return _game_icons_css()
 
 
 HTML_HEADING_RE = re.compile(r"<h([1-6])([^>]*)>(.*?)</h\1>", re.DOTALL)

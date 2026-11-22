@@ -854,8 +854,9 @@
   line-height: 1.35;
 }
 
+// A note explains an entry ("half, rounded up"): muted like its caption.
 .sidebar-breakdown-note {
-  color: var(--bs-warning-text-emphasis);
+  color: var(--sidebar-muted);
 }
 
 // The money column of the ledger.
@@ -914,6 +915,29 @@
 .sidebar-breakdown-single {
   padding-top: 0.7rem;
   padding-bottom: 0.7rem;
+
+  &.is-empty .sidebar-breakdown-label {
+    color: var(--sidebar-muted);
+  }
+}
+
+// The dash of a value that nothing changes: a frame without a fill.
+.sidebar-breakdown-single.is-empty .sidebar-breakdown-sigil,
+.sidebar-breakdown-row > .sidebar-breakdown-sigil:not(:has(i)) {
+  border-style: dashed;
+  color: var(--sidebar-muted);
+  background: transparent;
+}
+
+// Several values with one source each in one card: the value is the line's name,
+// its source the caption, the amount its total.
+.sidebar-breakdown-list.is-compact {
+  padding-bottom: 0.3rem;
+
+  .sidebar-breakdown-label {
+    font-family: var(--sidebar-small-font);
+    font-weight: 600;
+  }
 }
 
 @media (max-width: 575px) {
@@ -976,6 +1000,35 @@
 .sidebar-actions.is-footer {
   padding-top: 1rem;
   border-top: 1px solid var(--sidebar-rule);
+}
+
+// After a list that ends in a rule, that rule is the separator: no second one.
+:is(.sidebar-facts, .sidebar-list) + .sidebar-actions.is-footer {
+  padding-top: 0;
+  border-top: 0;
+}
+
+:is(
+    .sidebar-facts,
+    .sidebar-list,
+    .sidebar-section:has(> :is(.sidebar-facts, .sidebar-list):last-child)
+  )
+  + .sidebar-facts {
+  border-top: 0;
+}
+
+// A row of labelled small buttons under a list row (recipe ingredients).
+.sidebar-action-row.is-compact {
+  flex: 1 1 100%;
+  gap: 0.35rem;
+  padding-bottom: 0.35rem;
+
+  .sidebar-step {
+    min-height: 2.25rem;
+    padding: 0.2rem 0.3rem;
+    font-size: 0.85rem;
+    white-space: nowrap;
+  }
 }
 
 // A dropdown as an action (put an item into a container).
@@ -1046,9 +1099,6 @@
     margin-bottom: 0;
   }
 
-  > .sidebar-image {
-    float: none;
-  }
 }
 
 .sidebar-entry-head {

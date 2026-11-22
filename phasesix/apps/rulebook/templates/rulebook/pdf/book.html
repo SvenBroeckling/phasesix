@@ -14,6 +14,7 @@
     {% bootyprint_css %}
     <style>
     {% font_kits %}
+    {% game_icons_css %}
 
     :root {
       --page-size: A4;
@@ -30,14 +31,21 @@
       padding-left: 1em;
     }
 
-    /* What a template, quirk or body modification gives (rules/_modifier_widget.html): one plain line each */
+    /* What a template, quirk or body modification gives (rules/_modifier_widget.html):
+       one line each, the kind's game icon, the name, the signed amount */
     ul.modifier-list {
       padding-left: 0;
       list-style: none;
     }
 
     .modifier-sigil {
-      margin-right: 0.3em;
+      display: inline-block;
+      width: 1.3em;
+      color: #555;
+    }
+
+    .modifier-list .visually-hidden {
+      display: none;
     }
 
     .modifier-amount {

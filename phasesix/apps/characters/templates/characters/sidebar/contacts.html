@@ -1,0 +1,15 @@
+{% load i18n %}
+
+<div class="sidebar-stack">
+  <div class="sidebar-hero">
+    <div class="sidebar-figure">
+      <span class="sidebar-figure-value">{{ object.contact_set.count }}<span class="sidebar-figure-of">/ {{ contacts_breakdown.total }}</span></span>
+      <span class="sidebar-figure-label">{% trans "Contacts" %}</span>
+    </div>
+  </div>
+
+  <section class="sidebar-section">
+    <h3 class="sidebar-section-title">{% trans "Where the contacts come from" %}</h3>
+    {% include "characters/sidebar/_breakdown.html" with breakdown=contacts_breakdown %}
+  </section>
+</div>

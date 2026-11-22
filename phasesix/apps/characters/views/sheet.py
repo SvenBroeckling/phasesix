@@ -1,17 +1,21 @@
 """The character sheet: detail page, sidebars, fragments, notes, contacts and PDF."""
 
+from dataclasses import dataclass
+
 from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ObjectDoesNotExist, PermissionDenied
 from django.http import Http404, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
+from django.utils.text import format_lazy
 from django.utils.translation import get_language, gettext
 from django.utils.translation import gettext_lazy as _
 from django.views import View
 from django.views.generic import DetailView, FormView, ListView, UpdateView
 
 from apps.armory.models import ProtectionType
+from apps.body_modifications.models import SocketLocation
 from apps.campaigns.models import Roll
 from apps.characters.forms import (
     AddCharacterToStartPageForm,
@@ -232,7 +236,7 @@ class XhrDeleteCharacterView(View):
 SIDEBAR_BREAKDOWNS = {
     "wounds": ("max_health",),
     "protection": ("base_protection",),
-    "combat": ("evasion", "actions"),
+    "combat": ("evasion", "actions", "minimum_roll"),
     "dice": (
         "bonus_dice",
         "destiny_dice",
@@ -243,7 +247,55 @@ SIDEBAR_BREAKDOWNS = {
     "horror": ("base_stress", "max_stress"),
     "magic": ("max_arcana", "spell_points"),
     "biostrain": ("bio_strain", "energy_produced", "energy_consumed"),
+    "languages": ("languages",),
+    "contacts": ("contacts",),
 }
+
+# Per value of a sidebar with several breakdowns: its name in a compact row and
+# the title of its own section (sidebar/_breakdown_group.html).
+BREAKDOWN_TITLES = {
+    "evasion": (_("Evasion"), _("Where the evasion comes from")),
+    "actions": (_("Actions"), _("Where the actions come from")),
+    "minimum_roll": (_("Minimum Roll"), _("Where the minimum roll comes from")),
+    "bonus_dice": (_("Bonus Dice"), _("Where the bonus dice come from")),
+    "destiny_dice": (_("Destiny Dice"), _("Where the destiny dice come from")),
+    "rerolls": (_("Rerolls"), _("Where the rerolls come from")),
+    "rest_minimum_roll": (
+        _("Rest Minimum Roll"),
+        _("Where the rest minimum roll comes from"),
+    ),
+    "base_stress": (_("Base stress"), _("Where the base stress comes from")),
+    "max_stress": (_("Stress maximum"), _("Where the maximum comes from")),
+    "max_arcana": (_("Arcana"), _("Where the arcana come from")),
+    "spell_points": (_("Spell points"), _("Where the spell points come from")),
+    "bio_strain": (_("Biostrain"), _("Where the biostrain comes from")),
+    "energy_produced": (_("Energy produced"), _("Where the energy comes from")),
+    "energy_consumed": (_("Energy consumed"), _("What uses the energy")),
+}
+
+
+@dataclass(frozen=True)
+class BreakdownItem:
+    """One value of a sidebar with several breakdowns. A value with one source
+    or none is ``compact``: it shares one card with the other compact values
+    instead of a section of its own."""
+
+    name: str
+    label: str
+    title: str
+    breakdown: object
+
+    @property
+    def entries(self):
+        return self.breakdown.entries if self.breakdown is not None else ()
+
+    @property
+    def compact(self):
+        return len(self.entries) <= 1
+
+    @property
+    def entry(self):
+        return self.entries[0] if self.entries else None
 
 
 def breakdown_or_none(method, *args):
@@ -264,6 +316,7 @@ class XhrSidebarView(CharacterSheetAccessMixin, DetailView):
         "character": Character,
         "combat": Character,
         "create_note": Character,
+        "contacts": Character,
         "currency": Character,
         "dice": Character,
         "magic": Character,
@@ -272,6 +325,7 @@ class XhrSidebarView(CharacterSheetAccessMixin, DetailView):
         "quirk": CharacterQuirk,
         "item": CharacterItem,
         "knowledge": Character,  # Context depends on knowledge_pk
+        "languages": Character,
         "note": CharacterNote,
         "priest_action": Character,  # Context depends on priest_action_pk
         "protection": Character,
@@ -331,7 +385,7 @@ class XhrSidebarView(CharacterSheetAccessMixin, DetailView):
         elif sidebar_template == "protection":
             context["protection_types"] = ProtectionType.objects.all()
         elif sidebar_template == "knowledge":
-            knowledge = Knowledge.objects.get(id=self.kwargs["knowledge_pk"])
+            knowledge = get_object_or_404(Knowledge, id=self.kwargs["knowledge_pk"])
             context["knowledge"] = knowledge
             context["knowledge_breakdown"] = breakdown_or_none(
                 self.object.knowledge_breakdown, knowledge
@@ -345,10 +399,30 @@ class XhrSidebarView(CharacterSheetAccessMixin, DetailView):
             context["priest_action"] = get_object_or_404(
                 self.object.priest_actions, id=self.kwargs["priest_action_pk"]
             )
-        for name in SIDEBAR_BREAKDOWNS.get(sidebar_template, ()):
+        names = SIDEBAR_BREAKDOWNS.get(sidebar_template, ())
+        for name in names:
             context[f"{name}_breakdown"] = breakdown_or_none(
                 getattr(self.object, f"{name}_breakdown")
             )
+        if len(names) > 1:
+            context["breakdown_items"] = [
+                BreakdownItem(
+                    name, *BREAKDOWN_TITLES[name], context[f"{name}_breakdown"]
+                )
+                for name in names
+            ]
+        if sidebar_template == "biostrain":
+            context["socket_items"] = [
+                BreakdownItem(
+                    f"sockets_{location.identifier}",
+                    location.name,
+                    format_lazy(_("Free sockets: {location}"), location=location.name),
+                    breakdown_or_none(
+                        self.object.sockets_breakdown, location.identifier
+                    ),
+                )
+                for location in SocketLocation.objects.all()
+            ]
         return context
 
     def get_template_names(self):

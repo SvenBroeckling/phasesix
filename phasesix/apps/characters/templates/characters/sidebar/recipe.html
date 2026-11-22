@@ -13,7 +13,7 @@
       <button type="button"
               data-action-trigger-event-after="refresh-character-recipes,refresh-character-gear,sidebar-right-refresh"
               data-action-trigger-url="{% url 'characters:recipe_action' pk=object.id mode='brew' %}"
-              class="btn btn-primary sidebar-roll{% if not object.can_brew %} disabled{% endif %}">
+              class="btn btn-primary sidebar-roll"{% if not object.can_brew %} disabled{% endif %}>
         <i class="gi gi-lorc-cauldron" aria-hidden="true"></i>
         <span class="sidebar-roll-label">{% trans 'Brew' %}</span>
         {% if object.expected_amount > 1 %}<span class="sidebar-roll-dice">&times;{{ object.expected_amount }}</span>{% endif %}
@@ -21,7 +21,7 @@
       <button type="button"
               data-action-trigger-event-after="refresh-character-recipes,sidebar-right-refresh"
               data-action-trigger-url="{% url 'characters:recipe_action' pk=object.id mode='use' %}"
-              class="btn btn-outline-primary{% if object.prepared_amount <= 0 %} disabled{% endif %}">
+              class="btn btn-outline-primary"{% if object.prepared_amount <= 0 %} disabled{% endif %}>
         <i class="fas fa-flask fa-fw" aria-hidden="true"></i> {% trans 'Use' %}
       </button>
     </div>
@@ -36,31 +36,27 @@
             <div class="sidebar-stepper">
               <div class="sidebar-stepper-text">
                 <span class="sidebar-stepper-label">{{ row.ingredient.ingredient }}</span>
-                <span class="sidebar-stepper-value {% if row.missing %}text-warning{% else %}text-success{% endif %}">{{ row.available }}/{{ row.ingredient.quantity }} {{ row.ingredient.unit }}</span>
               </div>
-              {% if may_edit %}
-                {% with events="refresh-character-recipes,refresh-character-gear,sidebar-right-refresh" %}
-                  <div class="sidebar-stepper-buttons">
-                    <button type="button" class="btn sidebar-step{% if row.available <= 0 %} disabled{% endif %}"
-                            title="{% trans 'To min' %}" aria-label="{% trans 'To min' %}"
-                            data-action-trigger-event-after="{{ events }}"
-                            data-action-trigger-url="{% url 'characters:recipe_ingredient_action' pk=object.id mode='empty_ingredient' ingredient_pk=row.ingredient.id %}"><i class="fas fa-angle-double-down" aria-hidden="true"></i></button>
-                    <button type="button" class="btn sidebar-step{% if row.available <= 0 %} disabled{% endif %}"
-                            title="{% trans 'Spend' %}" aria-label="{% trans 'Spend' %}"
-                            data-action-trigger-event-after="{{ events }}"
-                            data-action-trigger-url="{% url 'characters:recipe_ingredient_action' pk=object.id mode='remove_ingredient' ingredient_pk=row.ingredient.id %}"><i class="fas fa-minus" aria-hidden="true"></i></button>
-                    <button type="button" class="btn sidebar-step"
-                            title="{% trans 'Gather' %}" aria-label="{% trans 'Gather' %}"
-                            data-action-trigger-event-after="{{ events }}"
-                            data-action-trigger-url="{% url 'characters:recipe_ingredient_action' pk=object.id mode='add_ingredient' ingredient_pk=row.ingredient.id %}"><i class="fas fa-plus" aria-hidden="true"></i></button>
-                    <button type="button" class="btn sidebar-step{% if not row.missing %} disabled{% endif %}"
-                            title="{% trans 'To max' %}" aria-label="{% trans 'To max' %}"
-                            data-action-trigger-event-after="{{ events }}"
-                            data-action-trigger-url="{% url 'characters:recipe_ingredient_action' pk=object.id mode='fill_ingredient' ingredient_pk=row.ingredient.id %}"><i class="fas fa-angle-double-up" aria-hidden="true"></i></button>
-                  </div>
-                {% endwith %}
-              {% endif %}
+              <span class="sidebar-step-value {% if row.missing %}text-warning{% else %}text-success{% endif %}">{{ row.available }}/{{ row.ingredient.quantity }} {{ row.ingredient.unit }}</span>
             </div>
+            {% if may_edit %}
+              {% with events="refresh-character-recipes,refresh-character-gear,sidebar-right-refresh" %}
+                <div class="sidebar-action-row is-compact">
+                  <button type="button" class="btn sidebar-step"{% if row.available <= 0 %} disabled{% endif %}
+                          data-action-trigger-event-after="{{ events }}"
+                          data-action-trigger-url="{% url 'characters:recipe_ingredient_action' pk=object.id mode='empty_ingredient' ingredient_pk=row.ingredient.id %}"><i class="fas fa-angle-double-down" aria-hidden="true"></i> {% trans 'To min' %}</button>
+                  <button type="button" class="btn sidebar-step"{% if row.available <= 0 %} disabled{% endif %}
+                          data-action-trigger-event-after="{{ events }}"
+                          data-action-trigger-url="{% url 'characters:recipe_ingredient_action' pk=object.id mode='remove_ingredient' ingredient_pk=row.ingredient.id %}"><i class="fas fa-minus" aria-hidden="true"></i> {% trans 'Spend' %}</button>
+                  <button type="button" class="btn sidebar-step"
+                          data-action-trigger-event-after="{{ events }}"
+                          data-action-trigger-url="{% url 'characters:recipe_ingredient_action' pk=object.id mode='add_ingredient' ingredient_pk=row.ingredient.id %}"><i class="fas fa-plus" aria-hidden="true"></i> {% trans 'Gather' %}</button>
+                  <button type="button" class="btn sidebar-step"{% if not row.missing %} disabled{% endif %}
+                          data-action-trigger-event-after="{{ events }}"
+                          data-action-trigger-url="{% url 'characters:recipe_ingredient_action' pk=object.id mode='fill_ingredient' ingredient_pk=row.ingredient.id %}"><i class="fas fa-angle-double-up" aria-hidden="true"></i> {% trans 'To max' %}</button>
+                </div>
+              {% endwith %}
+            {% endif %}
           </li>
         {% endfor %}
       </ul>

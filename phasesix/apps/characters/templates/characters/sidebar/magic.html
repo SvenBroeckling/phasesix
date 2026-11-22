@@ -29,14 +29,7 @@
     </div>
   {% endif %}
 
-  <section class="sidebar-section">
-    <h3 class="sidebar-section-title">{% trans "Where the arcana come from" %}</h3>
-    {% include "characters/sidebar/_breakdown.html" with breakdown=max_arcana_breakdown %}
-  </section>
-  <section class="sidebar-section">
-    <h3 class="sidebar-section-title">{% trans "Where the spell points come from" %}</h3>
-    {% include "characters/sidebar/_breakdown.html" with breakdown=spell_points_breakdown %}
-  </section>
+  {% include "characters/sidebar/_breakdown_group.html" with items=breakdown_items %}
 
   <dl class="sidebar-legend">
     <div class="sidebar-legend-item">
