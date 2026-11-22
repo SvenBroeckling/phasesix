@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n characters_extras %}
 
 <div class="sidebar-stack">
   <div class="sidebar-hero">
@@ -7,27 +7,21 @@
       <span class="sidebar-figure-label"><i class="gi gi-lorc-broken-heart text-danger" aria-hidden="true"></i> {% trans "Biostrain" %}</span>
     </div>
     <div class="sidebar-figure">
-      <span class="sidebar-figure-value">+{{ energy_produced_breakdown.total }}<span class="sidebar-figure-of">mA</span></span>
+      <span class="sidebar-figure-value">{{ energy_produced_breakdown.total|signed_amount }}<span class="sidebar-figure-of">mA</span></span>
       <span class="sidebar-figure-label"><i class="gi gi-lorc-power-lightning text-warning" aria-hidden="true"></i> {% trans "Energy produced" %}</span>
     </div>
     <div class="sidebar-figure">
-      <span class="sidebar-figure-value">&minus;{{ energy_consumed_breakdown.total }}<span class="sidebar-figure-of">mA</span></span>
+      <span class="sidebar-figure-value">{% if energy_consumed_breakdown.total %}&minus;{% endif %}{{ energy_consumed_breakdown.total }}<span class="sidebar-figure-of">mA</span></span>
       <span class="sidebar-figure-label"><i class="gi gi-lorc-power-lightning text-danger" aria-hidden="true"></i> {% trans "Energy consumed" %}</span>
     </div>
   </div>
 
-  <section class="sidebar-section">
-    <h3 class="sidebar-section-title">{% trans "Where the biostrain comes from" %}</h3>
-    {% include "characters/sidebar/_breakdown.html" with breakdown=bio_strain_breakdown %}
-  </section>
-  <section class="sidebar-section">
-    <h3 class="sidebar-section-title">{% trans "Where the energy comes from" %}</h3>
-    {% include "characters/sidebar/_breakdown.html" with breakdown=energy_produced_breakdown %}
-  </section>
-  <section class="sidebar-section">
-    <h3 class="sidebar-section-title">{% trans "What uses the energy" %}</h3>
-    {% include "characters/sidebar/_breakdown.html" with breakdown=energy_consumed_breakdown %}
-  </section>
+  {% include "characters/sidebar/_breakdown_group.html" with items=breakdown_items %}
+
+  {% if socket_items %}
+    {% trans "Free sockets" as sockets_title %}
+    {% include "characters/sidebar/_breakdown_group.html" with items=socket_items compact_title=sockets_title compact_other_title=sockets_title %}
+  {% endif %}
 
   <dl class="sidebar-legend">
     <div class="sidebar-legend-item">

@@ -37,26 +37,7 @@
     </div>
   {% endif %}
 
-  <section class="sidebar-section">
-    <h3 class="sidebar-section-title">{% trans "Where the bonus dice come from" %}</h3>
-    {% include "characters/sidebar/_breakdown.html" with breakdown=bonus_dice_breakdown %}
-  </section>
-  <section class="sidebar-section">
-    <h3 class="sidebar-section-title">{% trans "Where the destiny dice come from" %}</h3>
-    {% include "characters/sidebar/_breakdown.html" with breakdown=destiny_dice_breakdown %}
-  </section>
-  <section class="sidebar-section">
-    <h3 class="sidebar-section-title">{% trans "Where the rerolls come from" %}</h3>
-    {% include "characters/sidebar/_breakdown.html" with breakdown=rerolls_breakdown %}
-  </section>
-  <section class="sidebar-section">
-    <h3 class="sidebar-section-title">{% trans "Where the minimum roll comes from" %}</h3>
-    {% include "characters/sidebar/_breakdown.html" with breakdown=minimum_roll_breakdown %}
-  </section>
-  <section class="sidebar-section">
-    <h3 class="sidebar-section-title">{% trans "Where the rest minimum roll comes from" %}</h3>
-    {% include "characters/sidebar/_breakdown.html" with breakdown=rest_minimum_roll_breakdown %}
-  </section>
+  {% include "characters/sidebar/_breakdown_group.html" with items=breakdown_items %}
 
   {% if may_edit %}
     <section class="sidebar-section">

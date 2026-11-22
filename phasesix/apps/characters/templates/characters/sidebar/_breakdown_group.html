@@ -1,0 +1,46 @@
+{% load i18n characters_extras %}
+{% comment %}
+  The breakdowns of a sidebar with several values (combat, dice, stress, magic, biostrain,
+  sockets). Takes `items` (views.sheet.BreakdownItem: name, label, title, breakdown) and
+  optional `compact_title`, `compact_other_title`.
+  A value with several sources gets its own section with its ledger; the values with one
+  source or none share one card, one line each (value, source, total), so a sidebar with
+  five values does not stack five framed one-line cards.
+{% endcomment %}
+{% with full=items|full_breakdowns compact=items|compact_breakdowns %}
+  {% for item in full %}
+    <section class="sidebar-section" data-breakdown="{{ item.name }}">
+      <h3 class="sidebar-section-title">{{ item.title }}</h3>
+      {% include "characters/sidebar/_breakdown.html" with breakdown=item.breakdown %}
+    </section>
+  {% endfor %}
+  {% if compact %}
+    <section class="sidebar-section">
+      <h3 class="sidebar-section-title">{% if full %}{% if compact_other_title %}{{ compact_other_title }}{% else %}{% trans "Where the other values come from" %}{% endif %}{% elif compact_title %}{{ compact_title }}{% else %}{% trans "Where the values come from" %}{% endif %}</h3>
+      <div class="sidebar-breakdown">
+        <ol class="sidebar-breakdown-list is-compact">
+          {% for item in compact %}
+            <li class="sidebar-breakdown-entry{% if item.breakdown.total < 0 %} is-negative{% endif %}" data-breakdown="{{ item.name }}">
+              {% with entry=item.entry %}
+                {% if entry %}
+                  {% with kind_label=entry.kind|breakdown_kind_label %}
+                    {% if kind_label == entry.label %}
+                      {% include "characters/sidebar/_breakdown_row.html" with row_url=entry|breakdown_source_url row_title=entry.label row_icon=entry.kind|breakdown_kind_icon row_label=item.label row_caption=entry.label row_note=entry.note row_amount=item.breakdown.total|signed_amount:True only %}
+                    {% else %}
+                      {% with caption=entry.label|stringformat:"s"|add:", "|add:kind_label %}
+                        {% include "characters/sidebar/_breakdown_row.html" with row_url=entry|breakdown_source_url row_title=entry.label row_icon=entry.kind|breakdown_kind_icon row_label=item.label row_caption=caption row_note=entry.note row_amount=item.breakdown.total|signed_amount:True only %}
+                      {% endwith %}
+                    {% endif %}
+                  {% endwith %}
+                {% else %}
+                  {% trans "Nothing changes this value." as nothing %}
+                  {% include "characters/sidebar/_breakdown_row.html" with row_url="" row_glyph="–" row_label=item.label row_caption=nothing row_amount=item.breakdown.total|default:0|signed_amount:True only %}
+                {% endif %}
+              {% endwith %}
+            </li>
+          {% endfor %}
+        </ol>
+      </div>
+    </section>
+  {% endif %}
+{% endwith %}

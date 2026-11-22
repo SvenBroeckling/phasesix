@@ -15,7 +15,9 @@
     <span class="character-vital-value">{% protection_display object %}</span>
   </button>
 
-  <div class="character-vital character-vital-combat">
+  <button type="button" class="character-vital character-vital-combat"
+          data-sidebar-right-title="{% trans 'Combat' %}"
+          data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=object.id sidebar_template="combat" %}">
     <span class="character-vital-label">{% trans "Combat" %}</span>
     <span class="character-vital-value">
       <span class="character-vital-stat" title="{% trans 'The amount of actions you can use in combat.' %}">
@@ -27,7 +29,7 @@
         {% trans "Minimum Roll" %}
       </span>
     </span>
-  </div>
+  </button>
 
   <button type="button" class="character-vital"
           data-sidebar-right-title="{% trans 'Dice' %}"

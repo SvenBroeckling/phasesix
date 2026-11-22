@@ -49,7 +49,7 @@
           <span class="sidebar-stepper-label">{% trans 'Quantity' %}</span>
         </div>
         <div class="sidebar-stepper-buttons">
-          <button type="button" class="btn sidebar-step{% if object.quantity <= 1 %} disabled{% endif %}"
+          <button type="button" class="btn sidebar-step"{% if object.quantity <= 1 %} disabled{% endif %}
                   title="{% trans 'Less' %}" aria-label="{% trans 'Less' %}"
                   data-action-trigger-url="{% url 'characters:xhr_modify_item' pk=object.character.id item_pk=object.id mode="decrease_quantity" %}"
                   data-action-trigger-event-after="refresh-character-gear,sidebar-right-refresh"><i class="fas fa-minus" aria-hidden="true"></i></button>

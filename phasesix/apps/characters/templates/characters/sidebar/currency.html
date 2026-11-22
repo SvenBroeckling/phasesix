@@ -17,13 +17,14 @@
         <input class="form-control currency-unit-input"
                id="currency-unit-{{ unit.id }}"
                name="currency-unit-{{ unit.id }}"
-               type="number" min="0" step="1"
+               type="number" min="0" max="{% max_currency_quantity %}" step="1"
                value="{% currency_input_value object unit typed_quantities %}">
       </li>
     {% endfor %}
   </ul>
   <div class="sidebar-actions">
-    <button type="submit" class="btn btn-primary">
+    <button type="submit" class="btn btn-primary"
+            data-success="{% trans 'Currency changed' %}" data-danger="{% trans 'Not possible' %}">
       <span class="form-submit-spinner spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
       {% trans 'Set Currency' %}
     </button>
