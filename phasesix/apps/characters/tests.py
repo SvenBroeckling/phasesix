@@ -2245,6 +2245,84 @@ class CharacterValueBreakdownTests(TestCase):
         self.assertEqual(combat.status_code, 200)
         self.assertIsNone(combat.context["evasion_breakdown"])
 
+    @staticmethod
+    def breakdown_blocks(response):
+        """The text of each element with ``data-breakdown``: a value's section
+        or its line in the shared card, by breakdown name."""
+        from html.parser import HTMLParser
+
+        class Blocks(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.stack = []
+                self.blocks = {}
+
+            def handle_starttag(self, tag, attrs):
+                name = dict(attrs).get("data-breakdown")
+                self.stack.append((tag, name))
+                if name:
+                    self.blocks[name] = []
+
+            def handle_endtag(self, tag):
+                while self.stack and self.stack.pop()[0] != tag:
+                    pass
+
+            def handle_data(self, data):
+                for _tag, name in self.stack:
+                    if name:
+                        self.blocks[name].append(data)
+
+        parser = Blocks()
+        parser.feed(response.content.decode())
+        return {
+            name: " ".join("".join(texts).split())
+            for name, texts in parser.blocks.items()
+        }
+
+    def test_each_section_shows_its_own_breakdown(self):
+        """A value's section or line names the value and ends with its total,
+        so a section that included another value's breakdown would fail."""
+        from apps.characters.templatetags.characters_extras import signed_amount
+        from apps.characters.views.sheet import BREAKDOWN_TITLES, SIDEBAR_BREAKDOWNS
+
+        self.client.force_login(self.owner)
+        for sidebar in ("combat", "dice", "horror", "magic", "biostrain"):
+            response = self.sidebar(self.data.character.pk, sidebar)
+            blocks = self.breakdown_blocks(response)
+            for name in SIDEBAR_BREAKDOWNS[sidebar]:
+                with self.subTest(sidebar, value=name):
+                    text = blocks[name]
+                    label, title = BREAKDOWN_TITLES[name]
+                    self.assertTrue(str(label) in text or str(title) in text, text)
+                    self.assertEqual(
+                        text.split()[-1],
+                        signed_amount(self.SHEET_VALUES[name], True),
+                        text,
+                    )
+
+    def test_biostrain_sidebar_lists_the_free_sockets(self):
+        viewer = User.objects.create_user("sockets-viewer")
+        for user in (self.owner, viewer):
+            self.client.force_login(user)
+            with self.subTest(user=user.username):
+                response = self.sidebar(self.data.character.pk, "biostrain")
+                items = {item.name: item for item in response.context["socket_items"]}
+                torso = items["sockets_torso"]
+                self.assertEqual(
+                    torso.breakdown.total, self.SHEET_VALUES["sockets_torso"]
+                )
+                self.assertEqual(torso.breakdown.total, self.fresh().sockets_torso)
+                text = self.breakdown_blocks(response)["sockets_torso"]
+                self.assertIn(str(torso.label), text)
+                self.assertEqual(text.split()[-1], str(torso.breakdown.total))
+
+    def test_knowledge_sidebar_of_an_unknown_knowledge_is_not_found(self):
+        self.client.force_login(self.owner)
+        response = self.sidebar(
+            self.data.character.pk, "knowledge", knowledge_pk=999999
+        )
+        self.assertEqual(response.status_code, 404)
+
     def test_knowledge_sidebar_without_the_skill(self):
         from apps.rules.models import Knowledge, Skill, TemplateModifier
 

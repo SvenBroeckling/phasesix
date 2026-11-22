@@ -49,14 +49,7 @@
     </div>
   {% endif %}
 
-  <section class="sidebar-section">
-    <h3 class="sidebar-section-title">{% trans "Where the base stress comes from" %}</h3>
-    {% include "characters/sidebar/_breakdown.html" with breakdown=base_stress_breakdown %}
-  </section>
-  <section class="sidebar-section">
-    <h3 class="sidebar-section-title">{% trans "Where the maximum comes from" %}</h3>
-    {% include "characters/sidebar/_breakdown.html" with breakdown=max_stress_breakdown %}
-  </section>
+  {% include "characters/sidebar/_breakdown_group.html" with items=breakdown_items %}
 
   <dl class="sidebar-legend">
     <div class="sidebar-legend-item">
@@ -123,12 +116,12 @@
         {% modifier_widget cq.quirk.quirkmodifier_set.all %}
         {% if may_edit %}
           <div class="sidebar-actions">
-            <a class="btn btn-outline-danger"
+            <button type="button" class="btn btn-outline-danger"
                data-action-trigger-method="DELETE"
                data-action-trigger-event-after="refresh-character-horror,sidebar-right-hide"
                data-action-trigger-url="{% url 'characters:xhr_character_objects' pk=object.id object_type="quirk" %}?object_id={{ cq.id }}">
               <i class="far fa-meh fa-fw" aria-hidden="true"></i> {% trans 'Remove Quirk' %}
-            </a>
+            </button>
           </div>
         {% endif %}
       </li>

@@ -144,6 +144,28 @@
   font-weight: normal;
 }
 
+// The count opens the sidebar with its breakdown (languages, contacts).
+button.story-slot-count {
+  padding: 0.05rem 0.5rem;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.28);
+  border-radius: var(--bs-border-radius-pill);
+  background: transparent;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: border-color 120ms ease, color 120ms ease;
+
+  &:hover,
+  &:focus-visible {
+    border-color: rgba(var(--bs-primary-rgb), 0.6);
+    color: var(--bs-body-color);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(var(--bs-primary-rgb), 0.7);
+    outline-offset: 2px;
+  }
+}
+
 .story-languages {
   display: flex;
   flex-wrap: wrap;

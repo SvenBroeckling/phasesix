@@ -1,6 +1,8 @@
 from django.template import Library
+from django.urls import reverse
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
+from django.utils.translation import gettext_lazy as _
 
 from apps.armory.models import WeaponModificationType
 from apps.rules.models import filter_for_extensions
@@ -312,3 +314,100 @@ def fill_queryset_to(qs, max_length):
     while len(result) < max_length:
         result.append(FillProxyModel())
     return result
+
+
+# Breakdown entries (sidebar/_breakdown.html, _breakdown_group.html): per kind the
+# sigil's game icon, the caption and the sidebar of the source row.
+BREAKDOWN_KIND_ICONS = {
+    "base": "gi-delapouite-cube",
+    "lineage": "gi-lorc-dna1",
+    "lineage_template": "gi-delapouite-family-tree",
+    "template": "gi-lorc-scroll-unfurled",
+    "riot_gear": "gi-delapouite-chest-armor",
+    "quirk": "gi-lorc-monster-grasp",
+    "body_modification": "gi-delapouite-cyber-eye",
+    "attribute": "gi-delapouite-muscular-torso",
+    "skill": "gi-lorc-brain",
+    "manual": "gi-lorc-quill",
+    "encumbrance": "gi-delapouite-weight",
+}
+BREAKDOWN_KIND_LABELS = {
+    "base": _("Base value"),
+    "lineage": _("Lineage"),
+    "lineage_template": _("Lineage template"),
+    "template": _("Character template"),
+    "riot_gear": _("Riot gear"),
+    "quirk": _("Quirk"),
+    "body_modification": _("Body modification"),
+    "attribute": _("Attribute"),
+    "skill": _("Skill"),
+    "manual": _("Manual adjustment"),
+    "encumbrance": _("Encumbrance"),
+}
+BREAKDOWN_SOURCE_SIDEBARS = {
+    "template": "template",
+    "lineage_template": "template",
+    "riot_gear": "riot_gear",
+    "encumbrance": "riot_gear",
+    "quirk": "quirk",
+    "body_modification": "body_modification",
+    "attribute": "attribute",
+    "skill": "skill",
+}
+
+
+@register.filter
+def breakdown_kind_icon(kind):
+    return BREAKDOWN_KIND_ICONS.get(kind, "gi-lorc-cog")
+
+
+@register.filter
+def breakdown_kind_label(kind):
+    return str(BREAKDOWN_KIND_LABELS.get(kind, _("Other")))
+
+
+@register.filter
+def breakdown_source_url(entry):
+    """The sidebar of the row an entry comes from, or "" without one."""
+    sidebar = BREAKDOWN_SOURCE_SIDEBARS.get(entry.kind)
+    if entry.source is None or sidebar is None:
+        return ""
+    return reverse(
+        "characters:xhr_sidebar",
+        kwargs={"pk": entry.source.pk, "sidebar_template": sidebar},
+    )
+
+
+@register.filter
+def signed_amount(value, unsigned_when_positive=False):
+    """``+2``, ``−1`` (a real minus) or ``0``; with the argument a positive
+    number has no sign, as the first line of a sum or a total."""
+    try:
+        value = int(value)
+    except (TypeError, ValueError):
+        return value
+    if value < 0:
+        return f"−{-value}"
+    if value > 0 and not unsigned_when_positive:
+        return f"+{value}"
+    return str(value)
+
+
+@register.filter
+def compact_breakdowns(items):
+    """The ``BreakdownItem``s with one source or none (they share one card)."""
+    return [item for item in items if item.compact]
+
+
+@register.filter
+def full_breakdowns(items):
+    """The ``BreakdownItem``s with several sources (a section each)."""
+    return [item for item in items if not item.compact]
+
+
+@register.simple_tag
+def max_currency_quantity():
+    """The largest quantity of one currency unit the currency form accepts."""
+    from apps.characters.views.counters import MAX_CURRENCY_QUANTITY
+
+    return MAX_CURRENCY_QUANTITY
