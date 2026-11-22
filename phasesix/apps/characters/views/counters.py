@@ -240,8 +240,9 @@ class XhrModifyCurrencyView(CharacterEditView):
 
     Reads ``currency-unit-<id>`` for the map's own units and ignores every other
     field. An empty or missing field leaves that unit as it is. A value that is
-    not a whole number from 0 to ``MAX_CURRENCY_QUANTITY`` changes nothing and renders the currency
-    sidebar again with ``error_message`` (status 400).
+    not a whole number from 0 to ``MAX_CURRENCY_QUANTITY`` changes nothing and
+    renders the currency sidebar again (status 400) with ``error_message`` and
+    the values as typed (``typed_quantities``, unit id -> text).
     """
 
     def edit(self, request, character, **kwargs):
@@ -259,6 +260,7 @@ class XhrModifyCurrencyView(CharacterEditView):
                 return self.invalid(
                     request,
                     character,
+                    units,
                     gettext("%(unit)s: enter a whole number from 0 to %(max)s.")
                     % {"unit": unit.name, "max": MAX_CURRENCY_QUANTITY},
                 )
@@ -272,11 +274,21 @@ class XhrModifyCurrencyView(CharacterEditView):
                     )
         return HttpResponseRedirect(character.get_absolute_url())
 
-    def invalid(self, request, character, error_message):
+    def invalid(self, request, character, units, error_message):
+        typed = {
+            unit.id: request.POST[f"currency-unit-{unit.id}"]
+            for unit in units
+            if f"currency-unit-{unit.id}" in request.POST
+        }
         return render(
             request,
             "characters/sidebar/currency.html",
-            {"object": character, "may_edit": True, "error_message": error_message},
+            {
+                "object": character,
+                "may_edit": True,
+                "error_message": error_message,
+                "typed_quantities": typed,
+            },
             status=400,
         )
 

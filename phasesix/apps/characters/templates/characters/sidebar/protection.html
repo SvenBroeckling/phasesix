@@ -1,5 +1,4 @@
-{% load i18n characters_extras breakdown_sample %}
-{% breakdown_sample object as breakdown %}
+{% load i18n characters_extras %}
 {% trans "Base protection" as base_protection_title %}
 
 <div class="sidebar-stack">
@@ -70,12 +69,10 @@
     </div>
   {% endif %}
 
-  {% if breakdown %}
-    <section class="sidebar-section">
-      <h3 class="sidebar-section-title">{% trans "Where the base protection comes from" %}</h3>
-      {% include "characters/sidebar/_breakdown.html" with breakdown=breakdown %}
-    </section>
-  {% endif %}
+  <section class="sidebar-section">
+    <h3 class="sidebar-section-title">{% trans "Where the base protection comes from" %}</h3>
+    {% include "characters/sidebar/_breakdown.html" with breakdown=base_protection_breakdown %}
+  </section>
 
   <section class="sidebar-section">
     <h3 class="sidebar-section-title">{% trans "Protection Types" %}</h3>

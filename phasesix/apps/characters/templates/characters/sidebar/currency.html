@@ -5,6 +5,9 @@
       data-fetch-form-event-after="sidebar-right-hide,refresh-character-gear"
       action="{% url 'characters:xhr_modify_currency' pk=object.id %}" method="post">
   {% csrf_token %}
+  {% if error_message %}
+    <p class="sidebar-callout" role="alert">{{ error_message }}</p>
+  {% endif %}
   <ul class="sidebar-list">
     {% for unit in object.currency_map.currencymapunit_set.all %}
       <li class="sidebar-list-item">
@@ -14,8 +17,8 @@
         <input class="form-control currency-unit-input"
                id="currency-unit-{{ unit.id }}"
                name="currency-unit-{{ unit.id }}"
-               type="number"
-               value="{{ object|currency_quantity:unit }}">
+               type="number" min="0" step="1"
+               value="{% currency_input_value object unit typed_quantities %}">
       </li>
     {% endfor %}
   </ul>

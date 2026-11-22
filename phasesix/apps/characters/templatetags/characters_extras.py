@@ -250,6 +250,15 @@ def currency_quantity(object, currency_map_unit):
 
 
 @register.simple_tag
+def currency_input_value(character, currency_map_unit, typed_quantities=None):
+    """What the currency form shows for a unit: the text typed into a refused
+    save (``typed_quantities``, unit id -> text), else the stored quantity."""
+    if typed_quantities and currency_map_unit.id in typed_quantities:
+        return typed_quantities[currency_map_unit.id]
+    return character.currency_quantity(currency_map_unit)
+
+
+@register.simple_tag
 def character_notes(character, user):
     if character.may_edit(user):
         return character.characternote_set.all()

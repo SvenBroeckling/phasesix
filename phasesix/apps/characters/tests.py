@@ -1319,6 +1319,13 @@ class CharacterCurrencyTests(TestCase):
                 self.assertTemplateUsed(response, "characters/sidebar/currency.html")
                 self.assertIn("Gold", response.context["error_message"])
                 self.assertEqual(self.purse(), {"Copper": 1, "Gold": 2})
+                # The form shows what was typed, not the stored quantities.
+                self.assertEqual(
+                    response.context["typed_quantities"],
+                    {self.copper.pk: "7", self.gold.pk: value},
+                )
+                self.assertContains(response, 'value="7"', status_code=400)
+                self.assertContains(response, f'value="{value}"', status_code=400)
 
     def test_only_editors_set_the_purse(self):
         self.set_purse(copper=1)
@@ -2128,43 +2135,145 @@ class CharacterValueBreakdownTests(TestCase):
             knowledge = next(iter(character.knowledge_dict()))
             self.assertEqual(knowledge.skill, self.data.skill)
 
-    def test_value_sidebars_get_their_breakdowns(self):
+    def sidebar(self, pk, sidebar, **kwargs):
+        if kwargs:
+            url = reverse(
+                "characters:xhr_sidebar_knowledge",
+                kwargs={"pk": pk, "sidebar_template": sidebar, **kwargs},
+            )
+        else:
+            url = reverse(
+                "characters:xhr_sidebar", kwargs={"pk": pk, "sidebar_template": sidebar}
+            )
+        return self.client.get(url)
+
+    def test_value_sidebars_list_the_real_sources(self):
         from apps.characters.views.sheet import SIDEBAR_BREAKDOWNS
 
         character = self.fresh()
-        self.client.force_login(self.owner)
+        data = self.data
         strength = character.characterattribute_set.get(
             attribute__identifier="strength"
         )
+        lineage_template = character.charactertemplate_set.get(
+            template=data.templates[0]
+        )
+
+        def url(pk, sidebar):
+            return reverse(
+                "characters:xhr_sidebar", kwargs={"pk": pk, "sidebar_template": sidebar}
+            )
+
+        template_labels = [
+            "Zwergenblut",
+            "Bergsteiger",
+            url(lineage_template.pk, "template"),
+        ]
+        labels = {
+            "wounds": [*template_labels, "Helm", "not equipped"],
+            "combat": [*template_labels, url(data.riot_gear["Helm"].pk, "riot_gear")],
+            "biostrain": [
+                "Herzpumpe",
+                "Lichtauge",
+                "Muskelfaser",
+                url(data.body_modifications["Herzpumpe"].pk, "body_modification"),
+                "Total",
+            ],
+        }
         sidebars = [
-            (character.pk, sidebar, f"{name}_breakdown", self.SHEET_VALUES[name])
+            (
+                character.pk,
+                sidebar,
+                {},
+                [(name, self.SHEET_VALUES[name]) for name in names],
+                labels.get(sidebar, template_labels),
+            )
             for sidebar, names in SIDEBAR_BREAKDOWNS.items()
-            for name in names
         ]
         sidebars += [
-            (strength.pk, "attribute", "attribute_breakdown", 7),
-            (self.data.character_skill.pk, "skill", "skill_breakdown", 12),
+            (
+                strength.pk,
+                "attribute",
+                {},
+                [("attribute", 7)],
+                [*template_labels, "Manual adjustment"],
+            ),
+            (
+                data.character_skill.pk,
+                "skill",
+                {},
+                [("skill", 12)],
+                ["Strength", url(strength.pk, "attribute")],
+            ),
+            (
+                character.pk,
+                "knowledge",
+                {"knowledge_pk": data.knowledge.pk},
+                [("knowledge", 14)],
+                ["Klettern", url(data.character_skill.pk, "skill")],
+            ),
         ]
-        for pk, sidebar, name, value in sidebars:
-            with self.subTest(name):
-                response = self.client.get(
-                    reverse(
-                        "characters:xhr_sidebar",
-                        kwargs={"pk": pk, "sidebar_template": sidebar},
-                    )
-                )
-                self.assertEqual(response.context[name].total, value)
-        response = self.client.get(
-            reverse(
-                "characters:xhr_sidebar_knowledge",
-                kwargs={
-                    "pk": character.pk,
-                    "sidebar_template": "knowledge",
-                    "knowledge_pk": self.data.knowledge.pk,
-                },
-            )
+        viewer = User.objects.create_user("breakdown-viewer")
+        for user in (self.owner, viewer):
+            self.client.force_login(user)
+            for pk, sidebar, kwargs, totals, texts in sidebars:
+                with self.subTest(sidebar, user=user.username):
+                    response = self.sidebar(pk, sidebar, **kwargs)
+                    self.assertEqual(response.status_code, 200)
+                    for name, value in totals:
+                        self.assertEqual(
+                            response.context[f"{name}_breakdown"].total, value, name
+                        )
+                    for text in texts:
+                        self.assertContains(response, text)
+
+    def test_sidebars_of_a_plain_character_show_one_line_or_none(self):
+        plain = make_character(self.owner, name="Plain")
+        self.client.force_login(self.owner)
+
+        wounds = self.sidebar(plain.pk, "wounds")
+        self.assertContains(wounds, "sidebar-breakdown-single", count=1)
+        self.assertNotContains(wounds, "sidebar-breakdown-list")
+        # Base stress 0 gained in play is one line, too.
+        self.assertContains(self.sidebar(plain.pk, "horror"), "Gained in play")
+        biostrain = self.sidebar(plain.pk, "biostrain")
+        self.assertEqual(biostrain.context["energy_consumed_breakdown"].entries, ())
+        self.assertContains(biostrain, "Nothing changes this value.", count=1)
+        self.assertNotContains(biostrain, "sidebar-breakdown-total")
+        # Without attributes evasion has no breakdown, and the sidebar still opens.
+        combat = self.sidebar(plain.pk, "combat")
+        self.assertEqual(combat.status_code, 200)
+        self.assertIsNone(combat.context["evasion_breakdown"])
+
+    def test_knowledge_sidebar_without_the_skill(self):
+        from apps.rules.models import Knowledge, Skill, TemplateModifier
+
+        lore = Knowledge.objects.create(name_de="Sagen")
+        rare_skill = Skill.objects.create(
+            name_de="Schmieden",
+            kind="p",
+            reference_attribute_1=self.data.attributes["strength"],
+            reference_attribute_2=self.data.attributes["strength"],
         )
-        self.assertEqual(response.context["knowledge_breakdown"].total, 14)
+        smithing = Knowledge.objects.create(name_de="Runen", skill=rare_skill)
+        for knowledge in (lore, smithing):
+            TemplateModifier.objects.create(
+                template=self.data.templates[1],
+                knowledge=knowledge,
+                knowledge_modifier=2,
+            )
+        viewer = User.objects.create_user("knowledge-viewer")
+        for user in (self.owner, viewer):
+            self.client.force_login(user)
+            for knowledge in (lore, smithing):
+                with self.subTest(knowledge.name_de, user=user.username):
+                    response = self.sidebar(
+                        self.data.character.pk, "knowledge", knowledge_pk=knowledge.pk
+                    )
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(response.context["knowledge_breakdown"].total, 2)
+                    if user == self.owner:
+                        self.assertContains(response, 'data-dice-roll="2d6"')
 
 
 class CharacterStoryFragmentTests(TestCase):

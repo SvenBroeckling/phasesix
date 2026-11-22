@@ -1,5 +1,4 @@
-{% load i18n characters_extras breakdown_sample %}
-{% breakdown_sample object "short" as breakdown %}
+{% load i18n characters_extras %}
 
 <div class="sidebar-stack">
   <div class="sidebar-hero">
@@ -30,16 +29,14 @@
     </div>
   {% endif %}
 
-  {% if breakdown %}
-    <section class="sidebar-section">
-      <h3 class="sidebar-section-title">{% trans "Where the arcana come from" %}</h3>
-      {% include "characters/sidebar/_breakdown.html" with breakdown=breakdown %}
-    </section>
-    <section class="sidebar-section">
-      <h3 class="sidebar-section-title">{% trans "Where the spell points come from" %}</h3>
-      {% include "characters/sidebar/_breakdown.html" with breakdown=breakdown %}
-    </section>
-  {% endif %}
+  <section class="sidebar-section">
+    <h3 class="sidebar-section-title">{% trans "Where the arcana come from" %}</h3>
+    {% include "characters/sidebar/_breakdown.html" with breakdown=max_arcana_breakdown %}
+  </section>
+  <section class="sidebar-section">
+    <h3 class="sidebar-section-title">{% trans "Where the spell points come from" %}</h3>
+    {% include "characters/sidebar/_breakdown.html" with breakdown=spell_points_breakdown %}
+  </section>
 
   <dl class="sidebar-legend">
     <div class="sidebar-legend-item">
