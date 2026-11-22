@@ -90,7 +90,8 @@ class FoePanelFixtures(TestCase):
 
 
 class DiceRolls(HTMLParser):
-    """The ``data-*`` attributes of every ``.dice-roll`` element of a page."""
+    """The ``data-dice-*`` attributes and the classes of every ``.dice-roll``
+    element of a page."""
 
     def __init__(self, html):
         super().__init__()
@@ -101,7 +102,11 @@ class DiceRolls(HTMLParser):
         attrs = dict(attrs)
         if "dice-roll" in (attrs.get("class") or "").split():
             self.rolls.append(
-                {k: v for k, v in attrs.items() if k.startswith("data-dice-")}
+                {
+                    k: v
+                    for k, v in attrs.items()
+                    if k.startswith("data-dice-") or k == "class"
+                }
             )
 
 

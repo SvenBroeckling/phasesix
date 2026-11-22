@@ -2496,6 +2496,9 @@ everything again.
   strength, dexterity and mind tiles, initiative and the actions. The foe panel's attribute,
   initiative and action rolls go over the campaign socket with the token's id as `foe_token`
   (`dice.foe_token_of` checks it); a master plot's table has no campaign and shows no rolls.
+  A pet's rolls, its attributes included, are made by the server (`PetRollView`, modes
+  `initiative`, `strength`, `dexterity`, `mind`, and its actions); only initiative is stored
+  for a pet in combat.
   `dice.rolled` names the token as `foe_token_id` (null for players while the token is
   hidden), so the dice land on that token. Two details:
   - When a `dice.rolled` for the character or foe it shows arrives while it covers more than

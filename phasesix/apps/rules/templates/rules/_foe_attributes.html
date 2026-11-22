@@ -1,28 +1,38 @@
 {% load i18n rules_extras %}
 {% comment %}
   A foe's strength, dexterity and mind as three tiles. With a roller they are buttons that roll
-  the attribute's dice (campaign_socket.js, `.dice-roll`):
+  the attribute's dice:
   - `roll_campaign` (campaign id) rolls for the campaign, `roll_foe_token` (table token uuid)
     anchors the dice on that token (the table's foe panel);
-  - `roll_character` (character id) rolls for that character (a companion on the sheet).
-  `roller` names who rolls in the roll's header (default: the foe's name).
+  - `roll_character` (character id) rolls for that character (a companion on the sheet);
+    both through the campaign socket (campaign_socket.js, `.dice-roll`);
+  - `pet_token` (a table pet token's uuid) asks the server to roll (table:pet_roll, the table's
+    pet panel); the dice land on that token.
+  `roller` names who rolls in the roll's header (default: the foe's name; not for `pet_token`,
+  the server names the pet).
   Used by the table's foe and pet panels and by rules/_foe_stat_block.html.
 {% endcomment %}
 {% foe_attributes foe as attributes %}
 {% firstof roller foe.name as roller_name %}
-<div class="foe-attribute-tiles{% if roll_campaign or roll_character %} is-rollable{% endif %}">
+<div class="foe-attribute-tiles{% if roll_campaign or roll_character or pet_token %} is-rollable{% endif %}">
   {% for attribute in attributes %}
-    {% if roll_campaign or roll_character %}
+    {% if roll_campaign or roll_character or pet_token %}
       {% blocktrans with attribute=attribute.label dice=attribute.value asvar roll_label %}Roll {{ attribute }}, {{ dice }}d6{% endblocktrans %}
-      {% blocktrans with attribute=attribute.label asvar roll_description %}Attribute test (*{{ attribute }}*d6){% endblocktrans %}
-      <button type="button" class="foe-attribute-tile foe-attribute-{{ attribute.key }} dice-roll"
-              aria-label="{{ roll_label }}"
-              data-dice-roll="{{ attribute.value }}d6"
-              data-dice-header="{{ roller_name }}: {{ attribute.label }}"
-              data-dice-description="{{ roll_description }}"
-              {% if roll_character %}data-dice-character="{{ roll_character }}"{% endif %}
-              {% if roll_campaign %}data-dice-campaign="{{ roll_campaign }}"{% endif %}
-              {% if roll_foe_token %}data-dice-foe-token="{{ roll_foe_token }}"{% endif %}>
+      {% if pet_token %}
+        <button type="button" class="foe-attribute-tile foe-attribute-{{ attribute.key }}"
+                aria-label="{{ roll_label }}"
+                data-action-trigger-url="{% url 'table:pet_roll' pk=pet_token mode=attribute.key %}">
+      {% else %}
+        {% blocktrans with attribute=attribute.label asvar roll_description %}Attribute test (*{{ attribute }}*d6){% endblocktrans %}
+        <button type="button" class="foe-attribute-tile foe-attribute-{{ attribute.key }} dice-roll"
+                aria-label="{{ roll_label }}"
+                data-dice-roll="{{ attribute.value }}d6"
+                data-dice-header="{{ roller_name }}: {{ attribute.label }}"
+                data-dice-description="{{ roll_description }}"
+                {% if roll_character %}data-dice-character="{{ roll_character }}"{% endif %}
+                {% if roll_campaign %}data-dice-campaign="{{ roll_campaign }}"{% endif %}
+                {% if roll_foe_token %}data-dice-foe-token="{{ roll_foe_token }}"{% endif %}>
+      {% endif %}
         <span class="foe-attribute-tile-label">{{ attribute.label }}</span>
         <span class="foe-attribute-tile-value">{{ attribute.value }}<i class="gi {{ attribute.icon }}" aria-hidden="true"></i></span>
         <span class="foe-attribute-tile-roll text-bg-primary" aria-hidden="true"><i class="fas fa-dice-five" aria-hidden="true"></i> {{ attribute.value }}d6</span>

@@ -414,17 +414,31 @@ def foe_token_of(campaign, token_id):
     return str(token_id) if exists else None
 
 
-def roll_for_token(token, user, roll_string, batch=None, action=None):
+def roll_for_token(token, user, roll_string, batch=None, action=None, attribute=None):
     """Roll for a table token through the campaign's dice; the saved ``Roll``.
 
-    Without ``action`` it is the token's initiative: a character rolls its
-    quickness (and keeps it as its latest initiative), a pet or a foe its
-    foe's dexterity. ``action`` is a pet's foe action. A pet rolls as its
-    owner's character, a foe as the campaign; the dice land on ``token``.
-    None means nothing was rolled (the campaign rolls with real dice).
+    Without ``action`` or ``attribute`` it is the token's initiative: a
+    character rolls its quickness (and keeps it as its latest initiative), a
+    pet or a foe its foe's dexterity. ``action`` is a pet's foe action,
+    ``attribute`` the name of a pet's attribute (strength, dexterity, mind) for
+    an attribute test. A pet rolls as its owner's character, a foe as the
+    campaign; the dice land on ``token``. None means nothing was rolled (the
+    campaign rolls with real dice).
     """
     from apps.campaigns.consumers import send_roll
 
+    if attribute is not None:
+        pet = token.character_foe
+        return send_roll(
+            pet.character_id,
+            roll_string,
+            f"{pet}: {attribute}",
+            _("Attribute test (*%(attribute)s*d6)") % {"attribute": attribute},
+            user=user,
+            token=token,
+            character_foe_id=pet.pk,
+            initiative=False,
+        )
     if action is not None:
         pet = token.character_foe
         return send_roll(

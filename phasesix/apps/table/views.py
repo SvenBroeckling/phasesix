@@ -16,7 +16,7 @@ from django.shortcuts import get_object_or_404, redirect, resolve_url
 from django.urls import NoReverseMatch, reverse
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
-from django.utils.translation import pgettext
+from django.utils.translation import gettext_lazy, pgettext
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.csrf import csrf_exempt, csrf_protect
 from django.views.generic import TemplateView, View
@@ -606,11 +606,21 @@ class PetPanelView(TemplateView):
         return context
 
 
+#: A pet's attributes it can test from its panel, by ``PetRollView`` mode.
+PET_ATTRIBUTES = {
+    "strength": gettext_lazy("Strength"),
+    "dexterity": gettext_lazy("Dexterity"),
+    "mind": gettext_lazy("Mind"),
+}
+
+
 class PetRollView(View):
-    """Roll a pet's foe action or initiative; client dice fields are ignored.
+    """Roll a pet's foe action, attribute or initiative; client dice fields are
+    ignored.
 
     An initiative roll is stored for a combatant who has none yet, like
-    ``combat.roll``; the roll itself is shown and saved either way.
+    ``combat.roll``; the roll itself is shown and saved either way. An
+    attribute test (``mode`` strength, dexterity or mind) is only a roll.
     """
 
     http_method_names = ["post"]
@@ -620,18 +630,23 @@ class PetRollView(View):
         if refusal:
             return refusal
         pet = token.character_foe
+        action = attribute = None
         if mode == "action" and action_pk is not None:
             action = get_object_or_404(FoeAction, pk=action_pk, foe_id=pet.foe_id)
             roll_string = f"{max(action.skill, 1)}d6"
+        elif mode in PET_ATTRIBUTES and action_pk is None:
+            attribute = str(PET_ATTRIBUTES[mode])
+            roll_string = f"{max(getattr(pet.foe, mode), 1)}d6"
         elif mode == "initiative" and action_pk is None:
-            action = None
             roll_string = f"{max(combat.initiative_dice(token), 1)}d6"
         else:
             raise Http404
         # No transaction around it: the roll is broadcast and sent to Discord
         # at once, so it must stay saved even if storing the initiative fails.
-        roll = dice.roll_for_token(token, request.user, roll_string, action=action)
-        if action is None and roll and combat.is_combatant(token):
+        roll = dice.roll_for_token(
+            token, request.user, roll_string, action=action, attribute=attribute
+        )
+        if mode == "initiative" and roll and combat.is_combatant(token):
             try:
                 combat.store_initiative(
                     token.table, token.pk, roll.get_sum(), keep_rolled=True

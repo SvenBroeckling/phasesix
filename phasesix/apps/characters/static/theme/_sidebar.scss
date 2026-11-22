@@ -1698,8 +1698,11 @@
     line-height: 1.35;
   }
 
+  // A weakness differs by its dashed edge too, not only by colour (Tirakan's warning is close
+  // to its primary).
   .is-weakness & li {
-    border-color: rgba(var(--bs-warning-rgb), 0.45);
+    border-style: dashed;
+    border-color: rgba(var(--bs-warning-rgb), 0.6);
     color: var(--bs-warning-text-emphasis);
     background: rgba(var(--bs-warning-rgb), 0.08);
   }

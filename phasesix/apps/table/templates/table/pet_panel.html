@@ -13,13 +13,14 @@
     <script src="{% static 'js/campaign_socket.js' %}"></script>
   {% endcompress %}
   <script src="{% table_asset_url 'table/js/panel_embed.js' %}"></script>
+  <script src="{% table_asset_url 'table/js/panel_focus.js' %}"></script>
 {% endblock %}
 
 {% block content %}
   <div class="d-none" id="room-url">{{ room_url }}</div>
   <audio class="d-none" id="room-audio" src="{% static 'roll.mp3' %}"></audio>
 
-  {# The foe panel's layout (foe_panel.html); a pet's rolls are made by the server (PetRollView). #}
+  {# The foe panel's layout (foe_panel.html); a pet's rolls, its attributes included, are made by the server (PetRollView). #}
   {% with name=pet|stringformat:"s" %}
     <div class="atmospheric-sidebar foe-panel">
       <div class="sidebar-stack">
@@ -38,7 +39,7 @@
 
         <section class="sidebar-section panel-rolls" aria-labelledby="panel-pet-rolls">
           <h3 class="sidebar-section-title" id="panel-pet-rolls">{% trans "Attributes" %}</h3>
-          {% include "rules/_foe_attributes.html" %}
+          {% include "rules/_foe_attributes.html" with pet_token=token.pk %}
           <div class="sidebar-actions">
             <button type="button" class="btn btn-primary sidebar-roll"
                     data-action-trigger-url="{% url 'table:pet_roll' pk=token.pk mode='initiative' %}">
@@ -58,13 +59,16 @@
                 <li class="sidebar-entry">
                   <div class="sidebar-entry-head">
                     <h4 class="sidebar-entry-title">{{ action.name }}</h4>
-                    {% blocktrans with action=action.name dice=action.skill asvar roll_label %}Roll {{ action }}, {{ dice }}d6{% endblocktrans %}
-                    <button type="button" class="btn btn-primary sidebar-roll is-compact"
-                            aria-label="{{ roll_label }}"
-                            data-action-trigger-url="{% url 'table:pet_action_roll' pk=token.pk action_pk=action.pk %}">
-                      <i class="fas fa-dice-five fa-fw" aria-hidden="true"></i>
-                      <span class="sidebar-roll-dice">{{ action.skill }}d6</span>
-                    </button>
+                    {# An action without dice (skill 0) is passive: nothing to roll. #}
+                    {% if action.skill > 0 %}
+                      {% blocktrans with action=action.name dice=action.skill asvar roll_label %}Roll {{ action }}, {{ dice }}d6{% endblocktrans %}
+                      <button type="button" class="btn btn-primary sidebar-roll is-compact"
+                              aria-label="{{ roll_label }}"
+                              data-action-trigger-url="{% url 'table:pet_action_roll' pk=token.pk action_pk=action.pk %}">
+                        <i class="fas fa-dice-five fa-fw" aria-hidden="true"></i>
+                        <span class="sidebar-roll-dice">{{ action.skill }}d6</span>
+                      </button>
+                    {% endif %}
                   </div>
                   {% if action.effect %}<div class="panel-action-effect">{{ action.effect|phasesix_markup }}</div>{% endif %}
                 </li>
