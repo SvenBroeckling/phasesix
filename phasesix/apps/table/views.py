@@ -1,5 +1,6 @@
 import json
 import logging
+import math
 import posixpath
 import uuid
 from urllib.parse import urlencode
@@ -15,7 +16,7 @@ from django.shortcuts import get_object_or_404, redirect, resolve_url
 from django.urls import NoReverseMatch, reverse
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
-from django.utils.translation import pgettext
+from django.utils.translation import gettext_lazy, pgettext
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.csrf import csrf_exempt, csrf_protect
 from django.views.generic import TemplateView, View
@@ -474,10 +475,48 @@ def token_health(token):
     return value, maximum
 
 
+#: Up to this maximum the panels' health gauge has one notch per point.
+GAUGE_NOTCHES_PER_POINT_UP_TO = 30
+#: Above it, this many notches share the maximum.
+GAUGE_NOTCHES = 25
+
+
+def health_gauge(value, maximum):
+    """How hurt a foe or pet is, for the health card of the table's panels.
+
+    ``level`` is the token bar's colour step (TokenObject.js: above half
+    ``high``, above a quarter ``mid``, else ``low``) plus ``out`` at 0; ``state``
+    says it in words; ``notches`` is one bool per notch of the gauge, true while
+    filled: one notch per point up to 30, else 25 notches that each stand for a
+    share and fill as soon as any of it is left.
+    """
+    ratio = value / maximum if maximum > 0 else 0
+    if value <= 0:
+        level, state = "out", _("Down")
+    elif value >= maximum:
+        level, state = "high", _("Unhurt")
+    elif ratio > 0.5:
+        level, state = "high", _("Wounded")
+    elif ratio > 0.25:
+        level, state = "mid", _("Badly wounded")
+    else:
+        level, state = "low", _("Nearly dead")
+    count = (
+        max(maximum, 0) if maximum <= GAUGE_NOTCHES_PER_POINT_UP_TO else GAUGE_NOTCHES
+    )
+    filled = min(math.ceil(ratio * count), count) if value > 0 else 0
+    return {
+        "level": level,
+        "state": state,
+        "notches": [index < filled for index in range(count)],
+    }
+
+
 @method_decorator(xframe_options_sameorigin, name="dispatch")
 class FoePanelView(TemplateView):
     """The GM's compact panel for a foe token, embedded in the table's fly-in:
-    initiative and action rolls anchored to the token, and its health ±."""
+    its health with damage and heal, attribute, initiative and action rolls
+    anchored to the token, and its rules."""
 
     template_name = "table/foe_panel.html"
 
@@ -491,7 +530,10 @@ class FoePanelView(TemplateView):
         context["token"] = self.token
         context["foe"] = foe
         context["health"], context["max_health"] = token_health(self.token)
+        context["gauge"] = health_gauge(context["health"], context["max_health"])
         context["actions"] = foe.foeaction_set.all()
+        context["resistances"] = list(foe.resistances.all())
+        context["weaknesses"] = list(foe.weaknesses.all())
         # A master plot's table has no campaign to roll through.
         campaign = self.token.table.campaign
         context["room_url"] = (
@@ -555,17 +597,30 @@ class PetPanelView(TemplateView):
             token=self.token,
             pet=pet,
             foe=pet.foe,
+            gauge=health_gauge(pet.health, pet.max_health),
             actions=pet.foe.foeaction_set.all(),
+            resistances=list(pet.foe.resistances.all()),
+            weaknesses=list(pet.foe.weaknesses.all()),
             room_url=room_url(self.request, pet.character.ws_room_name),
         )
         return context
 
 
+#: A pet's attributes it can test from its panel, by ``PetRollView`` mode.
+PET_ATTRIBUTES = {
+    "strength": gettext_lazy("Strength"),
+    "dexterity": gettext_lazy("Dexterity"),
+    "mind": gettext_lazy("Mind"),
+}
+
+
 class PetRollView(View):
-    """Roll a pet's foe action or initiative; client dice fields are ignored.
+    """Roll a pet's foe action, attribute or initiative; client dice fields are
+    ignored.
 
     An initiative roll is stored for a combatant who has none yet, like
-    ``combat.roll``; the roll itself is shown and saved either way.
+    ``combat.roll``; the roll itself is shown and saved either way. An
+    attribute test (``mode`` strength, dexterity or mind) is only a roll.
     """
 
     http_method_names = ["post"]
@@ -575,18 +630,23 @@ class PetRollView(View):
         if refusal:
             return refusal
         pet = token.character_foe
+        action = attribute = None
         if mode == "action" and action_pk is not None:
             action = get_object_or_404(FoeAction, pk=action_pk, foe_id=pet.foe_id)
             roll_string = f"{max(action.skill, 1)}d6"
+        elif mode in PET_ATTRIBUTES and action_pk is None:
+            attribute = str(PET_ATTRIBUTES[mode])
+            roll_string = f"{max(getattr(pet.foe, mode), 1)}d6"
         elif mode == "initiative" and action_pk is None:
-            action = None
             roll_string = f"{max(combat.initiative_dice(token), 1)}d6"
         else:
             raise Http404
         # No transaction around it: the roll is broadcast and sent to Discord
         # at once, so it must stay saved even if storing the initiative fails.
-        roll = dice.roll_for_token(token, request.user, roll_string, action=action)
-        if action is None and roll and combat.is_combatant(token):
+        roll = dice.roll_for_token(
+            token, request.user, roll_string, action=action, attribute=attribute
+        )
+        if mode == "initiative" and roll and combat.is_combatant(token):
             try:
                 combat.store_initiative(
                     token.table, token.pk, roll.get_sum(), keep_rolled=True

@@ -35,7 +35,11 @@
 
 <div class="row">
   <div class="col-12">
-    {% include "rules/_foe_stat_block.html" with foe=object show_description=True %}
+    {% if may_edit %}
+      {% include "rules/_foe_stat_block.html" with foe=object show_description=True roll_campaign=campaign.id %}
+    {% else %}
+      {% include "rules/_foe_stat_block.html" with foe=object show_description=True %}
+    {% endif %}
   </div>
 </div>
 

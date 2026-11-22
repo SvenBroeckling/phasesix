@@ -350,8 +350,8 @@ class CampaignDramaturgyFragmentTests(TestCase):
         self.assertEqual(response.status_code, 200)
         content = response.content.decode()
         campaign = f'data-dice-campaign="{self.campaign.pk}"'
-        # Initiative and one button per action.
-        self.assertEqual(content.count(campaign), 3)
+        # The three attributes, initiative and one button per action.
+        self.assertEqual(content.count(campaign), 6)
         self.assertContains(response, 'data-dice-roll="7d6"')
         self.assertContains(response, 'data-dice-header="Lake wraith: Drown"')
         self.assertContains(

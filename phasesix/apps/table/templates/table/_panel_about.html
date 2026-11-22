@@ -1,0 +1,23 @@
+{% load i18n rules_extras %}
+{% comment %}
+  The last block of the foe and pet panels: the foe's description and its wiki page, after
+  everything the fight needs. Takes `foe` and `name`.
+{% endcomment %}
+{% if foe.short_description or foe.wiki_page %}
+  <section class="sidebar-section panel-about">
+    <h3 class="sidebar-section-title">{% blocktrans %}About {{ name }}{% endblocktrans %}</h3>
+    {% if foe.short_description %}
+      <div class="sidebar-prose">
+        <p>{% wiki_text foe.short_description %}</p>
+      </div>
+    {% endif %}
+    {% if foe.wiki_page %}
+      <div class="sidebar-actions">
+        <a class="btn btn-outline-primary" target="_blank" rel="noopener"
+           href="{% url "worlds:wiki_page" slug=foe.wiki_page.slug world_slug=foe.wiki_page.world.slug %}">
+          <i class="fas fa-book-open fa-fw" aria-hidden="true"></i> {% trans 'Go to the wiki page' %}
+        </a>
+      </div>
+    {% endif %}
+  </section>
+{% endif %}

@@ -30,9 +30,11 @@
     </div>
   {% endif %}
 
-  <div>
+  {% if may_edit %}
+    {% include "rules/_foe_stat_block.html" with foe=object.foe show_description=True roll_character=object.character.id roller=object %}
+  {% else %}
     {% include "rules/_foe_stat_block.html" with foe=object.foe show_description=True %}
-  </div>
+  {% endif %}
 
   {% if object.foe.foeaction_set.all %}
     <section class="sidebar-section">

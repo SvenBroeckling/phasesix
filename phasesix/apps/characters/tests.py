@@ -3863,3 +3863,58 @@ class CharacterCombatKeywordTests(TestCase):
             Character, "weaponless_piercing", new_callable=PropertyMock, return_value=0
         ):
             self.assertNotContains(self.combat(), "Durchschlag")
+
+
+class CompanionSidebarTests(TestCase):
+    """The companion sidebar's attribute tiles roll as the character for its
+    editors and are plain figures for everyone else."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.characters.models import CharacterFoe
+        from apps.rules.models import Foe, FoeType
+
+        cls.owner = User.objects.create_user("companion-owner")
+        cls.viewer = User.objects.create_user("companion-viewer")
+        cls.character = make_character(cls.owner)
+        foe = Foe.objects.create(
+            name_de="Wolf",
+            type=FoeType.objects.create(name_de="Tier"),
+            strength=4,
+            dexterity=3,
+            mind=2,
+        )
+        cls.pet = CharacterFoe.objects.create(
+            character=cls.character, foe=foe, name="Stormhowl", health=5, max_health=5
+        )
+
+    def sidebar(self, user):
+        from apps.table.tests.test_foe_panel import DiceRolls
+
+        self.client.force_login(user)
+        response = self.client.get(
+            reverse(
+                "characters:xhr_sidebar",
+                kwargs={"pk": self.pet.pk, "sidebar_template": "foe"},
+            )
+        )
+        self.assertEqual(response.status_code, 200)
+        return response, DiceRolls(response.content.decode()).rolls
+
+    def test_editors_roll_the_attributes_as_the_character(self):
+        response, rolls = self.sidebar(self.owner)
+        attributes = [roll for roll in rolls if "foe-attribute-tile" in roll["class"]]
+        self.assertEqual(
+            [roll["data-dice-roll"] for roll in attributes], ["4d6", "3d6", "2d6"]
+        )
+        for roll in attributes:
+            with self.subTest(roll=roll["data-dice-roll"]):
+                self.assertTrue(roll["data-dice-header"].startswith("Stormhowl: "))
+                self.assertEqual(roll["data-dice-character"], str(self.character.pk))
+                self.assertNotIn("data-dice-campaign", roll)
+
+        response, rolls = self.sidebar(self.viewer)
+        self.assertContains(
+            response, 'class="foe-attribute-tile foe-attribute-', count=3
+        )
+        self.assertEqual(rolls, [])

@@ -228,6 +228,10 @@ class MasterTableViewTests(TestCase):
         token = self.master_table.tableobject_set.get(foe=self.foe)
         response = self.client.get(reverse("table:foe_panel", kwargs={"pk": token.pk}))
         self.assertEqual(response.status_code, 200)
+        # Without a campaign nothing rolls: the attributes show, but not as rolls.
+        self.assertIsNone(response.context["room_url"])
+        self.assertContains(response, "foe-attribute-tile")
+        self.assertNotContains(response, "dice-roll")
 
         # Staff open the panel of a master NPC they don't own.
         staff = User.objects.create_user("table-staff", is_staff=True)
