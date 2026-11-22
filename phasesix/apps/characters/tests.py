@@ -2088,6 +2088,25 @@ class CharacterValueBreakdownTests(TestCase):
         character.modify_stress("stress", "remove")
         self.assertEqual(character.stress, 3 + 2 + 11)
 
+    def test_stress_counts_from_the_base_stress_and_stops_at_the_maximum(self):
+        character = self.fresh()
+        lineage = character.lineage
+        # A lineage that has a base stress now: the stored stress lies below it.
+        character.stress = 0
+        character.save()
+        base = character.calculated_base_stress
+        self.assertEqual(base, 3 + 2 + 11)
+
+        character.modify_stress("stress", "gain")
+        self.assertEqual(character.stress, base + 1)
+
+        # Gaining base stress stops at the maximum (28).
+        for _click in range(30):
+            character.modify_stress("base_stress", "gain")
+        self.assertEqual(character.calculated_base_stress, character.max_stress)
+        self.assertEqual(character.base_stress, 2 + 28 - base)
+        self.assertEqual(lineage.base_base_stress, 3)
+
     def test_entries_name_their_sources(self):
         character = self.fresh()
         data = self.data
@@ -2304,10 +2323,20 @@ class CharacterValueBreakdownTests(TestCase):
         wounds = self.sidebar(plain.pk, "wounds")
         self.assertContains(wounds, "sidebar-breakdown-single", count=1)
         self.assertNotContains(wounds, "sidebar-breakdown-list")
-        # Base stress and maximum: one lineage line each.
-        self.assertContains(
-            self.sidebar(plain.pk, "horror"), "sidebar-breakdown-single", count=2
-        )
+        # Base stress and maximum: one lineage line each in the shared card.
+        horror = self.sidebar(plain.pk, "horror")
+        blocks = self.breakdown_blocks(horror)
+        for name, amount in (("base_stress", 0), ("max_stress", 10)):
+            with self.subTest(name):
+                self.assertEqual(
+                    [
+                        (entry.kind, entry.amount)
+                        for entry in horror.context[f"{name}_breakdown"].entries
+                    ],
+                    [("lineage", amount)],
+                )
+                self.assertIn("Human", blocks[name])
+                self.assertEqual(blocks[name].split()[-1], str(amount))
         biostrain = self.sidebar(plain.pk, "biostrain")
         self.assertEqual(biostrain.context["energy_consumed_breakdown"].entries, ())
         self.assertContains(biostrain, "Nothing changes this value.", count=1)

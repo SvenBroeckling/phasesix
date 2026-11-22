@@ -1059,8 +1059,12 @@ class Character(
 
     def _modify_stress(self, mode):
         if mode == "gain":
+            # Stored stress may lie below the base stress (lineage, gained in
+            # play, modifiers); a gain starts from what the sheet shows.
             if self.stress < self.max_stress:
-                self.stress += 1
+                self.stress = min(
+                    self.max_stress, max(self.stress, self.calculated_base_stress) + 1
+                )
         elif mode == "remove":
             # Stress never drops below the base stress (lineage, gained in
             # play and modifiers).
