@@ -503,10 +503,11 @@ def make_character(user, name="Test Character", **kwargs):
 def make_modified_character(user):
     """A character whose values come from every kind of source.
 
-    Its lineage has a lineage template; two more templates, an equipped and an
-    unequipped riot gear, a quirk and an active and an inactive body
-    modification all carry aspect, attribute, skill and knowledge modifiers.
-    Returns a namespace with the character and the objects it was built from.
+    Its lineage has a lineage template and a base stress; two more templates,
+    an equipped and an unequipped riot gear, a quirk, an active body
+    modification with two rows and an inactive one all carry aspect,
+    attribute, skill and knowledge modifiers. Returns a namespace with the
+    character and the objects it was built from.
     """
     from apps.armory.models import RiotGearModifier
     from apps.body_modifications.models import (
@@ -566,6 +567,7 @@ def make_modified_character(user):
     lineage.base_bio_strain = 1
     lineage.base_energy = 3
     lineage.base_sockets_torso = 4
+    lineage.base_base_stress = 3
     lineage.save()
     character.base_stress = 2
     character.save()
@@ -641,6 +643,11 @@ def make_modified_character(user):
             socket_location=torso,
             is_active=active,
         )
+    # A second active row of the pump counts its modifiers a second time.
+    pump = body_modifications["Herzpumpe"]
+    body_modifications["Herzpumpe 2"] = character.characterbodymodification_set.create(
+        body_modification=pump.body_modification, socket_location=torso
+    )
 
     return SimpleNamespace(
         character=character,
@@ -1902,34 +1909,36 @@ class CharacterValueBreakdownTests(TestCase):
         ("energy_produced", "energy_produced"),
         ("energy_consumed", "energy_consumed"),
     )
-    # The sheet's numbers for make_modified_character before the breakdowns
-    # existed; only the knowledge changed: its three templates (+1, +2, -1) add
-    # up now, before one row won and which one depended on the row order (runs
-    # showed -1 and 1).
+    # The sheet's numbers for make_modified_character. Each aspect gets
+    # step + (its index % 3) from every counted source: the lineage template
+    # (step 1), Bergsteiger (2), Seemann (-1), the equipped helmet (1), the
+    # quirk (-1) and both rows of the pump (1); the unequipped coat (2) and
+    # the inactive eye (3) count nothing.
     SHEET_VALUES = {
-        "max_health": 25,
-        "base_protection": 21,
-        "evasion": 9,
-        "actions": 21,
-        "minimum_roll": 10,
-        "rest_minimum_roll": 22,
-        "bonus_dice": 12,
-        "destiny_dice": 19,
-        "rerolls": 5,
-        "base_stress": 14,
-        "max_stress": 29,
-        "max_arcana": 9,
-        "spell_points": 12,
-        "languages": 13,
-        "contacts": 15,
-        "bio_strain": 8,
-        "energy_produced": 7,
+        "max_health": 24,
+        "base_protection": 20,
+        "evasion": 7,
+        "actions": 20,
+        "minimum_roll": 9,
+        "rest_minimum_roll": 20,
+        "bonus_dice": 11,
+        "destiny_dice": 18,
+        "rerolls": 4,
+        "base_stress": 3 + 2 + 11,
+        "max_stress": 28,
+        "max_arcana": 8,
+        "spell_points": 11,
+        "languages": 11,
+        "contacts": 14,
+        "bio_strain": 10,
+        "energy_produced": 11,
         "energy_consumed": 2,
-        "sockets_torso": 1,
-        "deftness": 6,
-        "strength": 7,
-        "skill": 12,
-        "knowledge": 2 + 12,
+        "sockets_torso": 0,
+        "deftness": 5,
+        "strength": 6,
+        "skill": 10,
+        # Every counted source gives the knowledge: 1 + 2 - 1 + 1 - 1 + 1 + 1.
+        "knowledge": 4 + 10,
     }
 
     @classmethod
@@ -1987,54 +1996,116 @@ class CharacterValueBreakdownTests(TestCase):
             QuirkModifier,
             BodyModificationModifier,
         )
-        # A second active row of a body modification counts its modifiers once.
-        pump = self.data.body_modifications["Herzpumpe"]
-        self.data.character.characterbodymodification_set.create(
-            body_modification=pump.body_modification,
-            socket_location=pump.socket_location,
-        )
-        for counts_unequipped in (True, False):
-            with patch(
-                "apps.rules.models.RIOT_GEAR_MODIFIERS_COUNT_UNEQUIPPED",
-                counts_unequipped,
-            ):
-                character = self.fresh()
-                for aspect, _label in CHARACTER_ASPECT_CHOICES:
-                    with self.subTest(aspect, counts_unequipped=counts_unequipped):
-                        self.assertEqual(
-                            character.get_aspect_modifier(aspect),
-                            sum(
-                                m.objects.for_character(character).aspect_modifier_sum(
-                                    aspect
-                                )
-                                for m in models
-                            ),
-                        )
-                for row in character.characterattribute_set.select_related("attribute"):
-                    identifier = row.attribute.identifier
-                    with self.subTest(identifier, counts_unequipped=counts_unequipped):
-                        self.assertEqual(
-                            row.base_value,
-                            1
-                            + sum(
-                                m.objects.for_character(
-                                    character
-                                ).attribute_modifier_sum(identifier)
-                                for m in models
-                            ),
-                        )
-                skill = character.characterskill_set.get()
+        character = self.fresh()
+        for aspect, _label in CHARACTER_ASPECT_CHOICES:
+            with self.subTest(aspect):
                 self.assertEqual(
-                    skill.base_value,
+                    character.get_aspect_modifier(aspect),
                     sum(
-                        m.objects.for_character(character).skill_modifier_sum(
-                            self.data.skill
+                        m.objects.for_character(character).aspect_modifier_sum(aspect)
+                        for m in models
+                    ),
+                )
+        for row in character.characterattribute_set.select_related("attribute"):
+            identifier = row.attribute.identifier
+            with self.subTest(identifier):
+                self.assertEqual(
+                    row.base_value,
+                    1
+                    + sum(
+                        m.objects.for_character(character).attribute_modifier_sum(
+                            identifier
                         )
                         for m in models
                     ),
                 )
-            # The unequipped coat brings 2 + 2 = 4 max health.
-            self.assertEqual(character.max_health, 25 if counts_unequipped else 21)
+        self.assertEqual(
+            character.characterskill_set.get().base_value,
+            sum(
+                m.objects.for_character(character).skill_modifier_sum(self.data.skill)
+                for m in models
+            ),
+        )
+
+    def test_only_equipped_riot_gear_counts(self):
+        from apps.armory.models import RiotGearModifier
+        from apps.magic.models import SpellOrigin
+
+        coat = self.data.riot_gear["Mantel"]
+        origin = SpellOrigin.objects.create(name_de="Mantelzauber")
+        RiotGearModifier.objects.create(
+            riot_gear=coat.riot_gear,
+            allows_priest_actions=True,
+            unlocks_spell_origin=origin,
+        )
+        character = self.fresh()
+        self.assertEqual(character.max_health, 24)
+        self.assertNotIn(
+            coat, [entry.source for entry in character.max_health_breakdown().entries]
+        )
+        self.assertFalse(character.is_priest)
+        self.assertFalse(character.unlocked_spell_origins.exists())
+
+        self.client.force_login(self.owner)
+        self.client.post(
+            reverse(
+                "characters:xhr_toggle_riot_gear_equipped",
+                kwargs={"pk": character.pk, "riot_gear_pk": coat.pk},
+            )
+        )
+
+        character = self.fresh()
+        # The coat brings 2 + 2 max health.
+        self.assertEqual(character.max_health, 24 + 4)
+        self.assertTrue(character.is_priest)
+        self.assertEqual(list(character.unlocked_spell_origins), [origin])
+
+    def test_two_active_rows_of_a_body_modification_count_twice(self):
+        character = self.fresh()
+        pumps = [
+            entry.source
+            for entry in character.max_health_breakdown().entries
+            if entry.kind == "body_modification"
+        ]
+        self.assertEqual(
+            pumps,
+            [
+                self.data.body_modifications["Herzpumpe"],
+                self.data.body_modifications["Herzpumpe 2"],
+            ],
+        )
+
+    def test_the_lineage_base_stress_counts(self):
+        character = self.fresh()
+        breakdown = character.base_stress_breakdown()
+        self.assertEqual(
+            [(entry.kind, entry.amount) for entry in breakdown.entries[:1]],
+            [("lineage", 3)],
+        )
+        self.assertEqual(character.calculated_base_stress, 3 + 2 + 11)
+        # Stress never drops below the whole base stress.
+        character.stress = character.calculated_base_stress
+        character.modify_stress("stress", "remove")
+        self.assertEqual(character.stress, 3 + 2 + 11)
+
+    def test_stress_counts_from_the_base_stress_and_stops_at_the_maximum(self):
+        character = self.fresh()
+        lineage = character.lineage
+        # A lineage that has a base stress now: the stored stress lies below it.
+        character.stress = 0
+        character.save()
+        base = character.calculated_base_stress
+        self.assertEqual(base, 3 + 2 + 11)
+
+        character.modify_stress("stress", "gain")
+        self.assertEqual(character.stress, base + 1)
+
+        # Gaining base stress stops at the maximum (28).
+        for _click in range(30):
+            character.modify_stress("base_stress", "gain")
+        self.assertEqual(character.calculated_base_stress, character.max_stress)
+        self.assertEqual(character.base_stress, 2 + 28 - base)
+        self.assertEqual(lineage.base_base_stress, 3)
 
     def test_entries_name_their_sources(self):
         character = self.fresh()
@@ -2042,8 +2113,11 @@ class CharacterValueBreakdownTests(TestCase):
         lineage_template, climber, sailor = character.charactertemplate_set.order_by(
             "id"
         )
-        helmet, coat = data.riot_gear["Helm"], data.riot_gear["Mantel"]
-        pump = data.body_modifications["Herzpumpe"]
+        helmet = data.riot_gear["Helm"]
+        pump, second_pump = (
+            data.body_modifications["Herzpumpe"],
+            data.body_modifications["Herzpumpe 2"],
+        )
 
         def rows(breakdown):
             return [
@@ -2060,8 +2134,8 @@ class CharacterValueBreakdownTests(TestCase):
                 ("template", "Bergsteiger", 4, ""),
                 ("template", "Seemann", 1, ""),
                 ("riot_gear", "Helm", 3, ""),
-                ("riot_gear", "Mantel", 4, "not equipped"),
                 ("quirk", "Höhenangst", 1, ""),
+                ("body_modification", "Herzpumpe", 3, ""),
                 ("body_modification", "Herzpumpe", 3, ""),
             ],
         )
@@ -2073,9 +2147,9 @@ class CharacterValueBreakdownTests(TestCase):
                 climber,
                 sailor,
                 helmet,
-                coat,
                 character.characterquirk_set.get(),
                 pump,
+                second_pump,
             ],
         )
 
@@ -2090,7 +2164,7 @@ class CharacterValueBreakdownTests(TestCase):
         self.assertEqual(evasion.entries[-1].source, helmet)
         self.assertEqual(rows(evasion)[-1], ("encumbrance", "Helm", -1, ""))
         half = [entry for entry in evasion.entries if entry.kind == "attribute"]
-        self.assertEqual([entry.amount for entry in half], [4])  # (6 + 1) / 2
+        self.assertEqual([entry.amount for entry in half], [3])  # (5 + 1) / 2
 
         skill = character.characterskill_set.get().breakdown()
         self.assertEqual(
@@ -2098,14 +2172,18 @@ class CharacterValueBreakdownTests(TestCase):
             character.characterattribute_set.get(attribute__identifier="strength"),
         )
 
-        # Only templates give knowledge.
+        # Every counted source gives knowledge.
         self.assertEqual(
             rows(character.knowledge_breakdown(data.knowledge)),
             [
                 ("lineage_template", "Zwergenblut", 1, ""),
                 ("template", "Bergsteiger", 2, ""),
                 ("template", "Seemann", -1, ""),
-                ("skill", "Klettern", 12, ""),
+                ("riot_gear", "Helm", 1, ""),
+                ("quirk", "Höhenangst", -1, ""),
+                ("body_modification", "Herzpumpe", 1, ""),
+                ("body_modification", "Herzpumpe", 1, ""),
+                ("skill", "Klettern", 10, ""),
             ],
         )
 
@@ -2120,17 +2198,28 @@ class CharacterValueBreakdownTests(TestCase):
 
     def test_adding_or_removing_a_quirk_reads_the_modifiers_again(self):
         character = self.fresh()
-        self.assertEqual(character.max_health, 25)
+        self.assertEqual(character.max_health, 24)
 
         character.remove_quirk(self.data.quirk)
-        self.assertEqual(character.max_health, 25 - 1)
+        self.assertEqual(character.max_health, 24 - 1)
         character.add_quirk(self.data.quirk)
-        self.assertEqual(character.max_health, 25)
+        self.assertEqual(character.max_health, 24)
 
-    def test_knowledge_of_two_templates_adds_up_and_is_loaded_once(self):
+    def test_knowledge_of_every_source_adds_up_and_is_loaded_once(self):
+        from apps.horror.models import QuirkModifier
+        from apps.rules.models import Knowledge
+
+        # A knowledge only the quirk gives is on the sheet, too.
+        haunting = Knowledge.objects.create(name_de="Spuk")
+        QuirkModifier.objects.create(
+            quirk=self.data.quirk, knowledge=haunting, knowledge_modifier=2
+        )
         character = self.fresh()
 
-        self.assertEqual(character.knowledge_dict(), {self.data.knowledge: 1 + 2 - 1})
+        self.assertEqual(
+            character.knowledge_dict(),
+            {self.data.knowledge: 1 + 2 - 1 + 1 - 1 + 1 + 1, haunting: 2},
+        )
         with self.assertNumQueries(0):
             knowledge = next(iter(character.knowledge_dict()))
             self.assertEqual(knowledge.skill, self.data.skill)
@@ -2170,7 +2259,7 @@ class CharacterValueBreakdownTests(TestCase):
             url(lineage_template.pk, "template"),
         ]
         labels = {
-            "wounds": [*template_labels, "Helm", "not equipped"],
+            "wounds": [*template_labels, "Helm", "Höhenangst"],
             "combat": [*template_labels, url(data.riot_gear["Helm"].pk, "riot_gear")],
             "biostrain": [
                 "Herzpumpe",
@@ -2195,14 +2284,14 @@ class CharacterValueBreakdownTests(TestCase):
                 strength.pk,
                 "attribute",
                 {},
-                [("attribute", 7)],
+                [("attribute", 6)],
                 [*template_labels, "Manual adjustment"],
             ),
             (
                 data.character_skill.pk,
                 "skill",
                 {},
-                [("skill", 12)],
+                [("skill", 10)],
                 ["Strength", url(strength.pk, "attribute")],
             ),
             (
@@ -2234,8 +2323,20 @@ class CharacterValueBreakdownTests(TestCase):
         wounds = self.sidebar(plain.pk, "wounds")
         self.assertContains(wounds, "sidebar-breakdown-single", count=1)
         self.assertNotContains(wounds, "sidebar-breakdown-list")
-        # Base stress 0 gained in play is one line, too.
-        self.assertContains(self.sidebar(plain.pk, "horror"), "Gained in play")
+        # Base stress and maximum: one lineage line each in the shared card.
+        horror = self.sidebar(plain.pk, "horror")
+        blocks = self.breakdown_blocks(horror)
+        for name, amount in (("base_stress", 0), ("max_stress", 10)):
+            with self.subTest(name):
+                self.assertEqual(
+                    [
+                        (entry.kind, entry.amount)
+                        for entry in horror.context[f"{name}_breakdown"].entries
+                    ],
+                    [("lineage", amount)],
+                )
+                self.assertIn("Human", blocks[name])
+                self.assertEqual(blocks[name].split()[-1], str(amount))
         biostrain = self.sidebar(plain.pk, "biostrain")
         self.assertEqual(biostrain.context["energy_consumed_breakdown"].entries, ())
         self.assertContains(biostrain, "Nothing changes this value.", count=1)

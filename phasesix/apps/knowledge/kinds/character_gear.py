@@ -161,7 +161,10 @@ class ArmorRelation(GearRelation):
     catalog_field = "riot_gear"
     character_object = RiotGearObject
     fields = {
-        "is_equipped": "true if the character wears it; only equipped armor protects.",
+        "is_equipped": (
+            "true if the character wears it; only equipped armor protects and "
+            "brings its modifiers."
+        ),
         "condition": CONDITION_HINT,
     }
 

@@ -42,36 +42,30 @@ CHARACTER_ASPECT_CHOICES = (
 )
 
 
-# Riot gear modifiers count whether the gear is equipped or not (protection and
-# encumbrance only count equipped gear). Set to False to count only equipped
-# gear: ``for_character`` and the value breakdowns
-# (``apps.characters.breakdown``) both read it through ``riot_gear_that_counts``.
-RIOT_GEAR_MODIFIERS_COUNT_UNEQUIPPED = True
-
-
-def riot_gear_that_counts(character_riot_gear):
-    """The rows of a ``CharacterRiotGear`` queryset whose modifiers count."""
-    if RIOT_GEAR_MODIFIERS_COUNT_UNEQUIPPED:
-        return character_riot_gear
-    return character_riot_gear.filter(is_equipped=True)
-
-
 class ModifierBaseQuerySet(models.QuerySet):
     def for_character(self, character):
+        """The modifiers that reach ``character``, once per row that brings
+        them: every template, equipped riot gear, every quirk and active body
+        modification (two rows of one object count twice). The value
+        breakdowns (``apps.characters.breakdown.ModifierLedger``) count the same.
+        """
         if hasattr(self.model, "template"):
             return self.filter(
                 template__charactertemplate__in=character.charactertemplate_set.all(),
             )
         if hasattr(self.model, "riot_gear"):
-            riot_gear = riot_gear_that_counts(character.characterriotgear_set.all())
-            return self.filter(riot_gear__characterriotgear__in=riot_gear)
+            return self.filter(
+                riot_gear__characterriotgear__in=character.characterriotgear_set.filter(
+                    is_equipped=True
+                )
+            )
         if hasattr(self.model, "quirk"):
             return self.filter(quirk__in=character.quirks.all())
         if hasattr(self.model, "body_modification"):
             return self.filter(
-                body_modification__in=character.characterbodymodification_set.filter(
-                    is_active=True
-                ).values_list("body_modification", flat=True)
+                body_modification__characterbodymodification__in=(
+                    character.characterbodymodification_set.filter(is_active=True)
+                )
             )
         return self.none()
 

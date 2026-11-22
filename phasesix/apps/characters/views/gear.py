@@ -97,6 +97,8 @@ class XhrToggleRiotGearEquippedView(CharacterEditView):
         )
         character_riot_gear.is_equipped = not character_riot_gear.is_equipped
         character_riot_gear.save()
+        # Only equipped riot gear brings its modifiers.
+        character.clear_aspect_modifiers_cache()
         return JsonResponse(OK)
 
 
@@ -164,6 +166,7 @@ class XhrModifyBodyModificationView(CharacterEditView):
         if kwargs["mode"] == "switch_active":
             modification.is_active = not modification.is_active
         modification.save()
+        character.clear_aspect_modifiers_cache()
 
         return JsonResponse(OK)
 
