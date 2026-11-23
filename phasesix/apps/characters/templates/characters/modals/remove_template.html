@@ -3,7 +3,8 @@
   Asked before a template leaves the character (Remove in sidebar/template.html): why this is
   the exception, what goes with it (characters.template_removal.TemplateRemoval) and the
   removal itself, the DELETE the sidebar's button sent before. Cancel comes first and
-  the modal, not the danger button, has the focus.
+  the modal, not the danger button, has the focus. The template's modifiers reach every
+  value, so all fragments refresh (refresh-fragments, the sheet's and the table panel's).
 {% endcomment %}
 {% with template=removal.template %}
   <div class="vstack gap-3">
@@ -80,7 +81,7 @@
               class="btn btn-danger"
               data-action-trigger-url="{% url 'characters:xhr_character_objects' pk=character.id object_type="template" %}?object_id={{ removal.character_template.id }}"
               data-action-trigger-method="DELETE"
-              data-action-trigger-event-after="refresh-character-advancement,sidebar-right-hide,modal-hide">
+              data-action-trigger-event-after="refresh-fragments,sidebar-right-hide,modal-hide">
         <span class="action-trigger-spinner spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
         <i class="fas fa-trash" aria-hidden="true"></i>
         {% trans "Remove template" %}

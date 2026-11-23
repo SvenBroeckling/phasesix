@@ -2950,6 +2950,12 @@ class TemplateRemovalTests(TestCase):
             response, f'data-action-trigger-url="{self.delete_url(row)}"'
         )
         self.assertContains(response, 'data-action-trigger-method="DELETE"')
+        # Its modifiers reach every value: all fragments refresh, status bar too.
+        self.assertContains(
+            response,
+            'data-action-trigger-event-after="refresh-fragments,sidebar-right-hide,'
+            'modal-hide"',
+        )
 
     def test_sidebar_asks_first_and_the_endpoint_removes_one_row(self):
         row = self.rows["sailor"]
