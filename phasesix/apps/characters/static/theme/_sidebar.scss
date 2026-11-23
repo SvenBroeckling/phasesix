@@ -1028,6 +1028,8 @@
 }
 
 // A fold of several values has no total of its own: its title runs into the amount column.
+// (An open fold keeps the column: a title that unwrapped there would make the summary jump
+// under the pointer, 76 to 56 px at 390 px, while the rows slide out.)
 .sidebar-fold-summary.is-group .sidebar-breakdown-source {
   grid-column: 2 / 4;
 }
