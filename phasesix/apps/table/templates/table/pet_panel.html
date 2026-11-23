@@ -35,7 +35,8 @@
 
         {% url 'table:pet_health' pk=token.pk mode='wound' as wound_url %}
         {% url 'table:pet_health' pk=token.pk mode='heal' as heal_url %}
-        {% include "table/_panel_vitals.html" with card_id="pet-health" refresh_event="refresh-pet-health" health=pet.health max_health=pet.max_health companion=pet %}
+        {# The companion's protection, changed through its token like its health: the panel is its owner's or the GM's. #}
+        {% include "table/_panel_vitals.html" with card_id="pet-health" refresh_event="refresh-pet-health" health=pet.health max_health=pet.max_health companion=pet protection_rows_given=True protection_spend_url="table:pet_protection_spend" protection_restore_url="table:pet_protection_restore" protection_restore_all_url="table:pet_protection_restore_all" protection_owner=token.pk %}
 
         <section class="sidebar-section panel-rolls" aria-labelledby="panel-pet-rolls">
           <h3 class="sidebar-section-title" id="panel-pet-rolls">{% trans "Attributes" %}</h3>

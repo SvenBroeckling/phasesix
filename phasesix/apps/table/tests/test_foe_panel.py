@@ -295,8 +295,23 @@ class FoePanelTest(FoePanelFixtures):
         self.assertEqual(
             spent.protection, {str(normal.pk): [2, 0], str(fire.pk): [0, 1]}
         )
-        # No endpoints named, no controls (F7 names them).
-        self.assertEqual(spent.controls, [])
+
+        # The GM spends and restores the token's own points, keyed by the token.
+        def url(name, kind=None):
+            kwargs = {"pk": self.token.pk}
+            if kind:
+                kwargs["protection_type_pk"] = kind.pk
+            return reverse(f"table:foe_protection_{name}", kwargs=kwargs)
+
+        self.assertEqual(
+            [(control[1], control[2]) for control in spent.controls],
+            [
+                (url("spend", normal), f"foe-health-protection-{normal.pk}-1"),
+                (url("spend", normal), f"foe-health-protection-{normal.pk}-2"),
+                (url("restore", fire), f"foe-health-protection-{fire.pk}-1"),
+                (url("restore_all"), "foe-health-protection-restore-all"),
+            ],
+        )
         # Features roll nothing: the panel keeps its five rolls.
         self.assertEqual(blocks.rolls_in_features, 0)
         self.assertEqual(len(DiceRolls(response.content.decode()).rolls), 5)

@@ -517,6 +517,24 @@ export class SyncClient extends Emitter {
   }
 
   /**
+   * Place a scene's foe as tokens over HTTP; the server spreads them around x/y where they cover
+   * no other token, answers with them and broadcasts each (GM only).
+   * @param {import("./types.js").SceneFoeRequest} request
+   * @returns {Promise<ObjectData[]>}
+   */
+  async addSceneFoe({ x, y, element, foe, count, hidden }) {
+    const body = new FormData();
+    body.append("element", String(element));
+    body.append("foe", String(foe));
+    body.append("count", String(count));
+    body.append("hidden", hidden ? "1" : "0");
+    body.append("x", String(Math.round(x)));
+    body.append("y", String(Math.round(y)));
+    const answer = /** @type {{objects?: ObjectData[]}} */ (/** @type {unknown} */ (await this._post(this.config.plot_foe_add_url || "", body)));
+    return Array.isArray(answer.objects) ? answer.objects : [];
+  }
+
+  /**
    * The campaign world's wiki pages matching a search, for the world picker (GM only).
    * @param {string} query
    * @returns {Promise<import("./types.js").WorldListing>}
@@ -542,13 +560,18 @@ export class SyncClient extends Emitter {
   }
 
   /**
-   * The campaign's foes that are no plot foes, matching a search, for the world picker (GM only).
+   * The campaign's foes that are no plot foes, matching a search and the role and tier filters,
+   * for the world picker (GM only).
    * @param {string} query
+   * @param {import("./types.js").FoeFilters} [filters]
    * @returns {Promise<import("./types.js").WorldFoeListing>}
    */
-  async fetchWorldFoes(query) {
+  async fetchWorldFoes(query, { role, tier } = {}) {
     if (!this.config.world_foes_url) return { foes: [], truncated: false };
-    return fetchJson(`${this.config.world_foes_url}?${new URLSearchParams({ q: query })}`);
+    const params = new URLSearchParams({ q: query });
+    if (role) params.set("role", role);
+    if (tier) params.set("tier", String(tier));
+    return fetchJson(`${this.config.world_foes_url}?${params}`);
   }
 
   /**

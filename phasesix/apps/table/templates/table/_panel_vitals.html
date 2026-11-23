@@ -8,9 +8,13 @@
   and `foe` with `companion` (a pet: its spent protection) or `protection_used` (a token's).
   The protection's spend and restore controls appear when the panel passes their URL names and
   `protection_owner` (rules/_foe_protection.html); they reload the card like Damage and Heal.
+  The panels pass `protection_rows` from their view with `protection_rows_given`.
   The pressed button gets the focus back after the reload (table/js/panel_focus.js, by its id).
+  `data-panel-refresh` names the refresh event for the table, which sends it when the token's
+  health or protection changes elsewhere (another tab, a player's pet, the character sheet), so
+  an open panel follows (table/js/panel_embed.js).
 {% endcomment %}
-<section id="{{ card_id }}" class="panel-vitals is-{{ gauge.level }}" aria-label="{% trans 'Health' %}"
+<section id="{{ card_id }}" class="panel-vitals is-{{ gauge.level }}" aria-label="{% trans 'Health' %}" data-panel-refresh="{{ refresh_event }}"
          hx-get="{{ request.path }}" hx-select="#{{ card_id }}" hx-swap="outerHTML settle:700ms"
          hx-trigger="{{ refresh_event }} from:document">
   <div class="panel-vitals-reading">

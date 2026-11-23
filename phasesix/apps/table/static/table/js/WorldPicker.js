@@ -1,5 +1,6 @@
 // @ts-check
 import { addHiddenSwitch } from "./addHidden.js";
+import { foeBadges, ROLES, roleName, tierMeter, TIERS } from "./foeBadges.js";
 import { t } from "./i18n.js";
 import { icon } from "./objects/icons.js";
 import { button, message } from "./ui.js";
@@ -22,8 +23,9 @@ const TABS = ["wiki", "foes"];
  * The GM's "From world" dialog, in tabs. "Wiki" searches the wiki pages of the campaign's world:
  * a page's picture becomes an image object, its text a note, hidden from the players while "Add
  * hidden" is on; the server puts it where it covers nothing and answers with it. "Foes" searches
- * the campaign's foes that are no plot foes; one becomes a token at the view centre through
- * `object.create` with `foe_id`, like a plot foe from the token picker, with its own health.
+ * the campaign's foes that are no plot foes, narrowed by role and tier if the GM likes; one
+ * becomes a token at the view centre through `object.create` with `foe_id`, like a plot foe from
+ * the token picker, with its own health. Each foe shows its role and tier.
  *
  * It shares the look of the adventure picker (`table-adventure-picker` classes) and the tabs of
  * the settings dialog.
@@ -131,10 +133,14 @@ export class WorldPicker {
         this._searchFoes();
       }
     });
+    const filters = foeFilters(() => this._searchFoes());
+    this.foeFilters = filters.element;
+    this.roleSelect = filters.roleSelect;
+    this.tierInputs = filters.tierInputs;
     this.foeList = document.createElement("div");
     this.foeList.className = "table-adventure-picker__list";
     this.foeList.setAttribute("aria-live", "polite");
-    this.panes.foes.append(this.foeSearch, this.foeList);
+    this.panes.foes.append(this.foeSearch, this.foeFilters, this.foeList);
 
     this.element.append(header, this.tabList, this.panes.wiki, this.panes.foes);
     this.backdrop.append(this.element);
@@ -323,13 +329,27 @@ export class WorldPicker {
     }
   }
 
+  /** @returns {import("./types.js").FoeFilters} */
+  _filterValues() {
+    const tier = Number(this.tierInputs.find((input) => input.checked)?.value) || null;
+    return { role: this.roleSelect.value, tier };
+  }
+
+  /** Back to every role and tier, and search again. */
+  _clearFilters() {
+    this.roleSelect.value = "";
+    for (const input of this.tierInputs) input.checked = !input.value;
+    this._searchFoes();
+    this.roleSelect.focus({ preventScroll: true });
+  }
+
   async _searchFoes() {
     window.clearTimeout(this._foeTimer);
     const load = ++this._foeLoads;
     this._foeMessage(t("tokens.loading"));
     let listing;
     try {
-      listing = await this.sync.fetchWorldFoes(this.foeSearch.value.trim());
+      listing = await this.sync.fetchWorldFoes(this.foeSearch.value.trim(), this._filterValues());
     } catch (error) {
       if (load === this._foeLoads) {
         this._foeMessage(t("world.foesError", { message: error instanceof Error ? error.message : String(error) }));
@@ -344,6 +364,12 @@ export class WorldPicker {
   renderFoes() {
     const foes = this.foeListing?.foes || [];
     if (!foes.length) {
+      const { role, tier } = this._filterValues();
+      if (role || tier) {
+        this._foeMessage(t("world.foesFilterNoMatch"));
+        this.foeList.append(button(t("world.clearFilters"), () => this._clearFilters(), "table-adventure-picker__text table-world-picker__clear"));
+        return;
+      }
       this._foeMessage(t(this.foeSearch.value.trim() ? "world.foesNoMatch" : "world.foesEmpty"));
       return;
     }
@@ -392,7 +418,10 @@ export class WorldPicker {
     const text = document.createElement("span");
     text.textContent = t("world.asToken");
     place.append(icon("pawn"), text);
-    card.append(thumb, name, meta, place);
+    card.append(thumb, name, meta);
+    const badges = foeBadges(foe);
+    if (badges) card.append(badges);
+    card.append(place);
     return card;
   }
 
@@ -425,4 +454,71 @@ export class WorldPicker {
   _message(text) {
     this.list.replaceChildren(message(text));
   }
+}
+
+/**
+ * The foes' filters under their search: the role as a select, the tier as a row of toggles with
+ * its meter, as on the site's foe lists (portal/_card_filters.html).
+ * @param {() => void} onChange  a change searches at once
+ */
+function foeFilters(onChange) {
+  const filters = document.createElement("div");
+  filters.className = "table-world-picker__filters";
+  filters.setAttribute("role", "group");
+  filters.setAttribute("aria-label", t("world.foeFilters"));
+
+  const role = document.createElement("label");
+  role.className = "table-world-picker__filter";
+  const roleLabel = document.createElement("span");
+  roleLabel.className = "table-world-picker__filter-label";
+  roleLabel.textContent = t("foe.role");
+  const roleSelect = document.createElement("select");
+  roleSelect.className = "table-world-picker__select";
+  roleSelect.append(new Option(t("foe.any"), ""));
+  for (const value of ROLES) roleSelect.append(new Option(roleName(value), value));
+  roleSelect.addEventListener("change", onChange);
+  role.append(roleLabel, roleSelect);
+
+  // A radio group named by its label (a fieldset's legend would not line up with "Role").
+  const tier = document.createElement("div");
+  tier.className = "table-world-picker__filter table-world-picker__tiers";
+  tier.setAttribute("role", "radiogroup");
+  tier.setAttribute("aria-labelledby", "table-world-foe-tier-label");
+  const legend = document.createElement("span");
+  legend.id = "table-world-foe-tier-label";
+  legend.className = "table-world-picker__filter-label";
+  legend.textContent = t("foe.tier");
+  const segments = document.createElement("span");
+  segments.className = "table-world-picker__segments";
+  /** @type {HTMLInputElement[]} */
+  const tierInputs = [];
+  for (const value of [0, ...TIERS]) {
+    const input = document.createElement("input");
+    input.type = "radio";
+    input.name = "table-world-foe-tier";
+    input.value = value ? String(value) : "";
+    input.id = `table-world-foe-tier-${value || "any"}`;
+    input.className = "table-world-picker__segment-input";
+    input.checked = !value;
+    input.addEventListener("change", onChange);
+    const label = document.createElement("label");
+    label.className = "table-world-picker__segment";
+    label.htmlFor = input.id;
+    if (value) {
+      const spoken = document.createElement("span");
+      spoken.className = "table-visually-hidden";
+      spoken.textContent = t("foe.tierN", { tier: value });
+      const number = document.createElement("span");
+      number.setAttribute("aria-hidden", "true");
+      number.textContent = String(value);
+      label.append(tierMeter(value), number, spoken);
+    } else {
+      label.textContent = t("foe.any");
+    }
+    tierInputs.push(input);
+    segments.append(input, label);
+  }
+  tier.append(legend, segments);
+  filters.append(role, tier);
+  return { element: filters, roleSelect, tierInputs };
 }

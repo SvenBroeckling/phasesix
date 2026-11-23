@@ -542,6 +542,7 @@ export class Table {
         })
       : null;
     this.hud.setCharacter(!!this.characterPanel && myCharacters.length > 0, false);
+    if (this.characterPanel) this._followPanelVitals(this.characterPanel);
     this._syncCharacterLook();
     // The badge's portrait and health follow the character's token on the table.
     if (myCharacters.length) {
@@ -572,11 +573,23 @@ export class Table {
     this.adventurePicker = new AdventurePicker({
       root,
       sync,
+      snapDrop: (at) => this._snapDrop(at),
       onError: (message) => this.hud.notify(message, "error"),
       onCreated: (object) => {
         this.store.upsert(object);
         this.selection.set([object.id]);
         this.glideTo(object);
+      },
+      // A scene's foe as several tokens: all of them selected and in view.
+      onPlaced: (objects) => {
+        if (!objects.length) return;
+        for (const object of objects) this.store.upsert(object);
+        this.selection.set(objects.map((object) => object.id));
+        const minX = Math.min(...objects.map((object) => object.x));
+        const minY = Math.min(...objects.map((object) => object.y));
+        const maxX = Math.max(...objects.map((object) => object.x + object.width));
+        const maxY = Math.max(...objects.map((object) => object.y + object.height));
+        this.glideTo({ x: minX, y: minY, width: maxX - minX, height: maxY - minY });
       },
     });
     this.worldPicker = new WorldPicker({
@@ -1044,6 +1057,35 @@ export class Table {
   _characterName(characterId) {
     const token = this.store.all().find((object) => object.kind === "token" && object.data.character_id === characterId);
     return token?.data.name || this.myCharacters.find((character) => character.id === characterId)?.name || "";
+  }
+
+  /**
+   * A foe or pet panel follows its token: when the server confirms another health or protection
+   * for it (`data.health`, `data.protection_used`: a second tab, the pet's owner or GM, the
+   * companion's sheet, a reconnect), the panel's page reloads its health card. Local edits not
+   * yet confirmed don't count, so the card never shows a value the server may still refuse.
+   * @param {CharacterPanel} panel
+   */
+  _followPanelVitals(panel) {
+    /** What each foe or pet token's panel last showed, by token id. @type {Map<string, string>} */
+    const seen = new Map();
+    /** @param {TableObject} object */
+    const vitals = (object) => {
+      if (object.kind !== "token" || (object.data.foe_id == null && object.data.character_foe_id == null)) return null;
+      const data = this.store.confirmed.get(object.id)?.data;
+      return JSON.stringify([data?.health ?? null, data?.protection_used ?? null]);
+    };
+    /** @param {TableObject} object */
+    const note = (object) => {
+      const now = vitals(object);
+      if (now === null) return;
+      const before = seen.get(object.id);
+      seen.set(object.id, now);
+      if (before !== undefined && before !== now) panel.refreshToken(object.id);
+    };
+    this.store.on("added", note);
+    this.store.on("changed", note);
+    this.store.on("removed", (object) => seen.delete(object.id));
   }
 
   /** The HUD's "my character" button: open the first own character, or close the panel. */

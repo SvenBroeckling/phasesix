@@ -63,6 +63,16 @@ class PetPanelTest(FoePanelFixtures):
         self.assertEqual(blocks.features, ["passive", "action", "reaction"])
         self.assertEqual(blocks.rolls_in_features, 0)
         self.assertEqual(blocks.motives, 1)
+        # Its owner spends and restores through the pet token, as for a foe token.
+        self.assertEqual(
+            [control[1] for control in blocks.controls],
+            [
+                self.url("table:pet_protection_spend", protection_type_pk=normal.pk),
+                self.url("table:pet_protection_restore", protection_type_pk=normal.pk),
+                self.url("table:pet_protection_spend", protection_type_pk=fire.pk),
+                self.url("table:pet_protection_restore_all"),
+            ],
+        )
 
     def test_owner_and_gm_open_own_pet_panel(self):
         for user in (self.player, self.gm):
@@ -528,3 +538,11 @@ class PetPanelTest(FoePanelFixtures):
                 self.assertEqual(
                     sum(f'FROM "{table}"' in query["sql"] for query in queries), 1
                 )
+        # A foe without protection: the panel's empty rows are taken as they are.
+        self.foe.foeprotection_set.all().delete()
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(self.url("table:pet_panel"))
+        self.assertEqual(response.context["protection_rows"], [])
+        self.assertEqual(
+            sum('FROM "rules_foeprotection"' in query["sql"] for query in queries), 1
+        )

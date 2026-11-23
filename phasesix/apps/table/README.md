@@ -568,19 +568,24 @@ Touch is told apart by `pointerType === "touch"`; mouse and pen work as describe
 | `GET /curators_desk/plots/<plot id>/table/<id>/` | `curators_desk:master_table` | staff | the client page of a master plot's table (see "Master tables"); 404 unless the table is that master plot's |
 | `POST /table/<id>/upload/` | `table:upload` | GM | multipart `file`, optional `x`, `y`, `name`, `keep_as` (`handout`, `location` or `none`): see "Upload rules" |
 | `POST /table/<id>/objects/<uuid>/keep-as/` | `table:keep_as` | GM | `keep_as` (`handout` or `location`) and `name`: keeps an image already on the table as a plot item (see "Kept as a handout or location"); 201 with the GM's object |
-| `GET /table/<id>/plot/` | `table:plot` | GM | `{"plot": {name, elements: [{id, name, depth, has_gm_notes, has_player_summary, locations: [item], handouts: [item]}]} or null}`, item = `{id, name, image_url or null, has_text}`, for the adventure picker |
+| `GET /table/<id>/plot/` | `table:plot` | GM | `{"plot": {name, elements: [{id, name, depth, has_gm_notes, has_player_summary, locations: [item], handouts: [item], foes: [foe]}]} or null}`, item = `{id, name, image_url or null, has_text}`, foe = `{id, name, image_url, health, type, role, role_display, tier, count, is_visible}`; a last top-level entry with id 0, "Not in any scene", holds the plot's items and foes no element links. For the adventure picker |
 | `POST /table/<id>/cloth/` | `table:cloth` | GM | multipart image `file` (upload checks) or `clear=1`: sets or removes the table cloth image; 200 with the table dict |
 | `POST /table/<id>/plot-add/` | `table:plot_add` | GM | `element`, `what`, optional `id`, `x`, `y`: adds an image or text of the campaign plot (see "From adventure"); 201 with the object |
 | `GET /table/<id>/sources/` | `table:sources` | GM | `{"sources": [...]}` for the token picker |
 | `GET /table/<id>/props/` | `table:props` | GM | `{"props": [PropDef, ...]}` in library order for the prop picker (see "3D props") |
 | `GET /table/<id>/world/` | `table:world` | GM | `?q=`: `{"world": {name} or null, "pages": [{id, name, parent, image_url or null, has_text}], "more"}`, the campaign world's wiki pages for the world picker (see "From world") |
 | `POST /table/<id>/world-add/` | `table:world_add` | GM | `page`, `what` (`image` or `text`), `x`, `y`: adds a wiki page's image or text; 201 with the object |
+| `GET /table/<id>/world-foes/` | `table:world_foes` | GM | `?q=&role=&tier=`: `{"foes": [{id, name, image_url, health, type, role, role_display, tier}], "truncated"}`, the campaign's foes that are no plot foes; unknown `role` or `tier` values filter nothing |
+| `POST /table/<id>/plot-foe-add/` | `table:plot_foe_add` | GM | `element` (0: not in any scene), `foe`, `x`, `y`, optional `count` (1 to 99, default the scene's) and `hidden=1`: places that many tokens of a scene's foe (see "From adventure"); 201 `{"objects": [...]}` |
+| `POST /table/foe/<uuid>/protection/<kind>/spend/`, `.../restore/`, `/table/foe/<uuid>/protection/restore-all/` | `table:foe_protection_spend`, `_restore`, `_restore_all` | GM | one point of a foe token's protection (see "Token protection"); 200 `{"status", "protection": [{protection_type, value, used, available}]}` |
+| `POST /table/pet/<uuid>/protection/...` (the same three) | `table:pet_protection_spend`, `_restore`, `_restore_all` | the pet's owner, GM | the same for a pet token, changing its companion |
 
 Anyone else gets 403 (404 for unknown tables/campaigns).
 
 The detail page renders `{{ config|json_script:"table-config" }}` with `table_id`, `ws_url`
-(absolute, `wss` behind TLS), `upload_url`, `plot_url`, `plot_add_url`, `keep_as_url` (with `{id}`
-for the object), `cloth_url`, `sources_url`, `props_url`, `csrf_token` and:
+(absolute, `wss` behind TLS), `upload_url`, `plot_url`, `plot_add_url`, `plot_foe_add_url`,
+`world_url`, `world_add_url`, `world_foes_url`, `keep_as_url` (with `{id}` for the object),
+`cloth_url`, `sources_url`, `props_url`, `csrf_token` and:
 - `labels` (`table_labels()`);
 - `players` `[{user_id, name}]` (PC owners without the GM);
 - `debug` (`settings.DEBUG`), which exposes the `Table` instance as `#table-root.tableClient` for
@@ -717,6 +722,34 @@ date:
   both lock the token row before their read-modify-write of `data`, so neither loses the
   other's write.
 
+## Token protection
+
+A foe token's spent protection is `data.protection_used` (`{"<kind id>": spent}`), bounded by
+the foe's `FoeProtection` rows; the server alone writes it (`protocol.SERVER_DATA_KEYS`), through
+`table:foe_protection_*` (GM only), and sends the change to the GM's socket only: players never
+get a foe token's `protection_used`. A pet token mirrors its companion's (`CharacterFoe.
+protection_used`), changed through `table:pet_protection_*` (owner or GM, keyed by the token) or
+the companion sidebar, and every token of the pet follows (`signals.py`).
+
+The foe and pet panels show the protection in their health card (`table/_panel_vitals.html`,
+`rules/_foe_protection.html`): one token per point in the kind's letter and colour, a ready one
+spends a point, a dimmed one restores it, "Restore all" after the rows. Both panels name their
+endpoints (the foe panel `table:foe_protection_*`, the pet panel `table:pet_protection_*`, each
+with `protection_owner=token.pk`) and pass the view's `protection_rows` with
+`protection_rows_given`, so a foe without protection costs no extra query. Who may not use the
+controls never gets the panel. After a click the card reloads, and the pressed token's place has
+the focus again (`panel_focus.js`).
+
+**Open panels follow the token.** When the server confirms another `data.health` or
+`data.protection_used` for a foe or pet token (a second tab, a pet's owner and the GM, the
+companion's sheet, a reconnect), `Table._followPanelVitals` asks a panel page that shows that
+token (`CharacterPanel.refreshToken`, also while the panel is closed but its page is loaded) to
+reload its health card: a `table-panel-refresh` message, which `panel_embed.js` turns into the
+card's refresh event (`data-panel-refresh`). Local edits not yet confirmed don't count. A reload
+nobody clicked for keeps the focus on the focused control of the card (`panel_focus.js`). The
+client that clicked reloads twice (once for its click, once for the upsert); htmx queues the
+second request, so the card ends on the newest state.
+
 ## Token frames
 
 Each user picks a frame for the tokens they play in the settings' "Appearance" tab
@@ -846,7 +879,23 @@ with the world picker). Note texts are Markdown and show rendered.
 
 Notes are 360 px wide and 200 to 600 px high depending on the text length; texts are cut to
 fit the data limit. Elements and items must belong to the table's campaign plot (else 404),
-and no NPC or foe tokens come along.
+and no NPC or foe tokens come along with a picture or text.
+
+**Scene foes.** Each element lists its foes (in the order they were linked) under "Foes", and
+the last entry, "Not in any scene", the plot's pool foes no scene links. A row shows the foe's
+portrait, name, type and health, its role and tier (`foeBadges.js`: the role's name, the tier
+as four rising bars with its number) and, joined into one control, the number to place and
+"Place N". The number starts at the scene's `count` (decision D5: the count is what is offered
+when the scene's foes are placed; tokens already on the table never change); the GM may change
+it first (1 to 99, checked in the client too: a wrong number marks the field invalid and says
+why in a toast). The button's label follows the field, Enter in the field places as well.
+Placing posts to `table:plot_foe_add` with the view centre, snapped like a token from the token
+picker, and "Add hidden"; the server makes the tokens in one pass, each with the foe's full
+health, numbered when there are several ("Ghoul 1", "Ghoul 2"), the first on the drop point and
+the others on the cells around it where no other token lies (`plot_items.place_scene_foe`,
+`placement.place_free_many`). The answer's tokens are selected and the camera glides to them;
+each also arrives as its own `object.upserted`. `Sync.addSceneFoe` is optional: a sync without it
+(the preview) lists the foes without the action.
 
 **Free placement.** Nothing added from the adventure covers anything: `placement.place_free`
 keeps the requested spot when it is free and otherwise takes the nearest spot right of, left
@@ -1286,7 +1335,13 @@ note text keeps the Markdown, turns wiki links (`[[slug]]`, `[[slug|text]]`) int
 and drops gallery images (`{{...}}`). Pages that are inactive or belong to another world are 404,
 and without a world the listing has `world: null`. **Foes** searches the campaign's foes that are
 not plot foes and places one as a token through `object.create` with `foe_id`, at the view
-centre, snapped like a token from the token picker.
+centre, snapped like a token from the token picker. Under the search two filters narrow the
+list on the server (`role`, `tier` of `table:world_foes`): the role as a select (names from the
+labels `foe.role.<value>`, the msgids of `rules.Foe.Role`) and the tier as joined toggles, "Any"
+and one per tier with its bars (radio buttons, so the arrow keys move between them). A change
+searches at once. Each foe card shows its role and tier as on the scene foes. When the filters
+leave nothing, "Clear the filters" resets both. The token picker's plot foes show the same
+badges under their names.
 
 ## Fog of war
 
@@ -2298,6 +2353,13 @@ logged in or not, play a demo scene without an account. It runs entirely in the 
     has no world to read), without homebrew and with images first. Fallback heroes and foes
     fill up what is missing. Ids are synthetic, so no token links a real character or foe.
     The view only reads; it never creates a table or an object.
+- **Foes in the sandbox.** The sandbox has no adventure and no world foes, so "From adventure"
+  says "This campaign has no adventure." and the world picker's Foes tab is empty (its filters
+  show and work on nothing). There are no foe or pet panels (no panel URLs), so protection is
+  out of reach there. `OfflineSync` still emulates all of it for the dev harness, so the
+  sandbox gets it once its scene has a plot: `addSceneFoe` places tokens like the server
+  (numbered, full health, free cells around the drop point, GM only, 1 to 99) and
+  `fetchWorldFoes` filters by role and tier (`tests/js/test_scene_foes.mjs`).
   - `test_sandbox` checks the scene against the server's registries (path styles, markers,
     note papers, image frames, token frames, patterns, effects), so it holds nothing a real
     table would refuse.
@@ -3001,7 +3063,12 @@ error; previews are not watched); it must stay empty. The demo has one GM info (
   `table:world_add` (images, notes without wiki markup, permissions, 404s).
 - `test_health_sync.py`: token health following characters and pets (foe tokens keep their own),
   broadcasts and query counts.
-- `test_foe_panel.py`: the GM's foe panel of a foe token and its health endpoint.
+- `test_foe_panel.py`: the GM's foe panel of a foe token, its health endpoint, its protection
+  controls (keyed by the token) and the protection endpoints.
+- `test_pet_panel.py`: a pet's panel, rolls, health and protection, the controls keyed by the
+  pet token, and the panel's queries (one for protection, also for a foe without any).
+- `tests/js/test_scene_foes.mjs`: place N and the role and tier filters in `OfflineSync`, the
+  count field's rule.
 - `test_foe_token_migration.py` (slow): migrations 0012-0014 forwards and backwards.
 - `test_labels.py`: labels ↔ `i18n.js`, see above.
 
