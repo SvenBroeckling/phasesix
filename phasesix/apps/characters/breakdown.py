@@ -145,7 +145,8 @@ class ModifierLedger:
     (every ``CharacterTemplate`` with its template) and ``equipped_riot_gear``
     (every equipped ``CharacterRiotGear`` with its riot gear), by pk; and
     whether a modifier allows priest actions and which spell origins they
-    unlock.
+    unlock, with the rows that bring them (``priest_action_sources``,
+    ``spell_origin_sources``), so one can tell what a row's removal takes.
     """
 
     def __init__(self, character):
@@ -157,18 +158,23 @@ class ModifierLedger:
         self._knowledge_totals = None
         self.templates = {}
         self.equipped_riot_gear = {}
-        self.allows_priest_actions = False
-        self.spell_origin_ids = set()
+        # The character's rows whose modifiers allow priest actions, and per
+        # unlocked spell origin id the rows that unlock it.
+        self.priest_action_sources = set()
+        self.spell_origin_sources = defaultdict(set)
         for entry, row in self._modifier_rows(character):
-            self.allows_priest_actions |= bool(row.m_allows_priest_actions)
+            if row.m_allows_priest_actions:
+                self.priest_action_sources.add(entry.source)
             if row.m_unlocks_spell_origin is not None:
-                self.spell_origin_ids.add(row.m_unlocks_spell_origin)
+                self.spell_origin_sources[row.m_unlocks_spell_origin].add(entry.source)
             self._file(self.aspects, row.m_aspect, entry, row.m_aspect_modifier)
             self._file(
                 self.attributes, row.m_attribute, entry, row.m_attribute_modifier
             )
             self._file(self.skills, row.m_skill, entry, row.m_skill_modifier)
             self._file(self.knowledge, row.m_knowledge, entry, row.m_knowledge_modifier)
+        self.allows_priest_actions = bool(self.priest_action_sources)
+        self.spell_origin_ids = set(self.spell_origin_sources)
 
     @staticmethod
     def _file(table, key, entry, amount):

@@ -12,7 +12,13 @@ from django.utils.text import format_lazy
 from django.utils.translation import get_language, gettext
 from django.utils.translation import gettext_lazy as _
 from django.views import View
-from django.views.generic import DetailView, FormView, ListView, UpdateView
+from django.views.generic import (
+    DetailView,
+    FormView,
+    ListView,
+    TemplateView,
+    UpdateView,
+)
 
 from apps.armory.models import ProtectionType
 from apps.body_modifications.models import SocketLocation
@@ -39,6 +45,7 @@ from apps.characters.models import (
 )
 from apps.characters.openai import CharacterLeadImageService, CharacterRandomFillService
 from apps.characters.sheet_pdf import render_character_sheet
+from apps.characters.template_removal import TemplateRemoval
 from apps.characters.views.base import CharacterEditView
 from apps.portal.models import user_may_use_ai
 from apps.portal.profile import render_own_profile_lists
@@ -431,6 +438,31 @@ class XhrSidebarView(CharacterSheetAccessMixin, DetailView):
     def get_template_names(self):
         sidebar_template = self.kwargs.get("sidebar_template")
         return [f"characters/sidebar/{sidebar_template}.html"]
+
+
+class XhrRemoveTemplateView(TemplateView):
+    """The confirmation before a template leaves the character (its sidebar's
+    Remove): what goes with it, and the button that removes it through
+    ``xhr_character_objects``. Only for those who may edit the character, as
+    the removal itself."""
+
+    template_name = "characters/modals/remove_template.html"
+
+    def get(self, request, *args, **kwargs):
+        character = get_object_or_404(Character, id=kwargs["pk"])
+        if not character.may_edit(request.user):
+            raise PermissionDenied()
+        character_template = get_object_or_404(
+            character.charactertemplate_set.select_related("template"),
+            id=kwargs["character_template_pk"],
+        )
+        return self.render_to_response(
+            self.get_context_data(
+                character=character,
+                character_template=character_template,
+                removal=TemplateRemoval.of(request, character_template),
+            )
+        )
 
 
 class XhrDetailFragmentView(CharacterSheetAccessMixin, DetailView):
