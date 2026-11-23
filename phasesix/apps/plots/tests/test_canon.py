@@ -7,7 +7,14 @@ from django.urls import reverse
 from django.utils import translation
 from django.utils.html import strip_tags
 
-from apps.armory.models import CurrencyMap, Item, ItemType, Weapon, WeaponType
+from apps.armory.models import (
+    CurrencyMap,
+    Item,
+    ItemType,
+    ProtectionType,
+    Weapon,
+    WeaponType,
+)
 from apps.campaigns.models import Campaign, CampaignRecipe
 from apps.characters.models import Character, Pronoun
 from apps.homebrew.models import HomebrewModel, make_lore
@@ -672,6 +679,8 @@ class MasteringLoreTests(CanonTestCase):
             is_homebrew=True,
             homebrew_campaign=self.campaign,
         )
+        shell = ProtectionType.objects.create(name_de="Panzer")
+        self.foe.foeprotection_set.create(protection_type=shell, value=2)
         with patch(TRANSLATOR) as translator:
             master = self.plot.make_master(self.game_master, with_table=True)
 
@@ -689,6 +698,10 @@ class MasteringLoreTests(CanonTestCase):
         feature = ghost.foefeature_set.get()
         self.assertEqual(feature.name_de, "Rudeltaktik")
         self.assertEqual((feature.is_lore, feature.homebrew_campaign), (True, None))
+        self.assertEqual(
+            list(ghost.foeprotection_set.values_list("protection_type", "value")),
+            [(shell.pk, 2)],
+        )
         # The campaign keeps its originals and links them.
         self.foe.refresh_from_db()
         self.assertTrue(self.foe.is_homebrew)

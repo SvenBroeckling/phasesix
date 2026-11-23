@@ -244,6 +244,7 @@ class FoeDoc(Doc):
             "motives_and_tactics",
             "group_size",
             "features",
+            "protections",
         ):
             values.pop(key)
         lines = [

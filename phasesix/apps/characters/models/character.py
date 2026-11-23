@@ -619,6 +619,7 @@ class Character(
                     boost=foe.boost,
                     name=foe.name,
                     is_familiar=foe.is_familiar,
+                    protection_used=foe.protection_used,
                     image=_copy_field_file(foe.image),
                     image_focal_x=foe.image_focal_x,
                     image_focal_y=foe.image_focal_y,

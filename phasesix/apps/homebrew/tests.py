@@ -5,7 +5,7 @@ from django.contrib.auth.models import AnonymousUser, User
 from django.core.exceptions import ValidationError
 from django.test import RequestFactory, TestCase
 
-from apps.armory.models import CurrencyMap, Item, ItemType, Weapon
+from apps.armory.models import CurrencyMap, Item, ItemType, ProtectionType, Weapon
 from apps.campaigns.models import Campaign
 from apps.characters.models import Character, Pronoun
 from apps.curators_desk.ai import translate_to_english
@@ -104,6 +104,9 @@ class PromoteTests(TestCase):
         cls.feature = FoeFeature.objects.create(
             foe=cls.foe, name_de="Schilfgang", description_de="Ungesehen im Schilf."
         )
+        cls.protection = cls.foe.foeprotection_set.create(
+            protection_type=ProtectionType.objects.create(name_de="Schuppen"), value=2
+        )
         cls.quirk = Quirk.objects.create(
             name_de="Abergläubisch",
             category=QuirkCategory.objects.create(name_de="Geist"),
@@ -158,6 +161,8 @@ class PromoteTests(TestCase):
             list(foe.foefeature_set.values_list("pk", "name_en", "description_en")),
             [(self.feature.pk, "EN Schilfgang", "EN Ungesehen im Schilf.")],
         )
+        # Its protection stays too; it has no texts to translate.
+        self.assertEqual(list(foe.foeprotection_set.all()), [self.protection])
         self.assertEqual(report.translated, 6)
         self.assertEqual(report.untranslated, [])
 

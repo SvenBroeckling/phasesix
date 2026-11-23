@@ -1,5 +1,6 @@
 import base64
 
+from apps.armory.models import ProtectionType
 from apps.knowledge.docs import image_url
 from apps.knowledge.prompts import world_prompt
 from apps.knowledge.tests.test_data import DataTestCase
@@ -74,12 +75,15 @@ class FoeDocTest(FoeEditTestCase):
         self.foe.foefeature_set.create(
             name_de="Rudeltaktik", name_en="Pack tactics", description_de="Umzingelt."
         )
+        self.foe.foeprotection_set.create(
+            protection_type=ProtectionType.objects.create(name_de="Fell"), value=2
+        )
 
         text = self.call("read", path=self.path, lang="en")
 
         self.assertIn("* health: 6", text)
         self.assertIn(f"[**Bite**](/foes/ash-hound/actions/{self.bite.pk}.md)", text)
-        for key in ("role", "tier", "group size", "features"):
+        for key in ("role", "tier", "group size", "features", "protections"):
             with self.subTest(key=key):
                 self.assertNotIn(f"* {key}:", text)
 

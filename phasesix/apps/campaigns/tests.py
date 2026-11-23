@@ -2492,7 +2492,7 @@ class CampaignDeletionTests(TestCase):
     def setUpTestData(cls):
         from django.contrib.auth.models import User
 
-        from apps.armory.models import CurrencyMap, ItemType
+        from apps.armory.models import CurrencyMap, ItemType, ProtectionType
         from apps.characters.models import Pronoun
         from apps.plots.models import Handout, Location, Plot, PlotElement
         from apps.rules.models import (
@@ -2541,6 +2541,11 @@ class CampaignDeletionTests(TestCase):
         )
         cls.foe_feature = cls.foe.foefeature_set.create(
             name_de="Pack hunter", description_de="Never alone.", **campaign_brew
+        )
+        cls.foe_protection = cls.foe.foeprotection_set.create(
+            protection_type=ProtectionType.objects.create(name_de="Fur"),
+            value=1,
+            **campaign_brew,
         )
         cls.canon_item = cls.item(
             "Promoted tool", is_homebrew=False, homebrew_campaign=cls.campaign
@@ -2703,8 +2708,8 @@ class CampaignDeletionTests(TestCase):
                 modal.context["roll_count"],
                 modal.context["player_characters"],
             ),
-            # Unused item, template and foe (its action and feature go with
-            # it); the PC's lineage and item stay.
+            # Unused item, template and foe (its action, feature and
+            # protection go with it); the PC's lineage and item stay.
             (self.plot, 2, 1, 1, 3, 1, 1, [self.pc]),
         )
         # The modal counts in a rolled-back run of the deletion.
@@ -2734,6 +2739,7 @@ class CampaignDeletionTests(TestCase):
         self.assertFalse(Foe.objects.filter(pk=self.foe.pk).exists())
         self.assertFalse(FoeAction.objects.filter(pk=self.foe_action.pk).exists())
         self.assertFalse(type(self.foe_feature).objects.exists())
+        self.assertFalse(type(self.foe_protection).objects.exists())
 
         # The player character only leaves the campaign and keeps its sheet:
         # homebrew it uses becomes its own, homebrew it made stays its own.
