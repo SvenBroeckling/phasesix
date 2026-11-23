@@ -137,7 +137,11 @@ export function showCredits(root, def, clientX, clientY) {
     if (!popover.contains(/** @type {Node} */ (event.target))) closeCredits();
   };
   const onKey = (/** @type {KeyboardEvent} */ event) => {
-    if (event.key === "Escape") closeCredits();
+    if (event.key !== "Escape") return;
+    // The popover's Escape: nothing on the table behind it closes too.
+    event.preventDefault();
+    event.stopPropagation();
+    closeCredits();
   };
   window.addEventListener("pointerdown", onOutside, true);
   window.addEventListener("keydown", onKey, true);

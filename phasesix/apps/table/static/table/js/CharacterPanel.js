@@ -149,9 +149,14 @@ export class CharacterPanel {
     });
 
     // Escape closes only the topmost layer: the showcase above the panel handles it first
-    // (capture phase) and marks it handled.
+    // (capture phase) and marks it handled. Pressed in the panel (its page, replayed on the
+    // iframe, or its header) it closes the panel and nothing behind it; pressed on the table, the
+    // table's Escape order closes the panel in its turn (`Table._onEscape`).
     window.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && this.isOpen && !event.defaultPrevented) this.close();
+      if (event.key !== "Escape" || !this.isOpen || event.defaultPrevented) return;
+      if (!(event.target instanceof Node && this.element.contains(event.target))) return;
+      event.preventDefault();
+      this.close();
     });
   }
 

@@ -1,6 +1,7 @@
 // @ts-check
 import { GmInfoCard } from "./GmInfoCard.js";
 import { comesApart, groupPins, zoomScale } from "./gmInfoLayout.js";
+import { ScrollMemory } from "./gmInfoScroll.js";
 import { t } from "./i18n.js";
 import { battlemapAt } from "./objects/grid.js";
 import { NOTE_WIDTH, noteHeight } from "./objects/convert.js";
@@ -11,6 +12,7 @@ import { readStoredFlag, writeStoredFlag } from "./storedFlag.js";
 /** @typedef {import("./objects/TableObject.js").TableObject} TableObject */
 /** @typedef {{x: number, y: number}} Point */
 /** @typedef {{left: number, top: number, right: number, bottom: number}} Box */
+/** @typedef {import("./gmInfoLayout.js").ScreenBox} ScreenBox */
 
 /** Below this camera scale entries show a small dot without label or icon. */
 const LABEL_SCALE = 0.3;
@@ -67,6 +69,8 @@ export class GmInfos {
     this.layer = document.createElement("div");
     this.layer.className = "table-layer table-layer--gminfo";
     table.world.append(this.layer);
+    /** Where each card was left scrolled, for the session (sessionStorage). */
+    this.scrolls = new ScrollMemory();
     this.card = new GmInfoCard(table.overlay, {
       close: () => this.close(),
       edit: (object) => this.edit(object.id),
@@ -79,9 +83,22 @@ export class GmInfos {
       where: (object) => this.where(object),
       readOnly: () => !table.access.mayManage,
       secret: () => table.access.isGm,
+      recall: (object) => this.scrolls.get(table.store.table?.id, object.id),
+      remember: (object, top) => this.scrolls.set(table.store.table?.id, object.id, top),
     });
     /** @type {string | null} the open pin's id */
     this.openId = null;
+    /** @type {string | null} the pin `focus` flies to: its card follows it until the camera settles */
+    this._flyingTo = null;
+    /** `focus` is in `flyTo`, which jumps at once with reduced motion. */
+    this._jumping = false;
+    /** @type {ScreenBox[] | null} the chrome over the table, while it has not changed */
+    this._obstacles = null;
+    /** @type {ResizeObserver | null} the chrome's size, while a card is open */
+    this._chromeSizes = null;
+    /** @type {MutationObserver | null} the root's class (the character panel) and children */
+    this._chromeRoot = null;
+    this._chromeFrame = 0;
     /** Whether the pins show (this device, per table; `setShown`). */
     this.shown = true;
     /** @type {HTMLElement[]} */
@@ -100,21 +117,18 @@ export class GmInfos {
     });
     // A selected entry leaves its fold, so the selection and its frame show.
     table.selection.on("change", () => this.schedule());
-    // A press elsewhere on the table closes the card (its form stays until saved or cancelled).
-    viewport.addEventListener(
-      "pointerdown",
-      (event) => {
-        if (!this.card.isOpen || this.card.editing) return;
-        const target = /** @type {Element} */ (event.target);
-        if (this.card.element.contains(target)) return;
-        const pin = target.closest?.("[data-object-id]");
-        if (pin && /** @type {HTMLElement} */ (pin).dataset.objectId === this.openId) return;
-        this.close();
-      },
-      { capture: true },
-    );
-    table.camera.on("change", () => this._placeCard());
-    table.camera.on("settle", () => this.schedule());
+    // The card stays open beside the map while the GM works on the table (no press elsewhere
+    // closes it): once the camera moves it stays where it is on screen, except while `focus`
+    // flies to its pin.
+    table.camera.on("change", () => {
+      if (!this.card.isOpen) return;
+      if (this._flyingTo === this.openId && (table.camera.isFlying || this._jumping)) this._placeCard();
+      else this.card.detach();
+    });
+    table.camera.on("settle", () => {
+      this._flyingTo = null;
+      this.schedule();
+    });
     const store = table.store;
     for (const event of /** @type {const} */ (["added", "changed", "removed", "moved"])) {
       store.on(event, (object) => {
@@ -133,7 +147,10 @@ export class GmInfos {
       if (this.openId && !store.get(this.openId)) this.close();
       this.schedule();
     });
-    window.addEventListener("resize", () => this.schedule());
+    window.addEventListener("resize", () => {
+      this.schedule();
+      this._chromeChanged();
+    });
   }
 
   /** @returns {GmInfoObject[]} */
@@ -161,8 +178,9 @@ export class GmInfos {
     if (!object || !this.table.access.seesHidden) return;
     editing = editing && this.table.access.mayManage;
     // A click, double click or "Edit" on the pin whose form is open keeps the form and what was
-    // typed into it.
-    if (this.openId === id && this.card.editing) {
+    // typed into it; a click on the open pin brings its card back beside it, scrolled as it is.
+    if (this.openId === id && this.card.isOpen && (this.card.editing || !editing)) {
+      this.card.attach();
       this._placeCard();
       return;
     }
@@ -170,6 +188,7 @@ export class GmInfos {
     this.openId = id;
     object.setOpen(true);
     this.card.show(object, editing);
+    this._watchChrome(true);
     this._placeCard();
     this._keepAboveSheet(object);
     this.schedule();
@@ -194,10 +213,22 @@ export class GmInfos {
     const pin = this.get(this.openId)?.pin;
     const hadFocus = this.card.element.contains(document.activeElement);
     this.openId = null;
+    this._flyingTo = null;
     this.card.hide();
+    this._watchChrome(false);
     if (hadFocus) (pin?.isConnected ? pin : this.table.viewport).focus({ preventScroll: true });
     this.schedule();
     return true;
+  }
+
+  /**
+   * Escape pressed on the table, with nothing else left for it to close (`Table._onEscape`):
+   * the card closes, but not with its form open, which keeps what was typed (Escape in the form
+   * and Cancel end the form, × closes the card). Whether it closed.
+   */
+  closeByEscape() {
+    if (!this.card.isOpen || this.card.editing) return false;
+    return this.close();
   }
 
   /**
@@ -220,7 +251,12 @@ export class GmInfos {
     // On a phone the card covers the bottom: the pin goes to the middle of the room above it.
     const below = this.card.reservedBottom;
     const shift = below ? below / 2 / scale : 0;
+    // The card opened beside the pin follows it there (a jump, with reduced motion, too).
+    this._flyingTo = id;
+    this._jumping = true;
     camera.flyTo({ x: anchor.x - width / 2, y: anchor.y - height / 2 + shift, width, height });
+    this._jumping = false;
+    if (!camera.isFlying) this._flyingTo = null;
   }
 
   /**
@@ -376,12 +412,6 @@ export class GmInfos {
     for (const chip of chips) {
       this._clusters.push(this._cluster(chip.at.at, chip.members.map((pin) => pin.object)));
     }
-    // A card whose pin left the view closes (its form stays).
-    if (this.openId && !this.card.editing && !camera.isFlying) {
-      const open = pins.find((pin) => pin.id === this.openId);
-      const rect = camera.rect;
-      if (open && (open.at.x < 0 || open.at.y < 0 || open.at.x > rect.width || open.at.y > rect.height)) this.close();
-    }
   }
 
   /**
@@ -465,14 +495,77 @@ export class GmInfos {
     camera.flyTo({ x: x - width / 2, y: y - height / 2, width, height });
   }
 
-  /** The card follows its pin while the camera moves (one transform per frame). */
+  /**
+   * Place the card: beside its pin while attached (it follows the pin, one transform per frame),
+   * else where it is; clear of the chrome either way.
+   */
   _placeCard() {
     if (!this.card.isOpen || !this.openId) return;
     const object = this.get(this.openId);
     if (!object) return;
     const anchor = anchorOf(object);
     const rect = this.table.camera.rect;
-    this.card.place(this.table.camera.worldToScreen(anchor.x, anchor.y), { width: rect.width, height: rect.height });
+    this._obstacles ??= this._chromeBoxes();
+    this.card.place(this.table.camera.worldToScreen(anchor.x, anchor.y), { width: rect.width, height: rect.height }, this._obstacles);
+  }
+
+  /**
+   * While a card is open, watch the chrome it keeps clear of: the panels' sizes (the Inspector
+   * shows on a selection, the dice log, the map panel, the pickers) and the root's class and
+   * children (the character panel slides in by class).
+   * @param {boolean} on
+   */
+  _watchChrome(on) {
+    this._obstacles = null;
+    this._chromeSizes?.disconnect();
+    this._chromeSizes = null;
+    this._chromeRoot?.disconnect();
+    this._chromeRoot = null;
+    window.cancelAnimationFrame(this._chromeFrame);
+    this._chromeFrame = 0;
+    const root = this.table.root;
+    if (!on || !root || typeof ResizeObserver !== "function" || typeof MutationObserver !== "function") return;
+    const sizes = new ResizeObserver(() => this._chromeChanged());
+    for (const element of chromeElements(root)) sizes.observe(element);
+    this._chromeSizes = sizes;
+    this._chromeRoot = new MutationObserver((records) => {
+      // A panel added later (the token picker) is watched from now on.
+      for (const record of records) {
+        for (const node of record.addedNodes) if (node instanceof HTMLElement && isChrome(node)) sizes.observe(node);
+      }
+      this._chromeChanged();
+    });
+    this._chromeRoot.observe(root, { attributes: true, attributeFilter: ["class"], childList: true });
+  }
+
+  /** The chrome changed: the card moves clear of it at the next frame. */
+  _chromeChanged() {
+    this._obstacles = null;
+    if (!this.card.isOpen || this._chromeFrame) return;
+    this._chromeFrame = window.requestAnimationFrame(() => {
+      this._chromeFrame = 0;
+      this._placeCard();
+    });
+  }
+
+  /**
+   * The chrome over the table, in the viewport's px: layout boxes (`offset*`), so the character
+   * panel counts where it ends up, not where its slide is.
+   * @returns {ScreenBox[]}
+   */
+  _chromeBoxes() {
+    const root = this.table.root;
+    if (!root) return [];
+    /** @type {ScreenBox[]} */
+    const boxes = [];
+    for (const element of chromeElements(root)) {
+      if (element.hidden || !element.offsetWidth || !element.offsetHeight) continue;
+      if (element.classList.contains("table-character-panel") && !element.classList.contains("is-open")) continue;
+      const left = element.offsetLeft;
+      const top = element.offsetTop;
+      boxes.push({ left, top, right: left + element.offsetWidth, bottom: top + element.offsetHeight });
+    }
+    return boxes;
   }
 
   /**
@@ -489,6 +582,22 @@ export class GmInfos {
     if (at.y > 40 && at.y < room - 24) return;
     camera.panBy(camera.rect.width / 2 - at.x, room / 2 - at.y);
   }
+}
+
+/** The panels over the table the card keeps clear of (direct children of the table's root). */
+const CHROME = ["table-panel", "table-dice-log", "table-character-panel"];
+
+/** @param {HTMLElement} element */
+function isChrome(element) {
+  return CHROME.some((name) => element.classList.contains(name)) && !element.classList.contains("table-credits-popover");
+}
+
+/**
+ * @param {HTMLElement} root
+ * @returns {HTMLElement[]}
+ */
+function chromeElements(root) {
+  return /** @type {HTMLElement[]} */ ([...root.children]).filter(isChrome);
 }
 
 /**
