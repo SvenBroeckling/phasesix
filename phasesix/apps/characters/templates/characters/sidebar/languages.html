@@ -8,8 +8,6 @@
     </div>
   </div>
 
-  <section class="sidebar-section">
-    <h3 class="sidebar-section-title">{% trans "Where the languages come from" %}</h3>
-    {% include "characters/sidebar/_breakdown.html" with breakdown=languages_breakdown %}
-  </section>
+  {% trans "Where the languages come from" as breakdown_title %}
+  {% include "characters/sidebar/_breakdown.html" with breakdown=languages_breakdown title=breakdown_title %}
 </div>

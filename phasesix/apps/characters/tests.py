@@ -3,11 +3,15 @@ import inspect
 import json
 import os
 import re
+import shutil
+import subprocess
 import textwrap
 from base64 import b64encode
 from decimal import Decimal
 from io import BytesIO
+from pathlib import Path
 from types import SimpleNamespace
+from unittest import skipUnless
 from unittest.mock import Mock, PropertyMock, call, patch
 from urllib.parse import urlencode
 from uuid import uuid4
@@ -2408,6 +2412,114 @@ class CharacterValueBreakdownTests(TestCase):
                         text,
                     )
 
+    @staticmethod
+    def breakdown_folds(response):
+        """The folds (``details[data-breakdown-fold]``) of a sidebar as dicts
+        (name, open, group, summary text), and the ledger lists and total lines
+        outside a fold."""
+        from html.parser import HTMLParser
+
+        class Folds(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.stack = []
+                self.folds = []
+                self.unfolded = []
+                self.summary = None
+
+            def handle_starttag(self, tag, attrs):
+                attrs = dict(attrs)
+                classes = (attrs.get("class") or "").split()
+                fold = tag == "details" and "data-breakdown-fold" in attrs
+                # A ledger's list of sources (combat's "At a glance" is a <ul>
+                # of facts) or its total.
+                ledger = (
+                    tag == "ol" and "sidebar-breakdown-list" in classes
+                ) or "sidebar-breakdown-total" in classes
+                self.stack.append((tag, fold))
+                if fold:
+                    self.folds.append(
+                        {
+                            "name": attrs.get("data-breakdown"),
+                            "open": "open" in attrs,
+                            "group": False,
+                            "summary": [],
+                        }
+                    )
+                elif tag == "summary" and self.folds and self.stack[-2][1]:
+                    self.summary = self.folds[-1]
+                    self.summary["group"] = "is-group" in classes
+                elif ledger and not any(is_fold for _tag, is_fold in self.stack):
+                    self.unfolded.append(tag)
+
+            def handle_endtag(self, tag):
+                if tag == "summary":
+                    self.summary = None
+                while self.stack and self.stack.pop()[0] != tag:
+                    pass
+
+            def handle_data(self, data):
+                if self.summary is not None:
+                    self.summary["summary"].append(data)
+
+        parser = Folds()
+        parser.feed(response.content.decode())
+        for fold in parser.folds:
+            fold["summary"] = " ".join("".join(fold["summary"]).split())
+        return parser.folds, parser.unfolded
+
+    def test_every_ledger_is_folded_and_its_summary_shows_the_total(self):
+        """Each sidebar's ledgers sit in closed folds, a value's fold names it
+        and ends with its total; a value with one line or none needs no fold."""
+        from apps.characters.templatetags.characters_extras import signed_amount
+        from apps.characters.views.sheet import SIDEBAR_BREAKDOWNS
+
+        character = self.fresh()
+        strength = character.characterattribute_set.get(
+            attribute__identifier="strength"
+        )
+        sidebars = [
+            (character.pk, sidebar, {}, names)
+            for sidebar, names in SIDEBAR_BREAKDOWNS.items()
+        ] + [
+            (strength.pk, "attribute", {}, ("attribute",)),
+            (self.data.character_skill.pk, "skill", {}, ("skill",)),
+            (
+                character.pk,
+                "knowledge",
+                {"knowledge_pk": self.data.knowledge.pk},
+                ("knowledge",),
+            ),
+        ]
+        self.client.force_login(self.owner)
+        for pk, sidebar, kwargs, names in sidebars:
+            with self.subTest(sidebar):
+                response = self.sidebar(pk, sidebar, **kwargs)
+                folds, unfolded = self.breakdown_folds(response)
+                self.assertTrue(folds)
+                self.assertEqual(unfolded, [])
+                self.assertFalse([fold for fold in folds if fold["open"]])
+                # A sidebar with several values names each fold by its value.
+                items = {
+                    item.name: item
+                    for key in ("breakdown_items", "socket_items")
+                    for item in response.context.get(key, ())
+                }
+                for fold in folds:
+                    if fold["group"]:
+                        continue
+                    if fold["name"]:
+                        item = items[fold["name"]]
+                        total, title = item.breakdown.total, item.title
+                    else:
+                        total = response.context[f"{names[0]}_breakdown"].total
+                        title = None
+                    self.assertEqual(
+                        fold["summary"].split()[-1], signed_amount(total, True)
+                    )
+                    if title:
+                        self.assertIn(str(title), fold["summary"])
+
     def test_biostrain_sidebar_lists_the_free_sockets(self):
         viewer = User.objects.create_user("sockets-viewer")
         for user in (self.owner, viewer):
@@ -2535,6 +2647,20 @@ class CharacterValueBreakdownTests(TestCase):
                     self.assertEqual(response.context["knowledge_breakdown"].total, 2)
                     if user == self.owner:
                         self.assertContains(response, 'data-dice-roll="2d6"')
+
+
+@skipUnless(shutil.which("node"), "node is not installed")
+class BreakdownFoldScriptTests(SimpleTestCase):
+    def test_folds_remember_the_readers_choice(self):
+        """static/js/breakdown_fold.js in node (js_tests/test_breakdown_fold.mjs)."""
+        script = Path(__file__).parent / "js_tests" / "test_breakdown_fold.mjs"
+        result = subprocess.run(
+            [shutil.which("node"), "--test", str(script)],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr or result.stdout)
 
 
 class CharacterValueQueryTests(TestCase):

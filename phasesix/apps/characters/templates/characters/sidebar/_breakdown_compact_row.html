@@ -1,0 +1,22 @@
+{% load i18n characters_extras %}
+{% comment %}
+  One value with one source or none, as one line of the shared card (_breakdown_group.html):
+  the value is the line's name, its source the caption, the amount its total. Takes `item`
+  (views.sheet.BreakdownItem); goes inside the element that carries its `data-breakdown`.
+{% endcomment %}
+{% with entry=item.entry %}
+  {% if entry %}
+    {% with kind_label=entry.kind|breakdown_kind_label %}
+      {% if kind_label == entry.label %}
+        {% include "characters/sidebar/_breakdown_row.html" with row_url=entry|breakdown_source_url row_title=entry.label row_icon=entry.kind|breakdown_kind_icon row_label=item.label row_caption=entry.label row_note=entry.note row_amount=item.breakdown.total|signed_amount:True only %}
+      {% else %}
+        {% with caption=entry.label|stringformat:"s"|add:", "|add:kind_label %}
+          {% include "characters/sidebar/_breakdown_row.html" with row_url=entry|breakdown_source_url row_title=entry.label row_icon=entry.kind|breakdown_kind_icon row_label=item.label row_caption=caption row_note=entry.note row_amount=item.breakdown.total|signed_amount:True only %}
+        {% endwith %}
+      {% endif %}
+    {% endwith %}
+  {% else %}
+    {% trans "Nothing changes this value." as nothing %}
+    {% include "characters/sidebar/_breakdown_row.html" with row_url="" row_glyph="–" row_label=item.label row_caption=nothing row_amount=item.breakdown.total|default:0|signed_amount:True only %}
+  {% endif %}
+{% endwith %}
