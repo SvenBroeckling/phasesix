@@ -146,6 +146,8 @@
         ".spine-collapse-toggle",
         ".spine-clamp-toggle",
         ".spine-node-content button",
+        // A foe chip's count (campaigns/plot/_foe_count.html): up and down step its number.
+        ".spine-node-content input[data-foe-count]",
     ].join(",");
 
     function nodeItems(main) {
@@ -219,6 +221,9 @@
         } else if (event.key === "End") {
             next = items[items.length - 1];
         } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            if (item.matches("input[data-foe-count]")) {
+                return;
+            }
             const titles = visibleNodeTitles(spine);
             const position = titles.indexOf(main.querySelector(".spine-node-title"));
             next = titles[position + (event.key === "ArrowDown" ? 1 : -1)];
@@ -1011,6 +1016,96 @@
                     new CustomEvent("inline-edit:open", { bubbles: true, detail: { select: true } }),
                 );
             }
+        }
+    });
+
+    // How many of a foe a part has (campaigns/plot/_foe_count.html) --------------------
+    // Saved as soon as the number is changed (typed, stepped, or left), once per new value;
+    // every field of the same link (the chip and its modal) and the part's foe total follow.
+    const countTimers = new WeakMap();
+
+    function applyFoeCount(key, count, total, elementId) {
+        document.querySelectorAll('input[data-foe-count="' + key + '"]').forEach(function (input) {
+            input.value = count;
+            input.dataset.foeCountSaved = String(count);
+            input.removeAttribute("aria-invalid");
+            input.title = "";
+            input.closest(".dramaturgy-foe-count")?.classList.toggle("is-many", count > 1);
+        });
+        document.querySelectorAll('[data-foe-total="' + elementId + '"]').forEach(function (slot) {
+            const pattern = total === 1 ? slot.dataset.labelOne : slot.dataset.labelOther;
+            const label = (pattern || "").replace(total === 1 ? "1" : "99", String(total));
+            slot.title = label;
+            const value = slot.querySelector("[data-foe-total-value]");
+            const hidden = slot.querySelector("[data-foe-total-label]");
+            if (value) value.textContent = String(total);
+            if (hidden) hidden.textContent = " " + label;
+        });
+    }
+
+    function saveFoeCount(input) {
+        clearTimeout(countTimers.get(input));
+        const value = input.value.trim();
+        if (value === "" || value === input.dataset.foeCountSaved) {
+            return;
+        }
+        const body = new FormData();
+        body.append("count", value);
+        input.closest(".dramaturgy-foe-count")?.classList.add("is-saving");
+        fetch(input.dataset.foeCountUrl, {
+            method: "POST",
+            body: body,
+            headers: { "X-CSRFToken": csrfToken() },
+        })
+            .then(function (response) {
+                return response.json().then(function (data) {
+                    return { ok: response.ok, data: data };
+                });
+            })
+            .then(function (result) {
+                if (!result.ok) {
+                    throw new Error((result.data && result.data.error) || "");
+                }
+                const data = result.data;
+                applyFoeCount(data.element_id + "-" + data.object_id, data.count, data.foe_count, data.element_id);
+            })
+            .catch(function (error) {
+                // A number out of 1 to 99: the field says why and keeps the value typed.
+                input.setAttribute("aria-invalid", "true");
+                input.title = error.message || "";
+            })
+            .finally(function () {
+                input.closest(".dramaturgy-foe-count")?.classList.remove("is-saving");
+            });
+    }
+
+    document.addEventListener("input", function (event) {
+        const input = event.target;
+        if (!(input instanceof HTMLInputElement) || !input.matches("[data-foe-count]")) {
+            return;
+        }
+        clearTimeout(countTimers.get(input));
+        countTimers.set(
+            input,
+            setTimeout(function () {
+                saveFoeCount(input);
+            }, 600),
+        );
+    });
+
+    document.addEventListener("change", function (event) {
+        const input = event.target;
+        if (input instanceof HTMLInputElement && input.matches("[data-foe-count]")) {
+            saveFoeCount(input);
+        }
+    });
+
+    // Enter saves the number in place, it never submits a surrounding form.
+    document.addEventListener("keydown", function (event) {
+        const input = event.target;
+        if (event.key === "Enter" && input instanceof HTMLInputElement && input.matches("[data-foe-count]")) {
+            event.preventDefault();
+            saveFoeCount(input);
         }
     });
 

@@ -1,11 +1,14 @@
 {% load i18n rules_extras %}
 {% comment %}
-  A foe's actions as a sidebar section, one entry per action (the campaign's plot-foe sidebar).
-  roll_campaign: a campaign to roll the actions for (only for its game master): each action with
-  dice gets a roll button for that campaign. Without it, or for an action without dice (skill 0,
-  a passive effect), the entry shows the dice as text or nothing.
+  A foe's actions as a sidebar section, one entry per action: the campaign's plot-foe sidebar and
+  a character's pet (characters/sidebar/foe.html).
+  Who rolls, only for whoever may roll: `roll_campaign` (a campaign's id, its game master) or
+  `roll_character` (a character's id, for its pet); each action with dice then gets a roll button,
+  headed "`roller_name`: action" (the foe's name by default, a pet's own name). Without either,
+  or for an action without dice (skill 0, a passive effect), the entry shows the dice as text or
+  nothing.
 {% endcomment %}
-{% with actions=foe.foeaction_set.all %}
+{% with actions=foe.foeaction_set.all name=roller_name|default:foe.name %}
   {% if actions %}
     <section class="sidebar-section">
       <h3 class="sidebar-section-title">{% trans "Actions" %}</h3>
@@ -14,15 +17,17 @@
           <li class="sidebar-entry">
             <div class="sidebar-entry-head">
               <h4 class="sidebar-entry-title">{{ action.name }}</h4>
-              {% if action.skill > 0 and not roll_campaign %}<span class="sidebar-entry-aside">{{ action.skill }}{% trans "d6" %}</span>{% endif %}
+              {% if action.skill > 0 and not roll_campaign and not roll_character %}<span class="sidebar-entry-aside">{{ action.skill }}{% trans "d6" %}</span>{% endif %}
             </div>
             {% if action.effect %}<div class="foe-entry-text">{{ action.effect|phasesix_markup }}</div>{% endif %}
-            {% if roll_campaign and action.skill > 0 %}
-              <div class="sidebar-actions">
-                {% with header=foe.name|add:": "|add:action.name %}
-                  {% include "characters/sidebar/_roll_button.html" with dice=action.skill header=header description=action.effect campaign=roll_campaign.id %}
-                {% endwith %}
-              </div>
+            {% if action.skill > 0 %}
+              {% if roll_campaign or roll_character %}
+                <div class="sidebar-actions">
+                  {% with header=name|add:": "|add:action.name %}
+                    {% include "characters/sidebar/_roll_button.html" with dice=action.skill header=header description=action.effect campaign=roll_campaign character=roll_character %}
+                  {% endwith %}
+                </div>
+              {% endif %}
             {% endif %}
           </li>
         {% endfor %}

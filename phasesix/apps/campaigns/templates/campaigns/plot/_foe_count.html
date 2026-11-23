@@ -1,0 +1,24 @@
+{% load i18n plot_spine %}
+{% comment %}
+  How many of a foe a scene has (PlotElementFoe.count, 1 to 99): the number offered when the
+  scene's foes are placed on a table. A number field after the foe's chip and in its modal
+  (plots/xhr_plot_foe_modal.html); a change is saved at once and updates every field of the same
+  link and the part's foe total (campaign_plot.js, plots:plot_element_foe_count).
+  Takes `element` (the part), `foe`, `count` and optional `in_modal` (a labelled field).
+{% endcomment %}
+{% spine_url 'plots:plot_element_foe_count' pk=element.id object_pk=foe.id as count_url %}
+<label class="dramaturgy-foe-count{% if in_modal %} is-in-modal{% endif %}{% if count > 1 %} is-many{% endif %}"
+       {% if not in_modal %}title="{% trans 'How many of this foe the part has' %}"{% endif %}>
+  {% if in_modal %}
+    <span class="dramaturgy-foe-count-label">{% trans "How many in this part" %}</span>
+  {% else %}
+    <span class="visually-hidden">{% blocktrans with name=foe %}How many {{ name }}{% endblocktrans %}</span>
+  {% endif %}
+  <span class="dramaturgy-foe-count-times" aria-hidden="true">×</span>
+  <input type="number" min="1" max="99" step="1" inputmode="numeric"
+         class="dramaturgy-foe-count-input"
+         value="{{ count }}"
+         data-foe-count="{{ element.id }}-{{ foe.id }}"
+         data-foe-count-url="{{ count_url }}"
+         data-foe-count-saved="{{ count }}">
+</label>

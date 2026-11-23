@@ -357,6 +357,9 @@ class CampaignDramaturgyFragmentTests(TestCase):
         # features roll nothing.
         self.assertEqual(content.count(campaign), 6)
         blocks = FoeBlocks(content)
+        # The game master reads the foe's motives and tactics.
+        self.assertEqual(blocks.motives, 1)
+        self.assertContains(response, "Guards the crypt.")
         self.assertEqual(blocks.features, ["passive", "action", "reaction"])
         self.assertEqual(blocks.rolls_in_features, 0)
         self.assertEqual(len(blocks.protection), 2)
@@ -386,10 +389,13 @@ class CampaignDramaturgyFragmentTests(TestCase):
                 self.assertContains(response, "Drown")
                 self.assertNotContains(response, "dice-roll")
                 self.assertNotContains(response, "data-dice-campaign")
-                # The foe's rules are shown as they are, only without rolls.
+                # The foe's rules are shown as they are, only without rolls
+                # and without its motives and tactics, the game master's.
                 blocks = FoeBlocks(response.content.decode())
                 self.assertEqual(len(blocks.features), 3)
                 self.assertEqual(len(blocks.protection), 2)
+                self.assertEqual(blocks.motives, 0)
+                self.assertNotContains(response, "Guards the crypt.")
         # A foe of the game master's pool, in no scene, stays hidden from the
         # player with all of its rules.
         pooled = Foe.objects.create(
@@ -929,9 +935,17 @@ class CampaignHomebrewVisibilityTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.tab_context = response.context
+        self.tab_response = response
         return {s["key"]: s for s in response.context["homebrew_sections"]}
 
     def test_homebrew_tab_shows_each_viewer_what_they_may_see(self):
+        from apps.rules.models import Foe
+
+        # A foe's motives and tactics are the game master's alone.
+        motives = "Waits for the lone traveller."
+        Foe.objects.filter(pk=self.foes["shown"].pk).update(
+            motives_and_tactics_de=motives, motives_and_tactics_en=motives
+        )
         readers = {
             "player": (self.player, ""),
             "visitor of the public campaign": (None, ""),
@@ -947,9 +961,11 @@ class CampaignHomebrewVisibilityTests(TestCase):
                     self.names(sections["foe"]["objects"]), self.shown_foe_names
                 )
                 self.assertNotIn("visibility_url", sections["item"])
+                self.assertNotContains(self.tab_response, motives)
 
         # The game master sees everything, and whether and why players do.
         sections = self.tab(self.gm)
+        self.assertContains(self.tab_response, motives)
         reasons = {
             obj.name_de: (obj.shown_because, obj.visibility_url is not None)
             for key in ("item", "foe")

@@ -41,11 +41,18 @@ def _use_protection_icons(context):
 
 
 def _render_protection_symbol(show_icon, icon_class, color_class, letter, title, size):
+    """One protection token: its icon or its letter, named by ``title``. Every
+    part is escaped, the kind's name and letter come from the database."""
     base_classes = f"{size} {color_class}".strip()
     if show_icon:
-        return mark_safe(f'<i class="{base_classes} {icon_class}" title="{title}"></i>')
-    return mark_safe(
-        f'<span class="{base_classes} fw-bold align-middle" title="{title}">{letter}</span>'
+        return format_html(
+            '<i class="{} {}" title="{}"></i>', base_classes, icon_class, title
+        )
+    return format_html(
+        '<span class="{} fw-bold align-middle" title="{}">{}</span>',
+        base_classes,
+        title,
+        letter,
     )
 
 

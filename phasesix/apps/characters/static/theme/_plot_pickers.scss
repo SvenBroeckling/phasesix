@@ -69,8 +69,8 @@
   background: var(--bs-body-bg);
   box-shadow: 0 0.6rem 0.8rem -0.8rem rgba(var(--bs-black-rgb), 0.6);
 
-  > .fa-search,
-  > svg {
+  .plot-picker-search-field > .fa-search,
+  .plot-picker-search-field > svg {
     left: 0.95rem;
   }
 
@@ -97,7 +97,7 @@
   opacity: 0;
   transition: opacity 0.15s ease;
 
-  .htmx-request > & {
+  .htmx-request & {
     opacity: 1;
   }
 }

@@ -1,0 +1,28 @@
+{% load django_bootstrap5 i18n %}
+{% comment %}
+  One row of homebrew/_formset.html: its hidden fields, its own errors, its fields in a grid
+  (texts across two columns) and, at its foot, "Delete" for a saved row or "Remove" for a new one.
+  Takes `row` (a form of the formset), `formset` and `saved`.
+{% endcomment %}
+<div class="homebrew-formset-row{% if saved %} is-saved{% endif %}" data-formset-row>
+  {% for hidden in row.hidden_fields %}{{ hidden }}{% endfor %}
+  {% bootstrap_form_errors row type="non_fields" %}
+  <div class="homebrew-formset-fields">
+    {% for field in row.visible_fields %}
+      {% if field.name != "DELETE" %}
+        <div class="homebrew-formset-field">{% bootstrap_field field %}</div>
+      {% endif %}
+    {% endfor %}
+  </div>
+  {% if saved %}
+    {% if formset.can_delete %}
+      <div class="homebrew-formset-foot">{% bootstrap_field row.DELETE %}</div>
+    {% endif %}
+  {% else %}
+    <div class="homebrew-formset-foot">
+      <button type="button" class="btn btn-sm homebrew-formset-remove" data-formset-remove>
+        <i class="fas fa-times fa-fw" aria-hidden="true"></i> {% trans "Remove" %}
+      </button>
+    </div>
+  {% endif %}
+</div>

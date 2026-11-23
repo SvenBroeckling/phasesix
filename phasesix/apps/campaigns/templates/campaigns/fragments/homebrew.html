@@ -159,7 +159,8 @@
                    data-homebrew-shown="{{ obj.shown_to_players|yesno:'true,false' }}"
                    {% if obj.revealed_in_scene %}data-homebrew-in-scene{% endif %}
                  {% endif %}>
-              {% object_widget obj %}
+              {# A foe's motives and tactics are the game master's. #}
+              {% if sees_homebrew_secrets %}{% object_widget obj %}{% else %}{% object_widget obj hide_motives=True %}{% endif %}
               <div class="campaign-homebrew-foot">
                 {% if sees_homebrew_secrets %}
                   <div class="campaign-homebrew-visibility{% if obj.shown_to_players %} is-shown{% endif %}">

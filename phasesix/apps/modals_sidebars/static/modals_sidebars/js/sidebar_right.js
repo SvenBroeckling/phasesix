@@ -12,6 +12,8 @@ class SidebarRight {
         // Counts the fetches, so only the answer to the latest one fills the sidebar.
         this.request = 0;
         this.sizeClass = undefined;
+        // The id of the last pressed `data-panel-keep-focus` control, for a refresh it causes.
+        this.pressedId = null;
         this.setupGlobalListeners();
     }
 
@@ -93,7 +95,35 @@ class SidebarRight {
         }
     }
 
+    /* A refresh replaces the control that caused it (a protection token spent from a companion's
+       sidebar), and action_trigger.js disabled it meanwhile, which drops the focus to the page.
+       A pressed control marked `data-panel-keep-focus` (with an id) gets the focus back from its
+       replacement; if that one is gone or disabled now, the first enabled marked control does.
+       The table's panels do the same (table/js/panel_focus.js). */
+    #restoreFocus() {
+        const id = this.pressedId;
+        this.pressedId = null;
+        if (!id) return;
+        const active = document.activeElement;
+        if (active && active !== document.body && !this.bodyElement.contains(active)) return;
+        const enabled = (el) => el && !el.disabled;
+        let target = document.getElementById(id);
+        if (!enabled(target) || !this.bodyElement.contains(target)) {
+            target = this.bodyElement.querySelector("[data-panel-keep-focus]:not(:disabled)");
+        }
+        target?.focus();
+    }
+
     setupGlobalListeners() {
+        this.sidebarElement.addEventListener(
+            "click",
+            (e) => {
+                const control = e.target.closest("[data-panel-keep-focus]");
+                if (control?.id) this.pressedId = control.id;
+            },
+            true,
+        );
+
         document.addEventListener("click", (e) => {
             let sidebarTrigger = e.target.closest("[data-sidebar-right-url]");
             // A link inside a trigger, such as a wiki link in a note card, is followed.
@@ -196,7 +226,9 @@ class SidebarRight {
         fetch(this.mostRecentUrl)
             .then((response) => response.text())
             .then((text) => {
-                if (request === this.request) this.body = text;
+                if (request !== this.request) return;
+                this.body = text;
+                if (keepContent) this.#restoreFocus();
             })
             .catch(() => {
                 if (request === this.request) this.#setLoading(false);

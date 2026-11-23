@@ -344,3 +344,17 @@ button.story-slot-count {
     color: var(--bs-body-color);
   }
 }
+
+// A pet's role and tier under its name on the sheet: the badges of its sidebar, smaller.
+.story-contact .foe-badges {
+  margin: 0.1rem 0 0.35rem;
+}
+
+.story-contact .foe-badge {
+  padding: 0.05rem 0.4rem;
+  font-size: 0.74rem;
+
+  > i {
+    font-size: 0.9rem;
+  }
+}

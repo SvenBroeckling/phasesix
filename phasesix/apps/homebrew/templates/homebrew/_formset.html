@@ -1,0 +1,27 @@
+{% load django_bootstrap5 i18n %}
+{% comment %}
+  The rows a form edits with its object (a foe's actions, features and protection), as cards
+  under a legend: the portal's create form, the campaign's homebrew editor and the master's lore
+  form. Takes `formset`, `legend`, optional `hint` (said once above the rows) and `add_label`.
+  - Formset errors stand above the rows, each row's own errors (a kind entered twice) on it.
+  - A saved row is deleted with its "Delete" switch (formsets with can_delete); an unsaved row
+    has a "Remove" button, and "Add" brings a new empty row (js/homebrew_formsets.js, from the
+    <template>). Without JavaScript the formset's extra rows are there to fill in.
+{% endcomment %}
+<fieldset class="homebrew-formset" data-formset="{{ formset.prefix }}">
+  <legend class="homebrew-formset-legend">{{ legend }}</legend>
+  {% if hint %}<p class="form-text homebrew-formset-hint">{{ hint }}</p>{% endif %}
+  {{ formset.management_form }}
+  {% bootstrap_formset_errors formset %}
+  <div class="homebrew-formset-rows" data-formset-rows>
+    {% for row in formset %}
+      {% include "homebrew/_formset_row.html" with saved=row.instance.pk %}
+    {% endfor %}
+  </div>
+  <template data-formset-empty>
+    {% include "homebrew/_formset_row.html" with row=formset.empty_form saved=False %}
+  </template>
+  <button type="button" class="btn btn-sm btn-outline-primary homebrew-formset-add" data-formset-add>
+    <i class="fas fa-plus fa-fw" aria-hidden="true"></i> {{ add_label }}
+  </button>
+</fieldset>

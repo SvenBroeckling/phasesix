@@ -76,7 +76,16 @@ _OBJECT_WIDGET_TEMPLATES = {}
 
 
 @register.simple_tag(takes_context=True)
-def object_widget(context, obj, character=None, add_button=False, link_to_detail=False):
+def object_widget(
+    context,
+    obj,
+    character=None,
+    add_button=False,
+    link_to_detail=False,
+    hide_motives=False,
+):
+    """The card of ``obj`` by its type. ``hide_motives``: a foe's card without
+    its motives and tactics (a campaign's players looking at its foes)."""
     template = _OBJECT_WIDGET_TEMPLATES.get(type(obj))
     if template is None:
         template = Template(_object_widget_source(type(obj)))
@@ -88,6 +97,7 @@ def object_widget(context, obj, character=None, add_button=False, link_to_detail
                 "character": character,
                 "add_button": add_button,
                 "link_to_detail": link_to_detail,
+                "hide_motives": hide_motives,
                 "world": context.get("world", None),
                 "user": context["user"],
             }
@@ -102,7 +112,7 @@ def _object_widget_source(model):
         Item: "{% load armory_extras %}{% item_widget obj character=character link_to_detail=link_to_detail %}",
         BaseSpell: "{% load rules_extras %}{% basespell_widget obj character=character %}",
         PhaseSixTemplate: "{% load rules_extras %}{% template_widget obj character=character add_button=add_button link_to_detail=link_to_detail %}",
-        Foe: "{% load rules_extras %}{% foe_widget obj character=character add_button=add_button link_to_detail=link_to_detail %}",
+        Foe: "{% load rules_extras %}{% foe_widget obj character=character add_button=add_button link_to_detail=link_to_detail hide_motives=hide_motives %}",
         Quirk: "{% load horror_extras %}{% quirk_widget obj character=character add_button=add_button %}",
         Language: "{% load world_extras %}{% language_widget obj character=character add_button=add_button %}",
         BodyModification: "{% load body_modification_extras %}{% body_modification_widget obj character=character add_button=add_button link_to_detail=link_to_detail %}",
@@ -142,6 +152,12 @@ def card_filter_attrs(character_object, obj):
         'data-filter-{}="{}"',
         character_object.card_filter_values(obj).items(),
     )
+
+
+@register.filter
+def with_choices(filters):
+    """The filters of ``filters`` that have anything to choose from."""
+    return [card_filter for card_filter in filters or () if card_filter.choices]
 
 
 @register.filter

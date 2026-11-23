@@ -1,24 +1,32 @@
 {% load i18n %}
 {% comment %}
-  The search of a content picker: the server answers with the matching rows
-  of every group (apps.plots.pickers), which replace the results below.
-  Context: picker.
+  The search of a content picker and, if the picker has any (the foe picker: role and tier,
+  portal/_card_filters.html), its filters: the server answers with the matching rows of every
+  group (apps.plots.pickers), which replace the results below. "Show more" keeps the search and
+  the filters (picker.query). Context: picker.
 {% endcomment %}
-<div class="plot-picker-search" role="search">
-  <i class="fas fa-search" aria-hidden="true"></i>
-  <label class="visually-hidden" for="{{ picker.picker_id }}-search">{% trans "Search" %}</label>
-  <input type="search"
-         class="form-control"
-         id="{{ picker.picker_id }}-search"
-         name="q"
-         value="{{ picker.q }}"
-         placeholder="{% trans 'Search by name…' %}"
-         autocomplete="off"
-         hx-get="{{ picker.url }}"
-         hx-trigger="input changed delay:250ms, search"
-         hx-target="#{{ picker.picker_id }}-results"
-         hx-sync="this:replace"
-         hx-indicator="closest .plot-picker-search"
-         aria-controls="{{ picker.picker_id }}-results">
-  <span class="spinner-border spinner-border-sm plot-picker-search-spinner" aria-hidden="true"></span>
-</div>
+<form class="plot-picker-search{% if picker.filters %} has-filters{% endif %}" role="search"
+      hx-get="{{ picker.url }}"
+      hx-trigger="input delay:250ms, submit"
+      hx-target="#{{ picker.picker_id }}-results"
+      hx-sync="this:replace"
+      hx-indicator="this">
+  <div class="plot-picker-search-field">
+    <i class="fas fa-search" aria-hidden="true"></i>
+    <label class="visually-hidden" for="{{ picker.picker_id }}-search">{% trans "Search" %}</label>
+    <input type="search"
+           class="form-control"
+           id="{{ picker.picker_id }}-search"
+           name="q"
+           value="{{ picker.q }}"
+           placeholder="{% trans 'Search by name…' %}"
+           autocomplete="off"
+           aria-controls="{{ picker.picker_id }}-results">
+    <span class="spinner-border spinner-border-sm plot-picker-search-spinner" aria-hidden="true"></span>
+  </div>
+  {% if picker.filters %}
+    <div class="card-filters plot-picker-filters">
+      {% include "portal/_card_filters.html" with filters=picker.filters id_prefix=picker.picker_id %}
+    </div>
+  {% endif %}
+</form>

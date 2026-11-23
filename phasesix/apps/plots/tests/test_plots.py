@@ -1718,6 +1718,21 @@ class CampaignPlotInlineEditingTests(TestCase):
         ][0]
         self.assertEqual(chapter.foe_count, 100)
 
+        # The game master changes it from the chip and from the foe's modal
+        # (campaigns/plot/_foe_count.html); players see no count.
+        field = f'data-foe-count="{self.chapter.pk}-{legionary.pk}"'
+        self.assertContains(self.plot_view(self.game_master), field)
+        self.assertNotContains(self.plot_view(self.player), "data-foe-count=")
+        self.client.force_login(self.game_master)
+        modal = self.client.get(
+            reverse(
+                "plots:update_plot_foe",
+                kwargs={"plot_element_pk": self.chapter.pk, "pk": legionary.pk},
+            )
+        )
+        self.assertContains(modal, field)
+        self.assertContains(modal, 'data-foe-count-saved="99"')
+
     def test_removing_a_link_follows_its_scope(self):
         from apps.characters.models import Character
 
@@ -2839,6 +2854,11 @@ class PlotFoeScopeTests(OwnPlotTestCase):
                 # A filter alone answers with the results only.
                 self.assertTemplateUsed(response, "plots/sidebar/_picker_results.html")
                 self.assertTemplateNotUsed(response, "plots/sidebar/select_foe.html")
+                # A filter that leaves nothing says so, as a search does.
+                self.assertEqual(
+                    "plot-picker-no-match" in response.content.decode(),
+                    not found,
+                )
         # Unknown values are ignored.
         everything = {*(foe.name for foe in self.canon), "Moor hag", "Bog troll"}
         for params in ({"role": "dragon"}, {"tier": "5"}, {"tier": "x"}):
