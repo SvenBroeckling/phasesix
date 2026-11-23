@@ -1,0 +1,41 @@
+{% load i18n rules_extras %}
+{% comment %}
+  A foe's features (FoeFeature: passive, action, reaction) in the author's order, each with its
+  kind as a small tag (icon and word); nothing when the foe has none. Features roll no dice, so
+  there is never a roll button here: attacks are actions (FoeAction).
+  Takes `foe` (reads foe.foefeature_set.all) and one of two forms:
+  - default: a sidebar section "Features" with one entry per feature (the companion and plot-foe
+    sidebars, the table's panels, before "Actions"); `section_id` names its heading for
+    aria-labelledby;
+  - `statblock`: run-in lines under a "Features" heading, like the actions of the foe card
+    (rules/_foe_card_stat_block.html, the card and the wiki page).
+{% endcomment %}
+{% with features=foe.foefeature_set.all %}
+  {% if features %}
+    {% if statblock %}
+      <h4 class="foe-statblock-heading">{% trans "Features" %}</h4>
+      {% for feature in features %}
+        <div class="foe-statblock-action foe-statblock-feature">
+          <span class="foe-statblock-action-name">{{ feature.name }}</span>
+          <span class="foe-feature-kind is-{{ feature.kind }}"><i class="gi {{ feature.kind|foe_feature_icon }}" aria-hidden="true"></i>{{ feature.get_kind_display }}</span>
+          <div class="foe-statblock-action-effect">{{ feature.description|phasesix_markup }}</div>
+        </div>
+      {% endfor %}
+    {% else %}
+      <section class="sidebar-section foe-features"{% if section_id %} aria-labelledby="{{ section_id }}"{% endif %}>
+        <h3 class="sidebar-section-title"{% if section_id %} id="{{ section_id }}"{% endif %}>{% trans "Features" %}</h3>
+        <ul class="sidebar-entries">
+          {% for feature in features %}
+            <li class="sidebar-entry foe-feature is-{{ feature.kind }}">
+              <div class="sidebar-entry-head">
+                <h4 class="sidebar-entry-title">{{ feature.name }}</h4>
+                <span class="foe-feature-kind is-{{ feature.kind }}"><i class="gi {{ feature.kind|foe_feature_icon }}" aria-hidden="true"></i>{{ feature.get_kind_display }}</span>
+              </div>
+              <div class="foe-entry-text">{{ feature.description|phasesix_markup }}</div>
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+  {% endif %}
+{% endwith %}

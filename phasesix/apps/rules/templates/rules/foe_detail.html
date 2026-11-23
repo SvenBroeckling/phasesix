@@ -8,8 +8,14 @@
 
 {% block material_sigil %}<i class="gi gi-lorc-monster-grasp"></i>{% endblock %}
 
+{% block material_meta %}{% include "rules/_foe_badges.html" with foe=object %}{% endblock %}
+
 {% block material_stats %}
   {% trans "Wounds" as label %}{% include "shared/_material_stat.html" with label=label value=object.health icon="gi gi-skoll-hearts" %}
+  {% if object.group_size %}
+    {% trans "Group size" as label %}{% blocktrans count counter=object.group_size asvar hint %}Stands for {{ counter }} creature{% plural %}Stands for {{ counter }} creatures{% endblocktrans %}
+    {% include "shared/_material_stat.html" with label=label value=object.group_size icon="gi gi-delapouite-meeple-group" hint=hint %}
+  {% endif %}
   {% trans "Movement" as label %}{% include "shared/_material_stat.html" with label=label value=object.movement icon="gi gi-lorc-run" %}
   {% trans "Actions per round" as label %}{% include "shared/_material_stat.html" with label=label value=object.actions icon="gi gi-lorc-hourglass" %}
   {% trans "Strength" as label %}{% include "shared/_material_stat.html" with label=label value=object.strength icon="gi gi-lorc-muscle-up" %}
@@ -28,9 +34,26 @@
   {% if object.short_description %}
     <div class="material-detail-description">{% wiki_text object.short_description %}</div>
   {% endif %}
+  {% include "rules/_foe_motives.html" with foe=object %}
 {% endblock %}
 
 {% block material_cards %}
+  {% with features=object.foefeature_set.all %}
+    {% if features %}
+      <section class="material-detail-card{% if features|length > 3 %} material-detail-card-wide{% endif %}">
+        {% trans "Features" as title %}{% include "shared/_material_card_title.html" with title=title icon="gi gi-lorc-rune-sword" %}
+        <dl class="material-detail-list">
+          {% for feature in features %}
+            <div class="material-detail-list-item">
+              <dt>{{ feature.name }} <span class="foe-feature-kind is-{{ feature.kind }}"><i class="gi {{ feature.kind|foe_feature_icon }}" aria-hidden="true"></i>{{ feature.get_kind_display }}</span></dt>
+              <dd>{{ feature.description|phasesix_markup }}</dd>
+            </div>
+          {% endfor %}
+        </dl>
+      </section>
+    {% endif %}
+  {% endwith %}
+
   {% with actions=object.foeaction_set.all %}
     {% if actions %}
       <section class="material-detail-card{% if actions|length > 3 %} material-detail-card-wide{% endif %}">
@@ -46,6 +69,24 @@
       </section>
     {% endif %}
   {% endwith %}
+
+  {% foe_protection object as protection_rows %}
+  {% if protection_rows %}
+    <section class="material-detail-card">
+      {% trans "Protection" as title %}{% include "shared/_material_card_title.html" with title=title icon="gi gi-lorc-bordered-shield" %}
+      <dl class="material-detail-list foe-protection-list">
+        {% for row in protection_rows %}
+          <div class="material-detail-list-item">
+            <dt>
+              <span class="foe-protection-tokens" aria-hidden="true">{% include "rules/_foe_protection_tokens.html" %}</span>
+              {{ row.protection_type.name }} <span class="foe-protection-value">{{ row.value }}</span>
+            </dt>
+            {% if row.protection_type.description %}<dd>{{ row.protection_type.description }}</dd>{% endif %}
+          </div>
+        {% endfor %}
+      </dl>
+    </section>
+  {% endif %}
 
   {% with resistances=object.resistances.all weaknesses=object.weaknesses.all %}
     {% if resistances or weaknesses %}

@@ -284,6 +284,32 @@
   }
 }
 
+.foe-card-heading .foe-badges {
+  margin-top: 0.6rem;
+}
+
+// Role and tier at the head of a stat block without a card heading (a wiki page's foe).
+.foe-statblock > .foe-badges {
+  margin-bottom: 0.85rem;
+}
+
+.foe-statblock .foe-motives {
+  font-size: 0.9rem;
+}
+
+.foe-statblock-lore + .foe-motives {
+  margin-top: 0.75rem;
+}
+
+// A feature's kind in its run-in line, where the actions show their skill.
+.foe-statblock-feature .foe-feature-kind {
+  margin: 0 0.35rem;
+  padding-block: 0;
+  font-size: 0.72rem;
+  text-indent: 0;
+  vertical-align: 0.08em;
+}
+
 .foe-card-lore-link {
   display: flex;
   gap: 0.75rem;

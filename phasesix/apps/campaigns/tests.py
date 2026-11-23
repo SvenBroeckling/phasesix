@@ -345,13 +345,21 @@ class CampaignDramaturgyFragmentTests(TestCase):
         return self.client.get(url, params)
 
     def test_game_master_rolls_foe_actions_as_campaign_rolls(self):
+        from apps.table.tests.test_foe_panel import FoeBlocks, equip_foe
+
+        equip_foe(self.foe)
         response = self.foe_sidebar(self.game_master)
 
         self.assertEqual(response.status_code, 200)
         content = response.content.decode()
         campaign = f'data-dice-campaign="{self.campaign.pk}"'
-        # The three attributes, initiative and one button per action.
+        # The three attributes, initiative and one button per action; the
+        # features roll nothing.
         self.assertEqual(content.count(campaign), 6)
+        blocks = FoeBlocks(content)
+        self.assertEqual(blocks.features, ["passive", "action", "reaction"])
+        self.assertEqual(blocks.rolls_in_features, 0)
+        self.assertEqual(len(blocks.protection), 2)
         self.assertContains(response, 'data-dice-roll="7d6"')
         self.assertContains(response, 'data-dice-header="Lake wraith: Drown"')
         self.assertContains(
@@ -363,6 +371,11 @@ class CampaignDramaturgyFragmentTests(TestCase):
         self.assertContains(response, 'data-dice-header="Lake wraith: Wail"')
 
     def test_players_and_the_player_preview_get_no_roll_buttons(self):
+        from apps.plots.models import Plot
+        from apps.rules.models import Foe
+        from apps.table.tests.test_foe_panel import FoeBlocks, equip_foe
+
+        equip_foe(self.foe)
         for user, params in (
             (self.player, {}),
             (self.game_master, {"as_player": "1"}),
@@ -373,6 +386,29 @@ class CampaignDramaturgyFragmentTests(TestCase):
                 self.assertContains(response, "Drown")
                 self.assertNotContains(response, "dice-roll")
                 self.assertNotContains(response, "data-dice-campaign")
+                # The foe's rules are shown as they are, only without rolls.
+                blocks = FoeBlocks(response.content.decode())
+                self.assertEqual(len(blocks.features), 3)
+                self.assertEqual(len(blocks.protection), 2)
+        # A foe of the game master's pool, in no scene, stays hidden from the
+        # player with all of its rules.
+        pooled = Foe.objects.create(
+            name_de="Bell ghost", type=self.foe.type, role="solo", tier=4
+        )
+        equip_foe(pooled)
+        Plot.objects.get(campaign=self.campaign).foes.add(pooled)
+        url = reverse(
+            "campaigns:xhr_plot_foe_sidebar",
+            kwargs={"campaign_pk": self.campaign.pk, "pk": pooled.pk},
+        )
+        self.client.force_login(self.game_master)
+        self.assertEqual(
+            len(FoeBlocks(self.client.get(url).content.decode()).features), 3
+        )
+        self.client.force_login(self.player)
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(FoeBlocks(response.content.decode()).features, [])
 
     def test_campaign_without_plot_tells_players_to_wait(self):
         response = self.fragment(self.player, self.empty_campaign)

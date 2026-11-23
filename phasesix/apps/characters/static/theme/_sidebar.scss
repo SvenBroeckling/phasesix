@@ -1718,12 +1718,13 @@
 
 .foe-figure {
   display: flex;
-  flex: 1 1 5.5rem;
+  // Five figures (wounds and group size included) fit side by side in a 390 px sidebar, four in a 360 px panel.
+  flex: 1 1 4.25rem;
   flex-direction: column;
   justify-content: space-between;
   gap: 0.3rem;
   min-width: 0;
-  padding: 0.55rem 0.75rem 0.6rem;
+  padding: 0.55rem 0.6rem 0.6rem;
   border-left: 1px solid var(--sidebar-rule, rgba(var(--bs-primary-rgb), 0.14));
 
   &:first-child {
@@ -1737,6 +1738,8 @@
     font-size: 0.8rem;
     font-weight: 400;
     line-height: 1.25;
+    overflow-wrap: break-word;
+    hyphens: auto;
   }
 
   dd {
@@ -1844,4 +1847,245 @@
   .foe-attribute-tiles.is-rollable .foe-attribute-tile {
     transition: none;
   }
+}
+
+/*
+ * Foe blocks (F5): role and tier, motives and tactics, features and protection, wherever a foe
+ * is shown (rules/_foe_badges.html, _foe_motives.html, _foe_features.html, _foe_protection.html):
+ * the card, the detail page, the sidebars and the table's panels. Outside a sidebar the sidebar
+ * variables are unset, hence the fallbacks.
+ */
+
+// Role and tier: two small badges under the name. The tier's meter rises with the danger, so it
+// reads from its form and number, not from its colour.
+.foe-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0;
+}
+
+.foe-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0.55rem;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.4);
+  border-radius: var(--sidebar-radius, 0);
+  color: var(--bs-emphasis-color);
+  background: rgba(var(--bs-primary-rgb), 0.1);
+  font-family: var(--sidebar-small-font, inherit);
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+
+  > i {
+    color: var(--bs-primary);
+    font-size: 1.05rem;
+    line-height: 1;
+  }
+}
+
+.foe-tier-meter {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 0.85rem;
+
+  > span {
+    width: 0.3rem;
+    border: 1px solid rgba(var(--bs-primary-rgb), 0.6);
+    border-radius: 1px;
+
+    &:nth-child(1) {
+      height: 40%;
+    }
+
+    &:nth-child(2) {
+      height: 60%;
+    }
+
+    &:nth-child(3) {
+      height: 80%;
+    }
+
+    &:nth-child(4) {
+      height: 100%;
+    }
+  }
+
+  .is-on {
+    border-color: var(--bs-primary);
+    background: var(--bs-primary);
+  }
+}
+
+// On the card's artwork: a dark glass so the badges read on any picture.
+.foe-badges.is-on-image .foe-badge {
+  border-color: rgba(var(--bs-white-rgb), 0.28);
+  color: var(--bs-white);
+  background: rgba(var(--bs-black-rgb), 0.55);
+  backdrop-filter: blur(2px);
+}
+
+// Under a sidebar's picture: the badges belong to it.
+.sidebar-image + .foe-badges {
+  margin-top: -0.75rem;
+}
+
+.panel-identity .foe-badges {
+  margin-top: 0.45rem;
+}
+
+// What the foe wants and how it fights: a run-in label, set apart from the lore by a rule.
+.foe-motives {
+  margin: 0;
+  padding: 0.5rem 0.8rem;
+  text-align: left;
+  border-left: 2px solid var(--bs-primary);
+  background: rgba(var(--bs-primary-rgb), 0.06);
+  font-size: 0.93rem;
+  line-height: 1.5;
+}
+
+.foe-motives-label {
+  margin-right: 0.2rem;
+  color: var(--bs-emphasis-color);
+  font-family: var(--sidebar-small-font, inherit);
+  font-weight: 600;
+
+  > i {
+    margin-right: 0.35rem;
+    color: var(--bs-primary);
+    font-size: 1.05rem;
+    vertical-align: -0.12em;
+  }
+}
+
+// The kind of a feature: icon and word, so it does not depend on colour.
+.foe-feature-kind {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.05rem 0.45rem;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.35);
+  border-radius: var(--sidebar-radius, 0);
+  color: var(--bs-secondary-color);
+  font-family: var(--sidebar-small-font, inherit);
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+
+  > i {
+    color: var(--bs-primary);
+    font-size: 0.95rem;
+    line-height: 1;
+  }
+}
+
+.foe-features .sidebar-entry-head {
+  align-items: center;
+}
+
+// The text of a feature or an action in a sidebar entry.
+.foe-entry-text {
+  font-size: 0.93rem;
+  line-height: 1.55;
+
+  > :last-child {
+    margin-bottom: 0;
+  }
+
+  p {
+    margin-bottom: 0.5rem;
+  }
+}
+
+// Protection with the defences: a label like theirs, then one row per kind, its tokens on the right.
+.foe-protection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.foe-protection-title {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  color: var(--bs-secondary-color);
+  font-family: var(--sidebar-small-font, inherit);
+  font-size: 0.85rem;
+
+  > i {
+    color: var(--bs-primary);
+    font-size: 1.05rem;
+  }
+}
+
+.foe-protection-rows {
+  .sidebar-shield-row {
+    gap: 0.25rem 0.75rem;
+    padding: 0.45rem 0;
+  }
+
+  .sidebar-shield-name {
+    font-size: 0.92rem;
+  }
+
+  .sidebar-shield-note {
+    font-size: 0.8rem;
+  }
+
+  .sidebar-shield-tokens {
+    font-size: 1.3rem;
+  }
+}
+
+.foe-protection-tokens {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.3rem 0.4rem;
+}
+
+// In one line (the card's traits): the kinds side by side, each kind's tokens close together.
+.foe-protection-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.1rem 0.7rem;
+  line-height: 1.3;
+}
+
+.foe-protection-kind > [aria-hidden] {
+  display: inline-flex;
+  gap: 0.15rem;
+}
+
+// Spend and restore (a companion's or a table token's own points): the tokens are buttons as on a
+// character's protection sidebar; a short hint and "Restore all" follow the rows.
+.foe-protection-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--sidebar-rule, rgba(var(--bs-primary-rgb), 0.14));
+}
+
+.foe-protection-hint {
+  flex: 1 1 12rem;
+  margin: 0;
+  color: var(--sidebar-muted, var(--bs-secondary-color));
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.foe-protection-restore {
+  flex: 0 0 auto;
 }

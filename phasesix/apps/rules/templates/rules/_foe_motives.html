@@ -1,0 +1,12 @@
+{% load i18n rules_extras %}
+{% comment %}
+  What the foe wants and how it fights, one or two sentences with a run-in label; nothing when
+  the foe has none. Takes `foe`. Stands under the short description wherever that shows (and on
+  the wiki page, which hides it), in the table's panels at the top of "About".
+{% endcomment %}
+{% if foe.motives_and_tactics %}
+  <p class="foe-motives">
+    <span class="foe-motives-label"><i class="gi gi-lorc-targeting" aria-hidden="true"></i>{% trans "Motives and tactics" %}:</span>
+    {% wiki_text foe.motives_and_tactics %}
+  </p>
+{% endif %}

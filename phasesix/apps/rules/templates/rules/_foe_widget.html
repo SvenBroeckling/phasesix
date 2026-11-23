@@ -19,12 +19,13 @@
           {{ foe }}
         {% endif %}
       </h3>
+      {% include "rules/_foe_badges.html" with on_image=True %}
     </div>
   </div>
 
   <div class="foe-card-body position-relative">
     {% include "homebrew/_made_by_label.html" with creator=foe.created_by extra_class="mb-2" %}
-    {% include "rules/_foe_card_stat_block.html" %}
+    {% include "rules/_foe_card_stat_block.html" with hide_badges=True %}
 
     {% if foe.wiki_page %}
       <a class="foe-card-lore-link" href="{{ foe.wiki_page.get_absolute_url }}">

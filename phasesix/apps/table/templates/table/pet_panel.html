@@ -35,7 +35,7 @@
 
         {% url 'table:pet_health' pk=token.pk mode='wound' as wound_url %}
         {% url 'table:pet_health' pk=token.pk mode='heal' as heal_url %}
-        {% include "table/_panel_vitals.html" with card_id="pet-health" refresh_event="refresh-pet-health" health=pet.health max_health=pet.max_health %}
+        {% include "table/_panel_vitals.html" with card_id="pet-health" refresh_event="refresh-pet-health" health=pet.health max_health=pet.max_health companion=pet %}
 
         <section class="sidebar-section panel-rolls" aria-labelledby="panel-pet-rolls">
           <h3 class="sidebar-section-title" id="panel-pet-rolls">{% trans "Attributes" %}</h3>
@@ -50,6 +50,8 @@
           </div>
           {% include "rules/_foe_figures.html" %}
         </section>
+
+        {% include "rules/_foe_features.html" with section_id="panel-pet-features" %}
 
         <section class="sidebar-section" aria-labelledby="panel-pet-actions">
           <h3 class="sidebar-section-title" id="panel-pet-actions">{% trans "Actions" %}</h3>

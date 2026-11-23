@@ -12,7 +12,12 @@ from apps.rules.models import Foe, FoeAction
 from apps.table import combat
 from apps.table.models import Combatant, Table, TableObject
 from apps.table.tests.test_dice import fixed_roll
-from apps.table.tests.test_foe_panel import DiceRolls, FoePanelFixtures
+from apps.table.tests.test_foe_panel import (
+    DiceRolls,
+    FoeBlocks,
+    FoePanelFixtures,
+    equip_foe,
+)
 from apps.table.tests.utils import IN_MEMORY_LAYERS
 
 
@@ -44,6 +49,20 @@ class PetPanelTest(FoePanelFixtures):
 
     def url(self, name, pk=None, **kwargs):
         return reverse(name, kwargs={"pk": pk or self.token.pk, **kwargs})
+
+    def test_pet_panel_shows_the_pets_own_spent_protection_and_features(self):
+        normal, fire = equip_foe(self.foe)
+        self.pet.spend_protection(normal)
+        self.client.force_login(self.player)
+        blocks = FoeBlocks(
+            self.client.get(self.url("table:pet_panel")).content.decode()
+        )
+        self.assertEqual(
+            blocks.protection, {str(normal.pk): [1, 1], str(fire.pk): [1, 0]}
+        )
+        self.assertEqual(blocks.features, ["passive", "action", "reaction"])
+        self.assertEqual(blocks.rolls_in_features, 0)
+        self.assertEqual(blocks.motives, 1)
 
     def test_owner_and_gm_open_own_pet_panel(self):
         for user in (self.player, self.gm):
