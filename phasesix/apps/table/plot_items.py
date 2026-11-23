@@ -287,6 +287,11 @@ def place_scene_foe(
     in the fog together, and once it commits each is broadcast
     (``object.upserted``, to the GM alone while hidden). Raises
     ``ProtocolError`` for a foe outside the table's scope.
+
+    The tokens are built here, not through ``operations.token_patch``,
+    ``protocol.apply_patch`` and ``operations.create_object`` as a single
+    dropped token is: a change to how those make a token has to be made
+    here too.
     """
     try:
         source_kind, source = sources.resolve_source(table.scope, foe_id=foe.pk)
@@ -332,8 +337,8 @@ def place_scene_foe(
         ]
         TableObject.objects.bulk_create(tokens)
         operations.settle_new_objects(table, tokens)
-        # Once more with what ``as_dict`` reads, so neither the answer nor the
-        # broadcasts query per token.
+        # Once more with what ``as_dict`` reads, and the table the broadcasts
+        # read, so neither the answer nor the broadcasts query per token.
         by_pk = {
             token.pk: token
             for token in TableObject.objects.filter(
@@ -341,6 +346,8 @@ def place_scene_foe(
             ).for_state(for_gm=True)
         }
         tokens = [by_pk[token.pk] for token in tokens]
+        for token in tokens:
+            token.table = table
         operations.after_commit(_broadcast_new, tokens)
     return tokens
 

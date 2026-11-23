@@ -32,6 +32,7 @@ from transmeta import fallback_language, get_real_fieldname_in_each_language
 
 from apps.armory.models import ProtectionType
 from apps.campaigns.models import Campaign
+from apps.homebrew.forms import GROUP_SIZE_ROLES
 from apps.homebrew.models import make_lore
 from apps.knowledge.docs import (
     Doc,
@@ -123,8 +124,9 @@ FOE_FIELDS = {
     'fights, such as "guards the nest, flees from fire"; translated. A '
     "campaign's foe shows it to its game master and who may write the foe "
     "only, never to players; a canon foe's is public.",
-    "group_size": "For a minion or horde: how many creatures the entry stands "
-    "for, 1 to 1000; null clears it.",
+    "group_size": "For a minion or horde only: how many creatures the entry "
+    "stands for, 1 to 1000; null clears it. Refused for any other role (or "
+    "none); setting role to another one clears it.",
     "protections": "The foe's protection as a list of "
     '{"type": <kind id or name>, "value": '
     f"1 to {FoeProtection.MAX_VALUE}}} with the kinds of {PROTECTIONS_AVAILABLE}; "
@@ -333,6 +335,7 @@ def _assign_foe(foe, fields, user):
     }
     check_values(fields, FOE_RANGES)
     assign(foe, fields, tuple(FOE_FIELDS), FOE_TRANSLATED)
+    _check_group_size(foe, fields)
     if "type" in special:
         foe.type = _choice(FoeType.objects.all(), special["type"], "type")
     relations = {
@@ -345,6 +348,22 @@ def _assign_foe(foe, fields, user):
     if "protections" in special:
         relations["protections"] = _protections(special["protections"])
     return relations
+
+
+def _check_group_size(foe, fields):
+    """Only a minion or horde has a group size (``GROUP_SIZE_ROLES``), as in
+    the site's foe forms. A write that sets another role without naming
+    ``group_size`` clears it; one that would leave a group size on another
+    role is refused. A write that names neither leaves the foe as it is."""
+    if foe.role in GROUP_SIZE_ROLES or not {"role", "group_size"} & set(fields):
+        return
+    if "group_size" not in fields:
+        foe.group_size = None
+    elif foe.group_size is not None:
+        raise ValidationError(
+            "group_size: only a minion or horde has a group size; set role to "
+            '"minion" or "horde", or group_size to null'
+        )
 
 
 def _set_relations(foe, relations):

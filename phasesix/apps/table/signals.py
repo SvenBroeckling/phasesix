@@ -17,8 +17,9 @@ The rule for edits on the table: the GM may set a token's health by hand, and
 that value stays until the source's health changes again. A sync writes only
 what changed at the source (``TOKEN_KEYS``): a spent point of a pet's
 protection leaves a hand-set health alone, and a health change leaves the
-token's protection alone. Saves that change neither (a new description,
-boost, ...) never touch the tokens.
+token's protection alone. A key a token lacks altogether (a pet token placed
+before tokens carried protection) is filled in by any sync. Saves that change
+neither (a new description, boost, ...) never touch the tokens.
 
 A character that joins or leaves a campaign, or turns from a player character
 into an NPC or back, changes whose token frame its tokens show: the tables of
@@ -138,7 +139,8 @@ def _token_state(instance):
 def sync_token_health(instance, keys=None):
     """Write the source's health (and a pet's spent protection) into its
     tokens and broadcast the changed ones; ``keys`` limits it to those keys
-    of ``data`` (``TOKEN_KEYS``), all of them without.
+    of ``data`` (``TOKEN_KEYS``), all of them without. A key a token lacks is
+    written whatever ``keys`` says.
 
     The token lookup is the only query when no token links to ``instance``.
     The health is read again from the database under the token locks, so
@@ -170,13 +172,18 @@ def sync_token_health(instance, keys=None):
         state = _token_state(instance)
         if state is None:
             return
-        if keys is not None:
-            state = {key: value for key, value in state.items() if key in keys}
         for token in tokens:
             data = token.data if isinstance(token.data, dict) else {}
-            if all(data.get(key) == value for key, value in state.items()):
+            # A key the token lacks (a pet token placed before tokens carried
+            # protection) is no hand-set value, so any sync fills it in.
+            wanted = {
+                key: value
+                for key, value in state.items()
+                if keys is None or key in keys or key not in data
+            }
+            if all(data.get(key) == value for key, value in wanted.items()):
                 continue
-            token.data = {**data, **state}
+            token.data = {**data, **wanted}
             token.save(update_fields=["data", "modified_at"])
             changed.append(token)
 

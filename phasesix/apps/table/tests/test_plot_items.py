@@ -671,10 +671,12 @@ class SceneFoeTests(TestCase):
         )
         costs = {}
         for count in (10, 99):
+            # The capture outside the callbacks block, so it counts the
+            # broadcasts that run after the commit too.
             with (
                 mock.patch.object(protocol, "group_send") as group_send,
-                self.captureOnCommitCallbacks(execute=True),
                 CaptureQueriesContext(connection) as queries,
+                self.captureOnCommitCallbacks(execute=True),
             ):
                 response = self.place(self.legionary, count=str(count))
             self.assertEqual(response.status_code, 201)
