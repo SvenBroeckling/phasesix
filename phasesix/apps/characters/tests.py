@@ -869,6 +869,22 @@ class CharacterSheetEndpointTests(TestCase):
         self.assertEqual(spent(), {str(normal.pk): 1, str(fire.pk): 1})
         self.assertEqual(companion.health, 4)
 
+        # So does the edit form of a row loaded before a spend.
+        from apps.characters.forms import CharacterFoeForm
+
+        stale = type(companion).objects.get(pk=companion.pk)
+        post("foe_restore_protection", protection_type_pk=fire.pk)
+        form = CharacterFoeForm(
+            {"name": "Glut", "max_health": 6, "is_familiar": "on"}, instance=stale
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        form.save()
+        self.assertEqual(spent(), {str(normal.pk): 1})
+        self.assertEqual(
+            (companion.name, companion.max_health, companion.is_familiar),
+            ("Glut", 6, True),
+        )
+
         response = post("foe_restore_all_protection")
         self.assertEqual([row["used"] for row in response.json()["protection"]], [0, 0])
         self.assertEqual(spent(), {})

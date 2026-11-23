@@ -962,6 +962,11 @@ class Foe(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
 
     TIER_MIN = FOE_TIER_MIN
     TIER_MAX = FOE_TIER_MAX
+    #: The roles ``group_size`` belongs to, where one entry stands for several
+    #: creatures; any other role, and no role, has no group size. The site's
+    #: forms, the admin and the MCP keep to this and to ``GROUP_SIZE_MAX``.
+    GROUP_SIZE_ROLES = (Role.MINION, Role.HORDE)
+    GROUP_SIZE_MAX = 1000
 
     #: What ``as_dict`` reads besides the foe, for lists of dicts (the dump).
     AS_DICT_PREFETCH = (

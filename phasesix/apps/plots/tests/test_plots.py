@@ -2998,6 +2998,26 @@ class PlotFoeScopeTests(OwnPlotTestCase):
         self.assertEqual(copy.epoch_extension, past)
         self.assertEqual(list(copy.epoch_extensions.all()), [stray])
 
+    def test_the_admin_leaves_the_plots_own_epoch_out_of_its_further_ones(self):
+        from django.forms import modelform_factory
+
+        from apps.plots.admin import PlotAdminForm
+        from apps.rules.models import Extension
+
+        past = Extension.objects.create(
+            name_en="Past", identifier="admin-past", type="e"
+        )
+        own = self.plot.epoch_extension
+        form = modelform_factory(
+            Plot, form=PlotAdminForm, fields=["epoch_extension", "epoch_extensions"]
+        )(
+            {"epoch_extension": own.pk, "epoch_extensions": [own.pk, past.pk]},
+            instance=self.plot,
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        form.save()
+        self.assertEqual(list(self.plot.epoch_extensions.all()), [past])
+
 
 class PlotInlineFieldTests(TestCase):
     """One field at a time, saved by ``inline_edit.js`` from the plot editors."""
