@@ -1725,6 +1725,24 @@ class MasterPlotHeaderTests(TestCase):
                 self.assertIn("epoch_extensions", response.context["form"].errors)
                 self.master.refresh_from_db()
                 self.assertEqual(self.master.language, "en")
+        # One retired since stays through a save of something else, and stays
+        # choosable; a newly retired one is not offered.
+        Extension.objects.filter(pk=self.other_epoch.pk).update(is_active=False)
+        response = self.client.post(
+            self.url("master_plot_details"),
+            self.details_data(
+                language="de", epoch_extensions=[ancient.pk, self.other_epoch.pk]
+            ),
+        )
+        self.assertRedirects(response, self.url("master_plot"))
+        self.master.refresh_from_db()
+        self.assertEqual(self.master.language, "de")
+        self.assertEqual(
+            set(self.master.epoch_extensions.all()), {ancient, self.other_epoch}
+        )
+        form = self.get("master_plot_details").context["form"]
+        self.assertNotIn(retired, form.fields["epoch_extensions"].queryset)
+        Extension.objects.filter(pk=self.other_epoch.pk).update(is_active=True)
         # Moving to an epoch that was a further one drops it from them.
         self.client.post(
             self.url("master_plot_details"),
@@ -1745,6 +1763,13 @@ class MasterPlotHeaderTests(TestCase):
             url, {"field": "epoch_extensions", "value": [ancient.pk]}
         )
         self.assertEqual(response.status_code, 400)
+        # The inline epoch leaves the further epochs too.
+        response = self.client.post(
+            url, {"field": "epoch_extension", "value": self.epoch.pk}
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertFalse(self.master.epoch_extensions.exists())
+        self.master.epoch_extensions.add(self.other_epoch)
         # Unticking all of them clears them.
         self.client.post(self.url("master_plot_details"), self.details_data())
         self.assertFalse(self.master.epoch_extensions.exists())

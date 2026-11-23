@@ -398,7 +398,8 @@ class Campaign(ModelWithImage):
             self.apply_settings_to_characters(rules=True, currency=False)
 
     def sync_plot_scope(self):
-        """Move the campaign plot to the campaign's epoch and extensions."""
+        """Move the campaign plot to the campaign's epoch and extensions; its
+        further epochs stay, without the new epoch."""
         Plot = apps.get_model("plots", "Plot")
         plot = Plot.objects.filter(campaign=self).first()
         if plot is None:
@@ -407,6 +408,8 @@ class Campaign(ModelWithImage):
         plot.world_extension = self.world_extension
         plot.save(update_fields=["epoch_extension", "world_extension"])
         plot.extensions.set(self.extensions.all())
+        # The plot's own epoch is no further one (``Plot.epoch_extensions``).
+        plot.epoch_extensions.remove(self.epoch_extension_id)
 
     def out_of_scope_content(self):
         """Plot foes and forbidden templates outside the campaign's extensions.

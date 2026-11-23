@@ -886,6 +886,9 @@ class InlineFieldMixin:
     full form. 200 ``{"value", "html"}`` or 400 ``{"error"}``.
     """
 
+    def inline_saved(self, instance, field):
+        """Called after ``field`` of ``instance`` is saved."""
+
     def post(self, request, *args, **kwargs):
         instance = self.get_inline_object()
         field = request.POST.get("field", "")
@@ -922,12 +925,18 @@ class InlineFieldMixin:
                 update_fields.append("modified_at")
             # Only this field: another one may be saving at the same moment.
             instance.save(update_fields=update_fields)
+        self.inline_saved(instance, field)
         value, html = inline_field_value(instance, field)
         return JsonResponse({"value": value, "html": html})
 
 
 class XhrPlotFieldView(InlineFieldMixin, PlotEditMixin, View):
     """One field of a plot, for its campaign's game master or staff (masters)."""
+
+    def inline_saved(self, plot, field):
+        # The plot's own epoch is no further one.
+        if field == "epoch_extension":
+            plot.epoch_extensions.remove(plot.epoch_extension_id)
 
     def get_plot(self):
         return get_object_or_404(

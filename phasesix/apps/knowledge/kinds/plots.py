@@ -52,7 +52,11 @@ from apps.knowledge.docs import (
 )
 from apps.knowledge.kinds import content_warnings
 from apps.knowledge.kinds.tables import plot_tables_path, tables_line
-from apps.knowledge.kinds.world import image_prompt_path, readable_worlds
+from apps.knowledge.kinds.world import (
+    image_prompt_path,
+    readable_extensions,
+    readable_worlds,
+)
 from apps.plots.forms import QuickNpcForm
 from apps.plots.models import (
     MAX_SESSIONS,
@@ -628,17 +632,19 @@ class PlotView:
 
 def further_epochs(plot, value):
     """The epochs ``epoch_extensions`` names, by identifier: selectable
-    epochs only, without the plot's own."""
+    epochs and those the plot already has (a retired one it lists stays when
+    written back), without the plot's own."""
     if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
         raise ValidationError(
             "epoch_extensions: expected a list of epoch identifiers, such as "
             '["ca"]; see /extensions/index.md'
         )
+    choices = Extension.objects.selectable(Extension.TYPE_EPOCH) | (
+        plot.epoch_extensions.filter(type=Extension.TYPE_EPOCH)
+    )
     epochs = {
         epoch.identifier: epoch
-        for epoch in Extension.objects.selectable(Extension.TYPE_EPOCH).filter(
-            identifier__in=value
-        )
+        for epoch in choices.filter(identifier__in=value).distinct()
     }
     for identifier in value:
         if identifier not in epochs:
@@ -649,10 +655,13 @@ def further_epochs(plot, value):
     return [epoch for epoch in epochs.values() if epoch.pk != plot.epoch_extension_id]
 
 
-def epoch_entry(epoch):
-    """A further epoch, linking its canon foe list."""
+def epoch_entry(epoch, readable):
+    """A further epoch, linking its canon foe list if the reader may open it
+    (``readable``: the pks of the epochs they may see)."""
     return Entry(
-        link("extension-foes", identifier=epoch.identifier),
+        link("extension-foes", identifier=epoch.identifier)
+        if epoch.pk in readable
+        else None,
         epoch.name,
         joined(f"`{epoch.identifier}`", epoch.year_range, "its canon foes", sep=", "),
     )
@@ -715,13 +724,21 @@ class PlotConcept(PlotDoc):
         if view.is_gm:
             body.append(f"## GM description\n\n{plot.gm_description}")
         body.append("## Outline\n\n" + ("\n".join(outline) or "No elements yet."))
-        # Only epochs count (``Plot.foe_extensions``).
-        epochs = list(plot.epoch_extensions.filter(type=Extension.TYPE_EPOCH))
+        # Only epochs count (``Plot.foe_extensions``). The editors' alone,
+        # as a visit to another epoch may be the plot's twist.
+        epochs = []
+        if view.is_gm:
+            epochs = list(plot.epoch_extensions.filter(type=Extension.TYPE_EPOCH))
         if epochs:
+            readable = set(
+                readable_extensions(self.user)
+                .filter(pk__in=[epoch.pk for epoch in epochs])
+                .values_list("pk", flat=True)
+            )
             body.append(
                 "## Further epochs\n\nThe plot also visits these epochs; their "
                 "canon foes are offered besides those of its own epoch.\n\n"
-                + "\n".join(bullet(epoch_entry(epoch)) for epoch in epochs)
+                + "\n".join(bullet(epoch_entry(epoch, readable)) for epoch in epochs)
             )
         if view.is_gm:
             unassigned = view.unassigned_lines()
@@ -754,7 +771,9 @@ class PlotConcept(PlotDoc):
             campaign=plot.campaign and link("campaign", slug=plot.campaign.slug),
             world=world,
             epoch=plot.epoch_extension.identifier,
-            epoch_extensions=[epoch.identifier for epoch in epochs],
+            epoch_extensions=[epoch.identifier for epoch in epochs]
+            if view.is_gm
+            else None,
             # Read before making any image for the plot.
             image_prompt=image_prompt_path(world),
             is_master=plot.is_master,

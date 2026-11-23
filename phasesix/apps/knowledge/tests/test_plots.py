@@ -197,8 +197,11 @@ class PlotDocsTest(KnowledgeTestCase):
         self,
     ):
         Extension.objects.create(name_en="Antiquity", identifier="ancient", type="e")
-        Extension.objects.create(
+        retired = Extension.objects.create(
             name_en="Retired", identifier="retired", type="e", is_active=False
+        )
+        Extension.objects.create(
+            name_en="Gone", identifier="gone", type="e", is_active=False
         )
         own = self.plot.epoch_extension.identifier
         path = self.path(".md")
@@ -212,15 +215,16 @@ class PlotDocsTest(KnowledgeTestCase):
         self.assertEqual(
             [e.identifier for e in self.plot.epoch_extensions.all()], ["ancient"]
         )
-        for user in (self.gm, self.player):
-            with self.subTest(user=user.username):
-                text = self.as_user(user, "read", path=path, lang="en")
-                self.assertIn('epoch_extensions: ["ancient"]', text)
-                self.assertIn(f'epoch: "{own}"', text)
-                self.assertIn(
-                    "* [Antiquity](/extensions/ancient/foes/index.md) - `ancient`",
-                    text,
-                )
+        text = self.as_user(self.gm, "read", path=path, lang="en")
+        self.assertIn('epoch_extensions: ["ancient"]', text)
+        self.assertIn(f'epoch: "{own}"', text)
+        self.assertIn(
+            "* [Antiquity](/extensions/ancient/foes/index.md) - `ancient`", text
+        )
+        # Players do not learn where the plot travels.
+        text = self.as_user(self.player, "read", path=path, lang="en")
+        self.assertNotIn("epoch_extensions", text)
+        self.assertNotIn("## Further epochs", text)
 
         # Refused without saving anything, the name in the same write neither.
         world = self.plot.world_extension.identifier
@@ -245,6 +249,28 @@ class PlotDocsTest(KnowledgeTestCase):
         self.plot.refresh_from_db()
         self.assertEqual(self.plot.name, "Heist")
         self.assertEqual(self.plot.epoch_extensions.count(), 1)
+
+        # A further epoch retired since stays when written back, unlinked for
+        # who cannot open its list; a new retired one is still refused.
+        self.plot.epoch_extensions.add(retired)
+        text = self.as_user(self.gm, "read", path=path, lang="en")
+        self.assertIn("* Retired - `retired`", text)
+        self.as_user(
+            self.gm,
+            "write",
+            path=path,
+            fields={"epoch_extensions": ["ancient", "retired"]},
+        )
+        self.assertEqual(self.plot.epoch_extensions.count(), 2)
+        error = self.as_user(
+            self.gm,
+            "write",
+            True,
+            path=path,
+            fields={"epoch_extensions": ["ancient", "retired", "gone"]},
+        )
+        self.assertIn("'gone' is no epoch a plot may visit", error)
+        self.assertEqual(self.plot.epoch_extensions.count(), 2)
 
         self.as_user(self.gm, "write", path=path, fields={"epoch_extensions": []})
         self.assertFalse(self.plot.epoch_extensions.exists())
