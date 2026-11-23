@@ -17,7 +17,7 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 from django_registration.backends.activation import REGISTRATION_SALT
@@ -42,6 +42,7 @@ from apps.portal.views import (
     RegistrationCompleteView,
 )
 from apps.rulebook.models import Book, WorldBook
+from apps.rules.models import Foe, FoeProtection
 from apps.worlds.models import WikiPage, WikiPageImage, World
 
 
@@ -525,3 +526,17 @@ class AbsoluteUrlFilterTests(SimpleTestCase):
         ):
             with self.subTest(url=url):
                 self.assertEqual(absolute_url(url, "phasesix.org"), expected)
+
+
+class BlankChoiceLabelTests(SimpleTestCase):
+    def test_the_empty_choice_of_a_select_follows_the_language(self):
+        """Django's own German catalog lacks the empty choice; the portal app sets it."""
+        role = Foe._meta.get_field("role").formfield()
+        protection_type = FoeProtection._meta.get_field("protection_type").formfield()
+        for language, label in (
+            ("de", "- Bitte wählen -"),
+            ("en", "- Select an option -"),
+        ):
+            with self.subTest(language=language), translation.override(language):
+                self.assertEqual(str(role.choices[0][1]), label)
+                self.assertEqual(str(protection_type.empty_label), label)
