@@ -108,10 +108,10 @@
                   data-fetch-form="true"
                   data-fetch-form-close="all"
               {% if character_object.campaign %}
-                  {# The place (?place=plot) stays on the POST, so a form shown again keeps its default and its "why" line. #}
-                  action="{{ the_url }}?campaign_pk={{ character_object.campaign.id }}{% if character_object.homebrew_form.request.GET.place == 'plot' %}&place=plot{% endif %}"
+                  {# The place (?place=plot) and a modal without the category list stay on the POST, so a form shown again (a refused create) keeps its default, its "why" line and its layout. #}
+                  action="{{ the_url }}?campaign_pk={{ character_object.campaign.id }}{% if character_object.homebrew_form.request.GET.place == 'plot' %}&place=plot{% endif %}{% if character_object.omit_category_qs %}&omit_category_list=true{% endif %}"
               {% else %}
-                  action="{{ the_url }}"
+                  action="{{ the_url }}{% if character_object.omit_category_qs %}?omit_category_list=true{% endif %}"
               {% endif %}>
               <input type="hidden" name="action" value="create_homebrew">
               {% csrf_token %}

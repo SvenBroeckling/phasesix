@@ -340,12 +340,18 @@ export class AdventurePicker {
     count.value = String(clampCount(foe.count));
     count.className = "table-adventure-picker__count";
     count.setAttribute("aria-label", t("adventure.count", { name: foe.name }));
+    // Why a number is refused, tied to the field (the toast alone is gone after a moment).
+    const message = document.createElement("span");
+    message.className = "table-visually-hidden";
+    message.id = `table-adventure-count-${element.id}-${foe.id}`;
+    count.setAttribute("aria-describedby", message.id);
     const action = button("", () => this._placeFoe(element, foe, count), "table-adventure-picker__place-button");
     const label = document.createElement("span");
     action.append(icon("pawn"), label);
     const show = () => {
       const number = readCount(count.value);
       count.toggleAttribute("aria-invalid", number === null);
+      message.textContent = number === null ? t("adventure.countRange", { max: MAX_PLACE }) : "";
       label.textContent = t("adventure.place", { count: number ?? "…" });
       action.setAttribute(
         "aria-label",
@@ -359,7 +365,7 @@ export class AdventurePicker {
       this._placeFoe(element, foe, count);
     });
     show();
-    place.append(count, action);
+    place.append(count, action, message);
     row.append(place);
     return row;
   }

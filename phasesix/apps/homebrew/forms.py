@@ -560,11 +560,16 @@ class FoeGroupSizeForm(forms.ModelForm):
     homebrew editor): a foe whose role is not in ``Foe.GROUP_SIZE_ROLES`` is
     saved without a group size, whatever was posted, and a size is at most
     ``Foe.GROUP_SIZE_MAX``. The browser hides the field for those roles;
-    this keeps a stale or hand-made post out too."""
+    this keeps a stale or hand-made post out too.
+
+    The number ``actions`` is labelled "Actions per round", as on the cards,
+    so it is not mistaken for the list of actions right below it."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         limit_group_size(self)
+        if "actions" in self.fields:
+            self.fields["actions"].label = _("Actions per round")
 
     def clean(self):
         cleaned_data = super().clean()

@@ -4,7 +4,8 @@
   a character's pet (characters/sidebar/foe.html).
   Who rolls, only for whoever may roll: `roll_campaign` (a campaign's id, its game master) or
   `roll_character` (a character's id, for its pet); each action with dice then gets a roll button,
-  headed "`roller_name`: action" (the foe's name by default, a pet's own name). Without either,
+  headed "`roller_name`: action" (the foe's name by default, a pet's own name) and named for screen
+  readers by its action and dice, as in the table's panels. Without either,
   or for an action without dice (skill 0, a passive effect), the entry shows the dice as text or
   nothing.
 {% endcomment %}
@@ -23,8 +24,9 @@
             {% if action.skill > 0 %}
               {% if roll_campaign or roll_character %}
                 <div class="sidebar-actions">
+                  {% blocktrans with action=action.name dice=action.skill asvar roll_label %}Roll {{ action }}, {{ dice }}d6{% endblocktrans %}
                   {% with header=name|add:": "|add:action.name %}
-                    {% include "characters/sidebar/_roll_button.html" with dice=action.skill header=header description=action.effect campaign=roll_campaign character=roll_character %}
+                    {% include "characters/sidebar/_roll_button.html" with dice=action.skill header=header description=action.effect campaign=roll_campaign character=roll_character aria_label=roll_label %}
                   {% endwith %}
                 </div>
               {% endif %}

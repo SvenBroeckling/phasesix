@@ -44,6 +44,7 @@ instead of matching campaign-less rows (``homebrew_campaign IS NULL``),
 so a caller's mistake cannot widen a listing.
 """
 
+from django.contrib.auth.models import AnonymousUser
 from django.db import models
 from django.db.models import Case, Exists, OuterRef, Q, Value, When
 from django.utils.translation import gettext_lazy as _
@@ -322,3 +323,43 @@ def adopted_copies(model):
         homebrew_plot__isnull=True,
         copied_from__homebrew_plot__isnull=False,
     )
+
+
+def runs_campaign_of(obj, user):
+    """Whether ``user`` is the game master of the campaign whose homebrew
+    ``obj`` is: whose switch ``visible_to_players`` is."""
+    return bool(
+        obj.is_homebrew
+        and obj.homebrew_campaign_id
+        and not getattr(obj, "homebrew_plot_id", None)
+        and obj.homebrew_campaign.may_edit(user)
+    )
+
+
+def may_write_foe(foe, user):
+    """Whether ``user`` may change ``foe``: its creator (or a superuser) for
+    homebrew, a superuser alone for core foes, whoever may edit the master
+    plot for its plot lore. The MCP's ``kinds.foes.may_write`` is this rule."""
+    if foe.is_lore and foe.homebrew_plot.may_edit(user):
+        return True
+    return foe.may_edit(user) and (foe.is_homebrew or user.is_superuser)
+
+
+def shows_motives(foe, user, editable=None):
+    """Whether ``user`` reads ``foe``'s motives and tactics.
+
+    A canon foe's are public. Inside a campaign they are the game master's
+    secret, like hidden homebrew (``sees_campaign_secrets``): only who may
+    write the foe (``editable``, its ``may_write_foe``: its creator, a
+    master's editors for plot lore, a superuser) and the game master of the
+    campaign whose homebrew it is (``runs_campaign_of``) read them. Players
+    never do, not even of a foe a scene shows them or one they keep as a
+    companion, and neither do visitors. ``user`` may be None or anonymous.
+    """
+    if not foe.is_homebrew:
+        return True
+    if user is None:
+        user = AnonymousUser()
+    if editable is None:
+        editable = may_write_foe(foe, user)
+    return bool(editable or runs_campaign_of(foe, user))

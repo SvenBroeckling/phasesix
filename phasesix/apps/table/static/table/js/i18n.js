@@ -526,6 +526,7 @@ const ENGLISH = {
   "dice.saved": "Saved",
   "dice.saveError": "Could not save: {message}",
   "session.expired": "You are no longer logged in. Please log in again.",
+  "request.failed": "The server could not be reached. Check the connection and try again.",
   "badge.hidden": "Hidden from players",
   "badge.fogged": "In fog of war",
   "badge.locked": "Locked",

@@ -2,21 +2,23 @@
 {% comment %}
   One row of homebrew/_formset.html: its hidden fields, its own errors, its fields in a grid
   (texts across two columns) and, at its foot, "Delete" for a saved row or "Remove" for a new one.
-  Takes `row` (a form of the formset), `formset` and `saved`.
+  Takes `row` (a form of the formset), `formset`, `saved` and `refused` (the formset's own errors).
+  A row with an error of its own (its kind entered twice) is marked invalid; in a refused formset
+  no field is marked valid, only a field's own error is marked.
 {% endcomment %}
-<div class="homebrew-formset-row{% if saved %} is-saved{% endif %}" data-formset-row>
+<div class="homebrew-formset-row{% if saved %} is-saved{% endif %}{% if row.non_field_errors %} is-invalid{% endif %}" data-formset-row>
   {% for hidden in row.hidden_fields %}{{ hidden }}{% endfor %}
   {% bootstrap_form_errors row type="non_fields" %}
   <div class="homebrew-formset-fields">
     {% for field in row.visible_fields %}
       {% if field.name != "DELETE" %}
-        <div class="homebrew-formset-field">{% bootstrap_field field %}</div>
+        <div class="homebrew-formset-field">{% if field.errors or not row.non_field_errors and not refused %}{% bootstrap_field field %}{% else %}{% bootstrap_field field server_side_validation=False %}{% endif %}</div>
       {% endif %}
     {% endfor %}
   </div>
   {% if saved %}
     {% if formset.can_delete %}
-      <div class="homebrew-formset-foot">{% bootstrap_field row.DELETE %}</div>
+      <div class="homebrew-formset-foot">{% bootstrap_field row.DELETE server_side_validation=False %}</div>
     {% endif %}
   {% else %}
     <div class="homebrew-formset-foot">

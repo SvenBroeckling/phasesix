@@ -637,6 +637,10 @@ def table_labels() -> dict[str, str]:
         "session.expired": pgettext(
             "table", "You are no longer logged in. Please log in again."
         ),
+        "request.failed": pgettext(
+            "table",
+            "The server could not be reached. Check the connection and try again.",
+        ),
         "badge.hidden": pgettext("table", "Hidden from players"),
         "badge.fogged": pgettext("table", "In fog of war"),
         "badge.locked": pgettext("table", "Locked"),

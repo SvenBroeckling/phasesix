@@ -3,11 +3,13 @@ from django.utils.html import format_html_join
 
 from apps.armory.models import Item, RiotGear, Weapon
 from apps.body_modifications.models import BodyModification
+from apps.homebrew.visibility import shows_motives
 from apps.horror.models import Quirk
 from apps.magic.models import BaseSpell
 from apps.potions.models import Recipe
 from apps.rules.models import Foe
 from apps.rules.models import Template as PhaseSixTemplate
+from apps.rules.templatetags.rules_extras import viewer
 from apps.worlds.models import Language
 
 register = Library()
@@ -113,21 +115,21 @@ def object_widget(
 
 
 def card_hides_motives(context, obj):
-    """Whether the card of ``obj`` leaves out a foe's motives and tactics:
-    the game master's plan for a homebrew or plot lore foe.
+    """Whether the card of ``obj`` leaves out a foe's motives and tactics.
 
-    Canon foes' motives are public (rulebook, detail page). For homebrew the
-    card list's ``character_object`` says whether the viewer sees the
-    campaign's secrets (``CharacterObject.sees_secrets``: the campaign's game
-    master, or no campaign at all, e.g. a character's own homebrew). Without
-    a card list the viewer is unknown, so they stay hidden.
+    The rule is ``apps.homebrew.visibility.shows_motives`` (canon foes' are
+    public, homebrew's are its writers' and its campaign's game master's),
+    which the partials apply anyway (``rules_extras.foe_motives_shown``). A
+    card list adds its own view: its ``character_object`` says whether the
+    viewer sees the campaign's secrets (``CharacterObject.sees_secrets``),
+    which is False in the game master's player preview too.
     """
     if not isinstance(obj, Foe) or not obj.is_homebrew:
         return False
-    character_object = context.get("character_object")
-    if character_object is None:
+    if not shows_motives(obj, viewer(context)):
         return True
-    return not character_object.sees_secrets
+    character_object = context.get("character_object")
+    return character_object is not None and not character_object.sees_secrets
 
 
 def _object_widget_source(model):

@@ -2,8 +2,9 @@
 {% comment %}
   A foe's rules in a sidebar (the companion on the sheet, the campaign's plot foe): the attribute
   tiles, its numbers (group size included), its protection, resistances and weaknesses, and with
-  `show_description` its description followed by its motives and tactics (not with
-  `hide_motives`: a player looking at a game master's foe).
+  `show_description` its description followed by its motives and tactics for whoever may read
+  them (rules/_foe_motives.html; `hide_motives` hides them from more readers, such as the game
+  master's player preview).
   The attributes roll when a roller is given (`roll_campaign`, `roll_character`, `roller`, see
   rules/_foe_attributes.html). `companion` (a CharacterFoe) shows that companion's spent protection
   (rules/_foe_protection.html). Badges and features are the sidebar's own blocks
@@ -21,6 +22,6 @@
         <p>{% wiki_text foe.short_description %}</p>
       </div>
     {% endif %}
-    {% if not hide_motives %}{% include "rules/_foe_motives.html" %}{% endif %}
+    {% include "rules/_foe_motives.html" %}
   {% endif %}
 </div>

@@ -558,3 +558,79 @@ class PetPanelTest(FoePanelFixtures):
         self.assertEqual(
             sum('FROM "rules_foeprotection"' in query["sql"] for query in queries), 1
         )
+
+    def test_a_pets_motives_are_its_foes_writers_and_game_masters_alone(self):
+        """A game master's foe kept as a pet keeps its motives and tactics from
+        the players, in the companion sidebar and in the pet panel; a canon
+        pet's are public, a player-brewed pet's are its creator's and the
+        game master's (``apps.homebrew.visibility.shows_motives``)."""
+        motives = "Lures the party into the bog."
+
+        def pet_of(foe, name):
+            foe.motives_and_tactics_de = foe.motives_and_tactics_en = motives
+            foe.save()
+            pet = CharacterFoe.objects.create(
+                character=self.character, foe=foe, name=name, health=5, max_health=5
+            )
+            token = TableObject.objects.create(
+                table=self.table, kind=TableObject.KIND_TOKEN, character_foe=pet
+            )
+            return pet, token
+
+        canon = pet_of(self.foe, "Canon")
+        gm_foe = pet_of(
+            Foe.objects.create(
+                name_de="Moorlicht",
+                type=self.foe.type,
+                health=5,
+                is_homebrew=True,
+                homebrew_campaign=self.campaign,
+                visible_to_players=True,
+                created_by=self.gm,
+            ),
+            "Moorlicht",
+        )
+        brewed = pet_of(
+            Foe.objects.create(
+                name_de="Krähe",
+                type=self.foe.type,
+                health=5,
+                is_homebrew=True,
+                homebrew_campaign=self.campaign,
+                homebrew_character=self.character,
+                created_by=self.player,
+            ),
+            "Krähe",
+        )
+        readers = {
+            "owner": self.player,
+            "gm": self.gm,
+            "other": self.other_player,
+            "anonymous": None,
+        }
+        expected = {
+            "canon": (canon, {"owner", "gm", "other", "anonymous"}),
+            "gm foe": (gm_foe, {"gm"}),
+            "player-brewed": (brewed, {"owner", "gm"}),
+        }
+        for kind, ((pet, token), sees) in expected.items():
+            for who, user in readers.items():
+                with self.subTest(pet=kind, reader=who):
+                    self.client.logout()
+                    if user is not None:
+                        self.client.force_login(user)
+                    sidebar = self.client.get(
+                        reverse(
+                            "characters:xhr_sidebar",
+                            kwargs={"pk": pet.pk, "sidebar_template": "foe"},
+                        )
+                    )
+                    self.assertEqual(sidebar.status_code, 200)
+                    self.assertEqual(motives in sidebar.content.decode(), who in sees)
+                    # The pet panel is its owner's and the game master's.
+                    if who in ("owner", "gm"):
+                        panel = self.client.get(self.url("table:pet_panel", token.pk))
+                        self.assertEqual(
+                            FoeBlocks(panel.content.decode()).motives,
+                            int(who in sees),
+                        )

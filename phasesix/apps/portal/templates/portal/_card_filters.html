@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n rules_extras %}
 {% comment %}
   Filters for a list by a few fixed values, e.g. a foe's role and tier: the foe card list
   (portal/_searchable_object_card_list.html, filtered in the browser) and the plot's foe picker
@@ -25,7 +25,7 @@
               {% with value_str=value|stringformat:"s" %}
                 <input type="radio" class="btn-check" name="{{ filter.param }}" value="{{ value_str }}" id="{{ id_prefix }}-{{ filter.param }}-{{ value_str }}"{% if chosen == value_str %} checked{% endif %}>
                 <label class="card-filter-segment" for="{{ id_prefix }}-{{ filter.param }}-{{ value_str }}">
-                  <span class="foe-tier-meter" aria-hidden="true">{% for step in "1234" %}<span{% if step <= value_str %} class="is-on"{% endif %}></span>{% endfor %}</span>
+                  {% tier_steps value as steps %}<span class="foe-tier-meter" aria-hidden="true">{% for on in steps %}<span{% if on %} class="is-on"{% endif %}></span>{% endfor %}</span>
                   <span class="visually-hidden">{% blocktrans with tier=label %}Tier {{ tier }}{% endblocktrans %}</span><span aria-hidden="true">{{ label }}</span>
                 </label>
               {% endwith %}
