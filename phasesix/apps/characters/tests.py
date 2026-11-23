@@ -4443,7 +4443,12 @@ class CharacterObjectPickerQueryTests(TestCase):
             card_filter_attrs(character_object, bear),
             'data-filter-role="bruiser" data-filter-tier="2"',
         )
-        spirit = character_object.category_listing[-1][1][0]
+        (spirit,) = (
+            foe
+            for _category, foes in character_object.category_listing
+            for foe in foes
+            if foe.name == "Spirits foe"
+        )
         self.assertEqual(
             character_object.card_filter_values(spirit), {"role": "", "tier": ""}
         )

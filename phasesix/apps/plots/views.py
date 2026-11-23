@@ -445,7 +445,8 @@ class XhrPlotElementFoeCountView(PlotElementLinkMixin, View):
         form_class = modelform_factory(PlotElementFoe, fields=["count"])
         form = form_class(request.POST, instance=self.link)
         if not form.is_valid():
-            return JsonResponse({"error": " ".join(form.errors["count"])}, status=400)
+            errors = (error for field in form.errors.values() for error in field)
+            return JsonResponse({"error": " ".join(errors)}, status=400)
         link = form.save(commit=False)
         # Only the count: the link's visibility may be toggled at the same moment.
         link.save(update_fields=["count"])
