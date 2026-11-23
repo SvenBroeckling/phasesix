@@ -13,6 +13,7 @@ The other way round, ``create_plot_item`` keeps an image of the table as a
 handout or location of the table's plot, not in any scene.
 """
 
+import copy
 import posixpath
 import uuid
 from collections import defaultdict
@@ -25,13 +26,14 @@ from sorl.thumbnail import get_thumbnail
 from transmeta import get_real_fieldname
 
 from apps.plots.models import Handout, Location, Plot, PlotElement, PlotElementFoe
-from apps.table import operations, placement, sources
+from apps.table import operations, placement, protocol, sources
 from apps.table.models import TableObject
 from apps.table.protocol import (
     GMINFO_DEFAULTS,
     GMINFO_MAX_TEXT,
     GMINFO_SIZE,
     MAX_DATA_BYTES,
+    ProtocolError,
     grid_cell_at,
 )
 from apps.table.uploads import prepare_image, remove_files_on_error, save_file
@@ -264,53 +266,88 @@ def scene_foe(campaign, element_id, foe_id):
     return link.foe, link.count
 
 
-def place_scene_foe(table, user, foe, count, x, y, hidden=False, name="", **fields):
+def place_scene_foe(
+    table, user, foe, count, x, y, hidden=False, name="", locked=False, clear_all=False
+):
     """Place ``count`` tokens of ``foe`` around x/y; return them, in order.
 
-    Each token is made like one dropped from the token picker
-    (``operations.create_object`` with ``foe_id``): the foe's image, name
-    and full health, its own health from then on, one grid cell of the map
-    under x/y in size. The first goes on x/y or the nearest spot where it
-    covers no token, each further one on the nearest spot left free
-    (``placement.place_free`` over the tokens layer, so maps and images
-    under them don't push them away). With more than one, the tokens are
-    numbered ("Legionary 1", "Legionary 2", ...), after ``name`` if given
-    instead of the foe's name. ``fields`` are more fields of an
-    ``object.create`` message for each (``locked``). Tokens already on the
-    table are never touched. One transaction: all or none; each is
-    broadcast once it commits.
+    Each token is what the token picker makes of the foe
+    (``sources.token_defaults``): its image, name and full health, its own
+    health from then on, one grid cell of the map under x/y in size. The
+    first goes on x/y or the nearest spot where it covers no token, each
+    further one on the nearest spot left free (``placement.place_free_many``
+    over the tokens layer, so maps and images under them don't push them
+    away; with ``clear_all`` over every layer, maps included). With more
+    than one, the tokens are numbered ("Legionary 1", "Legionary 2", ...),
+    after ``name`` if given instead of the foe's name; ``hidden`` and
+    ``locked`` apply to each. Tokens already on the table are never touched.
+
+    One transaction, all or none, and a few queries whatever the count: the
+    spots are found in one pass, the tokens saved in one insert and settled
+    in the fog together, and once it commits each is broadcast
+    (``object.upserted``, to the GM alone while hidden). Raises
+    ``ProtocolError`` for a foe outside the table's scope.
     """
+    try:
+        source_kind, source = sources.resolve_source(table.scope, foe_id=foe.pk)
+    except LookupError:
+        raise ProtocolError(_("unknown token source")) from None
+    defaults = sources.token_defaults(source_kind, source)
+    for key in ("kind", "url", "controlled_by"):
+        defaults.pop(key)
+    data = defaults.pop("data")
     size = grid_cell_at(table, x, y) or sources.TOKEN_SIZE
-    tokens = []
+    base = (name or foe.name)[: TableObject._meta.get_field("name").max_length - 3]
     with transaction.atomic():
-        for number in range(1, count + 1):
-            left, top = placement.place_free(
-                table,
-                x - size / 2,
-                y - size / 2,
-                size,
-                size,
-                layers=(TableObject.LAYER_TOKENS,),
-                margin=SCENE_FOE_MARGIN,
+        positions = placement.place_free_many(
+            table,
+            count,
+            x - size / 2,
+            y - size / 2,
+            size,
+            size,
+            layers=None if clear_all else (TableObject.LAYER_TOKENS,),
+            margin=SCENE_FOE_MARGIN,
+        )
+        z = operations.next_z(table)
+        tokens = [
+            TableObject(
+                table=table,
+                kind=TableObject.KIND_TOKEN,
+                created_by=user,
+                **{
+                    **defaults,
+                    "name": f"{base} {number}" if count > 1 else name or foe.name,
+                    "x": left,
+                    "y": top,
+                    "width": size,
+                    "height": size,
+                    "z": z + number - 1,
+                    "hidden": hidden,
+                    "locked": locked,
+                    "data": copy.deepcopy(data),
+                },
             )
-            values = {
-                "foe_id": foe.pk,
-                "x": left + size / 2,
-                "y": top + size / 2,
-                "width": size,
-                "height": size,
-                "hidden": hidden,
-                **fields,
-            }
-            base = name or foe.name
-            if count > 1:
-                values["name"] = f"{base} {number}"
-            elif name:
-                values["name"] = name
-            tokens.append(
-                operations.create_object(table, user, TableObject.KIND_TOKEN, values)
-            )
+            for number, (left, top) in enumerate(positions, start=1)
+        ]
+        TableObject.objects.bulk_create(tokens)
+        operations.settle_new_objects(table, tokens)
+        # Once more with what ``as_dict`` reads, so neither the answer nor the
+        # broadcasts query per token.
+        by_pk = {
+            token.pk: token
+            for token in TableObject.objects.filter(
+                pk__in=[token.pk for token in tokens]
+            ).for_state(for_gm=True)
+        }
+        tokens = [by_pk[token.pk] for token in tokens]
+        operations.after_commit(_broadcast_new, tokens)
     return tokens
+
+
+def _broadcast_new(objects):
+    for obj in objects:
+        protocol.broadcast_upserted(obj, was_hidden=True)
 
 
 def item_image(item):

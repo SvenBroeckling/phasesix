@@ -14,8 +14,11 @@ it into every linked token and broadcasts them like a health change. A foe
 token's ``data.protection_used`` is its own (``views.TokenProtectionView``).
 
 The rule for edits on the table: the GM may set a token's health by hand, and
-that value stays until the source's health changes again. Saves that leave the
-source's health alone (a new description, boost, ...) never touch the tokens.
+that value stays until the source's health changes again. A sync writes only
+what changed at the source (``TOKEN_KEYS``): a spent point of a pet's
+protection leaves a hand-set health alone, and a health change leaves the
+token's protection alone. Saves that change neither (a new description,
+boost, ...) never touch the tokens.
 
 A character that joins or leaves a campaign, or turns from a player character
 into an NPC or back, changes whose token frame its tokens show: the tables of
@@ -54,6 +57,13 @@ HEALTH_FIELDS = {
     Character: ("health", "lineage_id"),
     CharacterFoe: ("health", "max_health", "protection_used"),
 }
+# Which key of a token's ``data`` each of those fields feeds.
+TOKEN_KEYS = {
+    "health": "health",
+    "lineage_id": "health",
+    "max_health": "health",
+    "protection_used": "protection_used",
+}
 # ``update_fields`` that may change a token's state; other saves leave it.
 STATE_UPDATE_FIELDS = {"health", "lineage", "max_health", "protection_used"}
 SNAPSHOT = "_table_health_snapshot"
@@ -85,10 +95,16 @@ def health_saved(sender, instance, created, update_fields=None, **kwargs):
     # A new source has no tokens yet; an unchanged health costs no query.
     if created or kwargs.get("raw") or before == after:
         return
+    fields = HEALTH_FIELDS[type(instance)]
+    keys = {
+        TOKEN_KEYS[field]
+        for index, field in enumerate(fields)
+        if before is None or before[index] != after[index]
+    }
     # robust: a failing broadcast (channel layer down) is logged instead of
     # failing the request that has already committed the new health.
     transaction.on_commit(
-        lambda: sync_token_health(instance), using=kwargs["using"], robust=True
+        lambda: sync_token_health(instance, keys), using=kwargs["using"], robust=True
     )
 
 
@@ -119,9 +135,10 @@ def _token_state(instance):
     return None if source is None else {"health": character_health(source)}
 
 
-def sync_token_health(instance):
+def sync_token_health(instance, keys=None):
     """Write the source's health (and a pet's spent protection) into its
-    tokens and broadcast the changed ones.
+    tokens and broadcast the changed ones; ``keys`` limits it to those keys
+    of ``data`` (``TOKEN_KEYS``), all of them without.
 
     The token lookup is the only query when no token links to ``instance``.
     The health is read again from the database under the token locks, so
@@ -153,6 +170,8 @@ def sync_token_health(instance):
         state = _token_state(instance)
         if state is None:
             return
+        if keys is not None:
+            state = {key: value for key, value in state.items() if key in keys}
         for token in tokens:
             data = token.data if isinstance(token.data, dict) else {}
             if all(data.get(key) == value for key, value in state.items()):

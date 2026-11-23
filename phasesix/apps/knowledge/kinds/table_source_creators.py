@@ -32,6 +32,7 @@ from apps.plots.models import PlotElementFoe
 from apps.table import (
     fog,
     operations,
+    placement,
     plot_items,
     props,
     protocol,
@@ -107,8 +108,10 @@ class TokenCreator(Creator):
         "count": "For a plot_foe or world_foe: how many tokens of it to place, "
         f"1 to {PlotElementFoe.MAX_COUNT} (default 1), such as a scene's count. "
         "The first goes to the position, the others next to it where they "
-        'cover no token, numbered after the name ("Legionary 1", ...); each '
-        "keeps its own health. The answer is the first token.",
+        "cover no token (and, when the first is on no map, as with "
+        '"auto" or "near", nothing at all, maps included), numbered after '
+        'the name ("Legionary 1", ...); each keeps its own health. The '
+        "answer is the first token.",
     }
     required = ("source",)
     layer = TableObject.LAYER_TOKENS
@@ -136,6 +139,15 @@ class TokenCreator(Creator):
             if values["layer"] != TableObject.LAYER_TOKENS:
                 raise ValidationError("count: several tokens go on the tokens layer")
             box = centred(values)
+            # Beside the maps ("auto", "near" or a point off them), the
+            # others stay off them too; on a map they take its cells.
+            first = (
+                values["x"],
+                values["y"],
+                values["x"] + values["width"],
+                values["y"] + values["height"],
+            )
+            on_map = placement.covers_any(table, first, (TableObject.LAYER_MAP,))
             return plot_items.place_scene_foe(
                 table,
                 user,
@@ -146,6 +158,7 @@ class TokenCreator(Creator):
                 hidden=values["hidden"],
                 name=values["name"],
                 locked=values["locked"],
+                clear_all=not on_map,
             )[0]
         patch = {**centred(values), SOURCE_LINKS[kind]: pk}
         if not patch["name"]:
