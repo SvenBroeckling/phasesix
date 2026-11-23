@@ -1,8 +1,11 @@
 from django import forms
 from django.utils.html import format_html
+from django.utils.text import capfirst
 from django.utils.translation import gettext_lazy as _
 
 from apps.campaigns.models import Campaign
+from apps.plots.forms import further_epoch_choices
+from apps.plots.models import Plot
 from apps.rules.models import Extension
 
 
@@ -46,6 +49,29 @@ class CampaignSettingsGameForm(forms.ModelForm):
     #: Fields whose change can be handed on to the player characters.
     CHARACTER_FIELDS = ("epoch_extension", "extensions", "currency_map")
 
+    # Not a campaign field: the further epochs of the campaign's plot
+    # (``Plot.epoch_extensions``), set by ``save_further_epochs``.
+    further_epochs = forms.ModelMultipleChoiceField(
+        queryset=Extension.objects.none(),
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+        label=capfirst(_("further epochs")),
+        help_text=_(
+            "Epochs the campaign's plot also visits, as in time travel. Their "
+            "canon foes are offered in the plot and at the campaign's tables; "
+            "characters, items and the world stay in the campaign's epoch."
+        ),
+    )
+
+    # The further epochs right after the campaign's epoch and extensions.
+    field_order = (
+        "name",
+        "abstract",
+        "epoch_extension",
+        "extensions",
+        "further_epochs",
+    )
+
     class Meta:
         model = Campaign
         fields = (
@@ -86,6 +112,33 @@ class CampaignSettingsGameForm(forms.ModelForm):
         # Only asked while the campaign has predefined characters.
         if not self.instance.has_pregens:
             del self.fields["custom_characters_allowed"]
+        self.plot = Plot.objects.filter(campaign=self.instance).first()
+        if self.plot is None:
+            del self.fields["further_epochs"]
+        else:
+            # Retired epochs the plot has stay offered, so they survive a save.
+            further = self.fields["further_epochs"]
+            further.queryset = further_epoch_choices(
+                self.plot, self.instance.epoch_extension_id
+            )
+            further.initial = list(
+                self.plot.epoch_extensions.filter(type=Extension.TYPE_EPOCH)
+            )
+
+    def clean(self):
+        cleaned_data = super().clean()
+        further = cleaned_data.get("further_epochs")
+        epoch = cleaned_data.get("epoch_extension", self.instance.epoch_extension)
+        if further is not None and epoch is not None:
+            # A newly chosen epoch of the campaign is no further one.
+            cleaned_data["further_epochs"] = further.exclude(pk=epoch.pk)
+        return cleaned_data
+
+    def save_further_epochs(self):
+        """Give the campaign's plot the chosen further epochs; after
+        ``Campaign.sync_plot_scope``, in the same transaction."""
+        if "further_epochs" in self.fields:
+            self.plot.epoch_extensions.set(self.cleaned_data["further_epochs"])
 
     @property
     def changed_character_fields(self):

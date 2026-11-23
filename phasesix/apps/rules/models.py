@@ -8,6 +8,7 @@ from django.db import models
 from django.db.models import Prefetch, Q, QuerySet, Sum
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 from sorl.thumbnail import get_thumbnail
 from transmeta import TransMeta
 
@@ -1003,7 +1004,8 @@ class Foe(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
 
     strength = models.IntegerField(_("strength"), default=2)
     dexterity = models.IntegerField(_("dexterity"), default=2)
-    mind = models.IntegerField(_("mind"), default=2)
+    # Its own context: "mind" is also a skill kind ("geistig" in German).
+    mind = models.IntegerField(pgettext_lazy("foe", "mind"), default=2)
 
     # Values only displayed if other than default
 

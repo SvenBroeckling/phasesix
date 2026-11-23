@@ -512,6 +512,15 @@ class XhrCampaignFragmentView(DetailView):
             if not self.object.may_view_settings(self.request.user):
                 raise PermissionDenied()
             context["archived"] = self.object.is_archived_by(self.request.user)
+            plot = Plot.objects.filter(campaign=self.object).first()
+            # The plot's further epochs: for its game master only.
+            if plot is not None and context["may_edit"]:
+                context["show_further_epochs"] = True
+                context["further_epochs"] = list(
+                    plot.epoch_extensions.filter(type=Extension.TYPE_EPOCH).order_by(
+                        "ordering", "pk"
+                    )
+                )
         if fragment == "statistics":
             if not self.object.may_view_rolls(self.request.user):
                 raise PermissionDenied()
@@ -975,10 +984,13 @@ class XhrCampaignSettingsView(UpdateView):
         raise Exception(f"Unknown mode: {self.kwargs['mode']}")
 
     def form_valid(self, form):
-        response = super().form_valid(form)
-        changed = getattr(form, "changed_character_fields", [])
-        if {"epoch_extension", "extensions"} & set(changed):
-            self.object.sync_plot_scope()
+        with transaction.atomic():
+            response = super().form_valid(form)
+            changed = getattr(form, "changed_character_fields", [])
+            if {"epoch_extension", "extensions"} & set(changed):
+                self.object.sync_plot_scope()
+            if hasattr(form, "save_further_epochs"):
+                form.save_further_epochs()
         if not changed:
             return response
         form = ApplyCampaignSettingsForm(

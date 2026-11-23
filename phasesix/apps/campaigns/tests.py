@@ -3413,6 +3413,148 @@ class CampaignSettingsTests(TestCase):
         self.assertNotIn("epoch_extension", form.fields)
         self.assertNotIn("extensions", form.fields)
 
+    def further_epochs_setup(self):
+        from apps.rules.models import Extension, Foe, FoeType
+
+        far = Extension.objects.create(
+            name_de="Far future", identifier="settings-far", type="e"
+        )
+        retired = Extension.objects.create(
+            name_de="Lost age", identifier="settings-lost", type="e", is_active=False
+        )
+        far_foe = Foe.objects.create(
+            name_de="Far drone", type=FoeType.objects.create(name_de="Machines")
+        )
+        far_foe.extensions.add(far)
+        return far, retired, far_foe
+
+    def further_epochs(self):
+        plot = self.campaign.get_or_create_plot()
+        return set(plot.epoch_extensions.all())
+
+    def test_game_master_sets_and_clears_the_plots_further_epochs(self):
+        far, retired, far_foe = self.further_epochs_setup()
+        plot = self.campaign.get_or_create_plot()
+        picker = reverse("plots:select_unassigned_foe", kwargs={"plot_pk": plot.pk})
+        fragment = reverse(
+            "campaigns:xhr_campaign_fragment",
+            kwargs={"pk": self.campaign.pk, "fragment_template": "settings"},
+        )
+        self.client.force_login(self.game_master)
+
+        form = self.client.get(self.settings_url()).context["form"]
+        # Selectable epochs without the campaign's own; also with a fixed epoch.
+        self.assertEqual(
+            set(form.fields["further_epochs"].queryset), {self.new_epoch, far}
+        )
+        self.assertNotIn(
+            far_foe, self.client.get(picker).context["picker"].group("foes").all
+        )
+
+        response = self.client.post(
+            self.settings_url(), self.game_data(further_epochs=[far.pk])
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.further_epochs(), {far})
+        self.assertIn(
+            far_foe, self.client.get(picker).context["picker"].group("foes").all
+        )
+        self.assertEqual(self.client.get(fragment).context["further_epochs"], [far])
+        self.assertEqual(
+            self.client.get(self.settings_url())
+            .context["form"]["further_epochs"]
+            .initial,
+            [far],
+        )
+
+        # A player sees neither the field's value nor may post it.
+        self.client.force_login(self.player)
+        self.assertNotIn("further_epochs", self.client.get(fragment).context)
+        response = self.client.post(self.settings_url(), self.game_data())
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(self.further_epochs(), {far})
+
+        self.client.force_login(self.game_master)
+        self.client.post(self.settings_url(), self.game_data())
+        self.assertEqual(self.further_epochs(), set())
+
+        # A world with a fixed epoch still offers further ones.
+        self.world.fixed_epoch = self.epoch
+        self.world.save()
+        form = self.client.get(self.settings_url()).context["form"]
+        self.assertNotIn("epoch_extension", form.fields)
+        self.assertIn(far, form.fields["further_epochs"].queryset)
+
+    def test_further_epochs_refuse_what_is_no_selectable_epoch(self):
+        far, retired, _ = self.further_epochs_setup()
+        self.client.force_login(self.game_master)
+
+        for refused in (self.magic, retired, self.epoch):
+            with self.subTest(refused=refused):
+                response = self.client.post(
+                    self.settings_url(),
+                    self.game_data(name="Renamed", further_epochs=[far.pk, refused.pk]),
+                )
+
+                self.assertEqual(response.status_code, 200)
+                self.assertIn("further_epochs", response.context["form"].errors)
+                self.campaign.refresh_from_db()
+                self.assertEqual(self.campaign.name, "Settings campaign")
+                self.assertEqual(self.further_epochs(), set())
+
+    def test_further_epochs_lose_the_new_epoch_and_keep_a_retired_one(self):
+        far, retired, _ = self.further_epochs_setup()
+        plot = self.campaign.get_or_create_plot()
+        plot.epoch_extensions.set([self.new_epoch, retired])
+        self.client.force_login(self.game_master)
+
+        # The retired epoch is still offered, so saving the form keeps it.
+        form = self.client.get(self.settings_url()).context["form"]
+        self.assertIn(retired, form.fields["further_epochs"].queryset)
+        response = self.client.post(
+            self.settings_url(),
+            self.game_data(
+                name="Renamed", further_epochs=[self.new_epoch.pk, retired.pk]
+            ),
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.further_epochs(), {self.new_epoch, retired})
+
+        # The campaign moves to one of its further epochs: it is no further one.
+        self.client.post(
+            self.settings_url(),
+            self.game_data(
+                epoch_extension=self.new_epoch.pk,
+                further_epochs=[self.new_epoch.pk, retired.pk, far.pk],
+            ),
+        )
+
+        self.campaign.refresh_from_db()
+        self.assertEqual(self.campaign.epoch_extension, self.new_epoch)
+        self.assertEqual(self.further_epochs(), {retired, far})
+
+    def test_a_campaign_without_plot_has_no_further_epochs(self):
+        from apps.campaigns.forms import CampaignSettingsGameForm
+
+        campaign = Campaign.objects.create(
+            name="Plotless",
+            created_by=self.game_master,
+            world_extension=self.world,
+            epoch_extension=self.epoch,
+            currency_map=self.coins,
+        )
+        self.client.force_login(self.game_master)
+        fragment = reverse(
+            "campaigns:xhr_campaign_fragment",
+            kwargs={"pk": campaign.pk, "fragment_template": "settings"},
+        )
+
+        form = CampaignSettingsGameForm(instance=campaign)
+
+        self.assertNotIn("further_epochs", form.fields)
+        self.assertNotIn("show_further_epochs", self.client.get(fragment).context)
+
     def test_game_form_asks_for_own_characters_only_with_pregens(self):
         from apps.campaigns.forms import CampaignSettingsGameForm
 

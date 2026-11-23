@@ -7,7 +7,7 @@ from django.core.management import call_command
 from django.db import IntegrityError, connection, transaction
 from django.template import Context
 from django.template import Template as Template_
-from django.test import TestCase, override_settings
+from django.test import RequestFactory, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import translation
@@ -16,6 +16,7 @@ from PIL import Image
 
 from apps.armory.models import ProtectionType
 from apps.characters.models import Character, CharacterFoe
+from apps.homebrew.forms import CreateFoeForm
 from apps.magic.models import SpellOrigin
 from apps.rules import protection
 from apps.rules.models import (
@@ -270,6 +271,17 @@ class FoeEncounterFieldsTests(TestCase):
             name_en="Legionary",
             type=FoeType.objects.create(name_de="Menschen", name_en="Humans"),
         )
+
+    def test_foe_form_names_strength_and_mind_as_the_cards_do(self):
+        request = RequestFactory().get("/")
+        request.user = AnonymousUser()
+        with translation.override("de"):
+            form = CreateFoeForm(character=None, campaign=None, request=request)
+            labels = [str(form[name].label) for name in ("strength", "mind")]
+            skill_kind = Skill(kind="m").get_kind_display()
+        self.assertEqual(labels, ["Stärke", "Geist"])
+        # The skill kind keeps its own word for the same msgid.
+        self.assertEqual(skill_kind, "geistig")
 
     def test_tier_and_group_size_stay_in_their_bounds(self):
         for field, value, valid in (

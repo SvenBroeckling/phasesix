@@ -47,6 +47,20 @@ def master_world_extensions(plot=None):
     return extensions.distinct().order_by("ordering", "pk")
 
 
+def further_epoch_choices(plot, own_epoch_id):
+    """The epochs ``plot`` may visit besides ``own_epoch_id``: the selectable
+    ones and those it already has, retired or not (an unsaved or missing plot
+    has none)."""
+    epochs = Extension.objects.selectable(Extension.TYPE_EPOCH)
+    if plot is not None and plot.pk:
+        epochs = (
+            epochs | plot.epoch_extensions.filter(type=Extension.TYPE_EPOCH)
+        ).distinct()
+    if own_epoch_id:
+        epochs = epochs.exclude(pk=own_epoch_id)
+    return epochs.order_by("ordering", "pk")
+
+
 def limit_further_epochs(form):
     """Offer the selectable epochs (``Extension.objects.selectable``) as the
     plot's further epochs, and the ones it already has even if they are no
@@ -56,14 +70,7 @@ def limit_further_epochs(form):
     if field is None:
         return
     plot = form.instance
-    epochs = Extension.objects.selectable(Extension.TYPE_EPOCH)
-    if plot.pk:
-        epochs = (
-            epochs | plot.epoch_extensions.filter(type=Extension.TYPE_EPOCH)
-        ).distinct()
-    if plot.epoch_extension_id:
-        epochs = epochs.exclude(pk=plot.epoch_extension_id)
-    field.queryset = epochs.order_by("ordering", "pk")
+    field.queryset = further_epoch_choices(plot, plot.epoch_extension_id)
     field.help_text = _(
         "Epochs the plot also visits, as in time travel. Their canon foes are "
         "offered in the plot and the campaigns that play it; characters, items "
