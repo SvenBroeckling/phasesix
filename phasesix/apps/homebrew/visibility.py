@@ -336,6 +336,24 @@ def runs_campaign_of(obj, user):
     )
 
 
+def runs_character_campaign_of(obj, user):
+    """Whether ``user`` is the game master of the campaign that the character
+    plays in whose own homebrew ``obj`` is (``homebrew_character``, no
+    campaign of its own): the campaign the character plays in, or for a plot
+    NPC the campaign of its plot (``Character.pc_or_npc_campaign``), with
+    the same notion of running it as ``runs_campaign_of``. A character in no
+    campaign has no game master."""
+    if not (
+        obj.is_homebrew
+        and obj.homebrew_character_id
+        and not obj.homebrew_campaign_id
+        and not getattr(obj, "homebrew_plot_id", None)
+    ):
+        return False
+    campaign = obj.homebrew_character.pc_or_npc_campaign
+    return campaign is not None and campaign.may_edit(user)
+
+
 def may_write_foe(foe, user):
     """Whether ``user`` may change ``foe``: its creator (or a superuser) for
     homebrew, a superuser alone for core foes, whoever may edit the master
@@ -348,13 +366,18 @@ def may_write_foe(foe, user):
 def shows_motives(foe, user, editable=None):
     """Whether ``user`` reads ``foe``'s motives and tactics.
 
-    A canon foe's are public. Inside a campaign they are the game master's
-    secret, like hidden homebrew (``sees_campaign_secrets``): only who may
-    write the foe (``editable``, its ``may_write_foe``: its creator, a
-    master's editors for plot lore, a superuser) and the game master of the
-    campaign whose homebrew it is (``runs_campaign_of``) read them. Players
-    never do, not even of a foe a scene shows them or one they keep as a
-    companion, and neither do visitors. ``user`` may be None or anonymous.
+    A canon foe's are public. Homebrew's are a secret like hidden homebrew
+    (``sees_campaign_secrets``): only who may write the foe (``editable``,
+    its ``may_write_foe``: its creator, a master's editors for plot lore, a
+    superuser) reads them, and the game master of the campaign whose
+    homebrew it is (``runs_campaign_of``), or of the campaign the character
+    plays in whose own homebrew it is (``runs_character_campaign_of``).
+    Other players never do, not even of a foe a scene shows them or one
+    they keep as a companion, and neither do visitors. ``user`` may be None
+    or anonymous.
+
+    A list of cards loads what the rule asks with the foes
+    (``FoeObject.prefetch_cards``), so it costs no query per card.
     """
     if not foe.is_homebrew:
         return True
@@ -362,4 +385,6 @@ def shows_motives(foe, user, editable=None):
         user = AnonymousUser()
     if editable is None:
         editable = may_write_foe(foe, user)
-    return bool(editable or runs_campaign_of(foe, user))
+    return bool(
+        editable or runs_campaign_of(foe, user) or runs_character_campaign_of(foe, user)
+    )

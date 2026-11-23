@@ -26,7 +26,7 @@ from apps.content_warnings import lists as warning_lists
 from apps.homebrew.visibility import (
     campaigns_seen_by_q,
     runs_campaign_of,
-    shows_motives,  # noqa: F401 (kinds.foes imports it from here)
+    shows_motives,  # noqa: F401 (the MCP's motives tests import it from here)
 )
 from apps.knowledge.docs import (
     Doc,

@@ -34,6 +34,7 @@ from apps.armory.models import ProtectionType
 from apps.campaigns.models import Campaign
 from apps.homebrew.models import make_lore
 from apps.homebrew.pages import site_url
+from apps.homebrew.visibility import may_write_foe, shows_motives
 from apps.knowledge.docs import (
     Doc,
     Entry,
@@ -53,7 +54,6 @@ from apps.knowledge.kinds.data import (
     flag_decides,
     foe_entry,
     readable_foe,
-    shows_motives,
     visibility_values,
     visible_foes,
     write_visibility,
@@ -122,8 +122,9 @@ FOE_FIELDS = {
     "encounters to the group; null clears it.",
     "motives_and_tactics": "One sentence on what the foe wants and how it "
     'fights, such as "guards the nest, flees from fire"; translated. A '
-    "campaign's foe shows it to its game master and who may write the foe "
-    "only, never to players; a canon foe's is public.",
+    "homebrew foe shows it only to who may write the foe and the game "
+    "master of its campaign (for a character's own foe, the campaign the "
+    "character plays in), never to other players; a canon foe's is public.",
     "group_size": "For a minion or horde only: how many creatures the entry "
     f"stands for, 1 to {Foe.GROUP_SIZE_MAX}; null clears it. Refused for any other role (or "
     "none); setting role to another one clears it.",
@@ -190,17 +191,12 @@ FEATURE_RANGES = {"ordering": (0, 1000)}
 IMAGE_SLOTS = ["main"]
 
 
-def may_write(foe, user):
-    """Whether ``user`` may change ``foe``, its actions, features,
-    protection and image.
-
-    A curator who accepts a homebrew foe keeps its ``created_by``; only a
-    superuser changes core foes, so they stay as reviewed. Plot lore belongs
-    to its master plot, so whoever may edit the master changes it too.
-    """
-    if foe.is_lore and foe.homebrew_plot.may_edit(user):
-        return True
-    return foe.may_edit(user) and (foe.is_homebrew or user.is_superuser)
+#: Whether ``user`` may change ``foe``, its actions, features, protection and
+#: image (``homebrew.visibility.may_write_foe``). A curator who accepts a
+#: homebrew foe keeps its ``created_by``; only a superuser changes core foes,
+#: so they stay as reviewed. Plot lore belongs to its master plot, so whoever
+#: may edit the master changes it too.
+may_write = may_write_foe
 
 
 def may_set_extensions(foe, user):

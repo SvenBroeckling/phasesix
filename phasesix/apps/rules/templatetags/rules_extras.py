@@ -113,12 +113,14 @@ def foe_tier_steps(foe):
 
 
 def viewer(context):
-    """The user a template renders for: ``user`` from the context processor,
-    else the request's, else None (an anonymous reader)."""
-    user = context.get("user")
-    if user is None and context.get("request") is not None:
-        user = context["request"].user
-    return user
+    """The user a template renders for: the request's, else (a context
+    without a request, such as ``object_widget``'s own) its ``user``, else
+    None (an anonymous reader). The request comes first, so a context that
+    carries another ``user`` never widens what the viewer sees."""
+    request = context.get("request")
+    if request is not None:
+        return request.user
+    return context.get("user")
 
 
 @register.simple_tag(takes_context=True)

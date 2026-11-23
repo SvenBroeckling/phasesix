@@ -563,7 +563,9 @@ class PetPanelTest(FoePanelFixtures):
         """A game master's foe kept as a pet keeps its motives and tactics from
         the players, in the companion sidebar and in the pet panel; a canon
         pet's are public, a player-brewed pet's are its creator's and the
-        game master's (``apps.homebrew.visibility.shows_motives``)."""
+        game master's, and so are those of a foe of the character's own, brewed
+        before it joined the campaign
+        (``apps.homebrew.visibility.shows_motives``)."""
         motives = "Lures the party into the bog."
 
         def pet_of(foe, name):
@@ -602,6 +604,17 @@ class PetPanelTest(FoePanelFixtures):
             ),
             "Krähe",
         )
+        own = pet_of(
+            Foe.objects.create(
+                name_de="Irrlicht",
+                type=self.foe.type,
+                health=5,
+                is_homebrew=True,
+                homebrew_character=self.character,
+                created_by=self.player,
+            ),
+            "Irrlicht",
+        )
         readers = {
             "owner": self.player,
             "gm": self.gm,
@@ -612,6 +625,7 @@ class PetPanelTest(FoePanelFixtures):
             "canon": (canon, {"owner", "gm", "other", "anonymous"}),
             "gm foe": (gm_foe, {"gm"}),
             "player-brewed": (brewed, {"owner", "gm"}),
+            "the character's own": (own, {"owner", "gm"}),
         }
         for kind, ((pet, token), sees) in expected.items():
             for who, user in readers.items():
