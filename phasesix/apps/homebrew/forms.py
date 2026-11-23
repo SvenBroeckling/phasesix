@@ -1,4 +1,6 @@
 from django import forms
+from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
+from django.core.validators import MaxValueValidator
 from django.utils.translation import gettext_lazy as _
 
 from apps.armory.models import (
@@ -437,10 +439,74 @@ CreateFoeFeatureFormSet.legend = _("Features")
 
 #: Said once above a foe's protection rows (``legend``, ``hint``), not under each value.
 FOE_PROTECTION_HINT = FoeProtection._meta.get_field("value").help_text
+#: The codes of a model's uniqueness errors (``Model.unique_error_message``).
+UNIQUE_CODES = ("unique", "unique_together")
+
+
+def listed_twice(protection_type):
+    return _("%(kind)s is listed twice.") % {"kind": protection_type}
+
+
+class FoeProtectionRowForm(forms.ModelForm):
+    """A row of a foe's protection. A kind the foe already has in the
+    database is refused on the row with the kind's name, as the formset
+    refuses a kind entered twice (``FoeProtectionRowsMixin``), instead of
+    the model's sentence; ``duplicate_kind`` is then that kind."""
+
+    duplicate_kind = None
+
+    def validate_constraints(self):
+        super().validate_constraints()
+        errors = self._errors.get(NON_FIELD_ERRORS)
+        if not errors:
+            return
+        kept = [error for error in errors.as_data() if error.code not in UNIQUE_CODES]
+        if len(kept) == len(errors):
+            return
+        if kept:
+            self._errors[NON_FIELD_ERRORS] = self.error_class(kept)
+        else:
+            del self._errors[NON_FIELD_ERRORS]
+        self.duplicate_kind = self.instance.protection_type
+        self.add_error("protection_type", listed_twice(self.duplicate_kind))
+
+
+class FoeProtectionRowsMixin:
+    """For a formset of ``FoeProtectionRowForm`` rows: a kind in two rows that
+    stay (new or saved) is refused on each of them and above the rows with
+    the kind's name, instead of Django's message that names the field.
+    It is the only uniqueness a foe's protection rows have."""
+
+    def validate_unique(self):
+        rows = {}
+        for form in self.forms:
+            kind = form.duplicate_kind or getattr(form, "cleaned_data", {}).get(
+                "protection_type"
+            )
+            if kind is not None and not self._should_delete_form(form):
+                rows.setdefault(kind, []).append(form)
+        messages = []
+        for kind, forms_of_kind in rows.items():
+            if len(forms_of_kind) < 2:
+                continue
+            message = listed_twice(kind)
+            messages.append(message)
+            for form in forms_of_kind:
+                if message not in form.errors.get("protection_type", []):
+                    form.add_error("protection_type", message)
+        if messages:
+            raise ValidationError(messages)
+
+
+class CreateFoeProtectionBaseFormSet(FoeProtectionRowsMixin, forms.BaseInlineFormSet):
+    pass
+
 
 CreateFoeProtectionFormSet = forms.inlineformset_factory(
     parent_model=Foe,
     model=FoeProtection,
+    form=FoeProtectionRowForm,
+    formset=CreateFoeProtectionBaseFormSet,
     fields=["protection_type", "value"],
     extra=2,
     can_delete=False,
@@ -449,21 +515,32 @@ CreateFoeProtectionFormSet = forms.inlineformset_factory(
 CreateFoeProtectionFormSet.legend = _("Protection")
 CreateFoeProtectionFormSet.hint = FOE_PROTECTION_HINT
 
-#: The roles a foe's ``group_size`` belongs to: one entry stands for several
-#: creatures. Any other role, and no role, has no group size.
-GROUP_SIZE_ROLES = (Foe.Role.MINION, Foe.Role.HORDE)
+
+def limit_group_size(form):
+    """Give ``form``'s ``group_size`` field the upper bound
+    ``Foe.GROUP_SIZE_MAX`` (the model field has only its minimum)."""
+    field = form.fields.get("group_size")
+    if field is not None:
+        field.max_value = Foe.GROUP_SIZE_MAX
+        field.validators.append(MaxValueValidator(Foe.GROUP_SIZE_MAX))
+        field.widget.attrs["max"] = Foe.GROUP_SIZE_MAX
 
 
 class FoeGroupSizeForm(forms.ModelForm):
     """Base of the foe forms (create, review, lore and the campaign's
-    homebrew editor): a foe whose role is not in ``GROUP_SIZE_ROLES`` is
-    saved without a group size, whatever was posted. The browser hides the
-    field for those roles; this keeps a stale or hand-made post out too."""
+    homebrew editor): a foe whose role is not in ``Foe.GROUP_SIZE_ROLES`` is
+    saved without a group size, whatever was posted, and a size is at most
+    ``Foe.GROUP_SIZE_MAX``. The browser hides the field for those roles;
+    this keeps a stale or hand-made post out too."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        limit_group_size(self)
 
     def clean(self):
         cleaned_data = super().clean()
         role = cleaned_data.get("role", self.instance.role)
-        if "group_size" in self.fields and role not in GROUP_SIZE_ROLES:
+        if "group_size" in self.fields and role not in Foe.GROUP_SIZE_ROLES:
             cleaned_data["group_size"] = None
         return cleaned_data
 

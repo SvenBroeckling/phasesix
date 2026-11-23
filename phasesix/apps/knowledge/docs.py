@@ -283,7 +283,9 @@ def assign(obj, fields, allowed, translated=()):
     assigned = []
     for name, value in fields.items():
         attname = f"{name}_{lang}" if name in translated else name
-        check_type(name, obj._meta.get_field(attname), value)
+        field = obj._meta.get_field(attname)
+        check_type(name, field, value)
+        check_choice(name, field, value)
         setattr(obj, attname, value)
         assigned.append(attname)
     others = [f.name for f in obj._meta.fields if f.name not in assigned]
@@ -335,6 +337,24 @@ def check_type(name, field, value):
         if not isinstance(value, types):
             raise ValidationError(f"{name}: expected {expected}")
         return
+
+
+def check_choice(name, field, value):
+    """Raise a ``ValidationError`` in English, naming the valid values,
+    unless ``value`` is one of ``field``'s choices (or "" where the field
+    may be blank). Django's own message would be in the site's language."""
+    if not field.choices or value is None:
+        return
+    valid = [key for key, _label in field.flatchoices if key != ""]
+    if value in valid or (field.blank and value == ""):
+        return
+    options = [str(key) for key in valid] + (['""'] if field.blank else [])
+    listed = (
+        f"{', '.join(options[:-1])}, or {options[-1]}"
+        if len(options) > 1
+        else options[0]
+    )
+    raise ValidationError(f"{name}: must be one of {listed}")
 
 
 def link(name, **kwargs):

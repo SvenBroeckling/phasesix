@@ -32,8 +32,8 @@ from transmeta import fallback_language, get_real_fieldname_in_each_language
 
 from apps.armory.models import ProtectionType
 from apps.campaigns.models import Campaign
-from apps.homebrew.forms import GROUP_SIZE_ROLES
 from apps.homebrew.models import make_lore
+from apps.homebrew.pages import site_url
 from apps.knowledge.docs import (
     Doc,
     Entry,
@@ -125,7 +125,7 @@ FOE_FIELDS = {
     "campaign's foe shows it to its game master and who may write the foe "
     "only, never to players; a canon foe's is public.",
     "group_size": "For a minion or horde only: how many creatures the entry "
-    "stands for, 1 to 1000; null clears it. Refused for any other role (or "
+    f"stands for, 1 to {Foe.GROUP_SIZE_MAX}; null clears it. Refused for any other role (or "
     "none); setting role to another one clears it.",
     "protections": "The foe's protection as a list of "
     '{"type": <kind id or name>, "value": '
@@ -152,7 +152,7 @@ FOE_RANGES = {
     "stress_test_succeeded_stress": (0, 100),
     "stress_test_failed_stress": (0, 100),
     "tier": (Foe.TIER_MIN, Foe.TIER_MAX),
-    "group_size": (1, 1000),
+    "group_size": (1, Foe.GROUP_SIZE_MAX),
 }
 # Written after the foe is saved (:func:`_set_relations`).
 RELATION_FIELDS = ("resistances", "weaknesses", "extensions", "protections")
@@ -351,11 +351,11 @@ def _assign_foe(foe, fields, user):
 
 
 def _check_group_size(foe, fields):
-    """Only a minion or horde has a group size (``GROUP_SIZE_ROLES``), as in
+    """Only a minion or horde has a group size (``Foe.GROUP_SIZE_ROLES``), as in
     the site's foe forms. A write that sets another role without naming
     ``group_size`` clears it; one that would leave a group size on another
     role is refused. A write that names neither leaves the foe as it is."""
-    if foe.role in GROUP_SIZE_ROLES or not {"role", "group_size"} & set(fields):
+    if foe.role in Foe.GROUP_SIZE_ROLES or not {"role", "group_size"} & set(fields):
         return
     if "group_size" not in fields:
         foe.group_size = None
@@ -497,7 +497,7 @@ class FoeDoc(Doc):
             foe.name,
             "\n\n".join(body),
             description=_short(foe.short_description),
-            resource=foe.get_absolute_url(),
+            resource=site_url(foe),
             editable=bool(fields),
             fields=fields,
             image=image_url(foe.image),
@@ -639,7 +639,7 @@ class FoeActionDoc(Doc):
             action.name,
             action.effect,
             description=f"Action of {foe.name}, skill {action.skill}",
-            resource=foe.get_absolute_url(),
+            resource=site_url(foe),
             editable=editable,
             fields=ACTION_FIELDS if editable else {},
             lang=self.ctx.lang,
@@ -722,7 +722,7 @@ class FoeFeatureDoc(Doc):
             feature.name,
             feature.description,
             description=f"Feature of {foe.name}, {feature.kind}",
-            resource=foe.get_absolute_url(),
+            resource=site_url(foe),
             editable=editable,
             fields=FEATURE_FIELDS if editable else {},
             lang=self.ctx.lang,

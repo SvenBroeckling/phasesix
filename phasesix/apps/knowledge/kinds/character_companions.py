@@ -143,9 +143,14 @@ class FoesRelation(SheetObjectRelation):
     def update(self, character, row, fields):
         assign(row, fields, tuple(self.fields))
         check_ranges(row, fields, {"max_health": (1, 1000)})
+        changed = list(fields)
         # The sheet's form leaves health above a lowered maximum.
-        row.health = min(row.health, row.max_health)
-        row.save()
+        if row.health > row.max_health:
+            row.health = row.max_health
+            changed.append("health")
+        # Only what this write changes: a full save would write back the
+        # spent protection as loaded, losing a spend at the same moment.
+        row.save(update_fields=changed)
 
     def row_title(self, row):
         return str(row)

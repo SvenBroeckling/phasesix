@@ -2490,8 +2490,8 @@ class MasterPlotLoreTests(TestCase):
             [(normal, 5), (poison, 2)],
         )
 
-        # A new row of a kind the foe already has is refused on that row,
-        # and the form says so; nothing changes.
+        # A new row of a kind the foe already has is refused on that row's
+        # kind, which the message names; nothing changes.
         armour, poison_points = foe.foeprotection_set.all()
         response = self.client.post(
             edit,
@@ -2514,8 +2514,10 @@ class MasterPlotLoreTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         clash = response.context["formsets"]["protections"].forms[2]
-        self.assertEqual(len(clash.non_field_errors()), 1)
-        self.assertContains(response, escape(clash.non_field_errors()[0]))
+        self.assertFalse(clash.non_field_errors())
+        self.assertEqual(len(clash.errors["protection_type"]), 1)
+        self.assertIn("Normaler Schutz", clash.errors["protection_type"][0])
+        self.assertContains(response, escape(clash.errors["protection_type"][0]))
         foe.refresh_from_db()
         self.assertEqual(foe.role, "leader")
         self.assertEqual(
@@ -2838,6 +2840,79 @@ class LoreFormLabelTests(TestCase):
                 ["Name (Deutsch)", "Name (Englisch)"],
                 "Effekt (Englisch)",
             ),
+        )
+
+
+class LoreFoeProtectionRowsTests(TestCase):
+    """A kind of protection twice, among a lore foe's saved and new rows."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.foe = Foe.objects.create(
+            name_de="Mühlengeist", type=FoeType.objects.create(name_de="Geist")
+        )
+        cls.normal = ProtectionType.objects.create(name_de="Normaler Schutz")
+        cls.fire = ProtectionType.objects.create(name_de="Feuerschutz")
+        cls.armour = cls.foe.foeprotection_set.create(
+            protection_type=cls.normal, value=2
+        )
+        cls.fire_points = cls.foe.foeprotection_set.create(
+            protection_type=cls.fire, value=1
+        )
+
+    def formset(self, rows, initial=2):
+        from apps.curators_desk.lore import LoreFoeProtectionFormSet
+
+        saved = [
+            {
+                "id": row.pk,
+                "foe": self.foe.pk,
+                "protection_type": row.protection_type_id,
+            }
+            for row in (self.armour, self.fire_points)
+        ][:initial]
+        rows = [
+            {**saved[i], **row} if i < initial else row for i, row in enumerate(rows)
+        ]
+        formset = LoreFoeProtectionFormSet(
+            formset_data("protections", rows, initial=initial),
+            instance=self.foe,
+            prefix="protections",
+        )
+        self.assertFalse(formset.is_valid())
+        return formset
+
+    def row_errors(self, formset):
+        return [form.errors.get("protection_type", []) for form in formset.forms]
+
+    def test_a_kind_twice_is_named_on_its_rows_and_above_them(self):
+        cases = {
+            # A saved row changed to the kind of the other one.
+            "edited": [
+                {"value": 2},
+                {"protection_type": self.normal.pk, "value": 1},
+            ],
+            # A new row with the kind of a saved one.
+            "added": [
+                {"value": 2},
+                {"value": 1},
+                {"protection_type": self.normal.pk, "value": 3},
+            ],
+        }
+        for case, rows in cases.items():
+            with self.subTest(case):
+                formset = self.formset(rows)
+                errors = self.row_errors(formset)
+                self.assertEqual(len(errors[0]), 1)
+                self.assertIn("Normaler Schutz", errors[0][0])
+                self.assertEqual(errors[-1], errors[0])
+                self.assertEqual(list(formset.non_form_errors()), errors[0])
+                # Django's own messages are gone.
+                for form in formset.forms:
+                    self.assertFalse(form.non_field_errors())
+        self.assertEqual(
+            list(self.foe.foeprotection_set.values_list("protection_type", flat=True)),
+            [self.normal.pk, self.fire.pk],
         )
 
 

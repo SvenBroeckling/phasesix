@@ -15,6 +15,7 @@ handout or location of the table's plot, not in any scene.
 
 import copy
 import posixpath
+import re
 import uuid
 from collections import defaultdict
 
@@ -232,6 +233,44 @@ def get_plot_addition(campaign, element_id, what, item_id=None):
 #: Gap between the tokens ``place_scene_foe`` places and other tokens: none,
 #: so tokens of one grid cell stay on neighbouring cells.
 SCENE_FOE_MARGIN = 0
+#: A numbered token name: the name, a space and a number ("Skelett 3").
+NUMBERED_NAME = re.compile(r"(.+) ([0-9]+)")
+
+
+def scene_foe_names(name, count, taken):
+    """The names of ``count`` new tokens of a foe named ``name``, next to
+    the names ``taken`` by that foe's tokens already on the table.
+
+    The new tokens go on from the highest number among ``taken``: with
+    "Skelett 1" to "Skelett 3" on the table, three more are "Skelett 4" to
+    "Skelett 6". One token alone keeps the plain name, unless a token of the
+    foe has it or a number already: a plain "Skelett" and one more makes
+    "Skelett" and "Skelett 1", and a plain "Skelett" and three more
+    "Skelett 1" to "Skelett 3". Existing tokens keep their names, so none
+    of the new names is taken. A name too long for a number is cut to make
+    room for it (``TableObject.name``'s length).
+    """
+    max_length = TableObject._meta.get_field("name").max_length
+    highest, plain = 0, False
+    for other in taken:
+        if other == name:
+            plain = True
+            continue
+        match = NUMBERED_NAME.fullmatch(other)
+        # A name cut for its number is the start of ``name``, as long as
+        # a name can be.
+        if match and (
+            match[1] == name or (len(other) == max_length and name.startswith(match[1]))
+        ):
+            highest = max(highest, int(match[2]))
+    if count == 1 and not plain and not highest:
+        return [name]
+    return [
+        f"{name[: max_length - len(suffix)]}{suffix}"
+        for suffix in (
+            f" {number}" for number in range(highest + 1, highest + count + 1)
+        )
+    ]
 
 
 def scene_foe(campaign, element_id, foe_id):
@@ -279,7 +318,9 @@ def place_scene_foe(
     over the tokens layer, so maps and images under them don't push them
     away; with ``clear_all`` over every layer, maps included). With more
     than one, the tokens are numbered ("Legionary 1", "Legionary 2", ...),
-    after ``name`` if given instead of the foe's name; ``hidden`` and
+    after ``name`` if given instead of the foe's name, on from the numbers
+    of the foe's tokens already on the table (``scene_foe_names``), so no
+    two tokens of the foe share a name through this; ``hidden`` and
     ``locked`` apply to each. Tokens already on the table are never touched.
 
     One transaction, all or none, and a few queries whatever the count: the
@@ -302,7 +343,6 @@ def place_scene_foe(
         defaults.pop(key)
     data = defaults.pop("data")
     size = grid_cell_at(table, x, y) or sources.TOKEN_SIZE
-    base = (name or foe.name)[: TableObject._meta.get_field("name").max_length - 3]
     with transaction.atomic():
         positions = placement.place_free_many(
             table,
@@ -315,6 +355,15 @@ def place_scene_foe(
             margin=SCENE_FOE_MARGIN,
         )
         z = operations.next_z(table)
+        # Under the table lock ``place_free_many`` took, so two placements
+        # at once do not hand out the same numbers.
+        names = scene_foe_names(
+            name or foe.name,
+            count,
+            TableObject.objects.filter(
+                table=table, kind=TableObject.KIND_TOKEN, foe=foe
+            ).values_list("name", flat=True),
+        )
         tokens = [
             TableObject(
                 table=table,
@@ -322,7 +371,7 @@ def place_scene_foe(
                 created_by=user,
                 **{
                     **defaults,
-                    "name": f"{base} {number}" if count > 1 else name or foe.name,
+                    "name": names[number - 1],
                     "x": left,
                     "y": top,
                     "width": size,

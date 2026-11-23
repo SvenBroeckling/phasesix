@@ -2,7 +2,7 @@
 
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.http import Http404, HttpResponseRedirect, JsonResponse
+from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils.translation import gettext
@@ -21,6 +21,7 @@ from apps.characters.models import (
 )
 from apps.characters.utils import crit_successes
 from apps.characters.views.base import OK, CharacterEditView
+from apps.rules import protection
 from apps.rules.models import StatusEffect
 
 
@@ -348,12 +349,7 @@ class CharacterFoeProtectionView(View):
     foe does not have.
     """
 
-    actions = ("spend", "restore", "restore-all")
-
     def post(self, request, *args, **kwargs):
-        action = kwargs["action"]
-        if action not in self.actions:
-            raise Http404()
         with transaction.atomic():
             foe = get_object_or_404(
                 CharacterFoe.objects.select_for_update(of=("self",)).select_related(
@@ -364,27 +360,9 @@ class CharacterFoeProtectionView(View):
             if not foe.may_edit(request.user):
                 raise PermissionDenied()
             try:
-                if action == "restore-all":
-                    rows = foe.restore_all_protection()
-                elif action == "spend":
-                    rows = foe.spend_protection(kwargs["protection_type_pk"])
-                else:
-                    rows = foe.restore_protection(kwargs["protection_type_pk"])
-            except ValueError:
-                return JsonResponse(
-                    {"error": gettext("This foe has no such protection.")}, status=400
+                rows = protection.change_companion(
+                    foe, kwargs["action"], kwargs.get("protection_type_pk")
                 )
-        return JsonResponse(
-            {
-                **OK,
-                "protection": [
-                    {
-                        "protection_type": row.protection_type.id,
-                        "value": row.value,
-                        "used": row.used,
-                        "available": row.available,
-                    }
-                    for row in rows
-                ],
-            }
-        )
+            except ValueError:
+                return JsonResponse(protection.refusal(), status=400)
+        return JsonResponse(protection.answer(rows))

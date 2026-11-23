@@ -67,6 +67,33 @@ class FoeDocTest(FoeEditTestCase):
         self.assertIn(f"[**Bite**](/foes/ash-hound/actions/{self.bite.pk}.md)", text)
         self.assertNotIn("Read-only.", text)
 
+    def test_resource_is_the_page_that_shows_the_foe(self):
+        from django.urls import reverse
+
+        from apps.homebrew.models import make_lore
+        from apps.knowledge.tests.utils import create_plot
+
+        feature = self.foe.foefeature_set.create(name_de="Rudel", description_de=".")
+        campaign = self.campaign.get_absolute_url()
+        for path in (self.path, f"/foes/ash-hound/features/{feature.pk}.md"):
+            with self.subTest(path=path):
+                text = self.call("read", path=path)
+                self.assertIn(f'{campaign}"', text)
+                self.assertNotIn("/rules/foes/ash-hound", text)
+        canon = self.call("read", path="/foes/wolf.md")
+        self.assertIn(reverse("rules:foe_detail", kwargs={"slug": "wolf"}), canon)
+        master = create_plot("Master", self.admin, extensions_from=self.campaign)
+        make_lore(
+            Foe.objects.create(
+                name_de="Tresorgeist", slug="vault-ghost", type=self.beast
+            ),
+            master,
+        )
+        lore = self.call("read", token=self.admin_token, path="/foes/vault-ghost.md")
+        self.assertIn(
+            reverse("curators_desk:master_plot_lore", kwargs={"pk": master.pk}), lore
+        )
+
     def test_encounter_values_and_protection_are_written_and_read(self):
         fur = ProtectionType.objects.create(
             name_de="Fell", name_en="Fur", letter_de="F", ordering=1
@@ -178,7 +205,12 @@ class FoeDocTest(FoeEditTestCase):
     def test_invalid_encounter_values_and_protection_are_refused(self):
         ProtectionType.objects.create(name_de="Fell", name_en="Fur")
         cases = [
-            ({"role": "boss"}, "role: "),
+            # In English like the other refusals, with the valid values.
+            (
+                {"role": "boss"},
+                "role: must be one of minion, horde, standard, bruiser, ranged, "
+                'skulk, support, leader, solo, social, or ""',
+            ),
             ({"role": None}, "role: expected a string"),
             ({"tier": 5}, "tier: must be from 1 to 4"),
             ({"tier": 0}, "tier: must be from 1 to 4"),
@@ -451,7 +483,10 @@ class FoeFeatureTest(FoeEditTestCase):
         )
         for fields, message in (
             ({"name": "Pack tactics"}, "description: required"),
-            ({"name": "X", "description": "y", "kind": "bonus"}, "kind: "),
+            (
+                {"name": "X", "description": "y", "kind": "bonus"},
+                "kind: must be one of passive, action, or reaction",
+            ),
             ({"name": "X", "description": "y", "ordering": -1}, "ordering: must be"),
         ):
             with self.subTest(fields=fields):

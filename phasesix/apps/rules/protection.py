@@ -25,10 +25,21 @@ Spent protection stays spent until it is restored, as a character's riot gear
 does; nothing refreshes it by combat round.
 
 The functions take the foe's protection rows (``foe.foeprotection_set.all()``,
-in their order, ``protection_type`` loaded) and never touch the database.
+in their order, ``protection_type`` loaded) and never touch the database,
+except ``change_companion``, which goes through the companion's own methods.
+
+The endpoints that spend, restore or restore all (a companion's on the
+character sheet, a foe token's and a pet token's on the table) share
+``ACTIONS``, ``change`` or ``change_companion``, and their JSON answers,
+``answer`` and ``refusal``.
 """
 
 from dataclasses import dataclass
+
+from django.utils.translation import gettext
+
+#: What the protection endpoints do, by the ``action`` of their URL.
+ACTIONS = ("spend", "restore", "restore-all")
 
 
 @dataclass(frozen=True)
@@ -118,3 +129,48 @@ def restore(protections, used, protection_type, amount=1):
 def restore_all():
     """The mapping with every point restored."""
     return {}
+
+
+def change(action, protections, used, protection_type=None):
+    """``used`` after the endpoint ``action`` (``ACTIONS``) on one point of
+    ``protection_type`` (none for restore-all); ``ValueError`` as for
+    ``spend``."""
+    if action == "restore-all":
+        return restore_all()
+    step = spend if action == "spend" else restore
+    return step(protections, used, protection_type)
+
+
+def change_companion(companion, action, protection_type=None):
+    """The endpoint ``action`` on a companion (``CharacterFoe``) through its
+    ``spend_protection``, ``restore_protection`` or
+    ``restore_all_protection``, which save it; returns its new
+    ``protection_rows``. Lock the row first, as those methods say."""
+    if action == "restore-all":
+        return companion.restore_all_protection()
+    if action == "spend":
+        return companion.spend_protection(protection_type)
+    return companion.restore_protection(protection_type)
+
+
+def answer(rows):
+    """The protection endpoints' answer for ``rows`` (``ProtectionState``s):
+    ``{"status": "ok", "protection": [{"protection_type", "value", "used",
+    "available"}]}``."""
+    return {
+        "status": "ok",
+        "protection": [
+            {
+                "protection_type": row.protection_type.id,
+                "value": row.value,
+                "used": row.used,
+                "available": row.available,
+            }
+            for row in rows
+        ],
+    }
+
+
+def refusal():
+    """Their answer (with status 400) for a kind of protection the foe lacks."""
+    return {"error": gettext("This foe has no such protection.")}

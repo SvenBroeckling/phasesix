@@ -26,6 +26,7 @@ from django.utils import translation
 from apps.armory.models import RARITY_CHOICES, Item, ItemType
 from apps.campaigns.models import Campaign
 from apps.homebrew.models import make_lore
+from apps.homebrew.pages import site_url
 from apps.knowledge.docs import (
     LANGUAGES,
     Doc,
@@ -285,16 +286,6 @@ def _homebrew_owner(item, user):
     }
 
 
-def _resource(item):
-    """The site page of ``item``: the material page, or its owner's for homebrew."""
-    if not item.is_homebrew:
-        return item.get_absolute_url()
-    if item.is_lore:
-        return item.homebrew_plot.get_editor_url()
-    owner = item.homebrew_campaign or item.homebrew_character
-    return owner.get_absolute_url() if owner else None
-
-
 class ItemDoc(Doc):
     def read(self):
         item = readable_item(self.user, self.id)
@@ -324,7 +315,7 @@ class ItemDoc(Doc):
             item.name,
             body,
             description=_short(item.description),
-            resource=_resource(item),
+            resource=site_url(item),
             editable=bool(fields),
             fields=fields,
             image=image_url(item.image),
