@@ -748,9 +748,6 @@ export class Table {
      * @type {PressGuard<{objectId: string | null, target: Element}>}
      */
     this.pressGuard = new PressGuard();
-    /** The guarded second press whose release and click nothing else gets. */
-    /** @type {{pointerId: number, until: number} | null} */
-    this._swallowPress = null;
     /** R and digits over a die (set and roll it), and the ring on the die they would hit. */
     this.diceKeys = new DiceKeys(this);
     /** "Set value…" of a die's context menu. */
@@ -1564,20 +1561,29 @@ export class Table {
 
   /**
    * A press on the table can open chrome right under the pointer: selecting a token shows the
-   * Inspector, which covers a token near the right edge. Then the press's release, and the second
-   * press of a double click, land on that chrome instead of the table.
+   * Inspector, which covers a token near the right edge. Then the press's release, and the further
+   * presses of a double (or triple) click, land on that chrome instead of the table.
    *
    * - The release still ends the table's press (no long-press ping, no drag left open).
-   * - A press outside the table at the spot and within the double-click time of the last press
-   *   on the table (`PressGuard.echo`) is that double click's second press: the table takes it
-   *   as a double click there, and the chrome gets neither the press, its release nor its click,
-   *   so no setting changes by accident. Anything that was on screen at the first press could
-   *   not be under it then, as that press hit the table.
+   * - A press outside the table at the spot of the last press on the table, within the
+   *   double-click time or counted as a double click by the browser (`PressGuard.echo`), belongs
+   *   to the table. The second one is replayed as the double click on the table; a third one is
+   *   only swallowed. Such a press, its release, its click and double click reach nothing else
+   *   (`PressGuard.swallows`), so no setting changes by accident, however long it is held.
+   *   Anything that was on screen at the first press could not be under it then, as that press
+   *   hit the table.
    * @param {(event: PointerEvent) => void} release  the table's own release handling
    * @param {(event: PointerEvent) => void} cancel
    */
   _guardChrome(release, cancel) {
+    const guard = this.pressGuard;
     const offTable = (/** @type {Event} */ event) => !(event.target instanceof Node && this.viewport.contains(event.target));
+    const stop = (/** @type {Event} */ event) => {
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    /** The pointer of the last press off the table (a mouse's events after it carry none). */
+    let pointerOff = 1;
     window.addEventListener("pointerup", (event) => {
       if (!offTable(event)) return;
       release(event);
@@ -1589,31 +1595,57 @@ export class Table {
       this.transformer.release(event);
     }, true);
     window.addEventListener("pointerdown", (event) => {
+      guard.swallows("pointerdown", event.pointerId);
       if (event.button !== 0 || !offTable(event)) return;
-      const first = this.pressGuard.echo({ x: event.clientX, y: event.clientY, at: event.timeStamp, touch: isTouch(event) });
-      if (!first) return;
-      event.preventDefault();
-      event.stopPropagation();
-      this._swallowPress = { pointerId: event.pointerId, until: event.timeStamp + 1000 };
-      this.taps.lastTap = null;
-      if (this.pathTool.drawing) this.pathTool.finishDraw();
-      else this._doubleClickOn(first.objectId ? this.store.get(first.objectId) : null, { target: first.target, clientX: event.clientX, clientY: event.clientY });
+      pointerOff = event.pointerId;
+      const touch = isTouch(event);
+      const hit = guard.echo({ x: event.clientX, y: event.clientY, at: event.timeStamp, touch });
+      if (!hit) return;
+      stop(event);
+      guard.startSwallow(event.pointerId);
+      if (hit.act) this._replayDoubleClick(hit.value, event, touch);
     }, true);
-    // The guarded press's own events: its release, the click and double click it makes.
-    for (const type of ["pointerup", "mousedown", "mouseup", "click", "dblclick", "contextmenu"]) {
+    // A slow double click: the browser counts the second press (`detail`) after the system's
+    // double-click time, which may be longer than DOUBLE_CLICK_MS.
+    window.addEventListener("mousedown", (event) => {
+      if (!event.isTrusted) return;
+      if (guard.swallows("mousedown", null)) {
+        stop(event);
+        return;
+      }
+      if (event.button !== 0 || event.detail < 2 || !offTable(event)) return;
+      const hit = guard.echo({ x: event.clientX, y: event.clientY, at: event.timeStamp, touch: false, count: event.detail });
+      if (!hit) return;
+      stop(event);
+      guard.startSwallow(pointerOff);
+      if (hit.act) this._replayDoubleClick(hit.value, event, false);
+    }, true);
+    for (const type of ["pointerup", "pointercancel", "mouseup", "click", "dblclick", "contextmenu"]) {
       window.addEventListener(type, (event) => {
-        const swallow = this._swallowPress;
-        if (!swallow) return;
-        if (event.timeStamp > swallow.until) {
-          this._swallowPress = null;
-          return;
-        }
-        if (type === "pointerup" && /** @type {PointerEvent} */ (event).pointerId !== swallow.pointerId) return;
-        event.preventDefault();
-        event.stopPropagation();
-        if (type === "click") this._swallowPress = null;
+        if (!event.isTrusted) return;
+        const pointerId = type.startsWith("pointer") ? /** @type {PointerEvent} */ (event).pointerId : null;
+        if (guard.swallows(type, pointerId, event.timeStamp)) stop(event);
       }, true);
     }
+  }
+
+  /**
+   * The double click of a guarded press, on what the first press hit: replayed there while it is
+   * still on the table, so a note or a GM info pin starts editing as with an ordinary double
+   * click, and the table's own handler opens a token's panel or edits a path. A finger's
+   * double-tap is the table's (`TouchTaps`), which ignores the browser's double click after taps.
+   * @param {{objectId: string | null, target: Element}} first  what the first press hit
+   * @param {MouseEvent} event  the guarded press
+   * @param {boolean} touch
+   */
+  _replayDoubleClick(first, event, touch) {
+    this.taps.lastTap = null;
+    const at = { target: first.target, clientX: event.clientX, clientY: event.clientY };
+    const connected = first.target.isConnected;
+    if (connected) {
+      first.target.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true, clientX: at.clientX, clientY: at.clientY, detail: 2 }));
+    }
+    if (touch || !connected) this._doubleClickOn(first.objectId ? this.store.get(first.objectId) : null, at);
   }
 
   _bindInput() {
@@ -1622,6 +1654,7 @@ export class Table {
     viewport.addEventListener("pointerdown", (event) => this._onPointerDown(event));
     viewport.addEventListener("pointermove", (event) => {
       taps.longPressMove(event);
+      this.pressGuard.moved({ x: event.clientX, y: event.clientY, touch: isTouch(event) });
       taps.tapMove(event);
       marquee.move(event);
       taps.panMove(event);
@@ -1636,7 +1669,7 @@ export class Table {
     /** @param {PointerEvent} event */
     const cancel = (event) => {
       taps.cancelLongPress(event.pointerId);
-      taps.cancelTap();
+      taps.cancelTap(event.pointerId);
       marquee.end(event, true);
       taps.panEnd(event, true);
     };
@@ -1789,6 +1822,7 @@ export class Table {
 
   /** A second finger came down: whatever the first one started ends, the pinch takes over. */
   _onPinchStart() {
+    this.pressGuard.forget();
     this.stepArrows.suspend(true);
     this.taps.pinchStarted();
     if (this.rulerTool.isMeasuring) this.rulerTool.cancel();

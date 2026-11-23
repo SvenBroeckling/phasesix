@@ -500,13 +500,21 @@ Robustness and language:
   `Transformer.release`); before, it landed on the Inspector, the held press fired as a ping and
   restored the old selection. The second press of a double click (or double-tap) that started on
   the table lands on the Inspector too. A press outside the table within 6 px (a finger: 30 px)
-  of the last press on the table and within 500 ms (300 ms) is taken as that double click on the
-  table's object (`_doubleClickOn`: open its panel, edit a path; never a ping), and its release,
-  click and double click reach nothing else, so no checkbox, permission or button of the
-  Inspector changes by accident. The first press hit the table, so nothing that was on screen
-  then can be under the second one. A click on the Inspector elsewhere, or after the
-  double-click time, is an ordinary click. The Inspector does not move away from the selection:
-  panning the token from under it between the two clicks would break the double click.
+  of the last press on the table and within 500 ms (300 ms) is taken as that double click: it is
+  replayed as a `dblclick` on what the first press hit, while that is still on the table, so a
+  token opens its panel, a path edits and a note or GM info pin starts editing as on the open
+  table (a finger's double-tap goes through `_doubleClickOn`; neither ever pings). A mouse press
+  the browser counts as a double click (`detail` >= 2, which follows the system's double-click
+  time) counts within 2 s, for a slow double-click setting. The guard then re-arms at that press
+  (from its release, when it was held), so a third click is swallowed as well without a second
+  double click. Such a press, its release, its click and the browser's double click after it
+  reach nothing else (`PressGuard.swallows`, however long the press is held), so no checkbox,
+  permission or button of the Inspector changes by accident. The first press hit the table, so
+  nothing that was on screen then can be under the further ones. A click on the Inspector
+  elsewhere, after the double-click time, or after the pointer moved away over the table, is an
+  ordinary click; a press that became a drag, a ping or a pinch has no double click
+  (`PressGuard.forget`). The Inspector does not move away from the selection: panning the token
+  from under it between the two clicks would break the double click.
 
 ### Touch input
 
@@ -2479,13 +2487,18 @@ everything again.
   headed groups, `Table.ADD_GROUPS`; the GM's Tokens and Objects drawers live there), settings,
   ruler and zoom buttons, the sound hint and toast notifications. Snapping has no switch here:
   each battlemap's "Snap to grid" decides (see "Tokens on battlemaps"). The GM's "Bring players
-  here" is in the right-click menu of the empty table. The bar sits beside the open character
-  panel. There, from 577 to 1099 px, it is compact as on phones: the status is its dot (the word
-  its tooltip), "Add" its "+", settings its gear; the words stay for screen readers. The
-  labelled bar (about 650 px for the GM in German, 610 for a player) fits from 1100 px. From 761
-  to 859 px even the compact bar (about 410 px) does not fit and wraps into two rows; the dice log
-  and the Inspector then keep 100 px above the bottom instead of 64 (`--table-hud-clear`). Up to
-  760 px it stays in place under the panel.
+  here" is in the right-click menu of the empty table. The bar never leaves the free part of the
+  table: it is at most as wide as the room left of the open panel (from 761 px) or the window,
+  its items keep their size and the presence dots (one per person, up to 8) give way first, cut
+  off where they do not fit (the button's tooltip and list still name everyone). It is compact as
+  on phones where the labelled bar (about 645 px for the GM in German with one dot, 610 for a
+  player) has no room: from 577 to 1099 px beside the panel, up to 699 px without it. Compact,
+  the status is its dot (the word its tooltip then), "Add" its "+", settings its gear; the words
+  stay for screen readers. From 761 to 859 px even the compact bar (about 410 px) does not fit
+  beside the panel and wraps into two rows; the dice log and the Inspector then keep 100 px above
+  the bottom instead of 64 (`--table-hud-clear`). Up to 760 px it stays in place under the panel.
+  On phones its buttons are slimmer and without gaps: the GM's bar fits 390 px; at 360 px its last
+  button still runs about 7 px past the right edge.
 - **`DiceLog`** is the campaign's roll history (`dice_log_url`, `dice.roll_history`, then live
   `dice.rolled`), opened with the HUD bar's dice button. A row shows the roller, time, header,
   the roll string, the dice and the total. Each die is one number, an exploded die its sum ("8",

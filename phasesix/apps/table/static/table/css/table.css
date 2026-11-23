@@ -10133,10 +10133,77 @@ body:has(.table-root.is-denied) .table-back-link {
   }
 }
 
-/* Beside the panel there is no room for the labelled bar (about 650px for the GM in German):
-   it goes compact as on phones, the status its dot, "Add" its "+", settings its gear. The
-   words stay for screen readers, and every button keeps its tooltip. */
-@media (min-width: 577px) and (max-width: 1099px) {
+/* The bar never leaves the free part of the table: beside the open panel it is at most as wide
+   as the room there. Its items keep their size; the presence dots give way first (each person
+   adds a dot, up to 8), and the dots that do not fit are cut off (the button's tooltip and
+   popover still list everyone). */
+.table-hud__bar {
+  box-sizing: border-box;
+  max-width: calc(100% - 32px);
+}
+
+/* A phone's bar is tight: slimmer buttons and gaps, so it fits a 360px screen with one dot. */
+@media (max-width: 576px) {
+  .table-hud__bar {
+    gap: 0;
+  }
+
+  .table-hud__bar button {
+    padding: 0 6px;
+  }
+}
+
+.table-hud__bar > * {
+  flex: none;
+}
+
+.table-hud__bar > .table-hud__presence {
+  flex: 0 1 auto;
+  min-width: 22px;
+  overflow: hidden;
+}
+
+@media (min-width: 761px) {
+  .table-root.has-character-panel .table-hud__bar {
+    max-width: calc(100% - var(--table-character-panel-width) - 32px);
+  }
+}
+
+/* No room for the labelled bar (about 645px for the GM in German, 610 for a player): it goes
+   compact as on phones, the status its dot, "Add" its "+", settings its gear. The words stay for
+   screen readers, and every button keeps its tooltip. Beside the panel that is up to 1099px,
+   without it up to 699px. */
+@media (min-width: 577px) and (max-width: 699px) {
+  .table-root .table-hud__bar button {
+    white-space: nowrap;
+  }
+
+  .table-root .table-hud__status {
+    gap: 0;
+    padding: 0 6px;
+    font-size: 0;
+  }
+
+  .table-root .table-hud__bar .table-hud__add {
+    font-size: 0;
+  }
+
+  .table-root .table-hud__bar .table-hud__add::before {
+    margin: 0;
+    font-size: 18px;
+  }
+
+  .table-root .table-hud__settings > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 700px) and (max-width: 1099px) {
   .table-root.has-character-panel .table-hud__bar button {
     white-space: nowrap;
   }
@@ -10176,7 +10243,6 @@ body:has(.table-root.is-denied) .table-back-link {
   .table-root.has-character-panel .table-hud__bar {
     flex-wrap: wrap;
     justify-content: flex-end;
-    max-width: calc(100% - var(--table-character-panel-width) - 32px);
   }
 }
 

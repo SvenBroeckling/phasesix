@@ -39,6 +39,11 @@ export class Hud {
     this.status = document.createElement("span");
     this.status.className = "table-hud__status";
     this.status.setAttribute("role", "status");
+    // The compact bar (table.css) shows only the dot: then the word is its tooltip.
+    this.status.addEventListener("pointerenter", () => {
+      const compact = parseFloat(getComputedStyle(this.status).fontSize) === 0;
+      this.status.title = compact ? this.status.textContent || "" : "";
+    });
     /** Who is at the table, as coloured dots next to the status (PresenceDots). */
     this.presence = new PresenceDots(root);
     this.zoom = document.createElement("button");
@@ -185,8 +190,6 @@ export class Hud {
   setStatus(status) {
     this.status.dataset.status = status;
     this.status.textContent = t(`status.${status}`);
-    // The compact bar shows only the dot: the word is its tooltip there.
-    this.status.title = this.status.textContent;
   }
 
   /** @param {boolean} visible */
