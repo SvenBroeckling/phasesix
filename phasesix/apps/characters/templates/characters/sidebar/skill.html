@@ -14,10 +14,8 @@
     </div>
   {% endif %}
 
-  <section class="sidebar-section">
-    <h3 class="sidebar-section-title">{% trans "Where the value comes from" %}</h3>
-    {% include "characters/sidebar/_breakdown.html" with breakdown=skill_breakdown %}
-  </section>
+  {% trans "Where the value comes from" as breakdown_title %}
+  {% include "characters/sidebar/_breakdown.html" with breakdown=skill_breakdown title=breakdown_title %}
 
   <div class="sidebar-prose">
     {{ object.skill.description|phasesix_markup }}
