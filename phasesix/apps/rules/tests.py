@@ -31,6 +31,7 @@ from apps.rules.models import (
 )
 from apps.rules.templatetags.rules_extras import object_modifiers, replace_wiki_tags
 from apps.worlds.models import WikiPage, WikiPageImage, World
+from phasesix.test_utils import admin_change_form_data
 
 
 class ExtensionScopingTests(TestCase):
@@ -369,6 +370,55 @@ class FoeEncounterFieldsTests(TestCase):
             ],
         )
         self.assertEqual(str(foe.foefeature_set.first()), "Schildwall")
+
+    @override_settings(ALLOWED_HOSTS=["*"])
+    def test_admin_adds_changes_and_deletes_features_of_a_foe(self):
+        from django.contrib.auth.models import User
+
+        # The admin requires an extension.
+        self.foe.extensions.add(
+            Extension.objects.create(name_de="Kern", identifier="admin-core")
+        )
+        # German names only: transmeta's getter fails on an empty English
+        # name while the admin writes its change message without a language.
+        kept = FoeFeature.objects.create(
+            foe=self.foe, name_de="Schildwall", description_de="Hält stand."
+        )
+        dropped = FoeFeature.objects.create(
+            foe=self.foe, name_de="Flucht", description_de="Läuft weg."
+        )
+        self.client.force_login(User.objects.create_superuser("foe-admin"))
+        url = reverse("admin:rules_foe_change", args=[self.foe.pk])
+        data = admin_change_form_data(self.client.get(url))
+        forms = {
+            data[f"foefeature_set-{n}-id"]: n
+            for n in range(int(data["foefeature_set-TOTAL_FORMS"]))
+        }
+        data[f"foefeature_set-{forms[kept.pk]}-name_de"] = "Eiserner Schildwall"
+        data[f"foefeature_set-{forms[dropped.pk]}-DELETE"] = "on"
+        data.update(
+            {
+                "foefeature_set-TOTAL_FORMS": "3",
+                "foefeature_set-2-foe": self.foe.pk,
+                "foefeature_set-2-name_de": "Ruft Verstärkung",
+                "foefeature_set-2-description_de": "Zwei weitere kommen.",
+                "foefeature_set-2-kind": FoeFeature.Kind.ACTION,
+                "foefeature_set-2-ordering": "5",
+            }
+        )
+
+        with translation.override("en"):
+            response = self.client.post(url, data)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            list(self.foe.foefeature_set.values_list("name_de", "kind", "ordering")),
+            [("Eiserner Schildwall", "passive", 0), ("Ruft Verstärkung", "action", 5)],
+        )
+        self.assertFalse(FoeFeature.objects.filter(pk=dropped.pk).exists())
+        # Without a language str() gives the German name.
+        with translation.override(None):
+            self.assertEqual(str(kept), "Schildwall")
 
     def test_extension_identifiers_are_unique(self):
         Extension.objects.create(name_de="Kern", identifier="unique-core")

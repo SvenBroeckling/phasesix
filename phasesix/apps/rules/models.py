@@ -7,6 +7,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Prefetch, Q, QuerySet, Sum
 from django.urls import reverse
+from django.utils.translation import get_language
 from django.utils.translation import gettext_lazy as _
 from sorl.thumbnail import get_thumbnail
 from transmeta import TransMeta
@@ -22,7 +23,7 @@ from apps.homebrew.models import (
 from apps.worlds.models import World
 from apps.worlds.unique_slugify import unique_slugify
 from phasesix.models import MaterialDetailMixin, ModelWithImage, PhaseSixModel
-from phasesix.utils import static_thumbnail
+from phasesix.utils import name_sort_key, static_thumbnail
 
 CHARACTER_ASPECT_CHOICES = (
     ("base_languages", _("languages")),
@@ -848,15 +849,13 @@ class FoeType(models.Model, metaclass=TransMeta):
         return self.foe_set.all().distinct()
 
     def as_dict(self, extension_qs=None):
-        return {
-            "name": self.name,
-            "objects": [
-                obj.as_dict()
-                for obj in exclude_homebrew(
-                    self.child_item_qs(extension_qs=extension_qs)
-                )
-            ],
-        }
+        """The type with its canon foes, for the dump: by name in the active
+        language, then by pk, so every call gives the same order."""
+        foes = exclude_homebrew(
+            self.child_item_qs(extension_qs=extension_qs)
+        ).prefetch_related(*Foe.AS_DICT_PREFETCH)
+        foes = sorted(foes, key=lambda foe: (name_sort_key(foe.name), foe.pk))
+        return {"name": self.name, "objects": [obj.as_dict() for obj in foes]}
 
 
 class FoeResistanceOrWeakness(models.Model, metaclass=TransMeta):
@@ -935,6 +934,14 @@ class FoeQuerySet(HomebrewQuerySet, ExtensionSelectQuerySet):
         )
 
 
+def _sorted_names(objects):
+    """The names of ``objects`` in the active language, sorted (``name_sort_key``)."""
+    return [
+        obj.name
+        for obj in sorted(objects, key=lambda obj: (name_sort_key(obj.name), obj.pk))
+    ]
+
+
 #: The span of ``Foe.tier`` (also ``Foe.TIER_MIN`` and ``Foe.TIER_MAX``), for its
 #: validators and its check constraint, which ``Foe.Meta`` cannot read off the class.
 FOE_TIER_MIN = 1
@@ -961,6 +968,16 @@ class Foe(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
 
     TIER_MIN = FOE_TIER_MIN
     TIER_MAX = FOE_TIER_MAX
+
+    #: What ``as_dict`` reads besides the foe, for lists of dicts (the dump).
+    AS_DICT_PREFETCH = (
+        "type",
+        "resistances",
+        "weaknesses",
+        "foeaction_set",
+        "extensions",
+        "foefeature_set",
+    )
 
     extensions = models.ManyToManyField("rules.Extension")
     created_by = models.ForeignKey(
@@ -1104,10 +1121,14 @@ class Foe(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
             "mind": self.mind,
             "stress_test_succeeded_stress": self.stress_test_succeeded_stress,
             "stress_test_failed_stress": self.stress_test_failed_stress,
-            "resistances": [r.name for r in self.resistances.all()],
-            "weaknesses": [w.name for w in self.weaknesses.all()],
-            "actions": [action.as_dict() for action in self.foeaction_set.all()],
-            "extensions": [e.identifier for e in self.extensions.all()],
+            # Lists in a fixed order; sorted here, so a prefetch keeps working.
+            "resistances": _sorted_names(self.resistances.all()),
+            "weaknesses": _sorted_names(self.weaknesses.all()),
+            "actions": [
+                action.as_dict()
+                for action in sorted(self.foeaction_set.all(), key=lambda a: a.pk)
+            ],
+            "extensions": sorted(e.identifier for e in self.extensions.all()),
             # Read by the LaTeX rulebook too: keys are only ever added.
             "role": self.role or None,
             "role_display": self.get_role_display() if self.role else None,
@@ -1170,6 +1191,10 @@ class FoeFeature(HomebrewModel, metaclass=TransMeta):
         verbose_name_plural = _("foe features")
 
     def __str__(self):
+        # The admin writes change messages for inline rows with no language
+        # active, where transmeta's getter fails on an empty English name.
+        if get_language() is None:
+            return getattr(self, f"name_{settings.LANGUAGE_CODE}")
         return self.name
 
     def as_dict(self):

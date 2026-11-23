@@ -3661,6 +3661,43 @@ class UnassignedPoolTests(PlotNpcTestCase):
             ),
         )
 
+    @override_settings(ALLOWED_HOSTS=["*"])
+    def test_a_scene_counts_from_one_to_99_of_a_foe(self):
+        from django.contrib.auth.models import User
+        from django.core.exceptions import ValidationError
+        from django.db import IntegrityError, transaction
+
+        from apps.plots.models import PlotElementFoe
+        from phasesix.test_utils import admin_change_form_data
+
+        self.element.foes.add(self.foe)
+        link = PlotElementFoe.objects.get(plotelement=self.element, foe=self.foe)
+        self.assertEqual(link.count, 1)
+        for count, valid in (
+            (1, True),
+            (PlotElementFoe.MAX_COUNT, True),
+            (0, False),
+            (100, False),
+        ):
+            with self.subTest(count=count):
+                link.count = count
+                if valid:
+                    link.full_clean()
+                else:
+                    with self.assertRaises(ValidationError):
+                        link.full_clean()
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            PlotElementFoe.objects.filter(pk=link.pk).update(count=0)
+
+        # The admin's scene inline sets it.
+        self.client.force_login(User.objects.create_superuser("count-admin"))
+        url = reverse("admin:plots_plotelement_change", args=[self.element.pk])
+        data = admin_change_form_data(self.client.get(url))
+        data["plotelementfoe_set-0-count"] = "6"
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        link.refresh_from_db()
+        self.assertEqual(link.count, 6)
+
     def test_a_copy_takes_the_pool_and_the_unassigned_material(self):
         handout = Handout.objects.create(plot=self.plot, name="Note", description="-")
         location = Location.objects.create(plot=self.plot, name="Bog", description="-")

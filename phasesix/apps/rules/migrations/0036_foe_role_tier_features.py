@@ -7,6 +7,14 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
+    """Role, tier, motives and tactics and group size of foes, and FoeFeature.
+
+    Deploy note: rules_foefeature.foe_id cascades in Django only, not in the
+    database (Django 6.1 offers DB_CASCADE, but it cannot be mixed with the
+    Python CASCADE of Foe's own foreign keys). A container still running the
+    old code fails to delete a foe that already has features. That needs
+    someone to add features while the deploy is rolling.
+    """
 
     dependencies = [
         ("campaigns", "0046_campaign_session_zero_done"),
