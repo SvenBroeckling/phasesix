@@ -1624,9 +1624,11 @@ export class Table {
       window.addEventListener(type, (event) => {
         if (!event.isTrusted) return;
         const pointerId = type.startsWith("pointer") ? /** @type {PointerEvent} */ (event).pointerId : null;
-        if (guard.swallows(type, pointerId, event.timeStamp)) stop(event);
+        if (guard.swallows(type, pointerId, event.timeStamp, /** @type {MouseEvent} */ (event).detail)) stop(event);
       }, true);
     }
+    // A key ends a release that made no click: the next click may be the key's own.
+    window.addEventListener("keydown", () => guard.keyPressed(), true);
   }
 
   /**

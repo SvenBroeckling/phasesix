@@ -5443,59 +5443,204 @@ body.is-transforming .table-step-arrows {
   max-height: calc(100% - 64px - var(--table-hud-clear));
 }
 
-/* The token frame picker: "Default" and the 16 frames as small tokens, five to a row; the
-   caption below names the choice. */
-.table-inspector__frame-field {
+/* The token's frame (FramePicker.js): a button with the frame as a small token and its name, and a
+   menu of every frame beside the panel. The button is a row of the panel; the menu floats over the
+   table like the other menus, its top level with the button. */
+.table-frame-picker {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: 4px;
 }
 
-.table-inspector__frames {
+.table-frame-picker__button {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 4px;
-}
-
-.table-inspector__frame {
-  position: relative;
-  display: grid;
-  place-items: center;
-  aspect-ratio: 1;
+  grid-template-columns: 36px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  padding: 5px 10px 5px 6px;
+  color: var(--table-text);
+  font: inherit;
+  text-align: left;
   background: rgba(var(--table-white-rgb), 0.04);
-  border: 1px solid rgba(var(--table-white-rgb), 0.12);
-  border-radius: 6px;
+  border: 1px solid rgba(var(--table-white-rgb), 0.14);
+  border-radius: 8px;
   cursor: pointer;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
 }
 
-/* The radio stays focusable for the keyboard but the tile shows the state. */
-.table-inspector__frame input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
+.table-frame-picker__button:hover,
+.table-frame-picker__button[aria-expanded="true"] {
+  background: rgba(var(--table-accent-rgb), 0.08);
+  border-color: rgba(var(--table-accent-rgb), 0.6);
 }
 
-.table-inspector__frame:has(input:checked) {
-  background: rgba(var(--table-accent-rgb), 0.16);
+.table-frame-picker__button:focus-visible {
   border-color: var(--table-accent);
-}
-
-.table-inspector__frame:has(input:focus-visible) {
   outline: 2px solid var(--table-accent);
   outline-offset: 1px;
 }
 
-/* "Default" follows a user's choice: a dashed tile tells it apart from the frames. */
-.table-inspector__frame.is-default {
-  border-style: dashed;
+/* The small token: the frame reaches 14% beyond it, so it sits inside a 36px cell. */
+.table-frame-picker .table-frame-picker__token,
+.table-frame-picker__item .table-token {
+  position: relative;
+  justify-self: center;
+  width: 28px;
+  height: 28px;
+  --token-width: 2.5px;
 }
 
-.table-inspector__frame .table-token {
-  position: relative;
-  width: 24px;
-  height: 24px;
-  --token-width: 2px;
+/* Tokens with different frames: an empty dashed ring keeps the button's layout. */
+.table-frame-picker__token.is-mixed {
+  border: 1.5px dashed rgba(var(--table-white-rgb), 0.35);
+  border-radius: 50%;
+}
+
+.table-frame-picker__token.is-mixed > * {
+  display: none;
+}
+
+.table-frame-picker__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.table-frame-picker__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.table-frame-picker__note {
+  overflow: hidden;
+  color: var(--table-muted);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.table-frame-picker__note[hidden] {
+  display: none;
+}
+
+.table-frame-picker__chevron {
+  width: 16px;
+  height: 16px;
+  color: var(--table-muted);
+  rotate: 90deg;
+  transition: rotate 0.15s ease;
+}
+
+.table-frame-picker__button[aria-expanded="true"] .table-frame-picker__chevron {
+  color: var(--table-accent-text);
+  rotate: -90deg;
+}
+
+.table-frame-picker__menu {
+  position: absolute;
+  z-index: var(--table-z-menu);
+  box-sizing: border-box;
+  padding: 0 8px 8px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  font-size: 12px;
+  /* Opaque: it often lies over the panel's own text (on a phone, over the sheet). */
+  background: rgb(var(--table-panel-rgb));
+  border: 1px solid rgba(var(--table-accent-rgb), 0.35);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(var(--table-black-rgb), 0.55);
+}
+
+.table-frame-picker__menu[hidden] {
+  display: none;
+}
+
+.table-frame-picker__heading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 -8px 6px;
+  padding: 9px 12px 7px;
+  color: var(--table-accent-text);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: rgb(var(--table-panel-rgb));
+  border-bottom: 1px solid rgba(var(--table-white-rgb), 0.08);
+}
+
+/* Four to a row at the menu's full width, three where it is narrower (a phone, beside the
+   character panel): each name fits its tile on one line. */
+.table-frame-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 4px;
+}
+
+.table-frame-picker__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 9px 3px 6px;
+  color: var(--table-text);
+  font: inherit;
+  font-size: 10.5px;
+  line-height: 1.2;
+  background: rgba(var(--table-white-rgb), 0.03);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.table-frame-picker__grid .table-frame-picker__label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Standard first, across the menu: what the token wears without a frame of its own. A dashed
+   edge tells it apart from the frames, as it follows a user's choice. */
+.table-frame-picker__item.is-default {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: 8px;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 7px 10px 7px 6px;
+  font-size: 12.5px;
+  text-align: left;
+  border: 1px dashed rgba(var(--table-white-rgb), 0.3);
+}
+
+.table-frame-picker__item:hover,
+.table-frame-picker__item:focus-visible {
+  background: rgba(var(--table-white-rgb), 0.09);
+  outline: none;
+}
+
+.table-frame-picker__item:focus-visible {
+  box-shadow: 0 0 0 2px var(--table-accent);
+}
+
+.table-frame-picker__item[aria-pressed="true"] {
+  background: rgba(var(--table-accent-rgb), 0.18);
+  border-color: rgba(var(--table-accent-rgb), 0.7);
+  border-style: solid;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table-frame-picker__button,
+  .table-frame-picker__chevron {
+    transition: none;
+  }
 }
 
 .table-inspector__frame-name {
@@ -7672,6 +7817,12 @@ body:has(.table-root) {
 }
 
 .table-settings .table-panel__field.is-wide {
+  grid-template-columns: 1fr;
+}
+
+/* A wide field keeps its select below its label (the arrange select beside "Apply"), also in the
+   Inspector, whose label column for selects would squeeze it to nothing. */
+.table-inspector .table-panel__field.is-wide:has(> select) {
   grid-template-columns: 1fr;
 }
 

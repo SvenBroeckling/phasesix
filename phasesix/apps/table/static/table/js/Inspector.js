@@ -1,6 +1,7 @@
 // @ts-check
 import { DIE_SIDES } from "./diceModels.js";
 import { DICE_SKIN_FAMILIES, diceSkinFamily, diceSkinNames } from "./diceSkins.js";
+import { FramePicker } from "./FramePicker.js";
 import { IMAGE_KINDS } from "./GmActions.js";
 import { t, tOr } from "./i18n.js";
 import { readImageEffect } from "./ImageEffects.js";
@@ -11,7 +12,7 @@ import { IMAGE_FRAME_NAMES, readImageFrame } from "./objects/imageFrames.js";
 import { readPlayback } from "./objects/PlaybackSync.js";
 import { isLabel, LABEL_SIZES, NOTE_ALIGNS, NOTE_FONTS, NOTE_INKS, NOTE_SIZES, NOTE_STYLES, readNoteLook } from "./objects/noteStyles.js";
 import { MAX_BORDER_WIDTH, readBorder, readShape, SHAPES } from "./objects/token.js";
-import { previewToken, readTokenFrame, setPreview, TOKEN_FRAMES, tokenLooks } from "./objects/tokenFrames.js";
+import { readTokenFrame, tokenLooks } from "./objects/tokenFrames.js";
 import { readStoredFlag, writeStoredFlag } from "./storedFlag.js";
 import { appendEffectOptions, EFFECT_KINDS } from "./TableEffects.js";
 import { ARRANGE_ACTIONS, minCount } from "./selectionGeometry.js";
@@ -185,9 +186,15 @@ export class Inspector {
     // The width is the classic frame's line; other frames draw their own.
     this.widthField = field(t("border.width"), this.widthInput);
     this.shapeSelect = select(SHAPES.map((shape) => [shape, t(`shape.${shape}`)]));
+    // The frame is a button with the current one; its menu of every frame opens beside the panel.
+    this.framePicker = new FramePicker({
+      root,
+      panel: this.element,
+      onPick: (frame) => this.actions.setFrame(this._tokenIds(), frame),
+    });
     this.borderGroup.append(
       borderLegend,
-      this._buildFrames(),
+      this.framePicker.element,
       field(t("border.color"), this.colorInput),
       this.widthField,
       field(t("border.shape"), this.shapeSelect),
@@ -348,7 +355,7 @@ export class Inspector {
     });
     store.on("removed", refresh);
     store.on("state", refresh);
-    // The "Default" tile shows the player's (or the GM's) current choice.
+    // "Standard" shows the player's (or the GM's) current choice.
     tokenLooks.on("change", () => {
       if (!this.element.hidden) this.update();
     });
@@ -576,62 +583,18 @@ export class Inspector {
   }
 
   /**
-   * The frame picker: "Default" (the token follows its player's or the GM's frame), then every
-   * frame, as radio tiles with a small token each; the caption names the choice.
-   */
-  _buildFrames() {
-    const group = document.createElement("div");
-    group.className = "table-panel__field is-wide table-inspector__frame-field";
-    const title = document.createElement("span");
-    title.textContent = t("frame.title");
-    const tiles = document.createElement("div");
-    tiles.className = "table-inspector__frames";
-    tiles.setAttribute("role", "radiogroup");
-    tiles.setAttribute("aria-label", t("frame.title"));
-    /** @type {Map<string, {input: HTMLInputElement, token: HTMLElement}>} "" is the default */
-    this.frameTiles = new Map();
-    for (const value of ["", ...TOKEN_FRAMES]) {
-      const name = value ? t(/** @type {any} */ (`frame.${value}`)) : t("frame.default");
-      const tile = document.createElement("label");
-      tile.className = "table-inspector__frame";
-      tile.title = name;
-      const radio = input("radio");
-      radio.name = "table-inspector-frame";
-      radio.value = value;
-      radio.setAttribute("aria-label", name);
-      radio.addEventListener("change", () => {
-        if (radio.checked) this.actions.setFrame(this._tokenIds(), value ? /** @type {any} */ (value) : null);
-      });
-      const token = previewToken(/** @type {any} */ (value || "classic"), "round", "");
-      tile.append(radio, token);
-      if (!value) tile.classList.add("is-default");
-      tiles.append(tile);
-      this.frameTiles.set(value, { input: radio, token });
-    }
-    this.frameCaption = document.createElement("span");
-    this.frameCaption.className = "table-inspector__frame-name";
-    group.append(title, tiles, this.frameCaption);
-    return group;
-  }
-
-  /**
-   * Show the tokens' frames: the shared choice checked (none when they differ), the previews in
-   * the first token's shape, the "Default" tile with the first token's default frame.
+   * Show the tokens' frame on the picker: their shared choice ("" Standard, null when they
+   * differ), Standard as the first token's default frame, in its shape and colour.
    * @param {TableObject[]} tokens
    */
   _showFrames(tokens) {
-    const shape = readShape(tokens[0].data.data);
     const own = tokens.map((token) => readTokenFrame(token.data.data) || "");
-    const shared = own.every((frame) => frame === own[0]) ? own[0] : null;
-    const fallback = tokenLooks.defaultFor(tokens[0].data);
-    for (const [value, tile] of this.frameTiles) {
-      tile.input.checked = value === shared;
-      setPreview(tile.token, /** @type {any} */ (value || fallback), shape);
-    }
-    const fallbackName = t(/** @type {any} */ (`frame.${fallback}`));
-    this.frameCaption.textContent =
-      shared === null ? "–" : shared ? t(/** @type {any} */ (`frame.${shared}`)) : t("frame.defaultIs", { frame: fallbackName });
-    /** @type {HTMLElement} */ (this.frameTiles.get("")?.input.parentElement).title = t("frame.defaultIs", { frame: fallbackName });
+    this.framePicker.set({
+      value: own.every((frame) => frame === own[0]) ? own[0] : null,
+      fallback: tokenLooks.defaultFor(tokens[0].data),
+      shape: readShape(tokens[0].data.data),
+      color: readBorder(tokens[0].data.data).color,
+    });
     // The width only draws the classic frame.
     this.widthField.hidden = !tokens.every((token) => tokenLooks.frameFor(token.data) === "classic");
   }
@@ -669,11 +632,14 @@ export class Inspector {
     this.element.hidden = !(gm || editor || playerNotes || playerDice) || !objects.length || objects.some((object) => object.kind === "gminfo");
     if (this.element.hidden) {
       this._revealed = "";
+      this.framePicker.close();
       return;
     }
     const key = this._ids().join(" ");
     if (key !== this._revealed) {
       this._revealed = key;
+      // Another selection: a menu opened for the last one closes.
+      this.framePicker.close();
       this._scheduleReveal();
     }
 
@@ -709,6 +675,7 @@ export class Inspector {
 
     const tokens = objects.filter((object) => object.kind === "token");
     this.borderGroup.hidden = !tokens.length;
+    if (!tokens.length) this.framePicker.close();
     if (tokens.length) {
       const border = readBorder(tokens[0].data.data);
       setValue(this.colorInput, border.color, true);
@@ -779,6 +746,7 @@ export class Inspector {
     this.toggle.title = label;
     this.toggle.setAttribute("aria-label", label);
     if (remember) writeStoredFlag(SHEET_STORAGE_KEY, expanded, false);
+    if (!expanded) this.framePicker?.close();
     // Only the opened sheet can cover the selection; collapsing (the default it starts with)
     // uncovers it.
     if (expanded) this._scheduleReveal();
