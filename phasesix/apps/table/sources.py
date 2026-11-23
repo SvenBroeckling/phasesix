@@ -27,6 +27,7 @@ from transmeta import get_real_fieldname, get_real_fieldname_in_each_language
 
 from apps.characters.models import Character, CharacterFoe
 from apps.plots.models import Plot
+from apps.rules import protection
 from apps.rules.models import Foe
 
 KIND_CHARACTER = "character"
@@ -163,10 +164,46 @@ def world_foes(campaign):
     return campaign_foes(campaign).exclude(pk__in=plot_foes(campaign).values("pk"))
 
 
-def world_foe_listing(campaign, query=""):
+def foe_entry(foe):
+    """A foe as the table's pickers list it: ``{id, name, image_url, health,
+    type, role, role_display, tier}``; ``role``, ``role_display`` and
+    ``tier`` are None when unset. Select ``type`` with the foe."""
+    return {
+        "id": foe.id,
+        "name": foe.name,
+        "image_url": token_image_url(foe),
+        "health": foe.health,
+        "type": foe.type.name,
+        "role": foe.role or None,
+        "role_display": foe.get_role_display() if foe.role else None,
+        "tier": foe.tier,
+    }
+
+
+def clean_foe_filters(role=None, tier=None):
+    """The world foe search's filters as ``{lookup: value}``: ``role`` a
+    ``Foe.Role`` value, ``tier`` 1 to 4 (as text or int). Unknown or
+    malformed values are left out, so they filter nothing."""
+    filters = {}
+    if isinstance(role, str) and role in Foe.Role.values:
+        filters["role"] = role
+    if isinstance(tier, str) and tier.strip().isdecimal():
+        tier = int(tier)
+    if (
+        isinstance(tier, int)
+        and not isinstance(tier, bool)
+        and Foe.TIER_MIN <= tier <= Foe.TIER_MAX
+    ):
+        filters["tier"] = tier
+    return filters
+
+
+def world_foe_listing(campaign, query="", role=None, tier=None):
     """World foes for the GM's picker, matching ``query`` in any language, by name.
 
-    At most ``WORLD_FOE_LIMIT``; ``truncated`` says whether there were more.
+    ``role`` and ``tier`` narrow the list (``clean_foe_filters``; unknown
+    values are ignored). Each foe is a ``foe_entry``. At most
+    ``WORLD_FOE_LIMIT``; ``truncated`` says whether there were more.
     """
     foes = world_foes(campaign).select_related("type")
     query = query.strip()
@@ -175,18 +212,10 @@ def world_foe_listing(campaign, query=""):
         for field in get_real_fieldname_in_each_language("name"):
             match |= Q(**{f"{field}__icontains": query})
         foes = foes.filter(match)
+    foes = foes.filter(**clean_foe_filters(role, tier))
     foes = list(foes.order_by(get_real_fieldname("name"), "pk")[: WORLD_FOE_LIMIT + 1])
     return {
-        "foes": [
-            {
-                "id": foe.id,
-                "name": foe.name,
-                "image_url": token_image_url(foe),
-                "health": foe.health,
-                "type": foe.type.name,
-            }
-            for foe in foes[:WORLD_FOE_LIMIT]
-        ],
+        "foes": [foe_entry(foe) for foe in foes[:WORLD_FOE_LIMIT]],
         "truncated": len(foes) > WORLD_FOE_LIMIT,
     }
 
@@ -198,6 +227,13 @@ def foe_health(foe):
 
 def pet_health(pet):
     return {"value": pet.health, "max": pet.max_health}
+
+
+def pet_protection_used(pet):
+    """A pet's spent protection as its tokens carry it in
+    ``data.protection_used``: ``CharacterFoe.protection_used`` normalized to
+    the kinds and values its foe has (``rules.protection``)."""
+    return protection.normalized(pet.foe.foeprotection_set.all(), pet.protection_used)
 
 
 def campaign_pets(campaign):
@@ -215,7 +251,7 @@ def character_health(character):
     return {"value": character.health, "max": character.max_health}
 
 
-def _source(kind, obj_id, name, image_url, owner_user_id=None, health=None):
+def _source(kind, obj_id, name, image_url, owner_user_id=None, health=None, **extra):
     return {
         "kind": kind,
         "id": obj_id,
@@ -223,6 +259,7 @@ def _source(kind, obj_id, name, image_url, owner_user_id=None, health=None):
         "image_url": image_url,
         "owner_user_id": owner_user_id,
         "health": health,
+        **extra,
     }
 
 
@@ -260,6 +297,9 @@ def token_sources(campaign):
             foe.name,
             token_image_url(foe),
             health=foe_health(foe),
+            role=foe.role or None,
+            role_display=foe.get_role_display() if foe.role else None,
+            tier=foe.tier,
         )
         for foe in plot_foes(campaign)
     ]
@@ -349,9 +389,13 @@ def token_defaults(source_kind, obj):
     ``url`` is the token image (or None); the consumer may replace
     ``width``/``height`` with the grid cell size of the map under the drop
     point. A foe token (``plot_foe`` or ``world_foe``) links the foe and starts
-    at its full health.
+    at its full health with nothing of its protection spent (no
+    ``protection_used``). A pet token carries its companion's spent
+    protection (``pet_protection_used``), which it follows from then on
+    (``signals``).
     """
     no_links = {"character_id": None, "foe_id": None, "character_foe_id": None}
+    extra_data = {}
     if source_kind in FOE_KINDS:
         name = obj.name
         image_url = token_image_url(obj)
@@ -362,6 +406,7 @@ def token_defaults(source_kind, obj):
         image_url = pet_image_url(obj)
         health = pet_health(obj)
         links = {**no_links, "character_foe_id": obj.id}
+        extra_data = {"protection_used": pet_protection_used(obj)}
     elif source_kind in (KIND_CHARACTER, KIND_NPC):
         name = obj.name
         image_url = token_image_url(obj)
@@ -394,5 +439,6 @@ def token_defaults(source_kind, obj):
             },
             "shape": "round",
             "health": health,
+            **extra_data,
         },
     }
