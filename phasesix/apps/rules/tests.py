@@ -478,8 +478,13 @@ class FoeProtectionTests(TestCase):
             FoeProtection(foe=self.dragon, protection_type=self.poison).full_clean()
         with self.assertRaises(IntegrityError), transaction.atomic():
             FoeProtection.objects.create(foe=self.dragon, protection_type=self.normal)
-        with self.assertRaises(IntegrityError), transaction.atomic():
-            FoeProtection.objects.filter(pk=self.normal_points.pk).update(value=0)
+        # Writes without validation (the ORM, the MCP) stay in range too.
+        for value in (0, FoeProtection.MAX_VALUE + 1):
+            with self.subTest(constraint=value):
+                with self.assertRaises(IntegrityError), transaction.atomic():
+                    FoeProtection.objects.filter(pk=self.normal_points.pk).update(
+                        value=value
+                    )
 
     def test_as_dict_lists_the_kinds_in_their_order_in_the_language(self):
         for language, expected in (
@@ -520,14 +525,39 @@ class FoeProtectionTests(TestCase):
             ],
             [(self.normal, 3, 1, 2), (self.poison, 2, 0, 2)],
         )
-        for bad in ({"protection_type": 999}, {"protection_type": poison, "amount": 0}):
-            with self.subTest(bad=bad), self.assertRaises(ValueError):
-                protection.spend(rows, used, **bad)
+        for bad in (
+            {"protection_type": 999},
+            *(
+                {"protection_type": poison, "amount": a}
+                for a in (0, -1, "2", 1.0, True)
+            ),
+        ):
+            with self.subTest(bad=bad):
+                for change in (protection.spend, protection.restore):
+                    with self.assertRaises(ValueError):
+                        change(rows, used, **bad)
         # A token's stored mapping that no longer fits the foe: kinds it lost
         # go, spent points above the value are clamped, junk counts as none.
         stale = {normal: 9, poison: "x", "999": 2}
         self.assertEqual(protection.normalized(rows, stale), {normal: 3})
         self.assertEqual(protection.restore(rows, stale, normal), {normal: 2})
+        # Token data any client may have written: not a dict, or counts that
+        # are no ints, count as nothing spent.
+        for junk in (
+            [1, 2],
+            "x",
+            5,
+            None,
+            {normal: float("inf"), poison: True},
+            {normal: "2", poison: 1.5},
+        ):
+            with self.subTest(junk=junk):
+                self.assertEqual(protection.normalized(rows, junk), {})
+                self.assertEqual(
+                    [state.used for state in protection.states(rows, junk)], [0, 0]
+                )
+                self.assertEqual(protection.spend(rows, junk, normal), {normal: 1})
+                self.assertEqual(protection.restore(rows, junk, normal), {})
 
     def test_a_companion_spends_and_restores_its_own_protection(self):
         companion = CharacterFoe.objects.create(
@@ -564,6 +594,16 @@ class FoeProtectionTests(TestCase):
         self.assertEqual(companion.restore_all_protection()[0].used, 0)
         companion.refresh_from_db()
         self.assertEqual(companion.protection_used, {})
+
+        # A health click on an instance loaded before a spend keeps the spend.
+        stale = CharacterFoe.objects.get(pk=companion.pk)
+        companion.spend_protection(self.normal)
+        stale.modify_health("boost")
+        companion.refresh_from_db()
+        self.assertEqual(
+            (companion.boost, companion.protection_used),
+            (stale.boost, {str(self.normal.pk): 1}),
+        )
 
     def make_character(self):
         from django.contrib.auth.models import User

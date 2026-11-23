@@ -60,7 +60,7 @@ class CharacterFoe(HealthTrackMixin, ImageFocalPointMixin):
         return self.max_health - self.health
 
     def _foe_protections(self):
-        return self.foe.foeprotection_set.all()
+        return self.foe.foeprotection_set.select_related("protection_type")
 
     def protection_rows(self):
         """A ``ProtectionState`` (value, used, available) per kind of the
@@ -75,7 +75,12 @@ class CharacterFoe(HealthTrackMixin, ImageFocalPointMixin):
     def spend_protection(self, protection_type, amount=1):
         """Spend ``amount`` points of ``protection_type`` (a ``ProtectionType``,
         ``FoeProtection`` or id), at most what is left; returns the new
-        ``protection_rows``. ``ValueError`` if the foe has no such protection."""
+        ``protection_rows``. ``ValueError`` if the foe has no such protection.
+
+        Call it on a row locked with ``select_for_update`` and freshly loaded:
+        it writes the whole mapping, from what this instance holds. (Other
+        writes of the row save only their own fields, ``modify_health`` too.)
+        """
         return self._save_protection(
             protection.spend(
                 self._foe_protections(), self.protection_used, protection_type, amount
@@ -84,7 +89,8 @@ class CharacterFoe(HealthTrackMixin, ImageFocalPointMixin):
 
     def restore_protection(self, protection_type, amount=1):
         """Restore ``amount`` spent points of ``protection_type``, at most what
-        was spent; returns the new ``protection_rows``."""
+        was spent; returns the new ``protection_rows``. Lock the row as for
+        ``spend_protection``."""
         return self._save_protection(
             protection.restore(
                 self._foe_protections(), self.protection_used, protection_type, amount
@@ -92,5 +98,6 @@ class CharacterFoe(HealthTrackMixin, ImageFocalPointMixin):
         )
 
     def restore_all_protection(self):
-        """Restore every spent point; returns the new ``protection_rows``."""
+        """Restore every spent point; returns the new ``protection_rows``. Lock
+        the row as for ``spend_protection``."""
         return self._save_protection(protection.restore_all())

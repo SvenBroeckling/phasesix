@@ -16,7 +16,10 @@ Stored mappings only hold kinds the foe has, with 1 up to the foe's value:
 ``restore_all`` return normalized mappings. A foe whose protection was lowered
 or removed after some was spent therefore never shows more spent than it has,
 and spent points of a removed kind go with the next write. Reading with
-``states`` clamps as well, so a stale mapping is harmless.
+``states`` clamps as well, so a stale mapping is harmless. Token data may
+come from any client allowed to write ``data``: a ``used`` that is not a dict
+counts as ``{}``, and a count that is not an int (a bool, a float such as
+infinity, a string) counts as 0.
 
 Spent protection stays spent until it is restored, as a character's riot gear
 does; nothing refreshes it by combat round.
@@ -55,11 +58,15 @@ def type_key(protection_type):
     return str(getattr(protection_type, "pk", protection_type))
 
 
+def _is_count(value):
+    # As ``token_health`` reads a token's health: a bool is no number.
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
 def _spent(used, key):
-    try:
-        return int((used or {}).get(key, 0))
-    except (TypeError, ValueError):
-        return 0
+    """The points spent of ``key``; anything but an int in a dict counts as 0."""
+    value = used.get(key, 0) if isinstance(used, dict) else 0
+    return value if _is_count(value) else 0
 
 
 def states(protections, used):
@@ -83,8 +90,8 @@ def normalized(protections, used):
 
 
 def _change(protections, used, protection_type, amount, sign):
-    if amount < 1:
-        raise ValueError("The amount must be at least 1")
+    if not _is_count(amount) or amount < 1:
+        raise ValueError("The amount must be an integer of at least 1")
     key = type_key(protection_type)
     rows = list(protections)
     current = normalized(rows, used)
@@ -98,7 +105,7 @@ def _change(protections, used, protection_type, amount, sign):
 def spend(protections, used, protection_type, amount=1):
     """``used`` after spending ``amount`` points of ``protection_type``, at most
     what is left. ``ValueError`` if the foe has no such protection or the
-    amount is below 1."""
+    amount is not an integer of at least 1 (a bool or a string included)."""
     return _change(protections, used, protection_type, amount, 1)
 
 

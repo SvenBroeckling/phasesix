@@ -188,7 +188,12 @@ class HealthTrackMixin:
                 self.health -= 1
         elif mode == "boost":
             self.boost += 1
-        self.save()
+        # Only what changed: a full save would write back other fields as this
+        # instance loaded them (a companion's spent protection, say).
+        fields = ["health", "boost"]
+        if any(field.name == "modified_at" for field in self._meta.concrete_fields):
+            fields.append("modified_at")
+        self.save(update_fields=fields)
 
 
 class Character(

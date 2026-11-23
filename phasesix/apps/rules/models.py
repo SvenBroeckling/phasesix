@@ -1203,6 +1203,11 @@ class FoeFeature(HomebrewModel, metaclass=TransMeta):
         }
 
 
+#: The most points of one kind of protection a foe may have
+#: (``FoeProtection.MAX_VALUE``), for its validator and its check constraint.
+FOE_PROTECTION_MAX_VALUE = 20
+
+
 class FoeProtection(HomebrewModel):
     """Points of one kind of protection a foe has, as riot gear gives a character.
 
@@ -1210,8 +1215,7 @@ class FoeProtection(HomebrewModel):
     points (``apps.rules.protection``); this row is the full amount.
     """
 
-    #: The most points of one kind a foe may have.
-    MAX_VALUE = 20
+    MAX_VALUE = FOE_PROTECTION_MAX_VALUE
 
     foe = models.ForeignKey(Foe, verbose_name=_("foe"), on_delete=models.CASCADE)
     protection_type = models.ForeignKey(
@@ -1240,7 +1244,8 @@ class FoeProtection(HomebrewModel):
                 name="rules_foeprotection_unique_type",
             ),
             models.CheckConstraint(
-                condition=Q(value__gte=1), name="rules_foeprotection_value_min"
+                condition=Q(value__gte=1, value__lte=FOE_PROTECTION_MAX_VALUE),
+                name="rules_foeprotection_value_range",
             ),
         ]
 
