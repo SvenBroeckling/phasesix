@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-23 20:17+0000\n"
+"POT-Creation-Date: 2026-11-23 20:39+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -11159,6 +11159,10 @@ msgstr "Profilbild"
 msgid "Last wiki image"
 msgstr "Letztes Wikibild"
 
+#: apps/portal/apps.py:16
+msgid "- Select an option -"
+msgstr "- Bitte wählen -"
+
 #: apps/portal/forms.py:23
 msgid "E-Mail"
 msgstr "E-Mail"
@@ -13193,8 +13197,8 @@ msgstr[1] "%(counter)s Schutzpunkte"
 #: apps/rules/templates/rules/_foe_protection.html:66
 msgid "Click a token to spend a point, a dimmed one to restore it."
 msgstr ""
-"Klicke auf ein Schildsymbol, um einen Schutzpunkt auszugeben, und auf ein "
-"blasses, um ihn wiederherzustellen."
+"Klicke auf einen Schutzpunkt, um ihn auszugeben, und auf einen blassen, um "
+"ihn wiederherzustellen."
 
 #: apps/rules/templates/rules/_foe_widget.html:32
 #: apps/rules/templates/rules/foe_detail.html:111
@@ -23151,9 +23155,6 @@ msgstr "Seitenaktionen"
 #~ "Brauchst du ein simples und schnelles Regelwerk um deine Geschichten als "
 #~ "Pen'n'Paper Rollenspiel zu spielen? Phase Six ist ein schnell spielbares "
 #~ "Rollenspiel Regelwerk welches in jedem Setting verwendet werden kann."
-
-#~ msgid "Select Extension"
-#~ msgstr "Wähle Erweiterung"
 
 #~ msgid "Attack Modes"
 #~ msgstr "Angriffsmodi"

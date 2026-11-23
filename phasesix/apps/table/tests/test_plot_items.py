@@ -529,7 +529,16 @@ class SceneFoeTests(TestCase):
         )
 
     def test_the_listing_carries_each_scenes_foes_with_their_count(self):
-        plot = self.client.get(reverse("table:plot", kwargs={"pk": self.table.pk}))
+        from django.utils import translation
+
+        from apps.rules.models import Foe
+
+        plot = self.client.get(
+            reverse("table:plot", kwargs={"pk": self.table.pk}),
+            HTTP_ACCEPT_LANGUAGE="de",
+        )
+        with translation.override("de"):
+            minion = str(Foe.Role.MINION.label)
         elements = {e["id"]: e for e in plot.json()["plot"]["elements"]}
         self.assertEqual(
             elements[self.tavern_element.pk]["foes"],
@@ -541,7 +550,7 @@ class SceneFoeTests(TestCase):
                     "health": 6,
                     "type": "Soldaten",
                     "role": "minion",
-                    "role_display": "Scherge",
+                    "role_display": minion,
                     "tier": 1,
                     "count": 3,
                     "is_visible": True,
