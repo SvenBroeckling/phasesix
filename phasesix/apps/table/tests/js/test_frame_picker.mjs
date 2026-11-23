@@ -102,6 +102,12 @@ test("on a phone the menu opens over the bottom sheet, above the button, within 
   assert.ok(place.left >= 12 && place.left + place.width <= 390 - 12);
   assert.equal(place.top + Math.min(600, place.maxHeight), 640 - 10, "ends just above the button");
   assert.equal(place.maxHeight, 640 - 10 - 64);
+  // Its label ("Frame") above the button stays in sight: the menu ends above the whole field.
+  const labelled = placeMenu({
+    button: box(28, 640, 362, 686), field: box(28, 618, 362, 686), panel: box(16, 420, 374, 780),
+    width: 390, height: 844, top: 64, bottom: 780, menuHeight: 600,
+  });
+  assert.equal(labelled.top + Math.min(600, labelled.maxHeight), 618 - 10);
   // With the button high in the sheet (scrolled to the top), there is more room below it.
   const high = placeMenu({
     button: box(28, 130, 362, 176), panel: box(16, 110, 374, 470),

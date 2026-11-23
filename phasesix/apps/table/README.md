@@ -2653,8 +2653,11 @@ everything again.
     token; Standard sends null) and closes the menu. Keys: the arrows move between the previews
     (`nextIndex`: Standard above the grid), Enter or Space choose, Escape and Tab close it and
     return the focus to the button; its keys never reach the table, so Escape keeps the
-    selection. A press elsewhere, another selection, the sheet collapsing or the Inspector
-    hiding close it. The previews are drawn when it first opens. The settings' "Appearance" tab
+    selection. A press elsewhere, another selection, the sheet collapsing, the character panel
+    opening or closing, or the button losing its box close it: the Inspector or the sheet hidden by
+    CSS (a narrower window, no room beside the panel) is seen by a `ResizeObserver` on the button
+    and on window resizes, so the menu never floats on its own. Above the button it keeps clear
+    of the field's "Frame" label. The previews are drawn when it first opens. The settings' "Appearance" tab
     keeps its grid of frame tiles: there choosing looks is the whole tab, beside the cursors,
     pings and trails drawn the same way.
   On phones (max-width 576px) it is a bottom sheet above the HUD bar: collapsed to its title by

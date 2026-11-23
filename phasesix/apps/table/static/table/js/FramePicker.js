@@ -74,14 +74,15 @@ export function nextIndex(index, key, count, columns = FRAME_COLUMNS) {
  *   column, above the button or below it, wherever there is more room.
  *
  * It never leaves [top, bottom] and the root's width; `maxHeight` is the room it has there (it
- * scrolls beyond).
- * @param {{button: Box, panel: Box, width: number, height: number, top: number, bottom: number,
- *   menuWidth?: number, menuHeight: number}} room
- *   `width`/`height`: the root's size; `menuHeight`: the menu's natural height
+ * scrolls beyond). Above the button it keeps clear of the field's label too (`field`).
+ * @param {{button: Box, field?: Box, panel: Box, width: number, height: number, top: number,
+ *   bottom: number, menuWidth?: number, menuHeight: number}} room
+ *   `width`/`height`: the root's size; `field`: the button with its label above it;
+ *   `menuHeight`: the menu's natural height
  * @returns {{side: "left" | "above" | "below", left: number, top: number, width: number,
  *   maxHeight: number}}
  */
-export function placeMenu({ button, panel, width, top, bottom, menuWidth = MENU_WIDTH, menuHeight }) {
+export function placeMenu({ button, field = button, panel, width, top, bottom, menuWidth = MENU_WIDTH, menuHeight }) {
   const roomBeside = panel.left - GAP - MARGIN;
   if (roomBeside >= MENU_MIN_WIDTH) {
     const beside = Math.min(menuWidth, roomBeside);
@@ -93,12 +94,12 @@ export function placeMenu({ button, panel, width, top, bottom, menuWidth = MENU_
   }
   const menu = Math.min(menuWidth, width - 2 * MARGIN);
   const left = Math.max(MARGIN, Math.min(panel.left, width - MARGIN - menu));
-  const above = button.top - GAP - top;
+  const above = field.top - GAP - top;
   const below = bottom - button.bottom - GAP;
   const upwards = above >= Math.min(menuHeight, MIN_HEIGHT) ? above >= menuHeight || above >= below : above > below;
   const maxHeight = Math.max(0, upwards ? above : below);
   const height = Math.min(menuHeight, maxHeight);
-  const at = upwards ? button.top - GAP - height : button.bottom + GAP;
+  const at = upwards ? field.top - GAP - height : button.bottom + GAP;
   return { side: upwards ? "above" : "below", left, top: at, width: menu, maxHeight };
 }
 
@@ -178,6 +179,16 @@ export class FramePicker {
       if (!this.menu.contains(target) && !this.button.contains(target)) this.close();
     };
     this._onMove = () => this._place();
+    // While open: the button losing its box (the Inspector or the sheet hidden by CSS, the
+    // character panel taking the room) closes the menu, any other change of its size moves it.
+    this._buttonWatch = typeof ResizeObserver === "function" ? new ResizeObserver(this._onMove) : null;
+    // The character panel opening or closing moves the Inspector away: the menu closes.
+    this._panelWatch = typeof MutationObserver === "function"
+      ? new MutationObserver(() => {
+        if (this.root.classList.contains("has-character-panel") !== this._panelOpen) this.close();
+      })
+      : null;
+    this._panelOpen = false;
   }
 
   get isOpen() {
@@ -218,6 +229,11 @@ export class FramePicker {
     this.menu.hidden = false;
     this.button.setAttribute("aria-expanded", "true");
     this._place();
+    // A button without a box (the panel hidden meanwhile) closed it again.
+    if (!this.isOpen) return;
+    this._panelOpen = this.root.classList.contains("has-character-panel");
+    this._buttonWatch?.observe(this.button);
+    this._panelWatch?.observe(this.root, { attributes: true, attributeFilter: ["class"] });
     document.addEventListener("pointerdown", this._onOutside, true);
     window.addEventListener("resize", this._onMove);
     this.panel.addEventListener("scroll", this._onMove, { passive: true });
@@ -234,6 +250,8 @@ export class FramePicker {
     document.removeEventListener("pointerdown", this._onOutside, true);
     window.removeEventListener("resize", this._onMove);
     this.panel.removeEventListener("scroll", this._onMove);
+    this._buttonWatch?.disconnect();
+    this._panelWatch?.disconnect();
     if (restoreFocus) this.button.focus({ preventScroll: true });
   }
 
@@ -300,6 +318,12 @@ export class FramePicker {
   /** Put the menu beside the panel, or over it where there is no room beside it. */
   _place() {
     if (!this.isOpen) return;
+    // The button has no box: the Inspector or the phone sheet was hidden by CSS (a narrower
+    // window, the character panel), so the menu would float over the table on its own.
+    if (!this.button.getClientRects().length) {
+      this.close();
+      return;
+    }
     const root = this.root.getBoundingClientRect();
     /** @param {DOMRect} rect */
     const local = (rect) => ({ left: rect.left - root.left, top: rect.top - root.top, right: rect.right - root.left, bottom: rect.bottom - root.top });
@@ -311,6 +335,7 @@ export class FramePicker {
     this.menu.style.width = `${MENU_WIDTH}px`;
     const place = placeMenu({
       button: local(this.button.getBoundingClientRect()),
+      field: local(this.element.getBoundingClientRect()),
       panel: local(this.panel.getBoundingClientRect()),
       width: root.width,
       height: root.height,

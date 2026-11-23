@@ -7820,6 +7820,12 @@ body:has(.table-root) {
   grid-template-columns: 1fr;
 }
 
+/* A wide field keeps its select below its label (the arrange select beside "Apply"), also in the
+   Inspector, whose label column for selects would squeeze it to nothing. */
+.table-inspector .table-panel__field.is-wide:has(> select) {
+  grid-template-columns: 1fr;
+}
+
 /* Amount and unit of the distance per cell side by side (settings and map panel). */
 .table-settings__distance,
 .table-panel__distance {
