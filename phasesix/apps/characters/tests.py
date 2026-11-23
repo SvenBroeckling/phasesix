@@ -2923,6 +2923,49 @@ class TemplateRemovalTests(TestCase):
                 )
                 self.assertEqual(removal.has_warnings, name != "curse")
 
+    def test_warnings_need_a_change_the_removal_makes(self):
+        from apps.characters.template_removal import TemplateRemoval
+        from apps.rules.models import TemplateModifier
+
+        request = RequestFactory().get("/")
+        request.world = None
+        request.user = self.owner
+
+        def removal(name):
+            character = Character.objects.get(pk=self.character.pk)
+            row = character.charactertemplate_set.get(pk=self.rows[name].pk)
+            return TemplateRemoval.of(request, row)
+
+        # The templates cost 5. Each case: the reputation, the row removed, and
+        # whether the available reputation crosses zero or sinks further below it.
+        for reputation, name, expected in (
+            (-5, "sailor", (False, False)),  # -10 to -9
+            (6, "curse", (True, False)),  # 1 to -1
+            (4, "curse", (False, True)),  # -1 to -3
+        ):
+            with self.subTest(reputation=reputation, name=name):
+                Character.objects.filter(pk=self.character.pk).update(
+                    reputation=reputation
+                )
+                result = removal(name)
+                self.assertEqual(
+                    (result.reputation_crosses_zero, result.reputation_sinks_further),
+                    expected,
+                )
+
+        # With a second template that allows priest actions and unlocks the
+        # origin, removing the first one takes neither.
+        second = self.rows["master"].template
+        TemplateModifier.objects.create(template=second, allows_priest_actions=True)
+        TemplateModifier.objects.create(
+            template=second, unlocks_spell_origin=self.origin
+        )
+        with self.subTest("second source"):
+            result = removal("initiation")
+            self.assertEqual(
+                (result.stops_being_priest, result.lost_spell_origins), (False, [])
+            )
+
     def test_modal_is_for_editors_of_the_character_only(self):
         row = self.rows["initiation"]
         self.client.force_login(self.viewer)

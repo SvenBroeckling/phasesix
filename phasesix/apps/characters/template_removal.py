@@ -55,6 +55,17 @@ class TemplateRemoval:
         )
 
     @property
+    def reputation_crosses_zero(self):
+        """Whether the removal takes the available reputation below zero."""
+        return self.reputation_before >= 0 > self.reputation_after
+
+    @property
+    def reputation_sinks_further(self):
+        """Whether the available reputation is below zero already and the
+        removal (of a template with a negative cost) lowers it further."""
+        return self.reputation_after < self.reputation_before < 0
+
+    @property
     def has_warnings(self):
         return bool(
             self.is_lineage_template
@@ -64,7 +75,8 @@ class TemplateRemoval:
             or self.lost_spell_origins
             or self.spell_points_short
             or self.required_by
-            or self.reputation_after < 0
+            or self.reputation_crosses_zero
+            or self.reputation_sinks_further
         )
 
     @classmethod

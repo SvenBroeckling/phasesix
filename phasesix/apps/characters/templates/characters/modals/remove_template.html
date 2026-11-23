@@ -51,11 +51,18 @@
           {% if removal.copies > 1 %}
             <li>{% blocktrans with times=removal.copies %}The character has this template {{ times }} times. Only one of them is removed.{% endblocktrans %}</li>
           {% endif %}
-          {% if removal.reputation_after < 0 %}
+          {% if removal.reputation_crosses_zero %}
             <li>{% trans "The available reputation then drops below zero." %}</li>
+          {% elif removal.reputation_sinks_further %}
+            <li>{% trans "The available reputation is already below zero and drops further." %}</li>
           {% endif %}
           {% if removal.stops_being_priest %}
-            <li>{% trans "The character is then no longer a priest. The sheet no longer shows its grace and priest actions." %}</li>
+            <li>
+              {% trans "The character is then no longer a priest." %}
+              {% if character.extension_enabled.pantheon %}
+                {% trans "The sheet no longer shows its grace and priest actions." %}
+              {% endif %}
+            </li>
           {% endif %}
           {% for lost in removal.lost_spell_origins %}
             <li>
@@ -66,7 +73,7 @@
             </li>
           {% endfor %}
           {% if removal.spell_points_short %}
-            <li>{% blocktrans with spent=removal.spell_points_spent after=removal.spell_points_after %}Its spells cost {{ spent }} spell points. Without this template it has only {{ after }}.{% endblocktrans %}</li>
+            <li>{% blocktrans with spent=removal.spell_points_spent after=removal.spell_points_after %}The character's spells cost {{ spent }} spell points. Without this template it has only {{ after }}.{% endblocktrans %}</li>
           {% endif %}
           {% if removal.required_by %}
             <li>{% blocktrans with templates=removal.required_by|join:", " %}Other templates of the character require it: {{ templates }}. They stay on the character.{% endblocktrans %}</li>
