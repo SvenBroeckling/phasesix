@@ -52,6 +52,7 @@ from apps.knowledge.kinds.data import (
     flag_decides,
     foe_entry,
     readable_foe,
+    shows_motives,
     visibility_values,
     visible_foes,
     write_visibility,
@@ -119,7 +120,9 @@ FOE_FIELDS = {
     "tier": f"How dangerous the foe is, {Foe.TIER_MIN} to {Foe.TIER_MAX}, to match "
     "encounters to the group; null clears it.",
     "motives_and_tactics": "One sentence on what the foe wants and how it "
-    'fights, such as "guards the nest, flees from fire"; translated.',
+    'fights, such as "guards the nest, flees from fire"; translated. A '
+    "campaign's foe shows it to its game master and who may write the foe "
+    "only, never to players; a canon foe's is public.",
     "group_size": "For a minion or horde: how many creatures the entry stands "
     "for, 1 to 1000; null clears it.",
     "protections": "The foe's protection as a list of "
@@ -460,7 +463,7 @@ class FoeDoc(Doc):
         actions = foe.foeaction_set.order_by("pk")
         extensions = list(foe.extensions.all())
         body = [foe.short_description or ""]
-        if foe.motives_and_tactics:
+        if foe.motives_and_tactics and shows_motives(foe, self.user, editable):
             body.append(f"## Motives and tactics\n\n{foe.motives_and_tactics}")
         body += [
             "## Values\n\n"

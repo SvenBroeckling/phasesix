@@ -326,6 +326,89 @@ class FoeActionTest(FoeEditTestCase):
         self.assertFalse(FoeAction.objects.filter(pk=action.pk).exists())
 
 
+class FoeMotivesTest(FoeEditTestCase):
+    """Motives and tactics: public on canon foes, the game master's and the
+    writers' alone on a campaign's foes (``data.shows_motives``)."""
+
+    SECTION = "## Motives and tactics"
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        motives = {
+            "motives_and_tactics_de": "Lauert.",
+            "motives_and_tactics_en": "Lurks.",
+        }
+        # The game master's foe, shown to the players.
+        cls.shown = Foe.objects.create(
+            name_de="Moorhexe",
+            slug="moor-hag",
+            type=cls.beast,
+            is_homebrew=True,
+            homebrew_campaign=cls.campaign,
+            created_by=cls.gm,
+            visible_to_players=True,
+            **motives,
+        )
+        Foe.objects.filter(pk__in=[cls.foe.pk, cls.core.pk]).update(**motives)
+
+    def reads_motives(self, path, token=None, lang="en"):
+        return self.SECTION in self.call("read", token=token, path=path, lang=lang)
+
+    def test_players_never_read_a_campaign_foes_motives(self):
+        for lang, text in (("de", "Lauert."), ("en", "Lurks.")):
+            with self.subTest(lang=lang):
+                player = self.call("read", path="/foes/moor-hag.md", lang=lang)
+                self.assertIn("Moorhexe", player)
+                self.assertNotIn(self.SECTION, player)
+                self.assertNotIn(text, player)
+                self.assertTrue(
+                    self.reads_motives("/foes/moor-hag.md", self.gm_token, lang)
+                )
+        # A player-brewed foe: its creator and the game master.
+        self.assertTrue(self.reads_motives(self.path))
+        self.assertTrue(self.reads_motives(self.path, self.gm_token))
+        # A superuser may write every foe.
+        from apps.knowledge.kinds.data import shows_motives
+        from apps.knowledge.kinds.foes import may_write
+
+        self.assertTrue(
+            shows_motives(self.shown, self.admin, may_write(self.shown, self.admin))
+        )
+        self.assertFalse(
+            shows_motives(self.shown, self.user, may_write(self.shown, self.user))
+        )
+
+    def test_canon_motives_are_public(self):
+        for token in (None, self.gm_token, self.outsider_token):
+            with self.subTest(token=token):
+                self.assertTrue(self.reads_motives("/foes/wolf.md", token))
+
+    def test_a_lore_copy_in_a_campaign_follows_the_campaigns_rule(self):
+        from apps.homebrew.models import make_lore
+        from apps.knowledge.tests.utils import create_plot
+        from apps.plots.lore import copy_homebrew
+
+        master = create_plot("Master", self.admin, extensions_from=self.campaign)
+        lore = make_lore(
+            Foe.objects.create(
+                name_de="Tresorgeist",
+                slug="vault-ghost",
+                type=self.beast,
+                created_by=self.admin,
+                motives_and_tactics_en="Guards the vault.",
+            ),
+            master,
+        )
+        copy = copy_homebrew([lore], campaign=self.campaign)[lore]
+        copy.visible_to_players = True
+        copy.save()
+        path = f"/foes/{copy.slug}.md"
+        self.assertIn("Tresorgeist", self.call("read", path=path))
+        self.assertFalse(self.reads_motives(path))
+        self.assertTrue(self.reads_motives(path, self.gm_token))
+
+
 class FoeFeatureTest(FoeEditTestCase):
     def test_features_are_created_listed_changed_and_deleted_by_the_writer(self):
         features = "/foes/ash-hound/features/"

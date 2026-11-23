@@ -598,6 +598,20 @@ def runs_campaign_of(obj, user):
     )
 
 
+def shows_motives(foe, user, editable):
+    """Whether ``user`` reads ``foe``'s motives and tactics.
+
+    A canon foe's are public. Inside a campaign they are the game master's
+    secret, like hidden homebrew (``apps.homebrew.visibility
+    .sees_campaign_secrets``): only who may write the foe (``editable``, its
+    ``may_write``: its creator, a master's editors for plot lore, a
+    superuser) and the game master of the campaign whose homebrew it is
+    (``runs_campaign_of``) read them. Players never do, not even of a foe a
+    scene shows them.
+    """
+    return not foe.is_homebrew or editable or runs_campaign_of(foe, user)
+
+
 def flag_decides(obj, user):
     """Whether ``user`` may switch ``obj``'s ``visible_to_players``: the game
     master of its campaign, unless a player brewed it (then the group sees it
