@@ -4,6 +4,7 @@ import html
 import os
 import re
 import threading
+import unicodedata
 from functools import lru_cache
 
 import bleach
@@ -164,6 +165,16 @@ def markup_html(
 
 WIKI_LINK_RE = re.compile(r"\[\[([^\[\]|]+)(?:\|([^\[\]]*))?\]\]")
 WIKI_IMAGE_RE = re.compile(r"\{\{[^{}]*\}\}")
+
+
+def name_sort_key(value):
+    """A sort key for names, case and accents ignored: "Ärger" sorts after "Affe".
+
+    The database's C collation puts umlauts after "z" and lower case after
+    upper case.
+    """
+    decomposed = unicodedata.normalize("NFKD", value or "")
+    return "".join(c for c in decomposed if not unicodedata.combining(c)).casefold()
 
 
 def strip_wiki_tags(value):

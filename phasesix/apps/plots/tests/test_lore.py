@@ -16,6 +16,7 @@ from apps.rules.models import (
     Extension,
     Foe,
     FoeAction,
+    FoeFeature,
     FoeType,
     Lineage,
     Template,
@@ -76,6 +77,17 @@ class PlotLoreTestCase(TestCase):
             cls.master,
         )
         cls.action = FoeAction.objects.create(foe=cls.foe, name_de="Schweben")
+        cls.feature = make_lore(
+            FoeFeature.objects.create(
+                foe=cls.foe,
+                name_de="Zerfällt im Licht",
+                name_en="Fades in light",
+                description_de="Verschwindet bei Tageslicht.",
+                kind=FoeFeature.Kind.REACTION,
+                ordering=3,
+            ),
+            cls.master,
+        )
         cls.canon_foe = Foe.objects.create(name_de="Wolf", type=foe_type)
         cls.element.foes.add(cls.foe, cls.canon_foe)
 
@@ -196,7 +208,7 @@ class AdoptLoreTests(PlotLoreTestCase):
         plot = self.adopt(campaign)
 
         self.assert_links_only_copies(campaign, plot)
-        for model in (Foe, FoeAction, Lineage, Template, Item, Recipe):
+        for model in (Foe, FoeAction, FoeFeature, Lineage, Template, Item, Recipe):
             copy = model.objects.get(homebrew_campaign=campaign)
             self.assertTrue(copy.is_homebrew)
             self.assertIsNone(copy.homebrew_plot)
@@ -205,7 +217,7 @@ class AdoptLoreTests(PlotLoreTestCase):
             self.assertFalse(copy.visible_to_players)
             self.assertTrue(copy.copied_from.visible_to_players)
         # The master keeps its lore and its links.
-        self.assertEqual(len(self.master_lore()), 6)
+        self.assertEqual(len(self.master_lore()), 7)
         self.assertEqual(self.npc.lineage, self.lineage)
         self.assertCountEqual(
             Foe.objects.filter(plotelement__plot=self.master),
@@ -225,6 +237,26 @@ class AdoptLoreTests(PlotLoreTestCase):
         self.assertEqual(actions["Heulen"].homebrew_campaign, campaign)
         self.assertIsNone(actions["Heulen"].homebrew_plot)
         self.assertFalse(actions["Schweben"].is_homebrew)
+        feature = foe.foefeature_set.get()
+        self.assertEqual(
+            (
+                feature.name_de,
+                feature.name_en,
+                feature.description_de,
+                feature.kind,
+                feature.ordering,
+                feature.copied_from,
+            ),
+            (
+                "Zerfällt im Licht",
+                "Fades in light",
+                "Verschwindet bei Tageslicht.",
+                "reaction",
+                3,
+                self.feature,
+            ),
+        )
+        self.assertEqual(self.foe.foefeature_set.get(), self.feature)
         # Links between lore objects point at the copies.
         template = Template.objects.get(homebrew_campaign=campaign)
         self.assertEqual(

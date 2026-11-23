@@ -2,7 +2,9 @@ from decimal import Decimal
 
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from apps.armory.models import Item, ItemType
@@ -15,7 +17,13 @@ from apps.potions.models import (
     RecipeIngredientUnit,
 )
 from apps.rulebook.models import Book, WorldBook
-from apps.rules.models import Extension, Foe, FoeType
+from apps.rules.models import (
+    Extension,
+    Foe,
+    FoeFeature,
+    FoeResistanceOrWeakness,
+    FoeType,
+)
 from apps.worlds.models import World
 
 
@@ -219,12 +227,12 @@ class DumpApiViewWorldScopingTests(TestCase):
             name_en="Homebrew rat", type=self.beasts, is_homebrew=True
         ).extensions.add(self.core)
 
-    def dump(self, world=None):
+    def dump(self, world=None, language="en"):
         params = {"world": world} if world else {}
         return self.client.get(
             reverse("api:dump_api", kwargs={"model": "foes"}),
             params,
-            headers={"authorization": "secret", "accept-language": "en"},
+            headers={"authorization": "secret", "accept-language": language},
         )
 
     def foe_names(self, response):
@@ -248,6 +256,154 @@ class DumpApiViewWorldScopingTests(TestCase):
         ):
             with self.subTest(world=world):
                 self.assertEqual(self.foe_names(self.dump(world)), expected)
+
+    def test_dump_keeps_the_rulebook_keys_and_adds_the_encounter_keys(self):
+        rat = Foe.objects.get(name_en="Rat")
+        Foe.objects.filter(pk=rat.pk).update(
+            role=Foe.Role.HORDE,
+            tier=1,
+            group_size=12,
+            motives_and_tactics_en="Swarms whatever bleeds.",
+        )
+        FoeFeature.objects.create(
+            foe=rat,
+            name_en="Pack tactics",
+            description_en="Gnaws at [[wound|wounded]] targets first.",
+        )
+
+        response = self.dump("tirakan")
+
+        self.assertEqual(response.status_code, 200)
+        foes = {
+            foe["name"]: foe
+            for category in response.json()
+            for foe in category["objects"]
+        }
+        # The LaTeX rulebook reads these keys; they stay as they are.
+        rulebook_keys = {
+            "name",
+            "short_description",
+            "type",
+            "health",
+            "movement",
+            "strength",
+            "dexterity",
+            "mind",
+            "stress_test_succeeded_stress",
+            "stress_test_failed_stress",
+            "resistances",
+            "weaknesses",
+            "actions",
+            "extensions",
+        }
+        new_keys = {
+            "role",
+            "role_display",
+            "tier",
+            "motives_and_tactics",
+            "group_size",
+            "features",
+        }
+        for name in ("Rat", "Striped horse"):
+            with self.subTest(foe=name):
+                self.assertEqual(set(foes[name]), rulebook_keys | new_keys)
+        self.assertEqual(
+            {key: foes["Rat"][key] for key in new_keys},
+            {
+                "role": "horde",
+                "role_display": "Horde",
+                "tier": 1,
+                "motives_and_tactics": "Swarms whatever bleeds.",
+                "group_size": 12,
+                # Wiki links are plain text in the dump, in features too.
+                "features": [
+                    {
+                        "name": "Pack tactics",
+                        "kind": "passive",
+                        "description": "Gnaws at wounded targets first.",
+                    }
+                ],
+            },
+        )
+        self.assertEqual(
+            {key: foes["Striped horse"][key] for key in new_keys},
+            {
+                "role": None,
+                "role_display": None,
+                "tier": None,
+                "motives_and_tactics": None,
+                "group_size": None,
+                "features": [],
+            },
+        )
+
+    def test_dump_sorts_types_foes_and_their_lists_by_name_in_the_language(self):
+        FoeType.objects.filter(pk=self.beasts.pk).update(name_de="Tiere")
+        FoeType.objects.filter(pk=self.robots.pk).update(name_de="Roboter")
+        Foe.objects.filter(name_en="Rat").update(name_de="Ratte")
+        Foe.objects.filter(name_en="Striped horse").update(name_de="Streifenpferd")
+        fire = FoeResistanceOrWeakness.objects.create(name_de="Feuer", name_en="Fire")
+        acid = FoeResistanceOrWeakness.objects.create(name_de="Säure", name_en="Acid")
+        # The German and the English names sort differently; "Ä" goes with "A".
+        for name_de, name_en in (("Kobold", "Goblin"), ("Ärgerling", "Nuisance")):
+            foe = Foe.objects.create(name_de=name_de, name_en=name_en, type=self.robots)
+            # In two extensions of the world, and listed once.
+            foe.extensions.add(self.tirakan, self.core)
+            foe.resistances.add(fire, acid)
+            for action in ("Kratzen", "Beißen"):
+                foe.foeaction_set.create(name_de=action, effect_de="1")
+        expected = {
+            "de": [
+                ("Roboter", ["Ärgerling", "Kobold"]),
+                ("Tiere", ["Ratte", "Streifenpferd"]),
+            ],
+            "en": [
+                ("Beasts", ["Rat", "Striped horse"]),
+                ("Robots", ["Goblin", "Nuisance"]),
+            ],
+        }
+        for language, types in expected.items():
+            with self.subTest(language=language):
+                response = self.dump("tirakan", language=language)
+                self.assertEqual(response.status_code, 200)
+                dump = response.json()
+                self.assertEqual(
+                    [(t["name"], [f["name"] for f in t["objects"]]) for t in dump],
+                    types,
+                )
+                robots = next(t for t in dump if t["name"] in ("Roboter", "Robots"))
+                robot = next(
+                    f
+                    for f in robots["objects"]
+                    if f["name"] in ("Ärgerling", "Nuisance")
+                )
+                self.assertEqual(
+                    robot["resistances"],
+                    ["Feuer", "Säure"] if language == "de" else ["Acid", "Fire"],
+                )
+                self.assertEqual(
+                    [action["name"] for action in robot["actions"]],
+                    ["Kratzen", "Beißen"],
+                )
+                self.assertEqual(robot["extensions"], ["core", "tirakan"])
+
+    def test_dump_queries_do_not_grow_with_the_foes(self):
+        def queries():
+            with CaptureQueriesContext(connection) as context:
+                self.assertEqual(self.dump().status_code, 200)
+            return len(context.captured_queries)
+
+        before = queries()
+        silver = FoeResistanceOrWeakness.objects.create(name_en="Silver")
+        for n in range(3):
+            foe = Foe.objects.create(name_en=f"Wolf {n}", type=self.beasts)
+            foe.extensions.add(self.core, self.horror)
+            foe.resistances.add(silver)
+            foe.weaknesses.add(silver)
+            foe.foeaction_set.create(name_en="Bite", effect_en="1")
+            foe.foefeature_set.create(name_en="Pack", description_en="Hunts.")
+
+        self.assertEqual(queries(), before)
 
     def test_unknown_world_or_model_returns_not_found(self):
         self.assertEqual(self.dump("atlantis").status_code, 404)

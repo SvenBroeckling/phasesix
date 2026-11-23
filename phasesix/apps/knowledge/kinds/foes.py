@@ -230,7 +230,21 @@ class FoeDoc(Doc):
         editable = may_write(foe, self.user)
         fields = visibility_fields(foe, self.user, foe_fields() if editable else {})
         values = foe.as_dict()
-        for key in ("name", "short_description", "type", "extensions", "actions"):
+        # The foe revamp's keys (role, tier, features, ...) are left out until
+        # this document shows them on its own.
+        for key in (
+            "name",
+            "short_description",
+            "type",
+            "extensions",
+            "actions",
+            "role",
+            "role_display",
+            "tier",
+            "motives_and_tactics",
+            "group_size",
+            "features",
+        ):
             values.pop(key)
         lines = [
             f"* {key.replace('_', ' ')}: "

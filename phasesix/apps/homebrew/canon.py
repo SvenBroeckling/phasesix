@@ -21,7 +21,7 @@ from apps.portal.models import user_may_use_ai
 logger = logging.getLogger(__name__)
 
 #: Child rows with texts of their own, translated with their object.
-CHILD_ROWS = {"rules.foe": ("foeaction_set",)}
+CHILD_ROWS = {"rules.foe": ("foeaction_set", "foefeature_set")}
 
 #: Seconds the batched translation may take; the client's default is ten minutes.
 TRANSLATION_TIMEOUT = 120

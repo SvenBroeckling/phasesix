@@ -666,6 +666,12 @@ class MakeHomebrewCanonAdminTests(CanonTestCase):
 
 class MasteringLoreTests(CanonTestCase):
     def test_mastering_copies_the_homebrew_into_plot_lore(self):
+        self.foe.foefeature_set.create(
+            name_de="Rudeltaktik",
+            description_de="Kämpft nie allein.",
+            is_homebrew=True,
+            homebrew_campaign=self.campaign,
+        )
         with patch(TRANSLATOR) as translator:
             master = self.plot.make_master(self.game_master, with_table=True)
 
@@ -680,6 +686,9 @@ class MasteringLoreTests(CanonTestCase):
         ghost = lore[Foe].get(name_de="Moorgeist")
         self.assertEqual(ghost.copied_from, self.foe)
         self.assertEqual(ghost.foeaction_set.get().name_de, "Heulen")
+        feature = ghost.foefeature_set.get()
+        self.assertEqual(feature.name_de, "Rudeltaktik")
+        self.assertEqual((feature.is_lore, feature.homebrew_campaign), (True, None))
         # The campaign keeps its originals and links them.
         self.foe.refresh_from_db()
         self.assertTrue(self.foe.is_homebrew)

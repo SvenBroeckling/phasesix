@@ -622,6 +622,10 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                             if item_id not in copied:
                                 copied[item_id] = copy(link.item)
                             item_id = copied[item_id].id
+                        # A scene's foe link keeps its count.
+                        extra = (
+                            {"count": link.count} if through is PlotElementFoe else {}
+                        )
                         links[through].append(
                             through(
                                 plotelement=new_element,
@@ -629,6 +633,7 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                                 if reset_visibility
                                 else link.is_visible,
                                 **{f"{field}_id": item_id},
+                                **extra,
                             )
                         )
             for through, new_links in links.items():
@@ -948,12 +953,30 @@ class PlotElementNpc(PlotElementLink):
 
 
 class PlotElementFoe(PlotElementLink):
+    #: The most foes of one kind a scene link may count.
+    MAX_COUNT = 99
+
     foe = models.ForeignKey("rules.Foe", on_delete=models.CASCADE)
+    # How many of the foe the scene has ("6 legionaries"): the number a table
+    # offers to place. Tokens already on a table never follow it.
+    count = models.PositiveSmallIntegerField(
+        _("count"),
+        default=1,
+        # For containers still running the code without the field during a deploy.
+        db_default=1,
+        validators=[MinValueValidator(1), MaxValueValidator(MAX_COUNT)],
+        help_text=_("How many of this foe the scene has."),
+    )
     item_field = "foe"
 
     class Meta:
         db_table = "plots_plotelement_foes"
         unique_together = [("plotelement", "foe")]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(count__gte=1), name="plots_element_foe_count_min"
+            ),
+        ]
 
 
 class PlotElementHandout(PlotElementLink):

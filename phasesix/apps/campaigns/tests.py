@@ -2539,6 +2539,9 @@ class CampaignDeletionTests(TestCase):
         cls.foe_action = FoeAction.objects.create(
             foe=cls.foe, name_de="Bite", effect_de="Hurts.", **campaign_brew
         )
+        cls.foe_feature = cls.foe.foefeature_set.create(
+            name_de="Pack hunter", description_de="Never alone.", **campaign_brew
+        )
         cls.canon_item = cls.item(
             "Promoted tool", is_homebrew=False, homebrew_campaign=cls.campaign
         )
@@ -2700,7 +2703,8 @@ class CampaignDeletionTests(TestCase):
                 modal.context["roll_count"],
                 modal.context["player_characters"],
             ),
-            # Unused item, template and foe; the PC's lineage and item stay.
+            # Unused item, template and foe (its action and feature go with
+            # it); the PC's lineage and item stay.
             (self.plot, 2, 1, 1, 3, 1, 1, [self.pc]),
         )
         # The modal counts in a rolled-back run of the deletion.
@@ -2729,6 +2733,7 @@ class CampaignDeletionTests(TestCase):
         self.assertFalse(Template.objects.filter(pk=self.template.pk).exists())
         self.assertFalse(Foe.objects.filter(pk=self.foe.pk).exists())
         self.assertFalse(FoeAction.objects.filter(pk=self.foe_action.pk).exists())
+        self.assertFalse(type(self.foe_feature).objects.exists())
 
         # The player character only leaves the campaign and keeps its sheet:
         # homebrew it uses becomes its own, homebrew it made stays its own.
