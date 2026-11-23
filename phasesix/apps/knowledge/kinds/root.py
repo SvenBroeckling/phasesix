@@ -32,6 +32,12 @@ class RootIndex(Doc):
                     "Worlds",
                     "The game worlds with their wiki and foes.",
                 ),
+                Entry(
+                    link("extensions"),
+                    "Extensions",
+                    "The core, genre extensions, epochs and worlds, each with "
+                    "its canon foes.",
+                ),
             ],
             "Game data": [
                 Entry(
