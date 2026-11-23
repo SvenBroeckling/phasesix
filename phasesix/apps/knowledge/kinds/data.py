@@ -40,7 +40,7 @@ from apps.knowledge.docs import (
     searcher,
 )
 from apps.knowledge.kinds import content_warnings
-from apps.knowledge.kinds.plots import PlotView
+from apps.knowledge.kinds.plots import PlotView, foe_tags, joined
 from apps.knowledge.kinds.tables import tables_line
 from apps.knowledge.kinds.world import image_prompt_path, readable_worlds
 from apps.plots.models import Plot
@@ -564,10 +564,11 @@ def readable_foe(user, slug):
 
 
 def foe_entry(foe):
+    """A foe's row: its role and tier (``foe_tags``), then its description."""
     return Entry(
         link("foe", slug=foe.slug),
         foe.name,
-        _with_visibility(foe, _short(foe.short_description)),
+        _with_visibility(foe, joined(foe_tags(foe), _short(foe.short_description))),
     )
 
 

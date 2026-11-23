@@ -67,25 +67,141 @@ class FoeDocTest(FoeEditTestCase):
         self.assertIn(f"[**Bite**](/foes/ash-hound/actions/{self.bite.pk}.md)", text)
         self.assertNotIn("Read-only.", text)
 
-    def test_a_foe_with_encounter_values_and_features_reads_as_before(self):
-        # FoeDoc prints as_dict; the foe revamp's keys must not break it.
-        Foe.objects.filter(pk=self.foe.pk).update(
-            role=Foe.Role.BRUISER, tier=3, group_size=2, motives_and_tactics_en="Hunts."
+    def test_encounter_values_and_protection_are_written_and_read(self):
+        fur = ProtectionType.objects.create(
+            name_de="Fell", name_en="Fur", letter_de="F", ordering=1
         )
-        self.foe.foefeature_set.create(
-            name_de="Rudeltaktik", name_en="Pack tactics", description_de="Umzingelt."
+        fire = ProtectionType.objects.create(name_de="Feuer", name_en="Fire")
+        fields = self.call("read", path=self.path, lang="en")
+        for name in ("role", "tier", "motives_and_tactics", "group_size"):
+            self.assertIn(f'"{name}":', fields)
+        self.assertIn("Protection is the exception", fields)
+        self.assertNotIn('"extensions":', fields)
+
+        self.write(
+            self.path,
+            {
+                "role": "bruiser",
+                "tier": 3,
+                "group_size": 2,
+                "protections": [
+                    {"type": "Fur", "value": 2},
+                    {"type": fire.pk, "value": 1},
+                ],
+            },
         )
-        self.foe.foeprotection_set.create(
-            protection_type=ProtectionType.objects.create(name_de="Fell"), value=2
+        self.write(self.path, {"motives_and_tactics": "Jagt im Rudel."}, lang="de")
+        self.foe.refresh_from_db()
+        self.assertEqual(
+            (self.foe.role, self.foe.tier, self.foe.group_size), ("bruiser", 3, 2)
         )
+        self.assertEqual(self.foe.motives_and_tactics_de, "Jagt im Rudel.")
+        self.assertEqual(
+            {(p.protection_type, p.value) for p in self.foe.foeprotection_set.all()},
+            {(fur, 2), (fire, 1)},
+        )
+        self.assertFalse(self.foe.foeprotection_set.filter(is_homebrew=True).exists())
 
         text = self.call("read", path=self.path, lang="en")
-
+        self.assertIn('role: "bruiser"', text)
+        self.assertIn("tier: 3", text)
+        self.assertIn("group_size: 2", text)
+        self.assertIn(
+            f'protections: [{{"type": "Fur", "id": {fur.pk}, "letter": "F", '
+            '"value": 2}, {"type": "Fire", ',
+            text,
+        )
+        self.assertIn('protection_kinds: "/foes/protections/available.md"', text)
+        # The German motives show through until the English text exists.
+        self.assertIn('"motives_and_tactics"', text.split("untranslated: ", 1)[1])
+        self.assertIn("## Motives and tactics\n\nJagt im Rudel.", text)
+        self.assertIn("* protection: Fur (F) 2, Fire 1", text)
         self.assertIn("* health: 6", text)
-        self.assertIn(f"[**Bite**](/foes/ash-hound/actions/{self.bite.pk}.md)", text)
-        for key in ("role", "tier", "group size", "features", "protections"):
-            with self.subTest(key=key):
-                self.assertNotIn(f"* {key}:", text)
+        kinds = self.call("read", path="/foes/protections/available.md", lang="en")
+        self.assertIn(f"* Fur - id {fur.pk}, letter F", kinds)
+
+        # Nulls and "" clear, [] removes the protection.
+        self.write(
+            self.path, {"role": "", "tier": None, "group_size": None, "protections": []}
+        )
+        self.foe.refresh_from_db()
+        self.assertEqual(
+            (self.foe.role, self.foe.tier, self.foe.group_size), ("", None, None)
+        )
+        self.assertFalse(self.foe.foeprotection_set.exists())
+
+    def test_only_a_superuser_sets_the_extensions_of_a_canon_foe(self):
+        horror = Extension.objects.create(
+            name_de="Horror", identifier="horror", type="x"
+        )
+        core = "/foes/wolf.md"
+        own = Foe.objects.create(
+            name_de="Eigen",
+            slug="own",
+            type=self.beast,
+            is_homebrew=True,
+            homebrew_campaign=self.campaign,
+            created_by=self.admin,
+        )
+        cases = [
+            (self.token, self.path, "only a superuser sets a foe's extensions"),
+            (self.admin_token, "/foes/own.md", "a homebrew foe takes its extensions"),
+            (self.admin_token, core, "expected a list of at least one identifier"),
+            (self.admin_token, core, "no extension 'nowhere'"),
+        ]
+        values = [["horror"], ["horror"], [], ["horror", "nowhere"]]
+        for (token, path, message), value in zip(cases, values, strict=True):
+            with self.subTest(message=message):
+                text = self.write(
+                    path, {"extensions": value}, token=token, expect_error=True
+                )
+                self.assertIn(message, text)
+        self.assertFalse(self.foe.extensions.exists() or own.extensions.exists())
+        self.assertNotIn(
+            '"extensions":',
+            self.call("read", token=self.admin_token, path="/foes/own.md"),
+        )
+
+        admin = self.call("read", token=self.admin_token, path=core)
+        self.assertIn('"extensions":', admin)
+        self.write(core, {"extensions": ["horror"]}, token=self.admin_token)
+        self.assertEqual(list(self.core.extensions.all()), [horror])
+        self.assertIn('extensions: ["horror"]', self.call("read", path=core, lang="en"))
+
+    def test_invalid_encounter_values_and_protection_are_refused(self):
+        ProtectionType.objects.create(name_de="Fell", name_en="Fur")
+        cases = [
+            ({"role": "boss"}, "role: "),
+            ({"role": None}, "role: expected a string"),
+            ({"tier": 5}, "tier: Ensure this value is less than or equal to 4"),
+            ({"group_size": 1001}, "group_size: must be from 1 to 1000"),
+            ({"protections": {"Fur": 2}}, "protections: expected a list"),
+            ({"protections": [{"type": "Fur"}]}, "each entry is"),
+            ({"protections": [{"type": "Ice", "value": 1}]}, "no choice 'Ice'"),
+            (
+                {"protections": [{"type": "Fur", "value": 21}]},
+                "protections Fur: must be from 1 to 20",
+            ),
+            (
+                {"protections": [{"type": "Fur", "value": 1}] * 2},
+                "protections: Fur is listed twice",
+            ),
+        ]
+        for fields, message in cases:
+            with self.subTest(fields=fields):
+                text = self.write(self.path, fields, expect_error=True)
+                self.assertIn(message, text)
+        self.foe.refresh_from_db()
+        self.assertEqual((self.foe.role, self.foe.tier), ("", None))
+        self.assertFalse(self.foe.foeprotection_set.exists())
+        # Only who may write the foe writes its protection.
+        self.write(
+            self.path,
+            {"protections": [{"type": "Fur", "value": 1}]},
+            token=self.gm_token,
+            expect_error=True,
+        )
+        self.assertFalse(self.foe.foeprotection_set.exists())
 
     def test_invalid_values_are_refused_with_clear_messages(self):
         cases = [
@@ -205,6 +321,71 @@ class FoeActionTest(FoeEditTestCase):
 
         self.call("delete", path=path)
         self.assertFalse(FoeAction.objects.filter(pk=action.pk).exists())
+
+
+class FoeFeatureTest(FoeEditTestCase):
+    def test_features_are_created_listed_changed_and_deleted_by_the_writer(self):
+        features = "/foes/ash-hound/features/"
+        self.assertIn(
+            'feature_list: "/foes/ash-hound/features/index.md"',
+            self.call("read", path=self.path),
+        )
+        for fields, message in (
+            ({"name": "Pack tactics"}, "description: required"),
+            ({"name": "X", "description": "y", "kind": "bonus"}, "kind: "),
+            ({"name": "X", "description": "y", "ordering": 1001}, "ordering: must be"),
+        ):
+            with self.subTest(fields=fields):
+                self.assertIn(message, self.write(features, fields, expect_error=True))
+        first = self.write(
+            features, {"name": "Pack tactics", "description": "Surrounds prey."}
+        ).removeprefix("Saved ")
+        second = self.write(
+            features,
+            {"name": "Howl", "description": "Calls the pack.", "kind": "action"},
+        ).removeprefix("Saved ")
+        howl = self.foe.foefeature_set.get(name_en="Howl")
+        self.assertEqual(second, f"/foes/ash-hound/features/{howl.pk}.md")
+        # New ones go last; the site needs the German text, English fills it.
+        self.assertEqual(
+            [(f.name_de, f.kind, f.is_homebrew) for f in self.foe.foefeature_set.all()],
+            [("Pack tactics", "passive", False), ("Howl", "action", False)],
+        )
+
+        listed = self.call("read", path=f"{features}index.md", lang="en")
+        self.assertIn(f"* [Howl]({second}) - action: Calls the pack.", listed)
+        self.assertIn("Write here to add one", listed)
+        foe = self.call("read", path=self.path, lang="en")
+        self.assertIn(f"### Passive\n\n* [**Pack tactics**]({first})", foe)
+        self.assertIn("### Action\n\n", foe)
+
+        self.write(second, {"kind": "reaction", "description": "Rattelt."}, lang="de")
+        howl.refresh_from_db()
+        self.assertEqual(
+            (howl.kind, howl.description_de, howl.description_en),
+            ("reaction", "Rattelt.", "Calls the pack."),
+        )
+        text = self.call("read", path=second, lang="en")
+        self.assertIn('type: "foe-feature"', text)
+        self.assertIn('kind: "reaction"', text)
+
+        # Others read them but change nothing.
+        gm = self.call("read", token=self.gm_token, path=f"{features}index.md")
+        self.assertNotIn("Write here", gm)
+        self.write(second, {"kind": "passive"}, token=self.gm_token, expect_error=True)
+        self.write(
+            features,
+            {"name": "X", "description": "y"},
+            token=self.gm_token,
+            expect_error=True,
+        )
+        self.call("delete", token=self.gm_token, expect_error=True, path=second)
+        self.assertEqual(self.foe.foefeature_set.count(), 2)
+
+        self.call("delete", path=second)
+        self.assertEqual(
+            [f.name_en for f in self.foe.foefeature_set.all()], ["Pack tactics"]
+        )
 
 
 class FoeImageTest(FoeEditTestCase):
@@ -439,3 +620,120 @@ class WorldFoesTest(FoeEditTestCase):
         )
         self.assertIn("has no extension", text)
         self.assertFalse(Foe.objects.filter(name_en="Rat").exists())
+
+    def test_rows_give_role_and_tier_without_a_query_per_row(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        self.core.extensions.add(self.world.extension)
+        Foe.objects.filter(pk=self.core.pk).update(role="leader", tier=2)
+
+        def read():
+            with CaptureQueriesContext(connection) as queries:
+                text = self.call("read", path=self.foes, lang="en")
+            return text, len(queries)
+
+        read()  # The first call of a token records its use.
+        text, before = read()
+        self.assertIn("* [Wolf](/foes/wolf.md) - leader, tier 2", text)
+        for name in ("Rat", "Crow", "Boar"):
+            Foe.objects.create(name_de=name, type=self.beast, tier=1).extensions.add(
+                self.world.extension
+            )
+        text, after = read()
+        self.assertIn("* [Rat](", text)
+        self.assertEqual(before, after)
+
+
+class ExtensionFoesTest(FoeEditTestCase):
+    """``/extensions/``: what a reader may see, and canon foes per extension."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.core_extension = Extension.objects.create(
+            name_de="Kern", name_en="Core", identifier="core", is_mandatory=True
+        )
+        cls.ancient = Extension.objects.create(
+            name_de="Antike", name_en="Antiquity", identifier="ca", type="e"
+        )
+        cls.retired = Extension.objects.create(
+            name_de="Alt", identifier="retired", type="x", is_active=False
+        )
+        cls.hidden_world = Extension.objects.create(
+            name_de="Geheim", identifier="secret-world", type="w"
+        )
+        World.objects.create(
+            name_de="Geheimwelt",
+            brand_name_de="Geheim",
+            slug="secret",
+            extension=cls.hidden_world,
+            is_active=False,
+        )
+        cls.core.extensions.add(cls.ancient)
+        Foe.objects.filter(pk=cls.core.pk).update(role="standard", tier=1)
+        # Homebrew in the epoch is not canon.
+        cls.foe.extensions.add(cls.ancient)
+
+    def test_the_index_lists_what_the_reader_may_see_with_canon_counts(self):
+        text = self.call("read", path="/extensions/index.md", lang="en")
+        self.assertIn(
+            "* [Antiquity](/extensions/ca/foes/index.md) - `ca`, epoch, canon foes: 1",
+            text,
+        )
+        self.assertIn("## Core\n\n* [Core](/extensions/core/foes/index.md)", text)
+        self.assertNotIn("retired", text)
+        self.assertNotIn("secret-world", text)
+        self.assertNotIn("Write to", text)
+        admin = self.call("read", token=self.admin_token, path="/extensions/index.md")
+        self.assertIn("`retired`", admin)
+        self.assertIn("`secret-world`", admin)
+        self.call("read", expect_error=True, path="/extensions/retired/foes/index.md")
+        self.assertIn("Extensions", self.call("read", path="/index.md"))
+
+        foes = self.call("read", path="/extensions/ca/foes/index.md", lang="en")
+        self.assertIn("* [Wolf](/foes/wolf.md) - standard, tier 1", foes)
+        self.assertNotIn("Ash hound", foes)
+        self.assertNotIn("Write here", foes)
+
+    def test_only_a_superuser_creates_canon_foes_of_an_extension(self):
+        epoch = "/extensions/ca/foes/"
+        for token in (self.token, self.gm_token):
+            with self.subTest(token=token):
+                text = self.write(
+                    epoch,
+                    {"name": "Legionary", "type": "Beast"},
+                    token=token,
+                    expect_error=True,
+                )
+                self.assertIn("Only a superuser may create canon foes.", text)
+        self.assertFalse(Foe.objects.filter(name_en="Legionary").exists())
+
+        admin = self.call("read", token=self.admin_token, path=f"{epoch}index.md")
+        self.assertIn("Write here to create a canon foe", admin)
+        path = self.write(
+            epoch,
+            {
+                "name": "Legionary",
+                "type": "Beast",
+                "role": "standard",
+                "tier": 2,
+                "extensions": ["core"],
+            },
+            token=self.admin_token,
+        ).removeprefix("Saved ")
+        foe = Foe.objects.get(name_en="Legionary")
+        self.assertEqual(path, f"/foes/{foe.slug}.md")
+        self.assertFalse(foe.is_homebrew)
+        self.assertEqual(set(foe.extensions.all()), {self.ancient, self.core_extension})
+        self.assertEqual((foe.role, foe.tier), ("standard", 2))
+        self.assertIn(
+            "Legionary", self.call("read", path=f"{epoch}index.md", lang="en")
+        )
+        text = self.write(
+            "/extensions/nowhere/foes/",
+            {"name": "X", "type": "Beast"},
+            token=self.admin_token,
+            expect_error=True,
+        )
+        self.assertIn("No such extension", text)

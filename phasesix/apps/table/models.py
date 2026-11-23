@@ -482,6 +482,19 @@ class TableObject(PhaseSixModel):
         item = self.plot_item
         return None if item is None else plot_item_shape(item)
 
+    #: Keys of a foe token's ``data`` players never get: how much of its
+    #: protection the GM has spent. A pet's is its player's to see.
+    GM_FOE_DATA_KEYS = ("protection_used",)
+
+    def player_data(self):
+        """``data`` as players get it: a foe token's without ``GM_FOE_DATA_KEYS``."""
+        data = self.data
+        if self.foe_id and isinstance(data, dict):
+            hidden = [key for key in self.GM_FOE_DATA_KEYS if key in data]
+            if hidden:
+                return {key: value for key, value in data.items() if key not in hidden}
+        return data
+
     def as_dict(self, for_gm=False):
         """The only shape of a table object the client ever sees.
 
@@ -492,7 +505,9 @@ class TableObject(PhaseSixModel):
         as a handout or location (``plot_item_dict``); without the key it is
         none. The plot's handouts are the game master's, so players never get
         it. It is outside ``data`` and in no patch field list, so no client
-        sets it.
+        sets it. A foe token's spent protection (``data.protection_used``) is
+        the game master's too: players get the token's data without it
+        (``player_data``).
         """
         shape = {
             "id": str(self.pk),
@@ -517,7 +532,7 @@ class TableObject(PhaseSixModel):
             "owner_character_id": (
                 self.character_foe.character_id if self.character_foe_id else None
             ),
-            "data": self.data,
+            "data": self.data if for_gm else self.player_data(),
         }
         if for_gm and (self.handout_id or self.location_id):
             plot_item = self.plot_item_dict()

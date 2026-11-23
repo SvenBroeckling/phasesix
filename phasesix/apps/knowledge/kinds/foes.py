@@ -1,33 +1,43 @@
-"""Foes: their values, their actions, a campaign's homebrew foes and a
-master plot's lore foes.
+"""Foes: their values, actions, features and protection, a campaign's
+homebrew foes and a master plot's lore foes.
 
 Whoever may edit a homebrew foe (``Foe.may_edit``: its creator or a
 superuser; core foes only a superuser, see :func:`may_write`; plot lore also
-the master's editors) writes its values, its actions
-(``/foes/<slug>/actions/``, like a character's notes) and its image. A
-campaign's game master creates homebrew foes in ``/campaigns/<slug>/foes/``,
-scoped like the homebrew dialog of the campaign page: homebrew of the
-campaign, with the campaign's extensions, kept in the campaign plot's
-holding element. The editors of a master plot create its plot lore foes in
-``/plots/<id>/foes/``, with the master's world, epoch and extensions. A
-superuser creates a world's canon foes in ``/worlds/<slug>/foes/``
-(:func:`create_world_foe`).
+the master's editors) writes its values (role, tier, motives and tactics,
+group size and protection among them), its actions
+(``/foes/<slug>/actions/``, like a character's notes), its features
+(``/foes/<slug>/features/``) and its image. The protection kinds are listed
+in ``/foes/protections/available.md``. Only a superuser sets the
+``extensions`` of a canon foe; homebrew takes them from its campaign or
+master plot. A campaign's game master creates homebrew foes in
+``/campaigns/<slug>/foes/``, scoped like the homebrew dialog of the campaign
+page: homebrew of the campaign, with the campaign's extensions, kept in the
+campaign plot's holding element. The editors of a master plot create its
+plot lore foes in ``/plots/<id>/foes/``, with the master's world, epoch and
+extensions. A superuser creates canon foes in a world's list
+``/worlds/<slug>/foes/`` and in an extension's list
+``/extensions/<identifier>/foes/`` (:func:`create_canon_foe`).
+
+Rows created here (actions, features, protection) keep ``is_homebrew=False``,
+as the site's forms create them.
 """
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Max, Q
 from django.shortcuts import get_object_or_404
 from django.urls import path
 from django.utils.translation import get_language
 from transmeta import fallback_language, get_real_fieldname_in_each_language
 
+from apps.armory.models import ProtectionType
 from apps.campaigns.models import Campaign
 from apps.homebrew.models import make_lore
 from apps.knowledge.docs import (
     Doc,
     Entry,
     assign,
+    check_range,
     check_ranges,
     document,
     image_url,
@@ -49,20 +59,48 @@ from apps.knowledge.kinds.data import (
 )
 from apps.knowledge.kinds.plots import LoreList, lore_extensions
 from apps.knowledge.kinds.world import untranslated
-from apps.rules.models import Foe, FoeAction, FoeResistanceOrWeakness, FoeType
+from apps.plots.models import PlotElementFoe
+from apps.rules.models import (
+    Extension,
+    Foe,
+    FoeAction,
+    FoeFeature,
+    FoeProtection,
+    FoeResistanceOrWeakness,
+    FoeType,
+)
 
 PROMPT_NOTES = """\
-Foes: the world's foes (/worlds/<slug>/foes/) are shared rules content. A \
-foe whose frontmatter says `editable: true` (your homebrew foes) takes \
-writes of its values, including `type`, `resistances` and `weaknesses` by \
-name or id from the choices in `fields`, and an image in slot `main`. Its \
-actions are documents in /foes/<slug>/actions/: write to its index to add \
-one, write or delete an action's document to change or remove it. As game \
+Foes: the world's foes (/worlds/<slug>/foes/) are shared rules content. Every \
+foe row in a list gives its role and tier where set, so you can put an \
+encounter together without reading each foe. A foe whose frontmatter says \
+`editable: true` (your homebrew foes) takes writes of its values, including \
+`type`, `resistances` and `weaknesses` by name or id from the choices in \
+`fields`, its encounter values `role`, `tier`, `motives_and_tactics` and \
+`group_size`, its `protections` (kinds from /foes/protections/available.md; \
+protection is the exception for foes: leaders, dragons, a solo in heavy \
+armour), and an image in slot `main`. Its actions (attacks with a skill \
+roll) are documents in /foes/<slug>/actions/ and its features (traits that \
+roll no dice) in /foes/<slug>/features/: write to the index to add one, write \
+or delete an action's or feature's document to change or remove it. As game \
 master, create a homebrew foe for your campaign by writing to \
 /campaigns/<slug>/foes/; plot elements can then link it. A master plot's own \
 foes are its plot lore: create them by writing to /plots/<id>/foes/. As \
-superuser, create a world's canon foe by writing to /worlds/<slug>/foes/."""
+superuser, create a world's canon foe by writing to /worlds/<slug>/foes/, and \
+one of the core, a genre extension or an epoch by writing to \
+/extensions/<identifier>/foes/ (/extensions/index.md lists them); set a canon \
+foe's `extensions` in its document."""
 
+ROLE_HINT = (
+    "The foe's role in an encounter: minion (weak, comes in numbers), horde "
+    "(a swarm or mob as one entry), standard, bruiser (tough, hits hard), "
+    "ranged (fights from afar), skulk (sneaks and ambushes), support (helps "
+    "other foes), leader (leads other foes), solo (stands alone against the "
+    'whole group) or social (met with words, not blows); "" clears it.'
+)
+# The path of ``ProtectionKinds`` (``link`` needs the urlconf, which imports
+# this module).
+PROTECTIONS_AVAILABLE = "/foes/protections/available.md"
 FOE_FIELDS = {
     "name": "The foe's name.",
     "short_description": "What the foe is and how it fights, as Markdown.",
@@ -77,8 +115,27 @@ FOE_FIELDS = {
     "stress_test_failed_stress": "Stress for a failed stress test, 0 to 100.",
     "resistances": "List of resistances, by name or id; replaces the current ones.",
     "weaknesses": "List of weaknesses, by name or id; replaces the current ones.",
+    "role": ROLE_HINT,
+    "tier": f"How dangerous the foe is, {Foe.TIER_MIN} to {Foe.TIER_MAX}, to match "
+    "encounters to the group; null clears it.",
+    "motives_and_tactics": "One sentence on what the foe wants and how it "
+    'fights, such as "guards the nest, flees from fire"; translated.',
+    "group_size": "For a minion or horde: how many creatures the entry stands "
+    "for, 1 to 1000; null clears it.",
+    "protections": "The foe's protection as a list of "
+    '{"type": <kind id or name>, "value": '
+    f"1 to {FoeProtection.MAX_VALUE}}} with the kinds of {PROTECTIONS_AVAILABLE}; "
+    "replaces the current ones, [] removes all. Protection is the exception "
+    "for foes: a leader, a dragon or a solo in heavy armour. Minions, hordes "
+    "and most standard foes have none.",
 }
-FOE_TRANSLATED = ("name", "short_description")
+EXTENSIONS_FIELD = {
+    "extensions": "Superuser, canon foes only: the extensions the foe belongs "
+    "to, a list of identifiers from /extensions/index.md (at least one); "
+    "replaces the current ones. Homebrew takes them from its campaign or "
+    "master plot.",
+}
+FOE_TRANSLATED = ("name", "short_description", "motives_and_tactics")
 # (minimum, maximum); dexterity and an action's skill are rolled as that many d6.
 FOE_RANGES = {
     "health": (1, 1000),
@@ -89,7 +146,21 @@ FOE_RANGES = {
     "actions": (1, 20),
     "stress_test_succeeded_stress": (0, 100),
     "stress_test_failed_stress": (0, 100),
+    "tier": (Foe.TIER_MIN, Foe.TIER_MAX),
+    "group_size": (1, 1000),
 }
+# Written after the foe is saved (:func:`_set_relations`).
+RELATION_FIELDS = ("resistances", "weaknesses", "extensions", "protections")
+# The values a foe document lists, in this order.
+VALUE_FIELDS = (
+    "health",
+    "movement",
+    "strength",
+    "dexterity",
+    "mind",
+    "stress_test_succeeded_stress",
+    "stress_test_failed_stress",
+)
 
 ACTION_FIELDS = {
     "name": "The action's name, e.g. Bite.",
@@ -99,11 +170,24 @@ ACTION_FIELDS = {
 ACTION_TRANSLATED = ("name", "effect")
 ACTION_RANGES = {"skill": (0, 100)}
 
+FEATURE_FIELDS = {
+    "name": "The feature's name, e.g. Pack tactics.",
+    "description": "What the feature does, as Markdown. Features roll no "
+    "dice; an attack with a skill roll is an action.",
+    "kind": "passive (always in effect), action (the foe uses it on its turn) "
+    "or reaction (the foe uses it in answer to something); a label only. "
+    "Default passive.",
+    "ordering": "Position among the foe's features, 0 to 1000; a new one goes last.",
+}
+FEATURE_TRANSLATED = ("name", "description")
+FEATURE_RANGES = {"ordering": (0, 1000)}
+
 IMAGE_SLOTS = ["main"]
 
 
 def may_write(foe, user):
-    """Whether ``user`` may change ``foe``, its actions and its image.
+    """Whether ``user`` may change ``foe``, its actions, features,
+    protection and image.
 
     A curator who accepts a homebrew foe keeps its ``created_by``; only a
     superuser changes core foes, so they stay as reviewed. Plot lore belongs
@@ -112,6 +196,11 @@ def may_write(foe, user):
     if foe.is_lore and foe.homebrew_plot.may_edit(user):
         return True
     return foe.may_edit(user) and (foe.is_homebrew or user.is_superuser)
+
+
+def may_set_extensions(foe, user):
+    """Only a superuser sets the extensions, and only of a canon foe."""
+    return user.is_superuser and not foe.is_homebrew
 
 
 def editable_foe(user, slug, message="You may not edit this foe."):
@@ -166,46 +255,121 @@ def _fill_fallback(obj, translated):
             raise ValidationError(f"{name}: required")
 
 
-def _assign_foe(foe, fields):
-    """Write ``fields`` (see ``FOE_FIELDS``) to ``foe``; returns the M2M values.
+def _extensions(foe, value, user):
+    """The extensions ``value`` names by identifier, if ``user`` may set them."""
+    if not user.is_superuser:
+        raise PermissionDenied("extensions: only a superuser sets a foe's extensions.")
+    if foe.is_homebrew:
+        raise ValidationError(
+            "extensions: a homebrew foe takes its extensions from its campaign "
+            "or master plot."
+        )
+    if not isinstance(value, list) or not value:
+        raise ValidationError(
+            "extensions: expected a list of at least one identifier from "
+            "/extensions/index.md"
+        )
+    found = {}
+    for identifier in value:
+        if not isinstance(identifier, str):
+            raise ValidationError("extensions: expected identifiers (strings)")
+        found[identifier] = None
+    extensions = {
+        extension.identifier: extension
+        for extension in Extension.objects.filter(identifier__in=found)
+    }
+    for identifier in found:
+        if identifier not in extensions:
+            raise ValidationError(
+                f"extensions: no extension '{identifier}'; see /extensions/index.md"
+            )
+    return list(extensions.values())
 
-    The resistances and weaknesses need a saved foe, so the caller sets them
-    after ``save()`` with :func:`_set_relations`.
+
+def _protections(value):
+    """``[(ProtectionType, value)]`` from the ``protections`` field."""
+    if not isinstance(value, list):
+        raise ValidationError(
+            'protections: expected a list such as [{"type": 1, "value": 2}]'
+        )
+    kinds = ProtectionType.objects.all()
+    rows = {}
+    for row in value:
+        if not isinstance(row, dict) or set(row) != {"type", "value"}:
+            raise ValidationError(
+                'protections: each entry is {"type": <kind id or name>, "value": '
+                f"<number>}}; kinds in {PROTECTIONS_AVAILABLE}"
+            )
+        kind = _choice(kinds, row["type"], "protections type")
+        if kind in rows:
+            raise ValidationError(f"protections: {kind} is listed twice")
+        rows[kind] = check_range(
+            f"protections {kind}", row["value"], 1, FoeProtection.MAX_VALUE
+        )
+    return list(rows.items())
+
+
+def _assign_foe(foe, fields, user):
+    """Write ``fields`` (see ``foe_fields``) to ``foe``; returns the relations.
+
+    The resistances, weaknesses, extensions and protections need a saved
+    foe, so the caller sets them after ``save()`` with :func:`_set_relations`.
     """
     fields = dict(fields)
     special = {
-        name: fields.pop(name)
-        for name in ("type", "resistances", "weaknesses")
-        if name in fields
+        name: fields.pop(name) for name in ("type", *RELATION_FIELDS) if name in fields
     }
     assign(foe, fields, tuple(FOE_FIELDS), FOE_TRANSLATED)
     check_ranges(foe, fields, FOE_RANGES)
     if "type" in special:
         foe.type = _choice(FoeType.objects.all(), special["type"], "type")
-    return {
+    relations = {
         name: _choices(FoeResistanceOrWeakness.objects.all(), special[name], name)
         for name in ("resistances", "weaknesses")
         if name in special
     }
+    if "extensions" in special:
+        relations["extensions"] = _extensions(foe, special["extensions"], user)
+    if "protections" in special:
+        relations["protections"] = _protections(special["protections"])
+    return relations
 
 
 def _set_relations(foe, relations):
     for name, objects in relations.items():
-        getattr(foe, name).set(objects)
+        if name == "protections":
+            _set_protections(foe, objects)
+        else:
+            getattr(foe, name).set(objects)
+
+
+def _set_protections(foe, rows):
+    """Give ``foe`` exactly the protection ``rows`` (``[(kind, value)]``)."""
+    foe.foeprotection_set.exclude(
+        protection_type__in=[kind for kind, _value in rows]
+    ).delete()
+    for kind, value in rows:
+        foe.foeprotection_set.update_or_create(
+            protection_type=kind, defaults={"value": value}
+        )
 
 
 def _choice_hint(hint, queryset):
     return f"{hint} Choices: {_names(queryset)}."
 
 
-def foe_fields():
-    """``FOE_FIELDS`` with the current type and resistance choices."""
+def foe_fields(foe=None, user=None):
+    """``FOE_FIELDS`` with the current type and resistance choices, and
+    ``extensions`` where ``user`` may set them on ``foe``."""
     kinds = FoeResistanceOrWeakness.objects.all()
-    return FOE_FIELDS | {
+    fields = FOE_FIELDS | {
         "type": _choice_hint(FOE_FIELDS["type"], FoeType.objects.all()),
         "resistances": _choice_hint(FOE_FIELDS["resistances"], kinds),
         "weaknesses": _choice_hint(FOE_FIELDS["weaknesses"], kinds),
     }
+    if foe is not None and may_set_extensions(foe, user):
+        fields |= EXTENSIONS_FIELD
+    return fields
 
 
 def action_line(foe, action, editable):
@@ -213,6 +377,61 @@ def action_line(foe, action, editable):
     if editable:
         name = f"[{name}]({link('foe-action', foe=foe.slug, id=action.pk)})"
     return f"* {name} (skill {action.skill}): {action.effect}"
+
+
+def feature_line(foe, feature, editable):
+    name = f"**{feature.name}**"
+    if editable:
+        name = f"[{name}]({link('foe-feature', foe=foe.slug, id=feature.pk)})"
+    return f"* {name}: {feature.description}"
+
+
+def _sorted_names(objects):
+    return sorted(str(obj) for obj in objects)
+
+
+def protection_label(protection):
+    kind = protection.protection_type
+    letter = f" ({kind.letter})" if kind.letter else ""
+    return f"{kind.name}{letter} {protection.value}"
+
+
+def value_lines(foe, protections):
+    """The foe's encounter values, values, defences and protection as bullets."""
+    lines = []
+    if foe.role:
+        lines.append(f"* role: {foe.role}")
+    if foe.tier is not None:
+        lines.append(f"* tier: {foe.tier}")
+    if foe.group_size is not None:
+        lines.append(f"* group size: {foe.group_size}")
+    lines += [
+        f"* {name.replace('_', ' ')}: {getattr(foe, name)}" for name in VALUE_FIELDS
+    ]
+    for name in ("resistances", "weaknesses"):
+        names = _sorted_names(getattr(foe, name).all())
+        if names:
+            lines.append(f"* {name}: {', '.join(names)}")
+    lines.append(f"* actions per round: {foe.actions}")
+    if protections:
+        lines.append(
+            "* protection: " + ", ".join(protection_label(p) for p in protections)
+        )
+    return lines
+
+
+def feature_sections(foe, features, editable):
+    """``### Passive`` and so on: the foe's features by kind."""
+    parts = []
+    for kind, _label in FoeFeature.Kind.choices:
+        lines = [
+            feature_line(foe, feature, editable)
+            for feature in features
+            if feature.kind == kind
+        ]
+        if lines:
+            parts.append(f"### {kind.capitalize()}\n\n" + "\n".join(lines))
+    return "\n\n".join(parts) or "None."
 
 
 def visibility_fields(obj, user, fields):
@@ -228,49 +447,28 @@ class FoeDoc(Doc):
     def read(self):
         foe = readable_foe(self.user, self.slug)
         editable = may_write(foe, self.user)
-        fields = visibility_fields(foe, self.user, foe_fields() if editable else {})
-        values = foe.as_dict()
-        # The foe revamp's keys (role, tier, features, ...) are left out until
-        # this document shows them on its own.
-        for key in (
-            "name",
-            "short_description",
-            "type",
-            "extensions",
-            "actions",
-            "role",
-            "role_display",
-            "tier",
-            "motives_and_tactics",
-            "group_size",
-            "features",
-            "protections",
-        ):
-            values.pop(key)
-        lines = [
-            f"* {key.replace('_', ' ')}: "
-            + (", ".join(value) if isinstance(value, list) else str(value))
-            for key, value in values.items()
-            if value != []
-        ]
-        lines.append(f"* actions per round: {foe.actions}")
-        actions = foe.foeaction_set.order_by("pk")
-        body = "\n\n".join(
-            [
-                foe.short_description or "",
-                "## Values\n\n"
-                + ("" if editable else "Read-only.\n\n")
-                + "\n".join(lines),
-                "## Actions\n\n"
-                + (
-                    "\n".join(action_line(foe, a, editable) for a in actions) or "None."
-                ),
-            ]
+        fields = visibility_fields(
+            foe, self.user, foe_fields(foe, self.user) if editable else {}
         )
+        protections = list(foe.foeprotection_set.select_related("protection_type"))
+        features = list(foe.foefeature_set.all())
+        actions = foe.foeaction_set.order_by("pk")
+        extensions = list(foe.extensions.all())
+        body = [foe.short_description or ""]
+        if foe.motives_and_tactics:
+            body.append(f"## Motives and tactics\n\n{foe.motives_and_tactics}")
+        body += [
+            "## Values\n\n"
+            + ("" if editable else "Read-only.\n\n")
+            + "\n".join(value_lines(foe, protections)),
+            "## Features\n\n" + feature_sections(foe, features, editable),
+            "## Actions\n\n"
+            + ("\n".join(action_line(foe, a, editable) for a in actions) or "None."),
+        ]
         return document(
             "foe",
             foe.name,
-            body,
+            "\n\n".join(body),
             description=_short(foe.short_description),
             resource=foe.get_absolute_url(),
             editable=bool(fields),
@@ -280,10 +478,25 @@ class FoeDoc(Doc):
             lang=self.ctx.lang,
             untranslated=untranslated(foe, FOE_TRANSLATED) if editable else None,
             foe_type=foe.type.name,
-            world=_world_ref(foe.extensions.all(), self.user),
+            role=foe.role or None,
+            tier=foe.tier,
+            group_size=foe.group_size,
+            protections=[
+                {
+                    "type": p.protection_type.name,
+                    "id": p.protection_type_id,
+                    "letter": p.protection_type.letter,
+                    "value": p.value,
+                }
+                for p in protections
+            ],
+            extensions=sorted(extension.identifier for extension in extensions),
+            world=_world_ref(extensions, self.user),
             is_homebrew=foe.is_homebrew,
             plot=link("plot", plot=foe.homebrew_plot_id) if foe.is_lore else None,
             action_list=link("foe-actions", foe=foe.slug),
+            feature_list=link("foe-features", foe=foe.slug),
+            protection_kinds=PROTECTIONS_AVAILABLE if editable else None,
             **visibility_values(foe, self.user),
         )
 
@@ -295,7 +508,7 @@ class FoeDoc(Doc):
             if not fields:
                 return link("foe", slug=foe.slug)
         foe = editable_foe(self.user, self.slug)
-        relations = _assign_foe(foe, fields)
+        relations = _assign_foe(foe, fields, self.user)
         foe.save()
         _set_relations(foe, relations)
         return link("foe", slug=foe.slug)
@@ -310,6 +523,38 @@ class FoeDoc(Doc):
             )
         save_image(foe, image, copyright=copyright, copyright_url=copyright_url)
         return image_url(foe.image)
+
+
+class ProtectionKinds(Doc):
+    """``/foes/protections/available.md``: the protection kinds a foe's
+    ``protections`` name, with their ids."""
+
+    def read(self):
+        kinds = ProtectionType.objects.order_by("ordering", "pk")
+        entries = [
+            Entry(
+                None,
+                kind.name,
+                ", ".join(
+                    part
+                    for part in (
+                        f"id {kind.pk}",
+                        kind.letter and f"letter {kind.letter}",
+                        _short(kind.description, 120),
+                    )
+                    if part
+                ),
+            )
+            for kind in kinds
+        ]
+        intro = (
+            "The kinds of protection, for the `protections` of a foe document "
+            '(a list of {"type": <id or name>, "value": '
+            f"1 to {FoeProtection.MAX_VALUE}}}). They work as on characters. "
+            "Protection is the exception for foes: a leader, a dragon or a solo "
+            "in heavy armour. Minions, hordes and most standard foes have none."
+        )
+        return index("Protection kinds", {"Kinds": entries}, intro=intro)
 
 
 # Actions
@@ -388,6 +633,90 @@ class FoeActionDoc(Doc):
         action.delete()
 
 
+# Features
+
+
+class FoeFeaturesIndex(Doc):
+    """A foe's features; ``write`` adds one."""
+
+    def read(self):
+        foe = readable_foe(self.user, self.foe)
+        entries = [
+            Entry(
+                link("foe-feature", foe=foe.slug, id=feature.pk),
+                feature.name,
+                f"{feature.kind}: {_short(feature.description, 120) or ''}",
+            )
+            for feature in foe.foefeature_set.all()
+        ]
+        intro = (
+            f"Features of [{foe.name}]({link('foe', slug=foe.slug)}): traits "
+            "that roll no dice, in their order."
+        )
+        if may_write(foe, self.user):
+            intro += (
+                " Write here to add one: "
+                + ", ".join(f"`{name}`" for name in FEATURE_FIELDS)
+                + " (name and description required; kind passive, action or "
+                "reaction, default passive)."
+            )
+        return index(f"Features: {foe.name}", {"Features": entries}, intro=intro)
+
+    def write(self, fields):
+        foe = editable_foe(self.user, self.foe, "You may not add features to this foe.")
+        feature = FoeFeature(foe=foe)
+        assign(feature, fields, tuple(FEATURE_FIELDS), FEATURE_TRANSLATED)
+        check_ranges(feature, fields, FEATURE_RANGES)
+        if "ordering" not in fields:
+            last = foe.foefeature_set.aggregate(Max("ordering"))["ordering__max"]
+            feature.ordering = 0 if last is None else last + 1
+        _fill_fallback(feature, FEATURE_TRANSLATED)
+        feature.full_clean()
+        feature.save()
+        return link("foe-feature", foe=foe.slug, id=feature.pk)
+
+
+class FoeFeatureDoc(Doc):
+    def get_feature(self):
+        foe = readable_foe(self.user, self.foe)
+        return foe, get_object_or_404(foe.foefeature_set, pk=self.id)
+
+    def read(self):
+        foe, feature = self.get_feature()
+        editable = may_write(foe, self.user)
+        return document(
+            "foe-feature",
+            feature.name,
+            feature.description,
+            description=f"Feature of {foe.name}, {feature.kind}",
+            resource=foe.get_absolute_url(),
+            editable=editable,
+            fields=FEATURE_FIELDS if editable else {},
+            lang=self.ctx.lang,
+            untranslated=(
+                untranslated(feature, FEATURE_TRANSLATED) if editable else None
+            ),
+            foe=link("foe", slug=foe.slug),
+            kind=feature.kind,
+            ordering=feature.ordering,
+        )
+
+    def write(self, fields):
+        foe, feature = self.get_feature()
+        if not may_write(foe, self.user):
+            raise PermissionDenied("You may not edit this feature.")
+        assign(feature, fields, tuple(FEATURE_FIELDS), FEATURE_TRANSLATED)
+        check_ranges(feature, fields, FEATURE_RANGES)
+        feature.save()
+        return link("foe-feature", foe=foe.slug, id=feature.pk)
+
+    def delete(self):
+        foe, feature = self.get_feature()
+        if not may_write(foe, self.user):
+            raise PermissionDenied("You may not delete this feature.")
+        feature.delete()
+
+
 # A campaign's homebrew foes
 
 
@@ -423,8 +752,8 @@ class CampaignFoesIndex(Doc):
                 "true to show it to the players at once). It is on the "
                 "campaign plot in no scene and hidden from players until you "
                 "show it (`visible_to_players` in its document) or a scene "
-                "shows it. " + HIDDEN_HOMEBREW_NOTE + " Add its actions "
-                "afterwards in its actions list."
+                "shows it. " + HIDDEN_HOMEBREW_NOTE + " Add its actions and "
+                "features afterwards in its actions and features lists."
             )
         return index(f"{campaign.name}: homebrew foes", {"Foes": entries}, intro=intro)
 
@@ -447,7 +776,7 @@ class CampaignFoesIndex(Doc):
             homebrew_campaign=campaign,
             visible_to_players=visible,
         )
-        relations = _assign_foe(foe, fields)
+        relations = _assign_foe(foe, fields, self.user)
         _fill_fallback(foe, ("name",))
         foe.save()
         foe.extensions.set(campaign.extensions.all())
@@ -476,9 +805,10 @@ class PlotFoesIndex(LoreList):
             "document (name and type required; "
             f"types: {_names(FoeType.objects.all())}) and optionally element "
             "(the path of an element to link it to, hidden from players; "
-            "without one it is on the plot in no scene). Elements of this plot "
-            "can link it. Add its actions afterwards in "
-            "its actions list."
+            "without one it is on the plot in no scene) and count (how many of "
+            f"it the element has, 1 to {PlotElementFoe.MAX_COUNT}, default 1; "
+            "only with element). Elements of this plot can link it. Add its "
+            "actions and features afterwards in its actions and features lists."
         )
         return index(f"{plot.name}: plot foes", {"Foes": entries}, intro=intro)
 
@@ -487,12 +817,17 @@ class PlotFoesIndex(LoreList):
         fields = dict(fields)
         value = fields.pop("element", None)
         element = None if value is None else self.view.resolve_element(value, "element")
+        count = fields.pop("count", None)
+        if count is not None:
+            if element is None:
+                raise ValidationError("count: needs an element to count the foe in")
+            check_range("count", count, 1, PlotElementFoe.MAX_COUNT)
         if "type" not in fields:
             raise ValidationError(
                 f"type: required; use a name or id of: {_names(FoeType.objects.all())}"
             )
         foe = make_lore(Foe(created_by=self.user), plot, save=False)
-        relations = _assign_foe(foe, fields)
+        relations = _assign_foe(foe, fields, self.user)
         _fill_fallback(foe, ("name",))
         with transaction.atomic():
             foe.save()
@@ -500,23 +835,54 @@ class PlotFoesIndex(LoreList):
             _set_relations(foe, relations)
             plot.foes.add(foe)
             if element is not None:
-                element.foes.add(foe, through_defaults={"is_visible": False})
+                element.foes.add(
+                    foe, through_defaults={"is_visible": False, "count": count or 1}
+                )
         return link("foe", slug=foe.slug)
 
 
-# A world's canon foes
+# Canon foes of a world or an extension
+
+
+def canon_foes_intro(where):
+    """What the superuser writes to a list of canon foes; ``where`` names
+    the extension the foe is created in."""
+    return (
+        "Write here to create a canon foe with the fields of a foe document "
+        "(name and type required; "
+        f"types: {_names(FoeType.objects.all())}). It is core rules content, "
+        f"not homebrew, in {where}; `extensions` (identifiers from "
+        "/extensions/index.md) adds it to further ones. The text is saved in "
+        'the language of the call; write the foe again with lang="en" (or '
+        '"de") for the other one. Add its actions and features afterwards in '
+        "its actions and features lists."
+    )
 
 
 def world_foes_intro():
     """What the superuser writes to ``/worlds/<slug>/foes/index.md``."""
-    return (
-        "Write here to create a canon foe of this world with the fields of a "
-        "foe document (name and type required; "
-        f"types: {_names(FoeType.objects.all())}). It is core rules content, "
-        "not homebrew, in the world's extension. The text is saved in the "
-        'language of the call; write the foe again with lang="en" (or "de") '
-        "for the other one. Add its actions afterwards in its actions list."
-    )
+    return canon_foes_intro("the world's extension")
+
+
+def create_canon_foe(extension, user, fields):
+    """A new canon foe in ``extension`` (and the ``extensions`` that
+    ``fields`` name) from ``fields``; only for superusers."""
+    if not user.is_superuser:
+        raise PermissionDenied("Only a superuser may create canon foes.")
+    if "type" not in fields:
+        raise ValidationError(
+            f"type: required; use a name or id of: {_names(FoeType.objects.all())}"
+        )
+    foe = Foe(created_by=user, is_homebrew=False)
+    relations = _assign_foe(foe, fields, user)
+    relations["extensions"] = [extension] + [
+        other for other in relations.get("extensions", []) if other != extension
+    ]
+    _fill_fallback(foe, ("name",))
+    with transaction.atomic():
+        foe.save()
+        _set_relations(foe, relations)
+    return link("foe", slug=foe.slug)
 
 
 def create_world_foe(world, user, fields):
@@ -527,24 +893,20 @@ def create_world_foe(world, user, fields):
         raise ValidationError(
             f"The world '{world.slug}' has no extension, so it cannot have foes."
         )
-    if "type" not in fields:
-        raise ValidationError(
-            f"type: required; use a name or id of: {_names(FoeType.objects.all())}"
-        )
-    foe = Foe(created_by=user, is_homebrew=False)
-    relations = _assign_foe(foe, fields)
-    _fill_fallback(foe, ("name",))
-    with transaction.atomic():
-        foe.save()
-        foe.extensions.set([world.extension])
-        _set_relations(foe, relations)
-    return link("foe", slug=foe.slug)
+    return create_canon_foe(world.extension, user, fields)
 
 
 patterns = [
     path("foes/<slug:slug>.md", FoeDoc, name="foe"),
     path("foes/<slug:foe>/actions/index.md", FoeActionsIndex, name="foe-actions"),
     path("foes/<slug:foe>/actions/<int:id>.md", FoeActionDoc, name="foe-action"),
+    path("foes/<slug:foe>/features/index.md", FoeFeaturesIndex, name="foe-features"),
+    path("foes/<slug:foe>/features/<int:id>.md", FoeFeatureDoc, name="foe-feature"),
+    path(
+        "foes/protections/available.md",
+        ProtectionKinds,
+        name="foe-protections-available",
+    ),
     path(
         "campaigns/<slug:campaign>/foes/index.md",
         CampaignFoesIndex,

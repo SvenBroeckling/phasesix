@@ -150,20 +150,23 @@ def _clamp(x, y, width, height):
     return x, y
 
 
-def place_free(table, x, y, width, height):
+def place_free(table, x, y, width, height, layers=None, margin=MARGIN):
     """Free position for a new object on ``table``; call inside a transaction.
 
     The table row is locked, so concurrent placements happen one
     after the other and never on top of each other. The table's fog lock
     comes first (the new object's ``fogged`` is worked out in the same
-    transaction; see ``fog.lock``).
+    transaction; see ``fog.lock``). ``layers`` limits the objects to keep
+    clear of to those layers (tokens avoid tokens, not the map under them);
+    ``margin`` is the gap kept to them.
     """
     fog.lock(table)
     Table.objects.select_for_update().filter(pk=table.pk).first()
+    objects = table.tableobject_set.all()
+    if layers is not None:
+        objects = objects.filter(layer__in=layers)
     boxes = [
         bounds(*values)
-        for values in table.tableobject_set.values_list(
-            "x", "y", "width", "height", "rotation"
-        )
+        for values in objects.values_list("x", "y", "width", "height", "rotation")
     ]
-    return free_position(boxes, x, y, width, height)
+    return free_position(boxes, x, y, width, height, margin=margin)

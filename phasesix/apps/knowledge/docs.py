@@ -61,9 +61,15 @@ Shared route names and kwargs (``link(name, **kwargs)``)::
     foe          /foes/<slug:slug>.md                             foes
     foe-actions  /foes/<slug:foe>/actions/index.md                foes
     foe-action   /foes/<slug:foe>/actions/<int:id>.md             foes
+    foe-features /foes/<slug:foe>/features/index.md               foes
+    foe-feature  /foes/<slug:foe>/features/<int:id>.md            foes
+    foe-protections-available /foes/protections/available.md     foes
+    extensions   /extensions/index.md                             extensions
+    extension-foes /extensions/<str:identifier>/foes/index.md     extensions
     campaigns    /campaigns/index.md                              data
     campaign     /campaigns/<slug:slug>.md                        data
     campaign-foes /campaigns/<slug:campaign>/foes/index.md        foes
+    plot-foes    /plots/<int:plot>/foes/index.md                  foes
     item         /items/<int:id>.md                               items
     campaign-items /campaigns/<slug:campaign>/items/index.md      items
     character-homebrew-items
