@@ -45,9 +45,11 @@ and scenes that link NPCs, foes, handouts and locations. Its frontmatter \
 names its campaign and world. NPCs belong to the plot: create them in its \
 npcs list, not as loose characters.
 - Characters (/characters/<slug>.md) are player characters and plot NPCs. \
-Foes are listed per world (/worlds/<slug>/foes/), per campaign \
-(/campaigns/<slug>/foes/, the campaign's homebrew) and per master plot \
-(/plots/<id>/foes/, its plot lore).
+Foes are listed per world (/worlds/<slug>/foes/), per extension \
+(/extensions/<identifier>/foes/: the core, a genre extension, an epoch; \
+/extensions/index.md lists them), per campaign (/campaigns/<slug>/foes/, the \
+campaign's homebrew) and per master plot (/plots/<id>/foes/, its plot lore). \
+Each foe row gives its role and tier where set.
 - Items (/items/<id>.md) are what characters carry. A character's items \
 list offers them; homebrew items are listed per campaign \
 (/campaigns/<slug>/items/), per character \
@@ -421,7 +423,9 @@ def world_prompt(world, user, lang="en"):
     if user.is_superuser and world.extension:
         parts.append(
             "As superuser you create the world's canon foes by writing to "
-            f"/worlds/{world.slug}/foes/ (name and type required)."
+            f"/worlds/{world.slug}/foes/ (name and type required), and the "
+            "canon foes of the core, a genre extension or an epoch in "
+            "/extensions/<identifier>/foes/ (listed in /extensions/index.md)."
         )
     return "\n\n".join(parts)
 

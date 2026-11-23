@@ -539,6 +539,10 @@ class WorldFoes(WorldDoc):
     """The world's canon foes; a superuser creates one by writing here."""
 
     def read(self):
+        # plots and foes import this module, so import them here.
+        from apps.knowledge.kinds.foes import world_foes_intro
+        from apps.knowledge.kinds.plots import foe_tags, joined
+
         world = self.world_object
         foes = Foe.objects.none()
         if world.extension:
@@ -546,17 +550,21 @@ class WorldFoes(WorldDoc):
         entries = sorted(
             (
                 Entry(
-                    link("foe", slug=foe.slug), foe.name, shorten(foe.short_description)
+                    link("foe", slug=foe.slug),
+                    foe.name,
+                    joined(foe_tags(foe), shorten(foe.short_description)),
                 )
                 for foe in foes
             ),
             key=lambda e: e.title.lower(),
         )
-        intro = ""
+        intro = (
+            "Canon foes of the world, its epoch, its extensions and the core; "
+            "each row gives the foe's role and tier where set. The foes of one "
+            f"extension alone are in {link('extensions')}."
+        )
         if self.user.is_superuser and world.extension:
-            from apps.knowledge.kinds.foes import world_foes_intro
-
-            intro = world_foes_intro()
+            intro += " " + world_foes_intro()
         return index(f"{world.name}: foes", {"Foes": entries}, intro=intro)
 
     def write(self, fields):

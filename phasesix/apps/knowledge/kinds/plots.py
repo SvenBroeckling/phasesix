@@ -12,7 +12,9 @@ game master as well.
 A master plot's own foes and items are its plot lore, listed for its
 editors in ``/plots/<id>/foes/`` and ``/plots/<id>/items/`` (``LoreList``;
 the lists live in the foes and items kinds). Its elements link the world's
-foes and its lore foes; a campaign plot's link the campaign's foes.
+foes and its lore foes; a campaign plot's link the campaign's foes. A
+scene's foe link counts how many of the foe it has (``foe_counts``). Foe rows
+in every list carry the foe's role and tier (:func:`foe_tags`).
 
 Predefined characters (``Character.is_pregen``) belong to the plot like its
 NPCs, but no element links them and they are no NPCs: players pick one when
@@ -38,6 +40,7 @@ from apps.knowledge.docs import (
     Entry,
     assign,
     bullet,
+    check_range,
     check_ranges,
     document,
     image_url,
@@ -59,6 +62,7 @@ from apps.plots.models import (
     Location,
     Plot,
     PlotElement,
+    PlotElementFoe,
     may_delete_linked,
 )
 from apps.plots.npcs import (
@@ -99,7 +103,10 @@ item. A master plot \
 it. Its elements link the world's foes and its plot lore: create its unique \
 foes in /plots/<id>/foes/ and its items in /plots/<id>/items/, never as a \
 campaign's homebrew; every adopting campaign gets its own copies. Give foes \
-and items a German and English text and an image. Elements cannot link \
+and items a German and English text and an image. A scene's foe link counts \
+how many of the foe the scene has: set `foe_counts` ({path: number}) in the \
+element document; foe rows give each foe's role and tier to build \
+encounters with. Elements cannot link \
 items, so name them in the element's text. Keep names, places and history \
 consistent with the world's wiki and the campaign's characters. Plot texts \
 may link the plot world's wiki pages with [[slug|Label]]. When you write a \
@@ -160,7 +167,13 @@ ELEMENT_FIELDS = {
     "ordering": "Position among its siblings (integer).",
     "npcs": "All linked NPCs: paths from /plots/<id>/npcs/index.md.",
     "foes": "All linked foes: paths (/foes/<slug>.md) of the campaign's foes; "
-    "on a master plot of the world's foes and its plot lore.",
+    "on a master plot of the world's foes and its plot lore. A new link counts "
+    "1 foe, a kept one keeps its count.",
+    "foe_counts": "How many of each linked foe the scene has, as {path: number} "
+    f"(1 to {PlotElementFoe.MAX_COUNT}), e.g. "
+    '{"/foes/wolf.md": 6}; the number a table offers to place. Only the foes '
+    "you name change; each must be linked (in `foes` of the same write or "
+    "already).",
     "handouts": "All linked handouts: paths of this plot's handouts.",
     "locations": "All linked locations: paths of this plot's locations.",
 }
@@ -186,6 +199,23 @@ def character_path(character):
 
 def foe_path(foe):
     return link("foe", slug=foe.slug)
+
+
+def foe_tags(foe, count=None):
+    """``"6x, bruiser, tier 3"``: a scene link's ``count`` (if given), the
+    foe's role and tier, as far as they are set; blank without any. Reads
+    only the foe's own columns, so lists need no query per row."""
+    parts = [f"{count}x"] if count is not None else []
+    if foe.role:
+        parts.append(foe.role)
+    if foe.tier is not None:
+        parts.append(f"tier {foe.tier}")
+    return ", ".join(parts)
+
+
+def joined(*parts, sep="; "):
+    """The non-empty ``parts`` joined by ``sep``."""
+    return sep.join(part for part in parts if part)
 
 
 def snippet(text):
@@ -362,11 +392,13 @@ class PlotView:
 
     def foe_entries(self):
         entries = [
-            Entry(foe_path(foe), foe.name, describe("", foe.is_visible, self))
+            Entry(
+                foe_path(foe), foe.name, describe(foe_tags(foe), foe.is_visible, self)
+            )
             for foe in self.content.foes
         ]
         entries += [
-            Entry(foe_path(foe), foe.name, UNASSIGNED)
+            Entry(foe_path(foe), foe.name, joined(foe_tags(foe), UNASSIGNED))
             for foe in self.content.unassigned_foes
         ]
         return entries
@@ -504,13 +536,40 @@ class PlotView:
         return items
 
     def set_links(self, element, kind, items):
-        """Link exactly ``items``; kept links keep their visibility, new ones are hidden."""
+        """Link exactly ``items``; kept links keep their visibility (and a
+        foe its count), new ones are hidden."""
         relation, through = PLOT_ELEMENT_LINKS[kind]
         # What is unlinked stays on the plot, unassigned.
         through.objects.filter(plotelement=element).exclude(
             **{f"{through.item_field}__in": items}
         ).delete()
         getattr(element, relation).add(*items, through_defaults={"is_visible": False})
+
+    def resolve_counts(self, element, value, foes):
+        """``{foe pk: count}`` from ``foe_counts`` (``{path: number}``).
+
+        Each foe must be linked once the write is done: in ``foes`` (the
+        write's new list) or, without one, already.
+        """
+        if not isinstance(value, dict):
+            raise ValidationError(
+                'foe_counts: expected an object such as {"/foes/wolf.md": 6}.'
+            )
+        if foes is None:
+            foes = list(element.foes.all()) if element.pk else []
+        linked = {foe.slug: foe for foe in foes}
+        counts = {}
+        for foe_ref, count in value.items():
+            foe = linked.get(ref(foe_ref, "foe_counts"))
+            if foe is None:
+                raise ValidationError(
+                    f"foe_counts: {foe_ref} is not linked to this element; add it "
+                    "to `foes` too."
+                )
+            counts[foe.pk] = check_range(
+                f"foe_counts {foe_ref}", count, 1, PlotElementFoe.MAX_COUNT
+            )
+        return counts
 
     def save_element(self, element, fields):
         fields = dict(fields)
@@ -519,6 +578,11 @@ class PlotView:
             for field in LINK_FIELDS
             if field in fields
         }
+        counts = {}
+        if "foe_counts" in fields:
+            counts = self.resolve_counts(
+                element, fields.pop("foe_counts"), links.get("foes")
+            )
         if "parent" in fields:
             parent = fields.pop("parent")
             element.parent = parent and self.resolve_element(parent, "parent") or None
@@ -536,6 +600,10 @@ class PlotView:
         element.save()
         for field, items in links.items():
             self.set_links(element, LINK_FIELDS[field], items)
+        for foe_id, count in counts.items():
+            PlotElementFoe.objects.filter(plotelement=element, foe_id=foe_id).update(
+                count=count
+            )
         return self.element_path(element.pk)
 
     def target_element(self, fields):
@@ -744,8 +812,8 @@ class PlotIndex(PlotDoc):
 def lore_entries(plot):
     """The foes and items of ``plot``'s lore, by name."""
     foes = [
-        Entry(foe_path(foe), foe.name, "foe")
-        for foe in Foe.objects.lore(plot).select_related("type")
+        Entry(foe_path(foe), foe.name, joined("foe", foe_tags(foe), sep=", "))
+        for foe in Foe.objects.lore(plot)
     ]
     items = [
         Entry(link("item", id=item.pk), item.name, f"item, {item.type}")
@@ -833,9 +901,15 @@ class ElementConcept(PlotDoc):
             entries = []
             for element_link in getattr(element, f"{kind}_links"):
                 item = element_link.item
-                text = describe("", element_link.is_visible, view)
+                tags = foe_tags(item, element_link.count) if kind == "foe" else ""
+                text = describe(tags, element_link.is_visible, view)
                 entries.append(Entry(view.item_path(kind, item), item.name, text))
             frontmatter[field] = [entry.path for entry in entries if entry.path]
+            if kind == "foe":
+                frontmatter["foe_counts"] = {
+                    foe_path(element_link.item): element_link.count
+                    for element_link in element.foe_links
+                }
             if entries:
                 heading = "NPCs" if kind == "npc" else field.capitalize()
                 body.append(

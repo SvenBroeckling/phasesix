@@ -13,6 +13,7 @@ from django.urls import path
 from transmeta import get_real_fieldname
 
 from apps.knowledge.docs import Doc, document, link
+from apps.knowledge.kinds.plots import foe_tags, joined
 from apps.knowledge.kinds.tables import gm_table, px
 from apps.table import plot_items, props, sources
 from apps.table.world_items import campaign_world
@@ -50,14 +51,15 @@ def token_sections(scope):
         .order_by(get_real_fieldname("name"), "pk")
     )
     lines = [
-        f"* {foe.name} - {sources.KIND_WORLD_FOE} {foe.pk}, {foe.type.name}"
-        f"{_health(sources.foe_health(foe))}"
+        f"* {foe.name} - {sources.KIND_WORLD_FOE} {foe.pk}, "
+        + joined(foe.type.name, foe_tags(foe), sep=", ")
+        + _health(sources.foe_health(foe))
         for foe in foes
     ]
     parts.append(
         f"### World foes (`{sources.KIND_WORLD_FOE}`)\n\n"
-        "Other foes of the world, its epoch, its extensions and the core.\n\n"
-        + _list(lines)
+        "Other foes of the world, its epoch, its extensions and the core, "
+        "with their type, role and tier.\n\n" + _list(lines)
     )
     return "## Tokens\n\n" + "\n\n".join(parts)
 
