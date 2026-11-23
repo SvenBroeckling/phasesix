@@ -342,6 +342,18 @@ class Campaign(ModelWithImage):
             | models.Q(pk__in=self.extensions.all())
         )
 
+    def foe_extensions(self):
+        """The extensions whose canon foes the campaign offers
+        (``Foe.objects.for_campaign``): ``rule_extensions`` and the further
+        epochs of its plot (``Plot.epoch_extensions``, epochs only). The
+        characters never get those epochs. Lazy: it filters as a subquery."""
+        Extension = apps.get_model("rules", "Extension")
+        return self.rule_extensions() | Extension.objects.filter(
+            pk__in=Extension.objects.filter(
+                type=Extension.TYPE_EPOCH, plot_epoch_extension_set__campaign=self
+            )
+        )
+
     def plot_scope(self, plot):
         """The epoch and extensions the campaign takes over when it adopts ``plot``.
 
@@ -400,19 +412,19 @@ class Campaign(ModelWithImage):
         """Plot foes and forbidden templates outside the campaign's extensions.
 
         The campaign's own homebrew foes stay in scope, whatever extensions
-        they carry.
+        they carry, and so do foes of the plot's further epochs
+        (``foe_extensions``); templates only count the ``rule_extensions``.
         """
         Foe = apps.get_model("rules", "Foe")
         Template = apps.get_model("rules", "Template")
-        extensions = self.rule_extensions()
         plot_foes = Foe.objects.filter(plots__campaign=self).distinct()
         templates = self.forbidden_templates.all()
         return {
             "foes": plot_foes.exclude(
-                pk__in=Foe.objects.for_extensions(extensions)
+                pk__in=Foe.objects.for_extensions(self.foe_extensions())
             ).exclude(own_homebrew_q(campaign=self)),
             "templates": templates.exclude(
-                pk__in=Template.objects.for_extensions(extensions)
+                pk__in=Template.objects.for_extensions(self.rule_extensions())
             ),
         }
 

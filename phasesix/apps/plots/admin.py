@@ -106,7 +106,7 @@ class PlotAdmin(ModelAdmin):
     actions = ("publish_masters", "make_private", "make_masters", "make_homebrew_canon")
     search_fields = ("name", "player_abstract", "gm_description")
     inlines = [PlotFoeInline, PlotElementInline]
-    filter_horizontal = ("extensions",)
+    filter_horizontal = ("extensions", "epoch_extensions")
     fieldsets = [
         (
             None,
@@ -116,6 +116,7 @@ class PlotAdmin(ModelAdmin):
                     ("language"),
                     ("epoch_extension", "world_extension"),
                     "extensions",
+                    "epoch_extensions",
                     ("campaign", "created_by", "cloned_from"),
                 )
             },

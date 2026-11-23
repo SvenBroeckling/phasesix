@@ -212,6 +212,21 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         limit_choices_to={"is_mandatory": False, "type": "x"},
         blank=True,
     )
+    # Further epochs the plot visits (time travel): their canon foes join the
+    # plot's foe scope and its campaign's (``foe_extensions``), nothing else
+    # of them does, so the world and its characters keep their one epoch.
+    # Only epochs count; anything else in here is ignored.
+    epoch_extensions = models.ManyToManyField(
+        "rules.Extension",
+        verbose_name=_("further epochs"),
+        limit_choices_to={"is_mandatory": False, "type": "e"},
+        related_name="plot_epoch_extension_set",
+        blank=True,
+        help_text=_(
+            "Epochs the plot also visits. Their foes are offered in the plot "
+            "and its campaigns, their other rules content is not."
+        ),
+    )
     cloned_from = models.ForeignKey(
         "self",
         verbose_name=_("cloned from"),
@@ -429,6 +444,18 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
             ]
         return f"{url}?{urlencode(query)}"
 
+    def foe_extensions(self):
+        """The extensions whose canon foes the plot offers
+        (``Foe.objects.for_plot``): its world, epoch and extensions, and its
+        further epochs (``epoch_extensions``, epochs only). The core comes
+        with ``for_extensions``. Lazy: it filters as a subquery."""
+        Extension = django_apps.get_model("rules", "Extension")
+        return Extension.objects.filter(
+            Q(pk__in=[self.world_extension_id, self.epoch_extension_id])
+            | Q(pk__in=self.extensions.all())
+            | Q(pk__in=self.epoch_extensions.filter(type=Extension.TYPE_EPOCH))
+        )
+
     def content_for(self, campaign, user):
         """The PCs, NPCs, foes, locations and handouts ``user`` may see."""
         from apps.plots.visibility import PlotContent
@@ -542,6 +569,8 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
             if master and self.campaign:
                 extensions = extensions | self.campaign.extensions.all()
             clone.extensions.set(extensions.distinct())
+            # Further epochs are the plot's own; a campaign has none to add.
+            clone.epoch_extensions.set(self.epoch_extensions.all())
 
             elements = list(
                 self.plotelement_set.all()

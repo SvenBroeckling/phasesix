@@ -2799,6 +2799,81 @@ class PlotFoeScopeTests(OwnPlotTestCase):
                 self.assertEqual(self.assign(element, foe).status_code, 404)
         self.assertEqual(self.assign(element, self.own_homebrew).status_code, 200)
 
+    def test_further_epochs_bring_their_foes_to_the_plot_and_its_campaigns(self):
+        from apps.rules.models import Extension, Foe
+
+        past = Extension.objects.create(
+            name_en="Past", identifier="scope-past", type="e"
+        )
+        # Not an epoch: ignored, though nothing in the database refuses it.
+        stray = Extension.objects.create(
+            name_en="Stray", identifier="scope-stray", type="w"
+        )
+        legionary = Foe.objects.create(name_en="Legionary", type=self.canon[0].type)
+        legionary.extensions.add(past)
+        nomad = Foe.objects.create(name_en="Nomad", type=self.canon[0].type)
+        nomad.extensions.add(stray)
+        other_campaign, other_plot = self.make_campaign("Heath")
+        plot = Plot.objects.select_related("campaign").get(pk=self.plot.pk)
+
+        def offered():
+            """Who offers the legionary: this plot, its campaign, the master,
+            the other campaign's plot and the other campaign."""
+            return [
+                Foe.objects.for_plot(plot).filter(pk=legionary.pk).exists(),
+                Foe.objects.for_campaign(self.campaign)
+                .filter(pk=legionary.pk)
+                .exists(),
+                Foe.objects.for_plot(self.master).filter(pk=legionary.pk).exists(),
+                Foe.objects.for_plot(other_plot).filter(pk=legionary.pk).exists(),
+                Foe.objects.for_campaign(other_campaign)
+                .filter(pk=legionary.pk)
+                .exists(),
+            ]
+
+        # Without further epochs, as before: nobody offers it, and on the
+        # plot it is out of the campaign's scope.
+        self.assertEqual(offered(), [False] * 5)
+        plot.foes.add(legionary)
+        self.assertIn(legionary, self.campaign.out_of_scope_content()["foes"])
+        plot.foes.remove(legionary)
+
+        # Only the plots with the epoch and their campaign offer it.
+        plot.epoch_extensions.add(past, stray)
+        self.master.epoch_extensions.add(past)
+        self.assertEqual(offered(), [True, True, True, False, False])
+        self.assertNotIn(nomad, Foe.objects.for_plot(plot))
+        self.assertNotIn(nomad, Foe.objects.for_campaign(self.campaign))
+        plot.foes.add(legionary)
+        self.assertNotIn(legionary, self.campaign.out_of_scope_content()["foes"])
+        # The characters keep the campaign's one epoch.
+        self.assertNotIn(past, self.campaign.rule_extensions())
+
+        # One query per scoped list, as before.
+        for scope in (
+            lambda: Foe.objects.for_plot(plot),
+            lambda: Foe.objects.for_campaign(plot.campaign),
+            lambda: self.campaign.out_of_scope_content()["foes"],
+        ):
+            with self.assertNumQueries(1):
+                list(scope())
+
+        # Copies keep them: a master made from the campaign plot, and the
+        # campaign plot made from that master.
+        master = plot.clone(master=True)
+        self.assertEqual(set(master.epoch_extensions.all()), {past, stray})
+        adopting = self.Campaign.objects.create(
+            name="Barrow",
+            created_by=self.game_master,
+            world_extension=self.world,
+            epoch_extension=self.epoch,
+            currency_map=self.currency,
+        )
+        copy = master.clone(campaign=adopting)
+        self.assertEqual(set(copy.epoch_extensions.all()), {past, stray})
+        copy.foes.remove(legionary)
+        self.assertIn(legionary, Foe.objects.for_campaign(adopting))
+
 
 class PlotInlineFieldTests(TestCase):
     """One field at a time, saved by ``inline_edit.js`` from the plot editors."""
