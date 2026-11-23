@@ -35,6 +35,7 @@ from .views import (
     XhrMasterPlotView,
     XhrMasterPlotViewFragment,
     XhrPlotElementFieldView,
+    XhrPlotElementFoeCountView,
     XhrPlotElementVisibilityView,
     XhrPlotFieldView,
     XhrPlotKickoffView,
@@ -130,6 +131,12 @@ urlpatterns = [
         "plot_element/<int:pk>/link/<str:kind>/<int:object_pk>/visibility",
         XhrTogglePlotElementLinkVisibilityView.as_view(),
         name="plot_element_link_visibility",
+    ),
+    path(
+        "plot_element/<int:pk>/link/foe/<int:object_pk>/count",
+        XhrPlotElementFoeCountView.as_view(),
+        {"kind": "foe"},
+        name="plot_element_foe_count",
     ),
     path(
         "<int:plot_pk>/link/<str:kind>/<int:object_pk>/visibility",

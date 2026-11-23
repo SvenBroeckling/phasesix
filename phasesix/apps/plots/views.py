@@ -5,7 +5,7 @@ from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Count, F, Q
+from django.db.models import Count, F, Q, Sum
 from django.forms import modelform_factory
 from django.http import (
     Http404,
@@ -66,12 +66,13 @@ from apps.plots.models import (
     Location,
     Plot,
     PlotElement,
+    PlotElementFoe,
     may_delete_linked,
     unlinked_fate,
 )
 from apps.plots.npcs import NPC_ROLE_SUGGESTIONS, create_quick_npc
 from apps.plots.openai import PlotOpenAIService
-from apps.plots.pickers import Picker, PickerGroup, render_picker
+from apps.plots.pickers import Picker, PickerFilter, PickerGroup, render_picker
 from apps.plots.visibility import (
     PLOT_CONTENT_KINDS,
     PlotContent,
@@ -427,6 +428,39 @@ class XhrTogglePlotElementLinkVisibilityView(PlotElementLinkMixin, View):
                     is_visible=True,
                     **{f"{field}_id": self.kwargs["object_pk"]},
                 ).exists(),
+            }
+        )
+
+
+class XhrPlotElementFoeCountView(PlotElementLinkMixin, View):
+    """Set how many of a foe a scene has (``PlotElementFoe.count``, POST
+    ``count``), within the model's bounds (1 to ``MAX_COUNT``).
+
+    200 ``{"status", "element_id", "kind", "object_id", "count",
+    "foe_count"}``, ``foe_count`` being the scene's foes summed over its
+    links; 400 ``{"error"}`` for a count out of bounds or not a number.
+    """
+
+    def post(self, request, *args, **kwargs):
+        form_class = modelform_factory(PlotElementFoe, fields=["count"])
+        form = form_class(request.POST, instance=self.link)
+        if not form.is_valid():
+            errors = (error for field in form.errors.values() for error in field)
+            return JsonResponse({"error": " ".join(errors)}, status=400)
+        link = form.save(commit=False)
+        # Only the count: the link's visibility may be toggled at the same moment.
+        link.save(update_fields=["count"])
+        foe_count = PlotElementFoe.objects.filter(
+            plotelement=self.plot_element
+        ).aggregate(total=Sum("count"))["total"]
+        return JsonResponse(
+            {
+                "status": "ok",
+                "element_id": self.plot_element.id,
+                "kind": self.kind,
+                "object_id": self.kwargs["object_pk"],
+                "count": link.count,
+                "foe_count": foe_count,
             }
         )
 
@@ -1443,9 +1477,26 @@ class XhrCreatePlotNpcView(PlotElementEditMixin, View):
         return response
 
 
+#: The foe picker's filters: GET ``role`` (a ``Foe.Role`` value) and ``tier``
+#: (1 to 4).
+FOE_PICKER_FILTERS = (
+    PickerFilter(
+        "role", Foe._meta.get_field("role").verbose_name, Foe.Role.choices, "role"
+    ),
+    PickerFilter(
+        "tier",
+        Foe._meta.get_field("tier").verbose_name,
+        [(tier, str(tier)) for tier in range(Foe.TIER_MIN, Foe.TIER_MAX + 1)],
+        "tier",
+    ),
+)
+
+
 def foe_picker_context(request, plot, element=None):
     """The foe sidebar: the foes ``plot`` offers, for ``element`` (without the
-    ones it links) or, without one, for the plot's pool (without the pool)."""
+    ones it links) or, without one, for the plot's pool (without the pool).
+
+    The rows are filtered by ``FOE_PICKER_FILTERS`` (``picker.filters``)."""
     taken = element.foes.all() if element is not None else plot.foes.all()
     foes = (
         Foe.objects.for_plot(plot)
@@ -1490,6 +1541,7 @@ def foe_picker_context(request, plot, element=None):
         url,
         groups,
         f"picker-foe-{element.pk if element is not None else 'plot'}",
+        filters=FOE_PICKER_FILTERS,
     )
     return {
         "object": element,

@@ -11,7 +11,7 @@
   <li class="plot-picker-more-row">
     <button type="button"
             class="btn btn-sm plot-picker-more"
-            hx-get="{{ picker.url }}?group={{ group.key }}&amp;offset={{ page.next_offset }}{% if picker.q %}&amp;q={{ picker.q|urlencode }}{% endif %}"
+            hx-get="{{ picker.url }}?group={{ group.key }}&amp;offset={{ page.next_offset }}{% if picker.query %}&amp;{{ picker.query }}{% endif %}"
             hx-target="closest li"
             hx-swap="outerHTML">
       <i class="fas fa-chevron-down" aria-hidden="true"></i>

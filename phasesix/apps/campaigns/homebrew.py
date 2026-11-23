@@ -76,7 +76,13 @@ _RELATED = {
     "homebrew_worlds_language_set": (("group",), ()),
     "homebrew_rules_foe_set": (
         ("type",),
-        ("resistances", "weaknesses", "foeaction_set"),
+        (
+            "resistances",
+            "weaknesses",
+            "foeaction_set",
+            "foefeature_set",
+            "foeprotection_set__protection_type",
+        ),
     ),
 }
 

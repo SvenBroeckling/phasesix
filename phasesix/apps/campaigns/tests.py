@@ -3144,6 +3144,7 @@ class CampaignPlotContentEntryPointTests(TestCase):
         from types import SimpleNamespace
 
         from apps.homebrew.forms import CreateFoeForm
+        from phasesix.test_utils import formset_data
 
         form = CreateFoeForm(
             data={
@@ -3157,6 +3158,9 @@ class CampaignPlotContentEntryPointTests(TestCase):
                 "actions": 1,
                 "stress_test_succeeded_stress": 0,
                 "stress_test_failed_stress": 1,
+                **formset_data("foeaction_set"),
+                **formset_data("foefeature_set"),
+                **formset_data("foeprotection_set"),
             },
             character=None,
             campaign=self.campaign,
@@ -3962,6 +3966,10 @@ class CampaignHomebrewTabTests(TestCase):
                 "spell_point_cost": 1,
             },
         }
+        from apps.armory.models import ProtectionType
+
+        cls.protection_type = ProtectionType.objects.create(name_de="Normaler Schutz")
+        cls.poison = ProtectionType.objects.create(name_de="Giftschutz")
         cls.url = reverse(
             "campaigns:xhr_campaign_fragment",
             kwargs={"pk": cls.campaign.pk, "fragment_template": "homebrew"},
@@ -4021,7 +4029,11 @@ class CampaignHomebrewTabTests(TestCase):
                 group=self.types["language"],
                 **common,
             )
-            Foe.objects.create(name_de=name, type=self.types["foe"], **common, **owner)
+            foe = Foe.objects.create(
+                name_de=name, type=self.types["foe"], **common, **owner
+            )
+            foe.foefeature_set.create(name_de="Rudel", description_de="Zu viert.")
+            foe.foeprotection_set.create(protection_type=self.protection_type)
 
     def fragment_queries(self):
         from django.test.utils import CaptureQueriesContext
@@ -4125,11 +4137,14 @@ class CampaignHomebrewTabTests(TestCase):
         return data
 
     def test_game_master_edits_every_type_in_german_and_english(self):
+        from apps.armory.models import ProtectionType
         from apps.campaigns.homebrew import campaign_homebrew
         from apps.curators_desk.lore import lore_form
         from apps.rules.models import FoeAction
+        from phasesix.test_utils import formset_data
 
         self.brew(1, character=self.character, created_by=self.player)
+        fire = ProtectionType.objects.create(name_de="Feuerschutz")
         self.client.force_login(self.game_master)
         for object_type in self.HOMEBREW_TYPES:
             with self.subTest(object_type=object_type):
@@ -4143,18 +4158,74 @@ class CampaignHomebrewTabTests(TestCase):
                     action = FoeAction.objects.create(
                         foe=obj, name_de="Biss", effect_de="Schaden"
                     )
+                    # The brewed foe's feature and protection are removed,
+                    # two of each are added.
+                    feature = obj.foefeature_set.get()
+                    protection = obj.foeprotection_set.get()
                     data.update(
-                        {
-                            "actions-TOTAL_FORMS": 1,
-                            "actions-INITIAL_FORMS": 1,
-                            "actions-0-id": action.pk,
-                            "actions-0-foe": obj.pk,
-                            "actions-0-skill": action.skill,
-                            "actions-0-name_de": "Biss",
-                            "actions-0-name_en": "Bite",
-                            "actions-0-effect_de": "Schaden",
-                            "actions-0-effect_en": "Damage",
-                        }
+                        role="leader",
+                        tier=3,
+                        group_size=2,
+                        motives_and_tactics_de="Hütet das Nest.",
+                        motives_and_tactics_en="Guards the nest.",
+                        **formset_data(
+                            "actions",
+                            [
+                                {
+                                    "id": action.pk,
+                                    "foe": obj.pk,
+                                    "skill": action.skill,
+                                    "name_de": "Biss",
+                                    "name_en": "Bite",
+                                    "effect_de": "Schaden",
+                                    "effect_en": "Damage",
+                                }
+                            ],
+                            initial=1,
+                        ),
+                        **formset_data(
+                            "features",
+                            [
+                                {
+                                    "id": feature.pk,
+                                    "foe": obj.pk,
+                                    "name_de": feature.name_de,
+                                    "description_de": feature.description_de,
+                                    "kind": feature.kind,
+                                    "ordering": 0,
+                                    "DELETE": "on",
+                                },
+                                {
+                                    "name_de": "Gegenangriff",
+                                    "name_en": "Counterattack",
+                                    "description_de": "Schlägt zurück.",
+                                    "kind": "reaction",
+                                    "ordering": 2,
+                                },
+                                {
+                                    "name_de": "Ruft Verstärkung",
+                                    "description_de": "Zwei Wölfe kommen.",
+                                    "kind": "action",
+                                    "ordering": 1,
+                                },
+                            ],
+                            initial=1,
+                        ),
+                        **formset_data(
+                            "protections",
+                            [
+                                {
+                                    "id": protection.pk,
+                                    "foe": obj.pk,
+                                    "protection_type": protection.protection_type_id,
+                                    "value": protection.value,
+                                    "DELETE": "on",
+                                },
+                                {"protection_type": fire.pk, "value": 2},
+                                {"protection_type": self.poison.pk, "value": 20},
+                            ],
+                            initial=1,
+                        ),
                     )
                 response = self.client.post(url, data)
 
@@ -4169,6 +4240,31 @@ class CampaignHomebrewTabTests(TestCase):
                     action.refresh_from_db()
                     self.assertEqual(
                         (action.name_en, action.effect_en), ("Bite", "Damage")
+                    )
+                    self.assertEqual(
+                        (obj.role, obj.tier, obj.group_size),
+                        ("leader", 3, 2),
+                    )
+                    self.assertEqual(
+                        (obj.motives_and_tactics_de, obj.motives_and_tactics_en),
+                        ("Hütet das Nest.", "Guards the nest."),
+                    )
+                    self.assertEqual(
+                        [
+                            (f.name_de, f.name_en, f.kind)
+                            for f in obj.foefeature_set.all()
+                        ],
+                        [
+                            ("Ruft Verstärkung", None, "action"),
+                            ("Gegenangriff", "Counterattack", "reaction"),
+                        ],
+                    )
+                    self.assertEqual(
+                        {
+                            (p.protection_type_id, p.value)
+                            for p in obj.foeprotection_set.all()
+                        },
+                        {(fire.pk, 2), (self.poison.pk, 20)},
                     )
 
     def test_only_the_campaigns_game_master_reaches_its_homebrew(self):

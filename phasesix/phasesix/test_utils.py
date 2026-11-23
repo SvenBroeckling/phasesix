@@ -28,3 +28,20 @@ def admin_change_form_data(response):
         for form in inline.formset.forms:
             add(form)
     return data
+
+
+def formset_data(prefix, rows=(), initial=0):
+    """The POST data of a formset under ``prefix``: its management form and
+    ``rows`` (dicts of field values) as its forms 0, 1, ...
+
+    ``initial`` says how many of the rows are existing objects (each with
+    its ``id``); the others are new.
+    """
+    data = {
+        f"{prefix}-TOTAL_FORMS": str(len(rows)),
+        f"{prefix}-INITIAL_FORMS": str(initial),
+    }
+    for index, row in enumerate(rows):
+        for name, value in row.items():
+            data[f"{prefix}-{index}-{name}"] = value
+    return data
