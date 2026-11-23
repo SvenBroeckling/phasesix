@@ -878,8 +878,9 @@ class FoeQuerySet(HomebrewQuerySet, ExtensionSelectQuerySet):
     """
 
     def for_plot(self, plot):
-        """The foes ``plot`` offers: canon foes of its world, epoch and
-        extensions (and the core) only."""
+        """The foes ``plot`` offers: canon foes of its world, epoch,
+        extensions and further epochs (and the core) only
+        (``Plot.foe_extensions``)."""
         return self._of_plot(plot, in_scope=True)
 
     def linkable_by_plot(self, plot):
@@ -897,14 +898,8 @@ class FoeQuerySet(HomebrewQuerySet, ExtensionSelectQuerySet):
         return self._of_campaign(campaign, in_scope=False)
 
     def _of_plot(self, plot, in_scope):
-        extensions = None
-        if in_scope:
-            extensions = Extension.objects.filter(
-                Q(pk__in=[plot.world_extension_id, plot.epoch_extension_id])
-                | Q(pk__in=plot.extensions.all())
-            )
         return self._scoped(
-            extensions,
+            plot.foe_extensions() if in_scope else None,
             plot.campaign,
             self.filter(plots=plot),
             master=plot if plot.is_master else None,
@@ -912,7 +907,7 @@ class FoeQuerySet(HomebrewQuerySet, ExtensionSelectQuerySet):
 
     def _of_campaign(self, campaign, in_scope):
         return self._scoped(
-            campaign.rule_extensions() if in_scope else None,
+            campaign.foe_extensions() if in_scope else None,
             campaign,
             self.filter(plots__campaign=campaign),
         )
