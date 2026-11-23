@@ -465,6 +465,50 @@ class FoeMotivesTest(FoeEditTestCase):
             shows_motives(self.shown, self.user, may_write(self.shown, self.user))
         )
 
+    def test_a_characters_own_foe_shows_them_to_its_campaigns_game_master(self):
+        from apps.characters.models import Character
+        from apps.homebrew.visibility import shows_motives
+        from apps.knowledge.models import AccessToken
+        from apps.knowledge.tests.utils import create_user
+
+        # Brewed for the character, not for the campaign (as before it joined).
+        own = Foe.objects.create(
+            name_de="Irrlicht",
+            name_en="Will-o'-wisp",
+            slug="wisp",
+            type=self.beast,
+            is_homebrew=True,
+            homebrew_character=self.pc,
+            created_by=self.user,
+            motives_and_tactics_en="Lurks.",
+        )
+        path = "/foes/wisp.md"
+        self.assertTrue(self.reads_motives(path))
+        # The game master reads the foe once their plot links it.
+        self.plot.foes.add(own)
+        self.assertTrue(self.reads_motives(path, self.gm_token))
+        other = create_user("wisp_player")
+        Character.objects.create(
+            name="Other",
+            created_by=other,
+            campaign=self.campaign,
+            lineage=self.pc.lineage,
+            pronoun=self.pc.pronoun,
+            currency_map=self.pc.currency_map,
+        )
+        # Another player of the campaign (who may see the foe on the sheet)
+        # and a visitor never do; in the MCP the other player has no
+        # document of the foe at all.
+        self.call("read", token=AccessToken.issue(other), path=path, expect_error=True)
+        self.assertFalse(shows_motives(own, other))
+        self.assertFalse(shows_motives(own, None))
+        # Out of the campaign, the character has no game master.
+        self.pc.campaign = None
+        self.pc.save(update_fields=["campaign"])
+        own.refresh_from_db()
+        self.assertFalse(shows_motives(own, self.gm))
+        self.assertTrue(shows_motives(own, self.user))
+
     def test_canon_motives_are_public(self):
         for token in (None, self.gm_token, self.outsider_token):
             with self.subTest(token=token):

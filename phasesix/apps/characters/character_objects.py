@@ -712,7 +712,18 @@ class FoeObject(CharacterObject):
         return (
             super()
             .prefetch_cards(qs)
-            .select_related("type", "wiki_page__world")
+            # The owners the motives rule asks per card
+            # (``homebrew.visibility.shows_motives``): the campaign's game
+            # master, that of the campaign of a character's own foe (the
+            # campaign it plays in, or its plot's), a lore foe's master plot.
+            .select_related(
+                "type",
+                "wiki_page__world",
+                "homebrew_campaign__created_by",
+                "homebrew_character__campaign__created_by",
+                "homebrew_character__plot__campaign__created_by",
+                "homebrew_plot",
+            )
             .prefetch_related(
                 "foeaction_set",
                 "foefeature_set",

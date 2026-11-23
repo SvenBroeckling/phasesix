@@ -38,7 +38,8 @@ export class HttpError extends Error {
  * @param {RequestInit} [init]
  * @returns {Promise<any>}  the parsed JSON body of a 2xx answer
  * @throws {SessionExpiredError | HttpError | Error}  an HttpError with the server's `error` text
- *   and `code` when it sends one; a translated "could not be reached" without any answer
+ *   and `code` when it sends one; a translated "could not be reached" when the network fails (the
+ *   TypeError as its `cause`); an abort's own error or reason, and anything else, as thrown
  */
 export async function fetchJson(url, init = {}) {
   let response;
@@ -50,10 +51,14 @@ export async function fetchJson(url, init = {}) {
       headers: { Accept: "application/json", ...init.headers },
     });
   } catch (error) {
-    // No answer at all (offline, server down): the browser's own text ("Failed to fetch",
-    // "NetworkError when attempting to fetch resource.") means nothing to a player. An abort stays one.
-    if (error instanceof DOMException && error.name === "AbortError") throw error;
-    throw new Error(t("request.failed"));
+    // No answer at all (offline, server down): fetch rejects with a TypeError whose text ("Failed
+    // to fetch", "NetworkError when attempting to fetch resource.") means nothing to a player, so it
+    // becomes ours, with the original as its cause. An abort (an AbortError, or the reason given to
+    // abort()) and any other error stay as they are, so a programming error is not hidden.
+    if (error instanceof TypeError && !init.signal?.aborted) {
+      throw new Error(t("request.failed"), { cause: error });
+    }
+    throw error;
   }
   if (response.type === "opaqueredirect" || response.redirected) throw new SessionExpiredError();
   const isJson = (response.headers.get("Content-Type") || "").includes("json");

@@ -252,6 +252,38 @@ class CreateHomebrewChildRowsTests(TestCase):
         self.assertEqual(errors, [errors[0], [], errors[0]])
         self.assertEqual(list(formset.non_form_errors()), errors[0])
 
+    def test_a_refused_foe_from_the_campaign_page_keeps_its_list_omitted(self):
+        # The campaign's "new foe" modal opens the picker without its card
+        # list; a refused create answers with a form that posts the same way.
+        import re
+
+        url = reverse("characters:xhr_character_objects", kwargs={"object_type": "foe"})
+        response = self.client.post(
+            f"{url}?campaign_pk={self.campaign.pk}&omit_category_list=true",
+            {
+                "action": "create_homebrew",
+                "name_de": "",
+                "type": self.foe_type.pk,
+                **formset_data("foeaction_set"),
+                **formset_data("foefeature_set"),
+                **formset_data("foeprotection_set"),
+            },
+        )
+
+        self.assertEqual(response.status_code, 400)
+        character_object = response.context["character_object"]
+        self.assertTrue(character_object.omit_category_qs)
+        self.assertIn("name_de", character_object.homebrew_form.errors)
+        actions = [
+            action
+            for action in re.findall(
+                r'<form[^>]*\saction="([^"]*)"', response.content.decode()
+            )
+            if "campaign_pk=" in action
+        ]
+        self.assertEqual(len(actions), 1)
+        self.assertIn("omit_category_list=true", actions[0].replace("&amp;", "&"))
+
     def test_other_types_still_save_their_one_formset(self):
         fields = {
             "name_de": "Kettenhemd",

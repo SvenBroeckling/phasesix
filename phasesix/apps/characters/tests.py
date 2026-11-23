@@ -4437,6 +4437,55 @@ class CharacterObjectPickerQueryTests(TestCase):
                     [("Rope", 5), ("Tools", 5)],
                 )
 
+    def test_a_players_foe_picker_queries_do_not_grow_with_homebrew_foes(self):
+        # A player in a campaign whose game master brewed foes the players
+        # see, with motives: whether a card shows them costs no query.
+        from apps.campaigns.models import Campaign
+        from apps.rules.models import Foe
+
+        game_master = User.objects.create_user("picker-gm")
+        campaign = Campaign.objects.create(
+            name="Picker campaign",
+            created_by=game_master,
+            world_extension=self.extension,
+            epoch_extension=Extension.objects.create(
+                name_de="Picker epoch", identifier="picker-epoch", type="e"
+            ),
+            currency_map=self.character.currency_map,
+        )
+        self.character.campaign = campaign
+        self.character.save(update_fields=["campaign"])
+
+        def brew(number):
+            for index in range(number):
+                self.add_foe(
+                    "Brewed",
+                    is_homebrew=True,
+                    homebrew_campaign=campaign,
+                    visible_to_players=True,
+                    motives_and_tactics_de=f"Lauert {index}.",
+                )
+            Foe.objects.filter(homebrew_campaign=campaign).update(
+                created_by=game_master
+            )
+
+        def pickers():
+            player = self.picker("foe")
+            self.client.force_login(game_master)
+            gm = self.picker("foe")
+            self.client.force_login(self.owner)
+            return player, gm
+
+        brew(2)
+        (_response, few), (_gm_response, gm_few) = pickers()
+        brew(4)
+        (response, many), (gm_response, gm_many) = pickers()
+        self.assertEqual((few, gm_few), (many, gm_many))
+        self.assertContains(response, "Brewed foe", count=6)
+        # The game master reads the motives, the player does not.
+        self.assertNotContains(response, "Lauert")
+        self.assertContains(gm_response, "Lauert", count=6)
+
     def test_foe_cards_carry_their_role_and_tier_for_the_filters(self):
         from apps.armory.templatetags.armory_extras import card_filter_attrs
 

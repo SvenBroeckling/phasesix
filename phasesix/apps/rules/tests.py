@@ -232,6 +232,63 @@ class FoeWidgetRenderingTests(TestCase):
         self.assertIn("Geritten von Barbaren", html)
         self.assertNotIn("[[", html)
 
+    def test_motives_follow_the_requests_user_before_the_contexts(self):
+        from django.contrib.auth.models import User
+        from django.test import RequestFactory
+
+        from apps.armory.models import CurrencyMap
+        from apps.campaigns.models import Campaign
+        from apps.rules.models import Foe, FoeType
+        from apps.rules.templatetags.rules_extras import foe_motives_shown
+
+        game_master = User.objects.create_user("motives-gm")
+        player = User.objects.create_user("motives-player")
+        campaign = Campaign.objects.create(
+            name="Motives",
+            created_by=game_master,
+            world_extension=Extension.objects.create(
+                name_de="World", identifier="motives-world", type="w"
+            ),
+            epoch_extension=Extension.objects.create(
+                name_de="Epoch", identifier="motives-epoch", type="e"
+            ),
+            currency_map=CurrencyMap.objects.create(name="Coins"),
+        )
+        foe = Foe.objects.create(
+            name_de="Moorhexe",
+            type=FoeType.objects.create(name_de="Hexen"),
+            is_homebrew=True,
+            homebrew_campaign=campaign,
+            created_by=game_master,
+            visible_to_players=True,
+            motives_and_tactics_de="Lauert.",
+        )
+
+        def request_of(user):
+            request = RequestFactory().get("/")
+            request.user = user
+            return request
+
+        for case, context, shown in (
+            # A request decides, whatever ``user`` the context carries.
+            (
+                "player's request",
+                {"request": request_of(player), "user": game_master},
+                False,
+            ),
+            (
+                "game master's request",
+                {"request": request_of(game_master), "user": player},
+                True,
+            ),
+            # Without a request (object_widget's own context), ``user`` does.
+            ("game master, no request", {"user": game_master}, True),
+            ("player, no request", {"user": player}, False),
+            ("nobody", {}, False),
+        ):
+            with self.subTest(case):
+                self.assertEqual(foe_motives_shown(Context(context), foe), shown)
+
 
 class FoeEncounterFieldsTests(TestCase):
     """Role, tier, motives, group size and features of a foe (foe revamp)."""
