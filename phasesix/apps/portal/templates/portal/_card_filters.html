@@ -8,6 +8,8 @@
   - The tier: a row of toggles, "Any" and one per tier with its meter (rules/_foe_badges.html),
     so the danger reads as on the badges.
   - Anything else: a select with "Any" first.
+  "Any" has its own context: German says the short "Alle" here, so the tier toggles fit the
+  narrow plot picker; the plot library's filters keep their "Beliebig".
   A filter without choices is left out. Each control is named by its `param`.
 {% endcomment %}
 {% for filter in filters %}
@@ -18,7 +20,7 @@
           <legend class="card-filter-label">{{ filter.label|capfirst }}</legend>
           <div class="card-filter-segments">
             <input type="radio" class="btn-check" name="{{ filter.param }}" value="" id="{{ id_prefix }}-{{ filter.param }}-any"{% if not chosen %} checked{% endif %}>
-            <label class="card-filter-segment" for="{{ id_prefix }}-{{ filter.param }}-any">{% trans "Any" %}</label>
+            <label class="card-filter-segment" for="{{ id_prefix }}-{{ filter.param }}-any">{% trans "Any" context "card filter" %}</label>
             {% for value, label in filter.choices %}
               {% with value_str=value|stringformat:"s" %}
                 <input type="radio" class="btn-check" name="{{ filter.param }}" value="{{ value_str }}" id="{{ id_prefix }}-{{ filter.param }}-{{ value_str }}"{% if chosen == value_str %} checked{% endif %}>
@@ -34,7 +36,7 @@
         <div class="card-filter">
           <label class="card-filter-label" for="{{ id_prefix }}-{{ filter.param }}">{{ filter.label|capfirst }}</label>
           <select class="form-select form-select-sm" name="{{ filter.param }}" id="{{ id_prefix }}-{{ filter.param }}">
-            <option value="">{% trans "Any" %}</option>
+            <option value="">{% trans "Any" context "card filter" %}</option>
             {% for value, label in filter.choices %}
               {% with value_str=value|stringformat:"s" %}
                 <option value="{{ value_str }}"{% if chosen == value_str %} selected{% endif %}>{{ label }}</option>

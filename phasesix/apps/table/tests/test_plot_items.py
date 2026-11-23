@@ -541,7 +541,7 @@ class SceneFoeTests(TestCase):
                     "health": 6,
                     "type": "Soldaten",
                     "role": "minion",
-                    "role_display": "Minion",
+                    "role_display": "Scherge",
                     "tier": 1,
                     "count": 3,
                     "is_visible": True,

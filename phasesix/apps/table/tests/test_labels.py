@@ -124,5 +124,8 @@ class TableLabelsTest(SimpleTestCase):
                 "layer.tokens",
                 "tokens.open",
                 "perm.tokens",
+                # Two of the foe roles keep their names in German.
+                "foe.role.standard",
+                "foe.role.solo",
             },
         )
