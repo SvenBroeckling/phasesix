@@ -18,7 +18,7 @@
   </div>
   {% if saved %}
     {% if formset.can_delete %}
-      <div class="homebrew-formset-foot">{% bootstrap_field row.DELETE %}</div>
+      <div class="homebrew-formset-foot">{% bootstrap_field row.DELETE server_side_validation=False %}</div>
     {% endif %}
   {% else %}
     <div class="homebrew-formset-foot">
