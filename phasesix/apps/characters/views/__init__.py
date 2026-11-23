@@ -66,6 +66,7 @@ from apps.characters.views.sheet import (  # noqa: F401
     XhrDetailFragmentView,
     XhrDiceLogView,
     XhrEditCharacterDescriptionView,
+    XhrRemoveTemplateView,
     XhrSidebarView,
     XhrToggleFavoriteView,
     XhrUpdateNoteView,

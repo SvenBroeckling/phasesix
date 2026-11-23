@@ -2781,6 +2781,204 @@ class CharacterReputationTests(TestCase):
         self.assertContains(stranger_response, "character-vital-reputation")
 
 
+class TemplateRemovalTests(TestCase):
+    """The sheet removes a template only after a modal says what goes with it."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.magic.models import BaseSpell, SpellOrigin, SpellType, SpellVariant
+        from apps.rules.models import TemplateModifier, TemplateRequirement
+
+        cls.owner = User.objects.create_user("removal-owner")
+        cls.viewer = User.objects.create_user("removal-viewer")
+        cls.character = make_character(cls.owner, reputation=10)
+        world = Extension.objects.create(
+            name_de="World", identifier="removal-world", type="w"
+        )
+        cls.character.extensions.add(world)
+        calling = TemplateCategory.objects.create(name_de="Berufung")
+        lineage_category = TemplateCategory.objects.create(
+            name_de="Abstammung", allow_for_reputation=False
+        )
+
+        def template(name, cost, category=calling):
+            obj = Template.objects.create(name_de=name, category=category, cost=cost)
+            obj.extensions.add(world)
+            return obj
+
+        cls.initiation = template("Arkane Initiation", 4)
+        cls.origin = SpellOrigin.objects.create(name_de="Arkan")
+        for fields in (
+            {"allows_priest_actions": True},
+            {"unlocks_spell_origin": cls.origin},
+            {"aspect": "base_spell_points", "aspect_modifier": 3},
+        ):
+            TemplateModifier.objects.create(template=cls.initiation, **fields)
+        sailor = template("Seemann", 1)
+        cls.lineage_template = template("Zwergenblut", 0, lineage_category)
+        lineage = cls.character.lineage
+        lineage.template = cls.lineage_template
+        lineage.save()
+        curse = template("Fluch", -2)
+        master = template("Meister der Runen", 1)
+        TemplateRequirement.objects.create(
+            template=master, required_template=cls.initiation
+        )
+        cls.rows = {
+            name: cls.character.charactertemplate_set.create(template=obj)
+            for name, obj in (
+                ("initiation", cls.initiation),
+                ("sailor", sailor),
+                ("sailor again", sailor),
+                ("lineage", cls.lineage_template),
+                ("curse", curse),
+                ("master", master),
+            )
+        }
+        spell_type = SpellType.objects.create(
+            name_de="Hexerei",
+            reference_attribute=Attribute.objects.create(
+                name_de="Geist", identifier="removal-mind", kind="per"
+            ),
+        )
+        spell = BaseSpell.objects.create(
+            name_de="Feuerball",
+            type=spell_type,
+            variant=SpellVariant.objects.create(name_de="Angriff"),
+            origin=cls.origin,
+            spell_point_cost=2,
+        )
+        cls.character.characterspell_set.create(spell=spell)
+        cls.other_row = make_character(cls.owner).charactertemplate_set.create(
+            template=sailor
+        )
+
+    def modal_url(self, row, character=None):
+        return reverse(
+            "characters:xhr_remove_template",
+            kwargs={
+                "pk": (character or self.character).pk,
+                "character_template_pk": row.pk,
+            },
+        )
+
+    def delete_url(self, row):
+        url = reverse(
+            "characters:xhr_character_objects",
+            kwargs={"pk": self.character.pk, "object_type": "template"},
+        )
+        return f"{url}?object_id={row.pk}"
+
+    def test_the_removal_names_what_goes_with_the_template(self):
+        from apps.characters.template_removal import TemplateRemoval
+
+        request = RequestFactory().get("/")
+        request.world = None
+        request.user = self.owner
+        # 4 + 1 + 1 + 0 - 2 + 1 of the 10 are spent.
+        expected = {
+            "initiation": {
+                "reputation_after": 9,
+                "stops_being_priest": True,
+                "spell_points_short": True,
+                "required_by": ["Meister der Runen"],
+                "lost": [(self.origin, ["Feuerball"])],
+            },
+            "sailor": {"reputation_after": 6, "copies": 2},
+            "lineage": {"is_lineage_template": True, "can_add_again": False},
+            "curse": {"reputation_after": 3},
+        }
+        defaults = {
+            "reputation_before": 5,
+            "reputation_after": 5,
+            "is_lineage_template": False,
+            "can_add_again": True,
+            "copies": 1,
+            "stops_being_priest": False,
+            "spell_points_short": False,
+            "required_by": [],
+            "lost": [],
+        }
+        for name, values in expected.items():
+            with self.subTest(name):
+                character = Character.objects.get(pk=self.character.pk)
+                row = character.charactertemplate_set.get(pk=self.rows[name].pk)
+                removal = TemplateRemoval.of(request, row)
+                self.assertEqual(
+                    {
+                        "reputation_before": removal.reputation_before,
+                        "reputation_after": removal.reputation_after,
+                        "is_lineage_template": removal.is_lineage_template,
+                        "can_add_again": removal.can_add_again,
+                        "copies": removal.copies,
+                        "stops_being_priest": removal.stops_being_priest,
+                        "spell_points_short": removal.spell_points_short,
+                        "required_by": [str(t) for t in removal.required_by],
+                        "lost": [
+                            (lost.origin, lost.spell_names)
+                            for lost in removal.lost_spell_origins
+                        ],
+                    },
+                    defaults | values,
+                )
+                self.assertEqual(removal.has_warnings, name != "curse")
+
+    def test_modal_is_for_editors_of_the_character_only(self):
+        row = self.rows["initiation"]
+        self.client.force_login(self.viewer)
+        self.assertEqual(self.client.get(self.modal_url(row)).status_code, 403)
+
+        self.client.force_login(self.owner)
+        # A row of another character is not found through this one.
+        response = self.client.get(self.modal_url(self.other_row))
+        self.assertEqual(response.status_code, 404)
+
+        response = self.client.get(self.modal_url(row))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["removal"].character_template, row)
+        with translation.override("de"):
+            statement = translation.gettext(
+                "Characters keep their templates as they develop. Removing one is "
+                "an exception, for example to correct a mistake or because the "
+                "group agreed on it at the table."
+            )
+        self.assertContains(response, "Arkane Initiation")
+        self.assertContains(response, statement)
+        self.assertContains(response, 'class="modifier-list"')
+        self.assertContains(
+            response, f'data-action-trigger-url="{self.delete_url(row)}"'
+        )
+        self.assertContains(response, 'data-action-trigger-method="DELETE"')
+
+    def test_sidebar_asks_first_and_the_endpoint_removes_one_row(self):
+        row = self.rows["sailor"]
+        self.client.force_login(self.owner)
+
+        sidebar = self.client.get(
+            reverse(
+                "characters:xhr_sidebar",
+                kwargs={"pk": row.pk, "sidebar_template": "template"},
+            )
+        )
+
+        self.assertContains(sidebar, f'data-modal-url="{self.modal_url(row)}"')
+        self.assertNotContains(sidebar, "data-action-trigger-method")
+
+        self.client.force_login(self.viewer)
+        self.assertEqual(self.client.delete(self.delete_url(row)).status_code, 403)
+        self.client.force_login(self.owner)
+        response = self.client.delete(self.delete_url(row))
+
+        self.assertJSONEqual(response.content, {"status": "ok"})
+        templates = self.character.charactertemplate_set
+        self.assertFalse(templates.filter(pk=row.pk).exists())
+        self.assertTrue(templates.filter(pk=self.rows["sailor again"].pk).exists())
+        self.assertEqual(
+            Character.objects.get(pk=self.character.pk).reputation_available, 6
+        )
+
+
 class CharacterDetailTabsTests(TestCase):
     """The detail page groups module fragments into tabs shown only when enabled."""
 

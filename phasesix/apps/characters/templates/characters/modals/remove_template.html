@@ -1,0 +1,90 @@
+{% load i18n rules_extras %}
+{% comment %}
+  Asked before a template leaves the character (Remove in sidebar/template.html): why this is
+  the exception, what goes with it (characters.template_removal.TemplateRemoval) and the
+  removal itself, the DELETE the sidebar's button sent before. Cancel comes first and
+  the modal, not the danger button, has the focus.
+{% endcomment %}
+{% with template=removal.template %}
+  <div class="vstack gap-3">
+    <div>
+      <p>{% blocktrans with template=template %}<strong>{{ template }}</strong> is part of this character's development.{% endblocktrans %}</p>
+      <p class="mb-0">{% blocktrans %}Characters keep their templates as they develop. Removing one is an exception, for example to correct a mistake or because the group agreed on it at the table.{% endblocktrans %}</p>
+    </div>
+
+    {% object_modifiers template.templatemodifier_set.all as modifiers %}
+    {% if modifiers %}
+      <section aria-labelledby="remove-template-modifiers">
+        <h2 class="h6 mb-2" id="remove-template-modifiers">{% trans "Modifiers" %}</h2>
+        {% include "rules/_modifier_widget.html" %}
+      </section>
+    {% endif %}
+
+    <section aria-labelledby="remove-template-reputation">
+      <h2 class="h6 mb-2" id="remove-template-reputation">{% trans "Reputation" %}</h2>
+      <p class="mb-0">
+        {% if removal.cost > 0 %}
+          {% blocktrans with cost=removal.cost %}The character gets back the {{ cost }} reputation this template cost and can spend it on other templates.{% endblocktrans %}
+        {% elif removal.cost < 0 %}
+          {% blocktrans with gain=removal.refund %}This template gave the character {{ gain }} reputation. Removing it takes that reputation back.{% endblocktrans %}
+        {% else %}
+          {% trans "This template cost no reputation." %}
+        {% endif %}
+        {% if removal.cost %}
+          {% blocktrans with before=removal.reputation_before after=removal.reputation_after %}Its available reputation goes from {{ before }} to {{ after }}.{% endblocktrans %}
+        {% else %}
+          {% blocktrans with before=removal.reputation_before %}Its available reputation stays at {{ before }}.{% endblocktrans %}
+        {% endif %}
+      </p>
+    </section>
+
+    {% if removal.has_warnings %}
+      <div class="alert alert-warning mb-0" role="note">
+        <ul class="mb-0 ps-3">
+          {% if removal.is_lineage_template %}
+            <li>{% blocktrans with lineage=character.lineage %}This template comes from the lineage {{ lineage }}.{% endblocktrans %}</li>
+          {% endif %}
+          {% if not removal.can_add_again %}
+            <li>{% trans "It cannot be added again on the character sheet." %}</li>
+          {% endif %}
+          {% if removal.copies > 1 %}
+            <li>{% blocktrans with times=removal.copies %}The character has this template {{ times }} times. Only one of them is removed.{% endblocktrans %}</li>
+          {% endif %}
+          {% if removal.reputation_after < 0 %}
+            <li>{% trans "The available reputation then drops below zero." %}</li>
+          {% endif %}
+          {% if removal.stops_being_priest %}
+            <li>{% trans "The character is then no longer a priest. The sheet no longer shows its grace and priest actions." %}</li>
+          {% endif %}
+          {% for lost in removal.lost_spell_origins %}
+            <li>
+              {% blocktrans with origin=lost.origin %}The character loses the spell origin {{ origin }} and cannot add new spells of it.{% endblocktrans %}
+              {% if lost.spell_names %}
+                {% blocktrans with spells=lost.spell_names|join:", " %}Its spells of this origin stay on the sheet: {{ spells }}.{% endblocktrans %}
+              {% endif %}
+            </li>
+          {% endfor %}
+          {% if removal.spell_points_short %}
+            <li>{% blocktrans with spent=removal.spell_points_spent after=removal.spell_points_after %}Its spells cost {{ spent }} spell points. Without this template it has only {{ after }}.{% endblocktrans %}</li>
+          {% endif %}
+          {% if removal.required_by %}
+            <li>{% blocktrans with templates=removal.required_by|join:", " %}Other templates of the character require it: {{ templates }}. They stay on the character.{% endblocktrans %}</li>
+          {% endif %}
+        </ul>
+      </div>
+    {% endif %}
+
+    <div class="d-flex flex-wrap justify-content-end gap-2">
+      <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
+      <button type="button"
+              class="btn btn-danger"
+              data-action-trigger-url="{% url 'characters:xhr_character_objects' pk=character.id object_type="template" %}?object_id={{ removal.character_template.id }}"
+              data-action-trigger-method="DELETE"
+              data-action-trigger-event-after="refresh-character-advancement,sidebar-right-hide,modal-hide">
+        <span class="action-trigger-spinner spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+        <i class="fas fa-trash" aria-hidden="true"></i>
+        {% trans "Remove template" %}
+      </button>
+    </div>
+  </div>
+{% endwith %}
