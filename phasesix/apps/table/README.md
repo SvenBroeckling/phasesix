@@ -493,6 +493,20 @@ Robustness and language:
   nothing, and a double click whose second press became a ping opens no character sheet.
   Middle-button and Space pans never ping. A second finger cancels the long press. Alt keeps
   its meaning from the press on: the GM drags without snapping.
+- **Chrome that opens under the pointer** (`Table._guardChrome`, `pressGuard.js`). Selecting a
+  token shows the Inspector at once, so for a token near the right edge it opens right under the
+  pointer, between the press and its release. The release of a press that started on the table
+  is still the table's wherever it lands (the long press ends, a drag finishes:
+  `Transformer.release`); before, it landed on the Inspector, the held press fired as a ping and
+  restored the old selection. The second press of a double click (or double-tap) that started on
+  the table lands on the Inspector too. A press outside the table within 6 px (a finger: 30 px)
+  of the last press on the table and within 500 ms (300 ms) is taken as that double click on the
+  table's object (`_doubleClickOn`: open its panel, edit a path; never a ping), and its release,
+  click and double click reach nothing else, so no checkbox, permission or button of the
+  Inspector changes by accident. The first press hit the table, so nothing that was on screen
+  then can be under the second one. A click on the Inspector elsewhere, or after the
+  double-click time, is an ordinary click. The Inspector does not move away from the selection:
+  panning the token from under it between the two clicks would break the double click.
 
 ### Touch input
 
@@ -2465,7 +2479,13 @@ everything again.
   headed groups, `Table.ADD_GROUPS`; the GM's Tokens and Objects drawers live there), settings,
   ruler and zoom buttons, the sound hint and toast notifications. Snapping has no switch here:
   each battlemap's "Snap to grid" decides (see "Tokens on battlemaps"). The GM's "Bring players
-  here" is in the right-click menu of the empty table.
+  here" is in the right-click menu of the empty table. The bar sits beside the open character
+  panel. There, from 577 to 1099 px, it is compact as on phones: the status is its dot (the word
+  its tooltip), "Add" its "+", settings its gear; the words stay for screen readers. The
+  labelled bar (about 650 px for the GM in German, 610 for a player) fits from 1100 px. From 761
+  to 859 px even the compact bar (about 410 px) does not fit and wraps into two rows; the dice log
+  and the Inspector then keep 100 px above the bottom instead of 64 (`--table-hud-clear`). Up to
+  760 px it stays in place under the panel.
 - **`DiceLog`** is the campaign's roll history (`dice_log_url`, `dice.roll_history`, then live
   `dice.rolled`), opened with the HUD bar's dice button. A row shows the roller, time, header,
   the roll string, the dice and the total. Each die is one number, an exploded die its sum ("8",
@@ -2607,7 +2627,9 @@ everything again.
   button; the choice is kept in `localStorage`. When a new selection, or expanding the sheet,
   would leave the selection and its step arrows under the sheet, the camera pans them above it
   (`Camera.panBy`, after any drag or pan ends); a selection larger than the free room, such as a
-  battlemap, doesn't move the view. The map panel moves to the top meanwhile.
+  battlemap, doesn't move the view. The map panel moves to the top meanwhile. While the
+  character panel is open and there is no room beside it (up to 691 px, phones included) the
+  Inspector is gone; the selection stays, so it is back as soon as the panel closes.
 - **Viewers and denied users** (`config.me.role`; "Modes" lists every mode). A viewer (`role`
   "viewer" in the config or in the state's `me`) gets the table read-only (see "Access" above):
   the HUD keeps only the camera controls and the settings next to a "View only" badge. No

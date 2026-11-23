@@ -185,6 +185,8 @@ export class Hud {
   setStatus(status) {
     this.status.dataset.status = status;
     this.status.textContent = t(`status.${status}`);
+    // The compact bar shows only the dot: the word is its tooltip there.
+    this.status.title = this.status.textContent;
   }
 
   /** @param {boolean} visible */

@@ -5164,7 +5164,7 @@ body.is-transforming .table-step-arrows {
 .table-dice-log {
   position: absolute;
   right: 16px;
-  bottom: 64px;
+  bottom: var(--table-hud-clear);
   z-index: var(--table-z-panel);
   display: flex;
   flex-direction: column;
@@ -5439,8 +5439,8 @@ body.is-transforming .table-step-arrows {
   right: 16px;
   left: auto;
   width: 240px;
-  /* It ends 64px above the bottom, like the dice log, clear of the HUD bar under it. */
-  max-height: calc(100% - 128px);
+  /* It ends where the dice log does, clear of the HUD bar under it. */
+  max-height: calc(100% - 64px - var(--table-hud-clear));
 }
 
 /* The token frame picker: "Default" and the 16 frames as small tokens, five to a row; the
@@ -10127,9 +10127,64 @@ body:has(.table-root.is-denied) .table-back-link {
 }
 
 /* Too narrow for the HUD bar beside the panel: it stays in place, under the panel. */
-@media (max-width: 800px) {
+@media (max-width: 760px) {
   .table-root.has-character-panel .table-hud__bar {
     right: 16px;
+  }
+}
+
+/* Beside the panel there is no room for the labelled bar (about 650px for the GM in German):
+   it goes compact as on phones, the status its dot, "Add" its "+", settings its gear. The
+   words stay for screen readers, and every button keeps its tooltip. */
+@media (min-width: 577px) and (max-width: 1099px) {
+  .table-root.has-character-panel .table-hud__bar button {
+    white-space: nowrap;
+  }
+
+  .table-root.has-character-panel .table-hud__status {
+    gap: 0;
+    padding: 0 6px;
+    font-size: 0;
+  }
+
+  .table-root.has-character-panel .table-hud__bar .table-hud__add {
+    font-size: 0;
+  }
+
+  .table-root.has-character-panel .table-hud__bar .table-hud__add::before {
+    margin: 0;
+    font-size: 18px;
+  }
+
+  .table-root.has-character-panel .table-hud__settings > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* Even the compact bar (about 410px for the GM) does not fit beside the panel: it wraps into two
+   rows, and the dice log and the Inspector keep clear of the higher bar. */
+@media (min-width: 761px) and (max-width: 859px) {
+  .table-root.has-character-panel {
+    --table-hud-clear: 100px;
+  }
+
+  .table-root.has-character-panel .table-hud__bar {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: calc(100% - var(--table-character-panel-width) - 32px);
+  }
+}
+
+/* Too narrow for the Inspector beside the panel (it needs 692px): it is gone while the panel is
+   open, as on phones, and comes back with the selection when the panel closes. */
+@media (min-width: 577px) and (max-width: 691px) {
+  .table-root.has-character-panel .table-inspector {
+    display: none;
   }
 }
 
@@ -10140,6 +10195,8 @@ body:has(.table-root.is-denied) .table-back-link {
    there is room, else below it in the same column, and the Inspector gets shorter. Where the panel
    takes the whole width (phones, narrow windows) the panel ends above the log. */
 .table-root {
+  /* How far the log and the Inspector keep above the bottom: clear of the HUD bar. */
+  --table-hud-clear: 64px;
   /* The log's height when the Inspector shares its column, and when the panel ends above it. */
   --table-dice-log-stacked: min(35vh, 300px);
   --table-dice-log-docked: min(32dvh, 260px);
@@ -10158,7 +10215,7 @@ body:has(.table-root.is-denied) .table-back-link {
   }
 
   .table-root:not(.has-character-panel):has(> .table-dice-log:not([hidden])) > .table-inspector {
-    max-height: calc(100% - 140px - var(--table-dice-log-stacked));
+    max-height: calc(100% - 76px - var(--table-hud-clear) - var(--table-dice-log-stacked));
   }
 }
 
@@ -10180,7 +10237,7 @@ body:has(.table-root.is-denied) .table-back-link {
   }
 
   .table-root.has-character-panel:has(> .table-dice-log:not([hidden])) > .table-inspector {
-    max-height: calc(100% - 140px - var(--table-dice-log-stacked));
+    max-height: calc(100% - 76px - var(--table-hud-clear) - var(--table-dice-log-stacked));
   }
 }
 

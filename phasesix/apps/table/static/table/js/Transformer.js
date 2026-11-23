@@ -800,6 +800,15 @@ export class Transformer {
     }
   }
 
+  /**
+   * A release the viewport did not get, because it landed on chrome that opened over the table
+   * during the press (`Table._guardChrome`): the gesture ends as on the table.
+   * @param {PointerEvent} event
+   */
+  release(event) {
+    this._onUp(event);
+  }
+
   /** @param {PointerEvent} event */
   _onUp(event) {
     const gesture = this._gesture;

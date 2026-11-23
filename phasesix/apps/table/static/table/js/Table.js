@@ -54,6 +54,7 @@ import { Pings, readPingStyle } from "./Ping.js";
 import { PropLayer } from "./PropLayer.js";
 import { MOTION, uncoveredArea } from "./PropMotion.js";
 import { PropPicker } from "./PropPicker.js";
+import { PressGuard } from "./pressGuard.js";
 import { RememberedLooks } from "./rememberedLooks.js";
 import { propLibrary } from "./props/library.js";
 import { Rulers, RulerTool } from "./Ruler.js";
@@ -741,6 +742,15 @@ export class Table {
     this._keyPanFast = false;
     /** Held presses, taps, double-taps and finger pans (its press ring sits in the overlay). */
     this.taps = new TouchTaps(this);
+    /**
+     * The last left press on the table, so the second press of its double-click still counts
+     * there when chrome (the Inspector) opened under the pointer in between (`_bindInput`).
+     * @type {PressGuard<{objectId: string | null, target: Element}>}
+     */
+    this.pressGuard = new PressGuard();
+    /** The guarded second press whose release and click nothing else gets. */
+    /** @type {{pointerId: number, until: number} | null} */
+    this._swallowPress = null;
     /** R and digits over a die (set and roll it), and the ring on the die they would hit. */
     this.diceKeys = new DiceKeys(this);
     /** "Set value…" of a die's context menu. */
@@ -1540,6 +1550,72 @@ export class Table {
     return snapDrop(this.store.all().map((object) => object.data), at) || at;
   }
 
+  /**
+   * What a double click on an object of the table does (also the second press `_guardChrome`
+   * takes for the table): a path enters or edits its nodes, a character, foe or pet token
+   * opens its panel. Nothing else, no ping.
+   * @param {TableObject | null | undefined} object
+   * @param {{target: EventTarget | null, clientX: number, clientY: number}} at
+   */
+  _doubleClickOn(object, at) {
+    if (object?.kind === PATH_KIND && this._onPathDoubleClick(at, object)) return;
+    if (this.canOpenCharacter(object)) this.openCharacter(object);
+  }
+
+  /**
+   * A press on the table can open chrome right under the pointer: selecting a token shows the
+   * Inspector, which covers a token near the right edge. Then the press's release, and the second
+   * press of a double click, land on that chrome instead of the table.
+   *
+   * - The release still ends the table's press (no long-press ping, no drag left open).
+   * - A press outside the table at the spot and within the double-click time of the last press
+   *   on the table (`PressGuard.echo`) is that double click's second press: the table takes it
+   *   as a double click there, and the chrome gets neither the press, its release nor its click,
+   *   so no setting changes by accident. Anything that was on screen at the first press could
+   *   not be under it then, as that press hit the table.
+   * @param {(event: PointerEvent) => void} release  the table's own release handling
+   * @param {(event: PointerEvent) => void} cancel
+   */
+  _guardChrome(release, cancel) {
+    const offTable = (/** @type {Event} */ event) => !(event.target instanceof Node && this.viewport.contains(event.target));
+    window.addEventListener("pointerup", (event) => {
+      if (!offTable(event)) return;
+      release(event);
+      this.transformer.release(event);
+    }, true);
+    window.addEventListener("pointercancel", (event) => {
+      if (!offTable(event)) return;
+      cancel(event);
+      this.transformer.release(event);
+    }, true);
+    window.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0 || !offTable(event)) return;
+      const first = this.pressGuard.echo({ x: event.clientX, y: event.clientY, at: event.timeStamp, touch: isTouch(event) });
+      if (!first) return;
+      event.preventDefault();
+      event.stopPropagation();
+      this._swallowPress = { pointerId: event.pointerId, until: event.timeStamp + 1000 };
+      this.taps.lastTap = null;
+      if (this.pathTool.drawing) this.pathTool.finishDraw();
+      else this._doubleClickOn(first.objectId ? this.store.get(first.objectId) : null, { target: first.target, clientX: event.clientX, clientY: event.clientY });
+    }, true);
+    // The guarded press's own events: its release, the click and double click it makes.
+    for (const type of ["pointerup", "mousedown", "mouseup", "click", "dblclick", "contextmenu"]) {
+      window.addEventListener(type, (event) => {
+        const swallow = this._swallowPress;
+        if (!swallow) return;
+        if (event.timeStamp > swallow.until) {
+          this._swallowPress = null;
+          return;
+        }
+        if (type === "pointerup" && /** @type {PointerEvent} */ (event).pointerId !== swallow.pointerId) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (type === "click") this._swallowPress = null;
+      }, true);
+    }
+  }
+
   _bindInput() {
     const viewport = this.viewport;
     const { taps, marquee } = this;
@@ -1550,18 +1626,23 @@ export class Table {
       marquee.move(event);
       taps.panMove(event);
     });
-    viewport.addEventListener("pointerup", (event) => {
+    /** @param {PointerEvent} event */
+    const release = (event) => {
       taps.cancelLongPress(event.pointerId);
       marquee.end(event);
       taps.panEnd(event);
       taps.tapEnd(event);
-    });
-    viewport.addEventListener("pointercancel", (event) => {
+    };
+    /** @param {PointerEvent} event */
+    const cancel = (event) => {
       taps.cancelLongPress(event.pointerId);
       taps.cancelTap();
       marquee.end(event, true);
       taps.panEnd(event, true);
-    });
+    };
+    viewport.addEventListener("pointerup", release);
+    viewport.addEventListener("pointercancel", cancel);
+    this._guardChrome(release, cancel);
     viewport.addEventListener("contextmenu", (event) => this._onContextMenu(event));
     // A hovered token shows its portrait button (Transformer), for the mouse only.
     viewport.addEventListener("pointerover", (event) => {
@@ -1586,9 +1667,7 @@ export class Table {
       }
       // A double click whose second press was held into a ping opens nothing.
       if (this.taps.pressFired) return;
-      const object = this._objectAt(event);
-      if (object?.kind === PATH_KIND && this._onPathDoubleClick(event, object)) return;
-      if (this.canOpenCharacter(object)) this.openCharacter(object);
+      this._doubleClickOn(this._objectAt(event), event);
     });
     viewport.addEventListener("table-object-edit", (event) => {
       const { id, patch } = /** @type {CustomEvent} */ (event).detail;
@@ -1678,6 +1757,12 @@ export class Table {
       return;
     }
     if (event.button !== 0) return;
+    if (event.isPrimary) {
+      this.pressGuard.tablePress(
+        { x: event.clientX, y: event.clientY, at: event.timeStamp, touch: isTouch(event) },
+        { objectId: object?.id ?? null, target },
+      );
+    }
     // Held still, a left press pings and a finger opens the context menu: on the table, objects and handles.
     if (event.isPrimary) this.taps.startLongPress(event, object || null);
 
