@@ -70,7 +70,9 @@ class FoeDocTest(FoeEditTestCase):
     def test_resource_is_the_page_that_shows_the_foe(self):
         from django.urls import reverse
 
+        from apps.campaigns.models import Campaign
         from apps.homebrew.models import make_lore
+        from apps.homebrew.pages import site_url
         from apps.knowledge.tests.utils import create_plot
 
         feature = self.foe.foefeature_set.create(name_de="Rudel", description_de=".")
@@ -78,21 +80,40 @@ class FoeDocTest(FoeEditTestCase):
         for path in (self.path, f"/foes/ash-hound/features/{feature.pk}.md"):
             with self.subTest(path=path):
                 text = self.call("read", path=path)
+                self.assertIn('resource: "http', text)
                 self.assertIn(f'{campaign}"', text)
                 self.assertNotIn("/rules/foes/ash-hound", text)
         canon = self.call("read", path="/foes/wolf.md")
         self.assertIn(reverse("rules:foe_detail", kwargs={"slug": "wolf"}), canon)
-        master = create_plot("Master", self.admin, extensions_from=self.campaign)
-        make_lore(
-            Foe.objects.create(
-                name_de="Tresorgeist", slug="vault-ghost", type=self.beast
-            ),
-            master,
-        )
-        lore = self.call("read", token=self.admin_token, path="/foes/vault-ghost.md")
-        self.assertIn(
-            reverse("curators_desk:master_plot_lore", kwargs={"pk": master.pk}), lore
-        )
+
+        with self.subTest("through a plot of another campaign"):
+            # The other campaign's game master reads the foe through their
+            # plot, but may not open the campaign it belongs to.
+            Campaign.objects.filter(pk=self.campaign.pk).update(
+                visibility=Campaign.Visibility.PARTICIPANTS
+            )
+            create_plot(
+                "Secret plot", self.outsider, campaign=self.other_campaign
+            ).foes.add(self.foe)
+            text = self.call("read", token=self.outsider_token, path=self.path)
+            self.assertIn("Ash hound", text)
+            self.assertNotIn(campaign, text)
+            self.assertNotIn('resource: "http', text)
+
+        with self.subTest("plot lore"):
+            master = create_plot("Master", self.admin, extensions_from=self.campaign)
+            lore = make_lore(
+                Foe.objects.create(
+                    name_de="Tresorgeist", slug="vault-ghost", type=self.beast
+                ),
+                master,
+            )
+            text = self.call(
+                "read", token=self.admin_token, path="/foes/vault-ghost.md"
+            )
+            self.assertIn(f'{master.get_editor_url()}"', text)
+            # Only for who may open the master's editor.
+            self.assertIsNone(site_url(lore, self.user))
 
     def test_encounter_values_and_protection_are_written_and_read(self):
         fur = ProtectionType.objects.create(

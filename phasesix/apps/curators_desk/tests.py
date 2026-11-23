@@ -2860,7 +2860,7 @@ class LoreFoeProtectionRowsTests(TestCase):
             protection_type=cls.fire, value=1
         )
 
-    def formset(self, rows, initial=2):
+    def formset(self, rows, initial=2, valid=False):
         from apps.curators_desk.lore import LoreFoeProtectionFormSet
 
         saved = [
@@ -2879,7 +2879,7 @@ class LoreFoeProtectionRowsTests(TestCase):
             instance=self.foe,
             prefix="protections",
         )
-        self.assertFalse(formset.is_valid())
+        self.assertEqual(formset.is_valid(), valid, formset.errors)
         return formset
 
     def row_errors(self, formset):
@@ -2913,6 +2913,43 @@ class LoreFoeProtectionRowsTests(TestCase):
         self.assertEqual(
             list(self.foe.foeprotection_set.values_list("protection_type", flat=True)),
             [self.normal.pk, self.fire.pk],
+        )
+
+    def test_a_kind_deleted_and_added_again_or_swapped_is_saved(self):
+        def saved():
+            return list(
+                self.foe.foeprotection_set.order_by("pk").values_list(
+                    "pk", "protection_type", "value"
+                )
+            )
+
+        # The saved row of a kind goes, a new row of that kind comes.
+        self.formset(
+            [
+                {"value": 2, "DELETE": "on"},
+                {"value": 1},
+                {"protection_type": self.normal.pk, "value": 4},
+            ],
+            valid=True,
+        ).save()
+        added = self.foe.foeprotection_set.get(protection_type=self.normal)
+        self.assertEqual(
+            saved(),
+            [(self.fire_points.pk, self.fire.pk, 1), (added.pk, self.normal.pk, 4)],
+        )
+
+        # Two saved rows swap their kinds and keep their ids.
+        self.armour = added
+        self.formset(
+            [
+                {"protection_type": self.fire.pk, "value": 4},
+                {"protection_type": self.normal.pk, "value": 1},
+            ],
+            valid=True,
+        ).save()
+        self.assertEqual(
+            saved(),
+            [(self.fire_points.pk, self.normal.pk, 1), (added.pk, self.fire.pk, 4)],
         )
 
 

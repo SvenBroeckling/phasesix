@@ -7,6 +7,8 @@ fields of the sheet's foe form, its health stays on the sheet.
 """
 
 from django.core.exceptions import ValidationError
+from django.db.models import F, Value
+from django.db.models.functions import Least
 from django.utils.translation import get_language
 
 from apps.characters.character_objects import FoeObject
@@ -144,13 +146,17 @@ class FoesRelation(SheetObjectRelation):
         assign(row, fields, tuple(self.fields))
         check_ranges(row, fields, {"max_health": (1, 1000)})
         changed = list(fields)
-        # The sheet's form leaves health above a lowered maximum.
-        if row.health > row.max_health:
-            row.health = row.max_health
+        if "max_health" in fields:
+            # The sheet's form leaves health above a lowered maximum. Lowered
+            # in the database, from the health there, so a wound at the same
+            # moment is kept.
+            row.health = Least(F("health"), Value(row.max_health))
             changed.append("health")
         # Only what this write changes: a full save would write back the
         # spent protection as loaded, losing a spend at the same moment.
         row.save(update_fields=changed)
+        if "max_health" in fields:
+            row.refresh_from_db(fields=["health"])
 
     def row_title(self, row):
         return str(row)

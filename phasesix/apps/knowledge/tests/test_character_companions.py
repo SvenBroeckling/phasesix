@@ -131,5 +131,17 @@ class FoesTest(CharacterTestCase):
         self.assertEqual(row.protection_used, {str(fur.pk): 1})
         self.assertEqual((row.health, row.max_health), (3, 3))
 
+        # A lowered maximum takes the health in the database: two wounds
+        # after the row was loaded stay.
+        row.max_health = row.health = 9
+        row.save()
+        stale = CharacterFoe.objects.get(pk=row.pk)
+        for _wound in range(2):
+            CharacterFoe.objects.get(pk=row.pk).modify_health("wound")
+        FoesRelation().update(self.pc, stale, {"max_health": 8})
+        row.refresh_from_db()
+        self.assertEqual((row.health, row.max_health), (7, 8))
+        self.assertEqual(stale.health, 7)
+
         self.call("delete", path=path)
         self.assertFalse(CharacterFoe.objects.filter(pk=row.pk).exists())

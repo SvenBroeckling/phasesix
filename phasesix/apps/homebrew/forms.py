@@ -1,6 +1,7 @@
 from django import forms
-from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator
+from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 
 from apps.armory.models import (
@@ -439,8 +440,6 @@ CreateFoeFeatureFormSet.legend = _("Features")
 
 #: Said once above a foe's protection rows (``legend``, ``hint``), not under each value.
 FOE_PROTECTION_HINT = FoeProtection._meta.get_field("value").help_text
-#: The codes of a model's uniqueness errors (``Model.unique_error_message``).
-UNIQUE_CODES = ("unique", "unique_together")
 
 
 def listed_twice(protection_type):
@@ -448,43 +447,52 @@ def listed_twice(protection_type):
 
 
 class FoeProtectionRowForm(forms.ModelForm):
-    """A row of a foe's protection. A kind the foe already has in the
-    database is refused on the row with the kind's name, as the formset
-    refuses a kind entered twice (``FoeProtectionRowsMixin``), instead of
-    the model's sentence; ``duplicate_kind`` is then that kind."""
-
-    duplicate_kind = None
+    """A row of a foe's protection. Whether its kind is taken is not checked
+    against the database row by row, where a row deleted or changed in the
+    same submit would still count: the formset checks the rows as they will
+    be (``FoeProtectionRowsMixin``). The other constraints (the value's
+    range) still are."""
 
     def validate_constraints(self):
-        super().validate_constraints()
-        errors = self._errors.get(NON_FIELD_ERRORS)
-        if not errors:
-            return
-        kept = [error for error in errors.as_data() if error.code not in UNIQUE_CODES]
-        if len(kept) == len(errors):
-            return
-        if kept:
-            self._errors[NON_FIELD_ERRORS] = self.error_class(kept)
-        else:
-            del self._errors[NON_FIELD_ERRORS]
-        self.duplicate_kind = self.instance.protection_type
-        self.add_error("protection_type", listed_twice(self.duplicate_kind))
+        exclude = {*self._get_validation_exclusions(), "protection_type"}
+        try:
+            self.instance.validate_constraints(exclude=exclude)
+        except ValidationError as error:
+            self._update_errors(error)
 
 
 class FoeProtectionRowsMixin:
-    """For a formset of ``FoeProtectionRowForm`` rows: a kind in two rows that
-    stay (new or saved) is refused on each of them and above the rows with
-    the kind's name, instead of Django's message that names the field.
-    It is the only uniqueness a foe's protection rows have."""
+    """For a formset of ``FoeProtectionRowForm`` rows, the uniqueness of a
+    kind, the only one a foe's protection rows have, on the rows as the
+    submit leaves them.
+
+    A kind in two rows that stay (new or saved) is refused on each of them
+    and above the rows with the kind's name, instead of Django's message
+    that names the field; so is a kind that a row the form did not show
+    (added meanwhile) already has. A row deleted in the same submit no
+    longer counts, and two saved rows may swap their kinds: ``save``
+    removes the deleted rows and the rows whose kind changes first, and
+    saves those again under their own ids.
+    """
 
     def validate_unique(self):
         rows = {}
         for form in self.forms:
-            kind = form.duplicate_kind or getattr(form, "cleaned_data", {}).get(
-                "protection_type"
-            )
+            kind = getattr(form, "cleaned_data", {}).get("protection_type")
             if kind is not None and not self._should_delete_form(form):
                 rows.setdefault(kind, []).append(form)
+        if self.instance.pk is not None and rows:
+            shown = [form.instance.pk for form in self.initial_forms]
+            unseen = set(
+                FoeProtection.objects.filter(
+                    foe=self.instance, protection_type__in=rows
+                )
+                .exclude(pk__in=[pk for pk in shown if pk is not None])
+                .values_list("protection_type", flat=True)
+            )
+            for kind in rows:
+                if kind.pk in unseen:
+                    rows[kind].append(None)
         messages = []
         for kind, forms_of_kind in rows.items():
             if len(forms_of_kind) < 2:
@@ -492,10 +500,31 @@ class FoeProtectionRowsMixin:
             message = listed_twice(kind)
             messages.append(message)
             for form in forms_of_kind:
-                if message not in form.errors.get("protection_type", []):
+                if form is not None:
                     form.add_error("protection_type", message)
         if messages:
             raise ValidationError(messages)
+
+    def save(self, commit=True):
+        with transaction.atomic():
+            return super().save(commit)
+
+    def save_existing_objects(self, commit=True):
+        if commit:
+            # Out of the way of the unique kind first: the rows to delete,
+            # and the rows that change their kind, which ``save`` then
+            # writes again (an update of no row inserts it, with its id).
+            moving = [
+                form.instance.pk
+                for form in self.initial_forms
+                if form.instance.pk is not None
+                and (
+                    form in self.deleted_forms
+                    or (form.has_changed() and "protection_type" in form.changed_data)
+                )
+            ]
+            FoeProtection.objects.filter(pk__in=moving).delete()
+        return super().save_existing_objects(commit)
 
 
 class CreateFoeProtectionBaseFormSet(FoeProtectionRowsMixin, forms.BaseInlineFormSet):

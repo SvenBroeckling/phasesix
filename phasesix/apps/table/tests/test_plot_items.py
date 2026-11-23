@@ -507,7 +507,9 @@ class SceneFoeTests(TestCase):
         self.spy = Foe.objects.create(name_de="Spion", type=foe_type, health=4)
         for foe in (self.legionary, self.centurion, self.spy):
             foe.extensions.add(self.campaign.world_extension)
-        self.tavern_element.foes.add(self.legionary, self.centurion)
+        # One by one: add() with several inserts the links in set order.
+        self.tavern_element.foes.add(self.legionary)
+        self.tavern_element.foes.add(self.centurion)
         PlotElementFoe.objects.filter(foe=self.legionary).update(
             count=3, is_visible=True
         )

@@ -341,14 +341,21 @@ def check_type(name, field, value):
 
 def check_choice(name, field, value):
     """Raise a ``ValidationError`` in English, naming the valid values,
-    unless ``value`` is one of ``field``'s choices (or "" where the field
-    may be blank). Django's own message would be in the site's language."""
+    unless ``value`` is one of ``field``'s choices. What clears the field is
+    offered too: "" for a text field that may be blank, null for another
+    field that may be null (None passes on to Django's null check). Django's
+    own message would be in the site's language."""
     if not field.choices or value is None:
         return
+    text = isinstance(field, (models.CharField, models.TextField))
     valid = [key for key, _label in field.flatchoices if key != ""]
-    if value in valid or (field.blank and value == ""):
+    if value in valid or (text and field.blank and value == ""):
         return
-    options = [str(key) for key in valid] + (['""'] if field.blank else [])
+    options = [str(key) for key in valid]
+    if text and field.blank:
+        options.append('""')
+    elif not text and field.null:
+        options.append("null")
     listed = (
         f"{', '.join(options[:-1])}, or {options[-1]}"
         if len(options) > 1

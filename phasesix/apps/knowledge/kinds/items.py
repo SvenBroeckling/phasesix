@@ -315,7 +315,7 @@ class ItemDoc(Doc):
             item.name,
             body,
             description=_short(item.description),
-            resource=site_url(item),
+            resource=site_url(item, self.user),
             editable=bool(fields),
             fields=fields,
             image=image_url(item.image),

@@ -413,8 +413,9 @@ class FoeAdmin(ModelAdmin):
     inlines = [FoeProtectionInline, FoeFeatureInline, FoeActionInline]
 
     def view_on_site(self, obj):
-        # A homebrew foe has no rules page; its campaign's or master's page.
-        return site_url(obj)
+        # A homebrew foe has no rules page; its campaign's or master's page,
+        # unchecked: the admin is for staff.
+        return site_url(obj, None)
 
     list_display = (
         "name_de",

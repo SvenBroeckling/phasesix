@@ -97,12 +97,12 @@ LoreFoeFeatureFormSet = forms.inlineformset_factory(
 )
 
 
-#: A foe's protection by kind; its ``hint`` stands once above the rows, not
-#: under each value.
 class LoreFoeProtectionBaseFormSet(FoeProtectionRowsMixin, LoreChildRowsBaseFormSet):
     pass
 
 
+#: A foe's protection by kind; its ``hint`` stands once above the rows, not
+#: under each value.
 LoreFoeProtectionFormSet = forms.inlineformset_factory(
     parent_model=Foe,
     model=FoeProtection,
