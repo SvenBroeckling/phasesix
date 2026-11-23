@@ -2970,6 +2970,14 @@ class PlotFoeScopeTests(OwnPlotTestCase):
         copy.foes.remove(legionary)
         self.assertIn(legionary, Foe.objects.for_campaign(adopting))
 
+        # The campaign moving to that epoch takes it out of the further ones.
+        adopting.epoch_extension = past
+        adopting.save(update_fields=["epoch_extension"])
+        adopting.sync_plot_scope()
+        copy.refresh_from_db()
+        self.assertEqual(copy.epoch_extension, past)
+        self.assertEqual(list(copy.epoch_extensions.all()), [stray])
+
 
 class PlotInlineFieldTests(TestCase):
     """One field at a time, saved by ``inline_edit.js`` from the plot editors."""

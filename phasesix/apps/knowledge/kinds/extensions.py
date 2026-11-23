@@ -1,23 +1,24 @@
 """Extensions: the core, the genre extensions, the epochs and the worlds,
 each with its canon foes.
 
-``/extensions/index.md`` lists the extensions a reader may see: every active
-core, genre and epoch extension, a world's extension only if the reader may
-see a world of it (``readable_worlds``), inactive ones only for superusers.
+``/extensions/index.md`` lists the extensions a reader may see
+(``world.readable_extensions``): every active core, genre and epoch
+extension, a world's extension only if the reader may see a world of it,
+inactive ones only for superusers.
 ``/extensions/<identifier>/foes/index.md`` lists the canon foes in exactly
 that extension (not the core it comes with); a superuser creates one there
 (:func:`apps.knowledge.kinds.foes.create_canon_foe`), which is how canon foes
 reach the core, a genre extension or an epoch.
 """
 
-from django.db.models import Count, Exists, OuterRef, Q
+from django.db.models import Count, Q
 from django.http import Http404
 from django.urls import path
 
 from apps.knowledge.docs import Doc, Entry, index, link
 from apps.knowledge.kinds.foes import canon_foes_intro, create_canon_foe
 from apps.knowledge.kinds.plots import foe_tags, joined
-from apps.knowledge.kinds.world import readable_worlds, shorten
+from apps.knowledge.kinds.world import readable_extensions, readable_worlds, shorten
 from apps.rules.models import Extension, Foe
 from apps.worlds.models import World
 
@@ -35,17 +36,6 @@ SECTIONS = (
     ("Epochs", lambda e: not e.is_mandatory and e.type == Extension.TYPE_EPOCH),
     ("Worlds", lambda e: not e.is_mandatory and e.type == Extension.TYPE_WORLD),
 )
-
-
-def readable_extensions(user):
-    """The extensions ``user`` may list: see the module docstring."""
-    extensions = Extension.objects.all()
-    if user.is_superuser:
-        return extensions
-    worlds = readable_worlds(user).filter(extension=OuterRef("pk"))
-    return extensions.filter(is_active=True).filter(
-        ~Q(type=Extension.TYPE_WORLD) | Q(Exists(worlds))
-    )
 
 
 def readable_extension(user, identifier):

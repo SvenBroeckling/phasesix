@@ -836,8 +836,11 @@ INLINE_MASTER_PLOT_FIELDS = (
     "epoch_extension",
     "language",
     "extensions",
+    "epoch_extensions",
     "image",
 )
+# Many-to-many fields of the inline editor: saved with ``save_m2m``.
+INLINE_M2M_FIELDS = {"extensions", "epoch_extensions"}
 INLINE_PLOT_ELEMENT_FIELDS = ("name", "player_summary", "gm_notes")
 # Markdown texts: they may be emptied and are answered with their rendered HTML.
 INLINE_MARKUP_FIELDS = {
@@ -855,8 +858,8 @@ def inline_field_value(instance, field):
         plot = instance.plot if isinstance(instance, PlotElement) else instance
         html = WikiLinks.for_plot(plot).replace(phasesix_markup(value))
         return value, html
-    if field == "extensions":
-        extensions = list(instance.extensions.all())
+    if field in INLINE_M2M_FIELDS:
+        extensions = list(getattr(instance, field).all())
         return (
             [extension.pk for extension in extensions],
             escape(", ".join(str(extension) for extension in extensions)),
@@ -877,11 +880,14 @@ def inline_field_value(instance, field):
 class InlineFieldMixin:
     """Save one allowed field from POST ``field`` and ``value``, answer JSON.
 
-    ``value`` repeats for the extensions; the image comes as an uploaded file
+    ``value`` repeats for the extensions and further epochs; the image comes as an uploaded file
     in ``value``, and without one it is removed. Validation uses
     ``get_inline_form()``, so labels, widgets and querysets stay those of the
     full form. 200 ``{"value", "html"}`` or 400 ``{"error"}``.
     """
+
+    def inline_saved(self, instance, field):
+        """Called after ``field`` of ``instance`` is saved."""
 
     def post(self, request, *args, **kwargs):
         instance = self.get_inline_object()
@@ -908,7 +914,7 @@ class InlineFieldMixin:
             errors = form.errors.get(field) or form.non_field_errors()
             return JsonResponse({"error": " ".join(errors)}, status=400)
         instance = form.save(commit=False)
-        if field == "extensions":
+        if field in INLINE_M2M_FIELDS:
             form.save_m2m()
         else:
             if field in INLINE_MARKUP_FIELDS:
@@ -919,12 +925,18 @@ class InlineFieldMixin:
                 update_fields.append("modified_at")
             # Only this field: another one may be saving at the same moment.
             instance.save(update_fields=update_fields)
+        self.inline_saved(instance, field)
         value, html = inline_field_value(instance, field)
         return JsonResponse({"value": value, "html": html})
 
 
 class XhrPlotFieldView(InlineFieldMixin, PlotEditMixin, View):
     """One field of a plot, for its campaign's game master or staff (masters)."""
+
+    def inline_saved(self, plot, field):
+        # The plot's own epoch is no further one.
+        if field == "epoch_extension":
+            plot.epoch_extensions.remove(plot.epoch_extension_id)
 
     def get_plot(self):
         return get_object_or_404(

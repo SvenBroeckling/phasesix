@@ -38,7 +38,6 @@ from apps.knowledge.docs import (
     Entry,
     assign,
     check_range,
-    check_ranges,
     document,
     image_url,
     index,
@@ -58,7 +57,7 @@ from apps.knowledge.kinds.data import (
     write_visibility,
 )
 from apps.knowledge.kinds.plots import LoreList, lore_extensions
-from apps.knowledge.kinds.world import untranslated
+from apps.knowledge.kinds.world import readable_extensions, untranslated
 from apps.plots.models import PlotElementFoe
 from apps.rules.models import (
     Extension,
@@ -68,6 +67,7 @@ from apps.rules.models import (
     FoeProtection,
     FoeResistanceOrWeakness,
     FoeType,
+    _sorted_names,
 )
 
 PROMPT_NOTES = """\
@@ -309,6 +309,15 @@ def _protections(value):
     return list(rows.items())
 
 
+def check_values(fields, ranges):
+    """``check_range`` for the integers ``fields`` sets, before ``assign``
+    validates them: its validator messages would say less. ``None``, which
+    clears a nullable field, passes."""
+    for name, (minimum, maximum) in ranges.items():
+        if fields.get(name) is not None:
+            check_range(name, fields[name], minimum, maximum)
+
+
 def _assign_foe(foe, fields, user):
     """Write ``fields`` (see ``foe_fields``) to ``foe``; returns the relations.
 
@@ -319,8 +328,8 @@ def _assign_foe(foe, fields, user):
     special = {
         name: fields.pop(name) for name in ("type", *RELATION_FIELDS) if name in fields
     }
+    check_values(fields, FOE_RANGES)
     assign(foe, fields, tuple(FOE_FIELDS), FOE_TRANSLATED)
-    check_ranges(foe, fields, FOE_RANGES)
     if "type" in special:
         foe.type = _choice(FoeType.objects.all(), special["type"], "type")
     relations = {
@@ -384,10 +393,6 @@ def feature_line(foe, feature, editable):
     if editable:
         name = f"[{name}]({link('foe-feature', foe=foe.slug, id=feature.pk)})"
     return f"* {name}: {feature.description}"
-
-
-def _sorted_names(objects):
-    return sorted(str(obj) for obj in objects)
 
 
 def protection_label(protection):
@@ -490,7 +495,12 @@ class FoeDoc(Doc):
                 }
                 for p in protections
             ],
-            extensions=sorted(extension.identifier for extension in extensions),
+            # Only those the reader may see, as in /extensions/index.md.
+            extensions=sorted(
+                readable_extensions(self.user)
+                .filter(pk__in=[extension.pk for extension in extensions])
+                .values_list("identifier", flat=True)
+            ),
             world=_world_ref(extensions, self.user),
             is_homebrew=foe.is_homebrew,
             plot=link("plot", plot=foe.homebrew_plot_id) if foe.is_lore else None,
@@ -530,7 +540,8 @@ class ProtectionKinds(Doc):
     ``protections`` name, with their ids."""
 
     def read(self):
-        kinds = ProtectionType.objects.order_by("ordering", "pk")
+        # The site's order of the kinds (``ProtectionType.Meta.ordering``).
+        kinds = ProtectionType.objects.all()
         entries = [
             Entry(
                 None,
@@ -585,8 +596,8 @@ class FoeActionsIndex(Doc):
     def write(self, fields):
         foe = editable_foe(self.user, self.foe, "You may not add actions to this foe.")
         action = FoeAction(foe=foe)
+        check_values(fields, ACTION_RANGES)
         assign(action, fields, tuple(ACTION_FIELDS), ACTION_TRANSLATED)
-        check_ranges(action, fields, ACTION_RANGES)
         _fill_fallback(action, ACTION_TRANSLATED)
         action.full_clean()
         action.save()
@@ -621,8 +632,8 @@ class FoeActionDoc(Doc):
         foe, action = self.get_action()
         if not may_write(foe, self.user):
             raise PermissionDenied("You may not edit this action.")
+        check_values(fields, ACTION_RANGES)
         assign(action, fields, tuple(ACTION_FIELDS), ACTION_TRANSLATED)
-        check_ranges(action, fields, ACTION_RANGES)
         action.save()
         return link("foe-action", foe=foe.slug, id=action.pk)
 
@@ -665,8 +676,8 @@ class FoeFeaturesIndex(Doc):
     def write(self, fields):
         foe = editable_foe(self.user, self.foe, "You may not add features to this foe.")
         feature = FoeFeature(foe=foe)
+        check_values(fields, FEATURE_RANGES)
         assign(feature, fields, tuple(FEATURE_FIELDS), FEATURE_TRANSLATED)
-        check_ranges(feature, fields, FEATURE_RANGES)
         if "ordering" not in fields:
             last = foe.foefeature_set.aggregate(Max("ordering"))["ordering__max"]
             feature.ordering = 0 if last is None else last + 1
@@ -705,8 +716,8 @@ class FoeFeatureDoc(Doc):
         foe, feature = self.get_feature()
         if not may_write(foe, self.user):
             raise PermissionDenied("You may not edit this feature.")
+        check_values(fields, FEATURE_RANGES)
         assign(feature, fields, tuple(FEATURE_FIELDS), FEATURE_TRANSLATED)
-        check_ranges(feature, fields, FEATURE_RANGES)
         feature.save()
         return link("foe-feature", foe=foe.slug, id=feature.pk)
 

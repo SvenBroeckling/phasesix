@@ -119,6 +119,8 @@ class FoeDocTest(FoeEditTestCase):
         self.assertIn("* health: 6", text)
         kinds = self.call("read", path="/foes/protections/available.md", lang="en")
         self.assertIn(f"* Fur - id {fur.pk}, letter F", kinds)
+        # In the site's order of the kinds, the highest ordering first.
+        self.assertLess(kinds.index("* Fire"), kinds.index("* Fur"))
 
         # Nulls and "" clear, [] removes the protection.
         self.write(
@@ -173,7 +175,8 @@ class FoeDocTest(FoeEditTestCase):
         cases = [
             ({"role": "boss"}, "role: "),
             ({"role": None}, "role: expected a string"),
-            ({"tier": 5}, "tier: Ensure this value is less than or equal to 4"),
+            ({"tier": 5}, "tier: must be from 1 to 4"),
+            ({"tier": 0}, "tier: must be from 1 to 4"),
             ({"group_size": 1001}, "group_size: must be from 1 to 1000"),
             ({"protections": {"Fur": 2}}, "protections: expected a list"),
             ({"protections": [{"type": "Fur"}]}, "each entry is"),
@@ -333,7 +336,7 @@ class FoeFeatureTest(FoeEditTestCase):
         for fields, message in (
             ({"name": "Pack tactics"}, "description: required"),
             ({"name": "X", "description": "y", "kind": "bonus"}, "kind: "),
-            ({"name": "X", "description": "y", "ordering": 1001}, "ordering: must be"),
+            ({"name": "X", "description": "y", "ordering": -1}, "ordering: must be"),
         ):
             with self.subTest(fields=fields):
                 self.assertIn(message, self.write(features, fields, expect_error=True))
@@ -596,6 +599,20 @@ class WorldFoesTest(FoeEditTestCase):
         foe.refresh_from_db()
         self.assertEqual((foe.name_de, foe.name_en), ("Aschedrache", "Cinder drake"))
 
+        # Further extensions next to the world's own.
+        horror = Extension.objects.create(
+            name_de="Horror", identifier="horror", type="x"
+        )
+        self.write(
+            self.foes,
+            {"name": "Ash wraith", "type": "Undead", "extensions": ["horror"]},
+            token=self.admin_token,
+        )
+        self.assertEqual(
+            set(Foe.objects.get(name_en="Ash wraith").extensions.all()),
+            {self.world.extension, horror},
+        )
+
     def test_only_superusers_create_them_with_a_type(self):
         for token in (self.token, self.gm_token):
             with self.subTest(token=token):
@@ -688,7 +705,20 @@ class ExtensionFoesTest(FoeEditTestCase):
         admin = self.call("read", token=self.admin_token, path="/extensions/index.md")
         self.assertIn("`retired`", admin)
         self.assertIn("`secret-world`", admin)
-        self.call("read", expect_error=True, path="/extensions/retired/foes/index.md")
+        for hidden in ("retired", "secret-world"):
+            with self.subTest(hidden=hidden):
+                self.call(
+                    "read",
+                    expect_error=True,
+                    path=f"/extensions/{hidden}/foes/index.md",
+                )
+        # A foe document names only the extensions the reader may see.
+        self.core.extensions.add(self.retired, self.hidden_world)
+        self.assertIn('extensions: ["ca"]', self.call("read", path="/foes/wolf.md"))
+        self.assertIn(
+            'extensions: ["ca", "retired", "secret-world"]',
+            self.call("read", token=self.admin_token, path="/foes/wolf.md"),
+        )
         self.assertIn("Extensions", self.call("read", path="/index.md"))
 
         foes = self.call("read", path="/extensions/ca/foes/index.md", lang="en")
