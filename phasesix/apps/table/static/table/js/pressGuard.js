@@ -20,9 +20,11 @@ export const DOUBLE_TAP_DISTANCE = 30;
 /**
  * A mouse press the browser counts as a double click (`detail` >= 2, which follows the system's
  * double-click time) is guarded at the spot this long after the table press, also past
- * DOUBLE_CLICK_MS: a slow double-click setting.
+ * DOUBLE_CLICK_MS: a slow double-click setting. Longer than any common system double-click
+ * time (Windows allows up to 900 ms), and short enough that a deliberate double click on the
+ * Inspector at that spot a moment later (selecting a word of the name) is its own.
  */
-export const COUNTED_CLICK_MS = 2000;
+export const COUNTED_CLICK_MS = 1000;
 
 /**
  * @template T
@@ -37,7 +39,9 @@ export const COUNTED_CLICK_MS = 2000;
 /**
  * What happens to the events of a guarded press: everything of its pointer until it is released,
  * then the click that release makes and the double click after it. A new press ends it, so a
- * release that makes no click (a pointercancel) never leaves events swallowed.
+ * release that makes no click (a pointercancel) never leaves events swallowed, and so does a key
+ * press: a release that made no click must not take the next click, which a key may make (Enter
+ * on a button). A click from the keyboard (`detail` 0) is never swallowed.
  * @typedef {{pointerId: number, stage: "pressed" | "released" | "clicked"}} Swallow
  */
 
@@ -103,17 +107,27 @@ export class PressGuard {
   }
 
   /**
+   * A key was pressed: a guarded press that is released but made no click yet never will, so its
+   * click is no longer waited for. A press still held keeps its stage.
+   */
+  keyPressed() {
+    if (this.swallow && this.swallow.stage !== "pressed") this.swallow = null;
+  }
+
+  /**
    * Whether an event belongs to the guarded press and must reach nothing (a trusted event; the
    * table's own replayed double click is not one).
    * @param {string} type  pointerdown, pointerup, pointercancel, mousedown, mouseup, click, dblclick, contextmenu
    * @param {number | null} pointerId  the event's pointer (null for mouse events)
    * @param {number} [at]  when it happened: a guarded press's release re-arms the guard then, so
    *   a click right after a long-held press is swallowed too
+   * @param {number} [detail]  a click's `detail`: 0 for one the keyboard made, never swallowed
    * @returns {boolean}
    */
-  swallows(type, pointerId, at) {
+  swallows(type, pointerId, at, detail) {
     const swallow = this.swallow;
     if (!swallow) return false;
+    if (type === "click" && detail === 0) return false;
     const own = pointerId === null || pointerId === swallow.pointerId;
     if (type === "pointerdown") {
       // A new press: whatever the guarded one left is over.

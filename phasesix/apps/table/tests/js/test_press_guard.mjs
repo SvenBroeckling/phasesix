@@ -57,6 +57,8 @@ test("a slow double click counts when the browser counts it, within limits", () 
   assert.equal(guard.echo(mouse(1228, 163, 800, 2)).act, true);
   guard.tablePress(mouse(1228, 163, 0), { objectId: "token" });
   assert.equal(guard.echo(mouse(1228, 163, COUNTED_CLICK_MS + 1, 2)), null);
+  // A deliberate double click on an Inspector field at that spot a moment later is the field's.
+  assert.ok(COUNTED_CLICK_MS <= 1000);
 });
 
 test("a finger may land further off, but has less time; mouse and finger never pair", () => {
@@ -129,11 +131,13 @@ function wired() {
   const fire = (type, fields = {}) => {
     let stopped = false;
     const event = { type, target: chrome, button: 0, pointerId: 1, pointerType: "mouse", clientX: 1228, clientY: 163,
-      timeStamp: 0, detail: 0, isTrusted: true, preventDefault() {}, stopPropagation() { stopped = true; }, ...fields };
+      // A mouse's click and double click count (`detail` >= 1); the keyboard's click is 0.
+      timeStamp: 0, detail: type === "click" || type === "dblclick" ? 1 : 0, isTrusted: true,
+      preventDefault() {}, stopPropagation() { stopped = true; }, ...fields };
     for (const listener of listeners[type] || []) listener(event);
     return stopped;
   };
-  return { table, fire, released, transformed, opened, chrome };
+  return { table, fire, released, transformed, opened, chrome, listeners };
 }
 
 test("the window wiring: a release on the chrome ends the table's press, the second press opens, nothing reaches the chrome", () => {
@@ -172,4 +176,34 @@ test("the window wiring: a slow double click is caught by the browser's click co
   assert.equal(fire("pointerup", { timeStamp: 900 }), true);
   assert.equal(fire("click", { timeStamp: 900 }), true);
   assert.equal(chrome.dispatched.length, 0);
+});
+
+test("a click from the keyboard is never swallowed, and a key ends the wait for a release's click", () => {
+  const guard = new PressGuard();
+  guard.startSwallow(1);
+  assert.equal(guard.swallows("pointerup", 1), true);
+  // The release made no click (the pointer left, a drag): Enter on a button makes the next one.
+  assert.equal(guard.swallows("click", null, 900, 0), false, "a keyboard click (detail 0)");
+  assert.equal(guard.swallow?.stage, "released", "a mouse click may still follow");
+  guard.keyPressed();
+  assert.equal(guard.swallow, null, "a key press ends the wait");
+  assert.equal(guard.swallows("click", null, 950, 1), false, "the next mouse click is a click again");
+  // A press still held keeps its events, keys or not.
+  guard.startSwallow(1);
+  guard.keyPressed();
+  assert.equal(guard.swallows("pointerup", 1), true);
+  assert.equal(guard.swallows("click", null, 1000, 1), true, "its own click, from the mouse");
+});
+
+test("the window wiring: Enter after a release that made no click activates the focused button", () => {
+  const { table, fire, listeners } = wired();
+  const token = new FakeNode(true);
+  table.pressGuard.tablePress({ x: 1228, y: 163, at: 0, touch: false }, { objectId: "token", target: token });
+  assert.equal(fire("pointerdown", { timeStamp: 130 }), true);
+  assert.equal(fire("pointerup", { timeStamp: 200 }), true);
+  // No click came (the release left the button). Enter on a focused button: its keydown, then its click.
+  assert.ok(listeners.keydown?.length, "the guard listens to keys");
+  fire("keydown", { timeStamp: 3000 });
+  assert.equal(fire("click", { timeStamp: 3001, detail: 0 }), false);
+  assert.equal(table.pressGuard.swallow, null);
 });

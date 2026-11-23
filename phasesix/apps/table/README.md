@@ -505,12 +505,16 @@ Robustness and language:
   token opens its panel, a path edits and a note or GM info pin starts editing as on the open
   table (a finger's double-tap goes through `_doubleClickOn`; neither ever pings). A mouse press
   the browser counts as a double click (`detail` >= 2, which follows the system's double-click
-  time) counts within 2 s, for a slow double-click setting. The guard then re-arms at that press
+  time) counts within 1 s, for a slow double-click setting (longer than any common system
+  double-click time; a deliberate double click on an Inspector field at that spot a moment later
+  is the field's). The guard then re-arms at that press
   (from its release, when it was held), so a third click is swallowed as well without a second
   double click. Such a press, its release, its click and the browser's double click after it
   reach nothing else (`PressGuard.swallows`, however long the press is held), so no checkbox,
   permission or button of the Inspector changes by accident. The first press hit the table, so
-  nothing that was on screen then can be under the further ones. A click on the Inspector
+  nothing that was on screen then can be under the further ones. A click from the keyboard
+  (`detail` 0, Enter on a button) is never swallowed, and a key press ends the wait for a release
+  that made no click. A click on the Inspector
   elsewhere, after the double-click time, or after the pointer moved away over the table, is an
   ordinary click; a press that became a drag, a ping or a pinch has no double click
   (`PressGuard.forget`). The Inspector does not move away from the selection: panning the token
@@ -714,7 +718,7 @@ date:
 
 Each user picks a frame for the tokens they play in the settings' "Appearance" tab
 (`TablePreferences.token_frame`, `preferences.TOKEN_FRAMES`); the GM's frame goes on every other
-token, and the GM can give a single token its own (`data.frame`, inspector). There are 31: classic,
+token, and the GM can give a single token its own (`data.frame`, the Inspector's `FramePicker`). There are 31: classic,
 vine, wood, circuit, rune stone, gilded filigree, iron rivets, crystal, ember, arcane ring, bone,
 coral, celestial, thorns, gears, neon, stained glass, rope, feathers, dragon scales, hex shield,
 tentacles, chains, lightning, radiant, spider web, ship's wheel, porthole, lifebuoy, compass rose
@@ -2635,6 +2639,24 @@ everything again.
 - **`Inspector`** is the GM panel for the selection: name, hidden, locked, layer, front/back,
   `controlled_by` (from `players`) and the token border editor with live preview. With several
   objects selected, a change applies to all of them, and mixed values show as indeterminate.
+  - **`FramePicker`** is its token frame control: a button that shows the frame as a small token
+    in the token's shape and colour with its name ("Standard" with the frame it stands for below),
+    its accessible name "Frame: <frame>". It opens a menu of every frame as a preview with its
+    name, "Standard" first across the menu with a dashed edge, then the 31 frames four to a row
+    (three where it is narrower). The menu lies in the table root (the panel scrolls and blurs,
+    which would clip it) and opens left of the Inspector, as wide as there is room for (three
+    frames to a row at least), level with the button and moved up to stay above the HUD bar's
+    clearance (`--table-hud-clear`); without that room (the phone's sheet, beside the character
+    panel on narrow windows) over the panel's column, above or below the button, wherever there
+    is more room (`placeMenu`). It scrolls in the room it gets. A click on a frame sends the
+    same `object.update` of `data.frame` as before (`GmActions.setFrame`, for every selected
+    token; Standard sends null) and closes the menu. Keys: the arrows move between the previews
+    (`nextIndex`: Standard above the grid), Enter or Space choose, Escape and Tab close it and
+    return the focus to the button; its keys never reach the table, so Escape keeps the
+    selection. A press elsewhere, another selection, the sheet collapsing or the Inspector
+    hiding close it. The previews are drawn when it first opens. The settings' "Appearance" tab
+    keeps its grid of frame tiles: there choosing looks is the whole tab, beside the cursors,
+    pings and trails drawn the same way.
   On phones (max-width 576px) it is a bottom sheet above the HUD bar: collapsed to its title by
   default, expanded (up to 40% of the height, scrolling under a sticky title) with its arrow
   button; the choice is kept in `localStorage`. When a new selection, or expanding the sheet,
