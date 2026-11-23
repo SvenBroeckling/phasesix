@@ -16,11 +16,11 @@
     </div>
   </div>
 
-  {% include "characters/sidebar/_breakdown_group.html" with items=breakdown_items %}
+  {% include "characters/sidebar/_breakdown_group.html" with items=breakdown_items key="biostrain_values" %}
 
   {% if socket_items %}
     {% trans "Free sockets" as sockets_title %}
-    {% include "characters/sidebar/_breakdown_group.html" with items=socket_items compact_title=sockets_title compact_other_title=sockets_title %}
+    {% include "characters/sidebar/_breakdown_group.html" with items=socket_items key="sockets" compact_title=sockets_title compact_other_title=sockets_title %}
   {% endif %}
 
   <dl class="sidebar-legend">
