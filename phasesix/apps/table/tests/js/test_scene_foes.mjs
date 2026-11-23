@@ -56,16 +56,26 @@ test("placing a scene's foe makes that many numbered tokens with full health on 
 });
 
 test("scene foe names go on from the foe's highest number, like the server's", () => {
-  assert.deepEqual(sceneFoeNames("Skelett", 3, ["Skelett 1", "Skelett 2", "Skelett 3"]), ["Skelett 4", "Skelett 5", "Skelett 6"]);
-  assert.deepEqual(sceneFoeNames("Skelett", 1, []), ["Skelett"]);
-  assert.deepEqual(sceneFoeNames("Skelett", 1, ["Skelett"]), ["Skelett 1"]);
-  assert.deepEqual(sceneFoeNames("Skelett", 3, ["Skelett"]), ["Skelett 1", "Skelett 2", "Skelett 3"]);
-  assert.deepEqual(sceneFoeNames("Skelett", 2, ["Skelett 7", "Skelettkrieger 9", "Other 12"]), ["Skelett 8", "Skelett 9"]);
-  // A name too long for its number is cut, and a cut name counts as the foe's.
-  const long = "A".repeat(120);
-  const cut = sceneFoeNames(long, 2, []);
-  assert.deepEqual(cut.map((name) => [name.length, name.slice(-2)]), [[120, " 1"], [120, " 2"]]);
-  assert.deepEqual(sceneFoeNames(long, 1, cut), [`${"A".repeat(118)} 3`]);
+  // The cases of apps/table/tests/test_plot_items.py (test_scene_foe_names_go_on_from_the_foes_tokens).
+  // As long as a token name can be with a number up to 9.
+  const long = "x".repeat(118);
+  const cases = [
+    ["first one", 1, [], ["Skelett"]],
+    ["first three", 3, [], ["Skelett 1", "Skelett 2", "Skelett 3"]],
+    ["after three", 2, ["Skelett 1", "Skelett 3"], ["Skelett 4", "Skelett 5"]],
+    ["after the plain name", 1, ["Skelett"], ["Skelett 1"]],
+    ["three after it", 2, ["Skelett"], ["Skelett 1", "Skelett 2"]],
+    ["one after numbers", 1, ["Skelett 2"], ["Skelett 3"]],
+    // A hand-set name, or one of another name, takes no number.
+    ["other names", 1, ["Knochenmann", "Skelettkrieger 7"], ["Skelett"]],
+    ["cut for the number", 2, [`${long} 9`], [`${long.slice(0, -1)} 10`, `${long.slice(0, -1)} 11`]],
+    ["after a cut one", 1, [`${long.slice(0, -1)} 11`], [`${long.slice(0, -1)} 12`]],
+    // "07" is 7.
+    ["a padded number", 1, ["Skelett 07"], ["Skelett 8"]],
+  ];
+  for (const [name, count, taken, expected] of cases) {
+    assert.deepEqual(sceneFoeNames(name.includes("cut") ? long : "Skelett", count, taken), expected, name);
+  }
 });
 
 test("placing refuses a bad count, an unknown foe and a player", async () => {
