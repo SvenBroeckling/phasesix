@@ -230,7 +230,8 @@
   position: absolute;
   top: 0;
   left: 0;
-  z-index: 3;
+  /* On the viewport beside the overlay (.table-overlay is 5), above it, below the panels. */
+  z-index: 5;
   display: flex;
   flex-direction: column;
   width: 380px;
@@ -607,9 +608,9 @@
     display: none;
   }
 
-  /* No room above the sheets docked at the bottom (GmInfoCard._placeSheet): the card comes to
-     the front of them (the overlay holds it), below the character panel, dialogs and menus. */
-  .table-overlay:has(> .table-gminfo-card.is-raised:not([hidden])) {
+  /* No room above the sheets docked at the bottom (GmInfoCard._placeSheet): the card alone comes
+     to the front of them, below the character panel, dialogs and menus. */
+  .table-gminfo-card.is-raised {
     z-index: calc(var(--table-z-character) - 1);
   }
 

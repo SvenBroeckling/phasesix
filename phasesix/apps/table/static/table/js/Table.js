@@ -2349,7 +2349,10 @@ export class Table {
     if (event.code in KEY_PAN_DIRECTIONS) {
       // Menus, pickers and tabs move their focus with the arrows themselves; panels scroll.
       if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented || event.isComposing) return;
-      if (usesArrowKeys(event.target) || insideScrollable(event.target, this.viewport)) return;
+      // The GM info card read with the focus on it pans like the map (its text scrolls by wheel,
+      // finger and PageUp/PageDown).
+      const onCard = this.gmInfos.card.keysPass(event.target);
+      if (!onCard && (usesArrowKeys(event.target) || insideScrollable(event.target, this.viewport))) return;
       event.preventDefault();
       this._setKeyPanFast(event.shiftKey);
       this._setPanKey(event.code, true);
@@ -2431,13 +2434,14 @@ export class Table {
   /**
    * Whether a key went to the table: nothing focused, or the viewport and what lies on it. The
    * overlay's controls (path and measure bars, the token toggle, portrait button and step
-   * arrows) keep their keys, like the panels' controls.
+   * arrows) keep their keys, like the panels' controls, and Delete with the focus on the GM info
+   * card (read beside the map) deletes nothing.
    * @param {EventTarget | null} target
    */
   _keyOnTable(target) {
     if (typeof Node === "undefined" || !(target instanceof Node)) return true;
     if (target === document.body || target === this.root) return true;
-    return this.viewport.contains(target) && !this.overlay.contains(target);
+    return this.viewport.contains(target) && !this.overlay.contains(target) && !this.gmInfos.card.element.contains(target);
   }
 
   /**

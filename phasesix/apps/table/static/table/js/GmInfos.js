@@ -71,7 +71,7 @@ export class GmInfos {
     table.world.append(this.layer);
     /** Where each card was left scrolled, for the session (sessionStorage). */
     this.scrolls = new ScrollMemory();
-    this.card = new GmInfoCard(table.overlay, {
+    this.card = new GmInfoCard(table.viewport, {
       close: () => this.close(),
       edit: (object) => this.edit(object.id),
       save: (object, patch) => {
@@ -560,7 +560,8 @@ export class GmInfos {
     const boxes = [];
     for (const element of chromeElements(root)) {
       if (element.hidden || !element.offsetWidth || !element.offsetHeight) continue;
-      if (element.classList.contains("table-character-panel") && !element.classList.contains("is-open")) continue;
+      // A closed panel, or one stepped aside for a roll (a 36 px handle on a phone), is no obstacle.
+      if (element.classList.contains("table-character-panel") && (!element.classList.contains("is-open") || element.classList.contains("is-aside"))) continue;
       const left = element.offsetLeft;
       const top = element.offsetTop;
       boxes.push({ left, top, right: left + element.offsetWidth, bottom: top + element.offsetHeight });

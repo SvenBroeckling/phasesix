@@ -938,7 +938,7 @@ On the client (GM only, since nothing else ever receives it):
   the next sigil or label in its way (sigil only and the heading as tooltip when that leaves less
   than 60 px); sections claim their room first, then the open pin, then the others from the top.
   Below it, entries are dots and sections keep their heading.
-- **Card** (`GmInfoCard.js`, in the overlay): the server's `html` (the plain text while a change is
+- **Card** (`GmInfoCard.js`, on the viewport beside the overlay): the server's `html` (the plain text while a change is
   on its way), where it lies (the battlemap under the anchor, as for tokens) and "Copy as note",
   which puts a hidden note with the text beside the pin for the GM to reveal. The form (pencil,
   double click, the context menu) edits heading, icon, section and Markdown text; Ctrl/⌘+Enter
@@ -947,10 +947,10 @@ On the client (GM only, since nothing else ever receives it):
     take it away close it: its pin deleted (by anyone), the GM losing the right to see hidden
     content (`applyAccess`), the table's state without its pin, the pins hidden (`setShown`).
     No press on the table closes it, and its pin leaving the view does not either. It is no
-    modal: the overlay passes every event through, the card takes only the presses and wheel
-    inside its own box. Selecting, dragging, measuring, drawing, panning and zooming around it
-    work as without it (a token drag beside it sends the same `object.preview`s and
-    `object.update`).
+    modal: it takes only the presses and the wheel inside its own box, so what lies under the
+    card can't be clicked until it moves or closes. Everywhere else on the table selecting,
+    dragging, measuring, drawing, panning and zooming work as without it (a token drag beside it
+    sends the same `object.preview`s and `object.update`).
   - *Where it sits.* It opens beside its pin and follows it while `focus` flies there. Once the
     camera moves otherwise (pan, zoom, Home) it is detached (`detach`, no beak) and stays where it
     is on screen, so it sits aside while the map moves under it; a click on its pin brings it
@@ -969,13 +969,20 @@ On the client (GM only, since nothing else ever receives it):
     of the text's size, unless the user scrolled meanwhile. Opening another card keeps the
     first one's position. An edit keeps it too (clamped): the GM usually edits where they read.
     The form has no position of its own; the text after Save or Cancel is where it was.
-  - *Escape.* With the focus in the card (a click into it focuses it) Escape closes the card, or
-    cancels the form. On the table it is the last step of the table's Escape order
+  - *Keys.* A click into the card focuses it. Escape then closes the card (in the form: cancels
+    the form). Every other key is the table's as with the focus on the map (`keysPass`): the
+    arrows, WASD and hjkl pan, Space pans while held, M, Home, `+`/`-` and the dice keys work.
+    PageUp/PageDown scroll the card's text (the table has no use for them; the wheel and a finger
+    scroll it too). Delete and Backspace delete nothing from there, neither the card's own
+    selected pin nor a selected token (`_keyOnTable`; on main the click focused the map, so
+    Delete then deleted the selection). Keys in the form, a field or on the card's buttons stay
+    there. On the table Escape reaches the card last in the table's Escape order
     (`Table._onEscape`), and a card with its form open stays (what was typed is kept).
   - *Phones*: the card is a bottom sheet above the HUD bar, and the camera pans the pin above
     it. It sits on top of the sheets docked at the bottom (the Inspector, collapsed or open, the
     dice log) while that leaves it 140 px; where it does not, it comes to the front of them
-    (`is-raised`, the overlay above the panels), so its × is never covered.
+    (`is-raised`: the card alone, not the overlay with the selection's buttons), so its × is
+    never covered. A character panel stepped aside for a roll (`is-aside`) is no obstacle.
   - A double click or double-tap on a pin whose card opens under the second press (the phone's
     sheet, a narrow window) is the press guard's: the open card counts as chrome there
     (`Table._guardChrome`), so the second press opens the pin's form and no button of the card

@@ -35,10 +35,16 @@ const REMEMBER_DELAY_MS = 150;
  */
 
 /**
- * The expanded GM info: a card in the overlay (screen space) beside its pin, with the rendered
- * Markdown, or its edit form. On phones it is a bottom sheet above the HUD bar. Keys typed in it
- * stay in it; Escape closes it (or cancels the form), Ctrl/⌘+Enter saves the form. Read-only
- * (`actions.readOnly`) it shows the text alone.
+ * The expanded GM info: a card on the table's viewport (screen space, beside the overlay rather
+ * than in it, so it can come to the front of the panels on its own: `is-raised`) beside its pin,
+ * with the rendered Markdown, or its edit form. On phones it is a bottom sheet above the HUD bar.
+ * Read-only (`actions.readOnly`) it shows the text alone.
+ *
+ * Keys: Escape closes it (or cancels the form), Ctrl/⌘+Enter saves the form. Keys typed in the
+ * form, a field or on its buttons stay in it. With the focus on the card itself or its text (a
+ * click into it) every other key is the table's, as with the focus on the map (`keysPass`):
+ * the arrows pan, M measures, the dice keys roll; only PageUp/PageDown scroll its text, which
+ * the table has no use for. Delete never deletes from there (`Table._keyOnTable`).
  *
  * It is no modal: it takes the presses and wheel inside its box and nothing around it, and stays
  * open beside the map until its × or Escape closes it (`GmInfos`). It opens attached to its pin
@@ -48,10 +54,10 @@ const REMEMBER_DELAY_MS = 150;
  */
 export class GmInfoCard {
   /**
-   * @param {HTMLElement} overlay
+   * @param {HTMLElement} parent  the viewport
    * @param {GmInfoCardActions} actions
    */
-  constructor(overlay, actions) {
+  constructor(parent, actions) {
     this.actions = actions;
     this.element = document.createElement("article");
     this.element.className = "table-gminfo-card";
@@ -61,7 +67,7 @@ export class GmInfoCard {
     this.element.setAttribute("aria-labelledby", "table-gminfo-card-title");
     // A click into the card focuses it, so Escape then closes the card and nothing else.
     this.element.tabIndex = -1;
-    overlay.append(this.element);
+    parent.append(this.element);
     /** @type {GmInfoObject | null} */
     this.object = null;
     this.editing = false;
@@ -380,6 +386,17 @@ export class GmInfoCard {
     this.place();
   }
 
+  /**
+   * Whether a key pressed with the focus at `target` is the table's: the focus is on the card
+   * itself or its text, not in the form, on a field, a button or a link.
+   * @param {EventTarget | null} target
+   */
+  keysPass(target) {
+    if (typeof Node === "undefined" || !(target instanceof Node) || !this.element.contains(target) || this.editing) return false;
+    const element = target instanceof Element ? target : target.parentElement;
+    return !element?.closest("button, a[href], input, textarea, select, [role='radio'], form");
+  }
+
   /** @param {KeyboardEvent} event */
   _onKey(event) {
     if (event.key === "Escape") {
@@ -392,8 +409,17 @@ export class GmInfoCard {
     } else if (event.ctrlKey || event.metaKey || event.altKey) {
       // Shortcuts with a modifier still reach the table (copy, the search, ...).
       return;
+    } else if (this.keysPass(event.target)) {
+      if ((event.key === "PageDown" || event.key === "PageUp") && this._text) {
+        event.preventDefault();
+        this._restoring?.user();
+        const page = Math.max(40, this._text.clientHeight - 40);
+        this._text.scrollBy({ top: event.key === "PageDown" ? page : -page });
+      }
+      // Read, not typed: the table's keys (pan, M, the dice keys) work as on the map.
+      return;
     }
-    // Typed in the card, no key is a table shortcut (pan keys, M, Delete).
+    // Typed in the form or on a control, no key is a table shortcut (pan keys, M, Delete).
     event.stopPropagation();
   }
 
