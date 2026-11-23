@@ -72,6 +72,7 @@
     }
 
     document.addEventListener("click", (event) => {
+        if (!(event.target instanceof Element)) return;
         const add = event.target.closest("[data-formset-add]");
         if (add) {
             addRow(add.closest("[data-formset]"));
@@ -84,11 +85,26 @@
     });
 
     // A role that has no group: the group size is left out of the form (disabled, so it is not
-    // sent and the foe keeps none); back to a minion or horde, the number typed is there again.
+    // sent and the server stores none); back to a minion or horde, the number typed is there
+    // again. Set when the role changes and once more before the form is sent (capture phase,
+    // ahead of the fetch-form and htmx handlers), so a size the foe kept from earlier under
+    // another role is not sent back either.
+    function syncGroupSize(form) {
+        const role = form?.querySelector('select[name="role"]');
+        const groupSize = form?.querySelector('input[name="group_size"]');
+        if (role && groupSize) groupSize.disabled = !GROUP_ROLES.includes(role.value);
+    }
+
     document.addEventListener("change", (event) => {
         const role = event.target;
-        if (!(role instanceof HTMLSelectElement) || role.name !== "role") return;
-        const groupSize = role.form?.querySelector('input[name="group_size"]');
-        if (groupSize) groupSize.disabled = !GROUP_ROLES.includes(role.value);
+        if (role instanceof HTMLSelectElement && role.name === "role") syncGroupSize(role.form);
     });
+
+    document.addEventListener(
+        "submit",
+        (event) => {
+            if (event.target instanceof HTMLFormElement) syncGroupSize(event.target);
+        },
+        true,
+    );
 })();

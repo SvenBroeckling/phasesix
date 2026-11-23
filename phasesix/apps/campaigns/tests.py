@@ -1063,6 +1063,21 @@ class CampaignHomebrewVisibilityTests(TestCase):
             self.pc.characteritem_set.filter(item=self.items["hidden"]).exists()
         )
 
+        # A foe's motives and tactics are the game master's: the player's
+        # picker shows the foe's card without them, the game master's with.
+        from apps.rules.models import Foe
+
+        motives = "Circles the camp at night."
+        Foe.objects.filter(pk=self.foes["shown"].pk).update(
+            motives_and_tactics_de=motives, motives_and_tactics_en=motives
+        )
+        for user, shown in ((self.player, False), (self.gm, True)):
+            with self.subTest(user=user.username):
+                url, _offered = self.picker(user, self.pc, "foe")
+                response = self.client.get(url + "?omit_category_list=true")
+                self.assertContains(response, "Wolf")
+                self.assertEqual(motives in response.content.decode(), shown)
+
     def visibility(self, user, object_type, obj=None, query=""):
         self.client.force_login(user)
         if obj is None:

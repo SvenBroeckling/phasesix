@@ -1123,6 +1123,11 @@ article.dramaturgy-choice:hover {
   }
 }
 
+.dramaturgy-foe-count-message {
+  color: var(--bs-danger-text-emphasis, var(--bs-danger));
+  font-size: 0.875rem;
+}
+
 // In the foe's modal: a labelled field with room for two digits.
 .dramaturgy-foe-count.is-in-modal {
   flex-wrap: wrap;

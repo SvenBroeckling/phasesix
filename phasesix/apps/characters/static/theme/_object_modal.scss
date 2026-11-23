@@ -482,12 +482,7 @@
 }
 
 @media (max-width: 575.98px) {
-  // A field's help (what "Kind" means) is said once, on the first row.
-.homebrew-formset-row ~ .homebrew-formset-row .form-text {
-  display: none;
-}
-
-.homebrew-formset-field:has(textarea) {
+  .homebrew-formset-field:has(textarea) {
     grid-column: 1 / -1;
   }
 }

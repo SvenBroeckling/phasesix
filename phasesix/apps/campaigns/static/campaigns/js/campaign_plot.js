@@ -146,7 +146,8 @@
         ".spine-collapse-toggle",
         ".spine-clamp-toggle",
         ".spine-node-content button",
-        // A foe chip's count (campaigns/plot/_foe_count.html): up and down step its number.
+        // A foe chip's count (campaigns/plot/_foe_count.html): reached with the arrows like
+        // the chip's tools, it keeps the arrow keys for itself once focused.
         ".spine-node-content input[data-foe-count]",
     ].join(",");
 
@@ -204,6 +205,11 @@
         ) {
             return;
         }
+        // A foe chip's count keeps its keys: arrows and Home/End move the caret or step the
+        // number; Tab leaves it.
+        if (item.matches("input[data-foe-count]")) {
+            return;
+        }
         const main = item.closest(".spine-node-main");
         const spine = item.closest(".dramaturgy-spine");
         if (!main || !spine) {
@@ -221,9 +227,6 @@
         } else if (event.key === "End") {
             next = items[items.length - 1];
         } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-            if (item.matches("input[data-foe-count]")) {
-                return;
-            }
             const titles = visibleNodeTitles(spine);
             const position = titles.indexOf(main.querySelector(".spine-node-title"));
             next = titles[position + (event.key === "ArrowDown" ? 1 : -1)];
@@ -1022,14 +1025,34 @@
     // How many of a foe a part has (campaigns/plot/_foe_count.html) --------------------
     // Saved as soon as the number is changed (typed, stepped, or left), once per new value;
     // every field of the same link (the chip and its modal) and the part's foe total follow.
+    // Requests are numbered per link: only the answer to the latest one is applied, and a
+    // field the user is typing into again keeps what they typed (its own save follows).
     const countTimers = new WeakMap();
+    const countRequests = new Map();
 
-    function applyFoeCount(key, count, total, elementId) {
-        document.querySelectorAll('input[data-foe-count="' + key + '"]').forEach(function (input) {
-            input.value = count;
-            input.dataset.foeCountSaved = String(count);
+    function countMessage(input, text) {
+        const message = document.getElementById(input.getAttribute("aria-describedby") || "");
+        if (message) {
+            message.textContent = text;
+        }
+        input.title = text;
+        if (text) {
+            input.setAttribute("aria-invalid", "true");
+        } else {
             input.removeAttribute("aria-invalid");
-            input.title = "";
+        }
+    }
+
+    function applyFoeCount(key, count, total, elementId, sent) {
+        document.querySelectorAll('input[data-foe-count="' + key + '"]').forEach(function (input) {
+            input.dataset.foeCountSaved = String(count);
+            if (input.value.trim() === sent || document.activeElement !== input) {
+                input.value = count;
+                countMessage(input, "");
+            } else if (input.value.trim() !== "" && input.value.trim() !== String(count)) {
+                // Typed on while this one was saved: the newer number is saved now.
+                saveFoeCount(input);
+            }
             input.closest(".dramaturgy-foe-count")?.classList.toggle("is-many", count > 1);
         });
         document.querySelectorAll('[data-foe-total="' + elementId + '"]').forEach(function (slot) {
@@ -1049,33 +1072,49 @@
         if (value === "" || value === input.dataset.foeCountSaved) {
             return;
         }
+        const key = input.dataset.foeCount;
+        const request = (countRequests.get(key) || 0) + 1;
+        countRequests.set(key, request);
         const body = new FormData();
         body.append("count", value);
-        input.closest(".dramaturgy-foe-count")?.classList.add("is-saving");
+        const box = input.closest(".dramaturgy-foe-count");
+        box?.classList.add("is-saving");
         fetch(input.dataset.foeCountUrl, {
             method: "POST",
             body: body,
             headers: { "X-CSRFToken": csrfToken() },
         })
             .then(function (response) {
-                return response.json().then(function (data) {
-                    return { ok: response.ok, data: data };
-                });
+                // An answer that is no JSON (a server error page) has no message of its own.
+                return response
+                    .json()
+                    .catch(function () {
+                        return null;
+                    })
+                    .then(function (data) {
+                        return { ok: response.ok && data !== null, data: data };
+                    });
             })
             .then(function (result) {
+                if (countRequests.get(key) !== request) {
+                    return; // a newer number is on its way
+                }
                 if (!result.ok) {
-                    throw new Error((result.data && result.data.error) || "");
+                    countMessage(input, (result.data && result.data.error) || input.dataset.foeCountError || "");
+                    return;
                 }
                 const data = result.data;
-                applyFoeCount(data.element_id + "-" + data.object_id, data.count, data.foe_count, data.element_id);
+                applyFoeCount(key, data.count, data.foe_count, data.element_id, value);
             })
-            .catch(function (error) {
-                // A number out of 1 to 99: the field says why and keeps the value typed.
-                input.setAttribute("aria-invalid", "true");
-                input.title = error.message || "";
+            .catch(function () {
+                if (countRequests.get(key) === request) {
+                    countMessage(input, input.dataset.foeCountError || "");
+                }
             })
             .finally(function () {
-                input.closest(".dramaturgy-foe-count")?.classList.remove("is-saving");
+                if (countRequests.get(key) === request) {
+                    box?.classList.remove("is-saving");
+                }
             });
     }
 

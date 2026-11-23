@@ -3,7 +3,8 @@
   How many of a foe a scene has (PlotElementFoe.count, 1 to 99): the number offered when the
   scene's foes are placed on a table. A number field after the foe's chip and in its modal
   (plots/xhr_plot_foe_modal.html); a change is saved at once and updates every field of the same
-  link and the part's foe total (campaign_plot.js, plots:plot_element_foe_count).
+  link and the part's foe total (campaign_plot.js, plots:plot_element_foe_count). A refused number
+  is said in the field's message (a live region it is described by), in the modal also in sight.
   Takes `element` (the part), `foe`, `count` and optional `in_modal` (a labelled field).
 {% endcomment %}
 {% spine_url 'plots:plot_element_foe_count' pk=element.id object_pk=foe.id as count_url %}
@@ -18,7 +19,11 @@
   <input type="number" min="1" max="99" step="1" inputmode="numeric"
          class="dramaturgy-foe-count-input"
          value="{{ count }}"
+         aria-describedby="foe-count-{{ element.id }}-{{ foe.id }}{% if in_modal %}-modal{% endif %}-message"
          data-foe-count="{{ element.id }}-{{ foe.id }}"
          data-foe-count-url="{{ count_url }}"
-         data-foe-count-saved="{{ count }}">
+         data-foe-count-saved="{{ count }}"
+         data-foe-count-error="{% trans 'The number could not be saved. Please try again.' %}">
 </label>
+{# Why a number was refused, read out when it changes; the chip shows only a red frame. #}
+<span class="dramaturgy-foe-count-message{% if not in_modal %} visually-hidden{% endif %}" id="foe-count-{{ element.id }}-{{ foe.id }}{% if in_modal %}-modal{% endif %}-message" role="status"></span>

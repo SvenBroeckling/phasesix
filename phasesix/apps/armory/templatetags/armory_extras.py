@@ -82,10 +82,17 @@ def object_widget(
     character=None,
     add_button=False,
     link_to_detail=False,
-    hide_motives=False,
+    hide_motives=None,
 ):
-    """The card of ``obj`` by its type. ``hide_motives``: a foe's card without
-    its motives and tactics (a campaign's players looking at its foes)."""
+    """The card of ``obj`` by its type.
+
+    ``hide_motives``: a foe's card without its motives and tactics. Left out
+    (None), ``card_hides_motives`` decides, so a caller that forgets it never
+    shows a game master's foe to a player; a caller that knows its viewer may
+    see them passes False.
+    """
+    if hide_motives is None:
+        hide_motives = card_hides_motives(context, obj)
     template = _OBJECT_WIDGET_TEMPLATES.get(type(obj))
     if template is None:
         template = Template(_object_widget_source(type(obj)))
@@ -103,6 +110,24 @@ def object_widget(
             }
         )
     )
+
+
+def card_hides_motives(context, obj):
+    """Whether the card of ``obj`` leaves out a foe's motives and tactics:
+    the game master's plan for a homebrew or plot lore foe.
+
+    Canon foes' motives are public (rulebook, detail page). For homebrew the
+    card list's ``character_object`` says whether the viewer sees the
+    campaign's secrets (``CharacterObject.sees_secrets``: the campaign's game
+    master, or no campaign at all, e.g. a character's own homebrew). Without
+    a card list the viewer is unknown, so they stay hidden.
+    """
+    if not isinstance(obj, Foe) or not obj.is_homebrew:
+        return False
+    character_object = context.get("character_object")
+    if character_object is None:
+        return True
+    return not character_object.sees_secrets
 
 
 def _object_widget_source(model):

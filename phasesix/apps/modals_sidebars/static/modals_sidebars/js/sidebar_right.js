@@ -2,6 +2,8 @@ import { dispatch, sameOriginUrl } from "./common.js";
 
 // How long an iframe in the sidebar may take (load and fonts) before it is shown anyway.
 const FRAME_REVEAL_TIMEOUT = 8000;
+// How long after a press its refresh may come and still give the pressed control the focus back.
+const PRESSED_FOCUS_TIMEOUT = 10000;
 
 class SidebarRight {
     constructor() {
@@ -12,8 +14,10 @@ class SidebarRight {
         // Counts the fetches, so only the answer to the latest one fills the sidebar.
         this.request = 0;
         this.sizeClass = undefined;
-        // The id of the last pressed `data-panel-keep-focus` control, for a refresh it causes.
+        // The id of the last pressed `data-panel-keep-focus` control, for a refresh it causes,
+        // and when it was pressed: a refresh much later was caused by something else.
         this.pressedId = null;
+        this.pressedAt = 0;
         this.setupGlobalListeners();
     }
 
@@ -103,7 +107,7 @@ class SidebarRight {
     #restoreFocus() {
         const id = this.pressedId;
         this.pressedId = null;
-        if (!id) return;
+        if (!id || Date.now() - this.pressedAt > PRESSED_FOCUS_TIMEOUT) return;
         const active = document.activeElement;
         if (active && active !== document.body && !this.bodyElement.contains(active)) return;
         const enabled = (el) => el && !el.disabled;
@@ -118,11 +122,18 @@ class SidebarRight {
         this.sidebarElement.addEventListener(
             "click",
             (e) => {
-                const control = e.target.closest("[data-panel-keep-focus]");
-                if (control?.id) this.pressedId = control.id;
+                const control = e.target instanceof Element ? e.target.closest("[data-panel-keep-focus]") : null;
+                if (control?.id) {
+                    this.pressedId = control.id;
+                    this.pressedAt = Date.now();
+                }
             },
             true,
         );
+        // A refused click refreshes nothing: forget it, so a later refresh leaves the focus alone.
+        document.addEventListener("action-trigger:error", (event) => {
+            if (event.detail?.trigger?.id === this.pressedId) this.pressedId = null;
+        });
 
         document.addEventListener("click", (e) => {
             let sidebarTrigger = e.target.closest("[data-sidebar-right-url]");
