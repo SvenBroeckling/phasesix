@@ -300,6 +300,30 @@ class FoeEncounterFieldsTests(TestCase):
                 with self.assertRaises(IntegrityError), transaction.atomic():
                     Foe.objects.filter(pk=self.foe.pk).update(**{field: value})
 
+    def test_the_admin_refuses_a_group_size_outside_minions_and_hordes(self):
+        from django.forms import modelform_factory
+
+        from apps.rules.admin import FoeAdminForm
+
+        form_class = modelform_factory(
+            Foe, form=FoeAdminForm, fields=["role", "group_size"]
+        )
+        for role, size, valid in (
+            ("minion", 5, True),
+            ("horde", Foe.GROUP_SIZE_MAX, True),
+            ("bruiser", None, True),
+            ("bruiser", 5, False),
+            ("", 2, False),
+            ("horde", Foe.GROUP_SIZE_MAX + 1, False),
+        ):
+            with self.subTest(role=role, size=size):
+                form = form_class(
+                    {"role": role, "group_size": size or ""}, instance=self.foe
+                )
+                self.assertEqual(form.is_valid(), valid, form.errors)
+                if not valid:
+                    self.assertEqual(list(form.errors), ["group_size"])
+
     def test_as_dict_adds_the_encounter_keys_and_keeps_the_others(self):
         with translation.override("en"):
             values = self.foe.as_dict()

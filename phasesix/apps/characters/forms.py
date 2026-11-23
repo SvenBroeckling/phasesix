@@ -20,9 +20,24 @@ class AddCharacterToStartPageForm(forms.Form):
 
 
 class CharacterFoeForm(forms.ModelForm):
+    """A companion's name, maximum health, familiar flag and image.
+
+    Saves only those fields: the row was loaded without a lock, and a full
+    save would write back its health and spent protection as loaded, losing
+    a click on them at the same moment.
+    """
+
     class Meta:
         model = CharacterFoe
         fields = ("name", "max_health", "is_familiar", "image")
+
+    def save(self, commit=True):
+        if not commit or self.instance._state.adding:
+            return super().save(commit=commit)
+        companion = super().save(commit=False)
+        companion.save(update_fields=self._meta.fields)
+        self._save_m2m()
+        return companion
 
 
 class ContactForm(forms.ModelForm):

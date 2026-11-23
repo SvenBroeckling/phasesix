@@ -1,4 +1,7 @@
 from django import forms
+from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator
+from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 
 from apps.armory.models import (
@@ -438,9 +441,101 @@ CreateFoeFeatureFormSet.legend = _("Features")
 #: Said once above a foe's protection rows (``legend``, ``hint``), not under each value.
 FOE_PROTECTION_HINT = FoeProtection._meta.get_field("value").help_text
 
+
+def listed_twice(protection_type):
+    return _("%(kind)s is listed twice.") % {"kind": protection_type}
+
+
+class FoeProtectionRowForm(forms.ModelForm):
+    """A row of a foe's protection. Whether its kind is taken is not checked
+    against the database row by row, where a row deleted or changed in the
+    same submit would still count: the formset checks the rows as they will
+    be (``FoeProtectionRowsMixin``). The other constraints (the value's
+    range) still are."""
+
+    def validate_constraints(self):
+        exclude = {*self._get_validation_exclusions(), "protection_type"}
+        try:
+            self.instance.validate_constraints(exclude=exclude)
+        except ValidationError as error:
+            self._update_errors(error)
+
+
+class FoeProtectionRowsMixin:
+    """For a formset of ``FoeProtectionRowForm`` rows, the uniqueness of a
+    kind, the only one a foe's protection rows have, on the rows as the
+    submit leaves them.
+
+    A kind in two rows that stay (new or saved) is refused on each of them
+    and above the rows with the kind's name, instead of Django's message
+    that names the field; so is a kind that a row the form did not show
+    (added meanwhile) already has. A row deleted in the same submit no
+    longer counts, and two saved rows may swap their kinds: ``save``
+    removes the deleted rows and the rows whose kind changes first, and
+    saves those again under their own ids.
+    """
+
+    def validate_unique(self):
+        rows = {}
+        for form in self.forms:
+            kind = getattr(form, "cleaned_data", {}).get("protection_type")
+            if kind is not None and not self._should_delete_form(form):
+                rows.setdefault(kind, []).append(form)
+        if self.instance.pk is not None and rows:
+            shown = [form.instance.pk for form in self.initial_forms]
+            unseen = set(
+                FoeProtection.objects.filter(
+                    foe=self.instance, protection_type__in=rows
+                )
+                .exclude(pk__in=[pk for pk in shown if pk is not None])
+                .values_list("protection_type", flat=True)
+            )
+            for kind in rows:
+                if kind.pk in unseen:
+                    rows[kind].append(None)
+        messages = []
+        for kind, forms_of_kind in rows.items():
+            if len(forms_of_kind) < 2:
+                continue
+            message = listed_twice(kind)
+            messages.append(message)
+            for form in forms_of_kind:
+                if form is not None:
+                    form.add_error("protection_type", message)
+        if messages:
+            raise ValidationError(messages)
+
+    def save(self, commit=True):
+        with transaction.atomic():
+            return super().save(commit)
+
+    def save_existing_objects(self, commit=True):
+        if commit:
+            # Out of the way of the unique kind first: the rows to delete,
+            # and the rows that change their kind, which ``save`` then
+            # writes again (an update of no row inserts it, with its id).
+            moving = [
+                form.instance.pk
+                for form in self.initial_forms
+                if form.instance.pk is not None
+                and (
+                    form in self.deleted_forms
+                    or (form.has_changed() and "protection_type" in form.changed_data)
+                )
+            ]
+            FoeProtection.objects.filter(pk__in=moving).delete()
+        return super().save_existing_objects(commit)
+
+
+class CreateFoeProtectionBaseFormSet(FoeProtectionRowsMixin, forms.BaseInlineFormSet):
+    pass
+
+
 CreateFoeProtectionFormSet = forms.inlineformset_factory(
     parent_model=Foe,
     model=FoeProtection,
+    form=FoeProtectionRowForm,
+    formset=CreateFoeProtectionBaseFormSet,
     fields=["protection_type", "value"],
     extra=2,
     can_delete=False,
@@ -449,29 +544,37 @@ CreateFoeProtectionFormSet = forms.inlineformset_factory(
 CreateFoeProtectionFormSet.legend = _("Protection")
 CreateFoeProtectionFormSet.hint = FOE_PROTECTION_HINT
 
-#: The roles a foe's ``group_size`` belongs to: one entry stands for several
-#: creatures. Any other role, and no role, has no group size.
-GROUP_SIZE_ROLES = (Foe.Role.MINION, Foe.Role.HORDE)
+
+def limit_group_size(form):
+    """Give ``form``'s ``group_size`` field the upper bound
+    ``Foe.GROUP_SIZE_MAX`` (the model field has only its minimum)."""
+    field = form.fields.get("group_size")
+    if field is not None:
+        field.max_value = Foe.GROUP_SIZE_MAX
+        field.validators.append(MaxValueValidator(Foe.GROUP_SIZE_MAX))
+        field.widget.attrs["max"] = Foe.GROUP_SIZE_MAX
 
 
 class FoeGroupSizeForm(forms.ModelForm):
     """Base of the foe forms (create, review, lore and the campaign's
-    homebrew editor): a foe whose role is not in ``GROUP_SIZE_ROLES`` is
-    saved without a group size, whatever was posted. The browser hides the
-    field for those roles; this keeps a stale or hand-made post out too.
+    homebrew editor): a foe whose role is not in ``Foe.GROUP_SIZE_ROLES`` is
+    saved without a group size, whatever was posted, and a size is at most
+    ``Foe.GROUP_SIZE_MAX``. The browser hides the field for those roles;
+    this keeps a stale or hand-made post out too.
 
     The number ``actions`` is labelled "Actions per round", as on the cards,
     so it is not mistaken for the list of actions right below it."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        limit_group_size(self)
         if "actions" in self.fields:
             self.fields["actions"].label = _("Actions per round")
 
     def clean(self):
         cleaned_data = super().clean()
         role = cleaned_data.get("role", self.instance.role)
-        if "group_size" in self.fields and role not in GROUP_SIZE_ROLES:
+        if "group_size" in self.fields and role not in Foe.GROUP_SIZE_ROLES:
             cleaned_data["group_size"] = None
         return cleaned_data
 

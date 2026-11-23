@@ -507,7 +507,9 @@ class SceneFoeTests(TestCase):
         self.spy = Foe.objects.create(name_de="Spion", type=foe_type, health=4)
         for foe in (self.legionary, self.centurion, self.spy):
             foe.extensions.add(self.campaign.world_extension)
-        self.tavern_element.foes.add(self.legionary, self.centurion)
+        # One by one: add() with several inserts the links in set order.
+        self.tavern_element.foes.add(self.legionary)
+        self.tavern_element.foes.add(self.centurion)
         PlotElementFoe.objects.filter(foe=self.legionary).update(
             count=3, is_visible=True
         )
@@ -652,6 +654,45 @@ class SceneFoeTests(TestCase):
             [shape["name"] for shape in response.json()["objects"]], ["Spion"]
         )
 
+        # Placed again, the numbers go on from those on the table, and one
+        # more spy beside the first one gets a number.
+        response = self.place(self.legionary, count="2")
+        self.assertEqual(
+            [shape["name"] for shape in response.json()["objects"]],
+            ["Legionär 4", "Legionär 5"],
+        )
+        response = self.place(self.spy, element=plot_items.UNASSIGNED_ELEMENT_ID)
+        self.assertEqual(
+            [shape["name"] for shape in response.json()["objects"]], ["Spion 1"]
+        )
+
+    def test_scene_foe_names_go_on_from_the_foes_tokens(self):
+        # As long as a token name can be with a number up to 9.
+        long_name = "x" * 118
+        cases = [
+            ("first one", 1, [], ["Skelett"]),
+            ("first three", 3, [], ["Skelett 1", "Skelett 2", "Skelett 3"]),
+            ("after three", 2, ["Skelett 1", "Skelett 3"], ["Skelett 4", "Skelett 5"]),
+            ("after the plain name", 1, ["Skelett"], ["Skelett 1"]),
+            ("three after it", 2, ["Skelett"], ["Skelett 1", "Skelett 2"]),
+            ("one after numbers", 1, ["Skelett 2"], ["Skelett 3"]),
+            # A hand-set name, or one of another name, takes no number.
+            ("other names", 1, ["Knochenmann", "Skelettkrieger 7"], ["Skelett"]),
+            (
+                "cut for the number",
+                2,
+                [f"{long_name} 9"],
+                [f"{long_name[:-1]} 10", f"{long_name[:-1]} 11"],
+            ),
+            ("after a cut one", 1, [f"{long_name[:-1]} 11"], [f"{long_name[:-1]} 12"]),
+        ]
+        for case, count, taken, expected in cases:
+            name = long_name if "cut" in case else "Skelett"
+            with self.subTest(case):
+                self.assertEqual(
+                    plot_items.scene_foe_names(name, count, taken), expected
+                )
+
     def test_placing_many_costs_about_as_much_as_placing_few(self):
         # A busy table: 40 tokens and a gridded map under the drop point.
         TableObject.objects.create(
@@ -696,6 +737,11 @@ class SceneFoeTests(TestCase):
         # The queries do not grow with the count, and stay few.
         self.assertEqual(costs[99], costs[10])
         self.assertLessEqual(costs[99], 25)
+        # No two of the foe's tokens share a name.
+        names = TableObject.objects.filter(foe=self.legionary).values_list(
+            "name", flat=True
+        )
+        self.assertEqual(len(set(names)), 10 + 99)
         # No token covers another.
         tokens = list(TableObject.objects.filter(layer=TableObject.LAYER_TOKENS))
         self.assertEqual(len(tokens), 40 + 10 + 99)

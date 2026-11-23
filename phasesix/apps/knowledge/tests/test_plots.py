@@ -14,7 +14,7 @@ from apps.knowledge.tests.utils import (
     create_user,
     image_bytes,
 )
-from apps.plots.models import Handout, PlotElement, PlotElementHandout
+from apps.plots.models import Handout, Plot, PlotElement, PlotElementHandout
 from apps.plots.npcs import create_quick_npc, default_lineage, default_pronoun
 from apps.plots.visibility import campaign_plot_context
 from apps.rules.models import Extension, Lineage
@@ -183,6 +183,17 @@ class PlotDocsTest(KnowledgeTestCase):
                     self.staff, "write", True, path=path, fields=fields
                 )
                 self.assertIn(name, error)
+                # A number field is cleared with null, never "".
+                self.assertNotIn('""', error)
+        # As the choice check says it, whichever check comes first.
+        from django.core.exceptions import ValidationError
+
+        from apps.knowledge.docs import check_choice
+
+        with self.assertRaisesMessage(
+            ValidationError, "complexity: must be one of 1, 2, 3, or null"
+        ):
+            check_choice("complexity", Plot._meta.get_field("complexity"), 4)
         self.master.refresh_from_db()
         self.assertEqual(
             (

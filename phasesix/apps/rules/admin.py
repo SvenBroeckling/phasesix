@@ -1,7 +1,10 @@
+from django import forms
 from django.contrib import admin
+from django.core.validators import MaxValueValidator
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin, StackedInline, TabularInline
 
+from apps.homebrew.pages import site_url
 from apps.rules.models import (
     Attribute,
     Extension,
@@ -380,9 +383,40 @@ class FoeProtectionInline(TabularInline):
     fields = ("protection_type", "value")
 
 
+class FoeAdminForm(forms.ModelForm):
+    """Staff get an error for a group size above ``Foe.GROUP_SIZE_MAX`` or on
+    a role outside ``Foe.GROUP_SIZE_ROLES``, where the site's forms drop it
+    and the MCP refuses it."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        field = self.fields.get("group_size")
+        if field is not None:
+            field.validators.append(MaxValueValidator(Foe.GROUP_SIZE_MAX))
+
+    def clean(self):
+        cleaned_data = super().clean()
+        role = cleaned_data.get("role", self.instance.role)
+        if (
+            cleaned_data.get("group_size") is not None
+            and role not in Foe.GROUP_SIZE_ROLES
+        ):
+            self.add_error(
+                "group_size", _("Only a minion or a horde has a group size.")
+            )
+        return cleaned_data
+
+
 @admin.register(Foe)
 class FoeAdmin(ModelAdmin):
+    form = FoeAdminForm
     inlines = [FoeProtectionInline, FoeFeatureInline, FoeActionInline]
+
+    def view_on_site(self, obj):
+        # A homebrew foe has no rules page; its campaign's or master's page,
+        # unchecked: the admin is for staff.
+        return site_url(obj, None)
+
     list_display = (
         "name_de",
         "name_en",

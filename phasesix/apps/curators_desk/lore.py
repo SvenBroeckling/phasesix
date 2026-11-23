@@ -20,7 +20,11 @@ from apps.campaigns.homebrew import HOMEBREW_TYPES
 from apps.characters.character_objects import get_character_object_class
 from apps.curators_desk.forms import get_homebrew_review_form_class
 from apps.homebrew.canon import english_translations, promote
-from apps.homebrew.forms import FOE_PROTECTION_HINT
+from apps.homebrew.forms import (
+    FOE_PROTECTION_HINT,
+    FoeProtectionRowForm,
+    FoeProtectionRowsMixin,
+)
 from apps.homebrew.models import make_lore
 from apps.plots.canon import canon_extensions, homebrew_groups
 from apps.plots.lore import canon_from_plot, object_key
@@ -92,12 +96,18 @@ LoreFoeFeatureFormSet = forms.inlineformset_factory(
     },
 )
 
+
+class LoreFoeProtectionBaseFormSet(FoeProtectionRowsMixin, LoreChildRowsBaseFormSet):
+    pass
+
+
 #: A foe's protection by kind; its ``hint`` stands once above the rows, not
 #: under each value.
 LoreFoeProtectionFormSet = forms.inlineformset_factory(
     parent_model=Foe,
     model=FoeProtection,
-    formset=LoreChildRowsBaseFormSet,
+    form=FoeProtectionRowForm,
+    formset=LoreFoeProtectionBaseFormSet,
     fields=["protection_type", "value"],
     extra=2,
     can_delete=True,

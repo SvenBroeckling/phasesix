@@ -505,20 +505,6 @@ def foe_protections(foe):
     return list(foe.foeprotection_set.select_related("protection_type"))
 
 
-def protection_payload(rows):
-    """The JSON of protection rows, as the companion endpoints answer too:
-    ``[{"protection_type", "value", "used", "available"}]``."""
-    return [
-        {
-            "protection_type": row.protection_type.id,
-            "value": row.value,
-            "used": row.used,
-            "available": row.available,
-        }
-        for row in rows
-    ]
-
-
 #: Up to this maximum the panels' health gauge has one notch per point.
 GAUGE_NOTCHES_PER_POINT_UP_TO = 30
 #: Above it, this many notches share the maximum.
@@ -767,21 +753,8 @@ class TokenHealthView(View):
         return JsonResponse({"status": "ok", "health": health, "max": maximum})
 
 
-#: What the protection endpoints do, by the ``action`` of their URL.
-PROTECTION_ACTIONS = ("spend", "restore", "restore-all")
-
-
-def _protection_change(action, protections, used, protection_type_pk):
-    """The new spent mapping after ``action``; ``ValueError`` for a kind the
-    foe lacks (``rules.protection``)."""
-    if action == "restore-all":
-        return protection.restore_all()
-    change = protection.spend if action == "spend" else protection.restore
-    return change(protections, used, protection_type_pk)
-
-
 def protection_refusal():
-    return JsonResponse({"error": _("This foe has no such protection.")}, status=400)
+    return JsonResponse(protection.refusal(), status=400)
 
 
 class TokenProtectionView(View):
@@ -803,14 +776,14 @@ class TokenProtectionView(View):
     http_method_names = ["post"]
 
     def post(self, request, pk, action, protection_type_pk=None):
-        if action not in PROTECTION_ACTIONS:
+        if action not in protection.ACTIONS:
             raise Http404
         with transaction.atomic():
             token = foe_token_for_gm(request.user, pk, lock=True)
             protections = foe_protections(token.foe)
             data = token.data if isinstance(token.data, dict) else {}
             try:
-                used = _protection_change(
+                used = protection.change(
                     action, protections, data.get("protection_used"), protection_type_pk
                 )
             except ValueError:
@@ -823,12 +796,7 @@ class TokenProtectionView(View):
                 transaction.on_commit(
                     lambda: protocol.broadcast_gm_upserted(token), robust=True
                 )
-        return JsonResponse(
-            {
-                "status": "ok",
-                "protection": protection_payload(protection.states(protections, used)),
-            }
-        )
+        return JsonResponse(protection.answer(protection.states(protections, used)))
 
 
 class PetProtectionView(View):
@@ -845,7 +813,7 @@ class PetProtectionView(View):
     http_method_names = ["post"]
 
     def post(self, request, pk, action, protection_type_pk=None):
-        if action not in PROTECTION_ACTIONS:
+        if action not in protection.ACTIONS:
             raise Http404
         token, refusal = pet_token_or_refusal(request, pk)
         if refusal:
@@ -855,15 +823,10 @@ class PetProtectionView(View):
                 CharacterFoe.objects.select_for_update(), pk=token.character_foe_id
             )
             try:
-                if action == "restore-all":
-                    rows = pet.restore_all_protection()
-                elif action == "spend":
-                    rows = pet.spend_protection(protection_type_pk)
-                else:
-                    rows = pet.restore_protection(protection_type_pk)
+                rows = protection.change_companion(pet, action, protection_type_pk)
             except ValueError:
                 return protection_refusal()
-        return JsonResponse({"status": "ok", "protection": protection_payload(rows)})
+        return JsonResponse(protection.answer(rows))
 
 
 class TableDiceLogView(View):

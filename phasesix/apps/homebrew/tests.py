@@ -115,13 +115,13 @@ class CreateHomebrewChildRowsTests(TestCase):
                 data.update(formset_data(prefix, prefix_rows))
         return self.client.post(f"{url}?campaign_pk={self.campaign.pk}", data)
 
-    def foe(self, name="Höhlenbär", role="bruiser", **rows):
+    def foe(self, name="Höhlenbär", role="bruiser", group_size=1, **rows):
         fields = {
             "name_de": name,
             "type": self.foe_type.pk,
             "role": role,
             "tier": 2,
-            "group_size": 1,
+            "group_size": group_size,
             "short_description_de": "Groß.",
             "motives_and_tactics_de": "Verteidigt die Höhle, flieht vor Feuer.",
             "health": 12,
@@ -183,9 +183,14 @@ class CreateHomebrewChildRowsTests(TestCase):
         )
         self.assertEqual(foe.foeaction_set.get().name_de, "Prankenhieb")
         self.assertEqual(list(self.campaign.plot.unassigned_foes()), [foe])
-        # A minion keeps it.
+        # A minion keeps it, up to the bound the MCP has too.
         self.assertEqual(self.foe("Ratten", role="minion").status_code, 302)
         self.assertEqual(Foe.objects.get(name_de="Ratten").group_size, 1)
+        response = self.foe("Mäuse", role="minion", group_size=Foe.GROUP_SIZE_MAX + 1)
+        self.assertEqual(response.status_code, 400)
+        form = response.context["character_object"].homebrew_form
+        self.assertEqual(list(form.errors), ["group_size"])
+        self.assertFalse(Foe.objects.filter(name_de="Mäuse").exists())
 
     def test_a_mistyped_row_blocks_the_save_and_shows_its_errors(self):
         good = {
@@ -229,6 +234,23 @@ class CreateHomebrewChildRowsTests(TestCase):
                     )
                 )
                 self.assertFalse(Foe.objects.filter(name_de="Höhlenbär").exists())
+
+    def test_a_kind_twice_in_a_new_foe_is_named_on_its_rows(self):
+        response = self.foe(
+            foeprotection_set=[
+                {"protection_type": self.normal.pk, "value": 1},
+                {"protection_type": self.fire.pk, "value": 1},
+                {"protection_type": self.normal.pk, "value": 2},
+            ]
+        )
+
+        self.assertEqual(response.status_code, 400)
+        formset = response.context["character_object"].homebrew_form.formsets[2]
+        errors = [form.errors.get("protection_type", []) for form in formset.forms]
+        self.assertEqual(len(errors[0]), 1)
+        self.assertIn("Normaler Schutz", errors[0][0])
+        self.assertEqual(errors, [errors[0], [], errors[0]])
+        self.assertEqual(list(formset.non_form_errors()), errors[0])
 
     def test_other_types_still_save_their_one_formset(self):
         fields = {

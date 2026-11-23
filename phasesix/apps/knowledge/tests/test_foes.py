@@ -67,6 +67,54 @@ class FoeDocTest(FoeEditTestCase):
         self.assertIn(f"[**Bite**](/foes/ash-hound/actions/{self.bite.pk}.md)", text)
         self.assertNotIn("Read-only.", text)
 
+    def test_resource_is_the_page_that_shows_the_foe(self):
+        from django.urls import reverse
+
+        from apps.campaigns.models import Campaign
+        from apps.homebrew.models import make_lore
+        from apps.homebrew.pages import site_url
+        from apps.knowledge.tests.utils import create_plot
+
+        feature = self.foe.foefeature_set.create(name_de="Rudel", description_de=".")
+        campaign = self.campaign.get_absolute_url()
+        for path in (self.path, f"/foes/ash-hound/features/{feature.pk}.md"):
+            with self.subTest(path=path):
+                text = self.call("read", path=path)
+                self.assertIn('resource: "http', text)
+                self.assertIn(f'{campaign}"', text)
+                self.assertNotIn("/rules/foes/ash-hound", text)
+        canon = self.call("read", path="/foes/wolf.md")
+        self.assertIn(reverse("rules:foe_detail", kwargs={"slug": "wolf"}), canon)
+
+        with self.subTest("through a plot of another campaign"):
+            # The other campaign's game master reads the foe through their
+            # plot, but may not open the campaign it belongs to.
+            Campaign.objects.filter(pk=self.campaign.pk).update(
+                visibility=Campaign.Visibility.PARTICIPANTS
+            )
+            create_plot(
+                "Secret plot", self.outsider, campaign=self.other_campaign
+            ).foes.add(self.foe)
+            text = self.call("read", token=self.outsider_token, path=self.path)
+            self.assertIn("Ash hound", text)
+            self.assertNotIn(campaign, text)
+            self.assertNotIn('resource: "http', text)
+
+        with self.subTest("plot lore"):
+            master = create_plot("Master", self.admin, extensions_from=self.campaign)
+            lore = make_lore(
+                Foe.objects.create(
+                    name_de="Tresorgeist", slug="vault-ghost", type=self.beast
+                ),
+                master,
+            )
+            text = self.call(
+                "read", token=self.admin_token, path="/foes/vault-ghost.md"
+            )
+            self.assertIn(f'{master.get_editor_url()}"', text)
+            # Only for who may open the master's editor.
+            self.assertIsNone(site_url(lore, self.user))
+
     def test_encounter_values_and_protection_are_written_and_read(self):
         fur = ProtectionType.objects.create(
             name_de="Fell", name_en="Fur", letter_de="F", ordering=1
@@ -178,7 +226,12 @@ class FoeDocTest(FoeEditTestCase):
     def test_invalid_encounter_values_and_protection_are_refused(self):
         ProtectionType.objects.create(name_de="Fell", name_en="Fur")
         cases = [
-            ({"role": "boss"}, "role: "),
+            # In English like the other refusals, with the valid values.
+            (
+                {"role": "boss"},
+                "role: must be one of minion, horde, standard, bruiser, ranged, "
+                'skulk, support, leader, solo, social, or ""',
+            ),
             ({"role": None}, "role: expected a string"),
             ({"tier": 5}, "tier: must be from 1 to 4"),
             ({"tier": 0}, "tier: must be from 1 to 4"),
@@ -451,7 +504,10 @@ class FoeFeatureTest(FoeEditTestCase):
         )
         for fields, message in (
             ({"name": "Pack tactics"}, "description: required"),
-            ({"name": "X", "description": "y", "kind": "bonus"}, "kind: "),
+            (
+                {"name": "X", "description": "y", "kind": "bonus"},
+                "kind: must be one of passive, action, or reaction",
+            ),
             ({"name": "X", "description": "y", "ordering": -1}, "ordering: must be"),
         ):
             with self.subTest(fields=fields):
