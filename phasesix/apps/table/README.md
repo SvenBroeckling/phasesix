@@ -493,6 +493,28 @@ Robustness and language:
   nothing, and a double click whose second press became a ping opens no character sheet.
   Middle-button and Space pans never ping. A second finger cancels the long press. Alt keeps
   its meaning from the press on: the GM drags without snapping.
+- **Chrome that opens under the pointer** (`Table._guardChrome`, `pressGuard.js`). Selecting a
+  token shows the Inspector at once, so for a token near the right edge it opens right under the
+  pointer, between the press and its release. The release of a press that started on the table
+  is still the table's wherever it lands (the long press ends, a drag finishes:
+  `Transformer.release`); before, it landed on the Inspector, the held press fired as a ping and
+  restored the old selection. The second press of a double click (or double-tap) that started on
+  the table lands on the Inspector too. A press outside the table within 6 px (a finger: 30 px)
+  of the last press on the table and within 500 ms (300 ms) is taken as that double click: it is
+  replayed as a `dblclick` on what the first press hit, while that is still on the table, so a
+  token opens its panel, a path edits and a note or GM info pin starts editing as on the open
+  table (a finger's double-tap goes through `_doubleClickOn`; neither ever pings). A mouse press
+  the browser counts as a double click (`detail` >= 2, which follows the system's double-click
+  time) counts within 2 s, for a slow double-click setting. The guard then re-arms at that press
+  (from its release, when it was held), so a third click is swallowed as well without a second
+  double click. Such a press, its release, its click and the browser's double click after it
+  reach nothing else (`PressGuard.swallows`, however long the press is held), so no checkbox,
+  permission or button of the Inspector changes by accident. The first press hit the table, so
+  nothing that was on screen then can be under the further ones. A click on the Inspector
+  elsewhere, after the double-click time, or after the pointer moved away over the table, is an
+  ordinary click; a press that became a drag, a ping or a pinch has no double click
+  (`PressGuard.forget`). The Inspector does not move away from the selection: panning the token
+  from under it between the two clicks would break the double click.
 
 ### Touch input
 
@@ -2465,22 +2487,39 @@ everything again.
   headed groups, `Table.ADD_GROUPS`; the GM's Tokens and Objects drawers live there), settings,
   ruler and zoom buttons, the sound hint and toast notifications. Snapping has no switch here:
   each battlemap's "Snap to grid" decides (see "Tokens on battlemaps"). The GM's "Bring players
-  here" is in the right-click menu of the empty table.
+  here" is in the right-click menu of the empty table. The bar never leaves the free part of the
+  table: it is at most as wide as the room left of the open panel (from 761 px) or the window,
+  its items keep their size and the presence dots (one per person, up to 8) give way first, cut
+  off where they do not fit (the button's tooltip and list still name everyone). It is compact as
+  on phones where the labelled bar (about 645 px for the GM in German with one dot, 610 for a
+  player) has no room: from 577 to 1099 px beside the panel, up to 699 px without it. Compact,
+  the status is its dot (the word its tooltip then), "Add" its "+", settings its gear; the words
+  stay for screen readers. From 761 to 859 px even the compact bar (about 410 px) does not fit
+  beside the panel and wraps into two rows; the dice log and the Inspector then keep 100 px above
+  the bottom instead of 64 (`--table-hud-clear`). Up to 760 px it stays in place under the panel.
+  On phones its buttons are slimmer and without gaps: the GM's bar fits 390 px; at 360 px its last
+  button still runs about 7 px past the right edge.
 - **`DiceLog`** is the campaign's roll history (`dice_log_url`, `dice.roll_history`, then live
   `dice.rolled`), opened with the HUD bar's dice button. A row shows the roller, time, header,
   the roll string, the dice and the total. Each die is one number, an exploded die its sum ("8",
   not "6 + 2"), as in the roll list of the character and campaign pages; the dice are coloured
   like the result card's chips (`diceResult.logDice`: fail, success, crit, megacrit), and an
-  exploded die is underlined dotted with its throws as its tooltip. Players see the same rows,
+  exploded die is underlined dotted with its throws as its tooltip and as visually hidden text
+  for screen readers (" (6 + 2)"). Touch users see only the sum: a d6's sum tells its throws
+  (8 can only be 6 + 2), as on the character page. Players see the same rows,
   also for a hidden token's roll. It sits at the bottom right of the free table, above the HUD
   bar, and keeps clear of the other right-hand chrome (`table.css`, "Dice log placement"):
   - beside the open character panel, like the Inspector;
   - with the Inspector shown too: left of it where both fit (from 820 px, with the panel from
     1240 px), else below it in its column, the Inspector shortened to leave the room;
-  - where the panel takes the whole width (up to 760 px, phones), at the bottom of the panel's
+  - where there is no room beside the panel (up to 760 px), at the bottom of the panel's
     column, the panel ending above it (and above the HUD bar); stepping aside for a roll is
     unchanged;
-  - on phones without the panel the Inspector's bottom sheet sits on top of the log's.
+  - on phones without the panel the Inspector's bottom sheet sits on top of the log's, and with
+    the map panel at the top too the Inspector stops 8 px below it.
+
+  The Inspector ends 64 px above the bottom (`max-height: calc(100% - 128px)`), like the log,
+  so it never covers the HUD bar's zoom buttons.
 - **`PropLayer`** draws the 3D props (see "3D props"): one three.js canvas inside the world
   between the objects and the tokens layer, covering exactly the visible world rect, with an
   orthographic camera synced to `Camera`. Each prop's mesh follows its **`PropObject`** box (an
@@ -2601,7 +2640,9 @@ everything again.
   button; the choice is kept in `localStorage`. When a new selection, or expanding the sheet,
   would leave the selection and its step arrows under the sheet, the camera pans them above it
   (`Camera.panBy`, after any drag or pan ends); a selection larger than the free room, such as a
-  battlemap, doesn't move the view. The map panel moves to the top meanwhile.
+  battlemap, doesn't move the view. The map panel moves to the top meanwhile. While the
+  character panel is open and there is no room beside it (up to 691 px, phones included) the
+  Inspector is gone; the selection stays, so it is back as soon as the panel closes.
 - **Viewers and denied users** (`config.me.role`; "Modes" lists every mode). A viewer (`role`
   "viewer" in the config or in the state's `me`) gets the table read-only (see "Access" above):
   the HUD keeps only the camera controls and the settings next to a "View only" badge. No

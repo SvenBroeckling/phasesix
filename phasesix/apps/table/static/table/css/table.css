@@ -5164,7 +5164,7 @@ body.is-transforming .table-step-arrows {
 .table-dice-log {
   position: absolute;
   right: 16px;
-  bottom: 64px;
+  bottom: var(--table-hud-clear);
   z-index: var(--table-z-panel);
   display: flex;
   flex-direction: column;
@@ -5255,6 +5255,15 @@ body.is-transforming .table-step-arrows {
 .table-dice-log__die.is-crit { color: var(--dice-crit); font-weight: 600; }
 .table-dice-log__die.is-megacrit { color: var(--dice-megacrit); font-weight: 600; }
 .table-dice-log__die[title] { text-decoration: underline dotted; text-underline-offset: 2px; cursor: help; }
+/* The throws of an exploded die, read by screen readers only. */
+.table-dice-log__throws {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .table-dice-log__total { align-self: center; font-size: 16px; color: var(--table-accent); }
 .table-dice-log__row small { grid-column: 1 / -1; }
 .table-dice-log__older { width: 100%; min-height: 36px; padding: 6px 12px; font-size: 12px; }
@@ -5430,6 +5439,8 @@ body.is-transforming .table-step-arrows {
   right: 16px;
   left: auto;
   width: 240px;
+  /* It ends where the dice log does, clear of the HUD bar under it. */
+  max-height: calc(100% - 64px - var(--table-hud-clear));
 }
 
 /* The token frame picker: "Default" and the 16 frames as small tokens, five to a row; the
@@ -10116,9 +10127,130 @@ body:has(.table-root.is-denied) .table-back-link {
 }
 
 /* Too narrow for the HUD bar beside the panel: it stays in place, under the panel. */
-@media (max-width: 800px) {
+@media (max-width: 760px) {
   .table-root.has-character-panel .table-hud__bar {
     right: 16px;
+  }
+}
+
+/* The bar never leaves the free part of the table: beside the open panel it is at most as wide
+   as the room there. Its items keep their size; the presence dots give way first (each person
+   adds a dot, up to 8), and the dots that do not fit are cut off (the button's tooltip and
+   popover still list everyone). */
+.table-hud__bar {
+  box-sizing: border-box;
+  max-width: calc(100% - 32px);
+}
+
+/* A phone's bar is tight: slimmer buttons and gaps, so it fits a 360px screen with one dot. */
+@media (max-width: 576px) {
+  .table-hud__bar {
+    gap: 0;
+  }
+
+  .table-hud__bar button {
+    padding: 0 6px;
+  }
+}
+
+.table-hud__bar > * {
+  flex: none;
+}
+
+.table-hud__bar > .table-hud__presence {
+  flex: 0 1 auto;
+  min-width: 22px;
+  overflow: hidden;
+}
+
+@media (min-width: 761px) {
+  .table-root.has-character-panel .table-hud__bar {
+    max-width: calc(100% - var(--table-character-panel-width) - 32px);
+  }
+}
+
+/* No room for the labelled bar (about 645px for the GM in German, 610 for a player): it goes
+   compact as on phones, the status its dot, "Add" its "+", settings its gear. The words stay for
+   screen readers, and every button keeps its tooltip. Beside the panel that is up to 1099px,
+   without it up to 699px. */
+@media (min-width: 577px) and (max-width: 699px) {
+  .table-root .table-hud__bar button {
+    white-space: nowrap;
+  }
+
+  .table-root .table-hud__status {
+    gap: 0;
+    padding: 0 6px;
+    font-size: 0;
+  }
+
+  .table-root .table-hud__bar .table-hud__add {
+    font-size: 0;
+  }
+
+  .table-root .table-hud__bar .table-hud__add::before {
+    margin: 0;
+    font-size: 18px;
+  }
+
+  .table-root .table-hud__settings > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 700px) and (max-width: 1099px) {
+  .table-root.has-character-panel .table-hud__bar button {
+    white-space: nowrap;
+  }
+
+  .table-root.has-character-panel .table-hud__status {
+    gap: 0;
+    padding: 0 6px;
+    font-size: 0;
+  }
+
+  .table-root.has-character-panel .table-hud__bar .table-hud__add {
+    font-size: 0;
+  }
+
+  .table-root.has-character-panel .table-hud__bar .table-hud__add::before {
+    margin: 0;
+    font-size: 18px;
+  }
+
+  .table-root.has-character-panel .table-hud__settings > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* Even the compact bar (about 410px for the GM) does not fit beside the panel: it wraps into two
+   rows, and the dice log and the Inspector keep clear of the higher bar. */
+@media (min-width: 761px) and (max-width: 859px) {
+  .table-root.has-character-panel {
+    --table-hud-clear: 100px;
+  }
+
+  .table-root.has-character-panel .table-hud__bar {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+}
+
+/* Too narrow for the Inspector beside the panel (it needs 692px): it is gone while the panel is
+   open, as on phones, and comes back with the selection when the panel closes. */
+@media (min-width: 577px) and (max-width: 691px) {
+  .table-root.has-character-panel .table-inspector {
+    display: none;
   }
 }
 
@@ -10129,6 +10261,8 @@ body:has(.table-root.is-denied) .table-back-link {
    there is room, else below it in the same column, and the Inspector gets shorter. Where the panel
    takes the whole width (phones, narrow windows) the panel ends above the log. */
 .table-root {
+  /* How far the log and the Inspector keep above the bottom: clear of the HUD bar. */
+  --table-hud-clear: 64px;
   /* The log's height when the Inspector shares its column, and when the panel ends above it. */
   --table-dice-log-stacked: min(35vh, 300px);
   --table-dice-log-docked: min(32dvh, 260px);
@@ -10147,7 +10281,7 @@ body:has(.table-root.is-denied) .table-back-link {
   }
 
   .table-root:not(.has-character-panel):has(> .table-dice-log:not([hidden])) > .table-inspector {
-    max-height: calc(100% - 140px - var(--table-dice-log-stacked));
+    max-height: calc(100% - 76px - var(--table-hud-clear) - var(--table-dice-log-stacked));
   }
 }
 
@@ -10169,7 +10303,7 @@ body:has(.table-root.is-denied) .table-back-link {
   }
 
   .table-root.has-character-panel:has(> .table-dice-log:not([hidden])) > .table-inspector {
-    max-height: calc(100% - 140px - var(--table-dice-log-stacked));
+    max-height: calc(100% - 76px - var(--table-hud-clear) - var(--table-dice-log-stacked));
   }
 }
 
@@ -10200,6 +10334,11 @@ body:has(.table-root.is-denied) .table-back-link {
 
   .table-root:not(.has-character-panel):has(> .table-dice-log:not([hidden])) > .table-inspector {
     bottom: calc(64px + var(--table-dice-log-docked) + 8px);
+  }
+
+  /* With the map panel at the top too (up to 30% from 64px), the Inspector stops 8px below it. */
+  .table-root:not(.has-character-panel):has(> .table-dice-log:not([hidden])):has(> .table-map-panel:not([hidden])) > .table-inspector {
+    max-height: min(40dvh, 360px, calc(70% - 144px - var(--table-dice-log-docked)));
   }
 }
 

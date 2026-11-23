@@ -82,9 +82,12 @@ export class TouchTaps {
     this.tap = tappable ? { pointerId: event.pointerId, x: event.clientX, y: event.clientY, moved: false } : null;
   }
 
-  /** The pointer went away (pointercancel): no tap. */
-  cancelTap() {
-    this.tap = null;
+  /**
+   * The pointer went away (pointercancel): no tap.
+   * @param {number} [pointerId]  only this pointer's tap; any tap when omitted
+   */
+  cancelTap(pointerId) {
+    if (pointerId === undefined || this.tap?.pointerId === pointerId) this.tap = null;
   }
 
   /**
@@ -135,6 +138,8 @@ export class TouchTaps {
     this.cancelLongPress();
     this.longPressAt = performance.now();
     this.pressFired = true;
+    // A held press is no click: nothing after it is its double click.
+    table.pressGuard.forget();
     table.transformer.abandon(press.pointerId);
     if (press.touch) {
       // The finger opens the menu instead of panning: it stops moving the table, and it taps nothing.

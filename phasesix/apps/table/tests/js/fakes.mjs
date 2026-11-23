@@ -16,6 +16,7 @@ const { Selection } = await import("../../static/table/js/Selection.js");
 const { readPingStyle } = await import("../../static/table/js/Ping.js");
 const { TableMenu } = await import("../../static/table/js/TableMenu.js");
 const { MarkerTool } = await import("../../static/table/js/MarkerTool.js");
+const { PressGuard } = await import("../../static/table/js/pressGuard.js");
 
 export { Table };
 
@@ -76,7 +77,7 @@ export const TABLE_FIELDS = Object.freeze([
   "combat", "initiativePrompt", "characterPanel", "showcase", "hud", "masterLock", "diceBag", "addMenu", "savedViewsMenu", "gmSearch",
   "tokenPicker", "propPicker", "markerPicker", "adventurePicker", "worldPicker", "mapPanel",
   "savedViews", "startView", "pingStyle", "cursorSection", "_busyToast",
-  "_queuedNotice", "touch", "_spaceHeld", "_panKeysHeld", "_keyPanFast", "taps", "diceKeys", "dieValuePrompt",
+  "_queuedNotice", "touch", "_spaceHeld", "_panKeysHeld", "_keyPanFast", "taps", "pressGuard", "diceKeys", "dieValuePrompt",
   "uploadDialog", "keepAsPrompt", "_lastPaste", "_throttledAt", "_flingThrottledAt", "_tossed",
 ]);
 
@@ -120,6 +121,7 @@ export function fakeTable(overrides = {}) {
     _panKeysHeld: new Set(),
     _labelFits: new Map(),
     _labelsToFit: new Set(),
+    pressGuard: new PressGuard(),
   });
   Object.defineProperties(table, Object.getOwnPropertyDescriptors(overrides));
   return table;
