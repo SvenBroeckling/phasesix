@@ -172,8 +172,12 @@ class PlotFoesTest(PlotLoreTestCase):
         self.assertFalse(Foe.objects.filter(name_en="Nope").exists())
 
     def test_the_masters_editors_read_and_write_a_lore_foe(self):
+        Foe.objects.filter(pk=self.ghost.pk).update(
+            motives_and_tactics_en="Guards the vault."
+        )
         text = self.as_user(self.curator, "read", path="/foes/vault-ghost.md")
         self.assertIn("editable: true", text)
+        self.assertIn("## Motives and tactics\n\nGuards the vault.", text)
         self.assertIn(f'plot: "/plots/{self.master.pk}.md"', text)
         self.write(self.curator, "/foes/vault-ghost.md", {"health": 12})
         self.ghost.refresh_from_db()
