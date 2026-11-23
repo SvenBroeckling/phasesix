@@ -75,6 +75,11 @@ PLAYER_DIE_FIELDS = (*TRANSFORM_FIELDS, "name", "data")
 # change and create any object like the GM, but for the GM's fields and the
 # campaign sources a new token links (which would reveal hidden NPCs and foes).
 PLAYER_EDIT_FIELDS = UPDATE_FIELDS
+# Keys of ``data`` only the server writes: a foe token's or pet token's spent
+# protection (``rules.protection``), kept by the protection endpoints and,
+# for a pet, mirrored from its companion (``signals``). A client's patch
+# never sets or changes them; ``apply_patch`` keeps the stored values.
+SERVER_DATA_KEYS = ("protection_used",)
 PATH_DATA_KEYS = (
     "nodes",
     "closed",
@@ -986,6 +991,9 @@ def _clean_value(table, field, value):
             raise ProtocolError(_("data must be an object"))
         if _too_deep(value):
             raise ProtocolError(_("data is nested too deeply"))
+        value = {
+            key: item for key, item in value.items() if key not in SERVER_DATA_KEYS
+        }
         if "playback" in value:
             value = {**value, "playback": clean_playback(value["playback"])}
         if isinstance(value.get("grid"), dict):

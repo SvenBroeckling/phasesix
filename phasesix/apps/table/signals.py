@@ -7,6 +7,12 @@ broadcast after the commit. The characters app knows nothing about this.
 A foe token has no source with a health of its own: its ``data.health`` is
 the only one (see ``views.TokenHealthView``).
 
+A pet token also mirrors its companion's spent protection in
+``data.protection_used`` (``sources.pet_protection_used``): a spend or
+restore on the companion, from the character sheet or the pet panel, writes
+it into every linked token and broadcasts them like a health change. A foe
+token's ``data.protection_used`` is its own (``views.TokenProtectionView``).
+
 The rule for edits on the table: the GM may set a token's health by hand, and
 that value stays until the source's health changes again. Saves that leave the
 source's health alone (a new description, boost, ...) never touch the tokens.
@@ -26,6 +32,8 @@ deleted in the plot, the GMs of the tables with such images get them again
 (``protocol.broadcast_gm_upserted``); players never hear of it.
 """
 
+import copy
+
 from django.db import transaction
 from django.db.models import Q
 from django.db.models.signals import post_delete, post_init, post_save, pre_delete
@@ -36,22 +44,26 @@ from apps.plots.models import Handout, Location
 from apps.table.models import PLOT_ITEM_RELATED, Table, TableObject
 from apps.table.preferences import broadcast_campaign_looks
 from apps.table.protocol import broadcast_gm_upserted, broadcast_upserted
-from apps.table.sources import character_health, pet_health
+from apps.table.sources import character_health, pet_health, pet_protection_used
 
-# The fields each health depends on: the current value and what ``max`` is
-# derived from (the lineage for characters; a pet stores its own maximum).
-# Aspect modifiers of a character's max health are not tracked here.
+# The fields each token state depends on: the current health and what
+# ``max`` is derived from (the lineage for characters; a pet stores its own
+# maximum), and a pet's spent protection. Aspect modifiers of a character's
+# max health are not tracked here.
 HEALTH_FIELDS = {
     Character: ("health", "lineage_id"),
-    CharacterFoe: ("health", "max_health"),
+    CharacterFoe: ("health", "max_health", "protection_used"),
 }
+# ``update_fields`` that may change a token's state; other saves leave it.
+STATE_UPDATE_FIELDS = {"health", "lineage", "max_health", "protection_used"}
 SNAPSHOT = "_table_health_snapshot"
 
 
 def _snapshot(instance):
     fields = HEALTH_FIELDS[type(instance)]
     # Deferred fields are missing from __dict__; reading them would query.
-    return tuple(instance.__dict__.get(field) for field in fields)
+    # A copy, so a mapping changed in place still differs from its snapshot.
+    return tuple(copy.deepcopy(instance.__dict__.get(field)) for field in fields)
 
 
 @receiver(post_init, sender=Character)
@@ -63,11 +75,7 @@ def remember_health(sender, instance, **kwargs):
 @receiver(post_save, sender=Character)
 @receiver(post_save, sender=CharacterFoe)
 def health_saved(sender, instance, created, update_fields=None, **kwargs):
-    if update_fields is not None and not {
-        "health",
-        "lineage",
-        "max_health",
-    } & set(update_fields):
+    if update_fields is not None and not STATE_UPDATE_FIELDS & set(update_fields):
         # Nothing health related was written, so the snapshot still matches
         # the database.
         return
@@ -94,8 +102,26 @@ def _tokens_of(instance):
     return tokens.filter(character_id=instance.pk)
 
 
+def _token_state(instance):
+    """What the tokens of ``instance`` carry of it in ``data``, read again
+    from the database: ``{"health": ...}``, for a pet also
+    ``{"protection_used": ...}``; None once the source is gone."""
+    if isinstance(instance, CharacterFoe):
+        source = CharacterFoe.objects.select_related("foe").filter(pk=instance.pk)
+        source = source.first()
+        if source is None:
+            return None
+        return {
+            "health": pet_health(source),
+            "protection_used": pet_protection_used(source),
+        }
+    source = Character.objects.filter(pk=instance.pk).first()
+    return None if source is None else {"health": character_health(source)}
+
+
 def sync_token_health(instance):
-    """Write the source's health into its tokens and broadcast the changed ones.
+    """Write the source's health (and a pet's spent protection) into its
+    tokens and broadcast the changed ones.
 
     The token lookup is the only query when no token links to ``instance``.
     The health is read again from the database under the token locks, so
@@ -124,19 +150,14 @@ def sync_token_health(instance):
             )
             .prefetch_related("controlled_by")
         )
-        if isinstance(instance, CharacterFoe):
-            source = CharacterFoe.objects.filter(pk=instance.pk).first()
-            health = pet_health(source) if source is not None else None
-        else:
-            source = Character.objects.filter(pk=instance.pk).first()
-            health = character_health(source) if source is not None else None
-        if health is None:
+        state = _token_state(instance)
+        if state is None:
             return
         for token in tokens:
             data = token.data if isinstance(token.data, dict) else {}
-            if data.get("health") == health:
+            if all(data.get(key) == value for key, value in state.items()):
                 continue
-            token.data = {**data, "health": health}
+            token.data = {**data, **state}
             token.save(update_fields=["data", "modified_at"])
             changed.append(token)
 
