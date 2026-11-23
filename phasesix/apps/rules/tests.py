@@ -1,8 +1,9 @@
-from io import BytesIO
+from io import BytesIO, StringIO
 
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
 from django.db import IntegrityError, connection, transaction
 from django.template import Context
 from django.template import Template as Template_
@@ -893,3 +894,135 @@ class TemplateListQueryTests(TestCase):
 
         self.assertFalse(plain.is_magic_template)
         self.assertTrue(aspect.is_magic_template)
+
+
+class ConvertPassiveFoeActionsTests(TestCase):
+    """``convert_passive_foe_actions``: canon skill-0 actions become features."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.type = FoeType.objects.create(name_de="Geister")
+        cls.foe = Foe.objects.create(name_de="Spuk", slug="spuk", type=cls.type)
+        cls.homebrew_foe = Foe.objects.create(
+            name_de="Hausgeist", slug="hausgeist", type=cls.type, is_homebrew=True
+        )
+
+    def action(self, name, skill=0, foe=None, **values):
+        defaults = {
+            "name_en": f"{name} (en)",
+            "effect_de": f"{name} wirkt.",
+            "effect_en": f"{name} works.",
+        }
+        return FoeAction.objects.create(
+            foe=foe or self.foe, name_de=name, skill=skill, **(defaults | values)
+        )
+
+    def run_command(self, *args):
+        out = StringIO()
+        call_command("convert_passive_foe_actions", *args, stdout=out)
+        return out.getvalue()
+
+    def test_apply_converts_canon_skill_0_actions_once(self):
+        FoeFeature.objects.create(
+            foe=self.foe, name_de="Kalt", description_de="Kalt.", ordering=3
+        )
+        first = self.action("Durchscheinend", visible_to_players=False)
+        attack = self.action("Kralle", skill=4)
+        second = self.action("Lichtscheu")
+        kept = [
+            attack,
+            self.action("Poltern", foe=self.homebrew_foe),
+            self.action("Eigenbau", is_homebrew=True),
+        ]
+
+        listing = self.run_command()
+
+        self.assertEqual(FoeFeature.objects.count(), 1)
+        self.assertEqual(FoeAction.objects.count(), 5)
+        self.assertIn(f"convert  spuk (Spuk), action #{first.pk}", listing)
+        self.assertIn("ordering 5", listing)
+        self.assertIn("Dry run: 2 to convert, 0 skipped", listing)
+
+        self.assertIn("Converted 2 actions, skipped 0.", self.run_command("--apply"))
+
+        features = FoeFeature.objects.filter(foe=self.foe).exclude(name_de="Kalt")
+        self.assertEqual(
+            list(
+                features.values_list(
+                    "name_de",
+                    "name_en",
+                    "description_de",
+                    "description_en",
+                    "kind",
+                    "ordering",
+                    "visible_to_players",
+                    "is_homebrew",
+                )
+            ),
+            [
+                (
+                    "Durchscheinend",
+                    "Durchscheinend (en)",
+                    "Durchscheinend wirkt.",
+                    "Durchscheinend works.",
+                    FoeFeature.Kind.PASSIVE,
+                    4,
+                    False,
+                    False,
+                ),
+                (
+                    "Lichtscheu",
+                    "Lichtscheu (en)",
+                    "Lichtscheu wirkt.",
+                    "Lichtscheu works.",
+                    FoeFeature.Kind.PASSIVE,
+                    5,
+                    True,
+                    False,
+                ),
+            ],
+        )
+        self.assertFalse(FoeAction.objects.filter(pk__in=[first.pk, second.pk]))
+        self.assertQuerySetEqual(FoeAction.objects.order_by("pk"), kept, ordered=False)
+
+        self.assertIn("Converted 0 actions, skipped 0.", self.run_command("--apply"))
+        self.assertEqual(FoeFeature.objects.count(), 3)
+
+    def test_rows_a_feature_cannot_hold_are_skipped(self):
+        FoeFeature.objects.create(
+            foe=self.foe, name_de="Kalt", name_en="Cold", description_de="Kalt."
+        )
+        source = self.action("Vorlage")
+        skipped = {
+            "clash": self.action("Eisig", name_en=" COLD"),
+            "copy": self.action("Abklatsch", copied_from=source),
+            "too long": self.action("Lang" * 31),
+            "no effect": self.action("Leer", effect_de=""),
+        }
+        twin = self.action("Doppelt")
+        twin_again = self.action("Doppelt")
+
+        listing = self.run_command("--apply")
+
+        for reason, text in (
+            ("clash", 'the foe has a feature named "cold" (en)'),
+            ("copy", f"it is a copy of action #{source.pk}"),
+            ("too long", "name_de: Ensure this value has at most 120 characters"),
+            ("no effect", "description_de: This field cannot be blank."),
+        ):
+            with self.subTest(reason):
+                self.assertIn(f"action #{skipped[reason].pk}", listing)
+                self.assertIn(text, listing)
+                self.assertTrue(FoeAction.objects.filter(pk=skipped[reason].pk))
+        self.assertIn(f"actions #{skipped['copy'].pk} are copies of it", listing)
+        self.assertIn(f"convert  spuk (Spuk), action #{twin.pk}", listing)
+        self.assertIn(f"skip     spuk (Spuk), action #{twin_again.pk}", listing)
+        self.assertEqual(
+            set(FoeAction.objects.values_list("pk", flat=True)),
+            {source.pk, twin_again.pk, *(a.pk for a in skipped.values())},
+        )
+        self.assertEqual(
+            list(self.foe.foefeature_set.values_list("name_de", flat=True)),
+            ["Kalt", "Doppelt"],
+        )
+        self.assertIn("Converted 1 actions, skipped 6.", listing)
