@@ -1,11 +1,13 @@
-"""Images and texts from the campaign plot, added to the table.
+"""Images, texts and foes from the campaign plot, added to the table.
 
 ``plot_listing`` feeds the GM's "From adventure" picker with the plot's
-elements, their texts and those of their locations and handouts that have
-an image or a description. ``get_plot_addition`` resolves what the picker
-asked for; ``create_image``, ``create_note`` and ``create_gminfo`` add it as
-a plain image object, a note or GM info (an element's GM notes), placed where
-it covers nothing.
+elements, their texts, those of their locations and handouts that have
+an image or a description, and their foes with how many of each the scene
+has (``PlotElementFoe.count``). ``get_plot_addition`` resolves what the
+picker asked for; ``create_image``, ``create_note`` and ``create_gminfo``
+add it as a plain image object, a note or GM info (an element's GM notes),
+placed where it covers nothing. ``place_scene_foe`` places a scene's foe as
+``count`` tokens at once, each with its own health, next to each other.
 
 The other way round, ``create_plot_item`` keeps an image of the table as a
 handout or location of the table's plot, not in any scene.
@@ -20,15 +22,17 @@ from django.db import IntegrityError, transaction
 from django.db.models import Max, Prefetch
 from django.utils.translation import gettext as _
 from sorl.thumbnail import get_thumbnail
+from transmeta import get_real_fieldname
 
-from apps.plots.models import Handout, Location, Plot, PlotElement
-from apps.table import operations, placement
+from apps.plots.models import Handout, Location, Plot, PlotElement, PlotElementFoe
+from apps.table import operations, placement, sources
 from apps.table.models import TableObject
 from apps.table.protocol import (
     GMINFO_DEFAULTS,
     GMINFO_MAX_TEXT,
     GMINFO_SIZE,
     MAX_DATA_BYTES,
+    grid_cell_at,
 )
 from apps.table.uploads import prepare_image, remove_files_on_error, save_file
 
@@ -93,13 +97,22 @@ def _has_text(text):
     return bool(text and text.strip())
 
 
+def _foe(foe, count, is_visible):
+    """A scene's foe for the listing: ``sources.foe_entry`` with ``count``
+    (how many the scene has, the number ``place_scene_foe`` places) and
+    ``is_visible`` (whether the scene shows it to players)."""
+    return {**sources.foe_entry(foe), "count": count, "is_visible": is_visible}
+
+
 def plot_listing(campaign):
     """The campaign plot's elements in tree order with what they offer, or None.
 
     Every element is listed, so the tree stays whole; locations and
-    handouts only when they have an image or a description. Those no
-    element links follow as a last top-level entry, "Not in any scene"
-    (``UNASSIGNED_ELEMENT_ID``), when there are any to offer.
+    handouts only when they have an image or a description, foes always
+    (``_foe``, in the order they were linked). Those no element links follow
+    as a last top-level entry, "Not in any scene" (``UNASSIGNED_ELEMENT_ID``),
+    when there are any to offer; its foes (the plot's pool foes in no scene)
+    count 1 and have ``is_visible`` false, as no scene shows them.
     """
     plot = campaign_plot(campaign)
     if plot is None:
@@ -108,6 +121,10 @@ def plot_listing(campaign):
         plot.plotelement_set.prefetch_related(
             Prefetch("locations", Location.objects.order_by("pk")),
             Prefetch("handouts", Handout.objects.order_by("pk")),
+            Prefetch(
+                "plotelementfoe_set",
+                PlotElementFoe.objects.select_related("foe__type").order_by("pk"),
+            ),
         ).order_by("ordering", "pk")
     )
     children = defaultdict(list)
@@ -126,6 +143,10 @@ def plot_listing(campaign):
                     "has_player_summary": _has_text(element.player_summary),
                     "locations": _items(element.locations.all()),
                     "handouts": _items(element.handouts.all()),
+                    "foes": [
+                        _foe(link.foe, link.count, link.is_visible)
+                        for link in element.plotelementfoe_set.all()
+                    ],
                 }
             )
             walk(element.id, depth + 1)
@@ -134,8 +155,14 @@ def plot_listing(campaign):
     unassigned = {
         "locations": _items(plot.unassigned_locations().order_by("pk")),
         "handouts": _items(plot.unassigned_handouts().order_by("pk")),
+        "foes": [
+            _foe(foe, 1, False)
+            for foe in plot.unassigned_foes()
+            .select_related("type")
+            .order_by(get_real_fieldname("name"), "pk")
+        ],
     }
-    if unassigned["locations"] or unassigned["handouts"]:
+    if unassigned["locations"] or unassigned["handouts"] or unassigned["foes"]:
         listing.append(
             {
                 "id": UNASSIGNED_ELEMENT_ID,
@@ -198,6 +225,92 @@ def get_plot_addition(campaign, element_id, what, item_id=None):
     if not _has_text(item.description):
         raise LookupError(f"The {field} has no description.")
     return "note", item.name, item.description, False
+
+
+#: Gap between the tokens ``place_scene_foe`` places and other tokens: none,
+#: so tokens of one grid cell stay on neighbouring cells.
+SCENE_FOE_MARGIN = 0
+
+
+def scene_foe(campaign, element_id, foe_id):
+    """``(foe, count)`` of a foe of a scene of the campaign plot: the linked
+    foe and how many the scene has. ``UNASSIGNED_ELEMENT_ID`` names the
+    plot's pool foes in no scene, which count 1.
+
+    Raises ``LookupError`` for malformed ids and for an element or foe that
+    is not in the campaign's plot (or not in that scene).
+    """
+    plot = campaign_plot(campaign)
+    if plot is None:
+        raise LookupError("The campaign has no plot.")
+    try:
+        element_id, foe_id = int(element_id), int(foe_id)
+    except (TypeError, ValueError) as e:
+        raise LookupError("Unknown foe.") from e
+    if element_id == UNASSIGNED_ELEMENT_ID:
+        foe = plot.unassigned_foes().filter(pk=foe_id).first()
+        if foe is None:
+            raise LookupError("Unknown foe.")
+        return foe, 1
+    link = (
+        PlotElementFoe.objects.filter(
+            plotelement__plot=plot, plotelement_id=element_id, foe_id=foe_id
+        )
+        .select_related("foe")
+        .first()
+    )
+    if link is None:
+        raise LookupError("Unknown foe.")
+    return link.foe, link.count
+
+
+def place_scene_foe(table, user, foe, count, x, y, hidden=False, name="", **fields):
+    """Place ``count`` tokens of ``foe`` around x/y; return them, in order.
+
+    Each token is made like one dropped from the token picker
+    (``operations.create_object`` with ``foe_id``): the foe's image, name
+    and full health, its own health from then on, one grid cell of the map
+    under x/y in size. The first goes on x/y or the nearest spot where it
+    covers no token, each further one on the nearest spot left free
+    (``placement.place_free`` over the tokens layer, so maps and images
+    under them don't push them away). With more than one, the tokens are
+    numbered ("Legionary 1", "Legionary 2", ...), after ``name`` if given
+    instead of the foe's name. ``fields`` are more fields of an
+    ``object.create`` message for each (``locked``). Tokens already on the
+    table are never touched. One transaction: all or none; each is
+    broadcast once it commits.
+    """
+    size = grid_cell_at(table, x, y) or sources.TOKEN_SIZE
+    tokens = []
+    with transaction.atomic():
+        for number in range(1, count + 1):
+            left, top = placement.place_free(
+                table,
+                x - size / 2,
+                y - size / 2,
+                size,
+                size,
+                layers=(TableObject.LAYER_TOKENS,),
+                margin=SCENE_FOE_MARGIN,
+            )
+            values = {
+                "foe_id": foe.pk,
+                "x": left + size / 2,
+                "y": top + size / 2,
+                "width": size,
+                "height": size,
+                "hidden": hidden,
+                **fields,
+            }
+            base = name or foe.name
+            if count > 1:
+                values["name"] = f"{base} {number}"
+            elif name:
+                values["name"] = name
+            tokens.append(
+                operations.create_object(table, user, TableObject.KIND_TOKEN, values)
+            )
+    return tokens
 
 
 def item_image(item):

@@ -158,6 +158,42 @@ class SourceCreatorTest(TableFixture):
             wolf.data["health"], {"value": self.wolf.health, "max": self.wolf.health}
         )
 
+        # A foe's count places that many tokens, numbered, each on its own
+        # spot; the answer is the first.
+        before = set(tokens.filter(foe=self.bear).values_list("pk", flat=True))
+        first = self.create(
+            kind="token", source=f"world_foe {self.bear.pk}", count=3, hidden=True
+        )
+        pack = list(tokens.filter(foe=self.bear).exclude(pk__in=before))
+        self.assertEqual(
+            sorted(token.name for token in pack),
+            [f"{self.bear.name_en} {number}" for number in (1, 2, 3)],
+        )
+        self.assertEqual(first.name, f"{self.bear.name_en} 1")
+        self.assertTrue(all(token.hidden for token in pack))
+        self.assertEqual(len({(token.x, token.y) for token in pack}), 3)
+        for count, message in (
+            (0, "count: 1 to 99"),
+            (100, "count: 1 to 99"),
+            ("2", "count: expected a whole number"),
+            (True, "count: expected a whole number"),
+        ):
+            with self.subTest(count=count):
+                self.group_send.reset_mock()
+                self.assertRefused(
+                    message,
+                    kind="token",
+                    source=f"plot_foe {self.wolf.pk}",
+                    count=count,
+                )
+        self.group_send.reset_mock()
+        self.assertRefused(
+            "count: only for a plot_foe",
+            kind="token",
+            source=f"npc {self.npc.pk}",
+            count=2,
+        )
+
         # Tokens come only from the table's sources.
         self.group_send.reset_mock()
         for source, message in (

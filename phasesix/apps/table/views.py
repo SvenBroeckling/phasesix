@@ -25,7 +25,8 @@ from apps.campaigns.models import Campaign
 from apps.campaigns.ws_rooms import room_url
 from apps.characters.models import Character, CharacterFoe
 from apps.characters.views import CharacterDetailView
-from apps.plots.models import Plot
+from apps.plots.models import Plot, PlotElementFoe
+from apps.rules import protection
 from apps.rules.models import FoeAction
 from apps.table import (
     combat,
@@ -261,6 +262,9 @@ class TableDetailView(TemplateView):
             "ws_url": websocket_url(self.request, f"/ws/table/{self.table.pk}/"),
             "upload_url": reverse("table:upload", kwargs={"pk": self.table.pk}),
             "plot_add_url": reverse("table:plot_add", kwargs={"pk": self.table.pk}),
+            "plot_foe_add_url": reverse(
+                "table:plot_foe_add", kwargs={"pk": self.table.pk}
+            ),
             "keep_as_url": reverse(
                 "table:keep_as",
                 kwargs={"pk": self.table.pk, "object_id": uuid.UUID(int=0)},
@@ -475,6 +479,35 @@ def token_health(token):
     return value, maximum
 
 
+def token_protection_rows(token, protections=None):
+    """A foe token's protection as ``rules.protection.ProtectionState`` rows
+    (kind, value, used, available) in the foe's order: its spent points are
+    ``data.protection_used``, junk in it counting as nothing spent.
+    ``protections`` are the foe's rows if already loaded."""
+    if protections is None:
+        protections = foe_protections(token.foe)
+    data = token.data if isinstance(token.data, dict) else {}
+    return protection.states(protections, data.get("protection_used"))
+
+
+def foe_protections(foe):
+    return list(foe.foeprotection_set.select_related("protection_type"))
+
+
+def protection_payload(rows):
+    """The JSON of protection rows, as the companion endpoints answer too:
+    ``[{"protection_type", "value", "used", "available"}]``."""
+    return [
+        {
+            "protection_type": row.protection_type.id,
+            "value": row.value,
+            "used": row.used,
+            "available": row.available,
+        }
+        for row in rows
+    ]
+
+
 #: Up to this maximum the panels' health gauge has one notch per point.
 GAUGE_NOTCHES_PER_POINT_UP_TO = 30
 #: Above it, this many notches share the maximum.
@@ -532,6 +565,8 @@ class FoePanelView(TemplateView):
         context["health"], context["max_health"] = token_health(self.token)
         context["gauge"] = health_gauge(context["health"], context["max_health"])
         context["actions"] = foe.foeaction_set.all()
+        context["features"] = foe.foefeature_set.all()
+        context["protection"] = token_protection_rows(self.token)
         context["resistances"] = list(foe.resistances.all())
         context["weaknesses"] = list(foe.weaknesses.all())
         # A master plot's table has no campaign to roll through.
@@ -599,6 +634,8 @@ class PetPanelView(TemplateView):
             foe=pet.foe,
             gauge=health_gauge(pet.health, pet.max_health),
             actions=pet.foe.foeaction_set.all(),
+            features=pet.foe.foefeature_set.all(),
+            protection=pet.protection_rows(),
             resistances=list(pet.foe.resistances.all()),
             weaknesses=list(pet.foe.weaknesses.all()),
             room_url=room_url(self.request, pet.character.ws_room_name),
@@ -714,6 +751,105 @@ class TokenHealthView(View):
                     robust=True,
                 )
         return JsonResponse({"status": "ok", "health": health, "max": maximum})
+
+
+#: What the protection endpoints do, by the ``action`` of their URL.
+PROTECTION_ACTIONS = ("spend", "restore", "restore-all")
+
+
+def _protection_change(action, protections, used, protection_type_pk):
+    """The new spent mapping after ``action``; ``ValueError`` for a kind the
+    foe lacks (``rules.protection``)."""
+    if action == "restore-all":
+        return protection.restore_all()
+    change = protection.spend if action == "spend" else protection.restore
+    return change(protections, used, protection_type_pk)
+
+
+def protection_refusal():
+    return JsonResponse({"error": _("This foe has no such protection.")}, status=400)
+
+
+class TokenProtectionView(View):
+    """The GM spends one point of a foe token's protection, restores one, or
+    restores all (``action`` from the URL: spend, restore, restore-all).
+
+    The token's ``data.protection_used`` is the token's only spent
+    protection (``rules.protection``); the foe's ``FoeProtection`` rows bound
+    it, so spending more than the foe has or restoring more than was spent
+    keeps the bound, and junk in the stored mapping counts as nothing
+    spent. The token row is locked while the mapping is rewritten; a change
+    is broadcast to the table like any other token update (players get the
+    token without ``protection_used``, see ``TableObject.player_data``).
+    200 ``{"status", "protection": [{"protection_type", "value", "used",
+    "available"}]}``; 400 ``{"error"}`` for a kind the foe lacks.
+    """
+
+    http_method_names = ["post"]
+
+    def post(self, request, pk, action, protection_type_pk=None):
+        if action not in PROTECTION_ACTIONS:
+            raise Http404
+        with transaction.atomic():
+            token = foe_token_for_gm(request.user, pk, lock=True)
+            protections = foe_protections(token.foe)
+            data = token.data if isinstance(token.data, dict) else {}
+            try:
+                used = _protection_change(
+                    action, protections, data.get("protection_used"), protection_type_pk
+                )
+            except ValueError:
+                return protection_refusal()
+            if data.get("protection_used", {}) != used:
+                token.data = {**data, "protection_used": used}
+                token.save(update_fields=["data", "modified_at"])
+                transaction.on_commit(
+                    lambda: protocol.broadcast_upserted(
+                        token, was_hidden=token.hidden_from_players
+                    ),
+                    robust=True,
+                )
+        return JsonResponse(
+            {
+                "status": "ok",
+                "protection": protection_payload(protection.states(protections, used)),
+            }
+        )
+
+
+class PetProtectionView(View):
+    """Spend, restore or restore all of a pet's protection from its token
+    (``action`` as for ``TokenProtectionView``), for its owner or the GM.
+
+    A pet's spent protection is its companion's (``CharacterFoe
+    .protection_used``), not the token's: the companion row is locked and
+    changed, and every linked table token follows it (``signals``). Answers
+    like ``TokenProtectionView``, or with the JSON refusal of
+    ``pet_token_or_refusal`` once the token is hidden from its owner.
+    """
+
+    http_method_names = ["post"]
+
+    def post(self, request, pk, action, protection_type_pk=None):
+        if action not in PROTECTION_ACTIONS:
+            raise Http404
+        token, refusal = pet_token_or_refusal(request, pk)
+        if refusal:
+            return refusal
+        with transaction.atomic():
+            pet = get_object_or_404(
+                CharacterFoe.objects.select_for_update(), pk=token.character_foe_id
+            )
+            try:
+                if action == "restore-all":
+                    rows = pet.restore_all_protection()
+                elif action == "spend":
+                    rows = pet.spend_protection(protection_type_pk)
+                else:
+                    rows = pet.restore_protection(protection_type_pk)
+            except ValueError:
+                return protection_refusal()
+        return JsonResponse({"status": "ok", "protection": protection_payload(rows)})
 
 
 class TableDiceLogView(View):
@@ -1133,6 +1269,60 @@ class TablePlotAddView(TableUploadView):
         return JsonResponse(obj.as_dict(for_gm=True), status=201)
 
 
+class TablePlotFoeAddView(TableUploadView):
+    """GM: place a scene's foe as tokens, as many as the scene has.
+
+    POST ``element`` (an element of the table's plot, or
+    ``plot_items.UNASSIGNED_ELEMENT_ID`` for the pool foes in no scene),
+    ``foe`` (a foe that element links), ``x``/``y`` (the table point to
+    place them around), optionally ``count`` (1 to
+    ``PlotElementFoe.MAX_COUNT``; default the scene's count) and ``hidden=1``
+    to place them hidden from the players. Each token keeps its own health
+    (``plot_items.place_scene_foe``); tokens already on the table stay as
+    they are. Answers 201 ``{"objects": [...]}`` with the GM's shape of
+    each new token, which is broadcast like any new object.
+    """
+
+    def upload(self, request, table):
+        try:
+            x = float(request.POST.get("x", 0))
+            y = float(request.POST.get("y", 0))
+            protocol.clean_patch(table, {"x": x, "y": y}, protocol.TRANSFORM_FIELDS)
+        except (ValueError, protocol.ProtocolError):
+            return self.error(_("Invalid position."))
+        try:
+            foe, count = plot_items.scene_foe(
+                table.scope, request.POST.get("element"), request.POST.get("foe")
+            )
+        except LookupError:
+            return self.error(_("Not found in the adventure."), status=404)
+        if request.POST.get("count") not in (None, ""):
+            try:
+                count = int(request.POST["count"])
+            except ValueError:
+                count = 0
+            if not 1 <= count <= PlotElementFoe.MAX_COUNT:
+                return self.error(
+                    _("Place between 1 and %(max)d tokens.")
+                    % {"max": PlotElementFoe.MAX_COUNT}
+                )
+        try:
+            tokens = plot_items.place_scene_foe(
+                table,
+                request.user,
+                foe,
+                count,
+                x,
+                y,
+                hidden=request.POST.get("hidden") == "1",
+            )
+        except protocol.ProtocolError as error:
+            return self.error(str(error))
+        return JsonResponse(
+            {"objects": [token.as_dict(for_gm=True) for token in tokens]}, status=201
+        )
+
+
 class TableWorldView(View):
     """The campaign world's wiki pages for the GM's world picker, searched by ``q``."""
 
@@ -1200,8 +1390,10 @@ class TableWorldAddView(TableUploadView):
 class TableWorldFoesView(View):
     """GM: search the foes in the campaign's scope that are not plot foes.
 
-    ``?q=`` matches the name in any language. Answers ``{"foes": [{id, name,
-    image_url, health, type}], "truncated": bool}``; a foe is placed as a token
+    ``?q=`` matches the name in any language; ``?role=`` (a ``Foe.Role``
+    value) and ``?tier=`` (1 to 4) narrow the list, unknown values are
+    ignored. Answers ``{"foes": [{id, name, image_url, health, type, role,
+    role_display, tier}], "truncated": bool}``; a foe is placed as a token
     through ``object.create`` with ``foe_id``.
     """
 
@@ -1213,4 +1405,11 @@ class TableWorldFoesView(View):
         )
         if not table.is_gm(request.user):
             raise PermissionDenied
-        return JsonResponse(world_foe_listing(table.scope, request.GET.get("q", "")))
+        return JsonResponse(
+            world_foe_listing(
+                table.scope,
+                request.GET.get("q", ""),
+                role=request.GET.get("role"),
+                tier=request.GET.get("tier"),
+            )
+        )

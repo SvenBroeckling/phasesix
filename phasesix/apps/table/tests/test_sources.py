@@ -148,6 +148,10 @@ class TokenSourceTests(TestCase):
                 "image_url": None,
                 "owner_user_id": None,
                 "health": {"value": 6, "max": 6},
+                # Plot foes carry their role and tier, None when unset.
+                "role": None,
+                "role_display": None,
+                "tier": None,
             },
         )
 

@@ -255,6 +255,7 @@ class PlotAddViewTests(TestCase):
                 "has_player_summary": False,
                 "locations": [],
                 "handouts": [],
+                "foes": [],
             },
         )
         self.assertTrue(tavern["has_gm_notes"])
@@ -473,6 +474,202 @@ class PlotAddViewTests(TestCase):
 
 @disconnect_sockets
 @override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
+class SceneFoeTests(TestCase):
+    """A scene's foes in the adventure picker with their count, and placing
+    them as that many tokens (``table:plot_foe_add``)."""
+
+    def setUp(self):
+        from apps.plots.models import PlotElementFoe
+        from apps.rules.models import Foe, FoeType
+
+        create_plot_world(self)
+        foe_type = FoeType.objects.create(name_de="Soldaten")
+        self.legionary = Foe.objects.create(
+            name_de="Legionär", type=foe_type, health=6, role="minion", tier=1
+        )
+        self.centurion = Foe.objects.create(
+            name_de="Zenturio", type=foe_type, health=12
+        )
+        self.spy = Foe.objects.create(name_de="Spion", type=foe_type, health=4)
+        for foe in (self.legionary, self.centurion, self.spy):
+            foe.extensions.add(self.campaign.world_extension)
+        self.tavern_element.foes.add(self.legionary, self.centurion)
+        PlotElementFoe.objects.filter(foe=self.legionary).update(
+            count=3, is_visible=True
+        )
+        # In the pool, in no scene.
+        self.plot.foes.add(self.spy)
+        self.url = reverse("table:plot_foe_add", kwargs={"pk": self.table.pk})
+        self.client.force_login(self.gm)
+
+    def place(self, foe, element=None, **data):
+        return self.client.post(
+            self.url,
+            {
+                "x": 0,
+                "y": 0,
+                "element": self.tavern_element.pk if element is None else element,
+                "foe": foe.pk,
+                **data,
+            },
+        )
+
+    def test_the_listing_carries_each_scenes_foes_with_their_count(self):
+        plot = self.client.get(reverse("table:plot", kwargs={"pk": self.table.pk}))
+        elements = {e["id"]: e for e in plot.json()["plot"]["elements"]}
+        self.assertEqual(
+            elements[self.tavern_element.pk]["foes"],
+            [
+                {
+                    "id": self.legionary.pk,
+                    "name": "Legionär",
+                    "image_url": None,
+                    "health": 6,
+                    "type": "Soldaten",
+                    "role": "minion",
+                    "role_display": "Minion",
+                    "tier": 1,
+                    "count": 3,
+                    "is_visible": True,
+                },
+                {
+                    "id": self.centurion.pk,
+                    "name": "Zenturio",
+                    "image_url": None,
+                    "health": 12,
+                    "type": "Soldaten",
+                    "role": None,
+                    "role_display": None,
+                    "tier": None,
+                    "count": 1,
+                    "is_visible": False,
+                },
+            ],
+        )
+        unassigned = elements[plot_items.UNASSIGNED_ELEMENT_ID]
+        self.assertEqual(
+            [(f["name"], f["count"]) for f in unassigned["foes"]], [("Spion", 1)]
+        )
+        self.assertEqual(unassigned["locations"], [])
+
+    def test_gm_places_a_scene_foe_as_its_count_of_tokens(self):
+        from django.test.utils import override_settings as settings_override
+
+        existing = TableObject.objects.create(
+            table=self.table,
+            kind=TableObject.KIND_TOKEN,
+            layer=TableObject.LAYER_TOKENS,
+            foe=self.legionary,
+            x=-50,
+            y=-50,
+            width=100,
+            height=100,
+            data={"health": {"value": 2, "max": 6}},
+        )
+        # A battlemap with a 70 px grid under the drop point.
+        TableObject.objects.create(
+            table=self.table,
+            kind=TableObject.KIND_MAP,
+            layer=TableObject.LAYER_MAP,
+            x=-1000,
+            y=-1000,
+            width=2000,
+            height=2000,
+            data={"grid": {"size": 70}},
+        )
+        with (
+            settings_override(CHANNEL_LAYERS=IN_MEMORY_LAYERS),
+            mock.patch.object(protocol, "group_send") as group_send,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            response = self.place(self.legionary, hidden="1")
+
+        self.assertEqual(response.status_code, 201, response.content)
+        shapes = response.json()["objects"]
+        self.assertEqual(
+            [shape["name"] for shape in shapes],
+            ["Legionär 1", "Legionär 2", "Legionär 3"],
+        )
+        tokens = list(
+            TableObject.objects.filter(pk__in=[shape["id"] for shape in shapes])
+        )
+        self.assertEqual(len(tokens), 3)
+        for token in tokens:
+            with self.subTest(token=token.name):
+                self.assertEqual(token.foe, self.legionary)
+                self.assertTrue(token.hidden)
+                self.assertEqual(token.layer, TableObject.LAYER_TOKENS)
+                self.assertEqual((token.width, token.height), (70, 70))
+                self.assertEqual(token.data["health"], {"value": 6, "max": 6})
+                # On the map, on no other token.
+                self.assertTrue(-1000 <= token.x and token.x + 70 <= 1000)
+                others = [
+                    placement.bounds(o.x, o.y, o.width, o.height)
+                    for o in TableObject.objects.filter(
+                        layer=TableObject.LAYER_TOKENS
+                    ).exclude(pk=token.pk)
+                ]
+                self.assertFalse(overlaps_any(token, others))
+        # The token already there is untouched; each new one is broadcast to
+        # the GM only, as they are hidden.
+        existing.refresh_from_db()
+        self.assertEqual(
+            (existing.x, existing.data["health"]), (-50, {"value": 2, "max": 6})
+        )
+        self.assertEqual(
+            [call.args[0] for call in group_send.call_args_list],
+            [self.table.gm_group] * 3,
+        )
+
+        # A count of its own, a pool foe, one token keeps the foe's name.
+        response = self.place(self.centurion, count="2")
+        self.assertEqual(len(response.json()["objects"]), 2)
+        response = self.place(self.spy, element=plot_items.UNASSIGNED_ELEMENT_ID)
+        self.assertEqual(
+            [shape["name"] for shape in response.json()["objects"]], ["Spion"]
+        )
+
+    def test_only_the_gm_places_foes_of_the_tables_plot(self):
+        before = TableObject.objects.count()
+        for count in ("0", "100", "drei"):
+            with self.subTest(count=count):
+                self.assertEqual(
+                    self.place(self.legionary, count=count).status_code, 400
+                )
+        # Not in that scene, not in the plot, unknown or malformed ids.
+        for element, foe in (
+            (self.chapter.pk, self.legionary),
+            (plot_items.UNASSIGNED_ELEMENT_ID, self.legionary),
+            ("x", self.legionary),
+            (self.tavern_element.pk, self.spy),
+        ):
+            with self.subTest(element=element, foe=foe.name_de):
+                self.assertEqual(self.place(foe, element=element).status_code, 404)
+        other = Campaign.objects.create(
+            name="Other",
+            created_by=self.gm,
+            world_extension=self.campaign.world_extension,
+            epoch_extension=self.campaign.epoch_extension,
+            currency_map=self.campaign.currency_map,
+        )
+        other_table = Table.objects.create(campaign=other, name="Other")
+        response = self.client.post(
+            reverse("table:plot_foe_add", kwargs={"pk": other_table.pk}),
+            {
+                "x": 0,
+                "y": 0,
+                "element": self.tavern_element.pk,
+                "foe": self.legionary.pk,
+            },
+        )
+        self.assertEqual(response.status_code, 404)
+        for user in (self.player, self.stranger):
+            with self.subTest(user=user.username):
+                self.client.force_login(user)
+                self.assertEqual(self.place(self.legionary).status_code, 403)
+        self.assertEqual(TableObject.objects.count(), before)
+
+
 class PlotAddBroadcastTests(TransactionTestCase):
     def setUp(self):
         create_plot_world(self)

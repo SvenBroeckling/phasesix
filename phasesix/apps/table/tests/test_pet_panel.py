@@ -378,3 +378,77 @@ class PetPanelTest(FoePanelFixtures):
             )
         self.pet.refresh_from_db()
         self.assertEqual(self.pet.health, 5)
+
+    @patch("apps.table.protocol.group_send")
+    def test_a_pet_token_follows_its_companions_protection(self, group_send):
+        from apps.armory.models import ProtectionType
+
+        normal = ProtectionType.objects.create(name_de="Normal")
+        fire = ProtectionType.objects.create(name_de="Feuer")
+        self.foe.foeprotection_set.create(protection_type=normal, value=2)
+        second = TableObject.objects.create(
+            table=self.table, kind=TableObject.KIND_TOKEN, character_foe=self.pet
+        )
+
+        def post(user, action, kind=None, pk=None):
+            self.client.force_login(user)
+            kwargs = {"pk": pk or self.token.pk}
+            if kind is not None:
+                kwargs["protection_type_pk"] = kind.pk
+            name = f"table:pet_protection_{action.replace('-', '_')}"
+            with self.captureOnCommitCallbacks(execute=True):
+                return self.client.post(reverse(name, kwargs=kwargs))
+
+        # Owner and GM spend on the companion; both its tokens follow, and
+        # players see a pet's spent protection.
+        response = post(self.player, "spend", normal)
+        self.assertEqual(
+            response.json()["protection"],
+            [{"protection_type": normal.pk, "value": 2, "used": 1, "available": 1}],
+        )
+        post(self.gm, "spend", normal)
+        self.pet.refresh_from_db()
+        self.assertEqual(self.pet.protection_used, {str(normal.pk): 2})
+        for token in (self.token, second):
+            token.refresh_from_db()
+            self.assertEqual(token.data["protection_used"], {str(normal.pk): 2})
+            self.assertEqual(token.data["health"], {"value": 5, "max": 7})
+        player_shapes = [
+            call.args[1]["object"]
+            for call in group_send.call_args_list
+            if call.args[0] == self.table.players_group
+        ]
+        self.assertEqual(
+            player_shapes[-1]["data"]["protection_used"], {str(normal.pk): 2}
+        )
+
+        # The companion sidebar's endpoint moves the tokens too.
+        group_send.reset_mock()
+        self.client.force_login(self.player)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(
+                reverse(
+                    "characters:foe_restore_all_protection", kwargs={"pk": self.pet.pk}
+                )
+            )
+        self.token.refresh_from_db()
+        self.assertEqual(self.token.data["protection_used"], {})
+        self.assertTrue(group_send.called)
+
+        # A kind the foe lacks; another player; a hidden token for its owner.
+        self.assertEqual(post(self.gm, "spend", fire).status_code, 400)
+        self.assertEqual(post(self.other_player, "spend", normal).status_code, 403)
+        self.token.hidden = True
+        self.token.save(update_fields=["hidden"])
+        response = post(self.player, "restore-all")
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(response.json()["error"])
+        self.assertEqual(post(self.gm, "restore", normal).status_code, 200)
+
+        # A new token of the pet starts with what its companion has spent.
+        from apps.table import sources
+
+        self.pet.refresh_from_db()
+        self.pet.spend_protection(normal)
+        defaults = sources.token_defaults(sources.KIND_PET, self.pet)
+        self.assertEqual(defaults["data"]["protection_used"], {str(normal.pk): 1})

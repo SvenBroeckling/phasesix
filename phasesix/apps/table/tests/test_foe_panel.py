@@ -304,3 +304,197 @@ class TokenHealthTest(FoePanelFixtures):
         ):
             self.assertEqual(self.post("wound").json()["health"], 0)
         group_send.assert_not_called()
+
+
+@override_settings(
+    CHANNEL_LAYERS={"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
+)
+class TokenProtectionTest(FoePanelFixtures):
+    """``table:foe_protection_*``: the GM spends and restores a foe token's
+    own protection in ``data.protection_used``, bounded by the foe's."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.armory.models import ProtectionType
+
+        super().setUpTestData()
+        cls.normal = ProtectionType.objects.create(name_de="Normal", letter_de="N")
+        cls.fire = ProtectionType.objects.create(name_de="Feuer", letter_de="F")
+        cls.poison = ProtectionType.objects.create(name_de="Gift", letter_de="G")
+        cls.foe.foeprotection_set.create(protection_type=cls.normal, value=2)
+        cls.foe.foeprotection_set.create(protection_type=cls.fire, value=1)
+        cls.foe.foefeature_set.create(name_de="Rudel", description_de="Zu viert.")
+
+    def post(self, action, kind=None, user=None, pk=None):
+        if user is not None:
+            self.client.force_login(user)
+        kwargs = {"pk": pk or self.token.pk}
+        if kind is not None:
+            kwargs["protection_type_pk"] = kind.pk
+        name = action.replace("-", "_")
+        return self.client.post(reverse(f"table:foe_protection_{name}", kwargs=kwargs))
+
+    def spent(self):
+        self.token.refresh_from_db()
+        return self.token.data.get("protection_used")
+
+    def test_gm_spends_and_restores_within_the_foes_protection(self):
+        from apps.table import protocol
+
+        other = TableObject.objects.create(
+            table=self.table, kind=TableObject.KIND_TOKEN, layer="tokens", foe=self.foe
+        )
+        self.client.force_login(self.gm)
+        with (
+            patch.object(protocol, "group_send") as group_send,
+            self.captureOnCommitCallbacks(execute=True),
+            CaptureQueriesContext(connection) as queries,
+        ):
+            response = self.post("spend", self.normal)
+        self.assertEqual(
+            response.json(),
+            {
+                "status": "ok",
+                "protection": [
+                    {
+                        "protection_type": self.normal.pk,
+                        "value": 2,
+                        "used": 1,
+                        "available": 1,
+                    },
+                    {
+                        "protection_type": self.fire.pk,
+                        "value": 1,
+                        "used": 0,
+                        "available": 1,
+                    },
+                ],
+            },
+        )
+        # Only the token row is locked.
+        locks = [q["sql"] for q in queries if "FOR UPDATE" in q["sql"]]
+        self.assertEqual(len(locks), 1)
+        self.assertTrue(locks[0].endswith('FOR UPDATE OF "table_tableobject"'))
+        # The GM gets the spent points, the players the token without them.
+        (gm_call, player_call) = group_send.call_args_list
+        self.assertEqual(gm_call.args[0], self.table.gm_group)
+        self.assertEqual(
+            gm_call.args[1]["object"]["data"]["protection_used"],
+            {str(self.normal.pk): 1},
+        )
+        self.assertEqual(player_call.args[0], self.table.players_group)
+        self.assertNotIn("protection_used", player_call.args[1]["object"]["data"])
+        self.assertEqual(
+            player_call.args[1]["object"]["data"]["health"], {"value": 9, "max": 14}
+        )
+
+        # Spending stops at the foe's value, restoring at nothing spent; the
+        # other token of the foe keeps its own.
+        for _click in range(3):
+            self.post("spend", self.normal)
+        self.post("spend", self.fire)
+        self.assertEqual(self.spent(), {str(self.normal.pk): 2, str(self.fire.pk): 1})
+        self.post("restore", self.fire)
+        self.post("restore", self.fire)
+        self.assertEqual(self.spent(), {str(self.normal.pk): 2})
+        other.refresh_from_db()
+        self.assertNotIn("protection_used", other.data)
+
+        # A kind the foe lacks is refused and changes nothing.
+        response = self.post("spend", self.poison)
+        self.assertEqual(response.status_code, 400)
+        self.assertTrue(response.json()["error"])
+
+        # Unchanged, nothing is broadcast.
+        with (
+            patch.object(protocol, "group_send") as group_send,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            self.post("restore", self.fire)
+        group_send.assert_not_called()
+
+        response = self.post("restore-all")
+        self.assertEqual([row["used"] for row in response.json()["protection"]], [0, 0])
+        self.assertEqual(self.spent(), {})
+
+    def test_junk_in_the_token_data_counts_as_nothing_spent(self):
+        self.client.force_login(self.gm)
+        # (A float infinity, junk too, never reaches the JSON column.)
+        for junk in ([1, 2], "x", 5, None, {str(self.normal.pk): "2", "x": True}):
+            with self.subTest(junk=junk):
+                self.token.data = {**self.token.data, "protection_used": junk}
+                self.token.save()
+                panel = self.client.get(
+                    reverse("table:foe_panel", kwargs={"pk": self.token.pk})
+                )
+                self.assertEqual(
+                    [row.used for row in panel.context["protection"]], [0, 0]
+                )
+                response = self.post("spend", self.normal)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(self.spent(), {str(self.normal.pk): 1})
+
+    def test_only_the_gm_of_the_table_changes_it(self):
+        self.assertEqual(self.post("spend", self.normal).status_code, 403)
+        for user in (self.player, self.outsider):
+            with self.subTest(user=user.username):
+                for action, kind in (
+                    ("spend", self.normal),
+                    ("restore", self.normal),
+                    ("restore-all", None),
+                ):
+                    self.assertEqual(self.post(action, kind, user).status_code, 403)
+        self.client.force_login(self.gm)
+        url = reverse(
+            "table:foe_protection_spend",
+            kwargs={"pk": self.token.pk, "protection_type_pk": self.normal.pk},
+        )
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.assertEqual(
+            self.post("spend", self.normal, pk=uuid.uuid4()).status_code, 404
+        )
+        self.assertIsNone(self.spent())
+
+    def test_the_panel_has_the_features_and_the_protection(self):
+        self.token.data = {
+            **self.token.data,
+            "protection_used": {str(self.fire.pk): 1},
+        }
+        self.token.save()
+        self.client.force_login(self.gm)
+        context = self.client.get(
+            reverse("table:foe_panel", kwargs={"pk": self.token.pk})
+        ).context
+        self.assertEqual([f.name_de for f in context["features"]], ["Rudel"])
+        self.assertEqual(
+            [
+                (row.protection_type, row.value, row.used)
+                for row in context["protection"]
+            ],
+            [(self.normal, 2, 0), (self.fire, 1, 1)],
+        )
+
+    def test_no_client_patch_writes_the_spent_protection(self):
+        from apps.table import operations
+
+        self.token.data = {
+            **self.token.data,
+            "protection_used": {str(self.normal.pk): 1},
+        }
+        self.token.save()
+        # Neither an update nor a new token of the GM sets or clears it.
+        operations.update_object(
+            self.table,
+            str(self.token.pk),
+            {"data": {"protection_used": {str(self.normal.pk): 2}, "shape": "square"}},
+        )
+        self.assertEqual(self.spent(), {str(self.normal.pk): 1})
+        self.assertEqual(self.token.data["shape"], "square")
+        self.foe.extensions.add(self.campaign.world_extension)
+        new = operations.create_object(
+            self.table,
+            self.gm,
+            TableObject.KIND_TOKEN,
+            {"foe_id": self.foe.pk, "data": {"protection_used": {"1": 5}}},
+        )
+        self.assertNotIn("protection_used", new.data)
