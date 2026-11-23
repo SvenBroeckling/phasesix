@@ -39,6 +39,7 @@
       {% for action_form in formsets.actions %}
         <div class="border rounded p-2 mb-2">
           {% for hidden in action_form.hidden_fields %}{{ hidden }}{% endfor %}
+          {% bootstrap_form_errors action_form type="non_fields" %}
           <div class="row g-2">
             <div class="col-md-5">{% bootstrap_field action_form.name_de %}</div>
             <div class="col-md-5">{% bootstrap_field action_form.name_en %}</div>
@@ -61,6 +62,7 @@
       {% for feature_form in formsets.features %}
         <div class="border rounded p-2 mb-2">
           {% for hidden in feature_form.hidden_fields %}{{ hidden }}{% endfor %}
+          {% bootstrap_form_errors feature_form type="non_fields" %}
           <div class="row g-2">
             <div class="col-md-4">{% bootstrap_field feature_form.name_de %}</div>
             <div class="col-md-4">{% bootstrap_field feature_form.name_en %}</div>
@@ -85,6 +87,7 @@
       {% for protection_form in formsets.protections %}
         <div class="border rounded p-2 mb-2">
           {% for hidden in protection_form.hidden_fields %}{{ hidden }}{% endfor %}
+          {% bootstrap_form_errors protection_form type="non_fields" %}
           <div class="row g-2">
             <div class="col-md-8">{% bootstrap_field protection_form.protection_type %}</div>
             <div class="col-md-4">{% bootstrap_field protection_form.value %}</div>

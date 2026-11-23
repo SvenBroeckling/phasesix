@@ -10,6 +10,7 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import translation
+from django.utils.html import escape
 from PIL import Image
 
 from apps.armory.models import Item, ItemType, ProtectionType
@@ -2381,6 +2382,39 @@ class MasterPlotLoreTests(TestCase):
             [(f.name_en, f.kind) for f in foe.foefeature_set.all()],
             [("Calls for help", "action")],
         )
+        self.assertEqual(
+            [(p.protection_type, p.value) for p in foe.foeprotection_set.all()],
+            [(normal, 5), (poison, 2)],
+        )
+
+        # A new row of a kind the foe already has is refused on that row,
+        # and the form says so; nothing changes.
+        armour, poison_points = foe.foeprotection_set.all()
+        response = self.client.post(
+            edit,
+            self.foe_data(
+                **{**encounter, "role": "minion"},
+                **formset_data(
+                    "protections",
+                    [
+                        existing(protections[0], armour, value=5),
+                        existing(
+                            {"protection_type": poison.pk, "value": 2}, poison_points
+                        ),
+                        {"protection_type": normal.pk, "value": 1},
+                    ],
+                    initial=2,
+                ),
+            ),
+            HTTP_HX_REQUEST="true",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        clash = response.context["formsets"]["protections"].forms[2]
+        self.assertEqual(len(clash.non_field_errors()), 1)
+        self.assertContains(response, escape(clash.non_field_errors()[0]))
+        foe.refresh_from_db()
+        self.assertEqual(foe.role, "leader")
         self.assertEqual(
             [(p.protection_type, p.value) for p in foe.foeprotection_set.all()],
             [(normal, 5), (poison, 2)],
