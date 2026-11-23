@@ -14,6 +14,7 @@ from django.contrib import messages
 from django.contrib.staticfiles import finders
 from django.http import HttpResponseRedirect
 from django.utils.html import strip_tags
+from django.utils.translation import get_language
 from django_htmx.http import trigger_client_event
 from PIL import Image
 
@@ -165,6 +166,18 @@ def markup_html(
 
 WIKI_LINK_RE = re.compile(r"\[\[([^\[\]|]+)(?:\|([^\[\]]*))?\]\]")
 WIKI_IMAGE_RE = re.compile(r"\{\{[^{}]*\}\}")
+
+
+def translated_value(obj, field):
+    """The transmeta-translated ``field`` of ``obj`` in the active language.
+
+    With no language active (``translation.override(None)``, as the admin
+    uses for its change messages) transmeta's getter fails on an empty
+    English text, so this reads the default language's column then.
+    """
+    if get_language() is None:
+        return getattr(obj, f"{field}_{settings.LANGUAGE_CODE}")
+    return getattr(obj, field)
 
 
 def name_sort_key(value):

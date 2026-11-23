@@ -5,7 +5,7 @@ from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
-from apps.armory.models import CurrencyMap, Item, ItemType
+from apps.armory.models import CurrencyMap, Item, ItemType, ProtectionType
 from apps.campaigns.models import Campaign
 from apps.characters.models import Character, Pronoun
 from apps.homebrew.models import make_lore
@@ -17,6 +17,7 @@ from apps.rules.models import (
     Foe,
     FoeAction,
     FoeFeature,
+    FoeProtection,
     FoeType,
     Lineage,
     Template,
@@ -85,6 +86,14 @@ class PlotLoreTestCase(TestCase):
                 description_de="Verschwindet bei Tageslicht.",
                 kind=FoeFeature.Kind.REACTION,
                 ordering=3,
+            ),
+            cls.master,
+        )
+        cls.protection = make_lore(
+            FoeProtection.objects.create(
+                foe=cls.foe,
+                protection_type=ProtectionType.objects.create(name_de="Geisterschutz"),
+                value=3,
             ),
             cls.master,
         )
@@ -208,7 +217,16 @@ class AdoptLoreTests(PlotLoreTestCase):
         plot = self.adopt(campaign)
 
         self.assert_links_only_copies(campaign, plot)
-        for model in (Foe, FoeAction, FoeFeature, Lineage, Template, Item, Recipe):
+        for model in (
+            Foe,
+            FoeAction,
+            FoeFeature,
+            FoeProtection,
+            Lineage,
+            Template,
+            Item,
+            Recipe,
+        ):
             copy = model.objects.get(homebrew_campaign=campaign)
             self.assertTrue(copy.is_homebrew)
             self.assertIsNone(copy.homebrew_plot)
@@ -217,7 +235,7 @@ class AdoptLoreTests(PlotLoreTestCase):
             self.assertFalse(copy.visible_to_players)
             self.assertTrue(copy.copied_from.visible_to_players)
         # The master keeps its lore and its links.
-        self.assertEqual(len(self.master_lore()), 7)
+        self.assertEqual(len(self.master_lore()), 8)
         self.assertEqual(self.npc.lineage, self.lineage)
         self.assertCountEqual(
             Foe.objects.filter(plotelement__plot=self.master),
@@ -257,6 +275,11 @@ class AdoptLoreTests(PlotLoreTestCase):
             ),
         )
         self.assertEqual(self.foe.foefeature_set.get(), self.feature)
+        protection = foe.foeprotection_set.get()
+        self.assertEqual(
+            (protection.protection_type, protection.value, protection.copied_from),
+            (self.protection.protection_type, 3, self.protection),
+        )
         # Links between lore objects point at the copies.
         template = Template.objects.get(homebrew_campaign=campaign)
         self.assertEqual(

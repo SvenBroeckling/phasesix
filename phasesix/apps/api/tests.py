@@ -7,7 +7,7 @@ from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
-from apps.armory.models import Item, ItemType
+from apps.armory.models import Item, ItemType, ProtectionType
 from apps.portal.models import Profile
 from apps.potions.models import (
     Recipe,
@@ -270,6 +270,12 @@ class DumpApiViewWorldScopingTests(TestCase):
             name_en="Pack tactics",
             description_en="Gnaws at [[wound|wounded]] targets first.",
         )
+        rat.foeprotection_set.create(
+            protection_type=ProtectionType.objects.create(
+                name_en="Poison Protection", letter_en="P"
+            ),
+            value=2,
+        )
 
         response = self.dump("tirakan")
 
@@ -303,6 +309,7 @@ class DumpApiViewWorldScopingTests(TestCase):
             "motives_and_tactics",
             "group_size",
             "features",
+            "protections",
         }
         for name in ("Rat", "Striped horse"):
             with self.subTest(foe=name):
@@ -323,6 +330,9 @@ class DumpApiViewWorldScopingTests(TestCase):
                         "description": "Gnaws at wounded targets first.",
                     }
                 ],
+                "protections": [
+                    {"type": "Poison Protection", "letter": "P", "value": 2}
+                ],
             },
         )
         self.assertEqual(
@@ -334,6 +344,7 @@ class DumpApiViewWorldScopingTests(TestCase):
                 "motives_and_tactics": None,
                 "group_size": None,
                 "features": [],
+                "protections": [],
             },
         )
 
@@ -393,6 +404,9 @@ class DumpApiViewWorldScopingTests(TestCase):
                 self.assertEqual(self.dump().status_code, 200)
             return len(context.captured_queries)
 
+        # One protection from the start: its kinds load in a query of their own.
+        normal = ProtectionType.objects.create(name_en="Normal", letter_en="N")
+        Foe.objects.get(name_en="Rat").foeprotection_set.create(protection_type=normal)
         before = queries()
         silver = FoeResistanceOrWeakness.objects.create(name_en="Silver")
         for n in range(3):
@@ -402,6 +416,7 @@ class DumpApiViewWorldScopingTests(TestCase):
             foe.weaknesses.add(silver)
             foe.foeaction_set.create(name_en="Bite", effect_en="1")
             foe.foefeature_set.create(name_en="Pack", description_en="Hunts.")
+            foe.foeprotection_set.create(protection_type=normal, value=n + 1)
 
         self.assertEqual(queries(), before)
 

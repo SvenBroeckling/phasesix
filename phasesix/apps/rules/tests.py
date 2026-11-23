@@ -13,13 +13,17 @@ from django.utils import translation
 from django.utils.safestring import mark_safe
 from PIL import Image
 
+from apps.armory.models import ProtectionType
+from apps.characters.models import Character, CharacterFoe
 from apps.magic.models import SpellOrigin
+from apps.rules import protection
 from apps.rules.models import (
     Attribute,
     Extension,
     Foe,
     FoeAction,
     FoeFeature,
+    FoeProtection,
     FoeType,
     Lineage,
     Skill,
@@ -255,6 +259,7 @@ class FoeEncounterFieldsTests(TestCase):
         "motives_and_tactics",
         "group_size",
         "features",
+        "protections",
     }
 
     @classmethod
@@ -307,6 +312,7 @@ class FoeEncounterFieldsTests(TestCase):
                 "motives_and_tactics": None,
                 "group_size": None,
                 "features": [],
+                "protections": [],
             },
         )
 
@@ -340,7 +346,7 @@ class FoeEncounterFieldsTests(TestCase):
             ("Legionary", "Humans", 6, []),
         )
         self.assertEqual(
-            {key: values[key] for key in self.NEW_KEYS - {"features"}},
+            {key: values[key] for key in self.NEW_KEYS - {"features", "protections"}},
             {
                 "role": "minion",
                 "role_display": "Minion",
@@ -424,6 +430,230 @@ class FoeEncounterFieldsTests(TestCase):
         Extension.objects.create(name_de="Kern", identifier="unique-core")
         with self.assertRaises(IntegrityError), transaction.atomic():
             Extension.objects.create(name_de="Kern 2", identifier="unique-core")
+
+
+class FoeProtectionTests(TestCase):
+    """Protection of a foe and what each instance of it spends."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.normal = ProtectionType.objects.create(
+            name_de="Normaler Schutz", name_en="Normal Protection", letter_de="N"
+        )
+        # Translated letter, and no English name (the admin's change message).
+        cls.poison = ProtectionType.objects.create(
+            name_de="Giftschutz", letter_de="G", letter_en="P"
+        )
+        cls.dragon = Foe.objects.create(
+            name_de="Drache",
+            name_en="Dragon",
+            type=FoeType.objects.create(name_de="Ungeheuer", name_en="Monsters"),
+        )
+        # Created in reverse: the protection type's order counts, not the row's.
+        cls.poison_points = FoeProtection.objects.create(
+            foe=cls.dragon, protection_type=cls.poison, value=2
+        )
+        cls.normal_points = FoeProtection.objects.create(
+            foe=cls.dragon, protection_type=cls.normal, value=3
+        )
+
+    def test_values_and_one_row_per_kind(self):
+        for value, valid in (
+            (1, True),
+            (FoeProtection.MAX_VALUE, True),
+            (0, False),
+            (FoeProtection.MAX_VALUE + 1, False),
+        ):
+            with self.subTest(value=value):
+                row = FoeProtection(
+                    foe=self.dragon, protection_type=self.poison, value=value
+                )
+                if valid:
+                    row.full_clean(validate_constraints=False)
+                else:
+                    with self.assertRaises(ValidationError):
+                        row.full_clean(validate_constraints=False)
+        # One row per kind: in validation and in the database.
+        with self.assertRaises(ValidationError):
+            FoeProtection(foe=self.dragon, protection_type=self.poison).full_clean()
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            FoeProtection.objects.create(foe=self.dragon, protection_type=self.normal)
+        # Writes without validation (the ORM, the MCP) stay in range too.
+        for value in (0, FoeProtection.MAX_VALUE + 1):
+            with self.subTest(constraint=value):
+                with self.assertRaises(IntegrityError), transaction.atomic():
+                    FoeProtection.objects.filter(pk=self.normal_points.pk).update(
+                        value=value
+                    )
+
+    def test_as_dict_lists_the_kinds_in_their_order_in_the_language(self):
+        for language, expected in (
+            ("de", [("Normaler Schutz", "N", 3), ("Giftschutz", "G", 2)]),
+            ("en", [("Normal Protection", "N", 3), ("Giftschutz", "P", 2)]),
+        ):
+            with self.subTest(language=language), translation.override(language):
+                self.assertEqual(
+                    [
+                        (row["type"], row["letter"], row["value"])
+                        for row in Foe.objects.get(pk=self.dragon.pk).as_dict()[
+                            "protections"
+                        ]
+                    ],
+                    expected,
+                )
+        with translation.override(None):
+            self.assertEqual(str(self.poison_points), "Giftschutz 2")
+
+    def test_spending_and_restoring_stays_within_the_foe_protection(self):
+        rows = list(self.dragon.foeprotection_set.all())
+        poison = str(self.poison.pk)
+        normal = str(self.normal.pk)
+
+        used = protection.spend(rows, {}, self.poison)
+        used = protection.spend(rows, used, self.poison_points, amount=5)
+        self.assertEqual(used, {poison: 2}, "at most the foe's value")
+        used = protection.spend(rows, used, self.normal.pk)
+        used = protection.restore(rows, used, poison)
+        self.assertEqual(used, {poison: 1, normal: 1})
+        used = protection.restore(rows, used, poison, amount=3)
+        self.assertEqual(used, {normal: 1}, "nothing below zero, no empty keys")
+        self.assertEqual(protection.restore_all(), {})
+        self.assertEqual(
+            [
+                (state.protection_type, state.value, state.used, state.available)
+                for state in protection.states(rows, used)
+            ],
+            [(self.normal, 3, 1, 2), (self.poison, 2, 0, 2)],
+        )
+        for bad in (
+            {"protection_type": 999},
+            *(
+                {"protection_type": poison, "amount": a}
+                for a in (0, -1, "2", 1.0, True)
+            ),
+        ):
+            with self.subTest(bad=bad):
+                for change in (protection.spend, protection.restore):
+                    with self.assertRaises(ValueError):
+                        change(rows, used, **bad)
+        # A token's stored mapping that no longer fits the foe: kinds it lost
+        # go, spent points above the value are clamped, junk counts as none.
+        stale = {normal: 9, poison: "x", "999": 2}
+        self.assertEqual(protection.normalized(rows, stale), {normal: 3})
+        self.assertEqual(protection.restore(rows, stale, normal), {normal: 2})
+        # Token data any client may have written: not a dict, or counts that
+        # are no ints, count as nothing spent.
+        for junk in (
+            [1, 2],
+            "x",
+            5,
+            None,
+            {normal: float("inf"), poison: True},
+            {normal: "2", poison: 1.5},
+        ):
+            with self.subTest(junk=junk):
+                self.assertEqual(protection.normalized(rows, junk), {})
+                self.assertEqual(
+                    [state.used for state in protection.states(rows, junk)], [0, 0]
+                )
+                self.assertEqual(protection.spend(rows, junk, normal), {normal: 1})
+                self.assertEqual(protection.restore(rows, junk, normal), {})
+
+    def test_a_companion_spends_and_restores_its_own_protection(self):
+        companion = CharacterFoe.objects.create(
+            character=self.make_character(), foe=self.dragon
+        )
+        other = CharacterFoe.objects.create(
+            character=companion.character, foe=self.dragon
+        )
+
+        rows = companion.spend_protection(self.normal, amount=2)
+        self.assertEqual([(row.value, row.used) for row in rows], [(3, 2), (2, 0)])
+        companion.spend_protection(self.poison)
+        companion.restore_protection(self.normal)
+        companion.refresh_from_db()
+        self.assertEqual(
+            companion.protection_used,
+            {str(self.normal.pk): 1, str(self.poison.pk): 1},
+        )
+        other.refresh_from_db()
+        self.assertEqual(other.protection_used, {}, "every companion spends its own")
+
+        # The foe's protection is lowered and a kind removed after use.
+        FoeProtection.objects.filter(pk=self.normal_points.pk).update(value=1)
+        companion.spend_protection(self.normal)
+        self.poison_points.delete()
+        rows = companion.restore_protection(self.normal)
+        companion.refresh_from_db()
+        self.assertEqual([(row.value, row.used) for row in rows], [(1, 0)])
+        self.assertEqual(companion.protection_used, {})
+        with self.assertRaises(ValueError):
+            companion.spend_protection(self.poison)
+
+        companion.spend_protection(self.normal)
+        self.assertEqual(companion.restore_all_protection()[0].used, 0)
+        companion.refresh_from_db()
+        self.assertEqual(companion.protection_used, {})
+
+        # A health click on an instance loaded before a spend keeps the spend.
+        stale = CharacterFoe.objects.get(pk=companion.pk)
+        companion.spend_protection(self.normal)
+        stale.modify_health("boost")
+        companion.refresh_from_db()
+        self.assertEqual(
+            (companion.boost, companion.protection_used),
+            (stale.boost, {str(self.normal.pk): 1}),
+        )
+
+    def make_character(self):
+        from django.contrib.auth.models import User
+
+        from apps.armory.models import CurrencyMap
+        from apps.characters.models import Pronoun
+
+        return Character.objects.create(
+            name="Tamer",
+            created_by=User.objects.create_user("tamer"),
+            pronoun=Pronoun.objects.create(nominative_de="sie", dative_de="ihr"),
+            currency_map=CurrencyMap.objects.create(name="Coins"),
+            lineage=Lineage.objects.create(name_de="Mensch"),
+        )
+
+    @override_settings(ALLOWED_HOSTS=["*"])
+    def test_admin_saves_a_foe_protection(self):
+        from django.contrib.auth.models import User
+
+        self.dragon.extensions.add(
+            Extension.objects.create(name_de="Kern", identifier="protect-core")
+        )
+        self.client.force_login(User.objects.create_superuser("protect-admin"))
+        url = reverse("admin:rules_foe_change", args=[self.dragon.pk])
+        data = admin_change_form_data(self.client.get(url))
+        prefix = "foeprotection_set"
+        forms = {
+            data[f"{prefix}-{n}-id"]: n
+            for n in range(int(data[f"{prefix}-TOTAL_FORMS"]))
+        }
+        data[f"{prefix}-{forms[self.normal_points.pk]}-value"] = "4"
+        data[f"{prefix}-{forms[self.poison_points.pk]}-DELETE"] = "on"
+        shock = ProtectionType.objects.create(name_de="Schockschutz", letter_de="S")
+        data.update(
+            {
+                f"{prefix}-TOTAL_FORMS": "3",
+                f"{prefix}-2-foe": self.dragon.pk,
+                f"{prefix}-2-protection_type": shock.pk,
+                f"{prefix}-2-value": "1",
+            }
+        )
+
+        with translation.override("en"):
+            response = self.client.post(url, data)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            list(self.dragon.foeprotection_set.values_list("protection_type", "value")),
+            [(self.normal.pk, 4), (shock.pk, 1)],
+        )
 
 
 @override_settings(ALLOWED_HOSTS=["*"])

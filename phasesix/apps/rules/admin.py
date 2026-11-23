@@ -8,6 +8,7 @@ from apps.rules.models import (
     Foe,
     FoeAction,
     FoeFeature,
+    FoeProtection,
     FoeType,
     Knowledge,
     Lineage,
@@ -373,9 +374,15 @@ class FoeFeatureInline(StackedInline):
     classes = ("collapse",)
 
 
+class FoeProtectionInline(TabularInline):
+    model = FoeProtection
+    extra = 0
+    fields = ("protection_type", "value")
+
+
 @admin.register(Foe)
 class FoeAdmin(ModelAdmin):
-    inlines = [FoeFeatureInline, FoeActionInline]
+    inlines = [FoeProtectionInline, FoeFeatureInline, FoeActionInline]
     list_display = (
         "name_de",
         "name_en",

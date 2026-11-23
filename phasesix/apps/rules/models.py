@@ -7,7 +7,6 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Prefetch, Q, QuerySet, Sum
 from django.urls import reverse
-from django.utils.translation import get_language
 from django.utils.translation import gettext_lazy as _
 from sorl.thumbnail import get_thumbnail
 from transmeta import TransMeta
@@ -23,7 +22,7 @@ from apps.homebrew.models import (
 from apps.worlds.models import World
 from apps.worlds.unique_slugify import unique_slugify
 from phasesix.models import MaterialDetailMixin, ModelWithImage, PhaseSixModel
-from phasesix.utils import name_sort_key, static_thumbnail
+from phasesix.utils import name_sort_key, static_thumbnail, translated_value
 
 CHARACTER_ASPECT_CHOICES = (
     ("base_languages", _("languages")),
@@ -977,6 +976,7 @@ class Foe(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         "foeaction_set",
         "extensions",
         "foefeature_set",
+        "foeprotection_set__protection_type",
     )
 
     extensions = models.ManyToManyField("rules.Extension")
@@ -1136,6 +1136,7 @@ class Foe(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
             "motives_and_tactics": self.motives_and_tactics or None,
             "group_size": self.group_size,
             "features": [feature.as_dict() for feature in self.foefeature_set.all()],
+            "protections": [p.as_dict() for p in self.foeprotection_set.all()],
         }
 
 
@@ -1191,15 +1192,70 @@ class FoeFeature(HomebrewModel, metaclass=TransMeta):
         verbose_name_plural = _("foe features")
 
     def __str__(self):
-        # The admin writes change messages for inline rows with no language
-        # active, where transmeta's getter fails on an empty English name.
-        if get_language() is None:
-            return getattr(self, f"name_{settings.LANGUAGE_CODE}")
-        return self.name
+        # Safe without an active language: the admin's change messages.
+        return translated_value(self, "name")
 
     def as_dict(self):
         return {
             "name": self.name,
             "kind": self.kind,
             "description": self.description,
+        }
+
+
+#: The most points of one kind of protection a foe may have
+#: (``FoeProtection.MAX_VALUE``), for its validator and its check constraint.
+FOE_PROTECTION_MAX_VALUE = 20
+
+
+class FoeProtection(HomebrewModel):
+    """Points of one kind of protection a foe has, as riot gear gives a character.
+
+    Each companion or table token of the foe spends and restores its own
+    points (``apps.rules.protection``); this row is the full amount.
+    """
+
+    MAX_VALUE = FOE_PROTECTION_MAX_VALUE
+
+    foe = models.ForeignKey(Foe, verbose_name=_("foe"), on_delete=models.CASCADE)
+    protection_type = models.ForeignKey(
+        "armory.ProtectionType",
+        verbose_name=_("protection type"),
+        on_delete=models.CASCADE,
+    )
+    value = models.PositiveSmallIntegerField(
+        _("value"),
+        default=1,
+        validators=[MinValueValidator(1), MaxValueValidator(MAX_VALUE)],
+        help_text=_(
+            "Protection is the exception: a leader, a dragon or a solo in heavy "
+            "armour. Minions, hordes and most standard foes have none."
+        ),
+    )
+
+    class Meta:
+        # The order of the character sheet's protection rows.
+        ordering = ("protection_type__ordering", "protection_type__pk")
+        verbose_name = _("foe protection")
+        verbose_name_plural = _("foe protections")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("foe", "protection_type"),
+                name="rules_foeprotection_unique_type",
+            ),
+            models.CheckConstraint(
+                condition=Q(value__gte=1, value__lte=FOE_PROTECTION_MAX_VALUE),
+                name="rules_foeprotection_value_range",
+            ),
+        ]
+
+    def __str__(self):
+        # Safe without an active language: the admin's change messages.
+        return f"{translated_value(self.protection_type, 'name')} {self.value}"
+
+    def as_dict(self):
+        return {
+            "type": self.protection_type.name,
+            "letter": self.protection_type.letter,
+            "value": self.value,
         }
