@@ -115,11 +115,11 @@ class CreateHomebrewChildRowsTests(TestCase):
                 data.update(formset_data(prefix, prefix_rows))
         return self.client.post(f"{url}?campaign_pk={self.campaign.pk}", data)
 
-    def foe(self, name="Höhlenbär", **rows):
+    def foe(self, name="Höhlenbär", role="bruiser", **rows):
         fields = {
             "name_de": name,
             "type": self.foe_type.pk,
-            "role": "bruiser",
+            "role": role,
             "tier": 2,
             "group_size": 1,
             "short_description_de": "Groß.",
@@ -168,9 +168,10 @@ class CreateHomebrewChildRowsTests(TestCase):
 
         self.assertEqual(response.status_code, 302)
         foe = Foe.objects.get(name_de="Höhlenbär")
+        # A bruiser has no group size, whatever was posted.
         self.assertEqual(
             (foe.role, foe.tier, foe.group_size, foe.motives_and_tactics_de),
-            ("bruiser", 2, 1, "Verteidigt die Höhle, flieht vor Feuer."),
+            ("bruiser", 2, None, "Verteidigt die Höhle, flieht vor Feuer."),
         )
         self.assertEqual(
             [(f.name_de, f.kind) for f in foe.foefeature_set.all()],
@@ -182,6 +183,9 @@ class CreateHomebrewChildRowsTests(TestCase):
         )
         self.assertEqual(foe.foeaction_set.get().name_de, "Prankenhieb")
         self.assertEqual(list(self.campaign.plot.unassigned_foes()), [foe])
+        # A minion keeps it.
+        self.assertEqual(self.foe("Ratten", role="minion").status_code, 302)
+        self.assertEqual(Foe.objects.get(name_de="Ratten").group_size, 1)
 
     def test_a_mistyped_row_blocks_the_save_and_shows_its_errors(self):
         good = {

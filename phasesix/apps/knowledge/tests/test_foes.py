@@ -81,7 +81,7 @@ class FoeDocTest(FoeEditTestCase):
         self.write(
             self.path,
             {
-                "role": "bruiser",
+                "role": "horde",
                 "tier": 3,
                 "group_size": 2,
                 "protections": [
@@ -93,7 +93,7 @@ class FoeDocTest(FoeEditTestCase):
         self.write(self.path, {"motives_and_tactics": "Jagt im Rudel."}, lang="de")
         self.foe.refresh_from_db()
         self.assertEqual(
-            (self.foe.role, self.foe.tier, self.foe.group_size), ("bruiser", 3, 2)
+            (self.foe.role, self.foe.tier, self.foe.group_size), ("horde", 3, 2)
         )
         self.assertEqual(self.foe.motives_and_tactics_de, "Jagt im Rudel.")
         self.assertEqual(
@@ -103,7 +103,7 @@ class FoeDocTest(FoeEditTestCase):
         self.assertFalse(self.foe.foeprotection_set.filter(is_homebrew=True).exists())
 
         text = self.call("read", path=self.path, lang="en")
-        self.assertIn('role: "bruiser"', text)
+        self.assertIn('role: "horde"', text)
         self.assertIn("tier: 3", text)
         self.assertIn("group_size: 2", text)
         self.assertIn(
@@ -121,6 +121,11 @@ class FoeDocTest(FoeEditTestCase):
         self.assertIn(f"* Fur - id {fur.pk}, letter F", kinds)
         # In the site's order of the kinds, the highest ordering first.
         self.assertLess(kinds.index("* Fire"), kinds.index("* Fur"))
+
+        # Another role without a group size of its own clears the size.
+        self.write(self.path, {"role": "bruiser"})
+        self.foe.refresh_from_db()
+        self.assertEqual((self.foe.role, self.foe.group_size), ("bruiser", None))
 
         # Nulls and "" clear, [] removes the protection.
         self.write(
@@ -178,6 +183,9 @@ class FoeDocTest(FoeEditTestCase):
             ({"tier": 5}, "tier: must be from 1 to 4"),
             ({"tier": 0}, "tier: must be from 1 to 4"),
             ({"group_size": 1001}, "group_size: must be from 1 to 1000"),
+            # Only a minion or horde has a group size; the foe has no role.
+            ({"group_size": 3}, "group_size: only a minion or horde"),
+            ({"role": "solo", "group_size": 3}, "group_size: only a minion or horde"),
             ({"protections": {"Fur": 2}}, "protections: expected a list"),
             ({"protections": [{"type": "Fur"}]}, "each entry is"),
             ({"protections": [{"type": "Ice", "value": 1}]}, "no choice 'Ice'"),
@@ -195,7 +203,9 @@ class FoeDocTest(FoeEditTestCase):
                 text = self.write(self.path, fields, expect_error=True)
                 self.assertIn(message, text)
         self.foe.refresh_from_db()
-        self.assertEqual((self.foe.role, self.foe.tier), ("", None))
+        self.assertEqual(
+            (self.foe.role, self.foe.tier, self.foe.group_size), ("", None, None)
+        )
         self.assertFalse(self.foe.foeprotection_set.exists())
         # Only who may write the foe writes its protection.
         self.write(
@@ -356,18 +366,41 @@ class FoeMotivesTest(FoeEditTestCase):
         return self.SECTION in self.call("read", token=token, path=path, lang=lang)
 
     def test_players_never_read_a_campaign_foes_motives(self):
-        for lang, text in (("de", "Lauert."), ("en", "Lurks.")):
+        from apps.characters.models import Character
+        from apps.knowledge.models import AccessToken
+        from apps.knowledge.tests.utils import create_user
+
+        for lang in ("de", "en"):
             with self.subTest(lang=lang):
                 player = self.call("read", path="/foes/moor-hag.md", lang=lang)
                 self.assertIn("Moorhexe", player)
                 self.assertNotIn(self.SECTION, player)
-                self.assertNotIn(text, player)
+                # Neither the text of the language nor the other one as a
+                # fallback.
+                self.assertNotIn("Lauert.", player)
+                self.assertNotIn("Lurks.", player)
                 self.assertTrue(
                     self.reads_motives("/foes/moor-hag.md", self.gm_token, lang)
                 )
-        # A player-brewed foe: its creator and the game master.
+        # A player-brewed foe: its creator and the game master, not the
+        # other players of the campaign, who see the foe itself.
         self.assertTrue(self.reads_motives(self.path))
         self.assertTrue(self.reads_motives(self.path, self.gm_token))
+        other = create_user("other_player")
+        Character.objects.create(
+            name="Other",
+            created_by=other,
+            campaign=self.campaign,
+            lineage=self.pc.lineage,
+            pronoun=self.pc.pronoun,
+            currency_map=self.pc.currency_map,
+        )
+        other_player = self.call(
+            "read", token=AccessToken.issue(other), path=self.path, lang="en"
+        )
+        self.assertIn("Ash hound", other_player)
+        self.assertNotIn(self.SECTION, other_player)
+        self.assertNotIn("Lurks.", other_player)
         # A superuser may write every foe.
         from apps.knowledge.kinds.data import shows_motives
         from apps.knowledge.kinds.foes import may_write

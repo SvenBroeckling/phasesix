@@ -449,8 +449,30 @@ CreateFoeProtectionFormSet = forms.inlineformset_factory(
 CreateFoeProtectionFormSet.legend = _("Protection")
 CreateFoeProtectionFormSet.hint = FOE_PROTECTION_HINT
 
+#: The roles a foe's ``group_size`` belongs to: one entry stands for several
+#: creatures. Any other role, and no role, has no group size.
+GROUP_SIZE_ROLES = (Foe.Role.MINION, Foe.Role.HORDE)
 
-class CreateFoeForm(CreateHomebrewForm):
+
+class FoeGroupSizeForm(forms.ModelForm):
+    """Base of the foe forms (create, review, lore and the campaign's
+    homebrew editor): a foe whose role is not in ``GROUP_SIZE_ROLES`` is
+    saved without a group size, whatever was posted. The browser hides the
+    field for those roles; this keeps a stale or hand-made post out too."""
+
+    def clean(self):
+        cleaned_data = super().clean()
+        role = cleaned_data.get("role", self.instance.role)
+        if "group_size" in self.fields and role not in GROUP_SIZE_ROLES:
+            cleaned_data["group_size"] = None
+        return cleaned_data
+
+
+class CreateFoeForm(FoeGroupSizeForm, CreateHomebrewForm):
+    #: The base of the German/English forms built from this one
+    #: (``curators_desk.forms.get_homebrew_review_form_class``).
+    review_base_form = FoeGroupSizeForm
+
     formset_classes = (
         CreateFoeActionFormSet,
         CreateFoeFeatureFormSet,

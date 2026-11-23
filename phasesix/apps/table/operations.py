@@ -340,6 +340,12 @@ def token_patch(table, patch):
     A foe (``foe_id``, a plot foe or another foe in the campaign's scope)
     token starts at the foe's full health and keeps its own health from
     then on.
+
+    ``plot_items.place_scene_foe`` (place N of a scene's foes) builds its
+    tokens without this and ``protocol.apply_patch``, from
+    ``sources.token_defaults`` and one ``bulk_create``: a change to how a
+    token is made here (or in ``apply_patch`` and ``create_object``) has
+    to be made there too.
     """
     defaults = {}
     links = protocol.SOURCE_LINKS

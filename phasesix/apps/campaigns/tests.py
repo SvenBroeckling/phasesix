@@ -4230,7 +4230,7 @@ class CampaignHomebrewTabTests(TestCase):
                     feature = obj.foefeature_set.get()
                     protection = obj.foeprotection_set.get()
                     data.update(
-                        role="leader",
+                        role="horde",
                         tier=3,
                         group_size=2,
                         motives_and_tactics_de="Hütet das Nest.",
@@ -4310,7 +4310,7 @@ class CampaignHomebrewTabTests(TestCase):
                     )
                     self.assertEqual(
                         (obj.role, obj.tier, obj.group_size),
-                        ("leader", 3, 2),
+                        ("horde", 3, 2),
                     )
                     self.assertEqual(
                         (obj.motives_and_tactics_de, obj.motives_and_tactics_en),

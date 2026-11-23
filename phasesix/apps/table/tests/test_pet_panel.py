@@ -501,6 +501,18 @@ class PetPanelTest(FoePanelFixtures):
         self.assertEqual(self.token.data["health"], {"value": 4, "max": 7})
         self.assertEqual(self.token.data["protection_used"], {str(normal.pk): 2})
 
+        # A token placed before tokens carried protection gets the
+        # companion's from a health change, too.
+        self.token.data = {"health": {"value": 4, "max": 7}}
+        self.token.save()
+        with self.captureOnCommitCallbacks(execute=True):
+            CharacterFoe.objects.get(pk=self.pet.pk).modify_health("wound")
+        self.token.refresh_from_db()
+        self.assertEqual(
+            self.token.data,
+            {"health": {"value": 3, "max": 7}, "protection_used": {str(normal.pk): 1}},
+        )
+
     def test_the_pet_panel_loads_features_and_protection_once(self):
         from django.db import connection
         from django.test.utils import CaptureQueriesContext

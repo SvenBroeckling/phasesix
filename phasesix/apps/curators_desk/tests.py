@@ -2479,7 +2479,8 @@ class MasterPlotLoreTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("modal-hide", response["HX-Trigger-After-Settle"])
         foe.refresh_from_db()
-        self.assertEqual((foe.role, foe.group_size), ("leader", 3))
+        # A leader has no group size, whatever was posted.
+        self.assertEqual((foe.role, foe.group_size), ("leader", None))
         self.assertEqual(
             [(f.name_en, f.kind) for f in foe.foefeature_set.all()],
             [("Calls for help", "action")],
