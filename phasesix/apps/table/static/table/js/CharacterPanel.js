@@ -10,6 +10,8 @@ const COVERS_TABLE = 0.6;
 const KEY_MESSAGE = "table-panel-key";
 const NOTICE_MESSAGE = "table-panel-notice";
 const PORTRAIT_MESSAGE = "table-panel-portrait";
+/** Message type the table posts into a foe or pet panel to reload its health card. */
+const REFRESH_MESSAGE = "table-panel-refresh";
 
 /**
  * `value` if it is an http(s) URL, absolute or relative to this page (the panel sends sorl's URL,
@@ -299,6 +301,22 @@ export class CharacterPanel {
     const { name, frameLabel } = this._pendingTitle;
     this._setTitle(name, frameLabel);
     if (hadFocus) frame.focus({ preventScroll: true });
+  }
+
+  /**
+   * Ask a foe or pet token's panel page to reload its health card, after the token's health or
+   * protection changed elsewhere (panel_embed.js). The page stays loaded while the panel is
+   * closed, so it is asked then too; other pages are left alone.
+   * @param {string} tokenId
+   */
+  refreshToken(tokenId) {
+    const keys = [`foe:${tokenId}`, `pet:${tokenId}`];
+    const frames = [];
+    if (keys.includes(this._loadedKey)) frames.push(this.frame);
+    if (this._pending && keys.includes(this._pendingKey)) frames.push(this._pending);
+    for (const frame of frames) {
+      frame.contentWindow?.postMessage({ type: REFRESH_MESSAGE }, window.location.origin);
+    }
   }
 
   /** Stop loading a page that is no longer wanted. */

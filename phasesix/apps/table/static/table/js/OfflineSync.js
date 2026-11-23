@@ -38,6 +38,8 @@ const DIE_SIZE = 64;
 const WIKI_RESULTS = 30;
 /** The demo world foe search answers at most this many, like the server (`WORLD_FOE_LIMIT`). */
 const WORLD_FOE_RESULTS = 50;
+/** The most tokens one "place N" makes (`PlotElementFoe.MAX_COUNT`). */
+const MAX_SCENE_FOES = 99;
 /** What flies when tossed, and what a toss may change (`protocol.FLING_KINDS`, `FLING_FIELDS`). */
 const FLING_KINDS = ["die", "prop"];
 const FLING_FIELDS = ["x", "y", "rotation"];
@@ -819,14 +821,56 @@ export class OfflineSync extends Emitter {
   }
 
   /**
-   * The demo world's foes whose name contains the query, like the server's `table:world_foes`.
+   * A scene's foe as `count` tokens, like the server's `table:plot_foe_add`: each with the foe's
+   * full health, numbered when there are several, the first in the cell at x/y and the others
+   * on the cells around it nearest first, where no other token lies (GM only).
+   * @param {import("./types.js").SceneFoeRequest} request
+   * @returns {Promise<ObjectData[]>}
+   */
+  async addSceneFoe({ x, y, element, foe, count, hidden }) {
+    await new Promise((resolve) => window.setTimeout(resolve, 50));
+    if (!this.me.is_gm) throw new Error("only the game master may do this");
+    const entry = this.plot?.elements.find((candidate) => candidate.id === element)?.foes?.find((candidate) => candidate.id === foe);
+    if (!entry) throw new Error(t("adventure.notFound"));
+    if (!Number.isInteger(count) || count < 1 || count > MAX_SCENE_FOES) {
+      throw new Error(t("adventure.countRange", { max: MAX_SCENE_FOES }));
+    }
+    const size = battlemapAt(this.objects.values(), x, y)?.grid.size ?? 100;
+    /** @type {TokenSource} */
+    const source = {
+      kind: "plot_foe",
+      id: entry.id,
+      name: entry.name,
+      image_url: entry.image_url,
+      owner_user_id: null,
+      health: { value: entry.health, max: entry.health },
+    };
+    const taken = [...this.objects.values()].filter((object) => object.layer === "tokens");
+    const made = [];
+    for (const spot of freeSpots(taken, x, y, size, count)) {
+      const object = this._tokenObject(source, spot.x, spot.y);
+      if (count > 1) object.name = `${entry.name} ${made.length + 1}`;
+      object.hidden = !!hidden;
+      taken.push(object);
+      made.push(object);
+    }
+    for (const object of made) this._insert(object);
+    return structuredClone(made);
+  }
+
+  /**
+   * The demo world's foes whose name contains the query, with the role and tier asked for, like
+   * the server's `table:world_foes`.
    * @param {string} query
+   * @param {import("./types.js").FoeFilters} [filters]
    * @returns {Promise<import("./types.js").WorldFoeListing>}
    */
-  async fetchWorldFoes(query) {
+  async fetchWorldFoes(query, { role, tier } = {}) {
     await new Promise((resolve) => window.setTimeout(resolve, 50));
     const needle = query.trim().toLowerCase();
-    const foes = this.worldFoes.filter((foe) => foe.name.toLowerCase().includes(needle));
+    const foes = this.worldFoes.filter(
+      (foe) => foe.name.toLowerCase().includes(needle) && (!role || foe.role === role) && (!tier || foe.tier === tier),
+    );
     return { foes: structuredClone(foes.slice(0, WORLD_FOE_RESULTS)), truncated: foes.length > WORLD_FOE_RESULTS };
   }
 
@@ -885,10 +929,21 @@ export class OfflineSync extends Emitter {
       this._reply({ type: "error", message: "Unknown token source" });
       return null;
     }
-    const x = Number(props.x) || 0;
-    const y = Number(props.y) || 0;
+    const object = this._tokenObject(source, Number(props.x) || 0, Number(props.y) || 0);
+    this._insert(object);
+    return object.id;
+  }
+
+  /**
+   * A new token of a source, centred on x/y, one grid cell of the map there (else 100) large.
+   * @param {TokenSource} source
+   * @param {number} x
+   * @param {number} y
+   * @returns {ObjectData}
+   */
+  _tokenObject(source, x, y) {
     const size = battlemapAt(this.objects.values(), x, y)?.grid.size ?? 100;
-    const object = this._complete({
+    return this._complete({
       kind: "token",
       name: source.name,
       url: source.image_url,
@@ -903,10 +958,8 @@ export class OfflineSync extends Emitter {
       // Offline the pet's owner is unknown: it opens no sheet (the harness has none anyway).
       owner_character_id: null,
       controlled_by: (source.kind === "character" || source.kind === "pet") && source.owner_user_id ? [source.owner_user_id] : [],
-      data: { border: { ...DEFAULT_BORDER }, shape: "round", ...(source.health ? { health: source.health } : {}) },
+      data: { border: { ...DEFAULT_BORDER }, shape: "round", ...(source.health ? { health: { ...source.health } } : {}) },
     });
-    this._insert(object);
-    return object.id;
   }
 
   /**
@@ -1176,4 +1229,41 @@ function flingRefusal(fling) {
   }
   if ("roll" in fling && fling.roll !== true) return "fling roll may only be true";
   return "";
+}
+
+/**
+ * Where `count` tokens of `size` go around x/y, like `placement.free_positions`: the cell at x/y
+ * first, then the cells of a lattice through it, one token apart, nearest first, skipping those
+ * an existing token overlaps. Gives fewer spots only when the rings run out.
+ * @param {{x: number, y: number, width: number, height: number}[]} taken
+ * @param {number} x
+ * @param {number} y
+ * @param {number} size
+ * @param {number} count
+ * @returns {{x: number, y: number}[]}
+ */
+export function freeSpots(taken, x, y, size, count) {
+  const boxes = taken.map((box) => ({ ...box }));
+  /** @type {{x: number, y: number}[]} */
+  const spots = [];
+  const overlaps = (/** @type {number} */ cx, /** @type {number} */ cy) =>
+    boxes.some((box) => cx - size / 2 < box.x + box.width && box.x < cx + size / 2 && cy - size / 2 < box.y + box.height && box.y < cy + size / 2);
+  for (let ring = 0; ring <= 12 && spots.length < count; ring++) {
+    /** @type {{x: number, y: number, d: number}[]} */
+    const cells = [];
+    for (let i = -ring; i <= ring; i++) {
+      for (let j = -ring; j <= ring; j++) {
+        if (Math.max(Math.abs(i), Math.abs(j)) !== ring) continue;
+        cells.push({ x: x + i * size, y: y + j * size, d: i * i + j * j });
+      }
+    }
+    cells.sort((a, b) => a.d - b.d || a.y - b.y || a.x - b.x);
+    for (const cell of cells) {
+      if (spots.length >= count) break;
+      if (overlaps(cell.x, cell.y)) continue;
+      spots.push({ x: cell.x, y: cell.y });
+      boxes.push({ x: cell.x - size / 2, y: cell.y - size / 2, width: size, height: size });
+    }
+  }
+  return spots;
 }

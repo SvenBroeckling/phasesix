@@ -6,7 +6,9 @@
   - `companion` (a CharacterFoe): its own spent points, dimmed after the ready ones;
   - `protection_used` (a table token's data["protection_used"]): that token's spent points;
   - neither: the foe's full protection;
-  or `protection_rows`, the tag's result where the caller has it already.
+  or `protection_rows`, the tag's result where the caller has it already. A caller that always
+  has them (the table panels, whose views build them) also passes `protection_rows_given`, so an
+  empty list (a foe without protection) is taken as it is and the tag runs no query of its own.
 
   Two forms:
   - default: one row per kind, its name and what it does on the left, its tokens on the right
@@ -28,7 +30,7 @@
     refresh event and `protection_focus_id`, which keeps the focus on the pressed token.
   Without `protection_spend_url` the tokens are plain symbols.
 {% endcomment %}
-{% if not protection_rows %}{% foe_protection foe companion=companion used=protection_used as protection_rows %}{% endif %}
+{% if not protection_rows_given and not protection_rows %}{% foe_protection foe companion=companion used=protection_used as protection_rows %}{% endif %}
 {% if protection_rows %}
   {% if inline %}
     <span class="foe-protection-inline">

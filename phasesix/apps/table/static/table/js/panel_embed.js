@@ -11,6 +11,10 @@
  * table opens it in its private portrait viewer (`name`, `imageUrl`), a page with the panel in
  * its sidebar opens `modal` (the button's `data-modal-*`) in its site modal (sidebar_right.js).
  * Opened on its own, the panel page shows the modal itself (`data-modal-url`, modals.js).
+ *
+ * The table asks the page to reload its health card (`table-panel-refresh`) when the token's
+ * health or protection changed elsewhere: every `[data-panel-refresh]` element's event is sent
+ * on the document, as Damage and Heal send it after a click (`table/_panel_vitals.html`).
  */
 (() => {
   if (window.parent === window) return;
@@ -42,6 +46,14 @@
     },
     true,
   );
+  window.addEventListener("message", (event) => {
+    if (event.origin !== window.location.origin || event.source !== window.parent) return;
+    if (event.data?.type !== "table-panel-refresh") return;
+    for (const card of document.querySelectorAll("[data-panel-refresh]")) {
+      const name = /** @type {HTMLElement} */ (card).dataset.panelRefresh;
+      if (name) document.dispatchEvent(new Event(name));
+    }
+  });
   // A refused action (action_trigger.js) that explains itself shows as a toast on the table.
   document.addEventListener("action-trigger:error", (event) => {
     const message = /** @type {CustomEvent} */ (event).detail?.data?.error;

@@ -9,6 +9,8 @@ words like "Table" or "Stop" apart from the same msgids elsewhere in the project
 
 from django.utils.translation import pgettext
 
+from apps.rules.models import Foe
+
 
 def table_labels() -> dict[str, str]:
     return {
@@ -723,6 +725,25 @@ def table_labels() -> dict[str, str]:
         "world.foeMeta": pgettext("table", "{type} · health {health}"),
         "world.asToken": pgettext("table", "Place as token"),
         "world.placeFoe": pgettext("table", "Place {name} as a token"),
+        "world.foeFilters": pgettext("table", "Filter the foes"),
+        "world.foesFilterNoMatch": pgettext(
+            "table", "No foe matches the search and the filters."
+        ),
+        "world.clearFilters": pgettext("table", "Clear the filters"),
+        "foe.role": pgettext("table", "Role"),
+        "foe.tier": pgettext("table", "Tier"),
+        "foe.any": pgettext("table", "Any"),
+        "foe.tierN": pgettext("table", "Tier {tier}"),
+        "foe.tierOf": pgettext("table", "Tier {tier} of {max}"),
+        "adventure.foes": pgettext("table", "Foes"),
+        "adventure.count": pgettext("table", "How many {name}"),
+        "adventure.place": pgettext("table", "Place {count}"),
+        "adventure.placeFoe": pgettext("table", "Place a token of {name}"),
+        "adventure.placeFoes": pgettext("table", "Place {count} tokens of {name}"),
+        "adventure.countRange": pgettext("table", "Place between 1 and {max} tokens."),
+        "adventure.notFound": pgettext("table", "Not found in the adventure."),
+        # The roles keep the msgids of the foe forms and cards (rules.Foe.Role).
+        **{f"foe.role.{role.value}": str(role.label) for role in Foe.Role},
         "adventure.noPlot": pgettext("table", "This campaign has no adventure."),
         "adventure.error": pgettext("table", "Could not load the adventure: {message}"),
         "menu.pull": pgettext("table", "Bring players' view here"),

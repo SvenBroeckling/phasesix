@@ -10923,6 +10923,330 @@ button.table-adventure-picker__thumb:focus-visible {
   opacity: 0.6;
 }
 
+/* ---- Foes in the pickers: role and tier (foeBadges.js), filters, scene foes ---------------- */
+
+/* Read by screen readers only. */
+.table-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.table-foe-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+
+.table-foe-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 5px;
+  color: var(--table-text);
+  font-size: 11px;
+  line-height: 18px;
+  white-space: nowrap;
+  background: rgba(var(--table-white-rgb), 0.05);
+  border: 1px solid rgba(var(--table-white-rgb), 0.16);
+  border-radius: 4px;
+}
+
+/* The upper tiers get a firmer frame, as on the site's badges; the bars carry the number. */
+.table-foe-tier.is-tier-3,
+.table-foe-tier.is-tier-4 {
+  border-color: rgba(var(--table-accent-rgb), 0.55);
+}
+
+.table-foe-tier.is-tier-4 {
+  background: rgba(var(--table-accent-rgb), 0.14);
+}
+
+/* Four rising bars, filled up to the tier. */
+.table-foe-tier__meter {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 1.5px;
+  height: 11px;
+}
+
+.table-foe-tier__meter > span {
+  width: 3px;
+  background: rgba(var(--table-white-rgb), 0.22);
+  border-radius: 1px;
+}
+
+.table-foe-tier__meter > span:nth-child(1) { height: 5px; }
+.table-foe-tier__meter > span:nth-child(2) { height: 7px; }
+.table-foe-tier__meter > span:nth-child(3) { height: 9px; }
+.table-foe-tier__meter > span:nth-child(4) { height: 11px; }
+
+.table-foe-tier__meter > span.is-on {
+  background: var(--table-accent-text);
+}
+
+.table-adventure-picker__item .table-foe-badges {
+  margin-top: -1px;
+}
+
+/* World picker: role and tier filters under the foe search. */
+.table-world-picker__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 16px;
+  margin: 8px 0 10px;
+}
+
+.table-world-picker__filter {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.table-world-picker__filter-label {
+  margin: 0;
+  padding: 0;
+  color: var(--table-muted);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.table-world-picker__select {
+  box-sizing: border-box;
+  height: 30px;
+  padding: 3px 8px;
+  color: var(--table-text);
+  font: inherit;
+  font-size: 13px;
+  background: rgba(var(--table-black-rgb), 0.25);
+  border: 1px solid rgba(var(--table-white-rgb), 0.16);
+  border-radius: 6px;
+}
+
+.table-world-picker__select option {
+  color: initial;
+}
+
+.table-world-picker__select:focus-visible {
+  border-color: var(--table-accent);
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(var(--table-accent-rgb), 0.35);
+}
+
+/* The tier: joined toggles, "Any" and one per tier with its bars. */
+.table-world-picker__segments {
+  box-sizing: border-box;
+  display: inline-flex;
+  height: 30px;
+  overflow: hidden;
+  border: 1px solid rgba(var(--table-white-rgb), 0.16);
+  border-radius: 6px;
+}
+
+.table-world-picker__segment-input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.table-world-picker__segment {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 9px;
+  color: var(--table-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.table-world-picker__segment-input:not(:first-child) + .table-world-picker__segment {
+  border-left: 1px solid rgba(var(--table-white-rgb), 0.12);
+}
+
+.table-world-picker__segment:hover {
+  color: var(--table-text);
+  background: rgba(var(--table-accent-rgb), 0.12);
+}
+
+.table-world-picker__segment-input:checked + .table-world-picker__segment {
+  color: var(--table-text);
+  background: rgba(var(--table-accent-rgb), 0.24);
+}
+
+.table-world-picker__segment-input:focus-visible + .table-world-picker__segment {
+  position: relative;
+  z-index: 1;
+  outline: 2px solid var(--table-accent);
+  outline-offset: -2px;
+}
+
+.table-world-picker__clear {
+  align-self: flex-start;
+  margin-top: 6px;
+}
+
+/* Adventure picker: a scene's foes, one row each, with the number to place. */
+.table-adventure-picker__foes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.table-adventure-picker__foe {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 6px;
+  font-size: 12px;
+  background: rgba(var(--table-white-rgb), 0.04);
+  border: 1px solid rgba(var(--table-white-rgb), 0.1);
+  border-radius: 8px;
+}
+
+.table-adventure-picker__foe-portrait {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+  color: rgba(var(--table-accent-rgb), 0.7);
+  background: rgba(var(--table-accent-rgb), 0.12);
+  border-radius: 50%;
+}
+
+.table-adventure-picker__foe-portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.table-adventure-picker__foe-portrait .table-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.table-adventure-picker__foe-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.table-adventure-picker__foe-name {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The number and "Place N" as one control: the field says how many, the button does it. */
+.table-adventure-picker__place {
+  display: inline-flex;
+  align-items: stretch;
+}
+
+.table-adventure-picker__count {
+  width: 3.4em;
+  min-height: 32px;
+  padding: 2px 4px 2px 8px;
+  color: var(--table-text);
+  font: inherit;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  background: rgba(var(--table-black-rgb), 0.25);
+  border: 1px solid rgba(var(--table-white-rgb), 0.18);
+  border-right: 0;
+  border-radius: 6px 0 0 6px;
+}
+
+.table-adventure-picker__count:focus-visible {
+  position: relative;
+  z-index: 1;
+  border-color: var(--table-accent);
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(var(--table-accent-rgb), 0.35);
+}
+
+.table-adventure-picker__count[aria-invalid] {
+  border-color: var(--table-danger);
+  box-shadow: 0 0 0 1px var(--table-danger);
+}
+
+.table-adventure-picker__place-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  color: var(--table-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  background: rgba(var(--table-accent-rgb), 0.2);
+  border: 1px solid rgba(var(--table-accent-rgb), 0.55);
+  border-radius: 0 6px 6px 0;
+  cursor: pointer;
+}
+
+.table-adventure-picker__place-button .table-icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--table-accent-text);
+}
+
+.table-adventure-picker__place-button:hover,
+.table-adventure-picker__place-button:focus-visible {
+  background: rgba(var(--table-accent-rgb), 0.34);
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(var(--table-accent-rgb), 0.35);
+}
+
+/* Narrow: the number and "Place N" go under the name. */
+@media (max-width: 480px) {
+  .table-adventure-picker__foe {
+    grid-template-columns: 36px minmax(0, 1fr);
+  }
+
+  .table-adventure-picker__place {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
+/* Token picker: a plot foe's role and tier under its name. */
+.table-token-picker__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.table-token-picker__text .table-token-picker__name {
+  flex: none;
+}
+
 .table-adventure-picker__name {
   overflow: hidden;
   text-overflow: ellipsis;

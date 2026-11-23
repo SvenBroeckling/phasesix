@@ -114,8 +114,20 @@ export function demoPlot() {
           { id: 104, name: "The well", image_url: null, has_text: true },
         ],
         handouts: [{ id: 201, name: "The warden's letter", image_url: letter(), has_text: true }],
+        foes: [
+          { ...GHOUL, count: 2, is_visible: true },
+        ],
       },
-      { id: 2, name: "The ferry", depth: 1, has_player_summary: false, has_gm_notes: false, locations: [], handouts: [] },
+      {
+        id: 2,
+        name: "The ferry",
+        depth: 1,
+        has_player_summary: false,
+        has_gm_notes: false,
+        locations: [],
+        handouts: [],
+        foes: [{ ...RAT, count: 6, is_visible: false }],
+      },
       {
         id: 3,
         name: "Act II: Below",
@@ -124,10 +136,31 @@ export function demoPlot() {
         has_gm_notes: true,
         locations: [{ id: 103, name: "Crypt gate", image_url: vista("#2a2f3a", "#1b1a19", "Crypt gate"), has_text: false }],
         handouts: [],
+        foes: [
+          { ...GHOUL, count: 4, is_visible: true },
+          { ...WARDEN, count: 1, is_visible: false },
+        ],
+      },
+      // What no element links, as the server lists it last (`UNASSIGNED_ELEMENT_ID`).
+      {
+        id: 0,
+        name: "Not in any scene",
+        depth: 0,
+        has_player_summary: false,
+        has_gm_notes: false,
+        locations: [],
+        handouts: [],
+        foes: [{ ...LURKER, count: 1, is_visible: false }],
       },
     ],
   };
 }
+
+/** The plot's foes, as `sources.foe_entry` gives them (role and tier may be unset). */
+const GHOUL = { id: 5, name: "Crypt Ghoul", image_url: portrait("#3a4a2a", "G"), health: 14, type: "Undead", role: "bruiser", role_display: "Bruiser", tier: 2 };
+const RAT = { id: 6, name: "Bone Rat", image_url: null, health: 6, type: "Beasts", role: "horde", role_display: "Horde", tier: 1 };
+const WARDEN = { id: 7, name: "The Drowned Warden", image_url: portrait("#2f3a5f", "W"), health: 40, type: "Undead", role: "solo", role_display: "Solo", tier: 4 };
+const LURKER = { id: 8, name: "Silt Lurker", image_url: null, health: 9, type: "Beasts", role: null, role_display: null, tier: null };
 
 /** The demo plot's texts, keyed like `plotTextKey` in OfflineSync. */
 /** @returns {Record<string, string>} */
@@ -164,13 +197,13 @@ export function demoWiki() {
  */
 export function demoWorldFoes() {
   const foes = [
-    { id: 501, name: "Marsh Troll", image_url: portrait("#3d5a3a", "T"), health: 18, type: "Giants" },
-    { id: 502, name: "Drowned Priest", image_url: portrait("#2f4a5f", "P"), health: 9, type: "Undead" },
-    { id: 503, name: "Bog Wisp", image_url: null, health: 4, type: "Spirits" },
-    { id: 504, name: "Reed Stalker with an unusually long name", image_url: portrait("#5a4a2a", "R"), health: 7, type: "Beasts" },
+    { id: 501, name: "Marsh Troll", image_url: portrait("#3d5a3a", "T"), health: 18, type: "Giants", role: "bruiser", role_display: "Bruiser", tier: 3 },
+    { id: 502, name: "Drowned Priest", image_url: portrait("#2f4a5f", "P"), health: 9, type: "Undead", role: "leader", role_display: "Leader", tier: 2 },
+    { id: 503, name: "Bog Wisp", image_url: null, health: 4, type: "Spirits", role: "skulk", role_display: "Skulk", tier: 1 },
+    { id: 504, name: "Reed Stalker with an unusually long name", image_url: portrait("#5a4a2a", "R"), health: 7, type: "Beasts", role: null, role_display: null, tier: null },
   ];
   for (let i = 1; i <= 50; i++) {
-    foes.push({ id: 600 + i, name: `Smuggler ${String(i).padStart(2, "0")}`, image_url: null, health: 6, type: "Humans" });
+    foes.push({ id: 600 + i, name: `Smuggler ${String(i).padStart(2, "0")}`, image_url: null, health: 6, type: "Humans", role: i % 5 ? "minion" : "ranged", role_display: i % 5 ? "Minion" : "Ranged", tier: 1 });
   }
   return foes;
 }
@@ -188,8 +221,8 @@ export function demoSources() {
     { kind: "pet", id: 32, name: "Pip", image_url: null, owner_user_id: 3, health: { value: 3, max: 3 } },
     { kind: "npc", id: 21, name: "Brother Edrin", image_url: portrait("#5b4a7a", "E"), owner_user_id: null, health: null },
     { kind: "npc", id: 22, name: "The Ferryman", image_url: null, owner_user_id: null, health: null },
-    { kind: "plot_foe", id: 5, name: "Crypt Ghoul", image_url: portrait("#3a4a2a", "G"), owner_user_id: null, health: { value: 14, max: 14 } },
-    { kind: "plot_foe", id: 6, name: "Bone Rat", image_url: null, owner_user_id: null, health: { value: 2, max: 6 } },
+    { kind: "plot_foe", id: 5, name: "Crypt Ghoul", image_url: portrait("#3a4a2a", "G"), owner_user_id: null, health: { value: 14, max: 14 }, role: "bruiser", role_display: "Bruiser", tier: 2 },
+    { kind: "plot_foe", id: 6, name: "Bone Rat", image_url: null, owner_user_id: null, health: { value: 2, max: 6 }, role: "horde", role_display: "Horde", tier: 1 },
   ];
 }
 
