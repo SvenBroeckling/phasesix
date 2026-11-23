@@ -6,6 +6,7 @@
          src="{% image_url object geometry="600x600" crop="center" %}"
          alt="{{ object }}" {% focal_image_attrs object editor=False image_url="600x600" %}>
   </figure>
+  {% include "rules/_foe_badges.html" with foe=object.foe %}
 
   {% if may_edit %}
     <div class="sidebar-actions">
@@ -31,10 +32,12 @@
   {% endif %}
 
   {% if may_edit %}
-    {% include "rules/_foe_stat_block.html" with foe=object.foe show_description=True roll_character=object.character.id roller=object %}
+    {% include "rules/_foe_stat_block.html" with foe=object.foe companion=object show_description=True roll_character=object.character.id roller=object %}
   {% else %}
-    {% include "rules/_foe_stat_block.html" with foe=object.foe show_description=True %}
+    {% include "rules/_foe_stat_block.html" with foe=object.foe companion=object show_description=True %}
   {% endif %}
+
+  {% include "rules/_foe_features.html" with foe=object.foe %}
 
   {% if object.foe.foeaction_set.all %}
     <section class="sidebar-section">

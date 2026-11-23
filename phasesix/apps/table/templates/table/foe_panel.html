@@ -39,7 +39,7 @@
 
       {% url 'table:foe_health' pk=token.pk mode='wound' as wound_url %}
       {% url 'table:foe_health' pk=token.pk mode='heal' as heal_url %}
-      {% include "table/_panel_vitals.html" with card_id="foe-health" refresh_event="refresh-foe-health" %}
+      {% include "table/_panel_vitals.html" with card_id="foe-health" refresh_event="refresh-foe-health" protection_used=token.data.protection_used %}
 
       <section class="sidebar-section panel-rolls" aria-labelledby="panel-foe-rolls">
         <h3 class="sidebar-section-title" id="panel-foe-rolls">{% trans "Attributes" %}</h3>
@@ -60,6 +60,8 @@
         {% endif %}
         {% include "rules/_foe_figures.html" %}
       </section>
+
+      {% include "rules/_foe_features.html" with section_id="panel-foe-features" %}
 
       <section class="sidebar-section" aria-labelledby="panel-foe-actions">
         <h3 class="sidebar-section-title" id="panel-foe-actions">{% trans "Actions" %}</h3>

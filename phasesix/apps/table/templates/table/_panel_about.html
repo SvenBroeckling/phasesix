@@ -1,11 +1,13 @@
 {% load i18n rules_extras %}
 {% comment %}
-  The last block of the foe and pet panels: the foe's description and its wiki page, after
-  everything the fight needs. Takes `foe` and `name`.
+  The last block of the foe and pet panels: how the foe fights (its motives and tactics, first and
+  set apart, so a game master in a fight finds them), its description and its wiki page.
+  Takes `foe` and `name`.
 {% endcomment %}
-{% if foe.short_description or foe.wiki_page %}
+{% if foe.motives_and_tactics or foe.short_description or foe.wiki_page %}
   <section class="sidebar-section panel-about">
     <h3 class="sidebar-section-title">{% blocktrans %}About {{ name }}{% endblocktrans %}</h3>
+    {% include "rules/_foe_motives.html" %}
     {% if foe.short_description %}
       <div class="sidebar-prose">
         <p>{% wiki_text foe.short_description %}</p>

@@ -4424,6 +4424,27 @@ class CompanionSidebarTests(TestCase):
         )
         self.assertEqual(rolls, [])
 
+    def test_sidebar_shows_the_companions_own_protection_and_the_foes_features(self):
+        from apps.table.tests.test_foe_panel import FoeBlocks, equip_foe
+
+        response, _ = self.sidebar(self.owner)
+        plain = FoeBlocks(response.content.decode())
+        self.assertEqual((plain.badges, plain.features, plain.protection), ([], [], {}))
+
+        normal, fire = equip_foe(self.pet.foe)
+        self.pet.spend_protection(fire)
+        for user in (self.owner, self.viewer):
+            with self.subTest(user=user.username):
+                response, rolls = self.sidebar(user)
+                blocks = FoeBlocks(response.content.decode())
+                self.assertEqual(len(blocks.badges), 2)
+                self.assertEqual(blocks.motives, 1)
+                self.assertEqual(blocks.features, ["passive", "action", "reaction"])
+                self.assertEqual(blocks.rolls_in_features, 0)
+                self.assertEqual(
+                    blocks.protection, {str(normal.pk): [2, 0], str(fire.pk): [0, 1]}
+                )
+
 
 class RollButtonLabelTests(SimpleTestCase):
     def test_a_whole_roll_string_is_labelled_in_the_pages_language(self):

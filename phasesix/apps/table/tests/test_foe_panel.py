@@ -4,9 +4,10 @@ from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django.db import connection
+from django.template.loader import render_to_string
 from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
-from django.urls import reverse
+from django.urls import path, reverse
 
 from apps.armory.models import CurrencyMap
 from apps.campaigns.models import Campaign
@@ -110,6 +111,117 @@ class DiceRolls(HTMLParser):
             )
 
 
+VOID_TAGS = {
+    "area",
+    "br",
+    "col",
+    "embed",
+    "hr",
+    "img",
+    "input",
+    "link",
+    "meta",
+    "source",
+    "wbr",
+}
+
+
+class FoeBlocks(HTMLParser):
+    """What the shared foe blocks (F5) put on a page:
+
+    - ``badges``: the classes of each ``.foe-badge`` (role and tier);
+    - ``motives``: how many ``.foe-motives`` there are;
+    - ``features``: the kind of each feature, by its ``.foe-feature-kind`` tag;
+    - ``protection``: per ``data-protection-type`` row, its ready and spent tokens;
+    - ``rolls_in_features``: roll elements inside a ``.foe-features`` section;
+    - ``controls``: the spend and restore buttons of the protection, as
+      (class, URL, id) per button, "Restore all" included.
+    """
+
+    def __init__(self, html):
+        super().__init__()
+        self.badges, self.features = [], []
+        self.motives, self.rolls_in_features = 0, 0
+        self.protection = {}
+        self.controls = []
+        self.stack = []
+        self.feed(html)
+
+    def inside(self, cls):
+        return any(cls in classes for classes in self.stack)
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        classes = (attrs.get("class") or "").split()
+        if "foe-badge" in classes:
+            self.badges.append(classes)
+        if "foe-motives" in classes:
+            self.motives += 1
+        if "foe-feature-kind" in classes:
+            self.features.append(next(c[3:] for c in classes if c.startswith("is-")))
+        if self.inside("foe-features") and (
+            "dice-roll" in classes or "data-action-trigger-url" in attrs
+        ):
+            self.rolls_in_features += 1
+        if "data-protection-type" in attrs:
+            self.row = attrs["data-protection-type"]
+            self.protection[self.row] = [0, 0]
+        if self.inside("foe-protection") and "data-action-trigger-url" in attrs:
+            self.controls.append(
+                (
+                    " ".join(classes) + (" disabled" if "disabled" in attrs else ""),
+                    attrs["data-action-trigger-url"],
+                    attrs.get("id"),
+                )
+            )
+        if "fw-bold" in classes and self.inside("foe-protection-tokens"):
+            self.protection[self.row]["opacity-50" in classes] += 1
+        if tag not in VOID_TAGS:
+            self.stack.append(classes)
+
+    def handle_endtag(self, tag):
+        if tag not in VOID_TAGS and self.stack:
+            self.stack.pop()
+
+
+def _no_view(request, **kwargs):  # pragma: no cover
+    raise AssertionError("only reversed, never called")
+
+
+#: Stand-ins for the protection endpoints of F6 and F7, so the controls of
+#: rules/_foe_protection.html can be rendered before they exist.
+urlpatterns = [
+    path("spend/<int:pk>/<int:protection_type_pk>/", _no_view, name="spend"),
+    path("restore/<int:pk>/<int:protection_type_pk>/", _no_view, name="restore"),
+    path("restore-all/<int:pk>/", _no_view, name="restore_all"),
+]
+
+
+def equip_foe(foe):
+    """Role, tier, motives, a feature of each kind and two kinds of protection
+    (Normal 2, Fire 1); returns the two protection types."""
+    from apps.armory.models import ProtectionType
+    from apps.rules.models import FoeFeature, FoeProtection
+
+    foe.role, foe.tier = "bruiser", 3
+    foe.motives_and_tactics_de = foe.motives_and_tactics_en = "Guards the crypt."
+    foe.save()
+    for kind in ("passive", "action", "reaction"):
+        FoeFeature.objects.create(
+            foe=foe,
+            kind=kind,
+            name_de=kind,
+            name_en=kind,
+            description_de="Text",
+            description_en="Text",
+        )
+    normal = ProtectionType.objects.create(name_de="Normal", letter_de="N")
+    fire = ProtectionType.objects.create(name_de="Feuer", letter_de="F")
+    FoeProtection.objects.create(foe=foe, protection_type=normal, value=2)
+    FoeProtection.objects.create(foe=foe, protection_type=fire, value=1)
+    return normal, fire
+
+
 class FoePanelTest(FoePanelFixtures):
     """The GM's panel of a foe token in the table's fly-in."""
 
@@ -158,6 +270,94 @@ class FoePanelTest(FoePanelFixtures):
                 self.assertNotIn("data-dice-character", roll)
                 self.assertTrue(roll["data-dice-header"])
                 self.assertTrue(roll["data-dice-description"])
+
+    def test_panel_shows_role_tier_motives_features_and_protection_only_when_set(self):
+        plain = FoeBlocks(self.get_panel(self.gm).content.decode())
+        self.assertEqual(
+            (plain.badges, plain.motives, plain.features, plain.protection),
+            ([], 0, [], {}),
+        )
+
+        normal, fire = equip_foe(self.foe)
+        response = self.get_panel(self.gm)
+        blocks = FoeBlocks(response.content.decode())
+        self.assertIn("is-bruiser", blocks.badges[0])
+        self.assertIn("is-tier-3", blocks.badges[1])
+        self.assertEqual(blocks.motives, 1)
+        self.assertEqual(blocks.features, ["passive", "action", "reaction"])
+        # A token shows the foe's full protection, then what it has spent.
+        self.assertEqual(
+            blocks.protection, {str(normal.pk): [2, 0], str(fire.pk): [1, 0]}
+        )
+        self.token.data = {**self.token.data, "protection_used": {str(fire.pk): 1}}
+        self.token.save()
+        spent = FoeBlocks(self.get_panel(self.gm).content.decode())
+        self.assertEqual(
+            spent.protection, {str(normal.pk): [2, 0], str(fire.pk): [0, 1]}
+        )
+        # No endpoints named, no controls (F7 names them).
+        self.assertEqual(spent.controls, [])
+        # Features roll nothing: the panel keeps its five rolls.
+        self.assertEqual(blocks.rolls_in_features, 0)
+        self.assertEqual(len(DiceRolls(response.content.decode()).rolls), 5)
+
+        # Who may not open the panel sees none of it.
+        response = self.get_panel(self.player)
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(FoeBlocks(response.content.decode()).features, [])
+
+    @override_settings(ROOT_URLCONF=__name__)
+    def test_protection_controls_spend_ready_tokens_and_restore_spent_ones(self):
+        normal, fire = equip_foe(self.foe)
+        context = {
+            "foe": self.foe,
+            "protection_spend_url": "spend",
+            "protection_restore_url": "restore",
+            "protection_restore_all_url": "restore_all",
+            "protection_owner": 7,
+            "protection_focus_id": "foe-health",
+        }
+        blocks = FoeBlocks(
+            render_to_string(
+                "rules/_foe_protection.html",
+                {**context, "protection_used": {str(fire.pk): 1}},
+            )
+        )
+        self.assertEqual(
+            blocks.protection, {str(normal.pk): [2, 0], str(fire.pk): [0, 1]}
+        )
+        # Each token by its place in the row, so the focus stays in place.
+        self.assertEqual(
+            blocks.controls,
+            [
+                (
+                    "sidebar-token",
+                    f"/spend/7/{normal.pk}/",
+                    f"foe-health-protection-{normal.pk}-1",
+                ),
+                (
+                    "sidebar-token",
+                    f"/spend/7/{normal.pk}/",
+                    f"foe-health-protection-{normal.pk}-2",
+                ),
+                (
+                    "sidebar-token is-used",
+                    f"/restore/7/{fire.pk}/",
+                    f"foe-health-protection-{fire.pk}-1",
+                ),
+                (
+                    "btn btn-outline-primary btn-sm foe-protection-restore",
+                    "/restore-all/7/",
+                    "foe-health-protection-restore-all",
+                ),
+            ],
+        )
+        # Nothing spent: "Restore all" has nothing to do.
+        blocks = FoeBlocks(render_to_string("rules/_foe_protection.html", context))
+        self.assertEqual(
+            blocks.controls[-1][0],
+            "btn btn-outline-primary btn-sm foe-protection-restore disabled",
+        )
 
     def test_health_gauge_follows_the_token_bar(self):
         cases = [

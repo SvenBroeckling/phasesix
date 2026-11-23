@@ -1,17 +1,25 @@
 {% load i18n rules_extras %}
 {% comment %}
-  A foe's rules in a sidebar (the companion on the sheet, the campaign's plot foe): its numbers,
-  the attribute tiles, resistances and weaknesses, and its description with `show_description`.
+  A foe's rules in a sidebar (the companion on the sheet, the campaign's plot foe): the attribute
+  tiles, its numbers (group size included), its protection, resistances and weaknesses, and with
+  `show_description` its description followed by its motives and tactics.
   The attributes roll when a roller is given (`roll_campaign`, `roll_character`, `roller`, see
-  rules/_foe_attributes.html). The table's panels use these blocks on their own.
+  rules/_foe_attributes.html). `companion` (a CharacterFoe) shows that companion's spent protection
+  (rules/_foe_protection.html). Badges and features are the sidebar's own blocks
+  (rules/_foe_badges.html under the picture, rules/_foe_features.html before the actions).
+  The table's panels use these blocks on their own.
 {% endcomment %}
 <div class="foe-stats">
   {% include "rules/_foe_attributes.html" %}
   {% include "rules/_foe_figures.html" with show_wounds=True %}
+  {% include "rules/_foe_protection.html" %}
   {% include "rules/_foe_defences.html" with resistances=foe.resistances.all weaknesses=foe.weaknesses.all %}
-  {% if foe.short_description and show_description %}
-    <div class="sidebar-prose foe-stats-description">
-      <p>{% wiki_text foe.short_description %}</p>
-    </div>
+  {% if show_description %}
+    {% if foe.short_description %}
+      <div class="sidebar-prose foe-stats-description">
+        <p>{% wiki_text foe.short_description %}</p>
+      </div>
+    {% endif %}
+    {% include "rules/_foe_motives.html" %}
   {% endif %}
 </div>

@@ -9,6 +9,7 @@ from sorl.thumbnail import get_thumbnail
 from apps.characters.models import Character
 from apps.rulebook.models import Chapter
 from apps.rules.models import modifiers_for_qs
+from apps.rules.protection import states as protection_states
 from apps.worlds.models import WikiPage, WikiPageImage
 from apps.worlds.wiki_links import WikiLinks
 from phasesix.utils import WIKI_IMAGE_RE, markup_html, strip_wiki_tags
@@ -54,6 +55,80 @@ def foe_attributes(foe):
         },
         {"key": "mind", "label": _("Mind"), "icon": "gi-lorc-brain", "value": foe.mind},
     ]
+
+
+#: A game icon per foe role (``Foe.Role``), shown in front of the role's name.
+FOE_ROLE_ICONS = {
+    "minion": "gi-lorc-pawn",
+    "horde": "gi-lorc-minions",
+    "standard": "gi-lorc-crossed-swords",
+    "bruiser": "gi-delapouite-brute",
+    "ranged": "gi-lorc-bowman",
+    "skulk": "gi-lorc-cloak-dagger",
+    "support": "gi-delapouite-healing-shield",
+    "leader": "gi-delapouite-knight-banner",
+    "solo": "gi-lorc-dragon-head",
+    "social": "gi-lorc-conversation",
+}
+
+#: A game icon per kind of foe feature (``FoeFeature.Kind``): always on, on its
+#: turn, in answer to something.
+FOE_FEATURE_ICONS = {
+    "passive": "gi-various-artists-infinity",
+    "action": "gi-lorc-power-lightning",
+    "reaction": "gi-lorc-return-arrow",
+}
+
+
+@register.filter
+def foe_role_icon(role):
+    """The game icon class of a foe role's value; a generic one for an unknown role."""
+    return FOE_ROLE_ICONS.get(role, "gi-lorc-monster-grasp")
+
+
+@register.filter
+def foe_feature_icon(kind):
+    """The game icon class of a foe feature's kind."""
+    return FOE_FEATURE_ICONS.get(kind, FOE_FEATURE_ICONS["passive"])
+
+
+@register.simple_tag
+def foe_tier_steps(foe):
+    """The steps of the tier meter in ``rules/_foe_badges.html``: one bool per
+    tier from the lowest to the highest, True up to the foe's tier."""
+    tier = foe.tier or 0
+    return [step <= tier for step in range(1, foe.TIER_MAX + 1)]
+
+
+@register.simple_tag
+def foe_protection(foe, companion=None, used=None):
+    """A foe's protection as ``ProtectionState`` rows (kind, value, spent and
+    available points) for ``rules/_foe_protection.html``.
+
+    - ``companion`` (a ``CharacterFoe`` of this foe): its own spent points;
+    - ``used``: a spent mapping such as a table token's
+      ``data["protection_used"]`` (``apps.rules.protection``);
+    - neither: the foe's full protection, nothing spent.
+
+    A list that prefetches ``foeprotection_set__protection_type`` (as
+    ``Foe.AS_DICT_PREFETCH`` does) costs no queries; otherwise it is one query
+    with the kinds joined.
+    """
+    # A name missing from the template's context arrives as "".
+    if companion:
+        return companion.protection_rows()
+    if "foeprotection_set" in getattr(foe, "_prefetched_objects_cache", {}):
+        protections = foe.foeprotection_set.all()
+    else:
+        protections = foe.foeprotection_set.select_related("protection_type")
+    return protection_states(protections, used or {})
+
+
+@register.filter
+def protection_spent(rows):
+    """The points spent over all ``ProtectionState`` rows of a foe (0: "Restore all"
+    has nothing to do)."""
+    return sum(row.used for row in rows or ())
 
 
 @register.inclusion_tag("rules/_template_widget.html", takes_context=True)

@@ -1,10 +1,13 @@
 {% load i18n %}
 {% comment %}
   The health card of the foe and pet panels: current of maximum health in words and as a notched
-  gauge (views.health_gauge), Damage and Heal, and what the foe resists or is weak against (what
-  matters when the damage is dealt).
+  gauge (views.health_gauge), Damage and Heal, then the foe's protection (rules/_foe_protection.html)
+  and what it resists or is weak against: what matters when the damage is dealt.
   Takes `card_id`, `health`, `max_health`, `gauge`, `wound_url`, `heal_url`, `refresh_event`
-  (sent after a change; the card then reloads itself from the page) and `resistances`, `weaknesses`.
+  (sent after a change; the card then reloads itself from the page), `resistances`, `weaknesses`,
+  and `foe` with `companion` (a pet: its spent protection) or `protection_used` (a token's).
+  The protection's spend and restore controls appear when the panel passes their URL names and
+  `protection_owner` (rules/_foe_protection.html); they reload the card like Damage and Heal.
   The pressed button gets the focus back after the reload (table/js/panel_focus.js, by its id).
 {% endcomment %}
 <section id="{{ card_id }}" class="panel-vitals is-{{ gauge.level }}" aria-label="{% trans 'Health' %}"
@@ -47,5 +50,6 @@
     </button>
   </div>
 
+  {% include "rules/_foe_protection.html" with protection_event=refresh_event protection_focus_id=card_id %}
   {% include "rules/_foe_defences.html" %}
 </section>

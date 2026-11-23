@@ -451,9 +451,15 @@
   }
 }
 
+// Protection and defences under the buttons, each set apart by a rule.
+.panel-vitals .foe-protection,
 .panel-vitals .foe-defences {
   padding-top: 0.8rem;
   border-top: 1px solid var(--sidebar-rule);
+}
+
+.panel-vitals .foe-protection + .foe-defences {
+  padding-top: 0.6rem;
 }
 
 // The reading answers a click on Damage or Heal: the reloaded number flares in the state's colour
