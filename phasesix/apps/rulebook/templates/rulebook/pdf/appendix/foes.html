@@ -70,7 +70,7 @@
               {% if protection_rows %}
                 <b>{% trans "Protection" %}:</b>
                 {% for row in protection_rows %}
-                  <span class="foe-entry-protection">{% include "rules/_foe_protection_tokens.html" %}</span> {{ row.protection_type.name }}{% if not forloop.last %},{% endif %}
+                  <span class="foe-entry-protection">{% include "rules/_foe_protection_tokens.html" %}</span> {{ row.protection_type.name }} {{ row.value }}{% if not forloop.last %},{% endif %}
                 {% endfor %}
                 <br>
               {% endif %}

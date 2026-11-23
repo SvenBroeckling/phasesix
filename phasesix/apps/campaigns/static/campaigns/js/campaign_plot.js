@@ -146,6 +146,9 @@
         ".spine-collapse-toggle",
         ".spine-clamp-toggle",
         ".spine-node-content button",
+        // A foe chip's count (campaigns/plot/_foe_count.html): reached with the arrows like
+        // the chip's tools, it keeps the arrow keys for itself once focused.
+        ".spine-node-content input[data-foe-count]",
     ].join(",");
 
     function nodeItems(main) {
@@ -200,6 +203,11 @@
             event.ctrlKey ||
             event.metaKey
         ) {
+            return;
+        }
+        // A foe chip's count keeps its keys: arrows and Home/End move the caret or step the
+        // number; Tab leaves it.
+        if (item.matches("input[data-foe-count]")) {
             return;
         }
         const main = item.closest(".spine-node-main");
@@ -1011,6 +1019,132 @@
                     new CustomEvent("inline-edit:open", { bubbles: true, detail: { select: true } }),
                 );
             }
+        }
+    });
+
+    // How many of a foe a part has (campaigns/plot/_foe_count.html) --------------------
+    // Saved as soon as the number is changed (typed, stepped, or left), once per new value;
+    // every field of the same link (the chip and its modal) and the part's foe total follow.
+    // Requests are numbered per link: only the answer to the latest one is applied, and a
+    // field the user is typing into again keeps what they typed (its own save follows).
+    const countTimers = new WeakMap();
+    const countRequests = new Map();
+
+    function countMessage(input, text) {
+        const message = document.getElementById(input.getAttribute("aria-describedby") || "");
+        if (message) {
+            message.textContent = text;
+        }
+        input.title = text;
+        if (text) {
+            input.setAttribute("aria-invalid", "true");
+        } else {
+            input.removeAttribute("aria-invalid");
+        }
+    }
+
+    function applyFoeCount(key, count, total, elementId, sent) {
+        document.querySelectorAll('input[data-foe-count="' + key + '"]').forEach(function (input) {
+            input.dataset.foeCountSaved = String(count);
+            if (input.value.trim() === sent || document.activeElement !== input) {
+                input.value = count;
+                countMessage(input, "");
+            } else if (input.value.trim() !== "" && input.value.trim() !== String(count)) {
+                // Typed on while this one was saved: the newer number is saved now.
+                saveFoeCount(input);
+            }
+            input.closest(".dramaturgy-foe-count")?.classList.toggle("is-many", count > 1);
+        });
+        document.querySelectorAll('[data-foe-total="' + elementId + '"]').forEach(function (slot) {
+            const pattern = total === 1 ? slot.dataset.labelOne : slot.dataset.labelOther;
+            const label = (pattern || "").replace(total === 1 ? "1" : "99", String(total));
+            slot.title = label;
+            const value = slot.querySelector("[data-foe-total-value]");
+            const hidden = slot.querySelector("[data-foe-total-label]");
+            if (value) value.textContent = String(total);
+            if (hidden) hidden.textContent = " " + label;
+        });
+    }
+
+    function saveFoeCount(input) {
+        clearTimeout(countTimers.get(input));
+        const value = input.value.trim();
+        if (value === "" || value === input.dataset.foeCountSaved) {
+            return;
+        }
+        const key = input.dataset.foeCount;
+        const request = (countRequests.get(key) || 0) + 1;
+        countRequests.set(key, request);
+        const body = new FormData();
+        body.append("count", value);
+        const box = input.closest(".dramaturgy-foe-count");
+        box?.classList.add("is-saving");
+        fetch(input.dataset.foeCountUrl, {
+            method: "POST",
+            body: body,
+            headers: { "X-CSRFToken": csrfToken() },
+        })
+            .then(function (response) {
+                // An answer that is no JSON (a server error page) has no message of its own.
+                return response
+                    .json()
+                    .catch(function () {
+                        return null;
+                    })
+                    .then(function (data) {
+                        return { ok: response.ok && data !== null, data: data };
+                    });
+            })
+            .then(function (result) {
+                if (countRequests.get(key) !== request) {
+                    return; // a newer number is on its way
+                }
+                if (!result.ok) {
+                    countMessage(input, (result.data && result.data.error) || input.dataset.foeCountError || "");
+                    return;
+                }
+                const data = result.data;
+                applyFoeCount(key, data.count, data.foe_count, data.element_id, value);
+            })
+            .catch(function () {
+                if (countRequests.get(key) === request) {
+                    countMessage(input, input.dataset.foeCountError || "");
+                }
+            })
+            .finally(function () {
+                if (countRequests.get(key) === request) {
+                    box?.classList.remove("is-saving");
+                }
+            });
+    }
+
+    document.addEventListener("input", function (event) {
+        const input = event.target;
+        if (!(input instanceof HTMLInputElement) || !input.matches("[data-foe-count]")) {
+            return;
+        }
+        clearTimeout(countTimers.get(input));
+        countTimers.set(
+            input,
+            setTimeout(function () {
+                saveFoeCount(input);
+            }, 600),
+        );
+    });
+
+    document.addEventListener("change", function (event) {
+        const input = event.target;
+        if (input instanceof HTMLInputElement && input.matches("[data-foe-count]")) {
+            saveFoeCount(input);
+        }
+    });
+
+    // Enter saves the number in place, it never submits a surrounding form.
+    document.addEventListener("keydown", function (event) {
+        const input = event.target;
+        if (event.key === "Enter" && input instanceof HTMLInputElement && input.matches("[data-foe-count]")) {
+            event.preventDefault();
+            saveFoeCount(input);
         }
     });
 

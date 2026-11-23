@@ -1,5 +1,5 @@
 {% load i18n %}
-{# A foe to add to the part (object) or, without one, to the plot's pool. #}
+{# A foe to add to the part (object) or, without one, to the plot's pool; its role and tier after its type. #}
 <li class="plot-picker-row">
   {% include "plots/sidebar/_picker_avatar.html" with kind="foe" %}
   <span class="plot-picker-text">
@@ -7,6 +7,7 @@
     <span class="plot-picker-meta">
       {% if item.is_homebrew %}<span class="plot-picker-tag">{% if item.homebrew_plot_id %}{% trans "Plot lore" %}{% else %}{% trans "Homebrew" %}{% endif %}</span>{% endif %}
       {{ item.type }}
+      {% include "rules/_foe_badges.html" with foe=item %}
     </span>
   </span>
   <button type="button"

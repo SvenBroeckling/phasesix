@@ -9,9 +9,9 @@
   panels (table/_panel_identity.html).
 {% endcomment %}
 {% if foe.role or foe.tier %}
-  <div class="foe-badges{% if on_image %} is-on-image{% endif %}">
+  <span class="foe-badges{% if on_image %} is-on-image{% endif %}">
     {% if foe.role %}
-      <span class="foe-badge foe-role is-{{ foe.role }}">
+      <span class="foe-badge is-{{ foe.role }}">
         <i class="gi {{ foe.role|foe_role_icon }}" aria-hidden="true"></i>
         <span class="visually-hidden">{% trans "Role" %}:</span>
         {{ foe.get_role_display }}
@@ -25,5 +25,5 @@
         <span class="visually-hidden">{% blocktrans with tier=foe.tier maximum=steps|length %}Tier {{ tier }} of {{ maximum }}{% endblocktrans %}</span>
       </span>
     {% endif %}
-  </div>
+  </span>
 {% endif %}

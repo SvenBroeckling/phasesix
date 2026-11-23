@@ -1,0 +1,48 @@
+{% load i18n %}
+{% comment %}
+  Filters for a list by a few fixed values, e.g. a foe's role and tier: the foe card list
+  (portal/_searchable_object_card_list.html, filtered in the browser) and the plot's foe picker
+  (plots/sidebar/_picker_search.html, filtered on the server).
+  Takes `filters` (each with `param`, `label` and `choices` as (value, label); a picker's also
+  with `value`, the one chosen) and `id_prefix` for the ids.
+  - The tier: a row of toggles, "Any" and one per tier with its meter (rules/_foe_badges.html),
+    so the danger reads as on the badges.
+  - Anything else: a select with "Any" first.
+  A filter without choices is left out. Each control is named by its `param`.
+{% endcomment %}
+{% for filter in filters %}
+  {% if filter.choices %}
+    {% with chosen=filter.value|default_if_none:""|stringformat:"s" %}
+      {% if filter.param == "tier" %}
+        <fieldset class="card-filter is-segmented">
+          <legend class="card-filter-label">{{ filter.label|capfirst }}</legend>
+          <div class="card-filter-segments">
+            <input type="radio" class="btn-check" name="{{ filter.param }}" value="" id="{{ id_prefix }}-{{ filter.param }}-any"{% if not chosen %} checked{% endif %}>
+            <label class="card-filter-segment" for="{{ id_prefix }}-{{ filter.param }}-any">{% trans "Any" %}</label>
+            {% for value, label in filter.choices %}
+              {% with value_str=value|stringformat:"s" %}
+                <input type="radio" class="btn-check" name="{{ filter.param }}" value="{{ value_str }}" id="{{ id_prefix }}-{{ filter.param }}-{{ value_str }}"{% if chosen == value_str %} checked{% endif %}>
+                <label class="card-filter-segment" for="{{ id_prefix }}-{{ filter.param }}-{{ value_str }}">
+                  <span class="foe-tier-meter" aria-hidden="true">{% for step in "1234" %}<span{% if step <= value_str %} class="is-on"{% endif %}></span>{% endfor %}</span>
+                  <span class="visually-hidden">{% blocktrans with tier=label %}Tier {{ tier }}{% endblocktrans %}</span><span aria-hidden="true">{{ label }}</span>
+                </label>
+              {% endwith %}
+            {% endfor %}
+          </div>
+        </fieldset>
+      {% else %}
+        <div class="card-filter">
+          <label class="card-filter-label" for="{{ id_prefix }}-{{ filter.param }}">{{ filter.label|capfirst }}</label>
+          <select class="form-select form-select-sm" name="{{ filter.param }}" id="{{ id_prefix }}-{{ filter.param }}">
+            <option value="">{% trans "Any" %}</option>
+            {% for value, label in filter.choices %}
+              {% with value_str=value|stringformat:"s" %}
+                <option value="{{ value_str }}"{% if chosen == value_str %} selected{% endif %}>{{ label }}</option>
+              {% endwith %}
+            {% endfor %}
+          </select>
+        </div>
+      {% endif %}
+    {% endwith %}
+  {% endif %}
+{% endfor %}

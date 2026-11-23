@@ -273,6 +273,7 @@
                   <img class="rounded" src="{% image_url foe geometry="80x80" %}" alt="" width="56" height="56" {% focal_image_attrs foe editor=False image_url="80x80" %}>
                   <div class="story-shrink">
                     <h3 class="h5 mb-1">{{ foe }}</h3>
+                    {% include "rules/_foe_badges.html" with foe=foe.foe %}
                     {% include "homebrew/_made_by_label.html" with creator=foe.created_by %}
                     {% include "characters/_wound_display.html" with character=foe %}
                     {% if foe.is_familiar %}

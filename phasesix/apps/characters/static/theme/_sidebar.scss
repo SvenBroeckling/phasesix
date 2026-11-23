@@ -436,6 +436,34 @@
     outline: 2px solid rgba(var(--bs-primary-rgb), 0.7);
     outline-offset: 2px;
   }
+
+  // action_trigger.js disables the token while its request runs: it breathes until the
+  // sidebar or card reloads, so a click visibly did something.
+  &:disabled {
+    cursor: progress;
+    transform: none;
+    animation: sidebar-token-busy 0.8s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes sidebar-token-busy {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0.3;
+  }
+}
+
+// On touch screens a token is a finger's target, not only a letter's width.
+@media (pointer: coarse) {
+  .sidebar-token {
+    align-items: center;
+    justify-content: center;
+    min-width: 1.85rem;
+    min-height: 2.35rem;
+  }
 }
 
 // An image inside the hero, e.g. the deity of a priest.
@@ -1078,6 +1106,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .sidebar-token:disabled {
+    animation: none;
+    opacity: 0.45;
+  }
+
   .sidebar-token,
   .sidebar-breakdown-row,
   .sidebar-breakdown-go,
@@ -1718,13 +1751,12 @@
 
 .foe-figure {
   display: flex;
-  // Five figures (wounds and group size included) fit side by side in a 390 px sidebar, four in a 360 px panel.
-  flex: 1 1 4.25rem;
+  flex: 1 1 5.5rem;
   flex-direction: column;
   justify-content: space-between;
   gap: 0.3rem;
   min-width: 0;
-  padding: 0.55rem 0.6rem 0.6rem;
+  padding: 0.55rem 0.75rem 0.6rem;
   border-left: 1px solid var(--sidebar-rule, rgba(var(--bs-primary-rgb), 0.14));
 
   &:first-child {
@@ -1756,6 +1788,18 @@
     i {
       font-size: 1.1rem;
     }
+  }
+}
+
+// With a group size the strip holds five figures: narrower ones still fit side by side in a
+// 390 px sidebar (four in a 360 px panel). Foes without one keep the wider figures.
+.foe-figures:has(.foe-figure.is-group) .foe-figure {
+  flex-basis: 4.25rem;
+  padding-right: 0.6rem;
+  padding-left: 0.6rem;
+
+  &:first-child {
+    padding-left: 0;
   }
 }
 
@@ -1885,6 +1929,20 @@
     font-size: 1.05rem;
     line-height: 1;
   }
+}
+
+// The two highest tiers stand out by a stronger frame and fill, besides their meter and number.
+.foe-tier.is-tier-3,
+.foe-tier.is-tier-4 {
+  border-color: rgba(var(--bs-primary-rgb), 0.75);
+}
+
+.foe-tier.is-tier-4 {
+  background: rgba(var(--bs-primary-rgb), 0.22);
+}
+
+.foe-badges.is-on-image .foe-tier.is-tier-4 {
+  border-color: rgba(var(--bs-primary-rgb), 0.85);
 }
 
 .foe-tier-meter {
@@ -2088,4 +2146,18 @@
 
 .foe-protection-restore {
   flex: 0 0 auto;
+}
+
+// The detail page's protection card: the kind's tokens before its name, the value after it
+// for screen readers and for counting at a glance.
+.foe-protection-list .foe-protection-tokens {
+  justify-content: flex-start;
+  margin-right: 0.35rem;
+  font-size: 1.1em;
+}
+
+.foe-protection-value {
+  margin-left: 0.15rem;
+  color: var(--bs-secondary-color);
+  font-variant-numeric: tabular-nums;
 }

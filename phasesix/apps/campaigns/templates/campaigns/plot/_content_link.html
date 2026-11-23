@@ -42,6 +42,9 @@
   {% endif %}
 </button>
 {% if variant == "chip" and can_edit %}
+  {% if kind == "foe" and count %}
+    {% include "campaigns/plot/_foe_count.html" with foe=item %}
+  {% endif %}
   {% if kind == "npc" %}
     {% spine_url 'plots:update_plot_npc' plot_element_pk=element.id pk=item.id as edit_url %}
   {% elif kind == "foe" %}

@@ -4428,9 +4428,19 @@ class CharacterObjectPickerQueryTests(TestCase):
         self.add_foe("Undead", role="minion", tier=1)
         self.add_foe("Spirits")
 
-        response, _queries = self.picker("foe")
+        response, queries = self.picker("foe")
 
         character_object = response.context["character_object"]
+        # The list offers the filters and each card carries its values
+        # (portal/_card_filters.html, searchable_object_card_list.js) ...
+        self.assertContains(response, 'data-filter-role="bruiser" data-filter-tier="2"')
+        self.assertContains(response, 'name="tier" value="2"')
+        # ... without a query of their own: they read the listings the cards use.
+        from apps.characters.character_objects import FoeObject
+
+        with patch.object(FoeObject, "card_filters", new=property(lambda self: [])):
+            _response, without_filters = self.picker("foe")
+        self.assertEqual(queries, without_filters)
         self.assertEqual(
             [
                 (f.param, [value for value, _label in f.choices])
@@ -4574,6 +4584,80 @@ class CompanionSidebarTests(TestCase):
                 self.assertEqual(
                     blocks.protection, {str(normal.pk): [2, 0], str(fire.pk): [0, 1]}
                 )
+                # Its editors spend and restore it (F2's endpoints), as on the
+                # character's protection sidebar; anyone else only reads it.
+                spend = reverse(
+                    "characters:foe_spend_protection",
+                    kwargs={"pk": self.pet.pk, "protection_type_pk": normal.pk},
+                )
+                restore = reverse(
+                    "characters:foe_restore_protection",
+                    kwargs={"pk": self.pet.pk, "protection_type_pk": fire.pk},
+                )
+                restore_all = reverse(
+                    "characters:foe_restore_all_protection", kwargs={"pk": self.pet.pk}
+                )
+                expected = [
+                    ("sidebar-token", spend),
+                    ("sidebar-token", spend),
+                    ("sidebar-token is-used", restore),
+                    (
+                        "btn btn-outline-primary btn-sm foe-protection-restore",
+                        restore_all,
+                    ),
+                ]
+                self.assertEqual(
+                    [(classes, url) for classes, url, _id in blocks.controls],
+                    expected if user == self.owner else [],
+                )
+        # The pet's actions are the plot-foe sidebar's section, rolled by the
+        # character under the pet's name; skill 0 rolls nothing.
+        from apps.rules.models import FoeAction
+
+        FoeAction.objects.create(
+            foe=self.pet.foe, name_de="Bite", skill=4, effect_de="Ow"
+        )
+        FoeAction.objects.create(
+            foe=self.pet.foe, name_de="Watch", skill=0, effect_de="-"
+        )
+        _response, rolls = self.sidebar(self.owner)
+        bite = [roll for roll in rolls if roll["data-dice-header"] == "Stormhowl: Bite"]
+        self.assertEqual(len(bite), 1)
+        self.assertEqual(bite[0]["data-dice-character"], str(self.character.pk))
+        self.assertFalse(any("Watch" in roll["data-dice-header"] for roll in rolls))
+        self.assertEqual(self.sidebar(self.viewer)[1], [])
+
+
+class ProtectionSymbolTests(SimpleTestCase):
+    def test_a_kinds_name_and_letter_are_escaped_in_both_displays(self):
+        from django.template import Context, Template
+
+        from apps.armory.models import ProtectionType
+
+        kind = ProtectionType(
+            name_de='<b>"Feuer"</b>',
+            name_en='<b>"Fire"</b>',
+            letter_de="<",
+            letter_en="<",
+            color_class="text-danger",
+            icon_class="gi gi-fire",
+        )
+        template = Template(
+            "{% load characters_extras %}{% protection_type_symbol kind %}"
+        )
+        for icons, request in ((False, None), (True, object())):
+            with (
+                self.subTest(icons=icons),
+                patch(
+                    "apps.characters.templatetags.characters_extras._use_protection_icons",
+                    return_value=icons,
+                ),
+            ):
+                html = template.render(Context({"kind": kind, "request": request}))
+                self.assertNotIn("<b>", html)
+                self.assertIn("&lt;b&gt;&quot;", html)
+                if not icons:
+                    self.assertIn(">&lt;</span>", html)
 
 
 class RollButtonLabelTests(SimpleTestCase):

@@ -4,7 +4,7 @@
 {% load armory_extras %}
 {% load i18n static %}
 
-{% with link_to_detail=character_object.character_or_campaign|yesno:",True" category_listing=character_object.category_listing homebrew_listing=character_object.homebrew_listing budget=character_object.budget owned_ids=character_object.owned_ids %}
+{% with link_to_detail=character_object.character_or_campaign|yesno:",True" category_listing=character_object.category_listing homebrew_listing=character_object.homebrew_listing budget=character_object.budget owned_ids=character_object.owned_ids card_filters=character_object.card_filters|with_choices %}
   <div class="row searchable-object-card-list"
        data-added-label="{% trans 'Added' %}"
        data-bought-label="{% trans 'Bought' %}"
@@ -37,8 +37,15 @@
       {% if category_listing %}
         <div class="input-group input-group-sm searchable-object-card-list-search mb-3">
           <span class="input-group-text" aria-hidden="true"><i class="fas fa-search"></i></span>
-          <input type="text" class="form-control search-objects-input" placeholder="{% trans 'Search' %}">
+          <input type="text" class="form-control search-objects-input" placeholder="{% trans 'Search' %}" aria-label="{% trans 'Search' %}">
         </div>
+
+        {% if card_filters %}
+          {# Narrows the cards with the search, in the browser (searchable_object_card_list.js); each card carries its values (card_filter_attrs). #}
+          <form class="card-filters mb-3" data-card-filters role="search" aria-label="{% trans 'Filters' %}">
+            {% include "portal/_card_filters.html" with filters=card_filters id_prefix="card-filter" %}
+          </form>
+        {% endif %}
 
         <button type="button"
                 data-bs-toggle="collapse"
@@ -77,6 +84,12 @@
     </div>
 
     <div class="col-12 col-md-8 col-lg-9">
+      <div class="card-filters-empty" data-card-filters-empty hidden>
+        <p class="mb-2">{% trans "Nothing matches the search and the filters." %}</p>
+        <button type="button" class="btn btn-sm btn-outline-primary" data-card-filters-clear>
+          <i class="fas fa-undo-alt fa-fw" aria-hidden="true"></i> {% trans "Clear search and filters" %}
+        </button>
+      </div>
       <div class="tab-content">
         {% if user.is_authenticated and character_object.homebrew_form %}
           <div role="tabpanel"
@@ -109,10 +122,14 @@
                   {% bootstrap_form form %}
                 {% endif %}
                 {% for formset in form.formsets %}
-                  {% if formset.legend %}<p class="h6">{{ formset.legend }}</p>{% endif %}
-                  {% if formset.hint %}<p class="form-text">{{ formset.hint }}</p>{% endif %}
-                  {% bootstrap_formset formset layout="horizontal" %}
-                  {% bootstrap_formset_errors formset %}
+                  {% if formset.legend %}
+                    {# A foe's actions, features and protection: rows to add and remove. #}
+                    {% if formset.prefix == "foeaction_set" %}{% trans "Add action" as add_label %}{% elif formset.prefix == "foefeature_set" %}{% trans "Add feature" as add_label %}{% elif formset.prefix == "foeprotection_set" %}{% trans "Add protection" as add_label %}{% else %}{% trans "Add row" as add_label %}{% endif %}
+                    {% include "homebrew/_formset.html" with legend=formset.legend hint=formset.hint add_label=add_label %}
+                  {% else %}
+                    {% bootstrap_formset formset layout="horizontal" %}
+                    {% bootstrap_formset_errors formset %}
+                  {% endif %}
                 {% endfor %}
                 {% if form.offers_visibility %}
                   {# The game master's choice, right before saving: who sees it, and why it starts as it does. #}

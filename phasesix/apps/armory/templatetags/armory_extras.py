@@ -76,7 +76,23 @@ _OBJECT_WIDGET_TEMPLATES = {}
 
 
 @register.simple_tag(takes_context=True)
-def object_widget(context, obj, character=None, add_button=False, link_to_detail=False):
+def object_widget(
+    context,
+    obj,
+    character=None,
+    add_button=False,
+    link_to_detail=False,
+    hide_motives=None,
+):
+    """The card of ``obj`` by its type.
+
+    ``hide_motives``: a foe's card without its motives and tactics. Left out
+    (None), ``card_hides_motives`` decides, so a caller that forgets it never
+    shows a game master's foe to a player; a caller that knows its viewer may
+    see them passes False.
+    """
+    if hide_motives is None:
+        hide_motives = card_hides_motives(context, obj)
     template = _OBJECT_WIDGET_TEMPLATES.get(type(obj))
     if template is None:
         template = Template(_object_widget_source(type(obj)))
@@ -88,11 +104,30 @@ def object_widget(context, obj, character=None, add_button=False, link_to_detail
                 "character": character,
                 "add_button": add_button,
                 "link_to_detail": link_to_detail,
+                "hide_motives": hide_motives,
                 "world": context.get("world", None),
                 "user": context["user"],
             }
         )
     )
+
+
+def card_hides_motives(context, obj):
+    """Whether the card of ``obj`` leaves out a foe's motives and tactics:
+    the game master's plan for a homebrew or plot lore foe.
+
+    Canon foes' motives are public (rulebook, detail page). For homebrew the
+    card list's ``character_object`` says whether the viewer sees the
+    campaign's secrets (``CharacterObject.sees_secrets``: the campaign's game
+    master, or no campaign at all, e.g. a character's own homebrew). Without
+    a card list the viewer is unknown, so they stay hidden.
+    """
+    if not isinstance(obj, Foe) or not obj.is_homebrew:
+        return False
+    character_object = context.get("character_object")
+    if character_object is None:
+        return True
+    return not character_object.sees_secrets
 
 
 def _object_widget_source(model):
@@ -102,7 +137,7 @@ def _object_widget_source(model):
         Item: "{% load armory_extras %}{% item_widget obj character=character link_to_detail=link_to_detail %}",
         BaseSpell: "{% load rules_extras %}{% basespell_widget obj character=character %}",
         PhaseSixTemplate: "{% load rules_extras %}{% template_widget obj character=character add_button=add_button link_to_detail=link_to_detail %}",
-        Foe: "{% load rules_extras %}{% foe_widget obj character=character add_button=add_button link_to_detail=link_to_detail %}",
+        Foe: "{% load rules_extras %}{% foe_widget obj character=character add_button=add_button link_to_detail=link_to_detail hide_motives=hide_motives %}",
         Quirk: "{% load horror_extras %}{% quirk_widget obj character=character add_button=add_button %}",
         Language: "{% load world_extras %}{% language_widget obj character=character add_button=add_button %}",
         BodyModification: "{% load body_modification_extras %}{% body_modification_widget obj character=character add_button=add_button link_to_detail=link_to_detail %}",
@@ -142,6 +177,12 @@ def card_filter_attrs(character_object, obj):
         'data-filter-{}="{}"',
         character_object.card_filter_values(obj).items(),
     )
+
+
+@register.filter
+def with_choices(filters):
+    """The filters of ``filters`` that have anything to choose from."""
+    return [card_filter for card_filter in filters or () if card_filter.choices]
 
 
 @register.filter

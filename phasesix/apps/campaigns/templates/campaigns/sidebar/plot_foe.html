@@ -27,14 +27,18 @@
 
   {% if may_edit %}
     {% include "rules/_foe_stat_block.html" with foe=object show_description=True roll_campaign=campaign.id %}
+  {% elif campaign %}
+    {# Motives and tactics are the game master's: the campaign's players (and the game master's player preview) see the foe without them. #}
+    {% include "rules/_foe_stat_block.html" with foe=object show_description=True hide_motives=True %}
   {% else %}
+    {# A master plot, read by its editors. #}
     {% include "rules/_foe_stat_block.html" with foe=object show_description=True %}
   {% endif %}
 
   {% include "rules/_foe_features.html" with foe=object %}
 
   {% if may_edit %}
-    {% include "rules/_foe_actions_block.html" with foe=object roll_campaign=campaign %}
+    {% include "rules/_foe_actions_block.html" with foe=object roll_campaign=campaign.id %}
   {% else %}
     {% include "rules/_foe_actions_block.html" with foe=object %}
   {% endif %}

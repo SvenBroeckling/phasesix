@@ -19,23 +19,66 @@ $(function () {
         })
     }
 
+    // The chosen value of each filter (portal/_card_filters.html), "" for any.
+    function chosenFilters(list) {
+        let chosen = {}
+        list.find('[data-card-filters]').find('select, input:checked').each(function () {
+            if (this.value !== '') chosen[this.name] = this.value
+        })
+        return chosen
+    }
+
+    // A card shows when its text holds the search and it has every chosen filter value
+    // (data-filter-<param>, card_filter_attrs).
+    function applyFilters(list) {
+        let q = (list.find('.search-objects-input').val() || '').trim().toLowerCase()
+        let chosen = chosenFilters(list)
+        let cards = list.find('.searchable-object-card')
+        let shown = 0
+        cards.each(function () {
+            let card = this
+            // Plain text, not a pattern: "(" or "+" in a name must not break the filter.
+            let match = !q || card.textContent.toLowerCase().includes(q)
+            for (let param in chosen) {
+                if (card.getAttribute('data-filter-' + param) !== chosen[param]) match = false
+            }
+            card.classList.toggle('d-none', !match)
+            if (match) shown += 1
+        })
+        updateTabs()
+        let narrowed = q !== '' || Object.keys(chosen).length > 0
+        list.find('[data-card-filters-empty]').prop('hidden', !(narrowed && cards.length > 0 && shown === 0))
+    }
+
+    function listOf(element) {
+        let list = $(element).closest('.searchable-object-card-list')
+        return list.length ? list : $(document)
+    }
+
     body.on('keyup', '.search-objects-input', function (e) {
-        // Plain text, not a pattern: "(" or "+" in a name must not break the filter.
-        let q = $(this).val().trim().toLowerCase()
-
+        let list = listOf(this)
         if (timer) clearTimeout(timer)
-
         timer = setTimeout(function () {
-            $('.searchable-object-card').each(function (index) {
-                if ($(this).text().toLowerCase().includes(q)) {
-                    $(this).removeClass('d-none')
-                } else {
-                    $(this).addClass('d-none')
-                }
-            })
-            updateTabs()
+            applyFilters(list)
         }, 10)
+    })
 
+    body.on('change', '[data-card-filters] select, [data-card-filters] input', function () {
+        applyFilters(listOf(this))
+    })
+
+    // The filters live in a form only to group their radios; Enter never submits it.
+    body.on('submit', '[data-card-filters]', function (e) {
+        e.preventDefault()
+    })
+
+    body.on('click', '[data-card-filters-clear]', function () {
+        let list = listOf(this)
+        list.find('.search-objects-input').val('')
+        let form = list.find('[data-card-filters]').get(0)
+        if (form) form.reset()
+        applyFilters(list)
+        list.find('.search-objects-input').trigger('focus')
     })
 
     body.on('click', '.searchable-object-card-list-nav-item', function () {

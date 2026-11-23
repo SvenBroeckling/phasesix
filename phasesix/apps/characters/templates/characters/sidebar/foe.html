@@ -32,35 +32,19 @@
   {% endif %}
 
   {% if may_edit %}
-    {% include "rules/_foe_stat_block.html" with foe=object.foe companion=object show_description=True roll_character=object.character.id roller=object %}
+    {# Spend and restore the companion's own protection (rules/_foe_protection.html). #}
+    {% include "rules/_foe_stat_block.html" with foe=object.foe companion=object show_description=True roll_character=object.character.id roller=object protection_spend_url="characters:foe_spend_protection" protection_restore_url="characters:foe_restore_protection" protection_restore_all_url="characters:foe_restore_all_protection" protection_owner=object.pk protection_event="refresh-character-description,sidebar-right-refresh" protection_focus_id="companion" %}
   {% else %}
     {% include "rules/_foe_stat_block.html" with foe=object.foe companion=object show_description=True %}
   {% endif %}
 
   {% include "rules/_foe_features.html" with foe=object.foe %}
 
-  {% if object.foe.foeaction_set.all %}
-    <section class="sidebar-section">
-      <h3 class="sidebar-section-title">{% trans "Actions" %}</h3>
-      <ul class="sidebar-entries">
-        {% for action in object.foe.foeaction_set.all %}
-          <li class="sidebar-entry">
-            <div class="sidebar-entry-head">
-              <h4 class="sidebar-entry-title">{{ action.name }}</h4>
-              {% if not may_edit %}<span class="sidebar-entry-aside">{{ action.skill }}{% trans "d6" %}</span>{% endif %}
-            </div>
-            {% if action.effect %}<p>{{ action.effect }}</p>{% endif %}
-            {% if may_edit %}
-              <div class="sidebar-actions">
-                {% with header=object|stringformat:"s"|add:": "|add:action.name %}
-                  {% include "characters/sidebar/_roll_button.html" with dice=action.skill header=header description=action.effect character=object.character.id %}
-                {% endwith %}
-              </div>
-            {% endif %}
-          </li>
-        {% endfor %}
-      </ul>
-    </section>
+  {# The plot-foe sidebar's actions (rules/_foe_actions_block.html), rolled by the pet's character under the pet's own name. #}
+  {% if may_edit %}
+    {% include "rules/_foe_actions_block.html" with foe=object.foe roll_character=object.character.id roller_name=object|stringformat:"s" %}
+  {% else %}
+    {% include "rules/_foe_actions_block.html" with foe=object.foe %}
   {% endif %}
 
   {% if object.foe.wiki_page %}

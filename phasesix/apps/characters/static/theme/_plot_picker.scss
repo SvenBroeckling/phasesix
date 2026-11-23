@@ -10,7 +10,7 @@
   gap: 1.25rem;
 }
 
-.plot-picker-search {
+.plot-picker-search-field {
   position: relative;
 
   > .fa-search,
@@ -109,6 +109,35 @@
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+// The search with the picker's filters under it (the foe picker: role and tier).
+.plot-picker-search.has-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.plot-picker-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 0.5rem;
+}
+
+// A foe row's role and tier, after its type (plots/sidebar/_foe_picker_row.html).
+.plot-picker-meta .foe-badges {
+  display: inline-flex;
+  margin-left: 0.35rem;
+  vertical-align: middle;
+}
+
+.plot-picker-meta .foe-badge {
+  padding: 0 0.35rem;
+  font-size: 0.72rem;
+
+  > i {
+    font-size: 0.85rem;
+  }
 }
 
 .plot-picker-meta {
