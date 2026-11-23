@@ -2466,6 +2466,21 @@ everything again.
   ruler and zoom buttons, the sound hint and toast notifications. Snapping has no switch here:
   each battlemap's "Snap to grid" decides (see "Tokens on battlemaps"). The GM's "Bring players
   here" is in the right-click menu of the empty table.
+- **`DiceLog`** is the campaign's roll history (`dice_log_url`, `dice.roll_history`, then live
+  `dice.rolled`), opened with the HUD bar's dice button. A row shows the roller, time, header,
+  the roll string, the dice and the total. Each die is one number, an exploded die its sum ("8",
+  not "6 + 2"), as in the roll list of the character and campaign pages; the dice are coloured
+  like the result card's chips (`diceResult.logDice`: fail, success, crit, megacrit), and an
+  exploded die is underlined dotted with its throws as its tooltip. Players see the same rows,
+  also for a hidden token's roll. It sits at the bottom right of the free table, above the HUD
+  bar, and keeps clear of the other right-hand chrome (`table.css`, "Dice log placement"):
+  - beside the open character panel, like the Inspector;
+  - with the Inspector shown too: left of it where both fit (from 820 px, with the panel from
+    1240 px), else below it in its column, the Inspector shortened to leave the room;
+  - where the panel takes the whole width (up to 760 px, phones), at the bottom of the panel's
+    column, the panel ending above it (and above the HUD bar); stepping aside for a roll is
+    unchanged;
+  - on phones without the panel the Inspector's bottom sheet sits on top of the log's.
 - **`PropLayer`** draws the 3D props (see "3D props"): one three.js canvas inside the world
   between the objects and the tokens layer, covering exactly the visible world rect, with an
   orthographic camera synced to `Camera`. Each prop's mesh follows its **`PropObject`** box (an

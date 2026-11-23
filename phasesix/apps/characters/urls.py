@@ -232,6 +232,11 @@ urlpatterns = [
         views.XhrContactView.as_view(),
         name="xhr_contact",
     ),
+    path(
+        "remove_template/<int:pk>/<int:character_template_pk>/",
+        views.XhrRemoveTemplateView.as_view(),
+        name="xhr_remove_template",
+    ),
     # generic add and remove
     path(
         "xhr_character_objects/<str:object_type>",

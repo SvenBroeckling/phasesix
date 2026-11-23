@@ -22,8 +22,10 @@ class Element {
   set innerHTML(_value) { throw new Error("Roll text must never be parsed as HTML"); }
   append(...children) {
     for (const child of children) {
-      child.parent = this;
-      this.children.push(child);
+      // A string becomes a text node, as in the DOM.
+      const node = typeof child === "string" ? { textContent: child } : child;
+      node.parent = this;
+      this.children.push(node);
     }
   }
   insertBefore(child, next) {
@@ -84,9 +86,18 @@ assert.deepEqual(states.at(-1), { available: true, open: false, unread: 0 });
 assert.equal(log.element.hidden, true);
 assert.equal(requests.length, 1);
 assert.equal(requests[0].init.credentials, "same-origin");
-answer(0, { rolls: [entry(3, { color_user_id: 9 }), entry(2)], next_before: 2 });
+const exploded = { roll_string: "3d6+1", modifier: 1, minimum_roll: 5, total: 30,
+  dice: [{ value: 8, chain: [6, 2] }, { value: 4, chain: [4] }, { value: 17, chain: [6, 6, 5] }] };
+answer(0, { rolls: [entry(3, { color_user_id: 9, ...exploded }), entry(2)], next_before: 2 });
 await tick();
 assert.deepEqual(labels(log), ["Strike", "Strike"]);
+// Each die is one number, an exploded one summed as on the character page; its throws are its tooltip.
+const detail = log.list.children[0].children[2];
+assert.equal(detail.textContent, "3d6+1 · 8, 4, 17");
+assert.deepEqual(detail.children.filter((node) => node.tagName).map((die) => [die.className, die.title]),
+  [["table-dice-log__die is-success", "6 + 2"], ["table-dice-log__die is-fail", undefined],
+    ["table-dice-log__die is-megacrit", "6 + 6 + 5"]]);
+assert.equal(log.list.children[1].children[2].textContent, "1d6 · 4");
 // A history row has its player's colour, as it had live; a campaign roll has none.
 assert.equal(log.list.children[0].style.values["--roll-color"], "#ff6b6b");
 assert.equal(log.list.children[1].style.values["--roll-color"], undefined);

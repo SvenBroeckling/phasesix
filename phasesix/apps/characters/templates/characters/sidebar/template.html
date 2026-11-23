@@ -28,10 +28,11 @@
 
   {% if may_edit %}
     <div class="sidebar-actions is-footer">
+      {# Removing a template is the exception: the modal asks first and removes it. #}
       <button type="button"
-              data-action-trigger-url="{% url 'characters:xhr_character_objects' pk=object.character.id object_type="template" %}?object_id={{ object.id }}"
-              data-action-trigger-event-after="refresh-character-advancement,sidebar-right-hide"
-              data-action-trigger-method="DELETE"
+              data-modal-url="{% url 'characters:xhr_remove_template' pk=object.character.id character_template_pk=object.id %}"
+              data-modal-title="{% trans 'Remove template' %}"
+              data-modal-event-show="sidebar-right-hide"
               class="btn btn-outline-danger">
         <i class="fas fa-fw fa-trash" aria-hidden="true"></i> {% trans 'Remove' %}
       </button>
