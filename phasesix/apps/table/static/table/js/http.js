@@ -38,15 +38,23 @@ export class HttpError extends Error {
  * @param {RequestInit} [init]
  * @returns {Promise<any>}  the parsed JSON body of a 2xx answer
  * @throws {SessionExpiredError | HttpError | Error}  an HttpError with the server's `error` text
- *   and `code` when it sends one
+ *   and `code` when it sends one; a translated "could not be reached" without any answer
  */
 export async function fetchJson(url, init = {}) {
-  const response = await fetch(url, {
-    credentials: "same-origin",
-    redirect: "manual",
-    ...init,
-    headers: { Accept: "application/json", ...init.headers },
-  });
+  let response;
+  try {
+    response = await fetch(url, {
+      credentials: "same-origin",
+      redirect: "manual",
+      ...init,
+      headers: { Accept: "application/json", ...init.headers },
+    });
+  } catch (error) {
+    // No answer at all (offline, server down): the browser's own text ("Failed to fetch",
+    // "NetworkError when attempting to fetch resource.") means nothing to a player. An abort stays one.
+    if (error instanceof DOMException && error.name === "AbortError") throw error;
+    throw new Error(t("request.failed"));
+  }
   if (response.type === "opaqueredirect" || response.redirected) throw new SessionExpiredError();
   const isJson = (response.headers.get("Content-Type") || "").includes("json");
   const body = isJson ? await response.json().catch(() => null) : null;

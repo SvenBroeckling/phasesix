@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load i18n static %}
+{% load i18n static compress %}
 
 {% block title %}{{ plot.name }} - {% trans "Master plot" %} - {{ block.super }}{% endblock %}
 {% block in_page_title %}<span id="master-plot-title">{{ plot.name }}</span>{% endblock %}
@@ -11,9 +11,12 @@
 {% endblock %}
 
 {% block javascript %}
-  <script src="{% static 'campaigns/js/campaign_plot.js' %}"></script>
-  <script src="{% static 'plots/js/plot_forms.js' %}"></script>
-  <script src="{% static 'content_warnings/js/content_warnings.js' %}"></script>
+  {# Content-hashed URL when COMPRESS_ENABLED, so a deploy never leaves a stale copy cached. #}
+  {% compress js %}
+    <script src="{% static 'campaigns/js/campaign_plot.js' %}"></script>
+    <script src="{% static 'plots/js/plot_forms.js' %}"></script>
+    <script src="{% static 'content_warnings/js/content_warnings.js' %}"></script>
+  {% endcompress %}
 {% endblock %}
 
 {% block content %}

@@ -118,6 +118,21 @@ class SidebarRight {
         target?.focus();
     }
 
+    #showError(own) {
+        const message = typeof own === "string" && own ? own : this.sidebarElement.dataset.actionErrorMessage || "";
+        if (!message || typeof Toast === "undefined") return;
+        // The toaster sets the message as HTML: escape it.
+        const span = document.createElement("span");
+        span.textContent = message;
+        Toast.setPlacement(TOAST_PLACEMENT.BOTTOM_LEFT);
+        Toast.create({
+            title: this.sidebarElement.dataset.actionErrorTitle || "",
+            message: span.innerHTML,
+            status: TOAST_STATUS.DANGER,
+            timeout: 8000,
+        });
+    }
+
     setupGlobalListeners() {
         this.sidebarElement.addEventListener(
             "click",
@@ -131,8 +146,16 @@ class SidebarRight {
             true,
         );
         // A refused click refreshes nothing: forget it, so a later refresh leaves the focus alone.
+        // A click in the sidebar may be refused because what it shows is stale (a companion's
+        // protection spent at the table meanwhile): the sidebar reloads, and a toast says why,
+        // with the view's {"error": "..."} or the sidebar's own text. On the campaign page
+        // campaign_feedback.js shows the toast for triggers inside the page; this is the rest.
         document.addEventListener("action-trigger:error", (event) => {
-            if (event.detail?.trigger?.id === this.pressedId) this.pressedId = null;
+            const trigger = event.detail?.trigger;
+            if (trigger?.id === this.pressedId) this.pressedId = null;
+            if (!(trigger instanceof Element) || !this.bodyElement.contains(trigger)) return;
+            dispatch("sidebar-right-refresh");
+            this.#showError(event.detail?.data?.error);
         });
 
         document.addEventListener("click", (e) => {

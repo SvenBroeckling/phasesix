@@ -447,6 +447,12 @@
     border-left-color: rgba(var(--bs-primary-rgb), 0.8);
   }
 
+  // A row the formset refuses (a protection kind entered twice).
+  &.is-invalid {
+    border-color: rgba(var(--bs-danger-rgb), 0.45);
+    border-left-color: var(--bs-danger);
+  }
+
   // A saved row whose "Delete" is ticked: it goes on saving.
   &:has(input[name$="-DELETE"]:checked) {
     opacity: 0.55;

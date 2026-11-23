@@ -124,14 +124,14 @@
   gap: 0.5rem;
 }
 
-// A foe row's role and tier, after its type (plots/sidebar/_foe_picker_row.html).
-.plot-picker-meta .foe-badges {
-  display: inline-flex;
-  margin-left: 0.35rem;
-  vertical-align: middle;
+// A foe row's role and tier (plots/sidebar/_foe_picker_row.html), on their own line under the
+// type: the meta line is cut with an ellipsis, and the badges must stay whole on a phone.
+.plot-picker-text > .foe-badges {
+  gap: 0.25rem;
+  margin-top: 0.2rem;
 }
 
-.plot-picker-meta .foe-badge {
+.plot-picker-text > .foe-badges .foe-badge {
   padding: 0 0.35rem;
   font-size: 0.72rem;
 

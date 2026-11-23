@@ -4,6 +4,8 @@
   under a legend: the portal's create form, the campaign's homebrew editor and the master's lore
   form. Takes `formset`, `legend`, optional `hint` (said once above the rows) and `add_label`.
   - Formset errors stand above the rows, each row's own errors (a kind entered twice) on it.
+    A refused formset marks no field valid: a green tick next to a row it refuses would say the
+    opposite of the error (homebrew/_formset_row.html, `refused`).
   - A saved row is deleted with its "Delete" switch (formsets with can_delete); an unsaved row
     has a "Remove" button, and "Add" brings a new empty row (js/homebrew_formsets.js, from the
     <template>). Without JavaScript the formset's extra rows are there to fill in.
@@ -15,7 +17,7 @@
   {% bootstrap_formset_errors formset %}
   <div class="homebrew-formset-rows" data-formset-rows>
     {% for row in formset %}
-      {% include "homebrew/_formset_row.html" with saved=row.instance.pk %}
+      {% include "homebrew/_formset_row.html" with saved=row.instance.pk refused=formset.non_form_errors %}
     {% endfor %}
   </div>
   <template data-formset-empty>

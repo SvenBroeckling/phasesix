@@ -322,6 +322,7 @@
  * Place a scene's foe as `count` tokens around x/y (`table:plot_foe_add`; element 0: "Not in
  * any scene"), hidden from the players with `hidden`.
  * @typedef {{x: number, y: number, element: number, foe: number, count: number, hidden?: boolean}} SceneFoeRequest
+ */
 
 /**
  * What to add from the plot: a location's or handout's image (`location`, `handout`) or text

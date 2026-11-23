@@ -23,7 +23,11 @@ from apps.characters.models import (
     Pronoun,
 )
 from apps.content_warnings import lists as warning_lists
-from apps.homebrew.visibility import campaigns_seen_by_q
+from apps.homebrew.visibility import (
+    campaigns_seen_by_q,
+    runs_campaign_of,
+    shows_motives,  # noqa: F401 (kinds.foes imports it from here)
+)
 from apps.knowledge.docs import (
     Doc,
     Entry,
@@ -585,31 +589,6 @@ VISIBILITY_FIELD = (
     "only). Hiding a foe also hides its scene links in the campaign's plot. "
     + HIDDEN_HOMEBREW_NOTE
 )
-
-
-def runs_campaign_of(obj, user):
-    """Whether ``user`` is the game master of the campaign whose homebrew
-    ``obj`` is: whose switch ``visible_to_players`` is."""
-    return bool(
-        obj.is_homebrew
-        and obj.homebrew_campaign_id
-        and not getattr(obj, "homebrew_plot_id", None)
-        and obj.homebrew_campaign.may_edit(user)
-    )
-
-
-def shows_motives(foe, user, editable):
-    """Whether ``user`` reads ``foe``'s motives and tactics.
-
-    A canon foe's are public. Inside a campaign they are the game master's
-    secret, like hidden homebrew (``apps.homebrew.visibility
-    .sees_campaign_secrets``): only who may write the foe (``editable``, its
-    ``may_write``: its creator, a master's editors for plot lore, a
-    superuser) and the game master of the campaign whose homebrew it is
-    (``runs_campaign_of``) read them. Players never do, not even of a foe a
-    scene shows them.
-    """
-    return not foe.is_homebrew or editable or runs_campaign_of(foe, user)
 
 
 def flag_decides(obj, user):

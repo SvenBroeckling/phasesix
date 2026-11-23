@@ -2,9 +2,11 @@
 {% comment %}
   The last block of the foe and pet panels: how the foe fights (its motives and tactics, first and
   set apart, so a game master in a fight finds them), its description and its wiki page.
-  Takes `foe` and `name`.
+  Takes `foe` and `name`. The motives only for a reader who may have them
+  (rules/_foe_motives.html): a player's pet that is a game master's foe shows none.
 {% endcomment %}
-{% if foe.motives_and_tactics or foe.short_description or foe.wiki_page %}
+{% foe_motives_shown foe as motives_shown %}
+{% if motives_shown or foe.short_description or foe.wiki_page %}
   <section class="sidebar-section panel-about">
     <h3 class="sidebar-section-title">{% blocktrans %}About {{ name }}{% endblocktrans %}</h3>
     {% include "rules/_foe_motives.html" %}

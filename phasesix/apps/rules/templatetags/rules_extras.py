@@ -7,8 +7,9 @@ from django.utils.translation import gettext as _
 from sorl.thumbnail import get_thumbnail
 
 from apps.characters.models import Character
+from apps.homebrew.visibility import shows_motives
 from apps.rulebook.models import Chapter
-from apps.rules.models import modifiers_for_qs
+from apps.rules.models import Foe, modifiers_for_qs
 from apps.rules.protection import states as protection_states
 from apps.worlds.models import WikiPage, WikiPageImage
 from apps.worlds.wiki_links import WikiLinks
@@ -93,11 +94,45 @@ def foe_feature_icon(kind):
 
 
 @register.simple_tag
+def tier_steps(tier):
+    """The steps of a tier meter: one bool per tier from ``Foe.TIER_MIN`` to
+    ``Foe.TIER_MAX``, True up to ``tier`` (a number or its text, "" or None
+    for none). The badges and the tier filter (portal/_card_filters.html)
+    draw it alike."""
+    try:
+        tier = int(tier or 0)
+    except (TypeError, ValueError):
+        tier = 0
+    return [step <= tier for step in range(Foe.TIER_MIN, Foe.TIER_MAX + 1)]
+
+
+@register.simple_tag
 def foe_tier_steps(foe):
-    """The steps of the tier meter in ``rules/_foe_badges.html``: one bool per
-    tier from the lowest to the highest, True up to the foe's tier."""
-    tier = foe.tier or 0
-    return [step <= tier for step in range(1, foe.TIER_MAX + 1)]
+    """The steps of the tier meter in ``rules/_foe_badges.html`` (``tier_steps``)."""
+    return tier_steps(foe.tier)
+
+
+def viewer(context):
+    """The user a template renders for: ``user`` from the context processor,
+    else the request's, else None (an anonymous reader)."""
+    user = context.get("user")
+    if user is None and context.get("request") is not None:
+        user = context["request"].user
+    return user
+
+
+@register.simple_tag(takes_context=True)
+def foe_motives_shown(context, foe, hide=False):
+    """Whether a template prints ``foe``'s motives and tactics: it has some,
+    the caller does not hide them (``hide``, a stricter caller such as the
+    game master's player preview) and the viewer may read them
+    (``apps.homebrew.visibility.shows_motives``: anyone for a canon foe, only
+    its writers and its campaign's game master for homebrew). Every partial
+    that prints them asks this, so the text never reaches the page of a
+    reader who may not have it."""
+    if hide or not foe.motives_and_tactics:
+        return False
+    return shows_motives(foe, viewer(context))
 
 
 @register.simple_tag

@@ -3,20 +3,23 @@ $(function () {
     let body = $('body')
 
 
+    // Hides the categories without a visible card. The open tab stays while it still shows a card;
+    // otherwise the first category with one opens. The phone's category button names it.
     function updateTabs() {
         $('.searchable-object-card-list-tab-pane').each(function (index) {
             let elem = $(this)
             let ct = elem.find('.searchable-object-card:not(.d-none)')
-
-            if (ct.length === 0) {
-                elem.addClass('d-none')
-                $(elem.data('rel')).addClass('d-none')
-            } else {
-                elem.removeClass('d-none')
-                $(elem.data('rel')).removeClass('d-none')
-                $('li.searchable-object-card-list-nav-item.category-item:not(.d-none):first').find('a').tab('show')
-            }
+            elem.toggleClass('d-none', ct.length === 0)
+            $(elem.data('rel')).toggleClass('d-none', ct.length === 0)
         })
+        let open = $('li.searchable-object-card-list-nav-item a.active').first()
+        let openPane = open.length ? $(open.attr('href')) : $()
+        let keep = open.length && !open.closest('li').hasClass('d-none')
+            && openPane.find('.searchable-object-card:not(.d-none)').length > 0
+        let link = keep ? open : $('li.searchable-object-card-list-nav-item.category-item:not(.d-none):first').find('a')
+        if (!link.length) return
+        if (!link.hasClass('active')) link.tab('show')
+        $('.btn-searchable-object-card-list-mobile-nav-toggle').text(link.text().trim())
     }
 
     // The chosen value of each filter (portal/_card_filters.html), "" for any.
@@ -83,6 +86,6 @@ $(function () {
 
     body.on('click', '.searchable-object-card-list-nav-item', function () {
         $('#searchable-object-card-list-mobile-nav').collapse('hide')
-        $('.btn-searchable-object-card-list-mobile-nav-toggle').text($(this).find('a').text())
+        $('.btn-searchable-object-card-list-mobile-nav-toggle').text($(this).find('a').text().trim())
     })
 })
