@@ -1063,8 +1063,9 @@ article.dramaturgy-choice:hover {
   }
 }
 
-// How many of a foe the part has (campaigns/plot/_foe_count.html): "×1" stays quiet, a group
-// ("×6") takes the primary colour, so a scene's numbers read along the chips.
+// How many of a foe the part has (campaigns/plot/_foe_count.html): a chip shows it only for a
+// group ("×6", in the primary colour, so a scene's numbers read along the chips). A number just
+// set to 1 turns quiet until the game master leaves the chip and it goes (campaign_plot.js).
 .dramaturgy-foe-count {
   display: inline-flex;
   flex: none;

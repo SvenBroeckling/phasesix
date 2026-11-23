@@ -884,7 +884,7 @@ and no NPC or foe tokens come along with a picture or text.
 **Scene foes.** Each element lists its foes (in the order they were linked) under "Foes", and
 the last entry, "Not in any scene", the plot's pool foes no scene links. A row shows the foe's
 portrait, name, type and health, its role and tier (`foeBadges.js`: the role's name, the tier
-as four rising bars with its number) and, joined into one control, the number to place and
+as four rising bars and "Tier N", as on the site's badges) and, joined into one control, the number to place and
 "Place N". The number starts at the scene's `count` (decision D5: the count is what is offered
 when the scene's foes are placed; tokens already on the table never change); the GM may change
 it first (1 to 99, checked in the client too: a wrong number marks the field invalid and says
