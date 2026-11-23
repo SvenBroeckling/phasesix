@@ -7,6 +7,7 @@ from apps.rules.models import (
     Extension,
     Foe,
     FoeAction,
+    FoeFeature,
     FoeType,
     Knowledge,
     Lineage,
@@ -360,13 +361,27 @@ class FoeActionInline(StackedInline):
     classes = ("collapse",)
 
 
+class FoeFeatureInline(StackedInline):
+    model = FoeFeature
+    extra = 0
+    fields = (
+        ("name_de", "name_en"),
+        ("kind", "ordering"),
+        "description_de",
+        "description_en",
+    )
+    classes = ("collapse",)
+
+
 @admin.register(Foe)
 class FoeAdmin(ModelAdmin):
-    inlines = [FoeActionInline]
+    inlines = [FoeFeatureInline, FoeActionInline]
     list_display = (
         "name_de",
         "name_en",
         "type",
+        "role",
+        "tier",
         "health",
         "actions",
         "movement",
@@ -374,7 +389,14 @@ class FoeAdmin(ModelAdmin):
         "dexterity",
         "mind",
     )
-    list_filter = (ShortShortDescriptionListFilter, "type", "extensions", "is_homebrew")
+    list_filter = (
+        ShortShortDescriptionListFilter,
+        "type",
+        "role",
+        "tier",
+        "extensions",
+        "is_homebrew",
+    )
     search_fields = (
         "name_de",
         "name_en",
@@ -407,6 +429,16 @@ class FoeAdmin(ModelAdmin):
                     ("health", "movement", "actions"),
                     ("strength", "dexterity", "mind"),
                     ("stress_test_succeeded_stress", "stress_test_failed_stress"),
+                )
+            },
+        ),
+        (
+            _("Encounter"),
+            {
+                "fields": (
+                    ("role", "tier", "group_size"),
+                    "motives_and_tactics_de",
+                    "motives_and_tactics_en",
                 )
             },
         ),

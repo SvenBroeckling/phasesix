@@ -224,6 +224,7 @@ class PlotElementNpcInline(TabularInline):
 class PlotElementFoeInline(TabularInline):
     model = PlotElementFoe
     autocomplete_fields = ("foe",)
+    fields = ("foe", "count", "is_visible")
     extra = 0
 
 

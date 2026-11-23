@@ -23,7 +23,7 @@ from apps.homebrew.visibility import ShownBecause, sees_campaign_secrets
 from apps.horror.models import Quirk, QuirkCategory
 from apps.plots.models import Plot, PlotElement, PlotElementFoe
 from apps.potions.models import RecipeCategory, RecipeDifficulty
-from apps.rules.models import Extension, Foe, FoeAction, FoeType, Lineage
+from apps.rules.models import Extension, Foe, FoeAction, FoeFeature, FoeType, Lineage
 
 
 class CreateRecipeFormTests(TestCase):
@@ -101,6 +101,9 @@ class PromoteTests(TestCase):
         cls.action = FoeAction.objects.create(
             foe=cls.foe, name_de="Fluch", effect_de="Lähmt ein Ziel."
         )
+        cls.feature = FoeFeature.objects.create(
+            foe=cls.foe, name_de="Schilfgang", description_de="Ungesehen im Schilf."
+        )
         cls.quirk = Quirk.objects.create(
             name_de="Abergläubisch",
             category=QuirkCategory.objects.create(name_de="Geist"),
@@ -140,6 +143,8 @@ class PromoteTests(TestCase):
                 f"rules.foe:{self.foe.pk}:short_description",
                 f"rules.foeaction:{self.action.pk}:name",
                 f"rules.foeaction:{self.action.pk}:effect",
+                f"rules.foefeature:{self.feature.pk}:name",
+                f"rules.foefeature:{self.feature.pk}:description",
                 f"horror.quirk:{self.quirk.pk}:name",
             },
         )
@@ -148,7 +153,12 @@ class PromoteTests(TestCase):
         self.assertEqual(self.foe.name_en, "Bog witch")
         self.assertEqual(self.foe.short_description_en, "EN Lauert im Schilf.")
         self.assertEqual(self.action.effect_en, "EN Lähmt ein Ziel.")
-        self.assertEqual(report.translated, 4)
+        # The features stay the foe's and get their English too.
+        self.assertEqual(
+            list(foe.foefeature_set.values_list("pk", "name_en", "description_en")),
+            [(self.feature.pk, "EN Schilfgang", "EN Ungesehen im Schilf.")],
+        )
+        self.assertEqual(report.translated, 6)
         self.assertEqual(report.untranslated, [])
 
     def test_a_missing_answer_leaves_its_object_untranslated(self):

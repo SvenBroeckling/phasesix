@@ -3666,10 +3666,20 @@ class UnassignedPoolTests(PlotNpcTestCase):
         location = Location.objects.create(plot=self.plot, name="Bog", description="-")
         self.element.locations.add(location)
         self.plot.foes.add(self.foe)
+        self.element.foes.add(self.foe, through_defaults={"count": 6})
 
         copy = self.plot.clone()
 
         self.assertEqual(list(copy.foes.all()), [self.foe])
+        # A scene's foe link keeps how many of the foe it has.
+        self.assertEqual(
+            list(
+                copy.plotelement_set.values_list(
+                    "name", "plotelementfoe__foe", "plotelementfoe__count"
+                )
+            ),
+            [(self.element.name, self.foe.pk, 6)],
+        )
         self.assertEqual([h.name for h in copy.unassigned_handouts()], ["Note"])
         self.assertEqual([loc.name for loc in copy.locations.all()], ["Bog"])
         self.assertNotIn(location, copy.locations.all())

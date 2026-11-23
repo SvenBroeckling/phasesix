@@ -28,8 +28,8 @@ from apps.homebrew.models import has_lore, make_lore
 from apps.plots.canon import NPC_RELATIONS
 
 #: Rows that belong to an object and are copied with it, by reverse accessor.
-#: Child models that are homebrew themselves (``FoeAction``, ``Chapter``)
-#: are only copied with their parent, never on their own.
+#: Child models that are homebrew themselves (``FoeAction``, ``FoeFeature``,
+#: ``Chapter``) are only copied with their parent, never on their own.
 CHILD_ROWS = {
     "armory.weapon": ("weaponkeyword_set",),
     "armory.riotgear": ("riotgearmodifier_set", "riotgearprotection_set"),
@@ -41,7 +41,7 @@ CHILD_ROWS = {
     "pantheon.priestaction": ("priestactionroll_set",),
     "potions.recipe": ("recipeingredient_set",),
     "rulebook.book": ("chapter_set",),
-    "rules.foe": ("foeaction_set",),
+    "rules.foe": ("foeaction_set", "foefeature_set"),
     "rules.template": ("templatemodifier_set", "templaterequirement_set"),
     "vehicles.vehicle": ("vehiclemountpoint_set",),
 }

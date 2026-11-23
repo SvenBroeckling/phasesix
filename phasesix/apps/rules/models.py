@@ -3,6 +3,7 @@ import itertools
 from django.conf import settings
 from django.contrib import admin
 from django.core.exceptions import FieldError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Prefetch, Q, QuerySet, Sum
 from django.urls import reverse
@@ -332,7 +333,7 @@ class Extension(ModelWithImage, PhaseSixModel, metaclass=TransMeta):
     )
 
     name = models.CharField(_("name"), max_length=120)
-    identifier = models.CharField(_("identifier"), max_length=20)
+    identifier = models.CharField(_("identifier"), max_length=20, unique=True)
     description = models.TextField(_("description"), blank=True, null=True)
     image_prompt_prefix = models.TextField(
         _("image prompt prefix"),
@@ -934,9 +935,32 @@ class FoeQuerySet(HomebrewQuerySet, ExtensionSelectQuerySet):
         )
 
 
+#: The span of ``Foe.tier`` (also ``Foe.TIER_MIN`` and ``Foe.TIER_MAX``), for its
+#: validators and its check constraint, which ``Foe.Meta`` cannot read off the class.
+FOE_TIER_MIN = 1
+FOE_TIER_MAX = 4
+
+
 class Foe(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
     objects = FoeQuerySet.as_manager()
     image_upload_to = "foe_images"
+
+    class Role(models.TextChoices):
+        """What a foe does in an encounter; the rulebook explains each role."""
+
+        MINION = "minion", _("Minion")
+        HORDE = "horde", _("Horde")
+        STANDARD = "standard", _("Standard")
+        BRUISER = "bruiser", _("Bruiser")
+        RANGED = "ranged", _("Ranged")
+        SKULK = "skulk", _("Skulk")
+        SUPPORT = "support", _("Support")
+        LEADER = "leader", _("Leader")
+        SOLO = "solo", _("Solo")
+        SOCIAL = "social", _("Social")
+
+    TIER_MIN = FOE_TIER_MIN
+    TIER_MAX = FOE_TIER_MAX
 
     extensions = models.ManyToManyField("rules.Extension")
     created_by = models.ForeignKey(
@@ -988,10 +1012,59 @@ class Foe(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         verbose_name=_("weaknesses"),
     )
 
+    # Optional for every foe, companions included; existing foes have none.
+    role = models.CharField(
+        _("role"),
+        max_length=16,
+        choices=Role.choices,
+        blank=True,
+        default="",
+        # Containers still running the code without the field insert rows
+        # during a deploy; the database fills it in for them.
+        db_default="",
+        help_text=_("How the foe fights and what it does in an encounter."),
+    )
+    tier = models.PositiveSmallIntegerField(
+        _("tier"),
+        blank=True,
+        null=True,
+        validators=[MinValueValidator(TIER_MIN), MaxValueValidator(TIER_MAX)],
+        help_text=_(
+            "How dangerous the foe is, from 1 to 4, to match encounters to the group."
+        ),
+    )
+    motives_and_tactics = models.TextField(
+        _("motives and tactics"),
+        blank=True,
+        null=True,
+        help_text=_(
+            "One sentence on what the foe wants and how it fights, such as "
+            '"guards the nest, flees from fire".'
+        ),
+    )
+    group_size = models.PositiveSmallIntegerField(
+        _("group size"),
+        blank=True,
+        null=True,
+        validators=[MinValueValidator(1)],
+        help_text=_("For minions and hordes: how many creatures one entry stands for."),
+    )
+
     class Meta:
-        translate = ("name", "short_description")
+        translate = ("name", "short_description", "motives_and_tactics")
         verbose_name = _("foe")
         verbose_name_plural = _("foes")
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(tier__isnull=True)
+                | Q(tier__gte=FOE_TIER_MIN, tier__lte=FOE_TIER_MAX),
+                name="rules_foe_tier_range",
+            ),
+            models.CheckConstraint(
+                condition=Q(group_size__isnull=True) | Q(group_size__gte=1),
+                name="rules_foe_group_size_min",
+            ),
+        ]
 
     def __str__(self):
         return self.name
@@ -1035,6 +1108,13 @@ class Foe(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
             "weaknesses": [w.name for w in self.weaknesses.all()],
             "actions": [action.as_dict() for action in self.foeaction_set.all()],
             "extensions": [e.identifier for e in self.extensions.all()],
+            # Read by the LaTeX rulebook too: keys are only ever added.
+            "role": self.role or None,
+            "role_display": self.get_role_display() if self.role else None,
+            "tier": self.tier,
+            "motives_and_tactics": self.motives_and_tactics or None,
+            "group_size": self.group_size,
+            "features": [feature.as_dict() for feature in self.foefeature_set.all()],
         }
 
 
@@ -1054,4 +1134,47 @@ class FoeAction(HomebrewModel, metaclass=TransMeta):
             "name": self.name,
             "skill": self.skill,
             "effect": self.effect,
+        }
+
+
+class FoeFeature(HomebrewModel, metaclass=TransMeta):
+    """A trait of a foe that needs no roll: its text says what happens.
+
+    Attacks with a skill roll stay ``FoeAction``. ``kind`` is a label only.
+    """
+
+    class Kind(models.TextChoices):
+        PASSIVE = "passive", _("Passive")
+        ACTION = "action", _("Action")
+        REACTION = "reaction", _("Reaction")
+
+    foe = models.ForeignKey(Foe, verbose_name=_("foe"), on_delete=models.CASCADE)
+    name = models.CharField(_("name"), max_length=120)
+    description = models.TextField(_("description"))
+    kind = models.CharField(
+        _("kind"),
+        max_length=8,
+        choices=Kind.choices,
+        default=Kind.PASSIVE,
+        help_text=_(
+            "Passive: always in effect. Action: the foe uses it on its turn. "
+            "Reaction: the foe uses it in answer to something."
+        ),
+    )
+    ordering = models.PositiveIntegerField(_("ordering"), default=0)
+
+    class Meta:
+        ordering = ("ordering", "pk")
+        translate = ("name", "description")
+        verbose_name = _("foe feature")
+        verbose_name_plural = _("foe features")
+
+    def __str__(self):
+        return self.name
+
+    def as_dict(self):
+        return {
+            "name": self.name,
+            "kind": self.kind,
+            "description": self.description,
         }

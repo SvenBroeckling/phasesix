@@ -15,7 +15,7 @@ from apps.potions.models import (
     RecipeIngredientUnit,
 )
 from apps.rulebook.models import Book, WorldBook
-from apps.rules.models import Extension, Foe, FoeType
+from apps.rules.models import Extension, Foe, FoeFeature, FoeType
 from apps.worlds.models import World
 
 
@@ -248,6 +248,86 @@ class DumpApiViewWorldScopingTests(TestCase):
         ):
             with self.subTest(world=world):
                 self.assertEqual(self.foe_names(self.dump(world)), expected)
+
+    def test_dump_keeps_the_rulebook_keys_and_adds_the_encounter_keys(self):
+        rat = Foe.objects.get(name_en="Rat")
+        Foe.objects.filter(pk=rat.pk).update(
+            role=Foe.Role.HORDE,
+            tier=1,
+            group_size=12,
+            motives_and_tactics_en="Swarms whatever bleeds.",
+        )
+        FoeFeature.objects.create(
+            foe=rat,
+            name_en="Pack tactics",
+            description_en="Gnaws at [[wound|wounded]] targets first.",
+        )
+
+        response = self.dump("tirakan")
+
+        self.assertEqual(response.status_code, 200)
+        foes = {
+            foe["name"]: foe
+            for category in response.json()
+            for foe in category["objects"]
+        }
+        # The LaTeX rulebook reads these keys; they stay as they are.
+        rulebook_keys = {
+            "name",
+            "short_description",
+            "type",
+            "health",
+            "movement",
+            "strength",
+            "dexterity",
+            "mind",
+            "stress_test_succeeded_stress",
+            "stress_test_failed_stress",
+            "resistances",
+            "weaknesses",
+            "actions",
+            "extensions",
+        }
+        new_keys = {
+            "role",
+            "role_display",
+            "tier",
+            "motives_and_tactics",
+            "group_size",
+            "features",
+        }
+        for name in ("Rat", "Striped horse"):
+            with self.subTest(foe=name):
+                self.assertEqual(set(foes[name]), rulebook_keys | new_keys)
+        self.assertEqual(
+            {key: foes["Rat"][key] for key in new_keys},
+            {
+                "role": "horde",
+                "role_display": "Horde",
+                "tier": 1,
+                "motives_and_tactics": "Swarms whatever bleeds.",
+                "group_size": 12,
+                # Wiki links are plain text in the dump, in features too.
+                "features": [
+                    {
+                        "name": "Pack tactics",
+                        "kind": "passive",
+                        "description": "Gnaws at wounded targets first.",
+                    }
+                ],
+            },
+        )
+        self.assertEqual(
+            {key: foes["Striped horse"][key] for key in new_keys},
+            {
+                "role": None,
+                "role_display": None,
+                "tier": None,
+                "motives_and_tactics": None,
+                "group_size": None,
+                "features": [],
+            },
+        )
 
     def test_unknown_world_or_model_returns_not_found(self):
         self.assertEqual(self.dump("atlantis").status_code, 404)

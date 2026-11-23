@@ -66,6 +66,23 @@ class FoeDocTest(FoeEditTestCase):
         self.assertIn(f"[**Bite**](/foes/ash-hound/actions/{self.bite.pk}.md)", text)
         self.assertNotIn("Read-only.", text)
 
+    def test_a_foe_with_encounter_values_and_features_reads_as_before(self):
+        # FoeDoc prints as_dict; the foe revamp's keys must not break it.
+        Foe.objects.filter(pk=self.foe.pk).update(
+            role=Foe.Role.BRUISER, tier=3, group_size=2, motives_and_tactics_en="Hunts."
+        )
+        self.foe.foefeature_set.create(
+            name_de="Rudeltaktik", name_en="Pack tactics", description_de="Umzingelt."
+        )
+
+        text = self.call("read", path=self.path, lang="en")
+
+        self.assertIn("* health: 6", text)
+        self.assertIn(f"[**Bite**](/foes/ash-hound/actions/{self.bite.pk}.md)", text)
+        for key in ("role", "tier", "group size", "features"):
+            with self.subTest(key=key):
+                self.assertNotIn(f"* {key}:", text)
+
     def test_invalid_values_are_refused_with_clear_messages(self):
         cases = [
             ({"health": 0}, "health: must be from 1 to 1000"),

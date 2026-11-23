@@ -1,13 +1,15 @@
 from io import BytesIO
 
 from django.contrib.auth.models import AnonymousUser
+from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import connection
+from django.db import IntegrityError, connection, transaction
 from django.template import Context
 from django.template import Template as Template_
 from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import translation
 from django.utils.safestring import mark_safe
 from PIL import Image
 
@@ -17,6 +19,7 @@ from apps.rules.models import (
     Extension,
     Foe,
     FoeAction,
+    FoeFeature,
     FoeType,
     Lineage,
     Skill,
@@ -222,6 +225,155 @@ class FoeWidgetRenderingTests(TestCase):
 
         self.assertIn("Geritten von Barbaren", html)
         self.assertNotIn("[[", html)
+
+
+class FoeEncounterFieldsTests(TestCase):
+    """Role, tier, motives, group size and features of a foe (foe revamp)."""
+
+    #: The keys ``Foe.as_dict`` had before; the LaTeX rulebook reads them.
+    DUMP_KEYS = {
+        "name",
+        "short_description",
+        "type",
+        "health",
+        "movement",
+        "strength",
+        "dexterity",
+        "mind",
+        "stress_test_succeeded_stress",
+        "stress_test_failed_stress",
+        "resistances",
+        "weaknesses",
+        "actions",
+        "extensions",
+    }
+    NEW_KEYS = {
+        "role",
+        "role_display",
+        "tier",
+        "motives_and_tactics",
+        "group_size",
+        "features",
+    }
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.foe = Foe.objects.create(
+            name_de="Legionär",
+            name_en="Legionary",
+            type=FoeType.objects.create(name_de="Menschen", name_en="Humans"),
+        )
+
+    def test_tier_and_group_size_stay_in_their_bounds(self):
+        for field, value, valid in (
+            ("tier", None, True),
+            ("tier", Foe.TIER_MIN, True),
+            ("tier", Foe.TIER_MAX, True),
+            ("tier", Foe.TIER_MIN - 1, False),
+            ("tier", Foe.TIER_MAX + 1, False),
+            ("group_size", None, True),
+            ("group_size", 1, True),
+            ("group_size", 0, False),
+            ("role", "", True),
+            ("role", Foe.Role.HORDE, True),
+            ("role", "dragon", False),
+        ):
+            with self.subTest(field=field, value=value):
+                foe = Foe.objects.get(pk=self.foe.pk)
+                setattr(foe, field, value)
+                if valid:
+                    foe.full_clean()
+                else:
+                    with self.assertRaises(ValidationError) as raised:
+                        foe.full_clean()
+                    self.assertIn(field, raised.exception.message_dict)
+        # The database refuses what the validators would let through elsewhere.
+        for field, value in (("tier", 0), ("tier", 5), ("group_size", 0)):
+            with self.subTest(constraint=field, value=value):
+                with self.assertRaises(IntegrityError), transaction.atomic():
+                    Foe.objects.filter(pk=self.foe.pk).update(**{field: value})
+
+    def test_as_dict_adds_the_encounter_keys_and_keeps_the_others(self):
+        with translation.override("en"):
+            values = self.foe.as_dict()
+        self.assertEqual(set(values), self.DUMP_KEYS | self.NEW_KEYS)
+        self.assertEqual(
+            {key: values[key] for key in self.NEW_KEYS},
+            {
+                "role": None,
+                "role_display": None,
+                "tier": None,
+                "motives_and_tactics": None,
+                "group_size": None,
+                "features": [],
+            },
+        )
+
+        Foe.objects.filter(pk=self.foe.pk).update(
+            role=Foe.Role.MINION,
+            tier=2,
+            group_size=6,
+            motives_and_tactics_de="Hält die Reihe.",
+            motives_and_tactics_en="Holds the line.",
+        )
+        # Features come in their order, then by creation.
+        for name, kind, ordering in (
+            ("Gegenangriff", FoeFeature.Kind.REACTION, 2),
+            ("Schildwall", FoeFeature.Kind.PASSIVE, 1),
+            ("Ruft Verstärkung", FoeFeature.Kind.ACTION, 2),
+        ):
+            FoeFeature.objects.create(
+                foe=self.foe,
+                name_de=name,
+                description_de=f"{name}.",
+                kind=kind,
+                ordering=ordering,
+            )
+        foe = Foe.objects.get(pk=self.foe.pk)
+        with translation.override("en"):
+            values = foe.as_dict()
+
+        self.assertEqual(set(values), self.DUMP_KEYS | self.NEW_KEYS)
+        self.assertEqual(
+            (values["name"], values["type"], values["health"], values["actions"]),
+            ("Legionary", "Humans", 6, []),
+        )
+        self.assertEqual(
+            {key: values[key] for key in self.NEW_KEYS - {"features"}},
+            {
+                "role": "minion",
+                "role_display": "Minion",
+                "tier": 2,
+                "motives_and_tactics": "Holds the line.",
+                "group_size": 6,
+            },
+        )
+        self.assertEqual(
+            values["features"],
+            [
+                {
+                    "name": "Schildwall",
+                    "kind": "passive",
+                    "description": "Schildwall.",
+                },
+                {
+                    "name": "Gegenangriff",
+                    "kind": "reaction",
+                    "description": "Gegenangriff.",
+                },
+                {
+                    "name": "Ruft Verstärkung",
+                    "kind": "action",
+                    "description": "Ruft Verstärkung.",
+                },
+            ],
+        )
+        self.assertEqual(str(foe.foefeature_set.first()), "Schildwall")
+
+    def test_extension_identifiers_are_unique(self):
+        Extension.objects.create(name_de="Kern", identifier="unique-core")
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Extension.objects.create(name_de="Kern 2", identifier="unique-core")
 
 
 @override_settings(ALLOWED_HOSTS=["*"])
