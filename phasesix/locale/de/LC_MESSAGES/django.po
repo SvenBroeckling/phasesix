@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-23 23:07+0000\n"
+"POT-Creation-Date: 2026-11-23 23:14+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -1112,7 +1112,7 @@ msgid "Campaign settings"
 msgstr "Kampagneneinstellungen"
 
 #: apps/campaigns/admin.py:104
-#: apps/campaigns/templates/campaigns/fragments/settings.html:122
+#: apps/campaigns/templates/campaigns/fragments/settings.html:141
 msgid "Integrations"
 msgstr "Integrationen"
 
@@ -1138,23 +1138,23 @@ msgstr "Nur die Spielleitung darf für die Kampagne würfeln."
 msgid "Only the game master may show this to the players."
 msgstr "Nur die Spielleitung darf das den Spielern zeigen."
 
-#: apps/campaigns/forms.py:13
-#: apps/campaigns/templates/campaigns/fragments/settings.html:83
+#: apps/campaigns/forms.py:16
+#: apps/campaigns/templates/campaigns/fragments/settings.html:102
 #: apps/characters/templates/characters/fragments/gear.html:49
 #: apps/characters/templates/characters/pdf/cards/gear/currency.html:4
 msgid "Currency"
 msgstr "Währung"
 
-#: apps/campaigns/forms.py:14
-#: apps/campaigns/templates/campaigns/fragments/settings.html:84
+#: apps/campaigns/forms.py:17
+#: apps/campaigns/templates/campaigns/fragments/settings.html:103
 msgid "The money system characters pay with"
 msgstr "Das Geld, mit dem Charaktere bezahlen"
 
-#: apps/campaigns/forms.py:15
+#: apps/campaigns/forms.py:18
 msgid "Choose a currency"
 msgstr "Wähle eine Währung"
 
-#: apps/campaigns/forms.py:23
+#: apps/campaigns/forms.py:26
 #: apps/campaigns/templates/campaigns/fragments/settings.html:64
 #: apps/characters/forms.py:88 apps/characters/forms.py:123
 #: apps/curators_desk/templates/curators_desk/fragments/_master_plot_list_card.html:42
@@ -1163,41 +1163,56 @@ msgstr "Wähle eine Währung"
 msgid "Extensions"
 msgstr "Erweiterungen"
 
-#: apps/campaigns/forms.py:79
+#: apps/campaigns/forms.py:58 apps/plots/models.py:221
+msgid "further epochs"
+msgstr "weitere Epochen"
+
+#: apps/campaigns/forms.py:60
+msgid ""
+"Epochs the campaign's plot also visits, as in time travel. Their canon foes "
+"are offered in the plot and at the campaign's tables; characters, items and "
+"the world stay in the campaign's epoch."
+msgstr ""
+"Epochen, die das Abenteuer der Kampagne außerdem besucht, etwa bei "
+"Zeitreisen. Ihre kanonischen Gegner stehen im Abenteuer und an den "
+"Spieltischen der Kampagne zur Auswahl. Charaktere, Gegenstände und die Welt "
+"bleiben in der Epoche der Kampagne."
+
+#: apps/campaigns/forms.py:105
 msgid "Additional rule sets enabled for this campaign."
 msgstr "Zusätzliche Regelerweiterungen für diese Kampagne."
 
-#: apps/campaigns/forms.py:101
+#: apps/campaigns/forms.py:154
 msgid "Also apply to all player characters"
 msgstr "Auch auf alle Spielercharaktere anwenden"
 
-#: apps/campaigns/forms.py:126
+#: apps/campaigns/forms.py:179
 msgid "Campaign name"
 msgstr "Kampagnenname"
 
-#: apps/campaigns/forms.py:133
+#: apps/campaigns/forms.py:186
 #, python-brace-format
 msgid "Type “{name}” to confirm."
 msgstr "Gib zur Bestätigung „{name}“ ein."
 
-#: apps/campaigns/forms.py:141
+#: apps/campaigns/forms.py:194
 msgid "Type the campaign name exactly as shown to delete it."
 msgstr ""
 "Gib den Kampagnennamen genau so ein, wie er angezeigt wird, um die Kampagne "
 "zu löschen."
 
-#: apps/campaigns/forms.py:153
+#: apps/campaigns/forms.py:206
 #: apps/portal/templates/portal/index/_own_campaigns.html:28
 #: apps/table/sandbox.py:1153
 msgid "Player"
 msgstr "Spieler"
 
-#: apps/campaigns/forms.py:162
+#: apps/campaigns/forms.py:215
 #, python-format
 msgid "%(name)s (game master)"
 msgstr "%(name)s (Spielleitung)"
 
-#: apps/campaigns/forms.py:170
+#: apps/campaigns/forms.py:223
 msgid "Nobody (back to the predefined characters)"
 msgstr "Niemand (zurück zu den vorgefertigten Charakteren)"
 
@@ -1271,7 +1286,7 @@ msgstr "Sprachen"
 #: apps/campaigns/homebrew.py:52
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_details.html:64
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_header.html:40
-#: apps/plots/forms.py:384
+#: apps/plots/forms.py:391
 msgid "Language"
 msgstr "Sprache"
 
@@ -1587,7 +1602,7 @@ msgstr "Kampagne"
 msgid "Campaigns"
 msgstr "Kampagnen"
 
-#: apps/campaigns/models.py:584 apps/campaigns/tests.py:3659
+#: apps/campaigns/models.py:584 apps/campaigns/tests.py:3801
 msgid "(copy)"
 msgstr "(Kopie)"
 
@@ -2454,7 +2469,7 @@ msgid "Delete %(name)s"
 msgstr "%(name)s löschen"
 
 #: apps/campaigns/templates/campaigns/fragments/homebrew.html:248
-#: apps/campaigns/templates/campaigns/fragments/settings.html:187
+#: apps/campaigns/templates/campaigns/fragments/settings.html:206
 #: apps/campaigns/templates/campaigns/modals/delete_homebrew.html:41
 #: apps/campaigns/templates/campaigns/plot/_register_row.html:125
 #: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:126
@@ -2543,82 +2558,93 @@ msgid "Additional rule sets enabled for this campaign"
 msgstr "Zusätzliche aktivierte Regelerweiterungen"
 
 #: apps/campaigns/templates/campaigns/fragments/settings.html:76
+#: apps/campaigns/templates/campaigns/fragments/settings.html:95
 #: apps/characters/forms.py:133
 #: apps/curators_desk/templates/curators_desk/fragments/_master_plot_list_card.html:51
 #: apps/rules/models.py:573
 msgid "None"
 msgstr "Keine"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:90
+#: apps/campaigns/templates/campaigns/fragments/settings.html:84
+msgid "Further epochs"
+msgstr "Weitere Epochen"
+
+#: apps/campaigns/templates/campaigns/fragments/settings.html:85
+msgid "Epochs the plot also visits, whose canon foes it offers"
+msgstr ""
+"Epochen, die das Abenteuer außerdem besucht und deren kanonische Gegner es "
+"anbietet"
+
+#: apps/campaigns/templates/campaigns/fragments/settings.html:109
 msgid "Seed money"
 msgstr "Startkapital"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:91
+#: apps/campaigns/templates/campaigns/fragments/settings.html:110
 msgid "Starting money for new characters"
 msgstr "Das Startguthaben für neue Charaktere"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:97
+#: apps/campaigns/templates/campaigns/fragments/settings.html:116
 msgid "Additional starting career points"
 msgstr "Zusätzliche Werdegangspunkte"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:98
+#: apps/campaigns/templates/campaigns/fragments/settings.html:117
 msgid "Extra points for character creation"
 msgstr "Extrapunkte für die Charaktererschaffung"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:105
+#: apps/campaigns/templates/campaigns/fragments/settings.html:124
 msgid "Own characters"
 msgstr "Eigene Charaktere"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:106
+#: apps/campaigns/templates/campaigns/fragments/settings.html:125
 msgid ""
 "Players may also create their own characters instead of a predefined one"
 msgstr ""
 "Spieler dürfen statt eines vorgefertigten Charakters auch einen eigenen "
 "erstellen"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:110
-#: apps/campaigns/templates/campaigns/fragments/settings.html:144
-#: apps/campaigns/templates/campaigns/fragments/settings.html:157
+#: apps/campaigns/templates/campaigns/fragments/settings.html:129
+#: apps/campaigns/templates/campaigns/fragments/settings.html:163
+#: apps/campaigns/templates/campaigns/fragments/settings.html:176
 msgid "On"
 msgstr "An"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:112
-#: apps/campaigns/templates/campaigns/fragments/settings.html:146
-#: apps/campaigns/templates/campaigns/fragments/settings.html:159
+#: apps/campaigns/templates/campaigns/fragments/settings.html:131
+#: apps/campaigns/templates/campaigns/fragments/settings.html:165
+#: apps/campaigns/templates/campaigns/fragments/settings.html:178
 msgid "Off"
 msgstr "Aus"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:123
+#: apps/campaigns/templates/campaigns/fragments/settings.html:142
 msgid "Where dice results are shown."
 msgstr "Wo Würfelergebnisse angezeigt werden."
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:128
-#: apps/campaigns/templates/campaigns/fragments/settings.html:131
+#: apps/campaigns/templates/campaigns/fragments/settings.html:147
+#: apps/campaigns/templates/campaigns/fragments/settings.html:150
 msgid "Edit integrations"
 msgstr "Integrationen bearbeiten"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:139
+#: apps/campaigns/templates/campaigns/fragments/settings.html:158
 msgid "Phase Six Rolls"
 msgstr "Phase Six Würfel"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:140
+#: apps/campaigns/templates/campaigns/fragments/settings.html:159
 msgid "Roll dice on this platform"
 msgstr "Würfe auf dieser Plattform anzeigen"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:152
+#: apps/campaigns/templates/campaigns/fragments/settings.html:171
 msgid "Discord Integration"
 msgstr "Discord Integration"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:153
+#: apps/campaigns/templates/campaigns/fragments/settings.html:172
 msgid "Send dice roll results to Discord"
 msgstr "Sendet die Würfelergebnisse nach Discord"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:171
+#: apps/campaigns/templates/campaigns/fragments/settings.html:190
 #: apps/plots/admin.py:169
 msgid "Copy"
 msgstr "Kopie"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:172
+#: apps/campaigns/templates/campaigns/fragments/settings.html:191
 msgid ""
 "Start a new campaign from this one. Everything except player characters is "
 "copied."
@@ -2626,16 +2652,16 @@ msgstr ""
 "Erstellt aus dieser Kampagne eine neue. Alles außer den Spielercharakteren "
 "wird kopiert."
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:179
+#: apps/campaigns/templates/campaigns/fragments/settings.html:198
 msgid "Clone campaign"
 msgstr "Kampagne klonen"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:180
+#: apps/campaigns/templates/campaigns/fragments/settings.html:199
 #: apps/campaigns/templates/campaigns/modals/clone_campaign.html:21
 msgid "Clone Campaign"
 msgstr "Kampagne klonen"
 
-#: apps/campaigns/templates/campaigns/fragments/settings.html:188
+#: apps/campaigns/templates/campaigns/fragments/settings.html:207
 msgid ""
 "Delete the campaign with its plot, homebrew, tables and dice log. Player "
 "characters stay and only leave the campaign."
@@ -2808,7 +2834,7 @@ msgid "Forbidden templates"
 msgstr "Verbotene Schablonen"
 
 #: apps/campaigns/templates/campaigns/modals/apply_settings.html:45
-#: apps/campaigns/tests.py:3468
+#: apps/campaigns/tests.py:3610
 #, python-format
 msgid "Also apply to the player character?"
 msgid_plural "Also apply to all %(counter)s player characters?"
@@ -2816,13 +2842,13 @@ msgstr[0] "Auch auf den Spielercharakter anwenden?"
 msgstr[1] "Auch auf alle %(counter)s Spielercharaktere anwenden?"
 
 #: apps/campaigns/templates/campaigns/modals/apply_settings.html:49
-#: apps/campaigns/tests.py:3514
+#: apps/campaigns/tests.py:3656
 #, python-format
 msgid "Sets their %(fields)s to the campaign's."
 msgstr "Setzt ihre %(fields)s auf die der Kampagne."
 
 #: apps/campaigns/templates/campaigns/modals/apply_settings.html:50
-#: apps/campaigns/tests.py:3510
+#: apps/campaigns/tests.py:3652
 msgid "Money is converted into the new currency."
 msgstr "Geld wird in die neue Währung umgerechnet."
 
@@ -3864,7 +3890,7 @@ msgstr "W6"
 msgid "Custom Roll"
 msgstr "Individueller Wurf"
 
-#: apps/campaigns/tests.py:3515 apps/campaigns/views.py:1003
+#: apps/campaigns/tests.py:3657 apps/campaigns/views.py:1015
 msgid "currency"
 msgstr "Währung"
 
@@ -3892,16 +3918,16 @@ msgstr ""
 "Kampagne geklont. Du siehst jetzt den Klon. Alles bis auf Spielercharaktere "
 "wurde kopiert."
 
-#: apps/campaigns/views.py:881
+#: apps/campaigns/views.py:890
 msgid "Someone else has already taken this character. Choose another one."
 msgstr ""
 "Jemand anderes hat diesen Charakter schon genommen. Wähle einen anderen."
 
-#: apps/campaigns/views.py:1001
+#: apps/campaigns/views.py:1013
 msgid "epoch"
 msgstr "Epoche"
 
-#: apps/campaigns/views.py:1002 apps/rules/models.py:381
+#: apps/campaigns/views.py:1014 apps/rules/models.py:381
 #: apps/table/models.py:786 apps/vehicles/models.py:35
 #: apps/vehicles/models.py:95 apps/vehicles/models.py:152
 #: apps/vehicles/models.py:191 apps/vehicles/models.py:311
@@ -3909,15 +3935,15 @@ msgstr "Epoche"
 msgid "extensions"
 msgstr "Erweiterungen"
 
-#: apps/campaigns/views.py:1010
+#: apps/campaigns/views.py:1022
 msgid "and"
 msgstr "und"
 
-#: apps/campaigns/views.py:1208
+#: apps/campaigns/views.py:1220
 msgid "Added to player contacts"
 msgstr "Zu Spielerkontakten hinzugefügt"
 
-#: apps/campaigns/views.py:1360
+#: apps/campaigns/views.py:1372
 msgid ""
 "Archived for you. It no longer shows in your menu and on the start page. "
 "Your profile lists it under Archived. Nothing changes for the other "
@@ -3927,11 +3953,11 @@ msgstr ""
 "auf der Startseite. Dein Profil zeigt sie unter \"Archiviert\". Für die "
 "anderen Beteiligten ändert sich nichts."
 
-#: apps/campaigns/views.py:1365 apps/characters/views/sheet.py:592
+#: apps/campaigns/views.py:1377 apps/characters/views/sheet.py:592
 msgid "No longer archived."
 msgstr "Nicht mehr archiviert."
 
-#: apps/campaigns/views.py:1488
+#: apps/campaigns/views.py:1500
 #, python-format
 msgid "The campaign “%(name)s” was deleted."
 msgstr "Die Kampagne „%(name)s“ wurde gelöscht."
@@ -4031,7 +4057,7 @@ msgstr "Phase Six letzte Aktualisierungen"
 #: apps/characters/forms.py:95 apps/characters/views/creation.py:360
 #: apps/curators_desk/templates/curators_desk/fragments/extension_grid.html:49
 #: apps/curators_desk/views.py:335 apps/forum/forms.py:6
-#: apps/plots/forms.py:292 apps/plots/forms.py:394 apps/plots/kickoff.py:210
+#: apps/plots/forms.py:299 apps/plots/forms.py:401 apps/plots/kickoff.py:210
 #: apps/table/prop_import/views.py:95 apps/worlds/forms.py:11
 #: apps/worlds/forms.py:18 apps/worlds/kickoff.py:67 apps/worlds/kickoff.py:80
 msgid "Name"
@@ -4046,7 +4072,7 @@ msgstr "Pronomen"
 #: apps/characters/forms.py:100
 #: apps/characters/templates/characters/pdf/character_pdf.html:155
 #: apps/characters/templatetags/characters_extras.py:346
-#: apps/plots/forms.py:301
+#: apps/plots/forms.py:308
 msgid "Lineage"
 msgstr "Abstammung"
 
@@ -7435,7 +7461,7 @@ msgstr ""
 #: apps/content_warnings/templates/content_warnings/campaign/_editor_body.html:10
 #: apps/content_warnings/templates/content_warnings/campaign/_warnings.html:5
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_details.html:55
-#: apps/plots/forms.py:185 apps/plots/templates/plots/_chronicle_page.html:58
+#: apps/plots/forms.py:192 apps/plots/templates/plots/_chronicle_page.html:58
 msgid "Content warnings"
 msgstr "Inhaltswarnungen"
 
@@ -7918,7 +7944,7 @@ msgstr ""
 
 #: apps/curators_desk/templates/curators_desk/_master_plot_tabs.html:16
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_lore.html:5
-#: apps/plots/forms.py:426
+#: apps/plots/forms.py:433
 #: apps/plots/templates/plots/sidebar/_foe_picker_row.html:8
 #: apps/plots/views.py:1530
 msgid "Plot lore"
@@ -8905,12 +8931,12 @@ msgstr "\"%(name)s\" ist gelöscht."
 msgid "Text"
 msgstr "Text"
 
-#: apps/forum/models.py:11 apps/plots/forms.py:387 apps/portal/models.py:90
+#: apps/forum/models.py:11 apps/plots/forms.py:394 apps/portal/models.py:90
 #: apps/worlds/templates/worlds/wiki_page_edit.html:32 phasesix/settings.py:256
 msgid "German"
 msgstr "Deutsch"
 
-#: apps/forum/models.py:12 apps/plots/forms.py:386 apps/portal/models.py:89
+#: apps/forum/models.py:12 apps/plots/forms.py:393 apps/portal/models.py:89
 #: apps/worlds/templates/worlds/wiki_page_edit.html:35 phasesix/settings.py:257
 msgid "English"
 msgstr "Englisch"
@@ -9786,7 +9812,7 @@ msgstr[1] "%(count)d Homebrew-Einträge sind jetzt kanonischer Inhalt."
 msgid "Still without English: %(names)s."
 msgstr "Noch ohne englischen Text: %(names)s."
 
-#: apps/plots/forms.py:68
+#: apps/plots/forms.py:75
 msgid ""
 "Epochs the plot also visits, as in time travel. Their canon foes are offered "
 "in the plot and the campaigns that play it; characters, items and the world "
@@ -9797,31 +9823,31 @@ msgstr ""
 "zur Auswahl. Charaktere, Gegenstände und die Welt bleiben in der Epoche des "
 "Abenteuers."
 
-#: apps/plots/forms.py:136
+#: apps/plots/forms.py:143
 msgid "Worlds with a fixed epoch use their own."
 msgstr "Welten mit fester Epoche verwenden ihre eigene."
 
-#: apps/plots/forms.py:142
+#: apps/plots/forms.py:149
 msgid "Worlds with fixed extensions use their own."
 msgstr "Welten mit festen Erweiterungen verwenden ihre eigenen."
 
-#: apps/plots/forms.py:149
+#: apps/plots/forms.py:156
 msgid "Not set"
 msgstr "Nicht festgelegt"
 
-#: apps/plots/forms.py:294
+#: apps/plots/forms.py:301
 msgid "Role or concept"
 msgstr "Rolle oder Konzept"
 
-#: apps/plots/forms.py:307
+#: apps/plots/forms.py:314
 msgid "Short note"
 msgstr "Kurze Notiz"
 
-#: apps/plots/forms.py:314
+#: apps/plots/forms.py:321
 msgid "Create anyway"
 msgstr "Trotzdem anlegen"
 
-#: apps/plots/forms.py:355
+#: apps/plots/forms.py:362
 #, python-format
 msgid ""
 "“%(name)s” is already in this plot. Tick “Create anyway” to add another one."
@@ -9829,7 +9855,7 @@ msgstr ""
 "„%(name)s“ ist schon in diesem Plot. Setze das Häkchen bei „Trotzdem "
 "anlegen“, um einen weiteren anzulegen."
 
-#: apps/plots/forms.py:360
+#: apps/plots/forms.py:367
 #, python-format
 msgid ""
 "“%(name)s” is already one of this plot's predefined characters. Tick “Create "
@@ -9838,7 +9864,7 @@ msgstr ""
 "„%(name)s“ ist schon einer der vorgefertigten Charaktere dieses Plots. Setze "
 "das Häkchen bei „Trotzdem anlegen“, um einen NSC mit diesem Namen anzulegen."
 
-#: apps/plots/forms.py:365
+#: apps/plots/forms.py:372
 #, python-format
 msgid ""
 "“%(name)s” is already in this plot, under “Not in any scene”. Pick it under "
@@ -9847,7 +9873,7 @@ msgstr ""
 "„%(name)s“ ist schon in diesem Plot, unter „In keiner Szene“. Wähle den NSC "
 "unter „Auswählen“ oder setze das Häkchen bei „Trotzdem anlegen“."
 
-#: apps/plots/forms.py:370
+#: apps/plots/forms.py:377
 #, python-format
 msgid ""
 "“%(name)s” is already in this plot. Pick it under “Choose”, or tick “Create "
@@ -9856,23 +9882,23 @@ msgstr ""
 "„%(name)s“ ist schon in diesem Plot. Wähle den NSC unter „Auswählen“ oder "
 "setze das Häkchen bei „Trotzdem anlegen“."
 
-#: apps/plots/forms.py:379
+#: apps/plots/forms.py:386
 msgid "Plot description"
 msgstr "Abenteuerbeschreibung"
 
-#: apps/plots/forms.py:396
+#: apps/plots/forms.py:403
 msgid "Hide everything from players again"
 msgstr "Alles wieder vor Spielern verbergen"
 
-#: apps/plots/forms.py:397
+#: apps/plots/forms.py:404
 msgid "Hides every part and link of the master from players."
 msgstr "Verbirgt jeden Teil und jede Verknüpfung der Vorlage vor den Spielern."
 
-#: apps/plots/forms.py:402
+#: apps/plots/forms.py:409
 msgid "Also master the table"
 msgstr "Auch den Spieltisch in die Vorlage übernehmen"
 
-#: apps/plots/forms.py:404
+#: apps/plots/forms.py:411
 msgid ""
 "Copies the campaign's table with its maps, notes and the tokens of NPCs and "
 "foes. Tokens of player characters and pets are left out."
@@ -9881,7 +9907,7 @@ msgstr ""
 "Tokens von NSCs und Gegnern. Tokens von Spielercharakteren und Begleitern "
 "werden ausgelassen."
 
-#: apps/plots/forms.py:427
+#: apps/plots/forms.py:434
 msgid "World canon"
 msgstr "Weltkanon"
 
@@ -10121,10 +10147,6 @@ msgstr "Zusammenfassung für Spieler"
 #: apps/plots/models.py:182
 msgid "gm description"
 msgstr "SL Beschreibung"
-
-#: apps/plots/models.py:221
-msgid "further epochs"
-msgstr "weitere Epochen"
 
 #: apps/plots/models.py:226
 msgid ""
