@@ -9,7 +9,7 @@ from django.conf import settings
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import F, Q
+from django.db.models import F, Prefetch, Q, prefetch_related_objects
 from django.http import Http404, JsonResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404, redirect, resolve_url
@@ -27,7 +27,7 @@ from apps.characters.models import Character, CharacterFoe
 from apps.characters.views import CharacterDetailView
 from apps.plots.models import Plot, PlotElementFoe
 from apps.rules import protection
-from apps.rules.models import FoeAction
+from apps.rules.models import FoeAction, FoeProtection
 from apps.table import (
     combat,
     dice,
@@ -479,15 +479,26 @@ def token_health(token):
     return value, maximum
 
 
-def token_protection_rows(token, protections=None):
-    """A foe token's protection as ``rules.protection.ProtectionState`` rows
-    (kind, value, used, available) in the foe's order: its spent points are
-    ``data.protection_used``, junk in it counting as nothing spent.
-    ``protections`` are the foe's rows if already loaded."""
-    if protections is None:
-        protections = foe_protections(token.foe)
-    data = token.data if isinstance(token.data, dict) else {}
-    return protection.states(protections, data.get("protection_used"))
+def prefetch_panel_foe(foe):
+    """Load what a panel shows of ``foe`` beyond its own row in one query
+    each: its features (``rules/_foe_features.html``) and its protection with
+    the kinds (``rules_extras.foe_protection``), so the templates query
+    neither again."""
+    prefetch_related_objects(
+        [foe],
+        "foefeature_set",
+        Prefetch(
+            "foeprotection_set",
+            FoeProtection.objects.select_related("protection_type"),
+        ),
+    )
+
+
+def panel_protection_rows(foe, used):
+    """The ``protection_rows`` of a panel (``rules/_foe_protection.html``):
+    ``foe``'s prefetched protection (``prefetch_panel_foe``) with the points
+    ``used`` spent, junk counting as nothing spent."""
+    return protection.states(foe.foeprotection_set.all(), used)
 
 
 def foe_protections(foe):
@@ -565,8 +576,11 @@ class FoePanelView(TemplateView):
         context["health"], context["max_health"] = token_health(self.token)
         context["gauge"] = health_gauge(context["health"], context["max_health"])
         context["actions"] = foe.foeaction_set.all()
-        context["features"] = foe.foefeature_set.all()
-        context["protection"] = token_protection_rows(self.token)
+        prefetch_panel_foe(foe)
+        data = self.token.data if isinstance(self.token.data, dict) else {}
+        context["protection_rows"] = panel_protection_rows(
+            foe, data.get("protection_used")
+        )
         context["resistances"] = list(foe.resistances.all())
         context["weaknesses"] = list(foe.weaknesses.all())
         # A master plot's table has no campaign to roll through.
@@ -628,14 +642,14 @@ class PetPanelView(TemplateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         pet = self.token.character_foe
+        prefetch_panel_foe(pet.foe)
         context.update(
             token=self.token,
             pet=pet,
             foe=pet.foe,
             gauge=health_gauge(pet.health, pet.max_health),
             actions=pet.foe.foeaction_set.all(),
-            features=pet.foe.foefeature_set.all(),
-            protection=pet.protection_rows(),
+            protection_rows=panel_protection_rows(pet.foe, pet.protection_used),
             resistances=list(pet.foe.resistances.all()),
             weaknesses=list(pet.foe.weaknesses.all()),
             room_url=room_url(self.request, pet.character.ws_room_name),
@@ -779,8 +793,9 @@ class TokenProtectionView(View):
     it, so spending more than the foe has or restoring more than was spent
     keeps the bound, and junk in the stored mapping counts as nothing
     spent. The token row is locked while the mapping is rewritten; a change
-    is broadcast to the table like any other token update (players get the
-    token without ``protection_used``, see ``TableObject.player_data``).
+    is sent to the GM alone (``protocol.broadcast_gm_upserted``): players get
+    the token without ``protection_used`` (``TableObject.player_data``), so
+    for them nothing changed.
     200 ``{"status", "protection": [{"protection_type", "value", "used",
     "available"}]}``; 400 ``{"error"}`` for a kind the foe lacks.
     """
@@ -803,11 +818,10 @@ class TokenProtectionView(View):
             if data.get("protection_used", {}) != used:
                 token.data = {**data, "protection_used": used}
                 token.save(update_fields=["data", "modified_at"])
+                # Players get the token without its spent protection, so
+                # their view of it is unchanged: the GM alone hears of it.
                 transaction.on_commit(
-                    lambda: protocol.broadcast_upserted(
-                        token, was_hidden=token.hidden_from_players
-                    ),
-                    robust=True,
+                    lambda: protocol.broadcast_gm_upserted(token), robust=True
                 )
         return JsonResponse(
             {

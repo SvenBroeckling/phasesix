@@ -406,7 +406,10 @@ class PetPanelTest(FoePanelFixtures):
         fire = ProtectionType.objects.create(name_de="Feuer")
         self.foe.foeprotection_set.create(protection_type=normal, value=2)
         second = TableObject.objects.create(
-            table=self.table, kind=TableObject.KIND_TOKEN, character_foe=self.pet
+            table=self.table,
+            kind=TableObject.KIND_TOKEN,
+            character_foe=self.pet,
+            data={"health": {"value": 5, "max": 7}},
         )
 
         def post(user, action, kind=None, pk=None):
@@ -471,3 +474,57 @@ class PetPanelTest(FoePanelFixtures):
         self.pet.spend_protection(normal)
         defaults = sources.token_defaults(sources.KIND_PET, self.pet)
         self.assertEqual(defaults["data"]["protection_used"], {str(normal.pk): 1})
+
+    @patch("apps.table.protocol.group_send")
+    def test_a_sync_writes_only_what_changed_at_the_companion(self, _group_send):
+        from apps.armory.models import ProtectionType
+
+        normal = ProtectionType.objects.create(name_de="Normal")
+        self.foe.foeprotection_set.create(protection_type=normal, value=2)
+        # The GM set the token's health by hand.
+        self.token.data = {**self.token.data, "health": {"value": 1, "max": 7}}
+        self.token.save()
+
+        # A spent point of protection leaves that health alone ...
+        with self.captureOnCommitCallbacks(execute=True):
+            CharacterFoe.objects.get(pk=self.pet.pk).spend_protection(normal)
+        self.token.refresh_from_db()
+        self.assertEqual(self.token.data["health"], {"value": 1, "max": 7})
+        self.assertEqual(self.token.data["protection_used"], {str(normal.pk): 1})
+
+        # ... and a health change leaves the token's protection alone.
+        self.token.data = {**self.token.data, "protection_used": {str(normal.pk): 2}}
+        self.token.save()
+        with self.captureOnCommitCallbacks(execute=True):
+            CharacterFoe.objects.get(pk=self.pet.pk).modify_health("wound")
+        self.token.refresh_from_db()
+        self.assertEqual(self.token.data["health"], {"value": 4, "max": 7})
+        self.assertEqual(self.token.data["protection_used"], {str(normal.pk): 2})
+
+    def test_the_pet_panel_loads_features_and_protection_once(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        from apps.armory.models import ProtectionType
+
+        normal = ProtectionType.objects.create(name_de="Normal")
+        self.foe.foeprotection_set.create(protection_type=normal, value=2)
+        self.foe.foefeature_set.create(name_de="Rudel", description_de="Zu viert.")
+        self.pet.protection_used = {str(normal.pk): 1}
+        self.pet.save(update_fields=["protection_used"])
+        self.client.force_login(self.player)
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(self.url("table:pet_panel"))
+        self.assertEqual(
+            [
+                (row.protection_type, row.used)
+                for row in response.context["protection_rows"]
+            ],
+            [(normal, 1)],
+        )
+        self.assertIn(f'data-protection-type="{normal.pk}"', response.content.decode())
+        for table in ("rules_foefeature", "rules_foeprotection"):
+            with self.subTest(table=table):
+                self.assertEqual(
+                    sum(f'FROM "{table}"' in query["sql"] for query in queries), 1
+                )

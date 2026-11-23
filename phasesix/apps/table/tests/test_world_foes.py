@@ -348,3 +348,41 @@ class WorldFoeTokenTests(TransactionTestCase):
 
         card = (await gm.receive_json_from())["showcase"]
         self.assertEqual((card["kind"], card["name"]), ("world_foe", "Sea serpent"))
+
+    async def test_a_foe_tokens_protection_reaches_the_gm_alone(self):
+        @database_sync_to_async
+        def visible_token_with_protection():
+            from apps.armory.models import ProtectionType
+
+            normal = ProtectionType.objects.create(name_de="Normal")
+            self.serpent.foeprotection_set.create(protection_type=normal, value=2)
+            token = TableObject.objects.create(
+                table=self.table,
+                kind=TableObject.KIND_TOKEN,
+                layer=TableObject.LAYER_TOKENS,
+                foe=self.serpent,
+                data={"health": {"value": 12, "max": 12}},
+            )
+            return token, normal
+
+        token, normal = await visible_token_with_protection()
+        gm = await self.join(self.gm)
+        player = await self.join(self.player)
+
+        @database_sync_to_async
+        def spend():
+            self.client.force_login(self.gm)
+            return self.client.post(
+                reverse(
+                    "table:foe_protection_spend",
+                    kwargs={"pk": token.pk, "protection_type_pk": normal.pk},
+                )
+            )
+
+        self.assertEqual((await spend()).status_code, 200)
+        message = await gm.receive_json_from()
+        self.assertEqual(message["type"], "object.upserted")
+        self.assertEqual(
+            message["object"]["data"]["protection_used"], {str(normal.pk): 1}
+        )
+        self.assertTrue(await player.receive_nothing())

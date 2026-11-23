@@ -172,6 +172,23 @@ class SourceCreatorTest(TableFixture):
         self.assertEqual(first.name, f"{self.bear.name_en} 1")
         self.assertTrue(all(token.hidden for token in pack))
         self.assertEqual(len({(token.x, token.y) for token in pack}), 3)
+        # Placed "auto" like the first, none of them lands on the map.
+        from apps.table import placement
+
+        battlemap = placement.bounds(
+            self.map.x, self.map.y, self.map.width, self.map.height
+        )
+        for token in pack:
+            box = (token.x, token.y, token.x + token.width, token.y + token.height)
+            self.assertFalse(placement._overlaps(box, battlemap), token.name)
+        # On the map, they take its cells side by side.
+        on_map = self.create(
+            kind="token",
+            source=f"world_foe {self.bear.pk}",
+            count=2,
+            position={"on": str(self.map.pk), "col": 3, "row": 2},
+        )
+        self.assertEqual((on_map.width, on_map.height), (100, 100))
         for count, message in (
             (0, "count: 1 to 99"),
             (100, "count: 1 to 99"),

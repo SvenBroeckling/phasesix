@@ -575,17 +575,13 @@ class TokenProtectionTest(FoePanelFixtures):
         locks = [q["sql"] for q in queries if "FOR UPDATE" in q["sql"]]
         self.assertEqual(len(locks), 1)
         self.assertTrue(locks[0].endswith('FOR UPDATE OF "table_tableobject"'))
-        # The GM gets the spent points, the players the token without them.
-        (gm_call, player_call) = group_send.call_args_list
+        # The GM alone hears of it: the players' view of the token (without
+        # its spent points) does not change.
+        (gm_call,) = group_send.call_args_list
         self.assertEqual(gm_call.args[0], self.table.gm_group)
         self.assertEqual(
             gm_call.args[1]["object"]["data"]["protection_used"],
             {str(self.normal.pk): 1},
-        )
-        self.assertEqual(player_call.args[0], self.table.players_group)
-        self.assertNotIn("protection_used", player_call.args[1]["object"]["data"])
-        self.assertEqual(
-            player_call.args[1]["object"]["data"]["health"], {"value": 9, "max": 14}
         )
 
         # Spending stops at the foe's value, restoring at nothing spent; the
@@ -628,7 +624,7 @@ class TokenProtectionTest(FoePanelFixtures):
                     reverse("table:foe_panel", kwargs={"pk": self.token.pk})
                 )
                 self.assertEqual(
-                    [row.used for row in panel.context["protection"]], [0, 0]
+                    [row.used for row in panel.context["protection_rows"]], [0, 0]
                 )
                 response = self.post("spend", self.normal)
                 self.assertEqual(response.status_code, 200)
@@ -655,24 +651,36 @@ class TokenProtectionTest(FoePanelFixtures):
         )
         self.assertIsNone(self.spent())
 
-    def test_the_panel_has_the_features_and_the_protection(self):
+    def test_the_panel_loads_features_and_protection_once(self):
         self.token.data = {
             **self.token.data,
             "protection_used": {str(self.fire.pk): 1},
         }
         self.token.save()
         self.client.force_login(self.gm)
-        context = self.client.get(
-            reverse("table:foe_panel", kwargs={"pk": self.token.pk})
-        ).context
-        self.assertEqual([f.name_de for f in context["features"]], ["Rudel"])
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(
+                reverse("table:foe_panel", kwargs={"pk": self.token.pk})
+            )
+        # The rows the protection block renders are the view's, with the
+        # token's spent points.
         self.assertEqual(
             [
                 (row.protection_type, row.value, row.used)
-                for row in context["protection"]
+                for row in response.context["protection_rows"]
             ],
             [(self.normal, 2, 0), (self.fire, 1, 1)],
         )
+        html = response.content.decode()
+        for kind in (self.normal, self.fire):
+            self.assertIn(f'data-protection-type="{kind.pk}"', html)
+        self.assertIn("Rudel", html)
+        # Features and protection are read once each, by the view's prefetch.
+        for table in ("rules_foefeature", "rules_foeprotection"):
+            with self.subTest(table=table):
+                self.assertEqual(
+                    sum(f'FROM "{table}"' in query["sql"] for query in queries), 1
+                )
 
     def test_no_client_patch_writes_the_spent_protection(self):
         from apps.table import operations

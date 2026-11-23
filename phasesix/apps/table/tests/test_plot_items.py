@@ -181,6 +181,20 @@ class FreePositionTests(SimpleTestCase):
         ):
             self.assertAlmostEqual(got, expected)
 
+    def test_many_positions_tile_next_to_each_other_and_cover_nothing(self):
+        # A wall right of the request and a block on it.
+        boxes = [(30, -500, 60, 500), (-40, -40, 0, 0)]
+        positions = placement.free_positions(boxes, 30, 0, 0, 10, 10, margin=0)
+        self.assertEqual(len(positions), 30)
+        self.assertEqual(positions[0], (0, 0))
+        rects = [(x, y, x + 10, y + 10) for x, y in positions]
+        for index, rect in enumerate(rects):
+            others = [*boxes, *rects[:index], *rects[index + 1 :]]
+            self.assertFalse(any(placement._overlaps(rect, box) for box in others))
+            # On the lattice through the first.
+            self.assertEqual((rect[0] % 10, rect[1] % 10), (0, 0))
+        self.assertEqual(placement.free_positions(boxes, 0, 0, 0, 10, 10), [])
+
     def test_dense_table_is_placed_quickly(self):
         # 2025 tokens, 50 px apart: the request in the middle must leave the
         # whole crowd behind.
@@ -628,6 +642,58 @@ class SceneFoeTests(TestCase):
         self.assertEqual(
             [shape["name"] for shape in response.json()["objects"]], ["Spion"]
         )
+
+    def test_placing_many_costs_about_as_much_as_placing_few(self):
+        # A busy table: 40 tokens and a gridded map under the drop point.
+        TableObject.objects.create(
+            table=self.table,
+            kind=TableObject.KIND_MAP,
+            layer=TableObject.LAYER_MAP,
+            x=-3000,
+            y=-3000,
+            width=6000,
+            height=6000,
+            data={"grid": {"size": 70}},
+        )
+        TableObject.objects.bulk_create(
+            TableObject(
+                table=self.table,
+                kind=TableObject.KIND_TOKEN,
+                layer=TableObject.LAYER_TOKENS,
+                foe=self.centurion,
+                x=(index % 8) * 70 - 280,
+                y=(index // 8) * 70 - 175,
+                width=70,
+                height=70,
+                z=index,
+            )
+            for index in range(40)
+        )
+        costs = {}
+        for count in (10, 99):
+            with (
+                mock.patch.object(protocol, "group_send") as group_send,
+                self.captureOnCommitCallbacks(execute=True),
+                CaptureQueriesContext(connection) as queries,
+            ):
+                response = self.place(self.legionary, count=str(count))
+            self.assertEqual(response.status_code, 201)
+            self.assertEqual(len(response.json()["objects"]), count)
+            # One upsert each to the GM and, as they are visible, the players.
+            self.assertEqual(group_send.call_count, 2 * count)
+            costs[count] = len(queries)
+        # The queries do not grow with the count, and stay few.
+        self.assertEqual(costs[99], costs[10])
+        self.assertLessEqual(costs[99], 25)
+        # No token covers another.
+        tokens = list(TableObject.objects.filter(layer=TableObject.LAYER_TOKENS))
+        self.assertEqual(len(tokens), 40 + 10 + 99)
+        boxes = [placement.bounds(t.x, t.y, t.width, t.height) for t in tokens]
+        for index, box in enumerate(boxes):
+            others = boxes[:index] + boxes[index + 1 :]
+            self.assertFalse(
+                any(placement._overlaps(box, other) for other in others), tokens[index]
+            )
 
     def test_only_the_gm_places_foes_of_the_tables_plot(self):
         before = TableObject.objects.count()

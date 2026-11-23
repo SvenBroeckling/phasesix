@@ -49,13 +49,16 @@ class _Index:
         self.cells = defaultdict(list)
         self.large = []
         for box in boxes:
-            columns, rows = _cells(box)
-            if len(columns) * len(rows) > MAX_CELLS:
-                self.large.append(box)
-                continue
-            for column in columns:
-                for row in rows:
-                    self.cells[column, row].append(box)
+            self.add(box)
+
+    def add(self, box):
+        columns, rows = _cells(box)
+        if len(columns) * len(rows) > MAX_CELLS:
+            self.large.append(box)
+            return
+        for column in columns:
+            for row in rows:
+                self.cells[column, row].append(box)
 
     def free(self, rect):
         if any(_overlaps(rect, box) for box in self.large):
@@ -150,6 +153,20 @@ def _clamp(x, y, width, height):
     return x, y
 
 
+def _lock_and_boxes(table, layers):
+    """Take the fog lock and the table row lock, then the boxes of the
+    table's objects on ``layers`` (all layers for None)."""
+    fog.lock(table)
+    Table.objects.select_for_update().filter(pk=table.pk).first()
+    objects = table.tableobject_set.all()
+    if layers is not None:
+        objects = objects.filter(layer__in=layers)
+    return [
+        bounds(*values)
+        for values in objects.values_list("x", "y", "width", "height", "rotation")
+    ]
+
+
 def place_free(table, x, y, width, height, layers=None, margin=MARGIN):
     """Free position for a new object on ``table``; call inside a transaction.
 
@@ -160,13 +177,77 @@ def place_free(table, x, y, width, height, layers=None, margin=MARGIN):
     clear of to those layers (tokens avoid tokens, not the map under them);
     ``margin`` is the gap kept to them.
     """
-    fog.lock(table)
-    Table.objects.select_for_update().filter(pk=table.pk).first()
+    boxes = _lock_and_boxes(table, layers)
+    return free_position(boxes, x, y, width, height, margin=margin)
+
+
+def place_free_many(table, count, x, y, width, height, layers=None, margin=MARGIN):
+    """``count`` free positions near x/y for objects of one size, each clear
+    of the others and of the table's objects (on ``layers``); call inside a
+    transaction, as ``place_free``.
+
+    The locks are taken and the boxes loaded once. The first position is
+    ``free_position``'s; the others lie on a lattice through it, one object
+    plus ``margin`` apart (so tokens of one grid cell take neighbouring
+    cells), nearest to x/y first, skipping lattice points something covers.
+    Should the lattice around it be full, ``free_position`` finds the rest.
+    """
+    boxes = _lock_and_boxes(table, layers)
+    return free_positions(boxes, count, x, y, width, height, margin=margin)
+
+
+def _grown(box, margin):
+    return (box[0] - margin, box[1] - margin, box[2] + margin, box[3] + margin)
+
+
+def free_positions(boxes, count, x, y, width, height, margin=MARGIN):
+    """``count`` top-left corners as ``place_free_many`` finds them among
+    ``boxes``; about O(n + count) once the first is placed."""
+    if count < 1:
+        return []
+    first = free_position(boxes, x, y, width, height, margin=margin)
+    positions = [first]
+    placed = [(first[0], first[1], first[0] + width, first[1] + height)]
+    index = _Index([_grown(box, margin) for box in [*boxes, *placed]])
+    step_x, step_y = width + margin, height + margin
+    reach = 2 * math.ceil(math.sqrt(count)) + 2
+    lattice = sorted(
+        (
+            (first[0] + column * step_x, first[1] + row * step_y)
+            for column in range(-reach, reach + 1)
+            for row in range(-reach, reach + 1)
+            if column or row
+        ),
+        key=lambda c: (math.hypot(c[0] - x, c[1] - y), c[1], c[0]),
+    )
+    candidates = iter(lattice)
+    while len(positions) < count:
+        spot = next(
+            (
+                (cx, cy)
+                for cx, cy in candidates
+                if _clamp(cx, cy, width, height) == (cx, cy)
+                and index.free((cx, cy, cx + width, cy + height))
+            ),
+            None,
+        )
+        if spot is None:
+            # The lattice around the first is full: search among everything.
+            spot = free_position([*boxes, *placed], x, y, width, height, margin)
+        positions.append(spot)
+        box = (spot[0], spot[1], spot[0] + width, spot[1] + height)
+        placed.append(box)
+        index.add(_grown(box, margin))
+    return positions
+
+
+def covers_any(table, box, layers=None):
+    """Whether the rect ``box`` (min_x, min_y, max_x, max_y) overlaps an
+    object of ``table`` on ``layers`` (all for None)."""
     objects = table.tableobject_set.all()
     if layers is not None:
         objects = objects.filter(layer__in=layers)
-    boxes = [
-        bounds(*values)
+    return any(
+        _overlaps(box, bounds(*values))
         for values in objects.values_list("x", "y", "width", "height", "rotation")
-    ]
-    return free_position(boxes, x, y, width, height, margin=margin)
+    )
