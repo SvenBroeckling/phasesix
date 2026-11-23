@@ -5255,6 +5255,15 @@ body.is-transforming .table-step-arrows {
 .table-dice-log__die.is-crit { color: var(--dice-crit); font-weight: 600; }
 .table-dice-log__die.is-megacrit { color: var(--dice-megacrit); font-weight: 600; }
 .table-dice-log__die[title] { text-decoration: underline dotted; text-underline-offset: 2px; cursor: help; }
+/* The throws of an exploded die, read by screen readers only. */
+.table-dice-log__throws {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .table-dice-log__total { align-self: center; font-size: 16px; color: var(--table-accent); }
 .table-dice-log__row small { grid-column: 1 / -1; }
 .table-dice-log__older { width: 100%; min-height: 36px; padding: 6px 12px; font-size: 12px; }
@@ -5430,6 +5439,8 @@ body.is-transforming .table-step-arrows {
   right: 16px;
   left: auto;
   width: 240px;
+  /* It ends 64px above the bottom, like the dice log, clear of the HUD bar under it. */
+  max-height: calc(100% - 128px);
 }
 
 /* The token frame picker: "Default" and the 16 frames as small tokens, five to a row; the
@@ -10200,6 +10211,11 @@ body:has(.table-root.is-denied) .table-back-link {
 
   .table-root:not(.has-character-panel):has(> .table-dice-log:not([hidden])) > .table-inspector {
     bottom: calc(64px + var(--table-dice-log-docked) + 8px);
+  }
+
+  /* With the map panel at the top too (up to 30% from 64px), the Inspector stops 8px below it. */
+  .table-root:not(.has-character-panel):has(> .table-dice-log:not([hidden])):has(> .table-map-panel:not([hidden])) > .table-inspector {
+    max-height: min(40dvh, 360px, calc(70% - 144px - var(--table-dice-log-docked)));
   }
 }
 

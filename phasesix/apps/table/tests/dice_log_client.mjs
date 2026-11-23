@@ -91,12 +91,16 @@ const exploded = { roll_string: "3d6+1", modifier: 1, minimum_roll: 5, total: 30
 answer(0, { rolls: [entry(3, { color_user_id: 9, ...exploded }), entry(2)], next_before: 2 });
 await tick();
 assert.deepEqual(labels(log), ["Strike", "Strike"]);
-// Each die is one number, an exploded one summed as on the character page; its throws are its tooltip.
+// Each die is one number, an exploded one summed as on the character page; its throws are its
+// tooltip and visually hidden text for screen readers.
 const detail = log.list.children[0].children[2];
-assert.equal(detail.textContent, "3d6+1 · 8, 4, 17");
-assert.deepEqual(detail.children.filter((node) => node.tagName).map((die) => [die.className, die.title]),
-  [["table-dice-log__die is-success", "6 + 2"], ["table-dice-log__die is-fail", undefined],
-    ["table-dice-log__die is-megacrit", "6 + 6 + 5"]]);
+assert.equal(detail.textContent, "3d6+1 · 8 (6 + 2), 4, 17 (6 + 6 + 5)");
+const dieNodes = detail.children.filter((node) => node.tagName);
+assert.deepEqual(dieNodes.map((die) => [die.className, die._text, die.title]),
+  [["table-dice-log__die is-success", "8", "6 + 2"], ["table-dice-log__die is-fail", "4", undefined],
+    ["table-dice-log__die is-megacrit", "17", "6 + 6 + 5"]]);
+assert.deepEqual(dieNodes.map((die) => die.children.map((hidden) => [hidden.className, hidden.textContent])),
+  [[["table-dice-log__throws", " (6 + 2)"]], [], [["table-dice-log__throws", " (6 + 6 + 5)"]]]);
 assert.equal(log.list.children[1].children[2].textContent, "1d6 · 4");
 // A history row has its player's colour, as it had live; a campaign roll has none.
 assert.equal(log.list.children[0].style.values["--roll-color"], "#ff6b6b");
