@@ -47,6 +47,31 @@ def master_world_extensions(plot=None):
     return extensions.distinct().order_by("ordering", "pk")
 
 
+def limit_further_epochs(form):
+    """Offer the selectable epochs (``Extension.objects.selectable``) as the
+    plot's further epochs, without the plot's own epoch."""
+    field = form.fields.get("epoch_extensions")
+    if field is None:
+        return
+    epochs = Extension.objects.selectable(Extension.TYPE_EPOCH)
+    if form.instance.epoch_extension_id:
+        epochs = epochs.exclude(pk=form.instance.epoch_extension_id)
+    field.queryset = epochs.order_by("ordering", "pk")
+    field.help_text = _(
+        "Epochs the plot also visits, as in time travel. Their canon foes are "
+        "offered in the plot and the campaigns that play it; characters, items "
+        "and the world stay in the plot's own epoch."
+    )
+
+
+def drop_own_epoch(cleaned_data):
+    """Leave the plot's (cleaned) epoch out of its further epochs."""
+    epoch = cleaned_data.get("epoch_extension")
+    further = cleaned_data.get("epoch_extensions")
+    if epoch is not None and further is not None:
+        cleaned_data["epoch_extensions"] = further.exclude(pk=epoch.pk)
+
+
 class MasterPlotDetailsForm(PlotForm):
     """A master's details, inline above its spine on the curators desk."""
 
@@ -62,6 +87,8 @@ class MasterPlotDetailsForm(PlotForm):
             self.fields["world_extension"].queryset = master_world_extensions(
                 self.instance
             )
+        # One field at a time from the inline editor (``XhrPlotFieldView``).
+        limit_further_epochs(self)
 
 
 class MasterPlotCreateForm(forms.ModelForm):
@@ -141,7 +168,9 @@ class MasterPlotSettingsForm(MasterPlotCreateForm):
 
     As on creation, a world's fixed epoch and extensions win. The master's
     current world, epoch and extensions stay choosable even if they are no
-    longer offered to new masters. ``content_warnings`` are the master's
+    longer offered to new masters. Its further epochs (``epoch_extensions``)
+    are only selectable epochs other than its own, which a change of epoch in
+    the same form drops from them. ``content_warnings`` are the master's
     content warnings in the author's order (``lists.set_plot_warnings``).
     """
 
@@ -152,6 +181,7 @@ class MasterPlotSettingsForm(MasterPlotCreateForm):
             "world_extension",
             "epoch_extension",
             "extensions",
+            "epoch_extensions",
             "language",
             "image",
             "backdrop_image",
@@ -161,6 +191,10 @@ class MasterPlotSettingsForm(MasterPlotCreateForm):
             "starting_template_points",
             "custom_characters_allowed",
         )
+        widgets = {
+            **MasterPlotCreateForm.Meta.widgets,
+            "epoch_extensions": forms.CheckboxSelectMultiple,
+        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -178,6 +212,7 @@ class MasterPlotSettingsForm(MasterPlotCreateForm):
             ).distinct()
         for name in ("world_extension", "epoch_extension"):
             self.fields[name].empty_label = None
+        limit_further_epochs(self)
         if plot.pk:
             field = self.fields["extensions"]
             field.queryset = (field.queryset | plot.extensions.all()).distinct()
@@ -188,6 +223,11 @@ class MasterPlotSettingsForm(MasterPlotCreateForm):
 
     def clean_starting_template_points(self):
         return self.cleaned_data.get("starting_template_points") or 0
+
+    def clean(self):
+        cleaned_data = super().clean()
+        drop_own_epoch(cleaned_data)
+        return cleaned_data
 
     def save(self, commit=True):
         plot = super().save(commit=commit)

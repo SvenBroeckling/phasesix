@@ -106,7 +106,10 @@ campaign's homebrew; every adopting campaign gets its own copies. Give foes \
 and items a German and English text and an image. A scene's foe link counts \
 how many of the foe the scene has: set `foe_counts` ({path: number}) in the \
 element document; foe rows give each foe's role and tier to build \
-encounters with. Elements cannot link \
+encounters with. A plot that visits other epochs, as in time travel, lists \
+them in `epoch_extensions` of /plots/<id>.md: their canon foes then join the \
+foes its elements may link (each epoch's foes are listed in \
+/extensions/<identifier>/foes/). Elements cannot link \
 items, so name them in the element's text. Keep names, places and history \
 consistent with the world's wiki and the campaign's characters. Plot texts \
 may link the plot world's wiki pages with [[slug|Label]]. When you write a \
@@ -140,6 +143,14 @@ PLOT_FIELDS = {
     "custom_characters_allowed": "true: players who join may also create a "
     "character of their own instead of taking a predefined one "
     "(/plots/<id>/pregens/index.md). An adopting campaign copies it.",
+    "epoch_extensions": "Further epochs the plot visits, as in time travel: a "
+    "list of epoch identifiers from the Epochs of /extensions/index.md, "
+    "replacing the current ones; [] clears them, the plot's own epoch is left "
+    "out. Their canon foes join the foes this plot and its campaign offer; "
+    "characters, items and the world stay in the plot's own epoch. Plot lore "
+    "foes created in /plots/<id>/foes/ and canon made from the plot's lore get "
+    "the plot's own epoch only. A campaign plot made from a master starts with "
+    "the master's.",
 }
 # A master's place in its world's suggested play order, for staff (who set it
 # on the curators desk too, ``PlayOrderView``).
@@ -615,6 +626,38 @@ class PlotView:
         return None
 
 
+def further_epochs(plot, value):
+    """The epochs ``epoch_extensions`` names, by identifier: selectable
+    epochs only, without the plot's own."""
+    if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+        raise ValidationError(
+            "epoch_extensions: expected a list of epoch identifiers, such as "
+            '["ca"]; see /extensions/index.md'
+        )
+    epochs = {
+        epoch.identifier: epoch
+        for epoch in Extension.objects.selectable(Extension.TYPE_EPOCH).filter(
+            identifier__in=value
+        )
+    }
+    for identifier in value:
+        if identifier not in epochs:
+            raise ValidationError(
+                f"epoch_extensions: '{identifier}' is no epoch a plot may visit; "
+                "use the identifiers of the Epochs in /extensions/index.md"
+            )
+    return [epoch for epoch in epochs.values() if epoch.pk != plot.epoch_extension_id]
+
+
+def epoch_entry(epoch):
+    """A further epoch, linking its canon foe list."""
+    return Entry(
+        link("extension-foes", identifier=epoch.identifier),
+        epoch.name,
+        joined(f"`{epoch.identifier}`", epoch.year_range, "its canon foes", sep=", "),
+    )
+
+
 def may_set_play_order(plot, user):
     """Whether ``user`` may place the master ``plot`` in its world's play order:
     staff, as on the curators desk. Not a master of the generic world, which
@@ -672,6 +715,14 @@ class PlotConcept(PlotDoc):
         if view.is_gm:
             body.append(f"## GM description\n\n{plot.gm_description}")
         body.append("## Outline\n\n" + ("\n".join(outline) or "No elements yet."))
+        # Only epochs count (``Plot.foe_extensions``).
+        epochs = list(plot.epoch_extensions.filter(type=Extension.TYPE_EPOCH))
+        if epochs:
+            body.append(
+                "## Further epochs\n\nThe plot also visits these epochs; their "
+                "canon foes are offered besides those of its own epoch.\n\n"
+                + "\n".join(bullet(epoch_entry(epoch)) for epoch in epochs)
+            )
         if view.is_gm:
             unassigned = view.unassigned_lines()
             if unassigned:
@@ -702,6 +753,8 @@ class PlotConcept(PlotDoc):
             language=plot.language,
             campaign=plot.campaign and link("campaign", slug=plot.campaign.slug),
             world=world,
+            epoch=plot.epoch_extension.identifier,
+            epoch_extensions=[epoch.identifier for epoch in epochs],
             # Read before making any image for the plot.
             image_prompt=image_prompt_path(world),
             is_master=plot.is_master,
@@ -755,6 +808,9 @@ class PlotConcept(PlotDoc):
                 if plot.campaign_id
                 else f"{content_warnings.FIELD}: only master plots have them"
             )
+        epochs = None
+        if "epoch_extensions" in fields:
+            epochs = further_epochs(plot, fields.pop("epoch_extensions"))
         allowed = list(PLOT_FIELDS)
         if may_set_play_order(plot, self.user):
             allowed += list(PLAY_ORDER_FIELDS)
@@ -765,6 +821,8 @@ class PlotConcept(PlotDoc):
         if "play_order" in fields:
             place_in_play_order(plot, fields["play_order"])
         plot.save()
+        if epochs is not None:
+            plot.epoch_extensions.set(epochs)
         if warnings is not None:
             warning_lists.set_plot_warnings(
                 plot, content_warnings.plot_warnings(warnings)

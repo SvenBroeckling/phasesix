@@ -193,6 +193,74 @@ class PlotDocsTest(KnowledgeTestCase):
             (None, None, None),
         )
 
+    def test_further_epochs_are_written_by_the_plots_editors_and_link_their_foes(
+        self,
+    ):
+        Extension.objects.create(name_en="Antiquity", identifier="ancient", type="e")
+        Extension.objects.create(
+            name_en="Retired", identifier="retired", type="e", is_active=False
+        )
+        own = self.plot.epoch_extension.identifier
+        path = self.path(".md")
+        fields = self.as_user(self.gm, "read", path=path)
+        self.assertIn('"epoch_extensions":', fields)
+
+        # The own epoch is left out.
+        self.as_user(
+            self.gm, "write", path=path, fields={"epoch_extensions": ["ancient", own]}
+        )
+        self.assertEqual(
+            [e.identifier for e in self.plot.epoch_extensions.all()], ["ancient"]
+        )
+        for user in (self.gm, self.player):
+            with self.subTest(user=user.username):
+                text = self.as_user(user, "read", path=path, lang="en")
+                self.assertIn('epoch_extensions: ["ancient"]', text)
+                self.assertIn(f'epoch: "{own}"', text)
+                self.assertIn(
+                    "* [Antiquity](/extensions/ancient/foes/index.md) - `ancient`",
+                    text,
+                )
+
+        # Refused without saving anything, the name in the same write neither.
+        world = self.plot.world_extension.identifier
+        for value, message in (
+            (["retired"], "'retired' is no epoch a plot may visit"),
+            ([world], f"'{world}' is no epoch a plot may visit"),
+            (["nowhere"], "'nowhere' is no epoch"),
+            ("ancient", "expected a list of epoch identifiers"),
+        ):
+            with self.subTest(value=value):
+                error = self.as_user(
+                    self.gm,
+                    "write",
+                    True,
+                    path=path,
+                    fields={"name": "Changed", "epoch_extensions": value},
+                )
+                self.assertIn(message, error)
+        self.as_user(
+            self.player, "write", True, path=path, fields={"epoch_extensions": []}
+        )
+        self.plot.refresh_from_db()
+        self.assertEqual(self.plot.name, "Heist")
+        self.assertEqual(self.plot.epoch_extensions.count(), 1)
+
+        self.as_user(self.gm, "write", path=path, fields={"epoch_extensions": []})
+        self.assertFalse(self.plot.epoch_extensions.exists())
+        self.assertNotIn(
+            "## Further epochs", self.as_user(self.gm, "read", path=path, lang="en")
+        )
+        # A master's by staff.
+        master = f"/plots/{self.master.pk}.md"
+        self.as_user(
+            self.gm, "write", True, path=master, fields={"epoch_extensions": []}
+        )
+        self.as_user(
+            self.staff, "write", path=master, fields={"epoch_extensions": ["ancient"]}
+        )
+        self.assertEqual(self.master.epoch_extensions.get().identifier, "ancient")
+
     def test_staff_place_masters_in_their_worlds_play_order(self):
         from apps.plots.chronicle import world_chronicles
         from apps.plots.models import Plot

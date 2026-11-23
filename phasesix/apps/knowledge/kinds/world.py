@@ -13,7 +13,7 @@ from itertools import count
 
 import reversion
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.http import Http404
 from django.urls import path
 from django.utils.text import Truncator, slugify
@@ -34,7 +34,7 @@ from apps.knowledge.docs import (
     searcher,
 )
 from apps.plots.chronicle import world_chronicles
-from apps.rules.models import Foe
+from apps.rules.models import Extension, Foe
 from apps.worlds.models import WikiPage, WikiPageImage, World
 from apps.worlds.unique_slugify import unique_slugify
 from phasesix.utils import WIKI_LINK_RE, strip_wiki_tags
@@ -94,6 +94,19 @@ IMAGE_COMMENT = "Image uploaded via LLM access"
 
 def readable_worlds(user):
     return World.objects.visible_to(user)
+
+
+def readable_extensions(user):
+    """The extensions ``user`` may see: every active core, genre and epoch
+    extension, a world's extension only if ``user`` may see a world of it,
+    all of them for a superuser."""
+    extensions = Extension.objects.all()
+    if user.is_superuser:
+        return extensions
+    worlds = readable_worlds(user).filter(extension=OuterRef("pk"))
+    return extensions.filter(is_active=True).filter(
+        ~Q(type=Extension.TYPE_WORLD) | Q(Exists(worlds))
+    )
 
 
 def readable_pages(user):

@@ -1672,6 +1672,83 @@ class MasterPlotHeaderTests(TestCase):
         self.master.refresh_from_db()
         self.assertFalse(self.master.image)
 
+    def test_details_set_and_clear_the_further_epochs_whose_foes_the_plot_offers(
+        self,
+    ):
+        ancient = Extension.objects.create(
+            name_de="Header antiquity", identifier="header-ancient", type="e"
+        )
+        retired = Extension.objects.create(
+            name_de="Header retired",
+            identifier="header-retired",
+            type="e",
+            is_active=False,
+        )
+        legionary = Foe.objects.create(name_de="Legionär", type=self.foe_type)
+        legionary.extensions.add(ancient)
+        element = PlotElement.objects.create(plot=self.master, name="Rome")
+
+        def picker():
+            response = self.client.get(
+                reverse("plots:select_plot_foe", kwargs={"pk": element.pk})
+            )
+            return set(response.context["picker"].group("foes").all)
+
+        # The selectable epochs but the master's own.
+        form = self.get("master_plot_details").context["form"]
+        self.assertEqual(
+            set(form.fields["epoch_extensions"].queryset),
+            {self.other_epoch, ancient},
+        )
+        self.assertNotIn(legionary, picker())
+
+        response = self.client.post(
+            self.url("master_plot_details"),
+            self.details_data(epoch_extensions=[ancient.pk, self.other_epoch.pk]),
+        )
+        self.assertRedirects(response, self.url("master_plot"))
+        self.assertEqual(
+            set(self.master.epoch_extensions.all()), {ancient, self.other_epoch}
+        )
+        self.assertIn(legionary, picker())
+
+        # Refused, nothing saved: an inactive epoch, a world, the own epoch.
+        for refused in (retired, self.world, self.epoch):
+            with self.subTest(refused=refused.identifier):
+                response = self.client.post(
+                    self.url("master_plot_details"),
+                    self.details_data(
+                        language="de", epoch_extensions=[ancient.pk, refused.pk]
+                    ),
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertIn("epoch_extensions", response.context["form"].errors)
+                self.master.refresh_from_db()
+                self.assertEqual(self.master.language, "en")
+        # Moving to an epoch that was a further one drops it from them.
+        self.client.post(
+            self.url("master_plot_details"),
+            self.details_data(
+                epoch_extension=ancient.pk,
+                epoch_extensions=[ancient.pk, self.other_epoch.pk],
+            ),
+        )
+        self.assertEqual(list(self.master.epoch_extensions.all()), [self.other_epoch])
+        # The inline editor saves them alone, by the same rules.
+        url = reverse("plots:inline_plot_field", kwargs={"pk": self.master.pk})
+        response = self.client.post(
+            url, {"field": "epoch_extensions", "value": [self.epoch.pk]}
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["value"], [self.epoch.pk])
+        response = self.client.post(
+            url, {"field": "epoch_extensions", "value": [ancient.pk]}
+        )
+        self.assertEqual(response.status_code, 400)
+        # Unticking all of them clears them.
+        self.client.post(self.url("master_plot_details"), self.details_data())
+        self.assertFalse(self.master.epoch_extensions.exists())
+
     def test_invalid_details_show_the_form_again(self):
         response = self.client.post(
             self.url("master_plot_details"),
