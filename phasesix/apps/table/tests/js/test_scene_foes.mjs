@@ -6,7 +6,7 @@ import test from "node:test";
 
 globalThis.document ??= /** @type {any} */ ({ documentElement: { lang: "en" } });
 globalThis.window ??= /** @type {any} */ ({ setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout, addEventListener() {}, removeEventListener() {} });
-const { OfflineSync, freeSpots } = await import("../../static/table/js/OfflineSync.js");
+const { OfflineSync, freeSpots, sceneFoeNames } = await import("../../static/table/js/OfflineSync.js");
 const { readCount } = await import("../../static/table/js/AdventurePicker.js");
 
 const GHOUL = { id: 5, name: "Ghoul", image_url: null, health: 14, type: "Undead", role: "bruiser", role_display: "Bruiser", tier: 2 };
@@ -41,8 +41,31 @@ test("placing a scene's foe makes that many numbered tokens with full health on 
   await new Promise((resolve) => setTimeout(resolve, 5));
   assert.equal(upserts.length, 3, "each token is broadcast");
 
+  // Placed again, the numbers go on: no two tokens of the foe share a name.
   const one = await sync.addSceneFoe({ x: 900, y: 900, element: 1, foe: 5, count: 1 });
-  assert.deepEqual([one.length, one[0].name, one[0].hidden], [1, "Ghoul", false], "a single token keeps the foe's name");
+  assert.deepEqual([one.length, one[0].name, one[0].hidden], [1, "Ghoul 4", false]);
+  const more = await sync.addSceneFoe({ x: 1900, y: 900, element: 1, foe: 5, count: 2 });
+  assert.deepEqual(more.map((token) => token.name), ["Ghoul 5", "Ghoul 6"]);
+
+  // Alone on a table without the foe, a single token keeps the foe's name.
+  const empty = new OfflineSync({ table: { id: 1 }, plot });
+  const single = await empty.addSceneFoe({ x: 0, y: 0, element: 1, foe: 5, count: 1 });
+  assert.equal(single[0].name, "Ghoul");
+  const next = await empty.addSceneFoe({ x: 900, y: 0, element: 1, foe: 5, count: 1 });
+  assert.equal(next[0].name, "Ghoul 1", "a plain token of the foe is there: the next gets a number");
+});
+
+test("scene foe names go on from the foe's highest number, like the server's", () => {
+  assert.deepEqual(sceneFoeNames("Skelett", 3, ["Skelett 1", "Skelett 2", "Skelett 3"]), ["Skelett 4", "Skelett 5", "Skelett 6"]);
+  assert.deepEqual(sceneFoeNames("Skelett", 1, []), ["Skelett"]);
+  assert.deepEqual(sceneFoeNames("Skelett", 1, ["Skelett"]), ["Skelett 1"]);
+  assert.deepEqual(sceneFoeNames("Skelett", 3, ["Skelett"]), ["Skelett 1", "Skelett 2", "Skelett 3"]);
+  assert.deepEqual(sceneFoeNames("Skelett", 2, ["Skelett 7", "Skelettkrieger 9", "Other 12"]), ["Skelett 8", "Skelett 9"]);
+  // A name too long for its number is cut, and a cut name counts as the foe's.
+  const long = "A".repeat(120);
+  const cut = sceneFoeNames(long, 2, []);
+  assert.deepEqual(cut.map((name) => [name.length, name.slice(-2)]), [[120, " 1"], [120, " 2"]]);
+  assert.deepEqual(sceneFoeNames(long, 1, cut), [`${"A".repeat(118)} 3`]);
 });
 
 test("placing refuses a bad count, an unknown foe and a player", async () => {

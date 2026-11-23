@@ -40,6 +40,8 @@ const WIKI_RESULTS = 30;
 const WORLD_FOE_RESULTS = 50;
 /** The most tokens one "place N" makes (`PlotElementFoe.MAX_COUNT`). */
 const MAX_SCENE_FOES = 99;
+/** The longest token name (`TableObject.name`). */
+const TOKEN_NAME_MAX = 120;
 /** What flies when tossed, and what a toss may change (`protocol.FLING_KINDS`, `FLING_FIELDS`). */
 const FLING_KINDS = ["die", "prop"];
 const FLING_FIELDS = ["x", "y", "rotation"];
@@ -846,10 +848,15 @@ export class OfflineSync extends Emitter {
       health: { value: entry.health, max: entry.health },
     };
     const taken = [...this.objects.values()].filter((object) => object.layer === "tokens");
+    const names = sceneFoeNames(
+      entry.name,
+      count,
+      [...this.objects.values()].filter((object) => object.kind === "token" && object.foe_id === entry.id).map((object) => object.name || ""),
+    );
     const made = [];
     for (const spot of freeSpots(taken, x, y, size, count)) {
       const object = this._tokenObject(source, spot.x, spot.y);
-      if (count > 1) object.name = `${entry.name} ${made.length + 1}`;
+      object.name = names[made.length];
       object.hidden = !!hidden;
       taken.push(object);
       made.push(object);
@@ -1229,6 +1236,38 @@ function flingRefusal(fling) {
   }
   if ("roll" in fling && fling.roll !== true) return "fling roll may only be true";
   return "";
+}
+
+/**
+ * The names of `count` new tokens of a foe named `name`, next to the names `taken` by that foe's
+ * tokens already on the table, like the server's `plot_items.scene_foe_names`: the new tokens go
+ * on from the highest number ("Ghoul 1" to "Ghoul 3" there, three more are "Ghoul 4" to "Ghoul 6").
+ * One token alone keeps the plain name unless a token of the foe has it or a number already. A
+ * name too long for its number is cut to make room for it.
+ * @param {string} name
+ * @param {number} count
+ * @param {string[]} taken
+ * @returns {string[]}
+ */
+export function sceneFoeNames(name, count, taken) {
+  let highest = 0;
+  let plain = false;
+  for (const other of taken) {
+    if (other === name) {
+      plain = true;
+      continue;
+    }
+    const match = /^(.+) ([0-9]+)$/.exec(other);
+    // A name cut for its number is the start of `name`, as long as a name can be.
+    if (match && (match[1] === name || (other.length === TOKEN_NAME_MAX && name.startsWith(match[1])))) {
+      highest = Math.max(highest, Number(match[2]));
+    }
+  }
+  if (count === 1 && !plain && !highest) return [name];
+  return Array.from({ length: count }, (_, index) => {
+    const suffix = ` ${highest + index + 1}`;
+    return `${name.slice(0, TOKEN_NAME_MAX - suffix.length)}${suffix}`;
+  });
 }
 
 /**
