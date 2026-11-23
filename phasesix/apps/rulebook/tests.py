@@ -32,3 +32,59 @@ class AppendixTests(TestCase):
                 self.assertEqual(
                     [obj.name_de for obj in appendix(book).get_queryset()], ["Canon"]
                 )
+
+    def test_the_foes_appendix_sorts_by_type_tier_role_and_name(self):
+        from apps.knowledge.tests.utils import create_campaign, create_user
+        from apps.rules.models import Extension, Foe, FoeType
+
+        world = create_campaign("Heath", create_user("order-gm")).world_extension
+        core = Extension.objects.create(
+            name_de="Kern", identifier="order-core", is_mandatory=True
+        )
+        undead = FoeType.objects.create(name_de="Untote")
+        beasts = FoeType.objects.create(name_de="Bestien")
+        for name, foe_type, tier, role in (
+            ("Zombie", undead, None, ""),
+            ("Ghul", undead, 1, "standard"),
+            ("Wolf", beasts, 2, "bruiser"),
+            ("Ärgerling", beasts, 2, ""),
+            ("Bär", beasts, None, "solo"),
+            ("Ratte", beasts, 1, "horde"),
+            ("Kobold", beasts, 2, "bruiser"),
+            ("Alpha", beasts, 2, "minion"),
+        ):
+            foe = Foe.objects.create(name_de=name, type=foe_type, tier=tier, role=role)
+            # In the world and the core: listed once.
+            foe.extensions.add(world, core)
+        foe.foefeature_set.create(name_de="Rudel", description_de=".")
+
+        book = SimpleNamespace(world=SimpleNamespace(extension=world))
+        foes = FoesAppendix(book).get_queryset()
+
+        self.assertEqual(
+            [foe.name_de for foe in foes],
+            [
+                # Bestien: tier 1, then 2 by role (minion, bruiser, none), no tier.
+                "Ratte",
+                "Alpha",
+                "Kobold",
+                "Wolf",
+                "Ärgerling",
+                "Bär",
+                # Untote
+                "Ghul",
+                "Zombie",
+            ],
+        )
+        # What the blocks show is loaded with them.
+        with self.assertNumQueries(0):
+            [
+                (
+                    foe.type.name,
+                    list(foe.foefeature_set.all()),
+                    [p.protection_type for p in foe.foeprotection_set.all()],
+                    list(foe.foeaction_set.all()),
+                    list(foe.resistances.all()),
+                )
+                for foe in foes
+            ]

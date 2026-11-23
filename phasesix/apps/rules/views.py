@@ -40,7 +40,13 @@ class FoeDetailView(MaterialDetailView):
             super()
             .get_queryset()
             .select_related("type", "wiki_page")
-            .prefetch_related("resistances", "weaknesses", "foeaction_set")
+            .prefetch_related(
+                "resistances",
+                "weaknesses",
+                "foeaction_set",
+                "foefeature_set",
+                "foeprotection_set__protection_type",
+            )
         )
 
 

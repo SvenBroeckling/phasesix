@@ -2,7 +2,7 @@
 
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.http import HttpResponseRedirect, JsonResponse
+from django.http import Http404, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils.translation import gettext
@@ -333,3 +333,58 @@ class CharacterFoeModifyHealthView(View):
         if foe.may_edit(request.user):
             foe.modify_health(kwargs["mode"])
         return JsonResponse(OK)
+
+
+class CharacterFoeProtectionView(View):
+    """Spend one point of a companion's protection, restore one, or restore all
+    (``action`` from the URL: ``spend``, ``restore``, ``restore-all``).
+
+    For whoever may edit its character, as its health. The row is locked
+    while its spent points (``CharacterFoe.protection_used``) are rewritten,
+    so a health change or a second click at the same moment loses nothing.
+    Spending more than the foe has, or restoring more than was spent, keeps
+    the bound. 200 ``{"status", "protection": [{"protection_type", "value",
+    "used", "available"}]}``; 400 ``{"error"}`` for a kind of protection the
+    foe does not have.
+    """
+
+    actions = ("spend", "restore", "restore-all")
+
+    def post(self, request, *args, **kwargs):
+        action = kwargs["action"]
+        if action not in self.actions:
+            raise Http404()
+        with transaction.atomic():
+            foe = get_object_or_404(
+                CharacterFoe.objects.select_for_update(of=("self",)).select_related(
+                    "character"
+                ),
+                id=kwargs["pk"],
+            )
+            if not foe.may_edit(request.user):
+                raise PermissionDenied()
+            try:
+                if action == "restore-all":
+                    rows = foe.restore_all_protection()
+                elif action == "spend":
+                    rows = foe.spend_protection(kwargs["protection_type_pk"])
+                else:
+                    rows = foe.restore_protection(kwargs["protection_type_pk"])
+            except ValueError:
+                return JsonResponse(
+                    {"error": gettext("This foe has no such protection.")}, status=400
+                )
+        return JsonResponse(
+            {
+                **OK,
+                "protection": [
+                    {
+                        "protection_type": row.protection_type.id,
+                        "value": row.value,
+                        "used": row.used,
+                        "available": row.available,
+                    }
+                    for row in rows
+                ],
+            }
+        )

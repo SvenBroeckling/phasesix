@@ -1667,6 +1667,57 @@ class CampaignPlotInlineEditingTests(TestCase):
         # Players cannot use the player preview to see more.
         self.assertNotContains(self.plot_view(self.player, as_player=True), "Shh")
 
+    def test_game_master_sets_how_many_of_a_foe_a_scene_has(self):
+        from apps.plots.visibility import campaign_plot_context
+        from apps.rules.models import Foe
+
+        legionary = Foe.objects.create(name_de="Legionär", type=self.foe.type)
+        self.chapter.foes.add(self.foe, legionary)
+        url = reverse(
+            "plots:plot_element_foe_count",
+            kwargs={"pk": self.chapter.pk, "object_pk": legionary.pk},
+        )
+
+        def count(user, value):
+            self.client.force_login(user)
+            return self.client.post(url, {"count": value})
+
+        response = count(self.game_master, 6)
+        self.assertEqual(
+            response.json(),
+            {
+                "status": "ok",
+                "element_id": self.chapter.pk,
+                "kind": "foe",
+                "object_id": legionary.pk,
+                "count": 6,
+                "foe_count": 7,
+            },
+        )
+        self.assertEqual(count(self.game_master, 99).json()["count"], 99)
+        for value in (0, 100, "six", ""):
+            with self.subTest(value=value):
+                response = count(self.game_master, value)
+                self.assertEqual(response.status_code, 400)
+                self.assertIn("error", response.json())
+        # Only who may edit the plot; only a link of this part.
+        self.assertEqual(count(self.player, 2).status_code, 403)
+        self.assertEqual(count(self.stranger, 2).status_code, 403)
+        self.client.force_login(self.game_master)
+        not_here = reverse(
+            "plots:plot_element_foe_count",
+            kwargs={"pk": self.secret.pk, "object_pk": legionary.pk},
+        )
+        self.assertEqual(self.client.post(not_here, {"count": 2}).status_code, 404)
+        link = self.chapter.plotelementfoe_set.get(foe=legionary)
+        self.assertEqual((link.count, link.is_visible), (99, False))
+
+        # The part's foe count sums the links' counts.
+        chapter = campaign_plot_context(self.plot, self.campaign, self.game_master)[
+            "chapters"
+        ][0]
+        self.assertEqual(chapter.foe_count, 100)
+
     def test_removing_a_link_follows_its_scope(self):
         from apps.characters.models import Character
 
@@ -2759,6 +2810,51 @@ class PlotFoeScopeTests(OwnPlotTestCase):
             reverse(
                 "plots:assign_plot_foe", kwargs={"pk": element.pk, "foe_pk": foe.pk}
             )
+        )
+
+    def test_the_foe_picker_filters_by_role_and_tier(self):
+        from apps.rules.models import Foe
+
+        wolf, bandit, ghost, rat = self.canon
+        Foe.objects.filter(pk=wolf.pk).update(role="bruiser", tier=2)
+        Foe.objects.filter(pk=bandit.pk).update(role="minion", tier=1)
+        Foe.objects.filter(pk=ghost.pk).update(role="bruiser", tier=3)
+        url = reverse("plots:select_plot_foe", kwargs={"pk": self.element.pk})
+
+        def names(**params):
+            response = self.client.get(url, params)
+            picker = response.context["picker"]
+            return {foe.name for foe in picker.group("foes").page.rows}, response
+
+        for params, found in (
+            ({"role": "bruiser"}, {"Wolf", "Ghost"}),
+            ({"tier": "1"}, {"Bandit"}),
+            ({"role": "bruiser", "tier": "3"}, {"Ghost"}),
+            ({"role": "bruiser", "q": "wol"}, {"Wolf"}),
+            ({"role": "solo"}, set()),
+        ):
+            with self.subTest(params=params):
+                rows, response = names(**params)
+                self.assertEqual(rows, found)
+                # A filter alone answers with the results only.
+                self.assertTemplateUsed(response, "plots/sidebar/_picker_results.html")
+                self.assertTemplateNotUsed(response, "plots/sidebar/select_foe.html")
+        # Unknown values are ignored.
+        everything = {*(foe.name for foe in self.canon), "Moor hag", "Bog troll"}
+        for params in ({"role": "dragon"}, {"tier": "5"}, {"tier": "x"}):
+            with self.subTest(params=params):
+                self.assertEqual(names(**params)[0], everything)
+        # "Show more" keeps the search and the filters; the "Choose" count
+        # stays the whole list.
+        picker = self.client.get(
+            url, {"role": "bruiser", "tier": "2", "q": "w"}
+        ).context["picker"]
+        self.assertEqual(picker.query, "q=w&role=bruiser&tier=2")
+        self.assertTrue(picker.is_narrowed)
+        self.assertEqual(picker.total, len(everything))
+        self.assertEqual(
+            [(f.param, f.value) for f in picker.filters],
+            [("role", "bruiser"), ("tier", 2)],
         )
 
     def test_the_foe_picker_and_the_assignment_follow_the_plot_scope(self):

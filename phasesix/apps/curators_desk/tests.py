@@ -12,7 +12,7 @@ from django.urls import reverse
 from django.utils import translation
 from PIL import Image
 
-from apps.armory.models import Item, ItemType
+from apps.armory.models import Item, ItemType, ProtectionType
 from apps.characters.models import Character, Pronoun
 from apps.curators_desk.lore import master_canon_groups
 from apps.plots.canon import flatten, plot_homebrew, plot_npcs
@@ -28,6 +28,7 @@ from apps.rules.models import (
 )
 from apps.worlds.models import World
 from phasesix.ai import parse_json_object
+from phasesix.test_utils import formset_data
 
 
 def master_world(extension, **fields):
@@ -1416,6 +1417,7 @@ class MasterPlotHeaderTests(TestCase):
         )
         cls.master.extensions.add(cls.extension)
         cls.foe_type = FoeType.objects.create(name_de="Geister", name_en="Spirits")
+        cls.protection_type = ProtectionType.objects.create(name_de="Normaler Schutz")
         cls.currency = CurrencyMap.objects.create(name="Coins")
         cls.pronoun = Pronoun.objects.create(nominative_de="er", dative_de="ihm")
         cls.lineage = Lineage.objects.create(name_de="Mensch")
@@ -1488,6 +1490,8 @@ class MasterPlotHeaderTests(TestCase):
             foe.resistances.add(resistance)
             foe.weaknesses.add(resistance)
             FoeAction.objects.create(foe=foe, name_de="Biss", skill=6)
+            foe.foefeature_set.create(name_de="Rudel", description_de="Zu viert.")
+            foe.foeprotection_set.create(protection_type=self.protection_type)
 
     def test_header_refresh_updates_title_menu_and_lore_count_out_of_band(self):
         self.add_lore_foes(1)
@@ -2165,6 +2169,8 @@ class MasterPlotLoreTests(TestCase):
             "actions-0-skill": 5,
             "actions-0-effect_de": "Hält fest",
             "actions-0-effect_en": "Holds on",
+            **formset_data("features"),
+            **formset_data("protections"),
             **overrides,
         }
 
@@ -2273,6 +2279,150 @@ class MasterPlotLoreTests(TestCase):
         self.assertCountEqual(foe.extensions.all(), [self.world, self.epoch])
         action = foe.foeaction_set.get()
         self.assertEqual((action.name_en, action.effect_en), ("Cling", "Holds on"))
+
+    def test_lore_foe_keeps_its_encounter_fields_features_and_protection(self):
+        normal = ProtectionType.objects.create(name_de="Normaler Schutz")
+        fire = ProtectionType.objects.create(name_de="Feuerschutz")
+        poison = ProtectionType.objects.create(name_de="Giftschutz")
+        encounter = {
+            "role": "solo",
+            "tier": 4,
+            "group_size": "",
+            "motives_and_tactics_de": "Schützt die Mühle.",
+            "motives_and_tactics_en": "Guards the mill.",
+        }
+        features = [
+            {
+                "name_de": "Zerfällt im Licht",
+                "name_en": "Crumbles in light",
+                "kind": "passive",
+                "ordering": 1,
+                "description_de": "Bei Tag hat er halbe Gesundheit.",
+                "description_en": "By day it has half its health.",
+            },
+            {
+                "name_de": "Ruft Verstärkung",
+                "kind": "action",
+                "ordering": 2,
+                "description_de": "Zwei Irrlichter kommen.",
+            },
+        ]
+        protections = [
+            {"protection_type": normal.pk, "value": 3},
+            {"protection_type": fire.pk, "value": 1},
+        ]
+        url = self.url("create_master_plot_lore", object_type="foe")
+
+        response = self.client.post(
+            url,
+            self.foe_data(
+                **encounter,
+                **formset_data("features", features),
+                **formset_data("protections", protections),
+            ),
+        )
+
+        self.assertEqual(response.status_code, 302)
+        foe = Foe.objects.get(name_de="Mühlengeist")
+        self.assertEqual(
+            (foe.role, foe.tier, foe.group_size, foe.motives_and_tactics_en),
+            ("solo", 4, None, "Guards the mill."),
+        )
+        self.assertEqual(
+            [(f.name_de, f.name_en, f.kind) for f in foe.foefeature_set.all()],
+            [
+                ("Zerfällt im Licht", "Crumbles in light", "passive"),
+                ("Ruft Verstärkung", None, "action"),
+            ],
+        )
+        self.assertEqual(
+            [(p.protection_type, p.value) for p in foe.foeprotection_set.all()],
+            [(normal, 3), (fire, 1)],
+        )
+
+        # Editing removes one feature and one protection and adds poison.
+        light, call = foe.foefeature_set.all()
+        armour, fire_points = foe.foeprotection_set.all()
+        edit = self.url("update_master_plot_lore", object_type="foe", lore_pk=foe.pk)
+
+        def existing(row, obj, **changes):
+            return {**row, "id": obj.pk, "foe": foe.pk, **changes}
+
+        response = self.client.post(
+            edit,
+            self.foe_data(
+                **{**encounter, "role": "leader", "group_size": 3},
+                **formset_data(
+                    "features",
+                    [
+                        existing(features[0], light, DELETE="on"),
+                        existing(features[1], call, name_en="Calls for help"),
+                    ],
+                    initial=2,
+                ),
+                **formset_data(
+                    "protections",
+                    [
+                        existing(protections[0], armour, value=5),
+                        existing(protections[1], fire_points, DELETE="on"),
+                        {"protection_type": poison.pk, "value": 2},
+                    ],
+                    initial=2,
+                ),
+            ),
+            HTTP_HX_REQUEST="true",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("modal-hide", response["HX-Trigger-After-Settle"])
+        foe.refresh_from_db()
+        self.assertEqual((foe.role, foe.group_size), ("leader", 3))
+        self.assertEqual(
+            [(f.name_en, f.kind) for f in foe.foefeature_set.all()],
+            [("Calls for help", "action")],
+        )
+        self.assertEqual(
+            [(p.protection_type, p.value) for p in foe.foeprotection_set.all()],
+            [(normal, 5), (poison, 2)],
+        )
+
+    def test_a_mistyped_feature_or_protection_blocks_the_lore_form(self):
+        normal = ProtectionType.objects.create(name_de="Normaler Schutz")
+        url = self.url("create_master_plot_lore", object_type="foe")
+        good_feature = {"name_de": "Rudel", "kind": "passive", "description_de": "."}
+        cases = {
+            "feature without description": (
+                "features",
+                {**good_feature, "description_de": ""},
+            ),
+            "feature of no kind": ("features", {**good_feature, "kind": "sometimes"}),
+            "protection 0": ("protections", {"protection_type": normal.pk, "value": 0}),
+            "protection 21": (
+                "protections",
+                {"protection_type": normal.pk, "value": 21},
+            ),
+            "one kind twice": (
+                "protections",
+                [
+                    {"protection_type": normal.pk, "value": 1},
+                    {"protection_type": normal.pk, "value": 2},
+                ],
+            ),
+        }
+        for case, (prefix, rows) in cases.items():
+            with self.subTest(case=case):
+                rows = rows if isinstance(rows, list) else [rows]
+                response = self.client.post(
+                    url, self.foe_data(**formset_data(prefix, rows))
+                )
+
+                self.assertEqual(response.status_code, 200)
+                formset = response.context["formsets"][prefix]
+                self.assertFalse(formset.is_valid())
+                self.assertTrue(
+                    any(formset.errors) or formset.non_form_errors(), formset.errors
+                )
+                self.assertFalse(Foe.objects.filter(name_de="Mühlengeist").exists())
 
     def test_invalid_lore_form_shows_errors_and_creates_nothing(self):
         response = self.client.post(
@@ -2521,11 +2671,11 @@ class LoreFormLabelTests(TestCase):
     """The lore foe form and its action formset label both languages alike."""
 
     def labels(self, language):
-        from apps.curators_desk.lore import lore_form, lore_formset
+        from apps.curators_desk.lore import lore_form, lore_formsets
 
         with translation.override(language):
             form = lore_form(Foe)
-            actions = lore_formset(Foe)
+            actions = lore_formsets(Foe)["actions"]
             return (
                 [str(form.fields[name].label) for name in ("name_de", "name_en")],
                 [

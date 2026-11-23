@@ -15,12 +15,12 @@
       {% endfor %}
     </div>
   {% endfor %}
-  {% if formset %}
+  {% if formsets.actions %}
     <fieldset class="mb-3">
       <legend class="h6">{% trans "Actions" %}</legend>
-      {{ formset.management_form }}
-      {% bootstrap_formset_errors formset %}
-      {% for action_form in formset %}
+      {{ formsets.actions.management_form }}
+      {% bootstrap_formset_errors formsets.actions %}
+      {% for action_form in formsets.actions %}
         <div class="border rounded p-2 mb-2">
           {% for hidden in action_form.hidden_fields %}{{ hidden }}{% endfor %}
           <div class="row g-2">
@@ -31,6 +31,49 @@
             <div class="col-md-6">{% bootstrap_field action_form.effect_en %}</div>
             {% if action_form.instance.pk %}
               <div class="col-12">{% bootstrap_field action_form.DELETE %}</div>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </fieldset>
+  {% endif %}
+  {% if formsets.features %}
+    <fieldset class="mb-3">
+      <legend class="h6">{% trans "Features" %}</legend>
+      {{ formsets.features.management_form }}
+      {% bootstrap_formset_errors formsets.features %}
+      {% for feature_form in formsets.features %}
+        <div class="border rounded p-2 mb-2">
+          {% for hidden in feature_form.hidden_fields %}{{ hidden }}{% endfor %}
+          <div class="row g-2">
+            <div class="col-md-4">{% bootstrap_field feature_form.name_de %}</div>
+            <div class="col-md-4">{% bootstrap_field feature_form.name_en %}</div>
+            <div class="col-md-2">{% bootstrap_field feature_form.kind %}</div>
+            <div class="col-md-2">{% bootstrap_field feature_form.ordering %}</div>
+            <div class="col-md-6">{% bootstrap_field feature_form.description_de %}</div>
+            <div class="col-md-6">{% bootstrap_field feature_form.description_en %}</div>
+            {% if feature_form.instance.pk %}
+              <div class="col-12">{% bootstrap_field feature_form.DELETE %}</div>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </fieldset>
+  {% endif %}
+  {% if formsets.protections %}
+    <fieldset class="mb-3">
+      <legend class="h6">{% trans "Protection" %}</legend>
+      <p class="form-text">{{ formsets.protections.hint }}</p>
+      {{ formsets.protections.management_form }}
+      {% bootstrap_formset_errors formsets.protections %}
+      {% for protection_form in formsets.protections %}
+        <div class="border rounded p-2 mb-2">
+          {% for hidden in protection_form.hidden_fields %}{{ hidden }}{% endfor %}
+          <div class="row g-2">
+            <div class="col-md-8">{% bootstrap_field protection_form.protection_type %}</div>
+            <div class="col-md-4">{% bootstrap_field protection_form.value %}</div>
+            {% if protection_form.instance.pk %}
+              <div class="col-12">{% bootstrap_field protection_form.DELETE %}</div>
             {% endif %}
           </div>
         </div>

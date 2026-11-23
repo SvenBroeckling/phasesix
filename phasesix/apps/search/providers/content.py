@@ -11,7 +11,7 @@ from apps.armory.models import Item, RiotGear, Weapon
 from apps.body_modifications.models import BodyModification
 from apps.magic.models import BaseSpell
 from apps.pantheon.models import Entity
-from apps.rules.models import Extension, Foe, FoeAction, Template
+from apps.rules.models import Extension, Foe, FoeAction, FoeFeature, Template
 from apps.search.registry import Provider, get, register
 from apps.worlds.models import WikiPage, World
 from phasesix.utils import plain_text
@@ -209,19 +209,32 @@ class FoeProvider(MaterialProvider):
     label = _("Foe")
     label_plural = _("Foes")
     icon = "gi-lorc-monster-grasp"
-    text_fields = ("short_description",)
-    related = {FoeAction: lambda action: [action.foe_id]}
+    text_fields = ("short_description", "motives_and_tactics")
+    # A changed action or feature changes the foe's text.
+    related = {
+        FoeAction: lambda action: [action.foe_id],
+        FoeFeature: lambda feature: [feature.foe_id],
+    }
 
     def index_queryset(self):
-        return super().index_queryset().prefetch_related("foeaction_set")
+        return (
+            super().index_queryset().prefetch_related("foeaction_set", "foefeature_set")
+        )
 
     def text(self, foe):
-        actions = (
-            joined(action.name, action.effect)
-            for action in foe.foeaction_set.all()
-            if not action.is_homebrew
+        rows = (
+            *(
+                joined(action.name, action.effect)
+                for action in foe.foeaction_set.all()
+                if not action.is_homebrew
+            ),
+            *(
+                joined(feature.name, feature.description)
+                for feature in foe.foefeature_set.all()
+                if not feature.is_homebrew
+            ),
         )
-        return joined(super().text(foe), *actions)
+        return joined(super().text(foe), *rows)
 
     def document(self, foe):
         data = super().document(foe)

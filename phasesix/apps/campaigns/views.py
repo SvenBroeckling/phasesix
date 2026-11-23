@@ -59,7 +59,13 @@ from apps.characters.forms import CreateCharacterExtensionsForm
 from apps.characters.models import Character, Contact
 from apps.characters.utils import is_tirakan_world
 from apps.content_warnings.lists import plot_warnings_prefetch
-from apps.curators_desk.lore import field_rows, lore_form, lore_formset
+from apps.curators_desk.lore import (
+    field_rows,
+    lore_form,
+    lore_formsets,
+    lore_formsets_valid,
+    save_lore_formsets,
+)
 from apps.homebrew.visibility import sees_campaign_secrets
 from apps.plots.kickoff import create_own_plot
 from apps.plots.models import (
@@ -576,26 +582,29 @@ class XhrCampaignHomebrewFormView(CampaignHomebrewMixin, View):
 
     template_name = "campaigns/modals/homebrew_form.html"
 
-    def render_form(self, form, formset):
+    def render_form(self, form, formsets):
         return self.render_modal(
-            self.template_name, form=form, field_rows=field_rows(form), formset=formset
+            self.template_name,
+            form=form,
+            field_rows=field_rows(form),
+            formsets=formsets,
         )
 
     def get(self, request, *args, **kwargs):
         return self.render_form(
             lore_form(self.model, instance=self.object),
-            lore_formset(self.model, instance=self.object),
+            lore_formsets(self.model, instance=self.object),
         )
 
     def post(self, request, *args, **kwargs):
         form = lore_form(self.model, request.POST, request.FILES, instance=self.object)
-        formset = lore_formset(self.model, request.POST, instance=self.object)
-        if not form.is_valid() or (formset is not None and not formset.is_valid()):
-            return self.render_form(form, formset)
+        formsets = lore_formsets(self.model, request.POST, instance=self.object)
+        form_valid = form.is_valid()
+        if not lore_formsets_valid(formsets) or not form_valid:
+            return self.render_form(form, formsets)
         with transaction.atomic():
             form.save()
-            if formset is not None:
-                formset.save()
+            save_lore_formsets(formsets, self.object)
         return self.done()
 
 

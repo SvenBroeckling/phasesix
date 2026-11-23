@@ -572,7 +572,8 @@ def _set_collapsed_summary(element):
     """What a collapsed node hides, so its title row can still show it."""
     element.part_count = len(element.display_children)
     element.npc_count = len(element.npc_links)
-    element.foe_count = len(element.foe_links)
+    # Foes, not links: a scene with 6 legionaries and a centurion has 7.
+    element.foe_count = sum(link.count for link in element.foe_links)
     element.location_count = len(element.location_links)
     element.handout_count = len(element.handout_links)
     element.has_text = bool(

@@ -51,7 +51,7 @@
 
           {% if user.is_authenticated and character_object.homebrew_form %}
             <li class="nav-item searchable-object-card-list-nav-item" id="nav-item-create">
-              <a class="nav-link text-warning {% if not category_listing %}active{% endif %}" href="#create-homebrew"
+              <a class="nav-link text-warning {% if character_object.opens_on_create %}active{% endif %}" href="#create-homebrew"
                  aria-controls="home" role="tab"
                  data-bs-toggle="tab">{% trans "Create Homebrew" %}</a>
             </li>
@@ -67,7 +67,7 @@
 
           {% for category, objects in category_listing %}
             <li class="nav-item searchable-object-card-list-nav-item category-item" id="nav-item-{{ category.id }}">
-              <a class="nav-link {% if forloop.first %}active{% endif %}"
+              <a class="nav-link {% if forloop.first and not character_object.opens_on_create %}active{% endif %}"
                  href="#category-{{ category.id }}" aria-controls="home" role="tab"
                  data-bs-toggle="tab">{{ category }}</a>
             </li>
@@ -81,7 +81,7 @@
         {% if user.is_authenticated and character_object.homebrew_form %}
           <div role="tabpanel"
                data-rel="#nav-create-homebrew"
-               class="tab-pane searchable-object-card-list-tab-pane {% if not category_listing %}active{% endif %}"
+               class="tab-pane searchable-object-card-list-tab-pane {% if character_object.opens_on_create %}active{% endif %}"
                id="create-homebrew">
 
             {% if character_object.character %}
@@ -108,10 +108,12 @@
                 {% else %}
                   {% bootstrap_form form %}
                 {% endif %}
-                {% if character_object.homebrew_formset %}
-                  {% bootstrap_formset character_object.homebrew_formset layout="horizontal" %}
-                  {% bootstrap_formset_errors character_object.homebrew_formset %}
-                {% endif %}
+                {% for formset in form.formsets %}
+                  {% if formset.legend %}<p class="h6">{{ formset.legend }}</p>{% endif %}
+                  {% if formset.hint %}<p class="form-text">{{ formset.hint }}</p>{% endif %}
+                  {% bootstrap_formset formset layout="horizontal" %}
+                  {% bootstrap_formset_errors formset %}
+                {% endfor %}
                 {% if form.offers_visibility %}
                   {# The game master's choice, right before saving: who sees it, and why it starts as it does. #}
                   {% with field=form.visible_to_players %}
@@ -167,7 +169,7 @@
         {% for category, objects in category_listing %}
           <div role="tabpanel"
                data-rel="#nav-item-{{ category.id }}"
-               class="tab-pane searchable-object-card-list-tab-pane {% if forloop.first %}active{% endif %}"
+               class="tab-pane searchable-object-card-list-tab-pane {% if forloop.first and not character_object.opens_on_create %}active{% endif %}"
                id="category-{{ category.id }}">
             <div class="column-container column-layout-2 searchable-object-card-list-grid">
               {% for object in objects %}

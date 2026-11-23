@@ -30,20 +30,14 @@ from apps.body_modifications.models import (
 from apps.homebrew.forms import (
     CreateBaseSpellForm,
     CreateBodyModificationForm,
-    CreateBodyModificationLocationFormSet,
-    CreateFoeActionFormSet,
     CreateFoeForm,
     CreateItemForm,
     CreateLanguageForm,
     CreateQuirkForm,
-    CreateQuirkModifierFormSet,
     CreateRecipeForm,
     CreateRiotGearForm,
-    CreateRiotGearProtectionFormSet,
     CreateTemplateForm,
-    CreateTemplateModifierFormSet,
     CreateWeaponForm,
-    CreateWeaponKeywordFormSet,
 )
 from apps.homebrew.models import exclude_homebrew, lore_plot_of
 from apps.homebrew.visibility import sees_campaign_secrets
@@ -90,6 +84,21 @@ class Budget:
     blocks_card: bool = True
 
 
+@dataclass
+class CardFilter:
+    """A filter of the card list, applied in the browser.
+
+    Each card carries its value as ``data-filter-<param>``
+    (``card_filter_attrs``); ``choices`` are ``(value, label)`` of the values
+    the listed objects have, in their natural order. The value "" stands for
+    objects without one.
+    """
+
+    param: str
+    label: str
+    choices: list
+
+
 def get_character_object_class(object_type):
     for cls in CharacterObject.__subclasses__():
         if cls.object_type == object_type:
@@ -102,7 +111,6 @@ class CharacterObject:
     child_model = None
     object_type = None
     homebrew_form_class = None
-    homebrew_formset_class = None
     #: List categories without objects too (``category_listing``).
     lists_empty_categories = False
 
@@ -321,8 +329,13 @@ class CharacterObject:
     def add(self, pk):
         raise NotImplementedError("Add method not implemented")
 
-    @property
+    @cached_property
     def homebrew_form(self):
+        """The "Create Homebrew" form with its child rows (``formsets``).
+
+        Empty; a view sets the submitted form here when it has errors, so the
+        list shows it again with them (``opens_on_create``).
+        """
         if not self.homebrew_form_class:
             return None
         if self.character is None and self.campaign is None:
@@ -334,10 +347,20 @@ class CharacterObject:
         )
 
     @property
-    def homebrew_formset(self):
-        if not self.homebrew_formset_class:
-            return None
-        return self.homebrew_formset_class()
+    def opens_on_create(self):
+        """Whether the list opens on its "Create Homebrew" tab: without
+        categories, or with a submitted form shown again with its errors."""
+        form = self.homebrew_form
+        return not self.category_listing or (form is not None and form.is_bound)
+
+    @cached_property
+    def card_filters(self):
+        """The filters the card list offers, as ``CardFilter``; none by default."""
+        return []
+
+    def card_filter_values(self, obj):
+        """``{param: value}`` of ``obj`` for each of ``card_filters``."""
+        return {}
 
 
 class CurrencyBudgetMixin:
@@ -387,7 +410,6 @@ class WeaponObject(CurrencyBudgetMixin, CharacterObject):
     model = WeaponType
     child_model = Weapon
     homebrew_form_class = CreateWeaponForm
-    homebrew_formset_class = CreateWeaponKeywordFormSet
 
     def prefetch_cards(self, qs):
         return (
@@ -412,7 +434,6 @@ class ItemObject(CurrencyBudgetMixin, CharacterObject):
     model = ItemType
     child_model = Item
     homebrew_form_class = CreateItemForm
-    homebrew_formset_class = None
 
     def get_price(self, pk):
         return self.get_object(pk).price
@@ -445,7 +466,6 @@ class RiotGearObject(CurrencyBudgetMixin, CharacterObject):
     model = RiotGearType
     child_model = RiotGear
     homebrew_form_class = CreateRiotGearForm
-    homebrew_formset_class = CreateRiotGearProtectionFormSet
 
     def prefetch_cards(self, qs):
         return (
@@ -481,7 +501,6 @@ class SpellObject(CharacterObject):
     model = SpellOrigin
     child_model = BaseSpell
     homebrew_form_class = CreateBaseSpellForm
-    homebrew_formset_class = None
 
     def get_budget(self):
         return Budget(
@@ -529,7 +548,6 @@ class TemplateObject(CharacterObject):
     model = TemplateCategory
     child_model = Template
     homebrew_form_class = CreateTemplateForm
-    homebrew_formset_class = CreateTemplateModifierFormSet
 
     def get_category_candidates(self):
         return super().get_category_candidates().filter(allow_for_reputation=True)
@@ -585,7 +603,6 @@ class QuirkObject(CharacterObject):
     model = QuirkCategory
     child_model = Quirk
     homebrew_form_class = CreateQuirkForm
-    homebrew_formset_class = CreateQuirkModifierFormSet
 
     def prefetch_cards(self, qs):
         return (
@@ -612,7 +629,6 @@ class LanguageObject(CharacterObject):
     model = LanguageGroup
     child_model = Language
     homebrew_form_class = CreateLanguageForm
-    homebrew_formset_class = None
 
     def get_owned_ids(self):
         return set(
@@ -643,7 +659,6 @@ class BodyModificationObject(CurrencyBudgetMixin, CharacterObject):
     model = BodyModificationType
     child_model = BodyModification
     homebrew_form_class = CreateBodyModificationForm
-    homebrew_formset_class = CreateBodyModificationLocationFormSet
 
     def prefetch_cards(self, qs):
         return (
@@ -692,15 +707,45 @@ class FoeObject(CharacterObject):
     model = FoeType
     child_model = Foe
     homebrew_form_class = CreateFoeForm
-    homebrew_formset_class = CreateFoeActionFormSet
 
     def prefetch_cards(self, qs):
         return (
             super()
             .prefetch_cards(qs)
             .select_related("type", "wiki_page__world")
-            .prefetch_related("foeaction_set", "resistances", "weaknesses")
+            .prefetch_related(
+                "foeaction_set",
+                "foefeature_set",
+                "foeprotection_set__protection_type",
+                "resistances",
+                "weaknesses",
+            )
         )
+
+    @cached_property
+    def card_filters(self):
+        """Role and tier, with the roles and tiers the listed foes have."""
+        foes = [
+            *(foe for _category, objects in self.category_listing for foe in objects),
+            *self.homebrew_listing,
+        ]
+        roles = {foe.role for foe in foes if foe.role}
+        tiers = {foe.tier for foe in foes if foe.tier is not None}
+        return [
+            CardFilter(
+                "role",
+                Foe._meta.get_field("role").verbose_name,
+                [(value, label) for value, label in Foe.Role.choices if value in roles],
+            ),
+            CardFilter(
+                "tier",
+                Foe._meta.get_field("tier").verbose_name,
+                [(str(tier), str(tier)) for tier in sorted(tiers)],
+            ),
+        ]
+
+    def card_filter_values(self, obj):
+        return {"role": obj.role, "tier": "" if obj.tier is None else str(obj.tier)}
 
     def remove(self, pk):
         self.character.characterfoe_set.filter(id=pk).delete()

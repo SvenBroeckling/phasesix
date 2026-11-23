@@ -16,7 +16,14 @@ from apps.body_modifications.models import (
 from apps.horror.models import Quirk, QuirkModifier
 from apps.magic.models import BaseSpell
 from apps.potions.models import Recipe
-from apps.rules.models import Foe, FoeAction, Template, TemplateModifier
+from apps.rules.models import (
+    Foe,
+    FoeAction,
+    FoeFeature,
+    FoeProtection,
+    Template,
+    TemplateModifier,
+)
 from apps.worlds.models import Language
 
 #: ``?place=plot`` on the creation modal's URL: opened from the campaign
@@ -36,9 +43,17 @@ class CreateHomebrewForm(forms.ModelForm):
     character, whose homebrew is plot-side material. What a player makes for
     their own character, and what anyone makes for a player character, is
     brewed for a player character and always shown to the group: no field.
+
+    ``formset_classes`` are the child rows made with the object (a weapon's
+    keywords; a foe's actions, features and protection), one inline formset
+    class each. The form binds them to its own data under their default
+    prefixes (the related names, ``foeaction_set`` and so on) and lists them
+    in ``formsets``; it is valid only when every formset is, so a mistyped
+    row keeps the object from being saved and shows its errors, and saving
+    the object saves them.
     """
 
-    formset_class = None
+    formset_classes = ()
 
     add_to_character = forms.BooleanField(
         label=_("Add to character"), initial=True, required=False
@@ -56,6 +71,16 @@ class CreateHomebrewForm(forms.ModelForm):
                 initial=self.visible_by_default,
                 required=False,
             )
+        bound = (self.data, self.files) if self.is_bound else ()
+        self.formsets = [
+            formset_class(*bound, instance=self.instance)
+            for formset_class in self.formset_classes
+        ]
+
+    def is_valid(self):
+        # Every formset is validated, so each shows its own errors.
+        formsets_valid = all([formset.is_valid() for formset in self.formsets])
+        return super().is_valid() and formsets_valid
 
     @property
     def visibility_help_text(self):
@@ -109,10 +134,9 @@ class CreateHomebrewForm(forms.ModelForm):
                 elif self.campaign is not None:
                     obj.extensions.set(self.campaign.extensions.all())
             self.save_m2m()
-            if self.formset_class:
-                formset = self.formset_class(self.request.POST, instance=obj)
-                if formset.is_valid():
-                    formset.save()
+            for formset in self.formsets:
+                formset.instance = obj
+                formset.save()
         return obj
 
 
@@ -160,7 +184,7 @@ CreateRiotGearProtectionFormSet = forms.inlineformset_factory(
 
 
 class CreateRiotGearForm(CreateHomebrewForm):
-    formset_class = CreateRiotGearProtectionFormSet
+    formset_classes = (CreateRiotGearProtectionFormSet,)
 
     class Meta:
         model = RiotGear
@@ -193,7 +217,7 @@ CreateWeaponKeywordFormSet = forms.inlineformset_factory(
 
 
 class CreateWeaponForm(CreateHomebrewForm):
-    formset_class = CreateWeaponKeywordFormSet
+    formset_classes = (CreateWeaponKeywordFormSet,)
 
     class Meta:
         model = Weapon
@@ -258,7 +282,7 @@ CreateBodyModificationLocationFormSet = forms.inlineformset_factory(
 
 
 class CreateBodyModificationForm(CreateHomebrewForm):
-    formset_class = CreateBodyModificationLocationFormSet
+    formset_classes = (CreateBodyModificationLocationFormSet,)
 
     class Meta:
         model = BodyModification
@@ -309,7 +333,7 @@ CreateTemplateModifierFormSet = forms.inlineformset_factory(
 
 
 class CreateTemplateForm(CreateHomebrewForm):
-    formset_class = CreateTemplateModifierFormSet
+    formset_classes = (CreateTemplateModifierFormSet,)
 
     class Meta:
         model = Template
@@ -353,7 +377,7 @@ CreateQuirkModifierFormSet = forms.inlineformset_factory(
 
 
 class CreateQuirkForm(CreateHomebrewForm):
-    formset_class = CreateQuirkModifierFormSet
+    formset_classes = (CreateQuirkModifierFormSet,)
 
     class Meta:
         model = Quirk
@@ -400,17 +424,49 @@ CreateFoeActionFormSet = forms.inlineformset_factory(
     extra=2,
     can_delete=False,
 )
+CreateFoeActionFormSet.legend = _("Actions")
+
+CreateFoeFeatureFormSet = forms.inlineformset_factory(
+    parent_model=Foe,
+    model=FoeFeature,
+    fields=["name_de", "kind", "description_de", "ordering"],
+    extra=2,
+    can_delete=False,
+)
+CreateFoeFeatureFormSet.legend = _("Features")
+
+#: Said once above a foe's protection rows (``legend``, ``hint``), not under each value.
+FOE_PROTECTION_HINT = FoeProtection._meta.get_field("value").help_text
+
+CreateFoeProtectionFormSet = forms.inlineformset_factory(
+    parent_model=Foe,
+    model=FoeProtection,
+    fields=["protection_type", "value"],
+    extra=2,
+    can_delete=False,
+    help_texts={"value": ""},
+)
+CreateFoeProtectionFormSet.legend = _("Protection")
+CreateFoeProtectionFormSet.hint = FOE_PROTECTION_HINT
 
 
 class CreateFoeForm(CreateHomebrewForm):
-    formset_class = CreateFoeActionFormSet
+    formset_classes = (
+        CreateFoeActionFormSet,
+        CreateFoeFeatureFormSet,
+        CreateFoeProtectionFormSet,
+    )
 
     class Meta:
         model = Foe
         fields = [
             "name_de",
             "type",
+            "role",
+            "tier",
+            "group_size",
             "short_description_de",
+            "motives_and_tactics_de",
             "health",
             "movement",
             "strength",

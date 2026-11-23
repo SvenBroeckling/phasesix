@@ -314,7 +314,11 @@ class XhrCharacterObjectsView(TemplateView):
             campaign=self.campaign,
             request=self.request,
         )
-        if form.is_valid():
+        if not form.is_valid():
+            # Shown again with its errors, a formset's too; nothing is saved.
+            self.character_object.homebrew_form = form
+            return self.render_to_response(self.get_context_data(), status=400)
+        with transaction.atomic():
             form.save()
         if self.character:
             return HttpResponseRedirect(self.character.get_absolute_url())

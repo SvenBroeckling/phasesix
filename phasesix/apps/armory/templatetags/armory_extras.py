@@ -1,4 +1,5 @@
 from django.template import Context, Library, Template
+from django.utils.html import format_html_join
 
 from apps.armory.models import Item, RiotGear, Weapon
 from apps.body_modifications.models import BodyModification
@@ -130,6 +131,17 @@ def budget_cost(character_object, obj):
     if character_object.budget is None:
         return 0
     return character_object.get_cost(obj)
+
+
+@register.simple_tag
+def card_filter_attrs(character_object, obj):
+    """``data-filter-<param>="<value>"`` of ``obj`` for each of the card list's
+    filters (``CharacterObject.card_filters``), for the card's element."""
+    return format_html_join(
+        " ",
+        'data-filter-{}="{}"',
+        character_object.card_filter_values(obj).items(),
+    )
 
 
 @register.filter

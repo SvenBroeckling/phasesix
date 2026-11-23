@@ -4,8 +4,17 @@ from unittest.mock import patch
 from django.contrib.auth.models import AnonymousUser, User
 from django.core.exceptions import ValidationError
 from django.test import RequestFactory, TestCase
+from django.urls import reverse
 
-from apps.armory.models import CurrencyMap, Item, ItemType, ProtectionType, Weapon
+from apps.armory.models import (
+    CurrencyMap,
+    Item,
+    ItemType,
+    ProtectionType,
+    RiotGear,
+    RiotGearType,
+    Weapon,
+)
 from apps.campaigns.models import Campaign
 from apps.characters.models import Character, Pronoun
 from apps.curators_desk.ai import translate_to_english
@@ -24,6 +33,7 @@ from apps.horror.models import Quirk, QuirkCategory
 from apps.plots.models import Plot, PlotElement, PlotElementFoe
 from apps.potions.models import RecipeCategory, RecipeDifficulty
 from apps.rules.models import Extension, Foe, FoeAction, FoeFeature, FoeType, Lineage
+from phasesix.test_utils import formset_data
 
 
 class CreateRecipeFormTests(TestCase):
@@ -65,6 +75,184 @@ class CreateRecipeFormTests(TestCase):
         self.assertEqual(
             list(self.campaign.campaignrecipe_set.values_list("recipe", flat=True)),
             [recipe.pk],
+        )
+
+
+class CreateHomebrewChildRowsTests(TestCase):
+    """The "Create Homebrew" form saves its object with every formset of child
+    rows (a foe's actions, features and protection, armour's protection), or
+    nothing and shows the errors."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.game_master = User.objects.create_user("rows-gm")
+        cls.campaign = Campaign.objects.create(
+            name="Rows campaign",
+            created_by=cls.game_master,
+            world_extension=Extension.objects.create(
+                name_de="World", identifier="rows-world", type="w"
+            ),
+            epoch_extension=Extension.objects.create(
+                name_de="Epoch", identifier="rows-epoch", type="e"
+            ),
+            currency_map=CurrencyMap.objects.create(name="Coins"),
+        )
+        cls.foe_type = FoeType.objects.create(name_de="Bestien")
+        cls.armour_type = RiotGearType.objects.create(name_de="Rüstung")
+        cls.normal = ProtectionType.objects.create(name_de="Normaler Schutz")
+        cls.fire = ProtectionType.objects.create(name_de="Feuerschutz")
+
+    def setUp(self):
+        self.client.force_login(self.game_master)
+
+    def create(self, object_type, fields, **rows):
+        url = reverse(
+            "characters:xhr_character_objects", kwargs={"object_type": object_type}
+        )
+        data = {"action": "create_homebrew", **fields}
+        for prefix, prefix_rows in rows.items():
+            if prefix_rows is not None:  # None: no management form at all
+                data.update(formset_data(prefix, prefix_rows))
+        return self.client.post(f"{url}?campaign_pk={self.campaign.pk}", data)
+
+    def foe(self, name="Höhlenbär", **rows):
+        fields = {
+            "name_de": name,
+            "type": self.foe_type.pk,
+            "role": "bruiser",
+            "tier": 2,
+            "group_size": 1,
+            "short_description_de": "Groß.",
+            "motives_and_tactics_de": "Verteidigt die Höhle, flieht vor Feuer.",
+            "health": 12,
+            "movement": 4,
+            "strength": 4,
+            "dexterity": 2,
+            "mind": 1,
+            "actions": 2,
+            "stress_test_succeeded_stress": 0,
+            "stress_test_failed_stress": 1,
+        }
+        rows = {
+            "foeaction_set": [{"name_de": "Prankenhieb", "skill": 7, "effect_de": "3"}],
+            "foefeature_set": [],
+            "foeprotection_set": [],
+            **rows,
+        }
+        return self.create("foe", fields, **rows)
+
+    def test_a_new_foe_keeps_its_encounter_fields_features_and_protection(self):
+        response = self.foe(
+            foefeature_set=[
+                {
+                    "name_de": "Gegenangriff",
+                    "kind": "reaction",
+                    "description_de": "Schlägt zurück.",
+                    "ordering": 2,
+                },
+                {
+                    "name_de": "Dickes Fell",
+                    "kind": "passive",
+                    "description_de": ".",
+                    "ordering": 1,
+                },
+                # An empty row is left out.
+                {"name_de": "", "kind": "passive", "description_de": "", "ordering": 0},
+            ],
+            foeprotection_set=[
+                {"protection_type": self.normal.pk, "value": 2},
+                {"protection_type": self.fire.pk, "value": 1},
+                {"protection_type": "", "value": 1},
+            ],
+        )
+
+        self.assertEqual(response.status_code, 302)
+        foe = Foe.objects.get(name_de="Höhlenbär")
+        self.assertEqual(
+            (foe.role, foe.tier, foe.group_size, foe.motives_and_tactics_de),
+            ("bruiser", 2, 1, "Verteidigt die Höhle, flieht vor Feuer."),
+        )
+        self.assertEqual(
+            [(f.name_de, f.kind) for f in foe.foefeature_set.all()],
+            [("Dickes Fell", "passive"), ("Gegenangriff", "reaction")],
+        )
+        self.assertEqual(
+            [(p.protection_type, p.value) for p in foe.foeprotection_set.all()],
+            [(self.normal, 2), (self.fire, 1)],
+        )
+        self.assertEqual(foe.foeaction_set.get().name_de, "Prankenhieb")
+        self.assertEqual(list(self.campaign.plot.unassigned_foes()), [foe])
+
+    def test_a_mistyped_row_blocks_the_save_and_shows_its_errors(self):
+        good = {
+            "name_de": "Fell",
+            "kind": "passive",
+            "description_de": ".",
+            "ordering": 0,
+        }
+        cases = {
+            "feature without description": {
+                "foefeature_set": [{**good, "description_de": ""}]
+            },
+            "feature of no kind": {"foefeature_set": [{**good, "kind": "dann"}]},
+            "protection 0": {
+                "foeprotection_set": [{"protection_type": self.normal.pk, "value": 0}]
+            },
+            "protection 21": {
+                "foeprotection_set": [{"protection_type": self.normal.pk, "value": 21}]
+            },
+            "one kind twice": {
+                "foeprotection_set": [
+                    {"protection_type": self.normal.pk, "value": 1},
+                    {"protection_type": self.normal.pk, "value": 2},
+                ]
+            },
+            "no management form": {"foeprotection_set": None},
+        }
+        for case, rows in cases.items():
+            with self.subTest(case=case):
+                response = self.foe(**rows)
+
+                self.assertEqual(response.status_code, 400)
+                character_object = response.context["character_object"]
+                self.assertTrue(character_object.opens_on_create)
+                form = character_object.homebrew_form
+                self.assertTrue(form.is_bound)
+                self.assertTrue(
+                    any(
+                        any(formset.errors) or formset.non_form_errors()
+                        for formset in form.formsets
+                    )
+                )
+                self.assertFalse(Foe.objects.filter(name_de="Höhlenbär").exists())
+
+    def test_other_types_still_save_their_one_formset(self):
+        fields = {
+            "name_de": "Kettenhemd",
+            "type": self.armour_type.pk,
+            "encumbrance": 1,
+            "weight": 5,
+            "price": 20,
+            "concealment": 0,
+        }
+        response = self.create(
+            "riot_gear",
+            fields,
+            riotgearprotection_set=[{"protection_type": "", "value": "x"}],
+        )
+        self.assertEqual(response.status_code, 400)
+
+        response = self.create(
+            "riot_gear",
+            fields,
+            riotgearprotection_set=[{"protection_type": self.normal.pk, "value": 3}],
+        )
+
+        self.assertEqual(response.status_code, 302)
+        armour = RiotGear.objects.get(name_de="Kettenhemd")
+        self.assertEqual(
+            [(p.protection_type, p.value) for p in armour.riotgearprotection_set.all()],
+            [(self.normal, 3)],
         )
 
 

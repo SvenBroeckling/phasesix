@@ -794,6 +794,85 @@ class CharacterSheetEndpointTests(TestCase):
         character_foe.refresh_from_db()
         self.assertEqual((character_foe.health, character_foe.boost), (3, 0))
 
+    def test_a_companion_spends_and_restores_its_protection(self):
+        from apps.armory.models import ProtectionType
+        from apps.rules.models import Foe, FoeType
+
+        foe = Foe.objects.create(
+            name_de="Drache",
+            slug="drache",
+            type=FoeType.objects.create(name_de="Echse"),
+        )
+        normal = ProtectionType.objects.create(name_de="Normal")
+        fire = ProtectionType.objects.create(name_de="Feuer")
+        none = ProtectionType.objects.create(name_de="Gift")
+        foe.foeprotection_set.create(protection_type=normal, value=2)
+        foe.foeprotection_set.create(protection_type=fire, value=1)
+        companion = self.character.characterfoe_set.create(
+            foe=foe, health=5, max_health=5
+        )
+
+        def post(name, user=None, **kwargs):
+            if user is not None:
+                self.client.force_login(user)
+            return self.client.post(
+                reverse(f"characters:{name}", kwargs={"pk": companion.pk, **kwargs})
+            )
+
+        def spent():
+            companion.refresh_from_db()
+            return companion.protection_used
+
+        # Spending stops at the foe's value, restoring at nothing spent.
+        for _click in range(3):
+            response = post(
+                "foe_spend_protection", self.owner, protection_type_pk=normal.pk
+            )
+        self.assertEqual(
+            response.json()["protection"],
+            [
+                {"protection_type": normal.pk, "value": 2, "used": 2, "available": 0},
+                {"protection_type": fire.pk, "value": 1, "used": 0, "available": 1},
+            ],
+        )
+        post("foe_spend_protection", protection_type_pk=fire.pk)
+        post("foe_restore_protection", protection_type_pk=normal.pk)
+        self.assertEqual(spent(), {str(normal.pk): 1, str(fire.pk): 1})
+        post("foe_restore_protection", protection_type_pk=fire.pk)
+        post("foe_restore_protection", protection_type_pk=fire.pk)
+        self.assertEqual(spent(), {str(normal.pk): 1})
+
+        # A kind the foe lacks is refused, and so is anyone else.
+        response = post("foe_spend_protection", protection_type_pk=none.pk)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("error", response.json())
+        response = post(
+            "foe_spend_protection", self.stranger, protection_type_pk=normal.pk
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(post("foe_restore_all_protection").status_code, 403)
+        self.assertEqual(spent(), {str(normal.pk): 1})
+
+        # A health click on a row loaded before a spend keeps the spend; the
+        # spend locks the row.
+        stale = type(companion).objects.get(pk=companion.pk)
+        with CaptureQueriesContext(connection) as queries:
+            post("foe_spend_protection", self.owner, protection_type_pk=fire.pk)
+        self.assertTrue(
+            any(
+                "FOR UPDATE" in query["sql"]
+                and "characters_characterfoe" in query["sql"]
+                for query in queries
+            )
+        )
+        stale.modify_health("wound")
+        self.assertEqual(spent(), {str(normal.pk): 1, str(fire.pk): 1})
+        self.assertEqual(companion.health, 4)
+
+        response = post("foe_restore_all_protection")
+        self.assertEqual([row["used"] for row in response.json()["protection"]], [0, 0])
+        self.assertEqual(spent(), {})
+
     def test_quirks_healed_never_exceed_quirks_gained(self):
         pk = self.character.pk
         self.post("modify_stress", self.owner, pk=pk, kind="quirks_healed", mode="gain")
@@ -4287,6 +4366,24 @@ class CharacterObjectPickerQueryTests(TestCase):
             attribute=self.attribute, attribute_modifier=1, allows_priest_actions=True
         )
 
+    def add_foe(self, category, **fields):
+        from apps.armory.models import ProtectionType
+        from apps.rules.models import Foe, FoeResistanceOrWeakness, FoeType
+
+        foe_type, _ = FoeType.objects.get_or_create(name_de=category)
+        foe = Foe.objects.create(
+            name_de=f"{category} foe", type=foe_type, created_by=self.owner, **fields
+        )
+        foe.extensions.add(self.extension)
+        foe.foeaction_set.create(name_de="Biss", effect_de="Schaden")
+        foe.foefeature_set.create(name_de="Rudel", description_de="Zu viert.")
+        foe.foeprotection_set.create(
+            protection_type=ProtectionType.objects.get_or_create(name_de="Normal")[0]
+        )
+        resistance, _ = FoeResistanceOrWeakness.objects.get_or_create(name_de="Feuer")
+        foe.resistances.add(resistance)
+        return foe
+
     def picker(self, object_type):
         url = reverse(
             "characters:xhr_character_objects",
@@ -4303,6 +4400,7 @@ class CharacterObjectPickerQueryTests(TestCase):
             ("item", self.add_item),
             ("weapon", self.add_weapon),
             ("template", self.add_template),
+            ("foe", self.add_foe),
         ):
             with self.subTest(object_type=object_type):
                 for category in ("Tools", "Rope"):
@@ -4322,6 +4420,33 @@ class CharacterObjectPickerQueryTests(TestCase):
                     ),
                     [("Rope", 5), ("Tools", 5)],
                 )
+
+    def test_foe_cards_carry_their_role_and_tier_for_the_filters(self):
+        from apps.armory.templatetags.armory_extras import card_filter_attrs
+
+        bear = self.add_foe("Beasts", role="bruiser", tier=2)
+        self.add_foe("Undead", role="minion", tier=1)
+        self.add_foe("Spirits")
+
+        response, _queries = self.picker("foe")
+
+        character_object = response.context["character_object"]
+        self.assertEqual(
+            [
+                (f.param, [value for value, _label in f.choices])
+                for f in character_object.card_filters
+            ],
+            # In the order of the roles and tiers, only what the cards have.
+            [("role", ["minion", "bruiser"]), ("tier", ["1", "2"])],
+        )
+        self.assertEqual(
+            card_filter_attrs(character_object, bear),
+            'data-filter-role="bruiser" data-filter-tier="2"',
+        )
+        spirit = character_object.category_listing[-1][1][0]
+        self.assertEqual(
+            character_object.card_filter_values(spirit), {"role": "", "tier": ""}
+        )
 
 
 class CharacterCombatKeywordTests(TestCase):

@@ -8,6 +8,7 @@ from apps.magic.models import BaseSpell, SpellTemplate
 from apps.rulebook.models import Chapter
 from apps.rules.models import Foe
 from apps.rules.models import Template as CharacterTemplate
+from phasesix.utils import name_sort_key
 
 
 def get_appendix_class(name):
@@ -140,7 +141,34 @@ class FoesAppendix(Appendix):
     title = _("Foes")
     chapter_id = "chapter-combat"
 
+    #: A role's place in the order: as ``Foe.Role`` lists them, no role last.
+    ROLE_ORDER = {value: index for index, value in enumerate(Foe.Role.values)}
+
     def get_queryset(self):
-        return self.canon(
-            Foe.objects.for_extensions(self.world_book.world.extension).order_by("type")
+        """The world's canon foes as a list, with what each block shows
+        (``Foe.AS_DICT_PREFETCH``: type, resistances, weaknesses, actions,
+        extensions, features, protection).
+
+        Sorted by type, then tier (foes without one last), then role in the
+        order of ``Foe.Role`` (no role last), then name; type and name by
+        ``name_sort_key`` in the active language, as the dump sorts them.
+        """
+        foes = self.canon(
+            Foe.objects.for_extensions(self.world_book.world.extension)
+        ).distinct()
+        return sorted(
+            foes.select_related("type").prefetch_related(*Foe.AS_DICT_PREFETCH),
+            key=self.sort_key,
+        )
+
+    @classmethod
+    def sort_key(cls, foe):
+        return (
+            name_sort_key(foe.type.name),
+            foe.type_id,
+            foe.tier is None,
+            foe.tier or 0,
+            cls.ROLE_ORDER.get(foe.role, len(cls.ROLE_ORDER)),
+            name_sort_key(foe.name),
+            foe.pk,
         )

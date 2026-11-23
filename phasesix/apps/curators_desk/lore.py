@@ -20,10 +20,11 @@ from apps.campaigns.homebrew import HOMEBREW_TYPES
 from apps.characters.character_objects import get_character_object_class
 from apps.curators_desk.forms import get_homebrew_review_form_class
 from apps.homebrew.canon import english_translations, promote
+from apps.homebrew.forms import FOE_PROTECTION_HINT
 from apps.homebrew.models import make_lore
 from apps.plots.canon import canon_extensions, homebrew_groups
 from apps.plots.lore import canon_from_plot, object_key
-from apps.rules.models import Foe, FoeAction
+from apps.rules.models import Foe, FoeAction, FoeFeature, FoeProtection
 
 #: The types staff create as lore here, with their button labels; other lore
 #: (e.g. from mastering) is listed, edited and deleted.
@@ -50,7 +51,7 @@ def localize_translated_labels(form):
             field.label = capfirst(str(model_field.verbose_name))
 
 
-class LoreFoeActionBaseFormSet(forms.BaseInlineFormSet):
+class LoreChildRowsBaseFormSet(forms.BaseInlineFormSet):
     def add_fields(self, form, index):
         super().add_fields(form, index)
         localize_translated_labels(form)
@@ -60,7 +61,7 @@ class LoreFoeActionBaseFormSet(forms.BaseInlineFormSet):
 LoreFoeActionFormSet = forms.inlineformset_factory(
     parent_model=Foe,
     model=FoeAction,
-    formset=LoreFoeActionBaseFormSet,
+    formset=LoreChildRowsBaseFormSet,
     fields=["name_de", "name_en", "skill", "effect_de", "effect_en"],
     extra=2,
     can_delete=True,
@@ -69,6 +70,50 @@ LoreFoeActionFormSet = forms.inlineformset_factory(
         "effect_en": forms.Textarea(attrs={"rows": 2}),
     },
 )
+
+#: A foe's features with both languages, as its actions.
+LoreFoeFeatureFormSet = forms.inlineformset_factory(
+    parent_model=Foe,
+    model=FoeFeature,
+    formset=LoreChildRowsBaseFormSet,
+    fields=[
+        "name_de",
+        "name_en",
+        "kind",
+        "ordering",
+        "description_de",
+        "description_en",
+    ],
+    extra=2,
+    can_delete=True,
+    widgets={
+        "description_de": forms.Textarea(attrs={"rows": 2}),
+        "description_en": forms.Textarea(attrs={"rows": 2}),
+    },
+)
+
+#: A foe's protection by kind; its ``hint`` stands once above the rows, not
+#: under each value.
+LoreFoeProtectionFormSet = forms.inlineformset_factory(
+    parent_model=Foe,
+    model=FoeProtection,
+    formset=LoreChildRowsBaseFormSet,
+    fields=["protection_type", "value"],
+    extra=2,
+    can_delete=True,
+    help_texts={"value": ""},
+)
+LoreFoeProtectionFormSet.hint = FOE_PROTECTION_HINT
+
+#: The child rows a lore form edits with its object, by model: ``{prefix:
+#: formset class}``, the prefix also being the formset's name in the templates.
+LORE_FORMSETS = {
+    Foe: {
+        "actions": LoreFoeActionFormSet,
+        "features": LoreFoeFeatureFormSet,
+        "protections": LoreFoeProtectionFormSet,
+    },
+}
 
 _FORM_CACHE = {}
 
@@ -140,11 +185,25 @@ def field_rows(form):
     return rows
 
 
-def lore_formset(model, *args, **kwargs):
-    """The child rows edited with the object (a foe's actions), or None."""
-    if model is Foe:
-        return LoreFoeActionFormSet(*args, prefix="actions", **kwargs)
-    return None
+def lore_formsets(model, *args, **kwargs):
+    """The child rows edited with an object (a foe's actions, features and
+    protection) as ``{prefix: formset}``; empty for other types. Arguments
+    are those of each formset (data, files, ``instance``)."""
+    return {
+        prefix: formset_class(*args, prefix=prefix, **kwargs)
+        for prefix, formset_class in LORE_FORMSETS.get(model, {}).items()
+    }
+
+
+def lore_formsets_valid(formsets):
+    """Whether every formset is valid; each is validated, so each shows its errors."""
+    return all([formset.is_valid() for formset in formsets.values()])
+
+
+def save_lore_formsets(formsets, obj):
+    for formset in formsets.values():
+        formset.instance = obj
+        formset.save()
 
 
 def master_extensions(master):
@@ -156,8 +215,8 @@ def master_extensions(master):
     ]
 
 
-def save_lore(form, formset, master, user):
-    """Save a lore form (and its formset) as lore of ``master``."""
+def save_lore(form, formsets, master, user):
+    """Save a lore form (and its ``lore_formsets``) as lore of ``master``."""
     obj = form.save(commit=False)
     created = obj.pk is None
     if created and hasattr(obj, "created_by"):
@@ -170,9 +229,7 @@ def save_lore(form, formset, master, user):
     if created and isinstance(obj, Foe):
         # A lore foe is on the master from the start, unassigned until a part links it.
         master.foes.add(obj)
-    if formset is not None:
-        formset.instance = obj
-        formset.save()
+    save_lore_formsets(formsets, obj)
     return obj
 
 
@@ -193,7 +250,16 @@ CARD_RELATED = {
     "rules.template": (("category",), ("templatemodifier_set",)),
     "horror.quirk": (("category",), ("quirkmodifier_set",)),
     "worlds.language": (("group",), ()),
-    "rules.foe": (("type",), ("resistances", "weaknesses", "foeaction_set")),
+    "rules.foe": (
+        ("type",),
+        (
+            "resistances",
+            "weaknesses",
+            "foeaction_set",
+            "foefeature_set",
+            "foeprotection_set__protection_type",
+        ),
+    ),
 }
 
 
