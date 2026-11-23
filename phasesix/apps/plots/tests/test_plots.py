@@ -1668,6 +1668,7 @@ class CampaignPlotInlineEditingTests(TestCase):
         self.assertNotContains(self.plot_view(self.player, as_player=True), "Shh")
 
     def test_game_master_sets_how_many_of_a_foe_a_scene_has(self):
+        from apps.plots.models import PlotElementFoe
         from apps.plots.visibility import campaign_plot_context
         from apps.rules.models import Foe
 
@@ -1718,20 +1719,33 @@ class CampaignPlotInlineEditingTests(TestCase):
         ][0]
         self.assertEqual(chapter.foe_count, 100)
 
-        # The game master changes it from the chip and from the foe's modal
-        # (campaigns/plot/_foe_count.html); players see no count.
+        # The game master changes it in the foe's modal, and on the chip of a
+        # group (campaigns/plot/_foe_count.html): a single foe's chip has no
+        # field. Players see no count.
+        PlotElementFoe.objects.filter(pk=link.pk).update(count=3)
         field = f'data-foe-count="{self.chapter.pk}-{legionary.pk}"'
-        self.assertContains(self.plot_view(self.game_master), field)
-        self.assertNotContains(self.plot_view(self.player), "data-foe-count=")
+        single = f'data-foe-count="{self.chapter.pk}-{self.foe.pk}"'
+        page = self.plot_view(self.game_master)
+        self.assertContains(page, field, count=1)
+        self.assertContains(page, 'data-foe-count-saved="3"')
+        self.assertNotContains(page, single)
+        for preview in (False, True):
+            viewer = self.game_master if preview else self.player
+            response = self.plot_view(viewer, as_player=preview)
+            self.assertNotContains(response, "data-foe-count=")
         self.client.force_login(self.game_master)
-        modal = self.client.get(
-            reverse(
-                "plots:update_plot_foe",
-                kwargs={"plot_element_pk": self.chapter.pk, "pk": legionary.pk},
-            )
-        )
-        self.assertContains(modal, field)
-        self.assertContains(modal, 'data-foe-count-saved="99"')
+        for foe, saved in ((legionary, "3"), (self.foe, "1")):
+            with self.subTest(foe=foe.name):
+                modal = self.client.get(
+                    reverse(
+                        "plots:update_plot_foe",
+                        kwargs={"plot_element_pk": self.chapter.pk, "pk": foe.pk},
+                    )
+                )
+                self.assertContains(
+                    modal, f'data-foe-count="{self.chapter.pk}-{foe.pk}"'
+                )
+                self.assertContains(modal, f'data-foe-count-saved="{saved}"')
 
     def test_removing_a_link_follows_its_scope(self):
         from apps.characters.models import Character

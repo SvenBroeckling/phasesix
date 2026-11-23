@@ -162,7 +162,11 @@
     }
 
     function setRovingItem(main, current) {
-        nodeItems(main).forEach(function (item) {
+        // Hidden items too (a folded node's chips): unfolded, they must not be Tab stops.
+        main.querySelectorAll(NODE_ITEMS).forEach(function (item) {
+            if (item.closest(".dropdown-menu")) {
+                return;
+            }
             const isCurrent = item === current;
             item.tabIndex = isCurrent ? 0 : -1;
             item.toggleAttribute("data-roving-current", isCurrent);
@@ -1054,6 +1058,7 @@
                 saveFoeCount(input);
             }
             input.closest(".dramaturgy-foe-count")?.classList.toggle("is-many", count > 1);
+            dropSingleChipCount(input);
         });
         document.querySelectorAll('[data-foe-total="' + elementId + '"]').forEach(function (slot) {
             const pattern = total === 1 ? slot.dataset.labelOne : slot.dataset.labelOther;
@@ -1065,6 +1070,56 @@
             if (hidden) hidden.textContent = " " + label;
         });
     }
+
+    // A chip shows its count only for a group (campaigns/plot/_content_link.html). Set to 1
+    // there, the field stays while the game master is on the chip (focus or pointer), so
+    // nothing moves under the caret or a click, and they can still step it up again; once
+    // they have left it, the chip looks like any single foe's. The modal's field stays.
+    function dropSingleChipCount(input) {
+        const group = input.closest(".dramaturgy-chip-group");
+        if (
+            !group ||
+            !input.isConnected ||
+            input.dataset.foeCountSaved !== "1" ||
+            input.value.trim() !== "1" ||
+            group.contains(document.activeElement) ||
+            group.matches(":hover")
+        ) {
+            return;
+        }
+        const main = input.closest(".spine-node-main");
+        const heldStop = input.hasAttribute("data-roving-current");
+        document.getElementById(input.getAttribute("aria-describedby") || "")?.remove();
+        input.closest(".dramaturgy-foe-count")?.remove();
+        if (heldStop && main) {
+            setRovingItem(main, group.querySelector(".dramaturgy-chip") || main.querySelector(".spine-node-title"));
+        }
+    }
+
+    // Leaving a chip (focus or pointer) lets a field set to 1 go; checked once the focus or
+    // the hover has moved on.
+    function leaveFoeChip(event) {
+        const group = event.target instanceof Element ? event.target.closest(".dramaturgy-chip-group") : null;
+        const input = group?.querySelector("input[data-foe-count]");
+        if (!input || (event.relatedTarget instanceof Node && group.contains(event.relatedTarget))) {
+            return;
+        }
+        setTimeout(function () {
+            dropSingleChipCount(input);
+        }, 0);
+    }
+
+    document.addEventListener("pointerout", leaveFoeChip);
+
+    document.addEventListener("focusout", function (event) {
+        const input = event.target;
+        // A field left empty shows its saved number again.
+        if (input instanceof HTMLInputElement && input.matches("[data-foe-count]") && input.value.trim() === "") {
+            input.value = input.dataset.foeCountSaved || "";
+            countMessage(input, "");
+        }
+        leaveFoeChip(event);
+    });
 
     function saveFoeCount(input) {
         clearTimeout(countTimers.get(input));
