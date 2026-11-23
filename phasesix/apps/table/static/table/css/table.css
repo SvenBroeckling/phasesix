@@ -5246,6 +5246,15 @@ body.is-transforming .table-step-arrows {
 .table-dice-log__row small { color: var(--table-muted); }
 .table-dice-log__head time { white-space: nowrap; font-size: 11px; }
 .table-dice-log__detail { min-width: 0; overflow-wrap: anywhere; }
+/* One number per die, coloured like the result card's chips (and the character page's roll list):
+   below the minimum muted, a success in the text colour, criticals in theirs. An exploded die's
+   throws are its tooltip (DiceLog._row). */
+.table-dice-log__die { font-variant-numeric: tabular-nums; }
+.table-dice-log__die.is-fail { color: var(--dice-fail); }
+.table-dice-log__die.is-success { color: var(--dice-success); }
+.table-dice-log__die.is-crit { color: var(--dice-crit); font-weight: 600; }
+.table-dice-log__die.is-megacrit { color: var(--dice-megacrit); font-weight: 600; }
+.table-dice-log__die[title] { text-decoration: underline dotted; text-underline-offset: 2px; cursor: help; }
 .table-dice-log__total { align-self: center; font-size: 16px; color: var(--table-accent); }
 .table-dice-log__row small { grid-column: 1 / -1; }
 .table-dice-log__older { width: 100%; min-height: 36px; padding: 6px 12px; font-size: 12px; }
@@ -6760,7 +6769,8 @@ body:has(.table-root) {
    GM shows an image or a phone user rolls in the full-width panel; below dialogs and menus.
    Only the result cards take clicks, so the HUD under it stays usable; trays and cards keep clear
    of the HUD bar and of a side panel on wide screens (DiceTray._freeWidth). */
-.table-dice {
+.table-dice,
+.table-dice-log {
   --dice-one: var(--table-danger, #e5484d);
   --dice-six: #f2c14e;
   --dice-explode: #ff9f43;
@@ -6768,6 +6778,9 @@ body:has(.table-root) {
   --dice-megacrit: #b07cff;
   --dice-fail: rgba(var(--table-white-rgb), 0.45);
   --dice-success: var(--table-text);
+}
+
+.table-dice {
   position: absolute;
   inset: 0;
   z-index: var(--table-z-dice);
@@ -10106,6 +10119,87 @@ body:has(.table-root.is-denied) .table-back-link {
 @media (max-width: 800px) {
   .table-root.has-character-panel .table-hud__bar {
     right: 16px;
+  }
+}
+
+/* ---- Dice log placement -------------------------------------------------------------------- */
+
+/* The open log sits at the bottom right of the free table, above the HUD bar. It moves beside the
+   character panel as the Inspector does. With the Inspector shown too it goes beside it where
+   there is room, else below it in the same column, and the Inspector gets shorter. Where the panel
+   takes the whole width (phones, narrow windows) the panel ends above the log. */
+.table-root {
+  /* The log's height when the Inspector shares its column, and when the panel ends above it. */
+  --table-dice-log-stacked: min(35vh, 300px);
+  --table-dice-log-docked: min(32dvh, 260px);
+}
+
+/* Beside the Inspector: its 240px and a 12px gap further left. */
+@media (min-width: 820px) {
+  .table-root:not(.has-character-panel):has(> .table-inspector:not([hidden])) > .table-dice-log {
+    right: 268px;
+  }
+}
+
+@media (min-width: 577px) and (max-width: 819px) {
+  .table-root:not(.has-character-panel):has(> .table-inspector:not([hidden])) > .table-dice-log {
+    max-height: var(--table-dice-log-stacked);
+  }
+
+  .table-root:not(.has-character-panel):has(> .table-dice-log:not([hidden])) > .table-inspector {
+    max-height: calc(100% - 140px - var(--table-dice-log-stacked));
+  }
+}
+
+@media (min-width: 761px) {
+  .table-root.has-character-panel > .table-dice-log {
+    right: calc(var(--table-character-panel-width) + 16px);
+  }
+}
+
+@media (min-width: 1240px) {
+  .table-root.has-character-panel:has(> .table-inspector:not([hidden])) > .table-dice-log {
+    right: calc(var(--table-character-panel-width) + 268px);
+  }
+}
+
+@media (min-width: 761px) and (max-width: 1239px) {
+  .table-root.has-character-panel:has(> .table-inspector:not([hidden])) > .table-dice-log {
+    max-height: var(--table-dice-log-stacked);
+  }
+
+  .table-root.has-character-panel:has(> .table-dice-log:not([hidden])) > .table-inspector {
+    max-height: calc(100% - 140px - var(--table-dice-log-stacked));
+  }
+}
+
+/* No room beside the panel: the log takes the bottom of the panel's column, and the panel ends
+   above it, which also uncovers the HUD bar. Stepping aside for a roll works as before. */
+@media (max-width: 760px) {
+  .table-root.has-character-panel > .table-dice-log {
+    height: var(--table-dice-log-docked);
+    max-height: none;
+  }
+
+  .table-root.has-character-panel:has(> .table-dice-log:not([hidden])) > .table-character-panel {
+    bottom: calc(64px + var(--table-dice-log-docked) + 8px);
+  }
+}
+
+@media (min-width: 577px) and (max-width: 760px) {
+  .table-root.has-character-panel > .table-dice-log {
+    width: calc(var(--table-character-panel-width) - 32px);
+  }
+}
+
+/* Phones: both are bottom sheets, so the Inspector's sits on top of the log. */
+@media (max-width: 576px) {
+  .table-root:not(.has-character-panel):has(> .table-inspector:not([hidden])) > .table-dice-log {
+    height: var(--table-dice-log-docked);
+  }
+
+  .table-root:not(.has-character-panel):has(> .table-dice-log:not([hidden])) > .table-inspector {
+    bottom: calc(64px + var(--table-dice-log-docked) + 8px);
   }
 }
 
