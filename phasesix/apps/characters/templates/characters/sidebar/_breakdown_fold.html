@@ -2,11 +2,12 @@
 {% comment %}
   Where a value comes from, folded: a summary line (the title, the number of sources and
   the total) that opens to one row per source and the total. Takes `breakdown` (a
-  `Breakdown` or None), `title` and optional `name` (the `data-breakdown` marker).
+  `Breakdown` or None), `title`, optional `name` (the `data-breakdown` marker) and `key`
+  (`data-breakdown-fold`, the name breakdown_fold.js remembers the fold by; `name` without one).
   Sits in a `.sidebar-breakdown` card (_breakdown.html, _breakdown_group.html).
   A breakdown without entries, and one base, lineage or manual entry alone, are a single
   line that needs no fold: the title, what the value is made of, the total.
-  breakdown_fold.js opens the folds when the reader left them open last time.
+  breakdown_fold.js opens a fold whose ledger the reader left open.
 {% endcomment %}
 {% with entries=breakdown.entries %}
   {% if not entries %}
@@ -24,13 +25,13 @@
         <span class="sidebar-breakdown-sigil" aria-hidden="true"><i class="gi {{ entry.kind|breakdown_kind_icon }}"></i></span>
         <span class="sidebar-breakdown-source">
           <span class="sidebar-breakdown-label">{{ title }}</span>
-          <span class="sidebar-breakdown-kind">{{ entry.label }}. {% trans "No other source changes this value." %}</span>
+          <span class="sidebar-breakdown-kind">{% blocktrans with source=entry.label %}{{ source }}. No other source changes this value.{% endblocktrans %}</span>
         </span>
         <span class="sidebar-breakdown-amount">{{ breakdown.total|signed_amount:True }}</span>
       </p>
     {% endwith %}
   {% else %}
-    <details class="sidebar-fold" data-breakdown-fold{% if name %} data-breakdown="{{ name }}"{% endif %}>
+    <details class="sidebar-fold" data-breakdown-fold="{{ key|default:name }}"{% if name %} data-breakdown="{{ name }}"{% endif %}>
       <summary class="sidebar-fold-summary">
         <span class="sidebar-breakdown-sigil" aria-hidden="true"><i class="gi gi-delapouite-abacus"></i></span>
         <span class="sidebar-breakdown-source">

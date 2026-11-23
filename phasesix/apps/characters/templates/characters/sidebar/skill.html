@@ -15,7 +15,7 @@
   {% endif %}
 
   {% trans "Where the value comes from" as breakdown_title %}
-  {% include "characters/sidebar/_breakdown.html" with breakdown=skill_breakdown title=breakdown_title %}
+  {% include "characters/sidebar/_breakdown.html" with breakdown=skill_breakdown title=breakdown_title key="skill" %}
 
   <div class="sidebar-prose">
     {{ object.skill.description|phasesix_markup }}

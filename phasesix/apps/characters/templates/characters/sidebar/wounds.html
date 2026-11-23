@@ -48,7 +48,7 @@
   {% endif %}
 
   {% trans "Where the maximum comes from" as breakdown_title %}
-  {% include "characters/sidebar/_breakdown.html" with breakdown=max_health_breakdown title=breakdown_title %}
+  {% include "characters/sidebar/_breakdown.html" with breakdown=max_health_breakdown title=breakdown_title key="max_health" %}
 
   <section class="sidebar-section">
     <h3 class="sidebar-section-title">{% trans 'Status effects' %}</h3>

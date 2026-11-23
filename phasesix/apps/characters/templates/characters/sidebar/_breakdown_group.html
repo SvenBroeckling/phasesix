@@ -2,7 +2,8 @@
 {% comment %}
   The breakdowns of a sidebar with several values (combat, dice, stress, magic, biostrain,
   sockets), in one card. Takes `items` (views.sheet.BreakdownItem: name, label, title,
-  breakdown) and optional `compact_title`, `compact_other_title`.
+  breakdown), `key` (the name the shared fold is remembered by, per sidebar: "dice_values")
+  and optional `compact_title`, `compact_other_title`.
   A value with several sources folds on its own (_breakdown_fold.html); the values with one
   source or none share one fold, one line each (value, source, total). A single such value
   is one line and needs no fold.
@@ -20,7 +21,7 @@
           </div>
         {% endwith %}
       {% elif compact %}
-        <details class="sidebar-fold" data-breakdown-fold>
+        <details class="sidebar-fold" data-breakdown-fold="{{ key }}">
           <summary class="sidebar-fold-summary is-group">
             <span class="sidebar-breakdown-sigil" aria-hidden="true"><i class="gi gi-delapouite-abacus"></i></span>
             <span class="sidebar-breakdown-source">

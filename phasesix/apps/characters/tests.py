@@ -2441,6 +2441,7 @@ class CharacterValueBreakdownTests(TestCase):
                     self.folds.append(
                         {
                             "name": attrs.get("data-breakdown"),
+                            "key": attrs.get("data-breakdown-fold"),
                             "open": "open" in attrs,
                             "group": False,
                             "summary": [],
@@ -2469,8 +2470,9 @@ class CharacterValueBreakdownTests(TestCase):
         return parser.folds, parser.unfolded
 
     def test_every_ledger_is_folded_and_its_summary_shows_the_total(self):
-        """Each sidebar's ledgers sit in closed folds, a value's fold names it
-        and ends with its total; a value with one line or none needs no fold."""
+        """Each sidebar's ledgers sit in closed folds, each with the name it is
+        remembered by, and a value's fold names it and ends with its total;
+        a value with one line or none needs no fold."""
         from apps.characters.templatetags.characters_extras import signed_amount
         from apps.characters.views.sheet import SIDEBAR_BREAKDOWNS
 
@@ -2499,6 +2501,7 @@ class CharacterValueBreakdownTests(TestCase):
                 self.assertTrue(folds)
                 self.assertEqual(unfolded, [])
                 self.assertFalse([fold for fold in folds if fold["open"]])
+                self.assertTrue(all(fold["key"] for fold in folds), folds)
                 # A sidebar with several values names each fold by its value.
                 items = {
                     item.name: item
@@ -2650,17 +2653,21 @@ class CharacterValueBreakdownTests(TestCase):
 
 
 @skipUnless(shutil.which("node"), "node is not installed")
-class BreakdownFoldScriptTests(SimpleTestCase):
-    def test_folds_remember_the_readers_choice(self):
-        """static/js/breakdown_fold.js in node (js_tests/test_breakdown_fold.mjs)."""
-        script = Path(__file__).parent / "js_tests" / "test_breakdown_fold.mjs"
-        result = subprocess.run(
-            [shutil.which("node"), "--test", str(script)],
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-        self.assertEqual(result.returncode, 0, result.stderr or result.stdout)
+class CharacterScriptTests(SimpleTestCase):
+    def test_every_script_test_passes(self):
+        """The node tests of this app's scripts (js_tests/test_*.mjs), such as
+        static/js/breakdown_fold.js; a new file is picked up by its name."""
+        scripts = sorted((Path(__file__).parent / "js_tests").glob("test_*.mjs"))
+        self.assertTrue(scripts, "no js_tests/test_*.mjs found")
+        for script in scripts:
+            with self.subTest(script=script.name):
+                result = subprocess.run(
+                    [shutil.which("node"), "--test", str(script)],
+                    capture_output=True,
+                    text=True,
+                    timeout=60,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr or result.stdout)
 
 
 class CharacterValueQueryTests(TestCase):

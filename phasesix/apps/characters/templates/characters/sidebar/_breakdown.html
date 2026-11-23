@@ -2,10 +2,11 @@
 {% comment %}
   Where one value comes from, in a card of its own. Takes `breakdown`, an
   `apps.characters.breakdown.Breakdown` (total, entries of kind/label/amount/source/note)
-  or None, and `title` (what the ledger shows, e.g. "Where the value comes from").
+  or None, `title` (what the ledger shows, e.g. "Where the value comes from") and `key`, the
+  name under which the browser remembers the fold open ("attribute", "max_health").
   The ledger is folded (_breakdown_fold.html); a sidebar with several values puts them in
   one card through _breakdown_group.html instead.
 {% endcomment %}
 <div class="sidebar-breakdown">
-  {% include "characters/sidebar/_breakdown_fold.html" with breakdown=breakdown title=title name="" only %}
+  {% include "characters/sidebar/_breakdown_fold.html" with breakdown=breakdown title=title name="" key=key only %}
 </div>

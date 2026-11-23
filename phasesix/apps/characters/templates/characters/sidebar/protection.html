@@ -82,7 +82,7 @@
   {% endwith %}
 
   {% trans "Where the base protection comes from" as breakdown_title %}
-  {% include "characters/sidebar/_breakdown.html" with breakdown=base_protection_breakdown title=breakdown_title %}
+  {% include "characters/sidebar/_breakdown.html" with breakdown=base_protection_breakdown title=breakdown_title key="base_protection" %}
 
   <section class="sidebar-section">
     <h3 class="sidebar-section-title">{% trans "Protection Types" %}</h3>
