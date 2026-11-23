@@ -207,3 +207,31 @@ test("the window wiring: Enter after a release that made no click activates the 
   assert.equal(fire("click", { timeStamp: 3001, detail: 0 }), false);
   assert.equal(table.pressGuard.swallow, null);
 });
+
+test("the window wiring: the GM info card that opened under a finger's double-tap gets nothing of its second tap", () => {
+  const { table, fire, listeners } = wired();
+  // The card lies on the table (its overlay), so its presses are the table's unless it is open.
+  const card = new FakeNode(true);
+  table.gmInfos = { card: { isOpen: true, element: { contains: (node) => node === card } } };
+  const pin = new FakeNode(true);
+  table.pressGuard.tablePress({ x: 236, y: 650, at: 0, touch: true }, { objectId: "pin", target: pin });
+  const opened = [];
+  table._doubleClickOn = (object) => opened.push(object);
+  const tap = (type, fields) => {
+    let stopped = false;
+    const event = { type, target: card, button: 0, pointerId: 2, pointerType: "touch", clientX: 240, clientY: 655, timeStamp: 120,
+      detail: type === "click" ? 1 : 0, isTrusted: true, preventDefault() {}, stopPropagation() { stopped = true; }, ...fields };
+    for (const listener of listeners[type] || []) listener(event);
+    return stopped;
+  };
+  assert.equal(tap("pointerdown"), true, "the second tap lands on the card: the table's double-tap");
+  assert.deepEqual(pin.dispatched, ["dblclick"], "replayed on the pin: its form opens");
+  assert.equal(tap("pointerup"), true);
+  assert.equal(tap("click"), true, "no button of the card is clicked");
+  // A deliberate tap on the card later is the card's.
+  assert.equal(tap("pointerdown", { timeStamp: 900, pointerId: 3 }), false);
+  // A closed card is no chrome: a press on the table is the table's own.
+  table.gmInfos.card.isOpen = false;
+  table.pressGuard.tablePress({ x: 236, y: 650, at: 1000, touch: true }, { objectId: "pin", target: pin });
+  assert.equal(fire("pointerdown", { target: card, pointerType: "touch", clientX: 236, clientY: 650, timeStamp: 1100 }), false);
+});

@@ -518,7 +518,10 @@ Robustness and language:
   elsewhere, after the double-click time, or after the pointer moved away over the table, is an
   ordinary click; a press that became a drag, a ping or a pinch has no double click
   (`PressGuard.forget`). The Inspector does not move away from the selection: panning the token
-  from under it between the two clicks would break the double click.
+  from under it between the two clicks would break the double click. The open GM info card counts
+  as chrome for the second press too, though it lies on the table (its overlay): on a phone its
+  sheet opens under the finger that tapped the pin (its release passes through the table as
+  before).
 
 ### Touch input
 
@@ -935,13 +938,60 @@ On the client (GM only, since nothing else ever receives it):
   the next sigil or label in its way (sigil only and the heading as tooltip when that leaves less
   than 60 px); sections claim their room first, then the open pin, then the others from the top.
   Below it, entries are dots and sections keep their heading.
-- **Card** (`GmInfoCard.js`, in the overlay): the server's `html` (the plain text while a change is
+- **Card** (`GmInfoCard.js`, on the viewport beside the overlay): the server's `html` (the plain text while a change is
   on its way), where it lies (the battlemap under the anchor, as for tokens) and "Copy as note",
-  which puts a hidden note with the text beside the pin for the GM to reveal. It follows its pin
-  while the camera moves, closes on Escape, ×, a press elsewhere on the table, or when its pin
-  leaves the view after the camera settles. The form (pencil, double click, the context menu)
-  edits heading, icon, section and Markdown text; Ctrl/⌘+Enter saves, Escape cancels. On phones
-  the card is a bottom sheet above the HUD bar, and the camera pans the pin above it.
+  which puts a hidden note with the text beside the pin for the GM to reveal. The form (pencil,
+  double click, the context menu) edits heading, icon, section and Markdown text; Ctrl/⌘+Enter
+  saves, Escape cancels. One card is open at a time: opening another pin's replaces it.
+  - *It stays open beside the map.* Only its ×, Escape (below), "Copy as note" and the cases that
+    take it away close it: its pin deleted (by anyone), the GM losing the right to see hidden
+    content (`applyAccess`), the table's state without its pin, the pins hidden (`setShown`).
+    No press on the table closes it, and its pin leaving the view does not either. It is no
+    modal: it takes only the presses and the wheel inside its own box, so what lies under the
+    card can't be clicked until it moves or closes. Everywhere else on the table selecting,
+    dragging, measuring, drawing, panning and zooming work as without it (a token drag beside it
+    sends the same `object.preview`s and `object.update`).
+  - *Where it sits.* It opens beside its pin and follows it while `focus` flies there. Once the
+    camera moves otherwise (pan, zoom, Home) it is detached (`detach`, no beak) and stays where it
+    is on screen, so it sits aside while the map moves under it; a click on its pin brings it
+    back beside it. It keeps clear of the panels over the table (Inspector, dice log, character
+    panel, map panel, pickers: `GmInfos._chromeBoxes`, watched with a `ResizeObserver` and the
+    root's class while it is open) and never covers its pin: `gmInfoLayout.placeCard` puts it
+    right of the pin where that is free, else as close as there is room, narrower down to
+    280 px where it must, and moves a detached card sideways only as far as chrome that opened
+    over it needs. Above the HUD bar and below the lock strip as before.
+  - *Scroll memory* (`gmInfoScroll.js`). Where the text was left scrolled is kept per table and
+    object id for the browser session (sessionStorage `table.gminfo.scroll`, at most 100
+    positions, the least recently scrolled dropped first; without storage for the page only).
+    Reopening the card, also after a reload of the table in the same tab, puts it back there
+    (`ScrollRestore`): the browser clamps a position past the end of a text that got shorter,
+    and while images and fonts still lay out (3 s) the position is put back after each change
+    of the text's size, unless the user scrolled meanwhile. Opening another card keeps the
+    first one's position. An edit keeps it too (clamped): the GM usually edits where they read.
+    The form has no position of its own; the text after Save or Cancel is where it was.
+  - *Keys.* A click into the card focuses it. Escape then closes the card (in the form: cancels
+    the form). Every other key is the table's as with the focus on the map (`keysPass`): the
+    arrows, WASD and hjkl pan, Space pans while held, M, Home, `+`/`-` and the dice keys work.
+    PageUp/PageDown scroll the card's text (the table has no use for them; the wheel and a finger
+    scroll it too). Delete and Backspace delete nothing from there, neither the card's own
+    selected pin nor a selected token (`_keyOnTable`; on main the click focused the map, so
+    Delete then deleted the selection). Keys in the form, a field or on the card's buttons stay
+    there. On the table Escape reaches the card last in the table's Escape order
+    (`Table._onEscape`), and a card with its form open stays (what was typed is kept).
+  - *Phones*: the card is a bottom sheet above the HUD bar, and the camera pans the pin above
+    it. It sits on top of the sheets docked at the bottom (the Inspector, collapsed or open, the
+    dice log) while that leaves it 140 px; where it does not, it comes to the front of them
+    (`is-raised`: the card alone, not the overlay with the selection's buttons), so its × is
+    never covered. A character panel stepped aside for a roll (`is-aside`) is no obstacle.
+  - A double click or double-tap on a pin whose card opens under the second press (the phone's
+    sheet, a narrow window) is the press guard's: the open card counts as chrome there
+    (`Table._guardChrome`), so the second press opens the pin's form and no button of the card
+    gets it.
+  - Players never receive GM info, so they have no card. Whoever reads it without managing the
+    table (a locked table, a preview) gets the same card, without form and buttons.
+  - Tests: `tests/js/test_gminfo_scroll.mjs` (keys, cap, storage switched off or full, clamping
+    and the restore), `test_gminfo_layout.mjs` (`placeCard`), `test_gminfo_close.mjs` (the
+    Escape order) and `test_press_guard.mjs` (the card under a double-tap).
 - **Adding**: "GM info" in the Add menu (at the view's centre) and "Add GM info here" in the
   context menu of the empty table; the new one opens with its form. Its own context menu offers
   open, edit, section, copy as note, lock and delete; in a mixed selection, hide/show and the
@@ -2397,11 +2447,22 @@ everything again.
 - **`Table`** builds the DOM (viewport, world, one element per layer) and wires the other parts
   together. It handles pointer input on the table (marquee selection on the empty table, pan;
   a right click on the empty table opens the GM's table menu) and the keyboard: Delete/Backspace
-  deletes the selection (GM), Escape deselects or cancels "fit grid", Home fits everything into
+  deletes the selection (GM), Escape closes one thing (see below), Home fits everything into
   view, `+`/`-` zoom, M toggles the ruler, the arrows, WASD and hjkl pan, and over a die R rolls
   it and digits set it (`DiceKeys`, see "Dice on the table"). It also turns held presses into pings (a
   finger: double-taps into pings, long presses into the context menu) and handles
   `ping`/`view.pull` messages, which pass the store by.
+  - *The Escape order* (`Table._onEscape`). One Escape closes one thing, the topmost and most
+    transient first. Menus, pickers and popovers (context menu, Add, saved views, presence list,
+    frame and path style pickers, prop credits, the GM info search) and the dialogs and the
+    showcase take their Escape before the table sees it, and so do the GM info card and the
+    character panel for an Escape pressed inside them (the panel's page posts it, see
+    `CharacterPanel`). On the table, in this order: a handle drag, a running measurement, the
+    ruler, "fit grid", the character panel, the selection, the GM info card. A selection of just
+    the open card's pin came with opening it and does not count, so Escape closes that card
+    first, as before. The card comes after the selection because it is meant to stay open beside
+    the map while the GM selects and deselects tokens. Before, the panel's own listener and the
+    table both acted on the same Escape (the panel closed and the selection cleared at once).
 - **`Camera`** owns the world element's transform: `screen = world * scale + (x, y)`. It pans
   with the middle mouse button (anywhere on the table, over objects and handles too; the
   browser's middle-click autoscroll and paste are suppressed) or space + left drag, and zooms
@@ -2567,7 +2628,9 @@ everything again.
     `panel_embed.js`, which posts Escape to the parent (same origin; not while a modal,
     offcanvas or dropdown of the page is open). The panel accepts it only from its own frame
     and same origin, and replays it as a keydown on the iframe element, so the showcase's
-    capture listener still closes first and the panel only on the next Escape.
+    capture listener still closes first and the panel only on the next Escape. The panel's own
+    listener closes it only for an Escape inside it (that replay, or its header's buttons) and
+    marks it handled; an Escape on the table closes it in the table's Escape order.
 - **Dice skins** (`diceSkins.js`, `dice.SKINS` on the server; the two lists must match) paint
   each face on a canvas, seeded per skin and value so every client sees the same die: a `paint`
   for the material, then a `numeral` (or, for pips skins, an optional `pipShape`). There are 52,

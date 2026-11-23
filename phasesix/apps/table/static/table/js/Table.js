@@ -1578,6 +1578,11 @@ export class Table {
   _guardChrome(release, cancel) {
     const guard = this.pressGuard;
     const offTable = (/** @type {Event} */ event) => !(event.target instanceof Node && this.viewport.contains(event.target));
+    // The GM info card lies on the table (its overlay) but opens with a click on its pin, under
+    // the pointer on a phone (a bottom sheet): a second press there is chrome's too. Its release
+    // passes through the table as before.
+    const onChrome = (/** @type {Event} */ event) =>
+      offTable(event) || (event.target instanceof Node && this.gmInfos.card.isOpen && this.gmInfos.card.element.contains(event.target));
     const stop = (/** @type {Event} */ event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -1596,7 +1601,7 @@ export class Table {
     }, true);
     window.addEventListener("pointerdown", (event) => {
       guard.swallows("pointerdown", event.pointerId);
-      if (event.button !== 0 || !offTable(event)) return;
+      if (event.button !== 0 || !onChrome(event)) return;
       pointerOff = event.pointerId;
       const touch = isTouch(event);
       const hit = guard.echo({ x: event.clientX, y: event.clientY, at: event.timeStamp, touch });
@@ -1613,7 +1618,7 @@ export class Table {
         stop(event);
         return;
       }
-      if (event.button !== 0 || event.detail < 2 || !offTable(event)) return;
+      if (event.button !== 0 || event.detail < 2 || !onChrome(event)) return;
       const hit = guard.echo({ x: event.clientX, y: event.clientY, at: event.timeStamp, touch: false, count: event.detail });
       if (!hit) return;
       stop(event);
@@ -2344,7 +2349,10 @@ export class Table {
     if (event.code in KEY_PAN_DIRECTIONS) {
       // Menus, pickers and tabs move their focus with the arrows themselves; panels scroll.
       if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented || event.isComposing) return;
-      if (usesArrowKeys(event.target) || insideScrollable(event.target, this.viewport)) return;
+      // The GM info card read with the focus on it pans like the map (its text scrolls by wheel,
+      // finger and PageUp/PageDown).
+      const onCard = this.gmInfos.card.keysPass(event.target);
+      if (!onCard && (usesArrowKeys(event.target) || insideScrollable(event.target, this.viewport))) return;
       event.preventDefault();
       this._setKeyPanFast(event.shiftKey);
       this._setPanKey(event.code, true);
@@ -2367,11 +2375,7 @@ export class Table {
         this.setRulerMode(!this.rulerTool.active);
         break;
       case "Escape":
-        if (this.transformer.isActive) this.transformer.cancel();
-        else if (this.rulerTool.isMeasuring) this.rulerTool.cancel();
-        else if (this.rulerTool.active) this.setRulerMode(false);
-        else if (this.mapPanel.fitting) this.mapPanel.cancelFit();
-        else if (!this.gmInfos.close()) this.selection.clear();
+        this._onEscape(event);
         break;
       case "Home":
         event.preventDefault();
@@ -2393,6 +2397,33 @@ export class Table {
     }
   }
 
+  /**
+   * Escape on the table closes one thing, the most transient first: a drag of a handle, a
+   * running measurement, the ruler, "fit grid", the character panel, the selection, then the GM
+   * info card. Menus, pickers, dialogs and the showcase take their Escape before it reaches here
+   * (`defaultPrevented`), and so do the card and the panel for an Escape pressed inside them. A
+   * selection of just the open card's pin (it came with opening the card) does not count: Escape
+   * then closes the card, as before. The card stays open beside the map otherwise, so deselecting
+   * comes first.
+   * @param {KeyboardEvent} event
+   */
+  _onEscape(event) {
+    if (event.defaultPrevented) return;
+    const openId = this.gmInfos.openId;
+    const onlyOpenPin = this.selection.size === 1 && openId !== null && this.selection.has(openId);
+    if (this.transformer.isActive) this.transformer.cancel();
+    else if (this.rulerTool.isMeasuring) this.rulerTool.cancel();
+    else if (this.rulerTool.active) this.setRulerMode(false);
+    else if (this.mapPanel.fitting) this.mapPanel.cancelFit();
+    else if (this.characterPanel?.isOpen) this.characterPanel.close();
+    else if (this.selection.size && !onlyOpenPin) this.selection.clear();
+    else if (this.gmInfos.closeByEscape()) {
+      // Closed the card (its pin stays selected).
+    } else if (this.selection.size) this.selection.clear();
+    else return;
+    event.preventDefault();
+  }
+
   /** Whether a modal layer is open: the marker picker, a private portrait, a dialog. */
   _modalOpen() {
     return [this.markerPicker?.pending, this.showcase?.isModal, this.settings?.isOpen, this.accessDialog?.isOpen,
@@ -2403,13 +2434,14 @@ export class Table {
   /**
    * Whether a key went to the table: nothing focused, or the viewport and what lies on it. The
    * overlay's controls (path and measure bars, the token toggle, portrait button and step
-   * arrows) keep their keys, like the panels' controls.
+   * arrows) keep their keys, like the panels' controls, and Delete with the focus on the GM info
+   * card (read beside the map) deletes nothing.
    * @param {EventTarget | null} target
    */
   _keyOnTable(target) {
     if (typeof Node === "undefined" || !(target instanceof Node)) return true;
     if (target === document.body || target === this.root) return true;
-    return this.viewport.contains(target) && !this.overlay.contains(target);
+    return this.viewport.contains(target) && !this.overlay.contains(target) && !this.gmInfos.card.element.contains(target);
   }
 
   /**
