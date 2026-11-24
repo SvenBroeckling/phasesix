@@ -329,10 +329,19 @@ class XhrEditFoeView(UpdateView):
 
 
 class CharacterFoeModifyHealthView(View):
+    """A wound, heal or boost click on a companion, for whoever may edit its
+    character. The row is locked while it is read and changed, so the click
+    counts from the current health, also when the table changed it at the
+    same moment (``table.operations.write_pet_health``)."""
+
     def post(self, request, *args, **kwargs):
-        foe = get_object_or_404(CharacterFoe, id=kwargs["pk"])
-        if foe.may_edit(request.user):
-            foe.modify_health(kwargs["mode"])
+        with transaction.atomic():
+            foe = get_object_or_404(
+                CharacterFoe.objects.select_for_update(of=("self",)),
+                id=kwargs["pk"],
+            )
+            if foe.may_edit(request.user):
+                foe.modify_health(kwargs["mode"])
         return JsonResponse(OK)
 
 

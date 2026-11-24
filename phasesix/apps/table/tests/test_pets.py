@@ -4,12 +4,14 @@ from channels.db import database_sync_to_async
 from channels.routing import URLRouter
 from django.conf import settings
 from django.test import TestCase, TransactionTestCase, override_settings
+from django.utils import translation
 
 from apps.campaigns.models import Campaign
 from apps.characters.models import Character, CharacterFoe
 from apps.rules.models import Foe, FoeType
 from apps.table import combat, operations
 from apps.table.models import Combatant, Table, TableObject
+from apps.table.protocol import ProtocolError
 from apps.table.routing import websocket_urlpatterns
 from apps.table.sources import (
     get_source,
@@ -235,26 +237,44 @@ class PetHealthSyncTests(TestCase):
                     self.health(), (expected, {"value": expected, "max": 7})
                 )
 
-    def test_a_wound_from_the_sheet_and_an_edit_on_the_table_both_count(self):
+    def test_an_edit_on_the_table_and_a_wound_from_the_sheet_both_count(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        from django.urls import reverse
+
         from apps.armory.models import ProtectionType
 
         normal = ProtectionType.objects.create(name_de="Normal")
         self.wolf.foeprotection_set.create(protection_type=normal, value=2)
         CharacterFoe.objects.get(pk=self.pet.pk).spend_protection(normal)
-        # The sheet loaded the companion (5/7) before the table's edit.
-        sheet = CharacterFoe.objects.get(pk=self.pet.pk)
         self.edit(self.token, {"value": 2, "max": 7})
         self.assertEqual(self.health()[0], 2)
 
-        # The last writer wins on health; the spent protection stays.
+        # The sheet's wound click counts from the table's 2, under the
+        # companion's lock; the spent protection stays.
+        self.client.force_login(self.player)
         with (
             mock.patch("apps.table.protocol.group_send"),
             self.captureOnCommitCallbacks(execute=True),
+            CaptureQueriesContext(connection) as queries,
         ):
-            sheet.modify_health("wound")
+            response = self.client.post(
+                reverse(
+                    "characters:foe_modify_health",
+                    kwargs={"pk": self.pet.pk, "mode": "wound"},
+                )
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(
+            any(
+                "FOR UPDATE" in query["sql"]
+                and 'FROM "characters_characterfoe"' in query["sql"]
+                for query in queries
+            )
+        )
         pet = CharacterFoe.objects.get(pk=self.pet.pk)
-        self.assertEqual((pet.health, pet.protection_used), (4, {str(normal.pk): 1}))
-        self.assertEqual(self.health()[1], {"value": 4, "max": 7})
+        self.assertEqual((pet.health, pet.protection_used), (1, {str(normal.pk): 1}))
+        self.assertEqual(self.health()[1], {"value": 1, "max": 7})
 
         # A spent point of protection does not rewrite the health.
         with (
@@ -263,8 +283,29 @@ class PetHealthSyncTests(TestCase):
         ):
             CharacterFoe.objects.get(pk=self.pet.pk).spend_protection(normal)
         token = TableObject.objects.get(pk=self.token.pk)
-        self.assertEqual(token.data["health"], {"value": 4, "max": 7})
+        self.assertEqual(token.data["health"], {"value": 1, "max": 7})
         self.assertEqual(token.data["protection_used"], {str(normal.pk): 2})
+
+    def test_the_old_game_master_may_not_change_a_pet_that_left(self):
+        # The character left the campaign; its pet's token stays on the
+        # table (the MCP's object write goes through update_object too).
+        Character.objects.filter(pk=self.character.pk).update(campaign=None)
+        with (
+            translation.override("en"),
+            self.assertRaisesMessage(
+                ProtocolError, "This companion can't be used here any more."
+            ),
+        ):
+            operations.update_object(
+                self.table,
+                self.token.pk,
+                {"name": "Fido", "data": {"health": {"value": 1, "max": 7}}},
+            )
+        token = TableObject.objects.get(pk=self.token.pk)
+        self.assertEqual(
+            (token.name, token.data["health"]), ("", {"value": 5, "max": 7})
+        )
+        self.assertEqual(CharacterFoe.objects.get(pk=self.pet.pk).health, 5)
 
     def test_a_foe_tokens_health_stays_its_own(self):
         from django.db import connection
@@ -388,6 +429,33 @@ class PetTokenConsumerTests(TransactionTestCase):
         await receive_until(owner, has_message("object.upserted"))
         pet = await CharacterFoe.objects.aget(pk=self.pet.pk)
         self.assertEqual(pet.health, 2)
+
+    async def test_the_old_game_master_is_refused_once_the_character_left(self):
+        token = await database_sync_to_async(TableObject.objects.create)(
+            table=self.table,
+            kind=TableObject.KIND_TOKEN,
+            character_foe=self.pet,
+            data={"health": {"value": 5, "max": 7}},
+        )
+        await Character.objects.filter(pk=self.character.pk).aupdate(campaign=None)
+        gm = await self.join(self.gm)
+
+        await gm.send_json_to(
+            {
+                "type": "object.update",
+                "id": str(token.pk),
+                "patch": {"x": 40, "data": {"health": {"value": 1, "max": 7}}},
+            }
+        )
+        messages = await receive_until(gm, has_message("error"))
+        self.assertEqual(
+            [m["message"] for m in messages if m["type"] == "error"],
+            ["This companion can't be used here any more."],
+        )
+        token = await TableObject.objects.aget(pk=token.pk)
+        self.assertEqual((token.x, token.data["health"]), (0, {"value": 5, "max": 7}))
+        pet = await CharacterFoe.objects.aget(pk=self.pet.pk)
+        self.assertEqual(pet.health, 5)
 
     async def test_a_copy_of_a_pet_token_shows_its_companions_health(self):
         token = await database_sync_to_async(TableObject.objects.create)(

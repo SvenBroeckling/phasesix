@@ -511,12 +511,20 @@ def write_pet_health(obj, patch):
     ``protection_used`` the companion's too (a token placed before tokens
     carried it lacks it), so the mirror (``signals.sync_token_health``)
     finds this token up to date and sends only the pet's other tokens
-    again. A patch that sets no health
-    costs nothing; neither does a token that is no pet's.
+    again. A patch that sets no health costs nothing; neither does a token
+    that is no pet's.
+
+    Only while the companion's character plays in the campaign of the
+    token's table (``sources.PET_PLAYS_HERE``, as for the pet's panel and
+    its endpoints): once it has left, the old table's game master may no
+    longer change it, and the whole update is refused with a
+    ``ProtocolError``.
     """
     if not is_pet_health_change(obj, patch):
         return
     pet = CharacterFoe.objects.select_for_update().get(pk=obj.character_foe_id)
+    if not TableObject.objects.filter(sources.PET_PLAYS_HERE, pk=obj.pk).exists():
+        raise ProtocolError(_("This companion can't be used here any more."))
     health = patch["data"]["health"]
     value = health.get("value") if isinstance(health, dict) else None
     if isinstance(value, int) and not isinstance(value, bool):
