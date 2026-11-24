@@ -1,7 +1,7 @@
 from collections import defaultdict
 from functools import cache
 
-from django.db.models import Exists, prefetch_related_objects
+from django.db.models import Exists, Prefetch, prefetch_related_objects
 from django.urls import reverse
 from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
@@ -46,18 +46,26 @@ def prepare_campaign_plot_elements(elements, campaign, user, role=None):
     (``is_title_only``). GM notes are for the game master alone.
 
     ``<kind>_links`` (``npc_links``, ``foe_links``, ...) are the links the
-    viewer sees; ``link.item`` is the linked object. Each level is loaded with
+    viewer sees, in the order they were made; ``link.item`` is the linked
+    object. Each level is loaded with
     one query and its links prefetched. The annotated children are stored as
     ``element.prepared_children`` for the templates.
     """
     role = role or _CampaignRole(campaign, user)
     may_edit = role.may_edit(user)
     elements = list(elements)
+    # Links in the order they were made: the rows' storage order changes when
+    # a link is updated (its count, its visibility), and the chips must not
+    # move with it. The table's scene listing uses the same order.
     prefetch_related_objects(
         elements,
         *(
-            f"{_LINK_ACCESSORS[kind]}__{through.item_field}"
+            lookup
             for kind, (relation, through) in PLOT_ELEMENT_LINKS.items()
+            for lookup in (
+                Prefetch(_LINK_ACCESSORS[kind], through.objects.order_by("pk")),
+                f"{_LINK_ACCESSORS[kind]}__{through.item_field}",
+            )
         ),
     )
 
