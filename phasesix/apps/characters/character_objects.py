@@ -91,7 +91,9 @@ class CardFilter:
     Each card carries its value as ``data-filter-<param>``
     (``card_filter_attrs``); ``choices`` are ``(value, label)`` of the values
     the listed objects have, in their natural order. The value "" stands for
-    objects without one.
+    objects without one. An object can be in several of a filter's values,
+    space-separated on its card; that card matches as soon as one of them is
+    the chosen one (``searchable_object_card_list.js``).
     """
 
     param: str
@@ -708,8 +710,16 @@ class FoeObject(CharacterObject):
     child_model = Foe
     homebrew_form_class = CreateFoeForm
 
+    @property
+    def lists_worlds(self):
+        """Whether this list can hold foes of several worlds at once: the foe
+        card list of the generic brand, which is not one world's (``request.world``).
+        A character's or campaign's foes are their own extensions' already, and
+        a world brand's pages show one world, so neither filters by world."""
+        return self.character_or_campaign is None and self.request.world is None
+
     def prefetch_cards(self, qs):
-        return (
+        qs = (
             super()
             .prefetch_cards(qs)
             # The owners the motives rule asks per card
@@ -732,17 +742,54 @@ class FoeObject(CharacterObject):
                 "weaknesses",
             )
         )
+        if self.lists_worlds:
+            # The worlds of the world filter and of the cards, once for all of them.
+            qs = qs.prefetch_related("extensions")
+        return qs
+
+    def world_extensions(self, foe):
+        """``foe``'s active world extensions, ordered by their shown names."""
+        return sorted(
+            (
+                extension
+                for extension in foe.extensions.all()
+                if extension.is_world and extension.is_active
+            ),
+            key=lambda extension: extension.name,
+        )
+
+    def world_choices(self, foes):
+        """The worlds of ``foes`` as the world filter's choices; empty when the
+        list does not filter by world or has less than two worlds to choose from."""
+        if not self.lists_worlds:
+            return []
+        worlds = {
+            extension.identifier: extension.name
+            for foe in foes
+            for extension in self.world_extensions(foe)
+        }
+        if len(worlds) < 2:
+            return []
+        return sorted(worlds.items(), key=lambda world: world[1])
 
     @cached_property
     def card_filters(self):
-        """Role and tier, with the roles and tiers the listed foes have."""
+        """Role and tier, with the roles and tiers the listed foes have.
+
+        On the card list that shows every world together, the world comes
+        first, with the worlds those foes are in (``lists_worlds``).
+        """
         foes = [
             *(foe for _category, objects in self.category_listing for foe in objects),
             *self.homebrew_listing,
         ]
+        filters = []
+        worlds = self.world_choices(foes)
+        if worlds:
+            filters.append(CardFilter("world", _("world"), worlds))
         roles = {foe.role for foe in foes if foe.role}
         tiers = {foe.tier for foe in foes if foe.tier is not None}
-        return [
+        filters += [
             CardFilter(
                 "role",
                 Foe._meta.get_field("role").verbose_name,
@@ -754,9 +801,20 @@ class FoeObject(CharacterObject):
                 [(str(tier), str(tier)) for tier in sorted(tiers)],
             ),
         ]
+        return filters
 
     def card_filter_values(self, obj):
-        return {"role": obj.role, "tier": "" if obj.tier is None else str(obj.tier)}
+        """Role, tier and, where the list filters by world, the worlds ``obj`` is
+        in with their identifiers space-separated (``CardFilter``)."""
+        values = {"role": obj.role, "tier": "" if obj.tier is None else str(obj.tier)}
+        if any(card_filter.param == "world" for card_filter in self.card_filters):
+            values = {
+                "world": " ".join(
+                    extension.identifier for extension in self.world_extensions(obj)
+                ),
+                **values,
+            }
+        return values
 
     def remove(self, pk):
         self.character.characterfoe_set.filter(id=pk).delete()

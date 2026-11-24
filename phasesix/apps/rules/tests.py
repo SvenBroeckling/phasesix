@@ -758,10 +758,12 @@ class RulesDetailViewTests(TestCase):
         core = Extension.objects.create(
             name_de="Core", identifier="core", is_mandatory=True
         )
-        tirakan = Extension.objects.create(
+        cls.tirakan = tirakan = Extension.objects.create(
             name_de="Tirakan", identifier="tirakan", type="w"
         )
-        nexus = Extension.objects.create(name_de="Nexus", identifier="nexus", type="w")
+        cls.nexus = nexus = Extension.objects.create(
+            name_de="Nexus", identifier="nexus", type="w"
+        )
         World.objects.create(
             name_de="Tirakan",
             brand_name_de="Tirakan",
@@ -848,6 +850,45 @@ class RulesDetailViewTests(TestCase):
         )
 
         self.assertContains(response, f'href="{self.foe.get_absolute_url()}"')
+
+    def foe_list(self, host):
+        """The card list object of the public foe card list on ``host``."""
+        response = self.client.get(reverse("rules:foe_list"), headers={"host": host})
+        return response.context["character_object"]
+
+    def offered_filters(self, character_object):
+        """What that card list offers to filter by: ``(param, choices)`` of every
+        filter with something to choose from, in the order its form shows them."""
+        return [
+            (card_filter.param, card_filter.choices)
+            for card_filter in character_object.card_filters
+            if card_filter.choices
+        ]
+
+    def test_foe_list_filters_by_world_only_where_worlds_meet(self):
+        # One world among the listed foes and no role or tier: nothing to choose.
+        self.assertEqual(self.offered_filters(self.foe_list("testserver")), [])
+
+        # Two worlds and a foe of both: the worlds by their shown names before
+        # role and tier, and that foe carries both worlds for the browser filter.
+        hydra = Foe.objects.create(
+            name_de="Hydra", type=self.foe.type, role="bruiser", tier=2
+        )
+        hydra.extensions.add(self.tirakan, self.nexus)
+        generic = self.foe_list("testserver")
+        offered = self.offered_filters(generic)
+        self.assertEqual(
+            [param for param, _choices in offered], ["world", "role", "tier"]
+        )
+        self.assertEqual(
+            dict(offered)["world"], [("nexus", "Nexus"), ("tirakan", "Tirakan")]
+        )
+        self.assertEqual(generic.card_filter_values(hydra)["world"], "nexus tirakan")
+
+        # A world brand's page serves one world and never filters by it, even
+        # though this one lists that foe of two worlds.
+        brand = self.foe_list("tirakan.test")
+        self.assertNotIn("world", dict(self.offered_filters(brand)))
 
     def test_npc_only_template_is_listed_and_marked(self):
         Template.objects.filter(pk=self.template.pk).update(npc_only=True)

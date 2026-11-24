@@ -1,3 +1,15 @@
+// A card shows for the chosen filters when it has each of their values (data-filter-<param>,
+// card_filter_attrs). The card's own value can hold several of a filter, space-separated
+// (CardFilter); then it matches as soon as one of them is the chosen one. Outside the ready
+// callback, so the node test of this rule (js_tests) can call it without a page around it.
+function card_matches_filters(card, chosen) {
+    for (let param in chosen) {
+        let values = (card.getAttribute('data-filter-' + param) || '').split(' ')
+        if (!values.includes(chosen[param])) return false
+    }
+    return true
+}
+
 $(function () {
     let timer = null
     let body = $('body')
@@ -31,21 +43,17 @@ $(function () {
         return chosen
     }
 
-    // A card shows when its text holds the search and it has every chosen filter value
-    // (data-filter-<param>, card_filter_attrs).
+    // A card shows when its text holds the search and it has every chosen filter value.
     function applyFilters(list) {
         let q = (list.find('.search-objects-input').val() || '').trim().toLowerCase()
         let chosen = chosenFilters(list)
         let cards = list.find('.searchable-object-card')
         let shown = 0
         cards.each(function () {
-            let card = this
             // Plain text, not a pattern: "(" or "+" in a name must not break the filter.
-            let match = !q || card.textContent.toLowerCase().includes(q)
-            for (let param in chosen) {
-                if (card.getAttribute('data-filter-' + param) !== chosen[param]) match = false
-            }
-            card.classList.toggle('d-none', !match)
+            let match = (!q || this.textContent.toLowerCase().includes(q))
+                && card_matches_filters(this, chosen)
+            this.classList.toggle('d-none', !match)
             if (match) shown += 1
         })
         updateTabs()
