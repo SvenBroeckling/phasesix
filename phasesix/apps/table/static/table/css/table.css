@@ -10886,6 +10886,11 @@ button.table-adventure-picker__thumb:focus-visible {
   font-size: 11px;
 }
 
+/* A card's action sits at its foot, so a row's buttons line up whether a card has badges or not. */
+.table-adventure-picker__item > .table-adventure-picker__text:last-child {
+  margin-top: auto;
+}
+
 /* The world picker (WorldPicker.js) shares the adventure picker's dialog and the settings tabs. */
 .table-world-picker__pane {
   min-height: 0;
@@ -10959,7 +10964,7 @@ button.table-adventure-picker__thumb:focus-visible {
   border-radius: 4px;
 }
 
-/* The upper tiers get a firmer frame, as on the site's badges; the bars carry the number. */
+/* The upper tiers get a firmer frame, as on the site's badges. */
 .table-foe-tier.is-tier-3,
 .table-foe-tier.is-tier-4 {
   border-color: rgba(var(--table-accent-rgb), 0.55);

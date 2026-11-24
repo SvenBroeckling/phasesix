@@ -33,9 +33,9 @@ export function roleName(role, display) {
 }
 
 /**
- * A foe's role and tier as two small badges, or null when it has neither. The tier shows as its
- * bars and number (as in the world picker's tier filter), "Tier N of 4" for screen readers and
- * as the title.
+ * A foe's role and tier as two small badges, or null when it has neither. The tier reads as on
+ * the site's badges (rules/_foe_badges.html): its bars and "Tier N", with "Tier N of 4" for
+ * screen readers and as the title.
  * @param {{role?: string | null, role_display?: string | null, tier?: number | null}} foe
  * @returns {HTMLElement | null}
  */
@@ -54,13 +54,13 @@ export function foeBadges(foe) {
     const badge = document.createElement("span");
     badge.className = `table-foe-badge table-foe-tier is-tier-${tier}`;
     badge.title = t("foe.tierOf", { tier, max: TIERS.length });
-    const number = document.createElement("span");
-    number.setAttribute("aria-hidden", "true");
-    number.textContent = String(tier);
+    const name = document.createElement("span");
+    name.setAttribute("aria-hidden", "true");
+    name.textContent = t("foe.tierN", { tier });
     const spoken = document.createElement("span");
     spoken.className = "table-visually-hidden";
     spoken.textContent = t("foe.tierOf", { tier, max: TIERS.length });
-    badge.append(tierMeter(tier), number, spoken);
+    badge.append(tierMeter(tier), name, spoken);
     badges.append(badge);
   }
   return badges;
