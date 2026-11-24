@@ -1,22 +1,17 @@
 from unittest import mock
 
-from channels.db import database_sync_to_async
-from channels.routing import URLRouter
 from django.contrib.auth.models import AnonymousUser, User
-from django.test import TestCase, TransactionTestCase, override_settings
+from django.test import TestCase
 from django.urls import NoReverseMatch, reverse
 
 from apps.campaigns.models import Campaign
 from apps.plots.models import Plot
 from apps.table.models import Table, TableObject
-from apps.table.routing import websocket_urlpatterns
 from apps.table.sources import token_sources
+from apps.table.tests.sockets import TableSocketTestMixin
 from apps.table.tests.utils import (
-    IN_MEMORY_LAYERS,
-    WebsocketCommunicator,
     build_master_world,
     build_plot_table_world,
-    disconnect_sockets,
     set_draft,
 )
 from apps.table.views import master_plot_url, master_table_url
@@ -280,68 +275,54 @@ class CreateMasterTableTests(TestCase):
         self.assertEqual(self.client.get(self.url(self.master)).status_code, 405)
 
 
-@disconnect_sockets
-@override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
-class MasterTableConsumerTests(TransactionTestCase):
-    def setUp(self):
-        build_master_world(self)
-        self.sockets = []
+class MasterTableConsumerTests(TableSocketTestMixin, TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        build_master_world(cls)
 
-    async def connect(self, user):
-        socket = WebsocketCommunicator(
-            URLRouter(websocket_urlpatterns),
-            f"/ws/table/{self.master_table.pk}/",
-            headers=[(b"origin", b"http://testserver"), (b"accept-language", b"en")],
-        )
-        socket.scope["user"] = user
-        connected, _code = await socket.connect()
+    def connect(self, user):
+        socket = self.sockets.open(self.master_table, user)
+        connected, _code = socket.connect()
         self.assertTrue(connected)
-        self.sockets.append(socket)
         return socket
 
-    async def join(self, user):
-        socket = await self.connect(user)
-        state = await socket.receive_json_from()
+    def join(self, user):
+        socket = self.connect(user)
+        state = socket.receive_json_from()
         self.assertEqual(state["type"], "state")
         return socket, state
 
-    async def create(self, socket, **fields):
-        await socket.send_json_to({"type": "object.create", **fields})
-        return await socket.receive_json_from()
+    def create(self, socket, **fields):
+        socket.send_json_to({"type": "object.create", **fields})
+        return socket.receive_json_from()
 
-    async def test_everyone_but_staff_is_denied_the_socket(self):
+    def test_everyone_but_staff_is_denied_the_socket(self):
         # Published or a draft: who is not staff gets the preview, never the socket.
         for draft in (False, True):
-            await database_sync_to_async(set_draft)(self.master, draft)
+            set_draft(self.master, draft)
             for user in (self.player, self.stranger, AnonymousUser()):
                 with self.subTest(user=user, draft=draft):
-                    socket = await self.connect(user)
+                    socket = self.connect(user)
 
                     self.assertEqual(
-                        await socket.receive_output(),
+                        socket.receive_output(),
                         {"type": "websocket.close", "code": 4403},
                     )
 
-    async def test_staff_get_the_master_table_as_gm(self):
-        _socket, state = await self.join(self.gm)
+    def test_staff_get_the_master_table_as_gm(self):
+        _socket, state = self.join(self.gm)
 
         self.assertTrue(state["me"]["is_gm"])
         self.assertTrue(state["table"]["master"])
         self.assertIsNone(state["combat"])
 
-    async def test_staff_place_master_npcs_and_foes_but_no_player_characters(self):
-        gm, _state = await self.join(self.gm)
+    def test_staff_place_master_npcs_and_foes_but_no_player_characters(self):
+        gm, _state = self.join(self.gm)
 
-        npc = await self.create(
-            gm, kind="token", character_id=self.master_npc.pk, x=0, y=0
-        )
-        foe = await self.create(gm, kind="token", foe_id=self.foe.pk, x=0, y=0)
-        campaign_npc = await self.create(
-            gm, kind="token", character_id=self.npc.pk, x=0, y=0
-        )
-        pc = await self.create(
-            gm, kind="token", character_id=self.character.pk, x=0, y=0
-        )
+        npc = self.create(gm, kind="token", character_id=self.master_npc.pk, x=0, y=0)
+        foe = self.create(gm, kind="token", foe_id=self.foe.pk, x=0, y=0)
+        campaign_npc = self.create(gm, kind="token", character_id=self.npc.pk, x=0, y=0)
+        pc = self.create(gm, kind="token", character_id=self.character.pk, x=0, y=0)
 
         self.assertEqual(npc["object"]["character_id"], self.master_npc.pk)
         self.assertEqual(npc["object"]["controlled_by"], [])
@@ -349,32 +330,27 @@ class MasterTableConsumerTests(TransactionTestCase):
         self.assertEqual(campaign_npc["type"], "error")
         self.assertEqual(pc["type"], "error")
 
-    async def test_controllers_combat_and_view_pulls_are_refused(self):
-        gm, _state = await self.join(self.gm)
+    def test_controllers_combat_and_view_pulls_are_refused(self):
+        gm, _state = self.join(self.gm)
 
-        note = await self.create(
-            gm, kind="note", x=0, y=0, controlled_by=[self.player.pk]
-        )
+        note = self.create(gm, kind="note", x=0, y=0, controlled_by=[self.player.pk])
 
         self.assertEqual(note["type"], "error")
 
         # Combat and view pulls are refused.
-        token = await database_sync_to_async(
-            lambda: str(self.master_table.tableobject_set.get(foe=self.foe).pk)
-        )()
+        token = str(self.master_table.tableobject_set.get(foe=self.foe).pk)
         for message in (
             {"type": "combat.add", "token_ids": [token]},
             {"type": "view.pull", "x": 0, "y": 0, "width": 10, "height": 10},
         ):
-            await gm.send_json_to(message)
-            reply = await gm.receive_json_from()
+            gm.send_json_to(message)
+            reply = gm.receive_json_from()
 
             self.assertEqual(reply["type"], "error")
             self.assertEqual(
                 reply["message"], "a master table has no players or combat"
             )
 
-    @database_sync_to_async
     def adopt(self):
         """A new campaign from the master, as /campaigns/new/ does it."""
         from apps.table.cloning import clone_plot_table
@@ -393,16 +369,13 @@ class MasterTableConsumerTests(TransactionTestCase):
         clone_plot_table(self.master, campaign, npc_map=npc_map)
         return campaign
 
-    async def test_what_staff_add_is_adopted_with_remapped_npcs(self):
-        gm, _state = await self.join(self.gm)
-        npc = await self.create(
-            gm, kind="token", character_id=self.master_npc.pk, x=0, y=0
-        )
-        await self.create(gm, kind="note", name="Prepared", x=0, y=0)
+    def test_what_staff_add_is_adopted_with_remapped_npcs(self):
+        gm, _state = self.join(self.gm)
+        npc = self.create(gm, kind="token", character_id=self.master_npc.pk, x=0, y=0)
+        self.create(gm, kind="note", name="Prepared", x=0, y=0)
 
-        campaign = await self.adopt()
+        campaign = self.adopt()
 
-        @database_sync_to_async
         def adopted():
             table = campaign.table_set.get()
             npc_copy = campaign.plot.plot_npc_set.get()
@@ -414,15 +387,13 @@ class MasterTableConsumerTests(TransactionTestCase):
                 table.tableobject_set.filter(kind="map").exists(),
             )
 
-        npc_ids, npc_copy, has_note, has_map = await adopted()
+        npc_ids, npc_copy, has_note, has_map = adopted()
         self.assertEqual(npc_ids, {npc_copy})
         self.assertTrue(has_note)
         self.assertTrue(has_map)
         self.assertEqual(
-            await database_sync_to_async(
-                lambda: TableObject.objects.filter(
-                    table=self.master_table, character=self.master_npc
-                ).count()
-            )(),
+            TableObject.objects.filter(
+                table=self.master_table, character=self.master_npc
+            ).count(),
             2,
         )

@@ -3,23 +3,14 @@
 import re
 from pathlib import Path
 
-from channels.db import database_sync_to_async
-from channels.routing import URLRouter
-from django.test import SimpleTestCase, TransactionTestCase, override_settings
+from django.test import SimpleTestCase, TestCase
 
 from apps.table import operations, protocol
 from apps.table.cloning import clone_table
 from apps.table.labels import table_labels
 from apps.table.models import TableObject, TablePreferences
-from apps.table.routing import websocket_urlpatterns
-from apps.table.tests.utils import (
-    IN_MEMORY_LAYERS,
-    WebsocketCommunicator,
-    create_table_world,
-    disconnect_sockets,
-    has_message,
-    receive_until,
-)
+from apps.table.tests.sockets import TableSocketTestMixin, receive_until
+from apps.table.tests.utils import create_table_world, has_message
 
 JS = Path(__file__).resolve().parent.parent / "static" / "table" / "js"
 
@@ -106,47 +97,34 @@ class MarkerStyleTests(SimpleTestCase):
         )
 
 
-@disconnect_sockets
-@override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
-class MarkerSocketTests(TransactionTestCase):
-    def setUp(self):
-        create_table_world(self)
-        self.sockets = []
+class MarkerSocketTests(TableSocketTestMixin, TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        create_table_world(cls)
 
-    async def join(self, user):
-        socket = WebsocketCommunicator(
-            URLRouter(websocket_urlpatterns),
-            f"/ws/table/{self.table.pk}/",
-            headers=[(b"origin", b"http://testserver"), (b"accept-language", b"en")],
-        )
-        socket.scope["user"] = user
-        connected, _code = await socket.connect()
+    def join(self, user):
+        socket = self.sockets.open(self.table, user)
+        connected, _code = socket.connect()
         self.assertTrue(connected)
-        self.sockets.append(socket)
-        state = await socket.receive_json_from()
+        state = socket.receive_json_from()
         self.assertEqual(state["type"], "state")
         return socket, state
 
-    async def create(self, socket, **fields):
-        await socket.send_json_to({"type": "object.create", "kind": "marker", **fields})
-        return await socket.receive_json_from()
+    def create(self, socket, **fields):
+        socket.send_json_to({"type": "object.create", "kind": "marker", **fields})
+        return socket.receive_json_from()
 
-    async def update(self, socket, marker_id, patch):
-        await socket.send_json_to(
-            {"type": "object.update", "id": marker_id, "patch": patch}
-        )
-        return await socket.receive_json_from()
+    def update(self, socket, marker_id, patch):
+        socket.send_json_to({"type": "object.update", "id": marker_id, "patch": patch})
+        return socket.receive_json_from()
 
-    @database_sync_to_async
     def stored(self, marker_id):
         return TableObject.objects.get(pk=marker_id)
 
-    async def test_player_creates_marker_with_saved_colour_and_reload_keeps_it(self):
-        await database_sync_to_async(TablePreferences.objects.create)(
-            user=self.player, color="#4fb3ff"
-        )
-        player, _state = await self.join(self.player)
-        message = await self.create(
+    def test_player_creates_marker_with_saved_colour_and_reload_keeps_it(self):
+        TablePreferences.objects.create(user=self.player, color="#4fb3ff")
+        player, _state = self.join(self.player)
+        message = self.create(
             player, x=142.5, y=-38, data={"group": "effect", "style": "portal"}
         )
         self.assertEqual(message["type"], "object.upserted")
@@ -159,19 +137,15 @@ class MarkerSocketTests(TransactionTestCase):
         )
         self.assertEqual(marker["created_by_id"], self.player.pk)
         self.assertEqual((marker["width"], marker["height"]), (64, 64))
-        self.assertEqual(
-            (await self.stored(marker["id"])).created_by_id, self.player.pk
-        )
+        self.assertEqual(self.stored(marker["id"]).created_by_id, self.player.pk)
 
-        await database_sync_to_async(
-            TablePreferences.objects.filter(user=self.player).update
-        )(color="#ff6b6b")
-        _another, state = await self.join(self.player)
+        TablePreferences.objects.filter(user=self.player).update(color="#ff6b6b")
+        _another, state = self.join(self.player)
         reloaded = next(obj for obj in state["objects"] if obj["id"] == marker["id"])
         self.assertEqual(reloaded["data"]["color"], "#4fb3ff")
 
-    async def test_invalid_group_style_and_client_colour_are_refused(self):
-        gm, _state = await self.join(self.gm)
+    def test_invalid_group_style_and_client_colour_are_refused(self):
+        gm, _state = self.join(self.gm)
         for data in (
             {"group": "other"},
             {"group": "effect", "style": "pin"},
@@ -180,35 +154,31 @@ class MarkerSocketTests(TransactionTestCase):
             {"group": "position", "extra": 1},
         ):
             with self.subTest(data=data):
-                self.assertEqual((await self.create(gm, data=data))["type"], "error")
-        marker = (await self.create(gm, data={"style": "pin"}))["object"]
+                self.assertEqual(self.create(gm, data=data)["type"], "error")
+        marker = self.create(gm, data={"style": "pin"})["object"]
         for data in ({"style": "portal"}, {"color": "#000000"}, {"extra": 1}):
             with self.subTest(data=data):
                 self.assertEqual(
-                    (await self.update(gm, marker["id"], {"data": data}))["type"],
+                    self.update(gm, marker["id"], {"data": data})["type"],
                     "error",
                 )
-        self.assertEqual((await self.stored(marker["id"])).data, marker["data"])
+        self.assertEqual(self.stored(marker["id"]).data, marker["data"])
 
-    async def test_owner_may_move_restyle_and_delete_but_other_player_cannot(self):
-        owner, _state = await self.join(self.player)
-        marker = (await self.create(owner, data={"style": "bone"}))["object"]
+    def test_owner_may_move_restyle_and_delete_but_other_player_cannot(self):
+        owner, _state = self.join(self.player)
+        marker = self.create(owner, data={"style": "bone"})["object"]
         marker_id = marker["id"]
-        changed = await self.update(
-            owner, marker_id, {"x": 90, "data": {"style": "warning"}}
-        )
+        changed = self.update(owner, marker_id, {"x": 90, "data": {"style": "warning"}})
         self.assertEqual(changed["object"]["x"], 90)
         self.assertEqual(changed["object"]["data"]["style"], "warning")
-        await database_sync_to_async(
-            self.table.__class__.objects.filter(pk=self.table.pk).update
-        )(settings={"player_permissions": {"edit_all": True}})
-        foreign, _state = await self.join(self.other_player)
-        self.assertEqual(
-            (await self.update(foreign, marker_id, {"x": 200}))["type"], "error"
+        self.table.__class__.objects.filter(pk=self.table.pk).update(
+            settings={"player_permissions": {"edit_all": True}}
         )
-        await foreign.send_json_to({"type": "object.delete", "id": marker_id})
-        self.assertEqual((await foreign.receive_json_from())["type"], "error")
-        await foreign.send_json_to(
+        foreign, _state = self.join(self.other_player)
+        self.assertEqual(self.update(foreign, marker_id, {"x": 200})["type"], "error")
+        foreign.send_json_to({"type": "object.delete", "id": marker_id})
+        self.assertEqual(foreign.receive_json_from()["type"], "error")
+        foreign.send_json_to(
             {
                 "type": "object.duplicate",
                 "ids": [marker_id],
@@ -217,48 +187,34 @@ class MarkerSocketTests(TransactionTestCase):
                 "request": "foreign",
             }
         )
-        self.assertEqual((await foreign.receive_json_from())["type"], "error")
-        gm, _state = await self.join(self.gm)
+        self.assertEqual(foreign.receive_json_from()["type"], "error")
+        gm, _state = self.join(self.gm)
         self.assertEqual(
-            (await self.update(gm, marker_id, {"x": 120}))["type"], "object.upserted"
+            self.update(gm, marker_id, {"x": 120})["type"], "object.upserted"
         )
-        await gm.send_json_to(
+        gm.send_json_to(
             {"type": "object.update", "id": marker_id, "patch": {"locked": True}}
         )
-        await gm.receive_json_from()
-        await owner.send_json_to(
+        gm.receive_json_from()
+        owner.send_json_to(
             {"type": "object.update", "id": marker_id, "patch": {"x": 130}}
         )
-        self.assertTrue(await receive_until(owner, has_message("error")))
-        await gm.send_json_to({"type": "object.delete", "id": marker_id})
-        self.assertEqual((await gm.receive_json_from())["type"], "object.deleted")
-        await receive_until(owner, has_message("object.deleted"))
-        self.assertFalse(
-            await database_sync_to_async(
-                TableObject.objects.filter(pk=marker_id).exists
-            )()
-        )
-        own = (await self.create(owner, data={"style": "pin"}))["object"]
-        await owner.send_json_to({"type": "object.delete", "id": own["id"]})
-        self.assertTrue(await receive_until(owner, has_message("object.deleted")))
-        self.assertFalse(
-            await database_sync_to_async(
-                TableObject.objects.filter(pk=own["id"]).exists
-            )()
-        )
+        self.assertTrue(receive_until(owner, has_message("error")))
+        gm.send_json_to({"type": "object.delete", "id": marker_id})
+        self.assertEqual(gm.receive_json_from()["type"], "object.deleted")
+        receive_until(owner, has_message("object.deleted"))
+        self.assertFalse(TableObject.objects.filter(pk=marker_id).exists())
+        own = self.create(owner, data={"style": "pin"})["object"]
+        owner.send_json_to({"type": "object.delete", "id": own["id"]})
+        self.assertTrue(receive_until(owner, has_message("object.deleted")))
+        self.assertFalse(TableObject.objects.filter(pk=own["id"]).exists())
 
-    async def test_duplicate_snapshots_copiers_colour_and_author(self):
-        await database_sync_to_async(TablePreferences.objects.create)(
-            user=self.player, color="#4fb3ff"
-        )
-        owner, _state = await self.join(self.player)
-        original = (await self.create(owner, x=50, y=30, data={"style": "pin"}))[
-            "object"
-        ]
-        await database_sync_to_async(
-            TablePreferences.objects.filter(user=self.player).update
-        )(color="#ff6b6b")
-        await owner.send_json_to(
+    def test_duplicate_snapshots_copiers_colour_and_author(self):
+        TablePreferences.objects.create(user=self.player, color="#4fb3ff")
+        owner, _state = self.join(self.player)
+        original = self.create(owner, x=50, y=30, data={"style": "pin"})["object"]
+        TablePreferences.objects.filter(user=self.player).update(color="#ff6b6b")
+        owner.send_json_to(
             {
                 "type": "object.duplicate",
                 "ids": [original["id"]],
@@ -267,45 +223,44 @@ class MarkerSocketTests(TransactionTestCase):
                 "request": "copy",
             }
         )
-        messages = await receive_until(owner, has_message("object.duplicated"))
+        messages = receive_until(owner, has_message("object.duplicated"))
         copied_id = next(
             message["ids"][0]
             for message in messages
             if message["type"] == "object.duplicated"
         )
-        copied = await self.stored(copied_id)
+        copied = self.stored(copied_id)
         self.assertEqual(copied.kind, TableObject.KIND_MARKER)
         self.assertEqual(
             copied.data, {"group": "position", "style": "pin", "color": "#ff6b6b"}
         )
         self.assertEqual(copied.created_by_id, self.player.pk)
         # Its creator owns it; markers have no controllers.
-        self.assertFalse(await database_sync_to_async(copied.controlled_by.exists)())
+        self.assertFalse(copied.controlled_by.exists())
         self.assertEqual((copied.x, copied.y), (188, 148))
-        self.assertEqual((await self.stored(original["id"])).data["color"], "#4fb3ff")
+        self.assertEqual(self.stored(original["id"]).data["color"], "#4fb3ff")
 
-    async def test_automatic_colour_is_null_through_restyle_reload_and_copies(self):
+    def test_automatic_colour_is_null_through_restyle_reload_and_copies(self):
         # Without a colour of their own, every client shows the creator's
         # automatic colour (userColors.js), like the dice tint.
-        owner, _state = await self.join(self.player)
-        marker = (await self.create(owner, data={"style": "pin"}))["object"]
+        owner, _state = self.join(self.player)
+        marker = self.create(owner, data={"style": "pin"})["object"]
         self.assertEqual(
             marker["data"], {"group": "position", "style": "pin", "color": None}
         )
-        changed = await self.update(
+        changed = self.update(
             owner, marker["id"], {"data": {"group": "effect", "style": "portal"}}
         )
         self.assertEqual(
             changed["object"]["data"],
             {"group": "effect", "style": "portal", "color": None},
         )
-        _other_socket, state = await self.join(self.player)
+        _other_socket, state = self.join(self.player)
         reloaded = next(obj for obj in state["objects"] if obj["id"] == marker["id"])
         self.assertEqual(reloaded["data"], changed["object"]["data"])
 
         # A table copy (master plot, adoption) is the copier's, but its markers
         # keep showing their creator's colour, through further copies too.
-        @database_sync_to_async
         def copied_twice():
             plot = self.campaign.get_or_create_plot()
             first = clone_table(self.table, plot=plot, created_by=self.gm)
@@ -314,7 +269,7 @@ class MarkerSocketTests(TransactionTestCase):
                 table.tableobject_set.get(kind="marker") for table in (first, second)
             ]
 
-        for copied in await copied_twice():
+        for copied in copied_twice():
             self.assertEqual(copied.created_by_id, self.gm.pk)
             self.assertEqual(
                 copied.data,

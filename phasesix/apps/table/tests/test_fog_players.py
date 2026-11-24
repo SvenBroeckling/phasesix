@@ -3,28 +3,22 @@
 import threading
 from unittest import mock
 
-from channels.db import database_sync_to_async
-from channels.routing import URLRouter
 from django.db import connection, transaction
-from django.test import TestCase, TransactionTestCase, override_settings
+from django.test import TestCase, TransactionTestCase
 from django.test.utils import CaptureQueriesContext
 from django.utils import translation
 
 from apps.table import cloning, combat, dice, fog, operations, plot_items, protocol
 from apps.table.models import Combat, Combatant, TableObject
-from apps.table.routing import websocket_urlpatterns
+from apps.table.tests.sockets import TableSocketTestMixin, receive_until
 from apps.table.tests.test_fog import GRID
 from apps.table.tests.test_operations import sent
 from apps.table.tests.test_permissions import allow
 from apps.table.tests.test_pets import create_pets
 from apps.table.tests.utils import (
-    IN_MEMORY_LAYERS,
-    WebsocketCommunicator,
     assert_fog_lock_first,
     create_table_world,
-    disconnect_sockets,
     image_bytes,
-    receive_until,
 )
 
 
@@ -548,31 +542,23 @@ class RemoveBattlemapTests(TestCase):
         self.assertFalse(self.wolf_token.fogged)
 
 
-@override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
-@disconnect_sockets
-class FoggedSocketTests(TransactionTestCase):
-    def setUp(self):
-        fog_world(self)
-        self.pet_token = token(self, 800, 200, character_foe=self.pet)
-        fog.refresh_fogged(self.table)
-        self.sockets = []
+class FoggedSocketTests(TableSocketTestMixin, TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        fog_world(cls)
+        cls.pet_token = token(cls, 800, 200, character_foe=cls.pet)
+        fog.refresh_fogged(cls.table)
 
-    async def join(self, user):
-        socket = WebsocketCommunicator(
-            URLRouter(websocket_urlpatterns),
-            f"/ws/table/{self.table.pk}/",
-            headers=[(b"origin", b"http://testserver"), (b"accept-language", b"en")],
-        )
-        socket.scope["user"] = user
-        connected, _code = await socket.connect()
+    def join(self, user):
+        socket = self.sockets.open(self.table, user)
+        connected, _code = socket.connect()
         self.assertTrue(connected)
-        self.sockets.append(socket)
-        state = await socket.receive_json_from()
+        state = socket.receive_json_from()
         return socket, {obj["id"]: obj for obj in state["objects"]}
 
-    async def test_players_neither_get_nor_change_fogged_objects(self):
-        gm, gm_objects = await self.join(self.gm)
-        player, player_objects = await self.join(self.player)
+    def test_players_neither_get_nor_change_fogged_objects(self):
+        gm, gm_objects = self.join(self.gm)
+        player, player_objects = self.join(self.player)
         wolf, pet = str(self.wolf_token.pk), str(self.pet_token.pk)
 
         self.assertNotIn(wolf, player_objects)
@@ -581,32 +567,26 @@ class FoggedSocketTests(TransactionTestCase):
         self.assertIn(str(self.pc.pk), player_objects)
         self.assertIs(gm_objects[wolf]["fogged"], True)
 
-        await gm.send_json_to(
-            {"type": "object.preview", "id": wolf, "patch": {"x": 790}}
-        )
-        await gm.send_json_to(
-            {"type": "object.update", "id": wolf, "patch": {"x": 780}}
-        )
-        upserts = await receive_until(
+        gm.send_json_to({"type": "object.preview", "id": wolf, "patch": {"x": 790}})
+        gm.send_json_to({"type": "object.update", "id": wolf, "patch": {"x": 780}})
+        upserts = receive_until(
             gm, lambda received: any(m["type"] == "object.upserted" for m in received)
         )
         self.assertEqual(upserts[0]["object"]["id"], wolf)
-        self.assertTrue(await player.receive_nothing())
+        self.assertTrue(player.receive_nothing())
 
         # Even while players may edit everything, a fogged object is unknown.
-        await database_sync_to_async(allow)(self.table, {"edit_all": True})
-        await player.send_json_to(
-            {"type": "object.update", "id": wolf, "patch": {"x": 100}}
-        )
+        allow(self.table, {"edit_all": True})
+        player.send_json_to({"type": "object.update", "id": wolf, "patch": {"x": 100}})
         self.assertEqual(
-            await player.receive_json_from(),
+            player.receive_json_from(),
             {"type": "error", "message": "unknown object", "id": wolf},
         )
 
-    async def test_duplicating_takes_the_fog_lock(self):
-        gm, _objects = await self.join(self.gm)
+    def test_duplicating_takes_the_fog_lock(self):
+        gm, _objects = self.join(self.gm)
         with mock.patch("apps.table.fog.lock", wraps=fog.lock) as lock:
-            await gm.send_json_to(
+            gm.send_json_to(
                 {
                     "type": "object.duplicate",
                     "ids": [str(self.wolf_token.pk)],
@@ -615,7 +595,7 @@ class FoggedSocketTests(TransactionTestCase):
                     "request": "copy",
                 }
             )
-            await receive_until(
+            receive_until(
                 gm,
                 lambda received: any(
                     m["type"] == "object.duplicated" for m in received
@@ -624,7 +604,7 @@ class FoggedSocketTests(TransactionTestCase):
         self.assertTrue(lock.called)
         self.assertEqual(lock.call_args_list[0].args[0].pk, self.table.pk)
 
-    async def test_duplicated_maps_reveal_and_duplicates_in_fog_are_fogged(self):
+    def test_duplicated_maps_reveal_and_duplicates_in_fog_are_fogged(self):
         def place():
             hero = token(self, 3000, 500, character=self.character)
             clue = TableObject.objects.create(
@@ -632,12 +612,12 @@ class FoggedSocketTests(TransactionTestCase):
             )
             return str(hero.pk), str(clue.pk)
 
-        hero, clue = await database_sync_to_async(place)()
-        gm, _objects = await self.join(self.gm)
-        player, player_objects = await self.join(self.player)
+        hero, clue = place()
+        gm, _objects = self.join(self.gm)
+        player, player_objects = self.join(self.player)
         self.assertIn(clue, player_objects)
 
-        await gm.send_json_to(
+        gm.send_json_to(
             {
                 "type": "object.duplicate",
                 "ids": [str(self.map.pk), str(self.wolf_token.pk)],
@@ -646,7 +626,7 @@ class FoggedSocketTests(TransactionTestCase):
                 "request": "copy",
             }
         )
-        messages = await receive_until(
+        messages = receive_until(
             gm, lambda received: any(m["type"] == "object.duplicated" for m in received)
         )
         copies = next(m["ids"] for m in messages if m["type"] == "object.duplicated")
@@ -665,7 +645,7 @@ class FoggedSocketTests(TransactionTestCase):
                 for m in received
             )
 
-        player_messages = await receive_until(player, until)
+        player_messages = receive_until(player, until)
         self.assertEqual(
             [m["id"] for m in player_messages if m["type"] == "object.deleted"], [clue]
         )
@@ -754,7 +734,6 @@ class FogLockTests(TestCase):
                 )
 
 
-@override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
 class FogLockRaceTests(TransactionTestCase):
     def setUp(self):
         fog_world(self)

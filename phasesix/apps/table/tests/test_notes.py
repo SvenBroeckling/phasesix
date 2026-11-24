@@ -1,25 +1,14 @@
 import re
 from pathlib import Path
 
-from channels.db import database_sync_to_async
-from channels.routing import URLRouter
-from django.test import (
-    SimpleTestCase,
-    TransactionTestCase,
-    override_settings,
-)
+from django.test import SimpleTestCase, TestCase
 
 from apps.table import note_markup, protocol
 from apps.table.models import TableObject
 from apps.table.note_markup import note_html
 from apps.table.protocol import ProtocolError
-from apps.table.routing import websocket_urlpatterns
-from apps.table.tests.utils import (
-    IN_MEMORY_LAYERS,
-    WebsocketCommunicator,
-    create_table_world,
-    disconnect_sockets,
-)
+from apps.table.tests.sockets import TableSocketTestMixin
+from apps.table.tests.utils import create_table_world
 
 NOTE_STYLES_JS = (
     Path(__file__).resolve().parents[1] / "static/table/js/objects/noteStyles.js"
@@ -125,37 +114,22 @@ class NoteHtmlTests(SimpleTestCase):
         )
 
 
-@disconnect_sockets
-@override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
-class NoteLookConsumerTests(TransactionTestCase):
-    def setUp(self):
-        create_table_world(self)
-        self.note = TableObject.objects.create(
-            table=self.table, kind="note", name="Clue", data={"text": "Hi"}
+class NoteLookConsumerTests(TableSocketTestMixin, TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        create_table_world(cls)
+        cls.note = TableObject.objects.create(
+            table=cls.table, kind="note", name="Clue", data={"text": "Hi"}
         )
-        self.sockets = []
 
-    async def join(self):
-        socket = WebsocketCommunicator(
-            URLRouter(websocket_urlpatterns),
-            f"/ws/table/{self.table.pk}/",
-            headers=[(b"origin", b"http://testserver"), (b"accept-language", b"en")],
-        )
-        socket.scope["user"] = self.gm
-        connected, _code = await socket.connect()
-        self.assertTrue(connected)
-        self.sockets.append(socket)
-        self.assertEqual((await socket.receive_json_from())["type"], "state")
-        return socket
-
-    async def note_data(self):
-        note = await database_sync_to_async(TableObject.objects.get)(pk=self.note.pk)
+    def note_data(self):
+        note = TableObject.objects.get(pk=self.note.pk)
         return note.data
 
-    async def test_gm_changes_a_notes_look(self):
-        socket = await self.join()
+    def test_gm_changes_a_notes_look(self):
+        socket = self.join(self.gm)
 
-        await socket.send_json_to(
+        socket.send_json_to(
             {
                 "type": "object.update",
                 "id": str(self.note.pk),
@@ -170,7 +144,7 @@ class NoteLookConsumerTests(TransactionTestCase):
             }
         )
 
-        message = await socket.receive_json_from()
+        message = socket.receive_json_from()
         self.assertEqual(message["type"], "object.upserted")
         expected = {
             "text": "Hi",
@@ -180,12 +154,12 @@ class NoteLookConsumerTests(TransactionTestCase):
             "align": "center",
         }
         self.assertEqual(message["object"]["data"], expected)
-        self.assertEqual(await self.note_data(), expected)
+        self.assertEqual(self.note_data(), expected)
 
-    async def test_html_cannot_be_written(self):
-        socket = await self.join()
+    def test_html_cannot_be_written(self):
+        socket = self.join(self.gm)
 
-        await socket.send_json_to(
+        socket.send_json_to(
             {
                 "type": "object.update",
                 "id": str(self.note.pk),
@@ -193,12 +167,12 @@ class NoteLookConsumerTests(TransactionTestCase):
             }
         )
 
-        self.assertEqual((await socket.receive_json_from())["type"], "error")
+        self.assertEqual((socket.receive_json_from())["type"], "error")
 
-    async def test_unknown_look_is_refused(self):
-        socket = await self.join()
+    def test_unknown_look_is_refused(self):
+        socket = self.join(self.gm)
 
-        await socket.send_json_to(
+        socket.send_json_to(
             {
                 "type": "object.update",
                 "id": str(self.note.pk),
@@ -206,14 +180,14 @@ class NoteLookConsumerTests(TransactionTestCase):
             }
         )
 
-        message = await socket.receive_json_from()
+        message = socket.receive_json_from()
         self.assertEqual(message["type"], "error")
-        self.assertEqual(await self.note_data(), {"text": "Hi"})
+        self.assertEqual(self.note_data(), {"text": "Hi"})
 
-    async def test_new_note_may_bring_its_look(self):
-        socket = await self.join()
+    def test_new_note_may_bring_its_look(self):
+        socket = self.join(self.gm)
 
-        await socket.send_json_to(
+        socket.send_json_to(
             {
                 "type": "object.create",
                 "kind": "note",
@@ -223,20 +197,18 @@ class NoteLookConsumerTests(TransactionTestCase):
             }
         )
 
-        message = await socket.receive_json_from()
+        message = socket.receive_json_from()
         self.assertEqual(message["type"], "object.upserted")
         self.assertEqual(message["object"]["data"]["style"], "hologram")
 
-    async def test_new_note_with_unknown_look_is_refused(self):
-        socket = await self.join()
+    def test_new_note_with_unknown_look_is_refused(self):
+        socket = self.join(self.gm)
 
-        await socket.send_json_to(
+        socket.send_json_to(
             {"type": "object.create", "kind": "note", "data": {"size": "huge"}}
         )
 
-        message = await socket.receive_json_from()
+        message = socket.receive_json_from()
         self.assertEqual(message["type"], "error")
-        count = await database_sync_to_async(
-            TableObject.objects.filter(kind="note").count
-        )()
+        count = TableObject.objects.filter(kind="note").count()
         self.assertEqual(count, 1)

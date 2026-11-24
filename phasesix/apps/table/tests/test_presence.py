@@ -1,22 +1,15 @@
 import time
 from unittest import mock
 
-from channels.db import database_sync_to_async
-from channels.routing import URLRouter
 from django.contrib.auth.models import AnonymousUser
 from django.core.cache import cache
-from django.test import SimpleTestCase, TransactionTestCase, override_settings
+from django.test import SimpleTestCase, TestCase
 
 from apps.campaigns.models import Campaign
 from apps.table import preferences, presence
 from apps.table.models import TablePreferences
-from apps.table.routing import websocket_urlpatterns
-from apps.table.tests.utils import (
-    IN_MEMORY_LAYERS,
-    WebsocketCommunicator,
-    create_table_world,
-    disconnect_sockets,
-)
+from apps.table.tests.sockets import TableSocketTestMixin
+from apps.table.tests.utils import create_table_world
 
 
 def entry(key, role="player", rtt=None, name="x", user_id=1):
@@ -111,46 +104,41 @@ class PresenceListTests(SimpleTestCase):
         self.assertFalse(presence.noticeable(5, 9))
 
 
-@disconnect_sockets
-@override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
-class PresenceSocketTests(TransactionTestCase):
-    def setUp(self):
-        create_table_world(self)
-        Campaign.objects.filter(pk=self.campaign.pk).update(
+class PresenceSocketTests(TableSocketTestMixin, TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        create_table_world(cls)
+        Campaign.objects.filter(pk=cls.campaign.pk).update(
             visibility=Campaign.Visibility.PUBLIC
         )
-        self.sockets = []
+
+    def setUp(self):
+        super().setUp()
         cache.clear()
 
-    async def join(self, user):
-        socket = WebsocketCommunicator(
-            URLRouter(websocket_urlpatterns),
-            f"/ws/table/{self.table.pk}/",
-            headers=[(b"origin", b"http://testserver")],
-        )
+    def join(self, user):
+        socket = self.sockets.open(self.table, user, language=None)
         socket.keep_presence = True
-        socket.scope["user"] = user
-        connected, _code = await socket.connect()
+        connected, _code = socket.connect()
         self.assertTrue(connected)
-        self.sockets.append(socket)
-        state = await socket.receive_json_from()
+        state = socket.receive_json_from()
         self.assertEqual(state["type"], "state")
         return socket, state
 
-    async def presence(self, socket):
-        message = await socket.receive_json_from()
+    def presence(self, socket):
+        message = socket.receive_json_from()
         self.assertEqual(message["type"], "presence")
         return message["people"]
 
-    async def ping(self, socket, **fields):
-        await socket.send_json_to({"type": "presence.ping", "t": 1234.5, **fields})
+    def ping(self, socket, **fields):
+        socket.send_json_to({"type": "presence.ping", "t": 1234.5, **fields})
 
     def keys(self, people):
         return [person["key"] for person in people]
 
-    async def test_the_state_lists_who_is_there_and_the_socket_itself(self):
-        _gm, gm_state = await self.join(self.gm)
-        _player, state = await self.join(self.player)
+    def test_the_state_lists_who_is_there_and_the_socket_itself(self):
+        _gm, gm_state = self.join(self.gm)
+        _player, state = self.join(self.player)
 
         self.assertEqual(gm_state["me"]["presence_key"], f"u{self.gm.pk}")
         self.assertEqual(state["me"]["presence_key"], f"u{self.player.pk}")
@@ -178,53 +166,49 @@ class PresenceSocketTests(TransactionTestCase):
             ],
         )
 
-    async def test_only_a_viewers_entry_carries_their_colour(self):
+    def test_only_a_viewers_entry_carries_their_colour(self):
         # The GM's and the players' colours are in the looks, which follow every
         # change; a copy made at connect would keep a colour its user gave up.
         for user in (self.gm, self.player, self.stranger):
-            await database_sync_to_async(TablePreferences.objects.create)(
-                user=user, color="#aabbcc"
-            )
-        gm, state = await self.join(self.gm)
+            TablePreferences.objects.create(user=user, color="#aabbcc")
+        gm, state = self.join(self.gm)
         self.assertEqual(state["looks"]["colors"][str(self.gm.pk)], "#aabbcc")
-        _player, state = await self.join(self.player)
-        _viewer, state = await self.join(self.stranger)
+        _player, state = self.join(self.player)
+        _viewer, state = self.join(self.stranger)
 
         colours = {person["role"]: person["color"] for person in state["presence"]}
         self.assertEqual(colours, {"gm": None, "player": None, "viewer": "#aabbcc"})
 
         # The player goes back to the automatic colour: the looks, which their
         # dot follows, drop it for everyone at once.
-        self.assertEqual((await self.presence(gm))[1]["key"], f"u{self.player.pk}")
-        await self.presence(gm)
-        await database_sync_to_async(preferences.save_preferences)(
-            self.player, {"color": ""}
-        )
-        message = await gm.receive_json_from()
+        self.assertEqual((self.presence(gm))[1]["key"], f"u{self.player.pk}")
+        self.presence(gm)
+        with self.sockets.broadcasts():
+            preferences.save_preferences(self.player, {"color": ""})
+        message = gm.receive_json_from()
         self.assertEqual(message["type"], "looks")
         self.assertEqual(message["looks"]["colors"], {str(self.gm.pk): "#aabbcc"})
 
-    async def test_joins_and_leaves_reach_everyone_else(self):
-        gm, _ = await self.join(self.gm)
-        player, _ = await self.join(self.player)
+    def test_joins_and_leaves_reach_everyone_else(self):
+        gm, _ = self.join(self.gm)
+        player, _ = self.join(self.player)
 
-        joined = await self.presence(gm)
+        joined = self.presence(gm)
         # The newcomer has the list in its state, not twice.
-        newcomer_quiet = await player.receive_nothing()
-        await player.disconnect()
-        self.sockets.remove(player)
-        left = await self.presence(gm)
+        newcomer_quiet = player.receive_nothing()
+        player.disconnect()
+        left = self.presence(gm)
 
         self.assertEqual(self.keys(joined), [f"u{self.gm.pk}", f"u{self.player.pk}"])
         self.assertTrue(newcomer_quiet)
         self.assertEqual(self.keys(left), [f"u{self.gm.pk}"])
 
-    async def test_viewers_are_listed_and_visitors_stay_nameless(self):
-        gm, _ = await self.join(self.gm)
-        _stranger, _ = await self.join(self.stranger)
-        await self.presence(gm)
-        _anonymous, state = await self.join(AnonymousUser())
-        people = await self.presence(gm)
+    def test_viewers_are_listed_and_visitors_stay_nameless(self):
+        gm, _ = self.join(self.gm)
+        _stranger, _ = self.join(self.stranger)
+        self.presence(gm)
+        _anonymous, state = self.join(AnonymousUser())
+        people = self.presence(gm)
 
         self.assertEqual(people, state["presence"])
         stranger, visitor = people[1], people[2]
@@ -236,40 +220,39 @@ class PresenceSocketTests(TransactionTestCase):
         self.assertEqual(visitor["key"], state["me"]["presence_key"])
         self.assertTrue(visitor["key"].startswith("a"))
 
-    async def test_two_sockets_of_one_user_are_one_person(self):
-        gm, _ = await self.join(self.gm)
-        first, _ = await self.join(self.player)
-        await self.presence(gm)
-        _second, _ = await self.join(self.player)
-        both = await self.presence(gm)
-        await first.disconnect()
-        self.sockets.remove(first)
-        one = await self.presence(gm)
+    def test_two_sockets_of_one_user_are_one_person(self):
+        gm, _ = self.join(self.gm)
+        first, _ = self.join(self.player)
+        self.presence(gm)
+        _second, _ = self.join(self.player)
+        both = self.presence(gm)
+        first.disconnect()
+        one = self.presence(gm)
 
         self.assertEqual(both[1]["count"], 2)
         self.assertEqual(one[1]["count"], 1)
         self.assertEqual(len(one), 2)
 
-    async def test_a_ping_is_answered_at_once_and_stores_the_latency(self):
-        gm, _ = await self.join(self.gm)
-        player, _ = await self.join(self.player)
-        await self.presence(gm)
+    def test_a_ping_is_answered_at_once_and_stores_the_latency(self):
+        gm, _ = self.join(self.gm)
+        player, _ = self.join(self.player)
+        self.presence(gm)
 
         with mock.patch.object(presence, "PING_MIN_INTERVAL", 0):
             # The first ping has no measurement yet: nothing changes.
-            await self.ping(player)
-            pong = await player.receive_json_from()
-            unchanged = await gm.receive_nothing()
-            await self.ping(player, rtt=80)
-            await player.receive_json_from()
-            measured = await self.presence(gm)
-            await player.receive_json_from()
-            await self.ping(player, rtt=86)
-            await player.receive_json_from()
-            quiet = await gm.receive_nothing()
-            await self.ping(player, rtt=420)
-            await player.receive_json_from()
-            poor = await self.presence(gm)
+            self.ping(player)
+            pong = player.receive_json_from()
+            unchanged = gm.receive_nothing()
+            self.ping(player, rtt=80)
+            player.receive_json_from()
+            measured = self.presence(gm)
+            player.receive_json_from()
+            self.ping(player, rtt=86)
+            player.receive_json_from()
+            quiet = gm.receive_nothing()
+            self.ping(player, rtt=420)
+            player.receive_json_from()
+            poor = self.presence(gm)
 
         self.assertEqual(pong, {"type": "presence.pong", "t": 1234.5})
         self.assertTrue(unchanged)
@@ -277,29 +260,29 @@ class PresenceSocketTests(TransactionTestCase):
         self.assertTrue(quiet)
         self.assertEqual(poor[1]["rtt"], 420)
 
-    async def test_pings_closer_than_the_interval_are_dropped(self):
-        gm, _ = await self.join(self.gm)
+    def test_pings_closer_than_the_interval_are_dropped(self):
+        gm, _ = self.join(self.gm)
 
         # An interval no test run outlasts: under load the two pings may be
         # handled further apart than the real one.
         with mock.patch.object(presence, "PING_MIN_INTERVAL", 3600):
-            await self.ping(gm)
-            await self.ping(gm, rtt=50)
+            self.ping(gm)
+            self.ping(gm, rtt=50)
 
-            self.assertEqual((await gm.receive_json_from())["type"], "presence.pong")
-            self.assertTrue(await gm.receive_nothing())
+            self.assertEqual((gm.receive_json_from())["type"], "presence.pong")
+            self.assertTrue(gm.receive_nothing())
 
-    async def test_viewers_may_ping(self):
-        viewer, _ = await self.join(AnonymousUser())
+    def test_viewers_may_ping(self):
+        viewer, _ = self.join(AnonymousUser())
 
-        await self.ping(viewer, rtt=40)
+        self.ping(viewer, rtt=40)
 
         self.assertEqual(
-            await viewer.receive_json_from(), {"type": "presence.pong", "t": 1234.5}
+            viewer.receive_json_from(), {"type": "presence.pong", "t": 1234.5}
         )
 
-    async def test_broken_pings_are_refused(self):
-        gm, _ = await self.join(self.gm)
+    def test_broken_pings_are_refused(self):
+        gm, _ = self.join(self.gm)
 
         for fields in (
             {"t": "now"},
@@ -308,13 +291,13 @@ class PresenceSocketTests(TransactionTestCase):
             {"t": 1, "rtt": "x"},
         ):
             with self.subTest(fields=fields):
-                await gm.send_json_to({"type": "presence.ping", **fields})
-                self.assertEqual((await gm.receive_json_from())["type"], "error")
+                gm.send_json_to({"type": "presence.ping", **fields})
+                self.assertEqual((gm.receive_json_from())["type"], "error")
 
-    async def test_stale_entries_are_dropped_by_the_next_change(self):
-        gm, _ = await self.join(self.gm)
-        await self.join(self.player)
-        await self.presence(gm)
+    def test_stale_entries_are_dropped_by_the_next_change(self):
+        gm, _ = self.join(self.gm)
+        self.join(self.player)
+        self.presence(gm)
         key = f"table-presence-{self.table.pk}"
         entries = cache.get(key)
         for value in entries.values():
@@ -322,8 +305,8 @@ class PresenceSocketTests(TransactionTestCase):
                 value["seen"] -= presence.STALE_SECONDS + 1
         cache.set(key, entries)
 
-        await self.ping(gm)
-        await gm.receive_json_from()
-        people = await self.presence(gm)
+        self.ping(gm)
+        gm.receive_json_from()
+        people = self.presence(gm)
 
         self.assertEqual(self.keys(people), [f"u{self.gm.pk}"])

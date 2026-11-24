@@ -8,9 +8,6 @@ import threading
 import time
 from unittest import mock
 
-from asgiref.sync import sync_to_async
-from channels.db import database_sync_to_async
-from channels.routing import URLRouter
 from django.conf import settings
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -24,10 +21,9 @@ from apps.campaigns.models import Campaign
 from apps.plots.models import Handout, Location, Plot, PlotElement
 from apps.table import operations, placement, plot_items, protocol
 from apps.table.models import Table, TableObject
-from apps.table.routing import websocket_urlpatterns
+from apps.table.tests.sockets import TableSocketTestMixin
 from apps.table.tests.utils import (
     IN_MEMORY_LAYERS,
-    WebsocketCommunicator,
     create_table_world,
     disconnect_sockets,
     image_bytes,
@@ -862,81 +858,68 @@ class SceneFoeTests(TestCase):
         self.assertEqual(TableObject.objects.count(), before)
 
 
-class PlotAddBroadcastTests(TransactionTestCase):
-    def setUp(self):
-        create_plot_world(self)
-        self.sockets = []
-
-    async def join(self, user):
-        socket = WebsocketCommunicator(
-            URLRouter(websocket_urlpatterns),
-            f"/ws/table/{self.table.pk}/",
-            headers=[(b"origin", b"http://testserver"), (b"accept-language", b"en")],
-        )
-        socket.scope["user"] = user
-        connected, _code = await socket.connect()
-        self.assertTrue(connected)
-        self.sockets.append(socket)
-        await socket.receive_json_from()
-        return socket
+class PlotAddBroadcastTests(TableSocketTestMixin, TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        create_plot_world(cls)
 
     def post(self, what, item=None, **data):
         self.client.force_login(self.gm)
         data = {"element": self.tavern_element.pk, "what": what, **data}
         if item is not None:
             data["id"] = item.pk
-        return self.client.post(
-            reverse("table:plot_add", kwargs={"pk": self.table.pk}), data
-        )
+        # The view broadcasts on commit.
+        with self.sockets.broadcasts():
+            return self.client.post(
+                reverse("table:plot_add", kwargs={"pk": self.table.pk}), data
+            )
 
-    async def test_everyone_gets_the_new_image(self):
-        gm = await self.join(self.gm)
-        player = await self.join(self.player)
-        response = await sync_to_async(self.post)("handout", self.letter)
+    def test_everyone_gets_the_new_image(self):
+        gm = self.join(self.gm)
+        player = self.join(self.player)
+        response = self.post("handout", self.letter)
         self.assertEqual(response.status_code, 201)
         for socket in (gm, player):
-            message = await socket.receive_json_from()
+            message = socket.receive_json_from()
             self.assertEqual(message["object"], response.json())
-            self.assertTrue(await socket.receive_nothing())
+            self.assertTrue(socket.receive_nothing())
 
-    async def test_only_the_gm_gets_the_gm_notes(self):
-        gm = await self.join(self.gm)
-        player = await self.join(self.player)
-        response = await sync_to_async(self.post)("gm_notes")
+    def test_only_the_gm_gets_the_gm_notes(self):
+        gm = self.join(self.gm)
+        player = self.join(self.player)
+        response = self.post("gm_notes")
         self.assertEqual(response.status_code, 201)
         self.assertTrue(response.json()["hidden"])
-        message = await gm.receive_json_from()
+        message = gm.receive_json_from()
         self.assertEqual(message["object"], response.json())
-        self.assertTrue(await player.receive_nothing())
+        self.assertTrue(player.receive_nothing())
 
-    async def test_only_the_gm_gets_what_is_added_hidden(self):
-        gm = await self.join(self.gm)
-        player = await self.join(self.player)
-        response = await sync_to_async(self.post)("handout", self.letter, hidden="1")
+    def test_only_the_gm_gets_what_is_added_hidden(self):
+        gm = self.join(self.gm)
+        player = self.join(self.player)
+        response = self.post("handout", self.letter, hidden="1")
         self.assertEqual(response.status_code, 201)
         self.assertTrue(response.json()["hidden"])
-        message = await gm.receive_json_from()
+        message = gm.receive_json_from()
         self.assertEqual(message["object"], response.json())
-        self.assertTrue(await player.receive_nothing())
+        self.assertTrue(player.receive_nothing())
 
-    async def test_gm_notes_never_reach_the_players(self):
-        gm = await self.join(self.gm)
-        player = await self.join(self.player)
-        response = await sync_to_async(self.post)("gm_notes", hidden="0")
+    def test_gm_notes_never_reach_the_players(self):
+        gm = self.join(self.gm)
+        player = self.join(self.player)
+        response = self.post("gm_notes", hidden="0")
         self.assertEqual(response.status_code, 201)
         self.assertTrue(response.json()["hidden"])
-        self.assertEqual((await gm.receive_json_from())["object"], response.json())
-        self.assertTrue(await player.receive_nothing())
+        self.assertEqual((gm.receive_json_from())["object"], response.json())
+        self.assertTrue(player.receive_nothing())
 
-    async def test_scenes_can_no_longer_be_created(self):
-        gm = await self.join(self.gm)
-        await gm.send_json_to(
-            {"type": "object.create", "kind": "scene", "x": 0, "y": 0}
-        )
+    def test_scenes_can_no_longer_be_created(self):
+        gm = self.join(self.gm)
+        gm.send_json_to({"type": "object.create", "kind": "scene", "x": 0, "y": 0})
         self.assertEqual(
-            await gm.receive_json_from(), {"type": "error", "message": "unknown kind"}
+            gm.receive_json_from(), {"type": "error", "message": "unknown kind"}
         )
-        self.assertFalse(await database_sync_to_async(TableObject.objects.exists)())
+        self.assertFalse(TableObject.objects.exists())
 
 
 class PlotItemFromTableTests(TestCase):

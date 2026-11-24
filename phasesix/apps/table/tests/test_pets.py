@@ -1,9 +1,7 @@
 from unittest import mock
 
-from channels.db import database_sync_to_async
-from channels.routing import URLRouter
 from django.conf import settings
-from django.test import TestCase, TransactionTestCase, override_settings
+from django.test import TestCase
 from django.utils import translation
 
 from apps.campaigns.models import Campaign
@@ -12,24 +10,17 @@ from apps.rules.models import Foe, FoeType
 from apps.table import combat, operations
 from apps.table.models import Combatant, Table, TableObject
 from apps.table.protocol import ProtocolError
-from apps.table.routing import websocket_urlpatterns
 from apps.table.sources import (
     get_source,
     resolve_source,
     token_defaults,
     token_sources,
 )
+from apps.table.tests.sockets import TableSocketTestMixin, receive_until
 from apps.table.tests.test_combat import fixed_roll
 from apps.table.tests.test_permissions import allow
 from apps.table.tests.test_sources import png_file
-from apps.table.tests.utils import (
-    IN_MEMORY_LAYERS,
-    WebsocketCommunicator,
-    create_table_world,
-    disconnect_sockets,
-    has_message,
-    receive_until,
-)
+from apps.table.tests.utils import create_table_world, has_message
 
 
 def create_pets(test):
@@ -350,35 +341,20 @@ class PetHealthSyncTests(TestCase):
         self.assertEqual(CharacterFoe.objects.get(pk=self.pet.pk).health, 3)
 
 
-@disconnect_sockets
-@override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
-class PetTokenConsumerTests(TransactionTestCase):
-    def setUp(self):
-        create_table_world(self)
-        create_pets(self)
-        self.sockets = []
+class PetTokenConsumerTests(TableSocketTestMixin, TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        create_table_world(cls)
+        create_pets(cls)
 
-    async def join(self, user):
-        socket = WebsocketCommunicator(
-            URLRouter(websocket_urlpatterns),
-            f"/ws/table/{self.table.pk}/",
-            headers=[(b"accept-language", b"en"), (b"origin", b"http://testserver")],
-        )
-        socket.scope["user"] = user
-        connected, _code = await socket.connect()
-        self.assertTrue(connected)
-        self.sockets.append(socket)
-        self.assertEqual((await socket.receive_json_from())["type"], "state")
-        return socket
+    def create(self, socket, **fields):
+        socket.send_json_to({"type": "object.create", "kind": "token", **fields})
+        return socket.receive_json_from()
 
-    async def create(self, socket, **fields):
-        await socket.send_json_to({"type": "object.create", "kind": "token", **fields})
-        return await socket.receive_json_from()
+    def test_gm_places_a_pet_token(self):
+        gm = self.join(self.gm)
 
-    async def test_gm_places_a_pet_token(self):
-        gm = await self.join(self.gm)
-
-        message = await self.create(gm, x=100, y=100, character_foe_id=self.pet.pk)
+        message = self.create(gm, x=100, y=100, character_foe_id=self.pet.pk)
 
         token = message["object"]
         self.assertEqual(token["name"], "Rex")
@@ -387,25 +363,25 @@ class PetTokenConsumerTests(TransactionTestCase):
         self.assertEqual(token["controlled_by"], [self.player.pk])
         self.assertEqual(token["data"]["health"], {"value": 5, "max": 7})
 
-    async def test_pets_outside_the_campaign_are_refused(self):
-        gm = await self.join(self.gm)
+    def test_pets_outside_the_campaign_are_refused(self):
+        gm = self.join(self.gm)
         for pet in (self.foreign_pet, self.npc_pet):
             with self.subTest(pet=pet.pk):
-                message = await self.create(gm, character_foe_id=pet.pk)
+                message = self.create(gm, character_foe_id=pet.pk)
                 self.assertEqual(message["type"], "error")
-        count = database_sync_to_async(TableObject.objects.filter(kind="token").count)
-        self.assertEqual(await count(), 0)
+        count = TableObject.objects.filter(kind="token").count
+        self.assertEqual(count(), 0)
 
-    async def test_who_may_change_a_pet_tokens_health_on_the_table(self):
-        await database_sync_to_async(allow)(self.table, {"edit_all": True})
-        token = await database_sync_to_async(TableObject.objects.create)(
+    def test_who_may_change_a_pet_tokens_health_on_the_table(self):
+        allow(self.table, {"edit_all": True})
+        token = TableObject.objects.create(
             table=self.table,
             kind=TableObject.KIND_TOKEN,
             character_foe=self.pet,
             data={"health": {"value": 5, "max": 7}},
         )
-        owner = await self.join(self.player)
-        other = await self.join(self.other_player)
+        owner = self.join(self.player)
+        other = self.join(self.other_player)
 
         def update(value):
             return {
@@ -415,58 +391,58 @@ class PetTokenConsumerTests(TransactionTestCase):
             }
 
         # Even while players may edit everything, another player may not.
-        await other.send_json_to(update(1))
-        message = await receive_until(other, has_message("error"))
+        other.send_json_to(update(1))
+        message = receive_until(other, has_message("error"))
         self.assertEqual(
             [m["message"] for m in message if m["type"] == "error"],
             ["only its owner or the game master may change a companion's health"],
         )
-        pet = await CharacterFoe.objects.aget(pk=self.pet.pk)
+        pet = CharacterFoe.objects.get(pk=self.pet.pk)
         self.assertEqual(pet.health, 5)
 
         # The owner may, and the companion follows.
-        await owner.send_json_to(update(2))
-        await receive_until(owner, has_message("object.upserted"))
-        pet = await CharacterFoe.objects.aget(pk=self.pet.pk)
+        owner.send_json_to(update(2))
+        receive_until(owner, has_message("object.upserted"))
+        pet = CharacterFoe.objects.get(pk=self.pet.pk)
         self.assertEqual(pet.health, 2)
 
-    async def test_the_old_game_master_is_refused_once_the_character_left(self):
-        token = await database_sync_to_async(TableObject.objects.create)(
+    def test_the_old_game_master_is_refused_once_the_character_left(self):
+        token = TableObject.objects.create(
             table=self.table,
             kind=TableObject.KIND_TOKEN,
             character_foe=self.pet,
             data={"health": {"value": 5, "max": 7}},
         )
-        await Character.objects.filter(pk=self.character.pk).aupdate(campaign=None)
-        gm = await self.join(self.gm)
+        Character.objects.filter(pk=self.character.pk).update(campaign=None)
+        gm = self.join(self.gm)
 
-        await gm.send_json_to(
+        gm.send_json_to(
             {
                 "type": "object.update",
                 "id": str(token.pk),
                 "patch": {"x": 40, "data": {"health": {"value": 1, "max": 7}}},
             }
         )
-        messages = await receive_until(gm, has_message("error"))
+        messages = receive_until(gm, has_message("error"))
         self.assertEqual(
             [m["message"] for m in messages if m["type"] == "error"],
             ["This companion can't be used here any more."],
         )
-        token = await TableObject.objects.aget(pk=token.pk)
+        token = TableObject.objects.get(pk=token.pk)
         self.assertEqual((token.x, token.data["health"]), (0, {"value": 5, "max": 7}))
-        pet = await CharacterFoe.objects.aget(pk=self.pet.pk)
+        pet = CharacterFoe.objects.get(pk=self.pet.pk)
         self.assertEqual(pet.health, 5)
 
-    async def test_a_copy_of_a_pet_token_shows_its_companions_health(self):
-        token = await database_sync_to_async(TableObject.objects.create)(
+    def test_a_copy_of_a_pet_token_shows_its_companions_health(self):
+        token = TableObject.objects.create(
             table=self.table,
             kind=TableObject.KIND_TOKEN,
             character_foe=self.pet,
             # Set by hand before edits were written through.
             data={"health": {"value": 1, "max": 7}},
         )
-        gm = await self.join(self.gm)
-        await gm.send_json_to(
+        gm = self.join(self.gm)
+        gm.send_json_to(
             {
                 "type": "object.duplicate",
                 "ids": [str(token.pk)],
@@ -475,39 +451,37 @@ class PetTokenConsumerTests(TransactionTestCase):
                 "request": "copy",
             }
         )
-        messages = await receive_until(gm, has_message("object.duplicated"))
+        messages = receive_until(gm, has_message("object.duplicated"))
         [copy_id] = [m for m in messages if m["type"] == "object.duplicated"][0]["ids"]
-        copied = await TableObject.objects.aget(pk=copy_id)
+        copied = TableObject.objects.get(pk=copy_id)
         self.assertEqual(copied.data["health"], {"value": 5, "max": 7})
 
-    async def test_owner_moves_the_pet_token(self):
-        token = await database_sync_to_async(TableObject.objects.create)(
+    def test_owner_moves_the_pet_token(self):
+        token = TableObject.objects.create(
             table=self.table, kind=TableObject.KIND_TOKEN, character_foe=self.pet
         )
-        player = await self.join(self.player)
+        player = self.join(self.player)
 
-        await player.send_json_to(
+        player.send_json_to(
             {"type": "object.update", "id": str(token.pk), "patch": {"x": 42}}
         )
 
-        message = await player.receive_json_from()
+        message = player.receive_json_from()
         self.assertEqual(message["type"], "object.upserted")
         self.assertEqual(message["object"]["x"], 42)
 
     @mock.patch("apps.campaigns.consumers._send_to_channel")
-    async def test_the_owner_rolls_the_pets_initiative_on_its_token(self, _):
-        token = await database_sync_to_async(TableObject.objects.create)(
+    def test_the_owner_rolls_the_pets_initiative_on_its_token(self, _):
+        token = TableObject.objects.create(
             table=self.table, kind=TableObject.KIND_TOKEN, character_foe=self.pet
         )
-        player = await self.join(self.player)
-        await player.send_json_to({"type": "combat.add", "token_ids": [str(token.pk)]})
-        await receive_until(player, has_message("combat"))
+        player = self.join(self.player)
+        player.send_json_to({"type": "combat.add", "token_ids": [str(token.pk)]})
+        receive_until(player, has_message("combat"))
 
         with fixed_roll(4, 2, 1) as roll:
-            await player.send_json_to(
-                {"type": "combat.roll", "token_ids": [str(token.pk)]}
-            )
-            messages = await receive_until(player, has_message("dice.rolled"))
+            player.send_json_to({"type": "combat.roll", "token_ids": [str(token.pk)]})
+            messages = receive_until(player, has_message("dice.rolled"))
 
         roll.assert_called_once_with("3d6")
         [rolled] = [m for m in messages if m["type"] == "dice.rolled"]
@@ -515,10 +489,10 @@ class PetTokenConsumerTests(TransactionTestCase):
         self.assertEqual(rolled["character_foe_id"], self.pet.pk)
         self.assertEqual(rolled["character_id"], self.character.pk)
         self.assertEqual(rolled["header"], "Rex: Initiative")
-        combatant = await Combatant.objects.aget(token=token)
+        combatant = Combatant.objects.get(token=token)
         self.assertEqual(combatant.initiative, 7)
         # The pet's roll is not the owner's initiative.
-        character = await Character.objects.aget(pk=self.character.pk)
+        character = Character.objects.get(pk=self.character.pk)
         self.assertEqual(character.latest_initiative, 0)
 
 

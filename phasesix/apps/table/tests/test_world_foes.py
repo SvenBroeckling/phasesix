@@ -1,6 +1,4 @@
-from channels.db import database_sync_to_async
-from channels.routing import URLRouter
-from django.test import TestCase, TransactionTestCase, override_settings
+from django.test import TestCase
 from django.urls import reverse
 from django.utils import translation
 
@@ -8,20 +6,14 @@ from apps.campaigns.models import Campaign
 from apps.rules.models import Extension, Foe, FoeType
 from apps.table import sources
 from apps.table.models import TableObject
-from apps.table.routing import websocket_urlpatterns
 from apps.table.sources import (
     get_source,
     resolve_source,
     token_sources,
     world_foe_listing,
 )
-from apps.table.tests.utils import (
-    IN_MEMORY_LAYERS,
-    WebsocketCommunicator,
-    create_table_world,
-    disconnect_sockets,
-    plot_element,
-)
+from apps.table.tests.sockets import TableSocketTestMixin
+from apps.table.tests.utils import create_table_world, plot_element
 
 
 def create_world_foes(test):
@@ -271,63 +263,46 @@ class WorldFoeViewTests(TestCase):
         self.assertEqual(token.data["health"], {"value": 11, "max": 12})
 
 
-@disconnect_sockets
-@override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
-class WorldFoeTokenTests(TransactionTestCase):
-    def setUp(self):
-        create_table_world(self)
-        create_world_foes(self)
-        self.sockets = []
+class WorldFoeTokenTests(TableSocketTestMixin, TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        create_table_world(cls)
+        create_world_foes(cls)
 
-    async def join(self, user):
-        socket = WebsocketCommunicator(
-            URLRouter(websocket_urlpatterns),
-            f"/ws/table/{self.table.pk}/",
-            headers=[(b"origin", b"http://testserver"), (b"accept-language", b"en")],
-        )
-        socket.scope["user"] = user
-        connected, _code = await socket.connect()
-        self.assertTrue(connected)
-        self.sockets.append(socket)
-        self.assertEqual((await socket.receive_json_from())["type"], "state")
-        return socket
+    def create(self, socket, **fields):
+        socket.send_json_to({"type": "object.create", **fields})
+        return socket.receive_json_from()
 
-    async def create(self, socket, **fields):
-        await socket.send_json_to({"type": "object.create", **fields})
-        return await socket.receive_json_from()
-
-    @database_sync_to_async
     def stored(self, object_id):
         return TableObject.objects.get(pk=object_id)
 
-    @database_sync_to_async
     def object_count(self):
         return TableObject.objects.filter(table=self.table).count()
 
-    async def test_gm_places_world_foes_with_their_own_health(self):
-        gm = await self.join(self.gm)
+    def test_gm_places_world_foes_with_their_own_health(self):
+        gm = self.join(self.gm)
 
-        first = (await self.create(gm, kind="token", foe_id=self.serpent.pk))["object"]
-        second = (await self.create(gm, kind="token", foe_id=self.kraken.pk))["object"]
-        await gm.send_json_to(
+        first = self.create(gm, kind="token", foe_id=self.serpent.pk)["object"]
+        second = self.create(gm, kind="token", foe_id=self.kraken.pk)["object"]
+        gm.send_json_to(
             {
                 "type": "object.update",
                 "id": first["id"],
                 "patch": {"data": {**first["data"], "health": {"value": 3, "max": 12}}},
             }
         )
-        updated = await gm.receive_json_from()
+        updated = gm.receive_json_from()
 
         self.assertEqual(first["name"], "Sea serpent")
         self.assertEqual(first["foe_id"], self.serpent.pk)
         self.assertEqual(first["data"]["health"], {"value": 12, "max": 12})
         self.assertEqual(second["foe_id"], self.kraken.pk)
         self.assertEqual(updated["object"]["data"]["health"], {"value": 3, "max": 12})
-        self.assertEqual((await self.stored(first["id"])).foe_id, self.serpent.pk)
+        self.assertEqual(self.stored(first["id"]).foe_id, self.serpent.pk)
 
-    async def test_foes_outside_the_scope_create_nothing(self):
-        gm = await self.join(self.gm)
-        player = await self.join(self.player)
+    def test_foes_outside_the_scope_create_nothing(self):
+        gm = self.join(self.gm)
+        player = self.join(self.player)
         cases = (
             (gm, self.wyvern),
             (gm, self.wolf),
@@ -336,21 +311,20 @@ class WorldFoeTokenTests(TransactionTestCase):
         )
         for socket, foe in cases:
             with self.subTest(foe=foe.name_en, gm=socket is gm):
-                message = await self.create(socket, kind="token", foe_id=foe.pk)
+                message = self.create(socket, kind="token", foe_id=foe.pk)
                 self.assertEqual(message["type"], "error")
 
-        self.assertEqual(await self.object_count(), 0)
+        self.assertEqual(self.object_count(), 0)
 
-    async def test_gm_shows_a_world_foe(self):
-        gm = await self.join(self.gm)
+    def test_gm_shows_a_world_foe(self):
+        gm = self.join(self.gm)
 
-        await gm.send_json_to({"type": "showcase.show", "foe_id": self.serpent.pk})
+        gm.send_json_to({"type": "showcase.show", "foe_id": self.serpent.pk})
 
-        card = (await gm.receive_json_from())["showcase"]
+        card = gm.receive_json_from()["showcase"]
         self.assertEqual((card["kind"], card["name"]), ("world_foe", "Sea serpent"))
 
-    async def test_a_foe_tokens_protection_reaches_the_gm_alone(self):
-        @database_sync_to_async
+    def test_a_foe_tokens_protection_reaches_the_gm_alone(self):
         def visible_token_with_protection():
             from apps.armory.models import ProtectionType
 
@@ -365,24 +339,24 @@ class WorldFoeTokenTests(TransactionTestCase):
             )
             return token, normal
 
-        token, normal = await visible_token_with_protection()
-        gm = await self.join(self.gm)
-        player = await self.join(self.player)
+        token, normal = visible_token_with_protection()
+        gm = self.join(self.gm)
+        player = self.join(self.player)
 
-        @database_sync_to_async
         def spend():
             self.client.force_login(self.gm)
-            return self.client.post(
-                reverse(
-                    "table:foe_protection_spend",
-                    kwargs={"pk": token.pk, "protection_type_pk": normal.pk},
+            with self.sockets.broadcasts():
+                return self.client.post(
+                    reverse(
+                        "table:foe_protection_spend",
+                        kwargs={"pk": token.pk, "protection_type_pk": normal.pk},
+                    )
                 )
-            )
 
-        self.assertEqual((await spend()).status_code, 200)
-        message = await gm.receive_json_from()
+        self.assertEqual(spend().status_code, 200)
+        message = gm.receive_json_from()
         self.assertEqual(message["type"], "object.upserted")
         self.assertEqual(
             message["object"]["data"]["protection_used"], {str(normal.pk): 1}
         )
-        self.assertTrue(await player.receive_nothing())
+        self.assertTrue(player.receive_nothing())

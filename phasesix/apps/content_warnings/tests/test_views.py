@@ -55,6 +55,10 @@ class CampaignWidgetTests(ContentWarningFixtures, TestCase):
         cls.former_player = User.objects.create_user("cw-former")
         cls.create_character(cls.former_player).delete()
         add_campaign_warning(cls.campaign, cls.krakens)
+        # A common topic, so the widget offers the common group.
+        cls.spiders = cls.warning("test-spiders", "Spinnen", "Spiders", cls.real, 3)
+        cls.spiders.is_common = True
+        cls.spiders.save()
 
     def url(self, name, campaign=None, **kwargs):
         campaign = campaign or self.campaign

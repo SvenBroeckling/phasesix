@@ -4,22 +4,14 @@ import re
 from pathlib import Path
 from unittest import mock
 
-from channels.db import database_sync_to_async
-from channels.routing import URLRouter
-from django.test import SimpleTestCase, TransactionTestCase, override_settings
+from django.test import SimpleTestCase, TestCase
 from django.utils import translation
 
 from apps.table import consumers, path_styles, protocol
 from apps.table.labels import table_labels
 from apps.table.models import TableObject
-from apps.table.routing import websocket_urlpatterns
-from apps.table.tests.utils import (
-    IN_MEMORY_LAYERS,
-    WebsocketCommunicator,
-    create_table_world,
-    disconnect_sockets,
-    receive_until,
-)
+from apps.table.tests.sockets import TableSocketTestMixin, receive_until
+from apps.table.tests.utils import create_table_world
 
 OBJECTS_JS = Path(__file__).resolve().parents[1] / "static/table/js/objects"
 NODES = [
@@ -197,29 +189,21 @@ class PathDataTests(SimpleTestCase):
                     protocol.path_data({}, data)
 
 
-@disconnect_sockets
-@override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
-class PathSocketTests(TransactionTestCase):
-    def setUp(self):
-        create_table_world(self)
-        self.sockets = []
+class PathSocketTests(TableSocketTestMixin, TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        create_table_world(cls)
 
-    async def join(self, user):
-        socket = WebsocketCommunicator(
-            URLRouter(websocket_urlpatterns),
-            f"/ws/table/{self.table.pk}/",
-            headers=[(b"origin", b"http://testserver"), (b"accept-language", b"en")],
-        )
-        socket.scope["user"] = user
-        connected, _code = await socket.connect()
+    def join(self, user):
+        socket = self.sockets.open(self.table, user)
+        connected, _code = socket.connect()
         self.assertTrue(connected)
-        self.sockets.append(socket)
-        socket.state = await socket.receive_json_from()
+        socket.state = socket.receive_json_from()
         return socket
 
-    async def create(self, socket, **fields):
-        await socket.send_json_to({"type": "object.create", "kind": "path", **fields})
-        return await socket.receive_json_from()
+    def create(self, socket, **fields):
+        socket.send_json_to({"type": "object.create", "kind": "path", **fields})
+        return socket.receive_json_from()
 
     def make(self, **fields):
         defaults = {
@@ -232,15 +216,15 @@ class PathSocketTests(TransactionTestCase):
         }
         return TableObject.objects.create(**{**defaults, **fields})
 
-    async def update(self, socket, obj, patch):
-        await socket.send_json_to(
+    def update(self, socket, obj, patch):
+        socket.send_json_to(
             {"type": "object.update", "id": str(obj.pk), "patch": patch}
         )
-        return await socket.receive_json_from()
+        return socket.receive_json_from()
 
-    async def test_gm_creates_paths(self):
-        gm = await self.join(self.gm)
-        message = await self.create(
+    def test_gm_creates_paths(self):
+        gm = self.join(self.gm)
+        message = self.create(
             gm,
             x=10,
             y=20,
@@ -257,29 +241,29 @@ class PathSocketTests(TransactionTestCase):
         self.assertEqual(path["data"]["style"], "dotted")
         self.assertEqual(path["data"]["nodes"], NODES)
         # Any layer, like other objects.
-        message = await self.create(gm, layer="map", data={"nodes": NODES})
+        message = self.create(gm, layer="map", data={"nodes": NODES})
         self.assertEqual(message["object"]["layer"], "map")
 
-    async def test_invalid_paths_are_refused(self):
-        gm = await self.join(self.gm)
+    def test_invalid_paths_are_refused(self):
+        gm = self.join(self.gm)
         for fields, error in (
             ({}, "a path needs nodes"),
             ({"data": {"nodes": NODES, "style": "lasers"}}, "unknown style"),
             ({"data": {"nodes": NODES, "text": "hi"}}, "unknown path data text"),
         ):
             with self.subTest(fields=fields):
-                message = await self.create(gm, **fields)
+                message = self.create(gm, **fields)
                 self.assertEqual(message, {"type": "error", "message": error})
-        self.assertFalse(await database_sync_to_async(TableObject.objects.exists)())
+        self.assertFalse(TableObject.objects.exists())
 
-    async def test_players_create_no_paths(self):
-        player = await self.join(self.player)
-        message = await self.create(player, data={"nodes": NODES})
+    def test_players_create_no_paths(self):
+        player = self.join(self.player)
+        message = self.create(player, data={"nodes": NODES})
         self.assertEqual(
             message, {"type": "error", "message": "only the game master may do this"}
         )
 
-    async def test_controllers_edit_their_paths(self):
+    def test_controllers_edit_their_paths(self):
         def setup():
             mine = self.make(name="Route")
             mine.controlled_by.add(self.player)
@@ -288,10 +272,10 @@ class PathSocketTests(TransactionTestCase):
             theirs = self.make()
             return mine, locked, theirs
 
-        mine, locked, theirs = await database_sync_to_async(setup)()
-        player = await self.join(self.player)
+        mine, locked, theirs = setup()
+        player = self.join(self.player)
         moved = [{**NODES[0], "x": 10}, NODES[1], {"x": 300, "y": 0}]
-        message = await self.update(
+        message = self.update(
             player,
             mine,
             {
@@ -315,15 +299,15 @@ class PathSocketTests(TransactionTestCase):
             (theirs, {"x": 1}, "not allowed to move this object"),
         ):
             with self.subTest(patch=patch):
-                message = await self.update(player, obj, patch)
+                message = self.update(player, obj, patch)
                 self.assertEqual(
                     (message["type"], message["message"]), ("error", error)
                 )
 
-    async def test_gm_changes_any_path(self):
-        path = await database_sync_to_async(self.make)()
-        gm = await self.join(self.gm)
-        message = await self.update(
+    def test_gm_changes_any_path(self):
+        path = self.make()
+        gm = self.join(self.gm)
+        message = self.update(
             gm, path, {"locked": True, "data": {"width": 20, "opacity": 0.5}}
         )
         self.assertEqual(
@@ -332,18 +316,18 @@ class PathSocketTests(TransactionTestCase):
         )
         self.assertEqual(message["object"]["data"]["nodes"], NODES)
 
-    async def test_hidden_paths_never_reach_players(self):
-        hidden = await database_sync_to_async(self.make)(hidden=True)
-        shown = await database_sync_to_async(self.make)()
-        player = await self.join(self.player)
+    def test_hidden_paths_never_reach_players(self):
+        hidden = self.make(hidden=True)
+        shown = self.make()
+        player = self.join(self.player)
         self.assertEqual(
             [obj["id"] for obj in player.state["objects"]], [str(shown.pk)]
         )
-        gm = await self.join(self.gm)
-        await self.update(gm, hidden, {"data": {"style": "dotted"}})
-        self.assertTrue(await player.receive_nothing(timeout=0.2))
+        gm = self.join(self.gm)
+        self.update(gm, hidden, {"data": {"style": "dotted"}})
+        self.assertTrue(player.receive_nothing(timeout=0.2))
 
-    async def test_previews_carry_a_paths_nodes(self):
+    def test_previews_carry_a_paths_nodes(self):
         def setup():
             path = self.make()
             path.controlled_by.add(self.player)
@@ -353,23 +337,23 @@ class PathSocketTests(TransactionTestCase):
             note.controlled_by.add(self.player)
             return path, note
 
-        path, note = await database_sync_to_async(setup)()
-        gm = await self.join(self.gm)
-        player = await self.join(self.player)
+        path, note = setup()
+        gm = self.join(self.gm)
+        player = self.join(self.player)
         moved = [{**NODES[0], "x": 12.345}, NODES[1]]
-        await player.send_json_to(
+        player.send_json_to(
             {
                 "type": "object.preview",
                 "id": str(path.pk),
                 "patch": {"x": 3, "data": {"nodes": moved}},
             }
         )
-        message = await gm.receive_json_from()
+        message = gm.receive_json_from()
         self.assertEqual(message["type"], "object.preview")
         self.assertEqual(message["patch"]["x"], 3)
         self.assertEqual(message["patch"]["data"]["nodes"][0]["x"], 12.35)
         # Previews show, they never store.
-        stored = await database_sync_to_async(TableObject.objects.get)(pk=path.pk)
+        stored = TableObject.objects.get(pk=path.pk)
         self.assertEqual(stored.data["nodes"], NODES)
 
         # Refusals answer every time (the throttle only thins out allowed previews).
@@ -386,36 +370,28 @@ class PathSocketTests(TransactionTestCase):
             (note, {"data": {"nodes": NODES}}, "not allowed to change data"),
         ):
             with self.subTest(patch=patch):
-                await player.send_json_to(
+                player.send_json_to(
                     {"type": "object.preview", "id": str(obj.pk), "patch": patch}
                 )
-                message = await player.receive_json_from()
+                message = player.receive_json_from()
                 self.assertEqual(
                     (message["type"], message["message"]), ("error", error)
                 )
-        self.assertTrue(await gm.receive_nothing(timeout=0.2))
+        self.assertTrue(gm.receive_nothing(timeout=0.2))
 
 
-@disconnect_sockets
-@override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
-class PathCarryTests(TransactionTestCase):
+class PathCarryTests(TableSocketTestMixin, TestCase):
     """A battlemap carries a path only when the path lies completely on it."""
 
-    def setUp(self):
-        create_table_world(self)
-        self.sockets = []
+    @classmethod
+    def setUpTestData(cls):
+        create_table_world(cls)
 
-    async def join(self, user):
-        socket = WebsocketCommunicator(
-            URLRouter(websocket_urlpatterns),
-            f"/ws/table/{self.table.pk}/",
-            headers=[(b"origin", b"http://testserver"), (b"accept-language", b"en")],
-        )
-        socket.scope["user"] = user
-        connected, _code = await socket.connect()
+    def join(self, user):
+        socket = self.sockets.open(self.table, user)
+        connected, _code = socket.connect()
         self.assertTrue(connected)
-        self.sockets.append(socket)
-        await socket.receive_json_from()
+        socket.receive_json_from()
         return socket
 
     def make_path(self, x, y, **fields):
@@ -448,7 +424,7 @@ class PathCarryTests(TransactionTestCase):
             "locked": self.make_path(300, 500, locked=True),
         }
 
-    async def update(self, gm, battlemap, patch, carried=0):
+    def update(self, gm, battlemap, patch, carried=0):
         """The paths upserted after a change of ``battlemap``, by id.
 
         The map's own upsert comes first, then one per ``carried`` path.
@@ -458,19 +434,19 @@ class PathCarryTests(TransactionTestCase):
             kinds = [message["object"]["kind"] for message in messages]
             return "map" in kinds and kinds.count("path") >= carried
 
-        await gm.send_json_to(
+        gm.send_json_to(
             {"type": "object.update", "id": str(battlemap.pk), "patch": patch}
         )
         return {
             message["object"]["id"]: message["object"]
-            for message in await receive_until(gm, until)
+            for message in receive_until(gm, until)
             if message["object"]["kind"] == "path"
         }
 
-    async def test_only_paths_completely_on_the_map_ride_along(self):
-        battlemap, paths = await database_sync_to_async(self.setup_map)()
-        gm = await self.join(self.gm)
-        moved = await self.update(gm, battlemap, {"x": 100, "y": 50}, carried=3)
+    def test_only_paths_completely_on_the_map_ride_along(self):
+        battlemap, paths = self.setup_map()
+        gm = self.join(self.gm)
+        moved = self.update(gm, battlemap, {"x": 100, "y": 50}, carried=3)
         self.assertEqual(
             {pk: (obj["x"], obj["y"]) for pk, obj in moved.items()},
             {
@@ -479,12 +455,10 @@ class PathCarryTests(TransactionTestCase):
                 str(paths["locked"].pk): (400.0, 550.0),
             },
         )
-        stored = await database_sync_to_async(TableObject.objects.get)(
-            pk=paths["partly"].pk
-        )
+        stored = TableObject.objects.get(pk=paths["partly"].pk)
         self.assertEqual((stored.x, stored.y), (900.0, 100.0))
 
-    async def test_a_turned_path_counts_by_its_rotated_box(self):
+    def test_a_turned_path_counts_by_its_rotated_box(self):
         def setup():
             battlemap = TableObject.objects.create(
                 table=self.table,
@@ -499,16 +473,16 @@ class PathCarryTests(TransactionTestCase):
             turned = self.make_path(400, 0, rotation=90)
             return battlemap, turned
 
-        battlemap, turned = await database_sync_to_async(setup)()
-        gm = await self.join(self.gm)
-        self.assertEqual(await self.update(gm, battlemap, {"x": 10}), {})
-        stored = await database_sync_to_async(TableObject.objects.get)(pk=turned.pk)
+        battlemap, turned = setup()
+        gm = self.join(self.gm)
+        self.assertEqual(self.update(gm, battlemap, {"x": 10}), {})
+        stored = TableObject.objects.get(pk=turned.pk)
         self.assertEqual((stored.x, stored.y, stored.rotation), (400.0, 0.0, 90.0))
 
-    async def test_a_map_resize_scales_paths_with_their_nodes(self):
-        battlemap, paths = await database_sync_to_async(self.setup_map)()
-        gm = await self.join(self.gm)
-        resized = await self.update(
+    def test_a_map_resize_scales_paths_with_their_nodes(self):
+        battlemap, paths = self.setup_map()
+        gm = self.join(self.gm)
+        resized = self.update(
             gm,
             battlemap,
             {
@@ -539,9 +513,7 @@ class PathCarryTests(TransactionTestCase):
                 },
             ],
         )
-        stored = await database_sync_to_async(TableObject.objects.get)(
-            pk=paths["inside"].pk
-        )
+        stored = TableObject.objects.get(pk=paths["inside"].pk)
         self.assertEqual(stored.data["nodes"], inside["data"]["nodes"])
         self.assertEqual(stored.data["style"], "solid")
         # A locked path rides along but keeps its size and nodes.
@@ -549,11 +521,11 @@ class PathCarryTests(TransactionTestCase):
         self.assertEqual((locked["width"], locked["height"]), (200.0, 100.0))
         self.assertEqual(locked["data"]["nodes"], NODES)
 
-    async def test_a_grid_only_change_leaves_paths_alone(self):
-        battlemap, _paths = await database_sync_to_async(self.setup_map)()
-        gm = await self.join(self.gm)
+    def test_a_grid_only_change_leaves_paths_alone(self):
+        battlemap, _paths = self.setup_map()
+        gm = self.join(self.gm)
         self.assertEqual(
-            await self.update(
+            self.update(
                 gm, battlemap, {"data": {"grid": {"enabled": True, "size": 70}}}
             ),
             {},

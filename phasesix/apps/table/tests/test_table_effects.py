@@ -1,14 +1,12 @@
 import re
 from pathlib import Path
 
-from channels.routing import URLRouter
-from django.test import TestCase, TransactionTestCase, override_settings
+from django.test import TestCase
 
 from apps.table import table_settings
 from apps.table.cloning import clone_table
 from apps.table.labels import table_labels
 from apps.table.protocol import ProtocolError
-from apps.table.routing import websocket_urlpatterns
 from apps.table.table_settings import (
     EFFECT_DEFAULTS,
     EFFECT_KINDS,
@@ -16,12 +14,8 @@ from apps.table.table_settings import (
     clean_table_patch,
     table_effect,
 )
-from apps.table.tests.utils import (
-    IN_MEMORY_LAYERS,
-    WebsocketCommunicator,
-    create_table_world,
-    disconnect_sockets,
-)
+from apps.table.tests.sockets import TableSocketTestMixin
+from apps.table.tests.utils import create_table_world
 
 TABLE_EFFECTS_JS = (
     Path(__file__).resolve().parents[1] / "static/table/js/TableEffects.js"
@@ -140,45 +134,30 @@ class TableEffectSettingTests(TestCase):
                 self.assertIn(f"effect.group.{group}", keys)
 
 
-@disconnect_sockets
-@override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
-class TableEffectUpdateTests(TransactionTestCase):
-    def setUp(self):
-        create_table_world(self)
-        self.sockets = []
+class TableEffectUpdateTests(TableSocketTestMixin, TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        create_table_world(cls)
 
-    async def join(self, user):
-        socket = WebsocketCommunicator(
-            URLRouter(websocket_urlpatterns),
-            f"/ws/table/{self.table.pk}/",
-            headers=[(b"origin", b"http://testserver"), (b"accept-language", b"en")],
-        )
-        socket.scope["user"] = user
-        connected, _code = await socket.connect()
-        self.assertTrue(connected)
-        self.sockets.append(socket)
-        await socket.receive_json_from()
-        return socket
+    def test_gm_sets_the_effect_for_everyone(self):
+        gm = self.join(self.gm)
+        player = self.join(self.player)
 
-    async def test_gm_sets_the_effect_for_everyone(self):
-        gm = await self.join(self.gm)
-        player = await self.join(self.player)
-
-        await gm.send_json_to(
+        gm.send_json_to(
             {"type": "table.update", "patch": {"effect": {"kind": "thunderstorm"}}}
         )
 
         for socket in (gm, player):
-            message = await socket.receive_json_from()
+            message = socket.receive_json_from()
             self.assertEqual(message["type"], "table.updated")
             self.assertEqual(message["table"]["effect"]["kind"], "thunderstorm")
 
-    async def test_players_may_not_set_the_effect(self):
-        player = await self.join(self.player)
+    def test_players_may_not_set_the_effect(self):
+        player = self.join(self.player)
 
-        await player.send_json_to(
+        player.send_json_to(
             {"type": "table.update", "patch": {"effect": {"kind": "rain"}}}
         )
 
-        message = await player.receive_json_from()
+        message = player.receive_json_from()
         self.assertEqual(message["type"], "error")

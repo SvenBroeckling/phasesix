@@ -1,58 +1,42 @@
 """Saved views: each user's own named views on a table (``saved_views.set``)."""
 
-from channels.db import database_sync_to_async
-from channels.routing import URLRouter
 from django.contrib.auth.models import AnonymousUser
-from django.test import TransactionTestCase, override_settings
+from django.test import TestCase
 
 from apps.campaigns.models import Campaign
 from apps.table.models import SavedView
-from apps.table.routing import websocket_urlpatterns
-from apps.table.tests.utils import (
-    IN_MEMORY_LAYERS,
-    WebsocketCommunicator,
-    create_table_world,
-    disconnect_sockets,
-)
+from apps.table.tests.sockets import TableSocketTestMixin
+from apps.table.tests.utils import create_table_world
 
 VIEW = {"id": "v1", "name": "Gate", "x": 0, "y": 0, "scale": 1}
 
 
-@disconnect_sockets
-@override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
-class SavedViewTests(TransactionTestCase):
-    def setUp(self):
-        create_table_world(self)
+class SavedViewTests(TableSocketTestMixin, TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        create_table_world(cls)
         # A world viewable campaign, so the stranger may watch as a viewer.
-        self.campaign.visibility = Campaign.Visibility.PUBLIC
-        self.campaign.save(update_fields=["visibility"])
-        self.sockets = []
+        cls.campaign.visibility = Campaign.Visibility.PUBLIC
+        cls.campaign.save(update_fields=["visibility"])
 
-    async def join(self, user):
-        socket = WebsocketCommunicator(
-            URLRouter(websocket_urlpatterns),
-            f"/ws/table/{self.table.pk}/",
-            headers=[(b"origin", b"http://testserver"), (b"accept-language", b"en")],
-        )
-        socket.scope["user"] = user
-        connected, _code = await socket.connect()
+    def join(self, user):
+        socket = self.sockets.open(self.table, user)
+        connected, _code = socket.connect()
         self.assertTrue(connected)
-        self.sockets.append(socket)
-        state = await socket.receive_json_from()
+        state = socket.receive_json_from()
         self.assertEqual(state["type"], "state")
         return socket, state
 
-    @database_sync_to_async
     def stored(self, user):
         return [view.as_dict() for view in self.table.saved_views.filter(user=user)]
 
-    async def test_each_user_saves_views_only_their_own_sockets_receive(self):
-        gm, state = await self.join(self.gm)
+    def test_each_user_saves_views_only_their_own_sockets_receive(self):
+        gm, state = self.join(self.gm)
         self.assertEqual(state["saved_views"], [])
         self.assertNotIn("saved_views", state["table"])
-        player, _ = await self.join(self.player)
-        other_tab, _ = await self.join(self.player)
-        _viewer, state = await self.join(self.stranger)
+        player, _ = self.join(self.player)
+        other_tab, _ = self.join(self.player)
+        viewer, state = self.join(self.stranger)
         self.assertEqual(state["saved_views"], [])
 
         views = [
@@ -65,39 +49,39 @@ class SavedViewTests(TransactionTestCase):
             },
             {"id": "z9", "name": "Altar", "x": 0, "y": 0, "scale": 0.123456},
         ]
-        await player.send_json_to({"type": "saved_views.set", "saved_views": views})
+        player.send_json_to({"type": "saved_views.set", "saved_views": views})
         saved = [
             {"id": "a1b2c3d4", "name": "Crypt gate", "x": 1.23, "y": -5, "scale": 2},
             {"id": "z9", "name": "Altar", "x": 0, "y": 0, "scale": 0.1235},
         ]
         updated = {"type": "saved_views.updated", "saved_views": saved}
         # The sender and the player's other tab, nobody else.
-        self.assertEqual(await player.receive_json_from(), updated)
-        self.assertEqual(await other_tab.receive_json_from(), updated)
-        for socket in self.sockets:
-            self.assertTrue(await socket.receive_nothing())
-        self.assertEqual(await self.stored(self.player), saved)
+        self.assertEqual(player.receive_json_from(), updated)
+        self.assertEqual(other_tab.receive_json_from(), updated)
+        for socket in (gm, player, other_tab, viewer):
+            self.assertTrue(socket.receive_nothing())
+        self.assertEqual(self.stored(self.player), saved)
 
         # The GM's own list is separate; the whole list is replaced, in its order.
-        await gm.send_json_to(
+        gm.send_json_to(
             {"type": "saved_views.set", "saved_views": [VIEW, {**VIEW, "id": "v0"}]}
         )
         self.assertEqual(
-            [view["id"] for view in (await gm.receive_json_from())["saved_views"]],
+            [view["id"] for view in (gm.receive_json_from())["saved_views"]],
             ["v1", "v0"],
         )
-        await player.send_json_to({"type": "saved_views.set", "saved_views": saved[1:]})
-        self.assertEqual((await player.receive_json_from())["saved_views"], saved[1:])
-        await other_tab.receive_json_from()
-        self.assertEqual(await self.stored(self.player), saved[1:])
-        self.assertEqual(len(await self.stored(self.gm)), 2)
+        player.send_json_to({"type": "saved_views.set", "saved_views": saved[1:]})
+        self.assertEqual((player.receive_json_from())["saved_views"], saved[1:])
+        other_tab.receive_json_from()
+        self.assertEqual(self.stored(self.player), saved[1:])
+        self.assertEqual(len(self.stored(self.gm)), 2)
 
         # A socket that joins later starts with its user's list.
-        _late, state = await self.join(self.player)
+        _late, state = self.join(self.player)
         self.assertEqual(state["saved_views"], saved[1:])
 
-    async def test_invalid_lists_and_viewers_are_refused(self):
-        player, _ = await self.join(self.player)
+    def test_invalid_lists_and_viewers_are_refused(self):
+        player, _ = self.join(self.player)
         for value, error in (
             (None, "saved_views must be a list"),
             ({}, "saved_views must be a list"),
@@ -128,24 +112,20 @@ class SavedViewTests(TransactionTestCase):
             ([VIEW, VIEW], "saved views must have different ids"),
         ):
             with self.subTest(value=value):
-                await player.send_json_to(
-                    {"type": "saved_views.set", "saved_views": value}
-                )
+                player.send_json_to({"type": "saved_views.set", "saved_views": value})
                 self.assertEqual(
-                    await player.receive_json_from(),
+                    player.receive_json_from(),
                     {"type": "error", "message": error},
                 )
-        self.assertEqual(await self.stored(self.player), [])
+        self.assertEqual(self.stored(self.player), [])
 
         for user in (self.stranger, AnonymousUser()):
             with self.subTest(viewer=user):
-                viewer, state = await self.join(user)
+                viewer, state = self.join(user)
                 self.assertEqual(state["saved_views"], [])
-                await viewer.send_json_to(
-                    {"type": "saved_views.set", "saved_views": [VIEW]}
-                )
+                viewer.send_json_to({"type": "saved_views.set", "saved_views": [VIEW]})
                 self.assertEqual(
-                    await viewer.receive_json_from(),
+                    viewer.receive_json_from(),
                     {"type": "error", "message": "viewers cannot change the table"},
                 )
-        self.assertFalse(await database_sync_to_async(SavedView.objects.exists)())
+        self.assertFalse(SavedView.objects.exists())

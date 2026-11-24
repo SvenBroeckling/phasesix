@@ -3,21 +3,14 @@ and tossing dice and 3D objects (``object.update`` with ``fling``)."""
 
 from unittest import mock
 
-from channels.db import database_sync_to_async
-from channels.routing import URLRouter
-from django.test import SimpleTestCase, TransactionTestCase, override_settings
+from django.test import SimpleTestCase, TestCase
 
 from apps.table import consumers, operations, protocol
 from apps.table.cloning import clone_table
 from apps.table.models import DicePreferences, TableObject
 from apps.table.protocol import ProtocolError
-from apps.table.routing import websocket_urlpatterns
-from apps.table.tests.utils import (
-    IN_MEMORY_LAYERS,
-    WebsocketCommunicator,
-    create_table_world,
-    disconnect_sockets,
-)
+from apps.table.tests.sockets import TableSocketTestMixin
+from apps.table.tests.utils import create_table_world
 
 
 class DieDataTests(SimpleTestCase):
@@ -69,62 +62,42 @@ class DieDataTests(SimpleTestCase):
                 protocol.die_data(current, patch)
 
 
-@disconnect_sockets
-@override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
-class DieSocketTests(TransactionTestCase):
-    def setUp(self):
-        create_table_world(self)
-        DicePreferences.objects.create(user=self.gm, skin="jade")
-        DicePreferences.objects.create(user=self.player, skin="ruby")
-        self.sockets = []
+class DieSocketTests(TableSocketTestMixin, TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        create_table_world(cls)
+        DicePreferences.objects.create(user=cls.gm, skin="jade")
+        DicePreferences.objects.create(user=cls.player, skin="ruby")
 
-    async def join(self, user):
-        socket = WebsocketCommunicator(
-            URLRouter(websocket_urlpatterns),
-            f"/ws/table/{self.table.pk}/",
-            headers=[(b"origin", b"http://testserver"), (b"accept-language", b"en")],
-        )
-        socket.scope["user"] = user
-        connected, _code = await socket.connect()
-        self.assertTrue(connected)
-        self.sockets.append(socket)
-        self.assertEqual((await socket.receive_json_from())["type"], "state")
-        return socket
+    def send(self, socket, message):
+        socket.send_json_to(message)
+        return socket.receive_json_from()
 
-    async def send(self, socket, message):
-        await socket.send_json_to(message)
-        return await socket.receive_json_from()
-
-    async def create(self, socket, **data):
-        return await self.send(
+    def create(self, socket, **data):
+        return self.send(
             socket,
             {"type": "object.create", "kind": "die", "x": 100, "y": 100, "data": data},
         )
 
-    async def set(self, socket, die_id, value):
-        return await self.send(
-            socket, {"type": "die.set", "id": die_id, "value": value}
-        )
+    def set(self, socket, die_id, value):
+        return self.send(socket, {"type": "die.set", "id": die_id, "value": value})
 
-    async def roll(self, socket, die_id):
-        return await self.send(socket, {"type": "die.roll", "id": die_id})
+    def roll(self, socket, die_id):
+        return self.send(socket, {"type": "die.roll", "id": die_id})
 
-    async def toss(self, socket, object_id, patch, fling):
-        return await self.send(
+    def toss(self, socket, object_id, patch, fling):
+        return self.send(
             socket,
             {"type": "object.update", "id": object_id, "patch": patch, "fling": fling},
         )
 
-    @database_sync_to_async
     def stored(self, die_id):
         return TableObject.objects.get(pk=die_id).data
 
-    @database_sync_to_async
     def box(self, object_id):
         obj = TableObject.objects.get(pk=object_id)
         return obj.x, obj.y, obj.rotation, obj.data
 
-    @database_sync_to_async
     def fog_map(self, x):
         """A 1000 px map at ``x``, 0 with fog on and nothing explored."""
         operations.reset_fog(
@@ -140,7 +113,6 @@ class DieSocketTests(TransactionTestCase):
             ),
         )
 
-    @database_sync_to_async
     def gm_prop(self):
         return str(
             TableObject.objects.create(
@@ -148,7 +120,6 @@ class DieSocketTests(TransactionTestCase):
             ).pk
         )
 
-    @database_sync_to_async
     def gm_die(self, **fields):
         return str(
             TableObject.objects.create(
@@ -160,21 +131,19 @@ class DieSocketTests(TransactionTestCase):
             ).pk
         )
 
-    @database_sync_to_async
     def change(self, die_id, **fields):
         TableObject.objects.filter(pk=die_id).update(**fields)
 
-    @database_sync_to_async
     def give(self, die_id, user):
         TableObject.objects.get(pk=die_id).controlled_by.set([user])
 
-    async def test_the_gm_sets_and_rolls_and_everyone_hears_how(self):
-        gm = await self.join(self.gm)
-        player = await self.join(self.player)
+    def test_the_gm_sets_and_rolls_and_everyone_hears_how(self):
+        gm = self.join(self.gm)
+        player = self.join(self.player)
 
-        created = await self.create(gm, sides=20)
+        created = self.create(gm, sides=20)
         die = created["object"]
-        self.assertEqual(await player.receive_json_from(), created)
+        self.assertEqual(player.receive_json_from(), created)
         # Centred on the drop point, in the GM's skin, controlled by nobody.
         self.assertEqual(
             (die["kind"], die["x"], die["y"], die["width"], die["height"]),
@@ -183,9 +152,9 @@ class DieSocketTests(TransactionTestCase):
         self.assertEqual(die["data"], {"sides": 20, "value": 20, "skin": "jade"})
         self.assertEqual(die["controlled_by"], [])
 
-        set_message = await self.set(gm, die["id"], 7)
+        set_message = self.set(gm, die["id"], 7)
         with mock.patch("apps.table.dice.random.randint", return_value=13) as randint:
-            roll_message = await self.roll(gm, die["id"])
+            roll_message = self.roll(gm, die["id"])
 
         randint.assert_called_once_with(1, 20)
         for message, action, value in (
@@ -197,16 +166,14 @@ class DieSocketTests(TransactionTestCase):
                 self.assertEqual(message["die"], {"action": action, "value": value})
                 self.assertEqual(message["by"], self.gm.pk)
                 self.assertEqual(message["object"]["data"]["value"], value)
-                self.assertEqual(await player.receive_json_from(), message)
+                self.assertEqual(player.receive_json_from(), message)
         self.assertEqual(
-            await self.stored(die["id"]), {"sides": 20, "value": 13, "skin": "jade"}
+            self.stored(die["id"]), {"sides": 20, "value": 13, "skin": "jade"}
         )
 
         # Invalid values and objects are refused with the id, nothing changes.
-        note = (await self.send(gm, {"type": "object.create", "kind": "note"}))[
-            "object"
-        ]
-        await player.receive_json_from()
+        note = (self.send(gm, {"type": "object.create", "kind": "note"}))["object"]
+        player.receive_json_from()
         for object_id, value in (
             (die["id"], 21),
             (die["id"], 0),
@@ -217,38 +184,38 @@ class DieSocketTests(TransactionTestCase):
             ("not-a-die", 3),
         ):
             with self.subTest(object_id=object_id, value=value):
-                refused = await self.set(gm, object_id, value)
+                refused = self.set(gm, object_id, value)
                 self.assertEqual(refused["type"], "error")
                 self.assertEqual(refused["id"], object_id)
-        refused = await self.roll(gm, note["id"])
+        refused = self.roll(gm, note["id"])
         self.assertEqual(refused["message"], "only dice can be set or rolled")
-        self.assertEqual((await self.stored(die["id"]))["value"], 13)
-        self.assertTrue(await player.receive_nothing())
+        self.assertEqual((self.stored(die["id"]))["value"], 13)
+        self.assertTrue(player.receive_nothing())
 
-    async def test_players_set_and_roll_only_the_dice_they_control(self):
-        gm = await self.join(self.gm)
-        player = await self.join(self.player)
-        viewer = await self.join(self.stranger)
-        die_id = await self.gm_die()
+    def test_players_set_and_roll_only_the_dice_they_control(self):
+        gm = self.join(self.gm)
+        player = self.join(self.player)
+        viewer = self.join(self.stranger)
+        die_id = self.gm_die()
 
-        not_theirs = await self.roll(player, die_id)
-        watching = await self.set(viewer, die_id, 3)
-        await self.give(die_id, self.player)
-        given = await self.set(player, die_id, 3)
-        await gm.receive_json_from()
-        await viewer.receive_json_from()
-        await self.change(die_id, locked=True)
-        locked = await self.roll(player, die_id)
-        gm_rolls_it = await self.roll(gm, die_id)
-        await player.receive_json_from()
-        await viewer.receive_json_from()
-        await self.change(die_id, locked=False, hidden=True)
-        hidden = await self.set(player, die_id, 4)
+        not_theirs = self.roll(player, die_id)
+        watching = self.set(viewer, die_id, 3)
+        self.give(die_id, self.player)
+        given = self.set(player, die_id, 3)
+        gm.receive_json_from()
+        viewer.receive_json_from()
+        self.change(die_id, locked=True)
+        locked = self.roll(player, die_id)
+        gm_rolls_it = self.roll(gm, die_id)
+        player.receive_json_from()
+        viewer.receive_json_from()
+        self.change(die_id, locked=False, hidden=True)
+        hidden = self.set(player, die_id, 4)
         # The GM rolls the hidden die: only the GM group hears it.
-        gm_rolls_hidden = await self.roll(gm, die_id)
+        gm_rolls_hidden = self.roll(gm, die_id)
         self.assertEqual(gm_rolls_hidden["die"]["action"], "roll")
-        self.assertTrue(await player.receive_nothing())
-        self.assertTrue(await viewer.receive_nothing())
+        self.assertTrue(player.receive_nothing())
+        self.assertTrue(viewer.receive_nothing())
 
         self.assertEqual(
             not_theirs["message"],
@@ -263,10 +230,10 @@ class DieSocketTests(TransactionTestCase):
 
         # The die a player places is theirs, in their skin: they roll it and
         # change its skin, but its sides are the GM's.
-        own = (await self.create(player, sides=8))["object"]
-        await gm.receive_json_from()
-        rolled = await self.roll(player, own["id"])
-        reskinned = await self.send(
+        own = (self.create(player, sides=8))["object"]
+        gm.receive_json_from()
+        rolled = self.roll(player, own["id"])
+        reskinned = self.send(
             player,
             {
                 "type": "object.update",
@@ -274,7 +241,7 @@ class DieSocketTests(TransactionTestCase):
                 "patch": {"data": {"skin": "gold"}},
             },
         )
-        resided = await self.send(
+        resided = self.send(
             player,
             {
                 "type": "object.update",
@@ -289,15 +256,15 @@ class DieSocketTests(TransactionTestCase):
         self.assertEqual(reskinned["object"]["data"]["skin"], "gold")
         self.assertEqual(resided["message"], "Players may not change this on a die.")
 
-    async def test_too_many_sets_and_rolls_are_refused_for_a_moment(self):
-        gm = await self.join(self.gm)
-        die_id = await self.gm_die()
+    def test_too_many_sets_and_rolls_are_refused_for_a_moment(self):
+        gm = self.join(self.gm)
+        die_id = self.gm_die()
 
         answers = []
         with mock.patch.object(consumers, "time") as clock:
             for now in (100, 100.1, 100.2, 100.3, 100.4, 100.5, 102.1):
                 clock.monotonic.return_value = now
-                answers.append(await self.set(gm, die_id, 4))
+                answers.append(self.set(gm, die_id, 4))
 
         self.assertEqual(
             [message["type"] for message in answers],
@@ -306,24 +273,24 @@ class DieSocketTests(TransactionTestCase):
         self.assertEqual(answers[5]["code"], consumers.DIE_THROTTLED)
         self.assertEqual(answers[5]["id"], die_id)
 
-    async def test_a_toss_moves_and_rolls_in_one_upsert_for_everyone_who_sees_it(self):
-        await self.fog_map(x=5000)
-        gm = await self.join(self.gm)
-        player = await self.join(self.player)
-        viewer = await self.join(self.stranger)
-        die_id = await self.gm_die()
-        prop_id = await self.gm_prop()
+    def test_a_toss_moves_and_rolls_in_one_upsert_for_everyone_who_sees_it(self):
+        self.fog_map(x=5000)
+        gm = self.join(self.gm)
+        player = self.join(self.player)
+        viewer = self.join(self.stranger)
+        die_id = self.gm_die()
+        prop_id = self.gm_prop()
 
         with mock.patch("apps.table.dice.random.randint", return_value=13) as randint:
-            rolled = await self.toss(
+            rolled = self.toss(
                 gm,
                 die_id,
                 {"x": 300, "y": 200.5, "rotation": 45},
                 {"ms": 800, "roll": True},
             )
-        slid = await self.toss(gm, die_id, {"x": 10}, {"ms": 0})
-        flown = await self.toss(gm, prop_id, {"x": 40, "y": 50}, {"ms": 1500})
-        moved = await self.send(
+        slid = self.toss(gm, die_id, {"x": 10}, {"ms": 0})
+        flown = self.toss(gm, prop_id, {"x": 40, "y": 50}, {"ms": 1500})
+        moved = self.send(
             gm, {"type": "object.update", "id": die_id, "patch": {"y": 0}}
         )
 
@@ -344,41 +311,41 @@ class DieSocketTests(TransactionTestCase):
         self.assertEqual(("fling" in moved, "die" in moved), (False, False))
         for socket in (player, viewer):
             for message in (rolled, slid, flown, moved):
-                self.assertEqual(await socket.receive_json_from(), message)
+                self.assertEqual(socket.receive_json_from(), message)
         # The hint is not stored: a late joiner gets the box and the value.
         self.assertEqual(
-            await self.box(die_id),
+            self.box(die_id),
             (10, 0, 45, {"sides": 20, "value": 13, "skin": "jade"}),
         )
 
         # Tossed into unexplored fog, the GM's die leaves the players' tables
         # without its value or flight; a hidden die's toss stays with the GM.
-        fogged = await self.toss(gm, die_id, {"x": 5400}, {"ms": 700, "roll": True})
+        fogged = self.toss(gm, die_id, {"x": 5400}, {"ms": 700, "roll": True})
         self.assertEqual(
             (fogged["die"]["action"], fogged["fling"]), ("roll", {"ms": 700})
         )
         for socket in (player, viewer):
             self.assertEqual(
-                await socket.receive_json_from(),
+                socket.receive_json_from(),
                 {"type": "object.deleted", "id": die_id},
             )
-        await self.change(die_id, hidden=True, x=20)
-        hidden = await self.toss(gm, die_id, {"x": 30}, {"ms": 700, "roll": True})
+        self.change(die_id, hidden=True, x=20)
+        hidden = self.toss(gm, die_id, {"x": 30}, {"ms": 700, "roll": True})
         self.assertEqual(hidden["die"]["action"], "roll")
-        self.assertTrue(await player.receive_nothing())
-        self.assertTrue(await viewer.receive_nothing())
+        self.assertTrue(player.receive_nothing())
+        self.assertTrue(viewer.receive_nothing())
 
-    async def test_a_toss_that_breaks_a_rule_moves_nothing(self):
-        gm = await self.join(self.gm)
-        player = await self.join(self.player)
-        viewer = await self.join(self.stranger)
-        die_id = await self.gm_die()
-        prop_id = await self.gm_prop()
-        note_id = (await self.send(gm, {"type": "object.create", "kind": "note"}))[
-            "object"
-        ]["id"]
-        await player.receive_json_from()
-        await viewer.receive_json_from()
+    def test_a_toss_that_breaks_a_rule_moves_nothing(self):
+        gm = self.join(self.gm)
+        player = self.join(self.player)
+        viewer = self.join(self.stranger)
+        die_id = self.gm_die()
+        prop_id = self.gm_prop()
+        note_id = (self.send(gm, {"type": "object.create", "kind": "note"}))["object"][
+            "id"
+        ]
+        player.receive_json_from()
+        viewer.receive_json_from()
         move, toss = {"x": 500}, {"ms": 500}
         bad_toss = "a toss changes only x, y and rotation"
         bad_fling = "fling must be an object with ms and optionally roll"
@@ -416,20 +383,20 @@ class DieSocketTests(TransactionTestCase):
         ]
         for socket, object_id, patch, fling, error in cases:
             with self.subTest(object_id=object_id, patch=patch, fling=fling):
-                refused = await self.toss(socket, object_id, patch, fling)
+                refused = self.toss(socket, object_id, patch, fling)
                 self.assertEqual(refused["type"], "error")
                 self.assertEqual(refused["message"], error)
                 self.assertEqual(refused["id"], object_id)
 
         # The player's own die, while players may not roll: it slides, a roll is refused.
-        await self.give(die_id, self.player)
-        await database_sync_to_async(
-            type(self.table).objects.filter(pk=self.table.pk).update
-        )(settings={"player_permissions": {"die": {"value": False}}})
-        no_roll = await self.toss(player, die_id, move, {"ms": 500, "roll": True})
-        slides = await self.toss(player, die_id, {"x": 600}, {"ms": 500})
-        await gm.receive_json_from()
-        await viewer.receive_json_from()
+        self.give(die_id, self.player)
+        type(self.table).objects.filter(pk=self.table.pk).update(
+            settings={"player_permissions": {"die": {"value": False}}}
+        )
+        no_roll = self.toss(player, die_id, move, {"ms": 500, "roll": True})
+        slides = self.toss(player, die_id, {"x": 600}, {"ms": 500})
+        gm.receive_json_from()
+        viewer.receive_json_from()
         self.assertEqual(no_roll["message"], "Players may not set or roll a die.")
         self.assertEqual((slides["object"]["x"], "die" in slides), (600, False))
         for fields, error in (
@@ -438,19 +405,19 @@ class DieSocketTests(TransactionTestCase):
             ({"fogged": True}, "unknown object"),
         ):
             with self.subTest(**fields):
-                await self.change(die_id, **fields)
-                refused = await self.toss(player, die_id, move, toss)
-                await self.change(die_id, locked=False, hidden=False, fogged=False)
+                self.change(die_id, **fields)
+                refused = self.toss(player, die_id, move, toss)
+                self.change(die_id, locked=False, hidden=False, fogged=False)
                 self.assertEqual(refused["message"], error)
         self.assertEqual(
-            await self.box(die_id),
+            self.box(die_id),
             (600, 0, 0, {"sides": 20, "value": 20, "skin": "jade"}),
         )
-        self.assertTrue(await gm.receive_nothing())
+        self.assertTrue(gm.receive_nothing())
 
-    async def test_a_dozen_rolling_dice_toss_together_and_more_wait(self):
-        gm = await self.join(self.gm)
-        dice_ids = [await self.gm_die() for _ in range(12)]
+    def test_a_dozen_rolling_dice_toss_together_and_more_wait(self):
+        gm = self.join(self.gm)
+        dice_ids = [self.gm_die() for _ in range(12)]
 
         answers = []
         with mock.patch.object(consumers, "time") as clock:
@@ -458,14 +425,14 @@ class DieSocketTests(TransactionTestCase):
                 clock.monotonic.return_value = now
                 for die_id in dice_ids:
                     answers.append(
-                        await self.toss(gm, die_id, {"x": 5}, {"ms": 900, "roll": True})
+                        self.toss(gm, die_id, {"x": 5}, {"ms": 900, "roll": True})
                     )
             clock.monotonic.return_value = 101
-            too_many = await self.toss(gm, dice_ids[0], {"x": 6}, {"ms": 900})
+            too_many = self.toss(gm, dice_ids[0], {"x": 6}, {"ms": 900})
             # Tosses do not use up the sets and rolls.
-            rolled = await self.roll(gm, dice_ids[0])
+            rolled = self.roll(gm, dice_ids[0])
             clock.monotonic.return_value = 102.1
-            later = await self.toss(gm, dice_ids[0], {"x": 6}, {"ms": 900})
+            later = self.toss(gm, dice_ids[0], {"x": 6}, {"ms": 900})
 
         self.assertEqual({message["type"] for message in answers}, {"object.upserted"})
         self.assertEqual(len(answers), consumers.FLING_LIMIT)

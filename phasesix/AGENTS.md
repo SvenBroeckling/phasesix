@@ -25,22 +25,26 @@ directory; collected static files and uploads are stored in `static_files/` and
 - `uv sync --dev`: install Python 3.14 dependencies and development tools.
 - `uv run manage.py migrate`: apply database migrations.
 - `uv run manage.py runserver`: start the local Django server.
-- `uv run manage.py test --keepdb --parallel auto`: run the test suite against
-  the configured `DATABASE_*` (PostgreSQL) database, with migrations. `--keepdb`
-  reuses the `test_<DATABASE_NAME>` database and only applies new migrations;
-  drop it after editing or removing an existing migration, or when the test
-  database is out of sync. The project test runner clones the worker
-  databases (`test_<name>_1..N`) afresh on every run, so they always match
-  the kept database. Without `--keepdb` every run applies all migrations
-  again, which takes about a minute. Parallel agents or worktrees set their
-  own `DATABASE_NAME` (e.g. `DATABASE_NAME=phasesix_<agent>`) so their test
-  databases don't collide; pass `--noinput` in non-interactive runs.
-- `uv run manage.py test --keepdb --parallel 12 --noinput apps.<app> ...`:
-  the tests of the apps a task touches, for the edit-test loop and for
-  worker and review steps. The full suite runs once per session (see
-  Testing Guidelines). When several agents test at once, cap `--parallel`
-  (e.g. 12) instead of `auto`: each worker holds a PostgreSQL connection
-  (`max_connections` is 100) and a CPU core.
+- `uv run manage.py test --noinput [apps.<app> ...]`: run the tests (all, or
+  the given labels) against the configured `DATABASE_*` PostgreSQL server.
+  The project test runner (`phasesix/test_runner.py`) needs no further
+  options:
+  - Test databases are clones of a migrated template
+    (`phasesix_test_template_<hash of the migration files>`), kept between
+    runs. A new or changed migration builds a new template once (about a
+    minute); otherwise no run migrates, with or without `--keepdb`. The
+    template holds no rows from data migrations.
+  - It runs 12 processes unless `--parallel` says otherwise, the slowest test
+    classes first (`~/.cache/phasesix/test-durations.json`).
+  - Only one test run at a time runs on the machine; others wait for it
+    ("Waiting for ..."). Running suites side by side made each slower than
+    running them one after the other.
+  - While it runs, it holds the `performance` power profile (in
+    `power-saver` the suite takes 3.5 times as long) and restores the previous
+    profile afterwards; `PHASESIX_TEST_POWER_PROFILE=off` leaves it alone.
+  Parallel agents or worktrees set their own `DATABASE_NAME` (e.g.
+  `DATABASE_NAME=phasesix_<agent>`), so a worktree with other migrations does
+  not re-clone another's databases. The full suite takes about a minute.
 - `uv run manage.py makemigrations --check --dry-run`: verify model changes have
   matching migrations.
 - `uv run ruff check --fix . && uv run ruff format .`: lint and format Python
@@ -216,10 +220,21 @@ orchestrator, or by you before committing when working alone).
 
 Tests run only against PostgreSQL (the configured `DATABASE_*`), with all
 migrations applied, and the test runner swaps in the MD5 password hasher.
-Tests must still not rely on data created by data migrations; create what
-they need in `setUpTestData`. CI does not run tests, ruff or the migration
-check: run the full suite, `ruff check`/`ruff format` and
-`makemigrations --check --dry-run` locally before committing.
+The test databases hold no rows from data migrations (only content types and
+permissions): create what a test needs in `setUpTestData`.
+
+Prefer `TestCase` over `TransactionTestCase`: a `TransactionTestCase` empties
+every table after each test and cannot share `setUpTestData`. Table socket
+tests use the synchronous harness in `apps/table/tests/sockets.py`
+(`TableSocketTestMixin` on a `TestCase`), which runs `TableConsumer` in the
+test's thread and transaction. Only tests that need real concurrency (row or
+advisory locks between connections, threads), the websocket routing and origin
+check, or real commits use `TransactionTestCase` with Channels'
+`WebsocketCommunicator`.
+
+CI does not run tests, ruff or the migration check: run the full suite,
+`ruff check`/`ruff format` and `makemigrations --check --dry-run` locally
+before committing.
 
 ## Commit & Pull Request Guidelines
 

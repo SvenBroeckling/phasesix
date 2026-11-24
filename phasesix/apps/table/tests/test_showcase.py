@@ -4,13 +4,11 @@ import json
 import time
 from unittest import mock
 
-from channels.db import database_sync_to_async
-from channels.routing import URLRouter
 from django.conf import settings
 from django.core.cache import cache
 from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TransactionTestCase, override_settings
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
 
@@ -19,33 +17,28 @@ from apps.characters.models import Character, CharacterFoe
 from apps.rules.models import Foe, FoeType
 from apps.table import presence, protocol
 from apps.table.models import Table, TableObject
-from apps.table.routing import websocket_urlpatterns
+from apps.table.tests.sockets import TableSocketTestMixin
 from apps.table.tests.utils import (
     IN_MEMORY_LAYERS,
-    WebsocketCommunicator,
     create_table_world,
-    disconnect_sockets,
     image_bytes,
     plot_element,
 )
 
 
-@disconnect_sockets
-@override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
-class ShowcaseTests(TransactionTestCase):
-    def setUp(self):
-        create_table_world(self)
-        cache.delete(protocol._showcase_key(self.table))
-        self.sockets = []
+class ShowcaseTests(TableSocketTestMixin, TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        create_table_world(cls)
         # A wide portrait: the showcase keeps its whole width, unlike the
         # square token thumbnail.
-        self.npc = Character.objects.create(
+        cls.npc = Character.objects.create(
             name="Innkeeper",
-            created_by=self.gm,
-            plot=self.campaign.get_or_create_plot(),
-            lineage=self.character.lineage,
-            pronoun=self.character.pronoun,
-            currency_map=self.character.currency_map,
+            created_by=cls.gm,
+            plot=cls.campaign.get_or_create_plot(),
+            lineage=cls.character.lineage,
+            pronoun=cls.character.pronoun,
+            currency_map=cls.character.currency_map,
             image=SimpleUploadedFile("inn.png", image_bytes((300, 100)), "image/png"),
         )
         foe = Foe.objects.create(
@@ -53,37 +46,35 @@ class ShowcaseTests(TransactionTestCase):
             name_de="Wolf",
             type=FoeType.objects.create(name_en="Beasts"),
         )
-        self.foe = foe
-        plot_element(self.campaign, foe)
+        cls.foe = foe
+        plot_element(cls.campaign, foe)
         other = Campaign.objects.create(
             name="Other",
-            created_by=self.gm,
-            world_extension=self.campaign.world_extension,
-            epoch_extension=self.campaign.epoch_extension,
-            currency_map=self.campaign.currency_map,
+            created_by=cls.gm,
+            world_extension=cls.campaign.world_extension,
+            epoch_extension=cls.campaign.epoch_extension,
+            currency_map=cls.campaign.currency_map,
         )
-        self.foreign_npc = Character.objects.create(
+        cls.foreign_npc = Character.objects.create(
             name="Stranger",
-            created_by=self.gm,
+            created_by=cls.gm,
             plot=other.get_or_create_plot(),
-            lineage=self.character.lineage,
-            pronoun=self.character.pronoun,
-            currency_map=self.character.currency_map,
+            lineage=cls.character.lineage,
+            pronoun=cls.character.pronoun,
+            currency_map=cls.character.currency_map,
         )
-        self.foreign_foe = Foe.objects.create(name_en="Rat", type=foe.type)
-        plot_element(other, self.foreign_foe)
+        cls.foreign_foe = Foe.objects.create(name_en="Rat", type=foe.type)
+        plot_element(other, cls.foreign_foe)
 
-    async def join(self, user):
-        socket = WebsocketCommunicator(
-            URLRouter(websocket_urlpatterns),
-            f"/ws/table/{self.table.pk}/",
-            headers=[(b"origin", b"http://testserver"), (b"accept-language", b"en")],
-        )
-        socket.scope["user"] = user
-        connected, _code = await socket.connect()
+    def setUp(self):
+        super().setUp()
+        cache.delete(protocol._showcase_key(self.table))
+
+    def join(self, user):
+        socket = self.sockets.open(self.table, user)
+        connected, _code = socket.connect()
         self.assertTrue(connected)
-        self.sockets.append(socket)
-        state = await socket.receive_json_from()
+        state = socket.receive_json_from()
         self.assertEqual(state["type"], "state")
         return socket, state
 
@@ -173,62 +164,59 @@ class ShowcaseTests(TransactionTestCase):
         self.campaign.save()
         self.assertEqual(portrait(self.stranger, visible).status_code, 403)
 
-    async def leave(self, socket):
-        self.sockets.remove(socket)
-        await socket.disconnect()
+    def leave(self, socket):
+        socket.disconnect()
 
-    async def test_gm_shows_an_image_to_everyone(self):
-        gm, state = await self.join(self.gm)
+    def test_gm_shows_an_image_to_everyone(self):
+        gm, state = self.join(self.gm)
         self.assertIsNone(state["showcase"])
-        player, _state = await self.join(self.player)
+        player, _state = self.join(self.player)
 
-        await gm.send_json_to({"type": "showcase.show", "character_id": self.npc.pk})
-        message = await gm.receive_json_from()
+        gm.send_json_to({"type": "showcase.show", "character_id": self.npc.pk})
+        message = gm.receive_json_from()
         self.assertEqual(message["type"], "showcase")
         showcase = message["showcase"]
         self.assertEqual(showcase["kind"], "npc")
         self.assertEqual(showcase["name"], "Innkeeper")
         self.assertEqual(len(showcase["key"]), 32)
-        self.assertEqual(await player.receive_json_from(), message)
+        self.assertEqual(player.receive_json_from(), message)
 
         # The whole image, not the square token crop.
         path = showcase["image_url"].removeprefix(settings.MEDIA_URL)
         with default_storage.open(path) as stored, Image.open(stored) as image:
             self.assertEqual(image.size, (300, 100))
 
-    async def test_foe_and_player_character_without_image(self):
-        gm, _state = await self.join(self.gm)
-        await gm.send_json_to({"type": "showcase.show", "foe_id": self.foe.pk})
-        showcase = (await gm.receive_json_from())["showcase"]
+    def test_foe_and_player_character_without_image(self):
+        gm, _state = self.join(self.gm)
+        gm.send_json_to({"type": "showcase.show", "foe_id": self.foe.pk})
+        showcase = (gm.receive_json_from())["showcase"]
         self.assertEqual(
             (showcase["kind"], showcase["name"], showcase["image_url"]),
             ("plot_foe", "Wolf", None),
         )
-        await gm.send_json_to(
-            {"type": "showcase.show", "character_id": self.character.pk}
-        )
-        second = (await gm.receive_json_from())["showcase"]
+        gm.send_json_to({"type": "showcase.show", "character_id": self.character.pk})
+        second = (gm.receive_json_from())["showcase"]
         self.assertEqual(
             (second["kind"], second["name"]), ("character", self.character.name)
         )
         self.assertNotEqual(second["key"], showcase["key"])
 
-    async def test_players_may_not_show_or_hide(self):
-        gm, _state = await self.join(self.gm)
-        player, _state = await self.join(self.player)
+    def test_players_may_not_show_or_hide(self):
+        gm, _state = self.join(self.gm)
+        player, _state = self.join(self.player)
         for message in (
             {"type": "showcase.show", "character_id": self.character.pk},
             {"type": "showcase.hide"},
         ):
             with self.subTest(message=message["type"]):
-                await player.send_json_to(message)
-                error = await player.receive_json_from()
+                player.send_json_to(message)
+                error = player.receive_json_from()
                 self.assertEqual(error["message"], "only the game master may do this")
-        self.assertTrue(await gm.receive_nothing())
+        self.assertTrue(gm.receive_nothing())
 
-    async def test_only_sources_of_this_campaign(self):
-        gm, _state = await self.join(self.gm)
-        player, _state = await self.join(self.player)
+    def test_only_sources_of_this_campaign(self):
+        gm, _state = self.join(self.gm)
+        player, _state = self.join(self.player)
         for fields in (
             {"character_id": self.foreign_npc.pk},
             {"foe_id": self.foreign_foe.pk},
@@ -241,66 +229,56 @@ class ShowcaseTests(TransactionTestCase):
             {"image_url": "https://evil.example/x.png"},
         ):
             with self.subTest(fields=fields):
-                await gm.send_json_to({"type": "showcase.show", **fields})
-                self.assertEqual((await gm.receive_json_from())["type"], "error")
-        self.assertTrue(await player.receive_nothing())
-        self.assertIsNone(
-            await database_sync_to_async(protocol.get_showcase)(self.table)
-        )
+                gm.send_json_to({"type": "showcase.show", **fields})
+                self.assertEqual((gm.receive_json_from())["type"], "error")
+        self.assertTrue(player.receive_nothing())
+        self.assertIsNone(protocol.get_showcase(self.table))
 
-    async def test_hide_reaches_everyone_and_reconnects_restore_the_showcase(self):
-        gm, _state = await self.join(self.gm)
-        await gm.send_json_to({"type": "showcase.show", "character_id": self.npc.pk})
-        showcase = (await gm.receive_json_from())["showcase"]
+    def test_hide_reaches_everyone_and_reconnects_restore_the_showcase(self):
+        gm, _state = self.join(self.gm)
+        gm.send_json_to({"type": "showcase.show", "character_id": self.npc.pk})
+        showcase = (gm.receive_json_from())["showcase"]
 
         # A player who joins (or reconnects) later gets it with the state.
-        player, state = await self.join(self.player)
+        player, state = self.join(self.player)
         self.assertEqual(state["showcase"], showcase)
-        await self.leave(player)
-        player, state = await self.join(self.player)
+        self.leave(player)
+        player, state = self.join(self.player)
         self.assertEqual(state["showcase"], showcase)
 
-        await gm.send_json_to({"type": "showcase.hide"})
+        gm.send_json_to({"type": "showcase.hide"})
         hidden = {"type": "showcase", "showcase": None}
-        self.assertEqual(await gm.receive_json_from(), hidden)
-        self.assertEqual(await player.receive_json_from(), hidden)
-        _socket, state = await self.join(self.player)
+        self.assertEqual(gm.receive_json_from(), hidden)
+        self.assertEqual(player.receive_json_from(), hidden)
+        _socket, state = self.join(self.player)
         self.assertIsNone(state["showcase"])
 
-    async def test_strangers_never_see_it(self):
-        gm, _state = await self.join(self.gm)
-        await gm.send_json_to({"type": "showcase.show", "character_id": self.npc.pk})
-        await gm.receive_json_from()
-        socket = WebsocketCommunicator(
-            URLRouter(websocket_urlpatterns),
-            f"/ws/table/{self.table.pk}/",
-            headers=[(b"origin", b"http://testserver")],
-        )
+    def test_strangers_never_see_it(self):
+        gm, _state = self.join(self.gm)
+        gm.send_json_to({"type": "showcase.show", "character_id": self.npc.pk})
+        gm.receive_json_from()
+        socket = self.sockets.open(self.table, self.stranger, language=None)
         self.campaign.visibility = self.campaign.Visibility.PARTICIPANTS
-        await database_sync_to_async(self.campaign.save)()
-        socket.scope["user"] = self.stranger
-        connected, _code = await socket.connect()
+        self.campaign.save()
+        connected, _code = socket.connect()
         self.assertTrue(connected)
         self.assertEqual(
-            await socket.receive_output(), {"type": "websocket.close", "code": 4403}
+            socket.receive_output(), {"type": "websocket.close", "code": 4403}
         )
-        await socket.disconnect()
+        socket.disconnect()
 
 
 @override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
-class CampaignShowcaseTests(TransactionTestCase):
+class CampaignShowcaseTests(TestCase):
     """ "Show to players" on the campaign page puts the image in the tables' showcase too."""
 
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         from apps.plots.models import Handout, Location
         from apps.table.models import Table
 
-        create_table_world(self)
-        cache.delete(protocol._showcase_key(self.table))
-        self.second_table = Table.objects.create(campaign=self.campaign, name="Cellar")
-        cache.delete(protocol._showcase_key(self.second_table))
-        cache.delete(presence._key(self.table.pk))
-        cache.delete(presence._key(self.second_table.pk))
+        create_table_world(cls)
+        cls.second_table = Table.objects.create(campaign=cls.campaign, name="Cellar")
 
         def upload(name):
             return SimpleUploadedFile(name, image_bytes((300, 100)), "image/png")
@@ -311,14 +289,14 @@ class CampaignShowcaseTests(TransactionTestCase):
             type=FoeType.objects.create(name_en="Beasts"),
             image=upload("wolf.png"),
         )
-        element = plot_element(self.campaign, foe)
+        element = plot_element(cls.campaign, foe)
         npc = Character.objects.create(
             name="Innkeeper",
-            created_by=self.gm,
-            plot=self.campaign.get_or_create_plot(),
-            lineage=self.character.lineage,
-            pronoun=self.character.pronoun,
-            currency_map=self.character.currency_map,
+            created_by=cls.gm,
+            plot=cls.campaign.get_or_create_plot(),
+            lineage=cls.character.lineage,
+            pronoun=cls.character.pronoun,
+            currency_map=cls.character.currency_map,
             image=upload("inn.png"),
         )
         handout = Handout.objects.create(
@@ -333,12 +311,18 @@ class CampaignShowcaseTests(TransactionTestCase):
         element.npc.add(npc)
         element.handouts.add(handout)
         element.locations.add(location)
-        self.items = {
+        cls.items = {
             "show_npc": (npc, "npc"),
             "show_handout": (handout, "handout"),
             "show_location": (location, "location"),
             "show_foe": (foe, "plot_foe"),
         }
+
+    def setUp(self):
+        cache.delete(protocol._showcase_key(self.table))
+        cache.delete(protocol._showcase_key(self.second_table))
+        cache.delete(presence._key(self.table.pk))
+        cache.delete(presence._key(self.second_table.pk))
 
     def consumer(self, user):
         from channels.layers import get_channel_layer
