@@ -25,6 +25,7 @@ from apps.characters.models import (
 from apps.content_warnings import lists as warning_lists
 from apps.homebrew.visibility import (
     campaigns_seen_by_q,
+    run_characters_homebrew_q,
     runs_campaign_of,
     shows_motives,  # noqa: F401 (the MCP's motives tests import it from here)
 )
@@ -529,12 +530,16 @@ def campaign_homebrew_q(model, user):
 def visible_foes(user):
     """Core foes, homebrew of participated campaigns as ``user`` sees it
     (``campaign_homebrew_q``: no hidden foe for a player), the plot lore of
-    the master plots ``user`` may edit, and the user's own."""
+    the master plots ``user`` may edit, the user's own, and as game master
+    the own homebrew foes of the characters of their campaigns
+    (``run_characters_homebrew_q``), which they see on those characters'
+    sheets: to read, as ``may_write`` stays the creator's."""
     return Foe.objects.filter(
         Q(is_homebrew=False)
         | campaign_homebrew_q(Foe, user)
         | Q(pk__in=Foe.objects.lore().filter(homebrew_plot__in=editable_plots(user)))
         | Q(created_by=user)
+        | run_characters_homebrew_q(user)
     ).distinct()
 
 

@@ -354,6 +354,27 @@ def runs_character_campaign_of(obj, user):
     return campaign is not None and campaign.may_edit(user)
 
 
+def run_characters_homebrew_q(user):
+    """A ``Q`` on a homebrew model with ``homebrew_plot`` (foes, items) for
+    the rows ``runs_character_campaign_of`` answers True for: a character's
+    own homebrew (no campaign or master of its own) whose character plays in
+    a campaign ``user`` runs, or is an NPC of such a campaign's plot. Running
+    a campaign is ``Campaign.may_edit``: having created it."""
+    if user is None or not user.is_authenticated:
+        return Q(pk__in=[])
+    return Q(
+        is_homebrew=True,
+        homebrew_campaign__isnull=True,
+        homebrew_plot__isnull=True,
+    ) & (
+        Q(homebrew_character__campaign__created_by=user)
+        | Q(
+            homebrew_character__campaign__isnull=True,
+            homebrew_character__plot__campaign__created_by=user,
+        )
+    )
+
+
 def may_write_foe(foe, user):
     """Whether ``user`` may change ``foe``: its creator (or a superuser) for
     homebrew, a superuser alone for core foes, whoever may edit the master

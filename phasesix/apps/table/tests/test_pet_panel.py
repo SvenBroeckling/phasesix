@@ -491,18 +491,21 @@ class PetPanelTest(FoePanelFixtures):
 
         normal = ProtectionType.objects.create(name_de="Normal")
         self.foe.foeprotection_set.create(protection_type=normal, value=2)
-        # The GM set the token's health by hand.
+        # A token whose health differs from its companion's: set by hand
+        # before edits on the table were written through
+        # (``operations.write_pet_health``), as old tokens may still be.
         self.token.data = {**self.token.data, "health": {"value": 1, "max": 7}}
         self.token.save()
 
-        # A spent point of protection leaves that health alone ...
+        # A spent point of protection never rewrites the health ...
         with self.captureOnCommitCallbacks(execute=True):
             CharacterFoe.objects.get(pk=self.pet.pk).spend_protection(normal)
         self.token.refresh_from_db()
         self.assertEqual(self.token.data["health"], {"value": 1, "max": 7})
         self.assertEqual(self.token.data["protection_used"], {str(normal.pk): 1})
 
-        # ... and a health change leaves the token's protection alone.
+        # ... and a health change, which brings that token to the
+        # companion's health, never rewrites its protection.
         self.token.data = {**self.token.data, "protection_used": {str(normal.pk): 2}}
         self.token.save()
         with self.captureOnCommitCallbacks(execute=True):
