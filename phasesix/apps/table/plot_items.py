@@ -26,7 +26,15 @@ from django.utils.translation import gettext as _
 from sorl.thumbnail import get_thumbnail
 from transmeta import get_real_fieldname
 
-from apps.plots.models import Handout, Location, Plot, PlotElement, PlotElementFoe
+from apps.plots.models import (
+    Handout,
+    Location,
+    Plot,
+    PlotElement,
+    PlotElementFoe,
+    PlotElementHandout,
+    PlotElementLocation,
+)
 from apps.table import operations, placement, protocol, sources
 from apps.table.models import TableObject
 from apps.table.protocol import (
@@ -112,18 +120,27 @@ def plot_listing(campaign):
 
     Every element is listed, so the tree stays whole; locations and
     handouts only when they have an image or a description, foes always
-    (``_foe``, in the order they were linked). Those no element links follow
-    as a last top-level entry, "Not in any scene" (``UNASSIGNED_ELEMENT_ID``),
-    when there are any to offer; its foes (the plot's pool foes in no scene)
-    count 1 and have ``is_visible`` false, as no scene shows them.
+    (``_foe``), each in the order they were linked, as the campaign plot's
+    chips show them. Those no element links follow as a last top-level entry,
+    "Not in any scene" (``UNASSIGNED_ELEMENT_ID``), when there are any to
+    offer; its foes (the plot's pool foes in no scene) count 1 and have
+    ``is_visible`` false, as no scene shows them.
     """
     plot = campaign_plot(campaign)
     if plot is None:
         return None
     elements = list(
         plot.plotelement_set.prefetch_related(
-            Prefetch("locations", Location.objects.order_by("pk")),
-            Prefetch("handouts", Handout.objects.order_by("pk")),
+            # Links in the order they were made, as the campaign plot's chips
+            # show them (plots.visibility.prepare_campaign_plot_elements).
+            Prefetch(
+                "plotelementlocation_set",
+                PlotElementLocation.objects.select_related("location").order_by("pk"),
+            ),
+            Prefetch(
+                "plotelementhandout_set",
+                PlotElementHandout.objects.select_related("handout").order_by("pk"),
+            ),
             Prefetch(
                 "plotelementfoe_set",
                 PlotElementFoe.objects.select_related("foe__type").order_by("pk"),
@@ -144,8 +161,12 @@ def plot_listing(campaign):
                     "depth": depth,
                     "has_gm_notes": _has_text(element.gm_notes),
                     "has_player_summary": _has_text(element.player_summary),
-                    "locations": _items(element.locations.all()),
-                    "handouts": _items(element.handouts.all()),
+                    "locations": _items(
+                        link.location for link in element.plotelementlocation_set.all()
+                    ),
+                    "handouts": _items(
+                        link.handout for link in element.plotelementhandout_set.all()
+                    ),
                     "foes": [
                         _foe(link.foe, link.count, link.is_visible)
                         for link in element.plotelementfoe_set.all()

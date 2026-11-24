@@ -3957,26 +3957,51 @@ class UnassignedPoolTests(PlotNpcTestCase):
         self.assertEqual(link.count, 6)
 
     def test_a_copy_takes_the_pool_and_the_unassigned_material(self):
+        from django.db import connection
+
+        from apps.plots.models import PlotElementFoe, PlotElementLocation
+
         handout = Handout.objects.create(plot=self.plot, name="Note", description="-")
         location = Location.objects.create(plot=self.plot, name="Bog", description="-")
         self.element.locations.add(location)
         self.plot.foes.add(self.foe)
         self.element.foes.add(self.foe, through_defaults={"count": 6})
+        fen = Location.objects.create(plot=self.plot, name="Fen", description="-")
+        self.element.locations.add(fen)
+        wisp = self.Foe.objects.create(name_de="Irrlicht", type=self.foe.type)
+        self.element.foes.add(wisp)
+        # Updated, the first links move to the end of the table's rows; a scan
+        # returns them in that storage order, as on a large table.
+        with connection.cursor() as cursor:
+            cursor.execute("SET LOCAL enable_indexscan = off")
+            cursor.execute("SET LOCAL enable_bitmapscan = off")
+        PlotElementFoe.objects.filter(foe=self.foe).update(is_visible=True)
+        PlotElementLocation.objects.filter(location=location).update(is_visible=True)
 
         copy = self.plot.clone()
 
-        self.assertEqual(list(copy.foes.all()), [self.foe])
-        # A scene's foe link keeps how many of the foe it has.
+        self.assertCountEqual(copy.foes.all(), [self.foe, wisp])
+        # A scene's foe link keeps how many of the foe it has, and the copy's
+        # links come in the source's order.
+        copied = copy.plotelement_set.get()
         self.assertEqual(
-            list(
-                copy.plotelement_set.values_list(
-                    "name", "plotelementfoe__foe", "plotelementfoe__count"
-                )
-            ),
-            [(self.element.name, self.foe.pk, 6)],
+            [
+                (link.foe, link.count)
+                for link in copied.plotelementfoe_set.order_by("pk")
+            ],
+            [(self.foe, 6), (wisp, 1)],
+        )
+        self.assertEqual(
+            [
+                link.location.name
+                for link in copied.plotelementlocation_set.order_by("pk")
+            ],
+            ["Bog", "Fen"],
         )
         self.assertEqual([h.name for h in copy.unassigned_handouts()], ["Note"])
-        self.assertEqual([loc.name for loc in copy.locations.all()], ["Bog"])
+        self.assertEqual(
+            sorted(loc.name for loc in copy.locations.all()), ["Bog", "Fen"]
+        )
         self.assertNotIn(location, copy.locations.all())
         self.assertNotIn(handout, copy.handouts.all())
         # Deleting the plot takes its material and its pool, not the foe.

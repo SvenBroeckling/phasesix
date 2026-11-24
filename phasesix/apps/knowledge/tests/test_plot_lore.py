@@ -1,5 +1,7 @@
 """Plot lore: a master plot's own foes and items at /plots/<id>/{foes,items}/."""
 
+import json
+
 from apps.armory.models import Item, ItemType
 from apps.homebrew.models import make_lore
 from apps.knowledge.models import AccessToken
@@ -218,6 +220,24 @@ class PlotFoesTest(PlotLoreTestCase):
             text = self.write(self.staff, element, {"foes": [foreign]}, True)
             self.assertIn("is not in this plot's or campaign's scope", text)
         self.assertEqual(set(self.chapter.foes.all()), {self.wolf, self.ghost})
+
+        # New links follow in the written order, kept ones keep their place,
+        # in the element's frontmatter and its foe counts alike.
+        for slug in ("crow", "bear"):
+            Foe.objects.create(name_de=slug, slug=slug, type=self.beast).extensions.add(
+                self.campaign.world_extension
+            )
+        self.write(self.staff, element, {"foes": []})
+        written = ["/foes/crow.md", "/foes/vault-ghost.md", "/foes/wolf.md"]
+        self.write(self.staff, element, {"foes": written})
+        self.write(self.staff, element, {"foes": ["/foes/bear.md", *written[::-1]]})
+        text = self.as_user(self.staff, "read", path=element, lang="en")
+
+        def frontmatter(field):
+            return json.loads(text.split(f"\n{field}: ", 1)[1].split("\n", 1)[0])
+
+        self.assertEqual(frontmatter("foes"), [*written, "/foes/bear.md"])
+        self.assertEqual(list(frontmatter("foe_counts")), [*written, "/foes/bear.md"])
 
     def test_a_scene_counts_its_foes(self):
         element = self.master_path(f"/elements/{self.chapter.pk}.md")

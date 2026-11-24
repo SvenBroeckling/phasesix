@@ -174,23 +174,28 @@ PLOT_RANGES = {
     "starting_template_points": (0, MAX_STARTING_TEMPLATE_POINTS),
     "play_order": (1, 32767),
 }
+# Said in each link field's hint: the order of a written list counts.
+LINK_ORDER = (
+    " The element lists its links in the order they were made: new ones follow "
+    "in the order you write them, kept ones keep their place."
+)
 ELEMENT_FIELDS = {
     "name": "Title of the chapter or scene.",
     "player_summary": "Markdown players read once the game master reveals it.",
     "gm_notes": "Markdown for the game master only.",
     "parent": "Path of the parent element, or null for a chapter.",
     "ordering": "Position among its siblings (integer).",
-    "npcs": "All linked NPCs: paths from /plots/<id>/npcs/index.md.",
+    "npcs": "All linked NPCs: paths from /plots/<id>/npcs/index.md." + LINK_ORDER,
     "foes": "All linked foes: paths (/foes/<slug>.md) of the campaign's foes; "
     "on a master plot of the world's foes and its plot lore. A new link counts "
-    "1 foe, a kept one keeps its count.",
+    "1 foe, a kept one keeps its count." + LINK_ORDER,
     "foe_counts": "How many of each linked foe the scene has, as {path: number} "
     f"(1 to {PlotElementFoe.MAX_COUNT}), e.g. "
     '{"/foes/wolf.md": 6}; the number a table offers to place. Only the foes '
     "you name change; each must be linked (in `foes` of the same write or "
     "already).",
-    "handouts": "All linked handouts: paths of this plot's handouts.",
-    "locations": "All linked locations: paths of this plot's locations.",
+    "handouts": "All linked handouts: paths of this plot's handouts." + LINK_ORDER,
+    "locations": "All linked locations: paths of this plot's locations." + LINK_ORDER,
 }
 # Element field -> link kind of PLOT_ELEMENT_LINKS.
 LINK_FIELDS = {
@@ -541,24 +546,33 @@ class PlotView:
         refs = [ref(value, field) for value in values]
         if key == "pk":
             refs = [value if value.isdigit() else "0" for value in refs]
-        items = list(queryset.filter(**{f"{key}__in": refs}))
-        found = {str(getattr(item, key)) for item in items}
+        found = {
+            str(getattr(item, key)): item
+            for item in queryset.filter(**{f"{key}__in": refs})
+        }
         for value, item_ref in zip(values, refs, strict=True):
             if item_ref not in found:
                 raise ValidationError(
                     f"{field}: {value} is not in this plot's or campaign's scope."
                 )
-        return items
+        # In the written order, each once.
+        return list({item_ref: found[item_ref] for item_ref in refs}.values())
 
     def set_links(self, element, kind, items):
-        """Link exactly ``items``; kept links keep their visibility (and a
-        foe its count), new ones are hidden."""
+        """Link exactly ``items``; kept links keep their place and visibility
+        (and a foe its count), new ones are hidden and follow in the order of
+        ``items``, as the element lists its links in the order they were made."""
         relation, through = PLOT_ELEMENT_LINKS[kind]
+        links = through.objects.filter(plotelement=element)
         # What is unlinked stays on the plot, unassigned.
-        through.objects.filter(plotelement=element).exclude(
-            **{f"{through.item_field}__in": items}
-        ).delete()
-        getattr(element, relation).add(*items, through_defaults={"is_visible": False})
+        links.exclude(**{f"{through.item_field}__in": items}).delete()
+        kept = set(links.values_list(f"{through.item_field}_id", flat=True))
+        # One by one: add() with several makes the links in no particular order.
+        for item in items:
+            if item.pk not in kept:
+                getattr(element, relation).add(
+                    item, through_defaults={"is_visible": False}
+                )
 
     def resolve_counts(self, element, value, foes):
         """``{foe pk: count}`` from ``foe_counts`` (``{path: number}``).
