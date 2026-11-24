@@ -26,7 +26,7 @@ const DOT_MIN_FACTOR = 0.5;
 const DOT_MAX_FACTOR = 2;
 /**
  * The elements that size by the settled camera scale (`var(--cam-scale)` in table.css: grid
- * lines, badges, measures, path hit strokes and handles, selection glows). The scale is written
+ * lines, badges, measures, path hit strokes and handles, selection glows, text labels' outlines). The scale is written
  * into one style rule for just these, which their few descendants inherit: set on the viewport,
  * every node of the table restyled on each settle (100–250 ms on a busy table). A new rule that
  * uses `--cam-scale` adds its element here.
@@ -42,6 +42,7 @@ const CAM_SCALE_SELECTOR = [
   ".table-object.is-selected .table-prop",
   ".table-gminfo__row",
   ".table-gminfo-cluster",
+  ".table-object.is-label .table-note__text",
 ].join(", ");
 /**
  * Elements whose animations pause while the camera moves (`.is-camera-moving` in table.css): image

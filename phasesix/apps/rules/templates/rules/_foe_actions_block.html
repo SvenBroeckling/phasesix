@@ -1,34 +1,39 @@
-{% load rules_extras %}
-{% load characters_extras %}
-{% load i18n %}
+{% load i18n rules_extras %}
 {% comment %}
-  roll_campaign: a campaign to roll the actions for (only for its game master);
-  without it the block shows no roll buttons.
+  A foe's actions as a sidebar section, one entry per action: the campaign's plot-foe sidebar and
+  a character's pet (characters/sidebar/foe.html).
+  Who rolls, only for whoever may roll: `roll_campaign` (a campaign's id, its game master) or
+  `roll_character` (a character's id, for its pet); each action with dice then gets a roll button,
+  headed "`roller_name`: action" (the foe's name by default, a pet's own name) and named for screen
+  readers by its action and dice, as in the table's panels. Without either,
+  or for an action without dice (skill 0, a passive effect), the entry shows the dice as text or
+  nothing.
 {% endcomment %}
-{% if foe.foeaction_set.exists %}
-  <a class="text-muted text-decoration-none small mb-2 d-block" data-bs-toggle="collapse"
-     href="#foeActions-{{ foe.id }}"
-     role="button" aria-expanded="false" aria-controls="foeActions-{{ foe.id }}">
-    {% trans "Show actions" %} <i class="fas fa-chevron-down"></i>
-  </a>
-  <div class="collapse" id="foeActions-{{ foe.id }}">
-    {% for action in foe.foeaction_set.all %}
-      <hr>
-      <div class="mb-2">
-        <h5>{{ action.name }} ({% color_value_span action.skill 10 %})</h5>
-        {% if roll_campaign %}
-          <button class="btn btn-primary btn-sm mb-2 dice-roll"
-                  data-dice-roll="{{ action.skill }}d6"
-                  data-dice-header="{{ foe.name }}: {{ action.name }}"
-                  data-dice-description="{{ action.effect }}"
-                  data-dice-campaign="{{ roll_campaign.id }}">
-            <i class="fas fa-dice-d6" aria-hidden="true"></i>
-            {% trans "Roll" %} <span class="visually-hidden">{{ action.name }}</span>
-            ({{ action.skill }}{% trans "d6" %})
-          </button>
-        {% endif %}
-        {{ action.effect|phasesix_markup }}
-      </div>
-    {% endfor %}
-  </div>
-{% endif %}
+{% with actions=foe.foeaction_set.all name=roller_name|default:foe.name %}
+  {% if actions %}
+    <section class="sidebar-section">
+      <h3 class="sidebar-section-title">{% trans "Actions" %}</h3>
+      <ul class="sidebar-entries">
+        {% for action in actions %}
+          <li class="sidebar-entry">
+            <div class="sidebar-entry-head">
+              <h4 class="sidebar-entry-title">{{ action.name }}</h4>
+              {% if action.skill > 0 and not roll_campaign and not roll_character %}<span class="sidebar-entry-aside">{{ action.skill }}{% trans "d6" %}</span>{% endif %}
+            </div>
+            {% if action.effect %}<div class="foe-entry-text">{{ action.effect|phasesix_markup }}</div>{% endif %}
+            {% if action.skill > 0 %}
+              {% if roll_campaign or roll_character %}
+                <div class="sidebar-actions">
+                  {% blocktrans with action=action.name dice=action.skill asvar roll_label %}Roll {{ action }}, {{ dice }}d6{% endblocktrans %}
+                  {% with header=name|add:": "|add:action.name %}
+                    {% include "characters/sidebar/_roll_button.html" with dice=action.skill header=header description=action.effect campaign=roll_campaign character=roll_character aria_label=roll_label %}
+                  {% endwith %}
+                </div>
+              {% endif %}
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+{% endwith %}

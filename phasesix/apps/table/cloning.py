@@ -7,7 +7,11 @@ characters and pets are left out, controllers are cleared and no combat is
 copied. Tokens of the plot's NPCs follow the NPC copies of the plot clone.
 Battlemaps keep their fog of war settings but start unexplored, so what lies
 on them is fogged. A marker without a colour of its own keeps showing its
-creator's (``data.color_user_id``), since its copy is ``created_by``'s.
+creator's (``data.color_user_id``), since its copy is ``created_by``'s. A die
+keeps its sides, value and skin; like every copy it has no controllers.
+An image made into a handout or location (``plot_items.create_plot_item``)
+links the copy of its item the plot clone made (``lore_map``), and nothing
+when it has none: a copy never links another plot's item.
 """
 
 import copy
@@ -38,6 +42,17 @@ def _npc_id(npc_map, character_id):
     return getattr(npc, "pk", npc)
 
 
+def _item_ids(lore_map, model, target_plot):
+    """``{original pk: copy pk}`` of ``lore_map``'s ``model`` copies on ``target_plot``."""
+    if target_plot is None:
+        return {}
+    return {
+        original.pk: item.pk
+        for original, item in (lore_map or {}).items()
+        if isinstance(original, model) and item.plot_id == target_plot.pk
+    }
+
+
 def clone_table(
     table, *, campaign=None, plot=None, npc_map=None, created_by=None, lore_map=None
 ):
@@ -48,9 +63,16 @@ def clone_table(
     player character, an NPC outside the plot) and pet tokens are dropped;
     rules foes stay linked, except foes ``lore_map`` (``{original: copy}``,
     as ``Plot.clone`` fills it) has copies of: their tokens show the copies.
+    Images made into a handout or location link its copy in ``lore_map`` on
+    the copy's plot (``plot``, or ``campaign``'s plot), else nothing.
     Files are copied and removed again if the copy fails.
     """
+    from apps.plots.models import Handout, Location, Plot
+
     npc_map = npc_map or {}
+    target_plot = plot or Plot.objects.filter(campaign=campaign).first()
+    handout_ids = _item_ids(lore_map, Handout, target_plot)
+    location_ids = _item_ids(lore_map, Location, target_plot)
     with remove_files_on_error(), transaction.atomic():
         clone = Table.objects.create(
             campaign=campaign,
@@ -95,6 +117,8 @@ def clone_table(
                 locked=source.locked,
                 character_id=character_id,
                 foe_id=source.foe_id,
+                handout_id=handout_ids.get(source.handout_id),
+                location_id=location_ids.get(source.location_id),
                 data=data,
                 created_by=created_by,
             )

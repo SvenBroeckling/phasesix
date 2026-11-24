@@ -14,7 +14,8 @@ table's ``grid_defaults.size`` px (the grid new battlemaps get), with cell
 one holding its top-left corner. An object lying on a battlemap also shows
 the cell of the map's own grid (``protocol.battlemap_at``, as the table's
 token rule finds it). GM info (``gminfo``: a pin with a heading and a
-Markdown text, never sent to players) is listed apart from the layers.
+Markdown text, never sent to players) is listed apart from the layers. A
+die (``die``) shows its sides, value and skin; ``roll`` rolls it.
 ``table_creators`` creates objects through the object list,
 ``table_placement`` turns a ``position`` into a box. ``convert_to`` turns a
 note into GM info and back (``apps.table.convert``).
@@ -64,6 +65,7 @@ from apps.knowledge.kinds.table_placement import (
 from apps.knowledge.kinds.world import readable_worlds
 from apps.plots.models import Plot
 from apps.table import convert, fog, operations, protocol
+from apps.table.dice import SKINS as DICE_SKINS
 from apps.table.models import Table, TableObject
 from apps.table.path_styles import PATH_MARKERS, PATH_MOTIONS, PATH_STYLES
 from apps.table.permissions import player_permissions
@@ -100,6 +102,7 @@ KIND_TITLES = {
     TableObject.KIND_MEASURE: "Measures",
     TableObject.KIND_MARKER: "Markers",
     TableObject.KIND_GMINFO: "GM info",
+    TableObject.KIND_DIE: "Dice",
 }
 # The kinds whose ``data.text`` is the object document's body.
 TEXT_KINDS = (TableObject.KIND_NOTE, TableObject.KIND_GMINFO)
@@ -113,6 +116,75 @@ MAX_TABLE_NAME = Table._meta.get_field("name").max_length
 
 def choices(values):
     return ", ".join(values)
+
+
+DIE_SIDES_TEXT = choices(map(str, protocol.DIE_SIDES))
+# What dice are for, in the server instructions, the table lists, the
+# campaign and plot documents, the table document and the object list.
+DICE_PURPOSE = (
+    "values the group tracks in play, such as counters, countdowns or the rounds left"
+)
+# What a table holds, for the server instructions, the table lists and the
+# campaign and plot documents.
+TABLE_HOLDS = (
+    "maps, tokens, notes, GM info (text only the game master sees) and dice "
+    f"({DICE_PURPOSE}) on a grid"
+)
+DIE_BASICS = (
+    "A die lies on the table and shows a value until someone sets or rolls it; "
+    f"it has {DIE_SIDES_TEXT} sides and is for {DICE_PURPOSE}."
+)
+DIE_SET_AND_ROLL = (
+    'On its document, write "data": {"value": n} to set it and "roll": true to '
+    "roll it: the server draws the value and open tables show the die tumble; "
+    "it is no campaign roll and never explodes."
+)
+# Who may set and roll a die, in the words of the table document's
+# ``player_permissions`` (``consumers.change_die``, ``permissions.check_die_change``).
+DICE_RULE = (
+    "The game master sets and rolls every die. A player sets and rolls only "
+    "unlocked dice they see: those they control (they placed it, or the game "
+    'master gave it to them on the table) while the table\'s "player_permissions" '
+    'has "die": {"value": true}, and every one while "edit_all" is true, '
+    'whatever "die" says.'
+)
+DICE_HELP = (
+    f'{DIE_BASICS} Place one by writing {{"kind": "die", '
+    '"sides": 6, "value": 3, "position": ...} to the table\'s object list: '
+    f"sides (default {protocol.DIE_DEFAULT_SIDES}), value a "
+    "whole number from 1 to its sides (default its highest), skin one of the "
+    f"dice skins the list names (default your own). {DIE_SET_AND_ROLL} "
+    f"{DICE_RULE}"
+)
+
+
+def die_sides(name, value):
+    """``value`` if a die can have that many sides (``protocol.die_data``)."""
+    try:
+        return protocol.die_data(None, {"sides": value})["sides"]
+    except ProtocolError:
+        raise ValidationError(
+            f"{name}: a whole number, one of {DIE_SIDES_TEXT}"
+        ) from None
+
+
+def die_value(name, value, sides):
+    """``value`` if a die of ``sides`` can show it (``protocol.die_value``)."""
+    try:
+        return protocol.die_value(value, sides)
+    except ProtocolError:
+        raise ValidationError(
+            f"{name}: a whole number from 1 to {sides} for a d{sides}"
+        ) from None
+
+
+def tables_line(tables_path):
+    """One line for a campaign or plot document: where its tables are and what they hold."""
+    return (
+        f"Its virtual tables are listed at {tables_path}: {TABLE_HOLDS}. A "
+        "table's object list (/tables/<id>/objects/index.md) says how to add "
+        "each kind, a die too."
+    )
 
 
 TABLE_FIELDS = {
@@ -194,8 +266,13 @@ CONVERT_HINTS = {
     "top-left corner lies 24 px left of and above the pin, sized for the "
     "text; icon and section go. Write it alone.",
 }
+ROLL_HINT = (
+    "true rolls the die: the server draws its value (1 to its sides), and open "
+    "tables see it tumble. Like a roll on the table, it is no campaign roll and "
+    "never explodes."
+)
 # Row write fields that act instead of changing a value, in the order they run.
-ACTION_FIELDS = ("reset_fog", "remove_battlemap")
+ACTION_FIELDS = ("reset_fog", "remove_battlemap", "roll")
 IMAGE_DATA = {
     "grid": GRID_HINT,
     "fog": FOG_HINT,
@@ -206,11 +283,17 @@ IMAGE_DATA = {
 DATA_KEYS = {
     TableObject.KIND_NOTE: {
         "text": f"the note's Markdown text, up to {MAX_NOTE_CHARACTERS} characters",
-        "color": COLOR_HINT,
-        "style": f"the paper: {choices(protocol.NOTE_STYLES)}",
+        "color": f"a paper's colour, {COLOR_HINT}",
+        "style": f"the paper: {choices(protocol.NOTE_STYLES)}; label is no paper, "
+        "only the outlined text, to name what lies on a map or picture (size the box "
+        "to the text); a label without font, size or align shows oldprint, xl and "
+        "center",
         "font": choices(protocol.NOTE_FONTS),
-        "size": f"the text size: {choices(protocol.NOTE_SIZES)}",
+        "size": f"the text size: {choices(protocol.NOTE_SIZES)} (s 14 px to 4xl 112 "
+        "px, scaling with the map; 2xl to 4xl are headings for a room or a region)",
         "align": choices(protocol.NOTE_ALIGNS),
+        "ink": f"a label's text colour: {choices(protocol.NOTE_INKS)} (default light; "
+        "each is outlined in the opposite tone)",
     },
     TableObject.KIND_PATH: {
         "nodes": "2 to 200 nodes {x, y, in, out, type} in px from the box's "
@@ -256,6 +339,13 @@ DATA_KEYS = {
         "icon": f"its sigil: {choices(protocol.GMINFO_ICONS)}",
         "section": "true makes it the heading of a part of the table (a chapter, "
         "a map) that stays readable zoomed out",
+    },
+    TableObject.KIND_DIE: {
+        "sides": f"the number of sides: {DIE_SIDES_TEXT}; a die with fewer "
+        "sides keeps its value if it can show it, else it shows its new highest",
+        "value": "the value it shows, a whole number from 1 to its sides; open "
+        'tables turn it to that face (write "roll": true for a random one)',
+        "skin": f"its dice skin: {choices(DICE_SKINS)}",
     },
 }
 
@@ -351,6 +441,12 @@ class Layout:
             if data.get("section"):
                 parts.append("section")
             parts.append(f"icon {data.get('icon', 'info')}")
+        if obj.kind == TableObject.KIND_DIE:
+            data = obj.data if isinstance(obj.data, dict) else {}
+            parts.append(
+                f"d{protocol.die_sides(data)} showing {data.get('value')}, "
+                f"skin {data.get('skin')}"
+            )
         parts.append(place)
         on_map = self.map_cell(obj)
         if on_map:
@@ -377,7 +473,12 @@ class Layout:
 
 def table_objects(table):
     return table.tableobject_set.select_related(
-        "character", "foe", "character_foe__foe", "character_foe__character"
+        "character",
+        "foe",
+        "character_foe__foe",
+        "character_foe__character",
+        "handout",
+        "location",
     ).order_by("z", "created_at")
 
 
@@ -386,6 +487,8 @@ def object_path(obj):
 
 
 def object_title(obj):
+    if not obj.name and obj.kind == TableObject.KIND_DIE:
+        return f"d{protocol.die_sides(obj.data)} die"
     return obj.name or f"Unnamed {obj.kind}"
 
 
@@ -401,6 +504,21 @@ def token_source(obj):
         kind = "character" if character.campaign_id else "npc"
         return {"kind": kind, "id": character.pk, "name": character.name}
     return None
+
+
+def plot_item(obj):
+    """``{kind, id, name, path}`` of the handout or location the image is kept
+    as in the plot (``plot_items.create_plot_item``), else ``None``."""
+    item = obj.plot_item
+    if item is None:
+        return None
+    kind = "handout" if obj.handout_id else "location"
+    return {
+        "kind": kind,
+        "id": item.pk,
+        "name": item.name,
+        "path": link(kind, plot=item.plot_id, id=item.pk),
+    }
 
 
 def map_grid(obj):
@@ -518,7 +636,8 @@ class CampaignTables(Doc):
             f"[{campaign.name}]({link('campaign', slug=campaign.slug)})."
         )
         intro += (
-            ' Write {"name": ...} here to create a table; it starts with the '
+            f" A table holds {TABLE_HOLDS}; its object list says how to add each "
+            'kind. Write {"name": ...} here to create a table; it starts with the '
             "campaign's picture as its map and a token for every player character."
         )
         return index(
@@ -553,7 +672,10 @@ class PlotTables(Doc):
             f"[{plot.name}]({link('plot', plot=plot.pk)}); a campaign adopting "
             "the plot gets a copy of them."
         )
-        intro += ' Write {"name": ...} here to create an empty table.'
+        intro += (
+            f" A table holds {TABLE_HOLDS}; its object list says how to add each "
+            'kind. Write {"name": ...} here to create an empty table.'
+        )
         return index(
             f"Tables of {plot.name}",
             {"Tables": [table_entry(table) for table in tables]},
@@ -654,7 +776,11 @@ class TableDoc(Doc):
             "## Objects\n\nBottom to top: the map layer, the objects layer, the "
             "tokens layer; inside a layer by stacking order. Then the GM info "
             "(headings and texts only the game master sees, pinned to a point), "
-            "top to bottom.\n\n" + "\n\n".join(overview)
+            'top to bottom. A die reads like "die, d20 showing 17, skin bronze": '
+            "its type, the value it shows and its skin, then its place.\n\n"
+            + DICE_HELP
+            + "\n\n"
+            + "\n\n".join(overview)
         )
         scope = (
             {"campaign": link("campaign", slug=table.campaign.slug)}
@@ -812,6 +938,7 @@ class ObjectDoc(Doc):
             grid=map_grid(obj),
             fog=map_fog(obj),
             source=token_source(obj),
+            plot_item=plot_item(obj),
             url=absolute_url(obj.get_url()),
             controlled_by=sorted(user.username for user in obj.controlled_by.all()),
             data=data,
@@ -848,6 +975,10 @@ class ObjectDoc(Doc):
             with operation_errors():
                 operations.remove_battlemap(table, obj)
             answer += "; it is a plain image now"
+        if "roll" in actions:
+            with operation_errors():
+                obj = operations.change_die(table, obj.pk, roll=True, by=self.user.pk)
+            answer += f"; it rolled a {obj.data['value']}"
         return answer
 
     def convert(self, table, obj, fields):
@@ -895,6 +1026,8 @@ def object_fields(kind):
     if kind in (TableObject.KIND_MAP, TableObject.KIND_IMAGE):
         fields["reset_fog"] = RESET_FOG_HINT
         fields["remove_battlemap"] = REMOVE_BATTLEMAP_HINT
+    if kind == TableObject.KIND_DIE:
+        fields["roll"] = ROLL_HINT
     return fields
 
 
@@ -983,6 +1116,14 @@ def object_data(obj, data):
     if obj.kind == TableObject.KIND_TOKEN and "shape" in data:
         if data["shape"] not in ("round", "square"):
             raise ValidationError("data.shape: round or square")
+    if obj.kind == TableObject.KIND_DIE:
+        sides = protocol.die_sides(obj.data)
+        if "sides" in data:
+            sides = die_sides("data.sides", data["sides"])
+        if "value" in data:
+            die_value("data.value", data["value"], sides)
+        if "skin" in data and data["skin"] not in DICE_SKINS:
+            raise ValidationError(f"data.skin: one of {choices(DICE_SKINS)}")
     grid = data.get("grid")
     if grid is not None:
         if not isinstance(grid, dict):
@@ -1060,7 +1201,9 @@ document to turn it into GM info.
 "position": {"on": "<map id>", "col": c, "row": r}; "auto" and "near" take a \
 spot that covers nothing, so they never land on a map. Keep foes and secret \
 NPCs hidden until they appear.
-- Use props and paths sparingly, where they help play.
+- Use props and paths sparingly, where they help play. Place a die ("kind": \
+"die", "sides", "value") where the group tracks a number during play; write \
+"data": {"value": n} on its document to set it and "roll": true to roll it.
 - Set the table's "start_view" on the first scene.
 - Change or move an object through its own document \
 (/tables/<id>/objects/<uuid>.md). Read the table again at the end and check \

@@ -1,35 +1,26 @@
-{% load rules_extras %}
-{% load i18n %}
-{% load characters_extras %}
+{% load i18n characters_extras rules_extras %}
 
-<div class="row mb-3">
-  <div class="col-12 text-center">
-    <span class="fs-1">
-      {% color_value_span object.base_value 5 %} +
-      {% color_value_span object.modifier 2 %} =
-      {% color_value_span object.value 5 %}
-    </span>
-  </div>
-</div>
-
-{% if may_edit %}
-  <div class="row">
-    <div class="col-12">
-      <button data-dice-roll="{{ object.value }}d6"
-              data-dice-header="{{ object.skill }}"
-              data-dice-description=""
-              data-dice-character="{{ object.character.id }}"
-              class="btn btn-primary btn-sm w-100 dice-roll">
-        <i class="fas fa-dice-five fa-fw"></i> {% trans 'Roll' %}</button>
+<div class="sidebar-stack">
+  <div class="sidebar-hero">
+    <div class="sidebar-figure">
+      <span class="sidebar-figure-value">{% color_value_span object.value 5 %}</span>
+      <span class="sidebar-figure-label">{% trans "Skill" %}</span>
     </div>
   </div>
-{% endif %}
 
-<div class="row">
-  <div class="col-12 {% if may_edit %}mt-3{% endif %}">
-    <div class="text-muted mb-2">
-      <b>{% trans "Attribute" %}</b>: {{ object.skill.reference_attribute_1 }}
+  {% if may_edit %}
+    <div class="sidebar-actions">
+      {% include "characters/sidebar/_roll_button.html" with dice=object.value header=object.skill character=object.character.id %}
     </div>
+  {% endif %}
+
+  {% trans "Where the value comes from" as breakdown_title %}
+  {% include "characters/sidebar/_breakdown.html" with breakdown=skill_breakdown title=breakdown_title key="skill" %}
+
+  <div class="sidebar-prose">
     {{ object.skill.description|phasesix_markup }}
   </div>
+
+  {% url 'admin:rules_skill_change' object.skill.id as admin_url %}
+  {% include "characters/sidebar/_admin_link.html" with url=admin_url %}
 </div>

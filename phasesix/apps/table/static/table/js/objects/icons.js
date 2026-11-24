@@ -19,6 +19,8 @@ const PATHS = {
   image: "M3 5h18v14H3zM5 7v10h14V7zM6 16l4-5 3 3.5 2-2 3 3.5zM15.5 8.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z",
   music: "M9 17.5a2.5 2.5 0 1 1-2-2.45V5l11-2v11.5a2.5 2.5 0 1 1-2-2.45V6.4L9 7.8z",
   note: "M5 3h14v18H5zM7 5v14h10V5zM9 8h6v1.5H9zM9 11.5h6V13H9zM9 15h4v1.5H9z",
+  // A serifed capital T: a text label.
+  label: "M4.5 4h15v4.5h-2V6.5h-4.25V18H15v2H9v-2h2.25V6.5H6.5v2h-2z",
   gear: "M10.6 4h2.8l.5 2.6a7.6 7.6 0 0 1 1.9 1.1l2.5-.9 1.4 2.4-2 1.7a7.7 7.7 0 0 1 0 2.2l2 1.7-1.4 2.4-2.5-.9a7.6 7.6 0 0 1-1.9 1.1l-.5 2.6h-2.8l-.5-2.6a7.6 7.6 0 0 1-1.9-1.1l-2.5.9-1.4-2.4 2-1.7a7.7 7.7 0 0 1 0-2.2l-2-1.7 1.4-2.4 2.5.9a7.6 7.6 0 0 1 1.9-1.1zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z",
   measureLine: "M4.6 17.9L17.9 4.6l1.5 1.5L6.1 19.4zM5.3 15.5a2.6 2.6 0 1 1 0 5.2 2.6 2.6 0 0 1 0-5.2zM18.7 2.3a2.6 2.6 0 1 1 0 5.2 2.6 2.6 0 0 1 0-5.2z",
   measureCircle: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 2a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM12 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z",
@@ -65,6 +67,8 @@ const PATHS = {
   nodeDelete: "M3 9h6v6H3zM12 11.25h9v1.5h-9z",
   // An arrow pointing up; the step arrows rotate it for the other directions.
   arrowUp: "M12 3.5l7.5 7.5-1.6 1.6-4.8-4.8V20.5h-2.2V7.8l-4.8 4.8L4.5 11z",
+  // An arrow out of a box: a link that opens in a new tab.
+  external: "M13.5 3.5h7v7h-2V6.9l-7.3 7.3-1.4-1.4 7.3-7.3h-3.6zM4 6.5h7v2H6v9.5h9.5v-5h2V20H4z",
   // A globe: the campaign world (its wiki and foes).
   globe: "M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18zM12 4.6a7.4 7.4 0 1 0 0 14.8a7.4 7.4 0 1 0 0-14.8zM4 11.25h16v1.5H4zM12 3.5c2.2 2.3 3.4 5.3 3.4 8.5s-1.2 6.2-3.4 8.5c-2.2-2.3-3.4-5.3-3.4-8.5s1.2-6.2 3.4-8.5zM12 5.9c-1.2 1.8-1.8 3.9-1.8 6.1s.6 4.3 1.8 6.1c1.2-1.8 1.8-3.9 1.8-6.1s-.6-4.3-1.8-6.1z",
   // A chevron pointing right; turned down when what it opens is open.

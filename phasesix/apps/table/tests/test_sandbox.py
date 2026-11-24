@@ -145,10 +145,11 @@ class TableSandboxTests(TestCase):
         )
 
         self.assertIn("You are a player now", config["objects"][1]["html"])
-        # The player's own pieces: the heroes and their companion.
+        # The player's own pieces: the heroes, their companion and a die.
         own = [obj for obj in config["objects"] if obj["controlled_by"]]
         self.assertEqual(
-            sorted(obj["kind"] for obj in own), ["token"] * (sandbox.HERO_COUNT + 1)
+            sorted(obj["kind"] for obj in own),
+            ["die"] + ["token"] * (sandbox.HERO_COUNT + 1),
         )
         self.assertTrue(all(obj["controlled_by"] == [sandbox.PLAYER_ID] for obj in own))
 
@@ -186,7 +187,9 @@ class TableSandboxTests(TestCase):
                 "map": 1,
                 # The travel map; the wanted portrait comes with a foe's image.
                 "image": 1,
-                "note": 4,
+                # The note to try, the letter, the wanted poster and two text labels:
+                # the music's caption and the lake's name on the travel map.
+                "note": 5,
                 "audio": 1,
                 "token": sandbox.HERO_COUNT + sandbox.FOE_COUNT + 1,
                 "measure": 4,
@@ -194,6 +197,7 @@ class TableSandboxTests(TestCase):
                 "path": 3,
                 "marker": 4,
                 "gminfo": 4,
+                "die": 2,
             },
         )
         by_id = {obj["id"]: obj for obj in objects}
@@ -256,6 +260,25 @@ class TableSandboxTests(TestCase):
                     self.assertTrue(obj["hidden"])
                 elif obj["kind"] == "image":
                     self.assertIn(data["imageFrame"], protocol.IMAGE_FRAMES)
+                elif obj["kind"] == "die":
+                    self.assertEqual(protocol.die_data(data, {}), data)
+                    self.assertEqual(obj["width"], protocol.DIE_SIZE)
+
+        def box(obj):
+            return obj["x"], obj["y"], obj["x"] + obj["width"], obj["y"] + obj["height"]
+
+        def overlap(a, b):
+            return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+        # The dice lie apart from everything else on the battlemap: heroes,
+        # foes, markers, measures, each other.
+        dice = [obj for obj in objects if obj["kind"] == "die"]
+        for die in dice:
+            for other in objects:
+                if other is die or other["layer"] == "map":
+                    continue
+                with self.subTest(die=die["id"], other=other["id"]):
+                    self.assertFalse(overlap(box(die), box(other)))
         self.assertEqual(
             sum(
                 1
@@ -289,6 +312,12 @@ class TableSandboxTests(TestCase):
         self.assertEqual(music["name"], "Yavonian Folk Music (efka)")
         caption = by_id["sandbox-note-music"]
         self.assertFalse(caption["hidden"])
+        self.assertEqual(caption["data"]["style"], "label")
+        # The lake's name lies on the travel map.
+        lake = by_id["sandbox-label-lake"]
+        self.assertEqual(lake["data"]["style"], "label")
+        self.assertTrue(region["x"] < lake["x"] < region["x"] + region["width"])
+        self.assertTrue(region["y"] < lake["y"] < region["y"] + region["height"])
         # Right under the card, as its caption.
         self.assertEqual(caption["x"], music["x"])
         gap = caption["y"] - (music["y"] + music["height"])

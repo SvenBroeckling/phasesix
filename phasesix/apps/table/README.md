@@ -56,7 +56,7 @@ adventure and world pickers draw from it.
 |---|---|
 | `id` | UUID, assigned by the server; clients never choose ids |
 | `table` | FK, cascade |
-| `kind` | `image`, `map`, `token`, `audio`, `video`, `note`, `measure`, `prop`, `path`, `marker`, `gminfo` |
+| `kind` | `image`, `map`, `token`, `audio`, `video`, `note`, `measure`, `prop`, `path`, `marker`, `gminfo`, `die` |
 | `name` | up to 120 chars, may be blank |
 | `x`, `y`, `width`, `height`, `rotation` | floats, world px; `x`/`y` is the top-left corner, rotation in degrees |
 | `z` | int, stacking order inside a layer |
@@ -65,6 +65,7 @@ adventure and world pickers draw from it.
 | `file` | upload, stored as `table/<table_id>/<uuid4>.<ext>` |
 | `controlled_by` | M2M to users who may move the object |
 | `character`, `foe`, `character_foe` | nullable FKs (set null) for tokens: a character, a plot foe (`rules.Foe`), a pet |
+| `handout`, `location` | nullable FKs (set null, at most one set, written by the server only) to the plot's handout or location this image is kept as (see "Kept as a handout or location") |
 | `data` | JSON dict with kind-specific state, see below |
 | `fog_explored` | bytes, a battlemap's explored fog of war, written by the server only (see "Fog of war") |
 | `fogged` | bool, the object lies in unexplored fog of war; kept up to date by the server (see "Fog of war") |
@@ -81,6 +82,15 @@ adventure and world pickers draw from it.
 
 A map-layer object (and any object with explored fog) also carries `fog`: its explored fog of
 war or null (see "Fog of war").
+
+The GM's shape (`as_dict(for_gm=True)`) of an image kept as a handout or location also carries
+`plot_item`: `{"kind": "handout" | "location", "id", "name", "url"}` (`url` is the plot's page:
+the campaign page with the register, or the master plot on the curators desk). Without the key
+the object is kept as nothing; an upsert replaces the whole object, so a dropped link is an
+upsert without it.
+Only GMs get it: the GM's `state`, the GM group's `object.upserted` (`broadcast_upserted` sends
+the players' group, viewers included, `as_dict()`), and the GM endpoints' answers. Players and
+viewers get neither the key nor any hint of it, and the preview page shows the players' shape.
 
 A note and GM info also carry `html`: their `data.text` as Markdown rendered by the server
 (`note_markup.note_html`, built on `phasesix.utils.markup_html` like the site's
@@ -121,14 +131,49 @@ keys the server checks as well, among them the grid's `unit`, `amount` and `snap
 - `border` `{color, width}`, `shape` `round|square` and `health` `{value, max}` describe
   tokens. The server drops a border's retired `style` and `glow` (`protocol.clean_border`);
   token frames (`frame`) replaced them.
-- `text` (Markdown, shown as the `html` above) and an optional `color` belong to notes, with
-  their look: `style` (paper), `font`, `size` and `align` (`left`, `center`, `right`,
-  `justify`), all optional ids that the server checks (`protocol.note_data`, lists in
-  `noteStyles.js`). Notes too small for a line of their text shrink their padding and frame in
-  CSS (container query units on the note's element); notes with room for a line look exactly
-  as before.
+- `text` (Markdown, shown as the `html` above) and an optional `color` (a paper's colour,
+  `#rrggbb` or null) belong to notes, with their look: `style` (paper), `font`, `size` (`s`, `m`,
+  `l`, `xl`, and the headings `2xl`, `3xl`, `4xl`: 14 to 112 world px, `protocol.NOTE_SIZE_PX`)
+  and `align` (`left`, `center`, `right`, `justify`), and a text label's `ink`, all optional ids
+  that the server checks (`protocol.note_data`, lists in `noteStyles.js`). `color` is checked
+  when it is written; notes stored before keep what they have, and the client draws only a valid
+  colour. Notes too small for a line of their text shrink their padding and frame in CSS
+  (container query units on the note's element); notes with room for a line look exactly as
+  before.
+- **Text labels** are notes of the style `label`: no paper, the text alone, to name what lies
+  on a map or picture. The text keeps its world size (it scales with the map) and is drawn in
+  its `ink` (`light`, the default, `parchment`, `red`, `blue`, `green`, `black`) with an outline
+  in the opposite tone behind the letters (`-webkit-text-stroke` with `paint-order`, 0.14em,
+  at least 0.8 screen px through `--cam-scale` but at most 0.2em, so small letters stay open). It
+  reads on bright, dark and busy maps. It has no blurred halo: with one, 40 labels on a
+  battlemap cost frames of up to 100 ms at zoom steps and at the start of a pan; with the
+  outline alone, panning and zooming measured as without labels (but for the first pan after
+  loading).
+  - Without its own font, size or alignment a label shows the style's: Old print, `xl`,
+    centred (`NOTE_STYLES.label`, `protocol.LABEL_DEFAULTS`). So "Text" sends only the style,
+    the text and what of the remembered label look the user may set, and a player with just
+    the create, style and text switches makes a proper label. The heading sizes `2xl` to `4xl`
+    are offered in the inspector for labels only (the server takes them for any note).
+  - Only the text takes clicks: the rest of the box lets them through to the map. The width is
+    the user's (where the text wraps); the height follows the text. Whenever a label's text,
+    rendered text, style, size, font or width changes, here, in another tab or through the
+    MCP, every client that may move it fits the height on the next frame, around the box's
+    centre (`Table._watchLabel`, `NoteObject.labelFit`). Height and position are not watched,
+    so that write ends there; tabs that measure alike write the same height, and a difference
+    under 2 px is left be. Labels of a fresh `state` are not refitted, so opening a table writes
+    nothing. A resize of a label changes only its width.
+  - "Text" in the Add menu (and "Add text here" in the GM's table menu) creates one at the view
+    centre and starts writing in it, for whoever may create notes and set their style and text.
+    A new label left without text is removed; clearing the text of a label that had one keeps
+    the old text (the table has no undo; deleting is the Delete key's job). An empty label
+    shows a placeholder to whoever may write in it, and nothing to others. One whose author
+    leaves while writing it stays as such a placeholder.
+  - A label is everything else a note is: the same permissions (its ink is the `color` switch),
+    fog, hiding, copies, the MCP. A client from before labels draws one as a sticky note (it
+    reads an unknown style and size as the defaults).
 - **Remembered looks.** The look a user last gave a note (style, font, size, alignment,
-  colour) or a path (style, colour, width, spacing, opacity, markers, label side, motion and its
+  colour), a text label (font, size, alignment, ink, kept apart from the papers' look, so "Note"
+  never makes a label and "Text" never a paper) or a path (style, colour, width, spacing, opacity, markers, label side, motion and its
   speed) in the inspector, context menu or path bar is kept in their browser per table
   (`rememberedLooks.js`, localStorage `table.looks.<id>`) and given to the next note or path
   they create. Text, labels, nodes and geometry are never carried over, and stale values are
@@ -165,7 +210,10 @@ new JavaScript and the old consumer, no longer work together. Examples: a messag
 close code that one side now requires or reads differently, or a changed meaning of stored
 object data that old code would draw or save wrongly. Raise both constants in the same commit.
 Changes that both sides tolerate (a new optional field, a new message type that old clients
-ignore, styles, texts) need no new version; an open tab then simply keeps its old JavaScript
+ignore, styles, texts) need no new version (placed dice needed none: an old client shows a die as
+an unknown object and never sends `die.set` or `die.roll`, see "Dice on the table"; text labels
+needed none either: an old client draws a note of the style `label` as a sticky note and the
+heading sizes as the medium size); an open tab then simply keeps its old JavaScript
 until it is reloaded.
 
 **What happens:**
@@ -221,12 +269,14 @@ sandbox open no socket and need none of this.
 
 | type | who | payload |
 |---|---|---|
-| `object.update` | GM, player (restricted) | `id`, `patch`; persisted; `data` is merged shallowly (top-level keys replace) |
+| `object.update` | GM, player (restricted) | `id`, `patch`; persisted; `data` is merged shallowly (top-level keys replace); optional `fling` `{ms, roll?}` makes it a toss of a die or 3D object (see "Tossing") |
 | `object.preview` | same rule as update | `id`, `patch` with transform fields only; not persisted, not sent back to the sender |
-| `object.create` | GM, player (the kinds they may create; every kind but `gminfo` with `edit_all`) | `kind` (`note`, `token`, `map`, `measure`, `prop`, `path`, `marker`, `gminfo`) plus any GM field, `character_id`, `character_foe_id`, `foe_id` (plot foe, tokens only); players: transform fields, `name`, `data`, no sources (see "Player permissions"); optional `request` (≤ 64 chars): the sender alone also gets `object.created` `{request, id}` after the upsert |
+| `object.create` | GM, player (the kinds they may create; every kind but `gminfo` with `edit_all`) | `kind` (`note`, `token`, `map`, `measure`, `prop`, `path`, `marker`, `gminfo`, `die`) plus any GM field, `character_id`, `character_foe_id`, `foe_id` (plot foe, tokens only); players: transform fields, `name`, `data`, no sources (see "Player permissions"); optional `request` (≤ 64 chars): the sender alone also gets `object.created` `{request, id}` after the upsert |
 | `object.delete` | GM, player (measures they control, notes and paths they control while they may create them; every unlocked visible object with `edit_all`) | `id` |
 | `object.duplicate` | GM, player (what they may delete, but nothing with an uploaded file) | `ids` (≤ 50), `x`, `y` (centre of the copies), optional `request`; copies get their own file, the sender alone gets `object.duplicated` `{request, ids}` after the upserts |
 | `object.convert` | GM | `ids` (≤ 50), `to` (`gminfo`: every id a note; `note`: every id GM info), optional `request`; converts in place, keeping the ids (see "GM info"); each object comes back as `object.upserted` with its new kind, players who saw a note get `object.deleted`; the sender alone gets `object.converted` `{request, ids}` after the upserts |
+| `die.set` | GM, player (unlocked dice they control, see "Dice on the table") | `id`, `value` (1 to the die's sides) |
+| `die.roll` | same as `die.set` | `id`; the server draws the value |
 | `ping` | GM, player | `x`, `y` (world); see "Pings and bringing players here" |
 | `presence.ping` | everyone, viewers too | `t` (number, echoed in `presence.pong`), `rtt` (ms or null); see "Presence" |
 | `ruler` | GM, player | `from`, `to` (world points) or `clear: true`; see "Measuring" |
@@ -265,7 +315,8 @@ invalid, the whole message is rejected:
 A client-chosen `id` on create is rejected.
 
 `object.create` defaults: note 240×180 on `objects`, token 100×100 on `tokens`, map 1024×1024 on
-`map`, GM info 32×32 centred on `x`/`y` (see "GM info"), `z` = max + 1. A token with `character_id`, `character_foe_id` or `foe_id` is filled from
+`map`, GM info 32×32 centred on `x`/`y` (see "GM info"), a die 64×64 centred on `x`/`y` (see "Dice on the
+table"), `z` = max + 1. A token with `character_id`, `character_foe_id` or `foe_id` is filled from
 `sources.resolve_source` + `token_defaults`:
 - name, image, `controlled_by` (the PC's owner) and the default border/shape/health;
 - size: the grid cell of the battlemap under the drop point (see below), else 100;
@@ -355,7 +406,9 @@ Server (`protocol.py`) and client (`grid.js`, `Table.js`) share one rule:
 - `object.upserted` `{object}` after a create, update, upload or convert. After
   `object.convert` the same id arrives with another `kind`: clients replace the object. A change
   a user made (`object.update`, `tokens.gather`, the tokens a moved battlemap carries) also names
-  that user as `by` (see "Movement trails").
+  that user as `by` (see "Movement trails"). After `die.set` and `die.roll` it also carries
+  `die` `{action: "set" | "roll", value}` (see "Dice on the table"). After a toss it carries
+  `fling` `{ms}`, and for a rolling toss also `die` `{action: "roll", value}` (see "Tossing").
 - `object.preview` `{id, patch, by}`.
 - `object.deleted` `{id}`.
 - `ping` `{x, y, by, name, gm}` to everyone at the table except the pinging socket; `name` is
@@ -370,7 +423,8 @@ Server (`protocol.py`) and client (`grid.js`, `Table.js`) share one rule:
   carries the current one as `combat` (or null). See "Combat tracker".
 - `state` also carries `props`, the prop definitions by identifier (see "3D props").
 - `error` `{message, id?, code?}` for a rejected message. `code` is `combat.manual` when
-  initiative has to be entered by hand. `id` is echoed when the message had a string
+  initiative has to be entered by hand, `die.throttled` for a die set or rolled too often and
+  `fling.throttled` for too many tosses. `id` is echoed when the message had a string
   id of at most 64 chars. The client then reverts that object to the last state the server
   confirmed.
 
@@ -415,16 +469,25 @@ Robustness and language:
   silently; the client counts the same way and shows nothing beyond that. `x`/`y` are checked
   like object coordinates (finite numbers, |v| ≤ 1e6). A ping carries only a position and who
   sent it, so it reveals nothing about hidden objects.
-- **Bring players here.** "Bring players here" in the GM's right-click menu on the empty table
-  sends the world rectangle the GM sees (`Camera.viewRect`, during a `Table.glideTo` the
-  rectangle the glide ends on) with the clicked point as `x`/`y`; the server centres the
+- **Bring players' view here.** "Bring players' view here" in the GM's right-click menu on the
+  empty table and on objects sends the world rectangle the GM sees (`Camera.viewRect`, during
+  a `Table.glideTo` the rectangle the glide ends on) with a point as `x`/`y`: the clicked one
+  on the empty table, the centre of the objects' bounds on objects. The server centres the
   rectangle there (`protocol.centre_rect`, clamped to the coordinate range) and keeps its
   size. Players are refused with "only the game
   master may do this", and a GM socket's pulls closer than 0.5 s are dropped. Every player
   camera `flyTo`s the rectangle: fitted and centred without a margin (the other axis shows
   more), eased over 700 ms with the zoom interpolated in log space, as compositor transforms
   only. Reduced motion jumps. A pan, wheel zoom or fit by the player stops the flight. It is
-  one-shot: there is no follow mode, and pulls are not queued while offline.
+  one-shot: there is no follow mode, and pulls are not queued while offline. The toast "The
+  players now see your view" shows only when the pull went out (not offline, not in the
+  sandbox, where `OfflineSync.pullView` sends nothing).
+- **Shift+ping (GM, mouse).** With Shift held when the long press fires (pressed before or
+  during the hold, `TouchTaps.setShift`), the GM's ping also sends the same `view.pull`,
+  centred on the pinged point (`Table.ping(at, {pull})`): players and viewers see the ping and
+  their cameras fly there; the GM's own view stays. A player's Shift+ping is a plain ping. On a
+  master table `Table.pullPlayers` sends nothing (the server would refuse it), so only the ping
+  goes out. A finger has no Shift: touch pings never pull.
 - **Gestures.** The press starts its normal gesture (select, drag, marquee) as always. Moving 3 px, the drag threshold, cancels the long press, so the gesture
   takes over and a press either drags or pings, never both. When the ping fires, the press's
   gesture is dropped (`Transformer.abandon`, the marquee ends) and the selection is restored
@@ -432,6 +495,35 @@ Robustness and language:
   nothing, and a double click whose second press became a ping opens no character sheet.
   Middle-button and Space pans never ping. A second finger cancels the long press. Alt keeps
   its meaning from the press on: the GM drags without snapping.
+- **Chrome that opens under the pointer** (`Table._guardChrome`, `pressGuard.js`). Selecting a
+  token shows the Inspector at once, so for a token near the right edge it opens right under the
+  pointer, between the press and its release. The release of a press that started on the table
+  is still the table's wherever it lands (the long press ends, a drag finishes:
+  `Transformer.release`); before, it landed on the Inspector, the held press fired as a ping and
+  restored the old selection. The second press of a double click (or double-tap) that started on
+  the table lands on the Inspector too. A press outside the table within 6 px (a finger: 30 px)
+  of the last press on the table and within 500 ms (300 ms) is taken as that double click: it is
+  replayed as a `dblclick` on what the first press hit, while that is still on the table, so a
+  token opens its panel, a path edits and a note or GM info pin starts editing as on the open
+  table (a finger's double-tap goes through `_doubleClickOn`; neither ever pings). A mouse press
+  the browser counts as a double click (`detail` >= 2, which follows the system's double-click
+  time) counts within 1 s, for a slow double-click setting (longer than any common system
+  double-click time; a deliberate double click on an Inspector field at that spot a moment later
+  is the field's). The guard then re-arms at that press
+  (from its release, when it was held), so a third click is swallowed as well without a second
+  double click. Such a press, its release, its click and the browser's double click after it
+  reach nothing else (`PressGuard.swallows`, however long the press is held), so no checkbox,
+  permission or button of the Inspector changes by accident. The first press hit the table, so
+  nothing that was on screen then can be under the further ones. A click from the keyboard
+  (`detail` 0, Enter on a button) is never swallowed, and a key press ends the wait for a release
+  that made no click. A click on the Inspector
+  elsewhere, after the double-click time, or after the pointer moved away over the table, is an
+  ordinary click; a press that became a drag, a ping or a pinch has no double click
+  (`PressGuard.forget`). The Inspector does not move away from the selection: panning the token
+  from under it between the two clicks would break the double click. The open GM info card counts
+  as chrome for the second press too, though it lies on the table (its overlay): on a phone its
+  sheet opens under the finger that tapped the pin (its release passes through the table as
+  before).
 
 ### Touch input
 
@@ -478,19 +570,26 @@ Touch is told apart by `pointerType === "touch"`; mouse and pen work as describe
 | `GET /table/<id>/` | `table:detail` | GM, players, viewers | full-viewport client page of a campaign's table. A master plot's table only redirects: staff to the curators desk, whoever may preview it to the preview; others get the denied page (403) |
 | `GET /table/<id>/preview/` | `table:preview` | whoever may read the plot's chronicle | read-only snapshot of a master plot's table (see "Preview"); 404 for campaign tables and for plots the user may not read |
 | `GET /curators_desk/plots/<plot id>/table/<id>/` | `curators_desk:master_table` | staff | the client page of a master plot's table (see "Master tables"); 404 unless the table is that master plot's |
-| `POST /table/<id>/upload/` | `table:upload` | GM | multipart `file`, optional `x`, `y` |
-| `GET /table/<id>/plot/` | `table:plot` | GM | `{"plot": {name, elements: [{id, name, depth, has_gm_notes, has_player_summary, locations: [item], handouts: [item]}]} or null}`, item = `{id, name, image_url or null, has_text}`, for the adventure picker |
+| `POST /table/<id>/upload/` | `table:upload` | GM | multipart `file`, optional `x`, `y`, `name`, `keep_as` (`handout`, `location` or `none`): see "Upload rules" |
+| `POST /table/<id>/objects/<uuid>/keep-as/` | `table:keep_as` | GM | `keep_as` (`handout` or `location`) and `name`: keeps an image already on the table as a plot item (see "Kept as a handout or location"); 201 with the GM's object |
+| `GET /table/<id>/plot/` | `table:plot` | GM | `{"plot": {name, elements: [{id, name, depth, has_gm_notes, has_player_summary, locations: [item], handouts: [item], foes: [foe]}]} or null}`, item = `{id, name, image_url or null, has_text}`, foe = `{id, name, image_url, health, type, role, role_display, tier, count, is_visible}`; a last top-level entry with id 0, "Not in any scene", holds the plot's items and foes no element links. For the adventure picker |
 | `POST /table/<id>/cloth/` | `table:cloth` | GM | multipart image `file` (upload checks) or `clear=1`: sets or removes the table cloth image; 200 with the table dict |
 | `POST /table/<id>/plot-add/` | `table:plot_add` | GM | `element`, `what`, optional `id`, `x`, `y`: adds an image or text of the campaign plot (see "From adventure"); 201 with the object |
 | `GET /table/<id>/sources/` | `table:sources` | GM | `{"sources": [...]}` for the token picker |
 | `GET /table/<id>/props/` | `table:props` | GM | `{"props": [PropDef, ...]}` in library order for the prop picker (see "3D props") |
 | `GET /table/<id>/world/` | `table:world` | GM | `?q=`: `{"world": {name} or null, "pages": [{id, name, parent, image_url or null, has_text}], "more"}`, the campaign world's wiki pages for the world picker (see "From world") |
 | `POST /table/<id>/world-add/` | `table:world_add` | GM | `page`, `what` (`image` or `text`), `x`, `y`: adds a wiki page's image or text; 201 with the object |
+| `GET /table/<id>/world-foes/` | `table:world_foes` | GM | `?q=&role=&tier=`: `{"foes": [{id, name, image_url, health, type, role, role_display, tier}], "truncated"}`, the campaign's foes that are no plot foes; unknown `role` or `tier` values filter nothing |
+| `POST /table/<id>/plot-foe-add/` | `table:plot_foe_add` | GM | `element` (0: not in any scene), `foe`, `x`, `y`, optional `count` (1 to 99, default the scene's) and `hidden=1`: places that many tokens of a scene's foe (see "From adventure"); 201 `{"objects": [...]}` |
+| `POST /table/foe/<uuid>/protection/<kind>/spend/`, `.../restore/`, `/table/foe/<uuid>/protection/restore-all/` | `table:foe_protection_spend`, `_restore`, `_restore_all` | GM | one point of a foe token's protection (see "Token protection"); 200 `{"status", "protection": [{protection_type, value, used, available}]}` |
+| `POST /table/pet/<uuid>/protection/...` (the same three) | `table:pet_protection_spend`, `_restore`, `_restore_all` | the pet's owner, GM | the same for a pet token, changing its companion |
 
 Anyone else gets 403 (404 for unknown tables/campaigns).
 
 The detail page renders `{{ config|json_script:"table-config" }}` with `table_id`, `ws_url`
-(absolute, `wss` behind TLS), `upload_url`, `plot_url`, `plot_add_url`, `cloth_url`, `sources_url`, `props_url`, `csrf_token` and:
+(absolute, `wss` behind TLS), `upload_url`, `plot_url`, `plot_add_url`, `plot_foe_add_url`,
+`world_url`, `world_add_url`, `world_foes_url`, `keep_as_url` (with `{id}` for the object),
+`cloth_url`, `sources_url`, `props_url`, `csrf_token` and:
 - `labels` (`table_labels()`);
 - `players` `[{user_id, name}]` (PC owners without the GM);
 - `debug` (`settings.DEBUG`), which exposes the `Table` instance as `#table-root.tableClient` for
@@ -504,10 +603,94 @@ Upload rules:
   itself is not sniffed; the stored extension, and so the served type, comes from the
   allowlist). Default sizes: video 480×270, audio 320×112;
 - the object is centred on `x`/`y`;
-- the stored name is derived from the checked type, never from the client's file name.
+- the stored name is derived from the checked type, never from the client's file name;
+- `name`, when given and not blank, is the object's name (trimmed, at most 120 characters,
+  `plot_items.clean_plot_item_name`); else the file name without its extension;
+- `keep_as` `handout` or `location` also keeps an image as that item of the table's plot, named
+  `name` (required then), in the same transaction: if the item can't be made, the object isn't
+  either and the answer says why. Audio and video ignore it: the object is made, and the answer
+  carries a `notice`. Without `keep_as` (or with `none`) the upload is what it always was.
 
-The response is 201 with the object JSON, and the object is broadcast as `object.upserted`.
-Errors are `{"error": "..."}`.
+The client sends one upload per file. The response is 201 with the GM's object JSON (plus
+`notice` when `keep_as` was ignored), and the object is broadcast as `object.upserted`.
+Errors are `{"error": "..."}`; a refused plot item adds `code` (see below).
+
+### Kept as a handout or location
+
+An image or map with an uploaded file can be kept as a handout or location of the table's plot
+(`plot_items.create_plot_item`): the campaign's plot (`Campaign.get_or_create_plot` makes the
+stub plot of a campaign without one) or the master plot of a master table. The item is in no
+scene ("Not in any scene", so players don't see it), has an empty description and a copy of the
+file, and the object links it (`TableObject.handout` / `location`). Both sides are deleted and
+renamed on their own: deleting the object keeps the item and its file, deleting the item clears
+the link (and removes its own file unless another handout or location names it).
+
+- **Ways in.** The upload's `keep_as` (the name dialog), `table:keep_as` for an image already on
+  the table (the inspector, the context menu) and the MCP upload (`keep_as` on
+  `table_upload_url`; images default to a handout, maps to a location, `none` keeps nothing).
+  Copies, clones, "From adventure" and "From world" never make one; the sandbox has no server
+  upload and makes none.
+- **Refusals** (400 with `{error, code}`): `keep_as` (neither handout nor location), `name`
+  (missing, blank or longer than 120), `not_image` (audio, video, notes, tokens, an image
+  without file), `unknown_object` (deleted meanwhile), `no_plot` (a table of neither a campaign
+  nor a plot), `unreadable` (the file can't be read). An image kept already answers 409 with
+  `code: "already"` and `plot_item` (the existing item's shape), so the client can link to it
+  instead.
+- **One per image.** A duplicate (`object.duplicate`) links the same item: it is the same
+  picture. Two keeps of one image at the same moment make one item: the second waits for the
+  first's row lock and gets the 409. The lock reads the row without joining the items, and
+  `TableObject.plot_item` loads an item again when the cached one is missing or another, since a
+  row re-read after waiting for a lock carries the new link but none of the joined rows. Copies of a table (mastering, adopting) link the plot copy's items, never another
+  plot's (`cloning.clone_table`).
+- **Stale names.** Renaming or deleting the item in the plot sends the GMs of the tables with
+  linked images an `object.upserted` with the new `plot_item` (`signals.py`); players hear
+  nothing.
+- **Clients can't set it.** `handout`, `location` and `plot_item` are in no field list of
+  `object.create` or `object.update`; a patch naming one is refused like any field outside
+  the list ("not allowed to change ...").
+- **In the client.** Every upload of the GM on a table that keeps (`SyncClient.canKeep`: the
+  page config has `keep_as_url`) opens the name dialog first (`UploadDialog.js`), whether the
+  files come from the Add menu, a drop or a paste.
+  - Each file has a row with a small preview (decoded at preview size) and its name: the file
+    name without its extension, empty and focused for a pasted picture and for a file whose
+    name says nothing: a word for a picture followed only by dates, times and counters, or a
+    camera counter ("image.png", "Bild 3", "Screenshot 2026-… at …", "Screenshot_20231121-101010",
+    an Android screenshot ending in its app package, "IMG_0042", "IMG_20231121_101010",
+    "PXL_20231121_101010123", "IMG-20231121-WA0001", "WhatsApp Image 2023-11-21 at …").
+    Names that go on ("Bild Taverne", "map 3", "Handout 1") stay prefilled. A name is required for
+    every file and at most 120 characters; "Add" with an empty one marks that row and focuses
+    it. Audio and video say they stay on the table; any other file is listed as left out and
+    never sent.
+  - One choice above the rows keeps the pictures as handouts (the default), as maps
+    (locations) or not at all, and says where they go (the campaign's or, on a master table,
+    the adventure's register, under "Not in any scene"; one neutral line when rows differ).
+    The device remembers it once a dialog with pictures is confirmed (localStorage
+    `table:keep-as`). With several pictures each row has its own choice, which the one above
+    sets for all.
+  - Every file goes up on its own (`upload` with `name` and `keep_as`) and its row shows the
+    progress (no busy toast then). The dialog closes when all arrived; failed rows say why,
+    "Try again" sends them alone (their names may be corrected; a file that arrived is never
+    sent twice) and "Close" ends the dialog, telling the caller not everything arrived
+    (`partial` or `failed`; files left out as unsendable do not count). Escape and "Cancel"
+    upload nothing.
+  - A file dropped anywhere else on the table page (a side panel, the HUD, another modal) is
+    ignored (`guardFileDrops` in `Uploader.js` on the document): the browser never opens it in
+    place of the table. The table's own drags (dice, tokens, props) carry no files and pass.
+  - More files while the dialog is open (a second paste, also into a name field, a drop onto
+    the dialog, which never leaves the table) join it as rows before "Add"; while its files are on their way, or failures
+    wait, they are refused with "Finish the open upload first, then add more files." Every
+    opening is a session: a run that ends late never changes a newer dialog.
+  - The upload's `notice` is shown as a toast and never stored in the object. The sandbox and
+    offline tables have no dialog: their files go up as before, named after the file, and
+    nothing is kept.
+- **The link.** The GM's inspector shows a kept picture's "Handout" or "Map" with its name,
+  linking `plot_item.url` in a new tab, and the line that renaming the picture leaves that name
+  alone; a picture with an uploaded file that is not kept offers "Keep as handout…" and "Keep
+  as map…" there and in its context menu (which opens the link of a kept one). Both ask the
+  name in a small prompt (the object's name to start with) and post `keep_as_url`; a 409
+  `already` shows the server's message and links the existing item. The link lands on the
+  plot's page (the campaign page with its register, or the master plot on the curators' desk),
+  not on the entry itself. Players never get `plot_item` and see none of it.
 
 Each source is `{kind: character|pet|npc|plot_foe, id, name, image_url, owner_user_id,
 health}`. Sources are sorted by kind, then name. `id` is a Character id for `character`/`npc`, a
@@ -543,11 +726,39 @@ date:
   both lock the token row before their read-modify-write of `data`, so neither loses the
   other's write.
 
+## Token protection
+
+A foe token's spent protection is `data.protection_used` (`{"<kind id>": spent}`), bounded by
+the foe's `FoeProtection` rows; the server alone writes it (`protocol.SERVER_DATA_KEYS`), through
+`table:foe_protection_*` (GM only), and sends the change to the GM's socket only: players never
+get a foe token's `protection_used`. A pet token mirrors its companion's (`CharacterFoe.
+protection_used`), changed through `table:pet_protection_*` (owner or GM, keyed by the token) or
+the companion sidebar, and every token of the pet follows (`signals.py`).
+
+The foe and pet panels show the protection in their health card (`table/_panel_vitals.html`,
+`rules/_foe_protection.html`): one token per point in the kind's letter and colour, a ready one
+spends a point, a dimmed one restores it, "Restore all" after the rows. Both panels name their
+endpoints (the foe panel `table:foe_protection_*`, the pet panel `table:pet_protection_*`, each
+with `protection_owner=token.pk`) and pass the view's `protection_rows` with
+`protection_rows_given`, so a foe without protection costs no extra query. Who may not use the
+controls never gets the panel. After a click the card reloads, and the pressed token's place has
+the focus again (`panel_focus.js`).
+
+**Open panels follow the token.** When the server confirms another `data.health` or
+`data.protection_used` for a foe or pet token (a second tab, a pet's owner and the GM, the
+companion's sheet, a reconnect), `Table._followPanelVitals` asks a panel page that shows that
+token (`CharacterPanel.refreshToken`, also while the panel is closed but its page is loaded) to
+reload its health card: a `table-panel-refresh` message, which `panel_embed.js` turns into the
+card's refresh event (`data-panel-refresh`). Local edits not yet confirmed don't count. A reload
+nobody clicked for keeps the focus on the focused control of the card (`panel_focus.js`). The
+client that clicked reloads twice (once for its click, once for the upsert); htmx queues the
+second request, so the card ends on the newest state.
+
 ## Token frames
 
 Each user picks a frame for the tokens they play in the settings' "Appearance" tab
 (`TablePreferences.token_frame`, `preferences.TOKEN_FRAMES`); the GM's frame goes on every other
-token, and the GM can give a single token its own (`data.frame`, inspector). There are 31: classic,
+token, and the GM can give a single token its own (`data.frame`, the Inspector's `FramePicker`). There are 31: classic,
 vine, wood, circuit, rune stone, gilded filigree, iron rivets, crystal, ember, arcane ring, bone,
 coral, celestial, thorns, gears, neon, stained glass, rope, feathers, dragon scales, hex shield,
 tentacles, chains, lightning, radiant, spider web, ship's wheel, porthole, lifebuoy, compass rose
@@ -677,7 +888,24 @@ with the world picker). Note texts are Markdown and show rendered.
 
 Notes are 360 px wide and 200 to 600 px high depending on the text length; texts are cut to
 fit the data limit. Elements and items must belong to the table's campaign plot (else 404),
-and no NPC or foe tokens come along.
+and no NPC or foe tokens come along with a picture or text.
+
+**Scene foes.** Each element lists its foes (in the order they were linked) under "Foes", and
+the last entry, "Not in any scene", the plot's pool foes no scene links. A row shows the foe's
+portrait, name, type and health, its role and tier (`foeBadges.js`: the role's name, the tier
+as four rising bars and "Tier N", as on the site's badges) and, joined into one control, the
+number to place and "Place N". The number starts at the scene's `count` (decision D5: the count
+is what is offered when the scene's foes are placed; tokens already on the table never change);
+the GM may change it first (1 to 99, checked in the client too: a wrong number marks the field
+invalid and says why in a toast). The button's label follows the field, Enter in the field
+places as well. Placing posts to `table:plot_foe_add` with the view centre, snapped like a
+token from the token picker, and "Add hidden"; the server makes the tokens in one pass, each
+with the foe's full health, numbered when there are several ("Ghoul 1", "Ghoul 2"), the first
+on the drop point and the others on the cells around it where no other token lies
+(`plot_items.place_scene_foe`, `placement.place_free_many`). The answer's tokens are selected
+and the camera glides to them; each also arrives as its own `object.upserted`.
+`Sync.addSceneFoe` is optional: a sync without it (the preview) lists the foes without the
+action.
 
 **Free placement.** Nothing added from the adventure covers anything: `placement.place_free`
 keeps the requested spot when it is free and otherwise takes the nearest spot right of, left
@@ -769,13 +997,60 @@ On the client (GM only, since nothing else ever receives it):
   the next sigil or label in its way (sigil only and the heading as tooltip when that leaves less
   than 60 px); sections claim their room first, then the open pin, then the others from the top.
   Below it, entries are dots and sections keep their heading.
-- **Card** (`GmInfoCard.js`, in the overlay): the server's `html` (the plain text while a change is
+- **Card** (`GmInfoCard.js`, on the viewport beside the overlay): the server's `html` (the plain text while a change is
   on its way), where it lies (the battlemap under the anchor, as for tokens) and "Copy as note",
-  which puts a hidden note with the text beside the pin for the GM to reveal. It follows its pin
-  while the camera moves, closes on Escape, ×, a press elsewhere on the table, or when its pin
-  leaves the view after the camera settles. The form (pencil, double click, the context menu)
-  edits heading, icon, section and Markdown text; Ctrl/⌘+Enter saves, Escape cancels. On phones
-  the card is a bottom sheet above the HUD bar, and the camera pans the pin above it.
+  which puts a hidden note with the text beside the pin for the GM to reveal. The form (pencil,
+  double click, the context menu) edits heading, icon, section and Markdown text; Ctrl/⌘+Enter
+  saves, Escape cancels. One card is open at a time: opening another pin's replaces it.
+  - *It stays open beside the map.* Only its ×, Escape (below), "Copy as note" and the cases that
+    take it away close it: its pin deleted (by anyone), the GM losing the right to see hidden
+    content (`applyAccess`), the table's state without its pin, the pins hidden (`setShown`).
+    No press on the table closes it, and its pin leaving the view does not either. It is no
+    modal: it takes only the presses and the wheel inside its own box, so what lies under the
+    card can't be clicked until it moves or closes. Everywhere else on the table selecting,
+    dragging, measuring, drawing, panning and zooming work as without it (a token drag beside it
+    sends the same `object.preview`s and `object.update`).
+  - *Where it sits.* It opens beside its pin and follows it while `focus` flies there. Once the
+    camera moves otherwise (pan, zoom, Home) it is detached (`detach`, no beak) and stays where it
+    is on screen, so it sits aside while the map moves under it; a click on its pin brings it
+    back beside it. It keeps clear of the panels over the table (Inspector, dice log, character
+    panel, map panel, pickers: `GmInfos._chromeBoxes`, watched with a `ResizeObserver` and the
+    root's class while it is open) and never covers its pin: `gmInfoLayout.placeCard` puts it
+    right of the pin where that is free, else as close as there is room, narrower down to
+    280 px where it must, and moves a detached card sideways only as far as chrome that opened
+    over it needs. Above the HUD bar and below the lock strip as before.
+  - *Scroll memory* (`gmInfoScroll.js`). Where the text was left scrolled is kept per table and
+    object id for the browser session (sessionStorage `table.gminfo.scroll`, at most 100
+    positions, the least recently scrolled dropped first; without storage for the page only).
+    Reopening the card, also after a reload of the table in the same tab, puts it back there
+    (`ScrollRestore`): the browser clamps a position past the end of a text that got shorter,
+    and while images and fonts still lay out (3 s) the position is put back after each change
+    of the text's size, unless the user scrolled meanwhile. Opening another card keeps the
+    first one's position. An edit keeps it too (clamped): the GM usually edits where they read.
+    The form has no position of its own; the text after Save or Cancel is where it was.
+  - *Keys.* A click into the card focuses it. Escape then closes the card (in the form: cancels
+    the form). Every other key is the table's as with the focus on the map (`keysPass`): the
+    arrows, WASD and hjkl pan, Space pans while held, M, Home, `+`/`-` and the dice keys work.
+    PageUp/PageDown scroll the card's text (the table has no use for them; the wheel and a finger
+    scroll it too). Delete and Backspace delete nothing from there, neither the card's own
+    selected pin nor a selected token (`_keyOnTable`; on main the click focused the map, so
+    Delete then deleted the selection). Keys in the form, a field or on the card's buttons stay
+    there. On the table Escape reaches the card last in the table's Escape order
+    (`Table._onEscape`), and a card with its form open stays (what was typed is kept).
+  - *Phones*: the card is a bottom sheet above the HUD bar, and the camera pans the pin above
+    it. It sits on top of the sheets docked at the bottom (the Inspector, collapsed or open, the
+    dice log) while that leaves it 140 px; where it does not, it comes to the front of them
+    (`is-raised`: the card alone, not the overlay with the selection's buttons), so its × is
+    never covered. A character panel stepped aside for a roll (`is-aside`) is no obstacle.
+  - A double click or double-tap on a pin whose card opens under the second press (the phone's
+    sheet, a narrow window) is the press guard's: the open card counts as chrome there
+    (`Table._guardChrome`), so the second press opens the pin's form and no button of the card
+    gets it.
+  - Players never receive GM info, so they have no card. Whoever reads it without managing the
+    table (a locked table, a preview) gets the same card, without form and buttons.
+  - Tests: `tests/js/test_gminfo_scroll.mjs` (keys, cap, storage switched off or full, clamping
+    and the restore), `test_gminfo_layout.mjs` (`placeCard`), `test_gminfo_close.mjs` (the
+    Escape order) and `test_press_guard.mjs` (the card under a double-tap).
 - **Adding**: "GM info" in the Add menu (at the view's centre) and "Add GM info here" in the
   context menu of the empty table; the new one opens with its form. Its own context menu offers
   open, edit, section, copy as note, lock and delete; in a mixed selection, hide/show and the
@@ -792,6 +1067,271 @@ On the client (GM only, since nothing else ever receives it):
   info. The sandbox shows a section above the map and a GM info beside the hidden foe; its player
   view leaves GM info out by kind, like `visible_to_players`.
 
+## Dice on the table
+
+`kind: "die"` is a die lying on the table: a d4, d6, d8, d10, d12 or d20 that shows a value until
+someone sets or rolls it. It is table state only: no campaign `Roll`, no dice log, no statistics,
+no exploding sixes, no Discord. The dice tray's rolls stay as they are.
+
+- **Data** (`protocol.die_data`, unknown keys refused, always stored complete): `sides` (one of
+  `protocol.DIE_SIDES`: 4, 6, 8, 10, 12, 20), `value` (a whole number from 1 to `sides`) and `skin`
+  (one of `dice.SKINS`). A new die without them gets 6 sides, its highest value and its creator's
+  dice skin (`dice.die_skin`, `DicePreferences.skin`, else `light`). A die that gets fewer sides
+  keeps its value when it can still show it, else it shows its new highest.
+- **Box.** `object.create` centres it on `x`/`y` (the drop point) at `protocol.DIE_SIZE` (64 px,
+  one cell of the default grid) unless the message names a size (`operations.die_patch`); it
+  lies on the `objects` layer. It links no token source. Moving, resizing and rotating are those
+  of any object; a moved battlemap does not carry dice.
+- **Setting and rolling.** `die.set` `{id, value}` and `die.roll` `{id}` change `data.value` only
+  (`operations.change_die`, under the die's row lock; no fog lock, the box never changes). A roll
+  draws 1 to `sides` with `random.randint`, like a throw of the campaign roller but never
+  exploding (`dice.roll_die`). Everyone who sees the die hears `object.upserted` with
+  `by` (the user) and `die` `{action: "set" | "roll", value}`, the sender too, so a client turns a
+  set die to its face and lets a rolled one tumble and land on `value`. A plain `object.update`
+  of `data.value` (the inspector, the MCP) is an ordinary upsert without `die`.
+- **Who.** The GM sets and rolls every die, hidden and locked ones too. A player sets and rolls
+  the dice they see and control while the dice's `value` switch is on: the dice they placed (their
+  `controlled_by`, set on create like a note's) and those the GM gives them in `controlled_by`;
+  with `edit_all` every unlocked die they see. A locked die ("This die is locked."), a die they
+  don't control ("Only the game master and whoever controls a die may set or roll it.") and a
+  hidden or fogged one ("unknown object") are refused, viewers are refused like for every
+  message. Moving, copying and deleting follow the other kinds players create: they move the
+  unlocked dice they control, and copy and delete them while they may create dice.
+- **Player permission** `die` (see "Player permissions"): `create` (place dice), `value` (set and
+  roll; also guards `data.value` in `object.update`) and `skin` (`data.skin`), all on by default.
+  `sides` and the name are the GM's once a die is placed. On create a player chooses the sides
+  freely, a value or skin other than the defaults needs its switch (`permissions.check_create`
+  with the die's own defaults).
+- **Throttle.** Each socket may set or roll `DIE_LIMIT` (5) times per `DIE_WINDOW` (2 s); more
+  are answered with `error` `{code: "die.throttled", id}`, so the client puts the die back.
+- **Tossing.** A die let go of fast flies on and is rolled on the way: an `object.update` with
+  `fling`, see "Tossing".
+- **Everywhere.** It works on campaign and master tables (on a master table only staff are
+  there). Copies (`object.duplicate`, cloned tables) keep sides, value and skin; a cloned table's
+  dice lose their controllers like every object. The preview shows them like any object, and the
+  sandbox scene has two below the heroes: the player's d6 (in the visitor's dice skin) and the
+  GM's d20.
+- **MCP** (`knowledge/kinds/tables.py`, `table_notes.DieCreator`): `"kind": "die"` with `sides`,
+  `value` and `skin` creates one; its document lists them in `data`, its summary reads
+  "die, d20 showing 17, skin bronze, ...", `data` writes change them and `"roll": true` rolls it.
+- **No protocol version.** A die is a new kind and `die.set`/`die.roll` are new messages: an old
+  client shows a die as an unknown object (`FallbackObject`) and never sends them.
+
+On the client:
+
+- **Object and drawing.** `DieObject` is an invisible box like a prop's (hit-testing, selection,
+  transformer, context menu), labelled for screen readers by what it shows ("d20 showing 17",
+  `dieLabel`). `PropLayer` draws its die (`PropDice`, `diceModels.js`) in the props' canvas, so
+  dice lie above the maps and 2D objects and below the tokens whatever their z. Each die gets
+  its own copy of its type's and skin's material (a hidden die shows faintly to the GM), shares
+  geometry and texture, and fills 0.72 of its box (`DIE_UNIT`: a d6's edge). Dice lean back
+  0.35 rad (`DIE_LEAN`, the props 0.62): straight from above the d4's top-corner numerals were
+  7 px at zoom 1, leaning back shows its front face and the value reads at pixel ratio 1. Each
+  lies turned by up to 0.14 rad, the same on every client (seeded by its id and value).
+- **Animations.** `ObjectStore` emits `die` with an upsert that carries one, right before it;
+  the die turns to its new face (set, 320 ms) or hops and tumbles in place onto it (roll,
+  about one second), and only then does the layer draw frames. An upsert without `die` (a data
+  write, the state) shows the value at once, as do both with reduced motion or "reduce effects"
+  (`effectsReduced`). A die at rest costs no frames.
+- **Dice bag.** "Add" → "Dice" (group Pieces, for whoever `may("die", "create")`) opens
+  `DiceBag`, a pouch above the "Add" button with the six dice drawn in the user's dice skin by
+  `PropLayer.dieThumbnails` (a render target of the layer's own renderer, no WebGL context of
+  its own). A die dragged out (`application/x-phasesix-die`) lies where it is dropped, a click,
+  Enter or Space puts it in the middle of the view; it is one grid cell large (the battlemap's
+  under it, else 64 px, sent as its size, like the server's default) and selected once it
+  arrives. Where the user may choose a die's skin the bag sends its own skin along, so the die
+  is the one in its picture; "Add" carries `aria-expanded` and `aria-controls` while it is
+  open. The bag stays open for more, counts as a modal for the table's keys
+  (`Table._modalOpen`), and its arrow keys move over the dice.
+- **Inspector.** A die's part: its type (the GM's), its value (sends `die.set`) with "Roll"
+  (`die.roll`, every selected die) and its skin, the families as in the dice settings. A player
+  who selects dice gets this part alone; what they may not do is disabled (`Access.mayRollDie`,
+  `mayChangeDieSkin`: locked, not theirs, a switch off). Offline nothing is sent and a toast
+  says so; the server's refusals (`die.throttled` too) show like any table error.
+- **Dice keys** (`DiceKeys`, `dieInput.js`), as in Tabletop Simulator: with the mouse over a die
+  the user may set or roll (`Access.mayRollDie`), R rolls it and digits set it (the number row
+  and the numpad, by `event.key`). They act on the die under the mouse, never on the selection,
+  and not in a field, behind a modal, with Ctrl, ⌘ or Alt, or on a read-only table. A first
+  digit waits 600 ms for a second only when one could still make a valid value of it
+  (`dieDigit`): on a d20 "3" to "9" set at once, "1" and "2" wait (alone they set 1 and 2), on a
+  d12 "1" waits and "1" "3" sets 3 (no 13: the second digit starts afresh), on a d10 "1" waits
+  for "10" and a lone "0" sets 10; elsewhere "0" and digits above the sides do nothing. The
+  waiting digit shows at the die's corner. Moving the mouse off the die (or onto another)
+  sets it at once rather than dropping it: it was typed over that die, and the window would
+  have set it a moment later anyway; R drops it and only rolls. The die under the mouse is
+  looked up at the mouse's last position after every mouse, camera or object move (once per
+  frame, only while the mouse is on the table, and never on a table without dice), so a die
+  sliding under a resting mouse counts; it shows a dashed ring. The dice bag and the
+  Inspector's "Roll" (its tooltip) name the keys.
+- **Context menu.** On dice the user may roll: "Roll" (every such die of the selection) and,
+  for one die, "Set value…" (`DieValuePrompt`: a button per face, the shown one marked; arrows
+  and digits move over them), the touch path to the keys.
+- **Pace.** Sets and rolls go through `DiePacer` (GmActions): at most 5 per 2.15 s, the rest
+  waits for a free slot, one request per die (the newest: a held R rolls once more, a spinning
+  value field sends its last value). A roll of eight selected dice goes out five now, three two
+  seconds later. The Inspector's value field sends once it rests for 450 ms, on Enter or when
+  left. Should the server still refuse one (`die.throttled`: its clock starts on arrival, the
+  pacer's on sending), that request goes out once more when a slot frees; a second refusal shows
+  one toast in 2.5 s. When the connection goes, what still waits is given up with one toast.
+- **Without 3D** (no WebGL, three.js failed to load: `PropLayer._failed`, `.is-without-3d` on
+  the world) a die is a flat tile in its box with its value and type.
+- **Box.** A die's box stays square when resized (Transformer): the die fills its smaller side.
+- **Offline and sandbox.** `OfflineSync` creates dice like `die_patch` and answers `die.set`
+  and `die.roll` with the server's rules, drawing a roll's value itself; fewer sides clamp the
+  value, a player copies their own dice, a die without a size is 64 px; the sandbox's new dice
+  take the visitor's skin. The permission switches show in the settings' Players tab
+  (`PERMISSION_KINDS`).
+
+## Tossing
+
+Dice and 3D objects can be tossed: let go of them while the pointer still moves fast and they
+fly on over the table and come to rest, a tossed die rolled on the way. Only `die` and `prop`
+fly (`PropMotion.mayFly`, the one place that says so); nothing collides in flight. The thrower's
+client works out where the objects land; the server checks the toss like a move, rolls the
+dice and tells everyone, and every client draws the flight.
+
+### On the server
+
+Code: `protocol.clean_fling`/`check_fling`, `operations.update_object`,
+`TableConsumer.update_object`.
+
+A die or 3D object (`prop`) is tossed with an ordinary `object.update {id, patch}` plus
+`fling` `{ms, roll?}`: the thrower's client works out where it lands and sends that box; `ms` (a
+whole number, 0 to `FLING_MAX_MS` = 1500) is how long the clients let it fly, `roll: true` rolls
+a die on the way. The hint carries no position and allows nothing a move would not:
+
+- `fling` must be an object with `ms` and at most `roll`, which may only be `true` ("fling must
+  be an object with ms and optionally roll", "fling ms must be a whole number from 0 to 1500",
+  "fling roll may only be true"); only `die` and `prop` fly ("only dice and 3D objects can be
+  tossed"); the patch holds one or more of `x`, `y`, `rotation` and nothing else ("a toss
+  changes only x, y and rotation").
+- Every rule of a move applies unchanged (locked, hidden, fog, viewers, player control,
+  `edit_all`), checked first. `roll` only on a die ("only dice can be set or rolled") and only
+  where `die.roll` would be allowed (`TableConsumer.check_die_change`: the GM every die, a
+  player the unlocked dice they may move while the `value` switch is on, or with `edit_all`).
+  Any refusal refuses the whole toss: nothing moves, the `error` carries the `id`.
+- Order of the checks, the first refusal answers: the hint's shape and the budget (before the
+  object is looked up, so a throttled toss of an unknown id answers `fling.throttled`), the
+  object ("unknown object"), the move rules, kind and patch, the values, then the roll. So a
+  player's locked die tossed with `roll` answers "not allowed to move this object", not
+  "This die is locked."
+- A roll is drawn like `die.roll` (`dice.roll_die`, 1 to `sides`, never exploding) in the
+  transaction that moves the box, under the same fog and row locks; no `Roll`, no dice log.
+- One `object.upserted` goes to everyone who gets the move today, the sender too, with `by`,
+  `fling` `{ms}` and, for a roll, `die` `{action: "roll", value}`. Hidden objects' tosses stay
+  with the GM, and a GM object tossed into unexplored fog reaches players as `object.deleted`,
+  as a drag does. `fling` is never stored: `state` holds the final box and value.
+- Budget: tosses do not count against `DIE_LIMIT`; each socket may toss `FLING_LIMIT` (24)
+  objects per `FLING_WINDOW` (2 s), so a handful of 12 rolling dice passes. More are answered
+  with `error` `{code: "fling.throttled", id}` ("Not so fast: wait a moment before you toss
+  again."), and nothing moves. Refused tosses do not count.
+- No protocol version: an old consumer reads only `id` and `patch`, an old client ignores
+  `fling` and `die` on the upsert and shows the end position.
+- Offline and in the sandbox `OfflineSync.update(id, patch, fling)` applies the same rules in
+  the same order with the same messages, draws a roll's value itself and answers with the same
+  upsert (`by`, `fling`, `die`). Not mirrored: the budget, and the patch's values are not
+  cleaned (as in every update of the mirror).
+
+### In the client
+
+- **Gesture** (`Transformer._toss`). A drag of the selection keeps the press, the pointer's
+  moves of the last 200 ms and the newest move before them, where the pointer was when they
+  began (`{x, y, t}`, client px and `event.timeStamp`). At `pointerup` it is a
+  toss when `tossVelocity` says so (below) and every moved object is a die or a prop, there are
+  at most 12 of them (`MOTION.MAX_OBJECTS`), the switch is on and effects are not reduced, and
+  Alt is not held (Alt is the precise drop). A pinch's end (`finish`), Escape (`cancel`) and
+  `pointercancel` never toss. Touch and pen go the same way with the same thresholds. Anything
+  else is a plain drop with exactly the messages as before. A toss computes the landings with
+  `tossLandings` (the release velocity, the part of the view the inspector, side panels and the
+  HUD bar leave free (`Table._uncoveredView`, `uncoveredArea`), the camera's scale, the grid cell
+  under the release point and `Table._snap`). If the pressed object, or every one, would travel
+  less than half a cell (`MOTION.MIN_TRAVEL_CELLS`: shoved against the view's edge), it is a
+  plain drop too, so no die loses its value without going anywhere. Else it starts each flight
+  with `PropLayer.fling` while
+  the store still holds the drag's position, patches the store to the landing and sends one
+  `sync.update(id, {x, y}, {ms, roll?})` per object. `roll: true` goes with a die exactly where
+  `Access.mayRollDie` allows it; a die the user may move but not roll slides and keeps its face
+  (the key is left out, `roll: false` would be refused), and props never carry it.
+- **Sending.** `SyncClient.update(id, patch, fling)` puts `fling` on the `object.update`. While
+  offline the update is queued as before, without the hint: a queued toss becomes a plain move
+  on reconnect and a die is not rolled (rolls are not replayed). Its die slides there without
+  tumbling. `OfflineSync` and the sandbox
+  answer a toss like the server; `PreviewSync` sends nothing.
+- **Refusals.** The server answers a refused toss per object with an `error` carrying the `id`:
+  the store puts the object back and its flight ends. `fling.throttled` (more than 24 tossed
+  objects in 2 s) shows one toast in 2.5 s, and any other refusal of the same toss shows its
+  text once, not once per die. Twelve objects a toss keep normal play well below the budget,
+  so tosses are not paced.
+- **Switch.** "Tossed dice and objects" (`toss`) in the settings' Performance tab, on by
+  default, covered by "reduce effects". Off, a release never tosses, and other people's tosses
+  land at once (`PropLayer.tossEnabled`).
+
+- **Motion module** (`PropMotion.js`, pure, tested in node by `tests/js/test_prop_motion.mjs`).
+  Every number is in `MOTION`. `tossVelocity(samples, now)` is the release gate: the pointer's
+  average velocity over 80 ms (`releaseVelocity`) is at least 900 screen px/s, it moved within
+  the 50 ms before the release and is at least 24 px from the press. The 80 ms end 17 ms before
+  the release (`RELEASE_FRAME_MS`): browsers deliver the release up to a frame after the last
+  move, which is no stop, while a longer stop counts as standing still. `tossLandings(objects,
+  {velocity, scale, view, cell, snap})` gives each object's landing and flight time: the reach
+  is a quarter second of
+  the release speed in world px (`tossDistance`, 1.5 to 8 cells of 64 px or of the grid under
+  the release), shortened where the ray would leave the thrower's view inset by half the box
+  plus 24 screen px (`landingArea`, `clipRay`: shortened, never turned). A set fans out over
+  0.5 rad across the throw (an object whose fanned ray the edge would cut short flies at half
+  its angle, then straight), reaches up to 12 % further or shorter, and a landing that would
+  overlap an earlier one moves to the nearest free spot in up to four rings around it, snapped
+  when `snap` is given, so dice on a snapping grid end in distinct cells. A snapped landing whose
+  centre the grid moved out of the view aims one cell further in and snaps again, else it lies
+  unsnapped where it aimed. Nonsense in (an infinite speed, NaN boxes) gives a plain drop.
+  Durations grow with the root of the distance (`flightMs`: props 350-700 ms, dice 700-1000
+  ms), a set's objects ±15 % each. Seeds come from the object ids, so the same toss gives the
+  same landings.
+- **Curve.** A flight brakes evenly: `flightProgress(s) = 1 - (1 - s)²`, full speed at the
+  release, none at the landing. `sampleFlight(flight, now)` gives the drawn box's offset from
+  its landing and its rotation's, both running down to nothing. A prop turns once flat about
+  its vertical from 2.5 cells of travel (`flatTurn`, clockwise when the throw goes right),
+  never on a short flight; it ends in exactly its stored rotation. A die that slides without
+  being rolled turns once flat from one cell and keeps its face. A rolled die tumbles about an
+  axis across its way as if it rolled over the table (`tumbleAngle`, 1.25 to 4 turns), hops
+  twice (`dieHop`, its shadow a little smaller while it is up) and lands on its value in its
+  usual rest pose (lean and seeded turn).
+- **Flights** (`PropLayer.flights`, by object id). The store holds the landing; only the drawn
+  position flies: `_place` and `PropDice._place` put the mesh at the landing plus the flight's
+  offset, so the thrower's own patch, the server's echo or any other re-place during the flight
+  leaves it where it is. A lit prop's light (a child of its mesh) and its light pool fly
+  along. The DOM box, the selection frame and the hover ring sit at the landing all the while.
+  Flights and the dice's set and roll animations share one animation loop
+  (`PropLayer._animationFrame`, `PropDice.step`): one render per screen frame, none once the
+  last one rests. A camera move during a flight moves the flights to that frame and draws it,
+  and the loop's own frame then draws nothing more.
+- **Starting one.** `ObjectStore` emits `fling` `{id, kind, ms}` right before an upsert that
+  carries `fling` (after `die`); the layer keeps it for dice and props only. The upsert then
+  flies from where the object is drawn at that moment (for everyone else that is the thrower's
+  last preview) to its new box. The thrower starts
+  the flight at the release with `PropLayer.fling(id, {ms, to, from?, roll})` before the store
+  takes the landing (or with `from`); a rolled die tumbles onto the face it shows until the
+  echo's `die` value arrives, which turns the tumble to it in 220 ms (`MOTION.RETARGET_MS`),
+  or, with less than 140 ms left, lets it roll in place as it arrives; after the landing the
+  usual in-place roll runs. `PropLayer.retarget(id, value)` does the same for a value known
+  before its upsert (the echo then does not roll it again; the die shows that value until its
+  echo arrives or 2 s pass); the toss itself does not need it. Tossed again in flight, an
+  object flies on from where it is drawn, a tumbling die from its current turn.
+- **Grabbing one in flight.** Its box (hit area, selection frame) lies at the landing from the
+  start, so a press where the die is drawn mid-flight hits the table (a marquee), and a press
+  on the landing picks it up.
+- **Ending one.** A flight ends at once, the object at its stored box (a die resting on its
+  value), when the object is deleted or hidden, another move or preview of it arrives, an error
+  reverts it, a full `state` arrives, or `cancelFlight(id)` / `cancelFlights()` is called.
+- **When nothing flies.** Without `fling`, with "reduce effects" or reduced motion
+  (`effectsReduced`), on a hidden page, or while the switch is off (`PropLayer.tossEnabled`,
+  `effectEnabled("toss")` from the table), the end shows at once. With the switch off and
+  effects on, a rolled die then rolls in place like a die rolled with R; with effects reduced it
+  shows its value at once, as every roll does.
+- **Dev harness.** `js/dev/toss.html` (served like `dev.html`) tosses the crate, a d20 rolled
+  and not rolled, and twelve dice as the thrower (value 300 ms late or after the landing) or as
+  someone else, by injected upserts with landings from `tossLandings`; `window.toss` drives it
+  from scripts.
+
 ## From world
 
 "From world" in the GM's Add menu opens `WorldPicker.js`, a dialog with tabs. **Wiki** searches
@@ -805,7 +1345,13 @@ note text keeps the Markdown, turns wiki links (`[[slug]]`, `[[slug|text]]`) int
 and drops gallery images (`{{...}}`). Pages that are inactive or belong to another world are 404,
 and without a world the listing has `world: null`. **Foes** searches the campaign's foes that are
 not plot foes and places one as a token through `object.create` with `foe_id`, at the view
-centre, snapped like a token from the token picker.
+centre, snapped like a token from the token picker. Under the search two filters narrow the
+list on the server (`role`, `tier` of `table:world_foes`): the role as a select (names from the
+labels `foe.role.<value>`, the msgids of `rules.Foe.Role`) and the tier as joined toggles, "Any"
+and one per tier with its bars (radio buttons, so the arrow keys move between them). A change
+searches at once. Each foe card shows its role and tier as on the scene foes. When the filters
+leave nothing, "Clear the filters" resets both. The token picker's plot foes show the same
+badges under their names.
 
 ## Fog of war
 
@@ -1277,6 +1823,7 @@ server or other people at the table, and every change applies at once.
   | `cursors` | the others' pointers are not shown (CSS); "reduce effects" only stills them | no |
   | `pings` | the still ring and dot | yes |
   | `dice` | a still glow instead of the moving dice effects; the dice still roll | yes |
+  | `toss` | a fast release places dice and props, others' tosses land at once (see "Tossing") | yes |
   | `cloth-pattern` | the pattern layer is hidden (CSS); colour and cloth image stay | no |
 
 - **Code:** effects ask `effectEnabled(key)` (switched on and not covered by "reduce effects")
@@ -1409,9 +1956,12 @@ SwiftShader; `--kinds` and `--viewports` limit the run.
 The settings dialog's "Players" tab (GM only) says what players may do. It is stored as
 `Table.settings["player_permissions"]` (`permissions.py`), sent complete in the table dict as
 `player_permissions` and copied with the table.
-- **Kinds:** measures, notes and paths each have a "may create" switch and one switch per property
-  (a note's text, style, font, size, colour, alignment; a path's shape, style, colour, width,
-  markers, label, motion, ...).
+- **Kinds:** measures, notes, paths and dice each have a "may create" switch and one switch per
+  property (a note's text, style, font, size, colour (a paper's colour and a text label's ink),
+  alignment; a path's shape, style, colour,
+  width, markers, label, motion, ...; a die's value, which also allows `die.set` and `die.roll`,
+  and its skin). In `player_permissions` a kind is `{create, <property>...}`, the dice as
+  `die: {create, value, skin}`.
 - **Properties:** each switch guards data keys, and for text and labels the name, of the objects
   a player controls: what they create and what the GM gives them.
 - **Pings** can be switched off.
@@ -1423,7 +1973,9 @@ The settings dialog's "Players" tab (GM only) says what players may do. It is st
   battlemap stay with the GM. What a player creates or copies is theirs; objects with an uploaded
   file are copied by the GM only, so players can't multiply what the table stores.
 - **Defaults** are what players could always do: measures, restyling the paths they control,
-  pings; nothing on notes.
+  pings; nothing on notes. Dice are on: players place them, set and roll the ones they control
+  and change their skin. With `die.create` and `die.value` off they neither place nor set nor
+  roll dice. Tables saved before dice existed read the dice defaults, as for any missing part.
 
 The consumer enforces it with `permissions.check_create` and `check_update`. It reads the
 permissions from the database for each check, because a player's socket holds the table from when
@@ -1431,8 +1983,10 @@ it connected.
 - On create, a guarded value must be the kind's default (drawing the shape is free).
 - On update, it must stay as stored. The update check compares the merged data, so a client may
   send partial or whole data.
-- Players may delete their notes and paths while they may create them, as they always could
-  their measures.
+- Players may delete their notes, paths and dice while they may create them, as they always
+  could their measures.
+- A new die's defaults depend on it (its highest value, the creator's skin), so the consumer
+  passes them to `check_create`; its sides are free, like a drawn shape.
 - A drag preview's permission check is cached per socket for `PREVIEW_CACHE_SECONDS`, so after
   the GM switches `edit_all` a player's previews may follow up to that late; the final
   `object.update` reads it afresh.
@@ -1663,7 +2217,7 @@ campaign table to prepare it for adopting campaigns (`clone_plot_table`):
   `preview_url`). It carries no `?back=`: the preview's back link leads to the chronicle as for
   every visitor, and "Open master table" there is the way back.
 - The table has no players: `players`, `my_characters` and `controlled_by` stay empty, and
-  `state.table.master` is true, so the client hides the Players settings, "Bring players here",
+  `state.table.master` is true, so the client hides the Players settings, "Bring players' view here",
   the showcase and the combat menu. The socket refuses `combat.*` and `view.pull`.
 - The token picker offers the plot's NPCs (`plot.plot_npc_set`) and plot foes, the world picker
   the foes of its world, epoch and extensions; the adventure picker shows the plot itself. A
@@ -1779,8 +2333,9 @@ logged in or not, play a demo scene without an account. It runs entirely in the 
     candles on the altar and a light on the table (the procedural props; an electric lamp on
     Nexus); a measure in each shape (circle, line, a hidden cone, rect); two paths (claw
     tracks, and the hidden round a foe walks, dashed with an arrow and the "march" motion);
-    an effect marker (a campfire); GM info (a section heading the map and two entries) and
-    a navigation marker at the gate.
+    an effect marker (a campfire); GM info (a section heading the map and two entries), a
+    navigation marker at the gate and two dice below the heroes (the player's d6 in the
+    visitor's dice skin, the GM's d20).
   - *The road* right of it: the travel map (`region.jpg`, generated art, an image in the
     "wood" frame) with the route (a path in the "route" style, with a label) and two
     navigation markers; below it a letter and a wanted poster (notes in their
@@ -1809,6 +2364,13 @@ logged in or not, play a demo scene without an account. It runs entirely in the 
     has no world to read), without homebrew and with images first. Fallback heroes and foes
     fill up what is missing. Ids are synthetic, so no token links a real character or foe.
     The view only reads; it never creates a table or an object.
+- **Foes in the sandbox.** The sandbox has no adventure and no world foes, so "From adventure"
+  says "This campaign has no adventure." and the world picker's Foes tab is empty (its filters
+  show and work on nothing). There are no foe or pet panels (no panel URLs), so protection is
+  out of reach there. `OfflineSync` still emulates all of it for the dev harness, so the
+  sandbox gets it once its scene has a plot: `addSceneFoe` places tokens like the server
+  (numbered, full health, free cells around the drop point, GM only, 1 to 99) and
+  `fetchWorldFoes` filters by role and tier (`tests/js/test_scene_foes.mjs`).
   - `test_sandbox` checks the scene against the server's registries (path styles, markers,
     note papers, image frames, token frames, patterns, effects), so it holds nothing a real
     table would refuse.
@@ -1957,10 +2519,23 @@ everything again.
 
 - **`Table`** builds the DOM (viewport, world, one element per layer) and wires the other parts
   together. It handles pointer input on the table (marquee selection on the empty table, pan;
-  a right click on the empty table opens the GM's table menu) and the keyboard: Delete/Backspace deletes the selection (GM), Escape deselects or cancels "fit grid",
-  Home fits everything into view, `+`/`-` zoom. It also turns held presses into pings (a
+  a right click on the empty table opens the GM's table menu) and the keyboard: Delete/Backspace
+  deletes the selection (GM), Escape closes one thing (see below), Home fits everything into
+  view, `+`/`-` zoom, M toggles the ruler, the arrows, WASD and hjkl pan, and over a die R rolls
+  it and digits set it (`DiceKeys`, see "Dice on the table"). It also turns held presses into pings (a
   finger: double-taps into pings, long presses into the context menu) and handles
   `ping`/`view.pull` messages, which pass the store by.
+  - *The Escape order* (`Table._onEscape`). One Escape closes one thing, the topmost and most
+    transient first. Menus, pickers and popovers (context menu, Add, saved views, presence list,
+    frame and path style pickers, prop credits, the GM info search) and the dialogs and the
+    showcase take their Escape before the table sees it, and so do the GM info card and the
+    character panel for an Escape pressed inside them (the panel's page posts it, see
+    `CharacterPanel`). On the table, in this order: a handle drag, a running measurement, the
+    ruler, "fit grid", the character panel, the selection, the GM info card. A selection of just
+    the open card's pin came with opening it and does not count, so Escape closes that card
+    first, as before. The card comes after the selection because it is meant to stay open beside
+    the map while the GM selects and deselects tokens. Before, the panel's own listener and the
+    table both acted on the same Escape (the panel closed and the selection cleared at once).
 - **`Camera`** owns the world element's transform: `screen = world * scale + (x, y)`. It pans
   with the middle mouse button (anywhere on the table, over objects and handles too; the
   browser's middle-click autoscroll and paste are suppressed) or space + left drag, and zooms
@@ -2050,7 +2625,39 @@ everything again.
   headed groups, `Table.ADD_GROUPS`; the GM's Tokens and Objects drawers live there), settings,
   ruler and zoom buttons, the sound hint and toast notifications. Snapping has no switch here:
   each battlemap's "Snap to grid" decides (see "Tokens on battlemaps"). The GM's "Bring players
-  here" is in the right-click menu of the empty table.
+  here" is in the right-click menu of the empty table. The bar never leaves the free part of the
+  table: it is at most as wide as the room left of the open panel (from 761 px) or the window,
+  its items keep their size and the presence dots (one per person, up to 8) give way first, cut
+  off where they do not fit (the button's tooltip and list still name everyone). It is compact as
+  on phones where the labelled bar (about 645 px for the GM in German with one dot, 610 for a
+  player) has no room: from 577 to 1099 px beside the panel, up to 699 px without it. Compact,
+  the status is its dot (the word its tooltip then), "Add" its "+", settings its gear; the words
+  stay for screen readers. From 761 to 859 px even the compact bar (about 410 px) does not fit
+  beside the panel and wraps into two rows; the dice log and the Inspector then keep 100 px above
+  the bottom instead of 64 (`--table-hud-clear`). Up to 760 px it stays in place under the panel.
+  On phones its buttons are slimmer and without gaps: the GM's bar fits 390 px; at 360 px its last
+  button still runs about 7 px past the right edge.
+- **`DiceLog`** is the campaign's roll history (`dice_log_url`, `dice.roll_history`, then live
+  `dice.rolled`), opened with the HUD bar's dice button. A row shows the roller, time, header,
+  the roll string, the dice and the total. Each die is one number, an exploded die its sum ("8",
+  not "6 + 2"), as in the roll list of the character and campaign pages; the dice are coloured
+  like the result card's chips (`diceResult.logDice`: fail, success, crit, megacrit), and an
+  exploded die is underlined dotted with its throws as its tooltip and as visually hidden text
+  for screen readers (" (6 + 2)"). Touch users see only the sum: a d6's sum tells its throws
+  (8 can only be 6 + 2), as on the character page. Players see the same rows,
+  also for a hidden token's roll. It sits at the bottom right of the free table, above the HUD
+  bar, and keeps clear of the other right-hand chrome (`table.css`, "Dice log placement"):
+  - beside the open character panel, like the Inspector;
+  - with the Inspector shown too: left of it where both fit (from 820 px, with the panel from
+    1240 px), else below it in its column, the Inspector shortened to leave the room;
+  - where there is no room beside the panel (up to 760 px), at the bottom of the panel's
+    column, the panel ending above it (and above the HUD bar); stepping aside for a roll is
+    unchanged;
+  - on phones without the panel the Inspector's bottom sheet sits on top of the log's, and with
+    the map panel at the top too the Inspector stops 8 px below it.
+
+  The Inspector ends 64 px above the bottom (`max-height: calc(100% - 128px)`), like the log,
+  so it never covers the HUD bar's zoom buttons.
 - **`PropLayer`** draws the 3D props (see "3D props"): one three.js canvas inside the world
   between the objects and the tokens layer, covering exactly the visible world rect, with an
   orthographic camera synced to `Camera`. Each prop's mesh follows its **`PropObject`** box (an
@@ -2076,9 +2683,16 @@ everything again.
   which everyone also gets from a prop's context menu and the settings' Credits tab.
 - **`CharacterPanel`** is the fly-in on the right that embeds the compact character sheet or
   the GM's foe panel of a foe token (`table:foe_panel`, by the token's uuid) in an iframe. The
-  foe panel's rolls go over the campaign socket with the token's id as `campaign_foe`
-  (`dice.foe_token_of` checks it), and `dice.rolled` names it as `foe_token_id` (null for
-  players while the token is hidden), so the dice land on that token. Two details:
+  foe panel (and a pet's, `table:pet_panel`, with the same blocks) leads with the token's health
+  (`views.health_gauge`: one notch per point up to 30, the token bar's colour steps), then the
+  strength, dexterity and mind tiles, initiative and the actions. The foe panel's attribute,
+  initiative and action rolls go over the campaign socket with the token's id as `foe_token`
+  (`dice.foe_token_of` checks it); a master plot's table has no campaign and shows no rolls.
+  A pet's rolls, its attributes included, are made by the server (`PetRollView`, modes
+  `initiative`, `strength`, `dexterity`, `mind`, and its actions); only initiative is stored
+  for a pet in combat.
+  `dice.rolled` names the token as `foe_token_id` (null for players while the token is
+  hidden), so the dice land on that token. Two details:
   - When a `dice.rolled` for the character or foe it shows arrives while it covers more than
     60 % of the table (a phone), it slides aside to a 36 px handle (`stepAsideFor`), so the
     roller sees their token, the dice and the result card. It comes back when `DiceTray.roll`
@@ -2087,12 +2701,14 @@ everything again.
     `panel_embed.js`, which posts Escape to the parent (same origin; not while a modal,
     offcanvas or dropdown of the page is open). The panel accepts it only from its own frame
     and same origin, and replays it as a keydown on the iframe element, so the showcase's
-    capture listener still closes first and the panel only on the next Escape.
+    capture listener still closes first and the panel only on the next Escape. The panel's own
+    listener closes it only for an Escape inside it (that replay, or its header's buttons) and
+    marks it handled; an Escape on the table closes it in the table's Escape order.
 - **Dice skins** (`diceSkins.js`, `dice.SKINS` on the server; the two lists must match) paint
   each face on a canvas, seeded per skin and value so every client sees the same die: a `paint`
-  for the material, then a `numeral` (or, for pips skins, an optional `pipShape`). There are 43,
-  each in a `family` (classic, gem, metal, nature, arcane, crafted, tech). Faces are painted on
-  the main thread when a skin is first needed, so keep painters cheap: the per-pixel ones
+  for the material, then a `numeral` (or, for pips skins, an optional `pipShape`). There are 52,
+  each in a `family` (classic, gem, metal, nature, arcane, crafted, tech, seafaring). Faces are
+  painted on the main thread when a skin is first needed, so keep painters cheap: the per-pixel ones
   (malachite, titanium) compute their smooth bands at half resolution and scale them up.
   `DicePanel` (settings → Dice) shows one family at a time,
   chosen with chips that carry counts, and opens on the family of the current skin. Its
@@ -2100,6 +2716,42 @@ everything again.
   matches under their family's heading; an empty search goes back to the chosen family.
   Swatches are drawn when they scroll into view, and only the large picture of the hovered
   or checked skin uses WebGL.
+- **Dice models** (`diceModels.js`) build a 3D die of every type (d4, d6, d8, d10, d12, d20) in
+  every skin, for dice lying on the table; the tray's d6 is made of the same parts (`roundedBox`,
+  `faceValues`, `skinMaterial`, `skinTexture`). `dieMesh(THREE, sides, skin)` gives a mesh in the
+  model frame: y up, the centre at the origin (at rest `dieShape(sides).inradius` above the
+  table), one unit the d6's edge; every type is about as wide from above (the d4 wider, see
+  below). `dieOrientation(sides, value, turn)` is the quaternion that puts `value` on top with
+  its numeral upright when -z points up the screen; in `PropLayer` a group turned +90° about x
+  stands the model up towards the camera. `dieValueOnTop` reads a turned die back, and
+  `dieShape`, `dieTop` and these two need no three.js (`tests/js/test_dice_models.mjs`).
+  - Shapes: the polyhedra with rounded edges and corners (shrunk, then grown by a sphere), flat
+    faces, opposite faces adding up to sides + 1; the d10 shows 1–10 (odd numbers around one
+    pole, even around the other). The d6 is the tray's rounded cube and keeps its pips.
+  - The d4 is read at its top corner: each face carries three numerals, one per corner and
+    pointing at it, and the three faces around the top corner show the value there. Seen from
+    straight above those faces are steep, so the corner numerals are drawn 2.5 times taller
+    (they read about square from above) and the d4 is the widest die; still, straight from
+    above at zoom 1 its numerals are only about 7 px tall, so the table leans dice back a little
+    (see "Dice on the table").
+  - Faces: one texture atlas per type and skin, one cell per face, so a die is one draw call.
+    The d6 takes the tray's `faceCanvas`; the other shapes get `polygonFaceCanvas`: one of three
+    swatches of the skin's material (turned and mirrored at random; painting each face anew took
+    seconds for the elaborate skins), the face's rim shaded to the skin's edge colour, numerals
+    in the skin's `numeral` style, colours and `oneColor`. Pips skins get numerals in their pip
+    colour, the pixel skin pixel numerals. A lone 6 or 9 has a bar under it. Each numeral is
+    placed by its real ink (drawn once and scanned), and one drawn smaller than the book font
+    (clockwork's dial) is scaled up to it; numerals that barely stand out from their face
+    (contrast below 2.5: bloodmoon, doubloon) get a halo in the opposite brightness. All numerals of a
+    type have one size, the largest at which the widest fits its face. The rounded edges take the
+    texture of their nearest face, laid onto its plane.
+  - Cost: geometries are cached per type (100 triangles for the d4 to 516 for the d12),
+    atlases and materials per type and skin (shared: clone a material to fade one die).
+    Painting a type in a skin takes about 30 ms (the d6 of the per-pixel skins longer); a d20
+    atlas is 880 × 704 px. Metal skins reflect a soft generated room (`surroundings`): lit only
+    from above, a gold die was nearly black.
+  - `js/dev/diceModels.html` draws contact sheets as `PropLayer` would (`?skins=`, `?values=`,
+    `?atlas=20,wood`, `?lean=`).
 - **Dice effects** (`DiceEffects.js`, `dice.EFFECTS`; the lists must match) play on the dice
   layer for an event (a 1, a 6, an exploding die, a critical, a mega critical): 16 of them, any
   of which can go with any event. Each one is short (about 1.5 s), uses a few dozen elements
@@ -2123,12 +2775,35 @@ everything again.
 - **`Inspector`** is the GM panel for the selection: name, hidden, locked, layer, front/back,
   `controlled_by` (from `players`) and the token border editor with live preview. With several
   objects selected, a change applies to all of them, and mixed values show as indeterminate.
+  - **`FramePicker`** is its token frame control: a button that shows the frame as a small token
+    in the token's shape and colour with its name ("Standard" with the frame it stands for below),
+    its accessible name "Frame: <frame>". It opens a menu of every frame as a preview with its
+    name, "Standard" first across the menu with a dashed edge, then the 31 frames four to a row
+    (three where it is narrower). The menu lies in the table root (the panel scrolls and blurs,
+    which would clip it) and opens left of the Inspector, as wide as there is room for (three
+    frames to a row at least), level with the button and moved up to stay above the HUD bar's
+    clearance (`--table-hud-clear`); without that room (the phone's sheet, beside the character
+    panel on narrow windows) over the panel's column, above or below the button, wherever there
+    is more room (`placeMenu`). It scrolls in the room it gets. A click on a frame sends the
+    same `object.update` of `data.frame` as before (`GmActions.setFrame`, for every selected
+    token; Standard sends null) and closes the menu. Keys: the arrows move between the previews
+    (`nextIndex`: Standard above the grid), Enter or Space choose, Escape and Tab close it and
+    return the focus to the button; its keys never reach the table, so Escape keeps the
+    selection. A press elsewhere, another selection, the sheet collapsing, the character panel
+    opening or closing, or the button losing its box close it: the Inspector or the sheet hidden by
+    CSS (a narrower window, no room beside the panel) is seen by a `ResizeObserver` on the button
+    and on window resizes, so the menu never floats on its own. Above the button it keeps clear
+    of the field's "Frame" label. The previews are drawn when it first opens. The settings' "Appearance" tab
+    keeps its grid of frame tiles: there choosing looks is the whole tab, beside the cursors,
+    pings and trails drawn the same way.
   On phones (max-width 576px) it is a bottom sheet above the HUD bar: collapsed to its title by
   default, expanded (up to 40% of the height, scrolling under a sticky title) with its arrow
   button; the choice is kept in `localStorage`. When a new selection, or expanding the sheet,
   would leave the selection and its step arrows under the sheet, the camera pans them above it
   (`Camera.panBy`, after any drag or pan ends); a selection larger than the free room, such as a
-  battlemap, doesn't move the view. The map panel moves to the top meanwhile.
+  battlemap, doesn't move the view. The map panel moves to the top meanwhile. While the
+  character panel is open and there is no room beside it (up to 691 px, phones included) the
+  Inspector is gone; the selection stays, so it is back as soon as the panel closes.
 - **Viewers and denied users** (`config.me.role`; "Modes" lists every mode). A viewer (`role`
   "viewer" in the config or in the state's `me`) gets the table read-only (see "Access" above):
   the HUD keeps only the camera controls and the settings next to a "View only" badge. No
@@ -2399,7 +3074,12 @@ error; previews are not watched); it must stay empty. The demo has one GM info (
   `table:world_add` (images, notes without wiki markup, permissions, 404s).
 - `test_health_sync.py`: token health following characters and pets (foe tokens keep their own),
   broadcasts and query counts.
-- `test_foe_panel.py`: the GM's foe panel of a foe token and its health endpoint.
+- `test_foe_panel.py`: the GM's foe panel of a foe token, its health endpoint, its protection
+  controls (keyed by the token) and the protection endpoints.
+- `test_pet_panel.py`: a pet's panel, rolls, health and protection, the controls keyed by the
+  pet token, and the panel's queries (one for protection, also for a foe without any).
+- `tests/js/test_scene_foes.mjs`: place N and the role and tier filters in `OfflineSync`, the
+  count field's rule.
 - `test_foe_token_migration.py` (slow): migrations 0012-0014 forwards and backwards.
 - `test_labels.py`: labels ↔ `i18n.js`, see above.
 

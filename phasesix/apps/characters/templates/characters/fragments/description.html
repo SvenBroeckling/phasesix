@@ -63,7 +63,12 @@
           <h3 class="story-subheading">
             <i class="gi gi-delapouite-hieroglyph-y" aria-hidden="true"></i>
             {% trans "Languages" %}
-            <span class="story-slot-count">{{ language_count }}/{{ object.max_languages }}</span>
+            {% blocktrans asvar languages_count_label with count=language_count maximum=object.max_languages %}Languages: {{ count }} of {{ maximum }}, where they come from{% endblocktrans %}
+            <button type="button" class="story-slot-count"
+                    aria-label="{{ languages_count_label }}"
+                    title="{% trans 'Where the languages come from' %}"
+                    data-sidebar-right-title="{% trans 'Languages' %}"
+                    data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=object.id sidebar_template='languages' %}">{{ language_count }}/{{ object.max_languages }}</button>
           </h3>
           <ul class="story-languages">
             {% for character_language in object.characterlanguage_set.all %}
@@ -169,7 +174,12 @@
     <h2 class="h4 d-flex align-items-center gap-2" id="story-contacts-title">
       <i class="gi gi-delapouite-three-friends" aria-hidden="true"></i>
       {% trans "Contacts" %}
-      <span class="story-slot-count">{{ contact_count }}/{{ object.max_contacts }}</span>
+      {% blocktrans asvar contacts_count_label with count=contact_count maximum=object.max_contacts %}Contacts: {{ count }} of {{ maximum }}, where they come from{% endblocktrans %}
+      <button type="button" class="story-slot-count"
+              aria-label="{{ contacts_count_label }}"
+              title="{% trans 'Where the contacts come from' %}"
+              data-sidebar-right-title="{% trans 'Contacts' %}"
+              data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=object.id sidebar_template='contacts' %}">{{ contact_count }}/{{ object.max_contacts }}</button>
     </h2>
 
     <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
@@ -263,6 +273,7 @@
                   <img class="rounded" src="{% image_url foe geometry="80x80" %}" alt="" width="56" height="56" {% focal_image_attrs foe editor=False image_url="80x80" %}>
                   <div class="story-shrink">
                     <h3 class="h5 mb-1">{{ foe }}</h3>
+                    {% include "rules/_foe_badges.html" with foe=foe.foe %}
                     {% include "homebrew/_made_by_label.html" with creator=foe.created_by %}
                     {% include "characters/_wound_display.html" with character=foe %}
                     {% if foe.is_familiar %}

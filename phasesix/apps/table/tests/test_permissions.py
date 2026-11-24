@@ -69,6 +69,7 @@ class PlayerPermissionSettingTests(TestCase):
             {"note": True},
             {"note": {"fly": True}},
             {"note": {"create": "yes"}},
+            {"die": {"sides": True}},
             {"ping": 1},
             {"edit_all": "yes"},
         ):
@@ -99,6 +100,9 @@ class PlayerPermissionSettingTests(TestCase):
         self.assertFalse(any(permissions["note"].values()))
         self.assertFalse(permissions["path"]["create"])
         self.assertTrue(all(permissions["path"][key] for key in PROPERTIES["path"]))
+        self.assertEqual(
+            permissions["die"], {"create": True, "value": True, "skin": True}
+        )
         self.assertTrue(permissions["ping"])
         self.assertFalse(permissions["edit_all"])
 
@@ -238,6 +242,15 @@ class PlayerPermissionTests(SocketTestMixin, TransactionTestCase):
         )
         self.assertEqual(restyled["object"]["data"]["style"], "slate")
 
+        # A text label's ink follows the colour switch.
+        label = await self.update(player, note["id"], {"data": {"style": "label"}})
+        ink = await self.update(player, note["id"], {"data": {"ink": "red"}})
+        await self.allow({"note": {"color": True}})
+        inked = await self.update(player, note["id"], {"data": {"ink": "red"}})
+        self.assertEqual(label["object"]["data"]["style"], "label")
+        self.assertEqual(ink["message"], "Players may not change the colour of a note.")
+        self.assertEqual(inked["object"]["data"]["ink"], "red")
+
     @database_sync_to_async
     def restyle(self, object_id, style):
         TableObject.objects.filter(pk=object_id).update(
@@ -338,6 +351,46 @@ class PlayerPermissionTests(SocketTestMixin, TransactionTestCase):
         self.assertEqual(recolored["type"], "error")
         self.assertEqual(reshaped["object"]["data"]["shape"], "circle")
         self.assertEqual(refused["type"], "error")
+
+    @database_sync_to_async
+    def player_die(self):
+        die = TableObject.objects.create(
+            table=self.table,
+            kind="die",
+            created_by=self.player,
+            data={"sides": 6, "value": 6, "skin": "light"},
+        )
+        die.controlled_by.set([self.player])
+        return str(die.pk)
+
+    async def test_dice_follow_their_switches(self):
+        await self.allow({"die": {"create": False, "value": False}})
+        die_id = await self.player_die()
+        player = await self.join(self.player)
+
+        refused = (
+            await self.create(player, "die", data={"sides": 20}),
+            await self.send(player, {"type": "die.set", "id": die_id, "value": 2}),
+            await self.send(player, {"type": "die.roll", "id": die_id}),
+            await self.update(player, die_id, {"data": {"value": 2}}),
+        )
+        moved = await self.update(player, die_id, {"x": 40})
+        await self.allow({"die": {"create": True, "value": True, "skin": False}})
+        rolled = await self.send(player, {"type": "die.roll", "id": die_id})
+        # A new die takes any sides, but its skin is the player's own.
+        placed = await self.create(player, "die", data={"sides": 20, "value": 3})
+        reskinned = await self.create(player, "die", data={"skin": "gold"})
+
+        self.assertEqual(refused[0]["message"], "only the game master may do this")
+        for message in refused[1:]:
+            self.assertEqual(message["message"], "Players may not set or roll a die.")
+        self.assertEqual(moved["object"]["x"], 40)
+        self.assertEqual(rolled["die"]["action"], "roll")
+        self.assertEqual(placed["object"]["data"]["value"], 3)
+        self.assertEqual(
+            reskinned["message"], "Players may not change the skin of a die."
+        )
+        self.assertEqual(await self.object_count(), 2)
 
     async def test_players_delete_their_notes_while_they_may_create_them(self):
         await self.allow({"note": {"create": True}})

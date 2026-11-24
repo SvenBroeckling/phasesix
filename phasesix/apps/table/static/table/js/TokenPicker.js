@@ -1,4 +1,5 @@
 // @ts-check
+import { foeBadges } from "./foeBadges.js";
 import { t } from "./i18n.js";
 import { icon } from "./objects/icons.js";
 import { button, message } from "./ui.js";
@@ -22,7 +23,7 @@ const GROUP_HINTS = /** @type {Record<string, import("./i18n.js").LabelKey>} */ 
  * GM side panel listing the campaign's characters, pets and NPCs, and the foes of the campaign
  * plot. A source dragged onto the table (or clicked: view centre) becomes a token via
  * `object.create`; the server fills in name, image, size, border and owner. Every placed plot
- * foe is a token with its own health.
+ * foe is a token with its own health; a plot foe's row shows its role and tier.
  */
 export class TokenPicker {
   /**
@@ -202,7 +203,15 @@ export class TokenPicker {
     const name = document.createElement("span");
     name.className = "table-token-picker__name";
     name.textContent = source.name;
-    item.append(portrait, name);
+    const badges = source.kind === "plot_foe" ? foeBadges(source) : null;
+    if (badges) {
+      const text = document.createElement("span");
+      text.className = "table-token-picker__text";
+      text.append(name, badges);
+      item.append(portrait, text);
+    } else {
+      item.append(portrait, name);
+    }
     if (source.health && source.health.max > 0) {
       const health = document.createElement("span");
       health.className = "table-token-picker__health";

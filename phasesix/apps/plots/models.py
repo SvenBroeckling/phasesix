@@ -166,9 +166,12 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         INTRICATE = 3, _("Intricate")
 
     # A plot owns plot lore (see ``lore``), it is never lore itself, and
-    # records its source in ``cloned_from``.
+    # records its source in ``cloned_from``. Its parts have their own
+    # visibility for players (``PlotElement.is_visible``), so it has no
+    # ``visible_to_players`` either.
     homebrew_plot = None
     copied_from = None
+    visible_to_players = None
 
     name = models.CharField(_("name"), max_length=128)
     language = models.CharField(
@@ -208,6 +211,21 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         "rules.Extension",
         limit_choices_to={"is_mandatory": False, "type": "x"},
         blank=True,
+    )
+    # Further epochs the plot visits (time travel): their canon foes join the
+    # plot's foe scope and its campaign's (``foe_extensions``), nothing else
+    # of them does, so the world and its characters keep their one epoch.
+    # Only epochs count; anything else in here is ignored.
+    epoch_extensions = models.ManyToManyField(
+        "rules.Extension",
+        verbose_name=_("further epochs"),
+        limit_choices_to={"is_mandatory": False, "type": "e"},
+        related_name="plot_epoch_extension_set",
+        blank=True,
+        help_text=_(
+            "Epochs the plot also visits. Their foes are offered in the plot "
+            "and its campaigns, their other rules content is not."
+        ),
     )
     cloned_from = models.ForeignKey(
         "self",
@@ -426,6 +444,18 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
             ]
         return f"{url}?{urlencode(query)}"
 
+    def foe_extensions(self):
+        """The extensions whose canon foes the plot offers
+        (``Foe.objects.for_plot``): its world, epoch and extensions, and its
+        further epochs (``epoch_extensions``, epochs only). The core comes
+        with ``for_extensions``. Lazy: it filters as a subquery."""
+        Extension = django_apps.get_model("rules", "Extension")
+        return Extension.objects.filter(
+            Q(pk__in=[self.world_extension_id, self.epoch_extension_id])
+            | Q(pk__in=self.extensions.all())
+            | Q(pk__in=self.epoch_extensions.filter(type=Extension.TYPE_EPOCH))
+        )
+
     def content_for(self, campaign, user):
         """The PCs, NPCs, foes, locations and handouts ``user`` may see."""
         from apps.plots.visibility import PlotContent
@@ -489,9 +519,10 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         ``master`` makes a published template (see ``make_master``).
         A master copied into ``campaign`` gives the campaign its own copies
         of the master's plot lore, and the copy and its NPCs link them
-        (``apps.plots.lore.adopt_lore``); ``lore_map`` receives
-        ``{original: copy}`` for the table copied after it
-        (``apps.table.cloning.clone_plot_table``).
+        (``apps.plots.lore.adopt_lore``). ``lore_map`` receives
+        ``{original: copy}`` of what the table copied after it must point
+        at (``apps.table.cloning.clone_table``): that plot lore, and the
+        copies of every handout and location.
         """
         npc_map = {} if npc_map is None else npc_map
         lore_map = {} if lore_map is None else lore_map
@@ -538,15 +569,30 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
             if master and self.campaign:
                 extensions = extensions | self.campaign.extensions.all()
             clone.extensions.set(extensions.distinct())
+            # Further epochs are the plot's own; a campaign has none to add.
+            clone.epoch_extensions.set(self.epoch_extensions.all())
 
+            # Each element's links in the order they were made, so the copy
+            # makes its links in the source's order (the rows' storage order
+            # changes whenever a link is updated).
             elements = list(
                 self.plotelement_set.all()
                 .select_related("parent")
                 .prefetch_related(
-                    "plotelementhandout_set__handout",
-                    "plotelementlocation_set__location",
-                    "plotelementnpc_set__character",
-                    "plotelementfoe_set",
+                    *(
+                        models.Prefetch(
+                            f"{through._meta.model_name}_set",
+                            through.objects.select_related(through.item_field).order_by(
+                                "pk"
+                            ),
+                        )
+                        for through in (
+                            PlotElementHandout,
+                            PlotElementLocation,
+                            PlotElementNpc,
+                            PlotElementFoe,
+                        )
+                    )
                 )
             )
             element_map = {}
@@ -567,7 +613,7 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                     element_map[element.id].save(update_fields=["parent"])
 
             def copy_handout(handout):
-                return Handout.objects.create(
+                lore_map[handout] = Handout.objects.create(
                     plot=clone,
                     name=handout.name,
                     description=handout.description,
@@ -575,9 +621,10 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                     image_focal_x=handout.image_focal_x,
                     image_focal_y=handout.image_focal_y,
                 )
+                return lore_map[handout]
 
             def copy_location(location):
-                return Location.objects.create(
+                lore_map[location] = Location.objects.create(
                     plot=clone,
                     name=location.name,
                     description=location.description,
@@ -585,6 +632,7 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                     image_focal_x=location.image_focal_x,
                     image_focal_y=location.image_focal_y,
                 )
+                return lore_map[location]
 
             def copy_npc(npc):
                 # A player's character the plot links (a taken predefined
@@ -616,6 +664,10 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                             if item_id not in copied:
                                 copied[item_id] = copy(link.item)
                             item_id = copied[item_id].id
+                        # A scene's foe link keeps its count.
+                        extra = (
+                            {"count": link.count} if through is PlotElementFoe else {}
+                        )
                         links[through].append(
                             through(
                                 plotelement=new_element,
@@ -623,6 +675,7 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                                 if reset_visibility
                                 else link.is_visible,
                                 **{f"{field}_id": item_id},
+                                **extra,
                             )
                         )
             for through, new_links in links.items():
@@ -649,6 +702,7 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                 # create their own characters.
                 campaign.custom_characters_allowed = custom_characters_allowed
                 campaign.save(update_fields=["custom_characters_allowed"])
+            self._copy_content_warnings(clone, campaign, master)
 
             if master:
                 clone.plot_npc_set.update(may_appear_on_start_page=False)
@@ -661,6 +715,36 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                 )
 
             return clone
+
+    def _copy_content_warnings(self, clone, campaign, master):
+        """The content warnings of a copy made by ``clone``.
+
+        A campaign adopting a master adds the master's to its own list
+        (existing ones keep their order). A master made from a campaign plot
+        takes the campaign's catalogue topics in the campaign's order; the
+        campaign's own topics stay behind. Other copies without a campaign
+        keep this plot's. A campaign plot holds none itself: copying one into
+        a campaign (``Campaign.clone``) leaves the warnings to the campaign.
+        """
+        from apps.content_warnings.lists import (
+            catalogue_warnings,
+            merge_campaign_warnings,
+            plot_warnings,
+            set_plot_warnings,
+        )
+
+        if campaign is not None:
+            if self.is_master:
+                merge_campaign_warnings(
+                    campaign, [entry.warning for entry in plot_warnings(self)]
+                )
+            return
+        if master and self.campaign_id:
+            warnings = catalogue_warnings(self.campaign)
+        else:
+            warnings = [entry.warning for entry in plot_warnings(self)]
+        if warnings:
+            set_plot_warnings(clone, warnings)
 
     def make_master(
         self, user, name=None, reset_visibility=True, with_table=False, canon=()
@@ -697,7 +781,7 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         to_canon = [obj for obj in homebrew if obj in canon]
         to_lore = [obj for obj in homebrew if obj not in canon]
         translations = english_translations(to_canon, user)
-        npc_map = {}
+        npc_map, item_map = {}, {}
         with remove_files_on_error(), transaction.atomic():
             master = self.clone(
                 npc_map=npc_map,
@@ -705,6 +789,7 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                 reset_visibility=reset_visibility,
                 master=True,
                 name=name,
+                lore_map=item_map,
             )
             if not self.image and self.campaign and self.campaign.image:
                 master.image = _copy_field_file(self.campaign.image)
@@ -727,7 +812,13 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                     ]
                 )
             if table is not None:
-                clone_table(table, plot=master, npc_map=npc_map, created_by=user)
+                clone_table(
+                    table,
+                    plot=master,
+                    npc_map=npc_map,
+                    created_by=user,
+                    lore_map=item_map,
+                )
             master.lore_copies = copy_homebrew(to_lore, plot=master)
             repoint(
                 master.lore_copies,
@@ -793,7 +884,7 @@ class Location(ImageFocalPointMixin, metaclass=TransMeta):
         Plot, verbose_name=_("plot"), on_delete=models.CASCADE, related_name="locations"
     )
     name = models.CharField(_("name"), max_length=128)
-    description = models.TextField(_("description"))
+    description = models.TextField(_("description"), blank=True)
     image = models.ImageField(
         _("image"),
         upload_to="plot_location_images",
@@ -812,7 +903,7 @@ class Handout(ImageFocalPointMixin, metaclass=TransMeta):
         Plot, verbose_name=_("plot"), on_delete=models.CASCADE, related_name="handouts"
     )
     name = models.CharField(_("name"), max_length=128)
-    description = models.TextField(_("description"))
+    description = models.TextField(_("description"), blank=True)
     image = models.ImageField(
         _("image"),
         upload_to="plot_handout_images",
@@ -904,12 +995,30 @@ class PlotElementNpc(PlotElementLink):
 
 
 class PlotElementFoe(PlotElementLink):
+    #: The most foes of one kind a scene link may count.
+    MAX_COUNT = 99
+
     foe = models.ForeignKey("rules.Foe", on_delete=models.CASCADE)
+    # How many of the foe the scene has ("6 legionaries"): the number a table
+    # offers to place. Tokens already on a table never follow it.
+    count = models.PositiveSmallIntegerField(
+        _("count"),
+        default=1,
+        # For containers still running the code without the field during a deploy.
+        db_default=1,
+        validators=[MinValueValidator(1), MaxValueValidator(MAX_COUNT)],
+        help_text=_("How many of this foe the scene has."),
+    )
     item_field = "foe"
 
     class Meta:
         db_table = "plots_plotelement_foes"
         unique_together = [("plotelement", "foe")]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(count__gte=1), name="plots_element_foe_count_min"
+            ),
+        ]
 
 
 class PlotElementHandout(PlotElementLink):

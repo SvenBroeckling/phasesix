@@ -26,6 +26,7 @@ from django.utils import translation
 from apps.armory.models import RARITY_CHOICES, Item, ItemType
 from apps.campaigns.models import Campaign
 from apps.homebrew.models import make_lore
+from apps.homebrew.pages import site_url
 from apps.knowledge.docs import (
     LANGUAGES,
     Doc,
@@ -36,19 +37,29 @@ from apps.knowledge.docs import (
     image_url,
     index,
     link,
-    participated_campaigns,
     save_image,
     searcher,
 )
 from apps.knowledge.kinds.data import (
+    HIDDEN_HOMEBREW_NOTE,
     _campaign_ref,
     _short,
+    _with_visibility,
     _world_ref,
+    campaign_homebrew_q,
     editable_plots,
     listed_characters,
     readable_character,
+    visibility_values,
+    write_visibility,
 )
-from apps.knowledge.kinds.foes import _choice, _choice_hint, _fill_fallback, _names
+from apps.knowledge.kinds.foes import (
+    _choice,
+    _choice_hint,
+    _fill_fallback,
+    _names,
+    visibility_fields,
+)
 from apps.knowledge.kinds.plots import LoreList, lore_extensions
 from apps.knowledge.kinds.world import matching, untranslated
 
@@ -101,14 +112,24 @@ def may_write(item, user):
 
 
 def visible_items(user):
-    """Core items, homebrew of participated campaigns and listed characters,
-    the plot lore of the master plots ``user`` may edit, own."""
+    """Core items, homebrew of participated campaigns as ``user`` sees it
+    (``campaign_homebrew_q``: no hidden item for a player), the homebrew of
+    listed characters (a campaign's only as its players see it, unless
+    ``user`` runs it), the plot lore of the master plots ``user`` may edit,
+    own."""
     lore = Item.objects.lore().filter(homebrew_plot__in=editable_plots(user))
+    # A character's homebrew that is also a campaign's follows the campaign's
+    # rule: an NPC's hidden gear stays hidden from the players.
+    characters = Q(
+        is_homebrew=True,
+        homebrew_character__in=listed_characters(user),
+        homebrew_campaign__isnull=True,
+    )
     return (
         Item.objects.filter(
             Q(is_homebrew=False)
-            | Q(is_homebrew=True, homebrew_campaign__in=participated_campaigns(user))
-            | Q(is_homebrew=True, homebrew_character__in=listed_characters(user))
+            | campaign_homebrew_q(Item, user)
+            | characters
             | Q(pk__in=lore.values("pk"))
             | Q(created_by=user)
         )
@@ -135,8 +156,11 @@ def item_entry(item):
     return Entry(
         link("item", id=item.pk),
         item.name,
-        f"{item.type}"
-        + (f": {_short(item.description, 120)}" if item.description else ""),
+        _with_visibility(
+            item,
+            f"{item.type}"
+            + (f": {_short(item.description, 120)}" if item.description else ""),
+        ),
     )
 
 
@@ -207,9 +231,26 @@ def _assign_item(item, fields):
     check_ranges(item, fields, ITEM_RANGES)
 
 
-def _create_item(user, fields, extensions, campaign=None, character=None, plot=None):
+def _create_item(
+    user, fields, extensions, campaign=None, character=None, plot=None, visible=True
+):
     """A new homebrew item of ``campaign`` and/or ``character``, or lore of the
-    master ``plot``; returns its path."""
+    master ``plot``; returns its path.
+
+    ``visible`` is its ``visible_to_players`` unless the game master of
+    ``campaign`` writes the field ``visible_to_players``: hidden for the
+    campaign's list and for an NPC, shown for a player character (brewed for
+    it, so shown to the group anyway)."""
+    fields = dict(fields)
+    if "visible_to_players" in fields:
+        value = fields.pop("visible_to_players")
+        if campaign is None or not campaign.may_edit(user):
+            raise ValidationError(
+                "visible_to_players: only the campaign's game master chooses it"
+            )
+        if not isinstance(value, bool):
+            raise ValidationError("visible_to_players: expected true or false")
+        visible = value
     if "type" not in fields:
         raise ValidationError(
             f"type: required; use a name or id of: {_names(ItemType.objects.all())}"
@@ -219,6 +260,7 @@ def _create_item(user, fields, extensions, campaign=None, character=None, plot=N
         is_homebrew=True,
         homebrew_campaign=campaign,
         homebrew_character=character,
+        visible_to_players=visible,
         weight=1,
         price=10,
     )
@@ -244,20 +286,11 @@ def _homebrew_owner(item, user):
     }
 
 
-def _resource(item):
-    """The site page of ``item``: the material page, or its owner's for homebrew."""
-    if not item.is_homebrew:
-        return item.get_absolute_url()
-    if item.is_lore:
-        return item.homebrew_plot.get_editor_url()
-    owner = item.homebrew_campaign or item.homebrew_character
-    return owner.get_absolute_url() if owner else None
-
-
 class ItemDoc(Doc):
     def read(self):
         item = readable_item(self.user, self.id)
         editable = may_write(item, self.user)
+        fields = visibility_fields(item, self.user, item_fields() if editable else {})
         values = {
             "rarity": f"{item.get_rarity_display()} ({item.rarity})",
             "weight": item.weight,
@@ -282,9 +315,9 @@ class ItemDoc(Doc):
             item.name,
             body,
             description=_short(item.description),
-            resource=_resource(item),
-            editable=editable,
-            fields=item_fields() if editable else {},
+            resource=site_url(item, self.user),
+            editable=bool(fields),
+            fields=fields,
             image=image_url(item.image),
             image_slots=IMAGE_SLOTS if editable else None,
             lang=self.ctx.lang,
@@ -293,9 +326,16 @@ class ItemDoc(Doc):
             world=_world_ref(item.extensions.all(), self.user),
             is_homebrew=item.is_homebrew,
             **(_homebrew_owner(item, self.user) if item.is_homebrew else {}),
+            **visibility_values(item, self.user),
         )
 
     def write(self, fields):
+        fields = dict(fields)
+        if "visible_to_players" in fields:
+            item = readable_item(self.user, self.id)
+            write_visibility(item, self.user, fields.pop("visible_to_players"))
+            if not fields:
+                return link("item", id=item.pk)
         item = editable_item(self.user, self.id)
         _assign_item(item, fields)
         item.save()
@@ -336,16 +376,26 @@ class CampaignItemsIndex(Doc):
 
     def read(self):
         campaign = self.get_campaign()
-        items = visible_items(self.user).filter(
-            pk__in=Item.objects.homebrew(campaign=campaign)
+        # All of it for the game master, marked where players do not see it;
+        # the rest only what players see.
+        items = (
+            Item.objects.homebrew_seen_by(campaign, self.user)
+            .filter(pk__in=visible_items(self.user).values("pk"))
+            .select_related("type")
         )
+        if campaign.may_edit(self.user):
+            items = items.with_player_visibility(campaign)
         entries = sorted(map(item_entry, items), key=lambda e: e.title.lower())
         intro = (
             f"Homebrew items of [{campaign.name}]"
             f"({link('campaign', slug=campaign.slug)})."
         )
         if campaign.may_edit(self.user):
-            intro += _create_hint("for the campaign")
+            intro += _create_hint("for the campaign") + (
+                " A new item is hidden from the players until you show it: "
+                "write visible_to_players: true with it, or to its document "
+                "later. " + HIDDEN_HOMEBREW_NOTE
+            )
         return index(
             f"{campaign.name}: homebrew items", {"Items": entries}, intro=intro
         )
@@ -354,8 +404,14 @@ class CampaignItemsIndex(Doc):
         campaign = self.get_campaign()
         if not campaign.may_edit(self.user):
             raise PermissionDenied("Only the game master may create items here.")
+        # Made through the MCP, mostly for the plot (treasure, keys): hidden
+        # from players until the game master shows it, like the foe list's.
         return _create_item(
-            self.user, fields, campaign.extensions.all(), campaign=campaign
+            self.user,
+            fields,
+            campaign.extensions.all(),
+            campaign=campaign,
+            visible=False,
         )
 
 
@@ -364,8 +420,10 @@ class CharacterItemsIndex(Doc):
 
     def read(self):
         character = readable_character(self.user, self.character)
+        # A character's homebrew alone has no players to hide it from; what
+        # its campaign's players may not see visible_items leaves out.
         items = visible_items(self.user).filter(
-            pk__in=Item.objects.homebrew(character=character)
+            pk__in=Item.objects.homebrew(character=character, secrets=True)
         )
         entries = sorted(map(item_entry, items), key=lambda e: e.title.lower())
         intro = (
@@ -382,12 +440,15 @@ class CharacterItemsIndex(Doc):
         character = readable_character(self.user, self.character)
         if not character.may_edit(self.user):
             raise PermissionDenied("You may not create items for this character.")
+        # An NPC's homebrew is plot-side material: hidden from players at
+        # first, like what the game master makes for the plot.
         return _create_item(
             self.user,
             fields,
             character.extensions.all(),
             campaign=character.pc_or_npc_campaign,
             character=character,
+            visible=not character.is_plot_character,
         )
 
 

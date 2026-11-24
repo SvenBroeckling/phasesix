@@ -1,10 +1,10 @@
 """The character itself, plus pronouns and contacts."""
 
-import itertools
 import math
 import os
 import random
 import uuid
+from collections import defaultdict
 from decimal import ROUND_FLOOR, Decimal
 
 from django.core.files.base import ContentFile
@@ -23,16 +23,15 @@ from apps.armory.models import (
     CurrencyMapUnit,
     Item,
     RiotGear,
-    RiotGearModifier,
     RiotGearProtection,
     Weapon,
 )
-from apps.body_modifications.models import BodyModificationModifier
 from apps.campaigns.ws_rooms import room_name
-from apps.horror.models import Quirk, QuirkModifier
+from apps.characters.breakdown import CharacterBreakdownMixin
+from apps.horror.models import Quirk
 from apps.magic.models import SpellOrigin
 from apps.pantheon.models import PriestAction
-from apps.rules.models import Extension, Template, TemplateModifier
+from apps.rules.models import Extension, Template
 from apps.worlds.unique_slugify import unique_slugify
 from phasesix.models import ModelWithImage, PhaseSixModel
 from phasesix.utils import static_thumbnail
@@ -189,10 +188,17 @@ class HealthTrackMixin:
                 self.health -= 1
         elif mode == "boost":
             self.boost += 1
-        self.save()
+        # Only what changed: a full save would write back other fields as this
+        # instance loaded them (a companion's spent protection, say).
+        fields = ["health", "boost"]
+        if any(field.name == "modified_at" for field in self._meta.concrete_fields):
+            fields.append("modified_at")
+        self.save(update_fields=fields)
 
 
-class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
+class Character(
+    CharacterBreakdownMixin, HealthTrackMixin, ModelWithImage, PhaseSixModel
+):
     objects = CharacterQuerySet.as_manager()
     image_upload_to = "character_images"
 
@@ -618,6 +624,7 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
                     boost=foe.boost,
                     name=foe.name,
                     is_familiar=foe.is_familiar,
+                    protection_used=foe.protection_used,
                     image=_copy_field_file(foe.image),
                     image_focal_x=foe.image_focal_x,
                     image_focal_y=foe.image_focal_y,
@@ -656,79 +663,23 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
             )
         return warnings
 
-    def _load_all_aspect_modifiers(self):
-        """Load all aspect modifiers at once to prevent N+1 queries"""
-        if not hasattr(self, "_aspect_modifiers_cache"):
-            template_modifiers = (
-                TemplateModifier.objects.for_character(self)
-                .values("aspect")
-                .annotate(total=Sum("aspect_modifier"))
-            )
-            riotgear_modifiers = (
-                RiotGearModifier.objects.for_character(self)
-                .values("aspect")
-                .annotate(total=Sum("aspect_modifier"))
-            )
-            quirk_modifiers = (
-                QuirkModifier.objects.for_character(self)
-                .values("aspect")
-                .annotate(total=Sum("aspect_modifier"))
-            )
-            body_modifiers = (
-                BodyModificationModifier.objects.for_character(self)
-                .values("aspect")
-                .annotate(total=Sum("aspect_modifier"))
-            )
-
-            self._aspect_modifiers_cache = {}
-
-            for modifier_list in [
-                template_modifiers,
-                riotgear_modifiers,
-                quirk_modifiers,
-                body_modifiers,
-            ]:
-                for item in modifier_list:
-                    aspect = item["aspect"]
-                    value = item["total"] or 0
-                    if aspect not in self._aspect_modifiers_cache:
-                        self._aspect_modifiers_cache[aspect] = 0
-                    self._aspect_modifiers_cache[aspect] += value
-
-        return self._aspect_modifiers_cache
-
     def get_aspect_modifier(self, aspect_name):
-        """Get the combined aspect modifier value with caching to reduce queries"""
-        modifiers = self._load_all_aspect_modifiers()
-        return modifiers.get(aspect_name, 0)
+        """The summed modifiers of an aspect (see ``modifier_ledger``)."""
+        return self.modifier_ledger().aspect_total(aspect_name)
 
     def get_attribute_value(self, attribute_identifier):
-        return self.characterattribute_set.get(
-            attribute__identifier=attribute_identifier
-        ).value
+        return self.attribute_row(attribute_identifier).value
 
     def attributes(self) -> dict:
         return {
-            a.attribute.identifier: a.value
-            for a in self.characterattribute_set.prefetch_related("attribute")
+            identifier: row.value for identifier, row in self.attribute_rows().items()
         }
 
-    def _load_knowledge_dict(self):
-        kd = {}
-        knowledge_modifiers = TemplateModifier.objects.filter(
-            template__charactertemplate__character=self, knowledge__isnull=False
-        ).annotate(total=Sum("knowledge_modifier"))
-
-        for km in knowledge_modifiers:
-            kd[km.knowledge] = km.total or 0
-
-        return kd
-
     def knowledge_dict(self):
-        """Return a dict of knowledge modifiers"""
-        if not hasattr(self, "_knowledge_dict"):
-            self._knowledge_dict_cache = self._load_knowledge_dict()
-        return self._knowledge_dict_cache
+        """``{Knowledge: modifier}`` of every knowledge a template, equipped riot
+        gear, quirk or active body modification gives; sources of the same
+        knowledge add up."""
+        return self.modifier_ledger().knowledge_totals()
 
     @property
     def npc_campaign(self):
@@ -860,9 +811,15 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
             )
 
     def remove_from_campaign(self):
-        """A PC leaves its campaign; an NPC leaves the campaign plot."""
+        """A PC leaves its campaign; an NPC leaves the campaign plot.
+
+        The tokens of a PC and of its pets stay on the tables, but its player
+        no longer controls them (``_hand_tokens_over``, as when it changes
+        player); controllers the game master added by hand stay.
+        """
         with transaction.atomic():
             if self.campaign is not None:
+                self._hand_tokens_over(self.created_by_id, None)
                 self.campaign = None
             else:
                 self._leave_plot()
@@ -889,20 +846,21 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
 
     @property
     def priest_actions(self):
-        return PriestAction.objects.all()
+        """Canon priest actions and the homebrew the character may use: its
+        own, its master's lore, and its campaign's as players see it."""
+        from apps.homebrew.models import exclude_foreign_homebrew, lore_plot_of
+
+        return exclude_foreign_homebrew(
+            PriestAction.objects.all(),
+            character=self,
+            campaign=self.pc_or_npc_campaign,
+            plot=lore_plot_of(self),
+        )
 
     @property
     def is_priest(self):
-        return any(
-            [
-                TemplateModifier.objects.for_character(self).allows_priest_actions(),
-                RiotGearModifier.objects.for_character(self).allows_priest_actions(),
-                QuirkModifier.objects.for_character(self).allows_priest_actions(),
-                BodyModificationModifier.objects.for_character(
-                    self
-                ).allows_priest_actions(),
-            ]
-        )
+        """Whether a counted modifier allows priest actions (``modifier_ledger``)."""
+        return self.modifier_ledger().allows_priest_actions
 
     @property
     def is_magical(self):
@@ -1038,12 +996,27 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
         self.charactertemplate_set.filter(template=template).delete()
         self.clear_aspect_modifiers_cache()
 
+    def refresh_from_db(self, using=None, fields=None, from_queryset=None):
+        """A full reload also forgets the rows loaded once per object
+        (``clear_aspect_modifiers_cache``); loading some fields (a deferred
+        one, say) keeps them."""
+        super().refresh_from_db(using=using, fields=fields, from_queryset=from_queryset)
+        if fields is None:
+            self.clear_aspect_modifiers_cache()
+
     def clear_aspect_modifiers_cache(self):
-        """Clear the aspect modifiers cache to force recalculation"""
-        if hasattr(self, "_aspect_modifiers_cache"):
-            del self._aspect_modifiers_cache
-        if hasattr(self, "_attribute_modifiers_cache"):
-            del self._attribute_modifiers_cache
+        """Forget the rows loaded once per character object (``modifier_ledger``
+        with the templates and equipped riot gear, ``attribute_rows``, the
+        protection of the equipped riot gear, the body modification rows, the
+        reputation spent) to read them again."""
+        for name in (
+            "_modifier_ledger",
+            "_attribute_rows",
+            "_protection_rows_cache",
+            "_body_modification_rows_cache",
+            "_reputation_spent",
+        ):
+            self.__dict__.pop(name, None)
 
     # Character sheet counters. Each method applies one click and saves.
 
@@ -1097,18 +1070,25 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
 
     def _modify_stress(self, mode):
         if mode == "gain":
+            # Stored stress may lie below the base stress (lineage, gained in
+            # play, modifiers); a gain starts from what the sheet shows.
             if self.stress < self.max_stress:
-                self.stress += 1
+                self.stress = min(
+                    self.max_stress, max(self.stress, self.calculated_base_stress) + 1
+                )
         elif mode == "remove":
-            if self.stress > self.base_stress:
+            # Stress never drops below the base stress (lineage, gained in
+            # play and modifiers).
+            if self.stress > self.calculated_base_stress:
                 self.stress -= 1
 
     def _modify_base_stress(self, mode):
+        """Change the base stress gained in play (``base_stress``); the whole
+        base stress stays at most the maximum."""
         if mode == "gain":
-            if self.base_stress < self.max_stress:
+            if self.calculated_base_stress < self.max_stress:
                 self.base_stress += 1
-                if self.stress < self.base_stress:
-                    self.stress = self.base_stress
+                self.stress = max(self.stress, self.calculated_base_stress)
         elif mode == "remove":
             if self.base_stress > 0:
                 self.base_stress -= 1
@@ -1163,9 +1143,20 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
 
     @property
     def reputation_spent(self):
-        ts = self.charactertemplate_set.aggregate(Sum("template__cost"))
-        tc = ts["template__cost__sum"] if ts is not None else 0
-        return tc or 0
+        """The cost of the character's templates: from the ledger's rows when
+        it is loaded, else one query, kept per character object."""
+        ledger = self.__dict__.get("_modifier_ledger")
+        if ledger is not None:
+            return sum(row.template.cost for row in ledger.templates.values())
+        spent = self.__dict__.get("_reputation_spent")
+        if spent is None:
+            spent = self._reputation_spent = (
+                self.charactertemplate_set.aggregate(Sum("template__cost"))[
+                    "template__cost__sum"
+                ]
+                or 0
+            )
+        return spent
 
     @property
     def reputation_available(self):
@@ -1196,12 +1187,7 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
 
     @property
     def remaining_template_points(self):
-        spent_points = (
-            self.charactertemplate_set.aggregate(Sum("template__cost"))[
-                "template__cost__sum"
-            ]
-            or 0
-        )
+        spent_points = self.reputation_spent
         campaign_points = (
             self.pc_or_npc_campaign.starting_template_points
             if self.pc_or_npc_campaign
@@ -1212,21 +1198,11 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
     # Languages and Contacts
     @property
     def max_languages(self):
-        base = self.lineage.base_languages + self.get_aspect_modifier("base_languages")
-        return (
-            base
-            + self.get_attribute_value("education")
-            + self.get_attribute_value("logic")
-        )
+        return self.languages_breakdown().total
 
     @property
     def max_contacts(self):
-        base = self.lineage.base_contacts + self.get_aspect_modifier("base_contacts")
-        return (
-            base
-            + self.get_attribute_value("charm")
-            + self.get_attribute_value("attractiveness")
-        )
+        return self.contacts_breakdown().total
 
     # Horror
     @property
@@ -1236,7 +1212,7 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
         The reason is, that the aspect itself is named base,
         and it can be modified by the player *and* by templates etc.
         """
-        return self.base_stress + self.get_aspect_modifier("base_base_stress")
+        return self.base_stress_breakdown().total
 
     @property
     def available_stress(self):
@@ -1244,9 +1220,7 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
 
     @property
     def max_stress(self):
-        return self.lineage.base_max_stress + self.get_aspect_modifier(
-            "base_max_stress"
-        )
+        return self.max_stress_breakdown().total
 
     @property
     def quirks(self):
@@ -1254,9 +1228,11 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
 
     def add_quirk(self, quirk):
         self.characterquirk_set.get_or_create(quirk=quirk)
+        self.clear_aspect_modifiers_cache()
 
     def remove_quirk(self, quirk):
         self.characterquirk_set.filter(quirk=quirk).delete()
+        self.clear_aspect_modifiers_cache()
 
     @property
     def quirks_active(self):
@@ -1274,9 +1250,7 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
     # Magic
     @property
     def spell_points(self):
-        return self.lineage.base_spell_points + self.get_aspect_modifier(
-            "base_spell_points"
-        )
+        return self.spell_points_breakdown().total
 
     @property
     def spell_points_spent(self):
@@ -1297,19 +1271,14 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
 
     @property
     def unlocked_spell_origins(self):
-        t = TemplateModifier.objects.for_character(self).unlocked_spell_origins()
-        r = RiotGearModifier.objects.for_character(self).unlocked_spell_origins()
-        q = QuirkModifier.objects.for_character(self).unlocked_spell_origins()
-        b = BodyModificationModifier.objects.for_character(
-            self
-        ).unlocked_spell_origins()
-        return SpellOrigin.objects.filter(id__in=itertools.chain(t, r, q, b))
+        """The spell origins counted modifiers unlock (``modifier_ledger``)."""
+        return SpellOrigin.objects.filter(
+            id__in=self.modifier_ledger().spell_origin_ids
+        )
 
     @property
     def max_arcana(self):
-        return self.lineage.base_max_arcana + self.get_aspect_modifier(
-            "base_max_arcana"
-        )
+        return self.max_arcana_breakdown().total
 
     @property
     def arcana_used(self):
@@ -1319,64 +1288,18 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
 
     @property
     def bio_strain(self):
-        bm_sum = (
-            self.characterbodymodification_set.filter(
-                body_modification__bio_strain__isnull=False
-            ).aggregate(Sum("body_modification__bio_strain"))[
-                "body_modification__bio_strain__sum"
-            ]
-            or 0
-        )
-        return (
-            self.lineage.base_bio_strain
-            + self.get_aspect_modifier("base_bio_strain")
-            + bm_sum
-        )
+        return self.bio_strain_breakdown().total
 
     @property
     def energy_produced(self):
-        bm_sum = (
-            self.characterbodymodification_set.filter(
-                is_active=True,
-                body_modification__energy_consumption_ma__isnull=False,
-                body_modification__energy_consumption_ma__lt=0,
-            ).aggregate(Sum("body_modification__energy_consumption_ma"))[
-                "body_modification__energy_consumption_ma__sum"
-            ]
-            or 0
-        )
-        return (
-            self.lineage.base_energy
-            + self.get_aspect_modifier("base_energy")
-            + abs(bm_sum)
-        )
+        return self.energy_produced_breakdown().total
 
     @property
     def energy_consumed(self):
-        bm_sum = (
-            self.characterbodymodification_set.filter(
-                is_active=True,
-                body_modification__energy_consumption_ma__isnull=False,
-                body_modification__energy_consumption_ma__gt=0,
-            ).aggregate(Sum("body_modification__energy_consumption_ma"))[
-                "body_modification__energy_consumption_ma__sum"
-            ]
-            or 0
-        )
-        return abs(bm_sum)
+        return self.energy_consumed_breakdown().total
 
     def sockets(self, location_identifier):
-        bm_sum = (
-            self.characterbodymodification_set.filter(
-                socket_location__identifier=location_identifier
-            ).aggregate(Sum("socket_amount"))["socket_amount__sum"]
-            or 0
-        )
-        return (
-            getattr(self.lineage, f"base_sockets_{location_identifier}")
-            + self.get_aspect_modifier(f"base_sockets_{location_identifier}")
-            - bm_sum
-        )
+        return self.sockets_breakdown(location_identifier).total
 
     @property
     def sockets_head(self):
@@ -1406,25 +1329,23 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
 
     @property
     def minimum_roll(self):
-        return self.lineage.base_minimum_roll + self.get_aspect_modifier(
-            "base_minimum_roll"
-        )
+        return self.minimum_roll_breakdown().total
 
     @property
     def bonus_dice(self):
-        return self.lineage.base_bonus_dice + self.get_aspect_modifier(
-            "base_bonus_dice"
-        )
+        return self.bonus_dice_breakdown().total
 
     @property
     def destiny_dice(self):
-        return self.lineage.base_destiny_dice + self.get_aspect_modifier(
-            "base_destiny_dice"
-        )
+        return self.destiny_dice_breakdown().total
+
+    @property
+    def rest_minimum_roll(self):
+        return self.rest_minimum_roll_breakdown().total
 
     @property
     def rerolls(self):
-        return self.lineage.base_rerolls + self.get_aspect_modifier("base_rerolls")
+        return self.rerolls_breakdown().total
 
     @property
     def bonus_dice_free(self):
@@ -1446,7 +1367,7 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
 
     @property
     def actions(self):
-        return self.lineage.base_actions + self.get_aspect_modifier("base_actions")
+        return self.actions_breakdown().total
 
     @property
     def combat_walking_range(self):
@@ -1462,9 +1383,50 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
 
     @property
     def base_protection(self):
-        return self.lineage.base_protection + self.get_aspect_modifier(
-            "base_protection"
-        )
+        return self.base_protection_breakdown().total
+
+    def _protection_rows(self):
+        """``(riot gear protection, the equipped row it counts for, used)`` for
+        each protection of each equipped riot gear row. Loaded once per
+        character object, two queries at most (reset by
+        ``clear_aspect_modifiers_cache``)."""
+        cached = self.__dict__.get("_protection_rows_cache")
+        if cached is not None:
+            return cached
+        equipped = self._equipped_riot_gear()
+        rows = []
+        if equipped:
+            # Used protection counts on the first equipped row of a riot gear.
+            first = {}
+            for row in sorted(equipped, key=lambda row: row.pk):
+                first.setdefault(row.riot_gear_id, row)
+            protections = defaultdict(list)
+            for protection in RiotGearProtection.objects.filter(
+                riot_gear_id__in=first
+            ).select_related("protection_type"):
+                protections[protection.riot_gear_id].append(protection)
+            used = defaultdict(int)
+            if protections:
+                from apps.characters.models.gear import (
+                    CharacterRiotGearProtectionUsed,
+                )
+
+                for spent in CharacterRiotGearProtectionUsed.objects.filter(
+                    character_riot_gear__in=list(first.values())
+                ):
+                    used[(spent.character_riot_gear_id, spent.protection_type_id)] += (
+                        spent.value
+                    )
+            for row in equipped:
+                for protection in protections[row.riot_gear_id]:
+                    protection.riot_gear = row.riot_gear
+                    owner = first[row.riot_gear_id]
+                    rows.append(
+                        (protection, used[(owner.pk, protection.protection_type_id)])
+                    )
+            rows.sort(key=lambda item: (item[0].protection_type.ordering, item[0].pk))
+        self._protection_rows_cache = rows
+        return rows
 
     @property
     def total_protection_available(self):
@@ -1477,30 +1439,13 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
         },]
         Only considers equipped riot gear.
         """
-        rgp = RiotGearProtection.objects.filter(
-            riot_gear__characterriotgear__character=self,
-            riot_gear__characterriotgear__is_equipped=True,
-        ).order_by("protection_type__ordering")
         res = []
-        for r in rgp:
-            character_riot_gear = self.characterriotgear_set.filter(
-                riot_gear=r.riot_gear, is_equipped=True
-            ).first()
-
-            used_protection = (
-                character_riot_gear.characterriotgearprotectionused_set.filter(
-                    protection_type=r.protection_type
-                ).aggregate(Sum("value", default=0))["value__sum"]
-                if character_riot_gear is not None
-                else 0
-            )
-
-            available_protection = r.value - used_protection
-
+        for protection, used_protection in self._protection_rows():
+            available_protection = protection.value - used_protection
             if available_protection or used_protection:
                 res.append(
                     {
-                        "riot_gear_protection": r,
+                        "riot_gear_protection": protection,
                         "available_protection": available_protection,
                         "used_protection": used_protection,
                     }
@@ -1509,31 +1454,11 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
 
     @property
     def total_encumbrance(self):
-        return (
-            self.characterriotgear_set.filter(is_equipped=True).aggregate(
-                Sum("riot_gear__encumbrance")
-            )["riot_gear__encumbrance__sum"]
-            or 0
-        )
+        return -sum(entry.amount for entry in self.encumbrance_entries())
 
     @property
     def evasion(self):
-        character_evasion = int(
-            math.ceil(
-                (
-                    self.get_attribute_value("deftness")
-                    + self.get_attribute_value("quickness")
-                )
-                / 2
-            )
-        )
-        mods = self.get_aspect_modifier("base_evasion")
-        return (
-            character_evasion
-            + self.lineage.base_evasion
-            + mods
-            - self.total_encumbrance
-        )
+        return self.evasion_breakdown().total
 
     @property
     def rest_wound_dice(self):
@@ -1566,9 +1491,7 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
 
     @property
     def max_health(self):
-        return self.lineage.base_max_health + self.get_aspect_modifier(
-            "base_max_health"
-        )
+        return self.max_health_breakdown().total
 
     @property
     def wounds_taken(self):
@@ -1621,3 +1544,4 @@ class Character(HealthTrackMixin, ModelWithImage, PhaseSixModel):
                 item=Item.objects.for_extensions(self.extensions).order_by("?").first(),
                 quantity=random.randint(1, 3),
             )
+        self.clear_aspect_modifiers_cache()

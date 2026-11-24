@@ -30,22 +30,17 @@ from apps.body_modifications.models import (
 from apps.homebrew.forms import (
     CreateBaseSpellForm,
     CreateBodyModificationForm,
-    CreateBodyModificationLocationFormSet,
-    CreateFoeActionFormSet,
     CreateFoeForm,
     CreateItemForm,
     CreateLanguageForm,
     CreateQuirkForm,
-    CreateQuirkModifierFormSet,
     CreateRecipeForm,
     CreateRiotGearForm,
-    CreateRiotGearProtectionFormSet,
     CreateTemplateForm,
-    CreateTemplateModifierFormSet,
     CreateWeaponForm,
-    CreateWeaponKeywordFormSet,
 )
 from apps.homebrew.models import exclude_homebrew, lore_plot_of
+from apps.homebrew.visibility import sees_campaign_secrets
 from apps.horror.models import Quirk, QuirkCategory, QuirkModifier
 from apps.magic.models import BaseSpell, SpellOrigin
 from apps.potions.models import Recipe, RecipeCategory, RecipeIngredient
@@ -89,6 +84,23 @@ class Budget:
     blocks_card: bool = True
 
 
+@dataclass
+class CardFilter:
+    """A filter of the card list, applied in the browser.
+
+    Each card carries its value as ``data-filter-<param>``
+    (``card_filter_attrs``); ``choices`` are ``(value, label)`` of the values
+    the listed objects have, in their natural order. The value "" stands for
+    objects without one. An object can be in several of a filter's values,
+    space-separated on its card; that card matches as soon as one of them is
+    the chosen one (``searchable_object_card_list.js``).
+    """
+
+    param: str
+    label: str
+    choices: list
+
+
 def get_character_object_class(object_type):
     for cls in CharacterObject.__subclasses__():
         if cls.object_type == object_type:
@@ -101,7 +113,6 @@ class CharacterObject:
     child_model = None
     object_type = None
     homebrew_form_class = None
-    homebrew_formset_class = None
     #: List categories without objects too (``category_listing``).
     lists_empty_categories = False
 
@@ -143,10 +154,14 @@ class CharacterObject:
         except (TypeError, ValueError):
             return False
 
-    def __init__(self, request, character, campaign=None, omit_category_qs=False):
+    def __init__(
+        self, request, character, campaign=None, omit_category_qs=False, user=None
+    ):
         self.character = character
         self.campaign = campaign
         self.request = request
+        # Who acts: decides whether the campaign's hidden homebrew is offered.
+        self.user = user if user is not None else getattr(request, "user", None)
         self.omit_category_qs = omit_category_qs
         self._objects = {}  # get_object's catalog objects by pk
         self._extension_qs = None
@@ -239,13 +254,31 @@ class CharacterObject:
         """The picker's homebrew tab: ``get_homebrew_qs`` with the cards' relations."""
         return list(self.prefetch_cards(self.get_homebrew_qs()))
 
+    @cached_property
+    def sees_secrets(self):
+        """Whether the acting user is offered the campaign's hidden homebrew:
+        its game master (``sees_campaign_secrets``). Without a campaign (a
+        character of its own, an NPC of a master plot) nothing is hidden."""
+        if self.campaign is None:
+            return True
+        return sees_campaign_secrets(self.campaign, self.user)
+
     def get_homebrew_qs(self):
-        """The character's or campaign's homebrew, and for an NPC of a master
-        plot that master's plot lore (``lore_plot_of``)."""
+        """The campaign's homebrew as the acting user sees it (everything for
+        its game master, what players see for anyone else), else the
+        character's own homebrew, and for an NPC of a master plot that
+        master's plot lore (``lore_plot_of``).
+
+        It is the picker's homebrew tab and, through ``catalog``, what
+        ``get_object`` accepts by id: a player can neither see nor add a
+        hidden object (holding it would show it to the whole group). The
+        sheet's rows of what a character already holds are not filtered.
+        """
         return self.child_model.objects.homebrew(
             character=self.character,
             campaign=self.campaign,
             plot=lore_plot_of(self.character),
+            secrets=self.sees_secrets,
         )
 
     def catalog(self):
@@ -298,8 +331,13 @@ class CharacterObject:
     def add(self, pk):
         raise NotImplementedError("Add method not implemented")
 
-    @property
+    @cached_property
     def homebrew_form(self):
+        """The "Create Homebrew" form with its child rows (``formsets``).
+
+        Empty; a view sets the submitted form here when it has errors, so the
+        list shows it again with them (``opens_on_create``).
+        """
         if not self.homebrew_form_class:
             return None
         if self.character is None and self.campaign is None:
@@ -311,10 +349,20 @@ class CharacterObject:
         )
 
     @property
-    def homebrew_formset(self):
-        if not self.homebrew_formset_class:
-            return None
-        return self.homebrew_formset_class()
+    def opens_on_create(self):
+        """Whether the list opens on its "Create Homebrew" tab: without
+        categories, or with a submitted form shown again with its errors."""
+        form = self.homebrew_form
+        return not self.category_listing or (form is not None and form.is_bound)
+
+    @cached_property
+    def card_filters(self):
+        """The filters the card list offers, as ``CardFilter``; none by default."""
+        return []
+
+    def card_filter_values(self, obj):
+        """``{param: value}`` of ``obj`` for each of ``card_filters``."""
+        return {}
 
 
 class CurrencyBudgetMixin:
@@ -364,7 +412,6 @@ class WeaponObject(CurrencyBudgetMixin, CharacterObject):
     model = WeaponType
     child_model = Weapon
     homebrew_form_class = CreateWeaponForm
-    homebrew_formset_class = CreateWeaponKeywordFormSet
 
     def prefetch_cards(self, qs):
         return (
@@ -389,7 +436,6 @@ class ItemObject(CurrencyBudgetMixin, CharacterObject):
     model = ItemType
     child_model = Item
     homebrew_form_class = CreateItemForm
-    homebrew_formset_class = None
 
     def get_price(self, pk):
         return self.get_object(pk).price
@@ -422,7 +468,6 @@ class RiotGearObject(CurrencyBudgetMixin, CharacterObject):
     model = RiotGearType
     child_model = RiotGear
     homebrew_form_class = CreateRiotGearForm
-    homebrew_formset_class = CreateRiotGearProtectionFormSet
 
     def prefetch_cards(self, qs):
         return (
@@ -445,10 +490,12 @@ class RiotGearObject(CurrencyBudgetMixin, CharacterObject):
 
     def remove(self, pk):
         self.character.characterriotgear_set.filter(id=pk).delete()
+        self.character.clear_aspect_modifiers_cache()
 
     def add(self, pk):
         obj = self.get_object(pk)
         self.character.characterriotgear_set.create(riot_gear=obj)
+        self.character.clear_aspect_modifiers_cache()
 
 
 class SpellObject(CharacterObject):
@@ -456,7 +503,6 @@ class SpellObject(CharacterObject):
     model = SpellOrigin
     child_model = BaseSpell
     homebrew_form_class = CreateBaseSpellForm
-    homebrew_formset_class = None
 
     def get_budget(self):
         return Budget(
@@ -504,7 +550,6 @@ class TemplateObject(CharacterObject):
     model = TemplateCategory
     child_model = Template
     homebrew_form_class = CreateTemplateForm
-    homebrew_formset_class = CreateTemplateModifierFormSet
 
     def get_category_candidates(self):
         return super().get_category_candidates().filter(allow_for_reputation=True)
@@ -543,6 +588,7 @@ class TemplateObject(CharacterObject):
 
     def remove(self, pk):
         self.character.charactertemplate_set.filter(id=pk).delete()
+        self.character.clear_aspect_modifiers_cache()
 
     def add(self, pk):
         template = self.get_object(pk)
@@ -559,7 +605,6 @@ class QuirkObject(CharacterObject):
     model = QuirkCategory
     child_model = Quirk
     homebrew_form_class = CreateQuirkForm
-    homebrew_formset_class = CreateQuirkModifierFormSet
 
     def prefetch_cards(self, qs):
         return (
@@ -574,6 +619,7 @@ class QuirkObject(CharacterObject):
     def remove(self, pk):
         # pk refers to CharacterQuirk.id
         self.character.characterquirk_set.filter(id=pk).delete()
+        self.character.clear_aspect_modifiers_cache()
 
     def add(self, pk):
         obj = self.get_object(pk)
@@ -585,7 +631,6 @@ class LanguageObject(CharacterObject):
     model = LanguageGroup
     child_model = Language
     homebrew_form_class = CreateLanguageForm
-    homebrew_formset_class = None
 
     def get_owned_ids(self):
         return set(
@@ -616,7 +661,6 @@ class BodyModificationObject(CurrencyBudgetMixin, CharacterObject):
     model = BodyModificationType
     child_model = BodyModification
     homebrew_form_class = CreateBodyModificationForm
-    homebrew_formset_class = CreateBodyModificationLocationFormSet
 
     def prefetch_cards(self, qs):
         return (
@@ -641,6 +685,7 @@ class BodyModificationObject(CurrencyBudgetMixin, CharacterObject):
 
     def remove(self, pk):
         self.character.characterbodymodification_set.filter(id=pk).delete()
+        self.character.clear_aspect_modifiers_cache()
 
     def add(self, pk):
         obj = self.get_object(pk)
@@ -656,6 +701,7 @@ class BodyModificationObject(CurrencyBudgetMixin, CharacterObject):
             socket_location=socket_location,
             socket_amount=bm_socket_location.socket_amount,
         )
+        self.character.clear_aspect_modifiers_cache()
 
 
 class FoeObject(CharacterObject):
@@ -663,15 +709,112 @@ class FoeObject(CharacterObject):
     model = FoeType
     child_model = Foe
     homebrew_form_class = CreateFoeForm
-    homebrew_formset_class = CreateFoeActionFormSet
+
+    @property
+    def lists_worlds(self):
+        """Whether this list can hold foes of several worlds at once: the foe
+        card list of the generic brand, which is not one world's (``request.world``).
+        A character's or campaign's foes are their own extensions' already, and
+        a world brand's pages show one world, so neither filters by world."""
+        return self.character_or_campaign is None and self.request.world is None
 
     def prefetch_cards(self, qs):
-        return (
+        qs = (
             super()
             .prefetch_cards(qs)
-            .select_related("type", "wiki_page__world")
-            .prefetch_related("foeaction_set", "resistances", "weaknesses")
+            # The owners the motives rule asks per card
+            # (``homebrew.visibility.shows_motives``): the campaign's game
+            # master, that of the campaign of a character's own foe (the
+            # campaign it plays in, or its plot's), a lore foe's master plot.
+            .select_related(
+                "type",
+                "wiki_page__world",
+                "homebrew_campaign__created_by",
+                "homebrew_character__campaign__created_by",
+                "homebrew_character__plot__campaign__created_by",
+                "homebrew_plot",
+            )
+            .prefetch_related(
+                "foeaction_set",
+                "foefeature_set",
+                "foeprotection_set__protection_type",
+                "resistances",
+                "weaknesses",
+            )
         )
+        if self.lists_worlds:
+            # The worlds of the world filter and of the cards, once for all of them.
+            qs = qs.prefetch_related("extensions")
+        return qs
+
+    def world_extensions(self, foe):
+        """``foe``'s active world extensions, ordered by their shown names."""
+        return sorted(
+            (
+                extension
+                for extension in foe.extensions.all()
+                if extension.is_world and extension.is_active
+            ),
+            key=lambda extension: extension.name,
+        )
+
+    def world_choices(self, foes):
+        """The worlds of ``foes`` as the world filter's choices; empty when the
+        list does not filter by world or has less than two worlds to choose from."""
+        if not self.lists_worlds:
+            return []
+        worlds = {
+            extension.identifier: extension.name
+            for foe in foes
+            for extension in self.world_extensions(foe)
+        }
+        if len(worlds) < 2:
+            return []
+        return sorted(worlds.items(), key=lambda world: world[1])
+
+    @cached_property
+    def card_filters(self):
+        """Role and tier, with the roles and tiers the listed foes have.
+
+        On the card list that shows every world together, the world comes
+        first, with the worlds those foes are in (``lists_worlds``).
+        """
+        foes = [
+            *(foe for _category, objects in self.category_listing for foe in objects),
+            *self.homebrew_listing,
+        ]
+        filters = []
+        worlds = self.world_choices(foes)
+        if worlds:
+            filters.append(CardFilter("world", _("world"), worlds))
+        roles = {foe.role for foe in foes if foe.role}
+        tiers = {foe.tier for foe in foes if foe.tier is not None}
+        filters += [
+            CardFilter(
+                "role",
+                Foe._meta.get_field("role").verbose_name,
+                [(value, label) for value, label in Foe.Role.choices if value in roles],
+            ),
+            CardFilter(
+                "tier",
+                Foe._meta.get_field("tier").verbose_name,
+                [(str(tier), str(tier)) for tier in sorted(tiers)],
+            ),
+        ]
+        return filters
+
+    def card_filter_values(self, obj):
+        """Role, tier and, where the list filters by world, the worlds ``obj`` is
+        in with their identifiers space-separated (``CardFilter``)."""
+        values = {"role": obj.role, "tier": "" if obj.tier is None else str(obj.tier)}
+        if any(card_filter.param == "world" for card_filter in self.card_filters):
+            values = {
+                "world": " ".join(
+                    extension.identifier for extension in self.world_extensions(obj)
+                ),
+                **values,
+            }
+        return values
 
     def remove(self, pk):
         self.character.characterfoe_set.filter(id=pk).delete()

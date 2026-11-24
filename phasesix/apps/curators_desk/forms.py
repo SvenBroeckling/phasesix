@@ -104,7 +104,12 @@ def get_homebrew_review_form_class(model):
     if not create_form_class:
         return None
     fields = _build_homebrew_review_fields(create_form_class)
-    meta_kwargs = {"fields": fields}
+    # The create form's own cleaning that holds for every form of the model
+    # (a foe's group size); the rest of it is for creating only.
+    meta_kwargs = {
+        "fields": fields,
+        "form": getattr(create_form_class, "review_base_form", forms.ModelForm),
+    }
     help_texts = getattr(create_form_class._meta, "help_texts", None)
     if help_texts:
         meta_kwargs["help_texts"] = help_texts

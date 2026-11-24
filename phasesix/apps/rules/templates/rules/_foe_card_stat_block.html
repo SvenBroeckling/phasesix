@@ -1,7 +1,20 @@
 {% load i18n rules_extras %}
+{% comment %}
+  The stat block of the foe card (rules/_foe_widget.html) and of a wiki page with a foe: role and
+  tier (unless `hide_badges`: the card shows them in its heading), the description (unless
+  `hide_description`) with the motives and tactics under it for whoever may read
+  them (rules/_foe_motives.html; `hide_motives` hides them from more readers), the six values, the traits (group
+  size, actions per round, protection, resistances, weaknesses), the features and the actions.
+{% endcomment %}
 <div class="foe-statblock">
-  {% if foe.short_description and not hide_description %}
-    <p class="foe-statblock-lore">{% wiki_text foe.short_description %}</p>
+  {% if not hide_badges %}{% include "rules/_foe_badges.html" %}{% endif %}
+
+  {% foe_motives_shown foe hide=hide_motives as motives_shown %}
+  {% if foe.short_description and not hide_description or motives_shown %}
+    {% if foe.short_description and not hide_description %}
+      <p class="foe-statblock-lore">{% wiki_text foe.short_description %}</p>
+    {% endif %}
+    {% if motives_shown %}{% include "rules/_foe_motives.html" %}{% endif %}
     <hr class="foe-statblock-rule">
   {% endif %}
 
@@ -38,14 +51,27 @@
     </div>
   </dl>
 
+  {% foe_protection foe as protection_rows %}
   {% with resistances=foe.resistances.all weaknesses=foe.weaknesses.all %}
-    {% if resistances or weaknesses or foe.actions != 2 %}
+    {% if resistances or weaknesses or protection_rows or foe.group_size or foe.actions != 2 %}
       <hr class="foe-statblock-rule">
       <dl class="foe-statblock-traits">
+        {% if foe.group_size %}
+          <div>
+            <dt>{% trans "Group size" %}</dt>
+            <dd>{% blocktrans count counter=foe.group_size %}Stands for {{ counter }} creature{% plural %}Stands for {{ counter }} creatures{% endblocktrans %}</dd>
+          </div>
+        {% endif %}
         {% if foe.actions != 2 %}
           <div>
             <dt>{% trans "Actions per round" %}</dt>
             <dd>{{ foe.actions }}</dd>
+          </div>
+        {% endif %}
+        {% if protection_rows %}
+          <div>
+            <dt>{% trans "Protection" %}</dt>
+            <dd>{% include "rules/_foe_protection.html" with inline=True %}</dd>
           </div>
         {% endif %}
         {% if resistances %}
@@ -63,6 +89,8 @@
       </dl>
     {% endif %}
   {% endwith %}
+
+  {% include "rules/_foe_features.html" with statblock=True %}
 
   {% with actions=foe.foeaction_set.all %}
     {% if actions %}

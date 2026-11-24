@@ -32,7 +32,7 @@ from apps.table import (
     table_settings,
     uploads,
 )
-from apps.table.models import Table, TableObject
+from apps.table.models import PLOT_ITEM_RELATED, Table, TableObject
 from apps.table.protocol import ProtocolError
 
 logger = logging.getLogger(__name__)
@@ -62,6 +62,18 @@ CURSOR_MIN_INTERVAL = 0.05
 CURSOR_STYLE_SECONDS = 5
 # Minimum time between two "bring players here" of one GM socket.
 VIEW_PULL_MIN_INTERVAL = 0.5
+# At most DIE_LIMIT sets and rolls of dice per DIE_WINDOW seconds and socket;
+# more are refused with the error code DIE_THROTTLED, so the client puts the
+# die back.
+DIE_LIMIT = 5
+DIE_WINDOW = 2
+DIE_THROTTLED = "die.throttled"
+# At most FLING_LIMIT tossed objects (``object.update`` with ``fling``) per
+# FLING_WINDOW seconds and socket, apart from DIE_LIMIT: a handful of a dozen
+# rolling dice passes. More are refused with the error code FLING_THROTTLED.
+FLING_LIMIT = 24
+FLING_WINDOW = 2
+FLING_THROTTLED = "fling.throttled"
 # What a master plot's table, which has no players, does without.
 PLAYER_ONLY_MESSAGES = ("view.pull",)
 # What viewers, who change nothing, may still send.
@@ -151,6 +163,10 @@ class TableConsumer(WebsocketConsumer):
         self.preview_checks = {}
         # monotonic times of the last accepted pings
         self.ping_times = deque(maxlen=PING_LIMIT)
+        # monotonic times of the last accepted die sets and rolls
+        self.die_times = deque(maxlen=DIE_LIMIT)
+        # monotonic times of the last accepted tosses, one per object
+        self.fling_times = deque(maxlen=FLING_LIMIT)
         self.ruler_at = None
         self.view_pulled_at = None
         # Ghost cursors: whether the table shares them (kept current from
@@ -208,7 +224,8 @@ class TableConsumer(WebsocketConsumer):
         self.send_json({"type": "protocol", "version": protocol.PROTOCOL_VERSION})
 
     def send_state(self, people):
-        objects = self.table.tableobject_set.for_state()
+        # Only the GM learns which images are kept as plot items.
+        objects = self.table.tableobject_set.for_state(for_gm=self.is_gm)
         if not self.is_gm:
             objects = objects.visible_to_players()
         self.send_json(
@@ -222,7 +239,7 @@ class TableConsumer(WebsocketConsumer):
                     "presence_key": self.presence["key"],
                 },
                 "table": self.table.as_dict(),
-                "objects": [obj.as_dict() for obj in objects],
+                "objects": [obj.as_dict(for_gm=self.is_gm) for obj in objects],
                 "showcase": protocol.get_showcase(self.table),
                 "combat": combat.snapshot(combat.get_combat(self.table), self.is_gm),
                 "props": props.state_props(self.table),
@@ -249,6 +266,8 @@ class TableConsumer(WebsocketConsumer):
         "object.delete": "delete_object",
         "object.duplicate": "duplicate_objects",
         "object.convert": "convert_objects",
+        "die.set": "set_die",
+        "die.roll": "roll_die",
         "tokens.gather": "gather_character_tokens",
         "ping": "ping",
         "presence.ping": "presence_ping",
@@ -377,6 +396,28 @@ class TableConsumer(WebsocketConsumer):
             raise ProtocolError(_("not allowed to move this object"))
 
     def update_object(self, content):
+        """``object.update``; with ``fling`` a toss (``protocol.clean_fling``,
+        ``operations.update_object``): it moves like any update, rolls a die
+        only where ``die.roll`` would (``check_die_change``) and counts
+        against the toss budget, not ``DIE_LIMIT``.
+        """
+        fling = None
+        now = time.monotonic()
+        if "fling" in content:
+            fling = protocol.clean_fling(content["fling"])
+            if (
+                len(self.fling_times) == FLING_LIMIT
+                and now - self.fling_times[0] < FLING_WINDOW
+            ):
+                object_id = content.get("id")
+                self.send_error(
+                    _("Not so fast: wait a moment before you toss again."),
+                    object_id
+                    if isinstance(object_id, str) and len(object_id) <= 64
+                    else None,
+                    code=FLING_THROTTLED,
+                )
+                return
         # The player's permissions, read once the object is locked.
         allowed = None
 
@@ -394,9 +435,23 @@ class TableConsumer(WebsocketConsumer):
                 TableObject.KIND_MEASURE: protocol.PLAYER_MEASURE_FIELDS,
                 TableObject.KIND_PATH: protocol.PLAYER_PATH_FIELDS,
                 TableObject.KIND_NOTE: protocol.PLAYER_NOTE_FIELDS,
+                TableObject.KIND_DIE: protocol.PLAYER_DIE_FIELDS,
             }.get(obj.kind, protocol.PLAYER_FIELDS)
 
         def check(obj, patch):
+            # A pet's health is its companion's (``operations.write_pet_health``):
+            # besides the game master only who may edit the companion's
+            # character changes it, even where players may edit everything.
+            if (
+                not self.is_gm
+                and operations.is_pet_health_change(obj, patch)
+                and not obj.character_foe.may_edit(self.user)
+            ):
+                raise ProtocolError(
+                    _(
+                        "only its owner or the game master may change a companion's health"
+                    )
+                )
             # A marker's data is checked by ``operations``; its owner may
             # change it whatever the table's permissions.
             if obj.kind == TableObject.KIND_MARKER:
@@ -418,7 +473,11 @@ class TableConsumer(WebsocketConsumer):
             check=check,
             include_hidden=self.is_gm,
             by=self.user.pk if self.user else None,
+            fling=fling,
+            roll_check=lambda obj: self.check_die_change(obj, allowed),
         )
+        if fling is not None:
+            self.fling_times.append(now)
         if carried:
             self.preview_checks.pop(obj.pk, None)
         for token in carried:
@@ -494,9 +553,9 @@ class TableConsumer(WebsocketConsumer):
         """Create an object; with a ``request`` tag the sender alone also hears
         ``object.created`` with the new id, after the upsert."""
         kind = content.get("kind")
-        # Players may create measures and markers (and, if the GM allows, notes
-        # and paths, or every kind). The marker's creator owns it; the other
-        # kinds use controllers and ``permissions.check_create`` below.
+        # Players may create measures, markers and dice (and, if the GM allows,
+        # notes and paths, or every kind). The marker's creator owns it; the
+        # other kinds use controllers and ``permissions.check_create`` below.
         if kind == TableObject.KIND_GMINFO:
             # Never a player's, not even while they edit everything.
             self.require_gm()
@@ -522,6 +581,8 @@ class TableConsumer(WebsocketConsumer):
             fields = protocol.PLAYER_EDIT_FIELDS
         else:
             fields = protocol.PLAYER_CREATE_FIELDS
+        # Read once: the new die's default skin and the player's check use it.
+        die_skin = dice.die_skin(self.user) if kind == TableObject.KIND_DIE else None
 
         def check(patch):
             if kind == TableObject.KIND_MARKER:
@@ -533,13 +594,32 @@ class TableConsumer(WebsocketConsumer):
                 # Its creator owns it (``may_edit_marker``), no controllers.
                 return
             if not edits_all:
+                defaults = None
+                if kind == TableObject.KIND_DIE:
+                    # Any sides; the value and skin it shows unless chosen.
+                    defaults = protocol.die_data(
+                        None,
+                        {"sides": patch["data"]["sides"]},
+                        default_skin=die_skin,
+                    )
                 permissions.check_create(
-                    allowed, kind, patch.get("name", ""), patch.get("data", {})
+                    allowed,
+                    kind,
+                    patch.get("name", ""),
+                    patch.get("data", {}),
+                    defaults=defaults,
                 )
+            # A player controls what they create, a die too.
             patch["controlled_by"] = [self.user]
 
         obj = operations.create_object(
-            self.table, self.user, kind, values, fields=fields, check=check
+            self.table,
+            self.user,
+            kind,
+            values,
+            fields=fields,
+            check=check,
+            die_skin=die_skin,
         )
         if request is not None:
             self.reply_after_broadcasts(
@@ -558,7 +638,9 @@ class TableConsumer(WebsocketConsumer):
 
         The copies keep their offsets to each other, their look, links and
         controllers, and get their own copy of any uploaded file (deleting an
-        object deletes its file). Players copy what they may move and delete
+        object deletes its file). A copy of an image kept as a handout or
+        location links the same item: it is the same picture, so no second
+        handout is made from it. Players copy what they may move and delete
         (``player_may_copy_or_delete``) but no object with an uploaded file, so
         they can't multiply what the table stores; their copies are theirs.
         Combat state and explored fog of war are not copied. The sender alone
@@ -573,7 +655,11 @@ class TableConsumer(WebsocketConsumer):
         originals = {
             obj.pk: obj
             for obj in originals.select_related(
-                "character", "foe", "character_foe__foe", "character_foe__character"
+                "character",
+                "foe",
+                "character_foe__foe",
+                "character_foe__character",
+                *PLOT_ITEM_RELATED,
             ).prefetch_related("controlled_by")
         }
         if len(originals) != len(ids):
@@ -616,6 +702,13 @@ class TableConsumer(WebsocketConsumer):
             for object_id in ids:
                 source = originals[object_id]
                 data = copy.deepcopy(source.data)
+                if source.character_foe is not None:
+                    # A pet's copy is the pet: its companion's health and
+                    # spent protection, as on every token of it (signals).
+                    data["health"] = sources.pet_health(source.character_foe)
+                    data["protection_used"] = sources.pet_protection_used(
+                        source.character_foe
+                    )
                 if source.kind == TableObject.KIND_MARKER:
                     # A copy is the copier's marker, in their colour.
                     data = protocol.marker_data(
@@ -643,6 +736,8 @@ class TableConsumer(WebsocketConsumer):
                     character=source.character,
                     foe=source.foe,
                     character_foe=source.character_foe,
+                    handout=source.handout,
+                    location=source.location,
                     data=data,
                     created_by=self.user,
                 )
@@ -768,6 +863,65 @@ class TableConsumer(WebsocketConsumer):
                 self.require_gm()
             self.check_player_may_move(obj, allowed)
         operations.delete_object(self.table, obj)
+
+    def set_die(self, content):
+        """Turn a die to ``value`` (1 to its sides); see ``change_die``."""
+        self.change_die(content, roll=False)
+
+    def roll_die(self, content):
+        """Roll a die: the server draws its value; see ``change_die``."""
+        self.change_die(content, roll=True)
+
+    def change_die(self, content, roll):
+        """``die.set`` and ``die.roll`` of the die ``id``.
+
+        The GM sets and rolls every die. A player only the unlocked dice they
+        see and control (``check_player_may_move``: they placed it, or the GM
+        made them a controller; every unlocked die with ``edit_all``) while
+        the dice's ``value`` switch is on. Everyone who sees the die hears
+        ``object.upserted`` with ``die: {action, value}``
+        (``operations.change_die``). More than ``DIE_LIMIT`` per
+        ``DIE_WINDOW`` are refused with the code ``DIE_THROTTLED``.
+        """
+        now = time.monotonic()
+        if len(self.die_times) == DIE_LIMIT and now - self.die_times[0] < DIE_WINDOW:
+            object_id = content.get("id")
+            self.send_error(
+                _("Not so fast: wait a moment before you set or roll a die again."),
+                object_id
+                if isinstance(object_id, str) and len(object_id) <= 64
+                else None,
+                code=DIE_THROTTLED,
+            )
+            return
+        allowed = None if self.is_gm else permissions.current_permissions(self.table)
+        operations.change_die(
+            self.table,
+            content.get("id"),
+            None if roll else content.get("value"),
+            roll=roll,
+            check=lambda obj: self.check_die_change(obj, allowed),
+            include_hidden=self.is_gm,
+            by=self.user.pk,
+        )
+        self.die_times.append(now)
+
+    def check_die_change(self, obj, allowed):
+        """Refuse unless this user may set or roll the die ``obj`` (``allowed``:
+        a player's permissions): the GM every die, a player the unlocked dice
+        they control while the dice's ``value`` switch is on; with ``edit_all``
+        every unlocked die they see, whatever the switch."""
+        if self.is_gm:
+            return
+        if obj.locked:
+            raise ProtocolError(_("This die is locked."))
+        try:
+            self.check_player_may_move(obj, allowed)
+        except ProtocolError:
+            raise ProtocolError(
+                _("Only the game master and whoever controls a die may set or roll it.")
+            ) from None
+        permissions.check_die_change(allowed)
 
     def ping(self, content):
         """Show a world position to everyone, GM and players alike.

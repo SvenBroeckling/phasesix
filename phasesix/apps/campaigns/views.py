@@ -9,6 +9,7 @@ from django.db.models import Q
 from django.http import (
     Http404,
     HttpResponse,
+    HttpResponseBadRequest,
     HttpResponseRedirect,
     JsonResponse,
 )
@@ -50,13 +51,22 @@ from apps.campaigns.homebrew import (
     characters_using,
     delete_effects,
     homebrew_sections,
+    set_homebrew_visibility,
 )
 from apps.campaigns.models import Campaign, Roll
 from apps.campaigns.statistics import campaign_statistics
 from apps.characters.forms import CreateCharacterExtensionsForm
 from apps.characters.models import Character, Contact
 from apps.characters.utils import is_tirakan_world
-from apps.curators_desk.lore import field_rows, lore_form, lore_formset
+from apps.content_warnings.lists import plot_warnings_prefetch
+from apps.curators_desk.lore import (
+    field_rows,
+    lore_form,
+    lore_formsets,
+    lore_formsets_valid,
+    save_lore_formsets,
+)
+from apps.homebrew.visibility import sees_campaign_secrets
 from apps.plots.kickoff import create_own_plot
 from apps.plots.models import (
     Handout,
@@ -110,7 +120,11 @@ class CreateCampaignView(TemplateView):
             plots = plots.filter(world_extension=world_extension)
             if world_extension.fixed_epoch:
                 plots = plots.filter(epoch_extension=world_extension.fixed_epoch)
-        context["plots"] = plots.with_has_pregens().order_by("name")
+        context["plots"] = (
+            plots.with_has_pregens()
+            .prefetch_related(plot_warnings_prefetch())
+            .order_by("name")
+        )
         context["world_extension"] = world_extension
         if world_extension:
             if world_extension.fixed_epoch:
@@ -477,13 +491,36 @@ class XhrCampaignFragmentView(DetailView):
         context["may_edit"] = self.object.may_edit(self.request.user)
         fragment = self.kwargs["fragment_template"]
         if fragment == "homebrew":
-            sections = homebrew_sections(self.object)
+            # The game master sees everything with why players see it or not;
+            # players, visitors and the GM's player preview what players see.
+            secrets = sees_campaign_secrets(self.object, request=self.request)
+            as_player = is_player_preview(self.request, self.object)
+            sections = homebrew_sections(self.object, secrets=secrets)
+            context["as_player"] = as_player
+            context["may_edit"] = context["may_edit"] and not as_player
+            context["sees_homebrew_secrets"] = secrets
             context["homebrew_sections"] = sections
             context["homebrew_has_objects"] = any(s["objects"] for s in sections)
+            if secrets:
+                # The game master's summary line: how much of it players see.
+                count = sum(len(s["objects"]) for s in sections)
+                hidden = sum(s["hidden_count"] for s in sections)
+                context["homebrew_object_count"] = count
+                context["homebrew_hidden_count"] = hidden
+                context["homebrew_shown_count"] = count - hidden
         if fragment == "settings":
             if not self.object.may_view_settings(self.request.user):
                 raise PermissionDenied()
             context["archived"] = self.object.is_archived_by(self.request.user)
+            plot = Plot.objects.filter(campaign=self.object).first()
+            # The plot's further epochs: for its game master only.
+            if plot is not None and context["may_edit"]:
+                context["show_further_epochs"] = True
+                context["further_epochs"] = list(
+                    plot.epoch_extensions.filter(type=Extension.TYPE_EPOCH).order_by(
+                        "ordering", "pk"
+                    )
+                )
         if fragment == "statistics":
             if not self.object.may_view_rolls(self.request.user):
                 raise PermissionDenied()
@@ -503,6 +540,7 @@ class XhrCampaignFragmentView(DetailView):
                     .filter(world_extension=self.object.world_extension)
                     .with_has_pregens()
                     .select_related("epoch_extension")
+                    .prefetch_related(plot_warnings_prefetch())
                     .order_by("name")
                 )
                 for plot in available_plots:
@@ -553,26 +591,29 @@ class XhrCampaignHomebrewFormView(CampaignHomebrewMixin, View):
 
     template_name = "campaigns/modals/homebrew_form.html"
 
-    def render_form(self, form, formset):
+    def render_form(self, form, formsets):
         return self.render_modal(
-            self.template_name, form=form, field_rows=field_rows(form), formset=formset
+            self.template_name,
+            form=form,
+            field_rows=field_rows(form),
+            formsets=formsets,
         )
 
     def get(self, request, *args, **kwargs):
         return self.render_form(
             lore_form(self.model, instance=self.object),
-            lore_formset(self.model, instance=self.object),
+            lore_formsets(self.model, instance=self.object),
         )
 
     def post(self, request, *args, **kwargs):
         form = lore_form(self.model, request.POST, request.FILES, instance=self.object)
-        formset = lore_formset(self.model, request.POST, instance=self.object)
-        if not form.is_valid() or (formset is not None and not formset.is_valid()):
-            return self.render_form(form, formset)
+        formsets = lore_formsets(self.model, request.POST, instance=self.object)
+        form_valid = form.is_valid()
+        if not lore_formsets_valid(formsets) or not form_valid:
+            return self.render_form(form, formsets)
         with transaction.atomic():
             form.save()
-            if formset is not None:
-                formset.save()
+            save_lore_formsets(formsets, self.object)
         return self.done()
 
 
@@ -608,6 +649,64 @@ class XhrDeleteCampaignHomebrewView(CampaignHomebrewMixin, View):
                 return self.render_confirmation(status=409)
             locked.delete()
         return self.done()
+
+
+class XhrHomebrewVisibilityView(View):
+    """The game master shows or hides one homebrew object of the Homebrew tab
+    (``homebrew_pk``) or all of a section (without it) to the players.
+
+    POST ``visible=1`` shows, ``visible=0`` hides (a form field or a query
+    parameter); without ``visible`` one object is switched by what players
+    see now (the register's eye): shown is hidden, hidden is shown. Anyone but the game
+    master gets 403, an unknown type or an object outside the campaign's
+    homebrew 404. The answer is JSON, see ``set_homebrew_visibility``.
+    """
+
+    def post(self, request, *args, **kwargs):
+        campaign = get_object_or_404(Campaign, pk=kwargs["pk"])
+        if not campaign.may_edit(request.user):
+            raise PermissionDenied()
+        queryset = campaign_homebrew(campaign, kwargs["object_type"])
+        homebrew_pk = kwargs.get("homebrew_pk")
+        # A form field, or in the URL for an action trigger (no body).
+        value = request.POST.get("visible", request.GET.get("visible"))
+        if value not in (None, "0", "1"):
+            return JsonResponse({"error": "visible: 1 or 0"}, status=400)
+        if homebrew_pk is None:
+            if value is None:
+                return JsonResponse({"error": "visible: 1 or 0"}, status=400)
+        else:
+            queryset = queryset.filter(pk=homebrew_pk)
+            if not queryset.exists():
+                raise Http404("No such homebrew of this campaign.")
+        visible = None if value is None else value == "1"
+        objects = set_homebrew_visibility(
+            campaign, queryset, visible, section=homebrew_pk is None
+        )
+        if homebrew_pk is None:
+            return JsonResponse(
+                {
+                    "status": "ok",
+                    "object_type": kwargs["object_type"],
+                    "visible": visible,
+                    "objects": objects,
+                }
+            )
+        state = objects[0]
+        return JsonResponse(
+            {
+                "status": "ok",
+                "object_type": kwargs["object_type"],
+                **state,
+                # The register's eye (plot-object-visibility-toggled): items
+                # are in no scene, so no parts change.
+                "kind": kwargs["object_type"],
+                "object_id": state["id"],
+                "is_visible": state["shown_to_players"],
+                "element_ids": [],
+                "parts": {},
+            }
+        )
 
 
 class XhrCampaignPlotPreviewView(View):
@@ -751,17 +850,19 @@ class XhrCloneCampaignModalView(View):
 
 
 class XhrSwitchCharacterNPCView(View):
+    """The game master turns a PC into an NPC of the campaign plot or back
+    (the character sidebar's action trigger, a POST). Anyone else is refused."""
+
     def post(self, request, *args, **kwargs):
-        campaign = Campaign.objects.get(id=kwargs["pk"])
-        if campaign.may_edit(request.user):
-            character = get_object_or_404(
-                # A free predefined character changes player instead.
-                campaign.characters().exclude(
-                    id__in=campaign.free_pregens().values("id")
-                ),
-                id=kwargs["character_pk"],
-            )
-            character.switch_pc_npc_campaign()
+        campaign = get_object_or_404(Campaign, id=kwargs["pk"])
+        if not campaign.may_edit(request.user):
+            raise PermissionDenied()
+        character = get_object_or_404(
+            # A free predefined character changes player instead.
+            campaign.characters().exclude(id__in=campaign.free_pregens().values("id")),
+            id=kwargs["character_pk"],
+        )
+        character.switch_pc_npc_campaign()
         return JsonResponse({"status": "ok"})
 
 
@@ -798,13 +899,16 @@ class ClaimPregenView(LoginRequiredMixin, View):
 
 
 class XhrRemoveCharacterView(View):
+    """The game master takes a PC or an NPC out of the campaign
+    (``Character.remove_from_campaign``; the character sidebar's action
+    trigger, a POST). Anyone else is refused."""
+
     def post(self, request, *args, **kwargs):
-        campaign = Campaign.objects.get(id=kwargs["pk"])
-        if campaign.may_edit(request.user):
-            character = get_object_or_404(
-                campaign.characters(), id=kwargs["character_pk"]
-            )
-            character.remove_from_campaign()
+        campaign = get_object_or_404(Campaign, id=kwargs["pk"])
+        if not campaign.may_edit(request.user):
+            raise PermissionDenied()
+        character = get_object_or_404(campaign.characters(), id=kwargs["character_pk"])
+        character.remove_from_campaign()
         return JsonResponse({"status": "ok"})
 
 
@@ -880,10 +984,13 @@ class XhrCampaignSettingsView(UpdateView):
         raise Exception(f"Unknown mode: {self.kwargs['mode']}")
 
     def form_valid(self, form):
-        response = super().form_valid(form)
-        changed = getattr(form, "changed_character_fields", [])
-        if {"epoch_extension", "extensions"} & set(changed):
-            self.object.sync_plot_scope()
+        with transaction.atomic():
+            response = super().form_valid(form)
+            changed = getattr(form, "changed_character_fields", [])
+            if {"epoch_extension", "extensions"} & set(changed):
+                self.object.sync_plot_scope()
+            if hasattr(form, "save_further_epochs"):
+                form.save_further_epochs()
         if not changed:
             return response
         form = ApplyCampaignSettingsForm(
@@ -1312,6 +1419,36 @@ class HideGettingStartedView(GameMasterCampaignMixin, View):
         self.campaign.getting_started_hidden = True
         self.campaign.save(update_fields=["getting_started_hidden"])
         return HttpResponse(status=204)
+
+
+class XhrSessionZeroView(GameMasterCampaignMixin, View):
+    """The game master's session zero checklist (``campaigns/plot/_session_zero.html``).
+
+    POST ticks a point: ``key`` (``apps.campaigns.session_zero.KEYS``) and
+    ``done`` ("1" ticks it, anything else unticks it); an unknown key is a
+    400. The answer is the checklist again, unfolded.
+    """
+
+    def render_checklist(self, is_open):
+        return render(
+            self.request,
+            "campaigns/plot/_session_zero.html",
+            {"campaign": self.campaign, "session_zero_open": is_open},
+        )
+
+    def get(self, request, *args, **kwargs):
+        return self.render_checklist(False)
+
+    def post(self, request, *args, **kwargs):
+        try:
+            self.campaign.set_session_zero_point(
+                request.POST.get("key"), request.POST.get("done") == "1"
+            )
+        except ValueError:
+            return HttpResponseBadRequest()
+        if not request.htmx:
+            return HttpResponseRedirect(self.campaign.get_absolute_url())
+        return self.render_checklist(True)
 
 
 def delete_campaign_summary(campaign):

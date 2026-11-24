@@ -86,6 +86,9 @@ export class PresenceDots {
     };
     this._onKey = (/** @type {KeyboardEvent} */ event) => {
       if (event.key !== "Escape") return;
+      // The list's Escape: nothing on the table behind it closes too.
+      event.preventDefault();
+      event.stopPropagation();
       this.close();
       this.button.focus({ preventScroll: true });
     };

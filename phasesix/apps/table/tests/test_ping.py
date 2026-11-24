@@ -18,7 +18,7 @@ from apps.table.tests.utils import (
 @disconnect_sockets
 @override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
 class PingAndViewPullTests(TransactionTestCase):
-    """Pings for everyone and the GM's "bring players here"."""
+    """Pings for everyone and the GM's "bring players' view here"."""
 
     def setUp(self):
         create_table_world(self)

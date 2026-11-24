@@ -1,4 +1,4 @@
-{% load i18n portal_extras rules_extras thumbnail %}
+{% load i18n portal_extras rules_extras thumbnail content_warnings %}
 {% comment %}
   The world's master plots, told as chronicles (see apps.plots.chronicle). A plot with a place in the world's
   suggested play order carries its rank among the listed plots as a numeral (play_rank/play_numeral, see
@@ -19,7 +19,7 @@
     <div class="wiki-page-index-grid">
       {% for plot in chronicles %}
         {% url 'world:chronicle' world_slug=world.slug pk=plot.id as chronicle_url %}
-        <article class="wiki-page-index-card">
+        <article class="wiki-page-index-card chronicle-index-card">
           <a class="wiki-page-index-visual" href="{{ chronicle_url }}" aria-label="{{ plot }}">
             {% if plot.image %}
               {% focal_crop plot as image_crop %}
@@ -45,6 +45,8 @@
             {% if plot.player_abstract %}
               <p>{{ plot.player_abstract|strip_wiki_tags|striptags|truncatewords:32 }}</p>
             {% endif %}
+            {# Last in the excerpt, level across a row of cards. #}
+            {% content_warning_labels plot limit=3 %}
           </div>
 
           <div class="chronicle-index-foot">

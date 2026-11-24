@@ -230,7 +230,8 @@
   position: absolute;
   top: 0;
   left: 0;
-  z-index: 3;
+  /* On the viewport beside the overlay (.table-overlay is 5), above it, below the panels. */
+  z-index: 5;
   display: flex;
   flex-direction: column;
   width: 380px;
@@ -253,12 +254,21 @@
   display: none;
 }
 
+/* A click into the card focuses it (Escape then closes it); the focus needs no ring. */
+.table-gminfo-card:focus {
+  outline: none;
+}
+
 .table-gminfo-card.is-editing {
   width: 420px;
   max-height: min(80vh, 640px);
 }
 
-/* The beak towards the pin. */
+/* The beak towards the pin, while the card sits right beside it (GmInfoCard.place). */
+.table-gminfo-card:not(.has-beak)::before {
+  display: none;
+}
+
 .table-gminfo-card::before {
   content: "";
   position: absolute;
@@ -596,6 +606,12 @@
 
   .table-gminfo-card::before {
     display: none;
+  }
+
+  /* No room above the sheets docked at the bottom (GmInfoCard._placeSheet): the card alone comes
+     to the front of them, below the character panel, dialogs and menus. */
+  .table-gminfo-card.is-raised {
+    z-index: calc(var(--table-z-character) - 1);
   }
 
   .table-gminfo__label {

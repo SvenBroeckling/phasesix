@@ -4,8 +4,21 @@
  */
 
 /**
- * @typedef {"image" | "map" | "token" | "audio" | "video" | "note" | "measure" | "prop" | "gminfo" | string} ObjectKind
+ * @typedef {"image" | "map" | "token" | "audio" | "video" | "note" | "measure" | "prop" | "gminfo" | "die" | string} ObjectKind
  * @typedef {"map" | "objects" | "tokens"} Layer
+ */
+
+/**
+ * What happened to a die, sent with its upsert (`die.set`, `die.roll`, a rolling toss); `value` is
+ * what it shows.
+ * @typedef {{action: "set" | "roll", value: number}} DieAction
+ */
+
+/**
+ * The hint that makes an `object.update` a toss of a die or 3D object (README, "Tossing"): `ms`
+ * (a whole number, 0 to 1500) is how long the clients let it fly, `roll: true` rolls a die on the
+ * way. The patch then holds only `x`, `y` and `rotation`. The upsert carries `{ms}` back.
+ * @typedef {{ms: number, roll?: true}} Fling
  */
 
 /**
@@ -35,6 +48,19 @@
  * @property {FogWire | null} [fog]  map-layer objects: the explored part of their fog of war (server-owned, see
  *   `objects/fog.js`), null while nothing is explored
  * @property {boolean} [fogged]  the object lies in unexplored fog; only the GM receives such objects
+ * @property {PlotItemLink} [plot_item]  a picture kept as a handout or location of the plot; only
+ *   the GM receives it, and an object without the key has no link
+ */
+
+/**
+ * The handout or location a picture on the table is kept as (README "Kept as a handout or
+ * location"); `url` opens the plot.
+ * @typedef {{kind: "handout" | "location", id: number, name: string, url: string}} PlotItemLink
+ */
+
+/**
+ * What an upload brings besides the file: the object's name and how its picture is kept.
+ * @typedef {{name?: string, keepAs?: "handout" | "location" | "none"}} UploadOptions
  */
 
 /**
@@ -144,7 +170,7 @@
  *   | {type: "showcase", showcase: ShowcaseData | null}
  *   | {type: "looks", looks: TableLooks}
  *   | {type: "combat", combat: Combat | null}
- *   | {type: "object.upserted", object: ObjectData, by?: number}
+ *   | {type: "object.upserted", object: ObjectData, by?: number, die?: DieAction, fling?: {ms: number}}
  *   | {type: "object.preview", id: string, patch: ObjectPatch, by: number}
  *   | {type: "object.deleted", id: string}
  *   | {type: "object.duplicated", request: string, ids: string[]}
@@ -257,7 +283,8 @@
 
 /**
  * The campaign plot as the adventure picker lists it: elements in tree order, each with its
- * locations and handouts that have an image (`image_url`: a thumbnail) or a description.
+ * locations and handouts that have an image (`image_url`: a thumbnail) or a description, and
+ * its foes. The last top-level entry, id 0 ("Not in any scene"), holds what no element links.
  * @typedef {{name: string, elements: PlotElementInfo[]}} PlotListing
  * @typedef {{id: number, name: string, image_url: string | null, has_text: boolean}} PlotItemInfo
  * @typedef {Object} PlotElementInfo
@@ -268,6 +295,33 @@
  * @property {boolean} has_gm_notes
  * @property {PlotItemInfo[]} locations
  * @property {PlotItemInfo[]} handouts
+ * @property {PlotFoeInfo[]} [foes]  in the order they were linked; missing: none
+ */
+
+/**
+ * A foe as the table's pickers list it (`sources.foe_entry`): `role` a `Foe.Role` value with its
+ * translated name, `tier` 1 to 4; both null when unset.
+ * @typedef {Object} FoeInfo
+ * @property {number} id
+ * @property {string} name
+ * @property {string | null} image_url
+ * @property {number} health
+ * @property {string} type
+ * @property {string | null} [role]
+ * @property {string | null} [role_display]
+ * @property {number | null} [tier]
+ */
+
+/**
+ * A foe of a plot element: `count` is how many the scene has, the number offered when it is
+ * placed; `is_visible` whether the players see it in the adventure (false in "Not in any scene").
+ * @typedef {FoeInfo & {count: number, is_visible: boolean}} PlotFoeInfo
+ */
+
+/**
+ * Place a scene's foe as `count` tokens around x/y (`table:plot_foe_add`; element 0: "Not in
+ * any scene"), hidden from the players with `hidden`.
+ * @typedef {{x: number, y: number, element: number, foe: number, count: number, hidden?: boolean}} SceneFoeRequest
  */
 
 /**
@@ -288,8 +342,10 @@
  * @typedef {{x: number, y: number, page: number, what: "image" | "text", hidden?: boolean}} WorldAddRequest
  * A foe in the campaign's scope that is no plot foe, for the world picker's foes tab; it is
  * placed with `object.create` and `foe_id`.
- * @typedef {{id: number, name: string, image_url: string | null, health: number, type: string}} WorldFoeInfo
+ * @typedef {FoeInfo} WorldFoeInfo
  * @typedef {{foes: WorldFoeInfo[], truncated: boolean}} WorldFoeListing
+ * The world foe search's filters: a `Foe.Role` value and a tier; empty or missing: any.
+ * @typedef {{role?: string, tier?: number | null}} FoeFilters
  */
 
 /**
@@ -316,12 +372,16 @@
  * @property {string} [world_add_url]  a wiki page's image or text as a new image or note object
  *   (POST page, what, x, y; GM only)
  * @property {string} [world_foes_url]  the campaign's foes that are no plot foes, for the world
- *   picker (GET `q`, GM only)
+ *   picker (GET `q`, `role`, `tier`; GM only)
+ * @property {string} [plot_foe_add_url]  a scene's foe as tokens (POST element, foe, x, y,
+ *   count, hidden; GM only)
  * @property {string} csrf_token
  * @property {Record<string, string>} [labels]  translated UI strings, see i18n.js
  * @property {Player[]} [players]  campaign players, for `controlled_by`
  * @property {number[]} [gm_user_ids]  the users whose role here is GM (whose markers are the GM's)
  * @property {string} [sources_url]  token sources (GET, GM only)
+ * @property {string} [keep_as_url]  keep a picture on the table as a handout or location (POST
+ *   keep_as, name; `{id}` is the object's id; GM only)
  * @property {string} [portrait_url]  a visible character, foe or pet token's whole image (GET, `{id}` is the
  *   token's id)
  * @property {string} [props_url]  the campaign's 3D props (GET, GM only)
@@ -406,6 +466,9 @@
  * @property {string | null} image_url
  * @property {number | null} owner_user_id
  * @property {{value: number, max: number} | null} health
+ * @property {string | null} [role]  plot foes: as in `FoeInfo`
+ * @property {string | null} [role_display]
+ * @property {number | null} [tier]
  */
 
 /**
@@ -450,7 +513,8 @@
  * The interface shared by SyncClient (websocket) and OfflineSync (in memory).
  * @typedef {Object} Sync
  * @property {() => void} connect
- * @property {(id: string, patch: ObjectPatch) => void} update  persisted change; cancels a pending preview
+ * @property {(id: string, patch: ObjectPatch, fling?: Fling) => void} update  persisted change; cancels a
+ *   pending preview; with `fling` a toss (all or nothing, see `Fling`)
  * @property {(id: string, patch: ObjectPatch) => void} preview  live drag feedback, throttled
  * @property {(kind: ObjectKind, props: Record<string, any>) => Promise<string | null>} create  the new
  *   object's id once it is broadcast; null if refused, queued offline or unanswered
@@ -461,7 +525,12 @@
  * @property {(ids: string[], to: "gminfo" | "note") => Promise<string[]>} convert  notes to GM
  *   info or back, same ids; resolves with them after their upserts (none when refused), rejects
  *   when not connected
- * @property {(file: File, x: number, y: number) => Promise<ObjectData>} upload
+ * @property {(file: File, x: number, y: number, options?: UploadOptions) => Promise<{object: ObjectData, notice?: string}>} upload
+ *   a file as a new object; the server's `notice` (an audio file not kept) apart from it
+ * @property {boolean} [canKeep]  pictures can be kept as handouts or locations of the plot (a
+ *   real table; never the sandbox or offline)
+ * @property {(id: string, keepAs: "handout" | "location", name: string) => Promise<ObjectData>} [keepAs]
+ *   keep a picture on the table as a handout or location (GM only; `canKeep`)
  * @property {() => Promise<TokenSource[]>} fetchSources  campaign token sources (GM only)
  * @property {(tokenId: string) => Promise<string | null>} [fetchPortrait]  the whole portrait of a
  *   character token the user sees, null without one
@@ -473,8 +542,8 @@
  * @property {(x: number, y: number) => void} cursor  show the user's pointer (a world position) to
  *   everyone else
  * @property {() => void} cursorLeave  the pointer left the table: others drop it
- * @property {(rect: Rect, center: {x: number, y: number}) => void} pullView  move every
- *   player's camera to this rect, centred on `center` (GM only)
+ * @property {(rect: Rect, center: {x: number, y: number}) => boolean} pullView  move every
+ *   player's camera to this rect, centred on `center` (GM only); false when nothing went out
  * @property {() => Promise<PlotListing | null>} fetchPlot  the campaign plot, null without one (GM only)
  * @property {(request: PlotAddRequest) => Promise<ObjectData>} addFromPlot  a new image or note
  *   object at (or, when that is taken, next to) x/y; the server answers with it and broadcasts
@@ -483,8 +552,12 @@
  *   pages whose name contains the query (GM only)
  * @property {(request: WorldAddRequest) => Promise<ObjectData>} addFromWorld  a new image or
  *   note object from a wiki page, placed like `addFromPlot` (GM only)
- * @property {(query: string) => Promise<WorldFoeListing>} fetchWorldFoes  the campaign's foes
- *   that are no plot foes, whose name contains the query (GM only)
+ * @property {(query: string, filters?: FoeFilters) => Promise<WorldFoeListing>} fetchWorldFoes
+ *   the campaign's foes that are no plot foes, whose name contains the query, with that role
+ *   and tier when given (GM only)
+ * @property {(request: SceneFoeRequest) => Promise<ObjectData[]>} [addSceneFoe]  a scene's foe
+ *   as new tokens near x/y, each with its own health; the server answers with them and
+ *   broadcasts each (GM only; absent where nothing can be placed)
  * @property {(patch: TablePatch) => void} updateTable  change the table's settings (GM only);
  *   everyone gets `table.updated`
  * @property {(views: SavedView[]) => void} setSavedViews  replace this user's own saved views
@@ -503,6 +576,9 @@
  *   character tokens on it explore around them anew (GM only; dropped while offline)
  * @property {(id: string) => void} removeBattlemap  make a battlemap a plain image again: the
  *   objects layer, no grid, no fog of war; the tokens on it stay (GM only; dropped while offline)
+ * @property {(id: string, action: "set" | "roll", value?: number) => boolean} [die]  set a die
+ *   (`die.set`) or roll it (`die.roll`); everyone who sees it gets its upsert with the action.
+ *   Live only: false when it could not be sent
  * @property {<K extends keyof SyncEvents>(event: K, handler: (payload: SyncEvents[K]) => void) => () => void} on
  */
 

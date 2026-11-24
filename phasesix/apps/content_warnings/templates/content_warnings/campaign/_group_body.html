@@ -1,0 +1,20 @@
+{% load i18n %}
+{# One group of the lines and veils choice: a placeholder that loads when its group opens, or its topics (loaded, from limit_group). #}
+{% if loaded %}
+  <div class="lines-and-veils-group-body" id="lv-{{ campaign.id }}-group-{{ group.key }}" data-lines-and-veils-group-body="{{ group.key }}" hx-swap="outerHTML"{% if oob %} hx-swap-oob="true"{% endif %}>
+    {% include "content_warnings/campaign/_loaded.html" with key=group.key %}
+    {% for topic in group.topics %}
+      {% include "content_warnings/campaign/_limit_row.html" %}
+    {% empty %}
+      <p class="lines-and-veils-group-empty">{% if group.key == "campaign" %}{% trans "No content warnings yet." %}{% else %}{% trans "No topics here yet." %}{% endif %}</p>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="lines-and-veils-group-body" id="lv-{{ campaign.id }}-group-{{ group.key }}" data-lines-and-veils-group-body="{{ group.key }}"
+       hx-get="{% url 'content_warnings:limit_group' pk=campaign.id key=group.key %}{{ preview_query }}"
+       hx-trigger="toggle once from:closest details"
+       hx-target="this"
+       hx-swap="outerHTML">
+    {% include "content_warnings/campaign/_loading.html" with class="lines-and-veils-loading" %}
+  </div>
+{% endif %}

@@ -30,6 +30,7 @@
 [data-table-brand="nexus"] .table-presence__title,
 [data-table-brand="nexus"] .table-looks__title,
 [data-table-brand="nexus"] .table-dice-prefs__heading,
+[data-table-brand="nexus"] .table-frame-picker__heading,
 [data-table-brand="nexus"] .table-character-panel__title {
   font-family: var(--table-heading-font, inherit);
   letter-spacing: 0.08em;
@@ -39,6 +40,7 @@
    scroll, and their scrollbar runs down the right edge, so they lose the two left corners
    instead and the scrollbar keeps its ends. */
 [data-table-brand="nexus"] .table-menu,
+[data-table-brand="nexus"] .table-frame-picker__menu,
 [data-table-brand="nexus"] .table-hud__bar,
 [data-table-brand="nexus"] .table-toast,
 [data-table-brand="nexus"] .table-panel {
@@ -56,6 +58,7 @@
   }
 
   [data-table-brand="nexus"] .table-menu,
+  [data-table-brand="nexus"] .table-frame-picker__menu,
   [data-table-brand="nexus"] .table-panel {
     border-radius: var(--nexus-cut) 0 0 var(--nexus-cut);
     corner-shape: bevel;
@@ -66,6 +69,7 @@
    the cut edges are drawn as gradient lines in the corners. */
 @supports not (corner-shape: bevel) {
   [data-table-brand="nexus"] .table-menu,
+  [data-table-brand="nexus"] .table-frame-picker__menu,
   [data-table-brand="nexus"] .table-hud__bar,
   [data-table-brand="nexus"] .table-toast,
   [data-table-brand="nexus"] .table-panel {
@@ -94,6 +98,7 @@
   }
 
   [data-table-brand="nexus"] .table-menu,
+  [data-table-brand="nexus"] .table-frame-picker__menu,
   [data-table-brand="nexus"] .table-panel {
     clip-path: polygon(
       var(--nexus-cut) 0,
@@ -133,6 +138,7 @@
 /* ---- Tirakan: soft asymmetric corners and one slim curved line -------------------------------- */
 
 [data-table-brand="tirakan"] .table-menu,
+[data-table-brand="tirakan"] .table-frame-picker__menu,
 [data-table-brand="tirakan"] .table-hud__bar,
 [data-table-brand="tirakan"] .table-toast,
 [data-table-brand="tirakan"] .table-panel {

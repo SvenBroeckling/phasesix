@@ -7,7 +7,14 @@ from django.urls import reverse
 from django.utils import translation
 from django.utils.html import strip_tags
 
-from apps.armory.models import CurrencyMap, Item, ItemType, Weapon, WeaponType
+from apps.armory.models import (
+    CurrencyMap,
+    Item,
+    ItemType,
+    ProtectionType,
+    Weapon,
+    WeaponType,
+)
 from apps.campaigns.models import Campaign, CampaignRecipe
 from apps.characters.models import Character, Pronoun
 from apps.homebrew.models import HomebrewModel, make_lore
@@ -666,6 +673,14 @@ class MakeHomebrewCanonAdminTests(CanonTestCase):
 
 class MasteringLoreTests(CanonTestCase):
     def test_mastering_copies_the_homebrew_into_plot_lore(self):
+        self.foe.foefeature_set.create(
+            name_de="Rudeltaktik",
+            description_de="Kämpft nie allein.",
+            is_homebrew=True,
+            homebrew_campaign=self.campaign,
+        )
+        shell = ProtectionType.objects.create(name_de="Panzer")
+        self.foe.foeprotection_set.create(protection_type=shell, value=2)
         with patch(TRANSLATOR) as translator:
             master = self.plot.make_master(self.game_master, with_table=True)
 
@@ -680,6 +695,13 @@ class MasteringLoreTests(CanonTestCase):
         ghost = lore[Foe].get(name_de="Moorgeist")
         self.assertEqual(ghost.copied_from, self.foe)
         self.assertEqual(ghost.foeaction_set.get().name_de, "Heulen")
+        feature = ghost.foefeature_set.get()
+        self.assertEqual(feature.name_de, "Rudeltaktik")
+        self.assertEqual((feature.is_lore, feature.homebrew_campaign), (True, None))
+        self.assertEqual(
+            list(ghost.foeprotection_set.values_list("protection_type", "value")),
+            [(shell.pk, 2)],
+        )
         # The campaign keeps its originals and links them.
         self.foe.refresh_from_db()
         self.assertTrue(self.foe.is_homebrew)
@@ -871,8 +893,13 @@ class AdoptionCopiesTests(CanonTestCase):
         self.assertTrue(copy.keep_as_homebrew)
         self.assertEqual(copy.created_by, adopter_gm)
         self.assertEqual(copy.copied_from, master.lore()[Foe].get(name_de="Moorgeist"))
+        # Adopted copies start hidden; this one the game master showed.
+        self.assertFalse(copy.visible_to_players)
         copy.name_de = "Edited ghost"
+        copy.visible_to_players = True
         copy.save()
+        hidden = Foe.objects.filter(homebrew_campaign=adopter).exclude(pk=copy.pk)
+        hidden_pks = set(hidden.values_list("pk", flat=True))
         count = Foe.objects.filter(homebrew_campaign=adopter).count()
 
         first.delete_with_content()
@@ -882,3 +909,8 @@ class AdoptionCopiesTests(CanonTestCase):
         self.assertIn(copy, Foe.objects.filter(plotelement__plot=second))
         copy.refresh_from_db()
         self.assertEqual(copy.name_de, "Edited ghost")
+        # Reused copies keep their visibility.
+        self.assertTrue(copy.visible_to_players)
+        self.assertFalse(
+            Foe.objects.filter(pk__in=hidden_pks, visible_to_players=True).exists()
+        )

@@ -1,4 +1,5 @@
 // @ts-check
+import { logDice } from "./diceResult.js";
 import { fetchJson } from "./http.js";
 import { t } from "./i18n.js";
 import { icon } from "./objects/icons.js";
@@ -343,8 +344,23 @@ export class DiceLog {
     label.textContent = this._label(entry);
     const detail = document.createElement("div");
     detail.className = "table-dice-log__detail";
-    const dice = entry.dice.map((die) => die.chain?.join(" + ") || String(die.value)).join(", ");
-    detail.textContent = [entry.roll_string, dice].filter(Boolean).join(" · ");
+    // One number per die, an exploded one summed as on the character page. Its throws are the
+    // tooltip and, for screen readers, hidden text after the number; a d6's sum alone tells them.
+    const dice = logDice(entry);
+    if (entry.roll_string) detail.append(dice.length ? `${entry.roll_string} · ` : entry.roll_string);
+    dice.forEach((die, index) => {
+      const value = document.createElement("span");
+      value.className = `table-dice-log__die is-${die.kind}`;
+      value.textContent = die.text;
+      if (die.chain) {
+        value.title = die.chain;
+        const throws = document.createElement("span");
+        throws.className = "table-dice-log__throws";
+        throws.textContent = ` (${die.chain})`;
+        value.append(throws);
+      }
+      detail.append(...(index ? [", ", value] : [value]));
+    });
     const total = document.createElement("strong");
     total.className = "table-dice-log__total";
     total.textContent = String(entry.total);

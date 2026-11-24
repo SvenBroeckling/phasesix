@@ -1,0 +1,81 @@
+{% load i18n rules_extras %}
+{% comment %}
+  A foe's protection, kind by kind, with the tokens characters' protection shows (letter and
+  colour of the kind, rules/_foe_protection_tokens.html); nothing when the foe has none.
+  Takes `foe` and whose points it shows (rules_extras.foe_protection):
+  - `companion` (a CharacterFoe): its own spent points, dimmed after the ready ones;
+  - `protection_used` (a table token's data["protection_used"]): that token's spent points;
+  - neither: the foe's full protection;
+  or `protection_rows`, the tag's result where the caller has it already. A caller that always
+  has them (the table panels, whose views build them) also passes `protection_rows_given`, so an
+  empty list (a foe without protection) is taken as it is and the tag runs no query of its own.
+
+  Two forms:
+  - default: one row per kind, its name and what it does on the left, its tokens on the right
+    (the rows of characters/sidebar/protection.html), under a "Protection" label like the
+    defences' labels. It stands with the defences: in the sidebars' stat block and in the
+    table panels' health card. Each row carries `data-protection-type` (the kind's id).
+  - `inline`: the tokens kind by kind in one line, each kind named by its title and for screen
+    readers (the foe card's traits). Never with controls.
+
+  Spend and restore controls, as on a character's protection sidebar, only in the default form
+  and only when the caller names its endpoints (URL names, so this block builds the URLs):
+  - `protection_spend_url`, `protection_restore_url`: reversed with
+    pk=`protection_owner` and protection_type_pk=<the kind's id>; one point each;
+  - `protection_restore_all_url`: reversed with pk=`protection_owner`; a "Restore all" button
+    after the rows, disabled while nothing is spent;
+  - `protection_owner`: the pk of the companion or table token whose points they change;
+  - `protection_event`: the events sent after a click (data-action-trigger-event-after), so the
+    block reloads; the table panels' health card (table/_panel_vitals.html) sets its own
+    refresh event and `protection_focus_id`, which keeps the focus on the pressed token.
+  Without `protection_spend_url` the tokens are plain symbols.
+{% endcomment %}
+{% if not protection_rows_given and not protection_rows %}{% foe_protection foe companion=companion used=protection_used as protection_rows %}{% endif %}
+{% if protection_rows %}
+  {% if inline %}
+    <span class="foe-protection-inline">
+      {% for row in protection_rows %}
+        <span class="foe-protection-kind" title="{{ row.protection_type.name }} {{ row.value }}"><span aria-hidden="true">{% include "rules/_foe_protection_tokens.html" with spend_href="" restore_href="" %}</span><span class="visually-hidden">{{ row.protection_type.name }} {{ row.value }}{% if not forloop.last %}, {% endif %}</span></span>
+      {% endfor %}
+    </span>
+  {% else %}
+    <div class="foe-protection">
+      <p class="foe-protection-title"><i class="gi gi-lorc-bordered-shield" aria-hidden="true"></i>{% trans "Protection" %}</p>
+      <ul class="sidebar-shields foe-protection-rows">
+        {% for row in protection_rows %}
+          <li class="sidebar-shield-row" data-protection-type="{{ row.protection_type.pk }}">
+            <span class="sidebar-shield-source">
+              <span class="sidebar-shield-name">{{ row.protection_type.name }}</span>
+              {% if row.protection_type.description %}<span class="sidebar-shield-note">{{ row.protection_type.description }}</span>{% endif %}
+            </span>
+            <span class="sidebar-shield-tokens">
+              {% if protection_spend_url %}
+                {% url protection_spend_url pk=protection_owner protection_type_pk=row.protection_type.pk as spend_href %}
+                {% url protection_restore_url pk=protection_owner protection_type_pk=row.protection_type.pk as restore_href %}
+                <span class="foe-protection-tokens">{% include "rules/_foe_protection_tokens.html" with focus_id=protection_focus_id %}</span>
+              {% else %}
+                <span class="foe-protection-tokens" aria-hidden="true">{% include "rules/_foe_protection_tokens.html" with spend_href="" restore_href="" %}</span>
+              {% endif %}
+              <span class="visually-hidden">{% if row.used %}{% blocktrans with available=row.available value=row.value %}{{ available }} of {{ value }} ready{% endblocktrans %}{% else %}{% blocktrans count counter=row.value %}{{ counter }} point{% plural %}{{ counter }} points{% endblocktrans %}{% endif %}</span>
+            </span>
+          </li>
+        {% endfor %}
+      </ul>
+      {% if protection_spend_url %}
+        <div class="foe-protection-controls">
+          <p class="foe-protection-hint">{% trans "Click a token to spend a point, a dimmed one to restore it." %}</p>
+          {% if protection_restore_all_url %}
+            {% url protection_restore_all_url pk=protection_owner as restore_all_href %}
+            <button type="button" class="btn btn-outline-primary btn-sm foe-protection-restore"
+                    {% if protection_focus_id %}id="{{ protection_focus_id }}-protection-restore-all" data-panel-keep-focus{% endif %}
+                    data-action-trigger-url="{{ restore_all_href }}"
+                    {% if protection_event %}data-action-trigger-event-after="{{ protection_event }}"{% endif %}
+                    {% if not protection_rows|protection_spent %}disabled{% endif %}>
+              <i class="fas fa-undo-alt fa-fw" aria-hidden="true"></i> {% trans "Restore all" %}
+            </button>
+          {% endif %}
+        </div>
+      {% endif %}
+    </div>
+  {% endif %}
+{% endif %}

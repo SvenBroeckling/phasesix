@@ -13,6 +13,8 @@
  *
  * A click on a section's count or a chip lists the folded entries (`GmInfos._list`); "zoom in"
  * is offered only when zooming can bring them apart (`comesApart` at `zoomScale`).
+ *
+ * `placeCard` puts the open card beside its pin, clear of the chrome (`GmInfoCard.place`).
  */
 
 /**
@@ -138,6 +140,106 @@ function nearest(pin, others) {
       best = other;
       bestDistance = distance;
     }
+  }
+  return best;
+}
+
+/** The card's gap to its pin (the beak sits in it), and to the view's edges and the chrome. */
+export const CARD_GAP = 24;
+export const CARD_EDGE = 16;
+const CHROME_GAP = 8;
+/** Never above this: masterlock.css folds the lock card into the strip above (16 + 40 px). */
+export const CARD_TOP = 56;
+/** Room for the HUD bar below the card. */
+export const CARD_HUD_ROOM = 72;
+
+/**
+ * @typedef {{left: number, top: number, right: number, bottom: number}} ScreenBox
+ */
+
+/** The narrowest the card gets to stay clear of the chrome (its own width is 380 px, 420 editing). */
+export const CARD_MIN_WIDTH = 280;
+
+/**
+ * Where the GM info card goes (`GmInfoCard.place`), in the view's px. Attached to its pin (`pin`,
+ * the pin on screen) it goes right of the pin where that is free, else as close to there as
+ * there is room: left of the pin, or further off. Detached (`at`, its top-left now) it stays
+ * there, or moves sideways just far enough to clear chrome that opened over it. Either way it
+ * keeps clear of `obstacles` (the panels over the table: Inspector, dice log, character panel,
+ * map panel), so none covers its close button:
+ * 1. at its own width, beside the pin (never over it);
+ * 2. narrower, down to `CARD_MIN_WIDTH`, in the widest free stretch beside the pin;
+ * 3. the same over the pin, when only that is free (a press there is the press guard's);
+ * 4. else inside the view, beside the pin when it fits.
+ * @param {{width: number, height: number}} size  the card's own
+ * @param {{width: number, height: number}} view
+ * @param {ScreenBox[]} obstacles
+ * @param {{pin?: {x: number, y: number} | null, at?: {x: number, y: number} | null}} where
+ * @returns {{x: number, y: number, width: number, side: "right" | "left" | null}}  `width`: the
+ *   card's own or narrower; `side`: where the card sits right beside the pin (its beak points
+ *   there), else null
+ */
+export function placeCard(size, view, obstacles, { pin = null, at = null }) {
+  const { height } = size;
+  const lowest = view.height - height - CARD_HUD_ROOM;
+  const y = Math.max(CARD_TOP, Math.min(pin ? pin.y - 32 : at?.y ?? CARD_TOP, lowest));
+  const wanted = pin ? pin.x + CARD_GAP : at?.x ?? CARD_EDGE;
+  // What is in the way in the card's rows: the chrome, and the pin with the beak's room.
+  const chrome = obstacles
+    .filter((box) => box.top < y + height && box.bottom > y && box.right > box.left)
+    .map((box) => ({ left: box.left - CHROME_GAP, right: box.right + CHROME_GAP }));
+  const pinBlock = pin ? [{ left: pin.x - CARD_GAP, right: pin.x + CARD_GAP }] : [];
+  const spot = fitCard(size.width, wanted, freeStretches([...chrome, ...pinBlock], view.width))
+    ?? (pin ? fitCard(size.width, wanted, freeStretches(chrome, view.width)) : null);
+  let x;
+  let width = size.width;
+  if (spot) ({ x, width } = spot);
+  else {
+    const right = view.width - CARD_EDGE - width;
+    if (!pin) x = Math.max(CARD_EDGE, Math.min(wanted, right));
+    else x = wanted <= right ? wanted : Math.max(CARD_EDGE, pin.x - CARD_GAP - width);
+  }
+  const side = !pin ? null : x === pin.x + CARD_GAP ? "right" : x + width === pin.x - CARD_GAP ? "left" : null;
+  return { x, y, width, side };
+}
+
+/**
+ * The free stretches of a row of the view, between the blocks.
+ * @param {{left: number, right: number}[]} blocks
+ * @param {number} viewWidth
+ */
+function freeStretches(blocks, viewWidth) {
+  /** @type {{left: number, right: number}[]} */
+  const free = [];
+  let from = CARD_EDGE;
+  for (const block of [...blocks].sort((a, b) => a.left - b.left)) {
+    if (block.left > from) free.push({ left: from, right: block.left });
+    from = Math.max(from, block.right);
+  }
+  if (from < viewWidth - CARD_EDGE) free.push({ left: from, right: viewWidth - CARD_EDGE });
+  return free;
+}
+
+/**
+ * The card at its width in the stretch closest to `wanted`, else narrower in the widest one.
+ * @param {number} width
+ * @param {number} wanted  the x it would like
+ * @param {{left: number, right: number}[]} free
+ * @returns {{x: number, width: number} | null}
+ */
+function fitCard(width, wanted, free) {
+  /** @type {{x: number, width: number} | null} */
+  let best = null;
+  for (const stretch of free) {
+    if (stretch.right - stretch.left < width) continue;
+    const x = Math.min(Math.max(wanted, stretch.left), stretch.right - width);
+    if (!best || Math.abs(x - wanted) < Math.abs(best.x - wanted)) best = { x, width };
+  }
+  if (best) return best;
+  for (const stretch of free) {
+    const room = stretch.right - stretch.left;
+    if (room < CARD_MIN_WIDTH || (best && room <= best.width)) continue;
+    best = { x: Math.min(Math.max(wanted, stretch.left), stretch.right - room), width: room };
   }
   return best;
 }

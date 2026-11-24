@@ -7,10 +7,13 @@ fields of the sheet's foe form, its health stays on the sheet.
 """
 
 from django.core.exceptions import ValidationError
+from django.db.models import F, Value
+from django.db.models.functions import Least
 from django.utils.translation import get_language
 
 from apps.characters.character_objects import FoeObject
 from apps.characters.models import CharacterFoe, Contact
+from apps.homebrew.models import homebrew_for_character
 from apps.knowledge.docs import assign, check_ranges, link
 from apps.knowledge.kinds.character_relations import (
     Relation,
@@ -22,13 +25,16 @@ from apps.knowledge.kinds.character_traits import sheet_limit
 from apps.knowledge.kinds.data import _short
 
 
-def occupations(character):
-    """The occupation templates the sheet's contact form offers ``character``."""
+def occupations(character, user):
+    """The occupation templates the sheet's contact form offers ``character``
+    when ``user`` edits it (``ContactForm``): canon ones and the homebrew
+    ``user`` may give it (``homebrew_for_character``)."""
     field = Contact._meta.get_field("occupation")
-    return (
-        field.related_model.objects.filter(**field.get_limit_choices_to())
-        .for_extensions(character.extensions)
-        .order_by(f"name_{get_language()}")
+    templates = field.related_model.objects.filter(
+        **field.get_limit_choices_to()
+    ).for_extensions(character.extensions)
+    return homebrew_for_character(templates, character, user).order_by(
+        f"name_{get_language()}"
     )
 
 
@@ -43,7 +49,9 @@ class ContactsRelation(Relation):
     }
 
     def hints(self, character):
-        choices = ", ".join(f"{t.name} (id {t.pk})" for t in occupations(character))
+        choices = ", ".join(
+            f"{t.name} (id {t.pk})" for t in occupations(character, self.user)
+        )
         return {
             **self.text_fields,
             "occupation": "The id of the contact's occupation, or null; "
@@ -63,7 +71,7 @@ class ContactsRelation(Relation):
             row.occupation = None
             if value is not None:
                 row.occupation = catalog_object(
-                    occupations(character),
+                    occupations(character, self.user),
                     value,
                     "occupation",
                     f"the occupation choices in the fields of "
@@ -137,9 +145,18 @@ class FoesRelation(SheetObjectRelation):
     def update(self, character, row, fields):
         assign(row, fields, tuple(self.fields))
         check_ranges(row, fields, {"max_health": (1, 1000)})
-        # The sheet's form leaves health above a lowered maximum.
-        row.health = min(row.health, row.max_health)
-        row.save()
+        changed = list(fields)
+        if "max_health" in fields:
+            # The sheet's form leaves health above a lowered maximum. Lowered
+            # in the database, from the health there, so a wound at the same
+            # moment is kept.
+            row.health = Least(F("health"), Value(row.max_health))
+            changed.append("health")
+        # Only what this write changes: a full save would write back the
+        # spent protection as loaded, losing a spend at the same moment.
+        row.save(update_fields=changed)
+        if "max_health" in fields:
+            row.refresh_from_db(fields=["health"])
 
     def row_title(self, row):
         return str(row)

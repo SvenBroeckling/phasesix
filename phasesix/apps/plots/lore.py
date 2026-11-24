@@ -28,8 +28,9 @@ from apps.homebrew.models import has_lore, make_lore
 from apps.plots.canon import NPC_RELATIONS
 
 #: Rows that belong to an object and are copied with it, by reverse accessor.
-#: Child models that are homebrew themselves (``FoeAction``, ``Chapter``)
-#: are only copied with their parent, never on their own.
+#: Child models that are homebrew themselves (``FoeAction``, ``FoeFeature``,
+#: ``FoeProtection``, ``Chapter``) are only copied with their parent, never
+#: on their own.
 CHILD_ROWS = {
     "armory.weapon": ("weaponkeyword_set",),
     "armory.riotgear": ("riotgearmodifier_set", "riotgearprotection_set"),
@@ -41,7 +42,7 @@ CHILD_ROWS = {
     "pantheon.priestaction": ("priestactionroll_set",),
     "potions.recipe": ("recipeingredient_set",),
     "rulebook.book": ("chapter_set",),
-    "rules.foe": ("foeaction_set",),
+    "rules.foe": ("foeaction_set", "foefeature_set", "foeprotection_set"),
     "rules.template": ("templatemodifier_set", "templaterequirement_set"),
     "vehicles.vehicle": ("vehiclemountpoint_set",),
 }
@@ -117,7 +118,11 @@ def _give_to(copy, campaign, plot):
     """Make the unsaved ``copy`` homebrew of ``campaign`` or lore of ``plot``.
 
     A campaign's copy is of content staff already reviewed (a master's lore),
-    so it stays out of the review queue (``keep_as_homebrew``).
+    so it stays out of the review queue (``keep_as_homebrew``). It is the
+    game master's secret until they show it (``visible_to_players``; a scene
+    showing a foe or a player character holding the object shows it too,
+    ``apps.homebrew.visibility``). A lore copy keeps the flag of its
+    original: on lore it means nothing.
     """
     if plot is not None:
         make_lore(copy, plot, save=False)
@@ -125,6 +130,7 @@ def _give_to(copy, campaign, plot):
         return
     copy.is_homebrew = True
     copy.keep_as_homebrew = True
+    copy.visible_to_players = False
     copy.homebrew_campaign = campaign
     copy.homebrew_character = None
     copy.homebrew_plot = None
@@ -318,7 +324,9 @@ def campaign_copies(objects, campaign):
     """``{original: copy}`` of ``objects`` the campaign already has copies of.
 
     Copies it still owns (``copied_from``, homebrew of ``campaign``), the
-    newest one per original, edited or not. Child models are left out.
+    newest one per original, edited or not, and shown to players or not:
+    reusing them keeps their ``visible_to_players``. Child models are left
+    out.
     """
     children = child_models()
     by_model = {}
@@ -521,6 +529,12 @@ def turn_canon_into_lore(master, objects):
     tables, recipes and forbidden templates link it. Each original goes back to the source campaign's
     homebrew, reviewed, unless ``canon_to_lore_plan`` says it stays canon.
     Nothing is deleted. Returns the plan.
+
+    An adopter's new copies start hidden from its players like every
+    adopted lore (``_give_to``), although the canon they replace was visible:
+    that is intended. Players keep seeing a copy their characters hold or a
+    visible scene link shows, both repointed to it; the game master shows the
+    rest.
     """
     from apps.table.models import Table
 

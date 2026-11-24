@@ -1,80 +1,60 @@
-{% load portal_extras %}
-{% load armory_extras %}
-{% load i18n characters_extras characters_extras rules_extras %}
+{% load i18n portal_extras %}
 
-{% if may_edit %}
-  <div class="row">
-    <div class="col-12">
-      <div class="btn-group w-100">
-        <button class="btn btn-danger btn-sm"
-                data-action-trigger-event-after="refresh-character-description,sidebar-right-refresh"
-                data-action-trigger-url="{% url 'characters:foe_modify_health' pk=object.id mode='wound' %}">
-          <i class="far fa-heart fa-fw"></i> {% trans 'Damage' %}</button>
-        <button class="btn btn-primary btn-sm"
-                data-action-trigger-event-after="refresh-character-description,sidebar-right-refresh"
-                data-action-trigger-url="{% url 'characters:foe_modify_health' pk=object.id mode='heal' %}">
-          <i class="fas fa-heart fa-fw"></i> {% trans 'Heal' %}</button>
-        <button class="btn btn-warning btn-sm"
-                data-action-trigger-event-after="refresh-character-description,sidebar-right-refresh"
-                data-action-trigger-url="{% url 'characters:foe_modify_health' pk=object.id mode='boost' %}">
-          <i class="fas fa-heart fa-fw"></i> {% trans 'Boost' %}</button>
-      </div>
-    </div>
-
-    <div class="col-12 mt-2">
-      <button class="btn btn-primary btn-sm w-100 dice-roll"
-              data-dice-roll="{{ object.foe.dexterity }}d6"
-              data-dice-header="{{ object }}: {% trans 'Initiative' %}"
-              data-dice-description="{% trans 'Initiative (*Dexterity*d6)' %}"
-              data-dice-character="{{ object.character.id }}">
-        {% trans "Roll Initiative" %}
-        ({{ object.foe.dexterity }}{% trans 'd6' %})
-      </button>
-    </div>
-  </div>
-{% endif %}
-
-<div class="row">
-  <div class="col-12 mb-3 mt-2">
-    <img class="rounded img-fluid" width="600" height="600"
+<div class="sidebar-stack">
+  <figure class="sidebar-image is-portrait">
+    <img width="600" height="600"
          src="{% image_url object geometry="600x600" crop="center" %}"
          alt="{{ object }}" {% focal_image_attrs object editor=False image_url="600x600" %}>
-  </div>
-  <div class="col-12 mt-2">
-    {% include "rules/_foe_stat_block.html" with foe=object.foe show_description=True %}
-  </div>
-  {% if object.foe.wiki_page %}
-    <div class="col-12">
-      <a class="w-100 btn-sm mt-2"
-         href="{% url "worlds:wiki_page" slug=object.foe.wiki_page.slug world_slug=object.foe.wiki_page.world.slug %}"><i
-        class="fas fa-link fa-fw"></i> {% trans 'Go to the wiki page' %}</a>
-    </div>
-  {% endif %}
-</div>
+  </figure>
+  {% include "rules/_foe_badges.html" with foe=object.foe %}
 
-<div class="row">
-  {% for action in object.foe.foeaction_set.all %}
-    <div class="col-12">
-      <div class="card mt-2">
-        <div class="card-header">{{ action.name }}</div>
-        <div class="card-body">
-          {{ action.effect }}
-          {% if may_edit %}
-            <br>
-            <button
-              data-dice-roll="{{ action.skill }}d6"
-              data-dice-header="{{ object }}: {{ action.name }}"
-              data-dice-description="{{ action.effect }}"
-              data-dice-character="{{ object.character.id }}"
-              class="btn btn-sm dice-roll btn-primary mt-2">{% trans "Roll" %} ({{ action.skill }}{% trans "d6" %})
-            </button>
-          {% endif %}
-        </div>
+  {% if may_edit %}
+    <div class="sidebar-actions">
+      {% trans 'Initiative' as initiative_word %}{% trans 'Initiative (*Dexterity*d6)' as initiative_description %}{% trans 'Roll Initiative' as initiative_label %}
+      {% with header=object|stringformat:"s"|add:": "|add:initiative_word %}
+        {% include "characters/sidebar/_roll_button.html" with dice=object.foe.dexterity header=header description=initiative_description label=initiative_label character=object.character.id %}
+      {% endwith %}
+      <div class="sidebar-action-row">
+        <button type="button" class="btn sidebar-step"
+                data-action-trigger-event-after="refresh-character-description,sidebar-right-refresh"
+                data-action-trigger-url="{% url 'characters:foe_modify_health' pk=object.id mode='wound' %}">
+          <i class="far fa-heart fa-fw text-danger" aria-hidden="true"></i> {% trans 'Damage' %}</button>
+        <button type="button" class="btn sidebar-step"
+                data-action-trigger-event-after="refresh-character-description,sidebar-right-refresh"
+                data-action-trigger-url="{% url 'characters:foe_modify_health' pk=object.id mode='heal' %}">
+          <i class="fas fa-heart fa-fw text-danger" aria-hidden="true"></i> {% trans 'Heal' %}</button>
+        <button type="button" class="btn sidebar-step"
+                data-action-trigger-event-after="refresh-character-description,sidebar-right-refresh"
+                data-action-trigger-url="{% url 'characters:foe_modify_health' pk=object.id mode='boost' %}">
+          <i class="fas fa-heart fa-fw text-info" aria-hidden="true"></i> {% trans 'Boost' %}</button>
       </div>
     </div>
-  {% endfor %}
-  {% if user.is_superuser %}
-    <a href="{% url 'admin:rules_foe_change' object.foe.id %}"
-       style="font-size: xx-small">admin</a>
   {% endif %}
+
+  {% if may_edit %}
+    {# Spend and restore the companion's own protection (rules/_foe_protection.html). #}
+    {% include "rules/_foe_stat_block.html" with foe=object.foe companion=object show_description=True roll_character=object.character.id roller=object protection_spend_url="characters:foe_spend_protection" protection_restore_url="characters:foe_restore_protection" protection_restore_all_url="characters:foe_restore_all_protection" protection_owner=object.pk protection_event="refresh-character-description,sidebar-right-refresh" protection_focus_id="companion" %}
+  {% else %}
+    {% include "rules/_foe_stat_block.html" with foe=object.foe companion=object show_description=True %}
+  {% endif %}
+
+  {% include "rules/_foe_features.html" with foe=object.foe %}
+
+  {# The plot-foe sidebar's actions (rules/_foe_actions_block.html), rolled by the pet's character under the pet's own name. #}
+  {% if may_edit %}
+    {% include "rules/_foe_actions_block.html" with foe=object.foe roll_character=object.character.id roller_name=object|stringformat:"s" %}
+  {% else %}
+    {% include "rules/_foe_actions_block.html" with foe=object.foe %}
+  {% endif %}
+
+  {% if object.foe.wiki_page %}
+    <div class="sidebar-actions">
+      <a class="btn btn-outline-primary"
+         href="{% url "worlds:wiki_page" slug=object.foe.wiki_page.slug world_slug=object.foe.wiki_page.world.slug %}"><i
+        class="fas fa-link fa-fw" aria-hidden="true"></i> {% trans 'Go to the wiki page' %}</a>
+    </div>
+  {% endif %}
+
+  {% url 'admin:rules_foe_change' object.foe.id as admin_url %}
+  {% include "characters/sidebar/_admin_link.html" with url=admin_url %}
 </div>

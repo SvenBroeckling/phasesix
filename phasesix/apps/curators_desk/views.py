@@ -41,7 +41,8 @@ from apps.curators_desk.lore import (
     lore_canon_notes,
     lore_count,
     lore_form,
-    lore_formset,
+    lore_formsets,
+    lore_formsets_valid,
     lore_sections,
     lore_type,
     make_lore_canon,
@@ -1362,14 +1363,14 @@ class MasterPlotLoreFormView(MasterPlotLoreMixin, View):
             return None
         return get_object_or_404(self.master.plotelement_set, pk=element_pk)
 
-    def render_form(self, form, formset, status=200):
+    def render_form(self, form, formsets, status=200):
         return render(
             self.request,
             self.template_name,
             self.context(
                 form=form,
                 field_rows=field_rows(form),
-                formset=formset,
+                formsets=formsets,
                 element=self.element(),
             ),
             status=status,
@@ -1378,19 +1379,20 @@ class MasterPlotLoreFormView(MasterPlotLoreMixin, View):
     def get(self, request, *args, **kwargs):
         return self.render_form(
             lore_form(self.model, instance=self.object),
-            lore_formset(self.model, instance=self.object),
+            lore_formsets(self.model, instance=self.object),
         )
 
     def post(self, request, *args, **kwargs):
         element = self.element()
         form = lore_form(self.model, request.POST, request.FILES, instance=self.object)
-        formset = lore_formset(
+        formsets = lore_formsets(
             self.model, request.POST, instance=self.object or self.model()
         )
-        if not form.is_valid() or (formset is not None and not formset.is_valid()):
-            return self.render_form(form, formset)
+        form_valid = form.is_valid()
+        if not lore_formsets_valid(formsets) or not form_valid:
+            return self.render_form(form, formsets)
         with transaction.atomic():
-            obj = save_lore(form, formset, self.master, request.user)
+            obj = save_lore(form, formsets, self.master, request.user)
             if element is not None:
                 # Hidden from players, as every new link; adopted copies keep it.
                 element.foes.add(obj, through_defaults={"is_visible": False})

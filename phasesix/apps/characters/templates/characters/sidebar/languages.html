@@ -1,0 +1,13 @@
+{% load i18n %}
+
+<div class="sidebar-stack">
+  <div class="sidebar-hero">
+    <div class="sidebar-figure">
+      <span class="sidebar-figure-value">{{ object.characterlanguage_set.count }}<span class="sidebar-figure-of">/ {{ languages_breakdown.total }}</span></span>
+      <span class="sidebar-figure-label">{% trans "Languages" %}</span>
+    </div>
+  </div>
+
+  {% trans "Where the languages come from" as breakdown_title %}
+  {% include "characters/sidebar/_breakdown.html" with breakdown=languages_breakdown title=breakdown_title key="languages" %}
+</div>

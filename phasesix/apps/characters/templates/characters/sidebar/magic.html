@@ -1,46 +1,44 @@
 {% load i18n characters_extras %}
 
-{% if may_edit %}
-  <div class="row">
-    <div class="col-12">
-      <div class="btn-group w-100">
-        <button data-action-trigger-url="{% url 'characters:modify_arcana' pk=object.id mode="use" %}"
-                data-action-trigger-event-after="refresh-character-magic,sidebar-right-refresh"
-                class="btn btn-sm btn-warning">
-          <i class="gi-lorc-fairy-wand" title="{% trans 'Use Arcana' %}"></i>{% trans '-Arcana' %}
-        </button>
-        <button data-action-trigger-url="{% url 'characters:modify_arcana' pk=object.id mode="restore" %}"
-                data-action-trigger-event-after="refresh-character-magic,sidebar-right-refresh"
-                class="btn btn-sm btn-success">
-          <i class="gi-lorc-fairy-wand" title="{% trans 'Restore Arcana' %}"></i>{% trans '+Arcana' %}
-        </button>
-      </div>
+<div class="sidebar-stack">
+  <div class="sidebar-hero">
+    <div class="sidebar-tokens">
+      {% for i in object.arcana|to_range %}
+        <i class="gi gi-lorc-fairy-wand text-warning" title="{% trans 'Arcana' %}"></i>
+      {% endfor %}
+      {% for i in object.arcana_used|to_range %}
+        <i class="gi gi-lorc-fairy-wand text-muted" title="{% trans 'Used Arcana' %}"></i>
+      {% endfor %}
+    </div>
+    <div class="sidebar-figure">
+      <span class="sidebar-figure-value">{{ object.arcana }}<span class="sidebar-figure-of">/ {{ object.max_arcana }}</span></span>
+      <span class="sidebar-figure-label">{% trans "Arcana" %}</span>
+    </div>
+    <div class="sidebar-figure">
+      <span class="sidebar-figure-value">{{ object.spell_points }}</span>
+      <span class="sidebar-figure-label">{% trans "Spell points" %}</span>
     </div>
   </div>
-{% endif %}
 
-<div class="row mt-4 mb-4">
-  <div class="col-12 text-center">
-    {% for i in object.arcana|to_range %}
-      <i class="fs-2 gi-lorc-fairy-wand text-warning"></i>
-    {% endfor %}
-    {% for i in object.arcana_used|to_range %}
-      <i class="fs-2 gi-lorc-fairy-wand text-muted"></i>
-    {% endfor %}
-  </div>
-</div>
+  {% if may_edit %}
+    <div class="sidebar-actions">
+      {% trans "Arcana" as stepper_label %}{% trans "Use Arcana" as minus_label %}{% trans "Restore Arcana" as plus_label %}
+      {% url 'characters:modify_arcana' pk=object.id mode="use" as minus_url %}
+      {% url 'characters:modify_arcana' pk=object.id mode="restore" as plus_url %}
+      {% include "characters/sidebar/_stepper.html" with label=stepper_label icon="gi gi-lorc-fairy-wand text-warning" events="refresh-character-magic,sidebar-right-refresh" %}
+    </div>
+  {% endif %}
 
-<div class="row">
-  <div class="col-2 mb-2">
-    <i class="fs-2 gi-lorc-fairy-wand text-warning" title="{% trans 'Arcana' %}"></i>
-  </div>
-  <div class="col-10 mb-2">
-    {% trans 'An arcana slot, which can be used to cast spells.' %}
-  </div>
-  <div class="col-2 mb-2">
-    <i class="fs-2 gi-lorc-fairy-wand text-muted" title="{% trans 'Used Arcana' %}"></i>
-  </div>
-  <div class="col-10 mb-2">
-    {% trans 'A used arcane slot. This can be refreshed taking a rest.' %}
-  </div>
+  {% include "characters/sidebar/_breakdown_group.html" with items=breakdown_items key="magic_values" %}
+
+  <dl class="sidebar-legend">
+    <div class="sidebar-legend-item">
+      <dt><i class="gi gi-lorc-fairy-wand text-warning" aria-hidden="true"></i><span class="visually-hidden">{% trans 'Arcana' %}</span></dt>
+      <dd>{% trans 'An arcana slot, which can be used to cast spells.' %}</dd>
+    </div>
+    <div class="sidebar-legend-item">
+      <dt><i class="gi gi-lorc-fairy-wand text-muted" aria-hidden="true"></i><span class="visually-hidden">{% trans 'Used Arcana' %}</span></dt>
+      <dd>{% trans 'A used arcane slot. This can be refreshed taking a rest.' %}</dd>
+    </div>
+  </dl>
 </div>

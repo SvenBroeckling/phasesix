@@ -1,17 +1,27 @@
 """The character sheet: detail page, sidebars, fragments, notes, contacts and PDF."""
 
+from dataclasses import dataclass
+
 from django.conf import settings
 from django.contrib import messages
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import ObjectDoesNotExist, PermissionDenied
 from django.http import Http404, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
+from django.utils.text import format_lazy
 from django.utils.translation import get_language, gettext
 from django.utils.translation import gettext_lazy as _
 from django.views import View
-from django.views.generic import DetailView, FormView, ListView, UpdateView
+from django.views.generic import (
+    DetailView,
+    FormView,
+    ListView,
+    TemplateView,
+    UpdateView,
+)
 
 from apps.armory.models import ProtectionType
+from apps.body_modifications.models import SocketLocation
 from apps.campaigns.models import Roll
 from apps.characters.forms import (
     AddCharacterToStartPageForm,
@@ -35,11 +45,11 @@ from apps.characters.models import (
 )
 from apps.characters.openai import CharacterLeadImageService, CharacterRandomFillService
 from apps.characters.sheet_pdf import render_character_sheet
+from apps.characters.template_removal import TemplateRemoval
 from apps.characters.views.base import CharacterEditView
-from apps.pantheon.models import PriestAction
 from apps.portal.models import user_may_use_ai
 from apps.portal.profile import render_own_profile_lists
-from apps.rules.models import Knowledge, StatusEffect, Template
+from apps.rules.models import Knowledge, StatusEffect
 from apps.worlds.models import WorldLeadImage
 from phasesix.utils import archive_response
 
@@ -181,7 +191,9 @@ class CharacterFillRandomView(View):
             raise PermissionDenied()
 
         try:
-            added = CharacterRandomFillService(character).fill_randomly_from_openai()
+            added = CharacterRandomFillService(
+                character, request.user
+            ).fill_randomly_from_openai()
         except ValueError as exc:
             messages.error(request, gettext(str(exc)))
             return HttpResponseRedirect(character.get_absolute_url())
@@ -226,6 +238,82 @@ class XhrDeleteCharacterView(View):
         return HttpResponseRedirect(reverse("index"))
 
 
+# The value breakdowns (``apps.characters.breakdown``) each character sidebar
+# gets: ``<name>_breakdown`` in its context is ``character.<name>_breakdown()``.
+SIDEBAR_BREAKDOWNS = {
+    "wounds": ("max_health",),
+    "protection": ("base_protection",),
+    "combat": ("evasion", "actions", "minimum_roll"),
+    "dice": (
+        "bonus_dice",
+        "destiny_dice",
+        "rerolls",
+        "minimum_roll",
+        "rest_minimum_roll",
+    ),
+    "horror": ("base_stress", "max_stress"),
+    "magic": ("max_arcana", "spell_points"),
+    "biostrain": ("bio_strain", "energy_produced", "energy_consumed"),
+    "languages": ("languages",),
+    "contacts": ("contacts",),
+}
+
+# Per value of a sidebar with several breakdowns: its name in a compact row and
+# the title of its own section (sidebar/_breakdown_group.html).
+BREAKDOWN_TITLES = {
+    "evasion": (_("Evasion"), _("Where the evasion comes from")),
+    "actions": (_("Actions"), _("Where the actions come from")),
+    "minimum_roll": (_("Minimum Roll"), _("Where the minimum roll comes from")),
+    "bonus_dice": (_("Bonus Dice"), _("Where the bonus dice come from")),
+    "destiny_dice": (_("Destiny Dice"), _("Where the destiny dice come from")),
+    "rerolls": (_("Rerolls"), _("Where the rerolls come from")),
+    "rest_minimum_roll": (
+        _("Rest Minimum Roll"),
+        _("Where the rest minimum roll comes from"),
+    ),
+    "base_stress": (_("Base stress"), _("Where the base stress comes from")),
+    "max_stress": (_("Stress maximum"), _("Where the maximum comes from")),
+    "max_arcana": (_("Arcana"), _("Where the arcana come from")),
+    "spell_points": (_("Spell points"), _("Where the spell points come from")),
+    "bio_strain": (_("Biostrain"), _("Where the biostrain comes from")),
+    "energy_produced": (_("Energy produced"), _("Where the energy comes from")),
+    "energy_consumed": (_("Energy consumed"), _("What uses the energy")),
+}
+
+
+@dataclass(frozen=True)
+class BreakdownItem:
+    """One value of a sidebar with several breakdowns. A value with one source
+    or none is ``compact``: it shares one card with the other compact values
+    instead of a section of its own."""
+
+    name: str
+    label: str
+    title: str
+    breakdown: object
+
+    @property
+    def entries(self):
+        return self.breakdown.entries if self.breakdown is not None else ()
+
+    @property
+    def compact(self):
+        return len(self.entries) <= 1
+
+    @property
+    def entry(self):
+        return self.entries[0] if self.entries else None
+
+
+def breakdown_or_none(method, *args):
+    """``method(*args)``, or None for a character that lacks a row the value
+    reads (an attribute or skill); the sidebar then shows no sources."""
+    try:
+        return method(*args)
+    except ObjectDoesNotExist:
+        return None
+
+
 class XhrSidebarView(CharacterSheetAccessMixin, DetailView):
     # Mapping from sidebar_template to model
     template_model_map = {
@@ -235,6 +323,7 @@ class XhrSidebarView(CharacterSheetAccessMixin, DetailView):
         "character": Character,
         "combat": Character,
         "create_note": Character,
+        "contacts": Character,
         "currency": Character,
         "dice": Character,
         "magic": Character,
@@ -243,6 +332,7 @@ class XhrSidebarView(CharacterSheetAccessMixin, DetailView):
         "quirk": CharacterQuirk,
         "item": CharacterItem,
         "knowledge": Character,  # Context depends on knowledge_pk
+        "languages": Character,
         "note": CharacterNote,
         "priest_action": Character,  # Context depends on priest_action_pk
         "protection": Character,
@@ -252,7 +342,9 @@ class XhrSidebarView(CharacterSheetAccessMixin, DetailView):
         "skill": CharacterSkill,
         "spell": CharacterSpell,
         "template": CharacterTemplate,
-        "template_shadow": Template,
+        # A template's shadow by the character's row, so the sheet's access
+        # rule applies (a template by id would reach any homebrew).
+        "template_shadow": CharacterTemplate,
         "weapon": CharacterWeapon,
         "weaponless": Character,
         "wounds": Character,
@@ -300,16 +392,77 @@ class XhrSidebarView(CharacterSheetAccessMixin, DetailView):
         elif sidebar_template == "protection":
             context["protection_types"] = ProtectionType.objects.all()
         elif sidebar_template == "knowledge":
-            context["knowledge"] = Knowledge.objects.get(id=self.kwargs["knowledge_pk"])
-        elif sidebar_template == "priest_action":
-            context["priest_action"] = PriestAction.objects.get(
-                id=self.kwargs["priest_action_pk"]
+            knowledge = get_object_or_404(Knowledge, id=self.kwargs["knowledge_pk"])
+            context["knowledge"] = knowledge
+            context["knowledge_breakdown"] = breakdown_or_none(
+                self.object.knowledge_breakdown, knowledge
             )
+        elif sidebar_template == "attribute":
+            context["attribute_breakdown"] = breakdown_or_none(self.object.breakdown)
+        elif sidebar_template == "skill":
+            context["skill_breakdown"] = breakdown_or_none(self.object.breakdown)
+        elif sidebar_template == "priest_action":
+            # Only one the character may use, not any priest action by id.
+            context["priest_action"] = get_object_or_404(
+                self.object.priest_actions, id=self.kwargs["priest_action_pk"]
+            )
+        names = SIDEBAR_BREAKDOWNS.get(sidebar_template, ())
+        for name in names:
+            context[f"{name}_breakdown"] = breakdown_or_none(
+                getattr(self.object, f"{name}_breakdown")
+            )
+        if len(names) > 1:
+            context["breakdown_items"] = [
+                BreakdownItem(
+                    name, *BREAKDOWN_TITLES[name], context[f"{name}_breakdown"]
+                )
+                for name in names
+            ]
+        if sidebar_template == "biostrain":
+            context["socket_items"] = [
+                BreakdownItem(
+                    f"sockets_{location.identifier}",
+                    location.name,
+                    format_lazy(_("Free sockets: {location}"), location=location.name),
+                    breakdown_or_none(
+                        self.object.sockets_breakdown, location.identifier
+                    ),
+                )
+                for location in SocketLocation.objects.all()
+                # A location added in the admin has no ``base_sockets_*`` field
+                # on the lineage yet, so it has no breakdown to show.
+                if hasattr(self.object.lineage, f"base_sockets_{location.identifier}")
+            ]
         return context
 
     def get_template_names(self):
         sidebar_template = self.kwargs.get("sidebar_template")
         return [f"characters/sidebar/{sidebar_template}.html"]
+
+
+class XhrRemoveTemplateView(TemplateView):
+    """The confirmation before a template leaves the character (its sidebar's
+    Remove): what goes with it, and the button that removes it through
+    ``xhr_character_objects``. Only for those who may edit the character, as
+    the removal itself."""
+
+    template_name = "characters/modals/remove_template.html"
+
+    def get(self, request, *args, **kwargs):
+        character = get_object_or_404(Character, id=kwargs["pk"])
+        if not character.may_edit(request.user):
+            raise PermissionDenied()
+        character_template = get_object_or_404(
+            character.charactertemplate_set.select_related("template"),
+            id=kwargs["character_template_pk"],
+        )
+        return self.render_to_response(
+            self.get_context_data(
+                character=character,
+                character_template=character_template,
+                removal=TemplateRemoval.of(request, character_template),
+            )
+        )
 
 
 class XhrDetailFragmentView(CharacterSheetAccessMixin, DetailView):
@@ -457,14 +610,14 @@ class XhrContactView(CharacterSheetAccessMixin, DetailView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["form"] = ContactForm(character=self.object)
+        context["form"] = ContactForm(character=self.object, user=self.request.user)
         return context
 
     def post(self, request, *args, **kwargs):
         character = self.get_object()
         if not character.may_edit(request.user):
             return JsonResponse({"status": "forbidden"})
-        form = ContactForm(request.POST, character=character)
+        form = ContactForm(request.POST, character=character, user=request.user)
         if form.is_valid():
             form.save()
         return HttpResponseRedirect(character.get_absolute_url())

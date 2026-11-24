@@ -1,13 +1,19 @@
 {% load i18n %}
 {% load rules_extras %}
-
+{# A foe of a part: its card, how many of it the part has (campaigns/plot/_foe_count.html) and "Remove". #}
 <div class="container-fluid">
   <div class="row g-3">
     <div class="col-12 col-lg-7">
-      {% include "rules/_foe_widget.html" with foe=object show_description=True %}
+      {% include "rules/_foe_widget.html" with foe=object %}
     </div>
     <div class="col-12 col-lg-5">
-      <div class="d-flex align-items-center gap-2">
+      <div class="d-flex flex-column align-items-start gap-3">
+        {% for link in plot_element.plotelementfoe_set.all %}
+          {% if link.foe_id == object.id %}
+            {% include "campaigns/plot/_foe_count.html" with element=plot_element foe=object count=link.count in_modal=True %}
+            <p class="form-text mt-n2 mb-0">{% trans "The number offered when the part's foes are placed on a table. Tokens already on a table stay as they are." %}</p>
+          {% endif %}
+        {% endfor %}
         <button type="button"
                 class="btn btn-outline-danger"
                 data-action-trigger-url="{% url 'plots:delete_plot_foe' plot_element_pk=plot_element.id pk=object.id %}"

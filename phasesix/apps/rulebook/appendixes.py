@@ -2,11 +2,13 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.armory.models import Item, RiotGear, Weapon, WeaponModification
 from apps.body_modifications.models import BodyModification
+from apps.homebrew.models import exclude_homebrew
 from apps.horror.models import Quirk
 from apps.magic.models import BaseSpell, SpellTemplate
 from apps.rulebook.models import Chapter
 from apps.rules.models import Foe
 from apps.rules.models import Template as CharacterTemplate
+from phasesix.utils import name_sort_key
 
 
 def get_appendix_class(name):
@@ -32,7 +34,13 @@ class Appendix:
         return Chapter.objects.get(identifier=self.chapter_id)
 
     def get_queryset(self):
-        pass
+        """The appendix's objects: canon content only (``canon``)."""
+
+    @staticmethod
+    def canon(queryset):
+        """``queryset`` without homebrew: a campaign's, a character's and plot
+        lore may carry the world's extensions, but no rulebook lists them."""
+        return exclude_homebrew(queryset)
 
 
 class TemplatesAppendix(Appendix):
@@ -41,8 +49,10 @@ class TemplatesAppendix(Appendix):
     chapter_id = "chapter-create"
 
     def get_queryset(self):
-        return CharacterTemplate.objects.for_world(self.world_book.world).order_by(
-            "category"
+        return self.canon(
+            CharacterTemplate.objects.for_world(self.world_book.world).order_by(
+                "category"
+            )
         )
 
 
@@ -52,7 +62,9 @@ class WeaponsAppendix(Appendix):
     chapter_id = "chapter-gear"
 
     def get_queryset(self):
-        return Weapon.objects.for_world(self.world_book.world).order_by("type")
+        return self.canon(
+            Weapon.objects.for_world(self.world_book.world).order_by("type")
+        )
 
 
 class WeaponModificationsAppendix(Appendix):
@@ -61,8 +73,8 @@ class WeaponModificationsAppendix(Appendix):
     chapter_id = "chapter-gear"
 
     def get_queryset(self):
-        return WeaponModification.objects.for_world(self.world_book.world).order_by(
-            "type"
+        return self.canon(
+            WeaponModification.objects.for_world(self.world_book.world).order_by("type")
         )
 
 
@@ -72,7 +84,9 @@ class RiotGearAppendix(Appendix):
     chapter_id = "chapter-gear"
 
     def get_queryset(self):
-        return RiotGear.objects.for_world(self.world_book.world).order_by("type")
+        return self.canon(
+            RiotGear.objects.for_world(self.world_book.world).order_by("type")
+        )
 
 
 class ItemsAppendix(Appendix):
@@ -81,7 +95,9 @@ class ItemsAppendix(Appendix):
     chapter_id = "chapter-gear"
 
     def get_queryset(self):
-        return Item.objects.for_world(self.world_book.world).order_by("type")
+        return self.canon(
+            Item.objects.for_world(self.world_book.world).order_by("type")
+        )
 
 
 class SpellsAppendix(Appendix):
@@ -90,7 +106,7 @@ class SpellsAppendix(Appendix):
     chapter_id = "chapter-magic"
 
     def get_queryset(self):
-        return BaseSpell.objects.order_by("origin")
+        return self.canon(BaseSpell.objects.order_by("origin"))
 
 
 class SpellTemplatesAppendix(Appendix):
@@ -99,7 +115,7 @@ class SpellTemplatesAppendix(Appendix):
     chapter_id = "chapter-magic"
 
     def get_queryset(self):
-        return SpellTemplate.objects.order_by("category")
+        return self.canon(SpellTemplate.objects.order_by("category"))
 
 
 class QuirksAppendix(Appendix):
@@ -108,7 +124,7 @@ class QuirksAppendix(Appendix):
     chapter_id = "chapter-horror"
 
     def get_queryset(self):
-        return Quirk.objects.all()
+        return self.canon(Quirk.objects.all())
 
 
 class BodyModificationsAppendix(Appendix):
@@ -117,7 +133,7 @@ class BodyModificationsAppendix(Appendix):
     chapter_id = "chapter-body_modifications"
 
     def get_queryset(self):
-        return BodyModification.objects.all()
+        return self.canon(BodyModification.objects.all())
 
 
 class FoesAppendix(Appendix):
@@ -125,7 +141,34 @@ class FoesAppendix(Appendix):
     title = _("Foes")
     chapter_id = "chapter-combat"
 
+    #: A role's place in the order: as ``Foe.Role`` lists them, no role last.
+    ROLE_ORDER = {value: index for index, value in enumerate(Foe.Role.values)}
+
     def get_queryset(self):
-        return Foe.objects.for_extensions(self.world_book.world.extension).order_by(
-            "type"
+        """The world's canon foes as a list, with what each block shows
+        (``Foe.AS_DICT_PREFETCH``: type, resistances, weaknesses, actions,
+        extensions, features, protection).
+
+        Sorted by type, then tier (foes without one last), then role in the
+        order of ``Foe.Role`` (no role last), then name; type and name by
+        ``name_sort_key`` in the active language, as the dump sorts them.
+        """
+        foes = self.canon(
+            Foe.objects.for_extensions(self.world_book.world.extension)
+        ).distinct()
+        return sorted(
+            foes.select_related("type").prefetch_related(*Foe.AS_DICT_PREFETCH),
+            key=self.sort_key,
+        )
+
+    @classmethod
+    def sort_key(cls, foe):
+        return (
+            name_sort_key(foe.type.name),
+            foe.type_id,
+            foe.tier is None,
+            foe.tier or 0,
+            cls.ROLE_ORDER.get(foe.role, len(cls.ROLE_ORDER)),
+            name_sort_key(foe.name),
+            foe.pk,
         )

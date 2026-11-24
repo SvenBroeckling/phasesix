@@ -1,0 +1,8 @@
+{% load i18n %}
+{% comment %}
+  The admin page of the rules object a sidebar shows, for superusers only. Last block of a sidebar.
+  Takes `url`.
+{% endcomment %}
+{% if user.is_superuser %}
+  <a class="sidebar-admin-link" href="{{ url }}"><i class="fas fa-cog fa-fw" aria-hidden="true"></i> {% trans "Edit in admin" %}</a>
+{% endif %}

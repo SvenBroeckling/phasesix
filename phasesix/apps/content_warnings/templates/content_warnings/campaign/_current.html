@@ -1,0 +1,10 @@
+{% load i18n content_warnings %}
+{# The campaign's content warnings as labels; swapped after each change of the game master. #}
+<div class="content-warnings-current" id="cw-{{ campaign.id }}-current" data-content-warnings-current{% if oob %} hx-swap-oob="true"{% endif %}>
+  {% if widget.warnings %}
+    <p class="content-warnings-intro">{% trans "This campaign may contain:" %}</p>
+    {% content_warning_labels campaign entries=widget.warnings variant="aside" %}
+  {% else %}
+    <p class="content-warnings-empty">{% trans "No content warnings yet." %}</p>
+  {% endif %}
+</div>

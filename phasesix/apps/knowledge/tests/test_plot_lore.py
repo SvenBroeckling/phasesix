@@ -1,5 +1,7 @@
 """Plot lore: a master plot's own foes and items at /plots/<id>/{foes,items}/."""
 
+import json
+
 from apps.armory.models import Item, ItemType
 from apps.homebrew.models import make_lore
 from apps.knowledge.models import AccessToken
@@ -139,6 +141,30 @@ class PlotFoesTest(PlotLoreTestCase):
         )
         link = PlotElementFoe.objects.get(plotelement=self.chapter, foe=foe)
         self.assertFalse(link.is_visible)
+        self.assertEqual(link.count, 1)
+
+        # With a count; a count needs an element, and staff set no extensions.
+        foes = self.master_path("/foes/")
+        for fields, message in (
+            ({"count": 3}, "count: needs an element"),
+            ({"count": 100, "element": element}, "count: must be from 1 to 99"),
+            ({"extensions": ["extra"]}, "only a superuser sets"),
+        ):
+            with self.subTest(fields=fields):
+                text = self.write(
+                    self.curator, foes, {"name": "X", "type": "Beast", **fields}, True
+                )
+                self.assertIn(message, text)
+        self.assertFalse(Foe.objects.filter(name_en="X").exists())
+        self.write(
+            self.curator,
+            foes,
+            {"name": "Guard", "type": "Beast", "element": element, "count": 4},
+        )
+        guard = Foe.objects.get(name_en="Guard")
+        self.assertEqual(
+            PlotElementFoe.objects.get(plotelement=self.chapter, foe=guard).count, 4
+        )
 
     def test_creating_needs_an_editor_and_a_type(self):
         foes = self.master_path("/foes/")
@@ -148,8 +174,12 @@ class PlotFoesTest(PlotLoreTestCase):
         self.assertFalse(Foe.objects.filter(name_en="Nope").exists())
 
     def test_the_masters_editors_read_and_write_a_lore_foe(self):
+        Foe.objects.filter(pk=self.ghost.pk).update(
+            motives_and_tactics_en="Guards the vault."
+        )
         text = self.as_user(self.curator, "read", path="/foes/vault-ghost.md")
         self.assertIn("editable: true", text)
+        self.assertIn("## Motives and tactics\n\nGuards the vault.", text)
         self.assertIn(f'plot: "/plots/{self.master.pk}.md"', text)
         self.write(self.curator, "/foes/vault-ghost.md", {"health": 12})
         self.ghost.refresh_from_db()
@@ -190,6 +220,78 @@ class PlotFoesTest(PlotLoreTestCase):
             text = self.write(self.staff, element, {"foes": [foreign]}, True)
             self.assertIn("is not in this plot's or campaign's scope", text)
         self.assertEqual(set(self.chapter.foes.all()), {self.wolf, self.ghost})
+
+        # New links follow in the written order, kept ones keep their place,
+        # in the element's frontmatter and its foe counts alike.
+        for slug in ("crow", "bear"):
+            Foe.objects.create(name_de=slug, slug=slug, type=self.beast).extensions.add(
+                self.campaign.world_extension
+            )
+        self.write(self.staff, element, {"foes": []})
+        written = ["/foes/crow.md", "/foes/vault-ghost.md", "/foes/wolf.md"]
+        self.write(self.staff, element, {"foes": written})
+        self.write(self.staff, element, {"foes": ["/foes/bear.md", *written[::-1]]})
+
+        def frontmatter(field):
+            text = self.as_user(self.staff, "read", path=element, lang="en")
+            return json.loads(text.split(f"\n{field}: ", 1)[1].split("\n", 1)[0])
+
+        self.assertEqual(frontmatter("foes"), [*written, "/foes/bear.md"])
+        self.assertEqual(list(frontmatter("foe_counts")), [*written, "/foes/bear.md"])
+        with self.subTest("a path written twice is linked once"):
+            self.write(self.staff, element, {"foes": []})
+            twice = ["/foes/wolf.md", "/foes/crow.md", "/foes/wolf.md"]
+            self.write(self.staff, element, {"foes": twice})
+            self.assertEqual(frontmatter("foes"), ["/foes/wolf.md", "/foes/crow.md"])
+            self.assertEqual(
+                PlotElementFoe.objects.filter(plotelement=self.chapter).count(), 2
+            )
+
+    def test_a_scene_counts_its_foes(self):
+        element = self.master_path(f"/elements/{self.chapter.pk}.md")
+        self.wolf.role, self.wolf.tier = "minion", 1
+        self.wolf.save()
+        self.write(
+            self.staff,
+            element,
+            {"foes": ["/foes/wolf.md"], "foe_counts": {"/foes/wolf.md": 6}},
+        )
+        text = self.as_user(self.staff, "read", path=element, lang="en")
+        self.assertIn('foe_counts: {"/foes/wolf.md": 6}', text)
+        self.assertIn("* [Wolf](/foes/wolf.md) - 6x, minion, tier 1", text)
+        self.assertIn('"foe_counts":', text)
+
+        # Linking more keeps the count, and counts change on their own.
+        self.write(
+            self.staff,
+            element,
+            {"foes": ["/foes/wolf.md", "/foes/vault-ghost.md"]},
+        )
+        self.write(self.staff, element, {"foe_counts": {"vault-ghost": 2}})
+        self.assertEqual(
+            dict(
+                PlotElementFoe.objects.filter(plotelement=self.chapter).values_list(
+                    "foe__slug", "count"
+                )
+            ),
+            {"wolf": 6, "vault-ghost": 2},
+        )
+        for counts, message in (
+            ({"/foes/far-ghost.md": 2}, "is not linked to this element"),
+            ({"/foes/wolf.md": 0}, "must be from 1 to 99"),
+            ({"/foes/wolf.md": "6"}, "expected an integer"),
+            (["/foes/wolf.md"], "foe_counts: expected an object"),
+        ):
+            with self.subTest(counts=counts):
+                text = self.write(self.staff, element, {"foe_counts": counts}, True)
+                self.assertIn(message, text)
+        self.assertEqual(
+            PlotElementFoe.objects.get(plotelement=self.chapter, foe=self.wolf).count,
+            6,
+        )
+        # The register lists each foe once, with role and tier.
+        register = self.as_user(self.staff, "read", path=self.master_path("/index.md"))
+        self.assertIn("* [Wolf](/foes/wolf.md) - minion, tier 1", register)
 
 
 class PlotItemsTest(PlotLoreTestCase):

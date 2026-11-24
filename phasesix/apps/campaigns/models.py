@@ -258,6 +258,11 @@ class Campaign(ModelWithImage):
     getting_started_hidden = models.BooleanField(
         _("getting started checklist hidden"), default=False
     )
+    # Keys of the session zero points the game master ticked
+    # (``apps.campaigns.session_zero``).
+    session_zero_done = models.JSONField(
+        _("session zero points done"), default=list, blank=True
+    )
 
     class Meta:
         verbose_name = _("Campaign")
@@ -337,6 +342,18 @@ class Campaign(ModelWithImage):
             | models.Q(pk__in=self.extensions.all())
         )
 
+    def foe_extensions(self):
+        """The extensions whose canon foes the campaign offers
+        (``Foe.objects.for_campaign``): ``rule_extensions`` and the further
+        epochs of its plot (``Plot.epoch_extensions``, epochs only). The
+        characters never get those epochs. Lazy: it filters as a subquery."""
+        Extension = apps.get_model("rules", "Extension")
+        return self.rule_extensions() | Extension.objects.filter(
+            pk__in=Extension.objects.filter(
+                type=Extension.TYPE_EPOCH, plot_epoch_extension_set__campaign=self
+            )
+        )
+
     def plot_scope(self, plot):
         """The epoch and extensions the campaign takes over when it adopts ``plot``.
 
@@ -381,7 +398,8 @@ class Campaign(ModelWithImage):
             self.apply_settings_to_characters(rules=True, currency=False)
 
     def sync_plot_scope(self):
-        """Move the campaign plot to the campaign's epoch and extensions."""
+        """Move the campaign plot to the campaign's epoch and extensions; its
+        further epochs stay, without the new epoch."""
         Plot = apps.get_model("plots", "Plot")
         plot = Plot.objects.filter(campaign=self).first()
         if plot is None:
@@ -390,24 +408,26 @@ class Campaign(ModelWithImage):
         plot.world_extension = self.world_extension
         plot.save(update_fields=["epoch_extension", "world_extension"])
         plot.extensions.set(self.extensions.all())
+        # The plot's own epoch is no further one (``Plot.epoch_extensions``).
+        plot.epoch_extensions.remove(self.epoch_extension_id)
 
     def out_of_scope_content(self):
         """Plot foes and forbidden templates outside the campaign's extensions.
 
         The campaign's own homebrew foes stay in scope, whatever extensions
-        they carry.
+        they carry, and so do foes of the plot's further epochs
+        (``foe_extensions``); templates only count the ``rule_extensions``.
         """
         Foe = apps.get_model("rules", "Foe")
         Template = apps.get_model("rules", "Template")
-        extensions = self.rule_extensions()
         plot_foes = Foe.objects.filter(plots__campaign=self).distinct()
         templates = self.forbidden_templates.all()
         return {
             "foes": plot_foes.exclude(
-                pk__in=Foe.objects.for_extensions(extensions)
+                pk__in=Foe.objects.for_extensions(self.foe_extensions())
             ).exclude(own_homebrew_q(campaign=self)),
             "templates": templates.exclude(
-                pk__in=Template.objects.for_extensions(extensions)
+                pk__in=Template.objects.for_extensions(self.rule_extensions())
             ),
         }
 
@@ -456,6 +476,45 @@ class Campaign(ModelWithImage):
             CampaignArchive.objects.get_or_create(campaign=self, user=user)
         else:
             self.archives.filter(user=user).delete()
+
+    def session_zero_checklist(self):
+        """The session zero points as ``[(SessionZeroPoint, done)]``, in order."""
+        from apps.campaigns.session_zero import POINTS
+
+        done = set(self.session_zero_done or ())
+        return [(point, point.key in done) for point in POINTS]
+
+    def set_session_zero_point(self, key, done):
+        """Tick a session zero point (``done=True``), untick it (``False``)
+        or flip it (``None``); returns whether it is ticked now.
+
+        An unknown key raises ``ValueError``. The stored list keeps the
+        checklist's order and only known keys. Only the game master ticks;
+        the views check that.
+        """
+        from apps.campaigns.session_zero import KEYS
+
+        if key not in KEYS:
+            raise ValueError(f"Unknown session zero point: {key!r}")
+        with transaction.atomic():
+            stored = (
+                Campaign.objects.select_for_update()
+                .values_list("session_zero_done", flat=True)
+                .get(pk=self.pk)
+            )
+            ticked = set(stored or ())
+            if done is None:
+                done = key not in ticked
+            ticked.discard(key)
+            if done:
+                ticked.add(key)
+            self.session_zero_done = [k for k in KEYS if k in ticked]
+            self.save(update_fields=["session_zero_done"])
+        return done
+
+    def toggle_session_zero_point(self, key):
+        """Flip a session zero point; returns whether it is ticked now."""
+        return self.set_session_zero_point(key, None)
 
     def may_view(self, user):
         """Anyone may view a world viewable campaign, only participants the others."""
@@ -566,6 +625,12 @@ class Campaign(ModelWithImage):
 
             for cr in self.campaignrecipe_set.all():
                 CampaignRecipe.objects.create(campaign=clone, recipe=cr.recipe)
+
+            # Content warnings and own topics come along, nobody's lines and
+            # veils, and the session zero starts afresh.
+            from apps.content_warnings.lists import copy_campaign_warnings
+
+            copy_campaign_warnings(self, clone)
 
             # The plot clones the NPCs of its elements; the plot's NPCs that
             # are in no element follow.

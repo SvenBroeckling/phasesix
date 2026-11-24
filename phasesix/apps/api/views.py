@@ -24,7 +24,7 @@ from apps.potions.models import RecipeCategory
 from apps.rulebook.models import BOOK_VARIANTS, WorldBook
 from apps.rules.models import Extension, FoeType, TemplateCategory
 from apps.worlds.models import World
-from phasesix.utils import strip_wiki_tags
+from phasesix.utils import name_sort_key, strip_wiki_tags
 
 
 class ApiKeyView(View):
@@ -92,6 +92,11 @@ class DumpApiView(ApiKeyView):
                 )
             extensions = Extension.objects.for_world(world)
 
+        if kwargs["model"] == "foes":
+            # The rulebook prints the foe types in this order.
+            qs = sorted(
+                qs, key=lambda foe_type: (name_sort_key(foe_type.name), foe_type.pk)
+            )
         categories = [
             _strip_wiki_tags_recursive(t.as_dict(extension_qs=extensions)) for t in qs
         ]

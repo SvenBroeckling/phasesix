@@ -200,7 +200,8 @@ class ProtocolTest(KnowledgeTestCase):
             "available.md",
             "table_upload_url(path, fields)",
             "A virtual table (/tables/<id>.md)",
-            "notes and GM info (text only the game master sees)",
+            "notes, GM info (text only the game master sees) and dice",
+            "a die is placed there and set or rolled on its own document",
             'then write the same path with lang="en"',
         ):
             self.assertIn(text, INSTRUCTIONS)
@@ -262,6 +263,8 @@ class ProtocolTest(KnowledgeTestCase):
             '{"on": "<map id>", "col": c, "row": r}',
             "never land on a map",
             "props and paths sparingly",
+            '"kind": "die"',
+            '"roll": true',
             '"start_view"',
             "Read the table again",
         ):

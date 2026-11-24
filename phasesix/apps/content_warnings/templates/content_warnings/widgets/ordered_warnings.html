@@ -1,0 +1,40 @@
+{% load i18n %}
+{% comment %}
+  ContentWarningsField: the chosen topics in order, then the rest of the catalogue to tick, common topics first and
+  open; a topic's description shows under its name. Without JavaScript the position numbers set the order. With content_warnings.js (is-enhanced) the rows move
+  with their arrow buttons or their handles, the script writes the numbers, and a ticked topic of the catalogue joins
+  the list at its end with the controls of the <template>. The first three are marked: list cards show only those.
+{% endcomment %}
+{% blocktrans with name="%(name)s" place="%(place)s" asvar moved_label %}{{ name }} is now number {{ place }}.{% endblocktrans %}
+<div class="ordered-warnings" id="{{ widget.attrs.id }}" data-ordered-warnings data-moved-label="{{ moved_label }}">
+  <p class="ordered-warnings-hint is-numbers" id="{{ widget.attrs.id }}-order-hint">{% trans "Untick a topic to remove it. Change the numbers to change the order: the most important first." %}</p>
+  <p class="ordered-warnings-hint is-moves">{% trans "Untick a topic to remove it. Drag a topic or use its arrows to change the order: the most important first. List cards show the first three." %}</p>
+  <ol class="ordered-warnings-chosen" data-ordered-warnings-chosen>
+    {% for item in widget.chosen %}
+      <li class="ordered-warnings-item{% if forloop.counter <= 3 %} is-on-cards{% endif %}" data-content-warning="{{ item.topic.value }}">
+        {% include "content_warnings/widgets/_ordered_warning_controls.html" with name=item.topic.name description=item.topic.description pk=item.pk position=item.position position_name=item.position_name place=forloop.counter %}
+      </li>
+    {% endfor %}
+  </ol>
+  <p class="ordered-warnings-empty" data-ordered-warnings-empty{% if widget.chosen %} hidden{% endif %}>{% trans "No topics chosen yet." %}</p>
+  <p class="visually-hidden" data-ordered-warnings-status aria-live="polite"></p>
+  <template data-ordered-warnings-controls>
+    {% include "content_warnings/widgets/_ordered_warning_controls.html" with name="%(name)s" template=True %}
+  </template>
+  <div class="ordered-warnings-groups">
+    {% for group in widget.groups %}
+      <details class="ordered-warnings-group" data-ordered-warnings-group="{{ group.key }}"{% if group.key == "common" %} open{% endif %}>
+        <summary>{{ group.title }} <span class="ordered-warnings-group-count" data-ordered-warnings-count>{{ group.topics|length }}</span></summary>
+        <div class="ordered-warnings-group-topics">
+          {% for topic in group.topics %}
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" name="{{ widget.name }}" value="{{ topic.target.pk }}" id="{{ widget.attrs.id }}-{{ topic.target.pk }}"{% if topic.description %} aria-describedby="{{ widget.attrs.id }}-{{ topic.target.pk }}-description"{% endif %}>
+              <label class="form-check-label" for="{{ widget.attrs.id }}-{{ topic.target.pk }}">{{ topic.name }}</label>
+              {% if topic.description %}<small class="ordered-warnings-description" id="{{ widget.attrs.id }}-{{ topic.target.pk }}-description">{{ topic.description }}</small>{% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      </details>
+    {% endfor %}
+  </div>
+</div>

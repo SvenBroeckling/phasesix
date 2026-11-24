@@ -1,7 +1,7 @@
 {% load i18n django_bootstrap5 portal_extras thumbnail static %}
 
-<div class="character-management-sidebar">
-  <figure class="character-management-portrait">
+<div class="sidebar-stack">
+  <figure class="sidebar-image is-portrait">
     {% if object.image %}
       {% focal_crop object as image_crop %}
       {% thumbnail object.image "600x600" crop=image_crop as im %}
@@ -12,82 +12,78 @@
     {% endif %}
   </figure>
 
-  <section class="character-management-section">
-    <div class="character-management-section-heading">
-      <div class="text-uppercase text-muted small">{% trans 'Profile' %}</div>
-      <h3>{% trans 'Edit character' %}</h3>
-    </div>
-    <form action="{% url 'characters:change_image' pk=object.id %}" method="post" enctype="multipart/form-data">
+  <section class="sidebar-section">
+    <h3 class="sidebar-section-title">{% trans 'Edit character' %}</h3>
+    <form class="sidebar-form" action="{% url 'characters:change_image' pk=object.id %}" method="post" enctype="multipart/form-data">
       {% csrf_token %}
       {% bootstrap_form character_form %}
-      <button class="btn btn-primary w-100 mt-2" type="submit">
-        <i class="fas fa-save me-2" aria-hidden="true"></i>
-        {% trans 'Save changes' %}
-      </button>
+      <div class="sidebar-actions">
+        <button class="btn btn-primary" type="submit">
+          <i class="fas fa-save fa-fw" aria-hidden="true"></i>
+          {% trans 'Save changes' %}
+        </button>
+      </div>
     </form>
   </section>
 
-  <section class="character-management-section">
-    <div class="character-management-section-heading">
-      <div class="text-uppercase text-muted small">{% trans 'Utilities' %}</div>
-      <h3>{% trans 'Character copies' %}</h3>
-    </div>
-    <form method="post" action="{% url 'characters:clone' slug=object.slug %}">
-      {% csrf_token %}
-      <button class="btn btn-outline-primary w-100" type="submit">
-        <i class="far fa-copy me-2" aria-hidden="true"></i>
-        {% trans 'Clone character' %}
-      </button>
-    </form>
-
-    {% if request.user.is_authenticated and request.user.is_staff and request.user.profile.may_use_ai %}
-      <form method="post" action="{% url 'characters:fill_randomly' pk=object.id %}"
-            class="mt-2"
-            data-loading-form="character-fill-random"
-            data-confirm-message="{% trans 'This will modify the character and should only be used for NPCs. Continue?' %}">
+  <section class="sidebar-section">
+    <h3 class="sidebar-section-title">{% trans 'Character copies' %}</h3>
+    <div class="sidebar-actions">
+      <form method="post" action="{% url 'characters:clone' slug=object.slug %}">
         {% csrf_token %}
-        <button class="btn btn-warning w-100" data-loading-button>
-          <span class="spinner-border spinner-border-sm me-2 d-none"
-                role="status"
-                aria-hidden="true"
-                data-loading-spinner></span>
-          <i class="fas fa-random me-2" aria-hidden="true"></i>
-          {% trans 'Fill randomly' %}
+        <button class="btn btn-outline-primary" type="submit">
+          <i class="far fa-copy fa-fw" aria-hidden="true"></i>
+          {% trans 'Clone character' %}
         </button>
       </form>
-    {% endif %}
+
+      {% if request.user.is_authenticated and request.user.is_staff and request.user.profile.may_use_ai %}
+        <form method="post" action="{% url 'characters:fill_randomly' pk=object.id %}"
+              data-loading-form="character-fill-random"
+              data-confirm-message="{% trans 'This will modify the character and should only be used for NPCs. Continue?' %}">
+          {% csrf_token %}
+          <button class="btn btn-outline-warning" data-loading-button>
+            <span class="spinner-border spinner-border-sm d-none"
+                  role="status"
+                  aria-hidden="true"
+                  data-loading-spinner></span>
+            <i class="fas fa-random fa-fw" aria-hidden="true"></i>
+            {% trans 'Fill randomly' %}
+          </button>
+        </form>
+      {% endif %}
+    </div>
 
     {% if object.cloned_from or object.clones.all %}
-      <div class="character-management-copy-list">
+      <dl class="sidebar-facts">
         {% if object.cloned_from %}
-          <div class="small text-muted">{% trans 'Cloned from' %}</div>
-          <a href="{% url 'characters:detail' slug=object.cloned_from.slug %}">{{ object.cloned_from.name }}</a>
+          <div class="sidebar-fact">
+            <dt>{% trans 'Cloned from' %}</dt>
+            <dd><a href="{% url 'characters:detail' slug=object.cloned_from.slug %}">{{ object.cloned_from.name }}</a></dd>
+          </div>
         {% endif %}
-        {% if object.clones.all %}
-          <div class="small text-muted {% if object.cloned_from %}mt-3{% endif %}">{% trans 'Cloned characters' %}</div>
-          <ul class="list-unstyled mb-0">
-            {% for clone in object.clones.all %}
-              <li><a href="{% url 'characters:detail' slug=clone.slug %}">{{ clone.name }}</a></li>
-            {% endfor %}
-          </ul>
-        {% endif %}
-      </div>
+        {% for clone in object.clones.all %}
+          <div class="sidebar-fact">
+            <dt>{% if forloop.first %}{% trans 'Cloned characters' %}{% endif %}</dt>
+            <dd><a href="{% url 'characters:detail' slug=clone.slug %}">{{ clone.name }}</a></dd>
+          </div>
+        {% endfor %}
+      </dl>
     {% endif %}
   </section>
 
-  <section class="character-management-section character-management-danger">
-    <div class="character-management-section-heading">
-      <div class="text-uppercase text-danger small">{% trans 'Danger zone' %}</div>
-      <h3>{% trans 'Delete character' %}</h3>
+  <section class="sidebar-section">
+    <h3 class="sidebar-section-title">{% trans 'Delete character' %}</h3>
+    <p class="sidebar-section-intro">{% trans 'This permanently removes the character and its associated data.' %}</p>
+    <div class="sidebar-actions">
+      <button class="btn btn-outline-danger"
+              type="button"
+              hx-post="{% url 'characters:xhr_delete' pk=object.id %}"
+              hx-confirm="{% trans 'Delete character' %}: {{ object }}?"
+              hx-swap="none">
+        <i class="far fa-times fa-fw" aria-hidden="true"></i>
+        {% trans 'Delete character' %}
+      </button>
     </div>
-    <p class="small text-muted">{% trans 'This permanently removes the character and its associated data.' %}</p>
-    <button class="btn btn-outline-danger w-100"
-            type="button"
-            hx-post="{% url 'characters:xhr_delete' pk=object.id %}"
-            hx-confirm="{% trans 'Delete character' %}: {{ object }}?"
-            hx-swap="none">
-      <i class="far fa-times fa-fw me-2" aria-hidden="true"></i>
-      {% trans 'Delete character' %}
-    </button>
   </section>
 </div>

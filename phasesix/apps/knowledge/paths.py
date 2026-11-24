@@ -6,7 +6,9 @@ from apps.knowledge.kinds import (
     character_magic,
     character_templates,
     character_traits,
+    content_warnings,
     data,
+    extensions,
     foes,
     items,
     plots,
@@ -21,6 +23,7 @@ from apps.knowledge.kinds import (
 
 urlpatterns = [
     *root.patterns,
+    *content_warnings.patterns,
     *world.patterns,
     *plots.patterns,
     *data.patterns,
@@ -30,6 +33,7 @@ urlpatterns = [
     *character_companions.patterns,
     *character_gear.patterns,
     *foes.patterns,
+    *extensions.patterns,
     *items.patterns,
     *tables.patterns,
     *table_sources.patterns,

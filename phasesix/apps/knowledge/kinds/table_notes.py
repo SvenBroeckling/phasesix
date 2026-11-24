@@ -1,12 +1,14 @@
-"""Creators of the table objects drawn by hand: notes, GM info and paths.
+"""Creators of the table objects drawn or placed by hand: notes, GM info,
+paths and dice.
 
 A note is sized for its text like the notes the adventure picker adds
-(``plot_items.note_height``). GM info is a pin of a fixed size; the server
+(``plot_items.note_height``); a text label (``style`` label) gets a box
+around its text (``protocol.label_size``). GM info is a pin of a fixed size; the server
 keeps it hidden (``operations.gminfo_patch``). A path's ``nodes`` give its
 shape in cells of the table grid or in px; the shape keeps its proportions
-and its box's top-left corner goes to ``position`` like any object's. All
-are made with ``operations.create_object``, which checks their data like
-the websocket.
+and its box's top-left corner goes to ``position`` like any object's. A die
+is a square of ``protocol.DIE_SIZE``. All are made with
+``operations.create_object``, which checks their data like the websocket.
 """
 
 import math
@@ -14,8 +16,18 @@ import math
 from django.core.exceptions import ValidationError
 
 from apps.knowledge.kinds.table_creators import Creator, centred, register
-from apps.knowledge.kinds.tables import DATA_KEYS, choices
+from apps.knowledge.kinds.tables import (
+    DATA_KEYS,
+    DICE_RULE,
+    DIE_BASICS,
+    DIE_SET_AND_ROLL,
+    DIE_SIDES_TEXT,
+    choices,
+    die_sides,
+    die_value,
+)
 from apps.table import operations, protocol
+from apps.table.dice import SKINS as DICE_SKINS
 from apps.table.models import TableObject
 from apps.table.path_styles import PATH_MARKERS, PATH_STYLES
 from apps.table.plot_items import MAX_NOTE_CHARACTERS, NOTE_WIDTH, note_height
@@ -62,6 +74,13 @@ class NoteCreator(Creator):
         return text.strip()
 
     def size(self, table, fields, position):
+        if fields.get("style") == protocol.NOTE_LABEL:
+            size = (
+                _choice(fields, "size", protocol.NOTE_SIZES)
+                if "size" in fields
+                else None
+            )
+            return protocol.label_size(self.text(fields), size)
         return NOTE_WIDTH, note_height(self.text(fields))
 
     def create(self, table, user, fields, values):
@@ -71,6 +90,7 @@ class NoteCreator(Creator):
             ("font", protocol.NOTE_FONTS),
             ("size", protocol.NOTE_SIZES),
             ("align", protocol.NOTE_ALIGNS),
+            ("ink", protocol.NOTE_INKS),
         ):
             if name in fields:
                 data[name] = _choice(fields, name, options)
@@ -287,4 +307,37 @@ class PathCreator(Creator):
             data["label"] = fields["label"]
         return operations.create_object(
             table, user, self.kind, {**values, "data": data}
+        )
+
+
+@register
+class DieCreator(Creator):
+    kind = TableObject.KIND_DIE
+    description = (
+        f"{DIE_BASICS} It is a square of {protocol.DIE_SIZE} px whose top-left "
+        f"corner goes to position. {DIE_SET_AND_ROLL} {DICE_RULE}"
+    )
+    fields = {
+        "sides": f"The number of sides: {DIE_SIDES_TEXT} (default "
+        f"{protocol.DIE_DEFAULT_SIDES}).",
+        "value": "The value it shows, a whole number from 1 to its sides "
+        "(default: its highest).",
+        "skin": f"Its dice skin (default: your own dice skin): {choices(DICE_SKINS)}.",
+    }
+
+    def size(self, table, fields, position):
+        return protocol.DIE_SIZE, protocol.DIE_SIZE
+
+    def create(self, table, user, fields, values):
+        data = {}
+        sides = protocol.DIE_DEFAULT_SIDES
+        if "sides" in fields:
+            sides = data["sides"] = die_sides("sides", fields["sides"])
+        if "value" in fields:
+            data["value"] = die_value("value", fields["value"], sides)
+        if "skin" in fields:
+            data["skin"] = _choice(fields, "skin", DICE_SKINS)
+        # The operation takes the centre, like for tokens.
+        return operations.create_object(
+            table, user, self.kind, {**centred(values), "data": data}
         )

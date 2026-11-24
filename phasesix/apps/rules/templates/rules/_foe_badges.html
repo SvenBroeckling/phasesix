@@ -1,0 +1,29 @@
+{% load i18n rules_extras %}
+{% comment %}
+  A foe's role and tier as two small badges, near its name and type; nothing when it has neither.
+  Takes `foe`; `on_image` for the card's heading, which lies on the artwork.
+  - The role: its icon (rules_extras.FOE_ROLE_ICONS) and its name.
+  - The tier: a meter of rising bars, filled up to the tier, and "Tier N", so the danger reads
+    from the form and the number, not from a colour. Screen readers hear "Tier N of 4".
+  Used by the foe card, the detail page, the companion and plot-foe sidebars and the table's
+  panels (table/_panel_identity.html).
+{% endcomment %}
+{% if foe.role or foe.tier %}
+  <span class="foe-badges{% if on_image %} is-on-image{% endif %}">
+    {% if foe.role %}
+      <span class="foe-badge is-{{ foe.role }}">
+        <i class="gi {{ foe.role|foe_role_icon }}" aria-hidden="true"></i>
+        <span class="visually-hidden">{% trans "Role" %}:</span>
+        {{ foe.get_role_display }}
+      </span>
+    {% endif %}
+    {% if foe.tier %}
+      {% foe_tier_steps foe as steps %}
+      <span class="foe-badge foe-tier is-tier-{{ foe.tier }}">
+        <span class="foe-tier-meter" aria-hidden="true">{% for on in steps %}<span{% if on %} class="is-on"{% endif %}></span>{% endfor %}</span>
+        <span aria-hidden="true">{% blocktrans with tier=foe.tier %}Tier {{ tier }}{% endblocktrans %}</span>
+        <span class="visually-hidden">{% blocktrans with tier=foe.tier maximum=steps|length %}Tier {{ tier }} of {{ maximum }}{% endblocktrans %}</span>
+      </span>
+    {% endif %}
+  </span>
+{% endif %}

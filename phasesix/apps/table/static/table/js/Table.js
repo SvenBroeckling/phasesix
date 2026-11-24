@@ -10,6 +10,10 @@ import { ClothPattern } from "./ClothPattern.js";
 import { CombatTracker } from "./CombatTracker.js";
 import { ContextMenu } from "./ContextMenu.js";
 import { DiceLog } from "./DiceLog.js";
+import { DiceBag } from "./DiceBag.js";
+import { DiceKeys } from "./DiceKeys.js";
+import { DieValuePrompt } from "./DieValuePrompt.js";
+import { KeepAsPrompt, UploadDialog } from "./UploadDialog.js";
 import { DicePanel } from "./DicePanel.js";
 import { DiceTray } from "./DiceTray.js";
 import { CursorSection } from "./CursorSection.js";
@@ -19,6 +23,7 @@ import { GmActions } from "./GmActions.js";
 import { GmInfos } from "./GmInfos.js";
 import { GmInfoSearch } from "./GmInfoSearch.js";
 import { Hud } from "./Hud.js";
+import { HttpError } from "./http.js";
 import { t } from "./i18n.js";
 import { ImageEffects } from "./ImageEffects.js";
 import { InitiativePrompt } from "./InitiativePrompt.js";
@@ -38,6 +43,8 @@ import { MAX_CONVERT } from "./objects/convert.js";
 import { GM_INFO_KIND } from "./objects/GmInfoObject.js";
 import { MARKER_STYLES, objectMarkerColor } from "./objects/markerStyles.js";
 import { COLORS, LINE_HEIGHT, lineBox, MEASURE_KIND, MIN_EXTENT, newMeasureBox } from "./objects/measure.js";
+import { NoteObject } from "./objects/NoteObject.js";
+import { isLabel, LABEL_STYLE, NOTE_SIZES, readNoteLook } from "./objects/noteStyles.js";
 import { ObjectStore } from "./ObjectStore.js";
 import { OffscreenObjects } from "./OffscreenObjects.js";
 import { PATH_KIND, setPathCameraScale } from "./objects/PathObject.js";
@@ -45,7 +52,9 @@ import { PathBar } from "./PathBar.js";
 import { PathTool } from "./PathTool.js";
 import { Pings, readPingStyle } from "./Ping.js";
 import { PropLayer } from "./PropLayer.js";
+import { MOTION, uncoveredArea } from "./PropMotion.js";
 import { PropPicker } from "./PropPicker.js";
+import { PressGuard } from "./pressGuard.js";
 import { RememberedLooks } from "./rememberedLooks.js";
 import { propLibrary } from "./props/library.js";
 import { Rulers, RulerTool } from "./Ruler.js";
@@ -68,7 +77,7 @@ import { TouchTaps } from "./TouchTaps.js";
 import { LAYERS } from "./types.js";
 import { Transformer } from "./Transformer.js";
 import { div } from "./ui.js";
-import { Uploader } from "./Uploader.js";
+import { guardFileDrops, Uploader } from "./Uploader.js";
 import { setUserColor, setUserColors, userColor } from "./userColors.js";
 import { setUserTrail, setUserTrails } from "./userTrails.js";
 import { WorldPicker } from "./WorldPicker.js";
@@ -85,11 +94,27 @@ import { WorldPicker } from "./WorldPicker.js";
 const ZOOM_STEP = 1.25;
 /** Arrow keys, WASD and hjkl pan this fast (screen px/s), with Shift `KEY_PAN_FAST`. */
 const KEY_PAN_SPEED = 600;
+/**
+ * Whether an element is shown: `checkVisibility`, or where a browser lacks it (Safari before
+ * 17.4) its layout box and computed visibility.
+ * @param {HTMLElement} element
+ */
+function shown(element) {
+  if (typeof element.checkVisibility === "function") return element.checkVisibility();
+  const style = getComputedStyle(element);
+  return style.display !== "none" && style.visibility !== "hidden" && element.getClientRects().length > 0;
+}
+
+/** Table chrome that covers the world where it is shown: panels, side panels, the HUD bar. */
+const TABLE_CHROME = ".table-panel, .table-hud__bar, .table-character-panel.is-open, .table-combat, .table-dice-log, .table-measure-bar";
+/** A die or toss refused for going too fast says so once in this while (ms); so does a refused toss. */
+const THROTTLE_TOAST_MS = 2500;
 const KEY_PAN_FAST = 1800;
 /**
  * Direction the view moves for each pan key (the camera moves the other way), by `event.code`:
  * the key's position, so AZERTY gets ZQSD and Shift does not change the key on keyup. Bare
- * letters are reserved for panning; other table shortcuts take a modifier (M is older).
+ * letters are reserved for panning; other table shortcuts take a modifier (M is older; R and
+ * the digits go to the die under the mouse, `DiceKeys`, and pan nothing).
  */
 const KEY_PAN_DIRECTIONS = {
   ArrowLeft: [-1, 0],
@@ -113,6 +138,8 @@ const MAX_COPY = 50;
 const OBJECTS_MIME = "application/x-phasesix-table-objects";
 /** World size of a new note, as the server's default. */
 const NOTE_SIZE = { width: 240, height: 180 };
+/** A new text label's box holds about 16 letters a line of its text size. */
+const LABEL_LETTERS = 16;
 
 /**
  * The groups of the "Add" menu and their headings: pieces on the table, notes and media, what
@@ -224,6 +251,8 @@ export class Table {
     this.cursorsOn = true;
     /** Whether the connection is up: the user's pointer is only sent then. */
     this._online = false;
+    /** @type {import("./types.js").SyncStatus} */
+    this._syncStatus = "connecting";
     /** Sends the user's own pointer, unless the table is read-only or they switched it off here. */
     this.cursorShare = new CursorShare({
       viewport: this.viewport,
@@ -257,6 +286,8 @@ export class Table {
       store: this.store,
       before: this.layers.tokens,
       poolsBefore: this.layers.objects,
+      // Others' tosses fly here while the switch is on (and effects are not reduced).
+      tossEnabled: () => effectEnabled("toss"),
     });
     /** Measuring lines: the ruler tool's, everyone else's and a dragged token's trail. */
     this.rulers = new Rulers({
@@ -348,6 +379,19 @@ export class Table {
         }
         this.rulers.remove("trail");
       },
+      // Dice and props let go of fast fly on and land; a die is rolled where the user may.
+      toss: {
+        enabled: () => effectEnabled("toss"),
+        cell: (x, y) => battlemapAt(this.store.all().map((object) => object.data), x, y)?.grid.size || MOTION.CELL,
+        view: () => this._uncoveredView(),
+        // While the connection is down the toss is queued as a plain move: it slides, it does
+        // not tumble onto the face it already shows.
+        fling: (id, options) => this.propLayer.fling(id, { ...options, roll: options.roll && this._syncStatus !== "closed" && this._syncStatus !== "connecting" }),
+        mayRoll: (object) => this.access.mayRollDie(object),
+        tossed: (ids) => {
+          this._tossed = { ids: new Set(ids), at: performance.now(), shown: new Set() };
+        },
+      },
     });
     /** Touch devices: arrows around the selected token step it one cell; `suspend()` hides them. */
     this.stepArrows = new StepArrows({
@@ -394,6 +438,11 @@ export class Table {
     /** Paths: the GM's pen tool, edit mode, and the bar of a selected path. */
     /** The last look given to a note or path, for the next one (`addNote`, the path tool). */
     this.looks = new RememberedLooks(() => this.store.table?.id);
+    /** The text and look each text label's box was last fitted to (`_watchLabel`). */
+    /** @type {Map<string, string>} */
+    this._labelFits = new Map();
+    /** @type {Set<string>} */
+    this._labelsToFit = new Set();
     this.pathTool = new PathTool({
       world: this.world,
       viewport: this.viewport,
@@ -431,11 +480,16 @@ export class Table {
       },
     });
     this.camera.on("change", (camera) => setPathCameraScale(camera.scale));
-    this.actions = new GmActions(this.store, sync, (object, change) => this.looks.remember(object.kind, change.data), {
+    this.actions = new GmActions(this.store, sync, (object, change) => {
+      this.looks.remember(lookKind(object), change.data);
+      // A label made a paper again gets room for its padding (labels fit in `_watchLabel`).
+      if (change.data && "style" in change.data && object.kind === "note") this._fitPaper(object.id);
+    }, {
       noteLook: (change) => this.access.allowedLook("note", change),
       canArrange: (object) => this.access.mayEdit(object),
       snap: (object, box) => this._snap(object, box),
     });
+    this.actions.onDiceDropped = () => this.hud.notify(t("die.dropped"), "error");
     this.inspector = new Inspector({
       root,
       store: this.store,
@@ -443,6 +497,9 @@ export class Table {
       actions: this.actions,
       players,
       camera: this.camera,
+      onError: (message) => this.hud.notify(message, "error"),
+      mayKeep: (object) => this.mayKeep(object),
+      onKeep: (object, kind) => this.keepAs(object, kind),
     });
     this.menu = new ContextMenu(root);
     /** The context menu's entries (opened by `_openMenu`). */
@@ -485,6 +542,7 @@ export class Table {
         })
       : null;
     this.hud.setCharacter(!!this.characterPanel && myCharacters.length > 0, false);
+    if (this.characterPanel) this._followPanelVitals(this.characterPanel);
     this._syncCharacterLook();
     // The badge's portrait and health follow the character's token on the table.
     if (myCharacters.length) {
@@ -515,11 +573,23 @@ export class Table {
     this.adventurePicker = new AdventurePicker({
       root,
       sync,
+      snapDrop: (at) => this._snapDrop(at),
       onError: (message) => this.hud.notify(message, "error"),
       onCreated: (object) => {
         this.store.upsert(object);
         this.selection.set([object.id]);
         this.glideTo(object);
+      },
+      // A scene's foe as several tokens: all of them selected and in view.
+      onPlaced: (objects) => {
+        if (!objects.length) return;
+        for (const object of objects) this.store.upsert(object);
+        this.selection.set(objects.map((object) => object.id));
+        const minX = Math.min(...objects.map((object) => object.x));
+        const minY = Math.min(...objects.map((object) => object.y));
+        const maxX = Math.max(...objects.map((object) => object.x + object.width));
+        const maxY = Math.max(...objects.map((object) => object.y + object.height));
+        this.glideTo({ x: minX, y: minY, width: maxX - minX, height: maxY - minY });
       },
     });
     this.worldPicker = new WorldPicker({
@@ -540,6 +610,9 @@ export class Table {
     });
     /** @type {(() => void) | null} */
     this._busyToast = null;
+    // A file dropped anywhere else on the page than the board or the upload dialog is ignored,
+    // never opened by the browser in place of the table.
+    guardFileDrops(root.ownerDocument || document);
     this.uploader = new Uploader({
       viewport: this.viewport,
       camera: this.camera,
@@ -556,10 +629,38 @@ export class Table {
         this._busyToast = busy ? this.hud.notify(t("upload.busy"), "info", true) : null;
       },
       onPasteText: (text, at) => this._pasteObjects(text, at),
+      onNotice: (message) => this.hud.notify(message, "info"),
+      // A table whose pictures can be kept in its plot names every file first; the sandbox and
+      // offline tables keep nothing and upload as they always did.
+      ask: sync.canKeep
+        ? async (files, pasted, upload) => {
+          const outcome = await this.uploadDialog.open(files, { pasted, scope: this.keepScope, keep: true }, upload);
+          // Files while the open dialog's files are on their way (or wait to be tried again).
+          if (outcome === "busy") this.hud.notify(t("upload.wait"), "info");
+          return outcome;
+        }
+        : undefined,
     });
+    /** The name dialog of uploads (UploadDialog.js) and the name prompt of "Keep as…". */
+    this.uploadDialog = new UploadDialog({
+      root,
+      // Files dropped onto the open dialog join it, as a drop onto the table would.
+      onDrop: (files) => this.uploader.uploadFiles(files, this.camera.center()),
+    });
+    this.keepAsPrompt = new KeepAsPrompt({ root });
     /** The last paste of copied objects, to cascade the next one at the same spot. */
     /** @type {{text: string, at: {x: number, y: number}, count: number} | null} */
     this._lastPaste = null;
+    /** When a `die.throttled` refusal was last shown (performance.now()). */
+    this._throttledAt = -Infinity;
+    /** When a `fling.throttled` refusal was last shown. */
+    this._flingThrottledAt = -Infinity;
+    /**
+     * The user's last toss: its objects and the refusals already shown for it, so a refused toss
+     * of eight dice says why once, not eight times.
+     * @type {{ids: Set<string>, at: number, shown: Set<string>} | null}
+     */
+    this._tossed = null;
     this.dice = new DiceTray({ root, viewport: this.viewport, camera: this.camera, store: this.store, players });
     // The server supplies this URL on every campaign table, to everyone who may open it
     // (viewers too). A master plot's table has none: no panel, but DiceTray still animates.
@@ -628,6 +729,22 @@ export class Table {
       maxUploadMb,
       notify: (message) => this.hud.notify(message, "error"),
     });
+    /** Players who may and the GM put dice on the table from it ("Add" → "Dice"). */
+    this.diceBag = new DiceBag({
+      root,
+      viewport: this.viewport,
+      anchor: this.hud.add,
+      camera: this.camera,
+      sync,
+      layer: this.propLayer,
+      objects: () => this.store.all().map((object) => object.data),
+      skin: () => this.dicePanel?.saved.skin || null,
+      mayPlace: () => this.access.may("die", "create"),
+      mayChooseSkin: () => this.access.may("die", "skin"),
+      onPlaced: (id) => {
+        if (this.store.get(id)) this.selection.set([id]);
+      },
+    });
     this.addMenu = new AddMenu(root, this.hud.add, this._addEntries(), {
       headings: ADD_GROUPS,
       onFiles: (files) => this.uploader.uploadFiles(files, this.camera.center()),
@@ -639,6 +756,16 @@ export class Table {
     this._keyPanFast = false;
     /** Held presses, taps, double-taps and finger pans (its press ring sits in the overlay). */
     this.taps = new TouchTaps(this);
+    /**
+     * The last left press on the table, so the second press of its double-click still counts
+     * there when chrome (the Inspector) opened under the pointer in between (`_bindInput`).
+     * @type {PressGuard<{objectId: string | null, target: Element}>}
+     */
+    this.pressGuard = new PressGuard();
+    /** R and digits over a die (set and roll it), and the ring on the die they would hit. */
+    this.diceKeys = new DiceKeys(this);
+    /** "Set value…" of a die's context menu. */
+    this.dieValuePrompt = new DieValuePrompt({ root });
 
     this._bindStore();
     // Before the table's own pointerdown (`_bindInput`): a second finger becomes a pinch, nothing else.
@@ -759,12 +886,15 @@ export class Table {
   _onSyncStatus(status) {
     this.hud.setStatus(status);
     this._online = status === "open";
+    this._syncStatus = status;
     // Who is still there comes back with their next move, and with the next state.
     if (!this._online) {
       this.tokenMotion.clear();
       this.ghostCursors.clear();
       this.cursorShare.shown = false;
       this.hud.presence.set(null);
+      // Sets and rolls waiting for a slot are not sent after the outage (one toast says so).
+      this.actions.diePacer.drop();
     }
     if (status === "open") this._queuedNotice = false;
     if (status === "denied") this.denyAccess();
@@ -930,6 +1060,35 @@ export class Table {
     return token?.data.name || this.myCharacters.find((character) => character.id === characterId)?.name || "";
   }
 
+  /**
+   * A foe or pet panel follows its token: when the server confirms another health or protection
+   * for it (`data.health`, `data.protection_used`: a second tab, the pet's owner or GM, the
+   * companion's sheet, a reconnect), the panel's page reloads its health card. Local edits not
+   * yet confirmed don't count, so the card never shows a value the server may still refuse.
+   * @param {CharacterPanel} panel
+   */
+  _followPanelVitals(panel) {
+    /** What each foe or pet token's panel last showed, by token id. @type {Map<string, string>} */
+    const seen = new Map();
+    /** @param {TableObject} object */
+    const vitals = (object) => {
+      if (object.kind !== "token" || (object.data.foe_id == null && object.data.character_foe_id == null)) return null;
+      const data = this.store.confirmed.get(object.id)?.data;
+      return JSON.stringify([data?.health ?? null, data?.protection_used ?? null]);
+    };
+    /** @param {TableObject} object */
+    const note = (object) => {
+      const now = vitals(object);
+      if (now === null) return;
+      const before = seen.get(object.id);
+      seen.set(object.id, now);
+      if (before !== undefined && before !== now) panel.refreshToken(object.id);
+    };
+    this.store.on("added", note);
+    this.store.on("changed", note);
+    this.store.on("removed", (object) => seen.delete(object.id));
+  }
+
   /** The HUD's "my character" button: open the first own character, or close the panel. */
   toggleMyCharacter() {
     const panel = this.characterPanel;
@@ -1083,24 +1242,49 @@ export class Table {
 
   /**
    * Ping a world position: shown here at once, and to everyone else through the server. Over the
-   * server's limit (3 per 2 s) nothing happens, as the server would drop it.
+   * server's limit (3 per 2 s) nothing happens, as the server would drop it. With `pull` (the GM
+   * held Shift) the players' view also flies there (`pullPlayers`); for anyone else, and on a
+   * master table, it is just a ping.
    * @param {{x: number, y: number}} at
+   * @param {{pull?: boolean}} [options]
    */
-  ping(at) {
+  ping(at, { pull = false } = {}) {
     if (!this.access.mayPing || !this.pings?.take()) return;
     this.pings.show({ ...at, name: t("ping.you"), userId: this.store.me.user_id, style: this.pingStyle });
-    this.sync.ping(Math.round(at.x), Math.round(at.y));
+    const spot = { x: Math.round(at.x), y: Math.round(at.y) };
+    this.sync.ping(spot.x, spot.y);
+    if (pull) this.pullPlayers(spot);
+  }
+
+  /**
+   * Roll dice (the context menu's "Roll"), paced under the server's limit.
+   * @param {string[]} ids
+   */
+  rollDice(ids) {
+    if (!this.actions.dice(ids, "roll")) this.hud.notify(t("die.offline"), "error");
+  }
+
+  /**
+   * Ask for a die's value ("Set value…") and set it.
+   * @param {TableObject} die
+   */
+  async askDieValue(die) {
+    // Back to the table afterwards: the menu that opened it is gone.
+    const value = await this.dieValuePrompt.open(die, this.viewport);
+    if (value === null || !this.store.get(die.id) || !this.access.mayRollDie(die)) return;
+    if (!this.actions.dice([die.id], "set", value)) this.hud.notify(t("die.offline"), "error");
   }
 
   /**
    * GM: move every player's camera to a view of the GM's current size centred on a world point.
+   * A master table has no players: the server would refuse it.
    * @param {{x: number, y: number}} at
    */
   pullPlayers(at) {
-    if (!this.access.mayManage) return;
+    if (!this.access.mayManage || this.isMaster) return;
     const { width, height } = this._glideTarget || this.camera.viewRect();
     const center = { x: round2(at.x), y: round2(at.y) };
-    this.sync.pullView(
+    const sent = this.sync.pullView(
       {
         x: round2(at.x - width / 2),
         y: round2(at.y - height / 2),
@@ -1109,7 +1293,8 @@ export class Table {
       },
       center,
     );
-    this.hud.notify(t("pull.done"));
+    // Offline and in the sandbox no pull goes out, so nobody's view moves.
+    if (sent) this.hud.notify(t("pull.done"));
   }
 
   /**
@@ -1228,7 +1413,11 @@ export class Table {
       this._applyPermissions(object);
       if (object.kind === "token") this.combat.refresh();
     });
+    // Text labels take the height of their text whenever it changes, whoever changed it.
+    store.on("added", (object) => this._watchLabel(object));
+    store.on("changed", (object) => this._watchLabel(object));
     store.on("removed", (object) => {
+      this._labelFits.delete(object.id);
       this.tokenMotion.removed(object);
       this.selection.remove(object.id);
       this.combat.refresh();
@@ -1249,7 +1438,26 @@ export class Table {
       }
     });
     store.on("table", (table) => this._applyTable(table));
-    store.on("error", ({ message }) => this.hud.notify(message, "error"));
+    store.on("error", ({ message, id, code }) => {
+      // The dice are paced under the server's limit; should a refusal still come (another tab of
+      // the user's), one toast says it, not one per die.
+      if (code === "die.throttled") {
+        // Sent once more when a slot frees; only a second refusal shows.
+        if (id && this.actions.diePacer.refused(id)) return;
+        const now = performance.now();
+        if (now - this._throttledAt < THROTTLE_TOAST_MS) return;
+        this._throttledAt = now;
+      }
+      if (code === "fling.throttled") {
+        const now = performance.now();
+        if (now - this._flingThrottledAt < THROTTLE_TOAST_MS) return;
+        this._flingThrottledAt = now;
+      } else if (id && this._tossed?.ids.has(id) && performance.now() - this._tossed.at < THROTTLE_TOAST_MS) {
+        if (this._tossed.shown.has(message)) return;
+        this._tossed.shown.add(message);
+      }
+      this.hud.notify(message, "error");
+    });
     this.selection.on("change", (ids) => {
       for (const object of store.all()) {
         object.element.classList.toggle("is-selected", ids.includes(object.id));
@@ -1353,6 +1561,26 @@ export class Table {
   }
 
   /**
+   * The world rectangle the user sees of the table, without what the inspector, side panels,
+   * the HUD bar and other table chrome over the viewport cover (`uncoveredArea`).
+   * @returns {import("./PropMotion.js").Rect}
+   */
+  _uncoveredView() {
+    const viewport = this.viewport.getBoundingClientRect();
+    /** @type {{left: number, top: number, right: number, bottom: number}[]} */
+    const covers = [];
+    for (const element of this.root.querySelectorAll(TABLE_CHROME)) {
+      if (!(element instanceof HTMLElement) || element.hidden || !shown(element)) continue;
+      const rect = element.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) covers.push(rect);
+    }
+    const free = uncoveredArea(viewport, covers);
+    const topLeft = this.camera.screenToWorld(free.left, free.top);
+    const bottomRight = this.camera.screenToWorld(free.right, free.bottom);
+    return { x: topLeft.x, y: topLeft.y, width: bottomRight.x - topLeft.x, height: bottomRight.y - topLeft.y };
+  }
+
+  /**
    * Where a new token dropped at a world point (its centre) goes: into the cell under the point
    * when the battlemap there snaps (`snapDrop`).
    * @param {{x: number, y: number}} at
@@ -1362,28 +1590,142 @@ export class Table {
     return snapDrop(this.store.all().map((object) => object.data), at) || at;
   }
 
+  /**
+   * What a double click on an object of the table does (also the second press `_guardChrome`
+   * takes for the table): a path enters or edits its nodes, a character, foe or pet token
+   * opens its panel. Nothing else, no ping.
+   * @param {TableObject | null | undefined} object
+   * @param {{target: EventTarget | null, clientX: number, clientY: number}} at
+   */
+  _doubleClickOn(object, at) {
+    if (object?.kind === PATH_KIND && this._onPathDoubleClick(at, object)) return;
+    if (this.canOpenCharacter(object)) this.openCharacter(object);
+  }
+
+  /**
+   * A press on the table can open chrome right under the pointer: selecting a token shows the
+   * Inspector, which covers a token near the right edge. Then the press's release, and the further
+   * presses of a double (or triple) click, land on that chrome instead of the table.
+   *
+   * - The release still ends the table's press (no long-press ping, no drag left open).
+   * - A press outside the table at the spot of the last press on the table, within the
+   *   double-click time or counted as a double click by the browser (`PressGuard.echo`), belongs
+   *   to the table. The second one is replayed as the double click on the table; a third one is
+   *   only swallowed. Such a press, its release, its click and double click reach nothing else
+   *   (`PressGuard.swallows`), so no setting changes by accident, however long it is held.
+   *   Anything that was on screen at the first press could not be under it then, as that press
+   *   hit the table.
+   * @param {(event: PointerEvent) => void} release  the table's own release handling
+   * @param {(event: PointerEvent) => void} cancel
+   */
+  _guardChrome(release, cancel) {
+    const guard = this.pressGuard;
+    const offTable = (/** @type {Event} */ event) => !(event.target instanceof Node && this.viewport.contains(event.target));
+    // The GM info card lies on the table (its overlay) but opens with a click on its pin, under
+    // the pointer on a phone (a bottom sheet): a second press there is chrome's too. Its release
+    // passes through the table as before.
+    const onChrome = (/** @type {Event} */ event) =>
+      offTable(event) || (event.target instanceof Node && this.gmInfos.card.isOpen && this.gmInfos.card.element.contains(event.target));
+    const stop = (/** @type {Event} */ event) => {
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    /** The pointer of the last press off the table (a mouse's events after it carry none). */
+    let pointerOff = 1;
+    window.addEventListener("pointerup", (event) => {
+      if (!offTable(event)) return;
+      release(event);
+      this.transformer.release(event);
+    }, true);
+    window.addEventListener("pointercancel", (event) => {
+      if (!offTable(event)) return;
+      cancel(event);
+      this.transformer.release(event);
+    }, true);
+    window.addEventListener("pointerdown", (event) => {
+      guard.swallows("pointerdown", event.pointerId);
+      if (event.button !== 0 || !onChrome(event)) return;
+      pointerOff = event.pointerId;
+      const touch = isTouch(event);
+      const hit = guard.echo({ x: event.clientX, y: event.clientY, at: event.timeStamp, touch });
+      if (!hit) return;
+      stop(event);
+      guard.startSwallow(event.pointerId);
+      if (hit.act) this._replayDoubleClick(hit.value, event, touch);
+    }, true);
+    // A slow double click: the browser counts the second press (`detail`) after the system's
+    // double-click time, which may be longer than DOUBLE_CLICK_MS.
+    window.addEventListener("mousedown", (event) => {
+      if (!event.isTrusted) return;
+      if (guard.swallows("mousedown", null)) {
+        stop(event);
+        return;
+      }
+      if (event.button !== 0 || event.detail < 2 || !onChrome(event)) return;
+      const hit = guard.echo({ x: event.clientX, y: event.clientY, at: event.timeStamp, touch: false, count: event.detail });
+      if (!hit) return;
+      stop(event);
+      guard.startSwallow(pointerOff);
+      if (hit.act) this._replayDoubleClick(hit.value, event, false);
+    }, true);
+    for (const type of ["pointerup", "pointercancel", "mouseup", "click", "dblclick", "contextmenu"]) {
+      window.addEventListener(type, (event) => {
+        if (!event.isTrusted) return;
+        const pointerId = type.startsWith("pointer") ? /** @type {PointerEvent} */ (event).pointerId : null;
+        if (guard.swallows(type, pointerId, event.timeStamp, /** @type {MouseEvent} */ (event).detail)) stop(event);
+      }, true);
+    }
+    // A key ends a release that made no click: the next click may be the key's own.
+    window.addEventListener("keydown", () => guard.keyPressed(), true);
+  }
+
+  /**
+   * The double click of a guarded press, on what the first press hit: replayed there while it is
+   * still on the table, so a note or a GM info pin starts editing as with an ordinary double
+   * click, and the table's own handler opens a token's panel or edits a path. A finger's
+   * double-tap is the table's (`TouchTaps`), which ignores the browser's double click after taps.
+   * @param {{objectId: string | null, target: Element}} first  what the first press hit
+   * @param {MouseEvent} event  the guarded press
+   * @param {boolean} touch
+   */
+  _replayDoubleClick(first, event, touch) {
+    this.taps.lastTap = null;
+    const at = { target: first.target, clientX: event.clientX, clientY: event.clientY };
+    const connected = first.target.isConnected;
+    if (connected) {
+      first.target.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true, clientX: at.clientX, clientY: at.clientY, detail: 2 }));
+    }
+    if (touch || !connected) this._doubleClickOn(first.objectId ? this.store.get(first.objectId) : null, at);
+  }
+
   _bindInput() {
     const viewport = this.viewport;
     const { taps, marquee } = this;
     viewport.addEventListener("pointerdown", (event) => this._onPointerDown(event));
     viewport.addEventListener("pointermove", (event) => {
       taps.longPressMove(event);
+      this.pressGuard.moved({ x: event.clientX, y: event.clientY, touch: isTouch(event) });
       taps.tapMove(event);
       marquee.move(event);
       taps.panMove(event);
     });
-    viewport.addEventListener("pointerup", (event) => {
+    /** @param {PointerEvent} event */
+    const release = (event) => {
       taps.cancelLongPress(event.pointerId);
       marquee.end(event);
       taps.panEnd(event);
       taps.tapEnd(event);
-    });
-    viewport.addEventListener("pointercancel", (event) => {
+    };
+    /** @param {PointerEvent} event */
+    const cancel = (event) => {
       taps.cancelLongPress(event.pointerId);
-      taps.cancelTap();
+      taps.cancelTap(event.pointerId);
       marquee.end(event, true);
       taps.panEnd(event, true);
-    });
+    };
+    viewport.addEventListener("pointerup", release);
+    viewport.addEventListener("pointercancel", cancel);
+    this._guardChrome(release, cancel);
     viewport.addEventListener("contextmenu", (event) => this._onContextMenu(event));
     // A hovered token shows its portrait button (Transformer), for the mouse only.
     viewport.addEventListener("pointerover", (event) => {
@@ -1408,9 +1750,7 @@ export class Table {
       }
       // A double click whose second press was held into a ping opens nothing.
       if (this.taps.pressFired) return;
-      const object = this._objectAt(event);
-      if (object?.kind === PATH_KIND && this._onPathDoubleClick(event, object)) return;
-      if (this.canOpenCharacter(object)) this.openCharacter(object);
+      this._doubleClickOn(this._objectAt(event), event);
     });
     viewport.addEventListener("table-object-edit", (event) => {
       const { id, patch } = /** @type {CustomEvent} */ (event).detail;
@@ -1418,16 +1758,28 @@ export class Table {
       this.store.patchLocal(id, patch);
       this.sync.update(id, patch);
     });
+    // Editing a text label ended without text: it would show nothing, so it goes.
+    viewport.addEventListener("table-label-empty", (event) => {
+      const object = this.store.get(/** @type {CustomEvent} */ (event).detail.id);
+      if (!object || !this.access.mayCopyOrDelete(object)) return;
+      this.sync.delete(object.id);
+      this.selection.remove(object.id);
+    });
     window.addEventListener("keydown", (event) => this._onKeyDown(event));
     window.addEventListener("copy", (event) => this._onCopy(event));
     window.addEventListener("keyup", (event) => {
       if (event.code === "Space") this._setSpace(false);
       if (event.code in KEY_PAN_DIRECTIONS) this._setPanKey(event.code, false);
-      else if (event.key === "Shift") this._setKeyPanFast(false);
+      else if (event.key === "Shift") {
+        this._setKeyPanFast(false);
+        this.taps.setShift(false);
+      }
     });
     window.addEventListener("blur", () => {
       this._setSpace(false);
       this._stopKeyPan();
+      // Shift may be let go elsewhere: a long press firing later would pull the players' view.
+      this.taps.setShift(false);
     });
   }
 
@@ -1488,6 +1840,12 @@ export class Table {
       return;
     }
     if (event.button !== 0) return;
+    if (event.isPrimary) {
+      this.pressGuard.tablePress(
+        { x: event.clientX, y: event.clientY, at: event.timeStamp, touch: isTouch(event) },
+        { objectId: object?.id ?? null, target },
+      );
+    }
     // Held still, a left press pings and a finger opens the context menu: on the table, objects and handles.
     if (event.isPrimary) this.taps.startLongPress(event, object || null);
 
@@ -1514,6 +1872,7 @@ export class Table {
 
   /** A second finger came down: whatever the first one started ends, the pinch takes over. */
   _onPinchStart() {
+    this.pressGuard.forget();
     this.stepArrows.suspend(true);
     this.taps.pinchStarted();
     if (this.rulerTool.isMeasuring) this.rulerTool.cancel();
@@ -1541,6 +1900,163 @@ export class Table {
   }
 
   /**
+   * A text label centred on a world position, in the look the user last gave a label as far as
+   * they may set it (without one, the label style's own: noteStyles.js); it is selected and its
+   * text edited once it arrives (a label without text would show nothing).
+   * @param {{x: number, y: number}} at
+   */
+  async addLabel(at) {
+    if (!this.mayAddLabel) return;
+    const data = { ...this.access.allowedLook("note", this.looks.get("label")), style: LABEL_STYLE, text: "" };
+    const px = NOTE_SIZES[readNoteLook(data).size].px;
+    const width = Math.round(LABEL_LETTERS * px * 0.6 + px);
+    const height = Math.round(px * 1.25);
+    const id = await this.sync.create("note", {
+      x: Math.round(at.x - width / 2),
+      y: Math.round(at.y - height / 2),
+      width,
+      height,
+      data,
+    });
+    if (!id) return;
+    const ready = () => {
+      const object = this.store.get(id);
+      if (!(object instanceof NoteObject)) return false;
+      this.selection.set([id]);
+      // Once its element is on the table, where the text can take the focus.
+      requestAnimationFrame(() => {
+        if (object.element.isConnected && this.access.mayEditContent(object)) object.startEditing();
+      });
+      return true;
+    };
+    if (ready()) return;
+    const off = this.store.on("added", () => {
+      if (ready()) off();
+    });
+    window.setTimeout(off, 5000);
+  }
+
+  /**
+   * Whether the user may add a text label: create notes, choose their style (a label is one)
+   * and write their text (a label without text is removed). The rest of its look takes the
+   * label style's defaults where they may not choose it.
+   */
+  get mayAddLabel() {
+    const access = this.access;
+    return access.may("note", "create") && access.may("note", "style") && access.may("note", "text");
+  }
+
+  /**
+   * A text label whose text, rendered text, look or width changed (here, on the server, in
+   * another tab) takes the height of its text on the next frame: `NoteObject.labelFit` keeps
+   * the centre. Whoever may move it writes the height; height and position are not part of what
+   * is watched, so the write ends there (two tabs that measure alike write the same height).
+   * Labels of a fresh state are noted, not refitted, so opening a table writes nothing.
+   * @param {import("./objects/TableObject.js").TableObject} object
+   */
+  _watchLabel(object) {
+    if (!(object instanceof NoteObject) || !isLabel(object.data.data)) {
+      this._labelFits.delete(object.id);
+      return;
+    }
+    const { data, html, width } = object.data;
+    const key = JSON.stringify([data.text, html, data.style, data.size, data.font, width]);
+    if (this._labelFits.get(object.id) === key) return;
+    this._labelFits.set(object.id, key);
+    if (this.store.applyingState) return;
+    if (!this._labelsToFit.size) {
+      requestAnimationFrame(() => {
+        for (const id of this._labelsToFit) this._fitLabel(id);
+        this._labelsToFit.clear();
+      });
+    }
+    this._labelsToFit.add(object.id);
+  }
+
+  /**
+   * @param {string} id
+   * @param {boolean} [waited]  its font was waited for already
+   */
+  _fitLabel(id, waited = false) {
+    const object = this.store.get(id);
+    if (!(object instanceof NoteObject) || !this.access.mayEdit(object)) return;
+    // A web font that has not arrived yet would measure the fallback font's lines and write a
+    // wrong height: measure once it is there (or failed to come).
+    const font = waited ? "" : labelFont(object);
+    if (font) {
+      document.fonts.load(font).catch(() => []).then(() => this._fitLabel(id, true));
+      return;
+    }
+    const fit = object.labelFit();
+    // Not laid out (off screen, being edited): try again at its next change.
+    if (fit === undefined) this._labelFits.delete(id);
+    if (!fit) return;
+    this.store.patchLocal(id, fit);
+    this.sync.update(id, fit);
+  }
+
+  /**
+   * A text label that became a paper gets at least a paper's small size, around its centre.
+   * @param {string} id
+   */
+  _fitPaper(id) {
+    const object = this.store.get(id);
+    if (!(object instanceof NoteObject) || isLabel(object.data.data) || !this.access.mayEdit(object)) return;
+    const { x, y, width, height } = object.data;
+    const w = Math.max(width, NOTE_SIZE.width / 2);
+    const h = Math.max(height, NOTE_SIZE.height / 2);
+    if (w === width && h === height) return;
+    const fit = { x: round2(x - (w - width) / 2), y: round2(y - (h - height) / 2), width: w, height: h };
+    this.store.patchLocal(id, fit);
+    this.sync.update(id, fit);
+  }
+
+  /** Where this table's kept pictures go: a master plot's ("adventure") or the campaign's. */
+  get keepScope() {
+    return this.store.table?.master ? "adventure" : "campaign";
+  }
+
+  /**
+   * Whether the GM may keep this object as a handout or location: a picture with an uploaded
+   * file, not kept yet, on a table that keeps (not the sandbox or offline).
+   * @param {import("./objects/TableObject.js").TableObject} object
+   */
+  mayKeep(object) {
+    return (
+      this.access.mayManage &&
+      !!this.sync.canKeep &&
+      (object.kind === "image" || object.kind === "map") &&
+      !!object.data.url &&
+      !object.data.plot_item
+    );
+  }
+
+  /**
+   * "Keep as handout…" / "Keep as map…": ask the name (the object's to start with), then keep the
+   * picture in the plot. A picture kept meanwhile (another tab, a copy) shows the existing link.
+   * @param {import("./objects/TableObject.js").TableObject} object
+   * @param {"handout" | "location"} kind
+   */
+  async keepAs(object, kind) {
+    if (!this.mayKeep(object) || !this.sync.keepAs) return;
+    const name = await this.keepAsPrompt.open(object.data.name || "", kind, this.keepScope);
+    if (name === null || !this.mayKeep(object)) return;
+    try {
+      const kept = await this.sync.keepAs(object.id, kind, name);
+      this.store.upsert(kept);
+      this.hud.notify(t(kind === "location" ? "keep.doneMap" : "keep.doneHandout", { name }), "info");
+    } catch (error) {
+      const body = error instanceof HttpError ? error.body : null;
+      if (body?.code === "already" && body.plot_item && this.store.get(object.id)) {
+        this.store.upsert({ ...object.data, plot_item: body.plot_item });
+        this.hud.notify(body.error || String(error), "info");
+        return;
+      }
+      this.hud.notify(error instanceof Error ? error.message : String(error), "error");
+    }
+  }
+
+  /**
    * The entries of the HUD's "Add" menu, in menu order; entries of one group stay together under
    * the group's heading (`ADD_GROUPS`). Groups and the entries in them run from the most used down.
    * A new kind of content is one more entry here.
@@ -1554,8 +2070,10 @@ export class Table {
       // The campaign's characters, NPCs, foes and pets as tokens: the GM's most used entry.
       { id: "tokens", label: "tokens.open", icon: "pawn", group: "pieces", when: () => access.mayManage, run: () => this.openPicker("tokens") },
       { id: "props", label: "add.props", icon: "cube", group: "pieces", when: () => access.mayManage, run: () => this.openPicker("props") },
+      { id: "dice", label: "add.dice", icon: "dice", group: "pieces", when: () => access.may("die", "create"), run: () => this.diceBag.open() },
       { id: "media", label: "add.media", icon: "image", group: "content", when: gm, run: () => this.addMenu.chooseFiles() },
       { id: "note", label: "add.note", icon: "note", group: "content", when: () => access.may("note", "create"), run: () => this.addNote(this.camera.center()) },
+      { id: "label", label: "add.label", icon: "label", group: "content", when: () => this.mayAddLabel, run: () => this.addLabel(this.camera.center()) },
       { id: "gminfo", label: "gminfo.add", icon: "gmInfo", group: "content", when: () => access.mayManage, run: () => this.gmInfos.add(this.camera.center()) },
       {
         id: "marker",
@@ -1686,7 +2204,7 @@ export class Table {
     const start = { scale: camera.scale, x: camera.x, y: camera.y };
     const duration = motionReduced() ? 0 : 600;
     const begin = performance.now();
-    // While gliding, "Bring players here" sends where the glide ends, not the half-way view.
+    // While gliding, "Bring players' view here" sends where the glide ends, not the half-way view.
     const glide = {
       x: -target.x / scale,
       y: -target.y / scale,
@@ -1857,7 +2375,10 @@ export class Table {
     // A modal layer owns its keys, including Backspace and Escape; none may delete the
     // selection or run a table shortcut behind it.
     if (this._modalOpen()) return;
-    if (event.key === "Shift") this._setKeyPanFast(true);
+    if (event.key === "Shift") {
+      this._setKeyPanFast(true);
+      this.taps.setShift(true);
+    }
     if (isEditable(event.target)) return;
     // Ctrl/⌘+K: the GM info search (bare letters pan the table).
     if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k" && this.gmSearch.enabled) {
@@ -1866,10 +2387,15 @@ export class Table {
       return;
     }
     if (this._onPathKey(event)) return;
+    // Before the pan keys: on a layout where R or a digit lies on one, the die still gets it.
+    if (this.diceKeys.key(event)) return;
     if (event.code in KEY_PAN_DIRECTIONS) {
       // Menus, pickers and tabs move their focus with the arrows themselves; panels scroll.
       if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented || event.isComposing) return;
-      if (usesArrowKeys(event.target) || insideScrollable(event.target, this.viewport)) return;
+      // The GM info card read with the focus on it pans like the map (its text scrolls by wheel,
+      // finger and PageUp/PageDown).
+      const onCard = this.gmInfos.card.keysPass(event.target);
+      if (!onCard && (usesArrowKeys(event.target) || insideScrollable(event.target, this.viewport))) return;
       event.preventDefault();
       this._setKeyPanFast(event.shiftKey);
       this._setPanKey(event.code, true);
@@ -1892,11 +2418,7 @@ export class Table {
         this.setRulerMode(!this.rulerTool.active);
         break;
       case "Escape":
-        if (this.transformer.isActive) this.transformer.cancel();
-        else if (this.rulerTool.isMeasuring) this.rulerTool.cancel();
-        else if (this.rulerTool.active) this.setRulerMode(false);
-        else if (this.mapPanel.fitting) this.mapPanel.cancelFit();
-        else if (!this.gmInfos.close()) this.selection.clear();
+        this._onEscape(event);
         break;
       case "Home":
         event.preventDefault();
@@ -1918,22 +2440,51 @@ export class Table {
     }
   }
 
+  /**
+   * Escape on the table closes one thing, the most transient first: a drag of a handle, a
+   * running measurement, the ruler, "fit grid", the character panel, the selection, then the GM
+   * info card. Menus, pickers, dialogs and the showcase take their Escape before it reaches here
+   * (`defaultPrevented`), and so do the card and the panel for an Escape pressed inside them. A
+   * selection of just the open card's pin (it came with opening the card) does not count: Escape
+   * then closes the card, as before. The card stays open beside the map otherwise, so deselecting
+   * comes first.
+   * @param {KeyboardEvent} event
+   */
+  _onEscape(event) {
+    if (event.defaultPrevented) return;
+    const openId = this.gmInfos.openId;
+    const onlyOpenPin = this.selection.size === 1 && openId !== null && this.selection.has(openId);
+    if (this.transformer.isActive) this.transformer.cancel();
+    else if (this.rulerTool.isMeasuring) this.rulerTool.cancel();
+    else if (this.rulerTool.active) this.setRulerMode(false);
+    else if (this.mapPanel.fitting) this.mapPanel.cancelFit();
+    else if (this.characterPanel?.isOpen) this.characterPanel.close();
+    else if (this.selection.size && !onlyOpenPin) this.selection.clear();
+    else if (this.gmInfos.closeByEscape()) {
+      // Closed the card (its pin stays selected).
+    } else if (this.selection.size) this.selection.clear();
+    else return;
+    event.preventDefault();
+  }
+
   /** Whether a modal layer is open: the marker picker, a private portrait, a dialog. */
   _modalOpen() {
     return [this.markerPicker?.pending, this.showcase?.isModal, this.settings?.isOpen, this.accessDialog?.isOpen,
-      this.adventurePicker?.isOpen, this.worldPicker?.isOpen].some((open) => open === true || open instanceof Promise);
+      this.adventurePicker?.isOpen, this.worldPicker?.isOpen, this.diceBag?.isOpen, this.dieValuePrompt?.isOpen,
+      this.uploadDialog?.isOpen, this.keepAsPrompt?.isOpen].some((open) => open === true || open instanceof Promise);
   }
 
   /**
    * Whether a key went to the table: nothing focused, or the viewport and what lies on it. The
    * overlay's controls (path and measure bars, the token toggle, portrait button and step
-   * arrows) keep their keys, like the panels' controls.
+   * arrows) keep their keys, like the panels' controls, and Delete with the focus on the GM info
+   * card (read beside the map) deletes nothing.
    * @param {EventTarget | null} target
    */
   _keyOnTable(target) {
     if (typeof Node === "undefined" || !(target instanceof Node)) return true;
     if (target === document.body || target === this.root) return true;
-    return this.viewport.contains(target) && !this.overlay.contains(target);
+    return this.viewport.contains(target) && !this.overlay.contains(target) && !this.gmInfos.card.element.contains(target);
   }
 
   /**
@@ -2137,4 +2688,30 @@ function isEditable(target) {
     target instanceof HTMLElement &&
     (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
   );
+}
+
+/**
+ * The kind whose remembered look an object's change feeds: a text label's look is kept apart
+ * from the papers', so "Note" never makes a label and "Text" never a paper.
+ * @param {{kind: string, data: {data: Record<string, any>}}} object
+ */
+function lookKind(object) {
+  return object.kind === "note" && isLabel(object.data.data) ? "label" : object.kind;
+}
+
+/**
+ * The CSS font of a label's text when the browser has not loaded it yet, else "".
+ * @param {NoteObject} object
+ */
+function labelFont(object) {
+  /** @type {HTMLElement | null} */
+  const text = object.content.querySelector(".table-note__text");
+  if (!text?.isConnected || !document.fonts) return "";
+  const font = getComputedStyle(text).font;
+  try {
+    return font && !document.fonts.check(font) ? font : "";
+  } catch {
+    // Not a font the browser can check: measure as it is.
+    return "";
+  }
 }

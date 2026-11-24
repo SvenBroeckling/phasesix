@@ -3,6 +3,7 @@
 from apps.characters.views.base import FORBIDDEN, OK, CharacterEditView  # noqa: F401
 from apps.characters.views.counters import (  # noqa: F401
     CharacterFoeModifyHealthView,
+    CharacterFoeProtectionView,
     CharacterModifyAttitudeView,
     CharacterModifyAttributeView,
     CharacterModifyDiceView,
@@ -66,6 +67,7 @@ from apps.characters.views.sheet import (  # noqa: F401
     XhrDetailFragmentView,
     XhrDiceLogView,
     XhrEditCharacterDescriptionView,
+    XhrRemoveTemplateView,
     XhrSidebarView,
     XhrToggleFavoriteView,
     XhrUpdateNoteView,

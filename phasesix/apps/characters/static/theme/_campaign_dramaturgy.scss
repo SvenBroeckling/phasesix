@@ -1063,6 +1063,112 @@ article.dramaturgy-choice:hover {
   }
 }
 
+// How many of a foe the part has (campaigns/plot/_foe_count.html): a chip shows it only for a
+// group ("×6", in the primary colour, so a scene's numbers read along the chips). A number just
+// set to 1 turns quiet until the game master leaves the chip and it goes (campaign_plot.js).
+.dramaturgy-foe-count {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  margin: 0 0.1rem 0 -0.1rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  cursor: text;
+
+  &.is-many {
+    color: var(--bs-primary);
+    font-weight: 650;
+  }
+
+  &.is-saving {
+    opacity: 0.6;
+  }
+}
+
+.dramaturgy-foe-count-times {
+  margin-right: 0.05rem;
+}
+
+.dramaturgy-foe-count-input {
+  width: 2.6ch;
+  padding: 0.05rem 0.1rem;
+  border: 1px solid transparent;
+  border-radius: var(--bs-border-radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  appearance: textfield;
+  -moz-appearance: textfield;
+
+  &::-webkit-outer-spin-button,
+  &::-webkit-inner-spin-button {
+    margin: 0;
+    -webkit-appearance: none;
+  }
+
+  &:hover {
+    border-color: rgba(var(--bs-primary-rgb), 0.3);
+  }
+
+  &:focus {
+    border-color: rgba(var(--bs-primary-rgb), 0.7);
+    background: var(--bs-body-bg);
+    outline: 0;
+    box-shadow: 0 0 0 0.15rem rgba(var(--bs-primary-rgb), 0.2);
+  }
+
+  &[aria-invalid="true"] {
+    border-color: var(--bs-danger);
+  }
+}
+
+.dramaturgy-foe-count-message {
+  color: var(--bs-danger-text-emphasis, var(--bs-danger));
+  font-size: 0.875rem;
+}
+
+// In the foe's modal: a labelled field with room for two digits.
+.dramaturgy-foe-count.is-in-modal {
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0;
+  color: var(--bs-body-color);
+  font-size: 1rem;
+  cursor: default;
+
+  .dramaturgy-foe-count-label {
+    flex: 1 1 100%;
+    color: var(--bs-secondary-color);
+    font-size: 0.875rem;
+    font-weight: 400;
+  }
+
+  .dramaturgy-foe-count-input {
+    width: 4.5rem;
+    padding: 0.3rem 0.5rem;
+    border-color: rgba(var(--bs-primary-rgb), 0.35);
+    background: rgba(var(--bs-primary-rgb), 0.05);
+    font-size: 1.1rem;
+    text-align: left;
+    appearance: auto;
+    -moz-appearance: number-input;
+
+    &::-webkit-outer-spin-button,
+    &::-webkit-inner-spin-button {
+      -webkit-appearance: auto;
+    }
+  }
+}
+
+@media (pointer: coarse) {
+  .dramaturgy-foe-count-input {
+    width: 3.2ch;
+    min-height: 1.9rem;
+  }
+}
+
 .dramaturgy-chip-tool {
   display: inline-flex;
   flex: none;
@@ -1096,6 +1202,45 @@ article.dramaturgy-choice:hover {
     color: var(--bs-danger);
     background: rgba(var(--bs-danger-rgb), 0.12);
   }
+}
+
+// A register item players see whatever the switch says (a player brewed it, a player
+// character holds it): the open eye as a mark, no switch.
+.dramaturgy-chip-tool.is-locked {
+  position: relative;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.35);
+  color: rgba(var(--bs-primary-rgb), 0.85);
+  cursor: default;
+
+  // The lock sits on the eye's corner on a disc of the page colour, big enough to tell the
+  // mark from a live eye at a glance.
+  .dramaturgy-eye-lock {
+    position: absolute;
+    right: -0.15rem;
+    bottom: -0.1rem;
+    padding: 0.1rem;
+    border-radius: 50%;
+    background: var(--bs-body-bg);
+    color: var(--bs-body-color);
+    font-size: 0.62rem;
+    box-sizing: content-box;
+  }
+
+  &:hover {
+    color: rgba(var(--bs-primary-rgb), 0.7);
+    background: transparent;
+  }
+}
+
+// Why a register item stayed shown after its eye was clicked (campaign_plot.js).
+.dramaturgy-register-note {
+  margin: 0 0 0.35rem 2.8rem;
+  padding: 0.3rem 0.5rem;
+  border-left: 2px solid var(--bs-primary);
+  background: rgba(var(--bs-primary-rgb), 0.08);
+  color: var(--bs-secondary-color);
+  font-size: 0.78rem;
+  line-height: 1.4;
 }
 
 .dramaturgy-chip-tools {

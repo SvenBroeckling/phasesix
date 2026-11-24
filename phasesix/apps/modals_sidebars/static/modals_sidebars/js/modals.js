@@ -97,6 +97,26 @@ class SiteModal {
             dispatch(this.eventAfter);
         });
 
+        // A modal opened from the sidebar hides it (data-modal-event-show="sidebar-right-hide").
+        // The sidebar's focus trap pulls the focus into the sidebar and drops it on <body> when
+        // the sidebar is gone, and it switches off the modal's trap too (Bootstrap's traps share
+        // one event namespace). Give the focus back to the modal, so Escape and Tab work in it.
+        document.addEventListener("hidden.bs.offcanvas", () => {
+            if (
+                !this.modalElement.classList.contains("show") ||
+                this.modalElement.contains(document.activeElement)
+            ) {
+                return;
+            }
+            const trap = this.modal._focustrap;
+            if (trap) {
+                trap.deactivate();
+                trap.activate();
+            } else {
+                this.modalElement.focus();
+            }
+        });
+
         document.addEventListener("modal-show", (event) => {
             this.modal.show();
         });

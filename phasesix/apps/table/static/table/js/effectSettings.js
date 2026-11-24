@@ -61,6 +61,9 @@ export const PERFORMANCE_EFFECTS = [
   { key: "cursors", cost: { blink: "low", gecko: "high" }, reduced: false },
   { key: "pings", cost: { blink: "low", gecko: "medium" }, reduced: true },
   { key: "dice", cost: { blink: "low", gecko: "low" }, reduced: true },
+  // Dice and 3D objects let go of fast fly on and land (PropLayer's flights, at most 12 at once
+  // for about a second); off, a release places them and others' tosses land at once.
+  { key: "toss", cost: { blink: "low", gecko: "low" }, reduced: true },
   // Token ghosts while dragging (the own and others'), drops and others' moves gliding to their
   // new place, and the trails behind them (each mover's own, chosen under "Appearance").
   { key: "token-motion", cost: { blink: "low", gecko: "medium" }, reduced: true },
@@ -71,8 +74,8 @@ const REDUCED = new Set(PERFORMANCE_EFFECTS.filter((effect) => effect.reduced).m
 
 /** Keys of `PERFORMANCE_EFFECTS`, most expensive first, per engine. */
 const RANK = {
-  blink: ["path-motions", "token-frames", "image-effects", "prop-lights", "table-effect", "cursors", "pings", "image-frames", "fog-styles", "panel-blur", "cloth-pattern", "token-motion", "dice"],
-  gecko: ["table-effect", "panel-blur", "cursors", "image-effects", "fog-styles", "prop-lights", "path-motions", "token-frames", "pings", "token-motion", "image-frames", "cloth-pattern", "dice"],
+  blink: ["path-motions", "token-frames", "image-effects", "prop-lights", "table-effect", "cursors", "pings", "image-frames", "fog-styles", "panel-blur", "cloth-pattern", "token-motion", "dice", "toss"],
+  gecko: ["table-effect", "panel-blur", "cursors", "image-effects", "fog-styles", "prop-lights", "path-motions", "token-frames", "pings", "token-motion", "image-frames", "cloth-pattern", "dice", "toss"],
 };
 
 /** @returns {BrowserEngine} */

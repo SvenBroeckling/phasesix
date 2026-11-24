@@ -1,6 +1,11 @@
+import re
+
 from django.template import Library
+from django.urls import reverse
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
+from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext
 
 from apps.armory.models import WeaponModificationType
 from apps.rules.models import filter_for_extensions
@@ -36,11 +41,18 @@ def _use_protection_icons(context):
 
 
 def _render_protection_symbol(show_icon, icon_class, color_class, letter, title, size):
+    """One protection token: its icon or its letter, named by ``title``. Every
+    part is escaped, the kind's name and letter come from the database."""
     base_classes = f"{size} {color_class}".strip()
     if show_icon:
-        return mark_safe(f'<i class="{base_classes} {icon_class}" title="{title}"></i>')
-    return mark_safe(
-        f'<span class="{base_classes} fw-bold align-middle" title="{title}">{letter}</span>'
+        return format_html(
+            '<i class="{} {}" title="{}"></i>', base_classes, icon_class, title
+        )
+    return format_html(
+        '<span class="{} fw-bold align-middle" title="{}">{}</span>',
+        base_classes,
+        title,
+        letter,
     )
 
 
@@ -227,10 +239,11 @@ def character_knowledge_skill_value(character, knowledge):
 
 @register.simple_tag
 def character_knowledge_value(character, knowledge):
-    cnd = character.knowledge_dict().get(knowledge, None)
-    if cnd is None:
+    """The knowledge's dice (``Character.knowledge_breakdown``), None when no
+    source gives the character this knowledge."""
+    if knowledge not in character.knowledge_dict():
         return None
-    return character.characterskill_set.get(skill=knowledge.skill).value + cnd
+    return character.knowledge_breakdown(knowledge).total
 
 
 @register.simple_tag
@@ -246,6 +259,15 @@ def character_skill_value(character, skill):
 @register.filter
 def currency_quantity(object, currency_map_unit):
     return object.currency_quantity(currency_map_unit)
+
+
+@register.simple_tag
+def currency_input_value(character, currency_map_unit, typed_quantities=None):
+    """What the currency form shows for a unit: the text typed into a refused
+    save (``typed_quantities``, unit id -> text), else the stored quantity."""
+    if typed_quantities and currency_map_unit.id in typed_quantities:
+        return typed_quantities[currency_map_unit.id]
+    return character.currency_quantity(currency_map_unit)
 
 
 @register.simple_tag
@@ -302,3 +324,130 @@ def fill_queryset_to(qs, max_length):
     while len(result) < max_length:
         result.append(FillProxyModel())
     return result
+
+
+# Breakdown entries (sidebar/_breakdown.html, _breakdown_group.html): per kind the
+# sigil's game icon, the caption and the sidebar of the source row.
+BREAKDOWN_KIND_ICONS = {
+    "base": "gi-delapouite-cube",
+    "lineage": "gi-lorc-dna1",
+    "lineage_template": "gi-delapouite-family-tree",
+    "template": "gi-lorc-scroll-unfurled",
+    "riot_gear": "gi-delapouite-chest-armor",
+    "quirk": "gi-lorc-monster-grasp",
+    "body_modification": "gi-delapouite-cyber-eye",
+    "attribute": "gi-delapouite-muscular-torso",
+    "skill": "gi-lorc-brain",
+    "manual": "gi-lorc-quill",
+    "encumbrance": "gi-delapouite-weight",
+}
+BREAKDOWN_KIND_LABELS = {
+    "base": _("Base value"),
+    "lineage": _("Lineage"),
+    "lineage_template": _("Lineage template"),
+    "template": _("Character template"),
+    "riot_gear": _("Riot gear"),
+    "quirk": _("Quirk"),
+    "body_modification": _("Body modification"),
+    "attribute": _("Attribute"),
+    "skill": _("Skill"),
+    "manual": _("Manual adjustment"),
+    "encumbrance": _("Encumbrance"),
+}
+BREAKDOWN_SOURCE_SIDEBARS = {
+    "template": "template",
+    "lineage_template": "template",
+    "riot_gear": "riot_gear",
+    "encumbrance": "riot_gear",
+    "quirk": "quirk",
+    "body_modification": "body_modification",
+    "attribute": "attribute",
+    "skill": "skill",
+}
+
+
+@register.filter
+def breakdown_kind_icon(kind):
+    return BREAKDOWN_KIND_ICONS.get(kind, "gi-lorc-cog")
+
+
+@register.filter
+def breakdown_kind_label(kind):
+    return str(BREAKDOWN_KIND_LABELS.get(kind, _("Other")))
+
+
+@register.filter
+def breakdown_source_url(entry):
+    """The sidebar of the row an entry comes from, or "" without one."""
+    sidebar = BREAKDOWN_SOURCE_SIDEBARS.get(entry.kind)
+    if entry.source is None or sidebar is None:
+        return ""
+    return reverse(
+        "characters:xhr_sidebar",
+        kwargs={"pk": entry.source.pk, "sidebar_template": sidebar},
+    )
+
+
+@register.filter
+def signed_amount(value, unsigned_when_positive=False):
+    """``+2``, ``−1`` (a real minus) or ``0``; with the argument a positive
+    number has no sign, as the first line of a sum or a total."""
+    try:
+        value = int(value)
+    except (TypeError, ValueError):
+        return value
+    if value < 0:
+        return f"−{-value}"
+    if value > 0 and not unsigned_when_positive:
+        return f"+{value}"
+    return str(value)
+
+
+@register.filter
+def compact_breakdowns(items):
+    """The ``BreakdownItem``s with one source or none (they share one card)."""
+    return [item for item in items if item.compact]
+
+
+@register.filter
+def full_breakdowns(items):
+    """The ``BreakdownItem``s with several sources (a section each)."""
+    return [item for item in items if not item.compact]
+
+
+@register.simple_tag
+def max_currency_quantity():
+    """The largest quantity of one currency unit the currency form accepts."""
+    from apps.characters.views.counters import MAX_CURRENCY_QUANTITY
+
+    return MAX_CURRENCY_QUANTITY
+
+
+# The numbers of dice the custom roll offers with one tap (sidebar/_custom_roll.html).
+CUSTOM_ROLL_PICKS = (2, 3, 4, 5, 6, 8, 10, 12)
+
+
+@register.simple_tag
+def custom_roll_picks():
+    return CUSTOM_ROLL_PICKS
+
+
+@register.simple_tag
+def shields_ready(character):
+    """The protection points a character can spend now: the innate shields of the
+    base protection and the unspent ones of the equipped riot gear."""
+    gear = sum(
+        total["available_protection"] for total in character.total_protection_available
+    )
+    return max(character.base_protection, 0) + gear
+
+
+DICE_NOTATION_RE = re.compile(r"(?<![A-Za-z])(\d*)d(\d+)")
+
+
+@register.filter
+def dice_label(roll):
+    """A roll string such as "2d6+1" as the page's language writes it ("2W6+1" in
+    German), for the label only: the roll sent to the server keeps its "d"."""
+    die = pgettext("dice notation, the d of 2d6", "d")
+    return DICE_NOTATION_RE.sub(lambda match: f"{match[1]}{die}{match[2]}", str(roll))

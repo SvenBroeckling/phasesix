@@ -1,11 +1,12 @@
 from collections import defaultdict
 from functools import cache
 
-from django.db.models import Exists, prefetch_related_objects
+from django.db.models import Exists, Prefetch, prefetch_related_objects
 from django.urls import reverse
 from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
 
+from apps.homebrew.visibility import with_player_visibility
 from apps.plots.models import PLOT_ELEMENT_LINKS, PlotElement
 from apps.worlds.wiki_links import WikiLinks
 
@@ -45,18 +46,27 @@ def prepare_campaign_plot_elements(elements, campaign, user, role=None):
     (``is_title_only``). GM notes are for the game master alone.
 
     ``<kind>_links`` (``npc_links``, ``foe_links``, ...) are the links the
-    viewer sees; ``link.item`` is the linked object. Each level is loaded with
-    one query and its links prefetched. The annotated children are stored as
-    ``element.prepared_children`` for the templates.
+    viewer sees, in the order they were made; ``link.item`` is the linked
+    object. Each level is loaded with one query and its links prefetched.
+    The annotated children are stored as ``element.prepared_children`` for
+    the templates.
     """
     role = role or _CampaignRole(campaign, user)
     may_edit = role.may_edit(user)
     elements = list(elements)
+    # Links in the order they were made: the rows' storage order changes when
+    # a link is updated (its count, its visibility), and the chips must not
+    # move with it. The table's scene listing (table.plot_items.plot_listing),
+    # a plot's copy (Plot.clone) and the MCP's writes keep the same order.
     prefetch_related_objects(
         elements,
         *(
-            f"{_LINK_ACCESSORS[kind]}__{through.item_field}"
+            lookup
             for kind, (relation, through) in PLOT_ELEMENT_LINKS.items()
+            for lookup in (
+                Prefetch(_LINK_ACCESSORS[kind], through.objects.order_by("pk")),
+                f"{_LINK_ACCESSORS[kind]}__{through.item_field}",
+            )
         ),
     )
 
@@ -258,7 +268,53 @@ class PlotContent:
     @cached_property
     def unassigned_foes(self):
         """The foes of the plot's pool that no element links (game master)."""
-        return self._unassigned("foes")
+        return self._shown_anyway(self._unassigned("foes"))
+
+    def _shown_anyway(self, foes):
+        """Mark the campaign's homebrew foes that players see whatever the
+        scenes say, for the game master's register: ``shown_anyway`` is the
+        ``ShownBecause`` value (``player_brewed``, ``flag`` or ``held``), else
+        None. The register's foe eye switches the scene links; this says
+        where players see the foe all the same (its Homebrew tab). One query.
+        """
+        from apps.homebrew.visibility import ShownBecause
+        from apps.rules.models import Foe
+
+        for foe in foes:
+            foe.shown_anyway = None
+        if self.campaign is None or not self.may_edit or not foes:
+            return foes
+        rows = with_player_visibility(
+            Foe.objects.filter(pk__in=[foe.pk for foe in foes]), self.campaign
+        ).values_list(
+            "pk",
+            "shown_because",
+            "visible_to_players",
+            "held_by_player_character",
+            "is_homebrew",
+            "homebrew_campaign_id",
+            "homebrew_plot_id",
+        )
+        anyway = {}
+        for pk, reason, flag, held, brewed, campaign_id, plot_id in rows:
+            if not brewed or campaign_id != self.campaign.pk or plot_id:
+                continue
+            if reason == ShownBecause.PLAYER_BREWED:
+                anyway[pk] = ShownBecause.PLAYER_BREWED.value
+            elif flag:
+                anyway[pk] = ShownBecause.FLAG.value
+            elif held:
+                anyway[pk] = ShownBecause.HELD.value
+        for foe in foes:
+            foe.shown_anyway = anyway.get(foe.pk)
+        # What players see first (by a scene or anyway), as in ``_items``.
+        return sorted(
+            foes,
+            key=lambda foe: (
+                not (foe.is_visible or foe.shown_anyway),
+                str(foe).casefold(),
+            ),
+        )
 
     @cached_property
     def unassigned_locations(self):
@@ -274,8 +330,9 @@ class PlotContent:
         if self.plot is None or not self.may_edit:
             return Item.objects.none()
         if self.campaign is not None:
-            # Lore copies of an adopted master are campaign homebrew too.
-            return Item.objects.homebrew(campaign=self.campaign)
+            # Lore copies of an adopted master are campaign homebrew too. The
+            # game master's alone (may_edit), hidden ones included.
+            return Item.objects.homebrew_with_secrets(self.campaign)
         if self.plot.is_master:
             return Item.objects.lore(self.plot)
         return Item.objects.none()
@@ -285,11 +342,28 @@ class PlotContent:
         """The plot's items by name, for the game master alone: a master's
         plot lore or a campaign's homebrew items. Each carries the
         ``edit_url`` and ``delete_url`` of its form (modals)."""
-        items = list(self.queryset("items").select_related("type"))
+        items = self.queryset("items").select_related("type")
+        if self.campaign is not None:
+            items = with_player_visibility(items, self.campaign)
+        items = list(items)
         for item in items:
             item.element_ids = []
-            # No scene shows or hides items.
-            item.is_visible = True
+            if self.campaign is not None:
+                # No scene shows items: the game master's switch (or a
+                # player character holding it) does. The register's eye
+                # switches the flag (campaigns:xhr_homebrew_visibility).
+                item.is_visible = item.shown_to_players
+                item.visibility_url = reverse(
+                    "campaigns:xhr_homebrew_visibility",
+                    kwargs={
+                        "pk": self.campaign.pk,
+                        "object_type": "item",
+                        "homebrew_pk": item.pk,
+                    },
+                )
+            else:
+                # A master's lore has no players.
+                item.is_visible = True
             if self.campaign is None:
                 kwargs = {"pk": self.plot.pk, "object_type": "item", "lore_pk": item.pk}
                 edit, delete = (
@@ -321,7 +395,11 @@ class PlotContent:
                 url = reverse(
                     "characters:xhr_character_objects", kwargs={"object_type": "item"}
                 )
-                return f"{url}?campaign_pk={self.campaign.pk}&omit_category_list=true"
+                # Made from the plot: hidden from players at first.
+                return (
+                    f"{url}?campaign_pk={self.campaign.pk}"
+                    "&omit_category_list=true&place=plot"
+                )
             if not plot.is_master:
                 return None
             return reverse(
@@ -441,7 +519,7 @@ class PlotContent:
 
     @cached_property
     def foes(self):
-        return self._items("foes")
+        return self._shown_anyway(self._items("foes"))
 
     @cached_property
     def locations(self):
@@ -503,7 +581,8 @@ def _set_collapsed_summary(element):
     """What a collapsed node hides, so its title row can still show it."""
     element.part_count = len(element.display_children)
     element.npc_count = len(element.npc_links)
-    element.foe_count = len(element.foe_links)
+    # Foes, not links: a scene with 6 legionaries and a centurion has 7.
+    element.foe_count = sum(link.count for link in element.foe_links)
     element.location_count = len(element.location_links)
     element.handout_count = len(element.handout_links)
     element.has_text = bool(

@@ -1,14 +1,18 @@
 // @ts-check
+import { DIE_SIDES } from "./diceModels.js";
+import { DICE_SKIN_FAMILIES, diceSkinFamily, diceSkinNames } from "./diceSkins.js";
+import { FramePicker } from "./FramePicker.js";
 import { IMAGE_KINDS } from "./GmActions.js";
-import { t } from "./i18n.js";
+import { t, tOr } from "./i18n.js";
 import { readImageEffect } from "./ImageEffects.js";
 import { icon } from "./objects/icons.js";
 import { AudioObject } from "./objects/AudioObject.js";
+import { dieLabel, readDie } from "./objects/DieObject.js";
 import { IMAGE_FRAME_NAMES, readImageFrame } from "./objects/imageFrames.js";
 import { readPlayback } from "./objects/PlaybackSync.js";
-import { NOTE_ALIGNS, NOTE_FONTS, NOTE_SIZES, NOTE_STYLES, readNoteLook } from "./objects/noteStyles.js";
+import { isLabel, LABEL_SIZES, NOTE_ALIGNS, NOTE_FONTS, NOTE_INKS, NOTE_SIZES, NOTE_STYLES, readNoteLook } from "./objects/noteStyles.js";
 import { MAX_BORDER_WIDTH, readBorder, readShape, SHAPES } from "./objects/token.js";
-import { previewToken, readTokenFrame, setPreview, TOKEN_FRAMES, tokenLooks } from "./objects/tokenFrames.js";
+import { readTokenFrame, tokenLooks } from "./objects/tokenFrames.js";
 import { readStoredFlag, writeStoredFlag } from "./storedFlag.js";
 import { appendEffectOptions, EFFECT_KINDS } from "./TableEffects.js";
 import { ARRANGE_ACTIONS, minCount } from "./selectionGeometry.js";
@@ -28,6 +32,7 @@ import { button, field, input, setValue } from "./ui.js";
 /** @typedef {import("./objects/noteStyles.js").NoteFont} NoteFont */
 /** @typedef {import("./objects/noteStyles.js").NoteSize} NoteSize */
 /** @typedef {import("./objects/noteStyles.js").NoteAlign} NoteAlign */
+/** @typedef {import("./objects/noteStyles.js").NoteInk} NoteInk */
 
 /** Phones: the panel is a bottom sheet (see table.css), collapsed to its title by default. */
 const SHEET_QUERY = "(max-width: 576px)";
@@ -40,11 +45,15 @@ const SHEET_STORAGE_KEY = "table.inspectorExpanded";
 const REVEAL_MARGIN = 60;
 const REVEAL_BELOW = 92;
 const REVEAL_TOP = 56;
+/** A die's value field sends once it rests this long (ms). */
+const VALUE_PAUSE_MS = 450;
 /**
  * GM panel for the selected object(s): name, visibility, lock, layer, stacking, which players
- * control them, for tokens their frame, colour and shape, for notes their paper, font, size and alignment and for images and battlemaps their
- * animated effect and frame. With several objects selected, every change applies to
- * all of them; mixed values show as indeterminate / empty.
+ * control them, for tokens their frame, colour and shape, for notes their paper, font, size and alignment (text labels also their ink) and for images and battlemaps their
+ * animated effect and frame, for dice their type, value (set or rolled) and skin. With several
+ * objects selected, every change applies to all of them; mixed values show as indeterminate /
+ * empty. A player who selects dice gets their part alone, its controls as far as they may use
+ * them (access.js `mayRollDie`, `mayChangeDieSkin`).
  *
  * On phones it is a bottom sheet that shows only its title until expanded. When a new selection
  * or expanding it would put the selection (with its step arrows) under the sheet, the camera
@@ -53,7 +62,10 @@ const REVEAL_TOP = 56;
 export class Inspector {
   /**
    * @param {{root: HTMLElement, store: ObjectStore, selection: Selection, actions: GmActions,
-   *   players: Player[], camera?: Camera, onError?: (message: string) => void}} options
+   *   players: Player[], camera?: Camera, onError?: (message: string) => void,
+   *   mayKeep?: (object: TableObject) => boolean,
+   *   onKeep?: (object: TableObject, kind: "handout" | "location") => void}} options
+   *   `mayKeep`/`onKeep`: whether a picture can be kept as a handout or location, and keeping it
    *   What shows follows the store's `access`: the whole panel for who manages the table; for a
    *   player the look controls the GM allows for the notes they control, or, while players edit
    *   everything, the whole panel for objects they may move, but for the GM's fields
@@ -66,8 +78,12 @@ export class Inspector {
     players,
     camera,
     onError = () => {},
+    mayKeep = () => false,
+    onKeep = () => {},
   }) {
     this.onError = onError;
+    this.mayKeep = mayKeep;
+    this.onKeep = onKeep;
     this.camera = camera || null;
     this.store = store;
     this.selection = selection;
@@ -170,9 +186,15 @@ export class Inspector {
     // The width is the classic frame's line; other frames draw their own.
     this.widthField = field(t("border.width"), this.widthInput);
     this.shapeSelect = select(SHAPES.map((shape) => [shape, t(`shape.${shape}`)]));
+    // The frame is a button with the current one; its menu of every frame opens beside the panel.
+    this.framePicker = new FramePicker({
+      root,
+      panel: this.element,
+      onPick: (frame) => this.actions.setFrame(this._tokenIds(), frame),
+    });
     this.borderGroup.append(
       borderLegend,
-      this._buildFrames(),
+      this.framePicker.element,
       field(t("border.color"), this.colorInput),
       this.widthField,
       field(t("border.shape"), this.shapeSelect),
@@ -190,7 +212,7 @@ export class Inspector {
     this.noteGroup = document.createElement("fieldset");
     this.noteGroup.className = "table-panel__group table-inspector__notes";
     const noteLegend = document.createElement("legend");
-    noteLegend.textContent = t("note.title");
+    this.noteLegend = noteLegend;
     this.noteStyleSelect = select(Object.entries(NOTE_STYLES).map(([id, style]) => [id, t(style.label)]));
     this.noteFontSelect = select(Object.entries(NOTE_FONTS).map(([id, label]) => [id, t(label)]));
     this.noteSizeSelect = select(Object.entries(NOTE_SIZES).map(([id, size]) => [id, t(size.label)]));
@@ -202,8 +224,19 @@ export class Inspector {
       field(t("note.size"), this.noteSizeSelect),
       field(t("note.align"), this.noteAlignSelect),
     );
-    /** The note look controls by the permission (permissions.js) that guards them. */
-    this.noteControls = { style: this.noteStyleSelect, font: this.noteFontSelect, size: this.noteSizeSelect, align: this.noteAlignSelect };
+    const inks = this._buildInks();
+    this.inkField = inks.group;
+    this.inkInputs = inks.inputs;
+    this.inkName = inks.name;
+    this.noteGroup.append(inks.group);
+    /** The note look controls (their rows) by the permission (permissions.js) that guards them. */
+    this.noteControls = {
+      style: this.noteStyleSelect.closest("label") || this.noteStyleSelect,
+      font: this.noteFontSelect.closest("label") || this.noteFontSelect,
+      size: this.noteSizeSelect.closest("label") || this.noteSizeSelect,
+      align: this.noteAlignSelect.closest("label") || this.noteAlignSelect,
+      color: this.inkField,
+    };
     this.noteStyleSelect.addEventListener("change", () => {
       const style = /** @type {NoteStyle} */ (this.noteStyleSelect.value);
       // A new paper brings its own font.
@@ -262,6 +295,22 @@ export class Inspector {
     });
     this.imageFrameGroup.append(imageFrameLegend, field(t("imageFrame.title"), this.imageFrameSelect), imageFrameHint);
 
+    const kept = this._buildKept();
+    this.keptGroup = kept.group;
+    this.keptLink = kept.link;
+    this.keptKind = kept.kind;
+    this.keptActions = kept.actions;
+    this.keptHint = kept.hint;
+
+    const dice = this._buildDice();
+    this.dieGroup = dice.group;
+    this.dieSidesSelect = dice.sidesSelect;
+    this.dieSidesField = dice.sidesField;
+    this.dieValueInput = dice.valueInput;
+    this.dieValueField = dice.valueField;
+    this.dieRollButton = dice.rollButton;
+    this.dieSkinSelect = dice.skinSelect;
+
     this.audioMixInput = input("range", { min: "0", max: "100", step: "1" });
     this.audioMixField = field(t("inspector.audioMix"), this.audioMixInput);
     this.audioMixField.classList.add("table-inspector__gm");
@@ -293,6 +342,8 @@ export class Inspector {
       this.noteGroup,
       this.effectGroup,
       this.imageFrameGroup,
+      this.keptGroup,
+      this.dieGroup,
       this.audioMixField,
     );
     root.append(this.element);
@@ -304,69 +355,246 @@ export class Inspector {
     });
     store.on("removed", refresh);
     store.on("state", refresh);
-    // The "Default" tile shows the player's (or the GM's) current choice.
+    // "Standard" shows the player's (or the GM's) current choice.
     tokenLooks.on("change", () => {
       if (!this.element.hidden) this.update();
     });
   }
 
   /**
-   * The frame picker: "Default" (the token follows its player's or the GM's frame), then every
-   * frame, as radio tiles with a small token each; the caption names the choice.
+   * A text label's inks as tiles: each shows letters in that ink with its outline, the way the
+   * label draws them, and is named by the ink. Only for text labels: a paper has no ink.
    */
-  _buildFrames() {
+  _buildInks() {
     const group = document.createElement("div");
-    group.className = "table-panel__field is-wide table-inspector__frame-field";
+    group.className = "table-panel__field is-wide table-inspector__ink-field";
     const title = document.createElement("span");
-    title.textContent = t("frame.title");
+    title.id = "table-inspector-ink-title";
+    title.textContent = t("note.ink");
     const tiles = document.createElement("div");
-    tiles.className = "table-inspector__frames";
+    tiles.className = "table-inspector__inks";
     tiles.setAttribute("role", "radiogroup");
-    tiles.setAttribute("aria-label", t("frame.title"));
-    /** @type {Map<string, {input: HTMLInputElement, token: HTMLElement}>} "" is the default */
-    this.frameTiles = new Map();
-    for (const value of ["", ...TOKEN_FRAMES]) {
-      const name = value ? t(/** @type {any} */ (`frame.${value}`)) : t("frame.default");
+    tiles.setAttribute("aria-labelledby", title.id);
+    /** @type {Map<NoteInk, HTMLInputElement>} */
+    const inputs = new Map();
+    for (const [ink, { label }] of /** @type {[NoteInk, {label: any}][]} */ (Object.entries(NOTE_INKS))) {
+      const name = t(label);
       const tile = document.createElement("label");
-      tile.className = "table-inspector__frame";
+      tile.className = "table-inspector__ink";
+      tile.dataset.noteInk = ink;
       tile.title = name;
       const radio = input("radio");
-      radio.name = "table-inspector-frame";
-      radio.value = value;
+      radio.name = "table-inspector-ink";
+      radio.value = ink;
       radio.setAttribute("aria-label", name);
       radio.addEventListener("change", () => {
-        if (radio.checked) this.actions.setFrame(this._tokenIds(), value ? /** @type {any} */ (value) : null);
+        if (radio.checked) this.actions.setNoteLook(this._labelIds(), { ink });
       });
-      const token = previewToken(/** @type {any} */ (value || "classic"), "round", "");
-      tile.append(radio, token);
-      if (!value) tile.classList.add("is-default");
+      const sample = document.createElement("span");
+      sample.className = "table-inspector__ink-sample";
+      sample.setAttribute("aria-hidden", "true");
+      sample.textContent = "Aa";
+      tile.append(radio, sample);
       tiles.append(tile);
-      this.frameTiles.set(value, { input: radio, token });
+      inputs.set(ink, radio);
     }
-    this.frameCaption = document.createElement("span");
-    this.frameCaption.className = "table-inspector__frame-name";
-    group.append(title, tiles, this.frameCaption);
-    return group;
+    const name = document.createElement("span");
+    name.className = "table-inspector__frame-name";
+    group.append(title, tiles, name);
+    return { group, inputs, name };
   }
 
   /**
-   * Show the tokens' frames: the shared choice checked (none when they differ), the previews in
-   * the first token's shape, the "Default" tile with the first token's default frame.
+   * A picture's handout or map in the plot (the GM's): its name, linking to the plot in a new
+   * tab, or the buttons that keep it.
+   */
+  _buildKept() {
+    const group = document.createElement("fieldset");
+    group.className = "table-panel__group table-inspector__kept table-inspector__gm";
+    const legend = document.createElement("legend");
+    legend.textContent = t("kept.title");
+    const line = document.createElement("p");
+    line.className = "table-inspector__kept-line";
+    const kind = document.createElement("span");
+    kind.className = "table-inspector__kept-kind";
+    const link = document.createElement("a");
+    link.className = "table-inspector__kept-link";
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.title = t("kept.opens");
+    const opens = document.createElement("span");
+    opens.className = "table-inspector__kept-opens";
+    opens.id = "table-inspector-kept-opens";
+    opens.textContent = t("kept.opens");
+    opens.hidden = true;
+    link.setAttribute("aria-describedby", opens.id);
+    const linkText = document.createElement("span");
+    link.append(linkText, icon("external"));
+    link.lastElementChild?.setAttribute("aria-hidden", "true");
+    line.append(kind, link, opens);
+    const hint = document.createElement("p");
+    hint.className = "table-panel__muted";
+    hint.textContent = t("kept.renameHint");
+    const actions = document.createElement("div");
+    actions.className = "table-panel__row";
+    actions.append(
+      button(t("keep.asHandout"), () => this._keep("handout"), "table-panel__button"),
+      button(t("keep.asMap"), () => this._keep("location"), "table-panel__button"),
+    );
+    group.append(legend, line, hint, actions);
+    return { group, link, kind, actions, hint, line };
+  }
+
+  /** @param {"handout" | "location"} kind */
+  _keep(kind) {
+    const object = this.objects.length === 1 ? this.objects[0] : null;
+    if (object && this.mayKeep(object)) this.onKeep(object, kind);
+  }
+
+  /**
+   * Show the selected picture's handout or map, or the buttons to keep it; hidden for anything
+   * else, several objects, players and tables that keep nothing.
+   * @param {TableObject[]} objects
+   * @param {boolean} gm
+   */
+  _showKept(objects, gm) {
+    const object = objects.length === 1 && gm && IMAGE_KINDS.has(objects[0].kind) ? objects[0] : null;
+    const item = object?.data.plot_item;
+    const keepable = !!object && this.mayKeep(object);
+    this.keptGroup.hidden = !item && !keepable;
+    if (this.keptGroup.hidden) return;
+    const line = /** @type {HTMLElement} */ (this.keptLink.parentElement);
+    line.hidden = !item;
+    this.keptHint.hidden = !item;
+    this.keptActions.hidden = !!item;
+    if (!item) return;
+    this.keptKind.textContent = t(item.kind === "location" ? "kept.map" : "kept.handout");
+    /** @type {HTMLElement} */ (this.keptLink.firstElementChild).textContent = item.name;
+    this.keptLink.href = item.url;
+  }
+
+  /**
+   * A die's type (the GM's), its value with "Roll" beside it, and its skin, the skins grouped
+   * by their families as in the dice settings.
+   */
+  _buildDice() {
+    const group = document.createElement("fieldset");
+    group.className = "table-panel__group table-inspector__dice";
+    const legend = document.createElement("legend");
+    legend.textContent = t("die.title");
+    const sidesSelect = select(DIE_SIDES.map((sides) => [String(sides), t("die.type", { sides })]));
+    const sidesField = field(t("die.sides"), sidesSelect);
+    sidesSelect.addEventListener("change", () => {
+      const sides = Number(sidesSelect.value);
+      if (DIE_SIDES.includes(sides)) this.actions.setDieSides(this._dieIds(), sides);
+    });
+    const valueInput = input("number", { min: "1", max: "20", step: "1" });
+    const valueField = field(t("die.value"), valueInput);
+    // Sent once the value rests (a spinner or arrow keys step through several), at once on
+    // Enter or when the field is left.
+    let timer = 0;
+    /** @type {TableObject | null} */
+    let editing = null;
+    const send = () => {
+      window.clearTimeout(timer);
+      const die = editing;
+      editing = null;
+      if (!die || !this.store.get(die.id)) return;
+      const { sides, value } = readDie(die.data.data);
+      const wanted = Math.round(Number(valueInput.value));
+      if (!Number.isFinite(wanted) || wanted < 1 || wanted > sides) {
+        if (this.objects.includes(die)) setValue(valueInput, String(value), true);
+        return;
+      }
+      if (wanted !== value && !this.actions.dice([die.id], "set", wanted)) this.onError(t("die.offline"));
+    };
+    for (const type of ["input", "change"]) {
+      valueInput.addEventListener(type, () => {
+        const die = this.objects.length === 1 ? this.objects[0] : null;
+        if (!die || die.kind !== "die") return;
+        editing = die;
+        window.clearTimeout(timer);
+        timer = window.setTimeout(send, VALUE_PAUSE_MS);
+      });
+    }
+    valueInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") send();
+    });
+    valueInput.addEventListener("blur", send);
+    const rollButton = button(t("die.roll"), () => this._dice("roll"), "table-panel__button table-inspector__roll");
+    rollButton.title = t("die.keysHint");
+    const row = document.createElement("div");
+    row.className = "table-inspector__die-value";
+    row.append(valueField, rollButton);
+    const skinSelect = document.createElement("select");
+    const names = diceSkinNames();
+    for (const family of DICE_SKIN_FAMILIES) {
+      const optgroup = document.createElement("optgroup");
+      optgroup.label = tOr(`dice.family.${family}`, family);
+      for (const name of names.filter((one) => diceSkinFamily(one) === family)) {
+        const option = document.createElement("option");
+        option.value = name;
+        option.textContent = tOr(`dice.skin.${name}`, name);
+        optgroup.append(option);
+      }
+      skinSelect.append(optgroup);
+    }
+    const skinField = field(t("die.skin"), skinSelect, "is-wide");
+    skinSelect.addEventListener("change", () => {
+      if (names.includes(skinSelect.value)) this.actions.setDieSkin(this._dieIds(), skinSelect.value);
+    });
+    group.append(legend, sidesField, row, skinField);
+    return { group, sidesSelect, sidesField, valueInput, valueField, rollButton, skinSelect };
+  }
+
+  /**
+   * Set or roll the selected dice; offline nothing is sent.
+   * @param {"set" | "roll"} action
+   * @param {number} [value]
+   */
+  _dice(action, value) {
+    if (!this.actions.dice(this._dieIds(), action, value)) this.onError(t("die.offline"));
+  }
+
+  /**
+   * Show the selected dice: the shared type and skin, the value of a single one; what the user
+   * may not change is disabled.
+   * @param {TableObject[]} dice
+   */
+  _showDice(dice) {
+    const access = this.store.access;
+    const read = dice.map((die) => readDie(die.data.data));
+    const sides = new Set(read.map((die) => die.sides));
+    const skins = new Set(read.map((die) => die.skin));
+    this.dieSidesField.hidden = !access.mayManage;
+    setValue(this.dieSidesSelect, sides.size === 1 ? String(read[0].sides) : "", true);
+    const single = dice.length === 1;
+    this.dieValueField.hidden = !single;
+    if (single) {
+      this.dieValueInput.max = String(read[0].sides);
+      setValue(this.dieValueInput, String(read[0].value), true);
+    }
+    const mayRoll = dice.every((die) => access.mayRollDie(die));
+    this.dieValueInput.disabled = !mayRoll;
+    this.dieRollButton.disabled = !mayRoll;
+    // A skin outside the list (an older client's) shows blank.
+    this.dieSkinSelect.value = skins.size === 1 ? read[0].skin : "";
+    this.dieSkinSelect.disabled = !dice.every((die) => access.mayChangeDieSkin(die));
+  }
+
+  /**
+   * Show the tokens' frame on the picker: their shared choice ("" Standard, null when they
+   * differ), Standard as the first token's default frame, in its shape and colour.
    * @param {TableObject[]} tokens
    */
   _showFrames(tokens) {
-    const shape = readShape(tokens[0].data.data);
     const own = tokens.map((token) => readTokenFrame(token.data.data) || "");
-    const shared = own.every((frame) => frame === own[0]) ? own[0] : null;
-    const fallback = tokenLooks.defaultFor(tokens[0].data);
-    for (const [value, tile] of this.frameTiles) {
-      tile.input.checked = value === shared;
-      setPreview(tile.token, /** @type {any} */ (value || fallback), shape);
-    }
-    const fallbackName = t(/** @type {any} */ (`frame.${fallback}`));
-    this.frameCaption.textContent =
-      shared === null ? "–" : shared ? t(/** @type {any} */ (`frame.${shared}`)) : t("frame.defaultIs", { frame: fallbackName });
-    /** @type {HTMLElement} */ (this.frameTiles.get("")?.input.parentElement).title = t("frame.defaultIs", { frame: fallbackName });
+    this.framePicker.set({
+      value: own.every((frame) => frame === own[0]) ? own[0] : null,
+      fallback: tokenLooks.defaultFor(tokens[0].data),
+      shape: readShape(tokens[0].data.data),
+      color: readBorder(tokens[0].data.data).color,
+    });
     // The width only draws the classic frame.
     this.widthField.hidden = !tokens.every((token) => tokenLooks.frameFor(token.data) === "classic");
   }
@@ -392,29 +620,33 @@ export class Inspector {
       !editor &&
       movable &&
       objects.every((object) => object.kind === "note") &&
-      Object.keys(this.noteControls).some((what) => playerMay(what));
-    this.element.classList.toggle("is-player", playerNotes);
+      // The colour switch guards a label's ink; a paper's colour has no control here.
+      Object.keys(this.noteControls).some((what) => playerMay(what) && (what !== "color" || objects.every((object) => isLabel(object.data.data))));
+    // A player gets the dice part for the dice they select, its controls as far as they may.
+    const dice = objects.filter((object) => object.kind === "die");
+    const playerDice = !gm && !editor && objects.length > 0 && dice.length === objects.length && !access.readOnly;
+    this.element.classList.toggle("is-player", playerNotes || playerDice);
     this.element.classList.toggle("is-editor", editor);
-    for (const [what, control] of Object.entries(this.noteControls)) {
-      const row = control.closest("label");
-      if (row) row.hidden = !gm && !editor && !playerMay(what);
-    }
+    for (const [what, row] of Object.entries(this.noteControls)) row.hidden = !gm && !editor && !playerMay(what);
     // GM info is edited in its card (GmInfos), which knows its rules (always hidden, no layer).
-    this.element.hidden = !(gm || editor || playerNotes) || !objects.length || objects.some((object) => object.kind === "gminfo");
+    this.element.hidden = !(gm || editor || playerNotes || playerDice) || !objects.length || objects.some((object) => object.kind === "gminfo");
     if (this.element.hidden) {
       this._revealed = "";
+      this.framePicker.close();
       return;
     }
     const key = this._ids().join(" ");
     if (key !== this._revealed) {
       this._revealed = key;
+      // Another selection: a menu opened for the last one closes.
+      this.framePicker.close();
       this._scheduleReveal();
     }
 
     const single = objects.length === 1;
     // A marker without a name of its own is called by its style.
     const style = single && objects[0].kind === "marker" ? objects[0].data.data?.style : null;
-    const fallback = style ? t(`marker.style.${style}`) : t("inspector.title");
+    const fallback = style ? t(`marker.style.${style}`) : objects[0].kind === "die" ? dieLabel(objects[0].data) : t("inspector.title");
     this.title.textContent = single ? objects[0].data.name || fallback : t("inspector.titleMany", { count: objects.length });
     this.nameField.hidden = !single;
     if (single) setValue(this.nameInput, objects[0].data.name, true);
@@ -443,6 +675,7 @@ export class Inspector {
 
     const tokens = objects.filter((object) => object.kind === "token");
     this.borderGroup.hidden = !tokens.length;
+    if (!tokens.length) this.framePicker.close();
     if (tokens.length) {
       const border = readBorder(tokens[0].data.data);
       setValue(this.colorInput, border.color, true);
@@ -455,12 +688,25 @@ export class Inspector {
     this.noteGroup.hidden = !notes.length;
     if (notes.length) {
       const looks = notes.map((note) => readNoteLook(note.data.data));
-      /** @param {"style" | "font" | "size" | "align"} key */
+      /** @param {"style" | "font" | "size" | "align" | "ink"} key */
       const shared = (key) => (looks.every((look) => look[key] === looks[0][key]) ? looks[0][key] : "");
       setValue(this.noteStyleSelect, shared("style"), true);
       setValue(this.noteFontSelect, shared("font"), true);
       setValue(this.noteSizeSelect, shared("size"), true);
       setValue(this.noteAlignSelect, shared("align"), true);
+      // Text labels alone: the group is called "Text" and has the ink; a paper has none.
+      const labels = notes.every((note) => isLabel(note.data.data));
+      this.noteLegend.textContent = t(labels ? "note.labelTitle" : "note.title");
+      // The heading sizes are for labels: a paper shows a word or two of them.
+      for (const option of this.noteSizeSelect.options) {
+        if (LABEL_SIZES.has(option.value)) option.hidden = !labels && option.value !== shared("size");
+      }
+      if (!labels) this.inkField.hidden = true;
+      else {
+        const ink = /** @type {NoteInk | ""} */ (shared("ink"));
+        for (const [value, radio] of this.inkInputs) radio.checked = value === ink;
+        this.inkName.textContent = ink ? t(NOTE_INKS[ink].label) : "–";
+      }
     }
 
     const images = objects.filter((object) => IMAGE_KINDS.has(object.kind));
@@ -472,6 +718,9 @@ export class Inspector {
       setValue(this.effectIntensityInput, String(Math.round(effects[0].intensity * 100)), true);
       this.effectIntensityField.hidden = kinds.size === 1 && kinds.has("none");
     }
+    this.dieGroup.hidden = !dice.length;
+    if (dice.length) this._showDice(dice);
+    this._showKept(objects, gm);
     this.imageFrameGroup.hidden = !images.length;
     if (images.length) {
       const frames = new Set(images.map((image) => readImageFrame(image.data.data) || "none"));
@@ -497,6 +746,7 @@ export class Inspector {
     this.toggle.title = label;
     this.toggle.setAttribute("aria-label", label);
     if (remember) writeStoredFlag(SHEET_STORAGE_KEY, expanded, false);
+    if (!expanded) this.framePicker?.close();
     // Only the opened sheet can cover the selection; collapsing (the default it starts with)
     // uncovers it.
     if (expanded) this._scheduleReveal();
@@ -557,8 +807,16 @@ export class Inspector {
     return this.objects.filter((object) => object.kind === "note").map((object) => object.id);
   }
 
+  _labelIds() {
+    return this.objects.filter((object) => object.kind === "note" && isLabel(object.data.data)).map((object) => object.id);
+  }
+
   _imageIds() {
     return this.objects.filter((object) => IMAGE_KINDS.has(object.kind)).map((object) => object.id);
+  }
+
+  _dieIds() {
+    return this.objects.filter((object) => object.kind === "die").map((object) => object.id);
   }
 
   _tokenIds() {

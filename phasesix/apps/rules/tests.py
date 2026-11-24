@@ -1,21 +1,31 @@
-from io import BytesIO
+from io import BytesIO, StringIO
 
 from django.contrib.auth.models import AnonymousUser
+from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import connection
+from django.core.management import call_command
+from django.db import IntegrityError, connection, transaction
 from django.template import Context
-from django.test import TestCase, override_settings
+from django.template import Template as Template_
+from django.test import RequestFactory, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import translation
 from django.utils.safestring import mark_safe
 from PIL import Image
 
+from apps.armory.models import ProtectionType
+from apps.characters.models import Character, CharacterFoe
+from apps.homebrew.forms import CreateFoeForm
 from apps.magic.models import SpellOrigin
+from apps.rules import protection
 from apps.rules.models import (
     Attribute,
     Extension,
     Foe,
     FoeAction,
+    FoeFeature,
+    FoeProtection,
     FoeType,
     Lineage,
     Skill,
@@ -25,8 +35,9 @@ from apps.rules.models import (
     TemplateRequirement,
     modifiers_for_qs,
 )
-from apps.rules.templatetags.rules_extras import replace_wiki_tags
+from apps.rules.templatetags.rules_extras import object_modifiers, replace_wiki_tags
 from apps.worlds.models import WikiPage, WikiPageImage, World
+from phasesix.test_utils import admin_change_form_data
 
 
 class ExtensionScopingTests(TestCase):
@@ -222,6 +233,522 @@ class FoeWidgetRenderingTests(TestCase):
         self.assertIn("Geritten von Barbaren", html)
         self.assertNotIn("[[", html)
 
+    def test_motives_follow_the_requests_user_before_the_contexts(self):
+        from django.contrib.auth.models import User
+        from django.test import RequestFactory
+
+        from apps.armory.models import CurrencyMap
+        from apps.campaigns.models import Campaign
+        from apps.rules.models import Foe, FoeType
+        from apps.rules.templatetags.rules_extras import foe_motives_shown
+
+        game_master = User.objects.create_user("motives-gm")
+        player = User.objects.create_user("motives-player")
+        campaign = Campaign.objects.create(
+            name="Motives",
+            created_by=game_master,
+            world_extension=Extension.objects.create(
+                name_de="World", identifier="motives-world", type="w"
+            ),
+            epoch_extension=Extension.objects.create(
+                name_de="Epoch", identifier="motives-epoch", type="e"
+            ),
+            currency_map=CurrencyMap.objects.create(name="Coins"),
+        )
+        foe = Foe.objects.create(
+            name_de="Moorhexe",
+            type=FoeType.objects.create(name_de="Hexen"),
+            is_homebrew=True,
+            homebrew_campaign=campaign,
+            created_by=game_master,
+            visible_to_players=True,
+            motives_and_tactics_de="Lauert.",
+        )
+
+        def request_of(user):
+            request = RequestFactory().get("/")
+            request.user = user
+            return request
+
+        for case, context, shown in (
+            # A request decides, whatever ``user`` the context carries.
+            (
+                "player's request",
+                {"request": request_of(player), "user": game_master},
+                False,
+            ),
+            (
+                "game master's request",
+                {"request": request_of(game_master), "user": player},
+                True,
+            ),
+            # Without a request (object_widget's own context), ``user`` does.
+            ("game master, no request", {"user": game_master}, True),
+            ("player, no request", {"user": player}, False),
+            ("nobody", {}, False),
+        ):
+            with self.subTest(case):
+                self.assertEqual(foe_motives_shown(Context(context), foe), shown)
+
+
+class FoeEncounterFieldsTests(TestCase):
+    """Role, tier, motives, group size and features of a foe (foe revamp)."""
+
+    #: The keys ``Foe.as_dict`` had before; the LaTeX rulebook reads them.
+    DUMP_KEYS = {
+        "name",
+        "short_description",
+        "type",
+        "health",
+        "movement",
+        "strength",
+        "dexterity",
+        "mind",
+        "stress_test_succeeded_stress",
+        "stress_test_failed_stress",
+        "resistances",
+        "weaknesses",
+        "actions",
+        "extensions",
+    }
+    NEW_KEYS = {
+        "role",
+        "role_display",
+        "tier",
+        "motives_and_tactics",
+        "group_size",
+        "features",
+        "protections",
+    }
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.foe = Foe.objects.create(
+            name_de="Legionär",
+            name_en="Legionary",
+            type=FoeType.objects.create(name_de="Menschen", name_en="Humans"),
+        )
+
+    def test_foe_form_names_strength_and_mind_as_the_cards_do(self):
+        request = RequestFactory().get("/")
+        request.user = AnonymousUser()
+        with translation.override("de"):
+            form = CreateFoeForm(character=None, campaign=None, request=request)
+            labels = [str(form[name].label) for name in ("strength", "mind")]
+            skill_kind = Skill(kind="m").get_kind_display()
+        self.assertEqual(labels, ["Stärke", "Geist"])
+        # The skill kind keeps its own word for the same msgid.
+        self.assertEqual(skill_kind, "geistig")
+
+    def test_tier_and_group_size_stay_in_their_bounds(self):
+        for field, value, valid in (
+            ("tier", None, True),
+            ("tier", Foe.TIER_MIN, True),
+            ("tier", Foe.TIER_MAX, True),
+            ("tier", Foe.TIER_MIN - 1, False),
+            ("tier", Foe.TIER_MAX + 1, False),
+            ("group_size", None, True),
+            ("group_size", 1, True),
+            ("group_size", 0, False),
+            ("role", "", True),
+            ("role", Foe.Role.HORDE, True),
+            ("role", "dragon", False),
+        ):
+            with self.subTest(field=field, value=value):
+                foe = Foe.objects.get(pk=self.foe.pk)
+                setattr(foe, field, value)
+                if valid:
+                    foe.full_clean()
+                else:
+                    with self.assertRaises(ValidationError) as raised:
+                        foe.full_clean()
+                    self.assertIn(field, raised.exception.message_dict)
+        # The database refuses what the validators would let through elsewhere.
+        for field, value in (("tier", 0), ("tier", 5), ("group_size", 0)):
+            with self.subTest(constraint=field, value=value):
+                with self.assertRaises(IntegrityError), transaction.atomic():
+                    Foe.objects.filter(pk=self.foe.pk).update(**{field: value})
+
+    def test_the_admin_refuses_a_group_size_outside_minions_and_hordes(self):
+        from django.forms import modelform_factory
+
+        from apps.rules.admin import FoeAdminForm
+
+        form_class = modelform_factory(
+            Foe, form=FoeAdminForm, fields=["role", "group_size"]
+        )
+        for role, size, valid in (
+            ("minion", 5, True),
+            ("horde", Foe.GROUP_SIZE_MAX, True),
+            ("bruiser", None, True),
+            ("bruiser", 5, False),
+            ("", 2, False),
+            ("horde", Foe.GROUP_SIZE_MAX + 1, False),
+        ):
+            with self.subTest(role=role, size=size):
+                form = form_class(
+                    {"role": role, "group_size": size or ""}, instance=self.foe
+                )
+                self.assertEqual(form.is_valid(), valid, form.errors)
+                if not valid:
+                    self.assertEqual(list(form.errors), ["group_size"])
+
+    def test_as_dict_adds_the_encounter_keys_and_keeps_the_others(self):
+        with translation.override("en"):
+            values = self.foe.as_dict()
+        self.assertEqual(set(values), self.DUMP_KEYS | self.NEW_KEYS)
+        self.assertEqual(
+            {key: values[key] for key in self.NEW_KEYS},
+            {
+                "role": None,
+                "role_display": None,
+                "tier": None,
+                "motives_and_tactics": None,
+                "group_size": None,
+                "features": [],
+                "protections": [],
+            },
+        )
+
+        Foe.objects.filter(pk=self.foe.pk).update(
+            role=Foe.Role.MINION,
+            tier=2,
+            group_size=6,
+            motives_and_tactics_de="Hält die Reihe.",
+            motives_and_tactics_en="Holds the line.",
+        )
+        # Features come in their order, then by creation.
+        for name, kind, ordering in (
+            ("Gegenangriff", FoeFeature.Kind.REACTION, 2),
+            ("Schildwall", FoeFeature.Kind.PASSIVE, 1),
+            ("Ruft Verstärkung", FoeFeature.Kind.ACTION, 2),
+        ):
+            FoeFeature.objects.create(
+                foe=self.foe,
+                name_de=name,
+                description_de=f"{name}.",
+                kind=kind,
+                ordering=ordering,
+            )
+        foe = Foe.objects.get(pk=self.foe.pk)
+        with translation.override("en"):
+            values = foe.as_dict()
+
+        self.assertEqual(set(values), self.DUMP_KEYS | self.NEW_KEYS)
+        self.assertEqual(
+            (values["name"], values["type"], values["health"], values["actions"]),
+            ("Legionary", "Humans", 6, []),
+        )
+        self.assertEqual(
+            {key: values[key] for key in self.NEW_KEYS - {"features", "protections"}},
+            {
+                "role": "minion",
+                "role_display": "Minion",
+                "tier": 2,
+                "motives_and_tactics": "Holds the line.",
+                "group_size": 6,
+            },
+        )
+        self.assertEqual(
+            values["features"],
+            [
+                {
+                    "name": "Schildwall",
+                    "kind": "passive",
+                    "description": "Schildwall.",
+                },
+                {
+                    "name": "Gegenangriff",
+                    "kind": "reaction",
+                    "description": "Gegenangriff.",
+                },
+                {
+                    "name": "Ruft Verstärkung",
+                    "kind": "action",
+                    "description": "Ruft Verstärkung.",
+                },
+            ],
+        )
+        self.assertEqual(str(foe.foefeature_set.first()), "Schildwall")
+
+    @override_settings(ALLOWED_HOSTS=["*"])
+    def test_admin_adds_changes_and_deletes_features_of_a_foe(self):
+        from django.contrib.auth.models import User
+
+        # The admin requires an extension.
+        self.foe.extensions.add(
+            Extension.objects.create(name_de="Kern", identifier="admin-core")
+        )
+        # German names only: transmeta's getter fails on an empty English
+        # name while the admin writes its change message without a language.
+        kept = FoeFeature.objects.create(
+            foe=self.foe, name_de="Schildwall", description_de="Hält stand."
+        )
+        dropped = FoeFeature.objects.create(
+            foe=self.foe, name_de="Flucht", description_de="Läuft weg."
+        )
+        self.client.force_login(User.objects.create_superuser("foe-admin"))
+        url = reverse("admin:rules_foe_change", args=[self.foe.pk])
+        data = admin_change_form_data(self.client.get(url))
+        forms = {
+            data[f"foefeature_set-{n}-id"]: n
+            for n in range(int(data["foefeature_set-TOTAL_FORMS"]))
+        }
+        data[f"foefeature_set-{forms[kept.pk]}-name_de"] = "Eiserner Schildwall"
+        data[f"foefeature_set-{forms[dropped.pk]}-DELETE"] = "on"
+        data.update(
+            {
+                "foefeature_set-TOTAL_FORMS": "3",
+                "foefeature_set-2-foe": self.foe.pk,
+                "foefeature_set-2-name_de": "Ruft Verstärkung",
+                "foefeature_set-2-description_de": "Zwei weitere kommen.",
+                "foefeature_set-2-kind": FoeFeature.Kind.ACTION,
+                "foefeature_set-2-ordering": "5",
+            }
+        )
+
+        with translation.override("en"):
+            response = self.client.post(url, data)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            list(self.foe.foefeature_set.values_list("name_de", "kind", "ordering")),
+            [("Eiserner Schildwall", "passive", 0), ("Ruft Verstärkung", "action", 5)],
+        )
+        self.assertFalse(FoeFeature.objects.filter(pk=dropped.pk).exists())
+        # Without a language str() gives the German name.
+        with translation.override(None):
+            self.assertEqual(str(kept), "Schildwall")
+
+    def test_extension_identifiers_are_unique(self):
+        Extension.objects.create(name_de="Kern", identifier="unique-core")
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Extension.objects.create(name_de="Kern 2", identifier="unique-core")
+
+
+class FoeProtectionTests(TestCase):
+    """Protection of a foe and what each instance of it spends."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.normal = ProtectionType.objects.create(
+            name_de="Normaler Schutz", name_en="Normal Protection", letter_de="N"
+        )
+        # Translated letter, and no English name (the admin's change message).
+        cls.poison = ProtectionType.objects.create(
+            name_de="Giftschutz", letter_de="G", letter_en="P"
+        )
+        cls.dragon = Foe.objects.create(
+            name_de="Drache",
+            name_en="Dragon",
+            type=FoeType.objects.create(name_de="Ungeheuer", name_en="Monsters"),
+        )
+        # Created in reverse: the protection type's order counts, not the row's.
+        cls.poison_points = FoeProtection.objects.create(
+            foe=cls.dragon, protection_type=cls.poison, value=2
+        )
+        cls.normal_points = FoeProtection.objects.create(
+            foe=cls.dragon, protection_type=cls.normal, value=3
+        )
+
+    def test_values_and_one_row_per_kind(self):
+        for value, valid in (
+            (1, True),
+            (FoeProtection.MAX_VALUE, True),
+            (0, False),
+            (FoeProtection.MAX_VALUE + 1, False),
+        ):
+            with self.subTest(value=value):
+                row = FoeProtection(
+                    foe=self.dragon, protection_type=self.poison, value=value
+                )
+                if valid:
+                    row.full_clean(validate_constraints=False)
+                else:
+                    with self.assertRaises(ValidationError):
+                        row.full_clean(validate_constraints=False)
+        # One row per kind: in validation and in the database.
+        with self.assertRaises(ValidationError):
+            FoeProtection(foe=self.dragon, protection_type=self.poison).full_clean()
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            FoeProtection.objects.create(foe=self.dragon, protection_type=self.normal)
+        # Writes without validation (the ORM, the MCP) stay in range too.
+        for value in (0, FoeProtection.MAX_VALUE + 1):
+            with self.subTest(constraint=value):
+                with self.assertRaises(IntegrityError), transaction.atomic():
+                    FoeProtection.objects.filter(pk=self.normal_points.pk).update(
+                        value=value
+                    )
+
+    def test_as_dict_lists_the_kinds_in_their_order_in_the_language(self):
+        for language, expected in (
+            ("de", [("Normaler Schutz", "N", 3), ("Giftschutz", "G", 2)]),
+            ("en", [("Normal Protection", "N", 3), ("Giftschutz", "P", 2)]),
+        ):
+            with self.subTest(language=language), translation.override(language):
+                self.assertEqual(
+                    [
+                        (row["type"], row["letter"], row["value"])
+                        for row in Foe.objects.get(pk=self.dragon.pk).as_dict()[
+                            "protections"
+                        ]
+                    ],
+                    expected,
+                )
+        with translation.override(None):
+            self.assertEqual(str(self.poison_points), "Giftschutz 2")
+
+    def test_spending_and_restoring_stays_within_the_foe_protection(self):
+        rows = list(self.dragon.foeprotection_set.all())
+        poison = str(self.poison.pk)
+        normal = str(self.normal.pk)
+
+        used = protection.spend(rows, {}, self.poison)
+        used = protection.spend(rows, used, self.poison_points, amount=5)
+        self.assertEqual(used, {poison: 2}, "at most the foe's value")
+        used = protection.spend(rows, used, self.normal.pk)
+        used = protection.restore(rows, used, poison)
+        self.assertEqual(used, {poison: 1, normal: 1})
+        used = protection.restore(rows, used, poison, amount=3)
+        self.assertEqual(used, {normal: 1}, "nothing below zero, no empty keys")
+        self.assertEqual(protection.restore_all(), {})
+        self.assertEqual(
+            [
+                (state.protection_type, state.value, state.used, state.available)
+                for state in protection.states(rows, used)
+            ],
+            [(self.normal, 3, 1, 2), (self.poison, 2, 0, 2)],
+        )
+        for bad in (
+            {"protection_type": 999},
+            *(
+                {"protection_type": poison, "amount": a}
+                for a in (0, -1, "2", 1.0, True)
+            ),
+        ):
+            with self.subTest(bad=bad):
+                for change in (protection.spend, protection.restore):
+                    with self.assertRaises(ValueError):
+                        change(rows, used, **bad)
+        # A token's stored mapping that no longer fits the foe: kinds it lost
+        # go, spent points above the value are clamped, junk counts as none.
+        stale = {normal: 9, poison: "x", "999": 2}
+        self.assertEqual(protection.normalized(rows, stale), {normal: 3})
+        self.assertEqual(protection.restore(rows, stale, normal), {normal: 2})
+        # Token data any client may have written: not a dict, or counts that
+        # are no ints, count as nothing spent.
+        for junk in (
+            [1, 2],
+            "x",
+            5,
+            None,
+            {normal: float("inf"), poison: True},
+            {normal: "2", poison: 1.5},
+        ):
+            with self.subTest(junk=junk):
+                self.assertEqual(protection.normalized(rows, junk), {})
+                self.assertEqual(
+                    [state.used for state in protection.states(rows, junk)], [0, 0]
+                )
+                self.assertEqual(protection.spend(rows, junk, normal), {normal: 1})
+                self.assertEqual(protection.restore(rows, junk, normal), {})
+
+    def test_a_companion_spends_and_restores_its_own_protection(self):
+        companion = CharacterFoe.objects.create(
+            character=self.make_character(), foe=self.dragon
+        )
+        other = CharacterFoe.objects.create(
+            character=companion.character, foe=self.dragon
+        )
+
+        rows = companion.spend_protection(self.normal, amount=2)
+        self.assertEqual([(row.value, row.used) for row in rows], [(3, 2), (2, 0)])
+        companion.spend_protection(self.poison)
+        companion.restore_protection(self.normal)
+        companion.refresh_from_db()
+        self.assertEqual(
+            companion.protection_used,
+            {str(self.normal.pk): 1, str(self.poison.pk): 1},
+        )
+        other.refresh_from_db()
+        self.assertEqual(other.protection_used, {}, "every companion spends its own")
+
+        # The foe's protection is lowered and a kind removed after use.
+        FoeProtection.objects.filter(pk=self.normal_points.pk).update(value=1)
+        companion.spend_protection(self.normal)
+        self.poison_points.delete()
+        rows = companion.restore_protection(self.normal)
+        companion.refresh_from_db()
+        self.assertEqual([(row.value, row.used) for row in rows], [(1, 0)])
+        self.assertEqual(companion.protection_used, {})
+        with self.assertRaises(ValueError):
+            companion.spend_protection(self.poison)
+
+        companion.spend_protection(self.normal)
+        self.assertEqual(companion.restore_all_protection()[0].used, 0)
+        companion.refresh_from_db()
+        self.assertEqual(companion.protection_used, {})
+
+        # A health click on an instance loaded before a spend keeps the spend.
+        stale = CharacterFoe.objects.get(pk=companion.pk)
+        companion.spend_protection(self.normal)
+        stale.modify_health("boost")
+        companion.refresh_from_db()
+        self.assertEqual(
+            (companion.boost, companion.protection_used),
+            (stale.boost, {str(self.normal.pk): 1}),
+        )
+
+    def make_character(self):
+        from django.contrib.auth.models import User
+
+        from apps.armory.models import CurrencyMap
+        from apps.characters.models import Pronoun
+
+        return Character.objects.create(
+            name="Tamer",
+            created_by=User.objects.create_user("tamer"),
+            pronoun=Pronoun.objects.create(nominative_de="sie", dative_de="ihr"),
+            currency_map=CurrencyMap.objects.create(name="Coins"),
+            lineage=Lineage.objects.create(name_de="Mensch"),
+        )
+
+    @override_settings(ALLOWED_HOSTS=["*"])
+    def test_admin_saves_a_foe_protection(self):
+        from django.contrib.auth.models import User
+
+        self.dragon.extensions.add(
+            Extension.objects.create(name_de="Kern", identifier="protect-core")
+        )
+        self.client.force_login(User.objects.create_superuser("protect-admin"))
+        url = reverse("admin:rules_foe_change", args=[self.dragon.pk])
+        data = admin_change_form_data(self.client.get(url))
+        prefix = "foeprotection_set"
+        forms = {
+            data[f"{prefix}-{n}-id"]: n
+            for n in range(int(data[f"{prefix}-TOTAL_FORMS"]))
+        }
+        data[f"{prefix}-{forms[self.normal_points.pk]}-value"] = "4"
+        data[f"{prefix}-{forms[self.poison_points.pk]}-DELETE"] = "on"
+        shock = ProtectionType.objects.create(name_de="Schockschutz", letter_de="S")
+        data.update(
+            {
+                f"{prefix}-TOTAL_FORMS": "3",
+                f"{prefix}-2-foe": self.dragon.pk,
+                f"{prefix}-2-protection_type": shock.pk,
+                f"{prefix}-2-value": "1",
+            }
+        )
+
+        with translation.override("en"):
+            response = self.client.post(url, data)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            list(self.dragon.foeprotection_set.values_list("protection_type", "value")),
+            [(self.normal.pk, 4), (shock.pk, 1)],
+        )
+
 
 @override_settings(ALLOWED_HOSTS=["*"])
 class RulesDetailViewTests(TestCase):
@@ -231,10 +758,12 @@ class RulesDetailViewTests(TestCase):
         core = Extension.objects.create(
             name_de="Core", identifier="core", is_mandatory=True
         )
-        tirakan = Extension.objects.create(
+        cls.tirakan = tirakan = Extension.objects.create(
             name_de="Tirakan", identifier="tirakan", type="w"
         )
-        nexus = Extension.objects.create(name_de="Nexus", identifier="nexus", type="w")
+        cls.nexus = nexus = Extension.objects.create(
+            name_de="Nexus", identifier="nexus", type="w"
+        )
         World.objects.create(
             name_de="Tirakan",
             brand_name_de="Tirakan",
@@ -322,6 +851,45 @@ class RulesDetailViewTests(TestCase):
 
         self.assertContains(response, f'href="{self.foe.get_absolute_url()}"')
 
+    def foe_list(self, host):
+        """The card list object of the public foe card list on ``host``."""
+        response = self.client.get(reverse("rules:foe_list"), headers={"host": host})
+        return response.context["character_object"]
+
+    def offered_filters(self, character_object):
+        """What that card list offers to filter by: ``(param, choices)`` of every
+        filter with something to choose from, in the order its form shows them."""
+        return [
+            (card_filter.param, card_filter.choices)
+            for card_filter in character_object.card_filters
+            if card_filter.choices
+        ]
+
+    def test_foe_list_filters_by_world_only_where_worlds_meet(self):
+        # One world among the listed foes and no role or tier: nothing to choose.
+        self.assertEqual(self.offered_filters(self.foe_list("testserver")), [])
+
+        # Two worlds and a foe of both: the worlds by their shown names before
+        # role and tier, and that foe carries both worlds for the browser filter.
+        hydra = Foe.objects.create(
+            name_de="Hydra", type=self.foe.type, role="bruiser", tier=2
+        )
+        hydra.extensions.add(self.tirakan, self.nexus)
+        generic = self.foe_list("testserver")
+        offered = self.offered_filters(generic)
+        self.assertEqual(
+            [param for param, _choices in offered], ["world", "role", "tier"]
+        )
+        self.assertEqual(
+            dict(offered)["world"], [("nexus", "Nexus"), ("tirakan", "Tirakan")]
+        )
+        self.assertEqual(generic.card_filter_values(hydra)["world"], "nexus tirakan")
+
+        # A world brand's page serves one world and never filters by it, even
+        # though this one lists that foe of two worlds.
+        brand = self.foe_list("tirakan.test")
+        self.assertNotIn("world", dict(self.offered_filters(brand)))
+
     def test_npc_only_template_is_listed_and_marked(self):
         Template.objects.filter(pk=self.template.pk).update(npc_only=True)
 
@@ -333,6 +901,38 @@ class RulesDetailViewTests(TestCase):
         self.assertContains(detail, "fa-user-lock")
         self.assertContains(listing, f'href="{self.template.get_absolute_url()}"')
         self.assertContains(listing, "fa-user-lock")
+
+
+class ObjectModifiersTests(TestCase):
+    """A sidebar shows its "Modifiers" section only when the list has rows."""
+
+    def test_rows_that_give_nothing_leave_the_modifiers_empty(self):
+        strength = Attribute.objects.create(
+            name_de="Stärke", identifier="strength", kind="phy"
+        )
+        category = TemplateCategory.objects.create(name_de="Charakter")
+        template = Template.objects.create(name_de="Glück", category=category)
+        TemplateModifier.objects.create(
+            template=template, attribute=strength, attribute_modifier=1
+        )
+        TemplateModifier.objects.create(
+            template=template, attribute=strength, attribute_modifier=-1
+        )
+        TemplateModifier.objects.create(template=template)
+        TemplateModifier.objects.create(template=template, allows_priest_actions=True)
+        rows = template.templatemodifier_set.all()
+
+        self.assertFalse(object_modifiers(rows))
+        widget = Template_("{% load rules_extras %}{% modifier_widget rows %}")
+        self.assertNotIn("modifier-row", widget.render(Context({"rows": rows})))
+
+        TemplateModifier.objects.create(
+            template=template, attribute=strength, attribute_modifier=2
+        )
+        self.assertEqual(
+            object_modifiers(template.templatemodifier_set.all()),
+            {"attributes": {"Stärke": "+2"}},
+        )
 
 
 class TemplateListQueryTests(TestCase):
@@ -428,3 +1028,135 @@ class TemplateListQueryTests(TestCase):
 
         self.assertFalse(plain.is_magic_template)
         self.assertTrue(aspect.is_magic_template)
+
+
+class ConvertPassiveFoeActionsTests(TestCase):
+    """``convert_passive_foe_actions``: canon skill-0 actions become features."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.type = FoeType.objects.create(name_de="Geister")
+        cls.foe = Foe.objects.create(name_de="Spuk", slug="spuk", type=cls.type)
+        cls.homebrew_foe = Foe.objects.create(
+            name_de="Hausgeist", slug="hausgeist", type=cls.type, is_homebrew=True
+        )
+
+    def action(self, name, skill=0, foe=None, **values):
+        defaults = {
+            "name_en": f"{name} (en)",
+            "effect_de": f"{name} wirkt.",
+            "effect_en": f"{name} works.",
+        }
+        return FoeAction.objects.create(
+            foe=foe or self.foe, name_de=name, skill=skill, **(defaults | values)
+        )
+
+    def run_command(self, *args):
+        out = StringIO()
+        call_command("convert_passive_foe_actions", *args, stdout=out)
+        return out.getvalue()
+
+    def test_apply_converts_canon_skill_0_actions_once(self):
+        FoeFeature.objects.create(
+            foe=self.foe, name_de="Kalt", description_de="Kalt.", ordering=3
+        )
+        first = self.action("Durchscheinend", visible_to_players=False)
+        attack = self.action("Kralle", skill=4)
+        second = self.action("Lichtscheu")
+        kept = [
+            attack,
+            self.action("Poltern", foe=self.homebrew_foe),
+            self.action("Eigenbau", is_homebrew=True),
+        ]
+
+        listing = self.run_command()
+
+        self.assertEqual(FoeFeature.objects.count(), 1)
+        self.assertEqual(FoeAction.objects.count(), 5)
+        self.assertIn(f"convert  spuk (Spuk), action #{first.pk}", listing)
+        self.assertIn("ordering 5", listing)
+        self.assertIn("Dry run: 2 to convert, 0 skipped", listing)
+
+        self.assertIn("Converted 2 actions, skipped 0.", self.run_command("--apply"))
+
+        features = FoeFeature.objects.filter(foe=self.foe).exclude(name_de="Kalt")
+        self.assertEqual(
+            list(
+                features.values_list(
+                    "name_de",
+                    "name_en",
+                    "description_de",
+                    "description_en",
+                    "kind",
+                    "ordering",
+                    "visible_to_players",
+                    "is_homebrew",
+                )
+            ),
+            [
+                (
+                    "Durchscheinend",
+                    "Durchscheinend (en)",
+                    "Durchscheinend wirkt.",
+                    "Durchscheinend works.",
+                    FoeFeature.Kind.PASSIVE,
+                    4,
+                    False,
+                    False,
+                ),
+                (
+                    "Lichtscheu",
+                    "Lichtscheu (en)",
+                    "Lichtscheu wirkt.",
+                    "Lichtscheu works.",
+                    FoeFeature.Kind.PASSIVE,
+                    5,
+                    True,
+                    False,
+                ),
+            ],
+        )
+        self.assertFalse(FoeAction.objects.filter(pk__in=[first.pk, second.pk]))
+        self.assertQuerySetEqual(FoeAction.objects.order_by("pk"), kept, ordered=False)
+
+        self.assertIn("Converted 0 actions, skipped 0.", self.run_command("--apply"))
+        self.assertEqual(FoeFeature.objects.count(), 3)
+
+    def test_rows_a_feature_cannot_hold_are_skipped(self):
+        FoeFeature.objects.create(
+            foe=self.foe, name_de="Kalt", name_en="Cold", description_de="Kalt."
+        )
+        source = self.action("Vorlage")
+        skipped = {
+            "clash": self.action("Eisig", name_en=" COLD"),
+            "copy": self.action("Abklatsch", copied_from=source),
+            "too long": self.action("Lang" * 31),
+            "no effect": self.action("Leer", effect_de=""),
+        }
+        twin = self.action("Doppelt")
+        twin_again = self.action("Doppelt")
+
+        listing = self.run_command("--apply")
+
+        for reason, text in (
+            ("clash", 'the foe has a feature named "cold" (en)'),
+            ("copy", f"it is a copy of action #{source.pk}"),
+            ("too long", "name_de: Ensure this value has at most 120 characters"),
+            ("no effect", "description_de: This field cannot be blank."),
+        ):
+            with self.subTest(reason):
+                self.assertIn(f"action #{skipped[reason].pk}", listing)
+                self.assertIn(text, listing)
+                self.assertTrue(FoeAction.objects.filter(pk=skipped[reason].pk))
+        self.assertIn(f"actions #{skipped['copy'].pk} are copies of it", listing)
+        self.assertIn(f"convert  spuk (Spuk), action #{twin.pk}", listing)
+        self.assertIn(f"skip     spuk (Spuk), action #{twin_again.pk}", listing)
+        self.assertEqual(
+            set(FoeAction.objects.values_list("pk", flat=True)),
+            {source.pk, twin_again.pk, *(a.pk for a in skipped.values())},
+        )
+        self.assertEqual(
+            list(self.foe.foefeature_set.values_list("name_de", flat=True)),
+            ["Kalt", "Doppelt"],
+        )
+        self.assertIn("Converted 1 actions, skipped 6.", listing)

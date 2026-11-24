@@ -3,11 +3,15 @@ import inspect
 import json
 import os
 import re
+import shutil
+import subprocess
 import textwrap
 from base64 import b64encode
 from decimal import Decimal
 from io import BytesIO
+from pathlib import Path
 from types import SimpleNamespace
+from unittest import skipUnless
 from unittest.mock import Mock, PropertyMock, call, patch
 from urllib.parse import urlencode
 from uuid import uuid4
@@ -20,6 +24,7 @@ from django.template import Context
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import translation
 from django.utils.text import slugify
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import (
@@ -500,6 +505,168 @@ def make_character(user, name="Test Character", **kwargs):
     )
 
 
+def make_modified_character(user):
+    """A character whose values come from every kind of source.
+
+    Its lineage has a lineage template and a base stress; two more templates,
+    an equipped and an unequipped riot gear, a quirk, an active body
+    modification with two rows and an inactive one all carry aspect,
+    attribute, skill and knowledge modifiers. Returns a namespace with the
+    character and the objects it was built from.
+    """
+    from apps.armory.models import RiotGearModifier
+    from apps.body_modifications.models import (
+        BodyModification,
+        BodyModificationModifier,
+        BodyModificationType,
+        SocketLocation,
+    )
+    from apps.horror.models import Quirk, QuirkCategory, QuirkModifier
+    from apps.rules.models import (
+        CHARACTER_ASPECT_CHOICES,
+        Knowledge,
+        Skill,
+        TemplateModifier,
+    )
+
+    attributes = {
+        identifier: Attribute.objects.create(
+            name_de=identifier.title(),
+            name_en=identifier.title(),
+            identifier=identifier,
+            kind="phy",
+        )
+        for identifier in (
+            "deftness",
+            "quickness",
+            "strength",
+            "education",
+            "logic",
+            "charm",
+            "attractiveness",
+        )
+    }
+    skill = Skill.objects.create(
+        name_de="Klettern",
+        name_en="Climbing",
+        kind="p",
+        reference_attribute_1=attributes["strength"],
+        reference_attribute_2=attributes["deftness"],
+    )
+    knowledge = Knowledge.objects.create(
+        name_de="Seilkunde", name_en="Ropes", skill=skill
+    )
+    category = TemplateCategory.objects.create(name_de="Kategorie", sort_order=1)
+    lineage_template = Template.objects.create(
+        name_de="Zwergenblut", name_en="Dwarven blood", category=category
+    )
+    character = make_character(user, health=6)
+    lineage = character.lineage
+    lineage.name_en = "Human"
+    lineage.template = lineage_template
+    lineage.base_evasion = 1
+    lineage.base_protection = 2
+    lineage.base_actions = 2
+    lineage.base_languages = 1
+    lineage.base_contacts = 1
+    lineage.base_bio_strain = 1
+    lineage.base_energy = 3
+    lineage.base_sockets_torso = 4
+    lineage.base_base_stress = 3
+    lineage.save()
+    character.base_stress = 2
+    character.save()
+    for attribute in attributes.values():
+        character.characterattribute_set.create(
+            attribute=attribute,
+            modifier=1 if attribute.identifier == "strength" else 0,
+        )
+    character_skill = character.characterskill_set.create(skill=skill)
+
+    def give(model, owner_field, owner, step):
+        """Every aspect, three attributes, the skill and the knowledge."""
+        for number, (aspect, _label) in enumerate(CHARACTER_ASPECT_CHOICES):
+            model.objects.create(
+                **{owner_field: owner},
+                aspect=aspect,
+                aspect_modifier=step + number % 3,
+            )
+        for identifier in ("deftness", "strength", "education"):
+            model.objects.create(
+                **{owner_field: owner},
+                attribute=attributes[identifier],
+                attribute_modifier=step,
+            )
+        model.objects.create(**{owner_field: owner}, skill=skill, skill_modifier=step)
+        model.objects.create(
+            **{owner_field: owner}, knowledge=knowledge, knowledge_modifier=step
+        )
+
+    templates = [lineage_template]
+    for name in ("Bergsteiger", "Seemann"):
+        templates.append(Template.objects.create(name_de=name, category=category))
+    for template, step in zip(templates, (1, 2, -1), strict=True):
+        give(TemplateModifier, "template", template, step)
+        character.charactertemplate_set.create(template=template)
+
+    armor_type = RiotGearType.objects.create(name_de="Rüstung")
+    riot_gear = {}
+    for name, step, equipped in (("Helm", 1, True), ("Mantel", 2, False)):
+        gear = RiotGear.objects.create(
+            name_de=name, type=armor_type, weight=1, price=1, encumbrance=step
+        )
+        give(RiotGearModifier, "riot_gear", gear, step)
+        riot_gear[name] = character.characterriotgear_set.create(
+            riot_gear=gear, is_equipped=equipped
+        )
+
+    quirk = Quirk.objects.create(
+        name_de="Höhenangst", category=QuirkCategory.objects.create(name_de="Geist")
+    )
+    give(QuirkModifier, "quirk", quirk, -1)
+    character.characterquirk_set.create(quirk=quirk)
+
+    torso = SocketLocation.objects.create(name_de="Torso", identifier="torso")
+    implant_type = BodyModificationType.objects.create(name_de="Implantat")
+    body_modifications = {}
+    for name, step, active, energy in (
+        ("Herzpumpe", 1, True, -4),
+        ("Lichtauge", 3, False, 2),
+        ("Muskelfaser", 0, True, 2),
+    ):
+        body_modification = BodyModification.objects.create(
+            name_de=name,
+            type=implant_type,
+            price=1,
+            bio_strain=step + 1,
+            energy_consumption_ma=energy,
+        )
+        if step:
+            give(BodyModificationModifier, "body_modification", body_modification, step)
+        body_modifications[name] = character.characterbodymodification_set.create(
+            body_modification=body_modification,
+            socket_location=torso,
+            is_active=active,
+        )
+    # A second active row of the pump counts its modifiers a second time.
+    pump = body_modifications["Herzpumpe"]
+    body_modifications["Herzpumpe 2"] = character.characterbodymodification_set.create(
+        body_modification=pump.body_modification, socket_location=torso
+    )
+
+    return SimpleNamespace(
+        character=character,
+        attributes=attributes,
+        skill=skill,
+        character_skill=character_skill,
+        knowledge=knowledge,
+        templates=templates,
+        riot_gear=riot_gear,
+        quirk=quirk,
+        body_modifications=body_modifications,
+    )
+
+
 class CharacterSheetEndpointTests(TestCase):
     """Characterize the character sheet endpoints before refactoring them.
 
@@ -626,6 +793,101 @@ class CharacterSheetEndpointTests(TestCase):
 
         character_foe.refresh_from_db()
         self.assertEqual((character_foe.health, character_foe.boost), (3, 0))
+
+    def test_a_companion_spends_and_restores_its_protection(self):
+        from apps.armory.models import ProtectionType
+        from apps.rules.models import Foe, FoeType
+
+        foe = Foe.objects.create(
+            name_de="Drache",
+            slug="drache",
+            type=FoeType.objects.create(name_de="Echse"),
+        )
+        normal = ProtectionType.objects.create(name_de="Normal")
+        fire = ProtectionType.objects.create(name_de="Feuer")
+        none = ProtectionType.objects.create(name_de="Gift")
+        foe.foeprotection_set.create(protection_type=normal, value=2)
+        foe.foeprotection_set.create(protection_type=fire, value=1)
+        companion = self.character.characterfoe_set.create(
+            foe=foe, health=5, max_health=5
+        )
+
+        def post(name, user=None, **kwargs):
+            if user is not None:
+                self.client.force_login(user)
+            return self.client.post(
+                reverse(f"characters:{name}", kwargs={"pk": companion.pk, **kwargs})
+            )
+
+        def spent():
+            companion.refresh_from_db()
+            return companion.protection_used
+
+        # Spending stops at the foe's value, restoring at nothing spent.
+        for _click in range(3):
+            response = post(
+                "foe_spend_protection", self.owner, protection_type_pk=normal.pk
+            )
+        self.assertEqual(
+            response.json()["protection"],
+            [
+                {"protection_type": normal.pk, "value": 2, "used": 2, "available": 0},
+                {"protection_type": fire.pk, "value": 1, "used": 0, "available": 1},
+            ],
+        )
+        post("foe_spend_protection", protection_type_pk=fire.pk)
+        post("foe_restore_protection", protection_type_pk=normal.pk)
+        self.assertEqual(spent(), {str(normal.pk): 1, str(fire.pk): 1})
+        post("foe_restore_protection", protection_type_pk=fire.pk)
+        post("foe_restore_protection", protection_type_pk=fire.pk)
+        self.assertEqual(spent(), {str(normal.pk): 1})
+
+        # A kind the foe lacks is refused, and so is anyone else.
+        response = post("foe_spend_protection", protection_type_pk=none.pk)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("error", response.json())
+        response = post(
+            "foe_spend_protection", self.stranger, protection_type_pk=normal.pk
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(post("foe_restore_all_protection").status_code, 403)
+        self.assertEqual(spent(), {str(normal.pk): 1})
+
+        # A health click on a row loaded before a spend keeps the spend; the
+        # spend locks the row.
+        stale = type(companion).objects.get(pk=companion.pk)
+        with CaptureQueriesContext(connection) as queries:
+            post("foe_spend_protection", self.owner, protection_type_pk=fire.pk)
+        self.assertTrue(
+            any(
+                "FOR UPDATE" in query["sql"]
+                and "characters_characterfoe" in query["sql"]
+                for query in queries
+            )
+        )
+        stale.modify_health("wound")
+        self.assertEqual(spent(), {str(normal.pk): 1, str(fire.pk): 1})
+        self.assertEqual(companion.health, 4)
+
+        # So does the edit form of a row loaded before a spend.
+        from apps.characters.forms import CharacterFoeForm
+
+        stale = type(companion).objects.get(pk=companion.pk)
+        post("foe_restore_protection", protection_type_pk=fire.pk)
+        form = CharacterFoeForm(
+            {"name": "Glut", "max_health": 6, "is_familiar": "on"}, instance=stale
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        form.save()
+        self.assertEqual(spent(), {str(normal.pk): 1})
+        self.assertEqual(
+            (companion.name, companion.max_health, companion.is_familiar),
+            ("Glut", 6, True),
+        )
+
+        response = post("foe_restore_all_protection")
+        self.assertEqual([row["used"] for row in response.json()["protection"]], [0, 0])
+        self.assertEqual(spent(), {})
 
     def test_quirks_healed_never_exceed_quirks_gained(self):
         pk = self.character.pk
@@ -1115,6 +1377,72 @@ class CharacterCurrencyTests(TestCase):
         self.assertFalse(self.character.subtract_currency(17))
         self.assertEqual(self.purse(), {"Copper": 6, "Gold": 1})
 
+    def post_purse(self, data, user=None):
+        self.client.force_login(user or self.character.created_by)
+        return self.client.post(
+            reverse("characters:xhr_modify_currency", kwargs={"pk": self.character.pk}),
+            data,
+        )
+
+    def test_saving_sets_the_own_units_and_ignores_every_other_field(self):
+        self.set_purse(copper=1, gold=2)
+        silver = CurrencyMapUnit.objects.create(
+            currency_map=self.character.currency_map, name_de="Silver", value=5
+        )
+        foreign = CurrencyMapUnit.objects.create(
+            currency_map=CurrencyMap.objects.create(name="Shells"),
+            name_de="Shell",
+            value=1,
+        )
+
+        response = self.post_purse(
+            {
+                "csrfmiddlewaretoken": "token",
+                f"currency-unit-{self.copper.pk}": "5",
+                # An empty field leaves the unit as it is.
+                f"currency-unit-{self.gold.pk}": "",
+                f"currency-unit-{silver.pk}": "4",
+                f"currency-unit-{foreign.pk}": "9",
+                "currency-unit-999999": "3",
+                "note": "abc",
+            }
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.purse(), {"Copper": 5, "Gold": 2, "Silver": 4})
+
+    def test_an_invalid_quantity_changes_nothing(self):
+        self.set_purse(copper=1, gold=2)
+        for value in ("abc", "-1", "1.5", "99999999999"):
+            with self.subTest(value=value):
+                response = self.post_purse(
+                    {
+                        f"currency-unit-{self.copper.pk}": "7",
+                        f"currency-unit-{self.gold.pk}": value,
+                    }
+                )
+
+                self.assertEqual(response.status_code, 400)
+                self.assertTemplateUsed(response, "characters/sidebar/currency.html")
+                self.assertIn("Gold", response.context["error_message"])
+                self.assertEqual(self.purse(), {"Copper": 1, "Gold": 2})
+                # The form shows what was typed, not the stored quantities.
+                self.assertEqual(
+                    response.context["typed_quantities"],
+                    {self.copper.pk: "7", self.gold.pk: value},
+                )
+                self.assertContains(response, 'value="7"', status_code=400)
+                self.assertContains(response, f'value="{value}"', status_code=400)
+
+    def test_only_editors_set_the_purse(self):
+        self.set_purse(copper=1)
+        stranger = User.objects.create_user("purse-stranger")
+
+        response = self.post_purse({f"currency-unit-{self.copper.pk}": "9"}, stranger)
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(self.purse(), {"Copper": 1, "Gold": 0})
+
 
 class CharacterCloneCoverageTests(SimpleTestCase):
     """Fail when a new Character field is neither cloned nor explicitly skipped."""
@@ -1502,7 +1830,7 @@ class NpcOnlyTemplateTests(TestCase):
 
         def offered(character):
             options = CharacterRandomFillService(
-                character
+                character, self.owner
             )._openai_random_fill_options()
             return {option["pk"] for option in options["Template"]}
 
@@ -1656,6 +1984,905 @@ class CharacterSheetQueryTests(TestCase):
         self.assertIs(first, second)
 
 
+class CharacterValueBreakdownTests(TestCase):
+    """Every modified value lists its sources, and they add up to the number
+    the sheet shows."""
+
+    # (breakdown name, the sheet's property): the aspect-derived values.
+    CHARACTER_VALUES = (
+        ("max_health", "max_health"),
+        ("base_protection", "base_protection"),
+        ("evasion", "evasion"),
+        ("actions", "actions"),
+        ("minimum_roll", "minimum_roll"),
+        ("rest_minimum_roll", "rest_minimum_roll"),
+        ("bonus_dice", "bonus_dice"),
+        ("destiny_dice", "destiny_dice"),
+        ("rerolls", "rerolls"),
+        ("base_stress", "calculated_base_stress"),
+        ("max_stress", "max_stress"),
+        ("max_arcana", "max_arcana"),
+        ("spell_points", "spell_points"),
+        ("languages", "max_languages"),
+        ("contacts", "max_contacts"),
+        ("bio_strain", "bio_strain"),
+        ("energy_produced", "energy_produced"),
+        ("energy_consumed", "energy_consumed"),
+    )
+    # The sheet's numbers for make_modified_character. Each aspect gets
+    # step + (its index % 3) from every counted source: the lineage template
+    # (step 1), Bergsteiger (2), Seemann (-1), the equipped helmet (1), the
+    # quirk (-1) and both rows of the pump (1); the unequipped coat (2) and
+    # the inactive eye (3) count nothing.
+    SHEET_VALUES = {
+        "max_health": 24,
+        "base_protection": 20,
+        "evasion": 7,
+        "actions": 20,
+        "minimum_roll": 9,
+        "rest_minimum_roll": 20,
+        "bonus_dice": 11,
+        "destiny_dice": 18,
+        "rerolls": 4,
+        "base_stress": 3 + 2 + 11,
+        "max_stress": 28,
+        "max_arcana": 8,
+        "spell_points": 11,
+        "languages": 11,
+        "contacts": 14,
+        "bio_strain": 10,
+        "energy_produced": 11,
+        "energy_consumed": 2,
+        "sockets_torso": 0,
+        "deftness": 5,
+        "strength": 6,
+        "skill": 10,
+        # Every counted source gives the knowledge: 1 + 2 - 1 + 1 - 1 + 1 + 1.
+        "knowledge": 4 + 10,
+    }
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.owner = User.objects.create_user("breakdown-owner")
+        cls.data = make_modified_character(cls.owner)
+
+    def fresh(self):
+        return Character.objects.get(pk=self.data.character.pk)
+
+    def covered_values(self, character):
+        """``(name, breakdown, the value the sheet shows)`` per covered value."""
+        from apps.characters.templatetags.characters_extras import (
+            character_knowledge_value,
+        )
+
+        for name, prop in self.CHARACTER_VALUES:
+            breakdown = getattr(character, f"{name}_breakdown")()
+            yield name, breakdown, getattr(character, prop)
+        yield (
+            "sockets_torso",
+            character.sockets_breakdown("torso"),
+            character.sockets_torso,
+        )
+        for row in character.characterattribute_set.select_related("attribute"):
+            yield row.attribute.identifier, row.breakdown(), row.value
+        skill = character.characterskill_set.get()
+        yield "skill", skill.breakdown(), skill.value
+        knowledge = self.data.knowledge
+        yield (
+            "knowledge",
+            character.knowledge_breakdown(knowledge),
+            character_knowledge_value(character, knowledge),
+        )
+
+    def test_every_value_adds_up_to_the_number_on_the_sheet(self):
+        for name, breakdown, shown in self.covered_values(self.fresh()):
+            with self.subTest(name):
+                self.assertEqual(
+                    sum(entry.amount for entry in breakdown.entries), breakdown.total
+                )
+                self.assertEqual(breakdown.total, shown)
+                if name in self.SHEET_VALUES:
+                    self.assertEqual(shown, self.SHEET_VALUES[name])
+
+    def test_modifiers_count_what_for_character_counts(self):
+        from apps.armory.models import RiotGearModifier
+        from apps.body_modifications.models import BodyModificationModifier
+        from apps.horror.models import QuirkModifier
+        from apps.rules.models import CHARACTER_ASPECT_CHOICES, TemplateModifier
+
+        models = (
+            TemplateModifier,
+            RiotGearModifier,
+            QuirkModifier,
+            BodyModificationModifier,
+        )
+        character = self.fresh()
+        for aspect, _label in CHARACTER_ASPECT_CHOICES:
+            with self.subTest(aspect):
+                self.assertEqual(
+                    character.get_aspect_modifier(aspect),
+                    sum(
+                        m.objects.for_character(character).aspect_modifier_sum(aspect)
+                        for m in models
+                    ),
+                )
+        for row in character.characterattribute_set.select_related("attribute"):
+            identifier = row.attribute.identifier
+            with self.subTest(identifier):
+                self.assertEqual(
+                    row.base_value,
+                    1
+                    + sum(
+                        m.objects.for_character(character).attribute_modifier_sum(
+                            identifier
+                        )
+                        for m in models
+                    ),
+                )
+        self.assertEqual(
+            character.characterskill_set.get().base_value,
+            sum(
+                m.objects.for_character(character).skill_modifier_sum(self.data.skill)
+                for m in models
+            ),
+        )
+
+    def test_only_equipped_riot_gear_counts(self):
+        from apps.armory.models import RiotGearModifier
+        from apps.magic.models import SpellOrigin
+
+        coat = self.data.riot_gear["Mantel"]
+        origin = SpellOrigin.objects.create(name_de="Mantelzauber")
+        RiotGearModifier.objects.create(
+            riot_gear=coat.riot_gear,
+            allows_priest_actions=True,
+            unlocks_spell_origin=origin,
+        )
+        character = self.fresh()
+        self.assertEqual(character.max_health, 24)
+        self.assertNotIn(
+            coat, [entry.source for entry in character.max_health_breakdown().entries]
+        )
+        self.assertFalse(character.is_priest)
+        self.assertFalse(character.unlocked_spell_origins.exists())
+
+        self.client.force_login(self.owner)
+        self.client.post(
+            reverse(
+                "characters:xhr_toggle_riot_gear_equipped",
+                kwargs={"pk": character.pk, "riot_gear_pk": coat.pk},
+            )
+        )
+
+        character = self.fresh()
+        # The coat brings 2 + 2 max health.
+        self.assertEqual(character.max_health, 24 + 4)
+        self.assertTrue(character.is_priest)
+        self.assertEqual(list(character.unlocked_spell_origins), [origin])
+
+    def test_two_active_rows_of_a_body_modification_count_twice(self):
+        character = self.fresh()
+        pumps = [
+            entry.source
+            for entry in character.max_health_breakdown().entries
+            if entry.kind == "body_modification"
+        ]
+        self.assertEqual(
+            pumps,
+            [
+                self.data.body_modifications["Herzpumpe"],
+                self.data.body_modifications["Herzpumpe 2"],
+            ],
+        )
+
+    def test_the_lineage_base_stress_counts(self):
+        character = self.fresh()
+        breakdown = character.base_stress_breakdown()
+        self.assertEqual(
+            [(entry.kind, entry.amount) for entry in breakdown.entries[:1]],
+            [("lineage", 3)],
+        )
+        self.assertEqual(character.calculated_base_stress, 3 + 2 + 11)
+        # Stress never drops below the whole base stress.
+        character.stress = character.calculated_base_stress
+        character.modify_stress("stress", "remove")
+        self.assertEqual(character.stress, 3 + 2 + 11)
+
+    def test_stress_counts_from_the_base_stress_and_stops_at_the_maximum(self):
+        character = self.fresh()
+        lineage = character.lineage
+        # A lineage that has a base stress now: the stored stress lies below it.
+        character.stress = 0
+        character.save()
+        base = character.calculated_base_stress
+        self.assertEqual(base, 3 + 2 + 11)
+
+        character.modify_stress("stress", "gain")
+        self.assertEqual(character.stress, base + 1)
+
+        # Gaining base stress stops at the maximum (28).
+        for _click in range(30):
+            character.modify_stress("base_stress", "gain")
+        self.assertEqual(character.calculated_base_stress, character.max_stress)
+        self.assertEqual(character.base_stress, 2 + 28 - base)
+        self.assertEqual(lineage.base_base_stress, 3)
+
+    def test_entries_name_their_sources(self):
+        character = self.fresh()
+        data = self.data
+        lineage_template, climber, sailor = character.charactertemplate_set.order_by(
+            "id"
+        )
+        helmet = data.riot_gear["Helm"]
+        pump, second_pump = (
+            data.body_modifications["Herzpumpe"],
+            data.body_modifications["Herzpumpe 2"],
+        )
+
+        def rows(breakdown):
+            return [
+                (entry.kind, str(entry.label), entry.amount, str(entry.note))
+                for entry in breakdown.entries
+            ]
+
+        max_health = character.max_health_breakdown()
+        self.assertEqual(
+            rows(max_health),
+            [
+                ("lineage", "Human", 6, ""),
+                ("lineage_template", "Zwergenblut", 3, ""),
+                ("template", "Bergsteiger", 4, ""),
+                ("template", "Seemann", 1, ""),
+                ("riot_gear", "Helm", 3, ""),
+                ("quirk", "Höhenangst", 1, ""),
+                ("body_modification", "Herzpumpe", 3, ""),
+                ("body_modification", "Herzpumpe", 3, ""),
+            ],
+        )
+        self.assertEqual(
+            [entry.source for entry in max_health.entries],
+            [
+                None,
+                lineage_template,
+                climber,
+                sailor,
+                helmet,
+                character.characterquirk_set.get(),
+                pump,
+                second_pump,
+            ],
+        )
+
+        strength = character.characterattribute_set.get(
+            attribute__identifier="strength"
+        ).breakdown()
+        self.assertEqual(strength.entries[0].kind, "base")
+        self.assertEqual(strength.entries[-1].kind, "manual")
+        self.assertEqual(strength.entries[-1].amount, 1)
+
+        evasion = character.evasion_breakdown()
+        self.assertEqual(evasion.entries[-1].source, helmet)
+        self.assertEqual(rows(evasion)[-1], ("encumbrance", "Helm", -1, ""))
+        half = [entry for entry in evasion.entries if entry.kind == "attribute"]
+        self.assertEqual([entry.amount for entry in half], [3])  # (5 + 1) / 2
+
+        skill = character.characterskill_set.get().breakdown()
+        self.assertEqual(
+            skill.entries[-1].source,
+            character.characterattribute_set.get(attribute__identifier="strength"),
+        )
+
+        # Every counted source gives knowledge.
+        self.assertEqual(
+            rows(character.knowledge_breakdown(data.knowledge)),
+            [
+                ("lineage_template", "Zwergenblut", 1, ""),
+                ("template", "Bergsteiger", 2, ""),
+                ("template", "Seemann", -1, ""),
+                ("riot_gear", "Helm", 1, ""),
+                ("quirk", "Höhenangst", -1, ""),
+                ("body_modification", "Herzpumpe", 1, ""),
+                ("body_modification", "Herzpumpe", 1, ""),
+                ("skill", "Klettern", 10, ""),
+            ],
+        )
+
+        # A value made of nothing but a base shows that one line.
+        plain = make_character(self.owner, name="Plain")
+        self.assertEqual(
+            rows(plain.max_health_breakdown()), [("lineage", "Human", 6, "")]
+        )
+        base_stress = plain.base_stress_breakdown()
+        self.assertEqual((base_stress.total, len(base_stress.entries)), (0, 1))
+        self.assertEqual(plain.energy_consumed_breakdown().entries, ())
+
+    def test_adding_or_removing_a_quirk_reads_the_modifiers_again(self):
+        character = self.fresh()
+        self.assertEqual(character.max_health, 24)
+
+        character.remove_quirk(self.data.quirk)
+        self.assertEqual(character.max_health, 24 - 1)
+        character.add_quirk(self.data.quirk)
+        self.assertEqual(character.max_health, 24)
+
+    def test_knowledge_of_every_source_adds_up_and_is_loaded_once(self):
+        from apps.horror.models import QuirkModifier
+        from apps.rules.models import Knowledge
+
+        # A knowledge only the quirk gives is on the sheet, too.
+        haunting = Knowledge.objects.create(name_de="Spuk")
+        QuirkModifier.objects.create(
+            quirk=self.data.quirk, knowledge=haunting, knowledge_modifier=2
+        )
+        character = self.fresh()
+
+        self.assertEqual(
+            character.knowledge_dict(),
+            {self.data.knowledge: 1 + 2 - 1 + 1 - 1 + 1 + 1, haunting: 2},
+        )
+        with self.assertNumQueries(0):
+            knowledge = next(iter(character.knowledge_dict()))
+            self.assertEqual(knowledge.skill, self.data.skill)
+
+    def sidebar(self, pk, sidebar, **kwargs):
+        if kwargs:
+            url = reverse(
+                "characters:xhr_sidebar_knowledge",
+                kwargs={"pk": pk, "sidebar_template": sidebar, **kwargs},
+            )
+        else:
+            url = reverse(
+                "characters:xhr_sidebar", kwargs={"pk": pk, "sidebar_template": sidebar}
+            )
+        return self.client.get(url)
+
+    def test_value_sidebars_list_the_real_sources(self):
+        from apps.characters.views.sheet import SIDEBAR_BREAKDOWNS
+
+        character = self.fresh()
+        data = self.data
+        strength = character.characterattribute_set.get(
+            attribute__identifier="strength"
+        )
+        lineage_template = character.charactertemplate_set.get(
+            template=data.templates[0]
+        )
+
+        def url(pk, sidebar):
+            return reverse(
+                "characters:xhr_sidebar", kwargs={"pk": pk, "sidebar_template": sidebar}
+            )
+
+        # The sidebars render in the site's default language, German.
+        with translation.override("de"):
+            total_label = translation.gettext("Total")
+            manual_label = translation.gettext("Manual adjustment")
+        template_labels = [
+            "Zwergenblut",
+            "Bergsteiger",
+            url(lineage_template.pk, "template"),
+        ]
+        labels = {
+            "wounds": [*template_labels, "Helm", "Höhenangst"],
+            "combat": [*template_labels, url(data.riot_gear["Helm"].pk, "riot_gear")],
+            "biostrain": [
+                "Herzpumpe",
+                "Lichtauge",
+                "Muskelfaser",
+                url(data.body_modifications["Herzpumpe"].pk, "body_modification"),
+                total_label,
+            ],
+        }
+        sidebars = [
+            (
+                character.pk,
+                sidebar,
+                {},
+                [(name, self.SHEET_VALUES[name]) for name in names],
+                labels.get(sidebar, template_labels),
+            )
+            for sidebar, names in SIDEBAR_BREAKDOWNS.items()
+        ]
+        sidebars += [
+            (
+                strength.pk,
+                "attribute",
+                {},
+                [("attribute", 6)],
+                [*template_labels, manual_label],
+            ),
+            (
+                data.character_skill.pk,
+                "skill",
+                {},
+                [("skill", 10)],
+                ["Strength", url(strength.pk, "attribute")],
+            ),
+            (
+                character.pk,
+                "knowledge",
+                {"knowledge_pk": data.knowledge.pk},
+                [("knowledge", 14)],
+                ["Klettern", url(data.character_skill.pk, "skill")],
+            ),
+        ]
+        viewer = User.objects.create_user("breakdown-viewer")
+        for user in (self.owner, viewer):
+            self.client.force_login(user)
+            for pk, sidebar, kwargs, totals, texts in sidebars:
+                with self.subTest(sidebar, user=user.username):
+                    response = self.sidebar(pk, sidebar, **kwargs)
+                    self.assertEqual(response.status_code, 200)
+                    for name, value in totals:
+                        self.assertEqual(
+                            response.context[f"{name}_breakdown"].total, value, name
+                        )
+                    for text in texts:
+                        self.assertContains(response, text)
+
+    def test_sidebars_of_a_plain_character_show_one_line_or_none(self):
+        plain = make_character(self.owner, name="Plain")
+        self.client.force_login(self.owner)
+
+        wounds = self.sidebar(plain.pk, "wounds")
+        self.assertContains(wounds, "sidebar-breakdown-single", count=1)
+        self.assertNotContains(wounds, "sidebar-breakdown-list")
+        # Base stress and maximum: one lineage line each in the shared card.
+        horror = self.sidebar(plain.pk, "horror")
+        blocks = self.breakdown_blocks(horror)
+        for name, amount in (("base_stress", 0), ("max_stress", 10)):
+            with self.subTest(name):
+                self.assertEqual(
+                    [
+                        (entry.kind, entry.amount)
+                        for entry in horror.context[f"{name}_breakdown"].entries
+                    ],
+                    [("lineage", amount)],
+                )
+                self.assertIn("Human", blocks[name])
+                self.assertEqual(blocks[name].split()[-1], str(amount))
+        biostrain = self.sidebar(plain.pk, "biostrain")
+        self.assertEqual(biostrain.context["energy_consumed_breakdown"].entries, ())
+        with translation.override("de"):
+            nothing = translation.gettext("Nothing changes this value.")
+        self.assertContains(biostrain, nothing, count=1)
+        self.assertNotContains(biostrain, "sidebar-breakdown-total")
+        # Without attributes evasion has no breakdown, and the sidebar still opens.
+        combat = self.sidebar(plain.pk, "combat")
+        self.assertEqual(combat.status_code, 200)
+        self.assertIsNone(combat.context["evasion_breakdown"])
+
+    @staticmethod
+    def breakdown_blocks(response):
+        """The text of each element with ``data-breakdown``: a value's section
+        or its line in the shared card, by breakdown name."""
+        from html.parser import HTMLParser
+
+        class Blocks(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.stack = []
+                self.blocks = {}
+
+            def handle_starttag(self, tag, attrs):
+                name = dict(attrs).get("data-breakdown")
+                self.stack.append((tag, name))
+                if name:
+                    self.blocks[name] = []
+
+            def handle_endtag(self, tag):
+                while self.stack and self.stack.pop()[0] != tag:
+                    pass
+
+            def handle_data(self, data):
+                for _tag, name in self.stack:
+                    if name:
+                        self.blocks[name].append(data)
+
+        parser = Blocks()
+        parser.feed(response.content.decode())
+        return {
+            name: " ".join("".join(texts).split())
+            for name, texts in parser.blocks.items()
+        }
+
+    def test_each_section_shows_its_own_breakdown(self):
+        """A value's section or line names the value and ends with its total,
+        so a section that included another value's breakdown would fail."""
+        from apps.characters.templatetags.characters_extras import signed_amount
+        from apps.characters.views.sheet import BREAKDOWN_TITLES, SIDEBAR_BREAKDOWNS
+
+        self.client.force_login(self.owner)
+        for sidebar in ("combat", "dice", "horror", "magic", "biostrain"):
+            response = self.sidebar(self.data.character.pk, sidebar)
+            blocks = self.breakdown_blocks(response)
+            for name in SIDEBAR_BREAKDOWNS[sidebar]:
+                with self.subTest(sidebar, value=name):
+                    text = blocks[name]
+                    label, title = BREAKDOWN_TITLES[name]
+                    self.assertTrue(str(label) in text or str(title) in text, text)
+                    self.assertEqual(
+                        text.split()[-1],
+                        signed_amount(self.SHEET_VALUES[name], True),
+                        text,
+                    )
+
+    @staticmethod
+    def breakdown_folds(response):
+        """The folds (``details[data-breakdown-fold]``) of a sidebar as dicts
+        (name, open, group, summary text), and the ledger lists and total lines
+        outside a fold."""
+        from html.parser import HTMLParser
+
+        class Folds(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.stack = []
+                self.folds = []
+                self.unfolded = []
+                self.summary = None
+
+            def handle_starttag(self, tag, attrs):
+                attrs = dict(attrs)
+                classes = (attrs.get("class") or "").split()
+                fold = tag == "details" and "data-breakdown-fold" in attrs
+                # A ledger's list of sources (combat's "At a glance" is a <ul>
+                # of facts) or its total.
+                ledger = (
+                    tag == "ol" and "sidebar-breakdown-list" in classes
+                ) or "sidebar-breakdown-total" in classes
+                self.stack.append((tag, fold))
+                if fold:
+                    self.folds.append(
+                        {
+                            "name": attrs.get("data-breakdown"),
+                            "key": attrs.get("data-breakdown-fold"),
+                            "open": "open" in attrs,
+                            "group": False,
+                            "summary": [],
+                        }
+                    )
+                elif tag == "summary" and self.folds and self.stack[-2][1]:
+                    self.summary = self.folds[-1]
+                    self.summary["group"] = "is-group" in classes
+                elif ledger and not any(is_fold for _tag, is_fold in self.stack):
+                    self.unfolded.append(tag)
+
+            def handle_endtag(self, tag):
+                if tag == "summary":
+                    self.summary = None
+                while self.stack and self.stack.pop()[0] != tag:
+                    pass
+
+            def handle_data(self, data):
+                if self.summary is not None:
+                    self.summary["summary"].append(data)
+
+        parser = Folds()
+        parser.feed(response.content.decode())
+        for fold in parser.folds:
+            fold["summary"] = " ".join("".join(fold["summary"]).split())
+        return parser.folds, parser.unfolded
+
+    def test_every_ledger_is_folded_and_its_summary_shows_the_total(self):
+        """Each sidebar's ledgers sit in closed folds, each with the name it is
+        remembered by, and a value's fold names it and ends with its total;
+        a value with one line or none needs no fold."""
+        from apps.characters.templatetags.characters_extras import signed_amount
+        from apps.characters.views.sheet import SIDEBAR_BREAKDOWNS
+
+        character = self.fresh()
+        strength = character.characterattribute_set.get(
+            attribute__identifier="strength"
+        )
+        sidebars = [
+            (character.pk, sidebar, {}, names)
+            for sidebar, names in SIDEBAR_BREAKDOWNS.items()
+        ] + [
+            (strength.pk, "attribute", {}, ("attribute",)),
+            (self.data.character_skill.pk, "skill", {}, ("skill",)),
+            (
+                character.pk,
+                "knowledge",
+                {"knowledge_pk": self.data.knowledge.pk},
+                ("knowledge",),
+            ),
+        ]
+        self.client.force_login(self.owner)
+        for pk, sidebar, kwargs, names in sidebars:
+            with self.subTest(sidebar):
+                response = self.sidebar(pk, sidebar, **kwargs)
+                folds, unfolded = self.breakdown_folds(response)
+                self.assertTrue(folds)
+                self.assertEqual(unfolded, [])
+                self.assertFalse([fold for fold in folds if fold["open"]])
+                self.assertTrue(all(fold["key"] for fold in folds), folds)
+                # A sidebar with several values names each fold by its value.
+                items = {
+                    item.name: item
+                    for key in ("breakdown_items", "socket_items")
+                    for item in response.context.get(key, ())
+                }
+                for fold in folds:
+                    if fold["group"]:
+                        continue
+                    if fold["name"]:
+                        item = items[fold["name"]]
+                        total, title = item.breakdown.total, item.title
+                    else:
+                        total = response.context[f"{names[0]}_breakdown"].total
+                        title = None
+                    self.assertEqual(
+                        fold["summary"].split()[-1], signed_amount(total, True)
+                    )
+                    if title:
+                        self.assertIn(str(title), fold["summary"])
+
+    def test_biostrain_sidebar_lists_the_free_sockets(self):
+        viewer = User.objects.create_user("sockets-viewer")
+        for user in (self.owner, viewer):
+            self.client.force_login(user)
+            with self.subTest(user=user.username):
+                response = self.sidebar(self.data.character.pk, "biostrain")
+                items = {item.name: item for item in response.context["socket_items"]}
+                torso = items["sockets_torso"]
+                self.assertEqual(
+                    torso.breakdown.total, self.SHEET_VALUES["sockets_torso"]
+                )
+                self.assertEqual(torso.breakdown.total, self.fresh().sockets_torso)
+                text = self.breakdown_blocks(response)["sockets_torso"]
+                self.assertIn(str(torso.label), text)
+                self.assertEqual(text.split()[-1], str(torso.breakdown.total))
+
+    def test_knowledge_sidebar_of_an_unknown_knowledge_is_not_found(self):
+        self.client.force_login(self.owner)
+        response = self.sidebar(
+            self.data.character.pk, "knowledge", knowledge_pk=999999
+        )
+        self.assertEqual(response.status_code, 404)
+
+    def test_status_bar_combat_box_shows_evasion_and_opens_the_combat_sidebar(self):
+        self.client.force_login(self.owner)
+        response = self.client.get(
+            reverse(
+                "characters:xhr_detail_fragment",
+                kwargs={"pk": self.data.character.pk, "fragment_template": "status"},
+            )
+        )
+        combat = re.search(
+            r"<button[^>]*character-vital-combat.*?</button>",
+            response.content.decode(),
+            re.DOTALL,
+        ).group(0)
+        self.assertIn(
+            reverse(
+                "characters:xhr_sidebar",
+                kwargs={"pk": self.data.character.pk, "sidebar_template": "combat"},
+            ),
+            combat,
+        )
+        numbers = re.findall(
+            r'character-vital-number"><span class="color-[a-z0-9]+">(-?\d+)', combat
+        )
+        self.assertEqual(
+            numbers[:3],
+            [
+                str(self.SHEET_VALUES[name])
+                for name in ("evasion", "actions", "minimum_roll")
+            ],
+        )
+
+    def test_dice_sidebar_offers_a_custom_roll_to_its_editors(self):
+        viewer = User.objects.create_user("custom-roll-viewer")
+        for user, expected in ((self.owner, True), (viewer, False)):
+            self.client.force_login(user)
+            with self.subTest(user=user.username):
+                html = self.sidebar(self.data.character.pk, "dice").content.decode()
+                button = re.search(r"<button[^>]*data-custom-roll-button[^>]*>", html)
+                self.assertEqual(button is not None, expected)
+                if expected:
+                    tag = button.group(0)
+                    self.assertIn("dice-roll", tag)
+                    self.assertIn('data-dice-roll="5d6"', tag)
+                    self.assertIn('data-dice-header="5d6"', tag)
+                    self.assertIn(
+                        f'data-dice-character="{self.data.character.pk}"', tag
+                    )
+                    self.assertIn('data-custom-roll-pick="12"', html)
+
+    def test_stress_sidebar_hero_shows_the_calculated_base_stress(self):
+        character = self.fresh()
+        self.assertNotEqual(character.base_stress, character.calculated_base_stress)
+        self.client.force_login(self.owner)
+        html = self.sidebar(character.pk, "horror").content.decode()
+        hero = re.search(
+            r'<div class="sidebar-hero">.*?</div>\s*</div>\s*</div>', html, re.DOTALL
+        ).group(0)
+        figures = re.findall(r'sidebar-figure-value">(\d+)', hero)
+        self.assertEqual(figures[-1], str(character.calculated_base_stress))
+        # The stepper still changes the part gained in play and shows it.
+        self.assertIn(
+            f'<span class="sidebar-stepper-value">{character.base_stress}</span>', html
+        )
+
+    def test_biostrain_sidebar_skips_a_socket_location_without_a_lineage_field(self):
+        from apps.body_modifications.models import SocketLocation
+
+        SocketLocation.objects.create(name_de="Schwanz", identifier="tail")
+        self.client.force_login(self.owner)
+        response = self.sidebar(self.data.character.pk, "biostrain")
+        self.assertEqual(response.status_code, 200)
+        names = [item.name for item in response.context["socket_items"]]
+        self.assertIn("sockets_torso", names)
+        self.assertNotIn("sockets_tail", names)
+
+    def test_knowledge_sidebar_without_the_skill(self):
+        from apps.rules.models import Knowledge, Skill, TemplateModifier
+
+        lore = Knowledge.objects.create(name_de="Sagen")
+        rare_skill = Skill.objects.create(
+            name_de="Schmieden",
+            kind="p",
+            reference_attribute_1=self.data.attributes["strength"],
+            reference_attribute_2=self.data.attributes["strength"],
+        )
+        smithing = Knowledge.objects.create(name_de="Runen", skill=rare_skill)
+        for knowledge in (lore, smithing):
+            TemplateModifier.objects.create(
+                template=self.data.templates[1],
+                knowledge=knowledge,
+                knowledge_modifier=2,
+            )
+        viewer = User.objects.create_user("knowledge-viewer")
+        for user in (self.owner, viewer):
+            self.client.force_login(user)
+            for knowledge in (lore, smithing):
+                with self.subTest(knowledge.name_de, user=user.username):
+                    response = self.sidebar(
+                        self.data.character.pk, "knowledge", knowledge_pk=knowledge.pk
+                    )
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(response.context["knowledge_breakdown"].total, 2)
+                    if user == self.owner:
+                        self.assertContains(response, 'data-dice-roll="2d6"')
+
+
+@skipUnless(shutil.which("node"), "node is not installed")
+class CharacterScriptTests(SimpleTestCase):
+    def test_every_script_test_passes(self):
+        """The node tests of this app's scripts (js_tests/test_*.mjs), such as
+        static/js/breakdown_fold.js; a new file is picked up by its name."""
+        scripts = sorted((Path(__file__).parent / "js_tests").glob("test_*.mjs"))
+        self.assertTrue(scripts, "no js_tests/test_*.mjs found")
+        for script in scripts:
+            with self.subTest(script=script.name):
+                result = subprocess.run(
+                    [shutil.which("node"), "--test", str(script)],
+                    capture_output=True,
+                    text=True,
+                    timeout=60,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr or result.stdout)
+
+
+class CharacterValueQueryTests(TestCase):
+    """The status bar and the combat sidebar read each row once per request,
+    and what they cache is fresh after the writes that change it."""
+
+    # Queries of one request for make_modified_character with a protecting
+    # helmet, as a logged-in owner (session and user included).
+    STATUS_FRAGMENT_QUERIES = 14
+    COMBAT_SIDEBAR_QUERIES = 13
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.armory.models import ProtectionType, RiotGearProtection
+
+        cls.owner = User.objects.create_user("value-query-owner")
+        cls.data = make_modified_character(cls.owner)
+        cls.data.character.extensions.add(
+            Extension.objects.create(name_de="Epoch", identifier="vq-epoch", type="e")
+        )
+        cls.types = [
+            ProtectionType.objects.create(name_de=f"Schutz {n}", ordering=n)
+            for n in range(4)
+        ]
+        cls.helmet = cls.data.riot_gear["Helm"]
+        RiotGearProtection.objects.create(
+            riot_gear=cls.helmet.riot_gear, protection_type=cls.types[0], value=2
+        )
+
+    def setUp(self):
+        self.client.force_login(self.owner)
+
+    def fresh(self):
+        return Character.objects.get(pk=self.data.character.pk)
+
+    def count(self, url):
+        with CaptureQueriesContext(connection) as queries:
+            self.assertEqual(self.client.get(url).status_code, 200)
+        return len(queries)
+
+    def test_status_fragment_and_combat_sidebar_queries_stay_pinned(self):
+        from apps.armory.models import RiotGearProtection
+
+        pk = self.data.character.pk
+        status = reverse(
+            "characters:xhr_detail_fragment",
+            kwargs={"pk": pk, "fragment_template": "status"},
+        )
+        combat = reverse(
+            "characters:xhr_sidebar", kwargs={"pk": pk, "sidebar_template": "combat"}
+        )
+        self.assertEqual(self.count(status), self.STATUS_FRAGMENT_QUERIES)
+        self.assertEqual(self.count(combat), self.COMBAT_SIDEBAR_QUERIES)
+
+        # More protections of the equipped riot gear cost nothing more.
+        for protection_type in self.types[1:]:
+            RiotGearProtection.objects.create(
+                riot_gear=self.helmet.riot_gear, protection_type=protection_type
+            )
+        self.assertEqual(self.count(status), self.STATUS_FRAGMENT_QUERIES)
+        self.assertEqual(self.count(combat), self.COMBAT_SIDEBAR_QUERIES)
+
+    def test_cached_values_are_fresh_after_the_writes_of_a_request(self):
+        from apps.characters.views.counters import (
+            CharacterRestoreAllProtectionView,
+            CharacterSpendProtectionView,
+        )
+        from apps.characters.views.gear import XhrToggleRiotGearEquippedView
+
+        request = RequestFactory().post("/")
+        request.user = self.owner
+        character = self.fresh()
+
+        def shields():
+            return [
+                (total["available_protection"], total["used_protection"])
+                for total in character.total_protection_available
+            ]
+
+        self.assertEqual(shields(), [(2, 0)])
+        # Read twice, from the rows loaded once.
+        with self.assertNumQueries(0):
+            self.assertEqual(shields(), [(2, 0)])
+        CharacterSpendProtectionView().edit(
+            request,
+            character,
+            protection_type_pk=self.types[0].pk,
+            riot_gear_pk=self.helmet.riot_gear_id,
+        )
+        self.assertEqual(shields(), [(1, 1)])
+        CharacterRestoreAllProtectionView().edit(request, character)
+        self.assertEqual(shields(), [(2, 0)])
+
+        # Equipping the coat brings its modifiers and encumbrance.
+        self.assertEqual((character.max_health, character.total_encumbrance), (24, 1))
+        XhrToggleRiotGearEquippedView().edit(
+            request, character, riot_gear_pk=self.data.riot_gear["Mantel"].pk
+        )
+        self.assertEqual(
+            (character.max_health, character.total_encumbrance), (24 + 4, 1 + 2)
+        )
+
+        # A write through another object: a full reload reads it, loading
+        # single fields keeps the rows.
+        Character.objects.get(pk=character.pk).remove_quirk(self.data.quirk)
+        self.assertEqual(character.max_health, 24 + 4)
+        character.refresh_from_db(fields=["health"])
+        with self.assertNumQueries(0):
+            self.assertEqual(character.max_health, 24 + 4)
+        character.refresh_from_db()
+        self.assertEqual(character.max_health, 24 + 4 - 1)
+
+        # Damage and healing change the wounds against the cached maximum.
+        character.health = character.max_health
+        character.modify_health("wound")
+        self.assertEqual(character.wounds_taken, 1)
+        character.modify_health("heal")
+        self.assertEqual(character.wounds_taken, 0)
+
+
 class CharacterStoryFragmentTests(TestCase):
     """The background tab invites owners to fill in an empty character."""
 
@@ -1780,6 +3007,253 @@ class CharacterReputationTests(TestCase):
         self.assertContains(owner_response, "has-unspent")
         self.assertNotContains(stranger_response, "has-unspent")
         self.assertContains(stranger_response, "character-vital-reputation")
+
+
+class TemplateRemovalTests(TestCase):
+    """The sheet removes a template only after a modal says what goes with it."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.magic.models import BaseSpell, SpellOrigin, SpellType, SpellVariant
+        from apps.rules.models import TemplateModifier, TemplateRequirement
+
+        cls.owner = User.objects.create_user("removal-owner")
+        cls.viewer = User.objects.create_user("removal-viewer")
+        cls.character = make_character(cls.owner, reputation=10)
+        world = Extension.objects.create(
+            name_de="World", identifier="removal-world", type="w"
+        )
+        cls.character.extensions.add(world)
+        calling = TemplateCategory.objects.create(name_de="Berufung")
+        lineage_category = TemplateCategory.objects.create(
+            name_de="Abstammung", allow_for_reputation=False
+        )
+
+        def template(name, cost, category=calling):
+            obj = Template.objects.create(name_de=name, category=category, cost=cost)
+            obj.extensions.add(world)
+            return obj
+
+        cls.initiation = template("Arkane Initiation", 4)
+        cls.origin = SpellOrigin.objects.create(name_de="Arkan")
+        for fields in (
+            {"allows_priest_actions": True},
+            {"unlocks_spell_origin": cls.origin},
+            {"aspect": "base_spell_points", "aspect_modifier": 3},
+        ):
+            TemplateModifier.objects.create(template=cls.initiation, **fields)
+        sailor = template("Seemann", 1)
+        cls.lineage_template = template("Zwergenblut", 0, lineage_category)
+        lineage = cls.character.lineage
+        lineage.template = cls.lineage_template
+        lineage.save()
+        curse = template("Fluch", -2)
+        master = template("Meister der Runen", 1)
+        TemplateRequirement.objects.create(
+            template=master, required_template=cls.initiation
+        )
+        cls.rows = {
+            name: cls.character.charactertemplate_set.create(template=obj)
+            for name, obj in (
+                ("initiation", cls.initiation),
+                ("sailor", sailor),
+                ("sailor again", sailor),
+                ("lineage", cls.lineage_template),
+                ("curse", curse),
+                ("master", master),
+            )
+        }
+        spell_type = SpellType.objects.create(
+            name_de="Hexerei",
+            reference_attribute=Attribute.objects.create(
+                name_de="Geist", identifier="removal-mind", kind="per"
+            ),
+        )
+        spell = BaseSpell.objects.create(
+            name_de="Feuerball",
+            type=spell_type,
+            variant=SpellVariant.objects.create(name_de="Angriff"),
+            origin=cls.origin,
+            spell_point_cost=2,
+        )
+        cls.character.characterspell_set.create(spell=spell)
+        cls.other_row = make_character(cls.owner).charactertemplate_set.create(
+            template=sailor
+        )
+
+    def modal_url(self, row, character=None):
+        return reverse(
+            "characters:xhr_remove_template",
+            kwargs={
+                "pk": (character or self.character).pk,
+                "character_template_pk": row.pk,
+            },
+        )
+
+    def delete_url(self, row):
+        url = reverse(
+            "characters:xhr_character_objects",
+            kwargs={"pk": self.character.pk, "object_type": "template"},
+        )
+        return f"{url}?object_id={row.pk}"
+
+    def test_the_removal_names_what_goes_with_the_template(self):
+        from apps.characters.template_removal import TemplateRemoval
+
+        request = RequestFactory().get("/")
+        request.world = None
+        request.user = self.owner
+        # 4 + 1 + 1 + 0 - 2 + 1 of the 10 are spent.
+        expected = {
+            "initiation": {
+                "reputation_after": 9,
+                "stops_being_priest": True,
+                "spell_points_short": True,
+                "required_by": ["Meister der Runen"],
+                "lost": [(self.origin, ["Feuerball"])],
+            },
+            "sailor": {"reputation_after": 6, "copies": 2},
+            "lineage": {"is_lineage_template": True, "can_add_again": False},
+            "curse": {"reputation_after": 3},
+        }
+        defaults = {
+            "reputation_before": 5,
+            "reputation_after": 5,
+            "is_lineage_template": False,
+            "can_add_again": True,
+            "copies": 1,
+            "stops_being_priest": False,
+            "spell_points_short": False,
+            "required_by": [],
+            "lost": [],
+        }
+        for name, values in expected.items():
+            with self.subTest(name):
+                character = Character.objects.get(pk=self.character.pk)
+                row = character.charactertemplate_set.get(pk=self.rows[name].pk)
+                removal = TemplateRemoval.of(request, row)
+                self.assertEqual(
+                    {
+                        "reputation_before": removal.reputation_before,
+                        "reputation_after": removal.reputation_after,
+                        "is_lineage_template": removal.is_lineage_template,
+                        "can_add_again": removal.can_add_again,
+                        "copies": removal.copies,
+                        "stops_being_priest": removal.stops_being_priest,
+                        "spell_points_short": removal.spell_points_short,
+                        "required_by": [str(t) for t in removal.required_by],
+                        "lost": [
+                            (lost.origin, lost.spell_names)
+                            for lost in removal.lost_spell_origins
+                        ],
+                    },
+                    defaults | values,
+                )
+                self.assertEqual(removal.has_warnings, name != "curse")
+
+    def test_warnings_need_a_change_the_removal_makes(self):
+        from apps.characters.template_removal import TemplateRemoval
+        from apps.rules.models import TemplateModifier
+
+        request = RequestFactory().get("/")
+        request.world = None
+        request.user = self.owner
+
+        def removal(name):
+            character = Character.objects.get(pk=self.character.pk)
+            row = character.charactertemplate_set.get(pk=self.rows[name].pk)
+            return TemplateRemoval.of(request, row)
+
+        # The templates cost 5. Each case: the reputation, the row removed, and
+        # whether the available reputation crosses zero or sinks further below it.
+        for reputation, name, expected in (
+            (-5, "sailor", (False, False)),  # -10 to -9
+            (6, "curse", (True, False)),  # 1 to -1
+            (4, "curse", (False, True)),  # -1 to -3
+        ):
+            with self.subTest(reputation=reputation, name=name):
+                Character.objects.filter(pk=self.character.pk).update(
+                    reputation=reputation
+                )
+                result = removal(name)
+                self.assertEqual(
+                    (result.reputation_crosses_zero, result.reputation_sinks_further),
+                    expected,
+                )
+
+        # With a second template that allows priest actions and unlocks the
+        # origin, removing the first one takes neither.
+        second = self.rows["master"].template
+        TemplateModifier.objects.create(template=second, allows_priest_actions=True)
+        TemplateModifier.objects.create(
+            template=second, unlocks_spell_origin=self.origin
+        )
+        with self.subTest("second source"):
+            result = removal("initiation")
+            self.assertEqual(
+                (result.stops_being_priest, result.lost_spell_origins), (False, [])
+            )
+
+    def test_modal_is_for_editors_of_the_character_only(self):
+        row = self.rows["initiation"]
+        self.client.force_login(self.viewer)
+        self.assertEqual(self.client.get(self.modal_url(row)).status_code, 403)
+
+        self.client.force_login(self.owner)
+        # A row of another character is not found through this one.
+        response = self.client.get(self.modal_url(self.other_row))
+        self.assertEqual(response.status_code, 404)
+
+        response = self.client.get(self.modal_url(row))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["removal"].character_template, row)
+        with translation.override("de"):
+            statement = translation.gettext(
+                "Characters keep their templates as they develop. Removing one is "
+                "an exception, for example to correct a mistake or because the "
+                "group agreed on it at the table."
+            )
+        self.assertContains(response, "Arkane Initiation")
+        self.assertContains(response, statement)
+        self.assertContains(response, 'class="modifier-list"')
+        self.assertContains(
+            response, f'data-action-trigger-url="{self.delete_url(row)}"'
+        )
+        self.assertContains(response, 'data-action-trigger-method="DELETE"')
+        # Its modifiers reach every value: all fragments refresh, status bar too.
+        self.assertContains(
+            response,
+            'data-action-trigger-event-after="refresh-fragments,sidebar-right-hide,'
+            'modal-hide"',
+        )
+
+    def test_sidebar_asks_first_and_the_endpoint_removes_one_row(self):
+        row = self.rows["sailor"]
+        self.client.force_login(self.owner)
+
+        sidebar = self.client.get(
+            reverse(
+                "characters:xhr_sidebar",
+                kwargs={"pk": row.pk, "sidebar_template": "template"},
+            )
+        )
+
+        self.assertContains(sidebar, f'data-modal-url="{self.modal_url(row)}"')
+        self.assertNotContains(sidebar, "data-action-trigger-method")
+
+        self.client.force_login(self.viewer)
+        self.assertEqual(self.client.delete(self.delete_url(row)).status_code, 403)
+        self.client.force_login(self.owner)
+        response = self.client.delete(self.delete_url(row))
+
+        self.assertJSONEqual(response.content, {"status": "ok"})
+        templates = self.character.charactertemplate_set
+        self.assertFalse(templates.filter(pk=row.pk).exists())
+        self.assertTrue(templates.filter(pk=self.rows["sailor again"].pk).exists())
+        self.assertEqual(
+            Character.objects.get(pk=self.character.pk).reputation_available, 6
+        )
 
 
 class CharacterDetailTabsTests(TestCase):
@@ -2291,7 +3765,8 @@ class PlotNpcSheetAccessTests(TestCase):
 
 class CharacterRandomFillHomebrewTests(TestCase):
     """The AI random fill offers and adds canon content and the homebrew of the
-    character and its campaign, never other characters' or campaigns' homebrew."""
+    character and its campaign, never other characters' or campaigns' homebrew,
+    and the campaign's hidden homebrew only when its game master asks."""
 
     @classmethod
     def setUpTestData(cls):
@@ -2300,6 +3775,8 @@ class CharacterRandomFillHomebrewTests(TestCase):
         from apps.rules.models import Foe, FoeType
 
         player = User.objects.create_user("fill-player")
+        cls.game_master = player
+        cls.member = User.objects.create_user("fill-member")
         world = Extension.objects.create(
             name_de="World", identifier="fill-world", type="w"
         )
@@ -2353,6 +3830,12 @@ class CharacterRandomFillHomebrewTests(TestCase):
         cls.campaign_homebrew = content(
             "Campaign", is_homebrew=True, homebrew_campaign=cls.campaign
         )
+        cls.hidden = content(
+            "Hidden",
+            is_homebrew=True,
+            homebrew_campaign=cls.campaign,
+            visible_to_players=False,
+        )
         cls.foreign = [
             content(
                 "Other campaign", is_homebrew=True, homebrew_campaign=other_campaign
@@ -2361,18 +3844,29 @@ class CharacterRandomFillHomebrewTests(TestCase):
             content("Orphaned", is_homebrew=True),
         ]
 
-    def options(self, character):
+    def options(self, character, user=None):
         from apps.characters.openai import CharacterRandomFillService
 
-        options = CharacterRandomFillService(character)._openai_random_fill_options()
+        options = CharacterRandomFillService(
+            character, user or self.game_master
+        )._openai_random_fill_options()
         return {
             model: {option["name"] for option in options[model]}
             for model in ("Item", "Foe")
         }
 
     def test_options_leave_out_foreign_homebrew(self):
+        # The game master is offered the campaign's hidden homebrew too.
         self.assertEqual(
             self.options(self.character),
+            {
+                "Item": {"Canon", "Own", "Campaign", "Hidden"},
+                "Foe": {"Canon", "Own", "Campaign", "Hidden"},
+            },
+        )
+        # Anyone else only what the campaign's players see.
+        self.assertEqual(
+            self.options(self.character, self.member),
             {
                 "Item": {"Canon", "Own", "Campaign"},
                 "Foe": {"Canon", "Own", "Campaign"},
@@ -2381,16 +3875,22 @@ class CharacterRandomFillHomebrewTests(TestCase):
         # An NPC is offered the homebrew of its plot's campaign.
         self.assertEqual(
             self.options(self.npc),
-            {"Item": {"Canon", "Campaign"}, "Foe": {"Canon", "Campaign"}},
+            {
+                "Item": {"Canon", "Campaign", "Hidden"},
+                "Foe": {"Canon", "Campaign", "Hidden"},
+            },
         )
 
     def test_foreign_homebrew_is_not_added_by_id(self):
         from apps.characters.openai import CharacterRandomFillService
 
         allowed = [self.canon, self.own, self.campaign_homebrew]
-        everything = allowed + self.foreign
+        # A player cannot add hidden homebrew either: holding it would show it.
+        everything = allowed + self.foreign + [self.hidden]
 
-        added = CharacterRandomFillService(self.character)._apply_openai_random_fill(
+        added = CharacterRandomFillService(
+            self.character, self.member
+        )._apply_openai_random_fill(
             {
                 "items": [{"pk": item.pk} for item, _foe in everything],
                 "foes": [{"pk": foe.pk} for _item, foe in everything],
@@ -2882,6 +4382,24 @@ class CharacterObjectPickerQueryTests(TestCase):
             attribute=self.attribute, attribute_modifier=1, allows_priest_actions=True
         )
 
+    def add_foe(self, category, **fields):
+        from apps.armory.models import ProtectionType
+        from apps.rules.models import Foe, FoeResistanceOrWeakness, FoeType
+
+        foe_type, _ = FoeType.objects.get_or_create(name_de=category)
+        foe = Foe.objects.create(
+            name_de=f"{category} foe", type=foe_type, created_by=self.owner, **fields
+        )
+        foe.extensions.add(self.extension)
+        foe.foeaction_set.create(name_de="Biss", effect_de="Schaden")
+        foe.foefeature_set.create(name_de="Rudel", description_de="Zu viert.")
+        foe.foeprotection_set.create(
+            protection_type=ProtectionType.objects.get_or_create(name_de="Normal")[0]
+        )
+        resistance, _ = FoeResistanceOrWeakness.objects.get_or_create(name_de="Feuer")
+        foe.resistances.add(resistance)
+        return foe
+
     def picker(self, object_type):
         url = reverse(
             "characters:xhr_character_objects",
@@ -2898,6 +4416,7 @@ class CharacterObjectPickerQueryTests(TestCase):
             ("item", self.add_item),
             ("weapon", self.add_weapon),
             ("template", self.add_template),
+            ("foe", self.add_foe),
         ):
             with self.subTest(object_type=object_type):
                 for category in ("Tools", "Rope"):
@@ -2917,6 +4436,97 @@ class CharacterObjectPickerQueryTests(TestCase):
                     ),
                     [("Rope", 5), ("Tools", 5)],
                 )
+
+    def test_a_players_foe_picker_queries_do_not_grow_with_homebrew_foes(self):
+        # A player in a campaign whose game master brewed foes the players
+        # see, with motives: whether a card shows them costs no query.
+        from apps.campaigns.models import Campaign
+        from apps.rules.models import Foe
+
+        game_master = User.objects.create_user("picker-gm")
+        campaign = Campaign.objects.create(
+            name="Picker campaign",
+            created_by=game_master,
+            world_extension=self.extension,
+            epoch_extension=Extension.objects.create(
+                name_de="Picker epoch", identifier="picker-epoch", type="e"
+            ),
+            currency_map=self.character.currency_map,
+        )
+        self.character.campaign = campaign
+        self.character.save(update_fields=["campaign"])
+
+        def brew(number):
+            for index in range(number):
+                self.add_foe(
+                    "Brewed",
+                    is_homebrew=True,
+                    homebrew_campaign=campaign,
+                    visible_to_players=True,
+                    motives_and_tactics_de=f"Lauert {index}.",
+                )
+            Foe.objects.filter(homebrew_campaign=campaign).update(
+                created_by=game_master
+            )
+
+        def pickers():
+            player = self.picker("foe")
+            self.client.force_login(game_master)
+            gm = self.picker("foe")
+            self.client.force_login(self.owner)
+            return player, gm
+
+        brew(2)
+        (_response, few), (_gm_response, gm_few) = pickers()
+        brew(4)
+        (response, many), (gm_response, gm_many) = pickers()
+        self.assertEqual((few, gm_few), (many, gm_many))
+        self.assertContains(response, "Brewed foe", count=6)
+        # The game master reads the motives, the player does not.
+        self.assertNotContains(response, "Lauert")
+        self.assertContains(gm_response, "Lauert", count=6)
+
+    def test_foe_cards_carry_their_role_and_tier_for_the_filters(self):
+        from apps.armory.templatetags.armory_extras import card_filter_attrs
+
+        bear = self.add_foe("Beasts", role="bruiser", tier=2)
+        self.add_foe("Undead", role="minion", tier=1)
+        self.add_foe("Spirits")
+
+        response, queries = self.picker("foe")
+
+        character_object = response.context["character_object"]
+        # The list offers the filters and each card carries its values
+        # (portal/_card_filters.html, searchable_object_card_list.js) ...
+        self.assertContains(response, 'data-filter-role="bruiser" data-filter-tier="2"')
+        self.assertContains(response, 'name="tier" value="2"')
+        # ... without a query of their own: they read the listings the cards use.
+        from apps.characters.character_objects import FoeObject
+
+        with patch.object(FoeObject, "card_filters", new=property(lambda self: [])):
+            _response, without_filters = self.picker("foe")
+        self.assertEqual(queries, without_filters)
+        self.assertEqual(
+            [
+                (f.param, [value for value, _label in f.choices])
+                for f in character_object.card_filters
+            ],
+            # In the order of the roles and tiers, only what the cards have.
+            [("role", ["minion", "bruiser"]), ("tier", ["1", "2"])],
+        )
+        self.assertEqual(
+            card_filter_attrs(character_object, bear),
+            'data-filter-role="bruiser" data-filter-tier="2"',
+        )
+        (spirit,) = (
+            foe
+            for _category, foes in character_object.category_listing
+            for foe in foes
+            if foe.name == "Spirits foe"
+        )
+        self.assertEqual(
+            character_object.card_filter_values(spirit), {"role": "", "tier": ""}
+        )
 
 
 class CharacterCombatKeywordTests(TestCase):
@@ -2963,3 +4573,168 @@ class CharacterCombatKeywordTests(TestCase):
             Character, "weaponless_piercing", new_callable=PropertyMock, return_value=0
         ):
             self.assertNotContains(self.combat(), "Durchschlag")
+
+
+class CompanionSidebarTests(TestCase):
+    """The companion sidebar's attribute tiles roll as the character for its
+    editors and are plain figures for everyone else."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.characters.models import CharacterFoe
+        from apps.rules.models import Foe, FoeType
+
+        cls.owner = User.objects.create_user("companion-owner")
+        cls.viewer = User.objects.create_user("companion-viewer")
+        cls.character = make_character(cls.owner)
+        foe = Foe.objects.create(
+            name_de="Wolf",
+            type=FoeType.objects.create(name_de="Tier"),
+            strength=4,
+            dexterity=3,
+            mind=2,
+        )
+        cls.pet = CharacterFoe.objects.create(
+            character=cls.character, foe=foe, name="Stormhowl", health=5, max_health=5
+        )
+
+    def sidebar(self, user):
+        from apps.table.tests.test_foe_panel import DiceRolls
+
+        self.client.force_login(user)
+        response = self.client.get(
+            reverse(
+                "characters:xhr_sidebar",
+                kwargs={"pk": self.pet.pk, "sidebar_template": "foe"},
+            )
+        )
+        self.assertEqual(response.status_code, 200)
+        return response, DiceRolls(response.content.decode()).rolls
+
+    def test_editors_roll_the_attributes_as_the_character(self):
+        response, rolls = self.sidebar(self.owner)
+        attributes = [roll for roll in rolls if "foe-attribute-tile" in roll["class"]]
+        self.assertEqual(
+            [roll["data-dice-roll"] for roll in attributes], ["4d6", "3d6", "2d6"]
+        )
+        for roll in attributes:
+            with self.subTest(roll=roll["data-dice-roll"]):
+                self.assertTrue(roll["data-dice-header"].startswith("Stormhowl: "))
+                self.assertEqual(roll["data-dice-character"], str(self.character.pk))
+                self.assertNotIn("data-dice-campaign", roll)
+
+        response, rolls = self.sidebar(self.viewer)
+        self.assertContains(
+            response, 'class="foe-attribute-tile foe-attribute-', count=3
+        )
+        self.assertEqual(rolls, [])
+
+    def test_sidebar_shows_the_companions_own_protection_and_the_foes_features(self):
+        from apps.table.tests.test_foe_panel import FoeBlocks, equip_foe
+
+        response, _ = self.sidebar(self.owner)
+        plain = FoeBlocks(response.content.decode())
+        self.assertEqual((plain.badges, plain.features, plain.protection), ([], [], {}))
+
+        normal, fire = equip_foe(self.pet.foe)
+        self.pet.spend_protection(fire)
+        for user in (self.owner, self.viewer):
+            with self.subTest(user=user.username):
+                response, rolls = self.sidebar(user)
+                blocks = FoeBlocks(response.content.decode())
+                self.assertEqual(len(blocks.badges), 2)
+                self.assertEqual(blocks.motives, 1)
+                self.assertEqual(blocks.features, ["passive", "action", "reaction"])
+                self.assertEqual(blocks.rolls_in_features, 0)
+                self.assertEqual(
+                    blocks.protection, {str(normal.pk): [2, 0], str(fire.pk): [0, 1]}
+                )
+                # Its editors spend and restore it (F2's endpoints), as on the
+                # character's protection sidebar; anyone else only reads it.
+                spend = reverse(
+                    "characters:foe_spend_protection",
+                    kwargs={"pk": self.pet.pk, "protection_type_pk": normal.pk},
+                )
+                restore = reverse(
+                    "characters:foe_restore_protection",
+                    kwargs={"pk": self.pet.pk, "protection_type_pk": fire.pk},
+                )
+                restore_all = reverse(
+                    "characters:foe_restore_all_protection", kwargs={"pk": self.pet.pk}
+                )
+                expected = [
+                    ("sidebar-token", spend),
+                    ("sidebar-token", spend),
+                    ("sidebar-token is-used", restore),
+                    (
+                        "btn btn-outline-primary btn-sm foe-protection-restore",
+                        restore_all,
+                    ),
+                ]
+                self.assertEqual(
+                    [(classes, url) for classes, url, _id in blocks.controls],
+                    expected if user == self.owner else [],
+                )
+        # The pet's actions are the plot-foe sidebar's section, rolled by the
+        # character under the pet's name; skill 0 rolls nothing.
+        from apps.rules.models import FoeAction
+
+        FoeAction.objects.create(
+            foe=self.pet.foe, name_de="Bite", skill=4, effect_de="Ow"
+        )
+        FoeAction.objects.create(
+            foe=self.pet.foe, name_de="Watch", skill=0, effect_de="-"
+        )
+        _response, rolls = self.sidebar(self.owner)
+        bite = [roll for roll in rolls if roll["data-dice-header"] == "Stormhowl: Bite"]
+        self.assertEqual(len(bite), 1)
+        self.assertEqual(bite[0]["data-dice-character"], str(self.character.pk))
+        self.assertFalse(any("Watch" in roll["data-dice-header"] for roll in rolls))
+        self.assertEqual(self.sidebar(self.viewer)[1], [])
+
+
+class ProtectionSymbolTests(SimpleTestCase):
+    def test_a_kinds_name_and_letter_are_escaped_in_both_displays(self):
+        from django.template import Context, Template
+
+        from apps.armory.models import ProtectionType
+
+        kind = ProtectionType(
+            name_de='<b>"Feuer"</b>',
+            name_en='<b>"Fire"</b>',
+            letter_de="<",
+            letter_en="<",
+            color_class="text-danger",
+            icon_class="gi gi-fire",
+        )
+        template = Template(
+            "{% load characters_extras %}{% protection_type_symbol kind %}"
+        )
+        for icons, request in ((False, None), (True, object())):
+            with (
+                self.subTest(icons=icons),
+                patch(
+                    "apps.characters.templatetags.characters_extras._use_protection_icons",
+                    return_value=icons,
+                ),
+            ):
+                html = template.render(Context({"kind": kind, "request": request}))
+                self.assertNotIn("<b>", html)
+                self.assertIn("&lt;b&gt;&quot;", html)
+                if not icons:
+                    self.assertIn(">&lt;</span>", html)
+
+
+class RollButtonLabelTests(SimpleTestCase):
+    def test_a_whole_roll_string_is_labelled_in_the_pages_language(self):
+        from django.template.loader import render_to_string
+
+        for language, label in (("en", "2d6+1"), ("de", "2W6+1")):
+            with self.subTest(language=language), translation.override(language):
+                html = render_to_string(
+                    "characters/sidebar/_roll_button.html",
+                    {"dice_roll": "2d6+1", "header": "Heilung", "character": 7},
+                )
+                # The roll sent to the server keeps its notation.
+                self.assertIn('data-dice-roll="2d6+1"', html)
+                self.assertIn(f'<span class="sidebar-roll-dice">{label}</span>', html)

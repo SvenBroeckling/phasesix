@@ -34,6 +34,7 @@ Shared route names and kwargs (``link(name, **kwargs)``)::
 
     root         /index.md                                        root
     plots        /plots/index.md                                  root
+    content-warnings /content-warnings.md                         content_warnings
     worlds       /worlds/index.md                                 world
     world        /worlds/<slug:world>.md                          world
     world-index  /worlds/<slug:world>/index.md                    world
@@ -60,9 +61,15 @@ Shared route names and kwargs (``link(name, **kwargs)``)::
     foe          /foes/<slug:slug>.md                             foes
     foe-actions  /foes/<slug:foe>/actions/index.md                foes
     foe-action   /foes/<slug:foe>/actions/<int:id>.md             foes
+    foe-features /foes/<slug:foe>/features/index.md               foes
+    foe-feature  /foes/<slug:foe>/features/<int:id>.md            foes
+    foe-protections-available /foes/protections/available.md     foes
+    extensions   /extensions/index.md                             extensions
+    extension-foes /extensions/<str:identifier>/foes/index.md     extensions
     campaigns    /campaigns/index.md                              data
     campaign     /campaigns/<slug:slug>.md                        data
     campaign-foes /campaigns/<slug:campaign>/foes/index.md        foes
+    plot-foes    /plots/<int:plot>/foes/index.md                  foes
     item         /items/<int:id>.md                               items
     campaign-items /campaigns/<slug:campaign>/items/index.md      items
     character-homebrew-items
@@ -276,7 +283,9 @@ def assign(obj, fields, allowed, translated=()):
     assigned = []
     for name, value in fields.items():
         attname = f"{name}_{lang}" if name in translated else name
-        check_type(name, obj._meta.get_field(attname), value)
+        field = obj._meta.get_field(attname)
+        check_type(name, field, value)
+        check_choice(name, field, value)
         setattr(obj, attname, value)
         assigned.append(attname)
     others = [f.name for f in obj._meta.fields if f.name not in assigned]
@@ -328,6 +337,31 @@ def check_type(name, field, value):
         if not isinstance(value, types):
             raise ValidationError(f"{name}: expected {expected}")
         return
+
+
+def check_choice(name, field, value):
+    """Raise a ``ValidationError`` in English, naming the valid values,
+    unless ``value`` is one of ``field``'s choices. What clears the field is
+    offered too: "" for a text field that may be blank, null for another
+    field that may be null (None passes on to Django's null check). Django's
+    own message would be in the site's language."""
+    if not field.choices or value is None:
+        return
+    text = isinstance(field, (models.CharField, models.TextField))
+    valid = [key for key, _label in field.flatchoices if key != ""]
+    if value in valid or (text and field.blank and value == ""):
+        return
+    options = [str(key) for key in valid]
+    if text and field.blank:
+        options.append('""')
+    elif not text and field.null:
+        options.append("null")
+    listed = (
+        f"{', '.join(options[:-1])}, or {options[-1]}"
+        if len(options) > 1
+        else options[0]
+    )
+    raise ValidationError(f"{name}: must be one of {listed}")
 
 
 def link(name, **kwargs):

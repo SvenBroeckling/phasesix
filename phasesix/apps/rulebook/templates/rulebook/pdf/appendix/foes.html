@@ -1,22 +1,108 @@
 {% extends "rulebook/pdf/appendix/appendix_base.html" %}
-{% load rules_extras %}
+{% load i18n characters_extras rules_extras %}
+{% comment %}
+  The bestiary: the world's canon foes by type (FoesAppendix sorts them by type, then tier, role
+  and name). Per foe: name, role and tier, description, motives and tactics, the values, its
+  protection, resistances and weaknesses, its features and its actions. Print styles: "Foe
+  appendix" in rulebook/pdf/book.html.
+{% endcomment %}
 
 {% block content %}
-  {% regroup object_list by parent as parent_list %}
+  {% regroup object_list by type as type_list %}
 
-  {% for parent in parent_list %}
-    <div class="column-image-caption" style="background-image: url({{ parent.grouper.image.path }})">
-      <h3>{{ parent.grouper }}</h3>
-    </div>
+  {% for type in type_list %}
+    <h3>{{ type.grouper }}</h3>
 
-    {% for wiki_page in parent.list %}
-      <div class="page-break-avoid">
-        <div class="column-image-caption-small" style="background-image: url({{ wiki_page.image.path }})">
-          <h3>{{ wiki_page }}</h3>
-        </div>
-        <p class="page-break-allow">
-          {{ wiki_page.text|phasesix_markup }}
-        </p>
+    {% for foe in type.list %}
+      <div class="page-break-avoid foe-entry">
+        <h4>{{ foe }}</h4>
+
+        {% if foe.role or foe.tier %}
+          <p class="foe-entry-badges">
+            {% if foe.role %}
+              <span class="foe-entry-role"><i class="gi {{ foe.role|foe_role_icon }}"></i> {{ foe.get_role_display }}</span>
+            {% endif %}
+            {% if foe.tier %}
+              {% foe_tier_steps foe as steps %}
+              <span class="foe-entry-tier"><span class="foe-entry-tier-meter">{% for on in steps %}<span class="{% if on %}is-on{% endif %} step-{{ forloop.counter }}"></span>{% endfor %}</span> {% blocktrans with tier=foe.tier %}Tier {{ tier }}{% endblocktrans %}</span>
+            {% endif %}
+          </p>
+        {% endif %}
+
+        {% if foe.short_description %}
+          <p class="page-break-allow">{% wiki_text foe.short_description %}</p>
+        {% endif %}
+        {% if foe.motives_and_tactics %}
+          <p class="foe-entry-motives"><b>{% trans "Motives and tactics" %}:</b> {% wiki_text foe.motives_and_tactics %}</p>
+        {% endif %}
+
+        <table class="foe-entry-values">
+          <tr>
+            <th>{% trans "Wounds" %}</th>
+            <th>{% trans "Movement" %}</th>
+            <th>{% trans "Actions per round" %}</th>
+            <th>{% trans "Stress test" %}</th>
+          </tr>
+          <tr>
+            <td>{{ foe.health }}</td>
+            <td>{{ foe.movement }}</td>
+            <td>{{ foe.actions }}</td>
+            <td>{% if foe.stress_test_succeeded_stress or foe.stress_test_failed_stress %}{{ foe.stress_test_succeeded_stress }} / {{ foe.stress_test_failed_stress }}{% else %}&ndash;{% endif %}</td>
+          </tr>
+          <tr>
+            <th>{% trans "Strength" %}</th>
+            <th>{% trans "Dexterity" %}</th>
+            <th>{% trans "Mind" %}</th>
+            <th>{% if foe.group_size %}{% trans "Group size" %}{% endif %}</th>
+          </tr>
+          <tr>
+            <td>{{ foe.strength }}</td>
+            <td>{{ foe.dexterity }}</td>
+            <td>{{ foe.mind }}</td>
+            <td>{% if foe.group_size %}{{ foe.group_size }}{% endif %}</td>
+          </tr>
+        </table>
+
+        {% foe_protection foe as protection_rows %}
+        {% with resistances=foe.resistances.all weaknesses=foe.weaknesses.all %}
+          {% if protection_rows or resistances or weaknesses %}
+            <p class="foe-entry-defences">
+              {% if protection_rows %}
+                <b>{% trans "Protection" %}:</b>
+                {% for row in protection_rows %}
+                  <span class="foe-entry-protection">{% include "rules/_foe_protection_tokens.html" %}</span> {{ row.protection_type.name }} {{ row.value }}{% if not forloop.last %},{% endif %}
+                {% endfor %}
+                <br>
+              {% endif %}
+              {% if resistances %}<b>{% trans "Resistances" %}:</b> {{ resistances|join:", " }}<br>{% endif %}
+              {% if weaknesses %}<b>{% trans "Weaknesses" %}:</b> {{ weaknesses|join:", " }}{% endif %}
+            </p>
+          {% endif %}
+        {% endwith %}
+
+        {% with features=foe.foefeature_set.all %}
+          {% if features %}
+            <h5>{% trans "Features" %}</h5>
+            {% for feature in features %}
+              <div class="foe-entry-line page-break-allow">
+                <b>{{ feature.name }}</b> <span class="foe-entry-kind"><i class="gi {{ feature.kind|foe_feature_icon }}"></i> {{ feature.get_kind_display }}</span>
+                {{ feature.description|phasesix_markup }}
+              </div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        {% with actions=foe.foeaction_set.all %}
+          {% if actions %}
+            <h5>{% trans "Actions" %}</h5>
+            {% for action in actions %}
+              <div class="foe-entry-line page-break-allow">
+                <b>{{ action.name }}</b>{% if action.skill %} <span class="foe-entry-skill">{{ action.skill }}{% trans "d6" %}</span>{% endif %}
+                {{ action.effect|phasesix_markup }}
+              </div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
       </div>
     {% endfor %}
   {% endfor %}

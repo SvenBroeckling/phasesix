@@ -114,5 +114,18 @@ class TableLabelsTest(SimpleTestCase):
                 "gminfo.fieldText",
                 "gminfo.icon.info",
                 "gminfo.icon.person",
+                # "Name", "Handout" and "Text" are German words too.
+                "upload.name",
+                "kept.handout",
+                "note.labelTitle",
+                "add.label",
+                # German says "Token" too (das Token, die Tokens).
+                "selection.tokens",
+                "layer.tokens",
+                "tokens.open",
+                "perm.tokens",
+                # Two of the foe roles keep their names in German.
+                "foe.role.standard",
+                "foe.role.solo",
             },
         )

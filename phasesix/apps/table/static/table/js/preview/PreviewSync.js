@@ -157,7 +157,9 @@ export class PreviewSync extends Emitter {
 
   cursorLeave() {}
 
-  pullView() {}
+  pullView() {
+    return false;
+  }
 
   async fetchPlot() {
     return null;

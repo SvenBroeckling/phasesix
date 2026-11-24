@@ -1,0 +1,21 @@
+{% load i18n rules_extras %}
+{% comment %}
+  What a quirk does for and against the character (quirk sidebar, quirks in the stress sidebar).
+  Takes `quirk`.
+{% endcomment %}
+{% if quirk.positive_effects or quirk.negative_effects %}
+  <ul class="sidebar-effects">
+    {% if quirk.positive_effects %}
+      <li class="sidebar-effect is-positive">
+        <i class="fas fa-plus-circle" title="{% trans 'Positive effects' %}" aria-hidden="true"></i>
+        <div><span class="visually-hidden">{% trans 'Positive effects' %}:</span>{{ quirk.positive_effects|phasesix_markup }}</div>
+      </li>
+    {% endif %}
+    {% if quirk.negative_effects %}
+      <li class="sidebar-effect is-negative">
+        <i class="fas fa-minus-circle" title="{% trans 'Negative effects' %}" aria-hidden="true"></i>
+        <div><span class="visually-hidden">{% trans 'Negative effects' %}:</span>{{ quirk.negative_effects|phasesix_markup }}</div>
+      </li>
+    {% endif %}
+  </ul>
+{% endif %}

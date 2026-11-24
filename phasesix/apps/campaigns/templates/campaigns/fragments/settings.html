@@ -78,6 +78,25 @@
           {% endwith %}
         </dd>
       </div>
+      {% if show_further_epochs %}
+        <div class="campaign-settings-row">
+          <dt>
+            {% trans "Further epochs" %}
+            <span>{% trans "Epochs the plot also visits, whose canon foes it offers" %}</span>
+          </dt>
+          <dd>
+            {% if further_epochs %}
+              <ul class="campaign-settings-chips">
+                {% for epoch in further_epochs %}
+                  <li>{{ epoch }}</li>
+                {% endfor %}
+              </ul>
+            {% else %}
+              <span class="text-body-secondary">{% trans "None" %}</span>
+            {% endif %}
+          </dd>
+        </div>
+      {% endif %}
       <div class="campaign-settings-row">
         <dt>
           {% trans "Currency" %}

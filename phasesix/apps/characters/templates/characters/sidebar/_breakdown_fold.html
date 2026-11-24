@@ -1,0 +1,66 @@
+{% load i18n characters_extras %}
+{% comment %}
+  Where a value comes from, folded: a summary line (the title, the number of sources and
+  the total) that opens to one row per source and the total. Takes `breakdown` (a
+  `Breakdown` or None), `title`, optional `name` (the `data-breakdown` marker) and `key`
+  (`data-breakdown-fold`, the name breakdown_fold.js remembers the fold by; `name` without one).
+  Sits in a `.sidebar-breakdown` card (_breakdown.html, _breakdown_group.html).
+  A breakdown without entries, and one base, lineage or manual entry alone, are a single
+  line that needs no fold: the title, what the value is made of, the total.
+  breakdown_fold.js opens a fold whose ledger the reader left open.
+{% endcomment %}
+{% with entries=breakdown.entries %}
+  {% if not entries %}
+    <p class="sidebar-breakdown-single is-empty"{% if name %} data-breakdown="{{ name }}"{% endif %}>
+      <span class="sidebar-breakdown-sigil" aria-hidden="true">&ndash;</span>
+      <span class="sidebar-breakdown-source">
+        <span class="sidebar-breakdown-label">{{ title }}</span>
+        <span class="sidebar-breakdown-kind">{% trans "Nothing changes this value." %}</span>
+      </span>
+      <span class="sidebar-breakdown-amount">{{ breakdown.total|default:0|signed_amount:True }}</span>
+    </p>
+  {% elif entries|length == 1 and entries.0.kind == "base" or entries|length == 1 and entries.0.kind == "lineage" or entries|length == 1 and entries.0.kind == "manual" %}
+    {% with entry=entries.0 %}
+      <p class="sidebar-breakdown-single"{% if name %} data-breakdown="{{ name }}"{% endif %}>
+        <span class="sidebar-breakdown-sigil" aria-hidden="true"><i class="gi {{ entry.kind|breakdown_kind_icon }}"></i></span>
+        <span class="sidebar-breakdown-source">
+          <span class="sidebar-breakdown-label">{{ title }}</span>
+          <span class="sidebar-breakdown-kind">{% blocktrans with source=entry.label %}{{ source }}. No other source changes this value.{% endblocktrans %}</span>
+        </span>
+        <span class="sidebar-breakdown-amount">{{ breakdown.total|signed_amount:True }}</span>
+      </p>
+    {% endwith %}
+  {% else %}
+    <details class="sidebar-fold" data-breakdown-fold="{{ key|default:name }}"{% if name %} data-breakdown="{{ name }}"{% endif %}>
+      <summary class="sidebar-fold-summary">
+        <span class="sidebar-breakdown-sigil" aria-hidden="true"><i class="gi gi-delapouite-abacus"></i></span>
+        <span class="sidebar-breakdown-source">
+          <span class="sidebar-breakdown-label">{{ title }}</span>
+          <span class="sidebar-breakdown-kind">{% blocktrans count counter=entries|length %}{{ counter }} source{% plural %}{{ counter }} sources{% endblocktrans %}</span>
+        </span>
+        <span class="sidebar-breakdown-amount"><span class="visually-hidden">{% trans "Total" %}</span> {{ breakdown.total|signed_amount:True }}</span>
+        <span class="sidebar-fold-mark" aria-hidden="true"></span>
+      </summary>
+      <div class="sidebar-fold-content">
+        <ol class="sidebar-breakdown-list" aria-label="{{ title }}">
+          {% for entry in entries %}
+            <li class="sidebar-breakdown-entry is-{{ entry.kind }}{% if entry.amount < 0 %} is-negative{% endif %}">
+              {% with kind_label=entry.kind|breakdown_kind_label %}
+                {% if kind_label == entry.label %}
+                  {% include "characters/sidebar/_breakdown_row.html" with row_url=entry|breakdown_source_url row_title=entry.label row_icon=entry.kind|breakdown_kind_icon row_label=entry.label row_caption="" row_note=entry.note row_amount=entry.amount|signed_amount:forloop.first only %}
+                {% else %}
+                  {% include "characters/sidebar/_breakdown_row.html" with row_url=entry|breakdown_source_url row_title=entry.label row_icon=entry.kind|breakdown_kind_icon row_label=entry.label row_caption=kind_label row_note=entry.note row_amount=entry.amount|signed_amount:forloop.first only %}
+                {% endif %}
+              {% endwith %}
+            </li>
+          {% endfor %}
+        </ol>
+        <p class="sidebar-breakdown-total">
+          <span class="sidebar-breakdown-sigil" aria-hidden="true">=</span>
+          <span class="sidebar-breakdown-label">{% trans "Total" %}</span>
+          <span class="sidebar-breakdown-amount">{{ breakdown.total|signed_amount:True }}</span>
+        </p>
+      </div>
+    </details>
+  {% endif %}
+{% endwith %}

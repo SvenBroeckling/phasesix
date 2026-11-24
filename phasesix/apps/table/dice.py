@@ -4,8 +4,13 @@ rolling user's dice preferences (skin, effects and their colour).
 Every roll goes through ``apps.campaigns.consumers.roll_and_send``, which calls
 ``broadcast_roll`` once the ``Roll`` is saved, so rolls made on the sheet or
 the campaign page play on the open tables of the campaign too.
+
+A die placed on the table (``TableObject.KIND_DIE``) is table state only:
+``roll_die`` draws its value with the campaign roller's RNG, without a
+``Roll``, a log entry or exploding sixes.
 """
 
+import random
 import uuid
 
 from django.db import transaction
@@ -134,6 +139,18 @@ def dice_preferences(user):
             if event in EVENTS and name in EFFECTS
         )
     return {"skin": skin, "effects": effects, "effect_tint": effect_tint}
+
+
+def die_skin(user):
+    """The skin a new die of ``user`` gets: their dice skin, else the default."""
+    return dice_preferences(user)["skin"]
+
+
+def roll_die(sides):
+    """One throw of a placed die: 1 to ``sides``, drawn like a throw of the
+    campaign roller (``apps.characters.dice``, Python's ``random``), but never
+    exploding."""
+    return random.randint(1, sides)
 
 
 def clean_preferences(data):
@@ -397,17 +414,31 @@ def foe_token_of(campaign, token_id):
     return str(token_id) if exists else None
 
 
-def roll_for_token(token, user, roll_string, batch=None, action=None):
+def roll_for_token(token, user, roll_string, batch=None, action=None, attribute=None):
     """Roll for a table token through the campaign's dice; the saved ``Roll``.
 
-    Without ``action`` it is the token's initiative: a character rolls its
-    quickness (and keeps it as its latest initiative), a pet or a foe its
-    foe's dexterity. ``action`` is a pet's foe action. A pet rolls as its
-    owner's character, a foe as the campaign; the dice land on ``token``.
-    None means nothing was rolled (the campaign rolls with real dice).
+    Without ``action`` or ``attribute`` it is the token's initiative: a
+    character rolls its quickness (and keeps it as its latest initiative), a
+    pet or a foe its foe's dexterity. ``action`` is a pet's foe action,
+    ``attribute`` the name of a pet's attribute (strength, dexterity, mind) for
+    an attribute test. A pet rolls as its owner's character, a foe as the
+    campaign; the dice land on ``token``. None means nothing was rolled (the
+    campaign rolls with real dice).
     """
     from apps.campaigns.consumers import send_roll
 
+    if attribute is not None:
+        pet = token.character_foe
+        return send_roll(
+            pet.character_id,
+            roll_string,
+            f"{pet}: {attribute}",
+            _("Attribute test (*%(attribute)s*d6)") % {"attribute": attribute},
+            user=user,
+            token=token,
+            character_foe_id=pet.pk,
+            initiative=False,
+        )
     if action is not None:
         pet = token.character_foe
         return send_roll(

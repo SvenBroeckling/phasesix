@@ -1,104 +1,93 @@
 {% load i18n characters_extras rules_extras %}
 
-{% if may_edit %}
-  <div class="row">
-    <div class="col-12">
-
-      <div class="btn-group w-100 mb-2">
-        <button
-          data-action-trigger-event-after="refresh-character-recipes,refresh-character-gear,sidebar-right-refresh"
-          data-action-trigger-url="{% url 'characters:recipe_action' pk=object.id mode='brew' %}"
-          class="btn btn-sm btn-primary {% if not object.can_brew %}disabled{% endif %}">
-          <i class="gi gi-lorc-cauldron"></i> {% trans 'Brew' %}
-          {% if object.expected_amount > 1 %}({{ object.expected_amount }}){% endif %}
-        </button>
-        <button
-          data-action-trigger-event-after="refresh-character-recipes,sidebar-right-refresh"
-          data-action-trigger-url="{% url 'characters:recipe_action' pk=object.id mode='use' %}"
-          class="btn btn-sm btn-success {% if object.prepared_amount <= 0 %}disabled{% endif %}">
-          <i class="fas fa-flask fa-fw"></i> {% trans 'Use' %}
-        </button>
-      </div>
-
-      <div class="btn-group w-100 mb-2">
-        <button
-          data-action-trigger-event-after="refresh-character-recipes,sidebar-right-hide"
-          data-action-trigger-url="{% url 'characters:xhr_character_objects' pk=object.character.id object_type="recipe" %}?object_id={{ object.id }}"
-          data-action-trigger-method="DELETE"
-          class="btn btn-sm btn-danger mt-1">
-          <i class="fas fa-fw fa-trash" title="{% trans 'Forget' %}"></i>{% trans 'Forget' %}
-        </button>
-      </div>
+<div class="sidebar-stack">
+  <div class="sidebar-hero">
+    <div class="sidebar-figure">
+      <span class="sidebar-figure-value">{{ object.prepared_amount }}</span>
+      <span class="sidebar-figure-label">{% trans "Prepared" %}</span>
     </div>
   </div>
-{% endif %}
 
-<div class="row">
-  <div class="col-12">
-    <div class="h5 mt-2 mb-3">
-      {% trans "Prepared" %}: {{ object.prepared_amount }}
+  {% if may_edit %}
+    <div class="sidebar-actions">
+      <button type="button"
+              data-action-trigger-event-after="refresh-character-recipes,refresh-character-gear,sidebar-right-refresh"
+              data-action-trigger-url="{% url 'characters:recipe_action' pk=object.id mode='brew' %}"
+              class="btn btn-primary sidebar-roll"{% if not object.can_brew %} disabled{% endif %}>
+        <i class="gi gi-lorc-cauldron" aria-hidden="true"></i>
+        <span class="sidebar-roll-label">{% trans 'Brew' %}</span>
+        {% if object.expected_amount > 1 %}<span class="sidebar-roll-dice">&times;{{ object.expected_amount }}</span>{% endif %}
+      </button>
+      <button type="button"
+              data-action-trigger-event-after="refresh-character-recipes,sidebar-right-refresh"
+              data-action-trigger-url="{% url 'characters:recipe_action' pk=object.id mode='use' %}"
+              class="btn btn-outline-primary"{% if object.prepared_amount <= 0 %} disabled{% endif %}>
+        <i class="fas fa-flask fa-fw" aria-hidden="true"></i> {% trans 'Use' %}
+      </button>
     </div>
+  {% endif %}
 
-    {% if object.recipe.recipeingredient_set.exists %}
-      <h4>{% trans "Ingredients" %}</h4>
-      <div class="list-group mb-3">
+  {% if object.recipe.recipeingredient_set.exists %}
+    <section class="sidebar-section">
+      <h3 class="sidebar-section-title">{% trans "Ingredients" %}</h3>
+      <ul class="sidebar-list">
         {% for row in object.ingredient_status %}
-          <div class="list-group-item">
-            <div class="d-flex justify-content-between align-items-center">
-              <div>
-                <strong>{{ row.ingredient.ingredient }}</strong><br>
-                <small class="text-muted">
-                  {{ row.ingredient.quantity }} {{ row.ingredient.unit }}
-                </small>
+          <li class="sidebar-list-item">
+            <div class="sidebar-stepper">
+              <div class="sidebar-stepper-text">
+                <span class="sidebar-stepper-label">{{ row.ingredient.ingredient }}</span>
               </div>
-              <span class="{% if row.missing %}text-warning{% else %}text-success{% endif %}">
-                {{ row.available }}/{{ row.ingredient.quantity }}
-              </span>
+              <span class="sidebar-step-value {% if row.missing %}text-warning{% else %}text-success{% endif %}">{{ row.available }}/{{ row.ingredient.quantity }} {{ row.ingredient.unit }}</span>
             </div>
             {% if may_edit %}
-              <div class="btn-group btn-group-sm w-100 mt-2">
-                <button
-                  data-action-trigger-event-after="refresh-character-recipes,refresh-character-gear,sidebar-right-refresh"
-                  data-action-trigger-url="{% url 'characters:recipe_ingredient_action' pk=object.id mode='remove_ingredient' ingredient_pk=row.ingredient.id %}"
-                  class="btn btn-warning {% if row.available <= 0 %}disabled{% endif %}">
-                  <i class="fas fa-minus fa-fw"></i> {% trans "Spend" %}
-                </button>
-                <button
-                  data-action-trigger-event-after="refresh-character-recipes,refresh-character-gear,sidebar-right-refresh"
-                  data-action-trigger-url="{% url 'characters:recipe_ingredient_action' pk=object.id mode='add_ingredient' ingredient_pk=row.ingredient.id %}"
-                  class="btn btn-success">
-                  <i class="fas fa-plus fa-fw"></i> {% trans "Gather" %}
-                </button>
-              </div>
-              <div class="btn-group btn-group-sm w-100 mt-1">
-                <button
-                  data-action-trigger-event-after="refresh-character-recipes,refresh-character-gear,sidebar-right-refresh"
-                  data-action-trigger-url="{% url 'characters:recipe_ingredient_action' pk=object.id mode='empty_ingredient' ingredient_pk=row.ingredient.id %}"
-                  class="btn btn-outline-warning {% if row.available <= 0 %}disabled{% endif %}">
-                  <i class="fas fa-angle-double-down fa-fw"></i> {% trans "To min" %}
-                </button>
-                <button
-                  data-action-trigger-event-after="refresh-character-recipes,refresh-character-gear,sidebar-right-refresh"
-                  data-action-trigger-url="{% url 'characters:recipe_ingredient_action' pk=object.id mode='fill_ingredient' ingredient_pk=row.ingredient.id %}"
-                  class="btn btn-outline-success {% if not row.missing %}disabled{% endif %}">
-                  <i class="fas fa-angle-double-up fa-fw"></i> {% trans "To max" %}
-                </button>
-              </div>
+              {% with events="refresh-character-recipes,refresh-character-gear,sidebar-right-refresh" %}
+                <div class="sidebar-action-row is-compact">
+                  <button type="button" class="btn sidebar-step"{% if row.available <= 0 %} disabled{% endif %}
+                          data-action-trigger-event-after="{{ events }}"
+                          data-action-trigger-url="{% url 'characters:recipe_ingredient_action' pk=object.id mode='empty_ingredient' ingredient_pk=row.ingredient.id %}"><i class="fas fa-angle-double-down" aria-hidden="true"></i> {% trans 'To min' %}</button>
+                  <button type="button" class="btn sidebar-step"{% if row.available <= 0 %} disabled{% endif %}
+                          data-action-trigger-event-after="{{ events }}"
+                          data-action-trigger-url="{% url 'characters:recipe_ingredient_action' pk=object.id mode='remove_ingredient' ingredient_pk=row.ingredient.id %}"><i class="fas fa-minus" aria-hidden="true"></i> {% trans 'Spend' %}</button>
+                  <button type="button" class="btn sidebar-step"
+                          data-action-trigger-event-after="{{ events }}"
+                          data-action-trigger-url="{% url 'characters:recipe_ingredient_action' pk=object.id mode='add_ingredient' ingredient_pk=row.ingredient.id %}"><i class="fas fa-plus" aria-hidden="true"></i> {% trans 'Gather' %}</button>
+                  <button type="button" class="btn sidebar-step"{% if not row.missing %} disabled{% endif %}
+                          data-action-trigger-event-after="{{ events }}"
+                          data-action-trigger-url="{% url 'characters:recipe_ingredient_action' pk=object.id mode='fill_ingredient' ingredient_pk=row.ingredient.id %}"><i class="fas fa-angle-double-up" aria-hidden="true"></i> {% trans 'To max' %}</button>
+                </div>
+              {% endwith %}
             {% endif %}
-          </div>
+          </li>
         {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  {% if object.recipe.difficulty %}
+    <dl class="sidebar-facts">
+      <div class="sidebar-fact">
+        <dt><i class="gi gi-lorc-cauldron fa-fw" aria-hidden="true"></i> {% trans "Difficulty" %}</dt>
+        <dd>{{ object.recipe.difficulty }}</dd>
       </div>
-    {% endif %}
+    </dl>
+  {% endif %}
 
-    <small class="text-muted">{{ object.recipe.difficulty }}</small>
-
-    <p class="mt-2">
-      {{ object.recipe.description|phasesix_markup }}
-    </p>
+  <div class="sidebar-prose">
+    {{ object.recipe.description|phasesix_markup }}
   </div>
-</div>
 
-{% if user.is_superuser %}
-  <a href="{% url 'admin:potions_recipe_change' object.recipe.id %}"
-     style="font-size: xx-small">admin</a>
-{% endif %}
+  {% if may_edit %}
+    <div class="sidebar-actions is-footer">
+      <button type="button"
+              data-action-trigger-event-after="refresh-character-recipes,sidebar-right-hide"
+              data-action-trigger-url="{% url 'characters:xhr_character_objects' pk=object.character.id object_type="recipe" %}?object_id={{ object.id }}"
+              data-action-trigger-method="DELETE"
+              class="btn btn-outline-danger">
+        <i class="fas fa-fw fa-trash" aria-hidden="true"></i> {% trans 'Forget' %}
+      </button>
+    </div>
+  {% endif %}
+
+  {% url 'admin:potions_recipe_change' object.recipe.id as admin_url %}
+  {% include "characters/sidebar/_admin_link.html" with url=admin_url %}
+</div>

@@ -1,0 +1,46 @@
+{% load i18n characters_extras %}
+{% comment %}
+  The breakdowns of a sidebar with several values (combat, dice, stress, magic, biostrain,
+  sockets), in one card. Takes `items` (views.sheet.BreakdownItem: name, label, title,
+  breakdown), `key` (the name the shared fold is remembered by, per sidebar: "dice_values")
+  and optional `compact_title`, `compact_other_title`.
+  A value with several sources folds on its own (_breakdown_fold.html); the values with one
+  source or none share one fold, one line each (value, source, total). A single such value
+  is one line and needs no fold.
+{% endcomment %}
+{% with full=items|full_breakdowns compact=items|compact_breakdowns %}
+  {% if full or compact %}
+    <div class="sidebar-breakdown is-stacked">
+      {% for item in full %}
+        {% include "characters/sidebar/_breakdown_fold.html" with breakdown=item.breakdown title=item.title name=item.name only %}
+      {% endfor %}
+      {% if compact|length == 1 %}
+        {% with item=compact.0 %}
+          <div class="sidebar-breakdown-line is-compact{% if item.breakdown.total < 0 %} is-negative{% endif %}" data-breakdown="{{ item.name }}">
+            {% include "characters/sidebar/_breakdown_compact_row.html" with item=item only %}
+          </div>
+        {% endwith %}
+      {% elif compact %}
+        <details class="sidebar-fold" data-breakdown-fold="{{ key }}">
+          <summary class="sidebar-fold-summary is-group">
+            <span class="sidebar-breakdown-sigil" aria-hidden="true"><i class="gi gi-delapouite-abacus"></i></span>
+            <span class="sidebar-breakdown-source">
+              <span class="sidebar-breakdown-label">{% if full %}{% if compact_other_title %}{{ compact_other_title }}{% else %}{% trans "Where the other values come from" %}{% endif %}{% elif compact_title %}{{ compact_title }}{% else %}{% trans "Where the values come from" %}{% endif %}</span>
+              <span class="sidebar-breakdown-kind">{% blocktrans count counter=compact|length %}{{ counter }} value{% plural %}{{ counter }} values{% endblocktrans %}</span>
+            </span>
+            <span class="sidebar-fold-mark" aria-hidden="true"></span>
+          </summary>
+          <div class="sidebar-fold-content">
+            <ol class="sidebar-breakdown-list is-compact">
+              {% for item in compact %}
+                <li class="sidebar-breakdown-entry{% if item.breakdown.total < 0 %} is-negative{% endif %}" data-breakdown="{{ item.name }}">
+                  {% include "characters/sidebar/_breakdown_compact_row.html" with item=item only %}
+                </li>
+              {% endfor %}
+            </ol>
+          </div>
+        </details>
+      {% endif %}
+    </div>
+  {% endif %}
+{% endwith %}

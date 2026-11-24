@@ -57,8 +57,10 @@ def create_world_foes(test):
             created.extensions.set([extension])
         return created
 
-    test.serpent = foe("Sea serpent", "Seeschlange", world, health=12)
-    test.ghoul = foe("Ghoul", "Ghul", core)
+    test.serpent = foe(
+        "Sea serpent", "Seeschlange", world, health=12, role="solo", tier=3
+    )
+    test.ghoul = foe("Ghoul", "Ghul", core, role="minion", tier=1)
     test.kraken = foe(
         "Kraken", "Krake", is_homebrew=True, homebrew_campaign=test.campaign
     )
@@ -97,8 +99,29 @@ class WorldFoeSourceTests(TestCase):
                 "image_url": None,
                 "health": 12,
                 "type": "Bestien",
+                "role": "solo",
+                "role_display": "Solo",
+                "tier": 3,
             },
         )
+        self.assertEqual(
+            (listing["foes"][1]["role"], listing["foes"][1]["tier"]), (None, None)
+        )
+
+        # Role and tier narrow the list; unknown values are ignored.
+        for filters, names in (
+            ({"role": "minion"}, ["Ghul"]),
+            ({"tier": "3"}, ["Seeschlange"]),
+            ({"tier": 1, "role": "minion"}, ["Ghul"]),
+            ({"tier": "1", "role": "solo"}, []),
+            ({"role": "dragon", "tier": "9"}, ["Ghul", "Krake", "Seeschlange"]),
+            ({"role": ["solo"], "tier": "x"}, ["Ghul", "Krake", "Seeschlange"]),
+            ({"tier": True}, ["Ghul", "Krake", "Seeschlange"]),
+        ):
+            with self.subTest(filters=filters):
+                self.assertEqual(
+                    self.names(world_foe_listing(self.campaign, **filters)), names
+                )
 
         # The name matches in any language.
         self.assertEqual(
@@ -191,6 +214,18 @@ class WorldFoeViewTests(TestCase):
         self.client.force_login(self.gm)
 
         response = self.client.get(self.url, {"q": "kra"})
+        self.assertEqual(
+            [
+                foe["id"]
+                for foe in self.client.get(
+                    self.url, {"role": "solo", "tier": "3"}
+                ).json()["foes"]
+            ],
+            [self.serpent.id],
+        )
+        self.assertEqual(
+            len(self.client.get(self.url, {"role": "?", "tier": ""}).json()["foes"]), 3
+        )
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
@@ -203,6 +238,9 @@ class WorldFoeViewTests(TestCase):
                         "image_url": None,
                         "health": 6,
                         "type": "Bestien",
+                        "role": None,
+                        "role_display": None,
+                        "tier": None,
                     }
                 ],
                 "truncated": False,
@@ -310,3 +348,41 @@ class WorldFoeTokenTests(TransactionTestCase):
 
         card = (await gm.receive_json_from())["showcase"]
         self.assertEqual((card["kind"], card["name"]), ("world_foe", "Sea serpent"))
+
+    async def test_a_foe_tokens_protection_reaches_the_gm_alone(self):
+        @database_sync_to_async
+        def visible_token_with_protection():
+            from apps.armory.models import ProtectionType
+
+            normal = ProtectionType.objects.create(name_de="Normal")
+            self.serpent.foeprotection_set.create(protection_type=normal, value=2)
+            token = TableObject.objects.create(
+                table=self.table,
+                kind=TableObject.KIND_TOKEN,
+                layer=TableObject.LAYER_TOKENS,
+                foe=self.serpent,
+                data={"health": {"value": 12, "max": 12}},
+            )
+            return token, normal
+
+        token, normal = await visible_token_with_protection()
+        gm = await self.join(self.gm)
+        player = await self.join(self.player)
+
+        @database_sync_to_async
+        def spend():
+            self.client.force_login(self.gm)
+            return self.client.post(
+                reverse(
+                    "table:foe_protection_spend",
+                    kwargs={"pk": token.pk, "protection_type_pk": normal.pk},
+                )
+            )
+
+        self.assertEqual((await spend()).status_code, 200)
+        message = await gm.receive_json_from()
+        self.assertEqual(message["type"], "object.upserted")
+        self.assertEqual(
+            message["object"]["data"]["protection_used"], {str(normal.pk): 1}
+        )
+        self.assertTrue(await player.receive_nothing())

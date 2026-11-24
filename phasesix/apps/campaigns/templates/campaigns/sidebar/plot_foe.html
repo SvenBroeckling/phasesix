@@ -1,50 +1,45 @@
-{% load portal_extras %}
-{% load i18n %}
+{% load i18n portal_extras %}
 
-<div class="row">
-  <div class="col-12 mb-3 mt-2">
-    <img class="rounded img-fluid" width="600" height="600"
+<div class="sidebar-stack">
+  <figure class="sidebar-image is-portrait">
+    <img width="600" height="600"
          src="{% image_url object geometry="600x600" crop="center" %}"
          alt="{{ object.name }}" {% focal_image_attrs object editor=False image_url="600x600" %}>
-  </div>
-</div>
+  </figure>
+  {% include "rules/_foe_badges.html" with foe=object %}
 
-<div class="row">
   {% if may_edit %}
-    {% if object.image %}
-      <div class="col-12">
-        <button class="btn btn-primary btn-sm mb-2 w-100 show-to-players"
+    <div class="sidebar-actions">
+      {% trans 'Initiative' as initiative_word %}{% trans 'Initiative (*Dexterity*d6)' as initiative_description %}{% trans 'Roll Initiative' as initiative_label %}
+      {% with header=object.name|add:": "|add:initiative_word %}
+        {% include "characters/sidebar/_roll_button.html" with dice=object.dexterity header=header description=initiative_description label=initiative_label campaign=campaign.id %}
+      {% endwith %}
+      {% if object.image %}
+        <button type="button" class="btn btn-outline-primary show-to-players"
                 data-show-command="show_foe"
                 data-show-campaign="{{ campaign.id }}"
                 data-show-item="{{ object.id }}">
           <i class="fas fa-eye fa-fw" aria-hidden="true"></i> {% trans "Show to players" %}
         </button>
-      </div>
-    {% endif %}
-    <div class="col-12">
-      <button class="btn btn-primary btn-sm mb-2 w-100 dice-roll mb-1"
-              data-dice-roll="{{ object.dexterity }}d6"
-              data-dice-header="{{ object.name }}: {% trans 'Initiative' %}"
-              data-dice-description="{% trans 'Initiative (*Dexterity*d6)' %}"
-              data-dice-campaign="{{ campaign.id }}">{% trans "Roll Initiative" %}
-        ({{ object.dexterity }}{% trans 'd6' %})
-      </button>
+      {% endif %}
     </div>
   {% endif %}
-</div>
 
-<div class="row">
-  <div class="col-12">
+  {% if may_edit %}
+    {% include "rules/_foe_stat_block.html" with foe=object show_description=True roll_campaign=campaign.id %}
+  {% elif campaign %}
+    {# Motives and tactics are the game master's: the campaign's players (and the game master's player preview) see the foe without them. #}
+    {% include "rules/_foe_stat_block.html" with foe=object show_description=True hide_motives=True %}
+  {% else %}
+    {# A master plot, read by its editors. #}
     {% include "rules/_foe_stat_block.html" with foe=object show_description=True %}
-  </div>
-</div>
+  {% endif %}
 
-<div class="row">
-  <div class="col-12">
-    {% if may_edit %}
-      {% include "rules/_foe_actions_block.html" with foe=object roll_campaign=campaign %}
-    {% else %}
-      {% include "rules/_foe_actions_block.html" with foe=object %}
-    {% endif %}
-  </div>
+  {% include "rules/_foe_features.html" with foe=object %}
+
+  {% if may_edit %}
+    {% include "rules/_foe_actions_block.html" with foe=object roll_campaign=campaign.id %}
+  {% else %}
+    {% include "rules/_foe_actions_block.html" with foe=object %}
+  {% endif %}
 </div>

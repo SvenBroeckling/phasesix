@@ -1,0 +1,14 @@
+{% load i18n %}
+{# The group's lines and veils: everyone's marks in one list, without names and without counts, in catalogue order (not the order of the content warnings). Swapped after each change. #}
+<section class="lines-and-veils-combined" id="lines-and-veils-combined-{{ campaign.id }}" aria-labelledby="lines-and-veils-combined-title-{{ campaign.id }}" data-lines-and-veils-combined{% if oob %} hx-swap-oob="true"{% endif %}>
+  <h3 class="lines-and-veils-combined-title" id="lines-and-veils-combined-title-{{ campaign.id }}">{% trans "Lines and veils of the group" %}</h3>
+  {% with lines=widget.lines veils=widget.veils %}
+    {% if lines or veils %}
+      <p class="lines-and-veils-note">{% trans "Everyone's choices together, without names, sorted like the topic list." %}</p>
+      {% if lines %}{% include "content_warnings/campaign/_level.html" with level="line" items=lines prefix="lv-"|add:campaign_key|add:"-combined" list_class="lines-and-veils-combined-list" %}{% endif %}
+      {% if veils %}{% include "content_warnings/campaign/_level.html" with level="veil" items=veils prefix="lv-"|add:campaign_key|add:"-combined" list_class="lines-and-veils-combined-list" %}{% endif %}
+    {% else %}
+      <p class="lines-and-veils-combined-empty">{% trans "Nobody has chosen a line or veil yet." %}</p>
+    {% endif %}
+  {% endwith %}
+</section>

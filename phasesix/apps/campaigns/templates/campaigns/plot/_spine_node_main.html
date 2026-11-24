@@ -146,7 +146,10 @@
           {% else %}<span class="spine-meta-slot is-empty"></span>{% endif %}
           {% if element.foe_count %}
             {% blocktrans count counter=element.foe_count asvar label %}{{ counter }} foe{% plural %}{{ counter }} foes{% endblocktrans %}
-            <span class="spine-meta-slot" title="{{ label }}"><i class="fas fa-skull" aria-hidden="true"></i>{{ element.foe_count }}<span class="visually-hidden"> {{ label }}</span></span>
+            {# The scene's foes summed over their counts; a changed count updates it in place (campaign_plot.js, the labels for 1 and for 99 as patterns). #}
+            {% blocktrans count counter=1 asvar label_one %}{{ counter }} foe{% plural %}{{ counter }} foes{% endblocktrans %}
+            {% blocktrans count counter=99 asvar label_other %}{{ counter }} foe{% plural %}{{ counter }} foes{% endblocktrans %}
+            <span class="spine-meta-slot" title="{{ label }}" data-foe-total="{{ element.id }}" data-label-one="{{ label_one }}" data-label-other="{{ label_other }}"><i class="fas fa-skull" aria-hidden="true"></i><span data-foe-total-value>{{ element.foe_count }}</span><span class="visually-hidden" data-foe-total-label> {{ label }}</span></span>
           {% else %}<span class="spine-meta-slot is-empty"></span>{% endif %}
           {% if element.location_count %}
             {% blocktrans count counter=element.location_count asvar label %}{{ counter }} location{% plural %}{{ counter }} locations{% endblocktrans %}
@@ -236,7 +239,7 @@
           <li>{% include 'campaigns/plot/_add_link.html' with kind="npc" %}</li>
         {% endif %}
         {% for link in element.foe_links %}
-          <li>{% include 'campaigns/plot/_content_link.html' with variant="chip" kind="foe" item=link.item visible=link.is_visible %}</li>
+          <li>{% include 'campaigns/plot/_content_link.html' with variant="chip" kind="foe" item=link.item visible=link.is_visible count=link.count %}</li>
         {% endfor %}
         {% if can_edit and element.foe_links %}
           <li>{% include 'campaigns/plot/_add_link.html' with kind="foe" %}</li>

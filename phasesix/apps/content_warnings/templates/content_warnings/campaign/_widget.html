@@ -1,0 +1,20 @@
+{% load i18n %}
+{# Content warnings and lines and veils of a campaign (widget.CampaignWidget). The page gets what shows at once; the topic groups and the game master's catalogue load when opened, and a change answers with the parts it changed (views.py). Every form includes the keys of the loaded parts ([data-content-warnings-loaded]). #}
+<div class="content-warnings-widget"
+     data-content-warnings="{{ campaign.id }}"
+     hx-get="{% url 'content_warnings:campaign' pk=campaign.id %}{{ preview_query }}"
+     hx-trigger="refresh-content-warnings from:document"
+     hx-target="this"
+     hx-swap="outerHTML"
+     hx-include="[data-content-warnings-loaded='{{ campaign.id }}']">
+  {# Keeps hx-include from coming back empty before anything loads. #}
+  {% include "content_warnings/campaign/_loaded.html" with key="page" %}
+  {# One card in the aside: the content warnings first, then for participants their own lines and veils and the group's. Visitors see the labels only, and nothing without them. #}
+  {% if widget.warnings or may_edit or may_mark %}
+    {% include "content_warnings/campaign/_warnings.html" %}
+  {% endif %}
+  {% if may_mark %}
+    {% include "content_warnings/campaign/_own_limits.html" %}
+    {% include "content_warnings/campaign/_combined.html" %}
+  {% endif %}
+</div>

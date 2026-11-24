@@ -55,7 +55,7 @@ export class TableMenu {
       // Players get a menu only on the tokens they control: their character, the combat. While
       // they edit everything, also the light switch and delete.
       const own = object && this.table.selection.has(object.id) ? this.table._selectedObjects() : object ? [object] : [];
-      const items = [...(openCharacter ? [openCharacter] : []), ...this.combatItems(own)];
+      const items = [...(openCharacter ? [openCharacter] : []), ...this.diceItems(own), ...this.combatItems(own)];
       if (!object) return { items: this.tableItems(clientX, clientY), select: null };
       items.push(...this.markerItems(object, clientX, clientY));
       if (access.editsAll && own.length && own.every((o) => access.mayCopyOrDelete(o))) {
@@ -99,14 +99,20 @@ export class TableMenu {
     // The marker entries form their own group, between the sheet and the visibility entries.
     const markerItems = this.markerItems(object, clientX, clientY);
     if (openCharacter && markerItems.length) markerItems[0].separator = true;
+    const diceItems = this.diceItems(objects);
+    // A line only below the sheet entry, never at the top of the menu; the markers' entries
+    // are set apart from the dice'.
+    if (diceItems.length) diceItems[0].separator = !!openCharacter;
+    if (diceItems.length && markerItems.length) markerItems[0].separator = true;
     /** @type {MenuItem[]} */
     const items = [
       ...(openCharacter ? [openCharacter] : []),
+      ...diceItems,
       ...markerItems,
       {
         label: t(allHidden ? "menu.show" : "menu.hide"),
         action: () => actions.setHidden(visibleIds, !allHidden),
-        separator: !!openCharacter || markerItems.length > 0,
+        separator: !!openCharacter || diceItems.length > 0 || markerItems.length > 0,
       },
       { label: t(allLocked ? "menu.unlock" : "menu.lock"), action: () => actions.setLocked(ids, !allLocked) },
       { label: t("menu.front"), action: () => actions.bringToFront(ids), separator: true },
@@ -127,6 +133,7 @@ export class TableMenu {
         label: t(`arrange.${action}`), action: () => actions.arrange(ids, action), separator: index === 0,
       }));
     }
+    items.push(...this.keptItems(objects));
     // The notes among the objects become GM info (each keeps its place, the pin at its corner).
     const notes = objects.filter((o) => o.kind === "note").map((o) => o.id);
     if (notes.length) {
@@ -159,8 +166,32 @@ export class TableMenu {
   }
 
   /**
+   * A single picture's handout or map in the plot: open it (in a new tab, the table stays), or
+   * keep the picture as one (the GM's touch path to the inspector's buttons).
+   * @param {TableObject[]} objects
+   * @returns {MenuItem[]}
+   */
+  keptItems(objects) {
+    if (objects.length !== 1) return [];
+    const [object] = objects;
+    const item = object.data.plot_item;
+    if (item && this.table.access.mayManage) {
+      return [{
+        label: t(item.kind === "location" ? "kept.openMap" : "kept.openHandout", { name: item.name }),
+        action: () => window.open(item.url, "_blank", "noopener"),
+        separator: true,
+      }];
+    }
+    if (!this.table.mayKeep(object)) return [];
+    return [
+      { label: t("keep.asHandout"), action: () => this.table.keepAs(object, "handout"), separator: true },
+      { label: t("keep.asMap"), action: () => this.table.keepAs(object, "location") },
+    ];
+  }
+
+  /**
    * The menu of the empty table at the clicked world point: everyone places a marker there, the
-   * GM also adds a note, gathers the characters or pulls the players' views there.
+   * GM also adds a note or a text label, gathers the characters or pulls the players' views there.
    * @param {number} clientX
    * @param {number} clientY
    * @returns {MenuItem[]}
@@ -171,6 +202,7 @@ export class TableMenu {
     const items = [{ label: t("marker.addHere"), action: () => this.table.markerTool.add(at) }];
     if (!this.table.access.mayManage) return items;
     items.push({ label: t("menu.addNote"), action: () => this.table.addNote(at) });
+    items.push({ label: t("menu.addLabel"), action: () => this.table.addLabel(at) });
     items.push({ label: t("gminfo.addHere"), action: () => this.table.gmInfos.add(at) });
     if (!this.table.isMaster) items.push(this.gatherItem(at), { label: t("menu.pull"), action: () => this.table.pullPlayers(at) });
     return items;
@@ -285,6 +317,29 @@ export class TableMenu {
       items.push({ label: t("combat.remove"), action: () => this.table.sync.combat({ type: "combat.remove", token_ids: inCombat }) });
     }
     if (items.length) items[0].separator = true;
+    return items;
+  }
+
+  /**
+   * "Roll" for the dice among `objects` the user may roll (all of them at once), and "Set value…"
+   * for a single one: the touch path to the dice keys (`DiceKeys`).
+   * @param {TableObject[]} objects
+   * @returns {MenuItem[]}
+   */
+  diceItems(objects) {
+    const access = this.table.access;
+    const dice = objects.filter((object) => object.kind === "die" && access.mayRollDie(object));
+    if (!dice.length) return [];
+    const ids = dice.map((die) => die.id);
+    /** @type {MenuItem[]} */
+    const items = [
+      {
+        label: dice.length > 1 ? t("die.rollCount", { count: dice.length }) : t("die.roll"),
+        separator: true,
+        action: () => this.table.rollDice(ids),
+      },
+    ];
+    if (dice.length === 1) items.push({ label: t("die.setValue"), action: () => this.table.askDieValue(dice[0]) });
     return items;
   }
 

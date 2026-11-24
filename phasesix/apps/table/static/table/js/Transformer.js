@@ -4,9 +4,12 @@ import { round2 } from "./math.js";
 import { icon } from "./objects/icons.js";
 import { boxForEnd, MEASURE_KIND, readMeasure } from "./objects/measure.js";
 import { battlemapAt, carriedPatch, carryChange, readGrid, scaledTokenBox, scaleGrid, tokensOn } from "./objects/grid.js";
+import { isLabel } from "./objects/noteStyles.js";
+import { NoteObject } from "./objects/NoteObject.js";
 import { cleanNodes } from "./objects/pathData.js";
 import { cloneNode, fitBox, roundNodes, scaleNodes } from "./objects/pathGeometry.js";
 import { PATH_KIND } from "./objects/PathObject.js";
+import { mayFly, MOTION, tossLandings, tossVelocity } from "./PropMotion.js";
 import { controlSlots, guideSnap, rotatedBounds } from "./selectionGeometry.js";
 import { isTouch, TOUCH_SLOP } from "./TouchGestures.js";
 
@@ -46,6 +49,20 @@ const CONTROL_GAP = 10;
 const PREVIEW_KEEPALIVE_MS = 2000;
 /** How long a hovered token keeps its portrait button after the pointer left it, so it can be reached. */
 const HOVER_GRACE_MS = 400;
+/** Pointer samples a drag keeps besides the press (ms): the release speed needs the last 80. */
+const SAMPLE_KEEP_MS = 200;
+
+/**
+ * @typedef {Object} TossHooks  what a toss needs from the table
+ * @property {() => boolean} enabled  tosses fly on this device (the switch, effects not reduced)
+ * @property {(x: number, y: number) => number} cell  the grid cell (world px) at a world point
+ * @property {() => import("./PropMotion.js").Rect} [view]  the world rectangle the user sees of
+ *   the table, without what panels and bars cover (`camera.viewRect()` without one)
+ * @property {(id: string, options: {ms: number, to: {x: number, y: number}, roll: boolean}) => boolean} fling
+ *   start the flight before the store takes the landing (`PropLayer.fling`)
+ * @property {(object: TableObject) => boolean} mayRoll  whether a tossed die is rolled too
+ * @property {(ids: string[]) => void} [tossed]  the objects of a toss, as it is sent
+ */
 
 /**
  * @typedef {Object} Gesture
@@ -63,6 +80,9 @@ const HOVER_GRACE_MS = 400;
  * @property {ReturnType<typeof setInterval>} keepAlive  repeats `sent` while the drag is held still
  * @property {(event: PointerEvent) => void} move  computes and applies the new transforms
  * @property {boolean} [drag]  a move of the selection (not a resize or rotation), see `onDrag`
+ * @property {string} [primary]  the object the move was pressed on
+ * @property {import("./PropMotion.js").PointerSample[]} samples  the press, then the pointer's
+ *   moves of the last `SAMPLE_KEEP_MS` (client px, `event.timeStamp`): the release speed
  */
 
 /**
@@ -79,13 +99,14 @@ export class Transformer {
    *   onPathNode?: (id: string, index: number) => void,
    *   onDrag?: {started: (ids: string[], carried: string[]) => void, ended: (cancelled: boolean) => void},
    *   portrait?: {allowed: (object: TableObject) => boolean, open: (object: TableObject) => void},
-   *   stepArrows?: (object: TableObject) => number}} options
+   *   stepArrows?: (object: TableObject) => number, toss?: TossHooks}} options
    *   `onDrag`: a move of the selection starts and ends (the token ghosts, TokenMotionController);
    *   `portrait`: whose portrait (character, foe or pet) the user may open from a selected or hovered token;
    *   `stepArrows`: half the width of the touch step arrows around an object (0: none), which its
-   *   controls keep clear of
+   *   controls keep clear of; `toss`: dice and props let go of fast fly on (`_toss`), without it
+   *   every release places
    */
-  constructor({ overlay, camera, store, selection, sync, canEdit, canEditContent, snap, trail, onPathNode, onDrag, portrait, stepArrows }) {
+  constructor({ overlay, camera, store, selection, sync, canEdit, canEditContent, snap, trail, onPathNode, onDrag, portrait, stepArrows, toss }) {
     this.overlay = overlay;
     this.camera = camera;
     this.store = store;
@@ -103,6 +124,8 @@ export class Transformer {
     this.onPathNode = onPathNode || (() => {});
     this.portrait = portrait || { allowed: () => false, open: () => {} };
     this.stepArrows = stepArrows || (() => 0);
+    /** @type {TossHooks | null} */
+    this.toss = toss || null;
     /** @type {Map<string, HTMLElement>} */
     this._frames = new Map();
     /** @type {Gesture | null} */
@@ -396,6 +419,7 @@ export class Transformer {
     const gesture = this._gesture;
     if (gesture) {
       gesture.drag = true;
+      gesture.primary = primary.id;
       references = this._guideReferences(new Set([...selected, ...gesture.carried.keys()]));
       this.onDrag.started([...gesture.start.keys()], [...gesture.carried.keys()]);
     }
@@ -434,7 +458,7 @@ export class Transformer {
 
   /**
    * Resize with a handle; the opposite handle stays put. The aspect ratio is kept (an edge handle
-   * scales the other side around the centre line) unless Shift is held.
+   * scales the other side around the centre line) unless Shift is held; a die stays square.
    * @param {PointerEvent} event
    * @param {string} id
    * @param {number} hx  -1, 0 or 1
@@ -455,7 +479,12 @@ export class Transformer {
     const minSize = object.minSize;
     /** An effect marker has an upper bound too (`MarkerObject.maxSize`). */
     const maxSize = /** @type {{maxSize?: number}} */ (object).maxSize ?? Infinity;
-    const aspect = start.width / start.height;
+    // A die is drawn in the smaller side of its box: a longer box would only catch clicks beside it.
+    const square = object.kind === "die";
+    // A text label's height follows its text (fitted when the resize ends): only its width,
+    // where the text wraps, is the user's.
+    const label = object.kind === "note" && isLabel(object.data.data);
+    const aspect = square ? 1 : start.width / start.height;
     // A battlemap grid is scaled along, so it stays aligned with the image.
     const grid = this.canEditContent(object) ? readGrid(object.data.data) : null;
     // A path's nodes scale with its box.
@@ -467,11 +496,13 @@ export class Transformer {
       const vx = cos * (point.x - ax) + sin * (point.y - ay);
       const vy = -sin * (point.x - ax) + cos * (point.y - ay);
       let width = hx ? Math.max(minSize, hx * vx) : start.width;
-      let height = hy ? Math.max(minSize, hy * vy) : start.height;
+      let height = hy && !label ? Math.max(minSize, hy * vy) : start.height;
       // The aspect ratio stays unless Shift is held; an edge handle scales the other side around
       // the box's centre line.
-      if (!move.shiftKey) {
-        if (hx && hy) {
+      if ((!move.shiftKey && !label) || square) {
+        if (square && hx && hy) {
+          width = height = Math.max(width, height);
+        } else if (hx && hy) {
           const scale = Math.max(width / start.width, height / start.height);
           width = start.width * scale;
           height = start.height * scale;
@@ -635,6 +666,7 @@ export class Transformer {
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
+      samples: [{ x: event.clientX, y: event.clientY, t: event.timeStamp }],
       threshold: isTouch(event) ? TOUCH_SLOP : DRAG_THRESHOLD,
       started: false,
       start,
@@ -686,6 +718,12 @@ export class Transformer {
   _onMove(event) {
     const gesture = this._gesture;
     if (!gesture || event.pointerId !== gesture.pointerId) return;
+    // The press stays first (the drag's length), then the newest move older than the kept time
+    // (where the pointer was when the kept time began, should it have stood still since), then
+    // the last moments.
+    const samples = gesture.samples;
+    samples.push({ x: event.clientX, y: event.clientY, t: event.timeStamp });
+    while (samples.length > 3 && samples[2].t < event.timeStamp - SAMPLE_KEEP_MS) samples.splice(1, 1);
     if (!gesture.started) {
       const distance = Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY);
       if (distance < gesture.threshold) return;
@@ -762,24 +800,37 @@ export class Transformer {
     }
   }
 
+  /**
+   * A release the viewport did not get, because it landed on chrome that opened over the table
+   * during the press (`Table._guardChrome`): the gesture ends as on the table.
+   * @param {PointerEvent} event
+   */
+  release(event) {
+    this._onUp(event);
+  }
+
   /** @param {PointerEvent} event */
   _onUp(event) {
     const gesture = this._gesture;
     if (!gesture || event.pointerId !== gesture.pointerId) return;
-    this._end(gesture, event.type === "pointercancel");
+    const cancelled = event.type === "pointercancel";
+    this._end(gesture, cancelled, cancelled ? null : event);
   }
 
   /**
    * @param {Gesture} gesture
    * @param {boolean} cancelled  put everything back instead of sending the result
+   * @param {PointerEvent | null} [release]  the pointer's release (not a pinch, `finish` or
+   *   `cancel`): only a release can toss
    */
-  _end(gesture, cancelled) {
+  _end(gesture, cancelled, release = null) {
     this._teardown(gesture);
     if (!gesture.started) {
       if (gesture.drag) this.onDrag.ended(true);
       return;
     }
     if (gesture.drag) this.onDrag.ended(cancelled);
+    if (!cancelled && release && gesture.drag && this._toss(gesture, release)) return;
     if (cancelled) for (const id of gesture.carried.keys()) this.store.revert(id);
     for (const [id, before] of gesture.start) {
       const object = this.store.get(id);
@@ -809,8 +860,70 @@ export class Transformer {
       }
       const grid = object.data.data.grid;
       if (JSON.stringify(grid) !== gesture.startGrids.get(id)) patch.data = { grid };
+      // A text label that got wider or narrower takes the height of its rewrapped text.
+      const fit = "width" in patch && object instanceof NoteObject ? object.labelFit() : null;
+      if (fit) {
+        this.store.patchLocal(id, fit);
+        Object.assign(patch, fit);
+      }
       if (Object.keys(patch).length) this.sync.update(id, patch);
     }
+  }
+
+  /**
+   * Toss the moved dice and props if the release was fast (`tossVelocity`): each flies on to its
+   * landing (`tossLandings`, in the thrower's view, snapped like a drop) and a die is rolled
+   * where the user may roll it. Not with Alt (a precise drop), a token or anything else among
+   * them, more than `MOTION.MAX_OBJECTS`, or the switch off: then the release places them.
+   * The landings lie in the part of the view the panels and bars leave free (`toss.view`), and a
+   * toss whose pressed object would travel less than half a cell is a plain drop.
+   * @param {Gesture} gesture
+   * @param {PointerEvent} release
+   * @returns {boolean}  whether it was a toss (sent); false: place as usual
+   */
+  _toss(gesture, release) {
+    const toss = this.toss;
+    if (!toss || release.altKey || gesture.carried.size) return false;
+    const ids = [...gesture.start.keys()];
+    if (!ids.length || ids.length > MOTION.MAX_OBJECTS) return false;
+    const objects = ids.map((id) => this.store.get(id));
+    if (!objects.every((object) => object && mayFly(object.kind))) return false;
+    if (!toss.enabled()) return false;
+    const velocity = tossVelocity(gesture.samples, release.timeStamp);
+    if (!velocity) return false;
+    const moved = /** @type {TableObject[]} */ (objects);
+    const point = this.camera.screenToWorld(release.clientX, release.clientY);
+    const cell = toss.cell(point.x, point.y);
+    const landings = tossLandings(
+      moved.map((object) => ({ id: object.id, kind: object.kind, ...object.serializeTransform() })),
+      {
+        velocity,
+        scale: this.camera.scale,
+        view: toss.view?.() ?? this.camera.viewRect(),
+        cell,
+        snap: (tossed, box) => {
+          const object = this.store.get(tossed.id);
+          return object ? this.snap(object, { ...box, rotation: object.data.rotation }, false) : null;
+        },
+      },
+    );
+    if (!landings.every((landing) => landing.ms > 0)) return false;
+    // Going nowhere (shoved against the view's edge): placed, not tossed, so no die is rolled.
+    // The set decides as one: the pressed object, or all of them, too short.
+    const short = (/** @type {import("./PropMotion.js").Landing} */ landing) => landing.distance < MOTION.MIN_TRAVEL_CELLS * cell;
+    const pressed = landings.find((landing) => landing.id === gesture.primary);
+    if ((pressed && short(pressed)) || landings.every(short)) return false;
+    for (const landing of landings) {
+      const object = /** @type {TableObject} */ (this.store.get(landing.id));
+      const roll = object.kind === "die" && toss.mayRoll(object);
+      const patch = { x: round2(landing.x), y: round2(landing.y) };
+      // The flight starts where the object is drawn now, before the store has the landing.
+      toss.fling(landing.id, { ms: landing.ms, to: patch, roll });
+      this.store.patchLocal(landing.id, patch);
+      this.sync.update(landing.id, patch, roll ? { ms: landing.ms, roll: true } : { ms: landing.ms });
+    }
+    toss.tossed?.(ids);
+    return true;
   }
 
   _editableSelection() {

@@ -1,9 +1,11 @@
+from django import forms
 from django.contrib import admin, messages
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin, StackedInline, TabularInline
 
 from apps.homebrew.canon import promote
 from apps.plots.canon import canon_extensions, flatten, plot_homebrew, report_messages
+from apps.plots.forms import drop_own_epoch
 from apps.plots.models import (
     Handout,
     Location,
@@ -92,8 +94,19 @@ class PlotFoeInline(TabularInline):
     extra = 0
 
 
+class PlotAdminForm(forms.ModelForm):
+    """Leaves the plot's own epoch out of its further epochs, as the site's
+    plot forms and the MCP do (``forms.drop_own_epoch``)."""
+
+    def clean(self):
+        cleaned_data = super().clean()
+        drop_own_epoch(cleaned_data)
+        return cleaned_data
+
+
 @admin.register(Plot)
 class PlotAdmin(ModelAdmin):
+    form = PlotAdminForm
     list_display = ["name", "kind", "world_extension", "cloned_from", "campaign"]
     list_editable = ("world_extension",)
     list_filter = (
@@ -106,7 +119,7 @@ class PlotAdmin(ModelAdmin):
     actions = ("publish_masters", "make_private", "make_masters", "make_homebrew_canon")
     search_fields = ("name", "player_abstract", "gm_description")
     inlines = [PlotFoeInline, PlotElementInline]
-    filter_horizontal = ("extensions",)
+    filter_horizontal = ("extensions", "epoch_extensions")
     fieldsets = [
         (
             None,
@@ -116,6 +129,7 @@ class PlotAdmin(ModelAdmin):
                     ("language"),
                     ("epoch_extension", "world_extension"),
                     "extensions",
+                    "epoch_extensions",
                     ("campaign", "created_by", "cloned_from"),
                 )
             },
@@ -224,6 +238,7 @@ class PlotElementNpcInline(TabularInline):
 class PlotElementFoeInline(TabularInline):
     model = PlotElementFoe
     autocomplete_fields = ("foe",)
+    fields = ("foe", "count", "is_visible")
     extra = 0
 
 

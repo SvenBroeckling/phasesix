@@ -78,6 +78,16 @@ urlpatterns = [
         name="xhr_delete_homebrew",
     ),
     path(
+        "homebrew/<int:pk>/<str:object_type>/<int:homebrew_pk>/visibility/",
+        views.XhrHomebrewVisibilityView.as_view(),
+        name="xhr_homebrew_visibility",
+    ),
+    path(
+        "homebrew/<int:pk>/<str:object_type>/visibility/",
+        views.XhrHomebrewVisibilityView.as_view(),
+        name="xhr_homebrew_section_visibility",
+    ),
+    path(
         "plot_preview/<int:pk>/<int:plot_pk>",
         views.XhrCampaignPlotPreviewView.as_view(),
         name="xhr_plot_preview",
@@ -181,6 +191,11 @@ urlpatterns = [
         "getting_started/<int:pk>",
         views.XhrGettingStartedView.as_view(),
         name="xhr_getting_started",
+    ),
+    path(
+        "session_zero/<int:pk>",
+        views.XhrSessionZeroView.as_view(),
+        name="xhr_session_zero",
     ),
     path(
         "getting_started/<int:pk>/hide",

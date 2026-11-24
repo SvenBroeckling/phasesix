@@ -2,6 +2,8 @@ import { dispatch, sameOriginUrl } from "./common.js";
 
 // How long an iframe in the sidebar may take (load and fonts) before it is shown anyway.
 const FRAME_REVEAL_TIMEOUT = 8000;
+// How long after a press its refresh may come and still give the pressed control the focus back.
+const PRESSED_FOCUS_TIMEOUT = 10000;
 
 class SidebarRight {
     constructor() {
@@ -12,6 +14,10 @@ class SidebarRight {
         // Counts the fetches, so only the answer to the latest one fills the sidebar.
         this.request = 0;
         this.sizeClass = undefined;
+        // The id of the last pressed `data-panel-keep-focus` control, for a refresh it causes,
+        // and when it was pressed: a refresh much later was caused by something else.
+        this.pressedId = null;
+        this.pressedAt = 0;
         this.setupGlobalListeners();
     }
 
@@ -93,7 +99,65 @@ class SidebarRight {
         }
     }
 
+    /* A refresh replaces the control that caused it (a protection token spent from a companion's
+       sidebar), and action_trigger.js disabled it meanwhile, which drops the focus to the page.
+       A pressed control marked `data-panel-keep-focus` (with an id) gets the focus back from its
+       replacement; if that one is gone or disabled now, the first enabled marked control does.
+       The table's panels do the same (table/js/panel_focus.js). */
+    #restoreFocus() {
+        const id = this.pressedId;
+        this.pressedId = null;
+        if (!id || Date.now() - this.pressedAt > PRESSED_FOCUS_TIMEOUT) return;
+        const active = document.activeElement;
+        if (active && active !== document.body && !this.bodyElement.contains(active)) return;
+        const enabled = (el) => el && !el.disabled;
+        let target = document.getElementById(id);
+        if (!enabled(target) || !this.bodyElement.contains(target)) {
+            target = this.bodyElement.querySelector("[data-panel-keep-focus]:not(:disabled)");
+        }
+        target?.focus();
+    }
+
+    #showError(own) {
+        const message = typeof own === "string" && own ? own : this.sidebarElement.dataset.actionErrorMessage || "";
+        if (!message || typeof Toast === "undefined") return;
+        // The toaster sets the message as HTML: escape it.
+        const span = document.createElement("span");
+        span.textContent = message;
+        Toast.setPlacement(TOAST_PLACEMENT.BOTTOM_LEFT);
+        Toast.create({
+            title: this.sidebarElement.dataset.actionErrorTitle || "",
+            message: span.innerHTML,
+            status: TOAST_STATUS.DANGER,
+            timeout: 8000,
+        });
+    }
+
     setupGlobalListeners() {
+        this.sidebarElement.addEventListener(
+            "click",
+            (e) => {
+                const control = e.target instanceof Element ? e.target.closest("[data-panel-keep-focus]") : null;
+                if (control?.id) {
+                    this.pressedId = control.id;
+                    this.pressedAt = Date.now();
+                }
+            },
+            true,
+        );
+        // A refused click refreshes nothing: forget it, so a later refresh leaves the focus alone.
+        // A click in the sidebar may be refused because what it shows is stale (a companion's
+        // protection spent at the table meanwhile): the sidebar reloads, and a toast says why,
+        // with the view's {"error": "..."} or the sidebar's own text. On the campaign page
+        // campaign_feedback.js shows the toast for triggers inside the page; this is the rest.
+        document.addEventListener("action-trigger:error", (event) => {
+            const trigger = event.detail?.trigger;
+            if (trigger?.id === this.pressedId) this.pressedId = null;
+            if (!(trigger instanceof Element) || !this.bodyElement.contains(trigger)) return;
+            dispatch("sidebar-right-refresh");
+            this.#showError(event.detail?.data?.error);
+        });
+
         document.addEventListener("click", (e) => {
             let sidebarTrigger = e.target.closest("[data-sidebar-right-url]");
             // A link inside a trigger, such as a wiki link in a note card, is followed.
@@ -196,7 +260,9 @@ class SidebarRight {
         fetch(this.mostRecentUrl)
             .then((response) => response.text())
             .then((text) => {
-                if (request === this.request) this.body = text;
+                if (request !== this.request) return;
+                this.body = text;
+                if (keepContent) this.#restoreFocus();
             })
             .catch(() => {
                 if (request === this.request) this.#setLoading(false);

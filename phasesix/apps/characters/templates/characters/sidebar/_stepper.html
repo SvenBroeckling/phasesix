@@ -1,0 +1,28 @@
+{% comment %}
+  A counter's - / + buttons with its label, inside `.sidebar-actions`.
+  Takes `label`, `minus_url`, `plus_url`, `events` (data-action-trigger-event-after),
+  `minus_label`, `plus_label` (accessible names), optional `icon` (icon classes),
+  `value` (shown next to the label) and `reset_url` with `reset_label`.
+{% endcomment %}
+<div class="sidebar-stepper">
+  <div class="sidebar-stepper-text">
+    <span class="sidebar-stepper-label">{% if icon %}<i class="{{ icon }} fa-fw" aria-hidden="true"></i>{% endif %}{{ label }}</span>
+    {% if value or value == 0 %}<span class="sidebar-stepper-value">{{ value }}</span>{% endif %}
+  </div>
+  <div class="sidebar-stepper-buttons">
+    <button type="button" class="btn sidebar-step"
+            title="{{ minus_label }}" aria-label="{{ minus_label }}"
+            data-action-trigger-event-after="{{ events }}"
+            data-action-trigger-url="{{ minus_url }}"><i class="fas fa-minus" aria-hidden="true"></i></button>
+    {% if reset_url %}
+      <button type="button" class="btn sidebar-step"
+              title="{{ reset_label }}" aria-label="{{ reset_label }}"
+              data-action-trigger-event-after="{{ events }}"
+              data-action-trigger-url="{{ reset_url }}"><i class="fas fa-undo-alt" aria-hidden="true"></i></button>
+    {% endif %}
+    <button type="button" class="btn sidebar-step"
+            title="{{ plus_label }}" aria-label="{{ plus_label }}"
+            data-action-trigger-event-after="{{ events }}"
+            data-action-trigger-url="{{ plus_url }}"><i class="fas fa-plus" aria-hidden="true"></i></button>
+  </div>
+</div>

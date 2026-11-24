@@ -1,4 +1,4 @@
-// Theme build marker: 2026-11-17 T43 foe add-to-campaign picker, added rows
+// Theme build marker: 2026-11-24 F21: scene foe count only on a group's chip
 
 @import "palette_phasesix";
 
@@ -191,4 +191,12 @@ $phasesix-panel-cards:
 .rulebook-volume-heading h2,
 .body-modification-card-heading h3 {
     letter-spacing: -0.02em;
+}
+
+// Sidebar building blocks (_sidebar.scss) take the toolkit's softer corners.
+.atmospheric-sidebar,
+.modifier-list,
+.foe-badges,
+.foe-feature-kind {
+    --sidebar-radius: #{$border-radius-sm};
 }

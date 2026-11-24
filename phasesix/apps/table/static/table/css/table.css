@@ -401,6 +401,94 @@
   box-shadow: 0 0 0 calc(1.5px / var(--cam-scale, 1)) rgba(var(--table-accent-rgb), 0.85);
 }
 
+/* A die's box only catches the pointer too (PropDice draws the die); selected, a soft ring. */
+.table-object__content.table-die {
+  background: none;
+  border-radius: 28%;
+  box-shadow: none;
+}
+
+.table-object.is-selected .table-die {
+  box-shadow:
+    0 0 0 calc(1.5px / var(--cam-scale, 1)) rgba(var(--table-accent-rgb), 0.85),
+    0 0 calc(10px / var(--cam-scale, 1)) rgba(var(--table-accent-rgb), 0.35);
+}
+
+/* The die the dice keys would hit (DiceKeys): a soft ring that fades in, fainter than the
+   selection's. */
+.table-die::before {
+  content: "";
+  position: absolute;
+  inset: calc(-3px / var(--cam-scale, 1));
+  border: calc(1.5px / var(--cam-scale, 1)) dashed rgba(var(--table-accent-rgb), 0.75);
+  border-radius: 30%;
+  box-shadow: 0 0 calc(14px / var(--cam-scale, 1)) rgba(var(--table-accent-rgb), 0.3);
+  opacity: 0;
+  transition: opacity 140ms ease-out;
+  pointer-events: none;
+}
+
+.table-object.is-key-target:not(.is-selected) .table-die::before {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table-die::before {
+    transition: none;
+  }
+}
+
+/* A first digit waiting for a second one, at the die's upper right corner. */
+.table-die__pending {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: calc(1px / var(--cam-scale, 1)) calc(6px / var(--cam-scale, 1));
+  color: rgb(var(--table-panel-rgb));
+  font-size: calc(13px / var(--cam-scale, 1));
+  font-weight: 700;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  background: var(--table-accent-text);
+  border-radius: calc(9px / var(--cam-scale, 1));
+  box-shadow: 0 1px 4px rgba(var(--table-black-rgb), 0.5);
+  transform: translate(45%, -45%);
+  pointer-events: none;
+}
+
+/* Without 3D (no WebGL, three.js not loaded) a die is a flat tile with its value and type. */
+.table-die__flat {
+  display: none;
+}
+
+.is-without-3d .table-die__flat {
+  position: absolute;
+  inset: 6%;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  color: #2a241b;
+  line-height: 1;
+  background: linear-gradient(160deg, #f6efe0, #d9cdb2);
+  border: 1px solid rgba(var(--table-black-rgb), 0.35);
+  border-radius: 22%;
+  box-shadow: inset 0 -2px 0 rgba(var(--table-black-rgb), 0.18), 0 2px 5px rgba(var(--table-black-rgb), 0.4);
+  container-type: size;
+}
+
+.is-without-3d .table-die__value {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 48cqmin;
+  font-weight: 700;
+}
+
+.is-without-3d .table-die__type {
+  margin-top: 4cqmin;
+  font-size: 18cqmin;
+  opacity: 0.7;
+}
+
 /* ---- Objects ---------------------------------------------------------------------------- */
 
 .table-object {
@@ -938,6 +1026,123 @@
     0 0 14px rgba(70, 220, 255, 0.55),
     inset 0 0 18px rgba(70, 220, 255, 0.35);
   text-shadow: 0 0 6px rgba(90, 230, 255, 0.85);
+}
+
+/*
+ * Text label (data-note-style="label"): no paper, the text alone, to name what lies on a map. It
+ * keeps the world size of its text (it scales with the map) and draws an outline in the opposite
+ * tone of its ink, behind the letters (paint-order): light inks get a dark one, the black ink a
+ * light one. Only the text takes clicks (the box's empty part
+ * lets them through to the map), and its height follows the text (NoteObject.labelFit).
+ */
+.table-object.is-label {
+  pointer-events: none;
+}
+
+.table-object.is-label > .table-object__content {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* The inks, shared with the inspector's tiles: light (the default), then the others. */
+:is(.table-note[data-note-style="label"], .table-inspector__ink) {
+  --note-ink: #f6f1e6;
+  --note-halo-rgb: 24, 19, 14;
+}
+
+.table-note[data-note-style="label"] {
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 0;
+  overflow: visible;
+  color: var(--note-ink);
+  background: none;
+  border: 0;
+}
+
+.table-note[data-note-style="label"][data-note-align="center"] {
+  align-items: center;
+}
+
+.table-note[data-note-style="label"][data-note-align="right"] {
+  align-items: flex-end;
+}
+
+.table-note[data-note-style="label"][data-note-align="justify"] {
+  align-items: stretch;
+}
+
+.table-note[data-note-style="label"] .table-note__text {
+  flex: none;
+  max-width: 100%;
+  overflow: visible;
+  font-size: calc(var(--note-size, 18px) * var(--note-font-scale, 1));
+  line-height: 1.25;
+  /* 0.14em of outline, half of it outside the letters; at least 0.8 screen px, so tiny text far
+     out keeps an edge, but never more than 0.2em, so small letters stay open instead of filling
+     in. --cam-scale is the camera's zoom. No blurred halo: with one, 40 labels cost frames of
+     up to 100 ms at zoom steps and at the start of a pan. */
+  -webkit-text-stroke-width: max(0.14em, min(calc(0.8px / var(--cam-scale, 1)), 0.2em));
+  -webkit-text-stroke-color: rgba(var(--note-halo-rgb), 0.92);
+  paint-order: stroke fill;
+  pointer-events: auto;
+}
+
+.table-object.is-editing.is-label .table-note__text {
+  overflow: visible;
+}
+
+:is(.table-note, .table-inspector__ink)[data-note-ink="parchment"] {
+  --note-ink: #f0d9a0;
+}
+
+:is(.table-note, .table-inspector__ink)[data-note-ink="red"] {
+  --note-ink: #ff7a66;
+}
+
+:is(.table-note, .table-inspector__ink)[data-note-ink="blue"] {
+  --note-ink: #7fc6ff;
+}
+
+:is(.table-note, .table-inspector__ink)[data-note-ink="green"] {
+  --note-ink: #9be08a;
+}
+
+:is(.table-note, .table-inspector__ink)[data-note-ink="black"] {
+  --note-ink: #1d1a17;
+  --note-halo-rgb: 250, 245, 232;
+}
+
+/*
+ * An empty label shows where it is to whoever may write in it, to others nothing. The
+ * placeholder lies over the empty line (one line high, so the caret shows) on the side the text
+ * will start, and catches the clicks of those who may write.
+ */
+.table-note[data-note-style="label"] .table-note__text:empty {
+  position: relative;
+  min-width: 1px;
+  min-height: 1.25em;
+}
+
+.table-note.is-editable[data-note-style="label"] .table-note__text:empty::before,
+.table-object.is-editing.is-label .table-note__text:empty::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  content: attr(data-placeholder);
+  white-space: nowrap;
+  opacity: 0.55;
+}
+
+.table-note[data-note-align="center"] .table-note__text:empty::before {
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.table-note[data-note-align="right"] .table-note__text:empty::before {
+  right: 0;
+  left: auto;
 }
 
 .table-fallback {
@@ -4959,7 +5164,7 @@ body.is-transforming .table-step-arrows {
 .table-dice-log {
   position: absolute;
   right: 16px;
-  bottom: 64px;
+  bottom: var(--table-hud-clear);
   z-index: var(--table-z-panel);
   display: flex;
   flex-direction: column;
@@ -5041,6 +5246,24 @@ body.is-transforming .table-step-arrows {
 .table-dice-log__row small { color: var(--table-muted); }
 .table-dice-log__head time { white-space: nowrap; font-size: 11px; }
 .table-dice-log__detail { min-width: 0; overflow-wrap: anywhere; }
+/* One number per die, coloured like the result card's chips (and the character page's roll list):
+   below the minimum muted, a success in the text colour, criticals in theirs. An exploded die's
+   throws are its tooltip (DiceLog._row). */
+.table-dice-log__die { font-variant-numeric: tabular-nums; }
+.table-dice-log__die.is-fail { color: var(--dice-fail); }
+.table-dice-log__die.is-success { color: var(--dice-success); }
+.table-dice-log__die.is-crit { color: var(--dice-crit); font-weight: 600; }
+.table-dice-log__die.is-megacrit { color: var(--dice-megacrit); font-weight: 600; }
+.table-dice-log__die[title] { text-decoration: underline dotted; text-underline-offset: 2px; cursor: help; }
+/* The throws of an exploded die, read by screen readers only. */
+.table-dice-log__throws {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .table-dice-log__total { align-self: center; font-size: 16px; color: var(--table-accent); }
 .table-dice-log__row small { grid-column: 1 / -1; }
 .table-dice-log__older { width: 100%; min-height: 36px; padding: 6px 12px; font-size: 12px; }
@@ -5216,61 +5439,208 @@ body.is-transforming .table-step-arrows {
   right: 16px;
   left: auto;
   width: 240px;
+  /* It ends where the dice log does, clear of the HUD bar under it. */
+  max-height: calc(100% - 64px - var(--table-hud-clear));
 }
 
-/* The token frame picker: "Default" and the 16 frames as small tokens, five to a row; the
-   caption below names the choice. */
-.table-inspector__frame-field {
+/* The token's frame (FramePicker.js): a button with the frame as a small token and its name, and a
+   menu of every frame beside the panel. The button is a row of the panel; the menu floats over the
+   table like the other menus, its top level with the button. */
+.table-frame-picker {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: 4px;
 }
 
-.table-inspector__frames {
+.table-frame-picker__button {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 4px;
-}
-
-.table-inspector__frame {
-  position: relative;
-  display: grid;
-  place-items: center;
-  aspect-ratio: 1;
+  grid-template-columns: 36px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  padding: 5px 10px 5px 6px;
+  color: var(--table-text);
+  font: inherit;
+  text-align: left;
   background: rgba(var(--table-white-rgb), 0.04);
-  border: 1px solid rgba(var(--table-white-rgb), 0.12);
-  border-radius: 6px;
+  border: 1px solid rgba(var(--table-white-rgb), 0.14);
+  border-radius: 8px;
   cursor: pointer;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
 }
 
-/* The radio stays focusable for the keyboard but the tile shows the state. */
-.table-inspector__frame input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
+.table-frame-picker__button:hover,
+.table-frame-picker__button[aria-expanded="true"] {
+  background: rgba(var(--table-accent-rgb), 0.08);
+  border-color: rgba(var(--table-accent-rgb), 0.6);
 }
 
-.table-inspector__frame:has(input:checked) {
-  background: rgba(var(--table-accent-rgb), 0.16);
+.table-frame-picker__button:focus-visible {
   border-color: var(--table-accent);
-}
-
-.table-inspector__frame:has(input:focus-visible) {
   outline: 2px solid var(--table-accent);
   outline-offset: 1px;
 }
 
-/* "Default" follows a user's choice: a dashed tile tells it apart from the frames. */
-.table-inspector__frame.is-default {
-  border-style: dashed;
+/* The small token: the frame reaches 14% beyond it, so it sits inside a 36px cell. */
+.table-frame-picker .table-frame-picker__token,
+.table-frame-picker__item .table-token {
+  position: relative;
+  justify-self: center;
+  width: 28px;
+  height: 28px;
+  --token-width: 2.5px;
 }
 
-.table-inspector__frame .table-token {
-  position: relative;
-  width: 24px;
-  height: 24px;
-  --token-width: 2px;
+/* Tokens with different frames: an empty dashed ring keeps the button's layout. */
+.table-frame-picker__token.is-mixed {
+  border: 1.5px dashed rgba(var(--table-white-rgb), 0.35);
+  border-radius: 50%;
+}
+
+.table-frame-picker__token.is-mixed > * {
+  display: none;
+}
+
+.table-frame-picker__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.table-frame-picker__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.table-frame-picker__note {
+  overflow: hidden;
+  color: var(--table-muted);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.table-frame-picker__note[hidden] {
+  display: none;
+}
+
+.table-frame-picker__chevron {
+  width: 16px;
+  height: 16px;
+  color: var(--table-muted);
+  rotate: 90deg;
+  transition: rotate 0.15s ease;
+}
+
+.table-frame-picker__button[aria-expanded="true"] .table-frame-picker__chevron {
+  color: var(--table-accent-text);
+  rotate: -90deg;
+}
+
+.table-frame-picker__menu {
+  position: absolute;
+  z-index: var(--table-z-menu);
+  box-sizing: border-box;
+  padding: 0 8px 8px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  font-size: 12px;
+  /* Opaque: it often lies over the panel's own text (on a phone, over the sheet). */
+  background: rgb(var(--table-panel-rgb));
+  border: 1px solid rgba(var(--table-accent-rgb), 0.35);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(var(--table-black-rgb), 0.55);
+}
+
+.table-frame-picker__menu[hidden] {
+  display: none;
+}
+
+.table-frame-picker__heading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 -8px 6px;
+  padding: 9px 12px 7px;
+  color: var(--table-accent-text);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: rgb(var(--table-panel-rgb));
+  border-bottom: 1px solid rgba(var(--table-white-rgb), 0.08);
+}
+
+/* Four to a row at the menu's full width, three where it is narrower (a phone, beside the
+   character panel): each name fits its tile on one line. */
+.table-frame-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 4px;
+}
+
+.table-frame-picker__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 9px 3px 6px;
+  color: var(--table-text);
+  font: inherit;
+  font-size: 10.5px;
+  line-height: 1.2;
+  background: rgba(var(--table-white-rgb), 0.03);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.table-frame-picker__grid .table-frame-picker__label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Standard first, across the menu: what the token wears without a frame of its own. A dashed
+   edge tells it apart from the frames, as it follows a user's choice. */
+.table-frame-picker__item.is-default {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: 8px;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 7px 10px 7px 6px;
+  font-size: 12.5px;
+  text-align: left;
+  border: 1px dashed rgba(var(--table-white-rgb), 0.3);
+}
+
+.table-frame-picker__item:hover,
+.table-frame-picker__item:focus-visible {
+  background: rgba(var(--table-white-rgb), 0.09);
+  outline: none;
+}
+
+.table-frame-picker__item:focus-visible {
+  box-shadow: 0 0 0 2px var(--table-accent);
+}
+
+.table-frame-picker__item[aria-pressed="true"] {
+  background: rgba(var(--table-accent-rgb), 0.18);
+  border-color: rgba(var(--table-accent-rgb), 0.7);
+  border-style: solid;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table-frame-picker__button,
+  .table-frame-picker__chevron {
+    transition: none;
+  }
 }
 
 .table-inspector__frame-name {
@@ -5278,8 +5648,60 @@ body.is-transforming .table-step-arrows {
   font-size: 12px;
 }
 
+/* A text label's inks: letters in each ink with its outline, on a ground between light and dark. */
+.table-inspector__ink-field {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.table-inspector__inks {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.table-inspector__ink {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 34px;
+  background:
+    linear-gradient(135deg, rgba(var(--table-white-rgb), 0.16), rgba(var(--table-black-rgb), 0.2)),
+    #6b6459;
+  border: 1px solid rgba(var(--table-white-rgb), 0.12);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.table-inspector__ink input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.table-inspector__ink:has(input:checked) {
+  border-color: var(--table-accent);
+  box-shadow: 0 0 0 1px var(--table-accent);
+}
+
+.table-inspector__ink:has(input:focus-visible) {
+  outline: 2px solid var(--table-accent);
+  outline-offset: 1px;
+}
+
+.table-inspector__ink-sample {
+  color: var(--note-ink);
+  font-family: "Table MetaMorphous", Georgia, serif;
+  font-size: 17px;
+  line-height: 1;
+  -webkit-text-stroke: 0.14em rgba(var(--note-halo-rgb), 0.92);
+  paint-order: stroke fill;
+}
+
 /* A player's panel: only the look of the notes they control (Inspector.js, permissions.js). */
-.table-inspector.is-player > :not(.table-inspector__head, .table-inspector__notes) {
+.table-inspector.is-player > :not(.table-inspector__head, .table-inspector__notes, .table-inspector__dice) {
   display: none;
 }
 
@@ -5301,9 +5723,10 @@ body.is-transforming .table-step-arrows {
 }
 
 /* Choices like "Typewritten page" need more room than a number: after a short label column,
-   so the selects line up, the select takes the rest. */
+   so the selects line up, the select takes the rest. The column fits the longest German label
+   ("Schriftgröße"). */
 .table-inspector .table-panel__field:has(> select) {
-  grid-template-columns: 64px minmax(0, 1fr);
+  grid-template-columns: 84px minmax(0, 1fr);
 }
 
 .table-panel__row {
@@ -5379,6 +5802,714 @@ body.is-transforming .table-step-arrows {
 .table-root.has-token-picker .table-map-panel,
 .table-root.has-prop-picker .table-map-panel {
   left: 292px;
+}
+
+/* ---- Dice ------------------------------------------------------------------------------ */
+
+/* "Set value…" of a die (DieValuePrompt): a button per face, the shown one marked, in a dialog
+   like the marker picker's. */
+.table-die-prompt {
+  position: fixed;
+  inset: 0;
+  z-index: var(--table-z-dialog);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(var(--table-black-rgb), 0.55);
+}
+
+.table-die-prompt[hidden] {
+  display: none;
+}
+
+.table-die-prompt__dialog {
+  box-sizing: border-box;
+  width: min(100%, 320px);
+  padding: 18px 18px 14px;
+  color: var(--table-text);
+  background: rgb(var(--table-panel-rgb));
+  border: 1px solid rgba(var(--table-accent-rgb), 0.48);
+  border-radius: 14px;
+  box-shadow: 0 20px 60px rgba(var(--table-black-rgb), 0.56);
+}
+
+.table-die-prompt__title {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.table-die-prompt__die {
+  margin: 2px 0 14px;
+  color: var(--table-muted);
+  font-size: 13px;
+}
+
+.table-die-prompt__grid {
+  display: grid;
+  grid-template-columns: repeat(var(--columns, 4), minmax(0, 1fr));
+  gap: 6px;
+}
+
+.table-die-prompt__value,
+.table-die-prompt__cancel {
+  min-height: 44px;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  background: rgba(var(--table-accent-rgb), 0.1);
+  border: 1px solid rgba(var(--table-accent-rgb), 0.42);
+  border-radius: 9px;
+}
+
+.table-die-prompt__value {
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.table-die-prompt__value[aria-pressed="true"] {
+  color: rgb(var(--table-panel-rgb));
+  background: var(--table-accent);
+  border-color: var(--table-accent);
+}
+
+.table-die-prompt__value:hover,
+.table-die-prompt__cancel:hover {
+  background: rgba(var(--table-accent-rgb), 0.24);
+}
+
+.table-die-prompt__value[aria-pressed="true"]:hover {
+  background: var(--table-accent);
+}
+
+.table-die-prompt__value:focus-visible,
+.table-die-prompt__cancel:focus-visible {
+  outline: 2px solid var(--table-accent);
+  outline-offset: 2px;
+}
+
+.table-die-prompt__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+
+.table-die-prompt__cancel {
+  padding: 6px 16px;
+}
+
+@media (max-width: 480px) {
+  .table-die-prompt {
+    align-items: end;
+    padding: 0;
+  }
+
+  .table-die-prompt__dialog {
+    width: 100%;
+    border-radius: 16px 16px 0 0;
+  }
+}
+
+/*
+ * The GM's file dialogs (UploadDialog.js): naming the files of an upload and keeping their
+ * pictures in the plot, and the name prompt of "Keep as…". Built like the die prompt: a panel
+ * over a dimmed table, a bottom sheet on phones.
+ */
+.table-file-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: var(--table-z-dialog);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(var(--table-black-rgb), 0.55);
+}
+
+.table-file-dialog[hidden] {
+  display: none;
+}
+
+.table-file-dialog__box {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 540px);
+  max-height: min(100%, 720px);
+  margin: 0;
+  padding: 18px 18px 14px;
+  color: var(--table-text);
+  background: rgb(var(--table-panel-rgb));
+  border: 1px solid rgba(var(--table-accent-rgb), 0.48);
+  border-radius: 14px;
+  box-shadow: 0 20px 60px rgba(var(--table-black-rgb), 0.56);
+}
+
+.table-keep-dialog {
+  width: min(100%, 400px);
+}
+
+.table-file-dialog__title {
+  margin: 0 0 12px;
+  font-size: 1.15rem;
+}
+
+.table-file-dialog__body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+
+.table-file-dialog__hint {
+  margin: -4px 0 0;
+  color: var(--table-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+/* The keep choice: three segments, the chosen one filled with the accent. */
+.table-file-dialog__keep {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.table-file-dialog__keep legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.table-file-dialog__segments {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 3px;
+  background: rgba(var(--table-black-rgb), 0.3);
+  border: 1px solid rgba(var(--table-white-rgb), 0.12);
+  border-radius: 10px;
+}
+
+.table-file-dialog__segment {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 36px;
+  padding: 4px 8px;
+  font-size: 14px;
+  text-align: center;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.table-file-dialog__segment input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.table-file-dialog__segment:has(input:checked) {
+  color: rgb(var(--table-panel-rgb));
+  font-weight: 600;
+  background: var(--table-accent);
+}
+
+.table-file-dialog__segment:has(input:focus-visible) {
+  outline: 2px solid var(--table-accent);
+  outline-offset: 2px;
+}
+
+.table-file-dialog__segment:has(input:disabled) {
+  cursor: default;
+  opacity: 0.7;
+}
+
+/* The rows scroll under the keep choice, which stays in view. */
+.table-upload-dialog__rows {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 2px 0 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+
+.table-upload-dialog__row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 12px;
+  padding: 10px;
+  background: rgba(var(--table-white-rgb), 0.03);
+  border: 1px solid rgba(var(--table-white-rgb), 0.08);
+  border-radius: 10px;
+}
+
+.table-upload-dialog__row.is-invalid {
+  border-color: var(--table-danger);
+}
+
+.table-upload-dialog__thumb {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  overflow: hidden;
+  color: var(--table-muted);
+  background:
+    repeating-conic-gradient(rgba(var(--table-white-rgb), 0.06) 0% 25%, transparent 0% 50%) 0 0 / 12px 12px,
+    rgba(var(--table-black-rgb), 0.3);
+  border-radius: 8px;
+}
+
+.table-upload-dialog__thumb :is(img, canvas) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.table-upload-dialog__thumb svg {
+  width: 28px;
+  height: 28px;
+}
+
+.table-upload-dialog__fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.table-upload-dialog__fields > :not(input, select) {
+  grid-column: 1 / -1;
+}
+
+/* A row without its own keep choice gives the name the whole width. */
+.table-upload-dialog__fields > input:not(:has(+ select)) {
+  grid-column: 1 / -1;
+}
+
+.table-upload-dialog__head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.table-upload-dialog__name {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.table-upload-dialog__file {
+  overflow: hidden;
+  color: var(--table-muted);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.table-file-dialog input[type="text"],
+.table-upload-dialog__choice {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 5px 9px;
+  color: var(--table-text);
+  font: inherit;
+  background: rgba(var(--table-black-rgb), 0.3);
+  border: 1px solid rgba(var(--table-white-rgb), 0.18);
+  border-radius: 7px;
+}
+
+.table-upload-dialog__choice {
+  width: auto;
+}
+
+.table-upload-dialog__choice option {
+  color: #111;
+}
+
+.table-file-dialog input[type="text"]:focus-visible,
+.table-upload-dialog__choice:focus-visible {
+  border-color: var(--table-accent);
+  outline: 2px solid rgba(var(--table-accent-rgb), 0.45);
+  outline-offset: 0;
+}
+
+.table-file-dialog input[aria-invalid="true"] {
+  border-color: var(--table-danger);
+}
+
+.table-file-dialog input[readonly] {
+  color: var(--table-muted);
+}
+
+.table-upload-dialog__error {
+  margin: 0;
+  color: var(--table-danger);
+  font-size: 13px;
+}
+
+.table-upload-dialog__note,
+.table-upload-dialog__status {
+  margin: 0;
+  color: var(--table-muted);
+  font-size: 13px;
+}
+
+.table-upload-dialog__row.is-done .table-upload-dialog__status {
+  color: var(--bs-success, #198754);
+}
+
+.table-upload-dialog__row.is-failed {
+  border-color: var(--table-danger);
+}
+
+.table-upload-dialog__row.is-failed .table-upload-dialog__status {
+  color: var(--table-danger);
+}
+
+/* A file that can't go on the table: listed, dimmed, never sent. */
+.table-upload-dialog__row.is-refused {
+  opacity: 0.75;
+}
+
+.table-upload-dialog__row.is-refused .table-upload-dialog__note {
+  color: var(--table-danger);
+}
+
+.table-file-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.table-file-dialog__button {
+  min-height: 40px;
+  padding: 6px 18px;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  background: rgba(var(--table-accent-rgb), 0.1);
+  border: 1px solid rgba(var(--table-accent-rgb), 0.42);
+  border-radius: 9px;
+}
+
+.table-file-dialog__button:hover:not(:disabled) {
+  background: rgba(var(--table-accent-rgb), 0.24);
+}
+
+.table-file-dialog__button.is-primary {
+  color: rgb(var(--table-panel-rgb));
+  font-weight: 600;
+  background: var(--table-accent);
+  border-color: var(--table-accent);
+}
+
+.table-file-dialog__button.is-primary:hover:not(:disabled) {
+  background: rgba(var(--table-accent-rgb), 0.85);
+}
+
+.table-file-dialog__button:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.table-file-dialog__button:focus-visible {
+  outline: 2px solid var(--table-accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .table-file-dialog {
+    align-items: end;
+    padding: 0;
+  }
+
+  .table-file-dialog__box {
+    width: 100%;
+    max-height: 92%;
+    border-radius: 16px 16px 0 0;
+  }
+
+  .table-upload-dialog__row {
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .table-upload-dialog__thumb {
+    width: 48px;
+    height: 48px;
+  }
+
+  .table-upload-dialog__fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .table-file-dialog__actions .table-file-dialog__button {
+    flex: 1;
+  }
+
+  /* Touch targets of at least 44 px. */
+  .table-file-dialog input[type="text"],
+  .table-upload-dialog__choice,
+  .table-file-dialog__segment,
+  .table-file-dialog__button {
+    min-height: 44px;
+  }
+}
+
+/* A picture's handout or map in the inspector: its kind, then its name linking to the plot. */
+.table-inspector__kept-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+}
+
+.table-inspector__kept-kind {
+  flex: none;
+  color: var(--table-muted);
+}
+
+.table-inspector__kept-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: var(--table-accent-text);
+}
+
+.table-inspector__kept-link span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.table-inspector__kept-link svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+
+.table-inspector__kept .table-panel__row[hidden],
+.table-inspector__kept-line[hidden],
+.table-inspector__kept .table-panel__muted[hidden] {
+  display: none;
+}
+
+/* The die's value with "Roll" beside it. */
+.table-inspector__die-value {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.table-inspector__die-value .table-panel__field {
+  grid-template-columns: 1fr 56px;
+}
+
+.table-inspector__dice select:disabled,
+.table-inspector__dice input:disabled,
+.table-inspector__roll:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* The dice bag: a cloth pouch above the HUD's "Add" button. Its mouth is gathered by a
+   drawstring (a cord with two knots), the dice lie in a darker felt well. */
+.table-dice-bag {
+  --bag-cloth: rgba(var(--table-panel-rgb), 0.95);
+  --bag-cord: rgba(var(--table-accent-rgb), 0.55);
+
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: var(--table-z-menu);
+  width: 264px;
+  padding: 0 10px 12px;
+  color: var(--table-text);
+  font-size: 13px;
+  background:
+    repeating-linear-gradient(45deg, rgba(var(--table-white-rgb), 0.018) 0 2px, transparent 2px 5px),
+    repeating-linear-gradient(-45deg, rgba(var(--table-black-rgb), 0.05) 0 2px, transparent 2px 5px),
+    var(--bag-cloth);
+  border: 1px solid rgba(var(--table-accent-rgb), 0.3);
+  border-radius: 14px 14px 30px 30px;
+  box-shadow:
+    0 12px 30px rgba(var(--table-black-rgb), 0.55),
+    inset 0 -10px 18px rgba(var(--table-black-rgb), 0.22);
+  backdrop-filter: blur(6px);
+  user-select: none;
+}
+
+.table-dice-bag,
+.table-dice-bag * {
+  box-sizing: border-box;
+}
+
+.table-dice-bag[hidden] {
+  display: none;
+}
+
+.table-dice-bag__mouth {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 2px 10px;
+}
+
+/* The drawstring under the mouth, slightly sagging, and its two knots at the right. */
+.table-dice-bag__mouth::before {
+  content: "";
+  position: absolute;
+  right: 18px;
+  bottom: 1px;
+  left: 6px;
+  height: 7px;
+  border-bottom: 2px solid var(--bag-cord);
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+  pointer-events: none;
+}
+
+.table-dice-bag__mouth::after {
+  content: "";
+  position: absolute;
+  right: 8px;
+  bottom: -3px;
+  width: 7px;
+  height: 7px;
+  background: var(--bag-cord);
+  border-radius: 50%;
+  box-shadow: -7px 5px 0 -1px var(--bag-cord);
+  pointer-events: none;
+}
+
+.table-dice-bag__title {
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.table-dice-bag__close {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  color: var(--table-muted);
+  font-size: 18px;
+  line-height: 1;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.table-dice-bag__close:hover,
+.table-dice-bag__close:focus-visible {
+  color: var(--table-text);
+  background: rgba(var(--table-white-rgb), 0.08);
+  outline: none;
+}
+
+.table-dice-bag__hint {
+  margin: 8px 2px 8px;
+  color: var(--table-muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+/* The dice keys, below the dice: smaller, set off by a thin line. */
+.table-dice-bag__keys {
+  margin: 10px 2px 0;
+  padding-top: 8px;
+  font-size: 11.5px;
+  border-top: 1px solid rgba(var(--table-white-rgb), 0.08);
+}
+
+.table-dice-bag__well {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 8px 6px 10px;
+  background: radial-gradient(ellipse 90% 80% at 50% 40%, rgba(var(--table-black-rgb), 0.18), rgba(var(--table-black-rgb), 0.34));
+  border-radius: 10px 10px 22px 22px;
+  box-shadow: inset 0 2px 8px rgba(var(--table-black-rgb), 0.45);
+}
+
+.table-dice-bag__die {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 4px 2px 5px;
+  color: var(--table-muted);
+  font: inherit;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  cursor: grab;
+  transition: transform 120ms ease-out, background-color 120ms ease-out;
+}
+
+.table-dice-bag__die:hover,
+.table-dice-bag__die:focus-visible {
+  color: var(--table-text);
+  background: rgba(var(--table-accent-rgb), 0.12);
+  border-color: rgba(var(--table-accent-rgb), 0.5);
+  outline: none;
+  transform: translateY(-2px);
+}
+
+.table-dice-bag__die:active {
+  cursor: grabbing;
+}
+
+.table-dice-bag__picture {
+  display: block;
+  width: 56px;
+  height: 56px;
+  filter: drop-shadow(0 3px 3px rgba(var(--table-black-rgb), 0.45));
+}
+
+/* Until the pictures are drawn (or without WebGL), the names stand alone, larger. */
+.table-dice-bag:not(.has-pictures) .table-dice-bag__picture {
+  display: none;
+}
+
+.table-dice-bag:not(.has-pictures) .table-dice-bag__die {
+  min-height: 74px;
+  justify-content: center;
+  font-size: 17px;
+}
+
+.table-dice-bag.is-drawing .table-dice-bag__die {
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table-dice-bag__die {
+    transition: none;
+  }
+
+  .table-dice-bag__die:hover,
+  .table-dice-bag__die:focus-visible {
+    transform: none;
+  }
 }
 
 /* The prop picker: preview tiles in the token picker's drawer. */
@@ -5794,7 +6925,8 @@ body:has(.table-root) {
    GM shows an image or a phone user rolls in the full-width panel; below dialogs and menus.
    Only the result cards take clicks, so the HUD under it stays usable; trays and cards keep clear
    of the HUD bar and of a side panel on wide screens (DiceTray._freeWidth). */
-.table-dice {
+.table-dice,
+.table-dice-log {
   --dice-one: var(--table-danger, #e5484d);
   --dice-six: #f2c14e;
   --dice-explode: #ff9f43;
@@ -5802,6 +6934,9 @@ body:has(.table-root) {
   --dice-megacrit: #b07cff;
   --dice-fail: rgba(var(--table-white-rgb), 0.45);
   --dice-success: var(--table-text);
+}
+
+.table-dice {
   position: absolute;
   inset: 0;
   z-index: var(--table-z-dice);
@@ -6682,6 +7817,12 @@ body:has(.table-root) {
 }
 
 .table-settings .table-panel__field.is-wide {
+  grid-template-columns: 1fr;
+}
+
+/* A wide field keeps its select below its label (the arrange select beside "Apply"), also in the
+   Inspector, whose label column for selects would squeeze it to nothing. */
+.table-inspector .table-panel__field.is-wide:has(> select) {
   grid-template-columns: 1fr;
 }
 
@@ -9137,9 +10278,218 @@ body:has(.table-root.is-denied) .table-back-link {
 }
 
 /* Too narrow for the HUD bar beside the panel: it stays in place, under the panel. */
-@media (max-width: 800px) {
+@media (max-width: 760px) {
   .table-root.has-character-panel .table-hud__bar {
     right: 16px;
+  }
+}
+
+/* The bar never leaves the free part of the table: beside the open panel it is at most as wide
+   as the room there. Its items keep their size; the presence dots give way first (each person
+   adds a dot, up to 8), and the dots that do not fit are cut off (the button's tooltip and
+   popover still list everyone). */
+.table-hud__bar {
+  box-sizing: border-box;
+  max-width: calc(100% - 32px);
+}
+
+/* A phone's bar is tight: slimmer buttons and gaps, so it fits a 360px screen with one dot. */
+@media (max-width: 576px) {
+  .table-hud__bar {
+    gap: 0;
+  }
+
+  .table-hud__bar button {
+    padding: 0 6px;
+  }
+}
+
+.table-hud__bar > * {
+  flex: none;
+}
+
+.table-hud__bar > .table-hud__presence {
+  flex: 0 1 auto;
+  min-width: 22px;
+  overflow: hidden;
+}
+
+@media (min-width: 761px) {
+  .table-root.has-character-panel .table-hud__bar {
+    max-width: calc(100% - var(--table-character-panel-width) - 32px);
+  }
+}
+
+/* No room for the labelled bar (about 645px for the GM in German, 610 for a player): it goes
+   compact as on phones, the status its dot, "Add" its "+", settings its gear. The words stay for
+   screen readers, and every button keeps its tooltip. Beside the panel that is up to 1099px,
+   without it up to 699px. */
+@media (min-width: 577px) and (max-width: 699px) {
+  .table-root .table-hud__bar button {
+    white-space: nowrap;
+  }
+
+  .table-root .table-hud__status {
+    gap: 0;
+    padding: 0 6px;
+    font-size: 0;
+  }
+
+  .table-root .table-hud__bar .table-hud__add {
+    font-size: 0;
+  }
+
+  .table-root .table-hud__bar .table-hud__add::before {
+    margin: 0;
+    font-size: 18px;
+  }
+
+  .table-root .table-hud__settings > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 700px) and (max-width: 1099px) {
+  .table-root.has-character-panel .table-hud__bar button {
+    white-space: nowrap;
+  }
+
+  .table-root.has-character-panel .table-hud__status {
+    gap: 0;
+    padding: 0 6px;
+    font-size: 0;
+  }
+
+  .table-root.has-character-panel .table-hud__bar .table-hud__add {
+    font-size: 0;
+  }
+
+  .table-root.has-character-panel .table-hud__bar .table-hud__add::before {
+    margin: 0;
+    font-size: 18px;
+  }
+
+  .table-root.has-character-panel .table-hud__settings > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* Even the compact bar (about 410px for the GM) does not fit beside the panel: it wraps into two
+   rows, and the dice log and the Inspector keep clear of the higher bar. */
+@media (min-width: 761px) and (max-width: 859px) {
+  .table-root.has-character-panel {
+    --table-hud-clear: 100px;
+  }
+
+  .table-root.has-character-panel .table-hud__bar {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+}
+
+/* Too narrow for the Inspector beside the panel (it needs 692px): it is gone while the panel is
+   open, as on phones, and comes back with the selection when the panel closes. */
+@media (min-width: 577px) and (max-width: 691px) {
+  .table-root.has-character-panel .table-inspector {
+    display: none;
+  }
+}
+
+/* ---- Dice log placement -------------------------------------------------------------------- */
+
+/* The open log sits at the bottom right of the free table, above the HUD bar. It moves beside the
+   character panel as the Inspector does. With the Inspector shown too it goes beside it where
+   there is room, else below it in the same column, and the Inspector gets shorter. Where the panel
+   takes the whole width (phones, narrow windows) the panel ends above the log. */
+.table-root {
+  /* How far the log and the Inspector keep above the bottom: clear of the HUD bar. */
+  --table-hud-clear: 64px;
+  /* The log's height when the Inspector shares its column, and when the panel ends above it. */
+  --table-dice-log-stacked: min(35vh, 300px);
+  --table-dice-log-docked: min(32dvh, 260px);
+}
+
+/* Beside the Inspector: its 240px and a 12px gap further left. */
+@media (min-width: 820px) {
+  .table-root:not(.has-character-panel):has(> .table-inspector:not([hidden])) > .table-dice-log {
+    right: 268px;
+  }
+}
+
+@media (min-width: 577px) and (max-width: 819px) {
+  .table-root:not(.has-character-panel):has(> .table-inspector:not([hidden])) > .table-dice-log {
+    max-height: var(--table-dice-log-stacked);
+  }
+
+  .table-root:not(.has-character-panel):has(> .table-dice-log:not([hidden])) > .table-inspector {
+    max-height: calc(100% - 76px - var(--table-hud-clear) - var(--table-dice-log-stacked));
+  }
+}
+
+@media (min-width: 761px) {
+  .table-root.has-character-panel > .table-dice-log {
+    right: calc(var(--table-character-panel-width) + 16px);
+  }
+}
+
+@media (min-width: 1240px) {
+  .table-root.has-character-panel:has(> .table-inspector:not([hidden])) > .table-dice-log {
+    right: calc(var(--table-character-panel-width) + 268px);
+  }
+}
+
+@media (min-width: 761px) and (max-width: 1239px) {
+  .table-root.has-character-panel:has(> .table-inspector:not([hidden])) > .table-dice-log {
+    max-height: var(--table-dice-log-stacked);
+  }
+
+  .table-root.has-character-panel:has(> .table-dice-log:not([hidden])) > .table-inspector {
+    max-height: calc(100% - 76px - var(--table-hud-clear) - var(--table-dice-log-stacked));
+  }
+}
+
+/* No room beside the panel: the log takes the bottom of the panel's column, and the panel ends
+   above it, which also uncovers the HUD bar. Stepping aside for a roll works as before. */
+@media (max-width: 760px) {
+  .table-root.has-character-panel > .table-dice-log {
+    height: var(--table-dice-log-docked);
+    max-height: none;
+  }
+
+  .table-root.has-character-panel:has(> .table-dice-log:not([hidden])) > .table-character-panel {
+    bottom: calc(64px + var(--table-dice-log-docked) + 8px);
+  }
+}
+
+@media (min-width: 577px) and (max-width: 760px) {
+  .table-root.has-character-panel > .table-dice-log {
+    width: calc(var(--table-character-panel-width) - 32px);
+  }
+}
+
+/* Phones: both are bottom sheets, so the Inspector's sits on top of the log. */
+@media (max-width: 576px) {
+  .table-root:not(.has-character-panel):has(> .table-inspector:not([hidden])) > .table-dice-log {
+    height: var(--table-dice-log-docked);
+  }
+
+  .table-root:not(.has-character-panel):has(> .table-dice-log:not([hidden])) > .table-inspector {
+    bottom: calc(64px + var(--table-dice-log-docked) + 8px);
+  }
+
+  /* With the map panel at the top too (up to 30% from 64px), the Inspector stops 8px below it. */
+  .table-root:not(.has-character-panel):has(> .table-dice-log:not([hidden])):has(> .table-map-panel:not([hidden])) > .table-inspector {
+    max-height: min(40dvh, 360px, calc(70% - 144px - var(--table-dice-log-docked)));
   }
 }
 
@@ -9536,6 +10886,11 @@ button.table-adventure-picker__thumb:focus-visible {
   font-size: 11px;
 }
 
+/* A card's action sits at its foot, so a row's buttons line up whether a card has badges or not. */
+.table-adventure-picker__item > .table-adventure-picker__text:last-child {
+  margin-top: auto;
+}
+
 /* The world picker (WorldPicker.js) shares the adventure picker's dialog and the settings tabs. */
 .table-world-picker__pane {
   min-height: 0;
@@ -9571,6 +10926,330 @@ button.table-adventure-picker__thumb:focus-visible {
 .table-adventure-picker__dialog.is-busy button:disabled {
   cursor: progress;
   opacity: 0.6;
+}
+
+/* ---- Foes in the pickers: role and tier (foeBadges.js), filters, scene foes ---------------- */
+
+/* Read by screen readers only. */
+.table-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.table-foe-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+
+.table-foe-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 5px;
+  color: var(--table-text);
+  font-size: 11px;
+  line-height: 18px;
+  white-space: nowrap;
+  background: rgba(var(--table-white-rgb), 0.05);
+  border: 1px solid rgba(var(--table-white-rgb), 0.16);
+  border-radius: 4px;
+}
+
+/* The upper tiers get a firmer frame, as on the site's badges. */
+.table-foe-tier.is-tier-3,
+.table-foe-tier.is-tier-4 {
+  border-color: rgba(var(--table-accent-rgb), 0.55);
+}
+
+.table-foe-tier.is-tier-4 {
+  background: rgba(var(--table-accent-rgb), 0.14);
+}
+
+/* Four rising bars, filled up to the tier. */
+.table-foe-tier__meter {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 1.5px;
+  height: 11px;
+}
+
+.table-foe-tier__meter > span {
+  width: 3px;
+  background: rgba(var(--table-white-rgb), 0.22);
+  border-radius: 1px;
+}
+
+.table-foe-tier__meter > span:nth-child(1) { height: 5px; }
+.table-foe-tier__meter > span:nth-child(2) { height: 7px; }
+.table-foe-tier__meter > span:nth-child(3) { height: 9px; }
+.table-foe-tier__meter > span:nth-child(4) { height: 11px; }
+
+.table-foe-tier__meter > span.is-on {
+  background: var(--table-accent-text);
+}
+
+.table-adventure-picker__item .table-foe-badges {
+  margin-top: -1px;
+}
+
+/* World picker: role and tier filters under the foe search. */
+.table-world-picker__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 16px;
+  margin: 8px 0 10px;
+}
+
+.table-world-picker__filter {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.table-world-picker__filter-label {
+  margin: 0;
+  padding: 0;
+  color: var(--table-muted);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.table-world-picker__select {
+  box-sizing: border-box;
+  height: 30px;
+  padding: 3px 8px;
+  color: var(--table-text);
+  font: inherit;
+  font-size: 13px;
+  background: rgba(var(--table-black-rgb), 0.25);
+  border: 1px solid rgba(var(--table-white-rgb), 0.16);
+  border-radius: 6px;
+}
+
+.table-world-picker__select option {
+  color: initial;
+}
+
+.table-world-picker__select:focus-visible {
+  border-color: var(--table-accent);
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(var(--table-accent-rgb), 0.35);
+}
+
+/* The tier: joined toggles, "Any" and one per tier with its bars. */
+.table-world-picker__segments {
+  box-sizing: border-box;
+  display: inline-flex;
+  height: 30px;
+  overflow: hidden;
+  border: 1px solid rgba(var(--table-white-rgb), 0.16);
+  border-radius: 6px;
+}
+
+.table-world-picker__segment-input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.table-world-picker__segment {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 9px;
+  color: var(--table-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.table-world-picker__segment-input:not(:first-child) + .table-world-picker__segment {
+  border-left: 1px solid rgba(var(--table-white-rgb), 0.12);
+}
+
+.table-world-picker__segment:hover {
+  color: var(--table-text);
+  background: rgba(var(--table-accent-rgb), 0.12);
+}
+
+.table-world-picker__segment-input:checked + .table-world-picker__segment {
+  color: var(--table-text);
+  background: rgba(var(--table-accent-rgb), 0.24);
+}
+
+.table-world-picker__segment-input:focus-visible + .table-world-picker__segment {
+  position: relative;
+  z-index: 1;
+  outline: 2px solid var(--table-accent);
+  outline-offset: -2px;
+}
+
+.table-world-picker__clear {
+  align-self: flex-start;
+  margin-top: 6px;
+}
+
+/* Adventure picker: a scene's foes, one row each, with the number to place. */
+.table-adventure-picker__foes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.table-adventure-picker__foe {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 6px;
+  font-size: 12px;
+  background: rgba(var(--table-white-rgb), 0.04);
+  border: 1px solid rgba(var(--table-white-rgb), 0.1);
+  border-radius: 8px;
+}
+
+.table-adventure-picker__foe-portrait {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+  color: rgba(var(--table-accent-rgb), 0.7);
+  background: rgba(var(--table-accent-rgb), 0.12);
+  border-radius: 50%;
+}
+
+.table-adventure-picker__foe-portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.table-adventure-picker__foe-portrait .table-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.table-adventure-picker__foe-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.table-adventure-picker__foe-name {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The number and "Place N" as one control: the field says how many, the button does it. */
+.table-adventure-picker__place {
+  display: inline-flex;
+  align-items: stretch;
+}
+
+.table-adventure-picker__count {
+  width: 3.4em;
+  min-height: 32px;
+  padding: 2px 4px 2px 8px;
+  color: var(--table-text);
+  font: inherit;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  background: rgba(var(--table-black-rgb), 0.25);
+  border: 1px solid rgba(var(--table-white-rgb), 0.18);
+  border-right: 0;
+  border-radius: 6px 0 0 6px;
+}
+
+.table-adventure-picker__count:focus-visible {
+  position: relative;
+  z-index: 1;
+  border-color: var(--table-accent);
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(var(--table-accent-rgb), 0.35);
+}
+
+.table-adventure-picker__count[aria-invalid] {
+  border-color: var(--table-danger);
+  box-shadow: 0 0 0 1px var(--table-danger);
+}
+
+.table-adventure-picker__place-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  color: var(--table-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  background: rgba(var(--table-accent-rgb), 0.2);
+  border: 1px solid rgba(var(--table-accent-rgb), 0.55);
+  border-radius: 0 6px 6px 0;
+  cursor: pointer;
+}
+
+.table-adventure-picker__place-button .table-icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--table-accent-text);
+}
+
+.table-adventure-picker__place-button:hover,
+.table-adventure-picker__place-button:focus-visible {
+  background: rgba(var(--table-accent-rgb), 0.34);
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(var(--table-accent-rgb), 0.35);
+}
+
+/* Narrow: the number and "Place N" go under the name. */
+@media (max-width: 480px) {
+  .table-adventure-picker__foe {
+    grid-template-columns: 36px minmax(0, 1fr);
+  }
+
+  .table-adventure-picker__place {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
+/* Token picker: a plot foe's role and tier under its name. */
+.table-token-picker__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.table-token-picker__text .table-token-picker__name {
+  flex: none;
 }
 
 .table-adventure-picker__name {

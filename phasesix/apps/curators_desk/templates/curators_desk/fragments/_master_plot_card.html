@@ -1,6 +1,7 @@
 {% load armory_extras portal_extras rules_extras thumbnail %}
 {# The object's card (object_widget); types without one (lineages, entities) get a plain card with image or sigil. #}
-{% object_widget obj as card %}
+{# Only staff edit masters, so a lore foe's card keeps its motives and tactics. #}
+{% object_widget obj hide_motives=False as card %}
 {% if card %}
   {{ card }}
 {% else %}

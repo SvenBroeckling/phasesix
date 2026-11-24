@@ -16,6 +16,7 @@ const { Selection } = await import("../../static/table/js/Selection.js");
 const { readPingStyle } = await import("../../static/table/js/Ping.js");
 const { TableMenu } = await import("../../static/table/js/TableMenu.js");
 const { MarkerTool } = await import("../../static/table/js/MarkerTool.js");
+const { PressGuard } = await import("../../static/table/js/pressGuard.js");
 
 export { Table };
 
@@ -69,20 +70,20 @@ export function fakeStore({ me = {}, table = null, objects = [] } = {}) {
 export const TABLE_FIELDS = Object.freeze([
   "root", "sync", "access", "accessDialog", "_dialogLinks", "playerNames", "myCharacters", "viewport", "dots",
   "world", "layers", "overlay", "marquee", "pings", "_glideTarget", "camera",
-  "cloth", "clothPattern", "effects", "ghostCursors", "cursorsOn", "_online", "cursorShare", "store",
+  "cloth", "clothPattern", "effects", "ghostCursors", "cursorsOn", "_online", "_syncStatus", "cursorShare", "store",
   "tokenMotion", "imageEffects", "offscreen", "propLayer", "rulers", "measureLabels", "selection",
-  "transformer", "stepArrows", "menu", "tableMenu", "markerTool", "gmInfos", "uploader", "looks", "actions", "inspector", "measureBar",
+  "transformer", "stepArrows", "menu", "tableMenu", "markerTool", "gmInfos", "uploader", "looks", "_labelFits", "_labelsToFit", "actions", "inspector", "measureBar",
   "pathBar", "rulerTool", "pathTool", "dice", "dicePanel", "diceLog", "looksPanel", "settings",
-  "combat", "initiativePrompt", "characterPanel", "showcase", "hud", "masterLock", "addMenu", "savedViewsMenu", "gmSearch",
+  "combat", "initiativePrompt", "characterPanel", "showcase", "hud", "masterLock", "diceBag", "addMenu", "savedViewsMenu", "gmSearch",
   "tokenPicker", "propPicker", "markerPicker", "adventurePicker", "worldPicker", "mapPanel",
   "savedViews", "startView", "pingStyle", "cursorSection", "_busyToast",
-  "_queuedNotice", "touch", "_spaceHeld", "_panKeysHeld", "_keyPanFast", "taps",
-  "_lastPaste",
+  "_queuedNotice", "touch", "_spaceHeld", "_panKeysHeld", "_keyPanFast", "taps", "pressGuard", "diceKeys", "dieValuePrompt",
+  "uploadDialog", "keepAsPrompt", "_lastPaste", "_throttledAt", "_flingThrottledAt", "_tossed",
 ]);
 
 /** Fields that stay null until their feature exists (no URL, no preferences, a viewer, ...). */
 const OPTIONAL = new Set(["accessDialog", "pings", "_glideTarget", "dicePanel", "diceLog", "looksPanel",
-  "characterPanel", "startView", "cursorSection", "_busyToast", "_lastPaste"]);
+  "characterPanel", "startView", "cursorSection", "_busyToast", "_lastPaste", "_tossed"]);
 
 /**
  * A `Table` for one test. `overrides` replace fields (getters too: `isMaster: true` shadows the
@@ -118,6 +119,9 @@ export function fakeTable(overrides = {}) {
     _spaceHeld: false,
     _keyPanFast: false,
     _panKeysHeld: new Set(),
+    _labelFits: new Map(),
+    _labelsToFit: new Set(),
+    pressGuard: new PressGuard(),
   });
   Object.defineProperties(table, Object.getOwnPropertyDescriptors(overrides));
   return table;

@@ -22,6 +22,10 @@
     <div class="master-plot-details-extensions">
       {% bootstrap_field form.extensions %}
     </div>
+    {# Time travel: epochs whose foes the plot offers besides its own epoch's. #}
+    <div class="master-plot-details-extensions">
+      {% bootstrap_field form.epoch_extensions %}
+    </div>
   </fieldset>
 
   <fieldset class="master-plot-details-group">
@@ -45,6 +49,15 @@
       <div class="col-md-6">{% bootstrap_field form.starting_template_points layout="floating" %}</div>
     </div>
     {% if form.custom_characters_allowed %}{% bootstrap_field form.custom_characters_allowed %}{% endif %}
+  </fieldset>
+
+  <fieldset class="master-plot-details-group" data-master-plot-content-warnings>
+    <legend>{% trans "Content warnings" %}</legend>
+    <p class="text-body-secondary small">
+      {% trans "Sensitive topics this plot may contain. Campaigns that adopt it add them to their own content warnings." %}
+    </p>
+    {{ form.content_warnings }}
+    {% if form.content_warnings.errors %}<div class="invalid-feedback d-block">{{ form.content_warnings.errors|join:" " }}</div>{% endif %}
   </fieldset>
 
   <fieldset class="master-plot-details-group">

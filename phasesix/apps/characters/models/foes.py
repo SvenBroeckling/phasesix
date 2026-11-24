@@ -5,7 +5,9 @@ from django.utils.translation import gettext_lazy as _
 from sorl.thumbnail import get_thumbnail
 
 from apps.characters.models.character import Character, HealthTrackMixin
+from apps.rules import protection
 from phasesix.models import ImageFocalPointMixin
+from phasesix.utils import translated_value
 
 
 class CharacterFoe(HealthTrackMixin, ImageFocalPointMixin):
@@ -23,6 +25,16 @@ class CharacterFoe(HealthTrackMixin, ImageFocalPointMixin):
         blank=True,
         null=True,
     )
+    # The foe's protection this companion has spent, ``{"<protection type
+    # id>": points}`` (``apps.rules.protection``, as a table token keeps it).
+    protection_used = models.JSONField(
+        _("protection used"),
+        default=dict,
+        blank=True,
+        # Containers still running the code without the field insert rows
+        # during a deploy; the database fills it in for them.
+        db_default=models.Value({}, output_field=models.JSONField()),
+    )
 
     class Meta:
         ordering = ("name", "foe__name_de")
@@ -30,7 +42,7 @@ class CharacterFoe(HealthTrackMixin, ImageFocalPointMixin):
         verbose_name_plural = _("character foes")
 
     def __str__(self):
-        return self.name or self.foe.name
+        return self.name or translated_value(self.foe, "name")
 
     def may_edit(self, user):
         return self.character.may_edit(user)
@@ -46,3 +58,46 @@ class CharacterFoe(HealthTrackMixin, ImageFocalPointMixin):
     @property
     def wounds_taken(self):
         return self.max_health - self.health
+
+    def _foe_protections(self):
+        return self.foe.foeprotection_set.select_related("protection_type")
+
+    def protection_rows(self):
+        """A ``ProtectionState`` (value, used, available) per kind of the
+        foe's protection, in the foe's order; spent points clamped to 0..value."""
+        return protection.states(self._foe_protections(), self.protection_used)
+
+    def _save_protection(self, used):
+        self.protection_used = used
+        self.save(update_fields=["protection_used"])
+        return self.protection_rows()
+
+    def spend_protection(self, protection_type, amount=1):
+        """Spend ``amount`` points of ``protection_type`` (a ``ProtectionType``,
+        ``FoeProtection`` or id), at most what is left; returns the new
+        ``protection_rows``. ``ValueError`` if the foe has no such protection.
+
+        Call it on a row locked with ``select_for_update`` and freshly loaded:
+        it writes the whole mapping, from what this instance holds. (Other
+        writes of the row save only their own fields, ``modify_health`` too.)
+        """
+        return self._save_protection(
+            protection.spend(
+                self._foe_protections(), self.protection_used, protection_type, amount
+            )
+        )
+
+    def restore_protection(self, protection_type, amount=1):
+        """Restore ``amount`` spent points of ``protection_type``, at most what
+        was spent; returns the new ``protection_rows``. Lock the row as for
+        ``spend_protection``."""
+        return self._save_protection(
+            protection.restore(
+                self._foe_protections(), self.protection_used, protection_type, amount
+            )
+        )
+
+    def restore_all_protection(self):
+        """Restore every spent point; returns the new ``protection_rows``. Lock
+        the row as for ``spend_protection``."""
+        return self._save_protection(protection.restore_all())

@@ -53,8 +53,9 @@ CREATE_KINDS = (
     TableObject.KIND_PATH,
     TableObject.KIND_MARKER,
     TableObject.KIND_GMINFO,
+    TableObject.KIND_DIE,
 )
-# Players create measures, notes and paths as the table's ``permissions``
+# Players create measures, notes, paths and dice as the table's ``permissions``
 # allow, and may change the content of those they control; hidden, locked,
 # layer and controllers stay with the GM.
 PLAYER_CREATE_FIELDS = (*TRANSFORM_FIELDS, "name", "data")
@@ -67,10 +68,18 @@ MEASURE_CONE_ANGLE = 60
 PLAYER_PATH_FIELDS = (*TRANSFORM_FIELDS, "name", "data")
 PLAYER_NOTE_FIELDS = (*TRANSFORM_FIELDS, "name", "data")
 PLAYER_MARKER_FIELDS = (*TRANSFORM_FIELDS, "name", "data")
+# Players may change the dice they control as far as the table's
+# ``permissions`` allow; setting and rolling are messages of their own.
+PLAYER_DIE_FIELDS = (*TRANSFORM_FIELDS, "name", "data")
 # While the GM lets players edit everything (``permissions.edits_all``) they
 # change and create any object like the GM, but for the GM's fields and the
 # campaign sources a new token links (which would reveal hidden NPCs and foes).
 PLAYER_EDIT_FIELDS = UPDATE_FIELDS
+# Keys of ``data`` only the server writes: a foe token's or pet token's spent
+# protection (``rules.protection``), kept by the protection endpoints and,
+# for a pet, mirrored from its companion (``signals``). A client's patch
+# never sets or changes them; ``apply_patch`` keeps the stored values.
+SERVER_DATA_KEYS = ("protection_used",)
 PATH_DATA_KEYS = (
     "nodes",
     "closed",
@@ -112,7 +121,9 @@ PATH_RANGES = {
     "motion_speed": (0.25, 4),
 }
 PATH_MAX_LABEL = 120
-# A note's paper, font, text size and alignment; see static/table/js/objects/noteStyles.js.
+# A note's paper, font, text size, alignment and a text label's ink; see
+# static/table/js/objects/noteStyles.js. "label" is no paper: the text alone, outlined, to
+# name what lies on a map; its colour is the ink.
 NOTE_STYLES = (
     "sticky",
     "parchment",
@@ -124,6 +135,7 @@ NOTE_STYLES = (
     "hologram",
     "wanted",
     "logbook",
+    "label",
 )
 NOTE_FONTS = (
     "default",
@@ -137,8 +149,27 @@ NOTE_FONTS = (
     "pirate",
     "oldprint",
 )
-NOTE_SIZES = ("s", "m", "l", "xl")
+NOTE_LABEL = "label"
+# Text sizes in world px (s to xl for papers, 2xl to 4xl headings to name a room or a
+# region on a map); the client's NOTE_SIZES, and "m" for a note without one.
+NOTE_SIZE_PX = {
+    "s": 14,
+    "m": 18,
+    "l": 24,
+    "xl": 32,
+    "2xl": 48,
+    "3xl": 72,
+    "4xl": 112,
+}
+NOTE_SIZES = tuple(NOTE_SIZE_PX)
 NOTE_ALIGNS = ("left", "center", "right", "justify")
+NOTE_INKS = ("light", "parchment", "red", "blue", "green", "black")
+# What a text label without its own font, size or alignment shows (noteStyles.js): a player
+# who may set only a note's style still makes a label that looks like one.
+LABEL_DEFAULTS = {"font": "oldprint", "size": "xl", "align": "center"}
+# The letters a line of a text label's box holds at least and at most (``label_size``).
+LABEL_MIN_LETTERS = 4
+LABEL_MAX_LETTERS = 40
 MARKER_STYLES = {
     "position": (
         "pin",
@@ -212,6 +243,11 @@ CREATE_DEFAULTS = {
         "height": 32,
         "layer": TableObject.LAYER_OBJECTS,
     },
+    TableObject.KIND_DIE: {
+        "width": 64,
+        "height": 64,
+        "layer": TableObject.LAYER_OBJECTS,
+    },
 }
 # A position marker has this fixed size; an effect marker covers an area its
 # creator or the GM resizes within these bounds (``marker_box``).
@@ -240,6 +276,24 @@ GMINFO_ICONS = ("info", "clue", "person", "secret", "creature", "danger")
 GMINFO_DEFAULTS = {"text": "", "icon": "info", "section": False}
 # Four bytes per character at most, like a note from the adventure picker.
 GMINFO_MAX_TEXT = MAX_DATA_BYTES // 4 - 256
+# A placed die (``die_data``): its number of sides, the value it shows (1 to
+# sides) and its skin (``dice.SKINS``). A new die shows its highest value in
+# its creator's skin; ``DIE_SIZE`` is its box's side unless the message names
+# a size. ``die.set`` and ``die.roll`` change the value (``DIE_ACTIONS``).
+DIE_SIDES = (4, 6, 8, 10, 12, 20)
+DIE_DEFAULT_SIDES = 6
+DIE_KEYS = ("sides", "value", "skin")
+DIE_SIZE = 64
+DIE_SET = "set"
+DIE_ROLL = "roll"
+# A toss (``object.update`` with ``fling: {ms, roll?}``, see ``clean_fling``):
+# a die or 3D object flung over the table. The patch moves and turns it only;
+# ``ms`` is how long the clients let it fly (0 to ``FLING_MAX_MS``) and
+# ``roll`` rolls a die on the way, as ``die.roll`` does.
+FLING_KINDS = (TableObject.KIND_DIE, TableObject.KIND_PROP)
+FLING_FIELDS = ("x", "y", "rotation")
+FLING_KEYS = ("ms", "roll")
+FLING_MAX_MS = 1500
 
 MAX_MEDIA_SECONDS = 1_000_000
 PLAYBACK_FLAGS = ("playing", "loop")
@@ -583,9 +637,10 @@ def path_data(current, patch):
 def note_data(patch):
     """A note's ``data`` patch with its look checked.
 
-    ``style``, ``font``, ``size`` and ``align`` must be known ids when present; a note
-    without them keeps the original sticky look. Text and colour stay as
-    they are.
+    ``style``, ``font``, ``size``, ``align`` and ``ink`` must be known ids when present; a
+    note without them keeps the original sticky look. ``color`` (a paper's colour) is a
+    colour like #1a2b3c or null; it is checked on write only, so notes stored before keep
+    theirs (the client draws only a valid one). The text stays as it is.
     """
     if not isinstance(patch, dict):
         raise ProtocolError(_("data must be an object"))
@@ -594,10 +649,31 @@ def note_data(patch):
         ("font", NOTE_FONTS),
         ("size", NOTE_SIZES),
         ("align", NOTE_ALIGNS),
+        ("ink", NOTE_INKS),
     ):
         if field in patch:
             _choice(field, patch[field], choices)
+    color = patch.get("color")
+    if color is not None and not (
+        isinstance(color, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", color)
+    ):
+        raise ProtocolError(_("color must be a colour like #1a2b3c"))
     return patch
+
+
+def label_size(text, size=None):
+    """A box ``(width, height)`` around a text label's ``text`` in ``size`` (a checked id;
+    without one, the label's default).
+
+    An estimate from the text's length (a letter is about 0.6 em wide, a line 1.25 em
+    high, as table.css sets it): the label wraps at most 40 letters a line. The client
+    fits the height to the drawn text after each change (``NoteObject.labelFit``).
+    """
+    px = NOTE_SIZE_PX[size or LABEL_DEFAULTS["size"]]
+    lines = text.splitlines() or [""]
+    letters = min(LABEL_MAX_LETTERS, max(LABEL_MIN_LETTERS, *map(len, lines)))
+    rows = sum(max(1, -(-len(line) // letters)) for line in lines)
+    return round(letters * px * 0.6 + px), round(rows * px * 1.25)
 
 
 def marker_color(user):
@@ -712,6 +788,103 @@ def gminfo_data(current, patch):
     return dict(patch)
 
 
+def die_value(value, sides):
+    """``value`` if it is a whole number a die of ``sides`` can show."""
+    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= sides:
+        raise ProtocolError(
+            _("a d%(sides)s shows a whole number from 1 to %(sides)s")
+            % {"sides": sides}
+        )
+    return value
+
+
+def die_data(current, patch, default_skin=None):
+    """A die's complete ``data`` after ``patch``: ``sides`` (one of
+    ``DIE_SIDES``), ``value`` (1 to sides) and ``skin`` (one of
+    ``dice.SKINS``). Unknown keys are refused.
+
+    With ``current`` None (a new die) a missing ``sides`` is
+    ``DIE_DEFAULT_SIDES``, a missing ``value`` the highest the die shows and a
+    missing ``skin`` ``default_skin`` (the creator's) or the default one.
+    A die that gets fewer sides keeps its value when it can still show it,
+    else it shows its new highest.
+    """
+    from apps.table.dice import DEFAULT_SKIN, SKINS
+
+    if not isinstance(patch, dict):
+        raise ProtocolError(_("data must be an object"))
+    unknown = set(patch) - set(DIE_KEYS)
+    if unknown:
+        raise ProtocolError(
+            _("unknown die field %(field)s") % {"field": sorted(unknown)[0]}
+        )
+    current = current if isinstance(current, dict) else {}
+    if "sides" in patch:
+        sides = patch["sides"]
+        if (
+            isinstance(sides, bool)
+            or not isinstance(sides, int)
+            or sides not in DIE_SIDES
+        ):
+            raise ProtocolError(_("a die has 4, 6, 8, 10, 12 or 20 sides"))
+    else:
+        sides = die_sides(current)
+    if "value" in patch:
+        value = die_value(patch["value"], sides)
+    else:
+        value = current.get("value")
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            value = sides
+        value = min(value, sides)
+    if "skin" in patch:
+        skin = patch["skin"]
+        if not isinstance(skin, str) or skin not in SKINS:
+            raise ProtocolError(_("unknown dice skin"))
+    else:
+        # A stored skin the server no longer knows falls back like a missing one.
+        skin = current.get("skin")
+        if skin not in SKINS:
+            skin = default_skin if default_skin in SKINS else DEFAULT_SKIN
+    return {"sides": sides, "value": value, "skin": skin}
+
+
+def clean_fling(fling):
+    """The ``fling`` hint of an ``object.update``: ``{ms, roll}`` with ``ms`` a
+    whole number from 0 to ``FLING_MAX_MS`` and ``roll`` true or left out
+    (read as False). Anything else is refused."""
+    if not isinstance(fling, dict) or not fling or set(fling) - set(FLING_KEYS):
+        raise ProtocolError(_("fling must be an object with ms and optionally roll"))
+    ms = fling.get("ms")
+    if isinstance(ms, bool) or not isinstance(ms, int) or not 0 <= ms <= FLING_MAX_MS:
+        raise ProtocolError(
+            _("fling ms must be a whole number from 0 to %(max)s")
+            % {"max": FLING_MAX_MS}
+        )
+    if "roll" in fling and fling["roll"] is not True:
+        raise ProtocolError(_("fling roll may only be true"))
+    return {"ms": ms, "roll": "roll" in fling}
+
+
+def check_fling(obj, patch, fling):
+    """Refuse a toss of ``obj`` that is no plain flight: only dice and 3D
+    objects fly, the patch (not cleaned yet) moves and turns them only, and
+    only a die rolls on the way."""
+    if obj.kind not in FLING_KINDS:
+        raise ProtocolError(_("only dice and 3D objects can be tossed"))
+    if not isinstance(patch, dict) or not patch or set(patch) - set(FLING_FIELDS):
+        raise ProtocolError(_("a toss changes only x, y and rotation"))
+    if fling["roll"] and obj.kind != TableObject.KIND_DIE:
+        raise ProtocolError(_("only dice can be set or rolled"))
+
+
+def die_sides(data):
+    """The sides of a stored die, ``DIE_DEFAULT_SIDES`` if its data is broken."""
+    sides = data.get("sides") if isinstance(data, dict) else None
+    if isinstance(sides, bool) or not isinstance(sides, int) or sides not in DIE_SIDES:
+        return DIE_DEFAULT_SIDES
+    return sides
+
+
 def effect_extent(value):
     """An effect's width or height within ``MARKER_EFFECT_MIN``..``MARKER_EFFECT_MAX``."""
     return min(MARKER_EFFECT_MAX, max(MARKER_EFFECT_MIN, value))
@@ -818,6 +991,9 @@ def _clean_value(table, field, value):
             raise ProtocolError(_("data must be an object"))
         if _too_deep(value):
             raise ProtocolError(_("data is nested too deeply"))
+        value = {
+            key: item for key, item in value.items() if key not in SERVER_DATA_KEYS
+        }
         if "playback" in value:
             value = {**value, "playback": clean_playback(value["playback"])}
         if isinstance(value.get("grid"), dict):
@@ -1320,7 +1496,7 @@ def group_send(group, message, exclude=None):
     )
 
 
-def broadcast_upserted(obj, was_hidden=False, by=None):
+def broadcast_upserted(obj, was_hidden=False, by=None, die=None, fling=None):
     """Send ``obj`` to the GM, and to the players only while they may see it.
 
     ``was_hidden``: whether it was hidden from players before the change
@@ -1328,17 +1504,37 @@ def broadcast_upserted(obj, was_hidden=False, by=None):
     hidden from them, so a hidden object never stays on (or reaches) a
     player's screen. ``by``: the id of the user whose ``object.update`` this
     is, like a preview's; the clients draw a moved token's trail in that
-    user's colour and style.
+    user's colour and style. ``die``: ``{action, value}`` after ``die.set``
+    or ``die.roll`` (and a toss that rolls), so clients turn or tumble the
+    die. ``fling``: ``{ms}`` after a toss, so clients let it fly to its box.
+    The GM's message carries ``as_dict(for_gm=True)`` (the object's plot
+    item), the players' (viewers included) ``as_dict()``.
     """
     table = obj.table
-    message = {"type": "object.upserted", "object": obj.as_dict()}
+    extra = {}
     if by is not None:
-        message["by"] = by
-    group_send(table.gm_group, message)
+        extra["by"] = by
+    if die is not None:
+        extra["die"] = die
+    if fling is not None:
+        extra["fling"] = fling
+    broadcast_gm_upserted(obj, **extra)
     if not obj.hidden_from_players:
-        group_send(table.players_group, message)
+        group_send(
+            table.players_group,
+            {"type": "object.upserted", "object": obj.as_dict(), **extra},
+        )
     elif not was_hidden:
         group_send(table.players_group, {"type": "object.deleted", "id": str(obj.pk)})
+
+
+def broadcast_gm_upserted(obj, **extra):
+    """Send ``obj`` in the GM's shape to the GM group alone, e.g. after its
+    plot item changed, which players never learn of."""
+    group_send(
+        obj.table.gm_group,
+        {"type": "object.upserted", "object": obj.as_dict(for_gm=True), **extra},
+    )
 
 
 def broadcast_deleted(table, object_id, was_hidden):

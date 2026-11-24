@@ -1,0 +1,27 @@
+{% comment %}
+  One line of a breakdown card (_breakdown.html, _breakdown_group.html), inside its `li`.
+  Takes `row_url` (the source's sidebar or ""), `row_title` (that sidebar's title),
+  `row_icon` (a game icon class) or `row_glyph` (a character for the sigil), `row_label`,
+  `row_caption`, `row_note`, `row_amount` (text).
+{% endcomment %}
+{% if row_url %}
+  <button type="button" class="sidebar-breakdown-row is-link"
+          data-sidebar-right-title="{{ row_title }}"
+          data-sidebar-right-url="{{ row_url }}">
+{% else %}
+  <div class="sidebar-breakdown-row">
+{% endif %}
+<span class="sidebar-breakdown-sigil" aria-hidden="true">{% if row_icon %}<i class="gi {{ row_icon }}"></i>{% else %}{{ row_glyph }}{% endif %}</span>
+<span class="sidebar-breakdown-source">
+  <span class="sidebar-breakdown-label">{{ row_label }}</span>
+  {% if row_caption or row_note %}
+    <span class="sidebar-breakdown-kind">{{ row_caption }}{% if row_caption and row_note %}, {% endif %}{% if row_note %}<em class="sidebar-breakdown-note">{{ row_note }}</em>{% endif %}</span>
+  {% endif %}
+</span>
+<span class="sidebar-breakdown-amount">{{ row_amount }}</span>
+{% if row_url %}
+  <span class="sidebar-breakdown-go" aria-hidden="true"><i class="fas fa-chevron-right"></i></span>
+  </button>
+{% else %}
+  </div>
+{% endif %}

@@ -1,0 +1,28 @@
+{% load i18n characters_extras %}
+{% comment %}
+  One kind of dice (bonus, destiny, reroll) in the dice sidebar: what it does, how many are
+  free, and - / + beside that number for the editor.
+  Takes `icon`, `title`, `free`, `total`, `text` (a trusted translation, may hold <br>),
+  `minus_url`, `plus_url`, `minus_label`, `plus_label`.
+{% endcomment %}
+<li class="sidebar-entry sidebar-dice-kind">
+  <div class="sidebar-entry-head">
+    <h4 class="sidebar-entry-title"><i class="{{ icon }} fa-fw" aria-hidden="true"></i> {{ title }}</h4>
+    <div class="sidebar-stepper-buttons">
+      {% if may_edit %}
+        <button type="button" class="btn sidebar-step"
+                title="{{ minus_label }}" aria-label="{{ minus_label }}"
+                data-action-trigger-event-after="refresh-character-status,sidebar-right-refresh"
+                data-action-trigger-url="{{ minus_url }}"><i class="fas fa-minus" aria-hidden="true"></i></button>
+      {% endif %}
+      <span class="sidebar-entry-figure" title="{% trans 'free' context 'dice count' %} / {% trans 'total' context 'dice count' %}">{% color_value_span free 3 %}<span class="sidebar-figure-of">/ {{ total }}</span></span>
+      {% if may_edit %}
+        <button type="button" class="btn sidebar-step"
+                title="{{ plus_label }}" aria-label="{{ plus_label }}"
+                data-action-trigger-event-after="refresh-character-status,sidebar-right-refresh"
+                data-action-trigger-url="{{ plus_url }}"><i class="fas fa-plus" aria-hidden="true"></i></button>
+      {% endif %}
+    </div>
+  </div>
+  <p>{{ text|safe }}</p>
+</li>

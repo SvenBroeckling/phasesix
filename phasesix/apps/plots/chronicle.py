@@ -27,6 +27,7 @@ from django.utils.functional import cached_property
 from django.utils.http import urlencode
 
 from apps.characters.models import Character
+from apps.content_warnings.lists import plot_warnings
 from apps.plots.models import (
     Handout,
     Location,
@@ -128,6 +129,7 @@ def chronicle_context(plot, user, world, page_url):
     are the plot's virtual tables ``user`` may look at in the read-only
     preview (``Table.may_preview``: whoever may read this chronicle), each
     with ``preview_url``, which leads back to ``page_url``.
+    ``content_warnings`` are the plot's, all of them, in the author's order.
     """
     chronicle = Chronicle(plot)
     for pregen in chronicle.pregens:
@@ -149,6 +151,7 @@ def chronicle_context(plot, user, world, page_url):
         "may_edit_plot": plot.may_edit(user),
         "tables": tables,
         "opengraph": chronicle.opengraph,
+        "content_warnings": plot_warnings(plot),
     }
 
 

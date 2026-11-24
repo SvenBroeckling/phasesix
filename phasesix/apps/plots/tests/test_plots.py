@@ -1667,6 +1667,111 @@ class CampaignPlotInlineEditingTests(TestCase):
         # Players cannot use the player preview to see more.
         self.assertNotContains(self.plot_view(self.player, as_player=True), "Shh")
 
+    def test_game_master_sets_how_many_of_a_foe_a_scene_has(self):
+        from django.db import connection
+
+        from apps.plots.models import PlotElementFoe
+        from apps.plots.visibility import campaign_plot_context
+        from apps.rules.models import Foe
+
+        legionary = Foe.objects.create(name_de="Legionär", type=self.foe.type)
+        # One by one: add() makes several links in no particular order.
+        self.chapter.foes.add(self.foe)
+        self.chapter.foes.add(legionary)
+        url = reverse(
+            "plots:plot_element_foe_count",
+            kwargs={"pk": self.chapter.pk, "object_pk": legionary.pk},
+        )
+
+        def count(user, value):
+            self.client.force_login(user)
+            return self.client.post(url, {"count": value})
+
+        response = count(self.game_master, 6)
+        self.assertEqual(
+            response.json(),
+            {
+                "status": "ok",
+                "element_id": self.chapter.pk,
+                "kind": "foe",
+                "object_id": legionary.pk,
+                "count": 6,
+                "foe_count": 7,
+            },
+        )
+        self.assertEqual(count(self.game_master, 99).json()["count"], 99)
+        for value in (0, 100, "six", ""):
+            with self.subTest(value=value):
+                response = count(self.game_master, value)
+                self.assertEqual(response.status_code, 400)
+                self.assertIn("error", response.json())
+        # Only who may edit the plot; only a link of this part.
+        self.assertEqual(count(self.player, 2).status_code, 403)
+        self.assertEqual(count(self.stranger, 2).status_code, 403)
+        self.client.force_login(self.game_master)
+        not_here = reverse(
+            "plots:plot_element_foe_count",
+            kwargs={"pk": self.secret.pk, "object_pk": legionary.pk},
+        )
+        self.assertEqual(self.client.post(not_here, {"count": 2}).status_code, 404)
+        link = self.chapter.plotelementfoe_set.get(foe=legionary)
+        self.assertEqual((link.count, link.is_visible), (99, False))
+
+        # The part's foe count sums the links' counts.
+        chapter = campaign_plot_context(self.plot, self.campaign, self.game_master)[
+            "chapters"
+        ][0]
+        self.assertEqual(chapter.foe_count, 100)
+
+        # Both shown to players. Updating a link (here the first one) moves
+        # its row in the table; the chips keep the order the links were made in.
+        # A scan of the table returns the rows in storage order, as on a large
+        # table; an index scan would hide the move.
+        with connection.cursor() as cursor:
+            cursor.execute("SET LOCAL enable_indexscan = off")
+            cursor.execute("SET LOCAL enable_bitmapscan = off")
+        PlotElementFoe.objects.filter(plotelement=self.chapter).update(is_visible=True)
+        PlotElementFoe.objects.filter(pk=link.pk).update(count=3)
+        PlotElementFoe.objects.filter(plotelement=self.chapter, foe=self.foe).update(
+            count=1
+        )
+        for viewer in (self.game_master, self.player):
+            with self.subTest(viewer=viewer.username):
+                chapter = campaign_plot_context(self.plot, self.campaign, viewer)[
+                    "chapters"
+                ][0]
+                self.assertEqual(
+                    [link.item for link in chapter.foe_links], [self.foe, legionary]
+                )
+
+        # The game master changes it in the foe's modal, and on the chip of a
+        # group (campaigns/plot/_foe_count.html): a single foe's chip has no
+        # field. Players get the group's chip without its count.
+        field = f'data-foe-count="{self.chapter.pk}-{legionary.pk}"'
+        single = f'data-foe-count="{self.chapter.pk}-{self.foe.pk}"'
+        page = self.plot_view(self.game_master)
+        self.assertContains(page, field, count=1)
+        self.assertContains(page, 'data-foe-count-saved="3"')
+        self.assertNotContains(page, single)
+        for preview in (False, True):
+            viewer = self.game_master if preview else self.player
+            response = self.plot_view(viewer, as_player=preview)
+            self.assertContains(response, f'data-sidebar-right-title="{legionary}"')
+            self.assertNotContains(response, "data-foe-count=")
+        self.client.force_login(self.game_master)
+        for foe, saved in ((legionary, "3"), (self.foe, "1")):
+            with self.subTest(foe=foe.name):
+                modal = self.client.get(
+                    reverse(
+                        "plots:update_plot_foe",
+                        kwargs={"plot_element_pk": self.chapter.pk, "pk": foe.pk},
+                    )
+                )
+                self.assertContains(
+                    modal, f'data-foe-count="{self.chapter.pk}-{foe.pk}"'
+                )
+                self.assertContains(modal, f'data-foe-count-saved="{saved}"')
+
     def test_removing_a_link_follows_its_scope(self):
         from apps.characters.models import Character
 
@@ -2761,6 +2866,56 @@ class PlotFoeScopeTests(OwnPlotTestCase):
             )
         )
 
+    def test_the_foe_picker_filters_by_role_and_tier(self):
+        from apps.rules.models import Foe
+
+        wolf, bandit, ghost, rat = self.canon
+        Foe.objects.filter(pk=wolf.pk).update(role="bruiser", tier=2)
+        Foe.objects.filter(pk=bandit.pk).update(role="minion", tier=1)
+        Foe.objects.filter(pk=ghost.pk).update(role="bruiser", tier=3)
+        url = reverse("plots:select_plot_foe", kwargs={"pk": self.element.pk})
+
+        def names(**params):
+            response = self.client.get(url, params)
+            picker = response.context["picker"]
+            return {foe.name for foe in picker.group("foes").page.rows}, response
+
+        for params, found in (
+            ({"role": "bruiser"}, {"Wolf", "Ghost"}),
+            ({"tier": "1"}, {"Bandit"}),
+            ({"role": "bruiser", "tier": "3"}, {"Ghost"}),
+            ({"role": "bruiser", "q": "wol"}, {"Wolf"}),
+            ({"role": "solo"}, set()),
+        ):
+            with self.subTest(params=params):
+                rows, response = names(**params)
+                self.assertEqual(rows, found)
+                # A filter alone answers with the results only.
+                self.assertTemplateUsed(response, "plots/sidebar/_picker_results.html")
+                self.assertTemplateNotUsed(response, "plots/sidebar/select_foe.html")
+                # A filter that leaves nothing says so, as a search does.
+                self.assertEqual(
+                    "plot-picker-no-match" in response.content.decode(),
+                    not found,
+                )
+        # Unknown values are ignored.
+        everything = {*(foe.name for foe in self.canon), "Moor hag", "Bog troll"}
+        for params in ({"role": "dragon"}, {"tier": "5"}, {"tier": "x"}):
+            with self.subTest(params=params):
+                self.assertEqual(names(**params)[0], everything)
+        # "Show more" keeps the search and the filters; the "Choose" count
+        # stays the whole list.
+        picker = self.client.get(
+            url, {"role": "bruiser", "tier": "2", "q": "w"}
+        ).context["picker"]
+        self.assertEqual(picker.query, "q=w&role=bruiser&tier=2")
+        self.assertTrue(picker.is_narrowed)
+        self.assertEqual(picker.total, len(everything))
+        self.assertEqual(
+            [(f.param, f.value) for f in picker.filters],
+            [("role", "bruiser"), ("tier", 2)],
+        )
+
     def test_the_foe_picker_and_the_assignment_follow_the_plot_scope(self):
         # The picker lists canon, own and linked foes only.
         self.assertEqual(
@@ -2798,6 +2953,109 @@ class PlotFoeScopeTests(OwnPlotTestCase):
             with self.subTest(foe=foe.name):
                 self.assertEqual(self.assign(element, foe).status_code, 404)
         self.assertEqual(self.assign(element, self.own_homebrew).status_code, 200)
+
+    def test_further_epochs_bring_their_foes_to_the_plot_and_its_campaigns(self):
+        from apps.rules.models import Extension, Foe
+
+        past = Extension.objects.create(
+            name_en="Past", identifier="scope-past", type="e"
+        )
+        # Not an epoch: ignored, though nothing in the database refuses it.
+        stray = Extension.objects.create(
+            name_en="Stray", identifier="scope-stray", type="w"
+        )
+        legionary = Foe.objects.create(name_en="Legionary", type=self.canon[0].type)
+        legionary.extensions.add(past)
+        nomad = Foe.objects.create(name_en="Nomad", type=self.canon[0].type)
+        nomad.extensions.add(stray)
+        other_campaign, other_plot = self.make_campaign("Heath")
+        plot = Plot.objects.select_related("campaign").get(pk=self.plot.pk)
+
+        def offered():
+            """Who offers the legionary: this plot, its campaign, the master,
+            the other campaign's plot and the other campaign."""
+            return [
+                Foe.objects.for_plot(plot).filter(pk=legionary.pk).exists(),
+                Foe.objects.for_campaign(self.campaign)
+                .filter(pk=legionary.pk)
+                .exists(),
+                Foe.objects.for_plot(self.master).filter(pk=legionary.pk).exists(),
+                Foe.objects.for_plot(other_plot).filter(pk=legionary.pk).exists(),
+                Foe.objects.for_campaign(other_campaign)
+                .filter(pk=legionary.pk)
+                .exists(),
+            ]
+
+        # Without further epochs, as before: nobody offers it, and on the
+        # plot it is out of the campaign's scope.
+        self.assertEqual(offered(), [False] * 5)
+        plot.foes.add(legionary)
+        self.assertIn(legionary, self.campaign.out_of_scope_content()["foes"])
+        plot.foes.remove(legionary)
+
+        # Only the plots with the epoch and their campaign offer it.
+        plot.epoch_extensions.add(past, stray)
+        self.master.epoch_extensions.add(past)
+        self.assertEqual(offered(), [True, True, True, False, False])
+        self.assertNotIn(nomad, Foe.objects.for_plot(plot))
+        self.assertNotIn(nomad, Foe.objects.for_campaign(self.campaign))
+        plot.foes.add(legionary)
+        self.assertNotIn(legionary, self.campaign.out_of_scope_content()["foes"])
+        # The characters keep the campaign's one epoch.
+        self.assertNotIn(past, self.campaign.rule_extensions())
+
+        # One query per scoped list, as before.
+        for scope in (
+            lambda: Foe.objects.for_plot(plot),
+            lambda: Foe.objects.for_campaign(plot.campaign),
+            lambda: self.campaign.out_of_scope_content()["foes"],
+        ):
+            with self.assertNumQueries(1):
+                list(scope())
+
+        # Copies keep them: a master made from the campaign plot, and the
+        # campaign plot made from that master.
+        master = plot.clone(master=True)
+        self.assertEqual(set(master.epoch_extensions.all()), {past, stray})
+        adopting = self.Campaign.objects.create(
+            name="Barrow",
+            created_by=self.game_master,
+            world_extension=self.world,
+            epoch_extension=self.epoch,
+            currency_map=self.currency,
+        )
+        copy = master.clone(campaign=adopting)
+        self.assertEqual(set(copy.epoch_extensions.all()), {past, stray})
+        copy.foes.remove(legionary)
+        self.assertIn(legionary, Foe.objects.for_campaign(adopting))
+
+        # The campaign moving to that epoch takes it out of the further ones.
+        adopting.epoch_extension = past
+        adopting.save(update_fields=["epoch_extension"])
+        adopting.sync_plot_scope()
+        copy.refresh_from_db()
+        self.assertEqual(copy.epoch_extension, past)
+        self.assertEqual(list(copy.epoch_extensions.all()), [stray])
+
+    def test_the_admin_leaves_the_plots_own_epoch_out_of_its_further_ones(self):
+        from django.forms import modelform_factory
+
+        from apps.plots.admin import PlotAdminForm
+        from apps.rules.models import Extension
+
+        past = Extension.objects.create(
+            name_en="Past", identifier="admin-past", type="e"
+        )
+        own = self.plot.epoch_extension
+        form = modelform_factory(
+            Plot, form=PlotAdminForm, fields=["epoch_extension", "epoch_extensions"]
+        )(
+            {"epoch_extension": own.pk, "epoch_extensions": [own.pk, past.pk]},
+            instance=self.plot,
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        form.save()
+        self.assertEqual(list(self.plot.epoch_extensions.all()), [past])
 
 
 class PlotInlineFieldTests(TestCase):
@@ -3596,7 +3854,7 @@ class UnassignedPoolTests(PlotNpcTestCase):
         items = content.groups[-1]
         create_url = (
             reverse("characters:xhr_character_objects", kwargs={"object_type": "item"})
-            + f"?campaign_pk={self.campaign.pk}&omit_category_list=true"
+            + f"?campaign_pk={self.campaign.pk}&omit_category_list=true&place=plot"
         )
         self.assertEqual(
             (items["kind"], items["items"], items["create_url"], items["create_in"]),
@@ -3661,17 +3919,89 @@ class UnassignedPoolTests(PlotNpcTestCase):
             ),
         )
 
+    @override_settings(ALLOWED_HOSTS=["*"])
+    def test_a_scene_counts_from_one_to_99_of_a_foe(self):
+        from django.contrib.auth.models import User
+        from django.core.exceptions import ValidationError
+        from django.db import IntegrityError, transaction
+
+        from apps.plots.models import PlotElementFoe
+        from phasesix.test_utils import admin_change_form_data
+
+        self.element.foes.add(self.foe)
+        link = PlotElementFoe.objects.get(plotelement=self.element, foe=self.foe)
+        self.assertEqual(link.count, 1)
+        for count, valid in (
+            (1, True),
+            (PlotElementFoe.MAX_COUNT, True),
+            (0, False),
+            (100, False),
+        ):
+            with self.subTest(count=count):
+                link.count = count
+                if valid:
+                    link.full_clean()
+                else:
+                    with self.assertRaises(ValidationError):
+                        link.full_clean()
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            PlotElementFoe.objects.filter(pk=link.pk).update(count=0)
+
+        # The admin's scene inline sets it.
+        self.client.force_login(User.objects.create_superuser("count-admin"))
+        url = reverse("admin:plots_plotelement_change", args=[self.element.pk])
+        data = admin_change_form_data(self.client.get(url))
+        data["plotelementfoe_set-0-count"] = "6"
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        link.refresh_from_db()
+        self.assertEqual(link.count, 6)
+
     def test_a_copy_takes_the_pool_and_the_unassigned_material(self):
+        from django.db import connection
+
+        from apps.plots.models import PlotElementFoe, PlotElementLocation
+
         handout = Handout.objects.create(plot=self.plot, name="Note", description="-")
         location = Location.objects.create(plot=self.plot, name="Bog", description="-")
         self.element.locations.add(location)
         self.plot.foes.add(self.foe)
+        self.element.foes.add(self.foe, through_defaults={"count": 6})
+        fen = Location.objects.create(plot=self.plot, name="Fen", description="-")
+        self.element.locations.add(fen)
+        wisp = self.Foe.objects.create(name_de="Irrlicht", type=self.foe.type)
+        self.element.foes.add(wisp)
+        # Updated, the first links move to the end of the table's rows; a scan
+        # returns them in that storage order, as on a large table.
+        with connection.cursor() as cursor:
+            cursor.execute("SET LOCAL enable_indexscan = off")
+            cursor.execute("SET LOCAL enable_bitmapscan = off")
+        PlotElementFoe.objects.filter(foe=self.foe).update(is_visible=True)
+        PlotElementLocation.objects.filter(location=location).update(is_visible=True)
 
         copy = self.plot.clone()
 
-        self.assertEqual(list(copy.foes.all()), [self.foe])
+        self.assertCountEqual(copy.foes.all(), [self.foe, wisp])
+        # A scene's foe link keeps how many of the foe it has, and the copy's
+        # links come in the source's order.
+        copied = copy.plotelement_set.get()
+        self.assertEqual(
+            [
+                (link.foe, link.count)
+                for link in copied.plotelementfoe_set.order_by("pk")
+            ],
+            [(self.foe, 6), (wisp, 1)],
+        )
+        self.assertEqual(
+            [
+                link.location.name
+                for link in copied.plotelementlocation_set.order_by("pk")
+            ],
+            ["Bog", "Fen"],
+        )
         self.assertEqual([h.name for h in copy.unassigned_handouts()], ["Note"])
-        self.assertEqual([loc.name for loc in copy.locations.all()], ["Bog"])
+        self.assertEqual(
+            sorted(loc.name for loc in copy.locations.all()), ["Bog", "Fen"]
+        )
         self.assertNotIn(location, copy.locations.all())
         self.assertNotIn(handout, copy.handouts.all())
         # Deleting the plot takes its material and its pool, not the foe.

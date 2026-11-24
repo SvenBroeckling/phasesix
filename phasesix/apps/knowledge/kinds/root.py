@@ -32,6 +32,12 @@ class RootIndex(Doc):
                     "Worlds",
                     "The game worlds with their wiki and foes.",
                 ),
+                Entry(
+                    link("extensions"),
+                    "Extensions",
+                    "The core, genre extensions, epochs and worlds, each with "
+                    "its canon foes.",
+                ),
             ],
             "Game data": [
                 Entry(
@@ -44,6 +50,11 @@ class RootIndex(Doc):
                     link("campaigns"),
                     "Campaigns",
                     "The campaigns you run or play in.",
+                ),
+                Entry(
+                    link("content-warnings"),
+                    "Content warnings",
+                    "The catalogue of content warnings for campaigns and master plots.",
                 ),
             ],
         }

@@ -12,3 +12,49 @@
         color: var(--bs-primary);
     }
 }
+
+// Content warning labels: Tirakan's warning colour is a muted gold close to the near-black panels, so its fill needs
+// a little more weight to show at all (_content_warnings.scss).
+.content-warning-labels {
+    --content-warning-tint: 0.12;
+}
+
+// Character sidebars (_sidebar.scss): Morris Roman stays for headings and the hero's numbers, the small labels and the
+// ledger's figures use the text face, which reads at 0.8rem. The hero and the breakdown carry the slim corner curve of
+// Tirakan's sidebar cards.
+.atmospheric-sidebar,
+.modifier-list {
+    --sidebar-small-font: #{$font-family-sans-serif};
+}
+
+.sidebar-hero,
+.sidebar-breakdown,
+.panel-vitals {
+    position: relative;
+
+    &::before {
+        content: "";
+        position: absolute;
+        z-index: 1;
+        top: 0.3rem;
+        left: 0.3rem;
+        width: 2.3rem;
+        height: 1.1rem;
+        border-top: 1px solid rgba(var(--bs-primary-rgb), 0.5);
+        border-left: 1px solid rgba(var(--bs-primary-rgb), 0.32);
+        border-radius: 1.2rem 0 0;
+        pointer-events: none;
+        transform: rotate(-4deg);
+    }
+}
+
+// A ledger's first line starts with its sigil box close to the corner (a fold's summary, a single line): there the
+// curve is smaller and tucked into the corner, so it runs above and beside the box instead of across it.
+.sidebar-breakdown::before {
+    top: 0.2rem;
+    left: 0.2rem;
+    width: 1.7rem;
+    height: 0.75rem;
+    border-radius: 0.9rem 0 0;
+    transform: rotate(-3deg);
+}

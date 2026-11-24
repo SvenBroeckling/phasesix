@@ -7,9 +7,28 @@ broadcast after the commit. The characters app knows nothing about this.
 A foe token has no source with a health of its own: its ``data.health`` is
 the only one (see ``views.TokenHealthView``).
 
-The rule for edits on the table: the GM may set a token's health by hand, and
-that value stays until the source's health changes again. Saves that leave the
-source's health alone (a new description, boost, ...) never touch the tokens.
+A pet token also mirrors its companion's spent protection in
+``data.protection_used`` (``sources.pet_protection_used``): a spend or
+restore on the companion, from the character sheet or the pet panel, writes
+it into every linked token and broadcasts them like a health change. A foe
+token's ``data.protection_used`` is its own (``views.TokenProtectionView``).
+
+Edits on the table: a pet token's health is its companion's. A change of it
+on the table (an object update with a health in ``data``, the pet panel's
+buttons, the MCP) is written to the companion
+(``operations.write_pet_health``, ``views.PetHealthView``), and this mirror
+brings the pet's other tokens to it. A new token or a copy of a pet takes
+the companion's health. A character's token may still be set by hand on
+the table; that value stays until the character's health changes again.
+
+A sync writes only what changed at the source (``TOKEN_KEYS``): a spent
+point of a pet's protection never rewrites a token's health, and a health
+change never rewrites its protection. A key a token lacks altogether (a pet
+token placed before tokens carried protection) is filled in by any sync. A
+pet token whose health differs from its companion's (set by hand before
+edits were written through) is brought to it by the companion's next health
+change, from wherever it comes. Saves that change neither (a new
+description, boost, ...) never touch the tokens.
 
 A character that joins or leaves a campaign, or turns from a player character
 into an NPC or back, changes whose token frame its tokens show: the tables of
@@ -19,33 +38,52 @@ tokens and its pets' tokens sent again, with their new controllers.
 
 Deleted tables and objects also delete their stored files, whichever way they
 are deleted (with their campaign or master plot, in the admin, ...).
+
+An image kept as a handout or location (``plot_items.create_plot_item``)
+shows the item's name to the GM. When the item is saved (renamed) or
+deleted in the plot, the GMs of the tables with such images get them again
+(``protocol.broadcast_gm_upserted``); players never hear of it.
 """
+
+import copy
 
 from django.db import transaction
 from django.db.models import Q
-from django.db.models.signals import post_delete, post_init, post_save
+from django.db.models.signals import post_delete, post_init, post_save, pre_delete
 from django.dispatch import receiver
 
 from apps.characters.models import Character, CharacterFoe
-from apps.table.models import Table, TableObject
+from apps.plots.models import Handout, Location
+from apps.table.models import PLOT_ITEM_RELATED, Table, TableObject
 from apps.table.preferences import broadcast_campaign_looks
-from apps.table.protocol import broadcast_upserted
-from apps.table.sources import character_health, pet_health
+from apps.table.protocol import broadcast_gm_upserted, broadcast_upserted
+from apps.table.sources import character_health, pet_health, pet_protection_used
 
-# The fields each health depends on: the current value and what ``max`` is
-# derived from (the lineage for characters; a pet stores its own maximum).
-# Aspect modifiers of a character's max health are not tracked here.
+# The fields each token state depends on: the current health and what
+# ``max`` is derived from (the lineage for characters; a pet stores its own
+# maximum), and a pet's spent protection. Aspect modifiers of a character's
+# max health are not tracked here.
 HEALTH_FIELDS = {
     Character: ("health", "lineage_id"),
-    CharacterFoe: ("health", "max_health"),
+    CharacterFoe: ("health", "max_health", "protection_used"),
 }
+# Which key of a token's ``data`` each of those fields feeds.
+TOKEN_KEYS = {
+    "health": "health",
+    "lineage_id": "health",
+    "max_health": "health",
+    "protection_used": "protection_used",
+}
+# ``update_fields`` that may change a token's state; other saves leave it.
+STATE_UPDATE_FIELDS = {"health", "lineage", "max_health", "protection_used"}
 SNAPSHOT = "_table_health_snapshot"
 
 
 def _snapshot(instance):
     fields = HEALTH_FIELDS[type(instance)]
     # Deferred fields are missing from __dict__; reading them would query.
-    return tuple(instance.__dict__.get(field) for field in fields)
+    # A copy, so a mapping changed in place still differs from its snapshot.
+    return tuple(copy.deepcopy(instance.__dict__.get(field)) for field in fields)
 
 
 @receiver(post_init, sender=Character)
@@ -57,11 +95,7 @@ def remember_health(sender, instance, **kwargs):
 @receiver(post_save, sender=Character)
 @receiver(post_save, sender=CharacterFoe)
 def health_saved(sender, instance, created, update_fields=None, **kwargs):
-    if update_fields is not None and not {
-        "health",
-        "lineage",
-        "max_health",
-    } & set(update_fields):
+    if update_fields is not None and not STATE_UPDATE_FIELDS & set(update_fields):
         # Nothing health related was written, so the snapshot still matches
         # the database.
         return
@@ -71,10 +105,16 @@ def health_saved(sender, instance, created, update_fields=None, **kwargs):
     # A new source has no tokens yet; an unchanged health costs no query.
     if created or kwargs.get("raw") or before == after:
         return
+    fields = HEALTH_FIELDS[type(instance)]
+    keys = {
+        TOKEN_KEYS[field]
+        for index, field in enumerate(fields)
+        if before is None or before[index] != after[index]
+    }
     # robust: a failing broadcast (channel layer down) is logged instead of
     # failing the request that has already committed the new health.
     transaction.on_commit(
-        lambda: sync_token_health(instance), using=kwargs["using"], robust=True
+        lambda: sync_token_health(instance, keys), using=kwargs["using"], robust=True
     )
 
 
@@ -88,8 +128,28 @@ def _tokens_of(instance):
     return tokens.filter(character_id=instance.pk)
 
 
-def sync_token_health(instance):
-    """Write the source's health into its tokens and broadcast the changed ones.
+def _token_state(instance):
+    """What the tokens of ``instance`` carry of it in ``data``, read again
+    from the database: ``{"health": ...}``, for a pet also
+    ``{"protection_used": ...}``; None once the source is gone."""
+    if isinstance(instance, CharacterFoe):
+        source = CharacterFoe.objects.select_related("foe").filter(pk=instance.pk)
+        source = source.first()
+        if source is None:
+            return None
+        return {
+            "health": pet_health(source),
+            "protection_used": pet_protection_used(source),
+        }
+    source = Character.objects.filter(pk=instance.pk).first()
+    return None if source is None else {"health": character_health(source)}
+
+
+def sync_token_health(instance, keys=None):
+    """Write the source's health (and a pet's spent protection) into its
+    tokens and broadcast the changed ones; ``keys`` limits it to those keys
+    of ``data`` (``TOKEN_KEYS``), all of them without. A key a token lacks is
+    written whatever ``keys`` says.
 
     The token lookup is the only query when no token links to ``instance``.
     The health is read again from the database under the token locks, so
@@ -118,19 +178,21 @@ def sync_token_health(instance):
             )
             .prefetch_related("controlled_by")
         )
-        if isinstance(instance, CharacterFoe):
-            source = CharacterFoe.objects.filter(pk=instance.pk).first()
-            health = pet_health(source) if source is not None else None
-        else:
-            source = Character.objects.filter(pk=instance.pk).first()
-            health = character_health(source) if source is not None else None
-        if health is None:
+        state = _token_state(instance)
+        if state is None:
             return
         for token in tokens:
             data = token.data if isinstance(token.data, dict) else {}
-            if data.get("health") == health:
+            # A key the token lacks (a pet token placed before tokens carried
+            # protection) is no hand-set value, so any sync fills it in.
+            wanted = {
+                key: value
+                for key, value in state.items()
+                if keys is None or key in keys or key not in data
+            }
+            if all(data.get(key) == value for key, value in wanted.items()):
                 continue
-            token.data = {**data, "health": health}
+            token.data = {**data, **wanted}
             token.save(update_fields=["data", "modified_at"])
             changed.append(token)
 
@@ -221,3 +283,38 @@ def remove_deleted_files(sender, instance, using, **kwargs):
         return
     storage, name = field_file.storage, field_file.name
     transaction.on_commit(lambda: storage.delete(name), using=using, robust=True)
+
+
+def _send_to_gms(object_ids, using):
+    """Once committed, send the GM's shape of ``object_ids`` to their GMs."""
+    if not object_ids:
+        return
+
+    def send():
+        objects = TableObject.objects.filter(pk__in=object_ids).select_related(
+            "table",
+            "character",
+            "foe",
+            "character_foe__foe",
+            "character_foe__character",
+            *PLOT_ITEM_RELATED,
+        )
+        for obj in objects.prefetch_related("controlled_by"):
+            broadcast_gm_upserted(obj)
+
+    transaction.on_commit(send, using=using, robust=True)
+
+
+@receiver(post_save, sender=Handout)
+@receiver(post_save, sender=Location)
+def plot_item_saved(sender, instance, created, raw=False, using=None, **kwargs):
+    if created or raw:
+        return
+    _send_to_gms(list(instance.table_objects.values_list("pk", flat=True)), using)
+
+
+@receiver(pre_delete, sender=Handout)
+@receiver(pre_delete, sender=Location)
+def plot_item_deleted(sender, instance, using=None, **kwargs):
+    # Before the delete sets their link to null, so they can still be found.
+    _send_to_gms(list(instance.table_objects.values_list("pk", flat=True)), using)

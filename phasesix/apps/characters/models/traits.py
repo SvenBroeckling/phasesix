@@ -1,17 +1,18 @@
 """Attributes, skills, languages, quirks, status effects and templates of a character."""
 
-from collections import Counter
-
 from django.db import models
-from django.db.models import Sum
-from django.utils.translation import get_language
+from django.utils.translation import get_language, gettext
 from django.utils.translation import gettext_lazy as _
 
-from apps.armory.models import RiotGearModifier
-from apps.body_modifications.models import BodyModificationModifier
+from apps.characters.breakdown import (
+    BASE,
+    MANUAL,
+    Breakdown,
+    BreakdownEntry,
+    attribute_term,
+)
 from apps.characters.models.character import Character
-from apps.horror.models import QuirkModifier
-from apps.rules.models import TemplateModifier, extension_q
+from apps.rules.models import extension_q
 
 
 class CharacterSkillQuerySet(models.QuerySet):
@@ -95,65 +96,22 @@ class CharacterAttribute(models.Model):
 
     @property
     def base_value(self):
-        if not hasattr(self.character, "_attribute_modifiers_cache"):
-            self._load_attribute_modifiers()
-
-        attribute_id = self.attribute.identifier
-        return 1 + self.character._attribute_modifiers_cache.get(attribute_id, 0)
-
-    def _load_attribute_modifiers(self):
-        """Load all attribute modifiers at once to prevent N+1 queries"""
-        character = self.character
-        if not hasattr(character, "_attribute_modifiers_cache"):
-            template_modifiers = (
-                TemplateModifier.objects.for_character(character)
-                .values("attribute__identifier")
-                .annotate(total=Sum("attribute_modifier"))
-            )
-            riotgear_modifiers = (
-                RiotGearModifier.objects.for_character(character)
-                .values("attribute__identifier")
-                .annotate(total=Sum("attribute_modifier"))
-            )
-            quirk_modifiers = (
-                QuirkModifier.objects.for_character(character)
-                .values("attribute__identifier")
-                .annotate(total=Sum("attribute_modifier"))
-            )
-            body_modifiers = (
-                BodyModificationModifier.objects.for_character(character)
-                .values("attribute__identifier")
-                .annotate(total=Sum("attribute_modifier"))
-            )
-
-            character._attribute_modifiers_cache = {}
-
-            for modifier_list in [
-                template_modifiers,
-                riotgear_modifiers,
-                quirk_modifiers,
-                body_modifiers,
-            ]:
-                for item in modifier_list:
-                    attribute_id = item["attribute__identifier"]
-                    if attribute_id is not None:  # Skip None values
-                        value = item["total"] or 0
-                        if attribute_id not in character._attribute_modifiers_cache:
-                            character._attribute_modifiers_cache[attribute_id] = 0
-                        character._attribute_modifiers_cache[attribute_id] += value
+        """1 plus the attribute's modifiers (see ``Character.modifier_ledger``)."""
+        return 1 + self.character.modifier_ledger().attribute_total(self.attribute_id)
 
     @property
     def value(self):
         return self.base_value + self.modifier
 
-
-# What modifies a skill's base value: templates, riot gear, quirks and body mods.
-SKILL_MODIFIER_MODELS = (
-    TemplateModifier,
-    RiotGearModifier,
-    QuirkModifier,
-    BodyModificationModifier,
-)
+    def breakdown(self):
+        """The base 1, the modifiers and the manual adjustment on the sheet."""
+        return Breakdown.from_entries(
+            [
+                BreakdownEntry(BASE, gettext("Base value"), 1),
+                *self.character.modifier_ledger().attribute_entries(self.attribute_id),
+                BreakdownEntry(MANUAL, gettext("Manual adjustment"), self.modifier),
+            ]
+        )
 
 
 class CharacterSkill(models.Model):
@@ -173,37 +131,37 @@ class CharacterSkill(models.Model):
 
     @property
     def base_value(self):
-        return sum(
-            model.objects.for_character(self.character).skill_modifier_sum(self.skill)
-            for model in SKILL_MODIFIER_MODELS
-        )
+        """The skill's modifiers (see ``Character.modifier_ledger``)."""
+        return self.base_values(self.character)[self.skill_id]
 
     @staticmethod
     def base_values(character):
-        """``base_value`` of every skill of ``character`` by skill id, with one
-        query per modifier model instead of one per skill and model."""
-        totals = Counter()
-        for model in SKILL_MODIFIER_MODELS:
-            rows = (
-                model.objects.for_character(character)
-                .filter(skill__isnull=False)
-                .values("skill")
-                .annotate(total=Sum("skill_modifier"))
-                .order_by()
-            )
-            for row in rows:
-                totals[row["skill"]] += row["total"] or 0
-        return totals
+        """``base_value`` of every skill of ``character`` by skill id; a skill
+        without modifiers gives 0."""
+        return character.modifier_ledger().skill_totals()
+
+    def reference_attribute(self):
+        """The character's row of the skill's (first) reference attribute."""
+        return self.character.attribute_row(
+            attribute_id=self.skill.reference_attribute_1_id
+        )
 
     @property
     def modifier(self):
-        return self.character.characterattribute_set.get(
-            attribute=self.skill.reference_attribute_1
-        ).value
+        return self.reference_attribute().value
 
     @property
     def value(self):
         return self.base_value + self.modifier
+
+    def breakdown(self):
+        """The skill's modifiers plus its reference attribute's value."""
+        return Breakdown.from_entries(
+            [
+                *self.character.modifier_ledger().skill_entries(self.skill_id),
+                attribute_term(self.reference_attribute()),
+            ]
+        )
 
 
 class CharacterStatusEffect(models.Model):

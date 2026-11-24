@@ -1,0 +1,43 @@
+{% load i18n campaign_extras %}
+{# The game master's session zero checklist (XhrSessionZeroView): a tick saves at once. Points 3 and 4 lead to the content warnings and the lines and veils beside it. #}
+{% session_zero campaign as checklist %}
+<details class="session-zero"
+         id="session-zero-{{ campaign.id }}"
+         data-session-zero="{{ campaign.id }}"
+         hx-get="{% url 'campaigns:xhr_session_zero' pk=campaign.id %}"
+         hx-trigger="refresh-session-zero from:document"
+         hx-target="this"
+         hx-swap="outerHTML"
+         {% if session_zero_open %}open{% endif %}>
+  <summary class="session-zero-header">
+    <span class="session-zero-title" role="heading" aria-level="3">{% trans "Session zero" %}</span>
+    <span class="session-zero-count">{% blocktrans with done=checklist.done total=checklist.total %}{{ done }} of {{ total }} done{% endblocktrans %}</span>
+    <i class="fas fa-chevron-down session-zero-toggle" aria-hidden="true"></i>
+    {# The count says it in words; the bar is for the eye. #}
+    <span class="session-zero-progress" aria-hidden="true"><span style="width: {% widthratio checklist.done checklist.total 100 %}%"></span></span>
+  </summary>
+  <p class="session-zero-intro">{% trans "What the group settles together before the first session." %}</p>
+  <ol class="session-zero-points">
+    {% for point, done in checklist.points %}
+      <li class="session-zero-point{% if done %} is-done{% endif %}" data-session-zero-point="{{ point.key }}">
+        <input class="form-check-input" type="checkbox" name="done" value="1"
+               id="session-zero-{{ campaign.id }}-{{ point.key }}"
+               hx-post="{% url 'campaigns:xhr_session_zero' pk=campaign.id %}"
+               hx-vals='{"key": "{{ point.key }}"}'
+               hx-trigger="change"
+               {% if point.hint %}aria-describedby="session-zero-{{ campaign.id }}-{{ point.key }}-hint"{% endif %}
+               {% if done %}checked{% endif %}>
+        {# Title and hint stay together; a point without a hint just has none. #}
+        <span class="session-zero-text">
+          <label class="form-check-label session-zero-label" for="session-zero-{{ campaign.id }}-{{ point.key }}">{{ point.title }}</label>
+          {% if point.hint %}<span class="session-zero-hint" id="session-zero-{{ campaign.id }}-{{ point.key }}-hint">{{ point.hint }}</span>{% endif %}
+          {% if point.link == "content_warnings" %}
+            <a class="session-zero-link" href="#content-warnings-{{ campaign.id }}">{% trans "To the content warnings" %}</a>
+          {% elif point.link == "lines_and_veils" %}
+            <a class="session-zero-link" href="#lines-and-veils-{{ campaign.id }}">{% trans "To the lines and veils" %}</a>
+          {% endif %}
+        </span>
+      </li>
+    {% endfor %}
+  </ol>
+</details>

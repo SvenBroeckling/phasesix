@@ -3,11 +3,14 @@ import re
 from django.template import Library
 from django.utils.html import conditional_escape, format_html
 from django.utils.safestring import mark_safe
+from django.utils.translation import gettext as _
 from sorl.thumbnail import get_thumbnail
 
 from apps.characters.models import Character
+from apps.homebrew.visibility import shows_motives
 from apps.rulebook.models import Chapter
-from apps.rules.models import modifiers_for_qs
+from apps.rules.models import Foe, modifiers_for_qs
+from apps.rules.protection import states as protection_states
 from apps.worlds.models import WikiPage, WikiPageImage
 from apps.worlds.wiki_links import WikiLinks
 from phasesix.utils import WIKI_IMAGE_RE, markup_html, strip_wiki_tags
@@ -20,6 +23,149 @@ CSS_CLASS_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 @register.inclusion_tag("rules/_modifier_widget.html")
 def modifier_widget(qs):
     return {"modifiers": modifiers_for_qs(qs)}
+
+
+@register.simple_tag
+def object_modifiers(qs):
+    """What an object's modifier rows give, as ``modifier_widget`` shows it; empty
+    when nothing is left after zero sums and rows without a value are dropped.
+
+    ``{% object_modifiers qs as modifiers %}{% if modifiers %}…{% include
+    "rules/_modifier_widget.html" %}{% endif %}`` shows a heading only above a
+    list that has rows.
+    """
+    return modifiers_for_qs(qs)
+
+
+@register.simple_tag
+def foe_attributes(foe):
+    """A foe's three attributes for ``rules/_foe_attributes.html``: key, label,
+    game icon and value, in the order of the stat block."""
+    return [
+        {
+            "key": "strength",
+            "label": _("Strength"),
+            "icon": "gi-lorc-muscle-up",
+            "value": foe.strength,
+        },
+        {
+            "key": "dexterity",
+            "label": _("Dexterity"),
+            "icon": "gi-lorc-feather",
+            "value": foe.dexterity,
+        },
+        {"key": "mind", "label": _("Mind"), "icon": "gi-lorc-brain", "value": foe.mind},
+    ]
+
+
+#: A game icon per foe role (``Foe.Role``), shown in front of the role's name.
+FOE_ROLE_ICONS = {
+    "minion": "gi-lorc-pawn",
+    "horde": "gi-lorc-minions",
+    "standard": "gi-lorc-crossed-swords",
+    "bruiser": "gi-delapouite-brute",
+    "ranged": "gi-lorc-bowman",
+    "skulk": "gi-lorc-cloak-dagger",
+    "support": "gi-delapouite-healing-shield",
+    "leader": "gi-delapouite-knight-banner",
+    "solo": "gi-lorc-dragon-head",
+    "social": "gi-lorc-conversation",
+}
+
+#: A game icon per kind of foe feature (``FoeFeature.Kind``): always on, on its
+#: turn, in answer to something.
+FOE_FEATURE_ICONS = {
+    "passive": "gi-various-artists-infinity",
+    "action": "gi-lorc-power-lightning",
+    "reaction": "gi-lorc-return-arrow",
+}
+
+
+@register.filter
+def foe_role_icon(role):
+    """The game icon class of a foe role's value; a generic one for an unknown role."""
+    return FOE_ROLE_ICONS.get(role, "gi-lorc-monster-grasp")
+
+
+@register.filter
+def foe_feature_icon(kind):
+    """The game icon class of a foe feature's kind."""
+    return FOE_FEATURE_ICONS.get(kind, FOE_FEATURE_ICONS["passive"])
+
+
+@register.simple_tag
+def tier_steps(tier):
+    """The steps of a tier meter: one bool per tier from ``Foe.TIER_MIN`` to
+    ``Foe.TIER_MAX``, True up to ``tier`` (a number or its text, "" or None
+    for none). The badges and the tier filter (portal/_card_filters.html)
+    draw it alike."""
+    try:
+        tier = int(tier or 0)
+    except (TypeError, ValueError):
+        tier = 0
+    return [step <= tier for step in range(Foe.TIER_MIN, Foe.TIER_MAX + 1)]
+
+
+@register.simple_tag
+def foe_tier_steps(foe):
+    """The steps of the tier meter in ``rules/_foe_badges.html`` (``tier_steps``)."""
+    return tier_steps(foe.tier)
+
+
+def viewer(context):
+    """The user a template renders for: the request's, else (a context
+    without a request, such as ``object_widget``'s own) its ``user``, else
+    None (an anonymous reader). The request comes first, so a context that
+    carries another ``user`` never widens what the viewer sees."""
+    request = context.get("request")
+    if request is not None:
+        return request.user
+    return context.get("user")
+
+
+@register.simple_tag(takes_context=True)
+def foe_motives_shown(context, foe, hide=False):
+    """Whether a template prints ``foe``'s motives and tactics: it has some,
+    the caller does not hide them (``hide``, a stricter caller such as the
+    game master's player preview) and the viewer may read them
+    (``apps.homebrew.visibility.shows_motives``: anyone for a canon foe, only
+    its writers and its campaign's game master for homebrew). Every partial
+    that prints them asks this, so the text never reaches the page of a
+    reader who may not have it."""
+    if hide or not foe.motives_and_tactics:
+        return False
+    return shows_motives(foe, viewer(context))
+
+
+@register.simple_tag
+def foe_protection(foe, companion=None, used=None):
+    """A foe's protection as ``ProtectionState`` rows (kind, value, spent and
+    available points) for ``rules/_foe_protection.html``.
+
+    - ``companion`` (a ``CharacterFoe`` of this foe): its own spent points;
+    - ``used``: a spent mapping such as a table token's
+      ``data["protection_used"]`` (``apps.rules.protection``);
+    - neither: the foe's full protection, nothing spent.
+
+    A list that prefetches ``foeprotection_set__protection_type`` (as
+    ``Foe.AS_DICT_PREFETCH`` does) costs no queries; otherwise it is one query
+    with the kinds joined.
+    """
+    # A name missing from the template's context arrives as "".
+    if companion:
+        return companion.protection_rows()
+    if "foeprotection_set" in getattr(foe, "_prefetched_objects_cache", {}):
+        protections = foe.foeprotection_set.all()
+    else:
+        protections = foe.foeprotection_set.select_related("protection_type")
+    return protection_states(protections, used or {})
+
+
+@register.filter
+def protection_spent(rows):
+    """The points spent over all ``ProtectionState`` rows of a foe (0: "Restore all"
+    has nothing to do)."""
+    return sum(row.used for row in rows or ())
 
 
 @register.inclusion_tag("rules/_template_widget.html", takes_context=True)
@@ -38,13 +184,21 @@ def template_widget(
 
 
 @register.inclusion_tag("rules/_foe_widget.html", takes_context=True)
-def foe_widget(context, foe, character=None, add_button=False, link_to_detail=False):
+def foe_widget(
+    context,
+    foe,
+    character=None,
+    add_button=False,
+    link_to_detail=False,
+    hide_motives=False,
+):
     context.update(
         {
             "foe": foe,
             "character": character,
             "add_button": add_button,
             "link_to_detail": link_to_detail,
+            "hide_motives": hide_motives,
         }
     )
     return context

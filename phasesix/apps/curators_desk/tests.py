@@ -10,9 +10,10 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import translation
+from django.utils.html import escape
 from PIL import Image
 
-from apps.armory.models import Item, ItemType
+from apps.armory.models import Item, ItemType, ProtectionType
 from apps.characters.models import Character, Pronoun
 from apps.curators_desk.lore import master_canon_groups
 from apps.plots.canon import flatten, plot_homebrew, plot_npcs
@@ -28,6 +29,7 @@ from apps.rules.models import (
 )
 from apps.worlds.models import World
 from phasesix.ai import parse_json_object
+from phasesix.test_utils import formset_data
 
 
 def master_world(extension, **fields):
@@ -1416,6 +1418,7 @@ class MasterPlotHeaderTests(TestCase):
         )
         cls.master.extensions.add(cls.extension)
         cls.foe_type = FoeType.objects.create(name_de="Geister", name_en="Spirits")
+        cls.protection_type = ProtectionType.objects.create(name_de="Normaler Schutz")
         cls.currency = CurrencyMap.objects.create(name="Coins")
         cls.pronoun = Pronoun.objects.create(nominative_de="er", dative_de="ihm")
         cls.lineage = Lineage.objects.create(name_de="Mensch")
@@ -1488,6 +1491,8 @@ class MasterPlotHeaderTests(TestCase):
             foe.resistances.add(resistance)
             foe.weaknesses.add(resistance)
             FoeAction.objects.create(foe=foe, name_de="Biss", skill=6)
+            foe.foefeature_set.create(name_de="Rudel", description_de="Zu viert.")
+            foe.foeprotection_set.create(protection_type=self.protection_type)
 
     def test_header_refresh_updates_title_menu_and_lore_count_out_of_band(self):
         self.add_lore_foes(1)
@@ -1531,9 +1536,64 @@ class MasterPlotHeaderTests(TestCase):
         for legend in ("Setting", "Language", "Image", "Backdrop image"):
             with self.subTest(legend=legend):
                 self.assertContains(response, f"<legend>{legend}</legend>", html=True)
-        self.assertContains(response, 'type="checkbox"', count=2)
+        self.assertContains(response, 'name="extensions"', count=2)
         self.assertContains(response, 'type="file"', count=2)
         self.assertNotContains(response, '<option value="">---------</option>')
+
+    def test_details_set_the_content_warnings_in_the_authors_order(self):
+        from apps.content_warnings.lists import plot_warnings
+        from apps.content_warnings.models import (
+            ContentWarning,
+            ContentWarningCategory,
+        )
+
+        category = ContentWarningCategory.objects.create(
+            identifier="desk-test", name_de="Testkategorie", ordering=1
+        )
+        moons, tides, wells = (
+            ContentWarning.objects.create(
+                identifier=f"desk-{name}", name_de=name, category=category, ordering=n
+            )
+            for n, name in enumerate(("Testmonde", "Testgezeiten", "Testbrunnen"))
+        )
+
+        def warnings():
+            return [entry.warning for entry in plot_warnings(self.master)]
+
+        # Ticked in catalogue order; the positions decide, an unnumbered one
+        # goes last.
+        self.client.post(
+            self.url("master_plot_details"),
+            self.details_data(
+                content_warnings=[moons.pk, tides.pk, wells.pk],
+                **{
+                    f"content_warnings-position-{wells.pk}": "1",
+                    f"content_warnings-position-{moons.pk}": "2",
+                },
+            ),
+        )
+        self.assertEqual(warnings(), [wells, moons, tides])
+        form = self.get("master_plot_details").context["form"]
+        self.assertEqual(form.initial["content_warnings"], [wells, moons, tides])
+        header = self.client.get(self.url("master_plot_header"))
+        self.assertContains(header, "data-content-warning-labels")
+
+        response = self.client.post(
+            self.url("master_plot_details"),
+            self.details_data(content_warnings=[moons.pk, "999999999"]),
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("content_warnings", response.context["form"].errors)
+        # Digits other than 0 to 9 are refused, not a server error.
+        response = self.client.post(
+            self.url("master_plot_details"),
+            self.details_data(content_warnings=["²"]),
+        )
+        self.assertIn("content_warnings", response.context["form"].errors)
+        self.assertEqual(warnings(), [wells, moons, tides])
+        # Unticking all of them clears the list.
+        self.client.post(self.url("master_plot_details"), self.details_data())
+        self.assertEqual(warnings(), [])
 
     def test_details_ask_for_own_characters_only_with_pregens(self):
         form = self.get("master_plot_details").context["form"]
@@ -1611,6 +1671,108 @@ class MasterPlotHeaderTests(TestCase):
         )
         self.master.refresh_from_db()
         self.assertFalse(self.master.image)
+
+    def test_details_set_and_clear_the_further_epochs_whose_foes_the_plot_offers(
+        self,
+    ):
+        ancient = Extension.objects.create(
+            name_de="Header antiquity", identifier="header-ancient", type="e"
+        )
+        retired = Extension.objects.create(
+            name_de="Header retired",
+            identifier="header-retired",
+            type="e",
+            is_active=False,
+        )
+        legionary = Foe.objects.create(name_de="Legionär", type=self.foe_type)
+        legionary.extensions.add(ancient)
+        element = PlotElement.objects.create(plot=self.master, name="Rome")
+
+        def picker():
+            response = self.client.get(
+                reverse("plots:select_plot_foe", kwargs={"pk": element.pk})
+            )
+            return set(response.context["picker"].group("foes").all)
+
+        # The selectable epochs but the master's own.
+        form = self.get("master_plot_details").context["form"]
+        self.assertEqual(
+            set(form.fields["epoch_extensions"].queryset),
+            {self.other_epoch, ancient},
+        )
+        self.assertNotIn(legionary, picker())
+
+        response = self.client.post(
+            self.url("master_plot_details"),
+            self.details_data(epoch_extensions=[ancient.pk, self.other_epoch.pk]),
+        )
+        self.assertRedirects(response, self.url("master_plot"))
+        self.assertEqual(
+            set(self.master.epoch_extensions.all()), {ancient, self.other_epoch}
+        )
+        self.assertIn(legionary, picker())
+
+        # Refused, nothing saved: an inactive epoch, a world, the own epoch.
+        for refused in (retired, self.world, self.epoch):
+            with self.subTest(refused=refused.identifier):
+                response = self.client.post(
+                    self.url("master_plot_details"),
+                    self.details_data(
+                        language="de", epoch_extensions=[ancient.pk, refused.pk]
+                    ),
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertIn("epoch_extensions", response.context["form"].errors)
+                self.master.refresh_from_db()
+                self.assertEqual(self.master.language, "en")
+        # One retired since stays through a save of something else, and stays
+        # choosable; a newly retired one is not offered.
+        Extension.objects.filter(pk=self.other_epoch.pk).update(is_active=False)
+        response = self.client.post(
+            self.url("master_plot_details"),
+            self.details_data(
+                language="de", epoch_extensions=[ancient.pk, self.other_epoch.pk]
+            ),
+        )
+        self.assertRedirects(response, self.url("master_plot"))
+        self.master.refresh_from_db()
+        self.assertEqual(self.master.language, "de")
+        self.assertEqual(
+            set(self.master.epoch_extensions.all()), {ancient, self.other_epoch}
+        )
+        form = self.get("master_plot_details").context["form"]
+        self.assertNotIn(retired, form.fields["epoch_extensions"].queryset)
+        Extension.objects.filter(pk=self.other_epoch.pk).update(is_active=True)
+        # Moving to an epoch that was a further one drops it from them.
+        self.client.post(
+            self.url("master_plot_details"),
+            self.details_data(
+                epoch_extension=ancient.pk,
+                epoch_extensions=[ancient.pk, self.other_epoch.pk],
+            ),
+        )
+        self.assertEqual(list(self.master.epoch_extensions.all()), [self.other_epoch])
+        # The inline editor saves them alone, by the same rules.
+        url = reverse("plots:inline_plot_field", kwargs={"pk": self.master.pk})
+        response = self.client.post(
+            url, {"field": "epoch_extensions", "value": [self.epoch.pk]}
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["value"], [self.epoch.pk])
+        response = self.client.post(
+            url, {"field": "epoch_extensions", "value": [ancient.pk]}
+        )
+        self.assertEqual(response.status_code, 400)
+        # The inline epoch leaves the further epochs too.
+        response = self.client.post(
+            url, {"field": "epoch_extension", "value": self.epoch.pk}
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertFalse(self.master.epoch_extensions.exists())
+        self.master.epoch_extensions.add(self.other_epoch)
+        # Unticking all of them clears them.
+        self.client.post(self.url("master_plot_details"), self.details_data())
+        self.assertFalse(self.master.epoch_extensions.exists())
 
     def test_invalid_details_show_the_form_again(self):
         response = self.client.post(
@@ -2110,6 +2272,8 @@ class MasterPlotLoreTests(TestCase):
             "actions-0-skill": 5,
             "actions-0-effect_de": "Hält fest",
             "actions-0-effect_en": "Holds on",
+            **formset_data("features"),
+            **formset_data("protections"),
             **overrides,
         }
 
@@ -2218,6 +2382,186 @@ class MasterPlotLoreTests(TestCase):
         self.assertCountEqual(foe.extensions.all(), [self.world, self.epoch])
         action = foe.foeaction_set.get()
         self.assertEqual((action.name_en, action.effect_en), ("Cling", "Holds on"))
+
+    def test_lore_foe_keeps_its_encounter_fields_features_and_protection(self):
+        normal = ProtectionType.objects.create(name_de="Normaler Schutz")
+        fire = ProtectionType.objects.create(name_de="Feuerschutz")
+        poison = ProtectionType.objects.create(name_de="Giftschutz")
+        encounter = {
+            "role": "solo",
+            "tier": 4,
+            "group_size": "",
+            "motives_and_tactics_de": "Schützt die Mühle.",
+            "motives_and_tactics_en": "Guards the mill.",
+        }
+        features = [
+            {
+                "name_de": "Zerfällt im Licht",
+                "name_en": "Crumbles in light",
+                "kind": "passive",
+                "ordering": 1,
+                "description_de": "Bei Tag hat er halbe Gesundheit.",
+                "description_en": "By day it has half its health.",
+            },
+            {
+                "name_de": "Ruft Verstärkung",
+                "kind": "action",
+                "ordering": 2,
+                "description_de": "Zwei Irrlichter kommen.",
+            },
+        ]
+        protections = [
+            {"protection_type": normal.pk, "value": 3},
+            {"protection_type": fire.pk, "value": 1},
+        ]
+        url = self.url("create_master_plot_lore", object_type="foe")
+
+        response = self.client.post(
+            url,
+            self.foe_data(
+                **encounter,
+                **formset_data("features", features),
+                **formset_data("protections", protections),
+            ),
+        )
+
+        self.assertEqual(response.status_code, 302)
+        foe = Foe.objects.get(name_de="Mühlengeist")
+        self.assertEqual(
+            (foe.role, foe.tier, foe.group_size, foe.motives_and_tactics_en),
+            ("solo", 4, None, "Guards the mill."),
+        )
+        self.assertEqual(
+            [(f.name_de, f.name_en, f.kind) for f in foe.foefeature_set.all()],
+            [
+                ("Zerfällt im Licht", "Crumbles in light", "passive"),
+                ("Ruft Verstärkung", None, "action"),
+            ],
+        )
+        self.assertEqual(
+            [(p.protection_type, p.value) for p in foe.foeprotection_set.all()],
+            [(normal, 3), (fire, 1)],
+        )
+
+        # Editing removes one feature and one protection and adds poison.
+        light, call = foe.foefeature_set.all()
+        armour, fire_points = foe.foeprotection_set.all()
+        edit = self.url("update_master_plot_lore", object_type="foe", lore_pk=foe.pk)
+
+        def existing(row, obj, **changes):
+            return {**row, "id": obj.pk, "foe": foe.pk, **changes}
+
+        response = self.client.post(
+            edit,
+            self.foe_data(
+                **{**encounter, "role": "leader", "group_size": 3},
+                **formset_data(
+                    "features",
+                    [
+                        existing(features[0], light, DELETE="on"),
+                        existing(features[1], call, name_en="Calls for help"),
+                    ],
+                    initial=2,
+                ),
+                **formset_data(
+                    "protections",
+                    [
+                        existing(protections[0], armour, value=5),
+                        existing(protections[1], fire_points, DELETE="on"),
+                        {"protection_type": poison.pk, "value": 2},
+                    ],
+                    initial=2,
+                ),
+            ),
+            HTTP_HX_REQUEST="true",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("modal-hide", response["HX-Trigger-After-Settle"])
+        foe.refresh_from_db()
+        # A leader has no group size, whatever was posted.
+        self.assertEqual((foe.role, foe.group_size), ("leader", None))
+        self.assertEqual(
+            [(f.name_en, f.kind) for f in foe.foefeature_set.all()],
+            [("Calls for help", "action")],
+        )
+        self.assertEqual(
+            [(p.protection_type, p.value) for p in foe.foeprotection_set.all()],
+            [(normal, 5), (poison, 2)],
+        )
+
+        # A new row of a kind the foe already has is refused on that row's
+        # kind, which the message names; nothing changes.
+        armour, poison_points = foe.foeprotection_set.all()
+        response = self.client.post(
+            edit,
+            self.foe_data(
+                **{**encounter, "role": "minion"},
+                **formset_data(
+                    "protections",
+                    [
+                        existing(protections[0], armour, value=5),
+                        existing(
+                            {"protection_type": poison.pk, "value": 2}, poison_points
+                        ),
+                        {"protection_type": normal.pk, "value": 1},
+                    ],
+                    initial=2,
+                ),
+            ),
+            HTTP_HX_REQUEST="true",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        clash = response.context["formsets"]["protections"].forms[2]
+        self.assertFalse(clash.non_field_errors())
+        self.assertEqual(len(clash.errors["protection_type"]), 1)
+        self.assertIn("Normaler Schutz", clash.errors["protection_type"][0])
+        self.assertContains(response, escape(clash.errors["protection_type"][0]))
+        foe.refresh_from_db()
+        self.assertEqual(foe.role, "leader")
+        self.assertEqual(
+            [(p.protection_type, p.value) for p in foe.foeprotection_set.all()],
+            [(normal, 5), (poison, 2)],
+        )
+
+    def test_a_mistyped_feature_or_protection_blocks_the_lore_form(self):
+        normal = ProtectionType.objects.create(name_de="Normaler Schutz")
+        url = self.url("create_master_plot_lore", object_type="foe")
+        good_feature = {"name_de": "Rudel", "kind": "passive", "description_de": "."}
+        cases = {
+            "feature without description": (
+                "features",
+                {**good_feature, "description_de": ""},
+            ),
+            "feature of no kind": ("features", {**good_feature, "kind": "sometimes"}),
+            "protection 0": ("protections", {"protection_type": normal.pk, "value": 0}),
+            "protection 21": (
+                "protections",
+                {"protection_type": normal.pk, "value": 21},
+            ),
+            "one kind twice": (
+                "protections",
+                [
+                    {"protection_type": normal.pk, "value": 1},
+                    {"protection_type": normal.pk, "value": 2},
+                ],
+            ),
+        }
+        for case, (prefix, rows) in cases.items():
+            with self.subTest(case=case):
+                rows = rows if isinstance(rows, list) else [rows]
+                response = self.client.post(
+                    url, self.foe_data(**formset_data(prefix, rows))
+                )
+
+                self.assertEqual(response.status_code, 200)
+                formset = response.context["formsets"][prefix]
+                self.assertFalse(formset.is_valid())
+                self.assertTrue(
+                    any(formset.errors) or formset.non_form_errors(), formset.errors
+                )
+                self.assertFalse(Foe.objects.filter(name_de="Mühlengeist").exists())
 
     def test_invalid_lore_form_shows_errors_and_creates_nothing(self):
         response = self.client.post(
@@ -2466,11 +2810,11 @@ class LoreFormLabelTests(TestCase):
     """The lore foe form and its action formset label both languages alike."""
 
     def labels(self, language):
-        from apps.curators_desk.lore import lore_form, lore_formset
+        from apps.curators_desk.lore import lore_form, lore_formsets
 
         with translation.override(language):
             form = lore_form(Foe)
-            actions = lore_formset(Foe)
+            actions = lore_formsets(Foe)["actions"]
             return (
                 [str(form.fields[name].label) for name in ("name_de", "name_en")],
                 [
@@ -2496,6 +2840,116 @@ class LoreFormLabelTests(TestCase):
                 ["Name (Deutsch)", "Name (Englisch)"],
                 "Effekt (Englisch)",
             ),
+        )
+
+
+class LoreFoeProtectionRowsTests(TestCase):
+    """A kind of protection twice, among a lore foe's saved and new rows."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.foe = Foe.objects.create(
+            name_de="Mühlengeist", type=FoeType.objects.create(name_de="Geist")
+        )
+        cls.normal = ProtectionType.objects.create(name_de="Normaler Schutz")
+        cls.fire = ProtectionType.objects.create(name_de="Feuerschutz")
+        cls.armour = cls.foe.foeprotection_set.create(
+            protection_type=cls.normal, value=2
+        )
+        cls.fire_points = cls.foe.foeprotection_set.create(
+            protection_type=cls.fire, value=1
+        )
+
+    def formset(self, rows, initial=2, valid=False):
+        from apps.curators_desk.lore import LoreFoeProtectionFormSet
+
+        saved = [
+            {
+                "id": row.pk,
+                "foe": self.foe.pk,
+                "protection_type": row.protection_type_id,
+            }
+            for row in (self.armour, self.fire_points)
+        ][:initial]
+        rows = [
+            {**saved[i], **row} if i < initial else row for i, row in enumerate(rows)
+        ]
+        formset = LoreFoeProtectionFormSet(
+            formset_data("protections", rows, initial=initial),
+            instance=self.foe,
+            prefix="protections",
+        )
+        self.assertEqual(formset.is_valid(), valid, formset.errors)
+        return formset
+
+    def row_errors(self, formset):
+        return [form.errors.get("protection_type", []) for form in formset.forms]
+
+    def test_a_kind_twice_is_named_on_its_rows_and_above_them(self):
+        cases = {
+            # A saved row changed to the kind of the other one.
+            "edited": [
+                {"value": 2},
+                {"protection_type": self.normal.pk, "value": 1},
+            ],
+            # A new row with the kind of a saved one.
+            "added": [
+                {"value": 2},
+                {"value": 1},
+                {"protection_type": self.normal.pk, "value": 3},
+            ],
+        }
+        for case, rows in cases.items():
+            with self.subTest(case):
+                formset = self.formset(rows)
+                errors = self.row_errors(formset)
+                self.assertEqual(len(errors[0]), 1)
+                self.assertIn("Normaler Schutz", errors[0][0])
+                self.assertEqual(errors[-1], errors[0])
+                self.assertEqual(list(formset.non_form_errors()), errors[0])
+                # Django's own messages are gone.
+                for form in formset.forms:
+                    self.assertFalse(form.non_field_errors())
+        self.assertEqual(
+            list(self.foe.foeprotection_set.values_list("protection_type", flat=True)),
+            [self.normal.pk, self.fire.pk],
+        )
+
+    def test_a_kind_deleted_and_added_again_or_swapped_is_saved(self):
+        def saved():
+            return list(
+                self.foe.foeprotection_set.order_by("pk").values_list(
+                    "pk", "protection_type", "value"
+                )
+            )
+
+        # The saved row of a kind goes, a new row of that kind comes.
+        self.formset(
+            [
+                {"value": 2, "DELETE": "on"},
+                {"value": 1},
+                {"protection_type": self.normal.pk, "value": 4},
+            ],
+            valid=True,
+        ).save()
+        added = self.foe.foeprotection_set.get(protection_type=self.normal)
+        self.assertEqual(
+            saved(),
+            [(self.fire_points.pk, self.fire.pk, 1), (added.pk, self.normal.pk, 4)],
+        )
+
+        # Two saved rows swap their kinds and keep their ids.
+        self.armour = added
+        self.formset(
+            [
+                {"protection_type": self.fire.pk, "value": 4},
+                {"protection_type": self.normal.pk, "value": 1},
+            ],
+            valid=True,
+        ).save()
+        self.assertEqual(
+            saved(),
+            [(self.fire_points.pk, self.normal.pk, 1), (added.pk, self.fire.pk, 4)],
         )
 
 

@@ -48,7 +48,7 @@ export function rollExploding(count) {
 /**
  * The dice of a payload, each with a chain that adds up to its value (rebuilt as d6 when the
  * server's chain is missing or does not match).
- * @param {DiceRoll} roll
+ * @param {Pick<DiceRoll, "dice">} roll
  * @returns {RolledDie[]}
  */
 export function rolledDice(roll) {
@@ -82,6 +82,23 @@ export function dieClass(value, minimum) {
  */
 export function successCount(dice, minimum) {
   return dice.filter((die) => die.value >= minimum).length;
+}
+
+/**
+ * A roll's dice as the dice log writes them, like the roll list of the character and campaign
+ * pages (`campaigns/_dice_socket_results.html`): one number per die, an exploded die as its sum
+ * ("8", not "6 + 2"), classed like the result card's chips. `chain` keeps the single throws of an
+ * exploded die ("6 + 2") for its tooltip, empty for a die that did not explode.
+ * @param {Pick<DiceRoll, "dice" | "minimum_roll">} roll  a `dice.rolled` or a dice log entry
+ * @returns {{text: string, kind: DieClass, chain: string}[]}
+ */
+export function logDice(roll) {
+  const minimum = Number(roll.minimum_roll) || 0;
+  return rolledDice(roll).map((die) => ({
+    text: String(die.value),
+    kind: dieClass(die.value, minimum),
+    chain: die.chain.length > 1 ? die.chain.join(" + ") : "",
+  }));
 }
 
 /**

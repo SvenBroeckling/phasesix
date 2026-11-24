@@ -31,27 +31,17 @@
       {% endfor %}
     </div>
   {% endfor %}
-  {% if formset %}
-    <fieldset class="mb-3">
-      <legend class="h6">{% trans "Actions" %}</legend>
-      {{ formset.management_form }}
-      {% bootstrap_formset_errors formset %}
-      {% for action_form in formset %}
-        <div class="border rounded p-2 mb-2">
-          {% for hidden in action_form.hidden_fields %}{{ hidden }}{% endfor %}
-          <div class="row g-2">
-            <div class="col-md-5">{% bootstrap_field action_form.name_de %}</div>
-            <div class="col-md-5">{% bootstrap_field action_form.name_en %}</div>
-            <div class="col-md-2">{% bootstrap_field action_form.skill %}</div>
-            <div class="col-md-6">{% bootstrap_field action_form.effect_de %}</div>
-            <div class="col-md-6">{% bootstrap_field action_form.effect_en %}</div>
-            {% if action_form.instance.pk %}
-              <div class="col-12">{% bootstrap_field action_form.DELETE %}</div>
-            {% endif %}
-          </div>
-        </div>
-      {% endfor %}
-    </fieldset>
+  {% if formsets.actions %}
+    {% trans "Actions" as legend %}{% trans "Add action" as add_label %}
+    {% include "homebrew/_formset.html" with formset=formsets.actions legend=legend add_label=add_label %}
+  {% endif %}
+  {% if formsets.features %}
+    {% trans "Features" as legend %}{% trans "Add feature" as add_label %}
+    {% include "homebrew/_formset.html" with formset=formsets.features legend=legend add_label=add_label %}
+  {% endif %}
+  {% if formsets.protections %}
+    {% trans "Protection" as legend %}{% trans "Add protection" as add_label %}
+    {% include "homebrew/_formset.html" with formset=formsets.protections legend=legend hint=formsets.protections.hint add_label=add_label %}
   {% endif %}
   <div class="d-flex align-items-center gap-2">
     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{% trans "Cancel" %}</button>

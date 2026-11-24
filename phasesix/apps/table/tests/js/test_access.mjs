@@ -3,10 +3,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { fakeStore, fakeTable } from "./fakes.mjs";
+import { fakeCamera, fakeStore, fakeTable } from "./fakes.mjs";
 
 const { Access } = await import("../../static/table/js/access.js");
 const { PathTool } = await import("../../static/table/js/PathTool.js");
+const { TouchTaps } = await import("../../static/table/js/TouchTaps.js");
 
 const GM = { user_id: 1, is_gm: true };
 const PLAYER = { user_id: 2, is_gm: false };
@@ -225,6 +226,7 @@ test("locking the table closes every gate, and unlocking opens them again", () =
   table.store.patchLocal("n", { x: 99 });
   table.actions.setHidden(["n"], true);
   table.addNote({ x: 0, y: 0 });
+  table.addLabel({ x: 0, y: 0 });
   table.setStartView({ x: 0, y: 0, scale: 1 });
   table.saveView("here");
   table.pullPlayers({ x: 0, y: 0 });
@@ -247,6 +249,48 @@ test("locking the table closes every gate, and unlocking opens them again", () =
   assert.equal(last(calls, "add"), false);
 });
 
+test("a GM's long press with Shift pings and pulls the players' view there, anyone else just pings", () => {
+  const { table, sent } = gateTable();
+  table.camera = fakeCamera({ viewRect: () => ({ x: 0, y: 0, width: 400, height: 200 }) });
+  // Only its long press: the ring and the timer stay out of the way.
+  const taps = Object.assign(Object.create(TouchTaps.prototype), { table, ring: {}, press: null });
+  const longPress = ({ shift }) => {
+    const press = { pointerId: 1, x: 100.4, y: 49.6, tolerance: 3, touch: false, timer: 0, selection: [], object: null, shift: false };
+    taps.press = press;
+    taps.setShift(shift); // Shift pressed while holding
+    taps._fire(press);
+    return sent.splice(0);
+  };
+  const ping = ["ping", 100, 50];
+  const pull = ["pullView", { x: -100, y: -50, width: 400, height: 200 }, { x: 100, y: 50 }];
+  // The press as the table starts it: Shift's state comes from the pointer event, then follows
+  // the key until the press fires (`setShift`, also on the window's blur).
+  const pressed = ({ start, during }) => {
+    table.camera.rect = { left: 0, top: 0 };
+    taps.ring = { hidden: true, offsetWidth: 0, style: { transform: "", setProperty() {} } };
+    taps.startLongPress({ pointerId: 1, clientX: 100.4, clientY: 49.6, shiftKey: start, pointerType: "mouse" }, null);
+    if (during !== undefined) taps.setShift(during);
+    taps._fire(/** @type {any} */ (taps.press));
+    return sent.splice(0);
+  };
+  const window = globalThis.window;
+  globalThis.window = { clearTimeout() {}, setTimeout: () => 0 };
+  try {
+    assert.deepEqual(longPress({ shift: false }), [ping]);
+    assert.deepEqual(longPress({ shift: true }), [ping, pull], "centred on the ping, the GM's view size");
+    assert.deepEqual(pressed({ start: true }), [ping, pull], "Shift already held when the press starts");
+    assert.deepEqual(pressed({ start: true, during: false }), [ping], "Shift let go before the press fires");
+    assert.deepEqual(pressed({ start: false }), [ping]);
+    table.store.table = { id: 1, master: true };
+    assert.deepEqual(longPress({ shift: true }), [ping], "a master table has no players to pull");
+    table.store.table = { id: 1 };
+    table.access.update({ me: PLAYER });
+    assert.deepEqual(longPress({ shift: true }), [ping]);
+  } finally {
+    globalThis.window = window;
+  }
+});
+
 test("a server of another protocol version closes every gate until the page reloads", () => {
   const { table, calls, sent, note } = gateTable();
   table.hud.setStatus = (status) => calls.push(["status", status]);
@@ -263,6 +307,7 @@ test("a server of another protocol version closes every gate until the page relo
   assert.deepEqual([note.viewer.canEdit, note.viewer.canEditContent], [false, false]);
   table.store.patchLocal("n", { x: 99 });
   table.addNote({ x: 0, y: 0 });
+  table.addLabel({ x: 0, y: 0 });
   table.deleteSelection();
   assert.equal(note.data.x, undefined);
   assert.deepEqual(sent, []);
@@ -316,4 +361,28 @@ test("a preview sees the GM's content and changes nothing", () => {
   assert.equal(table.access.role, "preview");
   assert.deepEqual([last(calls, "add"), last(calls, "readOnly"), last(calls, "gmSearch"), last(calls, "viewOnly")], [false, true, true, false]);
   assert.deepEqual([table.access.seesHidden, table.access.mayManage], [true, false]);
+});
+
+test("dice: the GM sets, rolls and reskins any; a player their own unlocked ones, as the switches say", () => {
+  const dice = {
+    own: row("die", { controlled_by: [2] }),
+    foreign: row("die", { controlled_by: [3] }),
+    locked: row("die", { controlled_by: [2], locked: true }),
+    hidden: row("die", { controlled_by: [2], hidden: true }),
+  };
+  const ask = (access, question) => Object.keys(dice).filter((name) => access[question](dice[name]));
+  const gm = new Access({ me: GM });
+  assert.deepEqual(ask(gm, "mayRollDie"), ["own", "foreign", "locked", "hidden"]);
+  assert.deepEqual(ask(gm, "mayChangeDieSkin"), ["own", "foreign", "locked", "hidden"]);
+  assert.deepEqual(ask(new Access({ me: GM, locked: true }), "mayRollDie"), []);
+  const player = new Access({ me: PLAYER });
+  assert.deepEqual([ask(player, "mayRollDie"), ask(player, "mayChangeDieSkin")], [["own"], ["own"]]);
+  assert.ok(player.may("die", "create"), "players place dice by default");
+  player.update({ permissions: { die: { create: false, value: false, skin: false } } });
+  assert.deepEqual([ask(player, "mayRollDie"), ask(player, "mayChangeDieSkin"), player.may("die", "create")], [[], [], false]);
+  player.update({ permissions: { edit_all: true } });
+  assert.deepEqual(ask(player, "mayRollDie"), ["own", "foreign"]);
+  assert.deepEqual(ask(new Access({ role: "viewer", me: { user_id: 4, is_gm: false, role: "viewer" } }), "mayRollDie"), []);
+  // Not a die: nothing to roll.
+  assert.equal(gm.mayRollDie(row("token")), false);
 });

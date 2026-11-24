@@ -120,6 +120,18 @@ The following events can be dispatched via Javascript to influence the modal:
 * `modal-show`: The modal is shown with the current content.
 * `modal-fetch-and-show`: A URL is fetched via GET and shown in the modal. The event must be a `CustomEvent` with the same `detail` object as the data set in the HTML (data-modal-url is mapped to modalUrl).
 
+A modal opened from the sidebar usually closes it (`data-modal-event-show="sidebar-right-hide"`). When the sidebar is
+gone and the focus is not in the open modal, the modal takes the focus (and its focus trap) back, so Escape and Tab
+work in it.
+
+### Confirmation modals
+
+A destructive action that needs more than `data-action-trigger-confirm` (e.g. removing a template from a character,
+`characters/modals/remove_template.html`) opens a modal of its own: a view renders what the action does, a Cancel
+button (`data-bs-dismiss="modal"`) comes first, and the danger button names the action and carries the
+`data-action-trigger-*` request with `modal-hide` in its `data-action-trigger-event-after`. The modal, not the danger
+button, has the focus.
+
 ### Examples
 
 Trigger a modal via HTML
@@ -234,6 +246,7 @@ The default event of the element is disabled in this case.
 
 * `data-action-trigger-url`: **Required** This URL is fetched via `fetch()` with the method POST.
 * `data-action-trigger-method`: The HTTP method to use, defaults to `POST`.
+* `data-action-trigger-confirm`: If set, the request is sent only after this question is accepted via `confirm()`.
 * `data-action-trigger-event-type`: When to trigger, defaults to `click`. Can be set to `change`.
 * `data-action-trigger-event-after`: If set to a name, a CustomEvent with the given name from `document` is dispatched, once the post request is sent. If set to a comma separated list of event names, each event is dispatched after the modal is closed.
 

@@ -9,6 +9,8 @@ words like "Table" or "Stop" apart from the same msgids elsewhere in the project
 
 from django.utils.translation import pgettext
 
+from apps.rules.models import Foe
+
 
 def table_labels() -> dict[str, str]:
     return {
@@ -63,6 +65,84 @@ def table_labels() -> dict[str, str]:
         "upload.tooLarge": pgettext(
             "table", "{name} is too large ({size} MB); the limit is {limit} MB"
         ),
+        "upload.title": pgettext("table", "Add to the table"),
+        "upload.add": pgettext("table", "Add"),
+        "upload.adding": pgettext("table", "Adding…"),
+        "upload.done": pgettext("table", "Added"),
+        "upload.close": pgettext("table", "Close"),
+        "upload.cancel": pgettext("table", "Cancel"),
+        "upload.files": pgettext("table", "Files"),
+        "upload.name": pgettext("table", "Name"),
+        "upload.pasted": pgettext("table", "Pasted picture"),
+        "upload.nameMissing": pgettext("table", "Give it a name."),
+        "upload.nameTooLong": pgettext(
+            "table",
+            "The name may have at most {count} characters.",
+        ),
+        "upload.keepCampaign": pgettext("table", "Keep in the campaign"),
+        "upload.keepAdventure": pgettext("table", "Keep in the adventure"),
+        "upload.keepThis": pgettext("table", "Keep {name}"),
+        "upload.keepNoneHint": pgettext(
+            "table",
+            "The pictures stay on the table only.",
+        ),
+        "upload.audioStays": pgettext("table", "Audio stays on the table only."),
+        "upload.videoStays": pgettext("table", "Video stays on the table only."),
+        "upload.retry": pgettext("table", "Try again"),
+        "upload.wait": pgettext(
+            "table", "Finish the open upload first, then add more files."
+        ),
+        "upload.unsupportedFile": pgettext(
+            "table",
+            "Only pictures, audio and video go on the table: this file is left out.",
+        ),
+        "keep.hintCampaignMixed": pgettext(
+            "table",
+            "Handouts and maps go to the campaign's register under “Not in any scene”, where only you see them until you show them.",
+        ),
+        "keep.hintAdventureMixed": pgettext(
+            "table",
+            "Handouts and maps go to the adventure's register under “Not in any scene”.",
+        ),
+        "keep.handout": pgettext("table", "As handout"),
+        "keep.location": pgettext("table", "As map"),
+        "keep.none": pgettext("table", "Don't keep"),
+        "keep.hintCampaignHandout": pgettext(
+            "table",
+            "Handouts go to the campaign's register under “Not in any scene”, where only you see them until you show them.",
+        ),
+        "keep.hintCampaignMap": pgettext(
+            "table",
+            "Maps go to the campaign's register as locations, under “Not in any scene”, where only you see them until you show them.",
+        ),
+        "keep.hintAdventureHandout": pgettext(
+            "table", "Handouts go to the adventure's register under “Not in any scene”."
+        ),
+        "keep.hintAdventureMap": pgettext(
+            "table",
+            "Maps go to the adventure's register as locations, under “Not in any scene”.",
+        ),
+        "keep.asHandout": pgettext("table", "Keep as handout…"),
+        "keep.asMap": pgettext("table", "Keep as map…"),
+        "keep.asHandoutTitle": pgettext("table", "Keep as handout"),
+        "keep.asMapTitle": pgettext("table", "Keep as map"),
+        "keep.confirm": pgettext("table", "Keep"),
+        "keep.renameHint": pgettext(
+            "table",
+            "Renaming the picture or its entry in the register later changes only that one.",
+        ),
+        "keep.doneHandout": pgettext("table", "Kept as the handout “{name}”."),
+        "keep.doneMap": pgettext("table", "Kept as the map “{name}”."),
+        "kept.title": pgettext("table", "Plot"),
+        "kept.handout": pgettext("table", "Handout"),
+        "kept.map": pgettext("table", "Map"),
+        "kept.opens": pgettext("table", "Opens the plot in a new tab."),
+        "kept.renameHint": pgettext(
+            "table",
+            "Renaming the picture here leaves this name as it is.",
+        ),
+        "kept.openHandout": pgettext("table", "Open handout “{name}”"),
+        "kept.openMap": pgettext("table", "Open map “{name}”"),
         "paste.offline": pgettext(
             "table", "Not connected – the copies could not be pasted"
         ),
@@ -190,6 +270,7 @@ def table_labels() -> dict[str, str]:
         "note.style.hologram": pgettext("table", "Hologram"),
         "note.style.wanted": pgettext("table", "Wanted poster"),
         "note.style.logbook": pgettext("table", "Captain's log"),
+        "note.style.label": pgettext("table", "Text only"),
         "note.font.default": pgettext("table", "Plain"),
         "note.font.hand": pgettext("table", "Handwriting"),
         "note.font.serif": pgettext("table", "Serif"),
@@ -204,10 +285,22 @@ def table_labels() -> dict[str, str]:
         "note.size.m": pgettext("table", "Medium"),
         "note.size.l": pgettext("table", "Large"),
         "note.size.xl": pgettext("table", "Extra large"),
+        "note.size.2xl": pgettext("table", "Heading"),
+        "note.size.3xl": pgettext("table", "Large heading"),
+        "note.size.4xl": pgettext("table", "Huge"),
         "note.align.left": pgettext("table", "Left"),
         "note.align.center": pgettext("table", "Centred"),
         "note.align.right": pgettext("table", "Right"),
         "note.align.justify": pgettext("table", "Justified"),
+        "note.ink": pgettext("table", "Ink"),
+        "note.ink.light": pgettext("table", "Light"),
+        "note.ink.parchment": pgettext("table", "Parchment"),
+        "note.ink.red": pgettext("table", "Red"),
+        "note.ink.blue": pgettext("table", "Blue"),
+        "note.ink.green": pgettext("table", "Green"),
+        "note.ink.black": pgettext("table", "Black"),
+        "note.labelTitle": pgettext("table", "Text"),
+        "note.labelPlaceholder": pgettext("table", "Type the text…"),
         "effect.title": pgettext("table", "Animated effect"),
         "effect.kind": pgettext("table", "Effect"),
         "effect.none": pgettext("table", "None"),
@@ -335,6 +428,7 @@ def table_labels() -> dict[str, str]:
         "menu.toLayer": pgettext("table", "Move to layer: {layer}"),
         "menu.delete": pgettext("table", "Delete"),
         "menu.addNote": pgettext("table", "Add a note here"),
+        "menu.addLabel": pgettext("table", "Add text here"),
         "convert.toGmInfo": pgettext("table", "Convert to GM info"),
         "convert.toGmInfoCount": pgettext("table", "Convert {count} notes to GM info"),
         "convert.toNote": pgettext("table", "Convert to note"),
@@ -421,6 +515,7 @@ def table_labels() -> dict[str, str]:
         "add.title": pgettext("table", "Add to the table"),
         "add.media": pgettext("table", "Image, audio or video…"),
         "add.note": pgettext("table", "Note"),
+        "add.label": pgettext("table", "Text"),
         "add.group.pieces": pgettext("table", "Pieces"),
         "add.group.content": pgettext("table", "Notes & media"),
         "add.group.mark": pgettext("table", "Draw & mark"),
@@ -542,6 +637,10 @@ def table_labels() -> dict[str, str]:
         "session.expired": pgettext(
             "table", "You are no longer logged in. Please log in again."
         ),
+        "request.failed": pgettext(
+            "table",
+            "The server could not be reached. Check the connection and try again.",
+        ),
         "badge.hidden": pgettext("table", "Hidden from players"),
         "badge.fogged": pgettext("table", "In fog of war"),
         "badge.locked": pgettext("table", "Locked"),
@@ -572,7 +671,7 @@ def table_labels() -> dict[str, str]:
         "ping.you": pgettext("table", "You"),
         "ping.gm": pgettext("table", "{name} (GM)"),
         "pull.done": pgettext("table", "The players now see your view"),
-        "gather.here": pgettext("table", "Bring character tokens here"),
+        "gather.here": pgettext("table", "Gather party tokens here"),
         "gather.done": pgettext(
             "table", "Tokens moved: {moved}. Locked left in place: {locked}."
         ),
@@ -630,9 +729,28 @@ def table_labels() -> dict[str, str]:
         "world.foeMeta": pgettext("table", "{type} · health {health}"),
         "world.asToken": pgettext("table", "Place as token"),
         "world.placeFoe": pgettext("table", "Place {name} as a token"),
+        "world.foeFilters": pgettext("table", "Filter the foes"),
+        "world.foesFilterNoMatch": pgettext(
+            "table", "No foe matches the search and the filters."
+        ),
+        "world.clearFilters": pgettext("table", "Clear the filters"),
+        "foe.role": pgettext("table", "Role"),
+        "foe.tier": pgettext("table", "Tier"),
+        "foe.any": pgettext("table", "Any"),
+        "foe.tierN": pgettext("table", "Tier {tier}"),
+        "foe.tierOf": pgettext("table", "Tier {tier} of {max}"),
+        "adventure.foes": pgettext("table", "Foes"),
+        "adventure.count": pgettext("table", "How many {name}"),
+        "adventure.place": pgettext("table", "Place {count}"),
+        "adventure.placeFoe": pgettext("table", "Place a token of {name}"),
+        "adventure.placeFoes": pgettext("table", "Place {count} tokens of {name}"),
+        "adventure.countRange": pgettext("table", "Place between 1 and {max} tokens."),
+        "adventure.notFound": pgettext("table", "Not found in the adventure."),
+        # The roles keep the msgids of the foe forms and cards (rules.Foe.Role).
+        **{f"foe.role.{role.value}": str(role.label) for role in Foe.Role},
         "adventure.noPlot": pgettext("table", "This campaign has no adventure."),
         "adventure.error": pgettext("table", "Could not load the adventure: {message}"),
-        "menu.pull": pgettext("table", "Bring players here"),
+        "menu.pull": pgettext("table", "Bring players' view here"),
         "settings.open": pgettext("table", "Settings"),
         "settings.title": pgettext("table", "Settings"),
         "settings.dice": pgettext("table", "Dice"),
@@ -718,6 +836,9 @@ def table_labels() -> dict[str, str]:
         "perm.measure": pgettext("table", "Measures"),
         "perm.note": pgettext("table", "Notes"),
         "perm.path": pgettext("table", "Paths"),
+        "perm.die": pgettext("table", "Dice"),
+        "perm.prop.value": pgettext("table", "Value (set and roll)"),
+        "perm.prop.skin": pgettext("table", "Skin"),
         "perm.prop.shape": pgettext("table", "Shape"),
         "perm.prop.color": pgettext("table", "Colour"),
         "perm.prop.label": pgettext("table", "Label"),
@@ -820,6 +941,11 @@ def table_labels() -> dict[str, str]:
         "perf.dice.hint": pgettext(
             "table",
             "Off: a still glow instead of sparks and shakes. The dice still roll.",
+        ),
+        "perf.toss": pgettext("table", "Tossed dice and objects"),
+        "perf.toss.hint": pgettext(
+            "table",
+            "Off: dice and objects stay where you let go of them, and other people's tosses land at once.",
         ),
         "perf.token-motion": pgettext("table", "Gliding tokens"),
         "perf.token-motion.hint": pgettext(
@@ -1023,6 +1149,32 @@ def table_labels() -> dict[str, str]:
         "unit.ft": pgettext("table", "feet"),
         "add.measure": pgettext("table", "Measurement"),
         "add.props": pgettext("table", "Objects"),
+        "add.dice": pgettext("table", "Dice"),
+        "die.label": pgettext("table", "d{sides} showing {value}"),
+        "die.type": pgettext("table", "d{sides}"),
+        "die.title": pgettext("table", "Die"),
+        "die.sides": pgettext("table", "Sides"),
+        "die.value": pgettext("table", "Value"),
+        "die.skin": pgettext("table", "Skin"),
+        "die.roll": pgettext("table", "Roll"),
+        "die.keysHint": pgettext(
+            "table", "Mouse over a die: digits set it, R rolls it."
+        ),
+        "die.dropped": pgettext(
+            "table", "The connection was lost before every die was set or rolled."
+        ),
+        "die.rollCount": pgettext("table", "Roll {count} dice"),
+        "die.setValue": pgettext("table", "Set value…"),
+        "die.setTitle": pgettext("table", "Set value"),
+        "die.cancel": pgettext("table", "Cancel"),
+        "die.offline": pgettext(
+            "table", "Dice can be set and rolled only while the table is connected."
+        ),
+        "diceBag.title": pgettext("table", "Dice bag"),
+        "diceBag.hint": pgettext(
+            "table", "Drag a die onto the table, or press it to put it in the middle."
+        ),
+        "diceBag.place": pgettext("table", "Put a d{sides} on the table"),
         "props.title": pgettext("table", "Objects"),
         "props.empty": pgettext("table", "No objects for this world yet"),
         # Its own context: "Light" of the dice skins is the colour (Hell).

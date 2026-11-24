@@ -1,4 +1,5 @@
 // @ts-check
+import { DiePacer } from "./dieInput.js";
 import { readImageEffect } from "./ImageEffects.js";
 import { readGrid } from "./objects/grid.js";
 import { readBorder } from "./objects/token.js";
@@ -42,6 +43,13 @@ export class GmActions {
     this.noteLook = noteLook;
     this.canArrange = canArrange;
     this.snap = snap;
+    /** Sets and rolls, kept under the server's limit (dieInput.js). */
+    /** Told when sets or rolls waiting for a slot were given up (the connection went). */
+    this.onDiceDropped = () => {};
+    this.diePacer = new DiePacer({
+      send: (id, action, value) => this.sync.die?.(id, action, value) ?? false,
+      onDropped: () => this.onDiceDropped(),
+    });
   }
 
   /** Objects the GM may arrange. A battlemap (any map-layer object with a grid on, as the
@@ -185,11 +193,12 @@ export class GmActions {
   }
 
   /**
-   * Change the paper, font, text size or alignment of the notes among the objects.
+   * Change the paper, font, text size, alignment or (of a text label) ink of the notes among the
+   * objects.
    * @param {Iterable<string>} ids
    * @param {Partial<{style: import("./objects/noteStyles.js").NoteStyle,
    *   font: import("./objects/noteStyles.js").NoteFont, size: import("./objects/noteStyles.js").NoteSize,
-   *   align: import("./objects/noteStyles.js").NoteAlign}>} change
+   *   align: import("./objects/noteStyles.js").NoteAlign, ink: import("./objects/noteStyles.js").NoteInk}>} change
    */
   setNoteLook(ids, change) {
     const allowed = this.noteLook(change);
@@ -219,6 +228,42 @@ export class GmActions {
    */
   setImageFrame(ids, frame) {
     this.apply(ids, (object) => (IMAGE_KINDS.has(object.kind) ? { data: { imageFrame: frame } } : null));
+  }
+
+  /**
+   * Give the dice among the objects another skin.
+   * @param {Iterable<string>} ids
+   * @param {string} skin
+   */
+  setDieSkin(ids, skin) {
+    this.apply(ids, (object) => (object.kind === "die" && object.data.data?.skin !== skin ? { data: { skin } } : null));
+  }
+
+  /**
+   * Make the dice among the objects another type (the GM's); a value the new type cannot show
+   * becomes its highest, on the server.
+   * @param {Iterable<string>} ids
+   * @param {number} sides
+   */
+  setDieSides(ids, sides) {
+    this.apply(ids, (object) => (object.kind === "die" && object.data.data?.sides !== sides ? { data: { sides } } : null));
+  }
+
+  /**
+   * Set or roll dice (`die.set`, `die.roll`): they turn or tumble when the server answers. Paced
+   * under the server's limit (`DiePacer`): a roll of many dice goes out five at a time.
+   * @param {Iterable<string>} ids
+   * @param {"set" | "roll"} action
+   * @param {number} [value]
+   * @returns {boolean} false when nothing could be sent (offline)
+   */
+  dice(ids, action, value) {
+    if (this.store.access.readOnly || !this.sync.die) return false;
+    let sent = true;
+    for (const id of [...ids]) {
+      if (this.store.get(id)?.kind === "die") sent = this.diePacer.request(id, action, value) && sent;
+    }
+    return sent;
   }
 
   /**

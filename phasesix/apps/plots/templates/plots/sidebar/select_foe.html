@@ -33,7 +33,7 @@
             </p>
             <button type="button"
                     class="btn btn-primary btn-sm"
-                    data-modal-url="{% url 'characters:xhr_character_objects' object_type='foe' %}?campaign_pk={{ campaign.id }}&omit_category_list=true"
+                    data-modal-url="{% url 'characters:xhr_character_objects' object_type='foe' %}?campaign_pk={{ campaign.id }}&omit_category_list=true&place=plot"
                     data-modal-size-class="modal-xl"
                     data-modal-event-show="sidebar-right-hide"
                     data-modal-event-after="refresh-campaign-plot"

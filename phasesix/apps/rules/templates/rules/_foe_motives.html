@@ -1,0 +1,17 @@
+{% load i18n rules_extras %}
+{% comment %}
+  What the foe wants and how it fights, one or two sentences with a run-in label; nothing when
+  the foe has none. Takes `foe` and an optional `hide_motives`. Stands under the short
+  description wherever that shows (and on the wiki page, which hides it), in the table's panels
+  at the top of "About".
+  Only a reader who may have them gets them (rules_extras.foe_motives_shown: a canon foe's are
+  public, a homebrew foe's are for its writers and its campaign's game master), whoever includes
+  this; `hide_motives` hides them from more readers.
+{% endcomment %}
+{% foe_motives_shown foe hide=hide_motives as motives_shown %}
+{% if motives_shown %}
+  <p class="foe-motives">
+    <span class="foe-motives-label"><i class="gi gi-lorc-targeting" aria-hidden="true"></i>{% trans "Motives and tactics" %}:</span>
+    {% wiki_text foe.motives_and_tactics %}
+  </p>
+{% endif %}

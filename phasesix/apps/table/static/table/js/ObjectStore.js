@@ -21,7 +21,11 @@ const TRANSFORM_KEYS = new Set(["x", "y", "width", "height", "rotation"]);
  * @property {TableObject} removed
  * @property {{me: Me, table: TableInfo, first: boolean}} state  full (re-)sync received
  * @property {TableInfo} table  the table's settings changed (`table.updated`)
- * @property {{message: string, id?: string}} error
+ * @property {{message: string, id?: string, code?: string}} error
+ * @property {{id: string, action: "set" | "roll", value: number, by: number | null}} die  a die
+ *   was set or rolled; emitted right before its upsert, so it can animate to the new value
+ * @property {{id: string, kind: string, ms: number}} fling  a die or prop was tossed (`fling` on the upsert):
+ *   emitted right before its upsert, after `die`, so it can fly to its new box
  */
 
 /**
@@ -88,6 +92,8 @@ export class ObjectStore extends Emitter {
         this._reset(message);
         break;
       case "object.upserted":
+        if (message.die) this.emit("die", { id: message.object.id, action: message.die.action, value: message.die.value, by: message.by ?? null });
+        if (message.fling) this.emit("fling", { id: message.object.id, kind: message.object.kind, ms: Number(message.fling.ms) || 0 });
         this.upsert(message.object);
         break;
       case "object.preview": {
@@ -112,7 +118,7 @@ export class ObjectStore extends Emitter {
         break;
       case "error":
         if (message.id) this.revert(message.id);
-        this.emit("error", { message: message.message, id: message.id });
+        this.emit("error", { message: message.message, id: message.id, code: message.code });
         break;
       default:
         console.warn("[table] unknown message", message);

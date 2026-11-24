@@ -1,12 +1,15 @@
 from django.template import Context, Library, Template
+from django.utils.html import format_html_join
 
 from apps.armory.models import Item, RiotGear, Weapon
 from apps.body_modifications.models import BodyModification
+from apps.homebrew.visibility import shows_motives
 from apps.horror.models import Quirk
 from apps.magic.models import BaseSpell
 from apps.potions.models import Recipe
 from apps.rules.models import Foe
 from apps.rules.models import Template as PhaseSixTemplate
+from apps.rules.templatetags.rules_extras import viewer
 from apps.worlds.models import Language
 
 register = Library()
@@ -75,7 +78,23 @@ _OBJECT_WIDGET_TEMPLATES = {}
 
 
 @register.simple_tag(takes_context=True)
-def object_widget(context, obj, character=None, add_button=False, link_to_detail=False):
+def object_widget(
+    context,
+    obj,
+    character=None,
+    add_button=False,
+    link_to_detail=False,
+    hide_motives=None,
+):
+    """The card of ``obj`` by its type.
+
+    ``hide_motives``: a foe's card without its motives and tactics. Left out
+    (None), ``card_hides_motives`` decides, so a caller that forgets it never
+    shows a game master's foe to a player; a caller that knows its viewer may
+    see them passes False.
+    """
+    if hide_motives is None:
+        hide_motives = card_hides_motives(context, obj)
     template = _OBJECT_WIDGET_TEMPLATES.get(type(obj))
     if template is None:
         template = Template(_object_widget_source(type(obj)))
@@ -87,11 +106,30 @@ def object_widget(context, obj, character=None, add_button=False, link_to_detail
                 "character": character,
                 "add_button": add_button,
                 "link_to_detail": link_to_detail,
+                "hide_motives": hide_motives,
                 "world": context.get("world", None),
                 "user": context["user"],
             }
         )
     )
+
+
+def card_hides_motives(context, obj):
+    """Whether the card of ``obj`` leaves out a foe's motives and tactics.
+
+    The rule is ``apps.homebrew.visibility.shows_motives`` (canon foes' are
+    public, homebrew's are its writers' and its campaign's game master's),
+    which the partials apply anyway (``rules_extras.foe_motives_shown``). A
+    card list adds its own view: its ``character_object`` says whether the
+    viewer sees the campaign's secrets (``CharacterObject.sees_secrets``),
+    which is False in the game master's player preview too.
+    """
+    if not isinstance(obj, Foe) or not obj.is_homebrew:
+        return False
+    if not shows_motives(obj, viewer(context)):
+        return True
+    character_object = context.get("character_object")
+    return character_object is not None and not character_object.sees_secrets
 
 
 def _object_widget_source(model):
@@ -101,7 +139,7 @@ def _object_widget_source(model):
         Item: "{% load armory_extras %}{% item_widget obj character=character link_to_detail=link_to_detail %}",
         BaseSpell: "{% load rules_extras %}{% basespell_widget obj character=character %}",
         PhaseSixTemplate: "{% load rules_extras %}{% template_widget obj character=character add_button=add_button link_to_detail=link_to_detail %}",
-        Foe: "{% load rules_extras %}{% foe_widget obj character=character add_button=add_button link_to_detail=link_to_detail %}",
+        Foe: "{% load rules_extras %}{% foe_widget obj character=character add_button=add_button link_to_detail=link_to_detail hide_motives=hide_motives %}",
         Quirk: "{% load horror_extras %}{% quirk_widget obj character=character add_button=add_button %}",
         Language: "{% load world_extras %}{% language_widget obj character=character add_button=add_button %}",
         BodyModification: "{% load body_modification_extras %}{% body_modification_widget obj character=character add_button=add_button link_to_detail=link_to_detail %}",
@@ -130,6 +168,23 @@ def budget_cost(character_object, obj):
     if character_object.budget is None:
         return 0
     return character_object.get_cost(obj)
+
+
+@register.simple_tag
+def card_filter_attrs(character_object, obj):
+    """``data-filter-<param>="<value>"`` of ``obj`` for each of the card list's
+    filters (``CharacterObject.card_filters``), for the card's element."""
+    return format_html_join(
+        " ",
+        'data-filter-{}="{}"',
+        character_object.card_filter_values(obj).items(),
+    )
+
+
+@register.filter
+def with_choices(filters):
+    """The filters of ``filters`` that have anything to choose from."""
+    return [card_filter for card_filter in filters or () if card_filter.choices]
 
 
 @register.filter

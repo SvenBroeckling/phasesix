@@ -5,7 +5,7 @@ from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Count, F, Q
+from django.db.models import Count, F, Q, Sum
 from django.forms import modelform_factory
 from django.http import (
     Http404,
@@ -33,6 +33,7 @@ from django.views.generic import (
 from apps.campaigns.access import require_campaign_visible
 from apps.campaigns.models import Campaign
 from apps.characters.models import Character
+from apps.content_warnings.lists import plot_warnings_prefetch
 from apps.plots.canon import mastering_preview, report_messages
 from apps.plots.chronicle import (
     chronicle_context,
@@ -65,12 +66,13 @@ from apps.plots.models import (
     Location,
     Plot,
     PlotElement,
+    PlotElementFoe,
     may_delete_linked,
     unlinked_fate,
 )
 from apps.plots.npcs import NPC_ROLE_SUGGESTIONS, create_quick_npc
 from apps.plots.openai import PlotOpenAIService
-from apps.plots.pickers import Picker, PickerGroup, render_picker
+from apps.plots.pickers import Picker, PickerFilter, PickerGroup, render_picker
 from apps.plots.visibility import (
     PLOT_CONTENT_KINDS,
     PlotContent,
@@ -426,6 +428,39 @@ class XhrTogglePlotElementLinkVisibilityView(PlotElementLinkMixin, View):
                     is_visible=True,
                     **{f"{field}_id": self.kwargs["object_pk"]},
                 ).exists(),
+            }
+        )
+
+
+class XhrPlotElementFoeCountView(PlotElementLinkMixin, View):
+    """Set how many of a foe a scene has (``PlotElementFoe.count``, POST
+    ``count``), within the model's bounds (1 to ``MAX_COUNT``).
+
+    200 ``{"status", "element_id", "kind", "object_id", "count",
+    "foe_count"}``, ``foe_count`` being the scene's foes summed over its
+    links; 400 ``{"error"}`` for a count out of bounds or not a number.
+    """
+
+    def post(self, request, *args, **kwargs):
+        form_class = modelform_factory(PlotElementFoe, fields=["count"])
+        form = form_class(request.POST, instance=self.link)
+        if not form.is_valid():
+            errors = (error for field in form.errors.values() for error in field)
+            return JsonResponse({"error": " ".join(errors)}, status=400)
+        link = form.save(commit=False)
+        # Only the count: the link's visibility may be toggled at the same moment.
+        link.save(update_fields=["count"])
+        foe_count = PlotElementFoe.objects.filter(
+            plotelement=self.plot_element
+        ).aggregate(total=Sum("count"))["total"]
+        return JsonResponse(
+            {
+                "status": "ok",
+                "element_id": self.plot_element.id,
+                "kind": self.kind,
+                "object_id": self.kwargs["object_pk"],
+                "count": link.count,
+                "foe_count": foe_count,
             }
         )
 
@@ -801,8 +836,11 @@ INLINE_MASTER_PLOT_FIELDS = (
     "epoch_extension",
     "language",
     "extensions",
+    "epoch_extensions",
     "image",
 )
+# Many-to-many fields of the inline editor: saved with ``save_m2m``.
+INLINE_M2M_FIELDS = {"extensions", "epoch_extensions"}
 INLINE_PLOT_ELEMENT_FIELDS = ("name", "player_summary", "gm_notes")
 # Markdown texts: they may be emptied and are answered with their rendered HTML.
 INLINE_MARKUP_FIELDS = {
@@ -820,8 +858,8 @@ def inline_field_value(instance, field):
         plot = instance.plot if isinstance(instance, PlotElement) else instance
         html = WikiLinks.for_plot(plot).replace(phasesix_markup(value))
         return value, html
-    if field == "extensions":
-        extensions = list(instance.extensions.all())
+    if field in INLINE_M2M_FIELDS:
+        extensions = list(getattr(instance, field).all())
         return (
             [extension.pk for extension in extensions],
             escape(", ".join(str(extension) for extension in extensions)),
@@ -842,11 +880,14 @@ def inline_field_value(instance, field):
 class InlineFieldMixin:
     """Save one allowed field from POST ``field`` and ``value``, answer JSON.
 
-    ``value`` repeats for the extensions; the image comes as an uploaded file
+    ``value`` repeats for the extensions and further epochs; the image comes as an uploaded file
     in ``value``, and without one it is removed. Validation uses
     ``get_inline_form()``, so labels, widgets and querysets stay those of the
     full form. 200 ``{"value", "html"}`` or 400 ``{"error"}``.
     """
+
+    def inline_saved(self, instance, field):
+        """Called after ``field`` of ``instance`` is saved."""
 
     def post(self, request, *args, **kwargs):
         instance = self.get_inline_object()
@@ -873,7 +914,7 @@ class InlineFieldMixin:
             errors = form.errors.get(field) or form.non_field_errors()
             return JsonResponse({"error": " ".join(errors)}, status=400)
         instance = form.save(commit=False)
-        if field == "extensions":
+        if field in INLINE_M2M_FIELDS:
             form.save_m2m()
         else:
             if field in INLINE_MARKUP_FIELDS:
@@ -884,12 +925,18 @@ class InlineFieldMixin:
                 update_fields.append("modified_at")
             # Only this field: another one may be saving at the same moment.
             instance.save(update_fields=update_fields)
+        self.inline_saved(instance, field)
         value, html = inline_field_value(instance, field)
         return JsonResponse({"value": value, "html": html})
 
 
 class XhrPlotFieldView(InlineFieldMixin, PlotEditMixin, View):
     """One field of a plot, for its campaign's game master or staff (masters)."""
+
+    def inline_saved(self, plot, field):
+        # The plot's own epoch is no further one.
+        if field == "epoch_extension":
+            plot.epoch_extensions.remove(plot.epoch_extension_id)
 
     def get_plot(self):
         return get_object_or_404(
@@ -1442,9 +1489,26 @@ class XhrCreatePlotNpcView(PlotElementEditMixin, View):
         return response
 
 
+#: The foe picker's filters: GET ``role`` (a ``Foe.Role`` value) and ``tier``
+#: (1 to 4).
+FOE_PICKER_FILTERS = (
+    PickerFilter(
+        "role", Foe._meta.get_field("role").verbose_name, Foe.Role.choices, "role"
+    ),
+    PickerFilter(
+        "tier",
+        Foe._meta.get_field("tier").verbose_name,
+        [(tier, str(tier)) for tier in range(Foe.TIER_MIN, Foe.TIER_MAX + 1)],
+        "tier",
+    ),
+)
+
+
 def foe_picker_context(request, plot, element=None):
     """The foe sidebar: the foes ``plot`` offers, for ``element`` (without the
-    ones it links) or, without one, for the plot's pool (without the pool)."""
+    ones it links) or, without one, for the plot's pool (without the pool).
+
+    The rows are filtered by ``FOE_PICKER_FILTERS`` (``picker.filters``)."""
     taken = element.foes.all() if element is not None else plot.foes.all()
     foes = (
         Foe.objects.for_plot(plot)
@@ -1489,6 +1553,7 @@ def foe_picker_context(request, plot, element=None):
         url,
         groups,
         f"picker-foe-{element.pk if element is not None else 'plot'}",
+        filters=FOE_PICKER_FILTERS,
     )
     return {
         "object": element,
@@ -1807,7 +1872,10 @@ class PlotLibraryView(TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        plots = library_plots(self.request.user, self.request.world)
+        # The cards show their content warnings (content_warning_labels).
+        plots = library_plots(self.request.user, self.request.world).prefetch_related(
+            plot_warnings_prefetch()
+        )
         selected = self.selected_filters()
         one_world = self.request.world is not None
         if "world" in selected:

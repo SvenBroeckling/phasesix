@@ -11,16 +11,17 @@
  * they are the GM, a viewer, locked out) is `Access`'s to say (access.js).
  */
 
-/** @typedef {"measure" | "note" | "path"} PermissionKind */
+/** @typedef {"measure" | "note" | "path" | "die"} PermissionKind */
 /** @typedef {Record<PermissionKind, Record<string, boolean>> & {ping: boolean, edit_all: boolean}} PlayerPermissions */
 
 /** @type {PermissionKind[]} */
-export const PERMISSION_KINDS = ["measure", "note", "path"];
+export const PERMISSION_KINDS = ["measure", "note", "path", "die"];
 
 /** Per kind: property -> the data keys it guards (in display order). */
 export const PERMISSION_PROPERTIES = /** @type {Record<PermissionKind, Record<string, string[]>>} */ ({
   measure: { shape: ["shape", "angle"], color: ["color"], label: ["name"] },
-  note: { text: ["text", "name"], style: ["style"], font: ["font"], size: ["size"], color: ["color"], align: ["align"] },
+  // `color` guards a paper's colour and a text label's ink.
+  note: { text: ["text", "name"], style: ["style"], font: ["font"], size: ["size"], color: ["color", "ink"], align: ["align"] },
   path: {
     shape: ["nodes", "closed"],
     style: ["style"],
@@ -32,10 +33,13 @@ export const PERMISSION_PROPERTIES = /** @type {Record<PermissionKind, Record<st
     label: ["label", "label_side", "name"],
     motion: ["motion", "motion_speed", "animate"],
   },
+  // `value` also covers die.set and die.roll; the sides are the GM's.
+  die: { value: ["value"], skin: ["skin"] },
 });
 
 /**
- * What players could always do: measures, restyling the paths they control, pings.
+ * What players could always do: measures, restyling the paths they control, pings, and dice
+ * (placing, setting and rolling them, choosing their skin).
  * @returns {PlayerPermissions}
  */
 function defaultPermissions() {
@@ -45,6 +49,7 @@ function defaultPermissions() {
     measure: { create: true, ...all(PERMISSION_PROPERTIES.measure, true) },
     note: { create: false, ...all(PERMISSION_PROPERTIES.note, false) },
     path: { create: false, ...all(PERMISSION_PROPERTIES.path, true) },
+    die: { create: true, ...all(PERMISSION_PROPERTIES.die, true) },
     ping: true,
     edit_all: false,
   };

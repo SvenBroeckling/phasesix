@@ -1,133 +1,116 @@
-{% load armory_extras %}
-{% load i18n characters_extras characters_extras rules_extras %}
+{% load i18n armory_extras characters_extras rules_extras %}
 
-{% if may_edit %}
-  <div class="row">
-    <div class="col-12">
-      <div class="btn-group w-100">
-        <button class="btn btn-warning btn-sm"
+<div class="sidebar-stack">
+  <div class="sidebar-hero">
+    <div class="sidebar-figure">
+      {% if object.riot_gear.type.is_shield %}
+        <span class="sidebar-figure-value">{% color_value_span object.riot_gear.shield_cover 6 invert=True %}+</span>
+        <span class="sidebar-figure-label">{% trans 'Cover' %}</span>
+      {% else %}
+        <span class="sidebar-figure-value">{% riot_gear_protection_display object.riot_gear %}</span>
+        <span class="sidebar-figure-label">{% trans 'Protection' %}</span>
+      {% endif %}
+    </div>
+    <div class="sidebar-figure">
+      <span class="sidebar-figure-value">{% color_value_span object.condition 100 %}<span class="sidebar-figure-of">%</span></span>
+      <span class="sidebar-figure-label">{% trans 'Condition' %}</span>
+    </div>
+  </div>
+
+  {% if may_edit %}
+    <div class="sidebar-actions">
+      <div class="form-check form-switch sidebar-switch">
+        <input class="form-check-input" type="checkbox"
+               id="equip-switch-{{ object.id }}" {% if object.is_equipped %}checked{% endif %}
+               data-action-trigger-event-after="refresh-character-gear,sidebar-right-refresh"
+               data-action-trigger-event-type="change"
+               data-action-trigger-url="{% url 'characters:xhr_toggle_riot_gear_equipped' pk=object.character.id riot_gear_pk=object.id %}">
+        <label class="form-check-label" for="equip-switch-{{ object.id }}">{% trans 'Is equipped' %}</label>
+      </div>
+      <div class="sidebar-action-row">
+        <button type="button" class="btn sidebar-step"
                 data-action-trigger-event-after="refresh-character-gear,sidebar-right-refresh"
                 data-action-trigger-url="{% url 'characters:xhr_riot_gear_condition' pk=object.character.id riot_gear_pk=object.id mode="damage" %}">
-          <i class="fas fa-times fa-fw"></i> {% trans 'Damage' %}</button>
-        <button class="btn btn-success btn-sm"
+          <i class="fas fa-times fa-fw" aria-hidden="true"></i> {% trans 'Damage' %}</button>
+        <button type="button" class="btn sidebar-step"
                 data-action-trigger-event-after="refresh-character-gear,sidebar-right-refresh"
                 data-action-trigger-url="{% url 'characters:xhr_riot_gear_condition' pk=object.character.id riot_gear_pk=object.id mode="repair" %}">
-          <i class="fas fa-wrench fa-fw"></i> {% trans 'Repair' %}</button>
+          <i class="fas fa-wrench fa-fw" aria-hidden="true"></i> {% trans 'Repair' %}</button>
       </div>
     </div>
+  {% endif %}
 
-    <div class="col-12">
-      <div class="btn-group w-100">
-        <button class="btn btn-danger btn-sm mt-1"
-                data-action-trigger-method="DELETE"
-                data-action-trigger-event-after="refresh-character-gear,sidebar-right-hide"
-                data-action-trigger-url="{% url 'characters:xhr_character_objects' pk=object.character.id object_type="riot_gear" %}?object_id={{ object.id }}">
-          <i class="fas fa-trash"></i> {% trans 'Remove' %}</button>
-      </div>
+  {% if object.riot_gear.description %}
+    <div class="sidebar-prose">
+      {{ object.riot_gear.description|phasesix_markup }}
     </div>
-  </div>
-  <div class="col-12">
-    <div class="form-check form-switch mt-2">
-      <input class="form-check-input" type="checkbox"
-             id="equip-switch-{{ object.id }}" {% if object.is_equipped %}checked{% endif %}
-             data-action-trigger-event-after="refresh-character-gear,sidebar-right-refresh"
-             data-action-trigger-event-type="change"
-             data-action-trigger-url="{% url 'characters:xhr_toggle_riot_gear_equipped' pk=object.character.id riot_gear_pk=object.id %}">
-      <label class="form-check-label" for="equip-switch-{{ r.id }}">{% trans 'Is equipped' %}</label>
+  {% endif %}
+
+  {% object_modifiers object.riot_gear.riotgearmodifier_set.all as modifiers %}
+  {% if modifiers %}
+    <section class="sidebar-section">
+      <h3 class="sidebar-section-title">{% trans "Modifiers" %}</h3>
+      {% include "rules/_modifier_widget.html" %}
+    </section>
+  {% endif %}
+
+  {% if object.riot_gear.shield_cover %}
+    <section class="sidebar-section">
+      <h3 class="sidebar-section-title">{% trans "Shield Cover" %}</h3>
+      <p class="sidebar-section-intro">
+        {% blocktrans with t_cover=object.riot_gear.shield_cover %}
+          This shield provides {{ t_cover }} cover. Roll a d6 for each hit, a success prevents that hit.
+        {% endblocktrans %}
+      </p>
+      {% if may_edit %}
+        <div class="sidebar-dice-grid">
+          {% with ""|center:36 as range %}
+            {% for _ in range %}
+              <button type="button" class="btn btn-outline-primary dice-roll"
+                      data-dice-roll="{{ forloop.counter }}d6"
+                      data-dice-header="{{ forloop.counter }}d6"
+                      data-dice-description="{% trans 'Shield Cover' %}"
+                      data-dice-character="{{ object.character.id }}">{{ forloop.counter }}</button>
+            {% endfor %}
+          {% endwith %}
+        </div>
+      {% endif %}
+    </section>
+  {% endif %}
+
+  <dl class="sidebar-facts">
+    <div class="sidebar-fact">
+      <dt><i class="fas fa-running fa-fw" aria-hidden="true"></i> {% trans 'Encumbrance' %}</dt>
+      <dd>{% color_value_span object.riot_gear.encumbrance 3 %}</dd>
     </div>
-  </div>
-{% endif %}
-
-<div class="row mt-4">
-  <div class="col-12">
-    {{ object.riot_gear.description|phasesix_markup }}
-  </div>
-</div>
-
-{% if object.riot_gear.riotgearmodifier_set.exists %}
-  <div class="mb-3">
-    {% modifier_widget object.riot_gear.riotgearmodifier_set.all %}
-  </div>
-{% endif %}
-
-{% if object.riot_gear.shield_cover %}
-  <div class="row">
-    <div class="col-12 mb-3 mt-2">
-      {% blocktrans with t_cover=object.riot_gear.shield_cover %}
-        This shield provides {{ t_cover }} cover. Roll a d6 for each hit, a success prevents that hit.
-      {% endblocktrans %}
+    <div class="sidebar-fact">
+      <dt><i class="fas fa-balance-scale fa-fw" aria-hidden="true"></i> {% trans 'Weight' %}</dt>
+      <dd>{% color_value_span object.riot_gear.weight 100 invert=True %}</dd>
     </div>
-    {% if may_edit %}
-      {% with ""|center:36 as range %}
-        {% for _ in range %}
-          <div class="col-2 mb-2">
-            <button class="btn btn-primary btn-sm w-100 dice-roll mb-1"
-                    data-dice-roll="{{ forloop.counter }}d6"
-                    data-dice-header="{{ forloop.counter }}d6"
-                    data-dice-description="{% trans 'Shield Cover' %}"
-                    data-dice-character="{{ object.character.id }}">{{ forloop.counter }}
-            </button>
-          </div>
-        {% endfor %}
+    <div class="sidebar-fact">
+      <dt><i class="fas fa-eye-slash fa-fw" aria-hidden="true"></i> {% trans 'Concealment' %}</dt>
+      <dd>{% color_value_span object.riot_gear.concealment 5 invert=True %}</dd>
+    </div>
+    {% if object.character.currency_map %}
+      {% with cmu=object.character.currency_map.currencymapunit_set.earliest %}
+        <div class="sidebar-fact">
+          <dt><i class="{{ cmu.fa_icon_class }} {{ cmu.color_class }} fa-fw" aria-hidden="true"></i> {% trans 'Price' %}</dt>
+          <dd>{% color_value_span object.riot_gear.price 1000 invert=True %}</dd>
+        </div>
       {% endwith %}
     {% endif %}
-  </div>
-{% endif %}
+  </dl>
 
-<div class="row">
-  <div class="col-12">
-    <div class="card mb-2 mt-2">
-      <ul class="list-group list-group-flush">
-        {% if object.riot_gear.type.is_shield %}
-          <li class="list-group-item">
-            <i class="fas fa-shield-alt fa-fw"></i>
-            {% trans 'Cover' %}
-            <span class="float-end">{% color_value_span object.riot_gear.shield_cover 6 invert=True %}+</span>
-          </li>
-        {% else %}
-          <li class="list-group-item">
-            <i class="fas fa-shield-alt fa-fw"></i>
-            {% trans 'Protection' %}
-            <span class="float-end">
-               {% riot_gear_protection_display object.riot_gear %}
-            </span>
-          </li>
-        {% endif %}
-
-        <li class="list-group-item">
-          <i class="fas fa-running fa-fw"></i>
-          {% trans 'Encumbrance' %}
-          <span class="float-end">{% color_value_span object.riot_gear.encumbrance 3 %}</span>
-        </li>
-        <li class="list-group-item">
-          <i class="fas fa-balance-scale fa-fw"></i>
-          {% trans 'Weight' %}
-          <span class="float-end">{% color_value_span object.riot_gear.weight 100 invert=True %}</span>
-        </li>
-        <li class="list-group-item">
-          <i class="fas fa-eye-slash fa-fw"></i>
-          {% trans 'Concealment' %}
-          <span class="float-end">{% color_value_span object.riot_gear.concealment 5 invert=True %}</span>
-        </li>
-        <li class="list-group-item">
-          <i class="fas fa-angle-double-right fa-fw"></i>
-          {% trans 'Condition' %}
-          <span class="float-end">{% color_value_span object.condition 100 %}%</span>
-        </li>
-        {% if object.character.currency_map %}
-          {% with cmu=object.character.currency_map.currencymapunit_set.earliest %}
-            <li class="list-group-item">
-              <i class="{{ cmu.fa_icon_class }} {{ cmu.color_class }} fa-fw"></i>
-              {% trans 'Price' %}
-              <span class="float-end">{% color_value_span object.riot_gear.price 1000 invert=True %}</span>
-            </li>
-          {% endwith %}
-        {% endif %}
-      </ul>
+  {% if may_edit %}
+    <div class="sidebar-actions is-footer">
+      <button type="button" class="btn btn-outline-danger"
+              data-action-trigger-method="DELETE"
+              data-action-trigger-event-after="refresh-character-gear,sidebar-right-hide"
+              data-action-trigger-url="{% url 'characters:xhr_character_objects' pk=object.character.id object_type="riot_gear" %}?object_id={{ object.id }}">
+        <i class="fas fa-trash fa-fw" aria-hidden="true"></i> {% trans 'Remove' %}</button>
     </div>
-    {% if user.is_superuser %}
-      <a href="{% url 'admin:armory_riotgear_change' object.riot_gear.id %}"
-         style="font-size: xx-small">admin</a>
-    {% endif %}
-  </div>
+  {% endif %}
+
+  {% url 'admin:armory_riotgear_change' object.riot_gear.id as admin_url %}
+  {% include "characters/sidebar/_admin_link.html" with url=admin_url %}
 </div>

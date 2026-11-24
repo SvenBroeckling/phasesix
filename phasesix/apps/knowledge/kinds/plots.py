@@ -12,7 +12,9 @@ game master as well.
 A master plot's own foes and items are its plot lore, listed for its
 editors in ``/plots/<id>/foes/`` and ``/plots/<id>/items/`` (``LoreList``;
 the lists live in the foes and items kinds). Its elements link the world's
-foes and its lore foes; a campaign plot's link the campaign's foes.
+foes and its lore foes; a campaign plot's link the campaign's foes. A
+scene's foe link counts how many of the foe it has (``foe_counts``). Foe rows
+in every list carry the foe's role and tier (:func:`foe_tags`).
 
 Predefined characters (``Character.is_pregen``) belong to the plot like its
 NPCs, but no element links them and they are no NPCs: players pick one when
@@ -32,11 +34,13 @@ from django.utils.text import Truncator
 from apps.armory.models import Item
 from apps.campaigns.own_worlds import generic_world_extension
 from apps.characters.models import Character
+from apps.content_warnings import lists as warning_lists
 from apps.knowledge.docs import (
     Doc,
     Entry,
     assign,
     bullet,
+    check_range,
     check_ranges,
     document,
     image_url,
@@ -46,8 +50,13 @@ from apps.knowledge.docs import (
     save_image,
     searcher,
 )
-from apps.knowledge.kinds.tables import plot_tables_path
-from apps.knowledge.kinds.world import image_prompt_path, readable_worlds
+from apps.knowledge.kinds import content_warnings
+from apps.knowledge.kinds.tables import plot_tables_path, tables_line
+from apps.knowledge.kinds.world import (
+    image_prompt_path,
+    readable_extensions,
+    readable_worlds,
+)
 from apps.plots.forms import QuickNpcForm
 from apps.plots.models import (
     MAX_SESSIONS,
@@ -57,6 +66,7 @@ from apps.plots.models import (
     Location,
     Plot,
     PlotElement,
+    PlotElementFoe,
     may_delete_linked,
 )
 from apps.plots.npcs import (
@@ -89,12 +99,21 @@ character of their own. Where a plot's own foes and \
 items go depends on the plot. A campaign plot links the campaign's foes; as \
 game master, create a missing foe as campaign homebrew in \
 /campaigns/<slug>/foes/, and items the party can find, such as treasure, keys \
-or artefacts, as campaign homebrew in /campaigns/<slug>/items/. A master plot \
+or artefacts, as campaign homebrew in /campaigns/<slug>/items/. Both start \
+hidden from the players until the game master shows them \
+(`visible_to_players`), a scene shows the foe or a player character holds the \
+item. A master plot \
 (frontmatter `is_master: true`) has no campaign: campaigns adopt copies of \
 it. Its elements link the world's foes and its plot lore: create its unique \
 foes in /plots/<id>/foes/ and its items in /plots/<id>/items/, never as a \
 campaign's homebrew; every adopting campaign gets its own copies. Give foes \
-and items a German and English text and an image. Elements cannot link \
+and items a German and English text and an image. A scene's foe link counts \
+how many of the foe the scene has: set `foe_counts` ({path: number}) in the \
+element document; foe rows give each foe's role and tier to build \
+encounters with. A plot that visits other epochs, as in time travel, lists \
+them in `epoch_extensions` of /plots/<id>.md: their canon foes then join the \
+foes its elements may link (each epoch's foes are listed in \
+/extensions/<identifier>/foes/). Elements cannot link \
 items, so name them in the element's text. Keep names, places and history \
 consistent with the world's wiki and the campaign's characters. Plot texts \
 may link the plot world's wiki pages with [[slug|Label]]. When you write a \
@@ -128,6 +147,14 @@ PLOT_FIELDS = {
     "custom_characters_allowed": "true: players who join may also create a "
     "character of their own instead of taking a predefined one "
     "(/plots/<id>/pregens/index.md). An adopting campaign copies it.",
+    "epoch_extensions": "Further epochs the plot visits, as in time travel: a "
+    "list of epoch identifiers from the Epochs of /extensions/index.md, "
+    "replacing the current ones; [] clears them, the plot's own epoch is left "
+    "out. Their canon foes join the foes this plot and its campaign offer; "
+    "characters, items and the world stay in the plot's own epoch. Plot lore "
+    "foes created in /plots/<id>/foes/ and canon made from the plot's lore get "
+    "the plot's own epoch only. A campaign plot made from a master starts with "
+    "the master's.",
 }
 # A master's place in its world's suggested play order, for staff (who set it
 # on the curators desk too, ``PlayOrderView``).
@@ -147,17 +174,28 @@ PLOT_RANGES = {
     "starting_template_points": (0, MAX_STARTING_TEMPLATE_POINTS),
     "play_order": (1, 32767),
 }
+# Said in each link field's hint: the order of a written list counts.
+LINK_ORDER = (
+    " The element lists its links in the order they were made: new ones follow "
+    "in the order you write them, kept ones keep their place."
+)
 ELEMENT_FIELDS = {
     "name": "Title of the chapter or scene.",
     "player_summary": "Markdown players read once the game master reveals it.",
     "gm_notes": "Markdown for the game master only.",
     "parent": "Path of the parent element, or null for a chapter.",
     "ordering": "Position among its siblings (integer).",
-    "npcs": "All linked NPCs: paths from /plots/<id>/npcs/index.md.",
+    "npcs": "All linked NPCs: paths from /plots/<id>/npcs/index.md." + LINK_ORDER,
     "foes": "All linked foes: paths (/foes/<slug>.md) of the campaign's foes; "
-    "on a master plot of the world's foes and its plot lore.",
-    "handouts": "All linked handouts: paths of this plot's handouts.",
-    "locations": "All linked locations: paths of this plot's locations.",
+    "on a master plot of the world's foes and its plot lore. A new link counts "
+    "1 foe, a kept one keeps its count." + LINK_ORDER,
+    "foe_counts": "How many of each linked foe the scene has, as {path: number} "
+    f"(1 to {PlotElementFoe.MAX_COUNT}), e.g. "
+    '{"/foes/wolf.md": 6}; the number a table offers to place. Only the foes '
+    "you name change; each must be linked (in `foes` of the same write or "
+    "already).",
+    "handouts": "All linked handouts: paths of this plot's handouts." + LINK_ORDER,
+    "locations": "All linked locations: paths of this plot's locations." + LINK_ORDER,
 }
 # Element field -> link kind of PLOT_ELEMENT_LINKS.
 LINK_FIELDS = {
@@ -181,6 +219,23 @@ def character_path(character):
 
 def foe_path(foe):
     return link("foe", slug=foe.slug)
+
+
+def foe_tags(foe, count=None):
+    """``"6x, bruiser, tier 3"``: a scene link's ``count`` (if given), the
+    foe's role and tier, as far as they are set; blank without any. Reads
+    only the foe's own columns, so lists need no query per row."""
+    parts = [f"{count}x"] if count is not None else []
+    if foe.role:
+        parts.append(foe.role)
+    if foe.tier is not None:
+        parts.append(f"tier {foe.tier}")
+    return ", ".join(parts)
+
+
+def joined(*parts, sep="; "):
+    """The non-empty ``parts`` joined by ``sep``."""
+    return sep.join(part for part in parts if part)
 
 
 def snippet(text):
@@ -357,11 +412,13 @@ class PlotView:
 
     def foe_entries(self):
         entries = [
-            Entry(foe_path(foe), foe.name, describe("", foe.is_visible, self))
+            Entry(
+                foe_path(foe), foe.name, describe(foe_tags(foe), foe.is_visible, self)
+            )
             for foe in self.content.foes
         ]
         entries += [
-            Entry(foe_path(foe), foe.name, UNASSIGNED)
+            Entry(foe_path(foe), foe.name, joined(foe_tags(foe), UNASSIGNED))
             for foe in self.content.unassigned_foes
         ]
         return entries
@@ -489,23 +546,59 @@ class PlotView:
         refs = [ref(value, field) for value in values]
         if key == "pk":
             refs = [value if value.isdigit() else "0" for value in refs]
-        items = list(queryset.filter(**{f"{key}__in": refs}))
-        found = {str(getattr(item, key)) for item in items}
+        found = {
+            str(getattr(item, key)): item
+            for item in queryset.filter(**{f"{key}__in": refs})
+        }
         for value, item_ref in zip(values, refs, strict=True):
             if item_ref not in found:
                 raise ValidationError(
                     f"{field}: {value} is not in this plot's or campaign's scope."
                 )
-        return items
+        # In the written order, each once.
+        return list({item_ref: found[item_ref] for item_ref in refs}.values())
 
     def set_links(self, element, kind, items):
-        """Link exactly ``items``; kept links keep their visibility, new ones are hidden."""
+        """Link exactly ``items``; kept links keep their place and visibility
+        (and a foe its count), new ones are hidden and follow in the order of
+        ``items``, as the element lists its links in the order they were made."""
         relation, through = PLOT_ELEMENT_LINKS[kind]
+        links = through.objects.filter(plotelement=element)
         # What is unlinked stays on the plot, unassigned.
-        through.objects.filter(plotelement=element).exclude(
-            **{f"{through.item_field}__in": items}
-        ).delete()
-        getattr(element, relation).add(*items, through_defaults={"is_visible": False})
+        links.exclude(**{f"{through.item_field}__in": items}).delete()
+        kept = set(links.values_list(f"{through.item_field}_id", flat=True))
+        # One by one: add() with several makes the links in no particular order.
+        for item in items:
+            if item.pk not in kept:
+                getattr(element, relation).add(
+                    item, through_defaults={"is_visible": False}
+                )
+
+    def resolve_counts(self, element, value, foes):
+        """``{foe pk: count}`` from ``foe_counts`` (``{path: number}``).
+
+        Each foe must be linked once the write is done: in ``foes`` (the
+        write's new list) or, without one, already.
+        """
+        if not isinstance(value, dict):
+            raise ValidationError(
+                'foe_counts: expected an object such as {"/foes/wolf.md": 6}.'
+            )
+        if foes is None:
+            foes = list(element.foes.all()) if element.pk else []
+        linked = {foe.slug: foe for foe in foes}
+        counts = {}
+        for foe_ref, count in value.items():
+            foe = linked.get(ref(foe_ref, "foe_counts"))
+            if foe is None:
+                raise ValidationError(
+                    f"foe_counts: {foe_ref} is not linked to this element; add it "
+                    "to `foes` too."
+                )
+            counts[foe.pk] = check_range(
+                f"foe_counts {foe_ref}", count, 1, PlotElementFoe.MAX_COUNT
+            )
+        return counts
 
     def save_element(self, element, fields):
         fields = dict(fields)
@@ -514,6 +607,11 @@ class PlotView:
             for field in LINK_FIELDS
             if field in fields
         }
+        counts = {}
+        if "foe_counts" in fields:
+            counts = self.resolve_counts(
+                element, fields.pop("foe_counts"), links.get("foes")
+            )
         if "parent" in fields:
             parent = fields.pop("parent")
             element.parent = parent and self.resolve_element(parent, "parent") or None
@@ -531,6 +629,10 @@ class PlotView:
         element.save()
         for field, items in links.items():
             self.set_links(element, LINK_FIELDS[field], items)
+        for foe_id, count in counts.items():
+            PlotElementFoe.objects.filter(plotelement=element, foe_id=foe_id).update(
+                count=count
+            )
         return self.element_path(element.pk)
 
     def target_element(self, fields):
@@ -540,6 +642,43 @@ class PlotView:
         if value is not None:
             return self.resolve_element(value, "element")
         return None
+
+
+def further_epochs(plot, value):
+    """The epochs ``epoch_extensions`` names, by identifier: selectable
+    epochs and those the plot already has (a retired one it lists stays when
+    written back), without the plot's own."""
+    if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+        raise ValidationError(
+            "epoch_extensions: expected a list of epoch identifiers, such as "
+            '["ca"]; see /extensions/index.md'
+        )
+    choices = Extension.objects.selectable(Extension.TYPE_EPOCH) | (
+        plot.epoch_extensions.filter(type=Extension.TYPE_EPOCH)
+    )
+    epochs = {
+        epoch.identifier: epoch
+        for epoch in choices.filter(identifier__in=value).distinct()
+    }
+    for identifier in value:
+        if identifier not in epochs:
+            raise ValidationError(
+                f"epoch_extensions: '{identifier}' is no epoch a plot may visit; "
+                "use the identifiers of the Epochs in /extensions/index.md"
+            )
+    return [epoch for epoch in epochs.values() if epoch.pk != plot.epoch_extension_id]
+
+
+def epoch_entry(epoch, readable):
+    """A further epoch, linking its canon foe list if the reader may open it
+    (``readable``: the pks of the epochs they may see)."""
+    return Entry(
+        link("extension-foes", identifier=epoch.identifier)
+        if epoch.pk in readable
+        else None,
+        epoch.name,
+        joined(f"`{epoch.identifier}`", epoch.year_range, "its canon foes", sep=", "),
+    )
 
 
 def may_set_play_order(plot, user):
@@ -599,6 +738,22 @@ class PlotConcept(PlotDoc):
         if view.is_gm:
             body.append(f"## GM description\n\n{plot.gm_description}")
         body.append("## Outline\n\n" + ("\n".join(outline) or "No elements yet."))
+        # Only epochs count (``Plot.foe_extensions``). The editors' alone,
+        # as a visit to another epoch may be the plot's twist.
+        epochs = []
+        if view.is_gm:
+            epochs = list(plot.epoch_extensions.filter(type=Extension.TYPE_EPOCH))
+        if epochs:
+            readable = set(
+                readable_extensions(self.user)
+                .filter(pk__in=[epoch.pk for epoch in epochs])
+                .values_list("pk", flat=True)
+            )
+            body.append(
+                "## Further epochs\n\nThe plot also visits these epochs; their "
+                "canon foes are offered besides those of its own epoch.\n\n"
+                + "\n".join(bullet(epoch_entry(epoch, readable)) for epoch in epochs)
+            )
         if view.is_gm:
             unassigned = view.unassigned_lines()
             if unassigned:
@@ -607,8 +762,17 @@ class PlotConcept(PlotDoc):
                     "yet; hidden from players.\n\n"
                     + "\n".join(f"- {line}" for line in unassigned)
                 )
+        warnings, limits_values = self.content_warning_parts(body)
+        tables = plot_tables_path(plot) if view.is_gm else None
+        if tables:
+            body.append("## Virtual tables\n\n" + tables_line(tables))
         body.append(f"Everything in this plot: {link('plot-index', plot=plot.pk)}")
         world = plot_world(plot, self.user)
+        fields = PLOT_FIELDS
+        if may_set_play_order(plot, self.user):
+            fields = fields | PLAY_ORDER_FIELDS
+        if plot.is_master:
+            fields = fields | {content_warnings.FIELD: content_warnings.plot_hint()}
         return document(
             "plot",
             plot.name,
@@ -616,14 +780,14 @@ class PlotConcept(PlotDoc):
             description=snippet(plot.player_abstract) or None,
             resource=view.resource(),
             editable=view.is_gm,
-            fields=view.fields(
-                PLOT_FIELDS | PLAY_ORDER_FIELDS
-                if may_set_play_order(plot, self.user)
-                else PLOT_FIELDS
-            ),
+            fields=view.fields(fields),
             language=plot.language,
             campaign=plot.campaign and link("campaign", slug=plot.campaign.slug),
             world=world,
+            epoch=plot.epoch_extension.identifier,
+            epoch_extensions=[epoch.identifier for epoch in epochs]
+            if view.is_gm
+            else None,
             # Read before making any image for the plot.
             image_prompt=image_prompt_path(world),
             is_master=plot.is_master,
@@ -633,15 +797,53 @@ class PlotConcept(PlotDoc):
             play_order=plot.play_order if plot.is_master else None,
             custom_characters_allowed=plot.custom_characters_allowed,
             starting_template_points=plot.starting_template_points,
+            content_warnings=content_warnings.warnings_frontmatter(warnings),
+            content_warning_catalogue=content_warnings.catalogue_path(),
+            **limits_values,
             pregens=link("pregens", plot=plot.pk),
-            tables=plot_tables_path(plot) if view.is_gm else None,
+            tables=tables,
             **view.lore_lists(),
             **view.image(plot),
         )
 
+    def content_warning_parts(self, body):
+        """Append the content warnings (a master's own, a campaign plot's
+        campaign's) and, for the campaign's participants, the combined lines
+        and veils to ``body``; returns the entries and the lines and veils
+        frontmatter."""
+        plot = self.view.plot
+        if plot.campaign_id:
+            warnings = warning_lists.campaign_warnings(plot.campaign)
+            note = (
+                f"The campaign's, read-only here; its game master sets them in "
+                f"{link('campaign', slug=plot.campaign.slug)}."
+            )
+        else:
+            warnings = warning_lists.plot_warnings(plot)
+            note = "What this plot may contain, the most important first."
+        body.append(content_warnings.warnings_section(warnings, note))
+        if not plot.campaign_id:
+            return warnings, {}
+        section, values = content_warnings.limits_parts(plot.campaign, self.user)
+        if section:
+            body.append(section)
+        return warnings, values
+
     def write(self, fields):
         self.view.require_edit()
         plot = self.view.plot
+        fields = dict(fields)
+        warnings = fields.pop(content_warnings.FIELD, None)
+        if warnings is not None and not plot.is_master:
+            raise ValidationError(
+                f"{content_warnings.FIELD}: a campaign plot has none of its own; "
+                f"set them in {link('campaign', slug=plot.campaign.slug)}"
+                if plot.campaign_id
+                else f"{content_warnings.FIELD}: only master plots have them"
+            )
+        epochs = None
+        if "epoch_extensions" in fields:
+            epochs = further_epochs(plot, fields.pop("epoch_extensions"))
         allowed = list(PLOT_FIELDS)
         if may_set_play_order(plot, self.user):
             allowed += list(PLAY_ORDER_FIELDS)
@@ -652,6 +854,12 @@ class PlotConcept(PlotDoc):
         if "play_order" in fields:
             place_in_play_order(plot, fields["play_order"])
         plot.save()
+        if epochs is not None:
+            plot.epoch_extensions.set(epochs)
+        if warnings is not None:
+            warning_lists.set_plot_warnings(
+                plot, content_warnings.plot_warnings(warnings)
+            )
         return self.path
 
     def upload_image(self, image, *, slot="main", caption="", **copyright):
@@ -695,8 +903,8 @@ class PlotIndex(PlotDoc):
 def lore_entries(plot):
     """The foes and items of ``plot``'s lore, by name."""
     foes = [
-        Entry(foe_path(foe), foe.name, "foe")
-        for foe in Foe.objects.lore(plot).select_related("type")
+        Entry(foe_path(foe), foe.name, joined("foe", foe_tags(foe), sep=", "))
+        for foe in Foe.objects.lore(plot)
     ]
     items = [
         Entry(link("item", id=item.pk), item.name, f"item, {item.type}")
@@ -784,9 +992,15 @@ class ElementConcept(PlotDoc):
             entries = []
             for element_link in getattr(element, f"{kind}_links"):
                 item = element_link.item
-                text = describe("", element_link.is_visible, view)
+                tags = foe_tags(item, element_link.count) if kind == "foe" else ""
+                text = describe(tags, element_link.is_visible, view)
                 entries.append(Entry(view.item_path(kind, item), item.name, text))
             frontmatter[field] = [entry.path for entry in entries if entry.path]
+            if kind == "foe":
+                frontmatter["foe_counts"] = {
+                    foe_path(element_link.item): element_link.count
+                    for element_link in element.foe_links
+                }
             if entries:
                 heading = "NPCs" if kind == "npc" else field.capitalize()
                 body.append(
@@ -1035,7 +1249,7 @@ class NpcList(PlotDoc):
         form = QuickNpcForm(fields, plot=view.plot, pregen=pregen)
         if not form.is_valid():
             raise ValidationError(form.errors.as_data())
-        relation = LanguagesRelation()
+        relation = LanguagesRelation().for_user(self.user)
         # The languages are looked up in the new NPC's own scope; a wrong one
         # rolls the NPC back.
         with transaction.atomic():

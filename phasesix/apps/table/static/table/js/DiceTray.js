@@ -2,6 +2,7 @@
 import { chainText, dieClass, rolledDice, successCount } from "./diceResult.js";
 import { playDiceEffect, tintColor } from "./DiceEffects.js";
 import { motionReduced } from "./effectSettings.js";
+import { BOX_FACE_AXES as FACE_AXES, D6_RADIUS, faceValues, roundedBox, skinMaterial, skinTexture } from "./diceModels.js";
 import { diceSkin, faceCanvas } from "./diceSkins.js";
 import { t } from "./i18n.js";
 import { element } from "./ui.js";
@@ -106,15 +107,6 @@ const FIELD_OF_VIEW = 30;
 const TRAY_HEIGHT = 9;
 /** Pre-simulation gets this many ms per frame (all running throws together), so the page keeps drawing frames. */
 const SLICE_MS = 6;
-/** Box faces of three's BoxGeometry, in material group order: +x, -x, +y, -y, +z, -z. */
-const FACE_AXES = [
-  [1, 0, 0],
-  [-1, 0, 0],
-  [0, 1, 0],
-  [0, -1, 0],
-  [0, 0, 1],
-  [0, 0, -1],
-];
 
 /**
  * 3D dice on a transparent WebGL layer above the table, for `dice.rolled` messages. The server
@@ -353,7 +345,7 @@ export class DiceTray {
     this.floor.rotation.x = -Math.PI / 2;
     this.floor.receiveShadow = true;
     this.scene.add(this.floor);
-    this.geometry = roundedBox(THREE, 0.12);
+    this.geometry = roundedBox(THREE, D6_RADIUS);
     this._resize();
     new ResizeObserver(() => this._resize()).observe(this.root);
   }
@@ -626,22 +618,7 @@ export class DiceTray {
     const key = `${skin}:${value}`;
     const pooled = this._materialPool.get(key)?.pop();
     if (pooled) return pooled;
-    const look = diceSkin(skin).skin;
-    const params = {
-      map: this._texture(skin, value),
-      roughness: look.roughness,
-      metalness: look.metalness,
-      emissive: 0x000000,
-      transparent: true,
-    };
-    // A lacquer or glass layer needs the physical material; plain skins keep the cheaper one.
-    const material = look.clearcoat
-      ? new this.three.MeshPhysicalMaterial({
-          ...params,
-          clearcoat: look.clearcoat,
-          clearcoatRoughness: look.clearcoatRoughness ?? 0.1,
-        })
-      : new this.three.MeshStandardMaterial(params);
+    const material = skinMaterial(this.three, skin, this._texture(skin, value), { emissive: 0x000000, transparent: true });
     material.userData.pool = { skin, value };
     return material;
   }
@@ -666,9 +643,7 @@ export class DiceTray {
     const key = `${skin}:${value}`;
     let texture = this._textures.get(key);
     if (!texture) {
-      texture = new this.three.CanvasTexture(faceCanvas(skin, value));
-      texture.colorSpace = this.three.SRGBColorSpace;
-      texture.anisotropy = 4;
+      texture = skinTexture(this.three, faceCanvas(skin, value));
       this._textures.set(key, texture);
     }
     return texture;
@@ -1311,39 +1286,6 @@ const QUATERNION_SCRATCH = [0, 0, 0, 1];
 const BLANK = 6;
 
 /**
- * Numbers for the six box faces so that `value` is on `upFace`, opposite faces add up to 7 and
- * the die is a right-handed (Western) one: 1, 2 and 3 run counter-clockwise around their corner.
- * @param {number} upFace
- * @param {number} value
- */
-function faceValues(upFace, value) {
-  const values = Array(6).fill(0);
-  values[upFace] = value;
-  values[upFace ^ 1] = 7 - value;
-  const rest = [0, 1, 2, 3, 4, 5].filter((face) => face !== upFace && face !== (upFace ^ 1));
-  const others = [1, 2, 3, 4, 5, 6].filter((face) => face !== value && face !== 7 - value);
-  const first = others[0];
-  const second = others.find((face) => face !== first && face !== 7 - first) || 0;
-  values[rest[0]] = first;
-  values[rest[1]] = 7 - first;
-  values[rest[2]] = second;
-  values[rest[3]] = 7 - second;
-  if (handedness(values) < 0) [values[rest[0]], values[rest[1]]] = [values[rest[1]], values[rest[0]]];
-  return values;
-}
-
-/**
- * +1 when the faces 1, 2, 3 run counter-clockwise around their corner (seen from outside),
- * -1 for the mirror image: the sign of (n1 × n2) · n3.
- * @param {number[]} values  per box face
- */
-function handedness(values) {
-  const [a, b, c] = [1, 2, 3].map((value) => FACE_AXES[values.indexOf(value)]);
-  const cross = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-  return Math.sign(cross[0] * c[0] + cross[1] * c[1] + cross[2] * c[2]);
-}
-
-/**
  * A follow-up die bursting up out of the exploded one.
  * @param {Pose} from
  * @param {{halfWidth: number, halfDepth: number}} tray
@@ -1369,39 +1311,6 @@ function randomQuaternion() {
   const a = Math.sqrt(1 - u);
   const b = Math.sqrt(u);
   return [a * Math.sin(v), a * Math.cos(v), b * Math.sin(w), b * Math.cos(w)];
-}
-
-/**
- * A unit cube with rounded edges; the material groups and UVs of three's BoxGeometry stay, so
- * each face keeps its own texture. The grid has one big cell per face and two thin rows along
- * each edge, which the rounding bends into an arc (about 300 triangles per die).
- * @param {any} THREE
- * @param {number} radius
- */
-function roundedBox(THREE, radius) {
-  // Grid lines per axis, from -0.5 to 0.5: the edge, a step into the arc, the flat face.
-  const lines = [-0.5, -0.5 + radius * 0.3, -0.5 + radius, 0.5 - radius, 0.5 - radius * 0.3, 0.5];
-  const segments = lines.length - 1;
-  const geometry = new THREE.BoxGeometry(1, 1, 1, segments, segments, segments);
-  const place = (/** @type {number} */ u) => lines[Math.round((u + 0.5) * segments)];
-  const position = geometry.attributes.position;
-  const normal = geometry.attributes.normal;
-  const uv = geometry.attributes.uv;
-  const inner = 0.5 - radius;
-  const point = new THREE.Vector3();
-  const core = new THREE.Vector3();
-  for (let index = 0; index < position.count; index++) {
-    point.set(place(position.getX(index)), place(position.getY(index)), place(position.getZ(index)));
-    uv.setXY(index, 0.5 + place(uv.getX(index) - 0.5), 0.5 + place(uv.getY(index) - 0.5));
-    core.set(clamp(point.x, -inner, inner), clamp(point.y, -inner, inner), clamp(point.z, -inner, inner));
-    const out = point.sub(core);
-    if (out.lengthSq() < 1e-12) continue;
-    out.normalize();
-    position.setXYZ(index, core.x + out.x * radius, core.y + out.y * radius, core.z + out.z * radius);
-    normal.setXYZ(index, out.x, out.y, out.z);
-  }
-  geometry.computeBoundingSphere();
-  return geometry;
 }
 
 /**

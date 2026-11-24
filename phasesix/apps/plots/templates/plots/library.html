@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load i18n portal_extras rules_extras thumbnail %}
+{% load i18n portal_extras rules_extras thumbnail content_warnings %}
 
 {% block title %}{% trans "Plots" %} - {{ block.super }}{% endblock %}
 {% block in_page_title %}{% trans "Plots" %}{% endblock %}
@@ -27,7 +27,7 @@
     {% for plot in plots %}
       {% url 'plots:library_plot' pk=plot.id as plot_url %}
       <div class="col">
-        <article class="catalog-card h-100 mb-0">
+        <article class="catalog-card plot-library-card h-100 mb-0">
           {% include 'plots/includes/_play_order_numeral.html' %}
           <div class="catalog-card-visual">
             {% if plot.image %}
@@ -62,10 +62,14 @@
                 <p>{{ plot.player_abstract|strip_wiki_tags|striptags|truncatewords:40 }}</p>
               </div>
             {% endif %}
-            <div class="catalog-card-action">
-              <a class="btn btn-outline-primary btn-sm" href="{{ plot_url }}">
-                {% trans "Read the story" %} <i class="fas fa-long-arrow-alt-right" aria-hidden="true"></i>
-              </a>
+            {# The content warnings and the link sit at the card's foot, level across a row of cards. #}
+            <div class="plot-library-card-foot">
+              {% content_warning_labels plot limit=3 %}
+              <div class="catalog-card-action">
+                <a class="btn btn-outline-primary btn-sm" href="{{ plot_url }}">
+                  {% trans "Read the story" %} <i class="fas fa-long-arrow-alt-right" aria-hidden="true"></i>
+                </a>
+              </div>
             </div>
           </div>
         </article>

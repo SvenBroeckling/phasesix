@@ -1,14 +1,15 @@
 """Character sheet counters: health, dice, stress, protection, money, rest and foes."""
 
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.http import HttpResponseRedirect, JsonResponse
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils.translation import gettext
 from django.views import View
 from django.views.generic import TemplateView, UpdateView
 
-from apps.armory.models import CurrencyMapUnit, ProtectionType
+from apps.armory.models import ProtectionType
 from apps.campaigns.consumers import roll_and_send
 from apps.characters.forms import CharacterFoeForm
 from apps.characters.models import (
@@ -20,6 +21,7 @@ from apps.characters.models import (
 )
 from apps.characters.utils import crit_successes
 from apps.characters.views.base import OK, CharacterEditView
+from apps.rules import protection
 from apps.rules.models import StatusEffect
 
 
@@ -33,9 +35,7 @@ class XhrCharacterRestView(CharacterEditView, TemplateView):
         return context
 
     def edit(self, request, character, **kwargs):
-        minimum_roll = character.minimum_roll + character.get_aspect_modifier(
-            "base_rest_minimum_roll"
-        )
+        minimum_roll = character.rest_minimum_roll
 
         character.bonus_dice_used = 0
         character.destiny_dice_used = 0
@@ -170,6 +170,7 @@ class CharacterSpendProtectionView(CharacterEditView):
                 protection_type=protection_type,
                 value=1,
             )
+        character.clear_aspect_modifiers_cache()
         return JsonResponse(OK)
 
 
@@ -189,6 +190,7 @@ class CharacterUnspendProtectionView(CharacterEditView):
                 obj.save()
             else:
                 obj.delete()
+        character.clear_aspect_modifiers_cache()
         return JsonResponse(OK)
 
 
@@ -199,6 +201,7 @@ class CharacterRestoreAllProtectionView(CharacterEditView):
         CharacterRiotGearProtectionUsed.objects.filter(
             character_riot_gear__character=character
         ).delete()
+        character.clear_aspect_modifiers_cache()
         return JsonResponse(OK)
 
 
@@ -232,19 +235,66 @@ class XhrCharacterModifyReputationView(CharacterEditView):
         )
 
 
+# The largest quantity ``CharacterCurrency.quantity`` (an IntegerField) holds.
+MAX_CURRENCY_QUANTITY = 2147483647
+
+
 class XhrModifyCurrencyView(CharacterEditView):
+    """Set the quantity of each unit of the character's currency map.
+
+    Reads ``currency-unit-<id>`` for the map's own units and ignores every other
+    field. An empty or missing field leaves that unit as it is. A value that is
+    not a whole number from 0 to ``MAX_CURRENCY_QUANTITY`` changes nothing and
+    renders the currency sidebar again (status 400) with ``error_message`` and
+    the values as typed (``typed_quantities``, unit id -> text).
+    """
+
     def edit(self, request, character, **kwargs):
-        for k, v in request.POST.items():
-            unit_id = k.split("-")[-1]
-            qs = character.charactercurrency_set.filter(currency_map_unit__id=unit_id)
-            if qs.exists():
-                qs.update(quantity=int(v))
-            else:
-                character.charactercurrency_set.create(
-                    currency_map_unit=CurrencyMapUnit.objects.get(id=unit_id),
-                    quantity=v,
+        units = list(character.currency_map.currencymapunit_set.all())
+        quantities = {}
+        for unit in units:
+            raw = request.POST.get(f"currency-unit-{unit.id}", "").strip()
+            if not raw:
+                continue
+            try:
+                quantity = int(raw)
+            except ValueError:
+                quantity = -1
+            if not 0 <= quantity <= MAX_CURRENCY_QUANTITY:
+                return self.invalid(
+                    request,
+                    character,
+                    units,
+                    gettext("%(unit)s: enter a whole number from 0 to %(max)s.")
+                    % {"unit": unit.name, "max": MAX_CURRENCY_QUANTITY},
                 )
+            quantities[unit] = quantity
+        with transaction.atomic():
+            for unit, quantity in quantities.items():
+                rows = character.charactercurrency_set.filter(currency_map_unit=unit)
+                if not rows.update(quantity=quantity):
+                    character.charactercurrency_set.create(
+                        currency_map_unit=unit, quantity=quantity
+                    )
         return HttpResponseRedirect(character.get_absolute_url())
+
+    def invalid(self, request, character, units, error_message):
+        typed = {
+            unit.id: request.POST[f"currency-unit-{unit.id}"]
+            for unit in units
+            if f"currency-unit-{unit.id}" in request.POST
+        }
+        return render(
+            request,
+            "characters/sidebar/currency.html",
+            {
+                "object": character,
+                "may_edit": True,
+                "error_message": error_message,
+                "typed_quantities": typed,
+            },
+            status=400,
+        )
 
 
 class CharacterModifyGraceView(CharacterEditView):
@@ -279,8 +329,49 @@ class XhrEditFoeView(UpdateView):
 
 
 class CharacterFoeModifyHealthView(View):
+    """A wound, heal or boost click on a companion, for whoever may edit its
+    character. The row is locked while it is read and changed, so the click
+    counts from the current health, also when the table changed it at the
+    same moment (``table.operations.write_pet_health``)."""
+
     def post(self, request, *args, **kwargs):
-        foe = get_object_or_404(CharacterFoe, id=kwargs["pk"])
-        if foe.may_edit(request.user):
-            foe.modify_health(kwargs["mode"])
+        with transaction.atomic():
+            foe = get_object_or_404(
+                CharacterFoe.objects.select_for_update(of=("self",)),
+                id=kwargs["pk"],
+            )
+            if foe.may_edit(request.user):
+                foe.modify_health(kwargs["mode"])
         return JsonResponse(OK)
+
+
+class CharacterFoeProtectionView(View):
+    """Spend one point of a companion's protection, restore one, or restore all
+    (``action`` from the URL: ``spend``, ``restore``, ``restore-all``).
+
+    For whoever may edit its character, as its health. The row is locked
+    while its spent points (``CharacterFoe.protection_used``) are rewritten,
+    so a health change or a second click at the same moment loses nothing.
+    Spending more than the foe has, or restoring more than was spent, keeps
+    the bound. 200 ``{"status", "protection": [{"protection_type", "value",
+    "used", "available"}]}``; 400 ``{"error"}`` for a kind of protection the
+    foe does not have.
+    """
+
+    def post(self, request, *args, **kwargs):
+        with transaction.atomic():
+            foe = get_object_or_404(
+                CharacterFoe.objects.select_for_update(of=("self",)).select_related(
+                    "character"
+                ),
+                id=kwargs["pk"],
+            )
+            if not foe.may_edit(request.user):
+                raise PermissionDenied()
+            try:
+                rows = protection.change_companion(
+                    foe, kwargs["action"], kwargs.get("protection_type_pk")
+                )
+            except ValueError:
+                return JsonResponse(protection.refusal(), status=400)
+        return JsonResponse(protection.answer(rows))

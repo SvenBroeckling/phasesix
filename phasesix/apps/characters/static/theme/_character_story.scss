@@ -1,5 +1,5 @@
 /* Background tab: dossier, backstory, contacts, pets and career
-   (fragments/description.html, fragments/advancement.html), plus the reputation sidebar */
+   (fragments/description.html, fragments/advancement.html) */
 
 .character-sheet-content {
   .story-shrink {
@@ -142,6 +142,28 @@
   font-family: var(--bs-body-font-family);
   font-size: 0.85rem;
   font-weight: normal;
+}
+
+// The count opens the sidebar with its breakdown (languages, contacts).
+button.story-slot-count {
+  padding: 0.05rem 0.5rem;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.28);
+  border-radius: var(--bs-border-radius-pill);
+  background: transparent;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: border-color 120ms ease, color 120ms ease;
+
+  &:hover,
+  &:focus-visible {
+    border-color: rgba(var(--bs-primary-rgb), 0.6);
+    color: var(--bs-body-color);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(var(--bs-primary-rgb), 0.7);
+    outline-offset: 2px;
+  }
 }
 
 .story-languages {
@@ -323,83 +345,16 @@
   }
 }
 
-/* Reputation sidebar (sidebar/reputation.html) */
-
-.reputation-ledger-available {
-  display: flex;
-  align-items: baseline;
-  gap: 0.75rem;
-  margin-bottom: 0.5rem;
+// A pet's role and tier under its name on the sheet: the badges of its sidebar, smaller.
+.story-contact .foe-badges {
+  margin: 0.1rem 0 0.35rem;
 }
 
-.reputation-ledger-number {
-  font-family: $headings-font-family;
-  font-size: 2.75rem;
-  font-weight: 600;
-  line-height: 1;
-}
+.story-contact .foe-badge {
+  padding: 0.05rem 0.4rem;
+  font-size: 0.74rem;
 
-.reputation-ledger-label {
-  color: var(--bs-secondary-color);
-}
-
-.reputation-ledger-totals {
-  display: flex;
-  gap: 1.5rem;
-  margin-bottom: 1rem;
-
-  dt {
-    color: var(--bs-secondary-color);
-    font-size: 0.8rem;
-    font-weight: normal;
+  > i {
+    font-size: 0.9rem;
   }
-
-  dd {
-    margin: 0;
-    font-size: 1.1rem;
-  }
-}
-
-.reputation-chronicle-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-
-  li {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.75rem;
-    padding: 0.55rem 0;
-    border-bottom: 1px solid rgba(var(--bs-primary-rgb), 0.14);
-
-    &:last-child {
-      border-bottom: 0;
-    }
-  }
-}
-
-.reputation-chronicle-amount {
-  flex-shrink: 0;
-  min-width: 2.5rem;
-  padding: 0.1rem 0.4rem;
-  color: var(--bs-success);
-  font-family: $headings-font-family;
-  font-weight: 600;
-  text-align: center;
-  border: 1px solid rgba(var(--bs-success-rgb), 0.45);
-
-  &.is-negative {
-    color: var(--bs-danger);
-    border-color: rgba(var(--bs-danger-rgb), 0.45);
-  }
-}
-
-.reputation-chronicle-entry {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.reputation-help summary {
-  color: var(--bs-secondary-color);
-  cursor: pointer;
 }

@@ -360,6 +360,193 @@ class CampaignTest(DataTestCase):
         )
 
 
+class ContentWarningsTest(DataTestCase):
+    """Content warnings through the MCP: the catalogue, a campaign's (its
+    game master writes them), a master's (staff write them) and the combined
+    lines and veils for participants only."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        from apps.content_warnings.models import (
+            ContentWarning,
+            ContentWarningCategory,
+        )
+
+        category = ContentWarningCategory.objects.create(
+            identifier="mcp-test", name_de="MCP-Test", name_en="MCP test", ordering=1
+        )
+        cls.comets, cls.mirrors = (
+            ContentWarning.objects.create(
+                identifier=f"mcp-{en.lower()}",
+                name_de=de,
+                name_en=en,
+                category=category,
+                ordering=number,
+                is_common=number == 1,
+            )
+            for number, (de, en) in enumerate(
+                (("Testkometen", "Test comets"), ("Testspiegel", "Test mirrors")),
+                start=1,
+            )
+        )
+        cls.master = create_plot(
+            "Mirror master", cls.admin, extensions_from=cls.campaign
+        )
+
+    def frontmatter(self, path, token=None):
+        from apps.knowledge.docs import read_frontmatter
+
+        return read_frontmatter(self.call("read", token=token, path=path))
+
+    def test_the_catalogue_lists_topics_with_ids_in_both_languages(self):
+        text = self.call("read", path="/content-warnings.md")
+        self.assertIn(f"* {self.comets.pk}: Testkometen / Test comets (common)", text)
+        self.assertIn(
+            "## MCP test", self.call("read", path="/content-warnings.md", lang="en")
+        )
+        self.call(
+            "write", expect_error=True, path="/content-warnings.md", fields={"x": 1}
+        )
+        self.assertIn("/content-warnings.md", self.call("read", path="/index.md"))
+
+    def test_the_game_master_sets_a_campaigns_warnings_and_participants_read_the_limits(
+        self,
+    ):
+        from apps.content_warnings.limits import LINE, VEIL, add_topic_limit, set_limit
+
+        path = f"/campaigns/{self.campaign.slug}.md"
+        gm = self.frontmatter(path, self.gm_token)
+        self.assertIn("content_warnings", gm["fields"])
+        self.assertEqual(gm["content_warnings"], [])
+        self.assertNotIn("content_warnings", self.frontmatter(path)["fields"])
+
+        # By id, by name in either language, and own topics by name, in order.
+        self.call(
+            "write",
+            token=self.gm_token,
+            path=path,
+            fields={
+                # A string of digits is a catalogue id, not an own topic.
+                "content_warnings": ["test MIRRORS", "Moths", f" {self.comets.pk}"],
+                "name": "Embers",
+            },
+        )
+        self.campaign.refresh_from_db()
+        self.assertEqual(self.campaign.name, "Embers")
+        for token in (self.gm_token, self.token, self.admin_token):
+            with self.subTest(token=token):
+                self.assertEqual(
+                    self.frontmatter(path, token)["content_warnings"],
+                    ["Test mirrors", "Moths", "Test comets"],
+                )
+        # Writing back what was read keeps every topic: an own topic is never
+        # digits only, so it cannot turn into a catalogue id.
+        self.call(
+            "write",
+            token=self.gm_token,
+            path=path,
+            fields={"content_warnings": ["Year 1984", "Moths", str(self.comets.pk)]},
+        )
+        read = self.frontmatter(path, self.gm_token)["content_warnings"]
+        self.call(
+            "write", token=self.gm_token, path=path, fields={"content_warnings": read}
+        )
+        self.assertEqual(
+            self.frontmatter(path, self.gm_token)["content_warnings"],
+            ["Year 1984", "Moths", "Test comets"],
+        )
+        self.call(
+            "write",
+            token=self.gm_token,
+            path=path,
+            fields={"content_warnings": ["Test mirrors", "Moths", self.comets.pk]},
+        )
+        for fields in (
+            {"content_warnings": [999999999]},
+            {"content_warnings": "Moths"},
+            {"content_warnings": [""]},
+        ):
+            with self.subTest(fields=fields):
+                self.call(
+                    "write",
+                    token=self.gm_token,
+                    expect_error=True,
+                    path=path,
+                    fields=fields,
+                )
+        self.call(
+            "write",
+            expect_error=True,
+            path=path,
+            fields={"content_warnings": ["Moths"]},
+        )
+
+        # Lines and veils: combined, for participants only, never per user.
+        set_limit(self.campaign, self.user, self.comets, VEIL)
+        set_limit(self.campaign, self.gm, self.comets, LINE)
+        add_topic_limit(self.campaign, self.user, "Spiders in jars", VEIL)
+        plot_path = f"/plots/{self.plot.pk}.md"
+        for token in (self.gm_token, self.token):
+            for doc in (path, plot_path):
+                with self.subTest(token=token, doc=doc):
+                    values = self.frontmatter(doc, token)
+                    self.assertEqual(values["lines"], ["Test comets"])
+                    self.assertEqual(values["veils"], ["Spiders in jars"])
+                    text = self.call("read", token=token, path=doc)
+                    self.assertIn("off-screen", text)
+                    self.assertNotIn(self.user.username, text.split("## Lines")[1])
+        outsider = self.call("read", token=self.admin_token, path=path)
+        self.assertNotIn("lines", read_frontmatter_keys(outsider))
+        self.assertNotIn("Spiders in jars", outsider)
+        self.assertNotIn("## Lines and veils", outsider)
+
+        # A campaign plot shows its campaign's warnings and takes none.
+        self.assertEqual(
+            self.frontmatter(plot_path, self.gm_token)["content_warnings"],
+            ["Test mirrors", "Moths", "Test comets"],
+        )
+        self.assertNotIn(
+            "content_warnings", self.frontmatter(plot_path, self.gm_token)["fields"]
+        )
+        self.call(
+            "write",
+            token=self.gm_token,
+            expect_error=True,
+            path=plot_path,
+            fields={"content_warnings": [self.comets.pk]},
+        )
+
+    def test_staff_set_a_masters_warnings_from_the_catalogue_only(self):
+        path = f"/plots/{self.master.pk}.md"
+        self.assertIn(
+            "content_warnings", self.frontmatter(path, self.admin_token)["fields"]
+        )
+        self.call(
+            "write",
+            token=self.admin_token,
+            path=path,
+            fields={"content_warnings": ["Testspiegel", str(self.comets.pk)]},
+        )
+        values = self.frontmatter(path, self.admin_token)
+        self.assertEqual(values["content_warnings"], ["Test mirrors", "Test comets"])
+        self.assertNotIn("lines", values)
+        self.call(
+            "write",
+            token=self.admin_token,
+            expect_error=True,
+            path=path,
+            fields={"content_warnings": ["Moths"]},
+        )
+        self.call("read", token=self.gm_token, expect_error=True, path=path)
+
+
+def read_frontmatter_keys(text):
+    from apps.knowledge.docs import read_frontmatter
+
+    return set(read_frontmatter(text))
+
+
 class ImageUploadTest(DataTestCase):
     def upload_tool(self, path, token=None, expect_error=False, **arguments):
         data = base64.b64encode(image_bytes()).decode()

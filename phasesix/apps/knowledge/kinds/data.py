@@ -22,6 +22,13 @@ from apps.characters.models import (
     CharacterSkill,
     Pronoun,
 )
+from apps.content_warnings import lists as warning_lists
+from apps.homebrew.visibility import (
+    campaigns_seen_by_q,
+    run_characters_homebrew_q,
+    runs_campaign_of,
+    shows_motives,  # noqa: F401 (the MCP's motives tests import it from here)
+)
 from apps.knowledge.docs import (
     Doc,
     Entry,
@@ -37,7 +44,9 @@ from apps.knowledge.docs import (
     save_image,
     searcher,
 )
-from apps.knowledge.kinds.plots import PlotView
+from apps.knowledge.kinds import content_warnings
+from apps.knowledge.kinds.plots import PlotView, foe_tags, joined
+from apps.knowledge.kinds.tables import tables_line
 from apps.knowledge.kinds.world import image_prompt_path, readable_worlds
 from apps.plots.models import Plot
 from apps.rules.models import Foe
@@ -65,9 +74,10 @@ A plot's predefined characters wait for players to pick one when they \
 join; `is_pregen` in a plot character's document turns a plot NPC into one \
 and back.
 
-As game master you can write a campaign's name and abstract, and \
+As game master you can write a campaign's name and abstract, \
 `custom_characters_allowed`: whether players who join may also create a \
-character of their own instead of taking a free predefined one.
+character of their own instead of taking a free predefined one, and its \
+`content_warnings`.
 
 Characters (including plot NPCs) and campaigns have two image slots: `main` \
 (the portrait or cover, frontmatter `image`) and `backdrop` (a wide banner \
@@ -510,14 +520,26 @@ class NoteDoc(Doc):
 # Foes
 
 
+def campaign_homebrew_q(model, user):
+    """The homebrew of the campaigns ``user`` runs or plays in, as they see it:
+    all of a campaign they run, what players see of the others
+    (``apps.homebrew.visibility.campaigns_seen_by_q``)."""
+    return campaigns_seen_by_q(model, user, participated_campaigns(user))
+
+
 def visible_foes(user):
-    """Core foes, homebrew of participated campaigns, the plot lore of the
-    master plots ``user`` may edit, and the user's own."""
+    """Core foes, homebrew of participated campaigns as ``user`` sees it
+    (``campaign_homebrew_q``: no hidden foe for a player), the plot lore of
+    the master plots ``user`` may edit, the user's own, and as game master
+    the own homebrew foes of the characters of their campaigns
+    (``run_characters_homebrew_q``), which they see on those characters'
+    sheets: to read, as ``may_write`` stays the creator's."""
     return Foe.objects.filter(
         Q(is_homebrew=False)
-        | Q(is_homebrew=True, homebrew_campaign__in=participated_campaigns(user))
+        | campaign_homebrew_q(Foe, user)
         | Q(pk__in=Foe.objects.lore().filter(homebrew_plot__in=editable_plots(user)))
         | Q(created_by=user)
+        | run_characters_homebrew_q(user)
     ).distinct()
 
 
@@ -551,7 +573,86 @@ def readable_foe(user, slug):
 
 
 def foe_entry(foe):
-    return Entry(link("foe", slug=foe.slug), foe.name, _short(foe.short_description))
+    """A foe's row: its role and tier (``foe_tags``), then its description."""
+    return Entry(
+        link("foe", slug=foe.slug),
+        foe.name,
+        _with_visibility(foe, joined(foe_tags(foe), _short(foe.short_description))),
+    )
+
+
+# Whether a campaign's players see its homebrew (apps.homebrew.visibility)
+
+HIDDEN_HOMEBREW_NOTE = (
+    "Hidden homebrew is the game master's alone: players, visitors and the "
+    "MCP acting for them neither list nor read it, and cannot add it to a "
+    "character. Players still see a hidden foe once a scene shows it, and "
+    "anything a player character holds."
+)
+VISIBILITY_FIELD = (
+    "true shows it to the campaign's players, false hides it (game master "
+    "only). Hiding a foe also hides its scene links in the campaign's plot. "
+    + HIDDEN_HOMEBREW_NOTE
+)
+
+
+def flag_decides(obj, user):
+    """Whether ``user`` may switch ``obj``'s ``visible_to_players``: the game
+    master of its campaign, unless a player brewed it (then the group sees it
+    whatever the flag says)."""
+    from apps.homebrew.visibility import ShownBecause
+
+    return runs_campaign_of(obj, user) and (
+        obj.shown_to_players_because(obj.homebrew_campaign)
+        != ShownBecause.PLAYER_BREWED
+    )
+
+
+def visibility_values(obj, user):
+    """Frontmatter for the game master of ``obj``'s campaign, else nothing:
+    the flag ``visible_to_players``, whether players see it after all
+    (``shown_to_players``) and why (``shown_because``, a ``ShownBecause``
+    value: player_brewed, flag, scene or held)."""
+    if not runs_campaign_of(obj, user):
+        return {}
+    reason = obj.shown_to_players_because(obj.homebrew_campaign)
+    return {
+        "visible_to_players": obj.visible_to_players,
+        "shown_to_players": reason is not None,
+        "shown_because": reason.value if reason else None,
+    }
+
+
+def write_visibility(obj, user, value):
+    """Set ``obj``'s ``visible_to_players`` as its campaign's game master; a
+    hidden foe's scene links are hidden too (``set_homebrew_visibility``)."""
+    from apps.campaigns.homebrew import set_homebrew_visibility
+
+    if not runs_campaign_of(obj, user):
+        raise PermissionDenied(
+            "Only the game master of the campaign whose homebrew this is shows "
+            "or hides it."
+        )
+    if not flag_decides(obj, user):
+        raise ValidationError(
+            "visible_to_players: a player brewed this for their character, so "
+            "the group sees it whatever the flag says."
+        )
+    if not isinstance(value, bool):
+        raise ValidationError("visible_to_players: expected true or false")
+    set_homebrew_visibility(
+        obj.homebrew_campaign, type(obj)._base_manager.filter(pk=obj.pk), value
+    )
+    obj.visible_to_players = value
+
+
+def _with_visibility(obj, description):
+    """``description`` led by "hidden from players" for an object of a
+    ``with_player_visibility`` listing (the game master's) that players do
+    not see."""
+    if obj.__dict__.get("shown_to_players") is False:
+        return "hidden from players" + (f"; {description}" if description else "")
+    return description
 
 
 # Campaigns
@@ -603,6 +704,9 @@ class CampaignDoc(Doc):
         "predefined characters.",
     }
 
+    def writable_fields(self):
+        return self.fields | {content_warnings.FIELD: content_warnings.campaign_hint()}
+
     def get_campaign(self):
         campaign = get_object_or_404(Campaign, slug=self.slug)
         if not campaign.may_view(self.user):
@@ -635,6 +739,20 @@ class CampaignDoc(Doc):
                 "## Predefined characters\n\nFree for players who join:\n\n"
                 + "\n".join(bullet(entry) for entry in pregens)
             )
+        warnings = warning_lists.campaign_warnings(campaign)
+        sections.append(
+            content_warnings.warnings_section(
+                warnings, "What this campaign may contain, the most important first."
+            )
+        )
+        limits_section, limits_values = content_warnings.limits_parts(
+            campaign, self.user
+        )
+        if limits_section:
+            sections.append(limits_section)
+        if editable:
+            tables = link("campaign-tables", campaign=campaign.slug)
+            sections.append("## Virtual tables\n\n" + tables_line(tables))
         body = "\n\n".join(sections)
         return document(
             "campaign",
@@ -643,11 +761,14 @@ class CampaignDoc(Doc):
             description=_short(campaign.abstract),
             resource=campaign.get_absolute_url(),
             editable=editable,
-            fields=self.fields if editable else {},
+            fields=self.writable_fields() if editable else {},
             **_images(campaign, editable),
             role=role,
             plot=plot_path,
             custom_characters_allowed=campaign.custom_characters_allowed,
+            content_warnings=content_warnings.warnings_frontmatter(warnings),
+            content_warning_catalogue=content_warnings.catalogue_path(),
+            **limits_values,
             pregens=link("pregens", plot=plot.pk) if plot_path else None,
             world=(world := _world_path(resolve.campaign_world(campaign), self.user)),
             # Read before making any image for the campaign.
@@ -664,8 +785,14 @@ class CampaignDoc(Doc):
         campaign = self.get_campaign()
         if not campaign.may_edit(self.user):
             raise PermissionDenied("Only the game master may edit this campaign.")
-        assign(campaign, fields, tuple(self.fields))
+        fields = dict(fields)
+        warnings = fields.pop(content_warnings.FIELD, None)
+        assign(campaign, fields, tuple(self.writable_fields()))
         campaign.save()
+        if warnings is not None:
+            warning_lists.set_campaign_warnings(
+                campaign, content_warnings.campaign_targets(campaign, warnings)
+            )
         return link("campaign", slug=campaign.slug)
 
     def upload_image(

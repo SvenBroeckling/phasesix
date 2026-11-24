@@ -1,5 +1,8 @@
 {% load i18n %}
-<div class="offcanvas offcanvas-end atmospheric-modal" tabindex="-1" id="sidebar-right" aria-labelledby="offcanvasLabel">
+{# The texts of a refused click in the sidebar that does not explain itself (sidebar_right.js). #}
+<div class="offcanvas offcanvas-end atmospheric-modal" tabindex="-1" id="sidebar-right" aria-labelledby="offcanvasLabel"
+     data-action-error-title="{% trans 'Not saved' %}"
+     data-action-error-message="{% trans 'The change did not go through. Reload the page and try again.' %}">
   <div class="offcanvas-header">
     <h5 class="offcanvas-title" id="offcanvasLabel"></h5>
     <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="{% trans 'Close' %}"></button>

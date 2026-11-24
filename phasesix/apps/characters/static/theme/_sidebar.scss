@@ -1,67 +1,5 @@
 /* Shared sidebar content */
 
-.character-management-sidebar {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-
-  .character-management-portrait {
-    position: relative;
-    margin: 0;
-    padding: 0.3rem;
-    border: 1px solid rgba(var(--bs-primary-rgb), 0.36);
-    background:
-      linear-gradient(145deg, rgba(var(--bs-primary-rgb), 0.1), transparent 52%),
-      var(--bs-tertiary-bg);
-    box-shadow: 0 0.7rem 1.8rem rgba(var(--bs-black-rgb), 0.28);
-
-    img {
-      display: block;
-      width: 100%;
-      aspect-ratio: 1;
-      object-fit: cover;
-      filter: saturate(0.76) contrast(1.08);
-    }
-  }
-
-  .character-management-section {
-    padding: 1.15rem;
-    border: 1px solid rgba(var(--bs-primary-rgb), 0.25);
-    background:
-      linear-gradient(145deg, rgba(var(--bs-primary-rgb), 0.055), transparent 55%),
-      var(--bs-tertiary-bg);
-    box-shadow: 0 0.55rem 1.5rem rgba(var(--bs-black-rgb), 0.18);
-  }
-
-  .character-management-section-heading {
-    margin-bottom: 1rem;
-    padding-bottom: 0.65rem;
-    border-bottom: 1px solid rgba(var(--bs-primary-rgb), 0.22);
-
-    h3 {
-      margin: 0.2rem 0 0;
-      font-size: 1.2rem;
-    }
-  }
-
-  .character-management-copy-list {
-    margin-top: 1rem;
-    padding-top: 1rem;
-    border-top: 1px solid rgba(var(--bs-primary-rgb), 0.16);
-  }
-
-  .character-management-danger {
-    border-color: rgba(var(--bs-danger-rgb), 0.42);
-    background:
-      linear-gradient(145deg, rgba(var(--bs-danger-rgb), 0.06), transparent 55%),
-      var(--bs-tertiary-bg);
-
-    .character-management-section-heading {
-      border-bottom-color: rgba(var(--bs-danger-rgb), 0.28);
-    }
-  }
-}
-
 .atmospheric-sidebar {
   --sidebar-border: rgba(var(--bs-primary-rgb), 0.25);
   --sidebar-border-strong: rgba(var(--bs-primary-rgb), 0.55);
@@ -321,4 +259,1905 @@
       padding: 0.9rem;
     }
   }
+}
+
+/*
+ * Sidebar building blocks (T80): one vocabulary for the value sidebars of the
+ * character sheet. Each sidebar is a `.sidebar-stack` of these blocks, in this
+ * order: hero, actions, breakdown, sections (lists, legends), prose, admin link.
+ * The style note in .claude-herdr/report-T80.md says when to use which.
+ */
+.atmospheric-sidebar {
+  --sidebar-rule: rgba(var(--bs-primary-rgb), 0.14);
+  --sidebar-radius: 0;
+  --sidebar-muted: var(--bs-secondary-color);
+  --sidebar-negative: var(--bs-danger-text-emphasis);
+  --sidebar-sigil-size: 2rem;
+  // Small labels and the ledger's numbers; a brand with a display face for headings sets its text face here.
+  --sidebar-small-font: #{$headings-font-family};
+}
+
+.sidebar-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  font-variant-numeric: tabular-nums lining-nums;
+
+  > * {
+    margin-bottom: 0;
+  }
+}
+
+.sidebar-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+
+  > * {
+    margin-bottom: 0;
+  }
+}
+
+// Section heading: the only heading level inside a sidebar body.
+.atmospheric-sidebar h3.sidebar-section-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0;
+  padding-bottom: 0.45rem;
+  font-size: 1.05rem;
+  line-height: 1.3;
+  text-align: left;
+}
+
+.sidebar-section-intro {
+  color: var(--sidebar-muted);
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+
+.sidebar-section-aside {
+  color: var(--sidebar-muted);
+  font-family: $font-family-base;
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+// Hero: the value itself, as figures (numbers) and/or tokens (an icon per point).
+.sidebar-hero {
+  display: flex;
+  flex-wrap: wrap;
+  overflow: hidden;
+  border: 1px solid var(--sidebar-border);
+  border-radius: var(--sidebar-radius);
+  background:
+    linear-gradient(145deg, var(--sidebar-surface), transparent 52%),
+    var(--bs-tertiary-bg);
+  box-shadow: 0 0.55rem 1.5rem rgba(var(--bs-black-rgb), 0.18);
+}
+
+.sidebar-figure {
+  display: flex;
+  flex: 1 1 6.5rem;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+  padding: 0.85rem 1rem 0.8rem;
+  border-left: 1px solid var(--sidebar-rule);
+
+  &:first-child,
+  .sidebar-tokens + & {
+    border-left: 0;
+  }
+
+  .sidebar-tokens:has(*) ~ & {
+    border-top: 1px solid var(--sidebar-rule);
+  }
+
+  // The one value of a sidebar: number and label side by side.
+  &:only-child {
+    flex-direction: row;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem 1.15rem;
+
+    .sidebar-figure-value {
+      font-size: 3rem;
+    }
+
+    .sidebar-figure-label {
+      font-size: 1rem;
+    }
+  }
+}
+
+.sidebar-figure-value {
+  display: flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  font-family: $headings-font-family;
+  font-size: 2.4rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.01em;
+
+  // A figure "2 / 3": the second number is the maximum.
+  .sidebar-figure-of {
+    color: var(--sidebar-muted);
+    font-size: 1.15rem;
+    font-weight: 500;
+  }
+}
+
+.sidebar-figure-label {
+  display: flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  color: var(--sidebar-muted);
+  font-family: var(--sidebar-small-font);
+  font-size: 0.85rem;
+  line-height: 1.25;
+}
+
+.sidebar-tokens {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.4rem;
+  padding: 0.9rem 1rem;
+  font-size: 1.65rem;
+  line-height: 1;
+
+  &:not(:has(*)) {
+    display: none;
+  }
+
+}
+
+// A token that does something (spend a protection point): a bare button around the icon.
+.sidebar-token {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  line-height: 1;
+  background: none;
+  cursor: pointer;
+  transition: transform 120ms ease;
+
+  &:hover {
+    transform: translateY(-0.08rem);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(var(--bs-primary-rgb), 0.7);
+    outline-offset: 2px;
+  }
+
+  // action_trigger.js disables the token while its request runs: it breathes until the
+  // sidebar or card reloads, so a click visibly did something.
+  &:disabled {
+    cursor: progress;
+    transform: none;
+    animation: sidebar-token-busy 0.8s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes sidebar-token-busy {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0.3;
+  }
+}
+
+// On touch screens a token is a finger's target, not only a letter's width.
+@media (pointer: coarse) {
+  .sidebar-token {
+    align-items: center;
+    justify-content: center;
+    min-width: 1.85rem;
+    min-height: 2.35rem;
+  }
+}
+
+// An image inside the hero, e.g. the deity of a priest.
+.sidebar-hero-image {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--sidebar-rule);
+
+  img {
+    width: 3.5rem;
+    height: 3.5rem;
+    flex: 0 0 3.5rem;
+    object-fit: cover;
+    border: 1px solid var(--sidebar-border);
+    border-radius: var(--sidebar-radius);
+    filter: saturate(0.76) contrast(1.08);
+  }
+}
+
+.sidebar-hero-note {
+  flex: 1 1 100%;
+  margin: 0;
+  padding: 0.6rem 1rem;
+  border-top: 1px solid var(--sidebar-rule);
+  color: var(--sidebar-muted);
+  font-size: 0.9rem;
+}
+
+// Actions: rolls, steppers, buttons. One button height; destructive actions last.
+.sidebar-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+
+  > .btn,
+  > form > .btn {
+    width: 100%;
+  }
+}
+
+.atmospheric-sidebar .sidebar-actions .btn,
+.atmospheric-sidebar .sidebar-dice-grid .btn,
+.atmospheric-sidebar .sidebar-step {
+  min-height: 2.5rem;
+  border-radius: var(--sidebar-radius);
+}
+
+.sidebar-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+}
+
+.sidebar-roll {
+  .sidebar-roll-dice {
+    margin-left: auto;
+    padding-left: 0.6rem;
+    border-left: 1px solid rgba(var(--bs-white-rgb), 0.28);
+    font-family: var(--sidebar-small-font);
+    opacity: 0.85;
+  }
+
+  .sidebar-roll-label {
+    margin-right: auto;
+  }
+}
+
+.sidebar-action-row {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 0.5rem;
+}
+
+// Stepper: a label and its - / + buttons in one row.
+.sidebar-stepper {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.5rem;
+}
+
+.sidebar-stepper-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.6rem;
+  min-width: 0;
+}
+
+.sidebar-stepper-label {
+  font-family: var(--sidebar-small-font);
+
+  svg,
+  i {
+    margin-right: 0.4rem;
+  }
+}
+
+.sidebar-stepper-value {
+  color: var(--sidebar-muted);
+  font-size: 0.9rem;
+}
+
+.sidebar-stepper-buttons {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 0.35rem;
+}
+
+.atmospheric-sidebar .sidebar-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-width: 2.5rem;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--sidebar-border);
+  color: var(--bs-body-color);
+  background: rgba(var(--bs-primary-rgb), 0.06);
+
+  &:hover,
+  &:focus-visible {
+    border-color: var(--sidebar-border-strong);
+    color: var(--bs-body-color);
+    background: rgba(var(--bs-primary-rgb), 0.16);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(var(--bs-primary-rgb), 0.7);
+    outline-offset: 1px;
+    box-shadow: none;
+  }
+
+  &:active {
+    background: rgba(var(--bs-primary-rgb), 0.24);
+  }
+
+  &.disabled,
+  &:disabled {
+    opacity: 0.4;
+  }
+}
+
+// The value between a stepper's buttons (status effects).
+.sidebar-step-value {
+  min-width: 1.75rem;
+  font-family: var(--sidebar-small-font);
+  text-align: center;
+}
+
+.atmospheric-sidebar .sidebar-step-quiet {
+  border-color: transparent;
+  color: var(--sidebar-muted);
+  background: transparent;
+}
+
+// Label/value list: facts about the value, inputs of a form.
+.sidebar-facts,
+.sidebar-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--sidebar-rule);
+}
+
+.sidebar-fact,
+.sidebar-list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2.75rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--sidebar-rule);
+
+  dt,
+  .sidebar-fact-label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    font-weight: 400;
+  }
+
+  dd,
+  .sidebar-fact-value {
+    flex: 0 0 auto;
+    margin: 0;
+    font-family: var(--sidebar-small-font);
+    font-weight: 600;
+    text-align: right;
+  }
+
+  .form-control {
+    width: 6.5rem;
+    text-align: right;
+  }
+}
+
+.sidebar-list-item {
+  flex-wrap: wrap;
+
+  > .sidebar-stepper {
+    flex: 1 1 100%;
+  }
+}
+
+.sidebar-list-detail {
+  flex: 1 1 100%;
+  padding: 0.1rem 0 0.35rem 1.9rem;
+  color: var(--sidebar-muted);
+  font-size: 0.9rem;
+
+  > :last-child {
+    margin-bottom: 0;
+  }
+}
+
+// Legend: a symbol and what it means.
+.sidebar-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  margin: 0;
+}
+
+.sidebar-legend-item {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  gap: 0.85rem;
+  align-items: start;
+
+  dt {
+    display: flex;
+    justify-content: center;
+    padding-top: 0.1rem;
+    font-size: 1.6rem;
+    font-weight: 400;
+    line-height: 1;
+  }
+
+  dd {
+    margin: 0;
+    color: var(--sidebar-muted);
+    font-size: 0.92rem;
+    line-height: 1.55;
+  }
+}
+
+.sidebar-legend-name {
+  display: block;
+  color: var(--bs-body-color);
+  font-family: var(--sidebar-small-font);
+}
+
+// Prose: description and rule text, set apart from the controls.
+.sidebar-prose {
+  padding-left: 0.9rem;
+  border-left: 2px solid rgba(var(--bs-primary-rgb), 0.3);
+  font-size: 0.95rem;
+  line-height: 1.6;
+
+  > :last-child {
+    margin-bottom: 0;
+  }
+
+  p {
+    margin-bottom: 0.7rem;
+  }
+}
+
+// A highlighted state such as "consumed by dread".
+.sidebar-callout {
+  margin: 0;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--sidebar-border);
+  border-left: 3px solid var(--bs-primary);
+  border-radius: var(--sidebar-radius);
+  background: rgba(var(--bs-primary-rgb), 0.06);
+}
+
+.sidebar-empty {
+  margin: 0;
+  color: var(--sidebar-muted);
+  font-style: italic;
+}
+
+.sidebar-admin-link {
+  align-self: flex-end;
+  color: var(--sidebar-muted);
+  font-size: 0.8rem;
+  text-decoration: none;
+
+  &:hover {
+    color: var(--bs-primary);
+  }
+}
+
+// Custom roll: one button per number of dice.
+.sidebar-dice-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.35rem;
+
+  .btn {
+    min-height: 2.4rem;
+    padding: 0.2rem;
+    font-family: var(--sidebar-small-font);
+  }
+}
+
+/*
+ * Breakdown: where a value comes from, set as a ledger. Each source is a row
+ * with its kind's sigil, its name and its signed amount in the right-hand
+ * column; a double rule closes the column above the total.
+ */
+.sidebar-breakdown {
+  overflow: clip;
+  border: 1px solid var(--sidebar-border);
+  border-radius: var(--sidebar-radius);
+  background:
+    linear-gradient(145deg, var(--sidebar-surface), transparent 52%),
+    var(--bs-tertiary-bg);
+  box-shadow: 0 0.55rem 1.5rem rgba(var(--bs-black-rgb), 0.16);
+}
+
+.sidebar-breakdown-list {
+  margin: 0;
+  padding: 0.3rem 0 0;
+  list-style: none;
+}
+
+.sidebar-breakdown-row,
+.sidebar-breakdown-total,
+.sidebar-breakdown-single {
+  display: grid;
+  grid-template-columns: var(--sidebar-sigil-size) minmax(0, 1fr) 3.6rem 1rem;
+  gap: 0 0.75rem;
+  align-items: center;
+  width: 100%;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  color: var(--bs-body-color);
+  text-align: left;
+}
+
+.sidebar-breakdown-row {
+  position: relative;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+
+  &.is-link {
+    cursor: pointer;
+    transition: background-color 120ms ease;
+
+    &:hover,
+    &:focus-visible {
+      background: rgba(var(--bs-primary-rgb), 0.08);
+
+      .sidebar-breakdown-go {
+        color: var(--bs-primary);
+        transform: translateX(0.12rem);
+      }
+    }
+
+    &:focus-visible {
+      outline: 2px solid rgba(var(--bs-primary-rgb), 0.7);
+      outline-offset: -2px;
+    }
+  }
+}
+
+.sidebar-breakdown-entry + .sidebar-breakdown-entry .sidebar-breakdown-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0.75rem;
+  left: calc(var(--sidebar-sigil-size) + 1.5rem);
+  border-top: 1px dotted rgba(var(--bs-primary-rgb), 0.22);
+}
+
+.sidebar-breakdown-sigil {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--sidebar-sigil-size);
+  height: var(--sidebar-sigil-size);
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.32);
+  border-radius: var(--sidebar-radius);
+  color: rgba(var(--bs-primary-rgb), 0.95);
+  background: rgba(var(--bs-primary-rgb), 0.08);
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.sidebar-breakdown-source {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sidebar-breakdown-label {
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+
+.sidebar-breakdown-kind {
+  color: var(--sidebar-muted);
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+// A note explains an entry ("half, rounded up"): muted like its caption.
+.sidebar-breakdown-note {
+  color: var(--sidebar-muted);
+}
+
+// The money column of the ledger.
+.sidebar-breakdown-amount {
+  grid-column: 3;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-left: 0.6rem;
+  border-left: 1px solid var(--sidebar-rule);
+  font-family: var(--sidebar-small-font);
+  font-size: 1.15rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+
+  .is-negative & {
+    color: var(--sidebar-negative);
+  }
+}
+
+.sidebar-breakdown-go {
+  grid-column: 4;
+  color: var(--sidebar-muted);
+  font-size: 0.75rem;
+  transition: transform 120ms ease, color 120ms ease;
+}
+
+.sidebar-breakdown-total {
+  margin-top: 0.3rem;
+  padding-top: 0.6rem;
+  padding-bottom: 0.65rem;
+  border-top: 3px double rgba(var(--bs-primary-rgb), 0.45);
+  background: rgba(var(--bs-primary-rgb), 0.06);
+
+  .sidebar-breakdown-sigil {
+    border-color: transparent;
+    background: transparent;
+    font-family: $headings-font-family;
+    font-size: 1.35rem;
+    font-weight: 600;
+  }
+
+  .sidebar-breakdown-label {
+    font-family: $headings-font-family;
+    font-weight: 600;
+  }
+
+  .sidebar-breakdown-amount {
+    border-left-color: transparent;
+    font-size: 1.55rem;
+  }
+}
+
+.sidebar-breakdown-single {
+  padding-top: 0.7rem;
+  padding-bottom: 0.7rem;
+}
+
+// The dash of a value that nothing changes: a frame without a fill.
+.sidebar-breakdown-single.is-empty .sidebar-breakdown-sigil,
+.sidebar-breakdown-row > .sidebar-breakdown-sigil:not(:has(i)) {
+  border-style: dashed;
+  color: var(--sidebar-muted);
+  background: transparent;
+}
+
+// Several values with one source each in one card: the value is the line's name,
+// its source the caption, the amount its total.
+.sidebar-breakdown-list.is-compact {
+  padding-bottom: 0.3rem;
+}
+
+.sidebar-breakdown-list.is-compact,
+.sidebar-breakdown-line.is-compact,
+.sidebar-breakdown-single,
+.sidebar-fold-summary {
+  .sidebar-breakdown-label {
+    font-family: var(--sidebar-small-font);
+    font-weight: 600;
+  }
+}
+
+// A fold's title, or a single line's, names the ledger: a little smaller, so it mostly fits one line at 390 px.
+.sidebar-breakdown-single,
+.sidebar-fold-summary {
+  .sidebar-breakdown-label {
+    font-size: 0.95rem;
+  }
+}
+
+/*
+ * Folded ledgers (T93): where a value comes from is one click away. The fold's summary is a
+ * ledger line of its own: the abacus, what the ledger shows, how many sources it lists and
+ * the total, then a chevron in the column where a row's link arrow sits. Opened, the rows
+ * slide out below and the total moves down to its double rule. Native <details>, so
+ * keyboard and screen readers work without script; breakdown_fold.js only remembers the
+ * reader's choice. Several values share one card, a rule between each fold or line.
+ */
+.sidebar-breakdown.is-stacked > * + * {
+  border-top: 1px solid var(--sidebar-border);
+}
+
+.sidebar-fold {
+  interpolate-size: allow-keywords;
+
+  &::details-content {
+    block-size: 0;
+    overflow-y: clip;
+    opacity: 0;
+    transition:
+      block-size 260ms cubic-bezier(0.2, 0.7, 0.2, 1),
+      opacity 200ms ease,
+      content-visibility 260ms allow-discrete;
+  }
+
+  &[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+  }
+}
+
+.sidebar-fold-summary {
+  display: grid;
+  grid-template-columns: var(--sidebar-sigil-size) minmax(0, 1fr) 3.6rem 1rem;
+  gap: 0 0.75rem;
+  align-items: center;
+  min-height: 3.25rem;
+  padding: 0.6rem 0.75rem;
+  color: var(--bs-body-color);
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 120ms ease;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  &::marker {
+    content: "";
+  }
+
+  &:hover {
+    background: rgba(var(--bs-primary-rgb), 0.08);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(var(--bs-primary-rgb), 0.75);
+    outline-offset: -2px;
+    background: rgba(var(--bs-primary-rgb), 0.08);
+  }
+
+  .sidebar-breakdown-amount {
+    transition: opacity 200ms ease;
+  }
+
+  .sidebar-fold[open] > & {
+    background: rgba(var(--bs-primary-rgb), 0.045);
+
+    // The total stands at the foot of the open ledger; the summary keeps it for screen readers.
+    .sidebar-breakdown-amount {
+      opacity: 0;
+    }
+  }
+}
+
+// A fold of several values has no total of its own: its title runs into the amount column.
+// (An open fold keeps the column: a title that unwrapped there would make the summary jump
+// under the pointer, 76 to 56 px at 390 px, while the rows slide out.)
+.sidebar-fold-summary.is-group .sidebar-breakdown-source {
+  grid-column: 2 / 4;
+}
+
+// The open/closed chevron, drawn here because Font Awesome swaps <i> for an <svg>.
+.sidebar-fold-mark {
+  grid-column: 4;
+  justify-self: center;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  color: var(--sidebar-muted);
+  transform: translateY(-0.15rem) rotate(45deg);
+  transition: transform 220ms ease, color 120ms ease;
+
+  .sidebar-fold-summary:hover &,
+  .sidebar-fold-summary:focus-visible & {
+    color: var(--bs-primary);
+  }
+
+  .sidebar-fold[open] > .sidebar-fold-summary & {
+    color: var(--bs-primary);
+    transform: translateY(0.15rem) rotate(225deg);
+  }
+}
+
+.sidebar-fold-content {
+  border-top: 1px dotted rgba(var(--bs-primary-rgb), 0.3);
+}
+
+@media (max-width: 575px) {
+  .sidebar-figure-value {
+    font-size: 2.1rem;
+  }
+
+  .sidebar-breakdown-row,
+  .sidebar-breakdown-total,
+  .sidebar-breakdown-single,
+  .sidebar-fold-summary {
+    grid-template-columns: var(--sidebar-sigil-size) minmax(0, 1fr) 3.2rem 0.75rem;
+    gap: 0 0.6rem;
+    padding-right: 0.6rem;
+    padding-left: 0.6rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-token:disabled {
+    animation: none;
+    opacity: 0.45;
+  }
+
+  .sidebar-token,
+  .sidebar-breakdown-row,
+  .sidebar-breakdown-go,
+  .sidebar-fold-summary,
+  .sidebar-fold-summary .sidebar-breakdown-amount,
+  .sidebar-fold-mark {
+    transition: none;
+  }
+
+  // A rule of its own: a browser without ::details-content drops the whole selector list.
+  .sidebar-fold::details-content {
+    transition: none;
+  }
+}
+
+/*
+ * Object sidebar blocks (T81): what a sidebar about one thing (a template, a weapon,
+ * a spell, a note) needs on top of the value blocks. Its own actions come first,
+ * the removal of the thing last in a footer bar.
+ */
+
+// The picture of the thing: artwork, portrait.
+.sidebar-image {
+  margin: 0;
+  padding: 0.3rem;
+  border: 1px solid var(--sidebar-border);
+  border-radius: var(--sidebar-radius);
+  background:
+    radial-gradient(circle at 50% 40%, rgba(var(--bs-primary-rgb), 0.1), transparent 65%),
+    var(--bs-tertiary-bg);
+
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 22rem;
+    object-fit: contain;
+    border-radius: calc(var(--sidebar-radius) * 0.6);
+    filter: saturate(0.85) contrast(1.05);
+  }
+
+  &.is-portrait img {
+    aspect-ratio: 1;
+    max-height: none;
+    object-fit: cover;
+  }
+}
+
+// Removing the thing: the last block, apart from what the thing does.
+.sidebar-actions.is-footer {
+  padding-top: 1rem;
+  border-top: 1px solid var(--sidebar-rule);
+}
+
+// After a list that ends in a rule, that rule is the separator: no second one.
+:is(.sidebar-facts, .sidebar-list) + .sidebar-actions.is-footer {
+  padding-top: 0;
+  border-top: 0;
+}
+
+:is(
+    .sidebar-facts,
+    .sidebar-list,
+    .sidebar-section:has(> :is(.sidebar-facts, .sidebar-list):last-child)
+  )
+  + .sidebar-facts {
+  border-top: 0;
+}
+
+// A row of labelled small buttons under a list row (recipe ingredients).
+.sidebar-action-row.is-compact {
+  flex: 1 1 100%;
+  gap: 0.35rem;
+  padding-bottom: 0.35rem;
+
+  .sidebar-step {
+    min-height: 2.25rem;
+    padding: 0.2rem 0.3rem;
+    font-size: 0.85rem;
+    white-space: nowrap;
+  }
+}
+
+// A dropdown as an action (put an item into a container).
+.sidebar-actions .dropdown {
+  > .btn {
+    width: 100%;
+  }
+
+  .dropdown-menu {
+    width: 100%;
+  }
+}
+
+// A switch as an action (riot gear equipped).
+.sidebar-switch {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.5rem;
+  margin: 0;
+  padding-left: 0;
+
+  .form-check-input {
+    flex: 0 0 auto;
+    margin: 0;
+    float: none;
+  }
+
+  .form-check-label {
+    font-family: var(--sidebar-small-font);
+  }
+}
+
+// A fact's label with a short explanation under it (weapon keywords).
+.sidebar-fact-note {
+  display: block;
+  color: var(--sidebar-muted);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.sidebar-fact dt > .sidebar-fact-text {
+  min-width: 0;
+}
+
+// Entry: one of several things in a section (a quirk, a foe action, a weapon modification).
+.sidebar-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sidebar-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.85rem 0.95rem;
+  border: 1px solid var(--sidebar-border);
+  border-radius: var(--sidebar-radius);
+  background:
+    linear-gradient(145deg, var(--sidebar-surface), transparent 52%),
+    var(--bs-tertiary-bg);
+
+  > * {
+    margin-bottom: 0;
+  }
+
+}
+
+.sidebar-entry-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.atmospheric-sidebar h4.sidebar-entry-title {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.3;
+}
+
+.sidebar-entry-aside {
+  flex: 0 0 auto;
+  color: var(--sidebar-muted);
+  font-family: var(--sidebar-small-font);
+  font-size: 0.85rem;
+}
+
+.sidebar-entry-media {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+
+  img {
+    width: 4rem;
+    height: 4rem;
+    flex: 0 0 4rem;
+    object-fit: cover;
+    border: 1px solid var(--sidebar-border);
+    border-radius: var(--sidebar-radius);
+  }
+
+  > :last-child {
+    min-width: 0;
+  }
+
+  p {
+    margin-bottom: 0.25rem;
+  }
+}
+
+// A quote from the thing's text (template quote, flavour description).
+.sidebar-quote {
+  margin: 0;
+  color: var(--sidebar-muted);
+  font-style: italic;
+  line-height: 1.55;
+
+  > :last-child {
+    margin-bottom: 0;
+  }
+
+  footer {
+    margin-top: 0.35rem;
+    font-size: 0.88rem;
+    font-style: normal;
+  }
+}
+
+// What a quirk does for and against the character.
+.sidebar-effects {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sidebar-effect {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  gap: 0.6rem;
+  font-size: 0.95rem;
+  line-height: 1.55;
+
+  > :last-child > :last-child {
+    margin-bottom: 0;
+  }
+
+  svg,
+  i {
+    margin-top: 0.3rem;
+  }
+
+  &.is-positive svg {
+    color: var(--bs-success);
+  }
+
+  &.is-negative svg {
+    color: var(--bs-danger);
+  }
+}
+
+// Help that stays folded until asked for.
+.sidebar-disclosure {
+  color: var(--sidebar-muted);
+  font-size: 0.92rem;
+
+  summary {
+    cursor: pointer;
+  }
+
+  > :last-child {
+    margin-bottom: 0;
+  }
+
+  p {
+    margin: 0.5rem 0 0;
+  }
+}
+
+// A form inside a section: fields in a column, the submit at the end.
+.sidebar-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+
+  > * {
+    margin-bottom: 0;
+  }
+
+  .form-text {
+    margin-top: 0;
+  }
+}
+
+/*
+ * T87: the protection, dice and combat sidebars lead with what a player uses at the table.
+ */
+
+// A hero of four figures (combat): two by two.
+.sidebar-hero.is-quad .sidebar-figure {
+  flex-basis: 40%;
+
+  &:nth-child(odd) {
+    border-left: 0;
+  }
+
+  &:nth-child(n + 3) {
+    border-top: 1px solid var(--sidebar-rule);
+  }
+}
+
+// Shields by source (protection): the source on the left, its shields on the right.
+.sidebar-shields {
+  flex: 1 1 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sidebar-shield-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.8rem 1rem;
+
+  + .sidebar-shield-row {
+    border-top: 1px solid var(--sidebar-rule);
+  }
+}
+
+.sidebar-shield-source {
+  display: flex;
+  flex: 1 1 9rem;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sidebar-shield-name {
+  font-family: var(--sidebar-small-font);
+  font-weight: 600;
+}
+
+.sidebar-shield-note {
+  color: var(--sidebar-muted);
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.sidebar-shield-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.3rem 0.4rem;
+  font-size: 1.55rem;
+  line-height: 1;
+
+  .sidebar-token.is-used {
+    opacity: 0.85;
+  }
+}
+
+// Custom roll (dice): a number with - / +, one roll button, quick picks below.
+.sidebar-custom-roll {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem 1rem;
+  border: 1px solid var(--sidebar-border-strong);
+  border-radius: var(--sidebar-radius);
+  background:
+    linear-gradient(145deg, rgba(var(--bs-primary-rgb), 0.12), transparent 60%),
+    var(--bs-tertiary-bg);
+  box-shadow: 0 0.55rem 1.5rem rgba(var(--bs-black-rgb), 0.18);
+
+  .sidebar-section-title {
+    padding-bottom: 0.4rem;
+  }
+}
+
+.sidebar-custom-roll-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+
+  .sidebar-roll {
+    flex: 1 1 9rem;
+    min-height: 2.75rem;
+  }
+}
+
+.sidebar-custom-roll-count {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.3rem;
+
+  .sidebar-step {
+    min-height: 2.75rem;
+  }
+}
+
+.atmospheric-sidebar .sidebar-custom-roll-input {
+  width: 4.25rem;
+  min-height: 2.75rem;
+  font-family: $headings-font-family;
+  font-size: 1.35rem;
+  font-weight: 600;
+  text-align: center;
+  appearance: textfield;
+
+  &::-webkit-inner-spin-button,
+  &::-webkit-outer-spin-button {
+    margin: 0;
+    appearance: none;
+  }
+}
+
+.sidebar-custom-roll-picks {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 0.3rem;
+}
+
+.sidebar-custom-roll-pick {
+  min-height: 2.4rem;
+  padding: 0;
+  border: 1px solid var(--sidebar-border);
+  border-radius: var(--sidebar-radius);
+  color: var(--bs-body-color);
+  background: transparent;
+  font-family: var(--sidebar-small-font);
+  font-weight: 600;
+  transition: background-color 120ms ease, border-color 120ms ease;
+
+  &:hover {
+    border-color: var(--sidebar-border-strong);
+    background: rgba(var(--bs-primary-rgb), 0.1);
+  }
+
+  &[aria-pressed="true"] {
+    border-color: var(--bs-primary);
+    background: rgba(var(--bs-primary-rgb), 0.22);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(var(--bs-primary-rgb), 0.7);
+    outline-offset: 1px;
+  }
+}
+
+// A dice kind (dice): its explanation leads, the free count with - / + beside the name.
+.sidebar-dice-kind {
+  > p {
+    color: var(--bs-body-color);
+    font-size: 0.93rem;
+    line-height: 1.55;
+  }
+
+  .sidebar-entry-head {
+    align-items: center;
+  }
+
+  // The icon stays beside a long name ("Wiederholungswürfe"), which breaks at a hyphen instead.
+  .sidebar-entry-title {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 0;
+    hyphens: auto;
+    overflow-wrap: break-word;
+
+    svg {
+      flex: 0 0 auto;
+    }
+  }
+}
+
+.sidebar-entry-figure {
+  min-width: 3.4rem;
+  font-family: $headings-font-family;
+  font-size: 1.45rem;
+  font-weight: 600;
+  line-height: 1;
+  text-align: center;
+
+  .sidebar-figure-of {
+    color: var(--sidebar-muted);
+    font-size: 0.85rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-custom-roll-pick {
+    transition: none;
+  }
+}
+
+/*
+ * Foe blocks (T88): a foe's rules wherever it is shown in a sidebar or a table panel
+ * (rules/_foe_stat_block.html, _foe_attributes.html, _foe_figures.html, _foe_defences.html).
+ * The three attributes are the prominent figures; with a roller they are the buttons that roll them.
+ */
+
+// A compact roll in an entry's head: only the dice, the roll's name is its accessible name.
+.sidebar-roll.is-compact {
+  flex: 0 0 auto;
+  gap: 0.4rem;
+  min-height: 2.25rem;
+  padding: 0.2rem 0.7rem;
+  border-radius: var(--sidebar-radius, 0);
+  font-family: var(--sidebar-small-font, inherit);
+  font-weight: 600;
+
+  .sidebar-roll-dice {
+    margin-left: 0;
+    padding-left: 0;
+    border-left: 0;
+    opacity: 1;
+  }
+}
+
+.foe-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+
+  > * {
+    margin-bottom: 0;
+  }
+}
+
+.foe-attribute-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.foe-attribute-tile {
+  --foe-attribute-color: var(--bs-primary);
+
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.4rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0.65rem 0.65rem 0.75rem;
+  overflow: hidden;
+  border: 1px solid var(--sidebar-border, rgba(var(--bs-primary-rgb), 0.25));
+  border-top: 2px solid var(--foe-attribute-color);
+  border-radius: var(--sidebar-radius, 0);
+  color: var(--bs-body-color);
+  background:
+    linear-gradient(160deg, rgba(var(--bs-primary-rgb), 0.07), transparent 60%),
+    var(--bs-tertiary-bg);
+  font: inherit;
+  text-align: left;
+}
+
+.foe-attribute-tile-label {
+  min-width: 0;
+  color: var(--bs-secondary-color);
+  font-family: var(--sidebar-small-font, inherit);
+  font-size: 0.82rem;
+  line-height: 1.2;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+// The number, with the attribute's sigil on the right.
+.foe-attribute-tile-value {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.25rem;
+  color: var(--bs-emphasis-color);
+  font-family: $headings-font-family;
+  font-size: 2.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: 0.95;
+
+  i {
+    color: var(--foe-attribute-color);
+    font-size: 1.45rem;
+    line-height: 1;
+    opacity: 0.9;
+  }
+}
+
+// The tile as a roll button: the dice in a filled band at its foot, like the roll buttons.
+.foe-attribute-tiles.is-rollable .foe-attribute-tile {
+  padding-bottom: 0;
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease, transform 120ms ease;
+
+  &:hover {
+    border-color: var(--sidebar-border-strong, rgba(var(--bs-primary-rgb), 0.55));
+    border-top-color: var(--foe-attribute-color);
+    background-color: rgba(var(--bs-primary-rgb), 0.12);
+
+    .foe-attribute-tile-roll {
+      filter: brightness(1.12);
+    }
+  }
+
+  &:active {
+    transform: translateY(1px);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(var(--bs-primary-rgb), 0.85);
+    outline-offset: 2px;
+  }
+}
+
+.foe-attribute-tile-roll {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: auto -0.65rem 0;
+  padding: 0.4rem 0.65rem;
+  font-family: var(--sidebar-small-font, inherit);
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.foe-attribute-strength {
+  --foe-attribute-color: var(--bs-primary);
+}
+
+.foe-attribute-dexterity {
+  --foe-attribute-color: var(--bs-success);
+}
+
+.foe-attribute-mind {
+  --foe-attribute-color: var(--bs-info);
+}
+
+// The smaller numbers: wounds, movement, actions per round, stress test.
+.foe-figures {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  border-top: 1px solid var(--sidebar-rule, rgba(var(--bs-primary-rgb), 0.14));
+  border-bottom: 1px solid var(--sidebar-rule, rgba(var(--bs-primary-rgb), 0.14));
+}
+
+.foe-figure {
+  display: flex;
+  flex: 1 1 5.5rem;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.3rem;
+  min-width: 0;
+  padding: 0.55rem 0.75rem 0.6rem;
+  border-left: 1px solid var(--sidebar-rule, rgba(var(--bs-primary-rgb), 0.14));
+
+  &:first-child {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  dt {
+    color: var(--bs-secondary-color);
+    font-family: var(--sidebar-small-font, inherit);
+    font-size: 0.8rem;
+    font-weight: 400;
+    line-height: 1.25;
+    overflow-wrap: break-word;
+    hyphens: auto;
+  }
+
+  dd {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0;
+    font-family: $headings-font-family;
+    font-size: 1.35rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums lining-nums;
+    line-height: 1;
+
+    i {
+      font-size: 1.1rem;
+    }
+  }
+}
+
+// With a group size the strip holds five figures: narrower ones still fit side by side in a
+// 390 px sidebar (four in a 360 px panel). Foes without one keep the wider figures.
+.foe-figures:has(.foe-figure.is-group) .foe-figure {
+  flex-basis: 4.25rem;
+  padding-right: 0.6rem;
+  padding-left: 0.6rem;
+
+  &:first-child {
+    padding-left: 0;
+  }
+}
+
+.foe-figure-of {
+  margin-left: 0.2rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+
+// What the foe resists and what it is weak against.
+.foe-defences {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.foe-defence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.75rem;
+
+  dt {
+    display: flex;
+    flex: 0 0 6.75rem;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--bs-secondary-color);
+    font-family: var(--sidebar-small-font, inherit);
+    font-size: 0.85rem;
+    font-weight: 400;
+
+    i {
+      font-size: 1.05rem;
+    }
+  }
+
+  dd {
+    flex: 1 1 10rem;
+    min-width: 0;
+    margin: 0;
+  }
+
+  &.is-resistance dt i {
+    color: var(--bs-primary);
+  }
+
+  &.is-weakness dt i {
+    color: var(--bs-warning);
+  }
+}
+
+.foe-defence-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding: 0.15rem 0.55rem;
+    border: 1px solid rgba(var(--bs-primary-rgb), 0.35);
+    border-radius: var(--sidebar-radius, 0);
+    background: rgba(var(--bs-primary-rgb), 0.08);
+    font-size: 0.88rem;
+    line-height: 1.35;
+  }
+
+  // A weakness differs by its dashed edge too, not only by colour (Tirakan's warning is close
+  // to its primary).
+  .is-weakness & li {
+    border-style: dashed;
+    border-color: rgba(var(--bs-warning-rgb), 0.6);
+    color: var(--bs-warning-text-emphasis);
+    background: rgba(var(--bs-warning-rgb), 0.08);
+  }
+}
+
+@media (max-width: 380px) {
+  .foe-attribute-tile-value {
+    font-size: 2.15rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .foe-attribute-tiles.is-rollable .foe-attribute-tile {
+    transition: none;
+  }
+}
+
+/*
+ * Foe blocks (F5): role and tier, motives and tactics, features and protection, wherever a foe
+ * is shown (rules/_foe_badges.html, _foe_motives.html, _foe_features.html, _foe_protection.html):
+ * the card, the detail page, the sidebars and the table's panels. Outside a sidebar the sidebar
+ * variables are unset, hence the fallbacks.
+ */
+
+// Role and tier: two small badges under the name. The tier's meter rises with the danger, so it
+// reads from its form and number, not from its colour.
+.foe-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0;
+}
+
+.foe-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0.55rem;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.4);
+  border-radius: var(--sidebar-radius, 0);
+  color: var(--bs-emphasis-color);
+  background: rgba(var(--bs-primary-rgb), 0.1);
+  font-family: var(--sidebar-small-font, inherit);
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+
+  > i {
+    color: var(--bs-primary);
+    font-size: 1.05rem;
+    line-height: 1;
+  }
+}
+
+// The two highest tiers stand out by a stronger frame and fill, besides their meter and number.
+.foe-tier.is-tier-3,
+.foe-tier.is-tier-4 {
+  border-color: rgba(var(--bs-primary-rgb), 0.75);
+}
+
+.foe-tier.is-tier-4 {
+  background: rgba(var(--bs-primary-rgb), 0.22);
+}
+
+.foe-badges.is-on-image .foe-tier.is-tier-4 {
+  border-color: rgba(var(--bs-primary-rgb), 0.85);
+}
+
+.foe-tier-meter {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 0.85rem;
+
+  > span {
+    width: 0.3rem;
+    border: 1px solid rgba(var(--bs-primary-rgb), 0.6);
+    border-radius: 1px;
+
+    &:nth-child(1) {
+      height: 40%;
+    }
+
+    &:nth-child(2) {
+      height: 60%;
+    }
+
+    &:nth-child(3) {
+      height: 80%;
+    }
+
+    &:nth-child(4) {
+      height: 100%;
+    }
+  }
+
+  .is-on {
+    border-color: var(--bs-primary);
+    background: var(--bs-primary);
+  }
+}
+
+// On the card's artwork: a dark glass so the badges read on any picture.
+.foe-badges.is-on-image .foe-badge {
+  border-color: rgba(var(--bs-white-rgb), 0.28);
+  color: var(--bs-white);
+  background: rgba(var(--bs-black-rgb), 0.55);
+  backdrop-filter: blur(2px);
+}
+
+// Under a sidebar's picture: the badges belong to it.
+.sidebar-image + .foe-badges {
+  margin-top: -0.75rem;
+}
+
+.panel-identity .foe-badges {
+  margin-top: 0.45rem;
+}
+
+// What the foe wants and how it fights: a run-in label, set apart from the lore by a rule.
+.foe-motives {
+  margin: 0;
+  padding: 0.5rem 0.8rem;
+  text-align: left;
+  border-left: 2px solid var(--bs-primary);
+  background: rgba(var(--bs-primary-rgb), 0.06);
+  font-size: 0.93rem;
+  line-height: 1.5;
+}
+
+.foe-motives-label {
+  margin-right: 0.2rem;
+  color: var(--bs-emphasis-color);
+  font-family: var(--sidebar-small-font, inherit);
+  font-weight: 600;
+
+  > i {
+    margin-right: 0.35rem;
+    color: var(--bs-primary);
+    font-size: 1.05rem;
+    vertical-align: -0.12em;
+  }
+}
+
+// The kind of a feature: icon and word, so it does not depend on colour.
+.foe-feature-kind {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.05rem 0.45rem;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.35);
+  border-radius: var(--sidebar-radius, 0);
+  color: var(--bs-secondary-color);
+  font-family: var(--sidebar-small-font, inherit);
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+
+  > i {
+    color: var(--bs-primary);
+    font-size: 0.95rem;
+    line-height: 1;
+  }
+}
+
+.foe-features .sidebar-entry-head {
+  align-items: center;
+}
+
+// The text of a feature or an action in a sidebar entry.
+.foe-entry-text {
+  font-size: 0.93rem;
+  line-height: 1.55;
+
+  > :last-child {
+    margin-bottom: 0;
+  }
+
+  p {
+    margin-bottom: 0.5rem;
+  }
+}
+
+// Protection with the defences: a label like theirs, then one row per kind, its tokens on the right.
+.foe-protection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.foe-protection-title {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  color: var(--bs-secondary-color);
+  font-family: var(--sidebar-small-font, inherit);
+  font-size: 0.85rem;
+
+  > i {
+    color: var(--bs-primary);
+    font-size: 1.05rem;
+  }
+}
+
+.foe-protection-rows {
+  .sidebar-shield-row {
+    gap: 0.25rem 0.75rem;
+    padding: 0.45rem 0;
+  }
+
+  .sidebar-shield-name {
+    font-size: 0.92rem;
+  }
+
+  .sidebar-shield-note {
+    font-size: 0.8rem;
+  }
+
+  .sidebar-shield-tokens {
+    font-size: 1.3rem;
+  }
+}
+
+.foe-protection-tokens {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.3rem 0.4rem;
+}
+
+// In one line (the card's traits): the kinds side by side, each kind's tokens close together.
+.foe-protection-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.1rem 0.7rem;
+  line-height: 1.3;
+}
+
+.foe-protection-kind > [aria-hidden] {
+  display: inline-flex;
+  gap: 0.15rem;
+}
+
+// Spend and restore (a companion's or a table token's own points): the tokens are buttons as on a
+// character's protection sidebar; a short hint and "Restore all" follow the rows.
+.foe-protection-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--sidebar-rule, rgba(var(--bs-primary-rgb), 0.14));
+}
+
+.foe-protection-hint {
+  flex: 1 1 12rem;
+  margin: 0;
+  color: var(--sidebar-muted, var(--bs-secondary-color));
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.foe-protection-restore {
+  flex: 0 0 auto;
+}
+
+// The detail page's protection card: the kind's tokens before its name, the value after it
+// for screen readers and for counting at a glance.
+.foe-protection-list .foe-protection-tokens {
+  justify-content: flex-start;
+  margin-right: 0.35rem;
+  font-size: 1.1em;
+}
+
+.foe-protection-value {
+  margin-left: 0.15rem;
+  color: var(--bs-secondary-color);
+  font-variant-numeric: tabular-nums;
 }

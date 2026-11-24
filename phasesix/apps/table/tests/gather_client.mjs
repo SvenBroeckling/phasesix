@@ -27,7 +27,7 @@ const table = fakeTable({
   actions,
   hud: { notify: (...parts) => notices.push(parts) },
 });
-const gatherItem = () => table.tableMenu.tableItems(50, 20).find((item) => item.label === "Bring character tokens here");
+const gatherItem = () => table.tableMenu.tableItems(50, 20).find((item) => item.label === "Gather party tokens here");
 const gather = gatherItem();
 assert.equal(gather.separator, true);
 assert.equal(table.tableMenu.tableItems(50, 20).filter((item) => item.separator).length, 1, "one separator before the GM's gather and pull");

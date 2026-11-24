@@ -226,11 +226,34 @@ urlpatterns = [
         views.CharacterFoeModifyHealthView.as_view(),
         name="foe_modify_health",
     ),
+    path(
+        "foe/protection/<int:pk>/<int:protection_type_pk>/spend/",
+        views.CharacterFoeProtectionView.as_view(),
+        {"action": "spend"},
+        name="foe_spend_protection",
+    ),
+    path(
+        "foe/protection/<int:pk>/<int:protection_type_pk>/restore/",
+        views.CharacterFoeProtectionView.as_view(),
+        {"action": "restore"},
+        name="foe_restore_protection",
+    ),
+    path(
+        "foe/protection/<int:pk>/restore-all/",
+        views.CharacterFoeProtectionView.as_view(),
+        {"action": "restore-all"},
+        name="foe_restore_all_protection",
+    ),
     # contacts
     path(
         "xhr_contact/<int:pk>",
         views.XhrContactView.as_view(),
         name="xhr_contact",
+    ),
+    path(
+        "remove_template/<int:pk>/<int:character_template_pk>/",
+        views.XhrRemoveTemplateView.as_view(),
+        name="xhr_remove_template",
     ),
     # generic add and remove
     path(

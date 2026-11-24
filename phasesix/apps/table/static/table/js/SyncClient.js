@@ -184,10 +184,13 @@ export class SyncClient extends Emitter {
   /**
    * @param {string} id
    * @param {ObjectPatch} patch
+   * @param {import("./types.js").Fling} [fling]  a toss: it flies there (and rolls, a die with
+   *   `roll`). Queued while offline it becomes a plain move: the patch is kept, the hint and the
+   *   roll are not replayed
    */
-  update(id, patch) {
+  update(id, patch, fling) {
     this._pendingPreviews.delete(id);
-    if (this._send({ type: "object.update", id, patch })) return;
+    if (this._send(fling ? { type: "object.update", id, patch, fling } : { type: "object.update", id, patch })) return;
     const queued = this._queuedUpdates.get(id);
     this._queuedUpdates.set(id, mergePatch(queued, patch));
     this._emitQueued();
@@ -271,6 +274,19 @@ export class SyncClient extends Emitter {
    */
   removeBattlemap(id) {
     this._send({ type: "battlemap.remove", id });
+  }
+
+  /**
+   * Set or roll a die; live only, like a showcase: a roll replayed after an outage would surprise
+   * everyone. The server answers everyone who sees it with its upsert and the action.
+   * @param {string} id
+   * @param {"set" | "roll"} action
+   * @param {number} [value]  for a set
+   * @returns {boolean} whether it was sent
+   */
+  die(id, action, value) {
+    if (this.readOnly) return false;
+    return this._send(action === "set" ? { type: "die.set", id, value } : { type: "die.roll", id });
   }
 
   /**
@@ -410,9 +426,10 @@ export class SyncClient extends Emitter {
   /**
    * @param {import("./types.js").Rect} rect
    * @param {{x: number, y: number}} center  the players' new view centre
+   * @returns {boolean} whether it went out
    */
   pullView(rect, center) {
-    this._send({ type: "view.pull", rect, x: center.x, y: center.y });
+    return this._send({ type: "view.pull", rect, x: center.x, y: center.y });
   }
 
   /** Number of changes waiting for the connection. */
@@ -421,18 +438,46 @@ export class SyncClient extends Emitter {
   }
 
   /**
-   * Upload a file over HTTP; the server answers with the new object and broadcasts it.
+   * Upload a file over HTTP; the server answers with the new object and broadcasts it. A name
+   * becomes the object's; `keepAs` keeps a picture as a handout or location of the plot. The
+   * server's `notice` (an audio file is not kept) comes apart from the object.
    * @param {File} file
    * @param {number} x
    * @param {number} y
-   * @returns {Promise<ObjectData>}
+   * @param {import("./types.js").UploadOptions} [options]
+   * @returns {Promise<{object: ObjectData, notice?: string}>}
    */
-  async upload(file, x, y) {
+  async upload(file, x, y, { name = "", keepAs = "none" } = {}) {
     const body = new FormData();
     body.append("file", file);
     body.append("x", String(Math.round(x)));
     body.append("y", String(Math.round(y)));
-    return this._post(this.config.upload_url, body);
+    if (name.trim()) body.append("name", name.trim());
+    if (keepAs !== "none") body.append("keep_as", keepAs);
+    const answer = /** @type {ObjectData & {notice?: unknown}} */ (await this._post(this.config.upload_url, body));
+    const { notice, ...object } = answer;
+    return typeof notice === "string" && notice ? { object, notice } : { object };
+  }
+
+  /** Whether pictures on this table can be kept as handouts or locations of its plot. */
+  get canKeep() {
+    return !!this.config.keep_as_url;
+  }
+
+  /**
+   * Keep a picture already on the table as a handout or location (GM only); resolves with the
+   * object as the GM sees it, its `plot_item` set. A picture kept already is refused with an
+   * HttpError whose code is `already` and whose body names the item (`plot_item`).
+   * @param {string} id
+   * @param {"handout" | "location"} keepAs
+   * @param {string} name
+   * @returns {Promise<ObjectData>}
+   */
+  async keepAs(id, keepAs, name) {
+    const body = new FormData();
+    body.append("keep_as", keepAs);
+    body.append("name", name);
+    return this._post((this.config.keep_as_url || "").replace("{id}", encodeURIComponent(id)), body);
   }
 
   /**
@@ -472,6 +517,24 @@ export class SyncClient extends Emitter {
   }
 
   /**
+   * Place a scene's foe as tokens over HTTP; the server spreads them around x/y where they cover
+   * no other token, answers with them and broadcasts each (GM only).
+   * @param {import("./types.js").SceneFoeRequest} request
+   * @returns {Promise<ObjectData[]>}
+   */
+  async addSceneFoe({ x, y, element, foe, count, hidden }) {
+    const body = new FormData();
+    body.append("element", String(element));
+    body.append("foe", String(foe));
+    body.append("count", String(count));
+    body.append("hidden", hidden ? "1" : "0");
+    body.append("x", String(Math.round(x)));
+    body.append("y", String(Math.round(y)));
+    const answer = /** @type {{objects?: ObjectData[]}} */ (/** @type {unknown} */ (await this._post(this.config.plot_foe_add_url || "", body)));
+    return Array.isArray(answer.objects) ? answer.objects : [];
+  }
+
+  /**
    * The campaign world's wiki pages matching a search, for the world picker (GM only).
    * @param {string} query
    * @returns {Promise<import("./types.js").WorldListing>}
@@ -497,13 +560,18 @@ export class SyncClient extends Emitter {
   }
 
   /**
-   * The campaign's foes that are no plot foes, matching a search, for the world picker (GM only).
+   * The campaign's foes that are no plot foes, matching a search and the role and tier filters,
+   * for the world picker (GM only).
    * @param {string} query
+   * @param {import("./types.js").FoeFilters} [filters]
    * @returns {Promise<import("./types.js").WorldFoeListing>}
    */
-  async fetchWorldFoes(query) {
+  async fetchWorldFoes(query, { role, tier } = {}) {
     if (!this.config.world_foes_url) return { foes: [], truncated: false };
-    return fetchJson(`${this.config.world_foes_url}?${new URLSearchParams({ q: query })}`);
+    const params = new URLSearchParams({ q: query });
+    if (role) params.set("role", role);
+    if (tier) params.set("tier", String(tier));
+    return fetchJson(`${this.config.world_foes_url}?${params}`);
   }
 
   /**

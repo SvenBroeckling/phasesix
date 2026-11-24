@@ -7,12 +7,14 @@ import { activeFog, emptyMask, encodeMask, isFogged, maskSize, revealCapsule, re
 import { battlemapAt, carriedPatch, carryChange, keptOnGridChange, readGridDefaults, toLocal, tokensOn } from "./objects/grid.js";
 import { converted, convertRefusal, MAX_CONVERT } from "./objects/convert.js";
 import { GM_INFO_KIND, GM_INFO_SIZE } from "./objects/GmInfoObject.js";
+import { readDie } from "./objects/DieObject.js";
 import { DEFAULT_BORDER } from "./objects/token.js";
 import { playerMay, readPermissions } from "./permissions.js";
 import { MAX_SAVED_VIEWS, MAX_VIEW_NAME } from "./SavedViewsMenu.js";
 import { readEffect } from "./TableEffects.js";
 
 /** @typedef {import("./types.js").ObjectPatch} ObjectPatch */
+/** @typedef {import("./types.js").Fling} Fling */
 /** @typedef {import("./types.js").ObjectData} ObjectData */
 /** @typedef {import("./types.js").ObjectKind} ObjectKind */
 /** @typedef {import("./types.js").ServerMessage} ServerMessage */
@@ -21,14 +23,30 @@ import { readEffect } from "./TableEffects.js";
 /** @typedef {import("./types.js").Me} Me */
 /** @typedef {import("./types.js").TableInfo} TableInfo */
 /** @typedef {import("./types.js").TokenSource} TokenSource */
+/**
+ * What an object's upsert carries besides the object, like the server's `broadcast_upserted`:
+ * who changed it, and for a toss `fling` and a roll's `die`.
+ * @typedef {{by?: number, fling?: {ms: number}, die?: import("./types.js").DieAction}} UpsertExtras
+ */
 /** @typedef {import("./types.js").PlotListing} PlotListing */
 /** @typedef {import("./objects/fog.js").FogMask} FogMask */
 
 const MAX_IMAGE_SIDE = 1024;
+/** A new die's box without a size of its own (`protocol.DIE_SIZE`). */
+const DIE_SIZE = 64;
 /** Most pages one wiki search lists (`world_items.MAX_RESULTS`). */
 const WIKI_RESULTS = 30;
 /** The demo world foe search answers at most this many, like the server (`WORLD_FOE_LIMIT`). */
 const WORLD_FOE_RESULTS = 50;
+/** The most tokens one "place N" makes (`PlotElementFoe.MAX_COUNT`). */
+const MAX_SCENE_FOES = 99;
+/** The longest token name (`TableObject.name`). */
+const TOKEN_NAME_MAX = 120;
+/** What flies when tossed, and what a toss may change (`protocol.FLING_KINDS`, `FLING_FIELDS`). */
+const FLING_KINDS = ["die", "prop"];
+const FLING_FIELDS = ["x", "y", "rotation"];
+/** The longest flight a toss names (`protocol.FLING_MAX_MS`). */
+const FLING_MAX_MS = 1500;
 
 /**
  * The campaign world's wiki for the dev harness: its pages with their texts.
@@ -195,15 +213,42 @@ export class OfflineSync extends Emitter {
   }
 
   /**
+   * With `fling` a toss, checked like the consumer does, in its order, all or nothing: the hint,
+   * the object, the move, its kind and patch (`protocol.check_fling`), a roll's permission. The
+   * server's toss budget (`FLING_LIMIT` per socket) is not mirrored: there is no one else here.
+   * A rolling toss draws the value here; the upsert carries `by`, `fling: {ms}` and, for a roll,
+   * `die`, like the server's. `fling` is not stored.
    * @param {string} id
    * @param {ObjectPatch} patch
+   * @param {Fling} [fling]
    */
-  update(id, patch) {
+  update(id, patch, fling) {
     this.stats.updates += 1;
-    const object = this.objects.get(id);
-    if (!object) {
-      this._reply({ type: "error", message: "Unknown object", id });
+    const refusal = fling === undefined ? "" : flingRefusal(fling);
+    if (refusal) {
+      this._reply({ type: "error", message: refusal, id });
       return;
+    }
+    const object = this.objects.get(id);
+    if (!object || (fling !== undefined && !this._visible(object))) {
+      this._reply({ type: "error", message: fling === undefined ? "Unknown object" : "unknown object", id });
+      return;
+    }
+    /** @type {UpsertExtras} */
+    const extras = this.me.user_id == null ? {} : { by: this.me.user_id };
+    if (fling !== undefined) {
+      const roll = "roll" in fling;
+      const rule = this._tossRefusal(object, patch, roll);
+      if (rule) {
+        this._reply({ type: "error", message: rule, id });
+        return;
+      }
+      extras.fling = { ms: fling.ms };
+      if (roll) {
+        const value = 1 + Math.floor(Math.random() * readDie(object.data).sides);
+        patch = { ...patch, data: { value } };
+        extras.die = { action: "roll", value };
+      }
     }
     if (object.kind === GM_INFO_KIND && patch.hidden === false) {
       this._reply({ type: "error", message: "GM info is never shown to players", id });
@@ -214,6 +259,9 @@ export class OfflineSync extends Emitter {
     const { data, ...rest } = patch;
     Object.assign(object, rest);
     if (data) object.data = { ...object.data, ...data };
+    // Like `protocol.die_data`: fewer sides keep the value when the die can show it, else the new
+    // highest.
+    if (object.kind === "die" && data && "sides" in data) object.data = { ...object.data, ...readDie(object.data) };
     if (object.kind === GM_INFO_KIND) {
       // Like the server (protocol.fixed_box): a square around the anchor, upright.
       const cx = object.x + object.width / 2;
@@ -248,7 +296,7 @@ export class OfflineSync extends Emitter {
       const map = this._revealBy(object, before.hidden ? null : { x: before.x + before.width / 2, y: before.y + before.height / 2 });
       if (map) changed.push(map.id);
     }
-    this._publish([...changed, ...this._refreshFogged()], visibility);
+    this._publish([...changed, ...this._refreshFogged()], visibility, { [object.id]: extras });
     // Players get a fresh snapshot when a combatant's token is hidden or shown.
     if (before.hidden !== object.hidden && this.combatRules.state) {
       this._reply({ type: "combat", combat: this.combatRules.snapshot() });
@@ -346,7 +394,10 @@ export class OfflineSync extends Emitter {
    * @param {import("./types.js").Rect} _rect
    * @param {{x: number, y: number}} _center
    */
-  pullView(_rect, _center) {}
+  pullView(_rect, _center) {
+    // Nobody else is at this table: nothing to pull.
+    return false;
+  }
 
   /**
    * Like the consumer's `object.convert` (GM only, all or nothing): notes become GM info or GM
@@ -396,6 +447,7 @@ export class OfflineSync extends Emitter {
     if (kind === "token") return this._createToken(props);
     if (kind === "prop") return this._createProp(props);
     if (kind === GM_INFO_KIND) return this._createGmInfo(props);
+    if (kind === "die") props = this._dieProps(props);
     /** @type {Record<string, any>} */
     let extra = {};
     const permissions = readPermissions(this.table.player_permissions);
@@ -416,6 +468,99 @@ export class OfflineSync extends Emitter {
     const object = this._complete({ ...props, ...extra, kind });
     this._insert(object);
     return object.id;
+  }
+
+  /**
+   * Like the server's `die_patch`: complete data (the creator's dice skin), the box centred on
+   * x/y, 64 px unless the request names a size.
+   * @param {Record<string, any>} props
+   */
+  _dieProps(props) {
+    const width = Number(props.width ?? props.height) || DIE_SIZE;
+    const height = Number(props.height) || width;
+    const asked = props.data || {};
+    const data = readDie({ skin: this._dieSkin(), ...asked });
+    return {
+      ...props,
+      layer: "objects",
+      x: (Number(props.x) || 0) - width / 2,
+      y: (Number(props.y) || 0) - height / 2,
+      width,
+      height,
+      data: { ...data, value: Number.isInteger(asked.value) ? data.value : data.sides },
+    };
+  }
+
+  /** The skin of a die the user places without naming one; the sandbox takes the visitor's. */
+  _dieSkin() {
+    return "light";
+  }
+
+  /**
+   * Like the consumer's `die.set` and `die.roll`: the GM any die, a player the unlocked ones they
+   * control (or every one while players edit everything) while the value switch is on. A roll
+   * draws the value here. Everyone (here: this client) gets the upsert with the action.
+   * @param {string} id
+   * @param {"set" | "roll"} action
+   * @param {number} [value]
+   */
+  die(id, action, value) {
+    const object = this.objects.get(id);
+    if (!object || object.kind !== "die" || !this._visible(object)) {
+      this._reply({ type: "error", message: "unknown object", id });
+      return true;
+    }
+    const refusal = this._dieRefusal(object);
+    if (refusal) {
+      this._reply({ type: "error", message: refusal, id });
+      return true;
+    }
+    const { sides } = readDie(object.data);
+    const shown = action === "roll" ? 1 + Math.floor(Math.random() * sides) : Number(value);
+    if (!Number.isInteger(shown) || shown < 1 || shown > sides) {
+      this._reply({ type: "error", message: `a d${sides} shows a whole number from 1 to ${sides}`, id });
+      return true;
+    }
+    object.data = { ...object.data, value: shown };
+    this._reply({ type: "object.upserted", object: structuredClone(object), by: this.me.user_id ?? undefined, die: { action, value: shown } });
+    return true;
+  }
+
+  /**
+   * Why this user may not set or roll the die `object`, "" when they may
+   * (`TableConsumer.check_die_change`): the GM any; a player an unlocked one they control while
+   * the value switch is on, or, while players edit everything, every unlocked one whatever the
+   * switch says.
+   * @param {ObjectData} object
+   */
+  _dieRefusal(object) {
+    if (this.me.is_gm) return "";
+    const permissions = readPermissions(this.table.player_permissions);
+    if (object.locked) return "This die is locked.";
+    if (!permissions.edit_all && !object.controlled_by.includes(/** @type {number} */ (this.me.user_id))) {
+      return "Only the game master and whoever controls a die may set or roll it.";
+    }
+    if (!permissions.edit_all && !playerMay(permissions, "die", "value")) return "Players may not set or roll a die.";
+    return "";
+  }
+
+  /**
+   * Why the visible `object` may not be tossed with `patch`, "" when it may: the move
+   * (`check_player_may_move`: the GM any, a player the unlocked ones they control or, with
+   * `edit_all`, every unlocked one), then `protocol.check_fling`, then a roll's permission.
+   * @param {ObjectData} object
+   * @param {any} patch
+   * @param {boolean} roll
+   */
+  _tossRefusal(object, patch, roll) {
+    const permissions = readPermissions(this.table.player_permissions);
+    const controls = object.controlled_by.includes(/** @type {number} */ (this.me.user_id));
+    if (!this.me.is_gm && (object.locked || (!controls && !permissions.edit_all))) return "not allowed to move this object";
+    if (!FLING_KINDS.includes(object.kind)) return "only dice and 3D objects can be tossed";
+    const keys = patch && typeof patch === "object" && !Array.isArray(patch) ? Object.keys(patch) : [];
+    if (!keys.length || keys.some((key) => !FLING_FIELDS.includes(key))) return "a toss changes only x, y and rotation";
+    if (roll && object.kind !== "die") return "only dice can be set or rolled";
+    return roll ? this._dieRefusal(object) : "";
   }
 
   /**
@@ -489,14 +634,19 @@ export class OfflineSync extends Emitter {
    */
   async duplicate(ids, x, y) {
     const sources = ids.map((id) => this.objects.get(id));
-    const editsAll = readPermissions(this.table.player_permissions).edit_all;
+    const permissions = readPermissions(this.table.player_permissions);
+    const editsAll = permissions.edit_all;
+    // Like the server: a player copies the measures they control, and those of a kind they may
+    // create (notes, paths, dice).
     const allowed = (/** @type {ObjectData | undefined} */ object) =>
       !!object &&
       (this.me.is_gm ||
         (!object.hidden &&
           !object.locked &&
           (editsAll ||
-            (object.kind === "measure" && this.me.user_id !== null && object.controlled_by.includes(this.me.user_id)))));
+            ((object.kind === "measure" || playerMay(permissions, object.kind, "create")) &&
+              this.me.user_id !== null &&
+              object.controlled_by.includes(this.me.user_id)))));
     if (!ids.length || ids.length > 50 || !sources.every(allowed)) {
       this._reply({ type: "error", message: "not allowed to copy these objects" });
       return [];
@@ -541,13 +691,14 @@ export class OfflineSync extends Emitter {
 
   /**
    * Images, audio and video become objects backed by an object URL; other files are rejected
-   * like on the server.
+   * like on the server. A given name is the object's; nothing is kept (there is no plot).
    * @param {File} file
    * @param {number} x
    * @param {number} y
-   * @returns {Promise<ObjectData>}
+   * @param {import("./types.js").UploadOptions} [options]
+   * @returns {Promise<{object: ObjectData}>}
    */
-  async upload(file, x, y) {
+  async upload(file, x, y, { name = "" } = {}) {
     const kind = ["image", "audio", "video"].find((prefix) => file.type.startsWith(`${prefix}/`));
     if (!kind) throw new Error(t("upload.unsupported", { type: file.type || "?" }));
     const url = URL.createObjectURL(file);
@@ -559,7 +710,7 @@ export class OfflineSync extends Emitter {
     // Centred on the paste / drop position.
     const object = this._complete({
       kind,
-      name: file.name,
+      name: name.trim() || file.name,
       url,
       x: Math.round(x - w / 2),
       y: Math.round(y - h / 2),
@@ -568,7 +719,7 @@ export class OfflineSync extends Emitter {
       data: kind === "image" ? {} : { playback: { playing: false, loop: false, volume: 0.8, position: 0, updated_at: 0 } },
     });
     this._insert(object);
-    return structuredClone(object);
+    return { object: structuredClone(object) };
   }
 
   /** The demo plot, if any. */
@@ -672,14 +823,61 @@ export class OfflineSync extends Emitter {
   }
 
   /**
-   * The demo world's foes whose name contains the query, like the server's `table:world_foes`.
+   * A scene's foe as `count` tokens, like the server's `table:plot_foe_add`: each with the foe's
+   * full health, numbered when there are several, the first in the cell at x/y and the others
+   * on the cells around it nearest first, where no other token lies (GM only).
+   * @param {import("./types.js").SceneFoeRequest} request
+   * @returns {Promise<ObjectData[]>}
+   */
+  async addSceneFoe({ x, y, element, foe, count, hidden }) {
+    await new Promise((resolve) => window.setTimeout(resolve, 50));
+    if (!this.me.is_gm) throw new Error("only the game master may do this");
+    const entry = this.plot?.elements.find((candidate) => candidate.id === element)?.foes?.find((candidate) => candidate.id === foe);
+    if (!entry) throw new Error(t("adventure.notFound"));
+    if (!Number.isInteger(count) || count < 1 || count > MAX_SCENE_FOES) {
+      throw new Error(t("adventure.countRange", { max: MAX_SCENE_FOES }));
+    }
+    const size = battlemapAt(this.objects.values(), x, y)?.grid.size ?? 100;
+    /** @type {TokenSource} */
+    const source = {
+      kind: "plot_foe",
+      id: entry.id,
+      name: entry.name,
+      image_url: entry.image_url,
+      owner_user_id: null,
+      health: { value: entry.health, max: entry.health },
+    };
+    const taken = [...this.objects.values()].filter((object) => object.layer === "tokens");
+    const names = sceneFoeNames(
+      entry.name,
+      count,
+      [...this.objects.values()].filter((object) => object.kind === "token" && object.foe_id === entry.id).map((object) => object.name || ""),
+    );
+    const made = [];
+    for (const spot of freeSpots(taken, x, y, size, count)) {
+      const object = this._tokenObject(source, spot.x, spot.y);
+      object.name = names[made.length];
+      object.hidden = !!hidden;
+      taken.push(object);
+      made.push(object);
+    }
+    for (const object of made) this._insert(object);
+    return structuredClone(made);
+  }
+
+  /**
+   * The demo world's foes whose name contains the query, with the role and tier asked for, like
+   * the server's `table:world_foes`.
    * @param {string} query
+   * @param {import("./types.js").FoeFilters} [filters]
    * @returns {Promise<import("./types.js").WorldFoeListing>}
    */
-  async fetchWorldFoes(query) {
+  async fetchWorldFoes(query, { role, tier } = {}) {
     await new Promise((resolve) => window.setTimeout(resolve, 50));
     const needle = query.trim().toLowerCase();
-    const foes = this.worldFoes.filter((foe) => foe.name.toLowerCase().includes(needle));
+    const foes = this.worldFoes.filter(
+      (foe) => foe.name.toLowerCase().includes(needle) && (!role || foe.role === role) && (!tier || foe.tier === tier),
+    );
     return { foes: structuredClone(foes.slice(0, WORLD_FOE_RESULTS)), truncated: foes.length > WORLD_FOE_RESULTS };
   }
 
@@ -738,10 +936,21 @@ export class OfflineSync extends Emitter {
       this._reply({ type: "error", message: "Unknown token source" });
       return null;
     }
-    const x = Number(props.x) || 0;
-    const y = Number(props.y) || 0;
+    const object = this._tokenObject(source, Number(props.x) || 0, Number(props.y) || 0);
+    this._insert(object);
+    return object.id;
+  }
+
+  /**
+   * A new token of a source, centred on x/y, one grid cell of the map there (else 100) large.
+   * @param {TokenSource} source
+   * @param {number} x
+   * @param {number} y
+   * @returns {ObjectData}
+   */
+  _tokenObject(source, x, y) {
     const size = battlemapAt(this.objects.values(), x, y)?.grid.size ?? 100;
-    const object = this._complete({
+    return this._complete({
       kind: "token",
       name: source.name,
       url: source.image_url,
@@ -756,10 +965,8 @@ export class OfflineSync extends Emitter {
       // Offline the pet's owner is unknown: it opens no sheet (the harness has none anyway).
       owner_character_id: null,
       controlled_by: (source.kind === "character" || source.kind === "pet") && source.owner_user_id ? [source.owner_user_id] : [],
-      data: { border: { ...DEFAULT_BORDER }, shape: "round", ...(source.health ? { health: source.health } : {}) },
+      data: { border: { ...DEFAULT_BORDER }, shape: "round", ...(source.health ? { health: { ...source.health } } : {}) },
     });
-    this._insert(object);
-    return object.id;
   }
 
   /**
@@ -833,12 +1040,14 @@ export class OfflineSync extends Emitter {
    * a deletion when it just went out of sight (into the fog). Each id once, in order.
    * @param {string[]} ids
    * @param {Map<string, boolean>} visibility  from before the change
+   * @param {Record<string, UpsertExtras>} [extras]  what an object's upsert carries besides it
+   *   (the updated object's `by`, a toss's `fling` and `die`); a deletion carries none
    */
-  _publish(ids, visibility) {
+  _publish(ids, visibility, extras = {}) {
     for (const id of new Set(ids)) {
       const object = this.objects.get(id);
       if (!object) continue;
-      if (this._visible(object)) this._reply({ type: "object.upserted", object: structuredClone(object) });
+      if (this._visible(object)) this._reply({ type: "object.upserted", object: structuredClone(object), ...extras[id] });
       else if (visibility.get(id)) this._reply({ type: "object.deleted", id });
     }
   }
@@ -1012,4 +1221,88 @@ function mergePattern(current, patch) {
   if (typeof patch.opacity === "number" && patch.opacity >= 0 && patch.opacity <= 1) pattern.opacity = patch.opacity;
   if (typeof patch.scale === "number" && patch.scale >= 0.25 && patch.scale <= 4) pattern.scale = patch.scale;
   return pattern;
+}
+
+/**
+ * Why a toss's hint is refused, "" when it is valid (`protocol.clean_fling`): an object with a
+ * whole `ms` from 0 to `FLING_MAX_MS` and, at most, `roll: true`.
+ * @param {any} fling
+ */
+function flingRefusal(fling) {
+  const keys = fling && typeof fling === "object" && !Array.isArray(fling) ? Object.keys(fling) : [];
+  if (!keys.length || keys.some((key) => key !== "ms" && key !== "roll")) return "fling must be an object with ms and optionally roll";
+  if (!Number.isInteger(fling.ms) || fling.ms < 0 || fling.ms > FLING_MAX_MS) {
+    return `fling ms must be a whole number from 0 to ${FLING_MAX_MS}`;
+  }
+  if ("roll" in fling && fling.roll !== true) return "fling roll may only be true";
+  return "";
+}
+
+/**
+ * The names of `count` new tokens of a foe named `name`, next to the names `taken` by that foe's
+ * tokens already on the table, like the server's `plot_items.scene_foe_names`: the new tokens go
+ * on from the highest number ("Ghoul 1" to "Ghoul 3" there, three more are "Ghoul 4" to "Ghoul 6").
+ * One token alone keeps the plain name unless a token of the foe has it or a number already. A
+ * name too long for its number is cut to make room for it.
+ * @param {string} name
+ * @param {number} count
+ * @param {string[]} taken
+ * @returns {string[]}
+ */
+export function sceneFoeNames(name, count, taken) {
+  let highest = 0;
+  let plain = false;
+  for (const other of taken) {
+    if (other === name) {
+      plain = true;
+      continue;
+    }
+    const match = /^(.+) ([0-9]+)$/.exec(other);
+    // A name cut for its number is the start of `name`, as long as a name can be.
+    if (match && (match[1] === name || (other.length === TOKEN_NAME_MAX && name.startsWith(match[1])))) {
+      highest = Math.max(highest, Number(match[2]));
+    }
+  }
+  if (count === 1 && !plain && !highest) return [name];
+  return Array.from({ length: count }, (_, index) => {
+    const suffix = ` ${highest + index + 1}`;
+    return `${name.slice(0, TOKEN_NAME_MAX - suffix.length)}${suffix}`;
+  });
+}
+
+/**
+ * Where `count` tokens of `size` go around x/y, like `placement.free_positions`: the cell at x/y
+ * first, then the cells of a lattice through it, one token apart, nearest first, skipping those
+ * an existing token overlaps. Gives fewer spots only when the rings run out.
+ * @param {{x: number, y: number, width: number, height: number}[]} taken
+ * @param {number} x
+ * @param {number} y
+ * @param {number} size
+ * @param {number} count
+ * @returns {{x: number, y: number}[]}
+ */
+export function freeSpots(taken, x, y, size, count) {
+  const boxes = taken.map((box) => ({ ...box }));
+  /** @type {{x: number, y: number}[]} */
+  const spots = [];
+  const overlaps = (/** @type {number} */ cx, /** @type {number} */ cy) =>
+    boxes.some((box) => cx - size / 2 < box.x + box.width && box.x < cx + size / 2 && cy - size / 2 < box.y + box.height && box.y < cy + size / 2);
+  for (let ring = 0; ring <= 12 && spots.length < count; ring++) {
+    /** @type {{x: number, y: number, d: number}[]} */
+    const cells = [];
+    for (let i = -ring; i <= ring; i++) {
+      for (let j = -ring; j <= ring; j++) {
+        if (Math.max(Math.abs(i), Math.abs(j)) !== ring) continue;
+        cells.push({ x: x + i * size, y: y + j * size, d: i * i + j * j });
+      }
+    }
+    cells.sort((a, b) => a.d - b.d || a.y - b.y || a.x - b.x);
+    for (const cell of cells) {
+      if (spots.length >= count) break;
+      if (overlaps(cell.x, cell.y)) continue;
+      spots.push({ x: cell.x, y: cell.y });
+      boxes.push({ x: cell.x - size / 2, y: cell.y - size / 2, width: size, height: size });
+    }
+  }
+  return spots;
 }

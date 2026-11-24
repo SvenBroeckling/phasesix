@@ -1,0 +1,29 @@
+{% load i18n %}
+{# The catalogue to add from (common topics first, the rest by category), without the campaign's warnings; loaded when "Add from the list" opens (warning_catalogue). #}
+<div class="content-warnings-editor-add-list" id="cw-{{ campaign.id }}-add-list" data-content-warnings-add-list{% if oob %} hx-swap-oob="true"{% endif %}>
+  {% include "content_warnings/campaign/_loaded.html" with key="add-list" %}
+  {% if widget.add_groups %}
+    <form method="post"
+          action="{% url 'content_warnings:add_warning' pk=campaign.id %}"
+          hx-post="{% url 'content_warnings:add_warning' pk=campaign.id %}"
+          hx-target="#cw-{{ campaign.id }}-add-list" hx-swap="outerHTML">
+      {% csrf_token %}
+      <label class="visually-hidden" for="cw-{{ campaign.id }}-add">{% trans "Topic" %}</label>
+      <div class="input-group input-group-sm">
+        <select class="form-select" name="value" id="cw-{{ campaign.id }}-add" required>
+          <option value="">{% trans "Choose a topic" %}</option>
+          {% for group in widget.add_groups %}
+            <optgroup label="{{ group.title }}">
+              {% for topic in group.topics %}
+                <option value="{{ topic.value }}">{{ topic.name }}</option>
+              {% endfor %}
+            </optgroup>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-outline-primary" id="cw-{{ campaign.id }}-add-button">{% trans "Add" %}</button>
+      </div>
+    </form>
+  {% else %}
+    <p class="content-warnings-empty">{% trans "Every topic of the list is a content warning already." %}</p>
+  {% endif %}
+</div>

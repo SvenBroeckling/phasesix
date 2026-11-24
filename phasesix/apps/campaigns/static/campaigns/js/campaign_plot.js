@@ -146,6 +146,9 @@
         ".spine-collapse-toggle",
         ".spine-clamp-toggle",
         ".spine-node-content button",
+        // A foe chip's count (campaigns/plot/_foe_count.html): reached with the arrows like
+        // the chip's tools, it keeps the arrow keys for itself once focused.
+        ".spine-node-content input[data-foe-count]",
     ].join(",");
 
     function nodeItems(main) {
@@ -159,7 +162,11 @@
     }
 
     function setRovingItem(main, current) {
-        nodeItems(main).forEach(function (item) {
+        // Hidden items too (a folded node's chips): unfolded, they must not be Tab stops.
+        main.querySelectorAll(NODE_ITEMS).forEach(function (item) {
+            if (item.closest(".dropdown-menu")) {
+                return;
+            }
             const isCurrent = item === current;
             item.tabIndex = isCurrent ? 0 : -1;
             item.toggleAttribute("data-roving-current", isCurrent);
@@ -200,6 +207,11 @@
             event.ctrlKey ||
             event.metaKey
         ) {
+            return;
+        }
+        // A foe chip's count keeps its keys: arrows and Home/End move the caret or step the
+        // number; Tab leaves it.
+        if (item.matches("input[data-foe-count]")) {
             return;
         }
         const main = item.closest(".spine-node-main");
@@ -777,10 +789,14 @@
             '[data-plot-register-item="' + data.kind + "-" + data.object_id + '"]',
         );
         if (entry) {
-            entry.classList.toggle("is-veiled", !data.register_visible);
+            // A campaign foe players see on the Homebrew tab all the same (its
+            // locked eye, data-shown-anyway) is never veiled by its scenes.
+            const row = entry.closest(".dramaturgy-register-row");
+            const shown = data.register_visible || !!(row && row.querySelector("[data-shown-anyway]"));
+            entry.classList.toggle("is-veiled", !shown);
             const mark = entry.querySelector("[data-visibility-mark]");
             if (mark) {
-                mark.hidden = data.register_visible;
+                mark.hidden = shown;
             }
         }
         applyRegisterSwitch(root, data.kind, data.object_id, data.register_visible);
@@ -837,6 +853,31 @@
         Object.keys(data.parts || {}).forEach(function (elementId) {
             applyPartState(root, elementId, data.parts[elementId]);
         });
+        if (data.kind === "item") {
+            // A campaign item is in no scene (no element_ids): its eye and
+            // entry follow what players see now. An item a player character
+            // holds stays shown; the answer's message says so below the row.
+            applyRegisterSwitch(root, data.kind, data.object_id, data.is_visible);
+            const entry = root.querySelector('[data-plot-register-item="item-' + data.object_id + '"]');
+            if (entry) {
+                entry.classList.toggle("is-veiled", !data.is_visible);
+            }
+            const row = trigger.closest(".dramaturgy-register-row");
+            const old = row && row.nextElementSibling;
+            if (old && old.matches("[data-register-note]")) {
+                old.remove();
+            }
+            if (row && data.message) {
+                const note = document.createElement("li");
+                note.className = "dramaturgy-register-note";
+                note.dataset.registerNote = "";
+                note.textContent = data.message;
+                row.after(note);
+                document.dispatchEvent(
+                    new CustomEvent("campaign-announce", { detail: { message: data.message } }),
+                );
+            }
+        }
         // The trigger is disabled while its request runs, which may drop
         // focus. Nothing here may scroll, fold or re-render the spine.
         setTimeout(function () {
@@ -982,6 +1023,183 @@
                     new CustomEvent("inline-edit:open", { bubbles: true, detail: { select: true } }),
                 );
             }
+        }
+    });
+
+    // How many of a foe a part has (campaigns/plot/_foe_count.html) --------------------
+    // Saved as soon as the number is changed (typed, stepped, or left), once per new value;
+    // every field of the same link (the chip and its modal) and the part's foe total follow.
+    // Requests are numbered per link: only the answer to the latest one is applied, and a
+    // field the user is typing into again keeps what they typed (its own save follows).
+    const countTimers = new WeakMap();
+    const countRequests = new Map();
+
+    function countMessage(input, text) {
+        const message = document.getElementById(input.getAttribute("aria-describedby") || "");
+        if (message) {
+            message.textContent = text;
+        }
+        input.title = text;
+        if (text) {
+            input.setAttribute("aria-invalid", "true");
+        } else {
+            input.removeAttribute("aria-invalid");
+        }
+    }
+
+    function applyFoeCount(key, count, total, elementId, sent) {
+        document.querySelectorAll('input[data-foe-count="' + key + '"]').forEach(function (input) {
+            input.dataset.foeCountSaved = String(count);
+            if (input.value.trim() === sent || document.activeElement !== input) {
+                input.value = count;
+                countMessage(input, "");
+            } else if (input.value.trim() !== "" && input.value.trim() !== String(count)) {
+                // Typed on while this one was saved: the newer number is saved now.
+                saveFoeCount(input);
+            }
+            input.closest(".dramaturgy-foe-count")?.classList.toggle("is-many", count > 1);
+            dropSingleChipCount(input);
+        });
+        document.querySelectorAll('[data-foe-total="' + elementId + '"]').forEach(function (slot) {
+            const pattern = total === 1 ? slot.dataset.labelOne : slot.dataset.labelOther;
+            const label = (pattern || "").replace(total === 1 ? "1" : "99", String(total));
+            slot.title = label;
+            const value = slot.querySelector("[data-foe-total-value]");
+            const hidden = slot.querySelector("[data-foe-total-label]");
+            if (value) value.textContent = String(total);
+            if (hidden) hidden.textContent = " " + label;
+        });
+    }
+
+    // A chip shows its count only for a group (campaigns/plot/_content_link.html). Set to 1
+    // there, the field stays while the game master is on the chip (focus or pointer), so
+    // nothing moves under the caret or a click, and they can still step it up again; once
+    // they have left it, the chip looks like any single foe's. The modal's field stays.
+    function dropSingleChipCount(input) {
+        const group = input.closest(".dramaturgy-chip-group");
+        if (
+            !group ||
+            !input.isConnected ||
+            input.dataset.foeCountSaved !== "1" ||
+            input.value.trim() !== "1" ||
+            group.contains(document.activeElement) ||
+            group.matches(":hover")
+        ) {
+            return;
+        }
+        const main = input.closest(".spine-node-main");
+        const heldStop = input.hasAttribute("data-roving-current");
+        document.getElementById(input.getAttribute("aria-describedby") || "")?.remove();
+        input.closest(".dramaturgy-foe-count")?.remove();
+        if (heldStop && main) {
+            setRovingItem(main, group.querySelector(".dramaturgy-chip") || main.querySelector(".spine-node-title"));
+        }
+    }
+
+    // Leaving a chip (focus or pointer) lets a field set to 1 go; checked once the focus or
+    // the hover has moved on.
+    function leaveFoeChip(event) {
+        const group = event.target instanceof Element ? event.target.closest(".dramaturgy-chip-group") : null;
+        const input = group?.querySelector("input[data-foe-count]");
+        if (!input || (event.relatedTarget instanceof Node && group.contains(event.relatedTarget))) {
+            return;
+        }
+        setTimeout(function () {
+            dropSingleChipCount(input);
+        }, 0);
+    }
+
+    document.addEventListener("pointerout", leaveFoeChip);
+
+    document.addEventListener("focusout", function (event) {
+        const input = event.target;
+        // A field left empty shows its saved number again.
+        if (input instanceof HTMLInputElement && input.matches("[data-foe-count]") && input.value.trim() === "") {
+            input.value = input.dataset.foeCountSaved || "";
+            countMessage(input, "");
+        }
+        leaveFoeChip(event);
+    });
+
+    function saveFoeCount(input) {
+        clearTimeout(countTimers.get(input));
+        const value = input.value.trim();
+        if (value === "" || value === input.dataset.foeCountSaved) {
+            return;
+        }
+        const key = input.dataset.foeCount;
+        const request = (countRequests.get(key) || 0) + 1;
+        countRequests.set(key, request);
+        const body = new FormData();
+        body.append("count", value);
+        const box = input.closest(".dramaturgy-foe-count");
+        box?.classList.add("is-saving");
+        fetch(input.dataset.foeCountUrl, {
+            method: "POST",
+            body: body,
+            headers: { "X-CSRFToken": csrfToken() },
+        })
+            .then(function (response) {
+                // An answer that is no JSON (a server error page) has no message of its own.
+                return response
+                    .json()
+                    .catch(function () {
+                        return null;
+                    })
+                    .then(function (data) {
+                        return { ok: response.ok && data !== null, data: data };
+                    });
+            })
+            .then(function (result) {
+                if (countRequests.get(key) !== request) {
+                    return; // a newer number is on its way
+                }
+                if (!result.ok) {
+                    countMessage(input, (result.data && result.data.error) || input.dataset.foeCountError || "");
+                    return;
+                }
+                const data = result.data;
+                applyFoeCount(key, data.count, data.foe_count, data.element_id, value);
+            })
+            .catch(function () {
+                if (countRequests.get(key) === request) {
+                    countMessage(input, input.dataset.foeCountError || "");
+                }
+            })
+            .finally(function () {
+                if (countRequests.get(key) === request) {
+                    box?.classList.remove("is-saving");
+                }
+            });
+    }
+
+    document.addEventListener("input", function (event) {
+        const input = event.target;
+        if (!(input instanceof HTMLInputElement) || !input.matches("[data-foe-count]")) {
+            return;
+        }
+        clearTimeout(countTimers.get(input));
+        countTimers.set(
+            input,
+            setTimeout(function () {
+                saveFoeCount(input);
+            }, 600),
+        );
+    });
+
+    document.addEventListener("change", function (event) {
+        const input = event.target;
+        if (input instanceof HTMLInputElement && input.matches("[data-foe-count]")) {
+            saveFoeCount(input);
+        }
+    });
+
+    // Enter saves the number in place, it never submits a surrounding form.
+    document.addEventListener("keydown", function (event) {
+        const input = event.target;
+        if (event.key === "Enter" && input instanceof HTMLInputElement && input.matches("[data-foe-count]")) {
+            event.preventDefault();
+            saveFoeCount(input);
         }
     });
 

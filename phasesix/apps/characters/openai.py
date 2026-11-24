@@ -12,7 +12,7 @@ from django.db.models import Q
 from apps.armory.models import Item, RiotGear, Weapon
 from apps.body_modifications.models import BodyModification
 from apps.curators_desk.utils import get_homebrew_models
-from apps.homebrew.models import exclude_foreign_homebrew
+from apps.homebrew.models import homebrew_for_character
 from apps.horror.models import Quirk
 from apps.magic.models import BaseSpell
 from apps.potions.models import Recipe
@@ -72,18 +72,21 @@ class CharacterLeadImageService:
 
 
 class CharacterRandomFillService:
-    def __init__(self, character):
+    def __init__(self, character, user):
         self.character = character
+        # Who asked for the fill: the game master is offered the campaign's
+        # hidden homebrew, anyone else only what players see.
+        self.user = user
 
     def _qs_for_extensions(self, model):
         """The objects of ``model`` the character may get: those of its
-        extensions, without other characters' and campaigns' homebrew. An NPC
-        may get the homebrew of the campaign whose plot it belongs to, and the
-        NPC-only lineages and templates."""
-        qs = exclude_foreign_homebrew(
-            self._qs_in_extensions(model),
-            character=self.character,
-            campaign=self.character.pc_or_npc_campaign,
+        extensions, without other characters' and campaigns' homebrew and
+        without the campaign's homebrew the user may not see
+        (``homebrew_for_character``). An NPC may get the homebrew of the
+        campaign whose plot it belongs to, and the NPC-only lineages and
+        templates. The options and the objects applied both come from here."""
+        qs = homebrew_for_character(
+            self._qs_in_extensions(model), self.character, self.user
         )
         if hasattr(qs, "choosable_for"):
             qs = qs.choosable_for(self.character)
@@ -296,6 +299,7 @@ class CharacterRandomFillService:
                         riot_gear=gear
                     ).exists():
                         self.character.characterriotgear_set.create(riot_gear=gear)
+                        self.character.clear_aspect_modifiers_cache()
                         added["riot_gear"] += 1
 
             item_entries = normalize_item_list(data.get("items", []))
@@ -348,6 +352,7 @@ class CharacterRandomFillService:
                         socket_location=socket_location.socket_location,
                         socket_amount=socket_location.socket_amount,
                     )
+                    self.character.clear_aspect_modifiers_cache()
                     added["body_modifications"] += 1
 
             quirk_pks = normalize_pk_list(data.get("quirks", []))
