@@ -439,6 +439,19 @@ class TableConsumer(WebsocketConsumer):
             }.get(obj.kind, protocol.PLAYER_FIELDS)
 
         def check(obj, patch):
+            # A pet's health is its companion's (``operations.write_pet_health``):
+            # besides the game master only who may edit the companion's
+            # character changes it, even where players may edit everything.
+            if (
+                not self.is_gm
+                and operations.is_pet_health_change(obj, patch)
+                and not obj.character_foe.may_edit(self.user)
+            ):
+                raise ProtocolError(
+                    _(
+                        "only its owner or the game master may change a companion's health"
+                    )
+                )
             # A marker's data is checked by ``operations``; its owner may
             # change it whatever the table's permissions.
             if obj.kind == TableObject.KIND_MARKER:
@@ -689,6 +702,13 @@ class TableConsumer(WebsocketConsumer):
             for object_id in ids:
                 source = originals[object_id]
                 data = copy.deepcopy(source.data)
+                if source.character_foe is not None:
+                    # A pet's copy is the pet: its companion's health and
+                    # spent protection, as on every token of it (signals).
+                    data["health"] = sources.pet_health(source.character_foe)
+                    data["protection_used"] = sources.pet_protection_used(
+                        source.character_foe
+                    )
                 if source.kind == TableObject.KIND_MARKER:
                     # A copy is the copier's marker, in their colour.
                     data = protocol.marker_data(

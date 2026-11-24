@@ -482,11 +482,29 @@ class FoeMotivesTest(FoeEditTestCase):
             created_by=self.user,
             motives_and_tactics_en="Lurks.",
         )
+        action = own.foeaction_set.create(name_de="Blendet", effect_de="Blind")
+        feature = own.foefeature_set.create(name_de="Schwebt", description_de=".")
         path = "/foes/wisp.md"
         self.assertTrue(self.reads_motives(path))
-        # The game master reads the foe once their plot links it.
-        self.plot.foes.add(own)
-        self.assertTrue(self.reads_motives(path, self.gm_token))
+        # The game master reads the foe (as on the character's sheet), its
+        # actions and features, but does not write it.
+        gm = self.call("read", token=self.gm_token, path=path)
+        self.assertIn(self.SECTION, gm)
+        self.assertNotIn("editable: true", gm)
+        for document in (
+            f"/foes/wisp/actions/{action.pk}.md",
+            f"/foes/wisp/features/{feature.pk}.md",
+            "/foes/wisp/actions/index.md",
+        ):
+            with self.subTest(document=document):
+                self.call("read", token=self.gm_token, path=document)
+        self.call(
+            "write",
+            token=self.gm_token,
+            path=path,
+            fields={"name": "Mine"},
+            expect_error=True,
+        )
         other = create_user("wisp_player")
         Character.objects.create(
             name="Other",
@@ -508,6 +526,7 @@ class FoeMotivesTest(FoeEditTestCase):
         own.refresh_from_db()
         self.assertFalse(shows_motives(own, self.gm))
         self.assertTrue(shows_motives(own, self.user))
+        self.call("read", token=self.gm_token, path=path, expect_error=True)
 
     def test_canon_motives_are_public(self):
         for token in (None, self.gm_token, self.outsider_token):
