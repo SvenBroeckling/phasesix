@@ -47,16 +47,17 @@ def prepare_campaign_plot_elements(elements, campaign, user, role=None):
 
     ``<kind>_links`` (``npc_links``, ``foe_links``, ...) are the links the
     viewer sees, in the order they were made; ``link.item`` is the linked
-    object. Each level is loaded with
-    one query and its links prefetched. The annotated children are stored as
-    ``element.prepared_children`` for the templates.
+    object. Each level is loaded with one query and its links prefetched.
+    The annotated children are stored as ``element.prepared_children`` for
+    the templates.
     """
     role = role or _CampaignRole(campaign, user)
     may_edit = role.may_edit(user)
     elements = list(elements)
     # Links in the order they were made: the rows' storage order changes when
     # a link is updated (its count, its visibility), and the chips must not
-    # move with it. The table's scene listing uses the same order.
+    # move with it. The table's scene listing (table.plot_items.plot_listing),
+    # a plot's copy (Plot.clone) and the MCP's writes keep the same order.
     prefetch_related_objects(
         elements,
         *(

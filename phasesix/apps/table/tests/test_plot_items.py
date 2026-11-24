@@ -73,7 +73,9 @@ def create_plot_world(test):
     test.cellar = Location.objects.create(
         plot=test.tavern_element.plot, name="Cellar", description="Dark"
     )
-    test.tavern_element.locations.set([test.tavern, test.cellar])
+    # One by one: set() and add() with several insert the links in set order.
+    for location in (test.tavern, test.cellar):
+        test.tavern_element.locations.add(location)
     test.letter = Handout.objects.create(
         plot=test.tavern_element.plot,
         name="Letter",
@@ -89,7 +91,8 @@ def create_plot_world(test):
     test.rumour = Handout.objects.create(
         plot=test.tavern_element.plot, name="Rumour", description="  "
     )
-    test.tavern_element.handouts.set([test.letter, test.map, test.rumour])
+    for handout in (test.letter, test.map, test.rumour):
+        test.tavern_element.handouts.add(handout)
 
 
 def make_plot(test, campaign):
@@ -301,6 +304,72 @@ class PlotAddViewTests(TestCase):
 
         self.plot.delete()
         self.assertIsNone(self.client.get(self.plot_url).json()["plot"])
+
+    def test_a_scenes_locations_and_handouts_come_in_the_order_they_were_linked(
+        self,
+    ):
+        from apps.plots.visibility import prepare_campaign_plot_elements
+
+        # Linked again, the tavern and the letter come last, made first or not.
+        for relation, item in (("locations", self.tavern), ("handouts", self.letter)):
+            getattr(self.tavern_element, relation).remove(item)
+            getattr(self.tavern_element, relation).add(item)
+        tavern = next(
+            element
+            for element in self.client.get(self.plot_url).json()["plot"]["elements"]
+            if element["id"] == self.tavern_element.pk
+        )
+        prepare_campaign_plot_elements([self.tavern_element], self.campaign, self.gm)
+        self.assertEqual(
+            [item["name"] for item in tavern["locations"]], ["Cellar", "Tavern"]
+        )
+        self.assertEqual(
+            [item["name"] for item in tavern["handouts"]], ["Map", "Letter"]
+        )
+        # The campaign plot's chips show them in the same order.
+        self.assertEqual(
+            [link.item.name for link in self.tavern_element.location_links],
+            ["Cellar", "Tavern"],
+        )
+        self.assertEqual(
+            [link.item.name for link in self.tavern_element.handout_links],
+            ["Map", "Rumour", "Letter"],
+        )
+
+    def test_the_listing_costs_the_same_queries_for_few_and_many_scenes(self):
+        from apps.rules.models import Foe, FoeType
+
+        def listing():
+            return self.client.get(self.plot_url).json()["plot"]["elements"]
+
+        listing()  # The first request also loads what stays cached.
+        with self.assertNumQueries(12):
+            self.assertEqual(len(listing()), 2)
+        foe_type = FoeType.objects.create(name_de="Bestien")
+        for number in range(6):
+            scene = PlotElement.objects.create(
+                plot=self.plot, parent=self.chapter, name=f"Scene {number}"
+            )
+            for kind in range(3):
+                scene.locations.add(
+                    Location.objects.create(
+                        plot=self.plot, name=f"Place {number}{kind}", description="-"
+                    )
+                )
+                scene.handouts.add(
+                    Handout.objects.create(
+                        plot=self.plot, name=f"Note {number}{kind}", description="-"
+                    )
+                )
+                scene.foes.add(
+                    Foe.objects.create(name_de=f"Foe {number}{kind}", type=foe_type)
+                )
+        with self.assertNumQueries(12):
+            elements = listing()
+        self.assertEqual(len(elements), 8)
+        self.assertEqual(
+            sorted(len(element["foes"]) for element in elements), [0, 0] + [3] * 6
+        )
 
     def test_long_texts_get_taller_notes_up_to_a_limit(self):
         for what, item, name, text, hidden in (

@@ -572,14 +572,27 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
             # Further epochs are the plot's own; a campaign has none to add.
             clone.epoch_extensions.set(self.epoch_extensions.all())
 
+            # Each element's links in the order they were made, so the copy
+            # makes its links in the source's order (the rows' storage order
+            # changes whenever a link is updated).
             elements = list(
                 self.plotelement_set.all()
                 .select_related("parent")
                 .prefetch_related(
-                    "plotelementhandout_set__handout",
-                    "plotelementlocation_set__location",
-                    "plotelementnpc_set__character",
-                    "plotelementfoe_set",
+                    *(
+                        models.Prefetch(
+                            f"{through._meta.model_name}_set",
+                            through.objects.select_related(through.item_field).order_by(
+                                "pk"
+                            ),
+                        )
+                        for through in (
+                            PlotElementHandout,
+                            PlotElementLocation,
+                            PlotElementNpc,
+                            PlotElementFoe,
+                        )
+                    )
                 )
             )
             element_map = {}
