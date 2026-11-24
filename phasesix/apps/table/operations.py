@@ -36,7 +36,8 @@ for an invalid table name.
 - ``create_file_object(table, user, content, content_type, x, y, ...)``: an
   image, map, audio or video object from an uploaded file or bytes, centred on
   ``x``/``y`` (``TableUploadView``); the MCP adds size, layer, lock and grid.
-- ``update_object(table, object_id, patch)``: an ``object.update`` patch;
+- ``update_object(table, object_id, patch)``: an ``object.update`` patch
+  (a pet token's health goes to its companion, ``write_pet_health``);
   tokens on a changed battlemap move with it.
 - ``change_die(table, object_id, value)``: a die set to ``value``, or rolled
   with ``roll=True`` (``die.set``, ``die.roll``).
@@ -69,6 +70,7 @@ from django.db import transaction
 from django.db.models import Max, Min
 from django.utils.translation import gettext as _
 
+from apps.characters.models import CharacterFoe
 from apps.table import combat, dice, fog, props, protocol, sources, table_settings
 from apps.table.defaults import default_grid, seed_default_table
 from apps.table.models import PLOT_ITEM_RELATED, Combatant, Table, TableObject
@@ -339,7 +341,10 @@ def token_patch(table, patch):
 
     A foe (``foe_id``, a plot foe or another foe in the campaign's scope)
     token starts at the foe's full health and keeps its own health from
-    then on.
+    then on. A pet token (``character_foe_id``) always starts with its
+    companion's health, whatever the message's data says (a pasted copy or
+    an undone delete of an older state): the companion's is the pet's only
+    health (``write_pet_health``).
 
     ``plot_items.place_scene_foe`` (place N of a scene's foes) builds its
     tokens without this and ``protocol.apply_patch``, from
@@ -366,7 +371,10 @@ def token_patch(table, patch):
         patch["width"] = patch["height"] = size
     width = patch.get("width", defaults.get("width", sources.TOKEN_SIZE))
     height = patch.get("height", defaults.get("height", sources.TOKEN_SIZE))
-    data = {**defaults.pop("data", {}), **patch.pop("data", {})}
+    default_data = defaults.pop("data", {})
+    data = {**default_data, **patch.pop("data", {})}
+    if "health" in default_data and patch.get("character_foe_id"):
+        data["health"] = default_data["health"]
     patch = {**defaults, **patch, "data": data}
     patch["x"], patch["y"] = x - width / 2, y - height / 2
     return patch
@@ -478,6 +486,59 @@ def create_file_object(
     return obj
 
 
+def is_pet_health_change(obj, patch):
+    """Whether ``patch`` (cleaned) sets the health of ``obj``, a pet token."""
+    data = patch.get("data")
+    return (
+        obj.kind == TableObject.KIND_TOKEN
+        and obj.character_foe_id is not None
+        and isinstance(data, dict)
+        and "health" in data
+    )
+
+
+def write_pet_health(obj, patch):
+    """Write the health a patch gives ``obj``, a pet token, to its companion.
+
+    A pet's health is its companion's (``CharacterFoe.health``): token,
+    pet panel and character sheet show the same. Called inside the update's
+    transaction, after the token's row; the companion's row is locked as the
+    protection endpoints lock it. ``data.health.value`` (a whole number) is
+    kept within 0 and the companion's ``max_health``; a ``max`` the client
+    sends is ignored (the companion's stays), and the boost is left as it
+    is. Anything else (no number) changes nothing. The token's own
+    ``data.health`` in the patch becomes the companion's value, and its
+    ``protection_used`` the companion's too (a token placed before tokens
+    carried it lacks it), so the mirror (``signals.sync_token_health``)
+    finds this token up to date and sends only the pet's other tokens
+    again. A patch that sets no health costs nothing; neither does a token
+    that is no pet's.
+
+    Only while the companion's character plays in the campaign of the
+    token's table (``sources.PET_PLAYS_HERE``, as for the pet's panel and
+    its endpoints): once it has left, the old table's game master may no
+    longer change it, and the whole update is refused with a
+    ``ProtocolError``.
+    """
+    if not is_pet_health_change(obj, patch):
+        return
+    pet = CharacterFoe.objects.select_for_update().get(pk=obj.character_foe_id)
+    if not TableObject.objects.filter(sources.PET_PLAYS_HERE, pk=obj.pk).exists():
+        raise ProtocolError(_("This companion can't be used here any more."))
+    health = patch["data"]["health"]
+    value = health.get("value") if isinstance(health, dict) else None
+    if isinstance(value, int) and not isinstance(value, bool):
+        value = min(max(value, 0), max(pet.max_health, 0))
+        if value != pet.health:
+            pet.health = value
+            pet.save(update_fields=["health"])
+    patch["data"] = {
+        **patch["data"],
+        "health": sources.pet_health(pet),
+        "protection_used": sources.pet_protection_used(pet),
+    }
+
+
 def update_object(
     table,
     object_id,
@@ -524,6 +585,7 @@ def update_object(
         patch = clean_object_patch(table, obj, patch, allowed)
         if check is not None:
             check(obj, patch)
+        write_pet_health(obj, patch)
         if fling is not None and fling["roll"]:
             if roll_check is not None:
                 roll_check(obj)

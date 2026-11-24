@@ -13,13 +13,22 @@ restore on the companion, from the character sheet or the pet panel, writes
 it into every linked token and broadcasts them like a health change. A foe
 token's ``data.protection_used`` is its own (``views.TokenProtectionView``).
 
-The rule for edits on the table: the GM may set a token's health by hand, and
-that value stays until the source's health changes again. A sync writes only
-what changed at the source (``TOKEN_KEYS``): a spent point of a pet's
-protection leaves a hand-set health alone, and a health change leaves the
-token's protection alone. A key a token lacks altogether (a pet token placed
-before tokens carried protection) is filled in by any sync. Saves that change
-neither (a new description, boost, ...) never touch the tokens.
+Edits on the table: a pet token's health is its companion's. A change of it
+on the table (an object update with a health in ``data``, the pet panel's
+buttons, the MCP) is written to the companion
+(``operations.write_pet_health``, ``views.PetHealthView``), and this mirror
+brings the pet's other tokens to it. A new token or a copy of a pet takes
+the companion's health. A character's token may still be set by hand on
+the table; that value stays until the character's health changes again.
+
+A sync writes only what changed at the source (``TOKEN_KEYS``): a spent
+point of a pet's protection never rewrites a token's health, and a health
+change never rewrites its protection. A key a token lacks altogether (a pet
+token placed before tokens carried protection) is filled in by any sync. A
+pet token whose health differs from its companion's (set by hand before
+edits were written through) is brought to it by the companion's next health
+change, from wherever it comes. Saves that change neither (a new
+description, boost, ...) never touch the tokens.
 
 A character that joins or leaves a campaign, or turns from a player character
 into an NPC or back, changes whose token frame its tokens show: the tables of

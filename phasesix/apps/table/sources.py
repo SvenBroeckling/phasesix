@@ -21,7 +21,7 @@ and extensions, and neither player characters nor pets.
 
 import uuid
 
-from django.db.models import Q
+from django.db.models import F, Q
 from sorl.thumbnail import get_thumbnail
 from transmeta import get_real_fieldname, get_real_fieldname_in_each_language
 
@@ -234,6 +234,17 @@ def pet_protection_used(pet):
     ``data.protection_used``: ``CharacterFoe.protection_used`` normalized to
     the kinds and values its foe has (``rules.protection``)."""
     return protection.normalized(pet.foe.foeprotection_set.all(), pet.protection_used)
+
+
+#: On ``TableObject``: a pet token whose companion's character plays in the
+#: campaign of the token's table. Only then may anyone use the pet from the
+#: table (its panel, its health); a token left on the table of a campaign
+#: the character has left is a picture of the pet.
+PET_PLAYS_HERE = Q(
+    character_foe__isnull=False,
+    table__campaign__isnull=False,
+    character_foe__character__campaign_id=F("table__campaign_id"),
+)
 
 
 def campaign_pets(campaign):

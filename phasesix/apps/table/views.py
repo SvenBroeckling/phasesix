@@ -9,7 +9,7 @@ from django.conf import settings
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import F, Prefetch, Q, prefetch_related_objects
+from django.db.models import Prefetch, Q, prefetch_related_objects
 from django.http import Http404, JsonResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404, redirect, resolve_url
@@ -36,6 +36,7 @@ from apps.table import (
     preferences,
     props,
     protocol,
+    sources,
     table_settings,
     world_items,
 )
@@ -581,11 +582,7 @@ def pet_token_for_user(user, pk):
     """A campaign pet token on its owner's or the table GM's accessible table."""
     token = get_object_or_404(
         TableObject.objects.filter(
-            pk=pk,
-            kind=TableObject.KIND_TOKEN,
-            character_foe__isnull=False,
-            table__campaign__isnull=False,
-            character_foe__character__campaign_id=F("table__campaign_id"),
+            sources.PET_PLAYS_HERE, pk=pk, kind=TableObject.KIND_TOKEN
         ).select_related(
             "table__campaign", "character_foe__character", "character_foe__foe"
         )
