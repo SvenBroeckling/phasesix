@@ -1,23 +1,16 @@
 """Foes of the campaign plot as token sources: every placed token keeps its own health."""
 
-from channels.db import database_sync_to_async
-from channels.routing import URLRouter
 from django.core.cache import cache
-from django.test import TestCase, TransactionTestCase, override_settings
+from django.test import TestCase
 
 from apps.campaigns.models import Campaign
 from apps.plots.models import Plot, PlotElement
 from apps.rules.models import Foe, FoeType
 from apps.table import protocol
 from apps.table.models import TableObject
-from apps.table.routing import websocket_urlpatterns
 from apps.table.sources import get_source, token_sources
-from apps.table.tests.utils import (
-    IN_MEMORY_LAYERS,
-    WebsocketCommunicator,
-    create_table_world,
-    disconnect_sockets,
-)
+from apps.table.tests.sockets import TableSocketTestMixin
+from apps.table.tests.utils import create_table_world
 
 
 def create_plot_foes(test):
@@ -106,49 +99,34 @@ class PlotFoeSourceTests(TestCase):
         self.assertEqual(token_sources(self.other_campaign), [])
 
 
-@disconnect_sockets
-@override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
-class PlotFoeTokenTests(TransactionTestCase):
+class PlotFoeTokenTests(TableSocketTestMixin, TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        create_table_world(cls)
+        create_plot_foes(cls)
+
     def setUp(self):
-        create_table_world(self)
-        create_plot_foes(self)
+        super().setUp()
         cache.delete(protocol._showcase_key(self.table))
-        self.sockets = []
 
-    async def join(self, user):
-        socket = WebsocketCommunicator(
-            URLRouter(websocket_urlpatterns),
-            f"/ws/table/{self.table.pk}/",
-            headers=[(b"origin", b"http://testserver"), (b"accept-language", b"en")],
-        )
-        socket.scope["user"] = user
-        connected, _code = await socket.connect()
-        self.assertTrue(connected)
-        self.sockets.append(socket)
-        state = await socket.receive_json_from()
-        self.assertEqual(state["type"], "state")
-        return socket
+    def create(self, socket, **fields):
+        socket.send_json_to({"type": "object.create", **fields})
+        return socket.receive_json_from()
 
-    async def create(self, socket, **fields):
-        await socket.send_json_to({"type": "object.create", **fields})
-        return await socket.receive_json_from()
-
-    @database_sync_to_async
     def stored(self, object_id):
         return TableObject.objects.get(pk=object_id)
 
-    @database_sync_to_async
     def object_count(self):
         return TableObject.objects.filter(table=self.table).count()
 
-    async def test_each_placed_plot_foe_is_a_token_of_its_own(self):
-        gm = await self.join(self.gm)
+    def test_each_placed_plot_foe_is_a_token_of_its_own(self):
+        gm = self.join(self.gm)
 
-        first = (
-            await self.create(gm, kind="token", x=100, y=100, foe_id=self.augura.pk)
-        )["object"]
+        first = (self.create(gm, kind="token", x=100, y=100, foe_id=self.augura.pk))[
+            "object"
+        ]
         second = (
-            await self.create(
+            self.create(
                 gm, kind="token", x=300, y=100, foe_id=self.augura.pk, name="Augura 2"
             )
         )["object"]
@@ -164,14 +142,14 @@ class PlotFoeTokenTests(TransactionTestCase):
         self.assertEqual(first["data"]["health"], {"value": 9, "max": 9})
         self.assertEqual(first["data"]["border"]["color"], "#dc3545")
         self.assertNotIn("campaign_foe_id", first)
-        self.assertEqual((await self.stored(first["id"])).foe_id, self.augura.pk)
+        self.assertEqual(self.stored(first["id"]).foe_id, self.augura.pk)
 
-    async def test_placed_plot_foe_keeps_its_own_health(self):
-        gm = await self.join(self.gm)
-        first = (await self.create(gm, kind="token", foe_id=self.augura.pk))["object"]
-        second = (await self.create(gm, kind="token", foe_id=self.augura.pk))["object"]
+    def test_placed_plot_foe_keeps_its_own_health(self):
+        gm = self.join(self.gm)
+        first = self.create(gm, kind="token", foe_id=self.augura.pk)["object"]
+        second = self.create(gm, kind="token", foe_id=self.augura.pk)["object"]
 
-        await gm.send_json_to(
+        gm.send_json_to(
             {
                 "type": "object.update",
                 "id": first["id"],
@@ -179,27 +157,27 @@ class PlotFoeTokenTests(TransactionTestCase):
             }
         )
 
-        message = await gm.receive_json_from()
+        message = gm.receive_json_from()
         self.assertEqual(message["type"], "object.upserted")
         self.assertEqual(message["object"]["data"]["health"], {"value": 2, "max": 9})
         self.assertEqual(
-            (await self.stored(first["id"])).data["health"], {"value": 2, "max": 9}
+            self.stored(first["id"]).data["health"], {"value": 2, "max": 9}
         )
         self.assertEqual(
-            (await self.stored(second["id"])).data["health"], {"value": 9, "max": 9}
+            self.stored(second["id"]).data["health"], {"value": 9, "max": 9}
         )
 
-    async def test_campaign_foes_no_longer_become_tokens(self):
-        gm = await self.join(self.gm)
+    def test_campaign_foes_no_longer_become_tokens(self):
+        gm = self.join(self.gm)
 
-        message = await self.create(gm, kind="token", campaign_foe_id=1)
+        message = self.create(gm, kind="token", campaign_foe_id=1)
 
         self.assertEqual(message["type"], "error")
-        self.assertEqual(await self.object_count(), 0)
+        self.assertEqual(self.object_count(), 0)
 
-    async def test_rejected_plot_foes_create_nothing(self):
-        gm = await self.join(self.gm)
-        player = await self.join(self.player)
+    def test_rejected_plot_foes_create_nothing(self):
+        gm = self.join(self.gm)
+        player = self.join(self.player)
         cases = (
             (gm, {"kind": "token", "foe_id": self.dragon.pk}),
             (gm, {"kind": "token", "foe_id": self.wolf.pk}),
@@ -218,17 +196,17 @@ class PlotFoeTokenTests(TransactionTestCase):
         )
         for socket, fields in cases:
             with self.subTest(fields=fields, gm=socket is gm):
-                message = await self.create(socket, **fields)
+                message = self.create(socket, **fields)
                 self.assertEqual(message["type"], "error")
 
-        self.assertEqual(await self.object_count(), 0)
+        self.assertEqual(self.object_count(), 0)
 
-    async def test_gm_shows_a_plot_foe(self):
-        gm = await self.join(self.gm)
+    def test_gm_shows_a_plot_foe(self):
+        gm = self.join(self.gm)
 
-        await gm.send_json_to({"type": "showcase.show", "foe_id": self.elemental.pk})
+        gm.send_json_to({"type": "showcase.show", "foe_id": self.elemental.pk})
 
-        card = (await gm.receive_json_from())["showcase"]
+        card = gm.receive_json_from()["showcase"]
         self.assertEqual((card["kind"], card["name"]), ("plot_foe", "Stone elemental"))
-        await gm.send_json_to({"type": "showcase.show", "foe_id": self.dragon.pk})
-        self.assertEqual((await gm.receive_json_from())["type"], "error")
+        gm.send_json_to({"type": "showcase.show", "foe_id": self.dragon.pk})
+        self.assertEqual(gm.receive_json_from()["type"], "error")

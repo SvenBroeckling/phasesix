@@ -1,19 +1,11 @@
 """Tokens on a battlemap follow its grid when it is switched on or resized."""
 
-from channels.db import database_sync_to_async
-from channels.routing import URLRouter
-from django.test import SimpleTestCase, TransactionTestCase, override_settings
+from django.test import SimpleTestCase, TestCase
 
 from apps.table import protocol
 from apps.table.models import TableObject
-from apps.table.routing import websocket_urlpatterns
-from apps.table.tests.utils import (
-    IN_MEMORY_LAYERS,
-    WebsocketCommunicator,
-    create_table_world,
-    disconnect_sockets,
-    receive_until,
-)
+from apps.table.tests.sockets import TableSocketTestMixin, receive_until
+from apps.table.tests.utils import create_table_world
 
 
 def box(x=0.0, y=0.0, width=100.0, height=100.0, **fields):
@@ -208,13 +200,11 @@ class BattlemapChangedTests(SimpleTestCase):
         self.assertFalse(protocol.battlemap_changed(before, after))
 
 
-@disconnect_sockets
-@override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
-class GridChangeRescaleTests(TransactionTestCase):
-    def setUp(self):
-        create_table_world(self)
-        self.sockets = []
-        self.map = self.create(
+class GridChangeRescaleTests(TableSocketTestMixin, TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        create_table_world(cls)
+        cls.map = cls.create(
             kind="map",
             layer="map",
             z=0,
@@ -225,30 +215,18 @@ class GridChangeRescaleTests(TransactionTestCase):
             data={"grid": {"enabled": True, "size": 50}},
         )
         # Two cells wide on the 50 px grid, centred on (200, 200).
-        self.big = self.create(
+        cls.big = cls.create(
             kind="token", layer="tokens", x=150, y=175, width=100, height=50
         )
-        self.small = self.create(
+        cls.small = cls.create(
             kind="token", layer="tokens", x=475, y=475, width=50, height=50
         )
 
-    def create(self, **fields):
-        return TableObject.objects.create(table=self.table, **fields)
+    @classmethod
+    def create(cls, **fields):
+        return TableObject.objects.create(table=cls.table, **fields)
 
-    async def join(self, user):
-        socket = WebsocketCommunicator(
-            URLRouter(websocket_urlpatterns),
-            f"/ws/table/{self.table.pk}/",
-            headers=[(b"origin", b"http://testserver"), (b"accept-language", b"en")],
-        )
-        socket.scope["user"] = user
-        connected, _code = await socket.connect()
-        self.assertTrue(connected)
-        self.sockets.append(socket)
-        await socket.receive_json_from()
-        return socket
-
-    async def drain(self, socket, tokens=0):
+    def drain(self, socket, tokens=0):
         """The upserts of one map change: the map's own, then ``tokens`` tokens."""
 
         def until(messages):
@@ -260,11 +238,11 @@ class GridChangeRescaleTests(TransactionTestCase):
                 and kinds.count("token") >= tokens
             )
 
-        return await receive_until(socket, until)
+        return receive_until(socket, until)
 
-    async def set_grid(self, socket, obj=None, **grid):
+    def set_grid(self, socket, obj=None, **grid):
         obj = obj or self.map
-        await socket.send_json_to(
+        socket.send_json_to(
             {
                 "type": "object.update",
                 "id": str(obj.pk),
@@ -272,14 +250,14 @@ class GridChangeRescaleTests(TransactionTestCase):
             }
         )
 
-    async def boxes(self):
+    def boxes(self):
         def load():
             return {
                 obj.pk: (obj.x, obj.y, obj.width, obj.height)
                 for obj in TableObject.objects.filter(kind="token")
             }
 
-        return await database_sync_to_async(load)()
+        return load()
 
     def changed(self, messages):
         return {
@@ -293,51 +271,51 @@ class GridChangeRescaleTests(TransactionTestCase):
             if m["type"] == "object.upserted" and m["object"]["kind"] == "token"
         }
 
-    async def test_resizing_the_grid_keeps_each_tokens_cell_count(self):
-        gm = await self.join(self.gm)
-        player = await self.join(self.player)
-        await self.set_grid(gm, enabled=True, size=70)
+    def test_resizing_the_grid_keeps_each_tokens_cell_count(self):
+        gm = self.join(self.gm)
+        player = self.join(self.player)
+        self.set_grid(gm, enabled=True, size=70)
         expected = {
             # Centres at cell 4, 4 and 10, 10 stay there: 280, 280 and 700, 700.
             str(self.big.pk): (210.0, 245.0, 140.0, 70.0),
             str(self.small.pk): (665.0, 665.0, 70.0, 70.0),
         }
-        self.assertEqual(self.changed(await self.drain(gm, tokens=2)), expected)
-        self.assertEqual(self.changed(await self.drain(player, tokens=2)), expected)
-        boxes = await self.boxes()
+        self.assertEqual(self.changed(self.drain(gm, tokens=2)), expected)
+        self.assertEqual(self.changed(self.drain(player, tokens=2)), expected)
+        boxes = self.boxes()
         self.assertEqual(boxes[self.big.pk], (210.0, 245.0, 140.0, 70.0))
 
-    async def test_switching_the_grid_on_makes_every_token_one_cell(self):
+    def test_switching_the_grid_on_makes_every_token_one_cell(self):
         def switch_off():
             self.map.data = {"grid": {"enabled": False, "size": 50}}
             self.map.save()
 
-        await database_sync_to_async(switch_off)()
-        gm = await self.join(self.gm)
-        await self.set_grid(gm, enabled=True, size=60)
+        switch_off()
+        gm = self.join(self.gm)
+        self.set_grid(gm, enabled=True, size=60)
         self.assertEqual(
-            self.changed(await self.drain(gm, tokens=2)),
+            self.changed(self.drain(gm, tokens=2)),
             {
                 str(self.big.pk): (170.0, 185.0, 60.0, 30.0),
                 str(self.small.pk): (470.0, 470.0, 60.0, 60.0),
             },
         )
 
-    async def test_offset_colour_or_switching_off_change_nothing(self):
-        gm = await self.join(self.gm)
-        before = await self.boxes()
+    def test_offset_colour_or_switching_off_change_nothing(self):
+        gm = self.join(self.gm)
+        before = self.boxes()
         for grid in (
             {"enabled": True, "size": 50, "offsetX": 7, "color": "#ffffff"},
             {"enabled": False, "size": 50},
         ):
             with self.subTest(grid=grid):
-                await self.set_grid(gm, **grid)
-                messages = await self.drain(gm)
+                self.set_grid(gm, **grid)
+                messages = self.drain(gm)
                 self.assertEqual(len(messages), 1)
                 self.assertEqual(self.changed(messages), {})
-        self.assertEqual(await self.boxes(), before)
+        self.assertEqual(self.boxes(), before)
 
-    async def test_only_unlocked_tokens_on_this_battlemap_change(self):
+    def test_only_unlocked_tokens_on_this_battlemap_change(self):
         def setup():
             # A second battlemap on top covers the small token.
             other = self.create(
@@ -367,49 +345,49 @@ class GridChangeRescaleTests(TransactionTestCase):
             note = self.create(kind="note", x=800, y=100, width=50, height=50)
             return other, locked, outside, note
 
-        other, locked, outside, note = await database_sync_to_async(setup)()
-        gm = await self.join(self.gm)
-        before = await self.boxes()
-        await self.set_grid(gm, enabled=True, size=60)
+        other, locked, outside, note = setup()
+        gm = self.join(self.gm)
+        before = self.boxes()
+        self.set_grid(gm, enabled=True, size=60)
         self.assertEqual(
-            set(self.changed(await self.drain(gm, tokens=1))), {str(self.big.pk)}
+            set(self.changed(self.drain(gm, tokens=1))), {str(self.big.pk)}
         )
-        after = await self.boxes()
+        after = self.boxes()
         for unchanged in (self.small, locked, outside):
             self.assertEqual(after[unchanged.pk], before[unchanged.pk])
-        refreshed = await database_sync_to_async(TableObject.objects.get)(pk=note.pk)
+        refreshed = TableObject.objects.get(pk=note.pk)
         self.assertEqual((refreshed.width, refreshed.height), (50, 50))
 
         # The other battlemap's own change rescales the small token only.
-        await self.set_grid(gm, obj=other, enabled=True, size=80)
+        self.set_grid(gm, obj=other, enabled=True, size=80)
         self.assertEqual(
-            self.changed(await self.drain(gm, tokens=1)),
+            self.changed(self.drain(gm, tokens=1)),
             # Centre 500, 500 is cell 2.5, 2.5 of the other map: 600, 600 is its
             # corner, so the token is kept inside, centred on 560, 560.
             {str(self.small.pk): (520.0, 520.0, 80.0, 80.0)},
         )
 
-    async def test_players_hear_nothing_about_hidden_tokens(self):
+    def test_players_hear_nothing_about_hidden_tokens(self):
         def hide():
             self.small.hidden = True
             self.small.save()
 
-        await database_sync_to_async(hide)()
-        gm = await self.join(self.gm)
-        player = await self.join(self.player)
-        await self.set_grid(gm, enabled=True, size=70)
+        hide()
+        gm = self.join(self.gm)
+        player = self.join(self.player)
+        self.set_grid(gm, enabled=True, size=70)
         self.assertEqual(
-            set(self.changed(await self.drain(gm, tokens=2))),
+            set(self.changed(self.drain(gm, tokens=2))),
             {str(self.big.pk), str(self.small.pk)},
         )
-        player_messages = await self.drain(player, tokens=1)
+        player_messages = self.drain(player, tokens=1)
         self.assertEqual(set(self.changed(player_messages)), {str(self.big.pk)})
         self.assertNotIn(str(self.small.pk), [m.get("id") for m in player_messages])
 
-    async def test_membership_uses_the_maps_box_before_the_change(self):
-        gm = await self.join(self.gm)
+    def test_membership_uses_the_maps_box_before_the_change(self):
+        gm = self.join(self.gm)
         # Moved away and regridded at once: the tokens that were on it follow.
-        await gm.send_json_to(
+        gm.send_json_to(
             {
                 "type": "object.update",
                 "id": str(self.map.pk),
@@ -420,36 +398,34 @@ class GridChangeRescaleTests(TransactionTestCase):
             }
         )
         self.assertEqual(
-            set(self.changed(await self.drain(gm, tokens=2))),
+            set(self.changed(self.drain(gm, tokens=2))),
             {str(self.big.pk), str(self.small.pk)},
         )
 
-    async def test_players_cannot_change_grids(self):
-        player = await self.join(self.player)
-        await self.set_grid(player, enabled=True, size=70)
-        message = await player.receive_json_from()
+    def test_players_cannot_change_grids(self):
+        player = self.join(self.player)
+        self.set_grid(player, enabled=True, size=70)
+        message = player.receive_json_from()
         self.assertEqual(message["type"], "error")
-        self.assertEqual((await self.boxes())[self.big.pk], (150.0, 175.0, 100.0, 50.0))
+        self.assertEqual((self.boxes())[self.big.pk], (150.0, 175.0, 100.0, 50.0))
 
 
-@disconnect_sockets
-@override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
 class BattlemapCarryTests(GridChangeRescaleTests):
     """Tokens move, turn and scale with their battlemap."""
 
-    async def update(self, socket, obj, **patch):
-        await socket.send_json_to(
+    def update(self, socket, obj, **patch):
+        socket.send_json_to(
             {"type": "object.update", "id": str(obj.pk), "patch": patch}
         )
 
-    async def objects(self, *objs):
+    def objects(self, *objs):
         def load():
             return {
                 o.pk: (o.x, o.y, o.width, o.height, o.rotation)
                 for o in TableObject.objects.filter(pk__in=[o.pk for o in objs])
             }
 
-        return await database_sync_to_async(load)()
+        return load()
 
     def extras(self):
         locked = self.create(
@@ -464,11 +440,11 @@ class BattlemapCarryTests(GridChangeRescaleTests):
         )
         return locked, hidden, note, outside
 
-    async def test_moving_a_battlemap_carries_its_tokens(self):
-        locked, hidden, note, outside = await database_sync_to_async(self.extras)()
-        gm = await self.join(self.gm)
-        player = await self.join(self.player)
-        await self.update(gm, self.map, x=300, y=-100)
+    def test_moving_a_battlemap_carries_its_tokens(self):
+        locked, hidden, note, outside = self.extras()
+        gm = self.join(self.gm)
+        player = self.join(self.player)
+        self.update(gm, self.map, x=300, y=-100)
         expected = {
             str(self.big.pk): (450.0, 75.0, 100.0, 50.0),
             str(self.small.pk): (775.0, 375.0, 50.0, 50.0),
@@ -476,20 +452,20 @@ class BattlemapCarryTests(GridChangeRescaleTests):
             str(locked.pk): (900.0, 500.0, 40.0, 40.0),
             str(hidden.pk): (1100.0, 0.0, 50.0, 50.0),
         }
-        self.assertEqual(self.changed(await self.drain(gm, tokens=4)), expected)
+        self.assertEqual(self.changed(self.drain(gm, tokens=4)), expected)
         player_view = dict(expected)
         del player_view[str(hidden.pk)]
-        player_messages = await self.drain(player, tokens=3)
+        player_messages = self.drain(player, tokens=3)
         self.assertEqual(self.changed(player_messages), player_view)
         self.assertNotIn(str(hidden.pk), str(player_messages))
-        stored = await self.objects(note, outside)
+        stored = self.objects(note, outside)
         self.assertEqual(stored[note.pk], (300, 700, 100, 80, 0))
         self.assertEqual(stored[outside.pk], (2000, 0, 50, 50, 0))
 
-    async def test_turning_a_battlemap_turns_its_tokens(self):
-        gm = await self.join(self.gm)
-        await self.update(gm, self.map, rotation=90)
-        messages = await self.drain(gm, tokens=2)
+    def test_turning_a_battlemap_turns_its_tokens(self):
+        gm = self.join(self.gm)
+        self.update(gm, self.map, rotation=90)
+        messages = self.drain(gm, tokens=2)
         tokens = {
             m["object"]["id"]: m["object"]
             for m in messages
@@ -502,7 +478,7 @@ class BattlemapCarryTests(GridChangeRescaleTests):
             (750.0, 175.0, 100.0, 50.0, 90.0),
         )
 
-    async def test_a_controlling_player_carries_only_what_they_see(self):
+    def test_a_controlling_player_carries_only_what_they_see(self):
         def share():
             self.map.controlled_by.add(self.player)
             return self.create(
@@ -515,32 +491,32 @@ class BattlemapCarryTests(GridChangeRescaleTests):
                 height=50,
             )
 
-        hidden = await database_sync_to_async(share)()
-        gm = await self.join(self.gm)
-        player = await self.join(self.player)
-        await self.update(player, self.map, x=100)
-        changed = set(self.changed(await self.drain(gm, tokens=2)))
+        hidden = share()
+        gm = self.join(self.gm)
+        player = self.join(self.player)
+        self.update(player, self.map, x=100)
+        changed = set(self.changed(self.drain(gm, tokens=2)))
         self.assertEqual(changed, {str(self.big.pk), str(self.small.pk)})
         self.assertEqual(
-            set(self.changed(await self.drain(player, tokens=2))),
+            set(self.changed(self.drain(player, tokens=2))),
             {str(self.big.pk), str(self.small.pk)},
         )
-        stored = await self.objects(hidden)
+        stored = self.objects(hidden)
         self.assertEqual(stored[hidden.pk][:2], (800, 100))
 
-    async def test_maps_without_an_enabled_grid_carry_nothing(self):
+    def test_maps_without_an_enabled_grid_carry_nothing(self):
         def switch_off():
             self.map.data = {"grid": {"enabled": False, "size": 50}}
             self.map.save()
 
-        await database_sync_to_async(switch_off)()
-        gm = await self.join(self.gm)
-        before = await self.boxes()
-        await self.update(gm, self.map, x=500, rotation=45)
-        self.assertEqual(self.changed(await self.drain(gm)), {})
-        self.assertEqual(await self.boxes(), before)
+        switch_off()
+        gm = self.join(self.gm)
+        before = self.boxes()
+        self.update(gm, self.map, x=500, rotation=45)
+        self.assertEqual(self.changed(self.drain(gm)), {})
+        self.assertEqual(self.boxes(), before)
 
-    async def test_markers_ride_along_effects_scale_and_position_markers_stay_upright(
+    def test_markers_ride_along_effects_scale_and_position_markers_stay_upright(
         self,
     ):
         def markers():
@@ -562,7 +538,7 @@ class BattlemapCarryTests(GridChangeRescaleTests):
             )
             return effect, position
 
-        effect, position = await database_sync_to_async(markers)()
+        effect, position = markers()
         ids = {str(effect.pk), str(position.pk)}
 
         def both(messages):
@@ -570,15 +546,15 @@ class BattlemapCarryTests(GridChangeRescaleTests):
                 m["object"]["id"] for m in messages if m["type"] == "object.upserted"
             }
 
-        gm = await self.join(self.gm)
-        await self.update(gm, self.map, rotation=90)
-        await receive_until(gm, both)
-        stored = await self.objects(effect, position)
+        gm = self.join(self.gm)
+        self.update(gm, self.map, rotation=90)
+        receive_until(gm, both)
+        stored = self.objects(effect, position)
         # Centres (300, 300) and (600, 200) turned around (500, 500).
         self.assertEqual(stored[effect.pk], (625.0, 225.0, 150.0, 150.0, 90.0))
         self.assertEqual(stored[position.pk], (768.0, 568.0, 64.0, 64.0, 0.0))
         # A resize scales the grid along: the effect grows with it, the pin stays.
-        await self.update(
+        self.update(
             gm,
             self.map,
             rotation=0,
@@ -586,18 +562,18 @@ class BattlemapCarryTests(GridChangeRescaleTests):
             height=2000,
             data={"grid": {"enabled": True, "size": 100}},
         )
-        await receive_until(gm, both)
-        stored = await self.objects(effect, position)
+        receive_until(gm, both)
+        stored = self.objects(effect, position)
         self.assertEqual(stored[effect.pk][2:], (300.0, 300.0, 0.0))
         self.assertEqual(stored[position.pk][2:], (64.0, 64.0, 0.0))
         # Scaled a lot, the effect stops at its largest size, centred.
-        await self.update(
+        self.update(
             gm,
             self.map,
             width=40000,
             height=40000,
             data={"grid": {"enabled": True, "size": 2000}},
         )
-        await receive_until(gm, both)
-        stored = await self.objects(effect, position)
+        receive_until(gm, both)
+        stored = self.objects(effect, position)
         self.assertEqual(stored[effect.pk][2:4], (4000.0, 4000.0))

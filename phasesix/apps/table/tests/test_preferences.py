@@ -3,25 +3,17 @@ import re
 from pathlib import Path
 from unittest.mock import patch
 
-from channels.db import database_sync_to_async
-from channels.routing import URLRouter
 from django.contrib.auth.models import AnonymousUser, User
 from django.core.cache import cache
-from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
+from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
 from apps.characters.models import Character
 from apps.table import preferences, presence
 from apps.table.labels import table_labels
 from apps.table.models import Table, TablePreferences
-from apps.table.routing import websocket_urlpatterns
-from apps.table.tests.utils import (
-    IN_MEMORY_LAYERS,
-    WebsocketCommunicator,
-    build_master_world,
-    create_table_world,
-    disconnect_sockets,
-)
+from apps.table.tests.sockets import TableSocketTestMixin
+from apps.table.tests.utils import build_master_world, create_table_world
 
 
 class PreferencesTests(TestCase):
@@ -318,32 +310,25 @@ class TablePreferencesViewTests(TestCase):
         self.assertFalse(TablePreferences.objects.exists())
 
 
-@disconnect_sockets
-@override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
-class LooksBroadcastTests(TransactionTestCase):
-    def setUp(self):
-        create_table_world(self)
+class LooksBroadcastTests(TableSocketTestMixin, TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        create_table_world(cls)
         TablePreferences.objects.create(
-            user=self.gm, token_frame="runestone", trail_style="wake"
+            user=cls.gm, token_frame="runestone", trail_style="wake"
         )
-        self.sockets = []
 
-    async def join(self, user):
-        socket = WebsocketCommunicator(
-            URLRouter(websocket_urlpatterns),
-            f"/ws/table/{self.table.pk}/",
-            headers=[(b"origin", b"http://testserver")],
-        )
-        socket.scope["user"] = user
-        connected, _code = await socket.connect()
+    def join(self, user):
+        # No accept-language header, as a browser may send none.
+        socket = self.sockets.open(self.table, user, language=None)
+        connected, _code = socket.connect()
         self.assertTrue(connected)
-        self.sockets.append(socket)
-        state = await socket.receive_json_from()
+        state = socket.receive_json_from()
         self.assertEqual(state["type"], "state")
         return socket, state
 
-    async def test_state_and_changes_reach_the_other_members(self):
-        gm, state = await self.join(self.gm)
+    def test_state_and_changes_reach_the_other_members(self):
+        gm, state = self.join(self.gm)
         self.assertEqual(state["looks"]["gm"], "runestone")
         self.assertEqual(state["looks"]["colors"], {})
         # The GM's trail is known to everyone from the start, their own included.
@@ -351,14 +336,13 @@ class LooksBroadcastTests(TransactionTestCase):
         self.assertEqual(
             state["looks"]["characters"][str(self.character.pk)], "classic"
         )
-        other, _state = await self.join(self.other_player)
+        other, _state = self.join(self.other_player)
 
-        await database_sync_to_async(preferences.save_preferences)(
-            self.player, {"token_frame": "celestial"}
-        )
+        with self.sockets.broadcasts():
+            preferences.save_preferences(self.player, {"token_frame": "celestial"})
 
         for socket in (gm, other):
-            message = await socket.receive_json_from()
+            message = socket.receive_json_from()
             self.assertEqual(message["type"], "looks")
             self.assertEqual(
                 message["looks"]["characters"][str(self.character.pk)], "celestial"
@@ -366,12 +350,11 @@ class LooksBroadcastTests(TransactionTestCase):
             self.assertEqual(message["looks"]["gm"], "runestone")
 
         # A player's new trail reaches the GM and the other players live.
-        await database_sync_to_async(preferences.save_preferences)(
-            self.player, {"trail_style": "stars"}
-        )
+        with self.sockets.broadcasts():
+            preferences.save_preferences(self.player, {"trail_style": "stars"})
 
         for socket in (gm, other):
-            message = await socket.receive_json_from()
+            message = socket.receive_json_from()
             self.assertEqual(message["type"], "looks")
             self.assertEqual(
                 message["looks"]["trails"],
@@ -649,47 +632,43 @@ class ActingMembersLooksTests(TestCase):
         self.assertIn(str(self.character.pk), looks["characters"])
 
 
-@disconnect_sockets
-@override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
-class SecondGameMasterLooksTests(TransactionTestCase):
+class SecondGameMasterLooksTests(TableSocketTestMixin, TestCase):
     """Two staff members on a master plot's table see each other's choices."""
 
-    def setUp(self):
-        cache.clear()
-        build_master_world(self)
-        self.colleague = User.objects.create_user("second-staff", is_staff=True)
-        TablePreferences.objects.create(user=self.gm, token_frame="arcane")
+    @classmethod
+    def setUpTestData(cls):
+        build_master_world(cls)
+        cls.colleague = User.objects.create_user("second-staff", is_staff=True)
+        TablePreferences.objects.create(user=cls.gm, token_frame="arcane")
         TablePreferences.objects.create(
-            user=self.colleague, token_frame="neon", color="#112233", trail_style="wake"
+            user=cls.colleague, token_frame="neon", color="#112233", trail_style="wake"
         )
-        self.sockets = []
 
-    async def join(self, user):
-        socket = WebsocketCommunicator(
-            URLRouter(websocket_urlpatterns),
-            f"/ws/table/{self.master_table.pk}/",
-            headers=[(b"origin", b"http://testserver")],
-        )
-        socket.scope["user"] = user
-        connected, _code = await socket.connect()
+    def setUp(self):
+        super().setUp()
+        cache.clear()
+        self.addCleanup(cache.clear)
+
+    def join(self, user):
+        socket = self.sockets.open(self.master_table, user, language=None)
+        connected, _code = socket.connect()
         self.assertTrue(connected)
-        self.sockets.append(socket)
-        state = await socket.receive_json_from()
+        state = socket.receive_json_from()
         self.assertEqual(state["type"], "state")
         return socket, state
 
-    async def next_looks(self, socket):
+    def next_looks(self, socket):
         while True:
-            message = await socket.receive_json_from()
+            message = socket.receive_json_from()
             if message["type"] == "looks":
                 return message["looks"]
 
-    async def test_looks_on_connect_and_live_changes(self):
-        author, state = await self.join(self.gm)
+    def test_looks_on_connect_and_live_changes(self):
+        author, state = self.join(self.gm)
         # Known before the colleague ever connects.
         self.assertEqual(state["looks"]["colors"], {str(self.colleague.pk): "#112233"})
         self.assertEqual(state["looks"]["trails"], {str(self.colleague.pk): "wake"})
-        colleague, state = await self.join(self.colleague)
+        colleague, state = self.join(self.colleague)
         self.assertEqual(state["me"]["is_gm"], True)
         self.assertEqual(state["looks"]["trails"], {str(self.colleague.pk): "wake"})
         self.assertEqual(
@@ -698,18 +677,18 @@ class SecondGameMasterLooksTests(TransactionTestCase):
 
         # The colleague's change reaches the author, and their own client is
         # told by the server like everyone else's.
-        await database_sync_to_async(preferences.save_preferences)(
-            self.colleague, {"trail_style": "sparks", "color": ""}
-        )
+        with self.sockets.broadcasts():
+            preferences.save_preferences(
+                self.colleague, {"trail_style": "sparks", "color": ""}
+            )
         for socket in (author, colleague):
-            looks = await self.next_looks(socket)
+            looks = self.next_looks(socket)
             self.assertEqual(looks["trails"], {str(self.colleague.pk): "sparks"})
             self.assertEqual(looks["colors"], {})
 
         # Their frame never goes on the GM's tokens.
-        await database_sync_to_async(preferences.save_preferences)(
-            self.colleague, {"token_frame": "gears"}
-        )
+        with self.sockets.broadcasts():
+            preferences.save_preferences(self.colleague, {"token_frame": "gears"})
         for socket in (author, colleague):
-            looks = await self.next_looks(socket)
+            looks = self.next_looks(socket)
             self.assertEqual((looks["gm"], looks["gm_id"]), ("arcane", self.gm.pk))

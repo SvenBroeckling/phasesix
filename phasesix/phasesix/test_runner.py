@@ -1,18 +1,36 @@
+import contextlib
 import copy
+import json
+import os
 import shutil
 import tempfile
+import time
+from pathlib import Path
 
 import django
 from cachalot.settings import cachalot_settings
 from django.conf import settings
-from django.test import override_settings
-from django.test.runner import DiscoverRunner, ParallelTestSuite
+from django.db import connections
+from django.test import TestCase, override_settings
+from django.test.runner import DiscoverRunner, ParallelTestSuite, RemoteTestRunner
 from django.utils.log import configure_logging
 from django_libsass import SassCompiler
 
+from phasesix import test_host
 from phasesix.celery import app as celery_app
+from phasesix.test_databases import TestDatabases, patch_transaction_test_case
+
+# Also in the parallel workers, which import this module for process_setup.
+patch_transaction_test_case()
+
+# Without --parallel; Django's default is one process.
+DEFAULT_PARALLEL = 12
+# Guesses for test classes the durations file does not know yet.
+SECONDS_PER_TEST = 0.3
+SECONDS_PER_TRANSACTION_TEST = 1.0
 
 _compiled_css = {}
+_durations_log = None
 
 
 class CachedSassCompiler(SassCompiler):
@@ -61,7 +79,34 @@ def run_tasks_eagerly():
     celery_app.conf.task_eager_propagates = True
 
 
+def class_label(subsuite):
+    test = next(iter(subsuite))
+    return f"{type(test).__module__}.{type(test).__qualname__}"
+
+
+def durations_path():
+    cache = os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache"
+    return Path(cache) / "phasesix" / "test-durations.json"
+
+
+class TimedRemoteTestRunner(RemoteTestRunner):
+    """Note how long each test class took, for the next run's order."""
+
+    def run(self, test):
+        # Running a suite empties it.
+        label = class_label(test)
+        started = time.monotonic()
+        result = super().run(test)
+        if _durations_log:
+            line = f"{label}\t{time.monotonic() - started:.3f}\n"
+            with open(_durations_log, "a") as log:
+                log.write(line)
+        return result
+
+
 class PhaseSixParallelTestSuite(ParallelTestSuite):
+    runner_class = TimedRemoteTestRunner
+
     def process_setup(media_root):
         """Isolate each worker process like the main process.
 
@@ -73,26 +118,44 @@ class PhaseSixParallelTestSuite(ParallelTestSuite):
         test databases hand out the same primary keys, so tests that look
         at the files of ``table/<pk>/`` would otherwise see each other's.
         """
+        global _durations_log
         # Runs before the worker's own django.setup(), which then is a no-op.
         django.setup()
         isolation_settings(tempfile.mkdtemp(dir=media_root)).enable()
         run_tasks_eagerly()
         cachalot_settings.reload()
+        _durations_log = os.path.join(media_root, "durations.tsv")
 
 
 class PhaseSixTestRunner(DiscoverRunner):
-    """Isolate test runs from the developer's uploads and Redis cache.
+    """Isolate test runs from the developer's uploads and Redis cache, and run
+    them as fast as the machine allows.
 
     Uploads go to a throwaway MEDIA_ROOT, the cache is in-memory,
     django-cachalot is off, passwords use the fast MD5 hasher and expected
     4xx responses are not logged. Cachalot reads its settings only once, so
     ``override_settings(CACHALOT_ENABLED=...)`` in a test has no effect;
     it has to be reloaded here.
+
+    Test databases are clones of a migrated template and kept between runs
+    (``phasesix.test_databases``), so ``--keepdb`` is always on. Runs wait
+    for each other and hold the performance power profile
+    (``phasesix.test_host``). Without ``--parallel`` the tests run in
+    ``DEFAULT_PARALLEL`` processes, the slowest test classes first.
     """
 
     parallel_test_suite = PhaseSixParallelTestSuite
 
+    def __init__(self, *args, parallel=0, **kwargs):
+        if not parallel and not (kwargs.get("pdb") or kwargs.get("debug_mode")):
+            parallel = DEFAULT_PARALLEL
+        super().__init__(*args, parallel=parallel, **kwargs)
+        self.keepdb = True
+        self._host = contextlib.ExitStack()
+
     def setup_test_environment(self, **kwargs):
+        self._host.enter_context(test_host.one_run_at_a_time(self.log))
+        self._host.enter_context(test_host.performance_profile(self.log))
         super().setup_test_environment(**kwargs)
         self._media_root = tempfile.mkdtemp(prefix="phasesix-test-media-")
         self._override = isolation_settings(self._media_root)
@@ -103,32 +166,72 @@ class PhaseSixTestRunner(DiscoverRunner):
         configure_logging(settings.LOGGING_CONFIG, settings.LOGGING)
 
     def setup_databases(self, **kwargs):
-        """Clone the parallel workers' databases afresh even with ``--keepdb``.
+        self._test_databases = TestDatabases(connections["default"], self.log)
+        with self.time_keeper.timed("Preparing the test databases"):
+            self._test_databases.prepare(self.parallel, self.verbosity)
+        return super().setup_databases(**kwargs)
 
-        With ``--keepdb`` Django keeps existing clones as they are, so they
-        miss the migrations applied to the kept database since. Cloning takes
-        a fraction of a second; migrating takes a minute.
-        """
-        old_config = super().setup_databases(**kwargs)
-        if self.keepdb and self.parallel > 1:
-            for connection, _old_name, is_first in old_config:
-                if is_first:
-                    for index in range(self.parallel):
-                        connection.creation.clone_test_db(
-                            suffix=str(index + 1),
-                            verbosity=self.verbosity,
-                            keepdb=False,
-                        )
-        return old_config
+    def run_suite(self, suite, **kwargs):
+        result = super().run_suite(suite, **kwargs)
+        # An interrupted run may leave rows behind (a TransactionTestCase that
+        # did not get to its flush): its databases are cloned again next time.
+        self._suite_finished = not getattr(result, "shouldStop", False)
+        return result
+
+    def teardown_databases(self, old_config, **kwargs):
+        super().teardown_databases(old_config, **kwargs)
+        if getattr(self, "_suite_finished", False):
+            self._test_databases.finish(self.parallel)
 
     def build_suite(self, *args, **kwargs):
         suite = super().build_suite(*args, **kwargs)
         if isinstance(suite, ParallelTestSuite):
             suite.process_setup_args = (self._media_root,)
+            if not (self.reverse or self.shuffle is not False):
+                self._slowest_first(suite)
         return suite
+
+    def _slowest_first(self, suite):
+        """Start the slowest test classes first, so no worker ends alone with one."""
+        try:
+            known = json.loads(durations_path().read_text())
+        except (OSError, ValueError):
+            known = {}
+
+        def expected(subsuite):
+            label = class_label(subsuite)
+            if label in known:
+                return known[label]
+            per_test = (
+                SECONDS_PER_TEST
+                if isinstance(next(iter(subsuite)), TestCase)
+                else SECONDS_PER_TRANSACTION_TEST
+            )
+            return per_test * subsuite.countTestCases()
+
+        suite.subsuites.sort(key=expected, reverse=True)
+
+    def _save_durations(self):
+        log = Path(self._media_root, "durations.tsv")
+        if not log.exists():
+            return
+        path = durations_path()
+        try:
+            known = json.loads(path.read_text())
+        except (OSError, ValueError):
+            known = {}
+        for line in log.read_text().splitlines():
+            label, seconds = line.split("\t")
+            known[label] = float(seconds)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        partial = path.with_suffix(".tmp")
+        partial.write_text(json.dumps(known, indent=0, sort_keys=True))
+        partial.replace(path)
 
     def teardown_test_environment(self, **kwargs):
         self._override.disable()
         cachalot_settings.reload()
+        self._save_durations()
         shutil.rmtree(self._media_root, ignore_errors=True)
         super().teardown_test_environment(**kwargs)
+        self._host.close()

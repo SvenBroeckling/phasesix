@@ -47,6 +47,7 @@ from apps.armory.models import (
     Weapon,
     WeaponType,
 )
+from apps.armory.tests import force_keyword
 from apps.characters.forms import AddCharacterToStartPageForm
 from apps.characters.models import (
     Character,
@@ -4552,9 +4553,7 @@ class CharacterCombatKeywordTests(TestCase):
             weight=2,
             price=10,
         )
-        weapon.weaponkeyword_set.create(
-            keyword=Keyword.objects.get(identifier="force"), value=2
-        )
+        weapon.weaponkeyword_set.create(keyword=force_keyword(), value=2)
         self.character.characterweapon_set.create(weapon=weapon)
 
         response = self.combat()

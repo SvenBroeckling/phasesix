@@ -15,7 +15,9 @@ The git root is the parent directory (`../`). It holds `Dockerfile`, `docker-com
 (`.forgejo/workflows/`). The only workflow is `publish-image.yml`, which builds and pushes the container image on
 `main`; tests, ruff and the migration check are run locally before committing. The test runner
 (`phasesix/test_runner.py`) sends uploads to a temporary `MEDIA_ROOT`, uses an in-memory cache and the MD5 password hasher and disables
-cachalot, so tests never touch the developer's Redis; `override_settings(CACHALOT_ENABLED=...)` has no effect.
+cachalot, so tests never touch the developer's Redis; `override_settings(CACHALOT_ENABLED=...)` has no effect. It also clones
+the test databases from a migrated template (`phasesix/test_databases.py`), flushes `TransactionTestCase` databases without
+re-running `post_migrate`, and runs one test run at a time in the `performance` power profile (`phasesix/test_host.py`).
 The Django project (`manage.py`, `pyproject.toml`, the `phasesix/` settings package and the `apps/` package holding
 every domain app) lives in this `phasesix/` subdirectory, so run all `uv run manage.py ...` commands from here.
 

@@ -4,23 +4,14 @@ import math
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from channels.db import database_sync_to_async
-from channels.routing import URLRouter
-from django.test import SimpleTestCase, TransactionTestCase, override_settings
+from django.test import SimpleTestCase, TestCase
 
 from apps.characters.models import Character, CharacterFoe
 from apps.rules.models import Foe, FoeType
 from apps.table import operations, protocol
 from apps.table.models import Table, TableObject
-from apps.table.routing import websocket_urlpatterns
-from apps.table.tests.utils import (
-    IN_MEMORY_LAYERS,
-    WebsocketCommunicator,
-    create_table_world,
-    disconnect_sockets,
-    has_message,
-    receive_until,
-)
+from apps.table.tests.sockets import TableSocketTestMixin, receive_until
+from apps.table.tests.utils import create_table_world, has_message
 
 
 def radius(obj):
@@ -84,27 +75,11 @@ class GatherLayoutTests(SimpleTestCase):
             self.assertLessEqual(positions[token.pk]["y"] + token.height, limit)
 
 
-@disconnect_sockets
-@override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
-class GatherSocketTests(TransactionTestCase):
-    def setUp(self):
-        create_table_world(self)
-        self.sockets = []
+class GatherSocketTests(TableSocketTestMixin, TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        create_table_world(cls)
 
-    async def join(self, user):
-        socket = WebsocketCommunicator(
-            URLRouter(websocket_urlpatterns),
-            f"/ws/table/{self.table.pk}/",
-            headers=[(b"origin", b"http://testserver"), (b"accept-language", b"en")],
-        )
-        socket.scope["user"] = user
-        connected, _code = await socket.connect()
-        self.assertTrue(connected)
-        self.sockets.append(socket)
-        self.assertEqual((await socket.receive_json_from())["type"], "state")
-        return socket
-
-    @database_sync_to_async
     def make_tokens(self):
         foe = Foe.objects.create(
             name_en="Wolf", type=FoeType.objects.create(name_en="Beast")
@@ -165,7 +140,6 @@ class GatherSocketTests(TransactionTestCase):
             ),
         }
 
-    @database_sync_to_async
     def positions(self, objects):
         return {
             key: TableObject.objects.filter(pk=obj.pk)
@@ -174,13 +148,13 @@ class GatherSocketTests(TransactionTestCase):
             for key, obj in objects.items()
         }
 
-    async def test_gm_gathers_only_existing_pc_and_pet_tokens_atomically(self):
-        objects = await self.make_tokens()
-        before = await self.positions(objects)
-        player = await self.join(self.player)
-        gm = await self.join(self.gm)
-        await gm.send_json_to({"type": "tokens.gather", "x": 1000, "y": 500})
-        messages = await receive_until(gm, has_message("tokens.gathered"))
+    def test_gm_gathers_only_existing_pc_and_pet_tokens_atomically(self):
+        objects = self.make_tokens()
+        before = self.positions(objects)
+        player = self.join(self.player)
+        gm = self.join(self.gm)
+        gm.send_json_to({"type": "tokens.gather", "x": 1000, "y": 500})
+        messages = receive_until(gm, has_message("tokens.gathered"))
         reply = next(
             message for message in messages if message["type"] == "tokens.gathered"
         )
@@ -203,7 +177,7 @@ class GatherSocketTests(TransactionTestCase):
             },
             {self.gm.pk},
         )
-        after = await self.positions(objects)
+        after = self.positions(objects)
         for key in ("locked", "foe", "npc", "other_table"):
             self.assertEqual(after[key], before[key])
         for key in ("pc", "other_pc", "pet", "hidden"):
@@ -230,7 +204,7 @@ class GatherSocketTests(TransactionTestCase):
                     math.dist(a, centre(second, after[key])) + 1e-7,
                     radius(first) + radius(second) + 24,
                 )
-        player_messages = await receive_until(player, has_message("object.upserted", 3))
+        player_messages = receive_until(player, has_message("object.upserted", 3))
         self.assertEqual(
             {
                 (message["object"]["id"], message.get("by"))
@@ -240,8 +214,8 @@ class GatherSocketTests(TransactionTestCase):
             {(str(objects[key].pk), self.gm.pk) for key in ("pc", "other_pc", "pet")},
         )
 
-    async def test_on_a_battlemap_the_tokens_take_its_grid_and_cells(self):
-        objects = await self.make_tokens()
+    def test_on_a_battlemap_the_tokens_take_its_grid_and_cells(self):
+        objects = self.make_tokens()
 
         def make_map():
             return TableObject.objects.create(
@@ -256,10 +230,10 @@ class GatherSocketTests(TransactionTestCase):
                 data={"grid": {"enabled": True, "size": 50}},
             )
 
-        await database_sync_to_async(make_map)()
-        gm = await self.join(self.gm)
-        await gm.send_json_to({"type": "tokens.gather", "x": 1500, "y": 500})
-        await receive_until(gm, has_message("tokens.gathered"))
+        make_map()
+        gm = self.join(self.gm)
+        gm.send_json_to({"type": "tokens.gather", "x": 1500, "y": 500})
+        receive_until(gm, has_message("tokens.gathered"))
 
         def boxes():
             return {
@@ -269,7 +243,7 @@ class GatherSocketTests(TransactionTestCase):
                 for key in ("pc", "other_pc", "pet", "hidden")
             }
 
-        for key, box in (await database_sync_to_async(boxes)()).items():
+        for key, box in boxes().items():
             with self.subTest(token=key):
                 # From no grid each becomes one cell wide, keeping its aspect,
                 # with its edges on the map's grid lines like a dropped token.
@@ -277,21 +251,21 @@ class GatherSocketTests(TransactionTestCase):
                 self.assertEqual(box["x"] % 50, 0)
                 self.assertTrue(500 <= box["x"] and box["x"] + box["width"] <= 2500)
 
-    async def test_players_are_denied_and_invalid_points_do_not_move_tokens(self):
-        objects = await self.make_tokens()
-        before = await self.positions(objects)
-        player = await self.join(self.player)
-        await player.send_json_to({"type": "tokens.gather", "x": 1000, "y": 500})
-        self.assertEqual((await player.receive_json_from())["type"], "error")
-        gm = await self.join(self.gm)
-        await gm.send_json_to({"type": "tokens.gather", "x": "bad", "y": 500})
-        self.assertEqual((await gm.receive_json_from())["type"], "error")
-        self.assertEqual(await self.positions(objects), before)
+    def test_players_are_denied_and_invalid_points_do_not_move_tokens(self):
+        objects = self.make_tokens()
+        before = self.positions(objects)
+        player = self.join(self.player)
+        player.send_json_to({"type": "tokens.gather", "x": 1000, "y": 500})
+        self.assertEqual(player.receive_json_from()["type"], "error")
+        gm = self.join(self.gm)
+        gm.send_json_to({"type": "tokens.gather", "x": "bad", "y": 500})
+        self.assertEqual(gm.receive_json_from()["type"], "error")
+        self.assertEqual(self.positions(objects), before)
 
-    async def test_failure_during_second_move_rolls_back_first_move(self):
-        objects = await self.make_tokens()
-        before = await self.positions(objects)
-        gm = await self.join(self.gm)
+    def test_failure_during_second_move_rolls_back_first_move(self):
+        objects = self.make_tokens()
+        before = self.positions(objects)
+        gm = self.join(self.gm)
         original = operations.update_object
         calls = 0
 
@@ -308,7 +282,7 @@ class GatherSocketTests(TransactionTestCase):
             ),
             patch("apps.table.consumers.logger.exception"),
         ):
-            await gm.send_json_to({"type": "tokens.gather", "x": 1000, "y": 500})
-            self.assertEqual((await gm.receive_json_from())["type"], "error")
-        self.assertEqual(await self.positions(objects), before)
-        self.assertTrue(await gm.receive_nothing())
+            gm.send_json_to({"type": "tokens.gather", "x": 1000, "y": 500})
+            self.assertEqual(gm.receive_json_from()["type"], "error")
+        self.assertEqual(self.positions(objects), before)
+        self.assertTrue(gm.receive_nothing())

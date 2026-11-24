@@ -1,23 +1,16 @@
 """3D props: the library per world, prop objects, sizing, carrying and the endpoint."""
 
-from channels.db import database_sync_to_async
-from channels.routing import URLRouter
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
-from django.test import TestCase, TransactionTestCase, override_settings
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from apps.rules.models import Extension
 from apps.table.models import TableObject, TableProp
-from apps.table.routing import websocket_urlpatterns
-from apps.table.tests.utils import (
-    IN_MEMORY_LAYERS,
-    WebsocketCommunicator,
-    create_table_world,
-    disconnect_sockets,
-)
+from apps.table.tests.sockets import TableSocketTestMixin
+from apps.table.tests.utils import IN_MEMORY_LAYERS, create_table_world
 
 
 def create_props(test):
@@ -203,12 +196,10 @@ class PropAdminTests(TestCase):
                 self.assertEqual(self.client.get(url).status_code, 200)
 
 
-@disconnect_sockets
-@override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
-class PropSocketTests(TransactionTestCase):
-    def setUp(self):
-        tirakan_world(self)
-        self.sockets = []
+class PropSocketTests(TableSocketTestMixin, TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        tirakan_world(cls)
 
     def add_map(self, grid=None, x=0, y=0, size=1000):
         return TableObject.objects.create(
@@ -224,31 +215,23 @@ class PropSocketTests(TransactionTestCase):
             data={"grid": grid} if grid else {},
         )
 
-    async def join(self, user):
-        socket = WebsocketCommunicator(
-            URLRouter(websocket_urlpatterns),
-            f"/ws/table/{self.table.pk}/",
-            headers=[(b"origin", b"http://testserver"), (b"accept-language", b"en")],
-        )
-        socket.scope["user"] = user
-        connected, _code = await socket.connect()
+    def join(self, user):
+        socket = self.sockets.open(self.table, user)
+        connected, _code = socket.connect()
         self.assertTrue(connected)
-        self.sockets.append(socket)
-        state = await socket.receive_json_from()
+        state = socket.receive_json_from()
         self.assertEqual(state["type"], "state")
         return socket, state
 
-    async def create(self, socket, **fields):
-        await socket.send_json_to({"type": "object.create", "kind": "prop", **fields})
-        return await socket.receive_json_from()
+    def create(self, socket, **fields):
+        socket.send_json_to({"type": "object.create", "kind": "prop", **fields})
+        return socket.receive_json_from()
 
-    async def test_gm_places_a_prop_sized_from_the_grid(self):
-        await database_sync_to_async(self.add_map)(
-            {"enabled": True, "size": 50, "amount": 1.5, "unit": "m"}
-        )
-        gm, _state = await self.join(self.gm)
+    def test_gm_places_a_prop_sized_from_the_grid(self):
+        self.add_map({"enabled": True, "size": 50, "amount": 1.5, "unit": "m"})
+        gm, _state = self.join(self.gm)
 
-        message = await self.create(gm, x=500, y=400, data={"prop": "chest"})
+        message = self.create(gm, x=500, y=400, data={"prop": "chest"})
 
         prop = message["object"]
         self.assertEqual(message["type"], "object.upserted")
@@ -260,36 +243,32 @@ class PropSocketTests(TransactionTestCase):
         )
         self.assertEqual(prop["data"], {"prop": "chest"})
 
-    async def test_sizes_in_feet_tiny_props_and_off_the_maps(self):
-        await database_sync_to_async(self.add_map)(
-            {"enabled": True, "size": 60, "amount": 5, "unit": "ft"}
-        )
-        gm, _state = await self.join(self.gm)
+    def test_sizes_in_feet_tiny_props_and_off_the_maps(self):
+        self.add_map({"enabled": True, "size": 60, "amount": 5, "unit": "ft"})
+        gm, _state = self.join(self.gm)
         # 1.5 m = 4.92 ft = 0.98 cells of 5 ft.
-        chest = (await self.create(gm, x=100, y=100, data={"prop": "chest"}))["object"]
+        chest = self.create(gm, x=100, y=100, data={"prop": "chest"})["object"]
         self.assertAlmostEqual(chest["width"], 59.06, places=2)
         # A 12 cm candle would be 1.4 px: it gets the minimum.
-        candle = (await self.create(gm, x=100, y=100, data={"prop": "candle"}))[
-            "object"
-        ]
+        candle = self.create(gm, x=100, y=100, data={"prop": "candle"})["object"]
         self.assertEqual(candle["width"], 24)
         # Off every map.
-        off = (await self.create(gm, x=5000, y=5000, data={"prop": "chest"}))["object"]
+        off = self.create(gm, x=5000, y=5000, data={"prop": "chest"})["object"]
         self.assertEqual((off["width"], off["height"]), (64, 64))
 
-    async def test_players_unknown_inactive_and_foreign_props_are_refused(self):
-        await database_sync_to_async(TableObject.objects.create)(
+    def test_players_unknown_inactive_and_foreign_props_are_refused(self):
+        TableObject.objects.create(
             table=self.table, kind="prop", name="Old", data={"prop": "old-candle"}
         )
-        gm, gm_state = await self.join(self.gm)
-        player, player_state = await self.join(self.player)
+        gm, gm_state = self.join(self.gm)
+        player, player_state = self.join(self.player)
         for state in (gm_state, player_state):
             with self.subTest(gm=state is gm_state):
                 # The world's props, and the inactive one that lies on the table.
                 self.assertEqual(set(state["props"]), {"chest", "candle", "old-candle"})
                 self.assertEqual(state["props"]["candle"], self.candle.as_dict())
 
-        message = await self.create(player, x=0, y=0, data={"prop": "candle"})
+        message = self.create(player, x=0, y=0, data={"prop": "candle"})
         self.assertEqual(
             message, {"type": "error", "message": "only the game master may do this"}
         )
@@ -301,39 +280,37 @@ class PropSocketTests(TransactionTestCase):
             {"prop": "candle", "glow": 1},
         ):
             with self.subTest(data=data):
-                message = await self.create(gm, x=0, y=0, data=data)
+                message = self.create(gm, x=0, y=0, data=data)
                 self.assertEqual(message["type"], "error")
-        count = database_sync_to_async(TableObject.objects.filter(kind="prop").count)
-        self.assertEqual(await count(), 1)
+        count = TableObject.objects.filter(kind="prop").count
+        self.assertEqual(count(), 1)
 
-    async def test_gm_switches_the_light_and_bad_data_is_refused(self):
-        gm, _state = await self.join(self.gm)
-        prop = (await self.create(gm, x=0, y=0, data={"prop": "candle"}))["object"]
+    def test_gm_switches_the_light_and_bad_data_is_refused(self):
+        gm, _state = self.join(self.gm)
+        prop = self.create(gm, x=0, y=0, data={"prop": "candle"})["object"]
 
-        async def update(data):
-            await gm.send_json_to(
+        def update(data):
+            gm.send_json_to(
                 {"type": "object.update", "id": prop["id"], "patch": {"data": data}}
             )
-            return await gm.receive_json_from()
+            return gm.receive_json_from()
 
-        message = await update({"light": False})
+        message = update({"light": False})
         self.assertEqual(message["object"]["data"], {"prop": "candle", "light": False})
         for data in ({"light": "off"}, {"prop": "electric-lamp"}, {"colour": "red"}):
             with self.subTest(data=data):
-                self.assertEqual((await update(data))["type"], "error")
-        self.assertEqual(
-            (await update({"prop": "chest"}))["object"]["data"]["prop"], "chest"
-        )
+                self.assertEqual(update(data)["type"], "error")
+        self.assertEqual(update({"prop": "chest"})["object"]["data"]["prop"], "chest")
 
-    async def test_props_ride_on_a_moved_and_resized_battlemap(self):
-        battlemap = await database_sync_to_async(self.add_map)(
+    def test_props_ride_on_a_moved_and_resized_battlemap(self):
+        battlemap = self.add_map(
             {"enabled": True, "size": 50, "amount": 1, "unit": "m"}
         )
-        gm, _state = await self.join(self.gm)
-        prop = (await self.create(gm, x=275, y=275, data={"prop": "chest"}))["object"]
+        gm, _state = self.join(self.gm)
+        prop = self.create(gm, x=275, y=275, data={"prop": "chest"})["object"]
         self.assertEqual((prop["x"], prop["width"]), (237.5, 75))
 
-        await gm.send_json_to(
+        gm.send_json_to(
             {
                 "type": "object.update",
                 "id": str(battlemap.pk),
@@ -347,8 +324,8 @@ class PropSocketTests(TransactionTestCase):
                 },
             }
         )
-        await gm.receive_json_from()
-        carried = (await gm.receive_json_from())["object"]
+        gm.receive_json_from()
+        carried = gm.receive_json_from()["object"]
 
         # Twice the map and the grid: twice the size, still 1.5 m; centre at 2 × 275 + 100.
         self.assertEqual(carried["id"], prop["id"])

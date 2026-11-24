@@ -6,26 +6,18 @@ import zlib
 from pathlib import Path
 from unittest import mock
 
-from channels.db import database_sync_to_async
-from channels.routing import URLRouter
-from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
+from django.test import SimpleTestCase, TestCase
 from django.utils import translation
 
 from apps.table import cloning, fog, operations, protocol
 from apps.table.consumers import TableConsumer
 from apps.table.models import TableObject
 from apps.table.protocol import ProtocolError
-from apps.table.routing import websocket_urlpatterns
+from apps.table.tests.sockets import TableSocketTestMixin, receive_until
 from apps.table.tests.test_operations import sent
 from apps.table.tests.test_permissions import allow
 from apps.table.tests.test_pets import create_pets
-from apps.table.tests.utils import (
-    IN_MEMORY_LAYERS,
-    WebsocketCommunicator,
-    create_table_world,
-    disconnect_sockets,
-    receive_until,
-)
+from apps.table.tests.utils import create_table_world
 
 # A 50 px grid of 1 m cells: the default range of 6 cells is 300 px, so a
 # 50 px token reveals 325 px around its centre.
@@ -486,46 +478,31 @@ class RevealTests(TestCase):
         self.assertTrue(self.explored(1000 + 1040, 1000 + 1000))
 
 
-@override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
-@disconnect_sockets
-class FogSocketTests(TransactionTestCase):
-    def setUp(self):
-        create_table_world(self)
-        self.sockets = []
-        self.map = TableObject.objects.create(
-            table=self.table,
+class FogSocketTests(TableSocketTestMixin, TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        create_table_world(cls)
+        cls.map = TableObject.objects.create(
+            table=cls.table,
             kind=TableObject.KIND_MAP,
             layer=TableObject.LAYER_MAP,
             width=1000,
             height=1000,
             data={"grid": GRID, "fog": {"enabled": True}},
         )
-        self.token = TableObject.objects.create(
-            table=self.table,
+        cls.token = TableObject.objects.create(
+            table=cls.table,
             kind=TableObject.KIND_TOKEN,
             layer=TableObject.LAYER_TOKENS,
             x=75,
             y=75,
             width=50,
             height=50,
-            character=self.character,
+            character=cls.character,
         )
 
-    async def join(self, user):
-        socket = WebsocketCommunicator(
-            URLRouter(websocket_urlpatterns),
-            f"/ws/table/{self.table.pk}/",
-            headers=[(b"origin", b"http://testserver"), (b"accept-language", b"en")],
-        )
-        socket.scope["user"] = user
-        connected, _code = await socket.connect()
-        self.assertTrue(connected)
-        self.sockets.append(socket)
-        await socket.receive_json_from()
-        return socket
-
-    async def map_upsert(self, socket):
-        messages = await receive_until(
+    def map_upsert(self, socket):
+        messages = receive_until(
             socket,
             lambda received: any(
                 m["type"] == "object.upserted" and m["object"]["id"] == str(self.map.pk)
@@ -538,31 +515,31 @@ class FogSocketTests(TransactionTestCase):
             if m["type"] == "object.upserted" and m["object"]["id"] == str(self.map.pk)
         )
 
-    async def stored(self):
+    def stored(self):
         def load():
             return bytes(TableObject.objects.get(pk=self.map.pk).fog_explored)
 
-        return await database_sync_to_async(load)()
+        return load()
 
-    async def test_a_players_move_reveals_and_a_preview_does_not(self):
-        gm = await self.join(self.gm)
-        player = await self.join(self.player)
-        await player.send_json_to(
+    def test_a_players_move_reveals_and_a_preview_does_not(self):
+        gm = self.join(self.gm)
+        player = self.join(self.player)
+        player.send_json_to(
             {"type": "object.preview", "id": str(self.token.pk), "patch": {"x": 600}}
         )
-        await player.handled()
-        self.assertEqual(await self.stored(), b"")
+        player.handled()
+        self.assertEqual(self.stored(), b"")
 
-        await player.send_json_to(
+        player.send_json_to(
             {"type": "object.update", "id": str(self.token.pk), "patch": {"x": 600}}
         )
 
         for socket in (gm, player):
-            upserted = await self.map_upsert(socket)
+            upserted = self.map_upsert(socket)
             self.assertEqual(upserted["fog"]["cols"], 256)
-        self.assertNotEqual(await self.stored(), b"")
+        self.assertNotEqual(self.stored(), b"")
 
-    async def test_the_gm_removes_a_battlemap_and_players_may_not(self):
+    def test_the_gm_removes_a_battlemap_and_players_may_not(self):
         def explore():
             target = TableObject.objects.get(pk=self.map.pk)
             mask = fog.Mask.of(target)
@@ -570,55 +547,55 @@ class FogSocketTests(TransactionTestCase):
             target.fog_explored = mask.encode()
             target.save()
 
-        await database_sync_to_async(explore)()
+        explore()
         # Not even while the GM lets players edit everything.
-        await database_sync_to_async(allow)(self.table, {"edit_all": True})
-        gm = await self.join(self.gm)
-        player = await self.join(self.player)
+        allow(self.table, {"edit_all": True})
+        gm = self.join(self.gm)
+        player = self.join(self.player)
 
         # The GM resets the fog, players may not.
-        await player.send_json_to({"type": "fog.reset", "id": str(self.map.pk)})
+        player.send_json_to({"type": "fog.reset", "id": str(self.map.pk)})
         self.assertEqual(
-            await player.receive_json_from(),
+            player.receive_json_from(),
             {
                 "type": "error",
                 "message": "only the game master may do this",
                 "id": str(self.map.pk),
             },
         )
-        await gm.send_json_to({"type": "fog.reset", "id": str(self.map.pk)})
-        upserted = await self.map_upsert(player)
+        gm.send_json_to({"type": "fog.reset", "id": str(self.map.pk)})
+        upserted = self.map_upsert(player)
 
         def mask():
             target = TableObject.objects.get(pk=self.map.pk)
             return target, fog.Mask.of(target)
 
-        target, explored = await database_sync_to_async(mask)()
+        target, explored = mask()
         self.assertFalse(explored.explored_at(target, 900, 900))
         self.assertTrue(explored.explored_at(target, 100, 100))
         self.assertEqual(upserted["fog"], fog.wire(target.fog_explored))
 
         message = {"type": "battlemap.remove", "id": str(self.map.pk)}
-        stored = await self.stored()
-        await player.send_json_to(message)
+        stored = self.stored()
+        player.send_json_to(message)
         self.assertEqual(
-            await player.receive_json_from(),
+            player.receive_json_from(),
             {
                 "type": "error",
                 "message": "only the game master may do this",
                 "id": str(self.map.pk),
             },
         )
-        self.assertEqual(await self.stored(), stored)
+        self.assertEqual(self.stored(), stored)
 
-        await gm.send_json_to(message)
-        upserted = await self.map_upsert(player)
+        gm.send_json_to(message)
+        upserted = self.map_upsert(player)
 
         self.assertEqual(upserted["layer"], TableObject.LAYER_OBJECTS)
         self.assertEqual(upserted["data"], {})
         self.assertNotIn("fog", upserted)
 
-    async def test_a_duplicated_map_starts_unexplored(self):
+    def test_a_duplicated_map_starts_unexplored(self):
         def explore():
             target = TableObject.objects.get(pk=self.map.pk)
             mask = fog.Mask.of(target)
@@ -626,9 +603,9 @@ class FogSocketTests(TransactionTestCase):
             target.fog_explored = mask.encode()
             target.save()
 
-        await database_sync_to_async(explore)()
-        gm = await self.join(self.gm)
-        await gm.send_json_to(
+        explore()
+        gm = self.join(self.gm)
+        gm.send_json_to(
             {
                 "type": "object.duplicate",
                 "ids": [str(self.map.pk)],
@@ -637,7 +614,7 @@ class FogSocketTests(TransactionTestCase):
                 "request": "copy",
             }
         )
-        messages = await receive_until(
+        messages = receive_until(
             gm,
             lambda received: any(m["type"] == "object.duplicated" for m in received),
         )
@@ -649,4 +626,4 @@ class FogSocketTests(TransactionTestCase):
         def stored_copy():
             return bytes(TableObject.objects.get(pk=copy["id"]).fog_explored)
 
-        self.assertEqual(await database_sync_to_async(stored_copy)(), b"")
+        self.assertEqual(stored_copy(), b"")

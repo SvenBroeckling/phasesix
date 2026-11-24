@@ -3,7 +3,6 @@ import json
 import time
 from unittest import mock
 
-from asgiref.sync import sync_to_async
 from channels.db import database_sync_to_async
 from channels.routing import URLRouter
 from django.contrib.auth.models import AnonymousUser
@@ -23,6 +22,7 @@ from apps.table.consumers import TableConsumer
 from apps.table.models import Table, TableObject
 from apps.table.permissions import DEFAULTS as PERMISSION_DEFAULTS
 from apps.table.routing import websocket_urlpatterns
+from apps.table.tests.sockets import TableSocketTestMixin
 from apps.table.tests.utils import (
     IN_MEMORY_LAYERS,
     MEDIA_HEADS,
@@ -484,21 +484,28 @@ class TableViewTests(TestCase):
         self.assertFalse(TableObject.objects.exists())
 
 
+def create_consumer_world(test):
+    """The table world with a visible, a hidden and a player's object."""
+    create_table_world(test)
+    test.visible = TableObject.objects.create(
+        table=test.table, kind="image", name="Visible", z=1
+    )
+    test.hidden = TableObject.objects.create(
+        table=test.table, kind="image", name="Secret", hidden=True, z=2
+    )
+    test.controlled = TableObject.objects.create(
+        table=test.table, kind="token", name="Hero", z=3
+    )
+    test.controlled.controlled_by.add(test.player)
+
+
 @disconnect_sockets
 @override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
-class TableConsumerTests(TransactionTestCase):
+class TableConsumerOriginTests(TransactionTestCase):
+    """Through the routing, which checks the origin."""
+
     def setUp(self):
-        create_table_world(self)
-        self.visible = TableObject.objects.create(
-            table=self.table, kind="image", name="Visible", z=1
-        )
-        self.hidden = TableObject.objects.create(
-            table=self.table, kind="image", name="Secret", hidden=True, z=2
-        )
-        self.controlled = TableObject.objects.create(
-            table=self.table, kind="token", name="Hero", z=3
-        )
-        self.controlled.controlled_by.add(self.player)
+        create_consumer_world(self)
         self.sockets = []
 
     async def connect(self, user, origin=b"http://testserver", language=b"en"):
@@ -516,16 +523,6 @@ class TableConsumerTests(TransactionTestCase):
         if connected:
             self.sockets.append(socket)
         return connected, socket
-
-    async def join(self, user):
-        connected, socket = await self.connect(user)
-        self.assertTrue(connected)
-        state = await socket.receive_json_from()
-        self.assertEqual(state["type"], "state")
-        return socket, state
-
-    async def get(self, obj):
-        return await database_sync_to_async(TableObject.objects.get)(pk=obj.pk)
 
     async def participants_only(self):
         self.campaign.visibility = self.campaign.Visibility.PARTICIPANTS
@@ -549,24 +546,49 @@ class TableConsumerTests(TransactionTestCase):
         connected, _socket = await self.connect(self.gm, origin=None)
         self.assertFalse(connected)
 
-    async def test_unknown_table_is_rejected(self):
-        socket = WebsocketCommunicator(
-            URLRouter(websocket_urlpatterns),
-            "/ws/table/999999/",
-            headers=[(b"origin", b"http://testserver")],
-        )
-        socket.scope["user"] = self.gm
-        connected, _code = await socket.connect()
-        self.assertTrue(connected)
-        try:
-            self.assertEqual(
-                await socket.receive_output(), {"type": "websocket.close", "code": 4403}
-            )
-        finally:
-            await socket.disconnect()
 
-    async def test_state_on_connect_hides_hidden_objects_from_players(self):
-        _gm, gm_state = await self.join(self.gm)
+class TableConsumerTests(TableSocketTestMixin, TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        create_consumer_world(cls)
+
+    def connect(self, user, language=b"en"):
+        socket = self.sockets.open(self.table, user, language=language)
+        connected, _code = socket.connect()
+        return connected, socket
+
+    def join(self, user, language=b"en"):
+        connected, socket = self.connect(user, language=language)
+        self.assertTrue(connected)
+        state = socket.receive_json_from()
+        self.assertEqual(state["type"], "state")
+        return socket, state
+
+    def get(self, obj):
+        return TableObject.objects.get(pk=obj.pk)
+
+    def participants_only(self):
+        self.campaign.visibility = self.campaign.Visibility.PARTICIPANTS
+        self.campaign.save()
+
+    def assert_denied(self, user):
+        """Accepted and closed at once with 4403, so the client sees why."""
+        connected, socket = self.connect(user)
+        self.assertTrue(connected)
+        self.assertEqual(
+            socket.receive_output(), {"type": "websocket.close", "code": 4403}
+        )
+
+    def test_unknown_table_is_rejected(self):
+        socket = self.sockets.open(Table(pk=999999), self.gm, language=None)
+        connected, _code = socket.connect()
+        self.assertTrue(connected)
+        self.assertEqual(
+            socket.receive_output(), {"type": "websocket.close", "code": 4403}
+        )
+
+    def test_state_on_connect_hides_hidden_objects_from_players(self):
+        _gm, gm_state = self.join(self.gm)
         self.assertEqual(
             gm_state["me"],
             {
@@ -608,7 +630,7 @@ class TableConsumerTests(TransactionTestCase):
             [obj["name"] for obj in gm_state["objects"]], ["Visible", "Secret", "Hero"]
         )
 
-        _player, player_state = await self.join(self.player)
+        _player, player_state = self.join(self.player)
         self.assertEqual(
             player_state["me"],
             {
@@ -634,10 +656,10 @@ class TableConsumerTests(TransactionTestCase):
             },
         )  # fmt: skip
 
-    async def test_viewers_see_what_players_see(self):
+    def test_viewers_see_what_players_see(self):
         for user in (AnonymousUser(), self.stranger):
             with self.subTest(user=user):
-                _viewer, state = await self.join(user)
+                _viewer, state = self.join(user)
                 me = dict(state["me"])
                 self.assertTrue(me.pop("presence_key"))
                 self.assertEqual(
@@ -647,26 +669,26 @@ class TableConsumerTests(TransactionTestCase):
                     [obj["name"] for obj in state["objects"]], ["Visible", "Hero"]
                 )
 
-    async def test_viewers_receive_live_changes_but_no_hidden_objects(self):
-        gm, _ = await self.join(self.gm)
-        viewer, _ = await self.join(self.stranger)
+    def test_viewers_receive_live_changes_but_no_hidden_objects(self):
+        gm, _ = self.join(self.gm)
+        viewer, _ = self.join(self.stranger)
         for obj, x in ((self.hidden, 7), (self.visible, 8)):
-            await gm.send_json_to(
+            gm.send_json_to(
                 {"type": "object.update", "id": str(obj.pk), "patch": {"x": x}}
             )
-            await gm.receive_json_from()
-        message = await viewer.receive_json_from()
+            gm.receive_json_from()
+        message = viewer.receive_json_from()
         self.assertEqual(message["type"], "object.upserted")
         self.assertEqual(message["object"]["id"], str(self.visible.pk))
-        self.assertTrue(await viewer.receive_nothing())
+        self.assertTrue(viewer.receive_nothing())
 
-    async def test_viewers_cannot_send_anything(self):
-        gm, _ = await self.join(self.gm)
-        viewer, _ = await self.join(self.stranger)
+    def test_viewers_cannot_send_anything(self):
+        gm, _ = self.join(self.gm)
+        viewer, _ = self.join(self.stranger)
         # A heartbeat is no change (see test_presence).
         for message_type in set(TableConsumer.handlers) - {"presence.ping"}:
             with self.subTest(message_type=message_type):
-                await viewer.send_json_to(
+                viewer.send_json_to(
                     {
                         "type": message_type,
                         "id": str(self.visible.pk),
@@ -677,35 +699,35 @@ class TableConsumerTests(TransactionTestCase):
                     }
                 )
                 self.assertEqual(
-                    await viewer.receive_json_from(),
+                    viewer.receive_json_from(),
                     {
                         "type": "error",
                         "message": "viewers cannot change the table",
                         "id": str(self.visible.pk),
                     },
                 )
-        self.assertTrue(await gm.receive_nothing())
-        self.assertEqual((await self.get(self.visible)).x, 0)
-        self.assertEqual(await database_sync_to_async(TableObject.objects.count)(), 3)
+        self.assertTrue(gm.receive_nothing())
+        self.assertEqual((self.get(self.visible)).x, 0)
+        self.assertEqual(TableObject.objects.count(), 3)
 
-    async def test_viewers_are_closed_once_the_campaign_is_participants_only(self):
-        viewer, _ = await self.join(self.stranger)
-        await self.participants_only()
+    def test_viewers_are_closed_once_the_campaign_is_participants_only(self):
+        viewer, _ = self.join(self.stranger)
+        self.participants_only()
         with mock.patch("apps.table.consumers.MEMBERSHIP_CHECK_SECONDS", 0):
-            await viewer.send_json_to({"type": "ping", "x": 0, "y": 0})
+            viewer.send_json_to({"type": "ping", "x": 0, "y": 0})
             self.assertEqual(
-                await viewer.receive_json_from(),
+                viewer.receive_json_from(),
                 {"type": "error", "message": "not a member of this campaign"},
             )
             self.assertEqual(
-                await viewer.receive_output(), {"type": "websocket.close", "code": 4403}
+                viewer.receive_output(), {"type": "websocket.close", "code": 4403}
             )
-        await self.assert_denied(self.stranger)
+        self.assert_denied(self.stranger)
 
-    async def test_player_moves_controlled_object(self):
-        gm, _ = await self.join(self.gm)
-        player, _ = await self.join(self.player)
-        await player.send_json_to(
+    def test_player_moves_controlled_object(self):
+        gm, _ = self.join(self.gm)
+        player, _ = self.join(self.player)
+        player.send_json_to(
             {
                 "type": "object.update",
                 "id": str(self.controlled.pk),
@@ -713,17 +735,17 @@ class TableConsumerTests(TransactionTestCase):
             }
         )
         for socket in (gm, player):
-            message = await socket.receive_json_from()
+            message = socket.receive_json_from()
             self.assertEqual(message["type"], "object.upserted")
             self.assertEqual(message["object"]["x"], 10)
             self.assertEqual(message["object"]["width"], 50)
             # Who moved it, for the trail in the mover's colour and style.
             self.assertEqual(message["by"], self.player.pk)
-        obj = await self.get(self.controlled)
+        obj = self.get(self.controlled)
         self.assertEqual((obj.x, obj.y, obj.rotation), (10, 20.5, 90))
 
         # The GM moving the player's object is named as its mover, too.
-        await gm.send_json_to(
+        gm.send_json_to(
             {
                 "type": "object.update",
                 "id": str(self.controlled.pk),
@@ -731,30 +753,26 @@ class TableConsumerTests(TransactionTestCase):
             }
         )
         for socket in (gm, player):
-            message = await socket.receive_json_from()
+            message = socket.receive_json_from()
             self.assertEqual(message["object"]["x"], 30)
             self.assertEqual(message["by"], self.gm.pk)
 
-    async def test_player_moves_token_of_own_character(self):
-        await database_sync_to_async(
-            TableObject.objects.filter(pk=self.visible.pk).update
-        )(character=self.character)
-        player, _ = await self.join(self.player)
-        await player.send_json_to(
+    def test_player_moves_token_of_own_character(self):
+        TableObject.objects.filter(pk=self.visible.pk).update(character=self.character)
+        player, _ = self.join(self.player)
+        player.send_json_to(
             {"type": "object.update", "id": str(self.visible.pk), "patch": {"x": 5}}
         )
-        message = await player.receive_json_from()
+        message = player.receive_json_from()
         self.assertEqual(message["type"], "object.upserted")
-        self.assertEqual((await self.get(self.visible)).x, 5)
+        self.assertEqual((self.get(self.visible)).x, 5)
 
-    async def test_player_may_not_move_other_objects(self):
-        locked = await database_sync_to_async(TableObject.objects.create)(
-            table=self.table, kind="token", locked=True
-        )
-        await database_sync_to_async(locked.controlled_by.add)(self.player)
-        await database_sync_to_async(self.hidden.controlled_by.add)(self.player)
-        gm, _ = await self.join(self.gm)
-        player, _ = await self.join(self.player)
+    def test_player_may_not_move_other_objects(self):
+        locked = TableObject.objects.create(table=self.table, kind="token", locked=True)
+        locked.controlled_by.add(self.player)
+        self.hidden.controlled_by.add(self.player)
+        gm, _ = self.join(self.gm)
+        player, _ = self.join(self.player)
         for obj, message in (
             (self.visible, "not allowed to move this object"),
             (locked, "not allowed to move this object"),
@@ -762,19 +780,19 @@ class TableConsumerTests(TransactionTestCase):
         ):
             for message_type in ("object.update", "object.preview"):
                 with self.subTest(obj=obj.name, type=message_type):
-                    await player.send_json_to(
+                    player.send_json_to(
                         {"type": message_type, "id": str(obj.pk), "patch": {"x": 99}}
                     )
-                    error = await player.receive_json_from()
+                    error = player.receive_json_from()
                     self.assertEqual(
                         error, {"type": "error", "message": message, "id": str(obj.pk)}
                     )
-        self.assertTrue(await gm.receive_nothing())
-        self.assertEqual((await self.get(self.visible)).x, 0)
-        self.assertEqual((await self.get(locked)).x, 0)
+        self.assertTrue(gm.receive_nothing())
+        self.assertEqual((self.get(self.visible)).x, 0)
+        self.assertEqual((self.get(locked)).x, 0)
 
-    async def test_player_may_only_change_transform_fields(self):
-        player, _ = await self.join(self.player)
+    def test_player_may_only_change_transform_fields(self):
+        player, _ = self.join(self.player)
         for patch in (
             {"name": "Renamed"},
             {"z": 10},
@@ -786,21 +804,21 @@ class TableConsumerTests(TransactionTestCase):
             {"x": 1, "hidden": True},
         ):
             with self.subTest(patch=patch):
-                await player.send_json_to(
+                player.send_json_to(
                     {
                         "type": "object.update",
                         "id": str(self.controlled.pk),
                         "patch": patch,
                     }
                 )
-                error = await player.receive_json_from()
+                error = player.receive_json_from()
                 self.assertEqual(error["type"], "error")
                 self.assertIn("not allowed to change", error["message"])
-        obj = await self.get(self.controlled)
+        obj = self.get(self.controlled)
         self.assertEqual((obj.name, obj.x, obj.hidden), ("Hero", 0, False))
 
-    async def test_invalid_patches_are_rejected(self):
-        gm, _ = await self.join(self.gm)
+    def test_invalid_patches_are_rejected(self):
+        gm, _ = self.join(self.gm)
         for patch in (
             {"x": "east"},
             {"x": True},
@@ -815,31 +833,29 @@ class TableConsumerTests(TransactionTestCase):
             [],
         ):
             with self.subTest(patch=patch):
-                await gm.send_json_to(
+                gm.send_json_to(
                     {
                         "type": "object.update",
                         "id": str(self.visible.pk),
                         "patch": patch,
                     }
                 )
-                self.assertEqual((await gm.receive_json_from())["type"], "error")
-        await gm.send_to(text_data="not json")
+                self.assertEqual((gm.receive_json_from())["type"], "error")
+        gm.send_to(text_data="not json")
         self.assertEqual(
-            await gm.receive_json_from(), {"type": "error", "message": "invalid json"}
+            gm.receive_json_from(), {"type": "error", "message": "invalid json"}
         )
-        await gm.send_json_to({"type": "object.update", "id": "nope", "patch": {}})
-        self.assertEqual((await gm.receive_json_from())["message"], "unknown object")
-        await gm.send_json_to({"type": "table.drop"})
-        self.assertEqual(
-            (await gm.receive_json_from())["message"], "unknown message type"
-        )
+        gm.send_json_to({"type": "object.update", "id": "nope", "patch": {}})
+        self.assertEqual((gm.receive_json_from())["message"], "unknown object")
+        gm.send_json_to({"type": "table.drop"})
+        self.assertEqual((gm.receive_json_from())["message"], "unknown message type")
 
-    async def test_gm_updates_all_fields_and_merges_data(self):
-        await database_sync_to_async(
-            TableObject.objects.filter(pk=self.visible.pk).update
-        )(data={"grid": {"size": 50}, "border": "gold"})
-        gm, _ = await self.join(self.gm)
-        await gm.send_json_to(
+    def test_gm_updates_all_fields_and_merges_data(self):
+        TableObject.objects.filter(pk=self.visible.pk).update(
+            data={"grid": {"size": 50}, "border": "gold"}
+        )
+        gm, _ = self.join(self.gm)
+        gm.send_json_to(
             {
                 "type": "object.update",
                 "id": str(self.visible.pk),
@@ -853,51 +869,49 @@ class TableConsumerTests(TransactionTestCase):
                 },
             }
         )
-        obj = (await gm.receive_json_from())["object"]
+        obj = (gm.receive_json_from())["object"]
         self.assertEqual(obj["data"], {"grid": {"size": 70}, "border": "gold"})
         self.assertEqual(obj["controlled_by"], [self.player.pk])
         self.assertEqual((obj["name"], obj["z"], obj["layer"]), ("Map", -4, "map"))
         self.assertTrue(obj["locked"])
 
-    async def test_hiding_and_unhiding_reaches_players_as_delete_and_upsert(self):
-        gm, _ = await self.join(self.gm)
-        player, _ = await self.join(self.player)
+    def test_hiding_and_unhiding_reaches_players_as_delete_and_upsert(self):
+        gm, _ = self.join(self.gm)
+        player, _ = self.join(self.player)
         object_id = str(self.visible.pk)
 
-        await gm.send_json_to(
+        gm.send_json_to(
             {"type": "object.update", "id": object_id, "patch": {"hidden": True}}
         )
-        self.assertTrue((await gm.receive_json_from())["object"]["hidden"])
+        self.assertTrue((gm.receive_json_from())["object"]["hidden"])
         self.assertEqual(
-            await player.receive_json_from(),
+            player.receive_json_from(),
             {"type": "object.deleted", "id": object_id},
         )
 
         # Changes to a hidden object stay with the GM.
-        await gm.send_json_to(
-            {"type": "object.update", "id": object_id, "patch": {"x": 300}}
-        )
-        self.assertEqual((await gm.receive_json_from())["object"]["x"], 300)
-        await gm.send_json_to(
+        gm.send_json_to({"type": "object.update", "id": object_id, "patch": {"x": 300}})
+        self.assertEqual((gm.receive_json_from())["object"]["x"], 300)
+        gm.send_json_to(
             {"type": "object.preview", "id": object_id, "patch": {"x": 310}}
         )
-        self.assertTrue(await player.receive_nothing())
-        self.assertTrue(await gm.receive_nothing())
+        self.assertTrue(player.receive_nothing())
+        self.assertTrue(gm.receive_nothing())
 
-        await gm.send_json_to(
+        gm.send_json_to(
             {"type": "object.update", "id": object_id, "patch": {"hidden": False}}
         )
-        await gm.receive_json_from()
-        message = await player.receive_json_from()
+        gm.receive_json_from()
+        message = player.receive_json_from()
         self.assertEqual(message["type"], "object.upserted")
         self.assertEqual(message["object"]["x"], 300)
         self.assertFalse(message["object"]["hidden"])
 
-    async def test_preview_goes_to_others_without_persisting(self):
-        gm, _ = await self.join(self.gm)
-        player, _ = await self.join(self.player)
-        other, _ = await self.join(self.other_player)
-        await player.send_json_to(
+    def test_preview_goes_to_others_without_persisting(self):
+        gm, _ = self.join(self.gm)
+        player, _ = self.join(self.player)
+        other, _ = self.join(self.other_player)
+        player.send_json_to(
             {
                 "type": "object.preview",
                 "id": str(self.controlled.pk),
@@ -910,20 +924,20 @@ class TableConsumerTests(TransactionTestCase):
             "patch": {"x": 7.0, "y": 8.0},
             "by": self.player.pk,
         }
-        self.assertEqual(await gm.receive_json_from(), expected)
-        self.assertEqual(await other.receive_json_from(), expected)
-        self.assertTrue(await player.receive_nothing())
-        self.assertEqual((await self.get(self.controlled)).x, 0)
+        self.assertEqual(gm.receive_json_from(), expected)
+        self.assertEqual(other.receive_json_from(), expected)
+        self.assertTrue(player.receive_nothing())
+        self.assertEqual((self.get(self.controlled)).x, 0)
 
-        await gm.send_json_to(
+        gm.send_json_to(
             {"type": "object.preview", "id": str(self.visible.pk), "patch": {"z": 3}}
         )
-        self.assertEqual((await gm.receive_json_from())["type"], "error")
+        self.assertEqual((gm.receive_json_from())["type"], "error")
 
-    async def test_gm_creates_objects_with_server_ids(self):
-        gm, _ = await self.join(self.gm)
-        player, _ = await self.join(self.player)
-        await gm.send_json_to(
+    def test_gm_creates_objects_with_server_ids(self):
+        gm, _ = self.join(self.gm)
+        player, _ = self.join(self.player)
+        gm.send_json_to(
             {
                 "type": "object.create",
                 "kind": "note",
@@ -932,26 +946,26 @@ class TableConsumerTests(TransactionTestCase):
                 "data": {"text": "Hello"},
             }
         )
-        created = (await gm.receive_json_from())["object"]
+        created = (gm.receive_json_from())["object"]
         self.assertEqual(
-            await player.receive_json_from(),
+            player.receive_json_from(),
             {"type": "object.upserted", "object": created},
         )
         self.assertEqual(created["kind"], "note")
         self.assertEqual(created["layer"], "objects")
         self.assertEqual(created["z"], 4)
         self.assertEqual(created["data"], {"text": "Hello"})
-        obj = await database_sync_to_async(TableObject.objects.get)(pk=created["id"])
+        obj = TableObject.objects.get(pk=created["id"])
         self.assertEqual(obj.created_by_id, self.gm.pk)
 
-        await gm.send_json_to(
+        gm.send_json_to(
             {"type": "object.create", "kind": "token", "hidden": True,
              "character_id": self.character.pk}
         )  # fmt: skip
-        token = (await gm.receive_json_from())["object"]
+        token = (gm.receive_json_from())["object"]
         self.assertEqual(token["layer"], "tokens")
         self.assertEqual(token["character_id"], self.character.pk)
-        self.assertTrue(await player.receive_nothing())
+        self.assertTrue(player.receive_nothing())
 
         for message in (
             {"type": "object.create", "kind": "note", "id": "chosen-by-client"},
@@ -959,50 +973,47 @@ class TableConsumerTests(TransactionTestCase):
             {"type": "object.create", "kind": "token", "character_id": 999999},
         ):
             with self.subTest(message=message):
-                await gm.send_json_to(message)
-                self.assertEqual((await gm.receive_json_from())["type"], "error")
+                gm.send_json_to(message)
+                self.assertEqual((gm.receive_json_from())["type"], "error")
 
-        await player.send_json_to({"type": "object.create", "kind": "note"})
+        player.send_json_to({"type": "object.create", "kind": "note"})
         self.assertEqual(
-            (await player.receive_json_from())["message"],
+            (player.receive_json_from())["message"],
             "only the game master may do this",
         )
 
-    async def test_delete_is_gm_only_and_hidden_deletes_stay_with_gm(self):
-        gm, _ = await self.join(self.gm)
-        player, _ = await self.join(self.player)
-        await player.send_json_to(
-            {"type": "object.delete", "id": str(self.controlled.pk)}
-        )
-        self.assertEqual((await player.receive_json_from())["type"], "error")
+    def test_delete_is_gm_only_and_hidden_deletes_stay_with_gm(self):
+        gm, _ = self.join(self.gm)
+        player, _ = self.join(self.player)
+        player.send_json_to({"type": "object.delete", "id": str(self.controlled.pk)})
+        self.assertEqual((player.receive_json_from())["type"], "error")
 
-        await gm.send_json_to({"type": "object.delete", "id": str(self.hidden.pk)})
+        gm.send_json_to({"type": "object.delete", "id": str(self.hidden.pk)})
         self.assertEqual(
-            await gm.receive_json_from(),
+            gm.receive_json_from(),
             {"type": "object.deleted", "id": str(self.hidden.pk)},
         )
-        self.assertTrue(await player.receive_nothing())
+        self.assertTrue(player.receive_nothing())
 
-        await gm.send_json_to({"type": "object.delete", "id": str(self.visible.pk)})
+        gm.send_json_to({"type": "object.delete", "id": str(self.visible.pk)})
         for socket in (gm, player):
             self.assertEqual(
-                await socket.receive_json_from(),
+                socket.receive_json_from(),
                 {"type": "object.deleted", "id": str(self.visible.pk)},
             )
-        remaining = await database_sync_to_async(
-            lambda: list(TableObject.objects.values_list("name", flat=True))
-        )()
+        remaining = list(TableObject.objects.values_list("name", flat=True))
         self.assertEqual(remaining, ["Hero"])
 
-    async def test_upload_is_broadcast_to_connected_clients(self):
-        player, _ = await self.join(self.player)
-        await sync_to_async(self.client.force_login)(self.gm)
-        response = await sync_to_async(self.client.post)(
-            reverse("table:upload", kwargs={"pk": self.table.pk}),
-            {"file": SimpleUploadedFile("a.png", image_bytes(), "image/png")},
-        )
+    def test_upload_is_broadcast_to_connected_clients(self):
+        player, _ = self.join(self.player)
+        self.client.force_login(self.gm)
+        with self.sockets.broadcasts():
+            response = self.client.post(
+                reverse("table:upload", kwargs={"pk": self.table.pk}),
+                {"file": SimpleUploadedFile("a.png", image_bytes(), "image/png")},
+            )
         self.assertEqual(response.status_code, 201)
-        message = await player.receive_json_from()
+        message = player.receive_json_from()
         self.assertEqual(
             message, {"type": "object.upserted", "object": response.json()}
         )
@@ -1018,11 +1029,11 @@ class TableConsumerTests(TransactionTestCase):
         plot_items.create_plot_item(images[0], "handout", "Letter")
         return images
 
-    async def test_only_the_gm_learns_which_images_are_kept_as_plot_items(self):
-        kept, other = await database_sync_to_async(self.kept_images)()
-        gm, gm_state = await self.join(self.gm)
-        player, player_state = await self.join(self.player)
-        viewer, viewer_state = await self.join(self.stranger)
+    def test_only_the_gm_learns_which_images_are_kept_as_plot_items(self):
+        kept, other = self.kept_images()
+        gm, gm_state = self.join(self.gm)
+        player, player_state = self.join(self.player)
+        viewer, viewer_state = self.join(self.stranger)
         others = (player, viewer)
         by_id = {obj["id"]: obj for obj in gm_state["objects"]}
         self.assertEqual(by_id[str(kept.pk)]["plot_item"]["name"], "Letter")
@@ -1030,27 +1041,27 @@ class TableConsumerTests(TransactionTestCase):
         for state in (player_state, viewer_state):
             self.assertFalse(any("plot_item" in obj for obj in state["objects"]))
 
-        async def upserted(expect_players=True):
+        def upserted(expect_players=True):
             """The GM's upsert (with its plot item); the players' lacks it."""
-            gm_object = (await gm.receive_json_from())["object"]
+            gm_object = (gm.receive_json_from())["object"]
             for socket in others:
                 if expect_players:
-                    message = await socket.receive_json_from()
+                    message = socket.receive_json_from()
                     self.assertEqual(message["type"], "object.upserted")
                     self.assertNotIn("plot_item", message["object"])
                 else:
-                    self.assertTrue(await socket.receive_nothing())
+                    self.assertTrue(socket.receive_nothing())
             return gm_object
 
         # A rename and a move of the image keep its link, for the GM alone.
         for patch in ({"name": "Old letter"}, {"x": 5}):
-            await gm.send_json_to(
+            gm.send_json_to(
                 {"type": "object.update", "id": str(kept.pk), "patch": patch}
             )
-            self.assertEqual((await upserted())["plot_item"]["name"], "Letter")
+            self.assertEqual((upserted())["plot_item"]["name"], "Letter")
 
         # A duplicate links the same handout.
-        await gm.send_json_to(
+        gm.send_json_to(
             {
                 "type": "object.duplicate",
                 "ids": [str(kept.pk)],
@@ -1059,42 +1070,44 @@ class TableConsumerTests(TransactionTestCase):
                 "request": "r",
             }
         )
-        copy = await upserted()
-        self.assertEqual((await gm.receive_json_from())["type"], "object.duplicated")
+        copy = upserted()
+        self.assertEqual((gm.receive_json_from())["type"], "object.duplicated")
         self.assertEqual(copy["plot_item"]["id"], kept.handout_id)
-        copy = await database_sync_to_async(TableObject.objects.get)(pk=copy["id"])
+        copy = TableObject.objects.get(pk=copy["id"])
         self.assertEqual(copy.handout_id, kept.handout_id)
 
         # An upload kept as a location, and the "keep as" endpoint.
-        await sync_to_async(self.client.force_login)(self.gm)
-        response = await sync_to_async(self.client.post)(
-            reverse("table:upload", kwargs={"pk": self.table.pk}),
-            {
-                "file": SimpleUploadedFile("tower.png", image_bytes(), "image/png"),
-                "name": "Tower",
-                "keep_as": "location",
-            },
-        )
+        self.client.force_login(self.gm)
+        with self.sockets.broadcasts():
+            response = self.client.post(
+                reverse("table:upload", kwargs={"pk": self.table.pk}),
+                {
+                    "file": SimpleUploadedFile("tower.png", image_bytes(), "image/png"),
+                    "name": "Tower",
+                    "keep_as": "location",
+                },
+            )
         self.assertEqual(response.status_code, 201, response.content)
-        self.assertEqual((await upserted())["plot_item"]["kind"], "location")
-        response = await sync_to_async(self.client.post)(
-            reverse(
-                "table:keep_as", kwargs={"pk": self.table.pk, "object_id": other.pk}
-            ),
-            {"keep_as": "handout", "name": "Sketch"},
-        )
+        self.assertEqual((upserted())["plot_item"]["kind"], "location")
+        with self.sockets.broadcasts():
+            response = self.client.post(
+                reverse(
+                    "table:keep_as", kwargs={"pk": self.table.pk, "object_id": other.pk}
+                ),
+                {"keep_as": "handout", "name": "Sketch"},
+            )
         self.assertEqual(response.status_code, 201, response.content)
         self.assertEqual(
-            (await upserted(expect_players=False))["plot_item"]["name"], "Sketch"
+            (upserted(expect_players=False))["plot_item"]["name"], "Sketch"
         )
 
         # Renaming the handout in the plot tells the GM, not the players.
-        handout = await database_sync_to_async(lambda: kept.handout)()
+        handout = kept.handout
         handout.name = "Sealed letter"
-        await database_sync_to_async(handout.save)()
+        with self.sockets.broadcasts():
+            handout.save()
         names = {
-            (await upserted(expect_players=False))["plot_item"]["name"]
-            for _copy in range(2)
+            (upserted(expect_players=False))["plot_item"]["name"] for _copy in range(2)
         }
         self.assertEqual(names, {"Sealed letter"})
 
@@ -1106,34 +1119,30 @@ class TableConsumerTests(TransactionTestCase):
             {"plot_item": {"kind": "handout", "id": handout.pk}},
         ):
             with self.subTest(patch=patch):
-                await gm.send_json_to(
+                gm.send_json_to(
                     {"type": "object.update", "id": str(other.pk), "patch": patch}
                 )
-                self.assertEqual((await gm.receive_json_from())["type"], "error")
-                await gm.send_json_to(
+                self.assertEqual((gm.receive_json_from())["type"], "error")
+                gm.send_json_to(
                     {"type": "object.create", "kind": "note", "x": 0, "y": 0, **patch}
                 )
-                self.assertEqual((await gm.receive_json_from())["type"], "error")
-        other = await database_sync_to_async(
-            TableObject.objects.select_related("handout").get
-        )(pk=other.pk)
+                self.assertEqual((gm.receive_json_from())["type"], "error")
+        other = TableObject.objects.select_related("handout").get(pk=other.pk)
         self.assertEqual(other.handout.name, "Sketch")
         self.assertEqual(
-            await database_sync_to_async(
-                TableObject.objects.filter(kind="note").count
-            )(),
+            TableObject.objects.filter(kind="note").count(),
             0,
         )
 
-    async def assert_still_serving(self, socket):
-        await socket.send_json_to(
+    def assert_still_serving(self, socket):
+        socket.send_json_to(
             {"type": "object.update", "id": str(self.visible.pk), "patch": {"x": 1}}
         )
-        message = await socket.receive_json_from()
+        message = socket.receive_json_from()
         self.assertEqual(message["type"], "object.upserted")
 
-    async def test_malformed_messages_never_close_the_socket(self):
-        gm, _ = await self.join(self.gm)
+    def test_malformed_messages_never_close_the_socket(self):
+        gm, _ = self.join(self.gm)
         object_id = str(self.visible.pk)
         for text in (
             "[" * 100_000 + "]" * 100_000,
@@ -1147,8 +1156,8 @@ class TableConsumerTests(TransactionTestCase):
             '"object.update"',
         ):
             with self.subTest(text=text[:40]):
-                await gm.send_to(text_data=text)
-                self.assertEqual((await gm.receive_json_from())["type"], "error")
+                gm.send_to(text_data=text)
+                self.assertEqual((gm.receive_json_from())["type"], "error")
         for message in (
             {"type": ["object.update"]},
             {"type": {"a": 1}},
@@ -1192,46 +1201,46 @@ class TableConsumerTests(TransactionTestCase):
             {"type": "object.delete", "id": ["x"]},
         ):
             with self.subTest(message=str(message)[:80]):
-                await gm.send_json_to(message)
-                error = await gm.receive_json_from()
+                gm.send_json_to(message)
+                error = gm.receive_json_from()
                 self.assertEqual(error["type"], "error")
                 if message.get("id") == object_id:
                     self.assertEqual(error["id"], object_id)
                 else:
                     self.assertNotIn("id", error)
-        await self.assert_still_serving(gm)
-        self.assertEqual((await self.get(self.visible)).name, "Visible")
+        self.assert_still_serving(gm)
+        self.assertEqual((self.get(self.visible)).name, "Visible")
 
-    async def test_unexpected_errors_are_reported_not_fatal(self):
-        gm, _ = await self.join(self.gm)
+    def test_unexpected_errors_are_reported_not_fatal(self):
+        gm, _ = self.join(self.gm)
         with (
             mock.patch(
                 "apps.table.protocol.apply_patch", side_effect=RuntimeError("boom")
             ),
             self.assertLogs("apps.table.consumers", "ERROR"),
         ):
-            await gm.send_json_to(
+            gm.send_json_to(
                 {"type": "object.update", "id": str(self.visible.pk), "patch": {"x": 9}}
             )
             self.assertEqual(
-                await gm.receive_json_from(),
+                gm.receive_json_from(),
                 {
                     "type": "error",
                     "message": "invalid message",
                     "id": str(self.visible.pk),
                 },
             )
-        await self.assert_still_serving(gm)
+        self.assert_still_serving(gm)
 
-    async def test_playback_changes_are_stamped_with_server_time(self):
-        await database_sync_to_async(
-            TableObject.objects.filter(pk=self.visible.pk).update
-        )(kind="audio", data={"title": "Drone"})
-        gm, state = await self.join(self.gm)
-        player, _ = await self.join(self.player)
+    def test_playback_changes_are_stamped_with_server_time(self):
+        TableObject.objects.filter(pk=self.visible.pk).update(
+            kind="audio", data={"title": "Drone"}
+        )
+        gm, state = self.join(self.gm)
+        player, _ = self.join(self.player)
         self.assertLessEqual(abs(state["server_time"] - time.time() * 1000), 5000)
         before = int(time.time() * 1000)
-        await gm.send_json_to(
+        gm.send_json_to(
             {
                 "type": "object.update",
                 "id": str(self.visible.pk),
@@ -1249,11 +1258,11 @@ class TableConsumerTests(TransactionTestCase):
             }
         )
         for socket in (gm, player):
-            data = (await socket.receive_json_from())["object"]["data"]
+            data = (socket.receive_json_from())["object"]["data"]
             self.assertEqual(data["title"], "Drone")
             self.assertGreaterEqual(data["playback"]["updated_at"], before)
             self.assertEqual(data["playback"]["position"], 12.5)
-        stored = (await self.get(self.visible)).data["playback"]
+        stored = (self.get(self.visible)).data["playback"]
         self.assertGreaterEqual(stored["updated_at"], before)
 
         for playback in (
@@ -1266,28 +1275,28 @@ class TableConsumerTests(TransactionTestCase):
             {"speed": 2},
         ):
             with self.subTest(playback=playback):
-                await gm.send_json_to(
+                gm.send_json_to(
                     {
                         "type": "object.update",
                         "id": str(self.visible.pk),
                         "patch": {"data": {"playback": playback}},
                     }
                 )
-                self.assertEqual((await gm.receive_json_from())["type"], "error")
+                self.assertEqual((gm.receive_json_from())["type"], "error")
 
-        await gm.send_json_to(
+        gm.send_json_to(
             {"type": "object.create", "kind": "note", "data": {"playback": {}}}
         )
-        created = (await gm.receive_json_from())["object"]
+        created = (gm.receive_json_from())["object"]
         self.assertGreaterEqual(created["data"]["playback"]["updated_at"], before)
 
-    async def create(self, socket, **fields):
-        await socket.send_json_to({"type": "object.create", **fields})
-        return await socket.receive_json_from()
+    def create(self, socket, **fields):
+        socket.send_json_to({"type": "object.create", **fields})
+        return socket.receive_json_from()
 
-    async def test_token_from_player_character(self):
-        gm, _ = await self.join(self.gm)
-        message = await self.create(
+    def test_token_from_player_character(self):
+        gm, _ = self.join(self.gm)
+        message = self.create(
             gm, kind="token", x=500, y=300, character_id=self.character.pk
         )
         token = message["object"]
@@ -1303,7 +1312,7 @@ class TableConsumerTests(TransactionTestCase):
         self.assertEqual(token["data"]["border"]["color"], "#3d8bfd")
         self.assertIn("health", token["data"])
 
-    async def test_token_from_foe_with_overrides_and_image(self):
+    def test_token_from_foe_with_overrides_and_image(self):
         from apps.rules.models import Foe, FoeType
         from apps.table.tests.utils import plot_element
 
@@ -1317,13 +1326,13 @@ class TableConsumerTests(TransactionTestCase):
             plot_element(self.campaign, foe)
             return foe
 
-        wolf = await database_sync_to_async(create_foe)()
-        gm, _ = await self.join(self.gm)
-        player, _ = await self.join(self.player)
+        wolf = create_foe()
+        gm, _ = self.join(self.gm)
+        player, _ = self.join(self.player)
         with mock.patch(
             "apps.table.sources.token_image_url", return_value="/media/wolf.png"
         ):
-            message = await self.create(
+            message = self.create(
                 gm,
                 kind="token",
                 x=0,
@@ -1342,17 +1351,17 @@ class TableConsumerTests(TransactionTestCase):
         self.assertEqual(token["data"]["shape"], "square")
         self.assertEqual(token["data"]["health"]["value"], 4)
         self.assertEqual(token["data"]["border"]["color"], "#dc3545")
-        self.assertTrue(await player.receive_nothing())
+        self.assertTrue(player.receive_nothing())
 
         # The url is derived from the foe, so it also reaches the next state.
         with mock.patch(
             "apps.table.sources.token_image_url", return_value="/media/wolf.png"
         ):
-            _, state = await self.join(self.gm)
+            _, state = self.join(self.gm)
         urls = {obj["id"]: obj["url"] for obj in state["objects"]}
         self.assertEqual(urls[token["id"]], "/media/wolf.png")
 
-    async def test_token_takes_grid_cell_of_map_under_drop_point(self):
+    def test_token_takes_grid_cell_of_map_under_drop_point(self):
         def create_maps():
             TableObject.objects.create(
                 table=self.table,
@@ -1402,8 +1411,8 @@ class TableConsumerTests(TransactionTestCase):
                 data={"grid": {"enabled": True, "size": 10}},
             )
 
-        await database_sync_to_async(create_maps)()
-        gm, _ = await self.join(self.gm)
+        create_maps()
+        gm, _ = self.join(self.gm)
         for (x, y), size in (
             ((500, 500), 70),
             ((100, 100), 70),
@@ -1413,54 +1422,50 @@ class TableConsumerTests(TransactionTestCase):
         ):
             with self.subTest(point=(x, y)):
                 token = (
-                    await self.create(
+                    self.create(
                         gm, kind="token", x=x, y=y, character_id=self.character.pk
                     )
                 )["object"]
                 self.assertEqual((token["width"], token["height"]), (size, size))
                 self.assertEqual((token["x"], token["y"]), (x - size / 2, y - size / 2))
 
-        token = (
-            await self.create(gm, kind="token", x=500, y=500, width=30, height=20)
-        )["object"]
+        token = (self.create(gm, kind="token", x=500, y=500, width=30, height=20))[
+            "object"
+        ]
         self.assertEqual((token["width"], token["height"], token["x"]), (30, 20, 485))
 
-    async def test_token_source_must_belong_to_the_campaign(self):
+    def test_token_source_must_belong_to_the_campaign(self):
         from apps.characters.models import Character
 
-        stranger_character = await database_sync_to_async(Character.objects.create)(
+        stranger_character = Character.objects.create(
             name="Stranger",
             created_by=self.stranger,
             lineage=self.character.lineage,
             pronoun=self.character.pronoun,
             currency_map=self.character.currency_map,
         )
-        gm, _ = await self.join(self.gm)
+        gm, _ = self.join(self.gm)
         for fields in (
             {"character_id": stranger_character.pk},
             {"foe_id": 999999},
             {"character_id": self.character.pk, "foe_id": 1},
         ):
             with self.subTest(fields=fields):
-                message = await self.create(gm, kind="token", **fields)
+                message = self.create(gm, kind="token", **fields)
                 self.assertEqual(message["type"], "error")
         self.assertEqual(
-            await database_sync_to_async(
-                TableObject.objects.filter(kind="token").count
-            )(),
+            TableObject.objects.filter(kind="token").count(),
             1,
         )
 
-    async def test_player_who_left_the_campaign_is_disconnected(self):
-        player, _ = await self.join(self.player)
-        await self.assert_still_serving_player(player)
-        await database_sync_to_async(
-            type(self.character).objects.filter(pk=self.character.pk).update
-        )(campaign=None)
+    def test_player_who_left_the_campaign_is_disconnected(self):
+        player, _ = self.join(self.player)
+        self.assert_still_serving_player(player)
+        type(self.character).objects.filter(pk=self.character.pk).update(campaign=None)
         # Within the check interval the cached membership is used.
-        await self.assert_still_serving_player(player)
+        self.assert_still_serving_player(player)
         with mock.patch("apps.table.consumers.MEMBERSHIP_CHECK_SECONDS", 0):
-            await player.send_json_to(
+            player.send_json_to(
                 {
                     "type": "object.preview",
                     "id": str(self.controlled.pk),
@@ -1468,107 +1473,101 @@ class TableConsumerTests(TransactionTestCase):
                 }
             )
             self.assertEqual(
-                await player.receive_json_from(),
+                player.receive_json_from(),
                 {"type": "error", "message": "not a member of this campaign"},
             )
             # Still allowed to watch: an ordinary close, the client reconnects.
-            self.assertEqual(await player.receive_output(), {"type": "websocket.close"})
-        _viewer, state = await self.join(self.player)
+            self.assertEqual(player.receive_output(), {"type": "websocket.close"})
+        _viewer, state = self.join(self.player)
         self.assertEqual(state["me"]["role"], "viewer")
 
-    async def test_player_who_left_a_participants_only_campaign_is_denied(self):
-        await self.participants_only()
-        player, _ = await self.join(self.player)
-        await database_sync_to_async(
-            type(self.character).objects.filter(pk=self.character.pk).update
-        )(campaign=None)
+    def test_player_who_left_a_participants_only_campaign_is_denied(self):
+        self.participants_only()
+        player, _ = self.join(self.player)
+        type(self.character).objects.filter(pk=self.character.pk).update(campaign=None)
         with mock.patch("apps.table.consumers.MEMBERSHIP_CHECK_SECONDS", 0):
-            await player.send_json_to({"type": "ping", "x": 0, "y": 0})
+            player.send_json_to({"type": "ping", "x": 0, "y": 0})
             self.assertEqual(
-                (await player.receive_json_from())["message"],
+                (player.receive_json_from())["message"],
                 "not a member of this campaign",
             )
             self.assertEqual(
-                await player.receive_output(), {"type": "websocket.close", "code": 4403}
+                player.receive_output(), {"type": "websocket.close", "code": 4403}
             )
-        await self.assert_denied(self.player)
+        self.assert_denied(self.player)
 
-    async def assert_still_serving_player(self, socket):
-        await socket.send_json_to(
+    def assert_still_serving_player(self, socket):
+        socket.send_json_to(
             {"type": "object.update", "id": str(self.controlled.pk), "patch": {"x": 2}}
         )
-        self.assertEqual((await socket.receive_json_from())["type"], "object.upserted")
+        self.assertEqual((socket.receive_json_from())["type"], "object.upserted")
 
-    async def test_errors_use_the_language_of_the_socket(self):
+    def test_errors_use_the_language_of_the_socket(self):
         from django.utils import translation
 
-        english, _ = await self.join(self.gm)
-        connected, german = await self.connect(self.player, language=b"de-DE,de")
+        english, _ = self.join(self.gm)
+        connected, german = self.connect(self.player, language=b"de-DE,de")
         self.assertTrue(connected)
-        await german.receive_json_from()
+        german.receive_json_from()
         with mock.patch(
             "apps.table.consumers._",
             side_effect=lambda text: translation.get_language(),
         ):
             for socket, language in ((english, "en"), (german, "de")):
-                await socket.send_json_to({"type": "table.drop"})
-                message = await socket.receive_json_from()
+                socket.send_json_to({"type": "table.drop"})
+                message = socket.receive_json_from()
                 self.assertEqual(message["message"], language)
 
-    async def test_player_who_left_the_campaign_stops_receiving_broadcasts(self):
-        gm, _ = await self.join(self.gm)
-        player, _ = await self.join(self.player)
-        await database_sync_to_async(
-            type(self.character).objects.filter(pk=self.character.pk).update
-        )(campaign=None)
+    def test_player_who_left_the_campaign_stops_receiving_broadcasts(self):
+        gm, _ = self.join(self.gm)
+        player, _ = self.join(self.player)
+        type(self.character).objects.filter(pk=self.character.pk).update(campaign=None)
         with mock.patch("apps.table.consumers.MEMBERSHIP_CHECK_SECONDS", 0):
             for x in (5, 6):
-                await gm.send_json_to(
+                gm.send_json_to(
                     {
                         "type": "object.update",
                         "id": str(self.visible.pk),
                         "patch": {"x": x},
                     }
                 )
-                self.assertEqual((await gm.receive_json_from())["object"]["x"], x)
+                self.assertEqual((gm.receive_json_from())["object"]["x"], x)
             self.assertEqual(
-                await player.receive_json_from(),
+                player.receive_json_from(),
                 {"type": "error", "message": "not a member of this campaign"},
             )
-            self.assertEqual((await player.receive_output())["type"], "websocket.close")
-            self.assertTrue(await player.receive_nothing())
+            self.assertEqual((player.receive_output())["type"], "websocket.close")
+            self.assertTrue(player.receive_nothing())
 
-    async def preview(self, socket, obj, **patch):
-        await socket.send_json_to(
+    def preview(self, socket, obj, **patch):
+        socket.send_json_to(
             {"type": "object.preview", "id": str(obj.pk), "patch": patch}
         )
 
-    async def test_previews_are_throttled_per_object(self):
-        gm, _ = await self.join(self.gm)
-        player, _ = await self.join(self.player)
+    def test_previews_are_throttled_per_object(self):
+        gm, _ = self.join(self.gm)
+        player, _ = self.join(self.player)
         # An interval no test run outlasts: under load two previews may be handled
         # more than the real 40 ms apart, and the second one then rightly passes.
         with mock.patch("apps.table.consumers.PREVIEW_MIN_INTERVAL", 3600):
-            await self.preview(player, self.controlled, x=1)
-            await self.preview(player, self.controlled, x=2)
-            self.assertEqual((await gm.receive_json_from())["patch"], {"x": 1.0})
-            self.assertTrue(await gm.receive_nothing())
+            self.preview(player, self.controlled, x=1)
+            self.preview(player, self.controlled, x=2)
+            self.assertEqual((gm.receive_json_from())["patch"], {"x": 1.0})
+            self.assertTrue(gm.receive_nothing())
             # Other objects have their own clock.
-            await self.preview(gm, self.visible, x=3)
-            await self.preview(gm, self.hidden, x=4)
-            self.assertEqual((await player.receive_json_from())["patch"], {"x": 3.0})
+            self.preview(gm, self.visible, x=3)
+            self.preview(gm, self.hidden, x=4)
+            self.assertEqual((player.receive_json_from())["patch"], {"x": 3.0})
 
         with mock.patch("apps.table.consumers.PREVIEW_MIN_INTERVAL", 0):
             for x in (5, 6, 7):
-                await self.preview(player, self.controlled, x=x)
+                self.preview(player, self.controlled, x=x)
             for x in (5, 6, 7):
-                self.assertEqual(
-                    (await gm.receive_json_from())["patch"], {"x": float(x)}
-                )
+                self.assertEqual((gm.receive_json_from())["patch"], {"x": float(x)})
 
-    async def test_previews_reuse_the_permission_check(self):
-        gm, _ = await self.join(self.gm)
-        player, _ = await self.join(self.player)
+    def test_previews_reuse_the_permission_check(self):
+        gm, _ = self.join(self.gm)
+        player, _ = self.join(self.player)
         with (
             mock.patch("apps.table.consumers.PREVIEW_MIN_INTERVAL", 0),
             mock.patch.object(
@@ -1579,62 +1578,58 @@ class TableConsumerTests(TransactionTestCase):
             ) as get_object,
         ):
             for x in range(5):
-                await self.preview(player, self.controlled, x=x)
-                await gm.receive_json_from()
+                self.preview(player, self.controlled, x=x)
+                gm.receive_json_from()
             self.assertEqual(get_object.call_count, 1)
 
             # Refusals are cached too, and still answered every time.
             for _attempt in range(3):
-                await self.preview(player, self.visible, x=1)
-                self.assertEqual((await player.receive_json_from())["type"], "error")
+                self.preview(player, self.visible, x=1)
+                self.assertEqual((player.receive_json_from())["type"], "error")
             self.assertEqual(get_object.call_count, 2)
 
-    async def test_preview_permission_follows_changes(self):
-        gm, _ = await self.join(self.gm)
-        player, _ = await self.join(self.player)
+    def test_preview_permission_follows_changes(self):
+        gm, _ = self.join(self.gm)
+        player, _ = self.join(self.player)
         with mock.patch("apps.table.consumers.PREVIEW_MIN_INTERVAL", 0):
-            await self.preview(player, self.controlled, x=1)
-            await gm.receive_json_from()
+            self.preview(player, self.controlled, x=1)
+            gm.receive_json_from()
 
-            await gm.send_json_to(
+            gm.send_json_to(
                 {
                     "type": "object.update",
                     "id": str(self.controlled.pk),
                     "patch": {"locked": True},
                 }
             )
-            await gm.receive_json_from()
-            await player.receive_json_from()
-            await self.preview(player, self.controlled, x=2)
+            gm.receive_json_from()
+            player.receive_json_from()
+            self.preview(player, self.controlled, x=2)
             self.assertEqual(
-                (await player.receive_json_from())["message"],
+                (player.receive_json_from())["message"],
                 "not allowed to move this object",
             )
 
-            await gm.send_json_to(
+            gm.send_json_to(
                 {
                     "type": "object.update",
                     "id": str(self.controlled.pk),
                     "patch": {"locked": False, "hidden": True},
                 }
             )
-            await gm.receive_json_from()
-            self.assertEqual(
-                (await player.receive_json_from())["type"], "object.deleted"
-            )
-            await self.preview(player, self.controlled, x=3)
-            self.assertEqual(
-                (await player.receive_json_from())["message"], "unknown object"
-            )
+            gm.receive_json_from()
+            self.assertEqual((player.receive_json_from())["type"], "object.deleted")
+            self.preview(player, self.controlled, x=3)
+            self.assertEqual((player.receive_json_from())["message"], "unknown object")
 
-            await gm.send_json_to(
+            gm.send_json_to(
                 {
                     "type": "object.update",
                     "id": str(self.controlled.pk),
                     "patch": {"hidden": False},
                 }
             )
-            await gm.receive_json_from()
-            await player.receive_json_from()
-            await self.preview(player, self.controlled, x=4)
-            self.assertEqual((await gm.receive_json_from())["patch"], {"x": 4.0})
+            gm.receive_json_from()
+            player.receive_json_from()
+            self.preview(player, self.controlled, x=4)
+            self.assertEqual((gm.receive_json_from())["patch"], {"x": 4.0})

@@ -12,9 +12,10 @@ from apps.table.views import TableOpenView
 class TableOpenViewTests(TestCase):
     """POST /table/campaign/<slug>/open/ opens the newest table or creates one."""
 
-    def setUp(self):
-        create_table_world(self)
-        self.url = reverse("table:open", kwargs={"campaign_slug": self.campaign.slug})
+    @classmethod
+    def setUpTestData(cls):
+        create_table_world(cls)
+        cls.url = reverse("table:open", kwargs={"campaign_slug": cls.campaign.slug})
 
     def post(self, user):
         if user is None:

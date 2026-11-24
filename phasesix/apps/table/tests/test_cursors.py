@@ -2,57 +2,34 @@ import re
 from pathlib import Path
 from unittest import mock
 
-from channels.db import database_sync_to_async
-from channels.routing import URLRouter
-from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
+from django.test import SimpleTestCase, TestCase
 
 from apps.campaigns.models import Campaign
 from apps.table import consumers, preferences, table_settings
 from apps.table.labels import table_labels
 from apps.table.models import Table, TablePreferences
 from apps.table.protocol import ProtocolError
-from apps.table.routing import websocket_urlpatterns
-from apps.table.tests.utils import (
-    IN_MEMORY_LAYERS,
-    WebsocketCommunicator,
-    create_table_world,
-    disconnect_sockets,
-)
+from apps.table.tests.sockets import TableSocketTestMixin
+from apps.table.tests.utils import create_table_world
 
 
-@disconnect_sockets
-@override_settings(CHANNEL_LAYERS=IN_MEMORY_LAYERS)
-class GhostCursorSocketTests(TransactionTestCase):
+class GhostCursorSocketTests(TableSocketTestMixin, TestCase):
     """Everyone's mouse pointers, relayed live and never stored."""
 
-    def setUp(self):
-        create_table_world(self)
+    @classmethod
+    def setUpTestData(cls):
+        create_table_world(cls)
         # A world viewable campaign, so the stranger may watch as a viewer.
-        self.campaign.visibility = Campaign.Visibility.PUBLIC
-        self.campaign.save(update_fields=["visibility"])
-        self.sockets = []
+        cls.campaign.visibility = Campaign.Visibility.PUBLIC
+        cls.campaign.save(update_fields=["visibility"])
 
-    async def join(self, user):
-        socket = WebsocketCommunicator(
-            URLRouter(websocket_urlpatterns),
-            f"/ws/table/{self.table.pk}/",
-            headers=[(b"origin", b"http://testserver"), (b"accept-language", b"en")],
-        )
-        socket.scope["user"] = user
-        connected, _code = await socket.connect()
-        self.assertTrue(connected)
-        self.sockets.append(socket)
-        state = await socket.receive_json_from()
-        self.assertEqual(state["type"], "state")
-        return socket
+    def test_a_cursor_reaches_everyone_else_with_its_style(self):
+        gm = self.join(self.gm)
+        player = self.join(self.player)
+        other = self.join(self.other_player)
+        viewer = self.join(self.stranger)
 
-    async def test_a_cursor_reaches_everyone_else_with_its_style(self):
-        gm = await self.join(self.gm)
-        player = await self.join(self.player)
-        other = await self.join(self.other_player)
-        viewer = await self.join(self.stranger)
-
-        await player.send_json_to({"type": "cursor", "x": 120.5, "y": -40})
+        player.send_json_to({"type": "cursor", "x": 120.5, "y": -40})
         expected = {
             "type": "cursor",
             "x": 120.5,
@@ -62,150 +39,141 @@ class GhostCursorSocketTests(TransactionTestCase):
             "gm": False,
             "style": "arrow",
         }
-        self.assertEqual(await gm.receive_json_from(), expected)
-        self.assertEqual(await other.receive_json_from(), expected)
+        self.assertEqual(gm.receive_json_from(), expected)
+        self.assertEqual(other.receive_json_from(), expected)
         # Viewers watch along; the sender gets no echo.
-        self.assertEqual(await viewer.receive_json_from(), expected)
-        self.assertTrue(await player.receive_nothing())
+        self.assertEqual(viewer.receive_json_from(), expected)
+        self.assertTrue(player.receive_nothing())
 
-    async def test_a_cursor_carries_the_senders_style(self):
-        await database_sync_to_async(TablePreferences.objects.create)(
-            user=self.player, cursor_style="wand"
-        )
-        await database_sync_to_async(TablePreferences.objects.create)(
-            user=self.gm, cursor_style="retired"
-        )
-        gm = await self.join(self.gm)
-        player = await self.join(self.player)
+    def test_a_cursor_carries_the_senders_style(self):
+        TablePreferences.objects.create(user=self.player, cursor_style="wand")
+        TablePreferences.objects.create(user=self.gm, cursor_style="retired")
+        gm = self.join(self.gm)
+        player = self.join(self.player)
 
-        await player.send_json_to({"type": "cursor", "x": 1, "y": 2})
-        self.assertEqual((await gm.receive_json_from())["style"], "wand")
+        player.send_json_to({"type": "cursor", "x": 1, "y": 2})
+        self.assertEqual((gm.receive_json_from())["style"], "wand")
         # An unknown stored style shows as the arrow.
-        await gm.send_json_to({"type": "cursor", "x": 1, "y": 2})
-        self.assertEqual((await player.receive_json_from())["style"], "arrow")
+        gm.send_json_to({"type": "cursor", "x": 1, "y": 2})
+        self.assertEqual((player.receive_json_from())["style"], "arrow")
 
-    async def test_a_changed_style_shows_after_a_few_seconds(self):
-        gm = await self.join(self.gm)
-        player = await self.join(self.player)
+    def test_a_changed_style_shows_after_a_few_seconds(self):
+        gm = self.join(self.gm)
+        player = self.join(self.player)
         with mock.patch.object(consumers, "time") as clock:
             for now, style in ((100, None), (101, "comet"), (106, None)):
                 if style:
-                    await database_sync_to_async(preferences.save_preferences)(
-                        self.player, {"cursor_style": style}
-                    )
+                    preferences.save_preferences(self.player, {"cursor_style": style})
                 clock.monotonic.return_value = now
-                await player.send_json_to({"type": "cursor", "x": now, "y": 0})
-                await player.handled()
-        styles = [(await gm.receive_json_from())["style"] for _ in range(3)]
+                player.send_json_to({"type": "cursor", "x": now, "y": 0})
+                player.handled()
+        styles = [(gm.receive_json_from())["style"] for _ in range(3)]
         # Read once on the first cursor, again after CURSOR_STYLE_SECONDS.
         self.assertEqual(styles, ["arrow", "arrow", "comet"])
-        self.assertTrue(await gm.receive_nothing())
+        self.assertTrue(gm.receive_nothing())
 
-    async def test_the_gms_cursor_reaches_the_players(self):
-        gm = await self.join(self.gm)
-        player = await self.join(self.player)
-        await gm.send_json_to({"type": "cursor", "x": 1, "y": 2})
-        message = await player.receive_json_from()
+    def test_the_gms_cursor_reaches_the_players(self):
+        gm = self.join(self.gm)
+        player = self.join(self.player)
+        gm.send_json_to({"type": "cursor", "x": 1, "y": 2})
+        message = player.receive_json_from()
         self.assertEqual((message["by"], message["gm"]), (self.gm.pk, True))
-        self.assertTrue(await gm.receive_nothing())
+        self.assertTrue(gm.receive_nothing())
 
-    async def test_leave_and_disconnect_drop_the_cursor(self):
-        gm = await self.join(self.gm)
-        player = await self.join(self.player)
+    def test_leave_and_disconnect_drop_the_cursor(self):
+        gm = self.join(self.gm)
+        player = self.join(self.player)
         # Leaving before any cursor was shown sends nothing.
-        await player.send_json_to({"type": "cursor.leave"})
-        self.assertTrue(await gm.receive_nothing())
+        player.send_json_to({"type": "cursor.leave"})
+        self.assertTrue(gm.receive_nothing())
 
-        await player.send_json_to({"type": "cursor", "x": 1, "y": 2})
-        await gm.receive_json_from()
-        await player.send_json_to({"type": "cursor.leave"})
+        player.send_json_to({"type": "cursor", "x": 1, "y": 2})
+        gm.receive_json_from()
+        player.send_json_to({"type": "cursor.leave"})
         leave = {"type": "cursor.leave", "by": self.player.pk}
-        self.assertEqual(await gm.receive_json_from(), leave)
+        self.assertEqual(gm.receive_json_from(), leave)
 
-        await player.send_json_to({"type": "cursor", "x": 3, "y": 4})
-        await gm.receive_json_from()
-        await player.disconnect()
-        self.sockets.remove(player)
-        self.assertEqual(await gm.receive_json_from(), leave)
+        player.send_json_to({"type": "cursor", "x": 3, "y": 4})
+        gm.receive_json_from()
+        player.disconnect()
+        self.assertEqual(gm.receive_json_from(), leave)
 
-    async def test_viewers_cursors_are_refused(self):
-        gm = await self.join(self.gm)
-        viewer = await self.join(self.stranger)
+    def test_viewers_cursors_are_refused(self):
+        gm = self.join(self.gm)
+        viewer = self.join(self.stranger)
         for message_type in ("cursor", "cursor.leave"):
             with self.subTest(message_type=message_type):
-                await viewer.send_json_to({"type": message_type, "x": 1, "y": 2})
+                viewer.send_json_to({"type": message_type, "x": 1, "y": 2})
                 self.assertEqual(
-                    await viewer.receive_json_from(),
+                    viewer.receive_json_from(),
                     {"type": "error", "message": "viewers cannot change the table"},
                 )
-        self.assertTrue(await gm.receive_nothing())
+        self.assertTrue(gm.receive_nothing())
 
-    async def test_cursors_are_dropped_while_the_gm_switched_them_off(self):
-        gm = await self.join(self.gm)
-        player = await self.join(self.player)
-        other = await self.join(self.other_player)
+    def test_cursors_are_dropped_while_the_gm_switched_them_off(self):
+        gm = self.join(self.gm)
+        player = self.join(self.player)
+        other = self.join(self.other_player)
 
         # Players may not switch them.
-        await player.send_json_to({"type": "table.update", "patch": {"cursors": False}})
-        self.assertEqual((await player.receive_json_from())["type"], "error")
+        player.send_json_to({"type": "table.update", "patch": {"cursors": False}})
+        self.assertEqual((player.receive_json_from())["type"], "error")
 
-        await gm.send_json_to({"type": "table.update", "patch": {"cursors": False}})
+        gm.send_json_to({"type": "table.update", "patch": {"cursors": False}})
         for socket in (gm, player, other):
-            updated = await socket.receive_json_from()
+            updated = socket.receive_json_from()
             self.assertEqual(updated["type"], "table.updated")
             self.assertIs(updated["table"]["cursors"], False)
 
-        await player.send_json_to({"type": "cursor", "x": 1, "y": 2})
-        await gm.send_json_to({"type": "cursor", "x": 1, "y": 2})
-        self.assertTrue(await player.receive_nothing())
-        self.assertTrue(await gm.receive_nothing())
-        self.assertTrue(await other.receive_nothing())
+        player.send_json_to({"type": "cursor", "x": 1, "y": 2})
+        gm.send_json_to({"type": "cursor", "x": 1, "y": 2})
+        self.assertTrue(player.receive_nothing())
+        self.assertTrue(gm.receive_nothing())
+        self.assertTrue(other.receive_nothing())
 
         # Switched on again, they are relayed at once.
-        await gm.send_json_to({"type": "table.update", "patch": {"cursors": True}})
+        gm.send_json_to({"type": "table.update", "patch": {"cursors": True}})
         for socket in (gm, player, other):
-            await socket.receive_json_from()
-        await player.send_json_to({"type": "cursor", "x": 5, "y": 6})
-        self.assertEqual((await other.receive_json_from())["x"], 5)
+            socket.receive_json_from()
+        player.send_json_to({"type": "cursor", "x": 5, "y": 6})
+        self.assertEqual((other.receive_json_from())["x"], 5)
 
-    async def test_a_table_switched_off_before_connecting_relays_nothing(self):
-        await database_sync_to_async(Table.objects.filter(pk=self.table.pk).update)(
-            settings={"cursors": False}
-        )
-        gm = await self.join(self.gm)
-        player = await self.join(self.player)
-        await player.send_json_to({"type": "cursor", "x": 1, "y": 2})
-        self.assertTrue(await gm.receive_nothing())
+    def test_a_table_switched_off_before_connecting_relays_nothing(self):
+        Table.objects.filter(pk=self.table.pk).update(settings={"cursors": False})
+        gm = self.join(self.gm)
+        player = self.join(self.player)
+        player.send_json_to({"type": "cursor", "x": 1, "y": 2})
+        self.assertTrue(gm.receive_nothing())
 
-    async def test_cursors_are_throttled_per_socket(self):
-        gm = await self.join(self.gm)
-        player = await self.join(self.player)
+    def test_cursors_are_throttled_per_socket(self):
+        gm = self.join(self.gm)
+        player = self.join(self.player)
         with mock.patch.object(consumers, "time") as clock:
             for now in (100, 100.02, 100.04, 100.06, 100.09, 100.12):
                 clock.monotonic.return_value = now
-                await player.send_json_to({"type": "cursor", "x": now, "y": 0})
+                player.send_json_to({"type": "cursor", "x": now, "y": 0})
                 # Handled while the clock shows ``now``.
-                await player.handled()
-        received = [(await gm.receive_json_from())["x"] for _ in range(3)]
+                player.handled()
+        received = [(gm.receive_json_from())["x"] for _ in range(3)]
         # At most one per CURSOR_MIN_INTERVAL (0.05 s): the rest are dropped silently.
         self.assertEqual(received, [100, 100.06, 100.12])
-        self.assertTrue(await gm.receive_nothing())
+        self.assertTrue(gm.receive_nothing())
 
-    async def test_invalid_cursors_are_refused(self):
-        gm = await self.join(self.gm)
-        player = await self.join(self.player)
+    def test_invalid_cursors_are_refused(self):
+        gm = self.join(self.gm)
+        player = self.join(self.player)
         for cursor, error in (
             ({"x": 1}, "y must be a number"),
             ({"x": "1", "y": 2}, "x must be a number"),
             ({"x": 1e7, "y": 2}, "x is out of range"),
         ):
             with self.subTest(cursor=cursor):
-                await player.send_json_to({"type": "cursor", **cursor})
+                player.send_json_to({"type": "cursor", **cursor})
                 self.assertEqual(
-                    await player.receive_json_from(),
+                    player.receive_json_from(),
                     {"type": "error", "message": error},
                 )
-        self.assertTrue(await gm.receive_nothing())
+        self.assertTrue(gm.receive_nothing())
 
 
 class CursorStyleRegistryTest(SimpleTestCase):
@@ -231,8 +199,9 @@ class CursorStyleRegistryTest(SimpleTestCase):
 
 
 class CursorSettingTests(TestCase):
-    def setUp(self):
-        create_table_world(self)
+    @classmethod
+    def setUpTestData(cls):
+        create_table_world(cls)
 
     def test_the_switch_is_cleaned_and_stored(self):
         self.assertTrue(table_settings.cursors_enabled(self.table))
