@@ -336,6 +336,41 @@ class PlotAddViewTests(TestCase):
             ["Map", "Rumour", "Letter"],
         )
 
+    def test_the_listing_costs_the_same_queries_for_few_and_many_scenes(self):
+        from apps.rules.models import Foe, FoeType
+
+        def listing():
+            return self.client.get(self.plot_url).json()["plot"]["elements"]
+
+        listing()  # The first request also loads what stays cached.
+        with self.assertNumQueries(12):
+            self.assertEqual(len(listing()), 2)
+        foe_type = FoeType.objects.create(name_de="Bestien")
+        for number in range(6):
+            scene = PlotElement.objects.create(
+                plot=self.plot, parent=self.chapter, name=f"Scene {number}"
+            )
+            for kind in range(3):
+                scene.locations.add(
+                    Location.objects.create(
+                        plot=self.plot, name=f"Place {number}{kind}", description="-"
+                    )
+                )
+                scene.handouts.add(
+                    Handout.objects.create(
+                        plot=self.plot, name=f"Note {number}{kind}", description="-"
+                    )
+                )
+                scene.foes.add(
+                    Foe.objects.create(name_de=f"Foe {number}{kind}", type=foe_type)
+                )
+        with self.assertNumQueries(12):
+            elements = listing()
+        self.assertEqual(len(elements), 8)
+        self.assertEqual(
+            sorted(len(element["foes"]) for element in elements), [0, 0] + [3] * 6
+        )
+
     def test_long_texts_get_taller_notes_up_to_a_limit(self):
         for what, item, name, text, hidden in (
             ("location_text", self.cellar, "Cellar", "Dark", False),

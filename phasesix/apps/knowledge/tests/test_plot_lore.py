@@ -231,13 +231,21 @@ class PlotFoesTest(PlotLoreTestCase):
         written = ["/foes/crow.md", "/foes/vault-ghost.md", "/foes/wolf.md"]
         self.write(self.staff, element, {"foes": written})
         self.write(self.staff, element, {"foes": ["/foes/bear.md", *written[::-1]]})
-        text = self.as_user(self.staff, "read", path=element, lang="en")
 
         def frontmatter(field):
+            text = self.as_user(self.staff, "read", path=element, lang="en")
             return json.loads(text.split(f"\n{field}: ", 1)[1].split("\n", 1)[0])
 
         self.assertEqual(frontmatter("foes"), [*written, "/foes/bear.md"])
         self.assertEqual(list(frontmatter("foe_counts")), [*written, "/foes/bear.md"])
+        with self.subTest("a path written twice is linked once"):
+            self.write(self.staff, element, {"foes": []})
+            twice = ["/foes/wolf.md", "/foes/crow.md", "/foes/wolf.md"]
+            self.write(self.staff, element, {"foes": twice})
+            self.assertEqual(frontmatter("foes"), ["/foes/wolf.md", "/foes/crow.md"])
+            self.assertEqual(
+                PlotElementFoe.objects.filter(plotelement=self.chapter).count(), 2
+            )
 
     def test_a_scene_counts_its_foes(self):
         element = self.master_path(f"/elements/{self.chapter.pk}.md")
