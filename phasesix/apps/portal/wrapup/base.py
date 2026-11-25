@@ -5,6 +5,8 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from django.core.cache import cache
+from django.db.models import Q
+from django.db.models.functions import ExtractYear
 from django.utils import timezone
 
 from apps.campaigns.models import Roll
@@ -13,7 +15,7 @@ from apps.campaigns.models import Roll
 WRAPUP_FIRST_YEAR = 2023
 
 #: Part of every cache key; bump it after a change to the statistics.
-WRAPUP_VERSION = 3
+WRAPUP_VERSION = 4
 
 #: Years, days, weekdays and hours are counted in the players' local time.
 WRAPUP_TIME_ZONE = ZoneInfo("Europe/Berlin")
@@ -62,6 +64,27 @@ def latest_wrapup_year(today=None):
 def wrapup_years(today=None):
     """Every year with a WrapUp, newest first."""
     return list(range(latest_wrapup_year(today), WRAPUP_FIRST_YEAR - 1, -1))
+
+
+def user_wrapup_years(user, today=None):
+    """The ``wrapup_years`` with a roll of ``user``'s characters or at their
+    tables, newest first: the years whose WrapUp has something to show."""
+    years = wrapup_years(today)
+    if not years:
+        return []
+    start, end = year_bounds(years[-1])[0], year_bounds(years[0])[1]
+    active = set(
+        Roll.objects.filter(
+            Q(character__created_by=user) | Q(campaign__created_by=user),
+            created_at__gte=start,
+            created_at__lt=end,
+        )
+        .annotate(year=ExtractYear("created_at", tzinfo=WRAPUP_TIME_ZONE))
+        .order_by()
+        .values_list("year", flat=True)
+        .distinct()
+    )
+    return [year for year in years if year in active]
 
 
 def banner_wrapup_year(user, today=None):

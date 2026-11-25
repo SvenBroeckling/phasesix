@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -30,6 +30,7 @@ from apps.portal.wrapup import (
     percentile,
     platform_wrapup,
     user_wrapup,
+    user_wrapup_years,
     wrapup_art,
     wrapup_cta_art,
     wrapup_years,
@@ -232,7 +233,7 @@ class UserWrapUpTests(WrapUpFixtureMixin, TestCase):
         self.assertEqual(hero.characters_played, 3)
         self.assertEqual(
             hero.member_since,
-            self.player.profile.created_at.astimezone(WRAPUP_TIME_ZONE).date(),
+            self.player.date_joined.astimezone(WRAPUP_TIME_ZONE).date(),
         )
 
         # The cast ranks characters by rolls.
@@ -351,6 +352,44 @@ class UserWrapUpTests(WrapUpFixtureMixin, TestCase):
         self.assertEqual([t.key for t in wrapup.titles.titles], ["storyteller"])
 
 
+class MemberSinceTests(WrapUpFixtureMixin, TestCase):
+    def test_member_since_is_the_earlier_of_joining_and_the_profile(self):
+        profile_created = self.player.profile.created_at
+        for joined, expected in (
+            # Accounts from before profiles existed got theirs later.
+            (local(2023, 3, 1, 0, 30), date(2023, 3, 1)),
+            (
+                profile_created + timedelta(days=400),
+                profile_created.astimezone(WRAPUP_TIME_ZONE).date(),
+            ),
+        ):
+            with self.subTest(joined=joined):
+                User.objects.filter(pk=self.player.pk).update(date_joined=joined)
+                cache.clear()
+                player = User.objects.select_related("profile").get(pk=self.player.pk)
+
+                hero = user_wrapup(player, YEAR).hero
+
+                self.assertEqual(hero.member_since, expected)
+
+
+class UserWrapUpYearsTests(WrapUpFixtureMixin, TestCase):
+    def test_years_with_own_rolls_or_rolls_at_own_tables(self):
+        today = date(2026, 12, 1)
+
+        # Local years: the player's rolls at 23:59 on 31 Dec 2024 and at
+        # midnight on 1 Jan 2026 are no 2025 rolls.
+        self.assertEqual(user_wrapup_years(self.player, today), [2026, 2025, 2024])
+        # Before the release, the current year is left out.
+        self.assertEqual(
+            user_wrapup_years(self.player, date(2026, 11, 30)), [2025, 2024]
+        )
+        # A game master without characters of their own has their tables' years.
+        self.assertEqual(user_wrapup_years(self.game_master, today), [2025])
+        self.assertEqual(user_wrapup_years(self.rival, today), [2025])
+        self.assertEqual(user_wrapup_years(self.visitor, today), [])
+
+
 class PlatformWrapUpTests(WrapUpFixtureMixin, TestCase):
     def test_community_wrapup(self):
         community = platform_wrapup(YEAR)
@@ -401,8 +440,8 @@ class YearlyWrapUpViewTests(WrapUpFixtureMixin, TestCase):
         self.assertEqual(context["wrapup"].hero.rolls, 5)
         self.assertEqual(context["community"].rolls, 7)
         self.assertTrue(context["art_url"].endswith("img/wrapup_2025.jpg"))
-        self.assertNotIn(YEAR, context["other_years"])
-        self.assertIn(2023, context["other_years"])
+        # Only other years in which the player rolled.
+        self.assertEqual(context["other_years"], [2024])
         self.assertAlmostEqual(context["dice_share"], 16 / 25 * 100)
         self.assertTrue(
             {self.roll_a.pk, self.roll_b.pk, self.roll_c.pk, self.roll_d.pk}
@@ -514,16 +553,56 @@ class YearlyWrapUpViewTests(WrapUpFixtureMixin, TestCase):
         self.assertEqual(played["visible_played"], [])
         self.assertEqual(played["hidden_played_count"], 2)
 
-        # Deleted campaigns are not viewable either.
+        # A deleted campaign is gone: neither shown nor counted as private.
         Campaign.objects.filter(pk=self.public.pk).update(
             visibility=Campaign.Visibility.PUBLIC, may_appear_on_start_page=True
         )
         Campaign.objects.filter(pk=self.public.pk).delete()
         deleted = context()
-        self.assertEqual(len(deleted["wrapup"].tables.played), 2)
+        self.assertEqual(
+            [entry.campaign for entry in deleted["wrapup"].tables.played],
+            [self.private],
+        )
         self.assertEqual(deleted["visible_played"], [])
-        self.assertEqual(deleted["hidden_played_count"], 2)
+        self.assertEqual(deleted["hidden_played_count"], 1)
         self.assertNotIn(self.roll_b.pk, deleted["roll_detail_ids"])
+
+    def test_cast_follows_character_changes_after_caching(self):
+        self.client.get(self.url())
+        Character.objects.filter(pk=self.alpha.pk).update(name="Alpha Renamed")
+        Character.objects.filter(pk=self.beta.pk).delete()
+
+        with patch("apps.portal.wrapup.user.compute_user_wrapup") as compute_user:
+            response = self.client.get(self.url())
+        compute_user.assert_not_called()
+
+        # The deleted character has no card, not even a portrait on its
+        # campaign's card, and the renamed one has its new name.
+        wrapup = response.context["wrapup"]
+        top = wrapup.cast.top
+        self.assertEqual([member.character for member in top], [self.alpha, self.gamma])
+        self.assertEqual(top[0].character.name, "Alpha Renamed")
+        self.assertEqual(top[0].rolls, 2)
+        self.assertEqual(
+            [
+                list(entry.campaign.character_set.all())
+                for entry in wrapup.tables.played
+            ],
+            [[self.alpha, self.rival_hero], []],
+        )
+        self.assertContains(response, "Alpha Renamed")
+        self.assertNotContains(response, "Beta")
+
+    def test_padded_numbers_redirect_to_the_canonical_url(self):
+        for path in (
+            f"/portal/wrapup/{self.player.pk}/0{YEAR}",
+            f"/portal/wrapup/0{self.player.pk}/{YEAR}",
+        ):
+            with self.subTest(path=path):
+                response = self.client.get(f"{path}?utm=x")
+
+                self.assertRedirects(response, f"{self.url()}?utm=x", status_code=301)
+        self.assertEqual(self.client.get(self.url()).status_code, 200)
 
     def test_queries_are_bounded_on_a_cold_cache(self):
         with CaptureQueriesContext(connection) as queries:
@@ -540,9 +619,9 @@ class YearlyWrapUpViewTests(WrapUpFixtureMixin, TestCase):
                     response = self.client.get(self.url())
 
                 self.assertEqual(response.status_code, 200)
-                # 55 today: the statistics plus session, privacy lookups and
-                # rendering.
-                self.assertLessEqual(len(queries), 56)
+                # 57 today: the statistics plus session, privacy lookups, the
+                # user's other years and rendering.
+                self.assertLessEqual(len(queries), 58)
 
 
 class ReleaseGatingTests(WrapUpFixtureMixin, TestCase):
@@ -602,15 +681,14 @@ class ReleaseGatingTests(WrapUpFixtureMixin, TestCase):
         self.assertEqual(future.status_code, 404)
         self.assertEqual(early.status_code, 404)
         self.assertEqual(unknown.status_code, 404)
-        self.assertEqual(
-            [year for year, _ in profile.context["wrapups"]], [2025, 2024, 2023]
-        )
+        # Only years with rolls: the player's first roll is from 31 Dec 2024.
+        self.assertEqual([year for year, _ in profile.context["wrapups"]], [2025, 2024])
 
         # From 1 December, the profile lists the year with its call-to-action art.
         with self.at(2026, 12, 1, 12):
             profile = self.client.get(self.player.profile.get_absolute_url())
         wrapups = dict(profile.context["wrapups"])
-        self.assertEqual(list(wrapups), [2026, 2025, 2024, 2023])
+        self.assertEqual(list(wrapups), [2026, 2025, 2024])
         self.assertEqual(
             wrapups[2024], static("img/profile_cta_images/profile_wrapup_2024.jpg")
         )

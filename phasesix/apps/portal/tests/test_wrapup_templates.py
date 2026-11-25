@@ -364,7 +364,7 @@ class WrapUpPageTests(WrapUpFixtureMixin, TestCase):
         self.assertNotContains(response, "/media/innkeeper.png")
         self.assertContains(response, 'datetime="2025-04-02')
 
-    def test_deleted_cast_character_has_no_sheet_link_after_caching(self, thumbnail):
+    def test_deleted_cast_character_has_no_card_after_caching(self, thumbnail):
         sheet_url = self.beta.get_absolute_url()
         self.assertContains(self.page(self.visitor), f'href="{sheet_url}"')
         Character.objects.filter(pk=self.beta.pk).delete()
@@ -373,7 +373,7 @@ class WrapUpPageTests(WrapUpFixtureMixin, TestCase):
             response = self.page(self.visitor)
 
         compute.assert_not_called()
-        self.assertContains(response, "Beta")
+        self.assertNotContains(response, "Beta")
         self.assertNotContains(response, f'href="{sheet_url}"')
         self.assertNotIn(self.beta.pk, response.context["sheet_character_ids"])
 

@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import FieldDoesNotExist
 from django.db.models import Count, F, Q, Subquery
 from django.db.models.functions import Coalesce
 from django.utils.formats import number_format
@@ -21,7 +22,8 @@ from apps.table.models import TableObject
 from apps.worlds.models import WikiPage, WikiPageImage
 
 #: Counted models by line key, in display order. Accepted homebrew (no longer
-#: ``is_homebrew``) still counts: the user wrote it.
+#: ``is_homebrew``) still counts: the user wrote it. Copies (``copied_from``:
+#: plot lore a campaign adopted, campaign homebrew a master took over) don't.
 CREATOR_MODELS = (
     ("homebrew_lineage", Lineage),
     ("homebrew_template", Template),
@@ -190,6 +192,14 @@ class Creator:
         return sum(line.count for line in self.lines if line.key in keys)
 
 
+def _is_copyable(model):
+    """Whether ``model`` records copies in ``copied_from`` (``HomebrewModel``)."""
+    try:
+        return model._meta.get_field("copied_from").is_relation
+    except FieldDoesNotExist:
+        return False
+
+
 def _created_count(key, model, user, start, end):
     """Scalar subquery: objects of ``model`` the user created in ``[start, end)``."""
     objects = model.objects.filter(
@@ -197,6 +207,8 @@ def _created_count(key, model, user, start, end):
     )
     if key in CREATOR_EXCLUDES:
         objects = objects.exclude(CREATOR_EXCLUDES[key])
+    if _is_copyable(model):
+        objects = objects.filter(copied_from__isnull=True)
     return Coalesce(
         Subquery(
             objects.order_by()

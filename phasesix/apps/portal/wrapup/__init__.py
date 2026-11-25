@@ -17,6 +17,7 @@ from apps.portal.wrapup.base import (  # noqa: F401
     cached,
     latest_wrapup_year,
     local_today,
+    user_wrapup_years,
     wrapup_art,
     wrapup_cta_art,
     wrapup_years,
