@@ -201,6 +201,18 @@ class HealthCheckTests(TestCase):
         self.assertEqual(response.content, b"ok")
         self.assertEqual(response["Content-Type"], "text/plain")
 
+        with (
+            self.subTest("through the proxy"),
+            mock.patch.object(connection.Database, "connect") as connect,
+        ):
+            response = self.client.get(
+                "/healthz",
+                headers={"host": "phasesix.org", "x-forwarded-for": "203.0.113.7"},
+                secure=True,
+            )
+            self.assertEqual(response.status_code, 404)
+            connect.assert_not_called()
+
     def test_failed_check_answers_503_without_mail_or_request_error(self):
         db_down = mock.patch.object(
             connection.Database,
@@ -233,7 +245,17 @@ class HealthCheckTests(TestCase):
             healthcheck.check_db()
         kwargs = connect.call_args.kwargs
         self.assertEqual(kwargs["connect_timeout"], healthcheck.TIMEOUT_SECONDS)
-        self.assertIn("-c statement_timeout=3s", kwargs["options"])
+        # pgbouncer refuses untracked startup parameters such as options.
+        self.assertNotIn("options", kwargs)
+        db = connect.return_value.__enter__.return_value
+        db.transaction.assert_called_once_with()
+        self.assertEqual(
+            db.execute.call_args_list,
+            [
+                mock.call("SET LOCAL statement_timeout = '3s'"),
+                mock.call("SELECT 1"),
+            ],
+        )
 
         cache = RedisCache("redis://cache.invalid:6379", {})
         with mock.patch("redis.Redis.from_url") as from_url:
@@ -243,7 +265,10 @@ class HealthCheckTests(TestCase):
             socket_connect_timeout=healthcheck.TIMEOUT_SECONDS,
             socket_timeout=healthcheck.TIMEOUT_SECONDS,
         )
-        from_url.return_value.ping.assert_called_once_with()
+        # A write: a Redis in MISCONF answers PING but refuses writes.
+        from_url.return_value.set.assert_called_once_with(
+            healthcheck.REDIS_KEY, "ok", ex=10
+        )
 
 
 class MarkupHtmlTests(SimpleTestCase):
