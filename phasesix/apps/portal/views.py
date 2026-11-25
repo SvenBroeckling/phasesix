@@ -1,4 +1,5 @@
 import random
+from dataclasses import replace
 from math import ceil
 
 from django.contrib import messages
@@ -14,7 +15,7 @@ from django.http import Http404, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.loader import render_to_string
 from django.templatetags.static import static
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.text import capfirst
@@ -46,9 +47,9 @@ from apps.portal.wrapup import (
     local_today,
     platform_wrapup,
     user_wrapup,
+    user_wrapup_years,
     wrapup_art,
     wrapup_cta_art,
-    wrapup_years,
 )
 from apps.table.models import Table
 from apps.worlds.models import WikiPage, World, WorldLeadImage
@@ -459,7 +460,7 @@ class ProfileView(DetailView):
             .order_by("name_de", "pk")
         )
         context["wrapups"] = [
-            (year, static(wrapup_cta_art(year))) for year in wrapup_years()
+            (year, static(wrapup_cta_art(year))) for year in user_wrapup_years(owner)
         ]
         return context
 
@@ -485,10 +486,23 @@ class YearlyWrapUpView(TemplateView):
     but link their sheet only for those who may open it.
 
     The statistics are cached, so every privacy decision runs on campaigns
-    and characters loaded fresh for the request.
+    and characters loaded fresh for the request, and the cast and the played
+    campaigns drop what was deleted since (``fresh_wrapup``).
     """
 
     template_name = "portal/yearly_wrapup.html"
+
+    def get(self, request, *args, **kwargs):
+        # ``<int:...>`` also matches "02026": one URL per WrapUp, for sharing.
+        canonical = reverse(
+            "portal:wrapup", kwargs={"pk": kwargs["pk"], "year": kwargs["year"]}
+        )
+        if request.path != canonical:
+            query = request.META.get("QUERY_STRING")
+            return redirect(
+                f"{canonical}?{query}" if query else canonical, permanent=True
+            )
+        return super().get(request, *args, **kwargs)
 
     @staticmethod
     def user_rolls(wrapup):
@@ -508,19 +522,46 @@ class YearlyWrapUpView(TemplateView):
 
     @staticmethod
     def fresh_campaigns(campaign_ids):
-        """Campaigns by id with their current visibility and game master."""
+        """Campaigns by id as they are now: visibility, game master and what
+        the campaign cards show."""
         return (
-            Campaign.objects.select_related("created_by")
-            .only("visibility", "may_appear_on_start_page", "created_by__id")
+            Campaign.objects.select_related(
+                "created_by", "epoch_extension", "world_extension"
+            )
+            .prefetch_related("character_set")
             .in_bulk(campaign_ids)
         )
 
     @staticmethod
     def fresh_characters(character_ids):
-        """Characters by id with what ``may_view_sheet`` looks at."""
+        """Characters by id with what ``may_view_sheet`` and the cast cards look at."""
         return Character.objects.select_related(
-            "created_by", "campaign__created_by", "plot__campaign__created_by"
+            "created_by",
+            "lineage",
+            "campaign__created_by",
+            "plot__campaign__created_by",
         ).in_bulk(character_ids)
+
+    @staticmethod
+    def fresh_wrapup(wrapup, characters, campaigns):
+        """``wrapup`` without the cast members and played campaigns deleted
+        since it was cached; both show their characters and campaigns as
+        they are now."""
+        cast = [
+            replace(member, character=characters[member.character.pk])
+            for member in wrapup.cast.top
+            if member.character.pk in characters
+        ]
+        played = [
+            replace(entry, campaign=campaigns[entry.campaign.pk])
+            for entry in wrapup.tables.played
+            if entry.campaign.pk in campaigns
+        ]
+        return replace(
+            wrapup,
+            cast=replace(wrapup.cast, top=cast),
+            tables=replace(wrapup.tables, played=played),
+        )
 
     def roll_detail_ids(self, own_rolls, community_rolls, campaigns, is_own):
         """Rolls whose header and dice the viewer may see; the owner sees
@@ -543,14 +584,13 @@ class YearlyWrapUpView(TemplateView):
         return ids
 
     def visible_played(self, played, campaigns, is_own):
+        """The played campaigns the viewer may see; ``played`` has only
+        campaigns that still exist (``fresh_wrapup``)."""
         if is_own:
             return played
         viewer = self.request.user
         return [
-            entry
-            for entry in played
-            if entry.campaign.pk in campaigns
-            and campaigns[entry.campaign.pk].may_view(viewer)
+            entry for entry in played if campaigns[entry.campaign.pk].may_view(viewer)
         ]
 
     def sheet_character_ids(self, characters):
@@ -598,6 +638,8 @@ class YearlyWrapUpView(TemplateView):
         characters = self.fresh_characters(
             roll_character_ids | {member.character.pk for member in wrapup.cast.top}
         )
+        wrapup = self.fresh_wrapup(wrapup, characters, campaigns)
+        played = wrapup.tables.played
         sheet_character_ids = self.sheet_character_ids(characters)
         visible_played = self.visible_played(played, campaigns, is_own)
         dice_share = None
@@ -612,7 +654,7 @@ class YearlyWrapUpView(TemplateView):
                 "wrapup": wrapup,
                 "community": community,
                 "art_url": static(wrapup_art(year)),
-                "other_years": [y for y in wrapup_years() if y != year],
+                "other_years": [y for y in user_wrapup_years(wrapup_user) if y != year],
                 "roll_detail_ids": self.roll_detail_ids(
                     own_rolls, community_rolls, campaigns, is_own
                 ),
