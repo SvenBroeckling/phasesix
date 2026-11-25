@@ -6,7 +6,7 @@
       {% if is_own %}
         {% translate "Your titles of the year" %}
       {% else %}
-        {% blocktranslate with name=wrapup_name %}The titles of {{ name }}{% endblocktranslate %}
+        {% blocktranslate with name=wrapup_name %}{{ name }}'s titles{% endblocktranslate %}
       {% endif %}
     </h2>
     <ul class="wrapup-titles">

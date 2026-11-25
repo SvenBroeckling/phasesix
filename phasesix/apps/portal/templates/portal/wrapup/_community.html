@@ -1,4 +1,4 @@
-{% load i18n l10n %}
+{% load humanize i18n l10n %}
 <section class="wrapup-chapter" id="wrapup-community" aria-labelledby="wrapup-community-title" data-wrapup-chapter>
   <div class="container">
     <p class="wrapup-eyebrow"><i class="gi gi-lorc-two-shadows" aria-hidden="true"></i>{% translate "The community's year" %}</p>
@@ -9,25 +9,25 @@
         {% if community.rolls %}
           <div class="wrapup-stat">
             <dt>{% translate "Rolls" %}</dt>
-            <dd class="wrapup-number" data-wrapup-count="{{ community.rolls|unlocalize }}">{{ community.rolls }}</dd>
+            <dd class="wrapup-number" data-wrapup-count="{{ community.rolls|unlocalize }}">{{ community.rolls|intcomma }}</dd>
           </div>
         {% endif %}
         {% if community.dice %}
           <div class="wrapup-stat">
             <dt>{% translate "Dice thrown" %}</dt>
-            <dd class="wrapup-number" data-wrapup-count="{{ community.dice|unlocalize }}">{{ community.dice }}</dd>
+            <dd class="wrapup-number" data-wrapup-count="{{ community.dice|unlocalize }}">{{ community.dice|intcomma }}</dd>
           </div>
         {% endif %}
         {% if community.characters_created %}
           <div class="wrapup-stat">
             <dt>{% translate "Characters created" %}</dt>
-            <dd class="wrapup-number" data-wrapup-count="{{ community.characters_created|unlocalize }}">{{ community.characters_created }}</dd>
+            <dd class="wrapup-number" data-wrapup-count="{{ community.characters_created|unlocalize }}">{{ community.characters_created|intcomma }}</dd>
           </div>
         {% endif %}
         {% if community.campaigns_created %}
           <div class="wrapup-stat">
             <dt>{% translate "Campaigns started" %}</dt>
-            <dd class="wrapup-number" data-wrapup-count="{{ community.campaigns_created|unlocalize }}">{{ community.campaigns_created }}</dd>
+            <dd class="wrapup-number" data-wrapup-count="{{ community.campaigns_created|unlocalize }}">{{ community.campaigns_created|intcomma }}</dd>
           </div>
         {% endif %}
       </dl>
@@ -37,7 +37,7 @@
       {% if community.play_days %}
         <div class="wrapup-fact">
           <dt>{% translate "Play days" %}</dt>
-          <dd>{{ community.play_days }}</dd>
+          <dd>{{ community.play_days|intcomma }}</dd>
         </div>
       {% endif %}
       {% if community.busiest_day %}
@@ -45,7 +45,7 @@
           <dt>{% translate "Busiest day" %}</dt>
           <dd>
             <time datetime="{{ community.busiest_day|date:"Y-m-d" }}">{{ community.busiest_day|date:"DATE_FORMAT" }}</time>
-            <span>{% blocktranslate count counter=community.busiest_day_rolls %}{{ counter }} roll{% plural %}{{ counter }} rolls{% endblocktranslate %}</span>
+            <span>{% blocktranslate count counter=community.busiest_day_rolls with rolls=community.busiest_day_rolls|intcomma %}{{ rolls }} roll{% plural %}{{ rolls }} rolls{% endblocktranslate %}</span>
           </dd>
         </div>
       {% endif %}
@@ -65,15 +65,15 @@
         <div class="wrapup-fact">
           <dt>{% translate "Your share" %}</dt>
           <dd>
-            {{ dice_share|floatformat:"-1" }} %
-            <span>{% blocktranslate with share=dice_share|floatformat:"-1" %}You threw {{ share }} % of all dice this year.{% endblocktranslate %}</span>
+            {% blocktranslate with percent=dice_share|floatformat:"-1" %}{{ percent }}%{% endblocktranslate %}
+            <span>{% blocktranslate with share=dice_share|floatformat:"-1" %}You threw {{ share }}% of all dice this year.{% endblocktranslate %}</span>
           </dd>
         </div>
       {% endif %}
     </dl>
 
     {% if community.records %}
-      <h3 class="wrapup-subtitle">{% translate "Top rolls" %}</h3>
+      <h3 class="wrapup-subtitle">{% translate "The year's records" %}</h3>
       <div class="wrapup-records">
         {% for record in community.records %}
           {% include "portal/wrapup/_record_card.html" with roll=record.roll label=record.label value=record.value worst=record.is_worst %}

@@ -1,10 +1,10 @@
-{% load i18n l10n %}
+{% load humanize i18n l10n %}
 {% with hero=wrapup.hero %}
   <header class="wrapup-hero" style="--wrapup-art: url('{{ art_url }}')">
     <div class="wrapup-hero-shade" aria-hidden="true"></div>
     <div class="container wrapup-hero-content">
       <p class="wrapup-eyebrow">{{ brand_name }}</p>
-      <h1 class="wrapup-hero-title">{% blocktrans with t_year=year %}{{ t_year }} in Review{% endblocktrans %}</h1>
+      <h1 class="wrapup-hero-title">{% blocktranslate with t_year=year %}WrapUp {{ t_year }}{% endblocktranslate %}</h1>
       <p class="wrapup-hero-name">{{ wrapup_name }}</p>
       {% if hero.member_since %}
         <p class="wrapup-hero-since">{% blocktranslate with since=hero.member_since|date:"F Y" %}Member since {{ since }}{% endblocktranslate %}</p>
@@ -19,25 +19,25 @@
           {% if hero.rolls %}
             <div class="wrapup-stat">
               <dt>{% translate "Rolls" %}</dt>
-              <dd class="wrapup-number" data-wrapup-count="{{ hero.rolls|unlocalize }}">{{ hero.rolls }}</dd>
+              <dd class="wrapup-number" data-wrapup-count="{{ hero.rolls|unlocalize }}">{{ hero.rolls|intcomma }}</dd>
             </div>
           {% endif %}
           {% if hero.dice %}
             <div class="wrapup-stat">
               <dt>{% translate "Dice thrown" %}</dt>
-              <dd class="wrapup-number" data-wrapup-count="{{ hero.dice|unlocalize }}">{{ hero.dice }}</dd>
+              <dd class="wrapup-number" data-wrapup-count="{{ hero.dice|unlocalize }}">{{ hero.dice|intcomma }}</dd>
             </div>
           {% endif %}
           {% if hero.play_days %}
             <div class="wrapup-stat">
               <dt>{% translate "Play days" %}</dt>
-              <dd class="wrapup-number" data-wrapup-count="{{ hero.play_days|unlocalize }}">{{ hero.play_days }}</dd>
+              <dd class="wrapup-number" data-wrapup-count="{{ hero.play_days|unlocalize }}">{{ hero.play_days|intcomma }}</dd>
             </div>
           {% endif %}
           {% if hero.characters_played %}
             <div class="wrapup-stat">
               <dt>{% translate "Characters played" %}</dt>
-              <dd class="wrapup-number" data-wrapup-count="{{ hero.characters_played|unlocalize }}">{{ hero.characters_played }}</dd>
+              <dd class="wrapup-number" data-wrapup-count="{{ hero.characters_played|unlocalize }}">{{ hero.characters_played|intcomma }}</dd>
             </div>
           {% endif %}
         </dl>

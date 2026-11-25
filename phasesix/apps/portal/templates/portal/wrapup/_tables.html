@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load humanize i18n %}
 {% with tables=wrapup.tables %}
   {% if tables.played or tables.gm %}
     <section class="wrapup-chapter" id="wrapup-tables" aria-labelledby="wrapup-tables-title" data-wrapup-chapter>
@@ -25,7 +25,7 @@
             {% for entry in visible_played %}
               <div class="wrapup-campaign">
                 {% include "campaigns/_campaign_list_widget.html" with campaign=entry.campaign may_edit=False %}
-                <p class="wrapup-campaign-rolls">{% blocktranslate count counter=entry.rolls %}{{ counter }} roll{% plural %}{{ counter }} rolls{% endblocktranslate %}</p>
+                <p class="wrapup-campaign-rolls">{% blocktranslate count counter=entry.rolls with rolls=entry.rolls|intcomma %}{{ rolls }} roll{% plural %}{{ rolls }} rolls{% endblocktranslate %}</p>
               </div>
             {% endfor %}
           </div>
@@ -47,31 +47,31 @@
               {% if gm.sessions %}
                 <div class="wrapup-fact">
                   <dt>{% translate "Sessions run" %}</dt>
-                  <dd>{{ gm.sessions }}</dd>
+                  <dd>{{ gm.sessions|intcomma }}</dd>
                 </div>
               {% endif %}
               {% if gm.players_hosted %}
                 <div class="wrapup-fact">
                   <dt>{% translate "Players hosted" %}</dt>
-                  <dd>{{ gm.players_hosted }}</dd>
+                  <dd>{{ gm.players_hosted|intcomma }}</dd>
                 </div>
               {% endif %}
               {% if gm.rolls_by_others %}
                 <div class="wrapup-fact">
                   <dt>{% translate "Rolls by the players" %}</dt>
-                  <dd>{{ gm.rolls_by_others }}</dd>
+                  <dd>{{ gm.rolls_by_others|intcomma }}</dd>
                 </div>
               {% endif %}
               {% if gm.foe_rolls %}
                 <div class="wrapup-fact">
                   <dt>{% translate "Foe rolls" %}</dt>
-                  <dd>{{ gm.foe_rolls }}</dd>
+                  <dd>{{ gm.foe_rolls|intcomma }}</dd>
                 </div>
               {% endif %}
               {% if gm.reputation_awarded %}
                 <div class="wrapup-fact">
                   <dt>{% translate "Reputation handed out" %}</dt>
-                  <dd>{{ gm.reputation_awarded }}</dd>
+                  <dd>{{ gm.reputation_awarded|intcomma }}</dd>
                 </div>
               {% endif %}
             </dl>

@@ -3,7 +3,13 @@
   <div class="container">
     <i class="wrapup-outro-sigil gi gi-delapouite-dice-twenty-faces-twenty" aria-hidden="true"></i>
     <h2 class="wrapup-chapter-title" id="wrapup-outro-title">
-      {% blocktranslate with next_year=year|add:1 %}See you at the table in {{ next_year }}.{% endblocktranslate %}
+      {# A past year's page is read after the year it looks forward to has begun. #}
+      {% now "Y" as this_year %}
+      {% if year|stringformat:"d" == this_year %}
+        {% blocktranslate with next_year=year|add:1 %}See you at the table in {{ next_year }}.{% endblocktranslate %}
+      {% else %}
+        {% translate "See you at the table." %}
+      {% endif %}
     </h2>
 
     {# Revealed by wrapup.js when the browser can share or copy the link. #}
@@ -11,7 +17,7 @@
       <button type="button" class="btn btn-primary" hidden
               data-wrapup-share
               data-share-url="https://{{ brand_domain_name }}{{ request.path }}"
-              data-share-title="{% blocktrans with t_year=year %}{{ t_year }} in Review{% endblocktrans %} – {{ wrapup_name }}"
+              data-share-title="{% blocktranslate with t_year=year t_name=wrapup_name %}{{ t_name }}'s WrapUp {{ t_year }}{% endblocktranslate %}"
               data-copied-message="{% translate "Link copied." %}"
               data-failed-message="{% translate "The link could not be copied." %}">
         <i class="fas fa-share-alt" aria-hidden="true"></i>
@@ -26,7 +32,7 @@
           {% if is_own %}
             {% translate "Your other years" %}
           {% else %}
-            {% blocktranslate with name=wrapup_name %}More years of {{ name }}{% endblocktranslate %}
+            {% blocktranslate with name=wrapup_name %}More of {{ name }}'s years{% endblocktranslate %}
           {% endif %}
         </p>
         <ul>
