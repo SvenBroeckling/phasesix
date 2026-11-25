@@ -1,7 +1,7 @@
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management.color import no_style
 from django.db import connection
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
@@ -15,8 +15,10 @@ from apps.knowledge.tests.utils import (
     image_bytes,
 )
 from apps.rules.models import Extension, Lineage, Template, TemplateCategory
+from apps.worlds.models import World
 
 ANONYMOUS = object()
+BRAND_HOST = "profile-brand.example.org"
 
 
 class ProfileTestCase(TestCase):
@@ -299,6 +301,55 @@ class ProfileVisibilityTests(ProfileTestCase):
         self.assertEqual({c.name for c in context["archived_pcs"]}, {"Bard"})
         self.assertEqual({c.name for c in context["archived_campaigns"]}, {"Saga"})
         self.assertEqual({c.name for c in context["archived_npcs"]}, {"Own plot NPC"})
+
+
+@override_settings(ALLOWED_HOSTS=["testserver", BRAND_HOST])
+class PublicProfileNameTests(TestCase):
+    """The public profile names its user like the WrapUp does, and every page
+    title ends in the brand once."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = create_user("ash.rounds@mail.example.org")
+        World.objects.create(
+            is_core=True,
+            name_de="Aschenland",
+            name_en="Ashland",
+            slug="aschenland",
+            brand_name_de="Aschenreiche",
+            brand_name_en="Ash Realms",
+            dns_domain_name=BRAND_HOST,
+            brand_logo="brand_logos/ash.png",
+            extension=Extension.objects.create(
+                name_de="Aschenland", identifier="profile-ash", type="w"
+            ),
+        )
+
+    def get(self, url, host="testserver"):
+        return self.client.get(url, HTTP_HOST=host, HTTP_ACCEPT_LANGUAGE="en")
+
+    def test_e_mail_username_shows_only_its_local_part(self):
+        response = self.get(self.user.profile.get_absolute_url())
+
+        self.assertContains(response, "<title>Ash.rounds - Phase Six</title>")
+        self.assertContains(response, '<meta property="og:title" content="Ash.rounds"')
+        self.assertContains(response, '<meta name="keywords" content="Ash.rounds"')
+        self.assertContains(response, 'alt="Ash.rounds"')
+        self.assertNotContains(response, "@mail.example.org")
+        self.assertNotContains(response, "Ash.rounds@")
+
+    def test_page_titles_end_in_the_brand_once(self):
+        profile_url = self.user.profile.get_absolute_url()
+        register_url = reverse("django_registration_register")
+        for host, url, title in (
+            ("testserver", profile_url, "Ash.rounds - Phase Six"),
+            (BRAND_HOST, profile_url, "Ash.rounds - Ash Realms"),
+            ("testserver", register_url, "Create an account - Phase Six"),
+            (BRAND_HOST, register_url, "Create an account - Ash Realms"),
+            (BRAND_HOST, reverse("index"), "Ash Realms"),
+        ):
+            with self.subTest(host=host, url=url):
+                self.assertContains(self.get(url, host), f"<title>{title}</title>")
 
 
 class CharacterListWidgetHelperTests(TestCase):

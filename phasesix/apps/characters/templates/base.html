@@ -27,7 +27,8 @@
     {% endif %}
   {% endcompress %}
 
-  <title>{% block title %}{{ brand_name }}{% endblock %}{% if request.world %} - {{ request.world }}{% endif %}</title>
+  {# Pages put their own title in front of block.super, so the brand ends every title once. #}
+  <title>{% block title %}{{ brand_name }}{% endblock %}</title>
 
   <meta name="twitter:card" content="summary_large_image"/>
   <meta name="twitter:site" content="@phasesix_rpg"/>
@@ -119,11 +120,13 @@
         </div>
 
         {% if image %}
+          {# A view may name the picture itself (in_page_image_label), e.g. the profile without an e-mail domain. #}
+          {% firstof in_page_image_label object brand_name as image_label %}
           <a class="in-page-header-image toggle-lightbox"
              href="{% image_url object "1400" %}"
-             data-caption="{{ object|default:brand_name }}"
+             data-caption="{{ image_label }}"
              aria-label="{% trans "Open image" %}">
-            <img src="{{ image }}" alt="{{ object|default:brand_name }}" {% focal_image_attrs object image_url="600x600" %}>
+            <img src="{{ image }}" alt="{{ image_label }}" {% focal_image_attrs object image_url="600x600" %}>
           </a>
         {% endif %}
       </div>

@@ -14,8 +14,8 @@ from apps.armory.models import CurrencyMap
 from apps.campaigns.models import Campaign, Roll
 from apps.characters.models import Character, Pronoun
 from apps.portal.models import Profile
+from apps.portal.templatetags.portal_extras import public_username
 from apps.portal.tests.test_wrapup import WrapUpFixtureMixin
-from apps.portal.views import wrapup_display_name
 from apps.portal.wrapup.base import local_today
 from apps.rules.models import Extension, Lineage
 
@@ -264,6 +264,8 @@ class WrapUpChapterTemplateTests(TestCase):
         self.assertIn("You threw 1.8% of all dice this year.", html)
         self.assertIn("<title>Sven's WrapUp 2025", html)
         self.assertIn('<span class="wrapup-number">46%</span>', html)
+        self.assertIn("Latest roll of the day", html)
+        self.assertIn("data-wrapup-share", html)
 
     def test_pure_game_master_gets_gm_tables_and_titles_without_rolls(self, thumbnail):
         html = self.render(
@@ -282,7 +284,10 @@ class WrapUpChapterTemplateTests(TestCase):
             with self.subTest(chapter=chapter):
                 self.assertNotIn(f'id="{chapter}"', html)
 
+        self.assertNotIn("data-wrapup-share", html)
+
         visitor_html = self.render(self.visitor, has_rolls=False, visible_played=[])
+        self.assertNotIn("data-wrapup-share", visitor_html)
         self.assertIn("Sven did not roll for a character of their own", visitor_html)
         self.assertIn("Sven ran the table.", visitor_html)
 
@@ -302,6 +307,7 @@ class WrapUpChapterTemplateTests(TestCase):
         table_year.busiest_month = 3
         table_year.longest_week_streak = 1
         table_year.last_roll = table_year.first_roll
+        wrapup.hero.rolls = 1
         wrapup.dice.top_headers = [("Slingshot", 1)]
 
         html = self.render(self.owner, wrapup=wrapup)
@@ -311,6 +317,7 @@ class WrapUpChapterTemplateTests(TestCase):
         )
         self.assertNotIn("Last roll", html)
         self.assertNotIn("Longest streak", html)
+        self.assertNotIn("Latest roll of the day", html)
         self.assertNotIn("Slingshot", html)
         self.assertIn("First roll", html)
 
@@ -390,7 +397,7 @@ class WrapUpPageTests(WrapUpFixtureMixin, TestCase):
         self.assertContains(response, "rolls at Wrapup.gm&#x27;s tables")
 
 
-class WrapUpDisplayNameTests(SimpleTestCase):
+class PublicUsernameTests(SimpleTestCase):
     def test_masks_the_domain_of_e_mail_usernames(self):
         for username, name in (
             ("ash@example.org", "Ash"),
@@ -398,4 +405,4 @@ class WrapUpDisplayNameTests(SimpleTestCase):
             ("@ash", "@ash"),
         ):
             with self.subTest(username=username):
-                self.assertEqual(wrapup_display_name(User(username=username)), name)
+                self.assertEqual(public_username(User(username=username)), name)

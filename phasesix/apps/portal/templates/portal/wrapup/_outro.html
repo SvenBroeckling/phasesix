@@ -12,19 +12,22 @@
       {% endif %}
     </h2>
 
-    {# Revealed by wrapup.js when the browser can share or copy the link. #}
-    <div class="wrapup-share">
-      <button type="button" class="btn btn-primary" hidden
-              data-wrapup-share
-              data-share-url="https://{{ brand_domain_name }}{{ request.path }}"
-              data-share-title="{% blocktranslate with t_year=year t_name=wrapup_name %}{{ t_name }}'s WrapUp {{ t_year }}{% endblocktranslate %}"
-              data-copied-message="{% translate "Link copied." %}"
-              data-failed-message="{% translate "The link could not be copied." %}">
-        <i class="fas fa-share-alt" aria-hidden="true"></i>
-        {% if is_own %}{% translate "Share your year" %}{% else %}{% translate "Share this year" %}{% endif %}
-      </button>
-      <p class="wrapup-share-status" role="status" data-wrapup-share-status></p>
-    </div>
+    {# A year without rolls has nothing of its own to show off. #}
+    {% if wrapup.has_rolls %}
+      {# Revealed by wrapup.js when the browser can share or copy the link. #}
+      <div class="wrapup-share">
+        <button type="button" class="btn btn-primary" hidden
+                data-wrapup-share
+                data-share-url="https://{{ brand_domain_name }}{{ request.path }}"
+                data-share-title="{% blocktranslate with t_year=year t_name=wrapup_name %}{{ t_name }}'s WrapUp {{ t_year }}{% endblocktranslate %}"
+                data-copied-message="{% translate "Link copied." %}"
+                data-failed-message="{% translate "The link could not be copied." %}">
+          <i class="fas fa-share-alt" aria-hidden="true"></i>
+          {% if is_own %}{% translate "Share your year" %}{% else %}{% translate "Share this year" %}{% endif %}
+        </button>
+        <p class="wrapup-share-status" role="status" data-wrapup-share-status></p>
+      </div>
+    {% endif %}
 
     {% if other_years %}
       <nav class="wrapup-years" aria-label="{% translate "Other years" %}">
