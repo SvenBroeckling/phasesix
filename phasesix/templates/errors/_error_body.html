@@ -1,0 +1,41 @@
+{% load i18n %}
+{# Sigil, text and links of a 4xx page; compact (no Back, no Search) inside a modal or sidebar (errors/fragment.html). #}
+<div class="error-page-sigil" aria-hidden="true">
+  <i class="gi {% if status_code == 400 %}gi-lorc-tied-scroll{% elif status_code == 403 %}gi-delapouite-locked-door{% else %}gi-lorc-treasure-map{% endif %}"></i>
+  <span class="error-page-code">{{ status_code }}</span>
+</div>
+{% if compact %}
+  <h2 class="error-page-title">{% include "errors/_error_title.html" %}</h2>
+{% endif %}
+<p class="error-page-lead">
+  {% if status_code == 400 %}
+    {% translate "The server could not read this request, as if the scroll got wet on the way. Reload the page or start again from the start page." %}
+  {% elif status_code == 403 %}
+    {% translate "This door stays closed to you. Only certain people may see this page, such as the game master of a campaign or whoever created it." %}
+  {% else %}
+    {% translate "This page is on no map. It may have been moved or deleted, or the link has a typo." %}
+  {% endif %}
+</p>
+{% if status_code == 403 and not user.is_authenticated %}
+  <p class="error-page-hint">{% translate "If you have an account, log in. Perhaps the door opens then." %}</p>
+{% endif %}
+<div class="error-page-actions">
+  {% if status_code == 403 and not user.is_authenticated %}
+    <a class="btn btn-primary" href="{% url 'login' %}?next={{ login_next|urlencode }}">
+      <i class="fas fa-sign-in-alt" aria-hidden="true"></i> {% translate "Log in" %}
+    </a>
+  {% endif %}
+  {% if back_url and not compact %}
+    <a class="btn btn-outline-primary" href="{{ back_url }}">
+      <i class="fas fa-arrow-left" aria-hidden="true"></i> {% translate "Back" %}
+    </a>
+  {% endif %}
+  <a class="btn {% if status_code == 403 and not user.is_authenticated %}btn-outline-primary{% else %}btn-primary{% endif %}" href="{% url 'index' %}">
+    <i class="fas fa-home" aria-hidden="true"></i> {% translate "To the start page" %}
+  </a>
+  {% if status_code == 404 and not compact %}
+    <a class="btn btn-outline-primary" href="{% url 'search:results' %}" data-search-palette>
+      <i class="fas fa-search" aria-hidden="true"></i> {% translate "Search" %}
+    </a>
+  {% endif %}
+</div>

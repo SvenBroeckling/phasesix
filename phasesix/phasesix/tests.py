@@ -298,6 +298,37 @@ class ErrorPageTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertTemplateUsed(response, "errors/error.html")
 
+    def test_fetches_get_a_compact_fragment(self):
+        """modals.js and sidebar_right.js put any answer into the page: no second nav and footer there."""
+        referer = "http://testserver/campaigns/1/?tab=npcs"
+        for headers in (
+            {"sec-fetch-dest": "empty"},
+            {"hx-request": "true"},
+            {"x-requested-with": "XMLHttpRequest"},
+        ):
+            for url, status in (("/denied/", 403), ("/no-such-page/", 404)):
+                with self.subTest(headers=headers, status=status):
+                    response = self.client.get(
+                        url, headers={**headers, "referer": referer}
+                    )
+                    self.assertEqual(response.status_code, status)
+                    self.assertTemplateUsed(response, "errors/fragment.html")
+                    self.assertTemplateNotUsed(response, "base.html")
+                    # Logging in from a modal returns to the page that opened it.
+                    self.assertEqual(
+                        response.context["login_next"], "/campaigns/1/?tab=npcs"
+                    )
+                    self.assertIn("Sec-Fetch-Dest", response["Vary"])
+
+        # Navigation, also into an iframe modal, keeps the full page.
+        for destination in ("document", "iframe"):
+            with self.subTest(destination=destination):
+                response = self.client.get(
+                    "/denied/", headers={"sec-fetch-dest": destination}
+                )
+                self.assertTemplateUsed(response, "errors/error.html")
+                self.assertEqual(response.context["login_next"], "/denied/")
+
     def test_server_error_renders_standalone_with_the_brand(self):
         cases = (
             # A failing view: the middleware set request.world.

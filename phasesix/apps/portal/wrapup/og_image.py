@@ -8,6 +8,7 @@ headline numbers and the first title.
 
 import hashlib
 import io
+import logging
 import re
 from dataclasses import dataclass
 from functools import lru_cache
@@ -21,9 +22,12 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 from apps.portal.wrapup.base import cache_key, cached, wrapup_art
 
+logger = logging.getLogger(__name__)
+
 OG_WIDTH = 1200
 OG_HEIGHT = 630
-#: Bump after a change to the drawing, so cached images are drawn again.
+#: Bump after a change to the drawing code, so cached images are drawn again. A changed art file or brand logo needs
+#: no bump: the digest covers the art's content (``_art_fingerprint``) and the logo's file name.
 OG_VERSION = 1
 
 PADDING = 64
@@ -92,6 +96,12 @@ class OgBrand:
     logo_name: str = ""
 
 
+@lru_cache(maxsize=1)
+def _phasesix_logo():
+    """The static Phase Six logo's path, looked up once per process."""
+    return finders.find(PHASESIX_LOGO)
+
+
 def og_brand(request):
     """The brand ``request.world`` stands for; PhaseSix without a world."""
     world = request.world
@@ -101,7 +111,7 @@ def og_brand(request):
             name="Phase Six",
             domain="phasesix.org",
             style=DEFAULT_STYLE,
-            logo=finders.find(PHASESIX_LOGO),
+            logo=_phasesix_logo(),
             logo_name=PHASESIX_LOGO,
         )
     logo = world.brand_logo
@@ -161,9 +171,31 @@ def og_content(wrapup, name, year):
 
 def og_digest(content, brand):
     """Short hash of what the image shows: the ETag and part of the cache key."""
-    source = repr((OG_VERSION, get_language(), content, brand.key, brand.name))
+    source = repr(
+        (
+            OG_VERSION,
+            get_language(),
+            content,
+            brand.key,
+            brand.name,
+            _art_fingerprint(wrapup_art(content.year)),
+        )
+    )
     source += brand.domain + brand.logo_name
     return hashlib.sha256(source.encode()).hexdigest()[:20]
+
+
+@lru_cache(maxsize=16)
+def _art_fingerprint(static_path):
+    """Hash of a year's art file, so new art draws new images without bumping ``OG_VERSION``.
+
+    Read once per process and file (the art is a static file, replaced only by a deploy).
+    """
+    path = finders.find(static_path)
+    if not path:
+        return ""
+    with open(path, "rb") as file:
+        return hashlib.sha256(file.read()).hexdigest()[:12]
 
 
 def og_image(user, content, brand):
@@ -311,7 +343,13 @@ def _logo(brand):
         else:
             image = Image.open(brand.logo)
         image = image.convert("RGBA")
-    except (OSError, ValueError):
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        # An unreadable, truncated or huge logo (admin upload): show only the brand name.
+        logger.warning(
+            "Brand logo %s not usable for the WrapUp image",
+            brand.logo_name,
+            exc_info=True,
+        )
         return None
     image.thumbnail((LOGO_SIZE * 4, LOGO_SIZE), Image.Resampling.LANCZOS)
     return image

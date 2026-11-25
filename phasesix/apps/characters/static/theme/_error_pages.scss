@@ -61,3 +61,35 @@
   justify-content: center;
   margin-top: 1.75rem;
 }
+
+// The fragment in a modal or sidebar (templates/errors/fragment.html): the same parts, smaller.
+.error-page-compact {
+  margin: 1.5rem auto;
+
+  .error-page-sigil {
+    width: 5rem;
+    height: 5rem;
+    margin-bottom: 1.25rem;
+
+    .gi {
+      font-size: 2.5rem;
+    }
+  }
+
+  .error-page-code {
+    bottom: -0.7rem;
+    font-size: 0.8rem;
+  }
+
+  .error-page-title {
+    font-size: 1.35rem;
+  }
+
+  .error-page-lead {
+    font-size: 1rem;
+  }
+
+  .error-page-actions {
+    margin-top: 1.25rem;
+  }
+}

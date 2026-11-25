@@ -1,0 +1,4 @@
+{# A 400, 403 or 404 answer to a fetch (modal, sidebar, HTMX): no site layout, so it fits where the caller puts it. #}
+<section class="error-page error-page-compact">
+  {% include "errors/_error_body.html" with compact=True %}
+</section>
