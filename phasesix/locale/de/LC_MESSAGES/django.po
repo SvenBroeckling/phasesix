@@ -11830,9 +11830,15 @@ msgstr "%(percent)s %%"
 msgid "You threw %(share)s%% of all dice this year."
 msgstr "Du hast in diesem Jahr %(share)s %% aller Würfel geworfen."
 
-#: apps/portal/templates/portal/wrapup/_community.html:76
-msgid "The year's records"
-msgstr "Die Rekorde des Jahres"
+#: apps/portal/templates/portal/wrapup/_community.html:77
+msgid "Records from public games"
+msgstr "Rekorde aus öffentlichen Runden"
+
+#: apps/portal/templates/portal/wrapup/_community.html:78
+msgid "Campaigns only count if they may appear on the start page."
+msgstr ""
+"Kampagnen zählen nur mit, wenn sie auf der Startseite erscheinen "
+"dürfen."
 
 #: apps/portal/templates/portal/wrapup/_creator.html:6
 #: apps/portal/tests/test_wrapup_templates.py:327

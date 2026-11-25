@@ -73,7 +73,9 @@
     </dl>
 
     {% if community.records %}
-      <h3 class="wrapup-subtitle">{% translate "The year's records" %}</h3>
+      {# find_records(public_rolls): rolls outside campaigns and in campaigns shown on the start page. #}
+      <h3 class="wrapup-subtitle">{% translate "Records from public games" %}</h3>
+      <p class="wrapup-note mb-3">{% translate "Campaigns only count if they may appear on the start page." %}</p>
       <div class="wrapup-records">
         {% for record in community.records %}
           {% include "portal/wrapup/_record_card.html" with roll=record.roll label=record.label value=record.value worst=record.is_worst %}

@@ -329,6 +329,26 @@ class WrapUpChapterTemplateTests(TestCase):
             self.render(self.owner, year=this_year),
         )
 
+    def test_community_records_say_they_count_only_public_games(self, thumbnail):
+        html = self.render(self.visitor)
+        self.assertIn("Records from public games", html)
+        self.assertIn(
+            "Campaigns only count if they may appear on the start page.", html
+        )
+
+        german = self.render(self.visitor, language="de")
+        self.assertIn("Rekorde aus öffentlichen Runden", german)
+        self.assertIn(
+            "Kampagnen zählen nur mit, wenn sie auf der Startseite erscheinen dürfen.",
+            german,
+        )
+
+        community = self.community()
+        community.records = []
+        html = self.render(self.visitor, community=community)
+        self.assertNotIn("Records from public games", html)
+        self.assertNotIn("start page", html)
+
     def test_creator_chapter_and_world_badge_translate_apart(self, thumbnail):
         self.assertIn("Erschaffenes", self.render(self.owner, language="de"))
         with translation.override("de"):
