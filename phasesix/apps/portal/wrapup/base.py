@@ -5,7 +5,6 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from django.core.cache import cache
-from django.db.models import Q
 from django.db.models.functions import ExtractYear
 from django.utils import timezone
 
@@ -68,23 +67,48 @@ def wrapup_years(today=None):
 
 def user_wrapup_years(user, today=None):
     """The ``wrapup_years`` with a roll of ``user``'s characters or at their
-    tables, newest first: the years whose WrapUp has something to show."""
+    tables, newest first: the years whose WrapUp has something to show.
+
+    Cached like the WrapUp of the latest year: 1 hour in December, 7 days
+    before, when every listed year is over.
+    """
     years = wrapup_years(today)
     if not years:
         return []
-    start, end = year_bounds(years[-1])[0], year_bounds(years[0])[1]
-    active = set(
-        Roll.objects.filter(
-            Q(character__created_by=user) | Q(campaign__created_by=user),
-            created_at__gte=start,
-            created_at__lt=end,
-        )
-        .annotate(year=ExtractYear("created_at", tzinfo=WRAPUP_TIME_ZONE))
-        .order_by()
-        .values_list("year", flat=True)
-        .distinct()
+    latest = years[0]
+    active = cached(
+        cache_key("years", user.pk, latest),
+        latest,
+        lambda: _years_with_rolls(
+            user, year_bounds(years[-1])[0], year_bounds(latest)[1]
+        ),
     )
     return [year for year in years if year in active]
+
+
+def _years_with_rolls(user, start, end):
+    """Local years in ``[start, end)`` with a roll of ``user``'s characters or
+    at their tables, as a set.
+
+    A ``UNION`` of both kinds of roll: each part can use the index of
+    ``Roll.character`` or ``Roll.campaign``, which an ``OR`` across both joins
+    keeps the planner from.
+    """
+
+    def years(**owner):
+        return (
+            Roll.objects.filter(created_at__gte=start, created_at__lt=end, **owner)
+            .annotate(year=ExtractYear("created_at", tzinfo=WRAPUP_TIME_ZONE))
+            .order_by()
+            .values_list("year", flat=True)
+            .distinct()
+        )
+
+    return set(
+        years(character__created_by=user)
+        .union(years(campaign__created_by=user))
+        .order_by()
+    )
 
 
 def banner_wrapup_year(user, today=None):

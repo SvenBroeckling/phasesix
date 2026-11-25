@@ -1,6 +1,6 @@
 from datetime import date, datetime, timedelta
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import ANY, Mock, patch
 
 from django.contrib.auth.models import User
 from django.contrib.staticfiles import finders
@@ -25,6 +25,7 @@ from apps.portal.wrapup import (
     WRAPUP_CTA_ART,
     WRAPUP_DEFAULT_ART,
     WRAPUP_TIME_ZONE,
+    WRAPUP_VERSION,
     banner_wrapup_year,
     latest_wrapup_year,
     percentile,
@@ -36,6 +37,7 @@ from apps.portal.wrapup import (
     wrapup_years,
     year_bounds,
 )
+from apps.portal.wrapup.base import CURRENT_YEAR_TIMEOUT, PAST_YEAR_TIMEOUT
 from apps.rules.models import Extension, Lineage, Template, TemplateCategory
 
 YEAR = 2025
@@ -388,6 +390,53 @@ class UserWrapUpYearsTests(WrapUpFixtureMixin, TestCase):
         self.assertEqual(user_wrapup_years(self.game_master, today), [2025])
         self.assertEqual(user_wrapup_years(self.rival, today), [2025])
         self.assertEqual(user_wrapup_years(self.visitor, today), [])
+
+    def test_cached_per_user_and_latest_year(self):
+        today = date(2026, 12, 1)
+        key = f"wrapup:{WRAPUP_VERSION}:years:{self.player.pk}:2026"
+        with CaptureQueriesContext(connection) as ctx:
+            self.assertEqual(user_wrapup_years(self.player, today), [2026, 2025, 2024])
+        # Uncached: one query.
+        self.assertEqual(len(ctx.captured_queries), 1)
+        self.assertEqual(cache.get(key), {2026, 2025, 2024})
+
+        # Cached: no query, and a new roll waits for the cache to expire.
+        Roll.objects.filter(pk=self.roll_c.pk).update(created_at=local(2023, 5, 1))
+        with self.assertNumQueries(0):
+            self.assertEqual(user_wrapup_years(self.player, today), [2026, 2025, 2024])
+        # Other users and other latest years have keys of their own.
+        self.assertEqual(user_wrapup_years(self.rival, today), [2025])
+        self.assertEqual(
+            user_wrapup_years(self.player, date(2026, 11, 30)), [2025, 2024, 2023]
+        )
+
+        cache.delete(key)
+        self.assertEqual(
+            user_wrapup_years(self.player, today), [2026, 2025, 2024, 2023]
+        )
+
+    def test_cache_timeout_follows_the_latest_year(self):
+        for today, latest, timeout in (
+            # From the release on, the latest year is still running.
+            (date(2026, 12, 1), 2026, CURRENT_YEAR_TIMEOUT),
+            (date(2026, 12, 31), 2026, CURRENT_YEAR_TIMEOUT),
+            # Before, every listed year is over.
+            (date(2026, 11, 30), 2025, PAST_YEAR_TIMEOUT),
+            (date(2027, 1, 1), 2026, PAST_YEAR_TIMEOUT),
+        ):
+            with (
+                self.subTest(today=today),
+                patch("apps.portal.wrapup.base.local_today", return_value=today),
+                patch.object(cache, "set", wraps=cache.set) as cache_set,
+            ):
+                cache.clear()
+                user_wrapup_years(self.player)
+
+                cache_set.assert_called_once_with(
+                    f"wrapup:{WRAPUP_VERSION}:years:{self.player.pk}:{latest}",
+                    ANY,
+                    timeout,
+                )
 
 
 class PlatformWrapUpTests(WrapUpFixtureMixin, TestCase):
