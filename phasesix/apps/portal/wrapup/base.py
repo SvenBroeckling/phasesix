@@ -20,18 +20,18 @@ WRAPUP_TIME_ZONE = ZoneInfo("Europe/Berlin")
 
 #: Header artwork per year, as static paths.
 WRAPUP_ART = {
-    2023: "img/wrapup_2023.png",
-    2024: "img/wrapup_2024.png",
-    2025: "img/wrapup_2025.png",
-    2026: "img/wrapup_2026.png",
+    2023: "img/wrapup_2023.jpg",
+    2024: "img/wrapup_2024.jpg",
+    2025: "img/wrapup_2025.jpg",
+    2026: "img/wrapup_2026.jpg",
 }
 
 #: Profile call-to-action image per year, as static paths.
 WRAPUP_CTA_ART = {
-    2023: "img/profile_cta_images/profile_wrapup_2023.png",
-    2024: "img/profile_cta_images/profile_wrapup_2024.png",
-    2025: "img/wrapup_2025.png",
-    2026: "img/profile_cta_images/profile_wrapup_2026.png",
+    2023: "img/profile_cta_images/profile_wrapup_2023.jpg",
+    2024: "img/profile_cta_images/profile_wrapup_2024.jpg",
+    2025: "img/wrapup_2025.jpg",
+    2026: "img/profile_cta_images/profile_wrapup_2026.jpg",
 }
 
 #: Neutral picture for years without artwork of their own.

@@ -210,7 +210,7 @@ class WrapUpChapterTemplateTests(TestCase):
             "is_own": is_own,
             "wrapup": self.wrapup_data(has_rolls),
             "community": self.community(),
-            "art_url": "/static/img/wrapup_2025.png",
+            "art_url": "/static/img/wrapup_2025.jpg",
             "other_years": [2024, 2023],
             "roll_detail_ids": {self.roll.id, self.public_roll.id}
             if is_own

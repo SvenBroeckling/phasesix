@@ -66,7 +66,7 @@ class WrapUpBaseTests(TestCase):
             with self.subTest(path=path):
                 self.assertIsNotNone(finders.find(path))
         # Art falls back to the default, not to another year.
-        self.assertEqual(wrapup_art(2024), "img/wrapup_2024.png")
+        self.assertEqual(wrapup_art(2024), "img/wrapup_2024.jpg")
         self.assertEqual(wrapup_art(2031), WRAPUP_DEFAULT_ART)
         self.assertEqual(wrapup_cta_art(2031), WRAPUP_DEFAULT_ART)
 
@@ -400,7 +400,7 @@ class YearlyWrapUpViewTests(WrapUpFixtureMixin, TestCase):
         self.assertTrue(context["is_own"])
         self.assertEqual(context["wrapup"].hero.rolls, 5)
         self.assertEqual(context["community"].rolls, 7)
-        self.assertTrue(context["art_url"].endswith("img/wrapup_2025.png"))
+        self.assertTrue(context["art_url"].endswith("img/wrapup_2025.jpg"))
         self.assertNotIn(YEAR, context["other_years"])
         self.assertIn(2023, context["other_years"])
         self.assertAlmostEqual(context["dice_share"], 16 / 25 * 100)
@@ -572,7 +572,7 @@ class ReleaseGatingTests(WrapUpFixtureMixin, TestCase):
                 )
                 if shown:
                     self.assertContains(response, url)
-                    self.assertContains(response, static("img/wrapup_2026.png"))
+                    self.assertContains(response, static("img/wrapup_2026.jpg"))
                 else:
                     self.assertNotContains(response, url)
 
@@ -612,8 +612,8 @@ class ReleaseGatingTests(WrapUpFixtureMixin, TestCase):
         wrapups = dict(profile.context["wrapups"])
         self.assertEqual(list(wrapups), [2026, 2025, 2024, 2023])
         self.assertEqual(
-            wrapups[2024], static("img/profile_cta_images/profile_wrapup_2024.png")
+            wrapups[2024], static("img/profile_cta_images/profile_wrapup_2024.jpg")
         )
         self.assertEqual(
-            wrapups[2026], static("img/profile_cta_images/profile_wrapup_2026.png")
+            wrapups[2026], static("img/profile_cta_images/profile_wrapup_2026.jpg")
         )
