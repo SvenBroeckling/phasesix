@@ -262,6 +262,12 @@ class CreatorTests(WrapUpFixtureMixin, TestCase):
             ("Gnome", cls.other, local(4, 1)),
         ):
             backdate(Lineage.objects.create(name_de=name, created_by=user), when)
+        # A copy (plot lore a campaign adopted, say) is no creation of its own.
+        original = Lineage.objects.get(name_de="Gnome")
+        copy = Lineage.objects.create(
+            name_de="Gnome", created_by=cls.player, copied_from=original
+        )
+        backdate(copy, local(4, 2))
         board = Board.objects.create(name="General", language="en")
         thread = Thread.objects.create(board=board, name="Hello", created_by=cls.player)
         backdate(thread, local(5, 1))

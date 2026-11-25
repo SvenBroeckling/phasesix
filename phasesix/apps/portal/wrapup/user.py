@@ -186,11 +186,16 @@ def hero_numbers(user, rolls):
         play_days=Count(play_day(), distinct=True),
         characters=Count("character", distinct=True),
     )
+    # A profile can be younger than its account (profiles came later): the
+    # earlier date counts.
     profile = getattr(user, "profile", None)
+    joined = min(
+        moment
+        for moment in (user.date_joined, profile and profile.created_at)
+        if moment is not None
+    )
     return Hero(
-        member_since=profile.created_at.astimezone(WRAPUP_TIME_ZONE).date()
-        if profile
-        else None,
+        member_since=joined.astimezone(WRAPUP_TIME_ZONE).date(),
         rolls=totals["rolls"],
         dice=(totals["successes"] or 0) + (totals["fails"] or 0),
         play_days=totals["play_days"],
