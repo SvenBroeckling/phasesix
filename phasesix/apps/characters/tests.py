@@ -1869,6 +1869,41 @@ class NpcOnlyTemplateTests(TestCase):
         self.assertFalse(self.pc.charactertemplate_set.exists())
 
 
+class MalformedIdTests(TestCase):
+    """Ids from query and form parameters that are not numbers, or no longer
+    exist, answer 404 instead of raising."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.owner = User.objects.create_user("malformed-id-owner")
+        cls.character = make_character(cls.owner, name="Malformed")
+
+    def setUp(self):
+        self.client.force_login(self.owner)
+
+    def test_non_numeric_and_stale_ids_answer_404(self):
+        pk = {"pk": self.character.pk}
+        weapon_mod_url = reverse("characters:xhr_add_weapon_modification", kwargs=pk)
+        add_url = reverse("characters:xhr_constructed_add_template", kwargs=pk)
+        remove_url = reverse("characters:xhr_constructed_remove_template", kwargs=pk)
+        objects_url = reverse(
+            "characters:xhr_character_objects", kwargs={"object_type": "item"}
+        )
+        requests = [
+            ("get", weapon_mod_url, {"character_weapon_id": "abc"}),
+            ("post", weapon_mod_url, {"weapon_modification_pk": "abc"}),
+            ("get", objects_url, {"campaign_pk": "abc"}),
+            ("post", add_url, {"template_id": "abc"}),
+            ("post", remove_url, {"template_id": "abc"}),
+            # A template that is gone (deleted since the page loaded).
+            ("post", remove_url, {"template_id": "999999999"}),
+        ]
+        for method, url, params in requests:
+            with self.subTest(url=url, params=params):
+                response = getattr(self.client, method)(url, params)
+                self.assertEqual(response.status_code, 404)
+
+
 class CharacterCloneTests(TestCase):
     def test_clone_copies_related_rows(self):
         from apps.armory.models import ProtectionType

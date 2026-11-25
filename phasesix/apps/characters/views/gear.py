@@ -13,7 +13,7 @@ from apps.campaigns.consumers import roll_and_send
 from apps.campaigns.models import Campaign
 from apps.characters.character_objects import get_character_object_class
 from apps.characters.models import Character, CharacterWeapon
-from apps.characters.views.base import FORBIDDEN, OK, CharacterEditView
+from apps.characters.views.base import FORBIDDEN, OK, CharacterEditView, id_or_404
 
 
 class CharacterAttackView(View):
@@ -178,7 +178,7 @@ class XhrAddWeaponModificationView(CharacterEditView, TemplateView):
         character = Character.objects.get(id=kwargs["pk"])
         character_weapon = get_object_or_404(
             character.characterweapon_set,
-            id=self.request.GET.get("character_weapon_id"),
+            id=id_or_404(self.request.GET.get("character_weapon_id")),
         )
 
         context = super().get_context_data(**kwargs)
@@ -194,11 +194,12 @@ class XhrAddWeaponModificationView(CharacterEditView, TemplateView):
         return context
 
     def edit(self, request, character, **kwargs):
-        weapon_modification = WeaponModification.objects.get(
-            id=request.POST.get("weapon_modification_pk")
+        weapon_modification = get_object_or_404(
+            WeaponModification, id=id_or_404(request.POST.get("weapon_modification_pk"))
         )
         character_weapon = get_object_or_404(
-            character.characterweapon_set, id=request.POST.get("character_weapon_pk")
+            character.characterweapon_set,
+            id=id_or_404(request.POST.get("character_weapon_pk")),
         )
 
         if (
@@ -238,7 +239,7 @@ class XhrCharacterObjectsView(TemplateView):
             self.campaign = self.character.pc_or_npc_campaign
         elif self.request.GET.get("campaign_pk", "") != "":
             self.campaign = get_object_or_404(
-                Campaign, id=self.request.GET.get("campaign_pk")
+                Campaign, id=id_or_404(self.request.GET.get("campaign_pk"))
             )
         else:
             raise Http404()

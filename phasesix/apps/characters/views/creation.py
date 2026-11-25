@@ -23,7 +23,7 @@ from apps.characters.forms import (
     CreateCharacterExtensionsForm,
 )
 from apps.characters.models import Character, CharacterAttribute, CharacterSkill
-from apps.characters.views.base import CharacterEditView
+from apps.characters.views.base import CharacterEditView, id_or_404
 from apps.homebrew.models import exclude_foreign_homebrew, homebrew_for_character
 from apps.homebrew.visibility import sees_campaign_secrets
 from apps.pantheon.models import Entity
@@ -505,7 +505,7 @@ class XhrConstructedAddTemplateView(CharacterEditView):
     def edit(self, request, character, **kwargs):
         template = get_object_or_404(
             offered_templates(character, request.user),
-            id=request.POST.get("template_id"),
+            id=id_or_404(request.POST.get("template_id")),
         )
         remaining_points = character.remaining_template_points
         if template.cost > remaining_points:
@@ -524,7 +524,9 @@ class XhrConstructedRemoveTemplateView(CharacterEditView):
     forbidden_response = {"status": "noop"}
 
     def edit(self, request, character, **kwargs):
-        template = Template.objects.get(id=request.POST.get("template_id"))
+        template = get_object_or_404(
+            Template, id=id_or_404(request.POST.get("template_id"))
+        )
         character.remove_template(template)
         return JsonResponse(
             {

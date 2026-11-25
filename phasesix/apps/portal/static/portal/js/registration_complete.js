@@ -41,6 +41,11 @@ if (form) {
         });
         const data = await response.json();
 
+        if (data.error) {
+            // The mail server refused the address: another try would fail too.
+            status.textContent = data.error;
+            return;
+        }
         if (response.ok) {
             status.textContent = sentMessage;
         }

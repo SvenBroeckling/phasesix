@@ -1,4 +1,5 @@
 import random
+import smtplib
 from dataclasses import replace
 from math import ceil
 
@@ -8,7 +9,7 @@ from django.contrib.auth.models import User
 from django.contrib.auth.views import PasswordResetView as BasePasswordResetView
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Exists, OuterRef, Q, Subquery
 from django.db.models.functions import Length
 from django.http import Http404, HttpResponse, HttpResponseRedirect, JsonResponse
@@ -70,7 +71,22 @@ from apps.worlds.models import WikiPage, World, WorldLeadImage
 
 
 class RegistrationView(BaseRegistrationView):
-    """Preserve a safe on-site destination in an activation email."""
+    """Preserve a safe on-site destination in an activation email.
+
+    An address the mail server refuses (no MX record, unknown mailbox) is a
+    form error: the new user is rolled back, so a corrected retry may take the
+    same username.
+    """
+
+    def form_valid(self, form):
+        try:
+            with transaction.atomic():
+                return super().form_valid(form)
+        except smtplib.SMTPRecipientsRefused:
+            form.add_error(
+                "email", _("We cannot deliver email to this address. Please check it.")
+            )
+            return self.form_invalid(form)
 
     def get_next_url(self):
         next_url = self.request.POST.get("next") or self.request.GET.get("next", "")
@@ -225,14 +241,27 @@ class RegistrationCompleteView(TemplateView):
 
         registration_view = RegistrationView()
         registration_view.setup(request)
-        registration_view.send_activation_email(user)
+        try:
+            registration_view.send_activation_email(user)
+        except smtplib.SMTPRecipientsRefused:
+            error = _("We could not deliver the activation email to %(email)s.") % {
+                "email": user.email
+            }
+        else:
+            error = None
+        # A refused address waits out the cooldown too.
         request.session["registration_email_sent_at"] = timezone.now().timestamp()
-        return self.resend_response(self.resend_cooldown_seconds)
+        return self.resend_response(self.resend_cooldown_seconds, error=error)
 
-    def resend_response(self, remaining_seconds, status=200):
+    def resend_response(self, remaining_seconds, status=200, error=None):
         if self.request.headers.get("X-Requested-With") == "XMLHttpRequest":
-            return JsonResponse({"remaining_seconds": remaining_seconds}, status=status)
-        if status == 200:
+            data = {"remaining_seconds": remaining_seconds}
+            if error:
+                data["error"] = error
+            return JsonResponse(data, status=400 if error else status)
+        if error:
+            messages.error(self.request, error)
+        elif status == 200:
             messages.success(self.request, _("A new activation email has been sent."))
         else:
             messages.info(

@@ -12203,10 +12203,19 @@ msgstr "%(name)s hat in diesem Jahr nicht gewürfelt."
 msgid "Creator"
 msgstr "Urheber"
 
+#: apps/portal/views.py:87
+msgid "We cannot deliver email to this address. Please check it."
+msgstr "An diese Adresse können wir keine E-Mails zustellen. Bitte prüfe sie."
+
 #: apps/portal/views.py:199
 #, python-format
 msgid "You can request another email in %(seconds)s seconds."
 msgstr "Du kannst in %(seconds)s Sekunden eine weitere E-Mail anfordern."
+
+#: apps/portal/views.py:247
+#, python-format
+msgid "We could not deliver the activation email to %(email)s."
+msgstr "Wir konnten die Aktivierungs-E-Mail nicht an %(email)s zustellen."
 
 #: apps/portal/views.py:222
 #: templates/django_registration/registration_complete.html:47
