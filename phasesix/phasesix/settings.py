@@ -106,6 +106,8 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    # First: /healthz answers before the world lookup and host validation.
+    "phasesix.healthcheck.HealthCheckMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "apps.worlds.middleware.WorldFromDomainNameMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",

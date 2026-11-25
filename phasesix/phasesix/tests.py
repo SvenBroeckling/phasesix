@@ -1,11 +1,15 @@
+import contextlib
 from unittest import mock
 
 from django.conf import settings
 from django.contrib import admin
 from django.contrib.admin import SimpleListFilter
 from django.contrib.auth.models import Group, User
+from django.core import mail
+from django.core.cache import caches
+from django.core.cache.backends.redis import RedisCache
 from django.core.exceptions import PermissionDenied, SuspiciousOperation
-from django.db import OperationalError
+from django.db import OperationalError, connection
 from django.http import QueryDict
 from django.templatetags.static import static
 from django.test import (
@@ -21,6 +25,7 @@ from django.utils.text import capfirst
 from unfold.admin import InlineModelAdmin, ModelAdmin
 
 from apps.worlds.models import World
+from phasesix import healthcheck
 from phasesix import urls as project_urls
 from phasesix.admin_dashboard import dashboard_callback
 
@@ -178,6 +183,92 @@ class AdminDashboardTests(TestCase):
                     self.assertEqual(
                         str(item["title"]), capfirst(model._meta.verbose_name_plural)
                     )
+
+
+@override_settings(
+    DEBUG=False, ALLOWED_HOSTS=["phasesix.org"], SECURE_SSL_REDIRECT=True
+)
+class HealthCheckTests(TestCase):
+    """``/healthz`` answers before any other middleware and never mails."""
+
+    def get_health(self):
+        return self.client.get("/healthz", headers={"host": "localhost:4444"})
+
+    def test_healthy_answers_ok_without_world_lookup_or_redirect(self):
+        with self.assertNumQueries(0):
+            response = self.get_health()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, b"ok")
+        self.assertEqual(response["Content-Type"], "text/plain")
+
+        with (
+            self.subTest("through the proxy"),
+            mock.patch.object(connection.Database, "connect") as connect,
+        ):
+            response = self.client.get(
+                "/healthz",
+                headers={"host": "phasesix.org", "x-forwarded-for": "203.0.113.7"},
+                secure=True,
+            )
+            self.assertEqual(response.status_code, 404)
+            connect.assert_not_called()
+
+    def test_failed_check_answers_503_without_mail_or_request_error(self):
+        db_down = mock.patch.object(
+            connection.Database,
+            "connect",
+            side_effect=connection.Database.OperationalError("down"),
+        )
+        cache_down = mock.patch.object(
+            caches["default"], "set", side_effect=ConnectionError("down")
+        )
+        cases = [
+            ("db: fail, cache: ok", [db_down]),
+            ("db: ok, cache: fail", [cache_down]),
+            ("db: fail, cache: fail", [db_down, cache_down]),
+        ]
+        for body, patches in cases:
+            with self.subTest(body), contextlib.ExitStack() as stack:
+                for patch in patches:
+                    stack.enter_context(patch)
+                with (
+                    self.assertNoLogs("django.request"),
+                    self.assertLogs("phasesix.healthcheck", "WARNING"),
+                ):
+                    response = self.get_health()
+                self.assertEqual(response.status_code, 503)
+                self.assertEqual(response.content.decode(), body)
+                self.assertEqual(mail.outbox, [])
+
+    def test_checks_use_their_own_short_timeouts(self):
+        with mock.patch.object(connection.Database, "connect") as connect:
+            healthcheck.check_db()
+        kwargs = connect.call_args.kwargs
+        self.assertEqual(kwargs["connect_timeout"], healthcheck.TIMEOUT_SECONDS)
+        # pgbouncer refuses untracked startup parameters such as options.
+        self.assertNotIn("options", kwargs)
+        db = connect.return_value.__enter__.return_value
+        db.transaction.assert_called_once_with()
+        self.assertEqual(
+            db.execute.call_args_list,
+            [
+                mock.call("SET LOCAL statement_timeout = '3s'"),
+                mock.call("SELECT 1"),
+            ],
+        )
+
+        cache = RedisCache("redis://cache.invalid:6379", {})
+        with mock.patch("redis.Redis.from_url") as from_url:
+            healthcheck.check_cache(cache)
+        from_url.assert_called_once_with(
+            "redis://cache.invalid:6379",
+            socket_connect_timeout=healthcheck.TIMEOUT_SECONDS,
+            socket_timeout=healthcheck.TIMEOUT_SECONDS,
+        )
+        # A write: a Redis in MISCONF answers PING but refuses writes.
+        from_url.return_value.set.assert_called_once_with(
+            healthcheck.REDIS_KEY, "ok", ex=10
+        )
 
 
 class MarkupHtmlTests(SimpleTestCase):
