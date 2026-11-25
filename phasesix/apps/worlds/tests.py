@@ -199,6 +199,28 @@ class WikiPageBackdropTests(TestCase):
         self.assertFalse(self.child.backdrop_image)
         self.assertTrue(self.child.image)
 
+    def test_an_upload_without_a_file_changes_nothing(self):
+        """The sidebar comes back with a message (400): no image row, no copyright saved."""
+        self.client.force_login(User.objects.create_user("bd-empty", is_staff=True))
+        image_name = self.child.image.name
+        for kind in ("page_image", "additional_image", "backdrop_image"):
+            with self.subTest(kind=kind):
+                response = self.client.post(
+                    reverse(
+                        "worlds:xhr_upload_image",
+                        kwargs={"slug": self.child.slug, "kind": kind},
+                    ),
+                    {"file": "", "caption": "Empty", "copyright": "Ada"},
+                )
+                self.assertEqual(response.status_code, 400)
+                self.assertTemplateUsed(response, "worlds/sidebar/images.html")
+                self.assertTrue(response.context["error_message"])
+                self.assertFalse(WikiPageImage.objects.exists())
+                self.child.refresh_from_db()
+                self.assertEqual(self.child.image.name, image_name)
+                self.assertIsNone(self.child.image_copyright)
+                self.assertIsNone(self.child.backdrop_copyright)
+
 
 class WikiPageOpenGraphImageTests(TestCase):
     def setUp(self):

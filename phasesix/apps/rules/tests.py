@@ -192,12 +192,17 @@ class ReplaceWikiImageTagsTests(TestCase):
             slug="evil",
             image=png_file("evil.png"),
         )
+        # An upload without a file once left such a row behind.
+        WikiPageImage.objects.create(
+            wiki_page=cls.page, caption="Missing", slug="missing"
+        )
 
     def render(self, text):
         return replace_wiki_tags(mark_safe(text), self.world)
 
     def test_unknown_image_tags_are_removed(self):
         self.assertEqual(self.render("a {{nothing|image-end}} b"), "a  b")
+        self.assertEqual(self.render("a {{missing}} b"), "a  b")
 
         html = self.render("{{harbour|image-start,w-50}} {{nothing|x}} {{evil|y}}")
         # The known tags on the same line still render, with all their classes.

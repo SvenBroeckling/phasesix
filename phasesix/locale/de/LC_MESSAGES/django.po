@@ -21613,6 +21613,10 @@ msgstr "%(world)s ist jetzt eine Vorzeigewelt."
 msgid "%(world)s is no longer a showcase world."
 msgstr "%(world)s ist keine Vorzeigewelt mehr."
 
+#: apps/worlds/views.py:679
+msgid "Choose an image file to upload."
+msgstr "Wähle eine Bilddatei zum Hochladen aus."
+
 #: phasesix/admin_dashboard.py:23 phasesix/settings.py:455
 msgid "Base spells"
 msgstr "Basiszauber"
