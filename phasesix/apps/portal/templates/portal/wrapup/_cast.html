@@ -1,4 +1,4 @@
-{% load i18n portal_extras %}
+{% load humanize i18n portal_extras %}
 {% with cast=wrapup.cast %}
   <section class="wrapup-chapter" id="wrapup-cast" aria-labelledby="wrapup-cast-title" data-wrapup-chapter>
     <div class="container">
@@ -36,11 +36,11 @@
                 </div>
                 <div class="catalog-card-body">
                   <div class="catalog-card-meta">
-                    <span><i class="fas fa-dice" aria-hidden="true"></i>{% blocktranslate count counter=member.rolls %}{{ counter }} roll{% plural %}{{ counter }} rolls{% endblocktranslate %}</span>
+                    <span><i class="fas fa-dice" aria-hidden="true"></i>{% blocktranslate count counter=member.rolls with rolls=member.rolls|intcomma %}{{ rolls }} roll{% plural %}{{ rolls }} rolls{% endblocktranslate %}</span>
                     <span><i class="far fa-calendar-alt" aria-hidden="true"></i>{% blocktranslate count counter=member.play_days %}{{ counter }} play day{% plural %}{{ counter }} play days{% endblocktranslate %}</span>
                     {% if member.success_rate is not None %}
                       {% widthratio member.success_rate 1 100 as success_percent %}
-                      <span><i class="fas fa-bullseye" aria-hidden="true"></i>{% blocktranslate with percent=success_percent %}{{ percent }} % successes{% endblocktranslate %}</span>
+                      <span><i class="fas fa-bullseye" aria-hidden="true"></i>{% blocktranslate with percent=success_percent %}{{ percent }}% successes{% endblocktranslate %}</span>
                     {% endif %}
                   </div>
                 </div>
@@ -55,12 +55,12 @@
           <div class="wrapup-fact">
             <dt>{% translate "New characters" %}</dt>
             <dd>
-              {{ cast.new_characters }}
+              {{ cast.new_characters|intcomma }}
               {% if cast.lineage_mix %}
-                <span>{% for lineage, count in cast.lineage_mix %}{{ lineage }} × {{ count }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>
+                <span>{% for lineage, count in cast.lineage_mix %}{{ lineage }} × {{ count|intcomma }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>
               {% endif %}
               {% if cast.world_mix %}
-                <span>{% for world, count in cast.world_mix %}{{ world }} × {{ count }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>
+                <span>{% for world, count in cast.world_mix %}{{ world }} × {{ count|intcomma }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>
               {% endif %}
             </dd>
           </div>
@@ -69,14 +69,14 @@
           <div class="wrapup-fact">
             <dt>{% translate "Reputation earned" %}</dt>
             <dd>
-              {{ cast.reputation }}
+              {{ cast.reputation|intcomma }}
               {% if cast.biggest_award %}
                 <span>
                   {# The reason is free text from the game master, so only the owner reads it. #}
                   {% if is_own and cast.biggest_award.reason %}
-                    {% blocktranslate with amount=cast.biggest_award.amount reason=cast.biggest_award.reason %}Biggest award: {{ amount }} for “{{ reason }}”{% endblocktranslate %}
+                    {% blocktranslate with amount=cast.biggest_award.amount|intcomma reason=cast.biggest_award.reason %}Biggest award: {{ amount }} for “{{ reason }}”{% endblocktranslate %}
                   {% else %}
-                    {% blocktranslate with amount=cast.biggest_award.amount %}Biggest award: {{ amount }}{% endblocktranslate %}
+                    {% blocktranslate with amount=cast.biggest_award.amount|intcomma %}Biggest award: {{ amount }}{% endblocktranslate %}
                   {% endif %}
                 </span>
               {% endif %}
@@ -86,22 +86,22 @@
         {% if cast.templates_learned %}
           <div class="wrapup-fact">
             <dt>{% translate "Templates learned" %}</dt>
-            <dd>{{ cast.templates_learned }}</dd>
+            <dd>{{ cast.templates_learned|intcomma }}</dd>
           </div>
         {% endif %}
         {% if cast.quirks_gained %}
           <div class="wrapup-fact">
             <dt>{% translate "Quirks gained" %}</dt>
             <dd>
-              {{ cast.quirks_gained }}
-              <span>{% blocktranslate count counter=cast.quirks_gained %}Something whispered, and a mind gave way.{% plural %}Something whispered, and minds gave way, {{ counter }} times.{% endblocktranslate %}</span>
+              {{ cast.quirks_gained|intcomma }}
+              <span>{% blocktranslate count counter=cast.quirks_gained %}Something whispered, and a mind gave way.{% plural %}Something whispered, and minds gave way {{ counter }} times.{% endblocktranslate %}</span>
             </dd>
           </div>
         {% endif %}
         {% if cast.body_modifications %}
           <div class="wrapup-fact">
             <dt>{% translate "Body modifications installed" %}</dt>
-            <dd>{{ cast.body_modifications }}</dd>
+            <dd>{{ cast.body_modifications|intcomma }}</dd>
           </div>
         {% endif %}
       </dl>

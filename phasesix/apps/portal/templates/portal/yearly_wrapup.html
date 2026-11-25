@@ -3,16 +3,16 @@
 {% load i18n static tz %}
 
 
-{% block title %}{% blocktrans with t_year=year %}{{ t_year }} in Review{% endblocktrans %}
+{% block title %}{% blocktranslate with t_year=year t_name=wrapup_name %}{{ t_name }}'s WrapUp {{ t_year }}{% endblocktranslate %}
   - {{ block.super }}{% endblock %}
 
 {% block opengraph %}
-  <meta property="og:title" content="{% blocktrans with t_year=year %}{{ t_year }} in Review{% endblocktrans %}"/>
+  <meta property="og:title" content="{% blocktranslate with t_year=year t_name=wrapup_name %}{{ t_name }}'s WrapUp {{ t_year }}{% endblocktranslate %}"/>
   <meta property="og:type" content="website"/>
   <meta property="og:url" content="https://{{ brand_domain_name }}{{ request.path }}"/>
   <meta property="og:image" content="{{ art_url|absolute_url:brand_domain_name }}"/>
   <meta property="og:description"
-        content="{% blocktrans with t_year=year t_user=wrapup_user.profile|capfirst|genitive_ending t_brand_name=brand_name %}{{ t_user }} year {{ t_year }} with {{ t_brand_name }} in review. Most played characters, best and worst rolls, and everything else!{% endblocktrans %}"/>
+        content="{% blocktranslate with t_year=year t_name=wrapup_name t_brand_name=brand_name %}{{ t_name }}'s WrapUp {{ t_year }} on {{ t_brand_name }}: most played characters, best and worst rolls and more.{% endblocktranslate %}"/>
 {% endblock %}
 
 {% block header %}{% endblock %}
@@ -20,40 +20,40 @@
 {% block raw_content %}
   {# Dates and times follow WRAPUP_TIME_ZONE (apps/portal/wrapup/base.py), like the statistics. #}
   {% timezone "Europe/Berlin" %}
-    {% with wrapup_name=wrapup_user.username|capfirst %}
-      <div class="wrapup" data-wrapup>
-        {% include "portal/wrapup/_hero.html" %}
+    <div class="wrapup" data-wrapup>
+      {% include "portal/wrapup/_hero.html" %}
 
-        {% if wrapup.has_rolls %}
-          {% if wrapup.table_year %}{% include "portal/wrapup/_table_year.html" %}{% endif %}
-          {% include "portal/wrapup/_cast.html" %}
-          {% if wrapup.dice %}{% include "portal/wrapup/_dice.html" %}{% endif %}
-          {% include "portal/wrapup/_records.html" %}
-        {% else %}
-          <section class="wrapup-chapter wrapup-empty" data-wrapup-chapter>
-            <div class="container">
-              <p class="wrapup-empty-line">
-                <i class="gi gi-lorc-scroll-unfurled" aria-hidden="true"></i>
-                {% if wrapup.tables.gm and is_own %}
-                  {% translate "You did not roll for a character of your own this year, but your tables were busy." %}
-                {% elif wrapup.tables.gm %}
-                  {% blocktranslate with name=wrapup_name %}{{ name }} did not roll for a character of their own this year, but ran busy tables.{% endblocktranslate %}
-                {% else %}
-                  {% translate "No dice were rolled this year, yet the year was still full of stories." %}
-                {% endif %}
-              </p>
-            </div>
-          </section>
-        {% endif %}
+      {% if wrapup.has_rolls %}
+        {% if wrapup.table_year %}{% include "portal/wrapup/_table_year.html" %}{% endif %}
+        {% include "portal/wrapup/_cast.html" %}
+        {% if wrapup.dice %}{% include "portal/wrapup/_dice.html" %}{% endif %}
+        {% include "portal/wrapup/_records.html" %}
+      {% else %}
+        <section class="wrapup-chapter wrapup-empty" data-wrapup-chapter>
+          <div class="container">
+            <p class="wrapup-empty-line">
+              <i class="gi gi-lorc-scroll-unfurled" aria-hidden="true"></i>
+              {% if wrapup.tables.gm and is_own %}
+                {% translate "You did not roll for a character of your own this year, but your tables were busy." %}
+              {% elif wrapup.tables.gm %}
+                {% blocktranslate with name=wrapup_name %}{{ name }} did not roll for a character of their own this year, but ran busy tables.{% endblocktranslate %}
+              {% elif is_own %}
+                {% translate "You did not roll any dice this year." %}
+              {% else %}
+                {% blocktranslate with name=wrapup_name %}{{ name }} did not roll any dice this year.{% endblocktranslate %}
+              {% endif %}
+            </p>
+          </div>
+        </section>
+      {% endif %}
 
-        {# Shown in the empty state too: a pure game master has no rolls of their own but runs tables. #}
-        {% include "portal/wrapup/_tables.html" %}
-        {% if wrapup.creator %}{% include "portal/wrapup/_creator.html" %}{% endif %}
-        {% if titles_display %}{% include "portal/wrapup/_titles.html" %}{% endif %}
-        {% include "portal/wrapup/_community.html" %}
-        {% include "portal/wrapup/_outro.html" %}
-      </div>
-    {% endwith %}
+      {# Shown in the empty state too: a pure game master has no rolls of their own but runs tables. #}
+      {% include "portal/wrapup/_tables.html" %}
+      {% if wrapup.creator %}{% include "portal/wrapup/_creator.html" %}{% endif %}
+      {% if titles_display %}{% include "portal/wrapup/_titles.html" %}{% endif %}
+      {% include "portal/wrapup/_community.html" %}
+      {% include "portal/wrapup/_outro.html" %}
+    </div>
   {% endtimezone %}
 {% endblock %}
 

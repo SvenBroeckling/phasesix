@@ -1,4 +1,4 @@
-{% load i18n l10n %}
+{% load humanize i18n l10n %}
 {% with dice=wrapup.dice %}
   <section class="wrapup-chapter" id="wrapup-dice" aria-labelledby="wrapup-dice-title" data-wrapup-chapter>
     <div class="container">
@@ -7,48 +7,54 @@
         {% if is_own %}
           {% translate "How your dice fell" %}
         {% else %}
-          {% blocktranslate with name=wrapup_name %}How the dice of {{ name }} fell{% endblocktranslate %}
+          {% blocktranslate with name=wrapup_name %}How {{ name }}'s dice fell{% endblocktranslate %}
         {% endif %}
       </h2>
 
-      <p class="wrapup-big-number">
-        <span class="wrapup-number" data-wrapup-count="{{ dice.dice|unlocalize }}">{{ dice.dice }}</span>
-        <span class="wrapup-big-number-label">{% translate "Dice thrown" %}</span>
-      </p>
+      {# The headline already counts the dice, so the chapter leads with the success rate. #}
+      {% if dice.success_percent is not None %}
+        <p class="wrapup-big-number">
+          <span class="wrapup-number">{% blocktranslate with percent=dice.success_percent %}{{ percent }}%{% endblocktranslate %}</span>
+          <span class="wrapup-big-number-label">{% translate "Success rate" %}</span>
+        </p>
+      {% else %}
+        <p class="wrapup-big-number">
+          <span class="wrapup-number" data-wrapup-count="{{ dice.dice|unlocalize }}">{{ dice.dice|intcomma }}</span>
+          <span class="wrapup-big-number-label">{% translate "Dice thrown" %}</span>
+        </p>
+      {% endif %}
 
       <dl class="wrapup-facts">
-        {% if dice.success_rate is not None %}
-          {% widthratio dice.success_rate 1 100 as success_percent %}
+        {% if dice.luck_percentile is not None %}
           <div class="wrapup-fact">
-            <dt>{% translate "Success rate" %}</dt>
+            <dt>{% translate "Luck" %}</dt>
             <dd>
-              {{ success_percent }} %
-              {% if dice.luck_percentile is not None %}
-                <span>{% blocktranslate with percent=dice.luck_percentile %}Luckier than {{ percent }} % of players{% endblocktranslate %}</span>
-              {% endif %}
+              {% blocktranslate with percent=dice.luck_percentile %}{{ percent }}%{% endblocktranslate %}
+              <span>{% blocktranslate with percent=dice.luck_percentile %}Luckier than {{ percent }}% of players{% endblocktranslate %}</span>
             </dd>
           </div>
         {% endif %}
         {% if dice.crits %}
           <div class="wrapup-fact">
             <dt>{% translate "Crits" %}</dt>
-            <dd>{{ dice.crits }}</dd>
+            <dd>{{ dice.crits|intcomma }}</dd>
           </div>
         {% endif %}
         {% if dice.exploded %}
           <div class="wrapup-fact">
             <dt>{% translate "Exploded dice" %}</dt>
-            <dd>{{ dice.exploded }}</dd>
+            <dd>{{ dice.exploded|intcomma }}</dd>
           </div>
         {% endif %}
         {# Headers are aggregated across campaigns and cannot be checked per roll, so only the owner sees them. #}
-        {% if is_own and dice.top_headers %}
+        {# A single roll of the top header is no habit yet. #}
+        {% if is_own and dice.top_headers and dice.top_headers.0.1 > 1 %}
           <div class="wrapup-fact">
             <dt>{% translate "Most rolled" %}</dt>
             <dd>
               <ol class="wrapup-ranking">
                 {% for header, count in dice.top_headers %}
-                  <li>{{ header }} <span>{% blocktranslate count counter=count %}{{ counter }} roll{% plural %}{{ counter }} rolls{% endblocktranslate %}</span></li>
+                  <li>{{ header }} <span>{% blocktranslate count counter=count with rolls=count|intcomma %}{{ rolls }} roll{% plural %}{{ rolls }} rolls{% endblocktranslate %}</span></li>
                 {% endfor %}
               </ol>
             </dd>

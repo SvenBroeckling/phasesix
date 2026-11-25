@@ -4,6 +4,7 @@ from bisect import bisect_right
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from django.utils.formats import number_format
 from django.utils.translation import gettext_lazy as _
 
 from apps.campaigns.statistics import LUCK_MIN_ROLLS
@@ -153,8 +154,8 @@ TITLE_RULES = (
         "storyteller",
         "gi-lorc-open-book",
         _("Storyteller"),
-        _("%(gm_rolls)s rolls at your own tables, %(player_rolls)s as a player."),
-        _("%(gm_rolls)s rolls at %(name)s's tables, %(player_rolls)s as a player."),
+        _("%(gm_rolls)s rolls at your own tables, %(player_rolls)s at other tables."),
+        _("%(gm_rolls)s rolls at %(name)s's tables, %(player_rolls)s at other tables."),
         storyteller,
     ),
     TitleRule(
@@ -169,17 +170,17 @@ TITLE_RULES = (
         "crit_magnet",
         "gi-lorc-star-swirl",
         _("Crit Magnet"),
-        _("You rolled crits more often than %(percentile)s %% of players."),
-        _("%(name)s rolled crits more often than %(percentile)s %% of players."),
+        _("You rolled crits more often than %(percentile)s%% of players."),
+        _("%(name)s rolled crits more often than %(percentile)s%% of players."),
         crit_magnet,
     ),
     TitleRule(
         "exploder",
         "gi-lorc-bright-explosion",
         _("Exploder"),
-        _("Your dice exploded more often than those of %(percentile)s %% of players."),
+        _("Your dice exploded more often than those of %(percentile)s%% of players."),
         _(
-            "%(name)s's dice exploded more often than those of %(percentile)s %% of "
+            "%(name)s's dice exploded more often than those of %(percentile)s%% of "
             "players."
         ),
         exploder,
@@ -188,24 +189,24 @@ TITLE_RULES = (
         "cursed_soul",
         "gi-lorc-cursed-star",
         _("Cursed Soul"),
-        _("%(percentile)s %% of players had more luck with their dice than you."),
-        _("%(percentile)s %% of players had more luck with their dice than %(name)s."),
+        _("%(percentile)s%% of players had more luck with their dice than you."),
+        _("%(percentile)s%% of players had more luck with their dice than %(name)s."),
         cursed_soul,
     ),
     TitleRule(
         "night_owl",
         "gi-lorc-owl",
         _("Night Owl"),
-        _("%(share)s %% of your rolls happened between 22:00 and 04:00."),
-        _("%(share)s %% of %(name)s's rolls happened between 22:00 and 04:00."),
+        _("%(share)s%% of your rolls happened between 10 p.m. and 4 a.m."),
+        _("%(share)s%% of %(name)s's rolls happened between 10 p.m. and 4 a.m."),
         night_owl,
     ),
     TitleRule(
         "weekend_warrior",
         "gi-lorc-sword-clash",
         _("Weekend Warrior"),
-        _("%(share)s %% of your rolls happened on a weekend."),
-        _("%(share)s %% of %(name)s's rolls happened on a weekend."),
+        _("%(share)s%% of your rolls happened on a weekend."),
+        _("%(share)s%% of %(name)s's rolls happened on a weekend."),
         weekend_warrior,
     ),
     TitleRule(
@@ -220,8 +221,8 @@ TITLE_RULES = (
         "loyal_companion",
         "gi-lorc-paw-heart",
         _("Loyal Companion"),
-        _("%(share)s %% of your rolls were made with %(character)s."),
-        _("%(share)s %% of %(name)s's rolls were made with %(character)s."),
+        _("%(share)s%% of your rolls were made with %(character)s."),
+        _("%(share)s%% of %(name)s's rolls were made with %(character)s."),
         loyal_companion,
     ),
 )
@@ -266,7 +267,13 @@ class Title:
     def reason(self, is_own, name):
         """The one-line reason, addressed to the user (``is_own``) or about ``name``."""
         template = self.rule.own_reason if is_own else self.rule.visitor_reason
-        return template % {**self.params, "name": name}
+        params = {
+            key: number_format(value, force_grouping=True)
+            if isinstance(value, int)
+            else value
+            for key, value in self.params.items()
+        }
+        return template % {**params, "name": name}
 
 
 @dataclass

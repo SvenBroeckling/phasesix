@@ -7,6 +7,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import FieldDoesNotExist
 from django.db.models import Count, F, Q, Subquery
 from django.db.models.functions import Coalesce
+from django.utils.formats import number_format
 from django.utils.translation import ngettext_lazy
 
 from apps.armory.models import Item, RiotGear, Weapon
@@ -77,91 +78,93 @@ WORLDBUILDING_KEYS = frozenset(
 
 CREATOR_TEXTS = {
     "homebrew_lineage": ngettext_lazy(
-        "%(count)s homebrew lineage", "%(count)s homebrew lineages", "count"
+        "%(count)s homebrew lineage", "%(count)s homebrew lineages", "number"
     ),
     "homebrew_template": ngettext_lazy(
-        "%(count)s homebrew template", "%(count)s homebrew templates", "count"
+        "%(count)s homebrew template", "%(count)s homebrew templates", "number"
     ),
     "homebrew_foe": ngettext_lazy(
-        "%(count)s homebrew foe", "%(count)s homebrew foes", "count"
+        "%(count)s homebrew foe", "%(count)s homebrew foes", "number"
     ),
     "homebrew_spell": ngettext_lazy(
-        "%(count)s homebrew spell", "%(count)s homebrew spells", "count"
+        "%(count)s homebrew spell", "%(count)s homebrew spells", "number"
     ),
     "homebrew_item": ngettext_lazy(
-        "%(count)s homebrew item", "%(count)s homebrew items", "count"
+        "%(count)s homebrew item", "%(count)s homebrew items", "number"
     ),
     "homebrew_weapon": ngettext_lazy(
-        "%(count)s homebrew weapon", "%(count)s homebrew weapons", "count"
+        "%(count)s homebrew weapon", "%(count)s homebrew weapons", "number"
     ),
     "homebrew_riot_gear": ngettext_lazy(
         "%(count)s piece of homebrew riot gear",
         "%(count)s pieces of homebrew riot gear",
-        "count",
+        "number",
     ),
     "homebrew_entity": ngettext_lazy(
-        "%(count)s homebrew entity", "%(count)s homebrew entities", "count"
+        "%(count)s homebrew entity", "%(count)s homebrew entities", "number"
     ),
     "homebrew_recipe": ngettext_lazy(
-        "%(count)s homebrew recipe", "%(count)s homebrew recipes", "count"
+        "%(count)s homebrew recipe", "%(count)s homebrew recipes", "number"
     ),
     "homebrew_body_modification": ngettext_lazy(
         "%(count)s homebrew body modification",
         "%(count)s homebrew body modifications",
-        "count",
+        "number",
     ),
     "wiki_page": ngettext_lazy(
-        "%(count)s wiki page written", "%(count)s wiki pages written", "count"
+        "%(count)s wiki page written", "%(count)s wiki pages written", "number"
     ),
     "wiki_image": ngettext_lazy(
-        "%(count)s wiki image uploaded", "%(count)s wiki images uploaded", "count"
+        "%(count)s wiki image uploaded", "%(count)s wiki images uploaded", "number"
     ),
-    "plot": ngettext_lazy("%(count)s plot written", "%(count)s plots written", "count"),
+    "plot": ngettext_lazy(
+        "%(count)s plot written", "%(count)s plots written", "number"
+    ),
     "forum_thread": ngettext_lazy(
-        "%(count)s forum thread started", "%(count)s forum threads started", "count"
+        "%(count)s forum thread started", "%(count)s forum threads started", "number"
     ),
     "forum_post": ngettext_lazy(
-        "%(count)s forum post", "%(count)s forum posts", "count"
+        "%(count)s forum post", "%(count)s forum posts", "number"
     ),
     f"table_object:{TableObject.KIND_MAP}": ngettext_lazy(
         "%(count)s map laid out on the table",
         "%(count)s maps laid out on the table",
-        "count",
+        "number",
     ),
     f"table_object:{TableObject.KIND_TOKEN}": ngettext_lazy(
         "%(count)s token placed on the table",
         "%(count)s tokens placed on the table",
-        "count",
+        "number",
     ),
     f"table_object:{TableObject.KIND_IMAGE}": ngettext_lazy(
         "%(count)s image shown on the table",
         "%(count)s images shown on the table",
-        "count",
+        "number",
     ),
     f"table_object:{TableObject.KIND_PROP}": ngettext_lazy(
         "%(count)s prop placed on the table",
         "%(count)s props placed on the table",
-        "count",
+        "number",
     ),
     f"table_object:{TableObject.KIND_PATH}": ngettext_lazy(
         "%(count)s path drawn on the table",
         "%(count)s paths drawn on the table",
-        "count",
+        "number",
     ),
     f"table_object:{TableObject.KIND_NOTE}": ngettext_lazy(
         "%(count)s note pinned to the table",
         "%(count)s notes pinned to the table",
-        "count",
+        "number",
     ),
     f"table_object:{TableObject.KIND_AUDIO}": ngettext_lazy(
         "%(count)s sound played at the table",
         "%(count)s sounds played at the table",
-        "count",
+        "number",
     ),
     f"table_object:{TableObject.KIND_VIDEO}": ngettext_lazy(
         "%(count)s video shown on the table",
         "%(count)s videos shown on the table",
-        "count",
+        "number",
     ),
 }
 
@@ -173,7 +176,11 @@ class CreatorLine:
 
     @property
     def text(self):
-        return CREATOR_TEXTS[self.key] % {"count": self.count}
+        # "number" picks the plural form, "count" is the grouped figure shown.
+        return CREATOR_TEXTS[self.key] % {
+            "number": self.count,
+            "count": number_format(self.count, force_grouping=True),
+        }
 
 
 @dataclass

@@ -305,6 +305,12 @@ class CreatorTests(WrapUpFixtureMixin, TestCase):
                 CreatorLine("table_object:token", 1).text,
                 "1 token placed on the table",
             )
+            self.assertEqual(CreatorLine("forum_post", 1500).text, "1,500 forum posts")
+        with translation.override("de"):
+            self.assertEqual(
+                CreatorLine("forum_post", 1500).text, "1.500 Forenbeiträge"
+            )
+            self.assertEqual(CreatorLine("forum_post", 1).text, "1 Forenbeitrag")
 
 
 class CreatorCopiesTests(WrapUpFixtureMixin, TestCase):
@@ -422,7 +428,7 @@ def title_keys(wrapup):
 def assert_reasons_format(test, title):
     """The title's reason fills every placeholder, for the owner and visitors."""
     with translation.override("en"):
-        test.assertNotIn("%", title.reason(True, "Sven").replace(" % ", ""))
+        test.assertNotRegex(title.reason(True, "Sven"), r"%\(|%%")
         test.assertIn("Sven", title.reason(False, "Sven"))
 
 
@@ -490,12 +496,31 @@ class TitleRuleTests(SimpleTestCase):
             self.assertEqual(str(title.name), "Night Owl")
             self.assertEqual(
                 title.reason(True, "Sven"),
-                "45 % of your rolls happened between 22:00 and 04:00.",
+                "45% of your rolls happened between 10 p.m. and 4 a.m.",
             )
             self.assertEqual(
                 title.reason(False, "Sven"),
-                "45 % of Sven's rolls happened between 22:00 and 04:00.",
+                "45% of Sven's rolls happened between 10 p.m. and 4 a.m.",
             )
+        with translation.override("de"):
+            self.assertEqual(
+                title.reason(True, "Sven"),
+                "45 % deiner Würfe fielen zwischen 22 und 4 Uhr.",
+            )
+
+    def test_reasons_group_large_numbers_in_the_viewers_language(self):
+        wrapup = neutral_wrapup(
+            tables=SimpleNamespace(
+                gm=SimpleNamespace(sessions=40, rolls=12345, own_rolls=10)
+            ),
+        )
+        title = titles(wrapup, COMMUNITY).titles[0]
+
+        self.assertEqual(title.key, "storyteller")
+        with translation.override("en"):
+            self.assertTrue(title.reason(True, "Sven").startswith("12,345 rolls"))
+        with translation.override("de"):
+            self.assertTrue(title.reason(False, "Sven").startswith("12.345 Würfe"))
 
     def test_wrapups_short_of_every_rule_are_adventurers(self):
         cases = {

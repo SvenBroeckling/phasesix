@@ -12,10 +12,10 @@
         <div class="col-12 col-md-7 d-flex align-items-center">
           <div class="card-body p-4">
             <div class="text-uppercase small text-body-secondary mb-1 wrapup-banner-eyebrow">
-              {% translate "Your year in review" %}
+              {% blocktranslate %}Your year with {{ brand_name }}{% endblocktranslate %}
             </div>
             <h2 class="mb-2 wrapup-banner-title">
-              {% blocktranslate with t_year=wrapup_year %}{{ t_year }} in Review{% endblocktranslate %}
+              {% blocktranslate with t_year=wrapup_year %}WrapUp {{ t_year }}{% endblocktranslate %}
             </h2>
             <p class="text-body-secondary mb-3">
               {% translate "Your characters, your best and worst rolls, your tables and the titles you earned." %}

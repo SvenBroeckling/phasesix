@@ -479,6 +479,14 @@ class ProfileView(DetailView):
             return self.render_to_response(context)
 
 
+def wrapup_display_name(user):
+    """The name the WrapUp shows for ``user``: the username, capitalised. A
+    username that looks like an e-mail address shows only its part before the
+    "@", since the page is public and its link gets shared."""
+    local_part, at, _domain = user.username.partition("@")
+    return capfirst(local_part if at and local_part else user.username)
+
+
 class YearlyWrapUpView(TemplateView):
     """A user's year in review. Public; visitors see only the details they
     could see elsewhere (``roll_detail_ids``, ``sheet_character_ids``,
@@ -604,11 +612,10 @@ class YearlyWrapUpView(TemplateView):
         }
 
     @staticmethod
-    def titles_display(wrapup, wrapup_user, is_own):
+    def titles_display(wrapup, name, is_own):
         """``(title, reason)`` pairs, the reasons worded for the viewer."""
         if wrapup.titles is None:
             return []
-        name = capfirst(wrapup_user.username)
         return [(title, title.reason(is_own, name)) for title in wrapup.titles.titles]
 
     def get_context_data(self, **kwargs):
@@ -623,6 +630,7 @@ class YearlyWrapUpView(TemplateView):
             User.objects.select_related("profile"), pk=self.kwargs["pk"]
         )
         is_own = self.request.user == wrapup_user
+        wrapup_name = wrapup_display_name(wrapup_user)
         wrapup = user_wrapup(wrapup_user, year)
         community = platform_wrapup(year)
 
@@ -649,6 +657,7 @@ class YearlyWrapUpView(TemplateView):
         context.update(
             {
                 "wrapup_user": wrapup_user,
+                "wrapup_name": wrapup_name,
                 "year": year,
                 "is_own": is_own,
                 "wrapup": wrapup,
@@ -665,7 +674,7 @@ class YearlyWrapUpView(TemplateView):
                 "visible_played": visible_played,
                 "hidden_played_count": len(played) - len(visible_played),
                 "dice_share": dice_share,
-                "titles_display": self.titles_display(wrapup, wrapup_user, is_own),
+                "titles_display": self.titles_display(wrapup, wrapup_name, is_own),
             }
         )
         return context

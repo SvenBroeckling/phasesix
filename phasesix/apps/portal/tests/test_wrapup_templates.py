@@ -5,15 +5,18 @@ from zoneinfo import ZoneInfo
 
 from django.contrib.auth.models import User
 from django.template.loader import render_to_string
-from django.test import RequestFactory, TestCase, override_settings
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import resolve, reverse
 from django.utils import translation
+from django.utils.translation import gettext, pgettext
 
 from apps.armory.models import CurrencyMap
 from apps.campaigns.models import Campaign, Roll
 from apps.characters.models import Character, Pronoun
 from apps.portal.models import Profile
 from apps.portal.tests.test_wrapup import WrapUpFixtureMixin
+from apps.portal.views import wrapup_display_name
+from apps.portal.wrapup.base import local_today
 from apps.rules.models import Extension, Lineage
 
 BERLIN = ZoneInfo("Europe/Berlin")
@@ -146,6 +149,7 @@ class WrapUpChapterTemplateTests(TestCase):
                 dice=4321,
                 successes=2000,
                 success_rate=0.46,
+                success_percent=46,
                 luck_percentile=72,
                 crits=31,
                 exploded=99,
@@ -197,7 +201,7 @@ class WrapUpChapterTemplateTests(TestCase):
             explode_rates=[],
         )
 
-    def render(self, viewer, has_rolls=True, **overrides):
+    def render(self, viewer, has_rolls=True, language="en", **overrides):
         path = reverse("portal:wrapup", kwargs={"pk": self.owner.pk, "year": 2025})
         request = RequestFactory().get(path)
         request.resolver_match = resolve(path)
@@ -206,6 +210,7 @@ class WrapUpChapterTemplateTests(TestCase):
         is_own = viewer == self.owner
         context = {
             "wrapup_user": self.owner,
+            "wrapup_name": "Sven",
             "year": 2025,
             "is_own": is_own,
             "wrapup": self.wrapup_data(has_rolls),
@@ -232,7 +237,7 @@ class WrapUpChapterTemplateTests(TestCase):
             ],
         }
         context.update(overrides)
-        with translation.override("en"):
+        with translation.override(language):
             return render_to_string(
                 "portal/yearly_wrapup.html", context, request=request
             )
@@ -256,7 +261,9 @@ class WrapUpChapterTemplateTests(TestCase):
         self.assertIn("Your best rolls", html)
         self.assertIn("Secret Table", html)
         self.assertIn('<span class="text-muted">= 24</span>', html)
-        self.assertIn("You threw 1.8 % of all dice this year.", html)
+        self.assertIn("You threw 1.8% of all dice this year.", html)
+        self.assertIn("<title>Sven's WrapUp 2025", html)
+        self.assertIn('<span class="wrapup-number">46%</span>', html)
 
     def test_pure_game_master_gets_gm_tables_and_titles_without_rolls(self, thumbnail):
         html = self.render(
@@ -278,6 +285,48 @@ class WrapUpChapterTemplateTests(TestCase):
         visitor_html = self.render(self.visitor, has_rolls=False, visible_played=[])
         self.assertIn("Sven did not roll for a character of their own", visitor_html)
         self.assertIn("Sven ran the table.", visitor_html)
+
+    def test_numbers_are_grouped_in_the_viewers_language(self, thumbnail):
+        self.assertIn('data-wrapup-count="1234">1,234</dd>', self.render(self.owner))
+        german = self.render(self.owner, language="de")
+        self.assertIn('data-wrapup-count="1234">1.234</dd>', german)
+        self.assertIn("46 %", german)
+
+    def test_sparse_year_leaves_out_empty_padding(self, thumbnail):
+        wrapup = self.wrapup_data()
+        table_year = wrapup.table_year
+        table_year.month_bars = [
+            (date(2025, m, 1), 1 if m == 3 else 0, 100 if m == 3 else 0)
+            for m in range(1, 13)
+        ]
+        table_year.busiest_month = 3
+        table_year.longest_week_streak = 1
+        table_year.last_roll = table_year.first_roll
+        wrapup.dice.top_headers = [("Slingshot", 1)]
+
+        html = self.render(self.owner, wrapup=wrapup)
+
+        self.assertEqual(
+            html.count('class="wrapup-bar-value" aria-hidden="true"></span>'), 11
+        )
+        self.assertNotIn("Last roll", html)
+        self.assertNotIn("Longest streak", html)
+        self.assertNotIn("Slingshot", html)
+        self.assertIn("First roll", html)
+
+    def test_outro_looks_ahead_only_in_the_current_year(self, thumbnail):
+        this_year = local_today().year
+        self.assertIn("See you at the table.", self.render(self.owner))
+        self.assertIn(
+            f"See you at the table in {this_year + 1}.",
+            self.render(self.owner, year=this_year),
+        )
+
+    def test_creator_chapter_and_world_badge_translate_apart(self, thumbnail):
+        self.assertIn("Erschaffenes", self.render(self.owner, language="de"))
+        with translation.override("de"):
+            self.assertEqual(pgettext("wrapup chapter", "Creator"), "Erschaffenes")
+            self.assertEqual(gettext("Creator"), "Urheber")
 
 
 @override_settings(COMPRESS_ENABLED=False)
@@ -327,3 +376,26 @@ class WrapUpPageTests(WrapUpFixtureMixin, TestCase):
         self.assertNotContains(response, "Beta")
         self.assertNotContains(response, f'href="{sheet_url}"')
         self.assertNotIn(self.beta.pk, response.context["sheet_character_ids"])
+
+    def test_e_mail_usernames_show_only_their_local_part(self, thumbnail):
+        User.objects.filter(pk=self.game_master.pk).update(
+            username="wrapup.gm@example.org"
+        )
+
+        response = self.page(self.visitor, owner=self.game_master)
+
+        self.assertEqual(response.context["wrapup_name"], "Wrapup.gm")
+        self.assertNotContains(response, "example.org")
+        self.assertContains(response, "<title>Wrapup.gm's WrapUp 2025")
+        self.assertContains(response, "rolls at Wrapup.gm&#x27;s tables")
+
+
+class WrapUpDisplayNameTests(SimpleTestCase):
+    def test_masks_the_domain_of_e_mail_usernames(self):
+        for username, name in (
+            ("ash@example.org", "Ash"),
+            ("ash", "Ash"),
+            ("@ash", "@ash"),
+        ):
+            with self.subTest(username=username):
+                self.assertEqual(wrapup_display_name(User(username=username)), name)
