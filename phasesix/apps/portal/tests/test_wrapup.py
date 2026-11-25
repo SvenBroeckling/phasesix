@@ -24,6 +24,7 @@ from apps.portal.wrapup import (
     WRAPUP_ART,
     WRAPUP_CTA_ART,
     WRAPUP_DEFAULT_ART,
+    WRAPUP_RELEASE,
     WRAPUP_TIME_ZONE,
     WRAPUP_VERSION,
     banner_wrapup_year,
@@ -48,18 +49,32 @@ def local(*args):
 
 
 class WrapUpBaseTests(TestCase):
-    def test_years_are_local_and_released_on_the_first_of_december(self):
+    def test_years_are_local_and_released_on_the_release_day(self):
         start, end = year_bounds(2025)
 
         # Half open, in local time.
         self.assertEqual(start, local(2025, 1, 1))
         self.assertEqual(end, local(2026, 1, 1))
         self.assertEqual(start.utcoffset().total_seconds(), 3600)
-        self.assertEqual(latest_wrapup_year(date(2026, 11, 30)), 2025)
-        self.assertEqual(latest_wrapup_year(date(2026, 12, 1)), 2026)
-        self.assertEqual(latest_wrapup_year(date(2027, 1, 31)), 2026)
+        self.assertEqual(WRAPUP_RELEASE, (11, 25))
+        for moment, latest in (
+            # Local midnight: 23:00 UTC on 24 November.
+            ((2026, 11, 24, 23, 59), 2025),
+            ((2026, 11, 25, 0, 0), 2026),
+            ((2026, 12, 31, 23, 59), 2026),
+            ((2027, 1, 1, 0, 0), 2026),
+            ((2027, 1, 31, 23, 59), 2026),
+            ((2027, 2, 1, 0, 0), 2026),
+            ((2027, 11, 24, 23, 59), 2026),
+            ((2027, 11, 25, 0, 0), 2027),
+        ):
+            with (
+                self.subTest(moment=moment),
+                patch("django.utils.timezone.now", return_value=local(*moment)),
+            ):
+                self.assertEqual(latest_wrapup_year(), latest)
         # From the latest back to 2023.
-        self.assertEqual(wrapup_years(date(2026, 12, 1)), [2026, 2025, 2024, 2023])
+        self.assertEqual(wrapup_years(date(2026, 11, 25)), [2026, 2025, 2024, 2023])
         self.assertEqual(wrapup_years(date(2024, 6, 1)), [2023])
 
     def test_every_mapped_artwork_exists(self):
@@ -377,14 +392,14 @@ class MemberSinceTests(WrapUpFixtureMixin, TestCase):
 
 class UserWrapUpYearsTests(WrapUpFixtureMixin, TestCase):
     def test_years_with_own_rolls_or_rolls_at_own_tables(self):
-        today = date(2026, 12, 1)
+        today = date(2026, 11, 25)
 
         # Local years: the player's rolls at 23:59 on 31 Dec 2024 and at
         # midnight on 1 Jan 2026 are no 2025 rolls.
         self.assertEqual(user_wrapup_years(self.player, today), [2026, 2025, 2024])
         # Before the release, the current year is left out.
         self.assertEqual(
-            user_wrapup_years(self.player, date(2026, 11, 30)), [2025, 2024]
+            user_wrapup_years(self.player, date(2026, 11, 24)), [2025, 2024]
         )
         # A game master without characters of their own has their tables' years.
         self.assertEqual(user_wrapup_years(self.game_master, today), [2025])
@@ -392,7 +407,7 @@ class UserWrapUpYearsTests(WrapUpFixtureMixin, TestCase):
         self.assertEqual(user_wrapup_years(self.visitor, today), [])
 
     def test_cached_per_user_and_latest_year(self):
-        today = date(2026, 12, 1)
+        today = date(2026, 11, 25)
         key = f"wrapup:{WRAPUP_VERSION}:years:{self.player.pk}:2026"
         with CaptureQueriesContext(connection) as ctx:
             self.assertEqual(user_wrapup_years(self.player, today), [2026, 2025, 2024])
@@ -407,7 +422,7 @@ class UserWrapUpYearsTests(WrapUpFixtureMixin, TestCase):
         # Other users and other latest years have keys of their own.
         self.assertEqual(user_wrapup_years(self.rival, today), [2025])
         self.assertEqual(
-            user_wrapup_years(self.player, date(2026, 11, 30)), [2025, 2024, 2023]
+            user_wrapup_years(self.player, date(2026, 11, 24)), [2025, 2024, 2023]
         )
 
         cache.delete(key)
@@ -415,18 +430,19 @@ class UserWrapUpYearsTests(WrapUpFixtureMixin, TestCase):
             user_wrapup_years(self.player, today), [2026, 2025, 2024, 2023]
         )
 
-    def test_cache_timeout_follows_the_latest_year(self):
-        for today, latest, timeout in (
-            # From the release on, the latest year is still running.
-            (date(2026, 12, 1), 2026, CURRENT_YEAR_TIMEOUT),
-            (date(2026, 12, 31), 2026, CURRENT_YEAR_TIMEOUT),
-            # Before, every listed year is over.
-            (date(2026, 11, 30), 2025, PAST_YEAR_TIMEOUT),
-            (date(2027, 1, 1), 2026, PAST_YEAR_TIMEOUT),
+    def test_cache_key_and_timeout_change_on_the_release_day(self):
+        for moment, latest, timeout in (
+            # Before the release, every listed year is over.
+            ((2026, 11, 24, 23, 59), 2025, PAST_YEAR_TIMEOUT),
+            # From the release day (local midnight) on, the latest year is
+            # the current one and still running: a new key, a short timeout.
+            ((2026, 11, 25, 0, 0), 2026, CURRENT_YEAR_TIMEOUT),
+            ((2026, 12, 31, 23, 59), 2026, CURRENT_YEAR_TIMEOUT),
+            ((2027, 1, 1, 0, 0), 2026, PAST_YEAR_TIMEOUT),
         ):
             with (
-                self.subTest(today=today),
-                patch("apps.portal.wrapup.base.local_today", return_value=today),
+                self.subTest(moment=moment),
+                patch("django.utils.timezone.now", return_value=local(*moment)),
                 patch.object(cache, "set", wraps=cache.set) as cache_set,
             ):
                 cache.clear()
@@ -481,7 +497,9 @@ class YearlyWrapUpViewTests(WrapUpFixtureMixin, TestCase):
     def test_owner_sees_every_roll_detail_and_campaign(self):
         self.client.force_login(self.player)
 
-        context = self.client.get(self.url()).context
+        # Before the 2026 release, so "other years" doesn't depend on the date.
+        with patch("django.utils.timezone.now", return_value=local(2026, 11, 24, 12)):
+            context = self.client.get(self.url()).context
 
         self.assertEqual(context["wrapup_user"], self.player)
         self.assertEqual(context["year"], YEAR)
@@ -489,7 +507,7 @@ class YearlyWrapUpViewTests(WrapUpFixtureMixin, TestCase):
         self.assertEqual(context["wrapup"].hero.rolls, 5)
         self.assertEqual(context["community"].rolls, 7)
         self.assertTrue(context["art_url"].endswith("img/wrapup_2025.jpg"))
-        # Only other years in which the player rolled.
+        # Only other released years in which the player rolled.
         self.assertEqual(context["other_years"], [2024])
         self.assertAlmostEqual(context["dice_share"], 16 / 25 * 100)
         self.assertTrue(
@@ -685,9 +703,11 @@ class ReleaseGatingTests(WrapUpFixtureMixin, TestCase):
     def test_index_shows_the_banner_only_in_season(self):
         url = reverse("portal:wrapup", kwargs={"pk": self.player.pk, "year": 2026})
         for moment, shown in (
-            ((2026, 12, 1, 0, 0), True),
+            ((2026, 11, 25, 0, 0), True),
+            ((2026, 12, 31, 23, 59), True),
+            ((2027, 1, 1, 0, 0), True),
             ((2027, 1, 31, 23, 59), True),
-            ((2026, 11, 30, 23, 59), False),
+            ((2026, 11, 24, 23, 59), False),
             ((2027, 2, 1, 0, 0), False),
         ):
             with self.subTest(moment=moment), self.at(*moment):
@@ -717,7 +737,7 @@ class ReleaseGatingTests(WrapUpFixtureMixin, TestCase):
             self.assertIsNone(banner_wrapup_year(self.rival))
 
     def test_current_year_opens_by_link_before_its_release(self):
-        with self.at(2026, 10, 28, 12):
+        with self.at(2026, 11, 24, 23, 59):
             current = self.client.get(self.url(year=2026))
             future = self.client.get(self.url(year=2027))
             early = self.client.get(self.url(year=2022))
@@ -733,8 +753,8 @@ class ReleaseGatingTests(WrapUpFixtureMixin, TestCase):
         # Only years with rolls: the player's first roll is from 31 Dec 2024.
         self.assertEqual([year for year, _ in profile.context["wrapups"]], [2025, 2024])
 
-        # From 1 December, the profile lists the year with its call-to-action art.
-        with self.at(2026, 12, 1, 12):
+        # From 25 November, the profile lists the year with its call-to-action art.
+        with self.at(2026, 11, 25, 0, 0):
             profile = self.client.get(self.player.profile.get_absolute_url())
         wrapups = dict(profile.context["wrapups"])
         self.assertEqual(list(wrapups), [2026, 2025, 2024])
