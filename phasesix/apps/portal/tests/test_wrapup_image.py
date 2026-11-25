@@ -14,7 +14,11 @@ from apps.portal.wrapup.og_image import (
     OG_HEIGHT,
     OG_STYLES,
     OG_WIDTH,
+    OgContent,
+    _logo,
+    _phasesix_logo,
     og_brand,
+    og_digest,
     og_stats,
     render_og_image,
 )
@@ -152,6 +156,33 @@ class WrapUpImageTests(WrapUpFixtureMixin, TestCase):
         # A logo that cannot be read leaves only the name.
         broken = SimpleNamespace(**{**vars(brand), "logo": io.BytesIO(b"no image")})
         self.assertTrue(render_og_image(render.call_args.args[0], broken))
+        # So does one over Pillow's decompression bomb limit.
+        self.assertIsNotNone(_logo(brand))
+        with patch.object(Image, "MAX_IMAGE_PIXELS", 10):
+            self.assertIsNone(_logo(brand))
+
+    def test_phasesix_logo_is_looked_up_once(self):
+        _phasesix_logo.cache_clear()
+        self.addCleanup(_phasesix_logo.cache_clear)
+        with patch(
+            "apps.portal.wrapup.og_image.finders.find", return_value="/logo.png"
+        ) as find:
+            first = og_brand(SimpleNamespace(world=None))
+            second = og_brand(SimpleNamespace(world=None))
+        self.assertEqual((first.logo, second.logo), ("/logo.png", "/logo.png"))
+        find.assert_called_once()
+
+    def test_new_art_for_a_year_changes_the_digest(self):
+        """Swapping a year's art file draws new images without bumping OG_VERSION."""
+        content = OgContent(title="WrapUp", stats=(), badge=None, year=YEAR)
+        brand = og_brand(SimpleNamespace(world=None))
+        before = og_digest(content, brand)
+        self.assertEqual(og_digest(content, brand), before)
+        with patch(
+            "apps.portal.wrapup.og_image.wrapup_art",
+            return_value="img/wrapup_2023.jpg",
+        ):
+            self.assertNotEqual(og_digest(content, brand), before)
 
     def test_labels_are_singular_for_one(self):
         def hero(count):

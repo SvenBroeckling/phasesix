@@ -1,12 +1,14 @@
 """Error pages for 400, 403, 404 and 500 (``handler400`` ... in ``phasesix.urls``).
 
-The 4xx pages use the normal site layout. The 500 page must render when the database, the cache or a context
+The 4xx pages use the normal site layout, or a compact fragment when a script fetched the page into a modal or
+sidebar (``wants_fragment``). The 500 page must render when the database, the cache or a context
 processor is what failed, so it is a standalone template rendered without the request (no context processors), without
 database queries and without the compressor or the import map; the brand comes from ``request.world`` if the
 middleware got that far, else from the host name.
 """
 
 import logging
+from urllib.parse import urlsplit
 
 from django.core.exceptions import DisallowedHost
 from django.http import HttpResponseServerError
@@ -14,6 +16,7 @@ from django.shortcuts import render
 from django.template import loader
 from django.templatetags.static import static
 from django.utils import translation
+from django.utils.cache import patch_vary_headers
 from django.utils.http import url_has_allowed_host_and_scheme
 
 logger = logging.getLogger(__name__)
@@ -90,18 +93,51 @@ def _back_url(request):
     return ""
 
 
-def _error_page(request, status, template_name):
-    world = getattr(request, "world", None)
-    return render(
+#: Request headers that tell a fetch (modal, sidebar, HTMX) from a top-level page load.
+FRAGMENT_HEADERS = ("Sec-Fetch-Dest", "HX-Request", "X-Requested-With")
+
+
+def wants_fragment(request):
+    """Whether the 4xx answer goes into part of a page, not a browser tab.
+
+    ``modals.js`` and ``sidebar_right.js`` use a plain ``fetch()`` and put any answer into the page, which browsers
+    send with ``Sec-Fetch-Dest: empty``; a navigation sends ``document`` (or ``iframe`` for the iframe modals).
+    Without the header (old browsers, scripts) the full page is the safe choice.
+    """
+    headers = request.headers
+    destination = headers.get("sec-fetch-dest", "")
+    return (
+        bool(destination and destination not in ("document", "iframe", "frame"))
+        or headers.get("hx-request") == "true"
+        or headers.get("x-requested-with") == "XMLHttpRequest"
+    )
+
+
+def _error_page(request, status):
+    fragment = wants_fragment(request)
+    back_url = _back_url(request)
+    if fragment:
+        # In a modal or sidebar, logging in returns to the page that opened it.
+        login_next = (
+            urlsplit(back_url)._replace(scheme="", netloc="").geturl()
+            if back_url
+            else "/"
+        )
+    else:
+        login_next = request.get_full_path()
+    context = {"status_code": status, "back_url": back_url, "login_next": login_next}
+    if not fragment:
+        context["error_backdrop_url"] = _world_backdrop_url(
+            getattr(request, "world", None)
+        )
+    response = render(
         request,
-        template_name,
-        {
-            "status_code": status,
-            "back_url": _back_url(request),
-            "error_backdrop_url": _world_backdrop_url(world),
-        },
+        "errors/fragment.html" if fragment else "errors/error.html",
+        context,
         status=status,
     )
+    patch_vary_headers(response, FRAGMENT_HEADERS)
+    return response
 
 
 def _world_backdrop_url(world):
@@ -116,15 +152,15 @@ def _world_backdrop_url(world):
 
 
 def bad_request(request, exception):
-    return _error_page(request, 400, "errors/error.html")
+    return _error_page(request, 400)
 
 
 def permission_denied(request, exception):
-    return _error_page(request, 403, "errors/error.html")
+    return _error_page(request, 403)
 
 
 def page_not_found(request, exception):
-    return _error_page(request, 404, "errors/error.html")
+    return _error_page(request, 404)
 
 
 def _host_name(request):
