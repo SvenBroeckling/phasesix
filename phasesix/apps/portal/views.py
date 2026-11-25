@@ -621,9 +621,9 @@ class YearlyWrapUpView(TemplateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         year = self.kwargs["year"]
-        # The current year opens by direct link before its release on
-        # 1 December, so it can be previewed while the start page and the
-        # profile still leave it out.
+        # The current year opens by direct link before its release day
+        # (``WRAPUP_RELEASE``), so it can be previewed while the start page
+        # and the profile still leave it out.
         if not WRAPUP_FIRST_YEAR <= year <= local_today().year:
             raise Http404("No WrapUp for this year.")
         wrapup_user = get_object_or_404(

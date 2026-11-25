@@ -1,7 +1,7 @@
 """Year bounds, release years, artwork and caching shared by every WrapUp chapter."""
 
 from bisect import bisect_left
-from datetime import datetime
+from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from django.core.cache import cache
@@ -18,6 +18,11 @@ WRAPUP_VERSION = 4
 
 #: Years, days, weekdays and hours are counted in the players' local time.
 WRAPUP_TIME_ZONE = ZoneInfo("Europe/Berlin")
+
+#: (month, day) a year's WrapUp comes out, in ``WRAPUP_TIME_ZONE``: from then
+#: on it is the latest WrapUp, and the start page advertises it until the
+#: end of January.
+WRAPUP_RELEASE = (11, 25)
 
 #: Header artwork per year, as static paths.
 WRAPUP_ART = {
@@ -54,10 +59,15 @@ def year_bounds(year):
     )
 
 
+def release_day(year):
+    """The local date ``year``'s WrapUp comes out (``WRAPUP_RELEASE``)."""
+    return date(year, *WRAPUP_RELEASE)
+
+
 def latest_wrapup_year(today=None):
-    """The current year from 1 December on, the previous year before."""
+    """The current year from its release day on, the previous year before."""
     today = today or local_today()
-    return today.year if today.month == 12 else today.year - 1
+    return today.year if today >= release_day(today.year) else today.year - 1
 
 
 def wrapup_years(today=None):
@@ -69,8 +79,9 @@ def user_wrapup_years(user, today=None):
     """The ``wrapup_years`` with a roll of ``user``'s characters or at their
     tables, newest first: the years whose WrapUp has something to show.
 
-    Cached like the WrapUp of the latest year: 1 hour in December, 7 days
-    before, when every listed year is over.
+    Cached like the WrapUp of the latest year, under a key that changes with
+    it on the release day: 1 hour from the release day to the end of the
+    year, 7 days before, when every listed year is over.
     """
     years = wrapup_years(today)
     if not years:
@@ -114,11 +125,12 @@ def _years_with_rolls(user, start, end):
 def banner_wrapup_year(user, today=None):
     """The WrapUp year the start page advertises to ``user``, or None.
 
-    The banner runs from 1 December to 31 January, for the latest year, and
-    only for users with a roll in that year.
+    The banner runs from the release day to 31 January, for the latest year,
+    and only for users with a roll in that year.
     """
     today = today or local_today()
-    if today.month not in (12, 1) or not user.is_authenticated:
+    in_season = today >= release_day(today.year) or today.month == 1
+    if not in_season or not user.is_authenticated:
         return None
     year = latest_wrapup_year(today)
     start, end = year_bounds(year)
@@ -149,7 +161,8 @@ def cache_key(*parts):
 
 
 def cached(key, year, compute):
-    """``compute()``, cached for 7 days for a past year, 1 hour for the current one."""
+    """``compute()``, cached for 7 days for a past year, 1 hour for the current
+    one: a released WrapUp of the current year changes until 31 December."""
     result = cache.get(key)
     if result is None:
         result = compute()
