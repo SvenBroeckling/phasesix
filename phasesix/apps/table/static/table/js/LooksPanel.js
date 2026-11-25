@@ -32,15 +32,19 @@ export class LooksPanel {
    * @param {{url: string, csrfToken: string, initial?: TablePreferences | null, previewName?: string,
    *   onFrame: (frame: TokenFrame) => void, onPingStyle?: (style: PingStyle) => void,
    *   onColor?: (color: string) => void, onTrailStyle?: (style: string) => void,
+   *   foreignGmFrame?: () => boolean,
    *   userId?: () => number | null, notify: (message: string) => void}} options
+   *   `foreignGmFrame`: the user is a game master here, but the GM's tokens wear the frame of
+   *   the table's owner (another game master of a master plot's table)
    */
-  constructor({ url, csrfToken, initial, previewName = "", onFrame, onPingStyle = () => {}, onColor = () => {}, onTrailStyle = () => {}, userId = () => null, notify }) {
+  constructor({ url, csrfToken, initial, previewName = "", onFrame, onPingStyle = () => {}, onColor = () => {}, onTrailStyle = () => {}, foreignGmFrame = () => false, userId = () => null, notify }) {
     this.url = url;
     this.csrfToken = csrfToken;
     this.onFrame = onFrame;
     this.onPingStyle = onPingStyle;
     this.onColor = onColor;
     this.onTrailStyle = onTrailStyle;
+    this.foreignGmFrame = foreignGmFrame;
     this.userId = userId;
     this.notify = notify;
     this.previewName = previewName;
@@ -152,6 +156,11 @@ export class LooksPanel {
   /** The token frames, a small round token each. */
   _buildFrames() {
     const section = this.section("frame", t("looks.frame"), t("looks.frameHint"));
+    // For a game master whose frame the GM's tokens do not wear here: the choice still counts
+    // on their own tables.
+    this.frameOwnerHint = element("p", "table-looks__hint table-looks__owner-hint", t("looks.frameOwnerHint"));
+    this.frameOwnerHint.hidden = true;
+    section.body.append(this.frameOwnerHint);
     const grid = this.tiles(t("looks.frame"));
     for (const frame of TOKEN_FRAMES) {
       const token = previewToken(frame, "round", initials(this.previewName, "★"));
@@ -348,6 +357,7 @@ export class LooksPanel {
     for (const [name, input] of this.frameInputs) input.checked = name === prefs.token_frame;
     for (const [name, input] of this.pingInputs) input.checked = name === prefs.ping_style;
     this.frameSection.current.textContent = tOr(`frame.${prefs.token_frame}`, prefs.token_frame);
+    this.frameOwnerHint.hidden = !this.foreignGmFrame();
     this.pingSection.current.textContent = tOr(`ping.style.${prefs.ping_style}`, prefs.ping_style);
     this._showColor(prefs.color);
     this._recolorPings();

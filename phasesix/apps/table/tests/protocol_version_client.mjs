@@ -227,10 +227,11 @@ function tabStorage() {
     removeItem: (key) => values.delete(key),
   };
 }
-function page(storage) {
+/** `random`: the source that spreads the retry pauses; 0.5 leaves them as they are written. */
+function page(storage, random = () => 0.5) {
   const root = new Element("div");
   const state = { reloads: 0 };
-  const reload = new ProtocolReload({ root, storage, now: () => clock, reload: () => { state.reloads += 1; } });
+  const reload = new ProtocolReload({ root, storage, now: () => clock, random, reload: () => { state.reloads += 1; } });
   const text = () => root.all().filter((element) => element.tagName === "P").map((element) => element.textContent).join("|");
   const button = () => root.all().find((element) => element.tagName === "BUTTON") || null;
   return { reload, state, root, text, button };
@@ -292,6 +293,42 @@ advance(1000);
 await settle();
 assert.equal(late.state.reloads, 1);
 timers.clear();
+
+// The pauses are spread by a quarter either way, so the tabs of a table don't all ask at once:
+// the same 15 s pause is 11.25 s for one tab and nearly 18.75 s for another.
+for (const [random, pause] of [[0, 11250], [0.5, 15000], [0.9999, 18749]]) {
+  const spreadStorage = tabStorage();
+  spreadStorage.setItem("table.protocolReload", JSON.stringify({ attempts: 1, at: clock }));
+  const spread = page(spreadStorage, () => random);
+  spread.reload.mismatched();
+  await settle();
+  const [timer] = [...timers.values()];
+  assert.equal(timers.size, 1);
+  assert.equal(timer.delay, pause, `random ${random}`);
+  advance(pause - 1);
+  await settle();
+  assert.equal(spread.state.reloads, 0);
+  advance(1);
+  await settle();
+  assert.equal(spread.state.reloads, 1);
+  timers.clear();
+}
+// The longest pause is spread too, and the page's own source is Math.random.
+{
+  const spreadStorage = tabStorage();
+  spreadStorage.setItem("table.protocolReload", JSON.stringify({ attempts: 9, at: clock }));
+  const spread = page(spreadStorage, () => 0);
+  spread.reload.mismatched();
+  await settle();
+  assert.equal([...timers.values()][0].delay, 15 * 60000 * 0.75);
+  timers.clear();
+  const own = new ProtocolReload({ root: new Element("div"), storage: tabStorage(), now: () => clock });
+  assert.equal(own.random, Math.random);
+  const delays = new Set();
+  for (let run = 0; run < 20; run++) { own._retryLater(1); const delay = [...timers.values()].at(-1).delay; assert.ok(delay >= 11250 && delay <= 18750, String(delay)); delays.add(delay); }
+  assert.ok(delays.size > 1, "the page's pauses differ from try to try");
+  timers.clear();
+}
 
 // The button reloads now.
 let asked = page(storage);

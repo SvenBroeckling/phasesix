@@ -759,6 +759,10 @@ def table_labels() -> dict[str, str]:
         "looks.frameHint": pgettext(
             "table", "Around the tokens you play; the GM's frame is on all others."
         ),
+        "looks.frameOwnerHint": pgettext(
+            "table",
+            "At this table the GM's tokens wear the frame of the table's owner. Yours shows at your own tables.",
+        ),
         "looks.saving": pgettext("table", "Saving…"),
         "looks.saved": pgettext("table", "Saved"),
         "looks.saveError": pgettext("table", "Could not save: {message}"),
@@ -1113,6 +1117,9 @@ def table_labels() -> dict[str, str]:
         ),
         "map.distance": pgettext("table", "Distance per cell"),
         "map.fog": pgettext("table", "Fog of war"),
+        "map.fogNeedsGrid": pgettext(
+            "table", 'Fog of war needs the grid. Switch on "Show grid".'
+        ),
         "map.fogRange": pgettext("table", "Reveal range"),
         "map.fogReset": pgettext("table", "Reset fog"),
         "map.fogResetTitle": pgettext(

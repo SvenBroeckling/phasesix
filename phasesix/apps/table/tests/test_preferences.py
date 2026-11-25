@@ -486,6 +486,20 @@ class FrameRegistryTest(SimpleTestCase):
             with self.subTest(style=style):
                 self.assertIn(f"trail.{style}", labels)
 
+    def test_every_trail_style_has_a_rule_in_the_stylesheet(self):
+        # A style without one would be drawn as invisible marks.
+        root = Path(preferences.__file__).parent / "static" / "table"
+        source = (root / "js" / "tokenMotion.js").read_text(encoding="utf-8")
+        block = re.search(r"const TRAIL_STYLES = \{(.*?)\n\};", source, re.DOTALL)
+        names = re.findall(r"^\s*(\w+): \{", block.group(1), re.MULTILINE)
+        self.assertEqual(("none", *names), preferences.TRAIL_STYLES)
+        css = (root / "css" / "token-trails.css").read_text(encoding="utf-8")
+        for name in names:
+            with self.subTest(style=name):
+                self.assertRegex(
+                    css, rf"\n\.table-token-trail--{name}(::before|::after)?[ ,{{]"
+                )
+
     def test_every_frame_but_classic_has_a_builder_and_colours(self):
         root = Path(preferences.__file__).parent / "static" / "table"
         script = (root / "js" / "objects" / "tokenFrames.js").read_text(

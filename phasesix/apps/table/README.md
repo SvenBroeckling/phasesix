@@ -249,7 +249,9 @@ until it is reloaded.
   (`table.protocolReload`). A page that still has the wrong version after a reload (a deploy
   still running, a web process that still renders the old import map) keeps a notice with a
   "Reload now" button and reloads on its own only after growing pauses: 15 s, 1 min, 5 min,
-  then every 15 min; failed checks of the page lengthen the pauses the same way. A connection
+  then every 15 min, each a quarter shorter or longer by chance (`RETRY_SPREAD`), so the tabs
+  of a table don't all fetch the page at the same instant; failed checks of the page lengthen
+  the pauses the same way. A connection
   with the matching version clears the note. Without `sessionStorage` the page never reloads
   on its own; the notice and the button stay.
 - A client that names no version was loaded before versions existed. It is served as before
@@ -540,7 +542,9 @@ Touch is told apart by `pointerType === "touch"`; mouse and pen work as describe
   does what a double click does where that does something: finish the path being drawn, edit
   a path or its nodes, open the character, pet or foe (`canOpenCharacter`). Anywhere else, on
   the empty table or a token the user cannot open, it pings there, like the mouse's held press,
-  and buzzes briefly where `navigator.vibrate` exists. Each tap still selects or deselects at
+  and buzzes briefly where `navigator.vibrate` exists and the user has tapped or typed on the
+  page before (`TouchTaps.vibrate`: Chrome refuses a buzz before that and logs an error). Each
+  tap still selects or deselects at
   once; the browser's `dblclick` after two taps is ignored, so nothing runs twice.
 - **Long press** (500 ms within 10 px) opens the context menu a right click would open there
   (`_menuAt`): the GM's full menu, a player's entries for the tokens they control. Where there is
@@ -820,7 +824,8 @@ trails. The members are everyone `Table.role_for` lets act:
 
 The GM's tokens wear one frame for everyone: `gm` is the frame of `gm_id`, the campaign's creator
 or, on a master plot's table, the plot's author. Another game master there chooses a frame without
-changing these tokens (`Table._showOwnFrame`).
+changing these tokens (`Table._showOwnFrame`), and the Appearance panel's frame section tells
+them so (`looks.frameOwnerHint`).
 
 Viewers are no members: they act on nothing, and only their presence dot has a colour. Their
 presence entry carries it, read once when they connect, so a viewer's new colour shows after
@@ -846,6 +851,10 @@ user moves, in their colour, on everyone's screen, the GM's like a player's.
   `tokens.gather` and of a battlemap's move for the tokens it carries. Without one it is the `by`
   of the drag's last `object.preview`, else the one user who controls the token. A move nobody
   made leaves the default trail. A glide keeps the trail it began with.
+- A glide stamps its marks with the animation frame's timestamp. Firefox reports that up to a
+  millisecond later than `performance.now()` read in the same frame, so `TokenTrailRenderer`
+  draws a mark stamped up to `AHEAD_TOLERANCE_MS` ahead of the clock as made now (it used to
+  drop such marks, which left gaps in Firefox) and refuses one further ahead.
 - Whether trails show at all is the device's matter: the Performance tab's "Gliding tokens"
   switch, "Reduce effects" and the system's reduced motion hide every trail, whatever the movers
   chose.
@@ -1357,7 +1366,8 @@ revealed: there are no walls and no line of sight. All of it is per map object.
   `arcane`, `static`). In px the range is `range / grid.amount * grid.size`.
 - **Where it applies.** Fog covers a map only where it is the battlemap at a point (the rule of
   "Tokens on battlemaps": the topmost map-layer object with an enabled grid). A map whose grid
-  is off hides nothing (`fog.is_active`).
+  is off hides nothing (`fog.is_active`); the map panel says so while "Fog of war" is ticked
+  and the grid is off (`map.fogNeedsGrid`).
 - **Explored mask** (`fog.Mask`, `TableObject.fog_explored`, written by the server only):
   `cols × rows` samples over the map's local, unrotated frame, the long side 256
   (`step = max(width, height) / 256`, `cols = ceil(width / step)`, `rows = ceil(height / step)`).
