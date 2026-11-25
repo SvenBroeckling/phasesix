@@ -18,25 +18,25 @@
         <dl class="wrapup-stats">
           {% if hero.rolls %}
             <div class="wrapup-stat">
-              <dt>{% translate "Rolls" %}</dt>
+              <dt>{% blocktranslate context "wrapup stat" count counter=hero.rolls %}Roll{% plural %}Rolls{% endblocktranslate %}</dt>
               <dd class="wrapup-number" data-wrapup-count="{{ hero.rolls|unlocalize }}">{{ hero.rolls|intcomma }}</dd>
             </div>
           {% endif %}
           {% if hero.dice %}
             <div class="wrapup-stat">
-              <dt>{% translate "Dice thrown" %}</dt>
+              <dt>{% blocktranslate context "wrapup stat" count counter=hero.dice %}Die thrown{% plural %}Dice thrown{% endblocktranslate %}</dt>
               <dd class="wrapup-number" data-wrapup-count="{{ hero.dice|unlocalize }}">{{ hero.dice|intcomma }}</dd>
             </div>
           {% endif %}
           {% if hero.play_days %}
             <div class="wrapup-stat">
-              <dt>{% translate "Play days" %}</dt>
+              <dt>{% blocktranslate context "wrapup stat" count counter=hero.play_days %}Play day{% plural %}Play days{% endblocktranslate %}</dt>
               <dd class="wrapup-number" data-wrapup-count="{{ hero.play_days|unlocalize }}">{{ hero.play_days|intcomma }}</dd>
             </div>
           {% endif %}
           {% if hero.characters_played %}
             <div class="wrapup-stat">
-              <dt>{% translate "Characters played" %}</dt>
+              <dt>{% blocktranslate context "wrapup stat" count counter=hero.characters_played %}Character played{% plural %}Characters played{% endblocktranslate %}</dt>
               <dd class="wrapup-number" data-wrapup-count="{{ hero.characters_played|unlocalize }}">{{ hero.characters_played|intcomma }}</dd>
             </div>
           {% endif %}

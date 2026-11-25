@@ -16,4 +16,9 @@ urlpatterns = [
         views.YearlyWrapUpView.as_view(),
         name="wrapup",
     ),
+    path(
+        "wrapup/<int:pk>/<int:year>/og.jpg",
+        views.YearlyWrapUpImageView.as_view(),
+        name="wrapup_image",
+    ),
 ]

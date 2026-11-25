@@ -11906,6 +11906,34 @@ msgstr "Das Jahr in Zahlen"
 msgid "Characters played"
 msgstr "Gespielte Charaktere"
 
+#: apps/portal/templates/portal/wrapup/_community.html apps/portal/templates/portal/wrapup/_hero.html
+msgctxt "wrapup stat"
+msgid "Roll"
+msgid_plural "Rolls"
+msgstr[0] "Wurf"
+msgstr[1] "Würfe"
+
+#: apps/portal/templates/portal/wrapup/_community.html apps/portal/templates/portal/wrapup/_dice.html apps/portal/templates/portal/wrapup/_hero.html
+msgctxt "wrapup stat"
+msgid "Die thrown"
+msgid_plural "Dice thrown"
+msgstr[0] "Geworfener Würfel"
+msgstr[1] "Geworfene Würfel"
+
+#: apps/portal/templates/portal/wrapup/_community.html apps/portal/templates/portal/wrapup/_hero.html
+msgctxt "wrapup stat"
+msgid "Play day"
+msgid_plural "Play days"
+msgstr[0] "Spieltag"
+msgstr[1] "Spieltage"
+
+#: apps/portal/templates/portal/wrapup/_hero.html
+msgctxt "wrapup stat"
+msgid "Character played"
+msgid_plural "Characters played"
+msgstr[0] "Gespielter Charakter"
+msgstr[1] "Gespielte Charaktere"
+
 #: apps/portal/templates/portal/wrapup/_outro.html:9
 #, python-format
 msgid "See you at the table in %(next_year)s."
