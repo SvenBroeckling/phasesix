@@ -3,6 +3,7 @@ from urllib.parse import urlsplit
 
 from django.template import Library, TemplateSyntaxError
 from django.utils.html import format_html, format_html_join
+from django.utils.text import capfirst
 from sorl.thumbnail import get_thumbnail
 
 from apps.characters.utils import phasesix_character_creation_url
@@ -14,6 +15,16 @@ from apps.portal.navigation import (
 )
 
 register = Library()
+
+
+@register.filter
+def public_username(user):
+    """The name public pages (profile, WrapUp) show for ``user``: the username,
+    capitalised. A username that looks like an e-mail address shows only its
+    part before the "@", since these pages are public and their links get
+    shared."""
+    local_part, at, _domain = user.username.partition("@")
+    return capfirst(local_part if at and local_part else user.username)
 
 
 def unset_focal_point(obj, field_name, unset):

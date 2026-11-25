@@ -78,7 +78,8 @@
             </div>
           {% endwith %}
         {% endif %}
-        {% if table_year.latest_roll %}
+        {# With a single roll, its hour says nothing about late nights. #}
+        {% if table_year.latest_roll and wrapup.hero.rolls > 1 %}
           {% with roll=table_year.latest_roll %}
             <div class="wrapup-fact">
               <dt>{% translate "Latest roll of the day" %}</dt>

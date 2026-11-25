@@ -18,7 +18,6 @@ from django.templatetags.static import static
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
-from django.utils.text import capfirst
 from django.utils.translation import gettext as _
 from django.views import View
 from django.views.generic import DetailView, TemplateView
@@ -40,6 +39,7 @@ from apps.portal.profile import profile_lists
 from apps.portal.templatetags.portal_extras import (
     focal_source_url,
     parse_focal_source,
+    public_username,
 )
 from apps.portal.wrapup import (
     WRAPUP_FIRST_YEAR,
@@ -449,6 +449,8 @@ class ProfileView(DetailView):
         if viewer == self.object.user:
             context.setdefault("form", ProfileSettingsForm(instance=self.object))
         owner = self.object.user
+        # The header picture's caption; Profile's str() is the full username.
+        context["in_page_image_label"] = public_username(owner)
         context.update(profile_lists(owner, viewer, self.request.world))
         # The user's own and shared worlds the viewer may see (the owner: all).
         context["worlds"] = (
@@ -477,14 +479,6 @@ class ProfileView(DetailView):
         else:
             context = self.get_context_data(form=form)
             return self.render_to_response(context)
-
-
-def wrapup_display_name(user):
-    """The name the WrapUp shows for ``user``: the username, capitalised. A
-    username that looks like an e-mail address shows only its part before the
-    "@", since the page is public and its link gets shared."""
-    local_part, at, _domain = user.username.partition("@")
-    return capfirst(local_part if at and local_part else user.username)
 
 
 class YearlyWrapUpView(TemplateView):
@@ -630,7 +624,7 @@ class YearlyWrapUpView(TemplateView):
             User.objects.select_related("profile"), pk=self.kwargs["pk"]
         )
         is_own = self.request.user == wrapup_user
-        wrapup_name = wrapup_display_name(wrapup_user)
+        wrapup_name = public_username(wrapup_user)
         wrapup = user_wrapup(wrapup_user, year)
         community = platform_wrapup(year)
 
