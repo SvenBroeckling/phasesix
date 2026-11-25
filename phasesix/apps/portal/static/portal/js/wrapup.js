@@ -50,7 +50,9 @@ const enableReveal = () => {
                 observer.unobserve(entry.target);
             });
         },
-        { threshold: 0.15 },
+        // Any overlap with the viewport minus its bottom 15 % reveals a chapter. A share of the chapter
+        // (threshold > 0) would never be reached by a chapter many screens tall, which then stayed invisible.
+        { threshold: 0, rootMargin: "0px 0px -15% 0px" },
     );
 
     wrapup.querySelectorAll("[data-wrapup-chapter]").forEach((chapter) => observer.observe(chapter));
