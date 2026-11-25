@@ -1,6 +1,8 @@
 import contextlib
+import io
 from unittest import mock
 
+from asgiref.sync import sync_to_async
 from django.conf import settings
 from django.contrib import admin
 from django.contrib.admin import SimpleListFilter
@@ -9,21 +11,26 @@ from django.core import mail
 from django.core.cache import caches
 from django.core.cache.backends.redis import RedisCache
 from django.core.exceptions import PermissionDenied, SuspiciousOperation
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import OperationalError, connection
 from django.http import QueryDict
 from django.templatetags.static import static
 from django.test import (
+    AsyncClient,
     Client,
     RequestFactory,
     SimpleTestCase,
     TestCase,
+    TransactionTestCase,
     override_settings,
 )
 from django.urls import path, resolve, reverse
 from django.utils import translation
 from django.utils.text import capfirst
+from PIL import Image
 from unfold.admin import InlineModelAdmin, ModelAdmin
 
+from apps.rules.models import Extension
 from apps.worlds.models import World
 from phasesix import healthcheck
 from phasesix import urls as project_urls
@@ -474,3 +481,67 @@ class ErrorPageTests(TestCase):
         ):
             response = self.client.get("/broken/")
         self.assertContains(response, "Server Error (500)", status_code=500)
+
+
+def _drop_other_database_connections():
+    """Cut every other connection to this test database, as an idle timeout of the server or network does."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT pg_terminate_backend(pid) FROM pg_stat_activity"
+            " WHERE datname = current_database() AND pid <> pg_backend_pid()"
+        )
+
+
+@override_settings(DEBUG=False, ALLOWED_HOSTS=["*"], ROOT_URLCONF="phasesix.tests")
+class ErrorPageConnectionTests(TransactionTestCase):
+    """Under ASGI the 4xx handlers run in a worker thread of their own, with their own database connection.
+
+    A TransactionTestCase, because that connection only sees committed rows. A brand page queries the database
+    (the world's extension in the footer), so a stale connection kept in that thread turned every brand 404 and
+    403 into a 500.
+    """
+
+    def setUp(self):
+        extension = Extension.objects.create(
+            name_de="Tirakan", identifier="tirakan", type=Extension.TYPE_WORLD
+        )
+        buffer = io.BytesIO()
+        Image.new("RGB", (40, 30), "red").save(buffer, format="PNG")
+        self.worlds = [
+            World.objects.create(
+                name_de="Tirakan",
+                brand_name_de="Tirakans Reiche",
+                slug="tirakan",
+                dns_domain_name="tirakans-reiche.de",
+                scss_file="theme/tirakan.scss",
+                brand_logo="brand_logos/tirakan.png",
+                extension=extension,
+                image=SimpleUploadedFile("tirakan.png", buffer.getvalue()),
+            ),
+            World.objects.create(
+                name_de="Nexus",
+                brand_name_de="NEXUS Abteilung V",
+                slug="nexus",
+                dns_domain_name="division-v.de",
+                scss_file="theme/nexus.scss",
+                brand_logo="brand_logos/nexus.png",
+                extension=extension,
+            ),
+        ]
+        self.async_client = AsyncClient(raise_request_exception=False)
+
+    async def test_brand_client_errors_survive_a_dropped_database_connection(self):
+        for world in self.worlds:
+            for url, status in (("/no-such-page/", 404), ("/denied/", 403)):
+                with self.subTest(host=world.dns_domain_name, status=status):
+                    for _ in range(2):
+                        # As nginx sends it; the AsyncClient joins a "host" header to its own.
+                        response = await self.async_client.get(
+                            url, headers={"x-forwarded-host": world.dns_domain_name}
+                        )
+                        self.assertEqual(response.status_code, status)
+                        self.assertTemplateUsed(response, "errors/error.html")
+                        self.assertEqual(
+                            response.context["brand_name"], world.brand_name
+                        )
+                        await sync_to_async(_drop_other_database_connections)()
