@@ -18,6 +18,9 @@
 </script>
 
 <div class="world-sidebar world-images-sidebar">
+{% if error_message %}
+  <p class="sidebar-callout" role="alert">{{ error_message }}</p>
+{% endif %}
 <div class="row">
   <div class="col-12">
     <button
@@ -34,7 +37,7 @@
               enctype="multipart/form-data"
               data-fetch-form-event-after="sidebar-right-refresh"
               data-fetch-form="true">
-          <input type="file" name="file" class="mb-1">
+          <input type="file" name="file" class="mb-1" required>
           <input class="form-control mb-1" type="text" name="caption" placeholder="{% trans 'Caption' %}"
                  value="{{ object.name }}">
           <input class="form-control mb-1" type="text" name="copyright" placeholder="{% trans 'Copyright' %}"
@@ -91,7 +94,7 @@
               enctype="multipart/form-data"
               data-fetch-form-event-after="sidebar-right-refresh"
               data-fetch-form="true">
-          <input type="file" name="file" class="mb-1">
+          <input type="file" name="file" class="mb-1" required>
           <input class="form-control mb-1" type="text" name="caption" placeholder="{% trans 'Caption' %}"
                  value="{{ object.name }}">
           <input class="form-control mb-1" type="text" name="copyright" placeholder="{% trans 'Copyright' %}"

@@ -10,7 +10,6 @@ from django.db.models.functions import Coalesce, Lower, NullIf
 from django.http import (
     Http404,
     HttpResponse,
-    HttpResponseBadRequest,
     HttpResponseRedirect,
     JsonResponse,
 )
@@ -624,26 +623,28 @@ class XhrUploadImageView(View):
         if not wiki_page.may_edit(request.user):
             raise PermissionDenied()
 
-        if self.kwargs["kind"] == "backdrop_image":
-            if request.POST.get("clear"):
-                wiki_page.backdrop_image = None
-                wiki_page.backdrop_copyright = None
-                wiki_page.backdrop_copyright_url = None
-                wiki_page.backdrop_image_focal_x = 50
-                wiki_page.backdrop_image_focal_y = 50
-                wiki_page.save()
-                return HttpResponseRedirect(wiki_page.get_absolute_url())
-            upload = request.FILES.get("file")
-            if not upload:
-                return HttpResponseBadRequest()
+        kind = self.kwargs["kind"]
+        if kind == "backdrop_image" and request.POST.get("clear"):
+            wiki_page.backdrop_image = None
+            wiki_page.backdrop_copyright = None
+            wiki_page.backdrop_copyright_url = None
+            wiki_page.backdrop_image_focal_x = 50
+            wiki_page.backdrop_image_focal_y = 50
+            wiki_page.save()
+            return HttpResponseRedirect(wiki_page.get_absolute_url())
+
+        upload = request.FILES.get("file")
+        if not upload:
+            return self.without_file(request, wiki_page)
+        if kind == "backdrop_image":
             wiki_page.backdrop_copyright = request.POST.get("copyright")
             wiki_page.backdrop_copyright_url = request.POST.get("copyright-url")
             wiki_page.backdrop_image_focal_x = 50
             wiki_page.backdrop_image_focal_y = 50
             wiki_page.backdrop_image.save(upload.name, upload)
-        elif self.kwargs["kind"] == "additional_image":
+        elif kind == "additional_image":
             wiki_page.wikipageimage_set.create(
-                image=request.FILES.get("file"),
+                image=upload,
                 created_by=request.user,
                 image_copyright=request.POST.get("copyright"),
                 image_copyright_url=request.POST.get("copyright-url"),
@@ -653,15 +654,32 @@ class XhrUploadImageView(View):
             wiki_page.image_copyright = request.POST.get("copyright")
             wiki_page.image_copyright_url = request.POST.get("copyright-url")
             wiki_page.save()
-            wiki_page.image.save(
-                request.FILES.get("file").name, request.FILES.get("file")
-            )
+            wiki_page.image.save(upload.name, upload)
         request.user.profile.last_wiki_image_copyright = request.POST.get("copyright")
         request.user.profile.last_wiki_image_copyright_url = request.POST.get(
             "copyright-url"
         )
         request.user.profile.save()
         return HttpResponseRedirect(wiki_page.get_absolute_url())
+
+    def without_file(self, request, wiki_page):
+        """The images sidebar again (400), saying a file is missing; nothing is saved.
+
+        The fetch form puts any answer that is no redirect into the sidebar.
+        """
+        profile = request.user.profile
+        return render(
+            request,
+            "worlds/sidebar/images.html",
+            {
+                "object": wiki_page,
+                "may_edit": True,
+                "image_copyright_default": profile.last_wiki_image_copyright,
+                "image_copyright_url_default": profile.last_wiki_image_copyright_url,
+                "error_message": _("Choose an image file to upload."),
+            },
+            status=400,
+        )
 
 
 class XhrAdditionalImagesView(TemplateView):

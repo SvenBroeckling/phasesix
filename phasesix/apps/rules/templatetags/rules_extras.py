@@ -299,6 +299,8 @@ def replace_wiki_tags(value, world):
             obj = WikiPageImage.objects.get(wiki_page__world=world, slug=tag)
         except WikiPageImage.DoesNotExist:
             return ""
+        if not obj.image:  # a row without a file, e.g. from an upload without one
+            return ""
 
         image = get_thumbnail(obj.image, "800", crop="center", quality=99, format="PNG")
 
