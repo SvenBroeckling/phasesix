@@ -8,13 +8,13 @@
       <dl class="wrapup-stats">
         {% if community.rolls %}
           <div class="wrapup-stat">
-            <dt>{% translate "Rolls" %}</dt>
+            <dt>{% blocktranslate context "wrapup stat" count counter=community.rolls %}Roll{% plural %}Rolls{% endblocktranslate %}</dt>
             <dd class="wrapup-number" data-wrapup-count="{{ community.rolls|unlocalize }}">{{ community.rolls|intcomma }}</dd>
           </div>
         {% endif %}
         {% if community.dice %}
           <div class="wrapup-stat">
-            <dt>{% translate "Dice thrown" %}</dt>
+            <dt>{% blocktranslate context "wrapup stat" count counter=community.dice %}Die thrown{% plural %}Dice thrown{% endblocktranslate %}</dt>
             <dd class="wrapup-number" data-wrapup-count="{{ community.dice|unlocalize }}">{{ community.dice|intcomma }}</dd>
           </div>
         {% endif %}
@@ -36,7 +36,7 @@
     <dl class="wrapup-facts">
       {% if community.play_days %}
         <div class="wrapup-fact">
-          <dt>{% translate "Play days" %}</dt>
+          <dt>{% blocktranslate context "wrapup stat" count counter=community.play_days %}Play day{% plural %}Play days{% endblocktranslate %}</dt>
           <dd>{{ community.play_days|intcomma }}</dd>
         </div>
       {% endif %}

@@ -20,7 +20,7 @@
       {% else %}
         <p class="wrapup-big-number">
           <span class="wrapup-number" data-wrapup-count="{{ dice.dice|unlocalize }}">{{ dice.dice|intcomma }}</span>
-          <span class="wrapup-big-number-label">{% translate "Dice thrown" %}</span>
+          <span class="wrapup-big-number-label">{% blocktranslate context "wrapup stat" count counter=dice.dice %}Die thrown{% plural %}Dice thrown{% endblocktranslate %}</span>
         </p>
       {% endif %}
 

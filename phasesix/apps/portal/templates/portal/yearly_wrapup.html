@@ -10,7 +10,15 @@
   <meta property="og:title" content="{% blocktranslate with t_year=year t_name=wrapup_name %}{{ t_name }}'s WrapUp {{ t_year }}{% endblocktranslate %}"/>
   <meta property="og:type" content="website"/>
   <meta property="og:url" content="https://{{ brand_domain_name }}{{ request.path }}"/>
-  <meta property="og:image" content="{{ art_url|absolute_url:brand_domain_name }}"/>
+  {% if og_image_url %}
+    <meta property="og:image" content="{{ og_image_url|absolute_url:brand_domain_name }}"/>
+    <meta property="og:image:type" content="image/jpeg"/>
+    <meta property="og:image:width" content="{{ og_image_size.0 }}"/>
+    <meta property="og:image:height" content="{{ og_image_size.1 }}"/>
+  {% else %}
+    <meta property="og:image" content="{{ art_url|absolute_url:brand_domain_name }}"/>
+  {% endif %}
+  <meta property="og:image:alt" content="{% blocktranslate with t_year=year t_name=wrapup_name %}{{ t_name }}'s WrapUp {{ t_year }}{% endblocktranslate %}"/>
   <meta property="og:description"
         content="{% blocktranslate with t_year=year t_name=wrapup_name t_brand_name=brand_name %}{{ t_name }}'s WrapUp {{ t_year }} on {{ t_brand_name }}: most played characters, best and worst rolls and more.{% endblocktranslate %}"/>
 {% endblock %}

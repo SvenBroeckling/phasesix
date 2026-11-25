@@ -320,6 +320,9 @@ class WrapUpChapterTemplateTests(TestCase):
         self.assertNotIn("Latest roll of the day", html)
         self.assertNotIn("Slingshot", html)
         self.assertIn("First roll", html)
+        # The label follows the number: one roll, but still many dice.
+        self.assertIn("<dt>Roll</dt>", html)
+        self.assertIn("<dt>Dice thrown</dt>", html)
 
     def test_outro_looks_ahead_only_in_the_current_year(self, thumbnail):
         this_year = local_today().year

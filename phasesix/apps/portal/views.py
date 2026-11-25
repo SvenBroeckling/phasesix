@@ -11,12 +11,17 @@ from django.core.exceptions import PermissionDenied
 from django.db import models
 from django.db.models import Exists, OuterRef, Q, Subquery
 from django.db.models.functions import Length
-from django.http import Http404, HttpResponseRedirect, JsonResponse
+from django.http import Http404, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.loader import render_to_string
 from django.templatetags.static import static
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
+from django.utils.cache import (
+    get_conditional_response,
+    patch_cache_control,
+    patch_vary_headers,
+)
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from django.views import View
@@ -50,6 +55,15 @@ from apps.portal.wrapup import (
     user_wrapup_years,
     wrapup_art,
     wrapup_cta_art,
+)
+from apps.portal.wrapup.og_image import (
+    OG_HEIGHT,
+    OG_WIDTH,
+    og_brand,
+    og_content,
+    og_digest,
+    og_image,
+    og_stats,
 )
 from apps.table.models import Table
 from apps.worlds.models import WikiPage, World, WorldLeadImage
@@ -481,6 +495,19 @@ class ProfileView(DetailView):
             return self.render_to_response(context)
 
 
+def wrapup_owner(pk, year):
+    """The user whose WrapUp of ``year`` the page and its image show; 404
+    for an unknown user or a year without a WrapUp.
+
+    The current year opens by direct link before its release day
+    (``WRAPUP_RELEASE``), so it can be previewed while the start page and the
+    profile still leave it out.
+    """
+    if not WRAPUP_FIRST_YEAR <= year <= local_today().year:
+        raise Http404("No WrapUp for this year.")
+    return get_object_or_404(User.objects.select_related("profile"), pk=pk)
+
+
 class YearlyWrapUpView(TemplateView):
     """A user's year in review. Public; visitors see only the details they
     could see elsewhere (``roll_detail_ids``, ``sheet_character_ids``,
@@ -615,14 +642,7 @@ class YearlyWrapUpView(TemplateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         year = self.kwargs["year"]
-        # The current year opens by direct link before its release day
-        # (``WRAPUP_RELEASE``), so it can be previewed while the start page
-        # and the profile still leave it out.
-        if not WRAPUP_FIRST_YEAR <= year <= local_today().year:
-            raise Http404("No WrapUp for this year.")
-        wrapup_user = get_object_or_404(
-            User.objects.select_related("profile"), pk=self.kwargs["pk"]
-        )
+        wrapup_user = wrapup_owner(self.kwargs["pk"], year)
         is_own = self.request.user == wrapup_user
         wrapup_name = public_username(wrapup_user)
         wrapup = user_wrapup(wrapup_user, year)
@@ -657,6 +677,13 @@ class YearlyWrapUpView(TemplateView):
                 "wrapup": wrapup,
                 "community": community,
                 "art_url": static(wrapup_art(year)),
+                # A year without headline numbers keeps the year's art.
+                "og_image_url": reverse(
+                    "portal:wrapup_image", kwargs={"pk": wrapup_user.pk, "year": year}
+                )
+                if og_stats(wrapup.hero)
+                else None,
+                "og_image_size": (OG_WIDTH, OG_HEIGHT),
                 "other_years": [y for y in user_wrapup_years(wrapup_user) if y != year],
                 "roll_detail_ids": self.roll_detail_ids(
                     own_rolls, community_rolls, campaigns, is_own
@@ -672,3 +699,29 @@ class YearlyWrapUpView(TemplateView):
             }
         )
         return context
+
+
+class YearlyWrapUpImageView(View):
+    """The Open Graph image of a WrapUp (``og_image``) in the request's
+    language and brand. It 404s exactly where the page does and shows only
+    what the page shows every visitor."""
+
+    def get(self, request, pk, year):
+        wrapup_user = wrapup_owner(pk, year)
+        content = og_content(
+            user_wrapup(wrapup_user, year), public_username(wrapup_user), year
+        )
+        brand = og_brand(request)
+        etag = f'"{og_digest(content, brand)}"'
+        response = get_conditional_response(request, etag=etag)
+        if response is None:
+            response = HttpResponse(
+                og_image(wrapup_user, content, brand), content_type="image/jpeg"
+            )
+        response["ETag"] = etag
+        # The current year's numbers change daily; a past year's only with
+        # the name or the brand.
+        current = year >= local_today().year
+        patch_cache_control(response, public=True, max_age=3600 if current else 86400)
+        patch_vary_headers(response, ("Accept-Language", "Cookie"))
+        return response
