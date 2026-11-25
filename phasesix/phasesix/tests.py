@@ -1,15 +1,27 @@
+from unittest import mock
+
 from django.conf import settings
 from django.contrib import admin
 from django.contrib.admin import SimpleListFilter
 from django.contrib.auth.models import Group, User
+from django.core.exceptions import PermissionDenied, SuspiciousOperation
+from django.db import OperationalError
 from django.http import QueryDict
 from django.templatetags.static import static
-from django.test import RequestFactory, SimpleTestCase, TestCase
-from django.urls import resolve, reverse
+from django.test import (
+    Client,
+    RequestFactory,
+    SimpleTestCase,
+    TestCase,
+    override_settings,
+)
+from django.urls import path, resolve, reverse
 from django.utils import translation
 from django.utils.text import capfirst
 from unfold.admin import InlineModelAdmin, ModelAdmin
 
+from apps.worlds.models import World
+from phasesix import urls as project_urls
 from phasesix.admin_dashboard import dashboard_callback
 
 
@@ -213,3 +225,130 @@ class MarkupHtmlTests(SimpleTestCase):
         info = utils._cached_markup_html.cache_info()
         self.assertEqual(info.maxsize, utils.MARKUP_CACHED_TEXTS)
         self.assertEqual(info.currsize, utils.MARKUP_CACHED_TEXTS)
+
+
+def _raise(exception):
+    def view(request):
+        raise exception
+
+    return view
+
+
+# The URLconf of ErrorPageTests: views that raise, and the project's error handlers.
+urlpatterns = [
+    path("bad/", _raise(SuspiciousOperation("bad"))),
+    path("denied/", _raise(PermissionDenied())),
+    path("broken/", _raise(RuntimeError("broken"))),
+    *project_urls.urlpatterns,
+]
+handler400 = project_urls.handler400
+handler403 = project_urls.handler403
+handler404 = project_urls.handler404
+handler500 = project_urls.handler500
+
+
+def broken_context_processor(request):
+    raise RuntimeError("broken context")
+
+
+@override_settings(DEBUG=False, ALLOWED_HOSTS=["*"], ROOT_URLCONF="phasesix.tests")
+class ErrorPageTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.world = World.objects.create(
+            name_de="Tirakan",
+            brand_name_de="Tirakans Reiche",
+            brand_name_en="Realms of Tirakan",
+            slug="tirakan",
+            dns_domain_name="tirakans-reiche.de",
+            scss_file="theme/tirakan.scss",
+            brand_logo="brand_logos/tirakan.png",
+        )
+
+    def setUp(self):
+        self.client = Client(raise_request_exception=False)
+
+    def test_client_errors_render_the_site_layout_with_their_status(self):
+        for url, status in (("/bad/", 400), ("/denied/", 403), ("/no-such-page/", 404)):
+            with self.subTest(status=status):
+                response = self.client.get(
+                    url, headers={"referer": "http://testserver/rules/"}
+                )
+                self.assertEqual(response.status_code, status)
+                self.assertTemplateUsed(response, "errors/error.html")
+                self.assertTemplateUsed(response, "base.html")
+                self.assertEqual(response.context["status_code"], status)
+                self.assertEqual(
+                    response.context["back_url"], "http://testserver/rules/"
+                )
+
+        # A foreign referer is no way back; a brand host keeps its brand.
+        response = self.client.get(
+            "/no-such-page/",
+            headers={"referer": "https://evil.example/", "host": "tirakans-reiche.de"},
+        )
+        self.assertEqual(response.context["back_url"], "")
+        self.assertEqual(response.context["brand_name"], "Tirakans Reiche")
+
+        # A host outside ALLOWED_HOSTS gets the 400 page, not a 500 from asking for the host again.
+        with override_settings(ALLOWED_HOSTS=["testserver"]):
+            response = self.client.get(
+                "/", headers={"host": "evil.example", "referer": "http://evil.example/"}
+            )
+        self.assertEqual(response.status_code, 400)
+        self.assertTemplateUsed(response, "errors/error.html")
+
+    def test_server_error_renders_standalone_with_the_brand(self):
+        cases = (
+            # A failing view: the middleware set request.world.
+            ("de", {"host": "tirakans-reiche.de"}, "Tirakans Reiche"),
+            ("en", {"host": "tirakans-reiche.de"}, "Realms of Tirakan"),
+            ("de", {}, "Phase Six"),
+        )
+        for language, headers, brand in cases:
+            with self.subTest(language=language, brand=brand):
+                self.client.cookies["django_language"] = language
+                response = self.client.get("/broken/", headers=headers)
+                self.assertEqual(response.status_code, 500)
+                self.assertTemplateUsed(response, "errors/500.html")
+                self.assertTemplateNotUsed(response, "base.html")
+                self.assertContains(response, f"- {brand}</title>", status_code=500)
+                self.assertContains(
+                    response, f'<html lang="{language}"', status_code=500
+                )
+
+    def test_server_error_renders_when_the_database_and_context_fail(self):
+        """No database for the world middleware: the brand comes from the host, without a query."""
+        middleware = "apps.worlds.middleware.WorldFromDomainNameMiddleware._get_world"
+        with (
+            mock.patch(middleware, side_effect=OperationalError("database down")),
+            self.assertNumQueries(0),
+        ):
+            response = self.client.get("/", headers={"host": "division-v.de"})
+        self.assertEqual(response.status_code, 500)
+        self.assertContains(response, "- NEXUS Abteilung V</title>", status_code=500)
+
+        # A broken context processor fails the 404 page; the 500 page still renders.
+        templates = [
+            {
+                **settings.TEMPLATES[0],
+                "OPTIONS": {
+                    **settings.TEMPLATES[0]["OPTIONS"],
+                    "context_processors": [
+                        *settings.TEMPLATES[0]["OPTIONS"]["context_processors"],
+                        "phasesix.tests.broken_context_processor",
+                    ],
+                },
+            }
+        ]
+        with override_settings(TEMPLATES=templates):
+            response = self.client.get("/no-such-page/")
+        self.assertEqual(response.status_code, 500)
+        self.assertTemplateUsed(response, "errors/500.html")
+
+        # Should even that template fail, a plain page remains.
+        with mock.patch(
+            "phasesix.error_views.loader.get_template", side_effect=RuntimeError
+        ):
+            response = self.client.get("/broken/")
+        self.assertContains(response, "Server Error (500)", status_code=500)

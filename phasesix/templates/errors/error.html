@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% load i18n static %}
+{# The 400, 403 and 404 pages (phasesix/error_views.py); the 500 page is the standalone errors/500.html. #}
+
+{% block title %}{% if status_code == 400 %}{% translate "Bad request" %}{% elif status_code == 403 %}{% translate "Access denied" %}{% else %}{% translate "Page not found" %}{% endif %} - {{ block.super }}{% endblock %}
+
+{% block extraheader %}
+  <meta name="robots" content="noindex">
+{% endblock %}
+
+{% block header %}
+  {% static "img/default-background.jpg" as default_backdrop %}
+  <header class="in-page-header has-backdrop error-page-header">
+    <div class="in-page-header-backdrop" style="background-image: url('{% firstof error_backdrop_url default_backdrop %}')" aria-hidden="true"></div>
+    <div class="in-page-header-shade" aria-hidden="true"></div>
+    <div class="container in-page-header-container">
+      <div class="in-page-header-content">
+        <h1>{% if status_code == 400 %}{% translate "Bad request" %}{% elif status_code == 403 %}{% translate "Access denied" %}{% else %}{% translate "Page not found" %}{% endif %}</h1>
+        <div class="in-page-header-subtitle">{% blocktranslate with code=status_code %}Error {{ code }}{% endblocktranslate %}</div>
+      </div>
+    </div>
+  </header>
+{% endblock %}
+
+{% block content %}
+  <section class="error-page">
+    <div class="error-page-sigil" aria-hidden="true">
+      <i class="gi {% if status_code == 400 %}gi-lorc-tied-scroll{% elif status_code == 403 %}gi-delapouite-locked-door{% else %}gi-lorc-treasure-map{% endif %}"></i>
+      <span class="error-page-code">{{ status_code }}</span>
+    </div>
+    <p class="error-page-lead">
+      {% if status_code == 400 %}
+        {% translate "The server could not read this request, as if the scroll got wet on the way. Reload the page or start again from the start page." %}
+      {% elif status_code == 403 %}
+        {% translate "This door stays closed to you. Only certain people may see this page, such as the game master of a campaign or whoever created it." %}
+      {% else %}
+        {% translate "This page is on no map. It may have been moved or deleted, or the link has a typo." %}
+      {% endif %}
+    </p>
+    {% if status_code == 403 and not user.is_authenticated %}
+      <p class="error-page-hint">{% translate "If you have an account, log in. Perhaps the door opens then." %}</p>
+    {% endif %}
+    <div class="error-page-actions">
+      {% if status_code == 403 and not user.is_authenticated %}
+        <a class="btn btn-primary" href="{% url 'login' %}?next={{ request.get_full_path|urlencode }}">
+          <i class="fas fa-sign-in-alt" aria-hidden="true"></i> {% translate "Log in" %}
+        </a>
+      {% endif %}
+      {% if back_url %}
+        <a class="btn btn-outline-primary" href="{{ back_url }}">
+          <i class="fas fa-arrow-left" aria-hidden="true"></i> {% translate "Back" %}
+        </a>
+      {% endif %}
+      <a class="btn {% if status_code == 403 and not user.is_authenticated %}btn-outline-primary{% else %}btn-primary{% endif %}" href="{% url 'index' %}">
+        <i class="fas fa-home" aria-hidden="true"></i> {% translate "To the start page" %}
+      </a>
+      {% if status_code == 404 %}
+        <a class="btn btn-outline-primary" href="{% url 'search:results' %}" data-search-palette>
+          <i class="fas fa-search" aria-hidden="true"></i> {% translate "Search" %}
+        </a>
+      {% endif %}
+    </div>
+  </section>
+{% endblock %}

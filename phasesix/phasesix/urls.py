@@ -87,3 +87,9 @@ if settings.DEBUG:
     urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
     if settings.DEBUG_TOOLBAR:
         urlpatterns += [path("__debug__/", include("debug_toolbar.urls"))]
+
+# Brand-style error pages (phasesix/error_views.py); Django uses them only with DEBUG=False.
+handler400 = "phasesix.error_views.bad_request"
+handler403 = "phasesix.error_views.permission_denied"
+handler404 = "phasesix.error_views.page_not_found"
+handler500 = "phasesix.error_views.server_error"

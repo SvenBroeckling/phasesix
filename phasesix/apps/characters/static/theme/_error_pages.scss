@@ -1,0 +1,63 @@
+// The 400, 403 and 404 pages (templates/errors/error.html). The 500 page is standalone and styles itself inline.
+
+.error-page-header {
+  --in-page-header-min-height: 14rem;
+}
+
+.error-page {
+  max-width: 40rem;
+  margin: 0 auto 3rem;
+  text-align: center;
+}
+
+.error-page-sigil {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 8rem;
+  height: 8rem;
+  margin-bottom: 1.5rem;
+  color: var(--bs-primary);
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.5);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(var(--bs-primary-rgb), 0.18), transparent 70%);
+  box-shadow: 0 0 2.5rem rgba(var(--bs-primary-rgb), 0.22);
+
+  .gi {
+    font-size: 4rem;
+    line-height: 1;
+  }
+}
+
+.error-page-code {
+  position: absolute;
+  bottom: -0.8rem;
+  left: 50%;
+  padding: 0.05rem 0.65rem;
+  color: var(--bs-emphasis-color);
+  font-family: $headings-font-family;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.12em;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.5);
+  border-radius: 999px;
+  background: var(--bs-body-bg);
+  transform: translateX(-50%);
+}
+
+.error-page-lead {
+  margin-bottom: 1rem;
+  font-size: 1.2rem;
+}
+
+.error-page-hint {
+  color: var(--bs-secondary-color);
+}
+
+.error-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: center;
+  margin-top: 1.75rem;
+}
