@@ -11,6 +11,7 @@ import logging
 from urllib.parse import urlsplit
 
 from django.core.exceptions import DisallowedHost
+from django.db import connections
 from django.http import HttpResponseServerError
 from django.shortcuts import render
 from django.template import loader
@@ -113,7 +114,33 @@ def wants_fragment(request):
     )
 
 
+def _close_old_connections():
+    """Drop this thread's broken or expired database connections, as Django does around each request.
+
+    Under ASGI, Django renders the 4xx handlers in a ``sync_to_async(thread_sensitive=False)`` worker thread, where
+    neither ``request_started`` nor ``request_finished`` closes connections. A connection opened there stayed open
+    and went stale (the server or the network dropped it while idle), and from then on every 4xx page that queries
+    the database (a brand world's extension in the footer, the user's session) raised and became a 500. A
+    connection inside an atomic block (a test's transaction) stays as it is.
+    """
+    for conn in connections.all(initialized_only=True):
+        if not conn.in_atomic_block:
+            conn.close_if_unusable_or_obsolete()
+
+
 def _error_page(request, status):
+    _close_old_connections()
+    try:
+        return _render_error_page(request, status)
+    except Exception:
+        # Django answers with handler500 then, without logging why: keep the traceback.
+        logger.exception("The %s page failed for %s", status, request.path)
+        raise
+    finally:
+        _close_old_connections()
+
+
+def _render_error_page(request, status):
     fragment = wants_fragment(request)
     back_url = _back_url(request)
     if fragment:
