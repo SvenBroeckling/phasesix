@@ -1,5 +1,7 @@
+import json
 import os
 import shutil
+import smtplib
 import tempfile
 import time
 import unicodedata
@@ -10,6 +12,8 @@ from unittest.mock import Mock, patch
 
 import reversion
 from django.contrib.auth.models import User
+from django.contrib.messages import get_messages
+from django.contrib.messages.storage.fallback import FallbackStorage
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.core import mail, signing
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -117,6 +121,41 @@ class RegistrationCompleteViewTests(SimpleTestCase):
 
         self.assertEqual(response.status_code, 429)
         send_email.assert_not_called()
+
+    def test_resend_to_a_refused_address_answers_with_a_message(self):
+        refused = smtplib.SMTPRecipientsRefused({"x@invalid.example": (550, b"no MX")})
+        for xhr in (True, False):
+            with self.subTest(xhr=xhr):
+                request = self.request_with_session()
+                request.session["registration_email_sent_at"] = 0
+                request._messages = FallbackStorage(request)
+                if xhr:
+                    request.META["HTTP_X_REQUESTED_WITH"] = "XMLHttpRequest"
+                view = RegistrationCompleteView()
+                view.setup(request)
+
+                with (
+                    patch.object(
+                        view,
+                        "get_pending_user",
+                        return_value=Mock(email="x@invalid.example"),
+                    ),
+                    patch(
+                        "apps.portal.views.RegistrationView.send_activation_email",
+                        side_effect=refused,
+                    ),
+                ):
+                    response = view.post(request)
+
+                if xhr:
+                    self.assertEqual(response.status_code, 400)
+                    error = json.loads(response.content)["error"]
+                else:
+                    self.assertEqual(response.status_code, 302)
+                    [error] = [str(m) for m in get_messages(request)]
+                self.assertIn("x@invalid.example", error)
+                # The refused address waits out the cooldown like a sent mail.
+                self.assertNotEqual(request.session["registration_email_sent_at"], 0)
 
 
 class ActivationViewTests(SimpleTestCase):
@@ -352,6 +391,42 @@ class RegistrationContinuationTests(TestCase):
         self.assertIn(
             "&next=%2Fcharacters%2Fcreate%2Finvited-character%2F",
             mail.outbox[0].body,
+        )
+
+    def test_a_refused_address_is_a_form_error_and_leaves_no_user(self):
+        data = {
+            "username": "typo-domain",
+            "email": "typo@invalid.example",
+            "password1": "secure-password-123",
+            "password2": "secure-password-123",
+            "email2": "",
+        }
+        refused = smtplib.SMTPRecipientsRefused(
+            {data["email"]: (550, b"invalid DNS MX or A/AAAA resource record")}
+        )
+        with patch(
+            "apps.portal.email.EmailMultiAlternatives.send", side_effect=refused
+        ):
+            response = self.client.post(
+                reverse("django_registration_register"),
+                data,
+                headers={"host": "phasesix.org"},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("email", response.context["form"].errors)
+        self.assertFalse(User.objects.filter(username="typo-domain").exists())
+
+        # The corrected retry may take the same username.
+        response = self.client.post(
+            reverse("django_registration_register"),
+            {**data, "email": "typo@example.com"},
+            headers={"host": "phasesix.org"},
+        )
+        self.assertRedirects(
+            response,
+            reverse("django_registration_complete"),
+            fetch_redirect_response=False,
         )
 
     def test_activation_signs_in_and_redirects_to_safe_next_url(self):

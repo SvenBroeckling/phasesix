@@ -1,7 +1,7 @@
 """Shared base class for views that change a character."""
 
 from django.core.exceptions import PermissionDenied
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.views import View
 
@@ -10,6 +10,14 @@ from apps.characters.models import Character
 OK = {"status": "ok"}
 
 FORBIDDEN = {"status": "forbidden"}
+
+
+def id_or_404(value):
+    """``value``, an id from a query or form parameter, as an int. A missing or
+    non-numeric one (a hand-made request) is a 404, not a ValueError."""
+    if isinstance(value, str) and value.isascii() and value.isdecimal():
+        return int(value)
+    raise Http404
 
 
 class CharacterEditView(View):
