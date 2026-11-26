@@ -804,7 +804,7 @@ wheels = [
 [[package]]
 name = "django-transmeta"
 version = "0.7.3"
-source = { git = "https://github.com/SvenBroeckling/django-transmeta.git#2bbce985d8517e3c9aa69fe6a4c23f778f0c865a" }
+source = { git = "https://github.com/SvenBroeckling/django-transmeta.git#535bd3f7ff5626eaa40ed649f3d71a8b71897c50" }
 
 [[package]]
 name = "django-unfold"
