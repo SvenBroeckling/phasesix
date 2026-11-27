@@ -1318,3 +1318,27 @@ class WikiPageCharacterCardTests(TestCase):
                 self.assertContains(
                     response, "<small>Hidden</small>", count=int(hidden), html=True
                 )
+
+
+class LanguageGroupListingTests(TestCase):
+    def test_a_language_in_several_extensions_is_listed_once(self):
+        from apps.rules.models import Extension, filter_for_extensions
+        from apps.worlds.models import Language, LanguageGroup
+
+        group = LanguageGroup.objects.create(name_de="Old tongues")
+        language = Language.objects.create(
+            name_de="Elvish",
+            country_name_de="Elves",
+            amount_of_people_speaking=10,
+            group=group,
+        )
+        language.extensions.add(
+            Extension.objects.create(name_de="Core", identifier="core", type="x"),
+            Extension.objects.create(name_de="Epoch", identifier="epoch", type="e"),
+        )
+
+        # The card list's language tab (CharacterObject.category_objects) narrows
+        # the group's languages to the character's extensions, both of them here.
+        listed = filter_for_extensions(group.child_item_qs(), Extension.objects.all())
+
+        self.assertEqual(list(listed), [language])

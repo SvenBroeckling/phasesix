@@ -818,7 +818,9 @@ class LanguageGroup(models.Model, metaclass=TransMeta):
         return self.name
 
     def child_item_qs(self):
-        return self.language_set.all()
+        # Distinct like the other categories: the extension filter of the card list joins
+        # the extensions, so a language in several of them would show up once per extension.
+        return self.language_set.distinct()
 
 
 class LanguageQuerySet(HomebrewQuerySet):

@@ -9,7 +9,7 @@
     {% if basespell.origin.image %}
       {% focal_crop basespell.origin as image_crop %}
       {% thumbnail basespell.origin.image "800x450" crop=image_crop as thumb %}
-        <img src="{{ thumb.url }}" alt="{{ basespell.origin }}" {% focal_image_attrs basespell.origin thumbnail="800x450" %}>
+        <img src="{{ thumb.url }}" alt="{{ basespell.origin }}" loading="lazy" decoding="async" {% focal_image_attrs basespell.origin thumbnail="800x450" %}>
       {% endthumbnail %}
     {% else %}
       <span class="catalog-card-sigil" aria-hidden="true"><i class="gi gi-lorc-magic-swirl"></i></span>
