@@ -5,11 +5,13 @@ from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
-from django.test import TestCase
+from django.templatetags.static import static
+from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from PIL import Image
 
+from apps.portal.templatetags.portal_extras import absolute_url
 from apps.worlds.models import WikiPage, WikiPageImage, World
 
 
@@ -261,6 +263,50 @@ class WikiPageOpenGraphImageTests(TestCase):
 
                 self.assertRegex(url, pattern)
                 self.assertEqual(url.count("://"), 1)
+
+
+@override_settings(ALLOWED_HOSTS=["phasesix.org", "tr.test", "nx.test", "other.test"])
+class BrandOpenGraphImageTests(TestCase):
+    """Pages without an image of their own get the default og:image of the brand."""
+
+    @classmethod
+    def setUpTestData(cls):
+        for slug, host in (
+            ("tirakans-reiche", "tr.test"),
+            ("nexus", "nx.test"),
+            ("other", "other.test"),
+        ):
+            World.objects.create(
+                name_de=slug,
+                brand_name_de=slug,
+                slug=slug,
+                dns_domain_name=host,
+                brand_logo="brand_logos/logo.png",
+            )
+
+    def test_each_brand_host_gets_its_default_og_image(self):
+        for host, image in (
+            ("phasesix.org", "phasesix.jpg"),
+            ("tr.test", "tirakans-reiche.jpg"),
+            ("nx.test", "nexus.jpg"),
+            ("other.test", "phasesix.jpg"),
+        ):
+            with self.subTest(host=host):
+                response = self.client.get(
+                    reverse("django_registration_complete"), headers={"host": host}
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(
+                    response.context["brand_og_image"],
+                    static(f"img/og/{image}"),
+                )
+                match = re.search(
+                    r'<meta property="og:image" content="([^"]+)"', response.text
+                )
+                self.assertEqual(
+                    match.group(1),
+                    absolute_url(static(f"img/og/{image}"), host),
+                )
 
 
 class OpenGraphPreviewTests(TestCase):

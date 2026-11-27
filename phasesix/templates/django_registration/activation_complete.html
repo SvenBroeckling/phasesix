@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load i18n static thumbnail portal_extras campaign_extras %}
+{% load i18n thumbnail portal_extras campaign_extras %}
 
 {% block title %}{% trans 'Account activated' %} - {{ block.super }}{% endblock %}
 
@@ -12,8 +12,7 @@
       {% include "shared/opengraph.html" with og_title=og_title og_description=og_description og_image_path=image.url %}
     {% endthumbnail %}
   {% else %}
-    {% static 'img/default-background.jpg' as og_image_path %}
-    {% include "shared/opengraph.html" with og_title=og_title og_description=og_description og_image_path=og_image_path %}
+    {% include "shared/opengraph.html" with og_title=og_title og_description=og_description %}
   {% endif %}
 {% endblock %}
 
