@@ -2109,6 +2109,11 @@ class CharacterValueBreakdownTests(TestCase):
             character.knowledge_breakdown(knowledge),
             character_knowledge_value(character, knowledge),
         )
+        # The sheet tab's knowledge row shows the same dice.
+        from apps.characters.sheet_tab import sheet_knowledge
+
+        (row,) = [r for r in sheet_knowledge(character) if r.knowledge == knowledge]
+        yield "knowledge", character.knowledge_breakdown(knowledge), row.total
 
     def test_every_value_adds_up_to_the_number_on_the_sheet(self):
         for name, breakdown, shown in self.covered_values(self.fresh()):
@@ -5296,6 +5301,28 @@ class ProtectionSymbolTests(SimpleTestCase):
                 self.assertIn("&lt;b&gt;&quot;", html)
                 if not icons:
                     self.assertIn(">&lt;</span>", html)
+
+
+class ShadowUsageLimitTests(SimpleTestCase):
+    def test_the_limit_is_read_from_the_rules_text(self):
+        from apps.characters.sheet_tab import is_reaction, usage_limit
+
+        for text, limit in (
+            (
+                "Der Charakter kann zweimal pro Sitzung bis zu 3 Würfel neu werfen.",
+                "2× pro Sitzung",
+            ),
+            ("Einmal pro Kampf kann auf Resistenz geworfen werden.", "1× pro Kampf"),
+            ("kann einmal pro Kampfrunde als Reaktion angreifen", "1× pro Kampfrunde"),
+            ("Once per session the character may reroll.", "1× per session"),
+            ("You may use it 3 times per day.", "3× per day"),
+            ("Der Mindestwurf ist um 1 verringert.", None),
+            ("", None),
+        ):
+            with self.subTest(text):
+                self.assertEqual(usage_limit(text), limit)
+        self.assertTrue(is_reaction("Als eine Reaktion im Kampf kannst du würfeln."))
+        self.assertFalse(is_reaction("Als eine Aktion im Kampf kannst du würfeln."))
 
 
 class RollButtonLabelTests(SimpleTestCase):

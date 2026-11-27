@@ -451,3 +451,27 @@ def dice_label(roll):
     German), for the label only: the roll sent to the server keeps its "d"."""
     die = pgettext("dice notation, the d of 2d6", "d")
     return DICE_NOTATION_RE.sub(lambda match: f"{match[1]}{die}{match[2]}", str(roll))
+
+
+@register.simple_tag
+def sheet_shadows(character):
+    """The sheet tab's shadows, actives first (``apps.characters.sheet_tab``)."""
+    from apps.characters.sheet_tab import sheet_shadows as shadows
+
+    return shadows(character)
+
+
+@register.simple_tag
+def sheet_knowledge(character):
+    """The sheet tab's knowledge rows (``apps.characters.sheet_tab``)."""
+    from apps.characters.sheet_tab import sheet_knowledge as knowledge
+
+    return knowledge(character)
+
+
+@register.filter
+def shadow_usage(rules):
+    """How often a shadow may be used, read from its rules (``sheet_tab.usage_limit``)."""
+    from apps.characters.sheet_tab import usage_limit
+
+    return usage_limit(rules)
