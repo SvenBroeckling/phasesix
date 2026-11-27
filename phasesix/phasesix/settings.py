@@ -192,26 +192,58 @@ TEST_RUNNER = "phasesix.test_runner.PhaseSixTestRunner"
 # PostgreSQL only: tests and development run on it as production does.
 DATABASES = {
     "default": {
-        "ENGINE": os.environ.get("DATABASE_ENGINE", "django.db.backends.postgresql"),
+        # A literal: django-cachalot recognises the engine by this exact name
+        # (it ignores Django's old alias "postgresql_psycopg2").
+        "ENGINE": "django.db.backends.postgresql",
         "NAME": os.environ["DATABASE_NAME"],
         "USER": os.environ["DATABASE_USER"],
         "PASSWORD": os.environ["DATABASE_PASSWORD"],
         "HOST": os.environ["DATABASE_HOST"],
         "PORT": int(os.environ["DATABASE_PORT"]),
+        # ASGI: no persistent connections (Django docs); pgbouncer pools in
+        # production.
+        "CONN_MAX_AGE": 0,
+        # pgbouncer's transaction pooling needs this (Django docs).
+        "DISABLE_SERVER_SIDE_CURSORS": True,
     }
 }
 
-SILENCED_SYSTEM_CHECKS = [
-    "cachalot.W001",
-    "cachalot.W002",
-]  # cachalot complaining about wrong redis cache, but uses it
+# The cache has its own Redis (maxmemory + allkeys-lru in production), so
+# evicting cache keys never touches the Channels layer or the Celery broker,
+# which stay on REDIS_HOST. Without CACHE_URL it shares that Redis.
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.redis.RedisCache",
-        "LOCATION": f"redis://{REDIS_HOST}:{REDIS_PORT}",
+        "LOCATION": os.environ.get("CACHE_URL", f"redis://{REDIS_HOST}:{REDIS_PORT}"),
         "KEY_PREFIX": "phasesix_cache",
+        # cachalot reads the cache on every ORM query: a hanging Redis fails
+        # the request quickly instead of blocking it.
+        "OPTIONS": {
+            "socket_connect_timeout": 2,
+            "socket_timeout": 2,
+            "health_check_interval": 30,
+        },
     }
 }
+
+# django-cachalot caches ORM queries in CACHES["default"]. Its keys would
+# never expire by default; Redis maxmemory bounds the size, this the age.
+CACHALOT_TIMEOUT = 60 * 60 * 24 * 7  # 7 days
+# .iterator() is used for whole-table passes (the search rebuild); caching it
+# would store the whole result.
+CACHALOT_CACHE_ITERATORS = False
+# Tables written so often that caching them only churns: sessions on every
+# request, sorl's thumbnail store, and what play writes (tokens and fog on
+# the virtual table, combat turns, dice rolls).
+CACHALOT_UNCACHABLE_TABLES = (
+    "django_migrations",
+    "django_session",
+    "thumbnail_kvstore",
+    "table_tableobject",
+    "table_combat",
+    "table_combatant",
+    "campaigns_roll",
+)
 
 # Django's defaults print request warnings and errors (4xx/5xx, e.g. a
 # malformed multipart POST) only with DEBUG; send them to the container log too.
