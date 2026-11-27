@@ -15,7 +15,8 @@ _SALT = "campaigns.ws_rooms"  # HMAC salt; not a module path. Changing it invali
 
 
 def room_name(kind, pk):
-    token = salted_hmac(_SALT, f"{kind}-{pk}").hexdigest()[:24]
+    # sha1 is the algorithm the live room names were made with.
+    token = salted_hmac(_SALT, f"{kind}-{pk}", algorithm="sha1").hexdigest()[:24]
     return f"{kind}-{pk}-{token}"
 
 
