@@ -1,8 +1,8 @@
 from django.template import Context, Library, Template
-from django.utils.html import format_html_join
 
 from apps.armory.models import Item, RiotGear, Weapon
 from apps.body_modifications.models import BodyModification
+from apps.characters.card_list import card_context, inline_panes, list_url
 from apps.homebrew.visibility import shows_motives
 from apps.horror.models import Quirk
 from apps.magic.models import BaseSpell
@@ -154,11 +154,18 @@ def searchable_object_card_list(
     character_object,
     add_button=False,
 ):
+    """The card list of ``character_object`` with its open tab's first cards
+    (``apps.characters.card_list``, which also answers its tabs and searches)."""
+    request = context["request"]
+    panes = inline_panes(request, character_object)
     return {
-        "world": context["request"].world,
-        "character_object": character_object,
-        "add_button": add_button,
+        **card_context(request, character_object, add_button),
         "user": context["user"],
+        "panes": panes,
+        "initial_pane": character_object.initial_pane,
+        "has_objects": any(pane.total for pane, _page in panes),
+        "list_url": list_url(request, character_object),
+        "card_filters": with_choices(character_object.card_filters),
     }
 
 
@@ -168,17 +175,6 @@ def budget_cost(character_object, obj):
     if character_object.budget is None:
         return 0
     return character_object.get_cost(obj)
-
-
-@register.simple_tag
-def card_filter_attrs(character_object, obj):
-    """``data-filter-<param>="<value>"`` of ``obj`` for each of the card list's
-    filters (``CharacterObject.card_filters``), for the card's element."""
-    return format_html_join(
-        " ",
-        'data-filter-{}="{}"',
-        character_object.card_filter_values(obj).items(),
-    )
 
 
 @register.filter

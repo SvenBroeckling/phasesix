@@ -1,8 +1,8 @@
 {% load i18n rules_extras %}
 {% comment %}
   Filters for a list by a few fixed values, e.g. a foe's role and tier: the foe card list
-  (portal/_searchable_object_card_list.html, filtered in the browser) and the plot's foe picker
-  (plots/sidebar/_picker_search.html, filtered on the server).
+  (portal/_searchable_object_card_list.html) and the plot's foe picker
+  (plots/sidebar/_picker_search.html), both filtered on the server.
   Takes `filters` (each with `param`, `label` and `choices` as (value, label); a picker's also
   with `value`, the one chosen) and `id_prefix` for the ids.
   - The tier: a row of toggles, "Any" and one per tier with its meter (rules/_foe_badges.html),

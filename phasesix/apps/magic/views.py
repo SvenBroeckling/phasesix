@@ -2,21 +2,24 @@ from django.utils.translation import get_language
 from django.utils.translation import gettext_lazy as _
 from django.views.generic import TemplateView
 
+from apps.characters.card_list import CardListMixin
 from apps.characters.character_objects import SpellObject
 from apps.magic.models import BaseSpell
 from apps.rules.models import Template
 from phasesix.views import MaterialDetailView
 
 
-class SpellOriginView(TemplateView):
+class SpellOriginView(CardListMixin, TemplateView):
     template_name = "characters/character_object_list.html"
 
     def get_context_data(self, *, object_list=None, **kwargs):
         context = super().get_context_data(**kwargs)
         context["title"] = _("Spell Origins")
         context["sub_title"] = _("Spell origins and their spells")
-        context["character_object"] = SpellObject(self.request, character=None)
         return context
+
+    def get_character_object(self):
+        return SpellObject(self.request, character=None)
 
 
 class BaseSpellDetailView(MaterialDetailView):

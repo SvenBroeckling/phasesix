@@ -11,6 +11,7 @@ from django.views.generic import TemplateView
 from apps.armory.models import AttackMode, WeaponModification, WeaponModificationType
 from apps.campaigns.consumers import roll_and_send
 from apps.campaigns.models import Campaign
+from apps.characters.card_list import CardListMixin
 from apps.characters.character_objects import get_character_object_class
 from apps.characters.models import Character, CharacterWeapon
 from apps.characters.views.base import FORBIDDEN, OK, CharacterEditView, id_or_404
@@ -215,8 +216,9 @@ class XhrAddWeaponModificationView(CharacterEditView, TemplateView):
         return HttpResponseRedirect(character.get_absolute_url())
 
 
-class XhrCharacterObjectsView(TemplateView):
+class XhrCharacterObjectsView(CardListMixin, TemplateView):
     template_name = "characters/modals/character_objects.html"
+    card_list_add_button = True
 
     def __init__(self):
         super().__init__()
@@ -262,7 +264,6 @@ class XhrCharacterObjectsView(TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["character_object"] = self.character_object
         context["error_message"] = self.error_message
         return context
 

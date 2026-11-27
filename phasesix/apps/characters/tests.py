@@ -4436,13 +4436,15 @@ class CharacterObjectPickerQueryTests(TestCase):
         foe.resistances.add(resistance)
         return foe
 
-    def picker(self, object_type):
+    def picker(self, object_type, **params):
+        """The modal of ``object_type``, or with ``params`` one of its own
+        requests (``?pane=…``, ``?search=1``), and its number of queries."""
         url = reverse(
             "characters:xhr_character_objects",
             kwargs={"pk": self.character.pk, "object_type": object_type},
         )
         with CaptureQueriesContext(connection) as context:
-            response = self.client.get(url)
+            response = self.client.get(url, params)
         self.assertEqual(response.status_code, 200)
         return response, len(context)
 
@@ -4457,25 +4459,88 @@ class CharacterObjectPickerQueryTests(TestCase):
             with self.subTest(object_type=object_type):
                 for category in ("Tools", "Rope"):
                     add(category)
-                response, few = self.picker(object_type)
+
+                def requests(object_type=object_type):
+                    """The modal and the tab "Tools" loading as it opens."""
+                    modal, modal_queries = self.picker(object_type)
+                    tools = next(
+                        pane
+                        for pane in modal.context["character_object"].panes
+                        if pane.label == "Tools"
+                    )
+                    tab, tab_queries = self.picker(object_type, pane=tools.key)
+                    return modal, tab, (modal_queries, tab_queries)
+
+                _modal, _tab, few = requests()
                 for _number in range(4):
                     for category in ("Tools", "Rope", "Chain"):
                         add(category)
-                response, many = self.picker(object_type)
+                modal, tab, many = requests()
                 self.assertEqual(few, many)
-                self.assertContains(response, f"Tools {object_type}", count=5)
-                # Each category with cards is listed once, empty ones not at
-                # all, and its cards come in the order of their ids.
-                listing = response.context["character_object"].category_listing
+                # Each category with cards is a tab once, empty ones not at all;
+                # only the open tab comes with its cards, the others load as they
+                # open, in the order of their ids.
                 self.assertEqual(
                     sorted(
-                        (category.name_de, len(cards)) for category, cards in listing
+                        (pane.label, pane.total)
+                        for pane in modal.context["character_object"].panes
                     ),
                     [("Chain", 4), ("Rope", 5), ("Tools", 5)],
                 )
-                for _category, cards in listing:
-                    ids = [card.pk for card in cards]
-                    self.assertEqual(ids, sorted(ids))
+                inline = [pane.key for pane, page in modal.context["panes"] if page]
+                self.assertEqual(inline, [modal.context["initial_pane"]])
+                ids = [card.pk for card in tab.context["page"].objects]
+                self.assertEqual(len(ids), 5)
+                self.assertEqual(ids, sorted(ids))
+                self.assertContains(tab, f"Tools {object_type}", count=5)
+
+    def test_the_list_answers_its_tabs_and_searches(self):
+        from apps.characters.character_objects import PAGE_SIZE
+
+        for _number in range(PAGE_SIZE + 1):
+            self.add_item("Tools")
+        self.add_item("Rope")
+        modal, _queries = self.picker("item")
+        keys = {
+            pane.label: pane.key for pane in modal.context["character_object"].panes
+        }
+
+        # A tab's cards come a page at a time; "Show more" asks from its offset.
+        first, _queries = self.picker("item", pane=keys["Tools"])
+        page = first.context["page"]
+        self.assertEqual((len(page.objects), page.has_more), (PAGE_SIZE, True))
+        self.assertContains(first, f'data-offset="{PAGE_SIZE}"')
+        rest, _queries = self.picker("item", pane=keys["Tools"], offset=PAGE_SIZE)
+        self.assertEqual(len(rest.context["page"].objects), 1)
+        self.assertFalse(rest.context["page"].has_more)
+        # An offset past any list or not a number gives a page, not an error.
+        for offset, shown in (("99999999999999999999", 0), ("nonsense", PAGE_SIZE)):
+            with self.subTest(offset=offset):
+                response, _queries = self.picker(
+                    "item", pane=keys["Tools"], offset=offset
+                )
+                self.assertEqual(len(response.context["page"].objects), shown)
+        url = reverse(
+            "characters:xhr_character_objects",
+            kwargs={"pk": self.character.pk, "object_type": "item"},
+        )
+        self.assertEqual(self.client.get(url, {"pane": "nope"}).status_code, 404)
+
+        # A search answers with the matches per tab and the tab to show with its
+        # first cards: the open one while it has a match, else the first that has.
+        answer, _queries = self.picker("item", search=1, q=" rope ", open=keys["Tools"])
+        data = answer.json()
+        self.assertEqual(
+            data,
+            {
+                "counts": {keys["Tools"]: 0, keys["Rope"]: 1},
+                "open": keys["Rope"],
+                "narrowed": True,
+                "query": "q=rope",
+                "html": data["html"],
+            },
+        )
+        self.assertIn("Rope item", data["html"])
 
     def test_a_players_foe_picker_queries_do_not_grow_with_homebrew_foes(self):
         # A player in a campaign whose game master brewed foes the players
@@ -4526,9 +4591,7 @@ class CharacterObjectPickerQueryTests(TestCase):
         self.assertNotContains(response, "Lauert")
         self.assertContains(gm_response, "Lauert", count=6)
 
-    def test_foe_cards_carry_their_role_and_tier_for_the_filters(self):
-        from apps.armory.templatetags.armory_extras import card_filter_attrs
-
+    def test_foe_filters_offer_what_the_foes_have_and_narrow_on_the_server(self):
         bear = self.add_foe("Beasts", role="bruiser", tier=2)
         self.add_foe("Undead", role="minion", tier=1)
         self.add_foe("Spirits")
@@ -4536,12 +4599,8 @@ class CharacterObjectPickerQueryTests(TestCase):
         response, queries = self.picker("foe")
 
         character_object = response.context["character_object"]
-        # The list offers the filters and each card carries its values
-        # (portal/_card_filters.html, searchable_object_card_list.js) ...
-        self.assertContains(response, 'data-filter-role="bruiser" data-filter-tier="2"')
-        self.assertContains(response, 'name="tier" value="2"')
-        # ... with one query of their own over the list's scope, however many
-        # foes it lists.
+        # The list offers the filters with one query of their own over the
+        # list's scope, however many foes it lists ...
         from apps.characters.character_objects import FoeObject
 
         with patch.object(FoeObject, "card_filters", new=property(lambda self: [])):
@@ -4550,24 +4609,21 @@ class CharacterObjectPickerQueryTests(TestCase):
         self.assertEqual(
             [
                 (f.param, [value for value, _label in f.choices])
-                for f in character_object.card_filters
+                for f in response.context["card_filters"]
             ],
-            # In the order of the roles and tiers, only what the cards have.
+            # In the order of the roles and tiers, only what the foes have.
             [("role", ["minion", "bruiser"]), ("tier", ["1", "2"])],
         )
+        # ... and the server narrows the tabs by them.
+        answer, _queries = self.picker("foe", search=1, role="bruiser", tier="2")
+        beasts = str(bear.type_id)
         self.assertEqual(
-            card_filter_attrs(character_object, bear),
-            'data-filter-role="bruiser" data-filter-tier="2"',
+            {key: count for key, count in answer.json()["counts"].items() if count},
+            {beasts: 1},
         )
-        (spirit,) = (
-            foe
-            for _category, foes in character_object.category_listing
-            for foe in foes
-            if foe.name == "Spirits foe"
-        )
-        self.assertEqual(
-            character_object.card_filter_values(spirit), {"role": "", "tier": ""}
-        )
+        tab, _queries = self.picker("foe", pane=beasts, role="minion")
+        self.assertEqual(tab.context["page"].objects, [])
+        self.assertEqual(character_object.pane(beasts).total, 1)
 
 
 class CharacterObjectSearchTests(TestCase):

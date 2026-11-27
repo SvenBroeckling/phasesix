@@ -218,7 +218,7 @@ class CharacterObject:
     filter_params = ()
     object_type = None
     homebrew_form_class = None
-    #: List categories without objects too (``category_listing``).
+    #: List categories without objects too (``category_panes``).
     lists_empty_categories = False
 
     def get_price(self, pk):
@@ -295,8 +295,13 @@ class CharacterObject:
             return self.model.objects.all()
 
     def order_categories(self, qs):
-        """The order of the picker's category tabs; the model's by default."""
-        return qs
+        """The order of the picker's category tabs: the model's, then by id.
+
+        The tie-break keeps one order across requests (categories often share
+        their default ``ordering``): the page's tabs and a later search's
+        "first category with a match" must agree.
+        """
+        return qs.order_by(*self.model._meta.ordering, "pk")
 
     def get_category_qs(self):
         qs = self.get_category_candidates()
@@ -363,38 +368,12 @@ class CharacterObject:
 
     def objects_of_categories(self, categories):
         """The canon objects of ``categories`` the picker lists, with their
-        cards' relations, as one queryset in list order (``category_listing``
-        groups them)."""
+        cards' relations, as one queryset in list order."""
         # The cards show their category, which a category's own related
         # manager used to hand them.
         return self.in_list_order(self.canon_scope(categories)).select_related(
             self.category_field
         )
-
-    def category_objects(self, category):
-        """The canon objects of ``category`` the picker lists, as a queryset."""
-        return self.objects_of_categories([category])
-
-    @cached_property
-    def category_listing(self):
-        """``[(category, objects)]`` for the picker's category tabs and panels.
-
-        The objects of all categories are fetched together, with their cards'
-        relations, so the queries grow neither with the cards nor with the
-        categories; categories without objects are left out unless
-        ``lists_empty_categories``.
-        """
-        categories = self.categories
-        if not categories:
-            return []
-        by_category = {category.pk: [] for category in categories}
-        for obj in self.objects_of_categories(categories):
-            by_category[getattr(obj, f"{self.category_field}_id")].append(obj)
-        return [
-            (category, by_category[category.pk])
-            for category in categories
-            if by_category[category.pk] or self.lists_empty_categories
-        ]
 
     @cached_property
     def categories(self):
@@ -402,11 +381,6 @@ class CharacterObject:
         if self.omit_category_qs:
             return []
         return list(self.order_categories(self.get_category_candidates().distinct()))
-
-    @cached_property
-    def homebrew_listing(self):
-        """The picker's homebrew tab: ``get_homebrew_qs`` with the cards' relations."""
-        return list(self.prefetch_cards(self.get_homebrew_qs()))
 
     # The lazy card list: panes loaded one page at a time, searched and
     # filtered by the server (``?pane=…``, ``?search=1``).
@@ -668,10 +642,6 @@ class CharacterObject:
     def card_filters(self):
         """The filters the card list offers, as ``CardFilter``; none by default."""
         return []
-
-    def card_filter_values(self, obj):
-        """``{param: value}`` of ``obj`` for each of ``card_filters``."""
-        return {}
 
 
 class CurrencyBudgetMixin:
@@ -980,7 +950,7 @@ class LanguageObject(CharacterObject):
         return qs
 
     def order_categories(self, qs):
-        return qs.order_by(f"name_{get_language()}")
+        return qs.order_by(f"name_{get_language()}", "pk")
 
     def remove(self, pk):
         self.character.characterlanguage_set.filter(id=pk).delete()
@@ -1092,17 +1062,6 @@ class FoeObject(CharacterObject):
             qs = qs.prefetch_related("extensions")
         return qs
 
-    def world_extensions(self, foe):
-        """``foe``'s active world extensions, ordered by their shown names."""
-        return sorted(
-            (
-                extension
-                for extension in foe.extensions.all()
-                if extension.is_world and extension.is_active
-            ),
-            key=lambda extension: extension.name,
-        )
-
     @cached_property
     def card_filters(self):
         """Role and tier, with the roles and tiers the listed foes have.
@@ -1164,19 +1123,6 @@ class FoeObject(CharacterObject):
             )
             match &= Q(pk__in=in_world.values("pk"))
         return match
-
-    def card_filter_values(self, obj):
-        """Role, tier and, where the list filters by world, the worlds ``obj`` is
-        in with their identifiers space-separated (``CardFilter``)."""
-        values = {"role": obj.role, "tier": "" if obj.tier is None else str(obj.tier)}
-        if any(card_filter.param == "world" for card_filter in self.card_filters):
-            values = {
-                "world": " ".join(
-                    extension.identifier for extension in self.world_extensions(obj)
-                ),
-                **values,
-            }
-        return values
 
     def remove(self, pk):
         self.character.characterfoe_set.filter(id=pk).delete()

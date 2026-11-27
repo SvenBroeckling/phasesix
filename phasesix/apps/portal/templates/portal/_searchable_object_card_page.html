@@ -1,0 +1,17 @@
+{% load i18n %}
+{% comment %}
+  One page of a card list tab's cards (apps.characters.card_list): in the shell for the
+  tabs it renders inline, and as the answer to ?pane=… and ?search=1. When more cards follow,
+  "Show more" (searchable_object_card_list.js) loads them from data-offset on, also by itself
+  once it scrolls into view. Context: page, pane and the card context (card_context).
+{% endcomment %}
+{% for object in page.objects %}
+  {% include "portal/_searchable_object_card.html" %}
+{% endfor %}
+{% if page.has_more %}
+  <div class="searchable-object-card-more" data-pane-more data-offset="{{ page.next_offset }}">
+    <button type="button" class="btn btn-sm btn-outline-primary" data-pane-more-button>
+      <i class="fas fa-angle-double-down fa-fw" aria-hidden="true"></i> {% trans "Show more" %}
+    </button>
+  </div>
+{% endif %}
