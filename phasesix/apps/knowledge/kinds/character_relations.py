@@ -197,8 +197,12 @@ class Relation:
         return None
 
     def catalog_link(self, obj):
-        """The path of ``obj``'s own document, or ``None`` without one."""
-        return None
+        """The path of ``obj``'s own document (``rules_objects.object_link``:
+        items, weapons, riot gear, spells, templates, body modifications), or
+        ``None`` without one."""
+        from apps.knowledge.kinds.rules_objects import object_link
+
+        return object_link(obj)
 
     def adding_note(self, character):
         """A sentence for editors after the list's adding hint, or ``None``."""
@@ -443,6 +447,9 @@ class RelationRow(Doc):
             character=link("character", slug=character.slug),
             list=relation.index_link(character),
             catalog_id=relation.catalog_object(row).pk
+            if relation.has_catalog
+            else None,
+            catalog=relation.catalog_link(relation.catalog_object(row))
             if relation.has_catalog
             else None,
             **relation.row_values(row),

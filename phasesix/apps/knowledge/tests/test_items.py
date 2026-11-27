@@ -3,13 +3,15 @@ from decimal import Decimal
 
 from apps.armory.models import Item, ItemType
 from apps.knowledge.docs import image_url
+from apps.knowledge.models import AccessToken
 from apps.knowledge.tests.test_data import DataTestCase
-from apps.knowledge.tests.utils import image_bytes
+from apps.knowledge.tests.utils import create_user, image_bytes
 from apps.rules.models import Extension
 
 
 class ItemTestCase(DataTestCase):
-    """``self.user`` created the campaign's homebrew ``self.item``; ``self.rope`` is core."""
+    """``self.user`` brewed ``self.item`` for their character ``self.pc`` (so
+    it is the campaign's homebrew too); ``self.rope`` is core."""
 
     @classmethod
     def setUpTestData(cls):
@@ -24,6 +26,7 @@ class ItemTestCase(DataTestCase):
             price=12,
             is_homebrew=True,
             homebrew_campaign=cls.campaign,
+            homebrew_character=cls.pc,
             created_by=cls.user,
         )
         cls.rope = Item.objects.create(
@@ -69,6 +72,40 @@ class ItemDocTest(ItemTestCase):
         self.write(self.path, {"price": 1}, expect_error=True)
         self.assertEqual(self.upload(self.path).status_code, 403)
 
+    def test_homebrew_is_changed_as_on_the_site(self):
+        """The campaign's game master and staff change its homebrew; its
+        creator only while they may still edit the character it was brewed
+        for; nobody else."""
+        staff = create_user("staff", is_staff=True)
+        allowed = {
+            "creator": (None, True),
+            "game master": (self.gm_token, True),
+            "staff": (AccessToken.issue(staff), True),
+            "outsider": (self.outsider_token, False),
+        }
+        for who, (token, may) in allowed.items():
+            with self.subTest(who=who):
+                text = self.call(
+                    "read", token=token, path=self.path, expect_error=not may
+                )
+                if may:
+                    self.assertIn("editable: true", text)
+                self.write(self.path, {"price": 5}, token=token, expect_error=not may)
+
+        # The creator handed the character over, or it is gone: their item
+        # is the game master's to change now.
+        self.pc.created_by = self.outsider
+        self.pc.save()
+        self.write(self.path, {"price": 6}, expect_error=True)
+        self.assertIn("editable: false", self.call("read", path=self.path))
+        self.pc.created_by = self.user
+        self.pc.save()
+        Item.objects.filter(pk=self.item.pk).update(homebrew_character=None)
+        self.write(self.path, {"price": 6}, expect_error=True)
+        self.write(self.path, {"price": 7}, token=self.gm_token)
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.price, Decimal("7.00"))
+
     def test_invalid_values_are_refused_with_clear_messages(self):
         cases = [
             ({"price": -1}, "price: must be from 0 to 9999.99"),
@@ -91,7 +128,6 @@ class ItemDocTest(ItemTestCase):
             with self.subTest(fields=fields):
                 text = self.write(self.path, fields, expect_error=True)
                 self.assertIn(message, text)
-        self.write(self.path, {"price": 1}, token=self.gm_token, expect_error=True)
         self.item.refresh_from_db()
         self.assertEqual(
             (self.item.price, self.item.type), (Decimal("12.00"), self.tools)
@@ -224,7 +260,7 @@ class CampaignItemsTest(ItemTestCase):
         player character holding it keeps it shown."""
         # The game master's, as hand-made campaign homebrew is.
         Item.objects.filter(pk=self.item.pk).update(
-            visible_to_players=False, created_by=self.gm
+            visible_to_players=False, created_by=self.gm, homebrew_character=None
         )
         available = f"/characters/{self.pc.slug}/items/available.md"
         sheet = f"/characters/{self.pc.slug}/items/index.md"

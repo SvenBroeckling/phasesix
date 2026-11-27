@@ -20,6 +20,7 @@ from apps.knowledge.kinds import (
     foes,
     items,
     plots,
+    rules_objects,
     tables,
     world,
 )
@@ -329,6 +330,7 @@ PROMPTS = {
                     content_warnings.PROMPT_NOTES,
                     foes.PROMPT_NOTES,
                     items.PROMPT_NOTES,
+                    rules_objects.PROMPT_NOTES,
                 )
             ),
         ),

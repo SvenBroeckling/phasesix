@@ -71,6 +71,11 @@ Shared route names and kwargs (``link(name, **kwargs)``)::
     campaign-foes /campaigns/<slug:campaign>/foes/index.md        foes
     plot-foes    /plots/<int:plot>/foes/index.md                  foes
     item         /items/<int:id>.md                               items
+    weapon       /weapons/<int:id>.md                             armory_objects
+    riot-gear    /riot-gear/<int:id>.md                           armory_objects
+    spell        /spells/<int:id>.md                              spell_objects
+    template     /templates/<int:id>.md                           template_objects
+    body-modification /body-modifications/<int:id>.md             body_modification_objects
     campaign-items /campaigns/<slug:campaign>/items/index.md      items
     character-homebrew-items
                  /characters/<slug:character>/homebrew-items/index.md  items

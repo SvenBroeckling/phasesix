@@ -199,9 +199,6 @@ class ItemsRelation(GearRelation):
     def containers(self, character):
         return character.characteritem_set.containers()
 
-    def catalog_link(self, obj):
-        return link("item", id=obj.pk)
-
     def adding_note(self, character):
         homebrew = link("character-homebrew-items", character=character.slug)
         return f"To make up a new item for the character, create it in {homebrew}."

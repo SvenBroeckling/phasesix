@@ -1,10 +1,13 @@
 """Items: their values, their image and homebrew items of campaigns,
 characters and master plots.
 
-Whoever may change an item (:func:`may_write`: the creator of a homebrew
-item or a superuser, for plot lore also the master's editors) writes its
-values, its German and English text and its image. Homebrew items are
-created like in the homebrew dialogs of the site: the game master creates
+Whoever may change an item (``rules_objects.may_write``: a superuser for
+core items; for homebrew the campaign's game master, staff and its creator
+while they may still edit its character; for plot lore the master's editors)
+writes its values, its German and English text and its image. The item's
+document and writing are the shared ones of ``rules_objects`` (``ITEM``).
+Homebrew items are created like in the homebrew dialogs of the site: the
+game master creates
 them for the campaign in ``/campaigns/<slug>/items/``, whoever may edit a
 character creates them for the character in
 ``/characters/<slug>/homebrew-items/``. A character's homebrew item also
@@ -13,55 +16,32 @@ editors of a master plot create its plot lore items in
 ``/plots/<id>/items/``.
 """
 
-import math
-from decimal import Decimal
-
-from django.core.exceptions import PermissionDenied, ValidationError
-from django.db.models import Q
-from django.http import Http404
+from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404
 from django.urls import path
-from django.utils import translation
 
 from apps.armory.models import RARITY_CHOICES, Item, ItemType
 from apps.campaigns.models import Campaign
-from apps.homebrew.models import make_lore
-from apps.homebrew.pages import site_url
-from apps.knowledge.docs import (
-    LANGUAGES,
-    Doc,
-    Entry,
-    assign,
-    check_ranges,
-    document,
-    image_url,
-    index,
-    link,
-    save_image,
-    searcher,
-)
+from apps.knowledge.docs import Doc, index, link
 from apps.knowledge.kinds.data import (
     HIDDEN_HOMEBREW_NOTE,
-    _campaign_ref,
-    _short,
-    _with_visibility,
-    _world_ref,
-    campaign_homebrew_q,
-    editable_plots,
-    listed_characters,
     readable_character,
-    visibility_values,
-    write_visibility,
 )
-from apps.knowledge.kinds.foes import (
-    _choice,
-    _choice_hint,
-    _fill_fallback,
-    _names,
-    visibility_fields,
-)
+from apps.knowledge.kinds.foes import _names
 from apps.knowledge.kinds.plots import LoreList, lore_extensions
-from apps.knowledge.kinds.world import matching, untranslated
+from apps.knowledge.kinds.rules_objects import (
+    ObjectDoc,
+    ObjectSpec,
+    code_names,
+    create_object,
+    editable_object,
+    everything,
+    object_entry,
+    object_patterns,
+    object_searcher,
+    readable_object,
+    visible_objects,
+)
 
 PROMPT_NOTES = """\
 Items: an item document (/items/<id>.md) has a name and a description in \
@@ -75,7 +55,7 @@ one. Write the \
 name and description with lang="de", then write the item's path again \
 with lang="en", and upload its image. A new item is not given to anyone: \
 add it to a character by writing {"id": <item id>} to the character's \
-items list. Only the creator changes a homebrew item."""
+items list. A homebrew item is changed by the campaign's game master, and by its creator while they may still edit the character it was made for."""
 
 ITEM_FIELDS = {
     "name": "The item's name.",
@@ -90,267 +70,82 @@ ITEM_FIELDS = {
 }
 ITEM_TRANSLATED = ("name", "description")
 ITEM_RANGES = {"concealment": (0, 100), "charges": (0, 1000)}
-# Decimal(max_digits=6, decimal_places=2) in the database.
-MAX_AMOUNT = Decimal("9999.99")
-AMOUNTS = ("weight", "price")
-
-IMAGE_SLOTS = ["main"]
 
 
-def may_write(item, user):
-    """Whether ``user`` may change ``item`` and its image.
+def item_values(item):
+    return {
+        "rarity": f"{item.get_rarity_display()} ({item.rarity})",
+        "weight": item.weight,
+        "price": item.price,
+        "concealment": item.concealment,
+        "charges": item.charges,
+        "is container": "yes" if item.is_container else "no",
+    }
 
-    A curator who accepts a homebrew item keeps its ``created_by``; only a
-    superuser changes core items, so they stay as reviewed. Plot lore belongs
-    to its master plot, so whoever may edit the master changes it too.
-    """
-    if user.is_superuser:
-        return True
-    if item.is_lore and item.homebrew_plot.may_edit(user):
-        return True
-    return item.is_homebrew and item.created_by_id == user.pk
+
+ITEM = ObjectSpec(
+    key="item",
+    segment="items",
+    model=Item,
+    singular="item",
+    fields=ITEM_FIELDS,
+    translated=ITEM_TRANSLATED,
+    choices={"type": everything(ItemType)},
+    codes={"rarity": RARITY_CHOICES},
+    ranges=ITEM_RANGES,
+    required=("name", "type"),
+    defaults={"weight": 1, "price": 10},
+    category_key="item_type",
+    values=item_values,
+    related=("type",),
+)
 
 
 def visible_items(user):
-    """Core items, homebrew of participated campaigns as ``user`` sees it
-    (``campaign_homebrew_q``: no hidden item for a player), the homebrew of
-    listed characters (a campaign's only as its players see it, unless
-    ``user`` runs it), the plot lore of the master plots ``user`` may edit,
-    own."""
-    lore = Item.objects.lore().filter(homebrew_plot__in=editable_plots(user))
-    # A character's homebrew that is also a campaign's follows the campaign's
-    # rule: an NPC's hidden gear stays hidden from the players.
-    characters = Q(
-        is_homebrew=True,
-        homebrew_character__in=listed_characters(user),
-        homebrew_campaign__isnull=True,
-    )
-    return (
-        Item.objects.filter(
-            Q(is_homebrew=False)
-            | campaign_homebrew_q(Item, user)
-            | characters
-            | Q(pk__in=lore.values("pk"))
-            | Q(created_by=user)
-        )
-        .select_related("type")
-        .distinct()
-    )
+    """The items ``user`` reads (``rules_objects.visible_objects``)."""
+    return visible_objects(Item, user).select_related("type")
 
 
 def readable_item(user, pk):
-    item = get_object_or_404(Item.objects.select_related("type"), pk=pk)
-    if not visible_items(user).filter(pk=item.pk).exists():
-        raise Http404("No such item.")
-    return item
+    return readable_object(ITEM, user, pk)
 
 
-def editable_item(user, pk, message="You may not edit this item."):
-    item = readable_item(user, pk)
-    if not may_write(item, user):
-        raise PermissionDenied(message)
-    return item
+def editable_item(user, pk):
+    return editable_object(ITEM, user, pk)
 
 
 def item_entry(item):
-    return Entry(
-        link("item", id=item.pk),
-        item.name,
-        _with_visibility(
-            item,
-            f"{item.type}"
-            + (f": {_short(item.description, 120)}" if item.description else ""),
-        ),
-    )
+    return object_entry(ITEM, item)
 
 
 def rarity_choices():
-    return ", ".join(f"{code} ({label})" for code, label in RARITY_CHOICES)
-
-
-def item_fields():
-    """``ITEM_FIELDS`` with the current type and rarity choices."""
-    return ITEM_FIELDS | {
-        "type": _choice_hint(ITEM_FIELDS["type"], ItemType.objects.all()),
-        "rarity": f"{ITEM_FIELDS['rarity']} Choices: {rarity_choices()}.",
-    }
-
-
-def _rarity(value):
-    """The rarity code of ``value``, a code or a name in any language."""
-    if isinstance(value, str):
-        text = value.strip().lower()
-        for code, label in RARITY_CHOICES:
-            names = {code}
-            for lang in LANGUAGES:
-                with translation.override(lang):
-                    names.add(str(label).lower())
-            if text in names:
-                return code
-    raise ValidationError(
-        f"rarity: no choice '{value}'; use a code or name of: {rarity_choices()}"
-    )
-
-
-def _amount(name, value):
-    """``value`` of ``weight`` or ``price`` as a ``Decimal`` with two places."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValidationError(f"{name}: expected a number")
-    if isinstance(value, float) and not math.isfinite(value):
-        raise ValidationError(f"{name}: expected a number")
-    # str() keeps 0.1 from turning into the float's long binary expansion.
-    amount = Decimal(str(value))
-    if not 0 <= amount <= MAX_AMOUNT or amount != round(amount, 2):
-        raise ValidationError(
-            f"{name}: must be from 0 to {MAX_AMOUNT}, with at most two decimals"
-        )
-    return amount.quantize(Decimal("0.01"))
-
-
-def _assign_item(item, fields):
-    """Write ``fields`` (see ``ITEM_FIELDS``) to ``item``; the caller saves."""
-    unknown = sorted(set(fields) - set(ITEM_FIELDS))
-    if unknown:
-        raise ValidationError(
-            f"unknown field '{unknown[0]}'; writable: {', '.join(ITEM_FIELDS)}"
-        )
-    fields = dict(fields)
-    special = {
-        name: fields.pop(name)
-        for name in ("type", "rarity", *AMOUNTS)
-        if name in fields
-    }
-    if "type" in special:
-        item.type = _choice(ItemType.objects.all(), special["type"], "type")
-    if "rarity" in special:
-        item.rarity = _rarity(special["rarity"])
-    for name in AMOUNTS:
-        if name in special:
-            setattr(item, name, _amount(name, special[name]))
-    assign(item, fields, tuple(ITEM_FIELDS), ITEM_TRANSLATED)
-    check_ranges(item, fields, ITEM_RANGES)
+    return code_names(RARITY_CHOICES)
 
 
 def _create_item(
     user, fields, extensions, campaign=None, character=None, plot=None, visible=True
 ):
     """A new homebrew item of ``campaign`` and/or ``character``, or lore of the
-    master ``plot``; returns its path.
+    master ``plot``; returns its path (``rules_objects.create_object``).
 
     ``visible`` is its ``visible_to_players`` unless the game master of
     ``campaign`` writes the field ``visible_to_players``: hidden for the
     campaign's list and for an NPC, shown for a player character (brewed for
     it, so shown to the group anyway)."""
-    fields = dict(fields)
-    if "visible_to_players" in fields:
-        value = fields.pop("visible_to_players")
-        if campaign is None or not campaign.may_edit(user):
-            raise ValidationError(
-                "visible_to_players: only the campaign's game master chooses it"
-            )
-        if not isinstance(value, bool):
-            raise ValidationError("visible_to_players: expected true or false")
-        visible = value
-    if "type" not in fields:
-        raise ValidationError(
-            f"type: required; use a name or id of: {_names(ItemType.objects.all())}"
-        )
-    item = Item(
-        created_by=user,
-        is_homebrew=True,
-        homebrew_campaign=campaign,
-        homebrew_character=character,
-        visible_to_players=visible,
-        weight=1,
-        price=10,
+    return create_object(
+        ITEM,
+        user,
+        fields,
+        extensions=extensions,
+        campaign=campaign,
+        character=character,
+        plot=plot,
+        visible=visible,
     )
-    if plot is not None:
-        make_lore(item, plot, save=False)
-    _assign_item(item, fields)
-    _fill_fallback(item, ("name",))
-    item.save()
-    item.extensions.set(extensions)
-    return link("item", id=item.pk)
 
 
-def _homebrew_owner(item, user):
-    """The frontmatter ``campaign`` and ``character``, or ``plot``, of a homebrew item."""
-    if item.is_lore:
-        return {"plot": link("plot", plot=item.homebrew_plot_id)}
-    character = item.homebrew_character
-    if character is not None and not character.may_view_sheet(user):
-        character = None
-    return {
-        "campaign": _campaign_ref(item.homebrew_campaign, user),
-        "character": link("character", slug=character.slug) if character else None,
-    }
-
-
-class ItemDoc(Doc):
-    def read(self):
-        item = readable_item(self.user, self.id)
-        editable = may_write(item, self.user)
-        fields = visibility_fields(item, self.user, item_fields() if editable else {})
-        values = {
-            "rarity": f"{item.get_rarity_display()} ({item.rarity})",
-            "weight": item.weight,
-            "price": item.price,
-            "concealment": item.concealment,
-            "charges": item.charges,
-            "is container": "yes" if item.is_container else "no",
-        }
-        lines = [
-            f"* {name}: {value}" for name, value in values.items() if value is not None
-        ]
-        body = "\n\n".join(
-            [
-                item.description or "",
-                "## Values\n\n"
-                + ("" if editable else "Read-only.\n\n")
-                + "\n".join(lines),
-            ]
-        )
-        return document(
-            "item",
-            item.name,
-            body,
-            description=_short(item.description),
-            resource=site_url(item, self.user),
-            editable=bool(fields),
-            fields=fields,
-            image=image_url(item.image),
-            image_slots=IMAGE_SLOTS if editable else None,
-            lang=self.ctx.lang,
-            untranslated=untranslated(item, ITEM_TRANSLATED) if editable else None,
-            item_type=item.type.name,
-            world=_world_ref(item.extensions.all(), self.user),
-            is_homebrew=item.is_homebrew,
-            **(_homebrew_owner(item, self.user) if item.is_homebrew else {}),
-            **visibility_values(item, self.user),
-        )
-
-    def write(self, fields):
-        fields = dict(fields)
-        if "visible_to_players" in fields:
-            item = readable_item(self.user, self.id)
-            write_visibility(item, self.user, fields.pop("visible_to_players"))
-            if not fields:
-                return link("item", id=item.pk)
-        item = editable_item(self.user, self.id)
-        _assign_item(item, fields)
-        item.save()
-        return link("item", id=item.pk)
-
-    def upload_image(
-        self, image, *, slot="main", caption="", copyright="", copyright_url=""
-    ):
-        item = editable_item(self.user, self.id)
-        if slot not in IMAGE_SLOTS:
-            raise ValidationError(
-                f"Unknown image slot '{slot}'; image_slots: {', '.join(IMAGE_SLOTS)}."
-            )
-        save_image(item, image, copyright=copyright, copyright_url=copyright_url)
-        return image_url(item.image)
+class ItemDoc(ObjectDoc):
+    spec = ITEM
 
 
 def _create_hint(where):
@@ -474,19 +269,11 @@ class PlotItemsIndex(LoreList):
         return _create_item(self.user, fields, lore_extensions(plot), plot=plot)
 
 
-@searcher
-def search_items(ctx, query):
-    """Items ``ctx.user`` may read: name matches first, then description matches."""
-    items = visible_items(ctx.user)
-    by_name = matching("name", query)
-    lang = translation.get_language()
-    yield from map(item_entry, items.filter(by_name).order_by(f"name_{lang}")[:30])
-    by_text = items.filter(matching("description", query)).exclude(by_name)
-    yield from map(item_entry, by_text.order_by(f"name_{lang}")[:30])
+search_items = object_searcher(ITEM)
 
 
 patterns = [
-    path("items/<int:id>.md", ItemDoc, name="item"),
+    *object_patterns(ITEM, ItemDoc),
     path(
         "campaigns/<slug:campaign>/items/index.md",
         CampaignItemsIndex,
