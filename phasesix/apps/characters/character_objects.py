@@ -49,12 +49,14 @@ from apps.horror.models import Quirk, QuirkCategory, QuirkModifier
 from apps.magic.models import BaseSpell, SpellOrigin
 from apps.potions.models import Recipe, RecipeCategory, RecipeIngredient
 from apps.rules.models import (
+    CHARACTER_ASPECT_CHOICES,
     MODIFIER_RELATIONS,
     Extension,
     Foe,
     FoeType,
     Template,
     TemplateCategory,
+    TemplateModifier,
     extension_q,
     filter_for_extensions,
 )
@@ -184,6 +186,38 @@ def field_q(model, path, q):
     return match
 
 
+def _shown_amount(field):
+    """``Q`` for modifier rows whose ``field`` amount the card lists (not
+    empty, not 0: ``modifiers_for_qs`` drops a zero total)."""
+    return Q(**{f"{field}__gt": 0}) | Q(**{f"{field}__lt": 0})
+
+
+def modifier_q(modifier_model, owner_field, q):
+    """``Q`` for the objects with ``q`` in a name their card's modifier list
+    shows (``rules/_modifier_widget.html``): an aspect's label, an
+    attribute's, skill's or knowledge's name, or an unlocked spell origin's.
+
+    One subquery of owner ids over the modifier rows, so an object with
+    several matching rows is listed once. Names are translated like the
+    other search fields; the aspects' labels in the reader's language.
+    """
+    match = field_q(modifier_model, "unlocks_spell_origin__name", q)
+    for target in ("attribute", "skill", "knowledge"):
+        match |= field_q(modifier_model, f"{target}__name", q) & _shown_amount(
+            f"{target}_modifier"
+        )
+    needle = q.casefold()
+    aspects = [
+        code
+        for code, label in CHARACTER_ASPECT_CHOICES
+        if needle in str(label).casefold()
+    ]
+    if aspects:
+        match |= Q(aspect__in=aspects) & _shown_amount("aspect_modifier")
+    owners = modifier_model._default_manager.filter(match).values(owner_field)
+    return Q(pk__in=owners)
+
+
 @dataclass
 class CardPane:
     """A tab of the card list: the homebrew (``category`` None) or a category.
@@ -242,6 +276,11 @@ class CharacterObject:
     #: The fields a search looks in (``search_q``), as paths from
     #: ``child_model``; translated ones in the reader's language.
     search_fields = ("name",)
+    #: The modifier rows the cards list (a ``ModifierBase`` subclass) and
+    #: their foreign key to ``child_model``: a search also matches the names
+    #: in that list (``modifier_q``).
+    modifier_model = None
+    modifier_owner = None
     #: The GET parameters of ``card_filters``, in the order of ``query_string``.
     filter_params = ()
     object_type = None
@@ -495,9 +534,12 @@ class CharacterObject:
         """``Q`` for the objects with ``q`` in one of their ``search_fields``."""
         if not q:
             return Q()
-        return reduce(
+        match = reduce(
             or_, (field_q(self.child_model, path, q) for path in self.search_fields)
         )
+        if self.modifier_model is not None:
+            match |= modifier_q(self.modifier_model, self.modifier_owner, q)
+        return match
 
     def filter_q(self, chosen):
         """``Q`` for the objects matching the ``chosen`` filters (``read_search``)."""
@@ -789,6 +831,8 @@ class RiotGearObject(CurrencyBudgetMixin, CharacterObject):
     model = RiotGearType
     child_model = RiotGear
     search_fields = ("name", "description", "type__name")
+    modifier_model = RiotGearModifier
+    modifier_owner = "riot_gear"
     homebrew_form_class = CreateRiotGearForm
 
     def prefetch_cards(self, qs):
@@ -875,6 +919,8 @@ class TemplateObject(CharacterObject):
     model = TemplateCategory
     child_model = Template
     search_fields = ("name", "rules", "quote", "category__name")
+    modifier_model = TemplateModifier
+    modifier_owner = "template"
     category_field = "category"
     homebrew_form_class = CreateTemplateForm
 
@@ -933,6 +979,8 @@ class QuirkObject(CharacterObject):
         "negative_effects",
         "category__name",
     )
+    modifier_model = QuirkModifier
+    modifier_owner = "quirk"
     category_field = "category"
     homebrew_form_class = CreateQuirkForm
 
@@ -990,6 +1038,8 @@ class BodyModificationObject(CurrencyBudgetMixin, CharacterObject):
     model = BodyModificationType
     child_model = BodyModification
     search_fields = ("name", "description", "rules", "type__name")
+    modifier_model = BodyModificationModifier
+    modifier_owner = "body_modification"
     homebrew_form_class = CreateBodyModificationForm
 
     def prefetch_cards(self, qs):

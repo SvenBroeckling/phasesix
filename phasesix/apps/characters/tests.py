@@ -4649,6 +4649,190 @@ class CharacterObjectPickerQueryTests(TestCase):
         self.assertEqual(character_object.pane(beasts).total, 1)
 
 
+class CharacterObjectModifierSearchTests(TestCase):
+    """A search of the card lists also finds what an object's modifier list
+    names (``character_objects.modifier_q``): templates, quirks, riot gear and
+    body modifications."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.armory.models import RiotGear, RiotGearType
+        from apps.body_modifications.models import (
+            BodyModification,
+            BodyModificationType,
+        )
+        from apps.horror.models import Quirk, QuirkCategory
+        from apps.magic.models import SpellOrigin
+        from apps.rules.models import Knowledge, Skill
+
+        owner = User.objects.create_user("modifier-search")
+        cls.character = make_character(owner)
+        cls.extension = Extension.objects.create(
+            name_de="Modifier world", identifier="modifier-world", type="w"
+        )
+        cls.character.extensions.add(cls.extension)
+        cls.quickness = Attribute.objects.create(
+            name_de="Schnelligkeit",
+            name_en="Quickness",
+            identifier="modifier-quickness",
+            kind="phy",
+        )
+        # No English name: an English reader sees, and finds, the German one.
+        cls.toughness = Attribute.objects.create(
+            name_de="Zähigkeit", identifier="modifier-toughness", kind="phy"
+        )
+        cls.quick_draw = Skill.objects.create(
+            name_de="Schnellziehen",
+            name_en="Quick draw",
+            kind="p",
+            reference_attribute_1=cls.quickness,
+            reference_attribute_2=cls.toughness,
+        )
+        cls.herbs = Knowledge.objects.create(
+            name_de="Kräuterkunde", name_en="Herbalism", skill=cls.quick_draw
+        )
+        cls.druids = SpellOrigin.objects.create(name_de="Druidisch", name_en="Druidic")
+        category = TemplateCategory.objects.create(name_de="Vorteile", sort_order=1)
+
+        def template(name, *modifiers):
+            template = Template.objects.create(name_de=name, category=category)
+            template.extensions.add(cls.extension)
+            for modifier in modifiers:
+                template.templatemodifier_set.create(**modifier)
+            return template
+
+        # Two rows that both match "schnell": the template is still listed once.
+        cls.sprinter = template(
+            "Sprinter",
+            {"attribute": cls.quickness, "attribute_modifier": 1},
+            {"skill": cls.quick_draw, "skill_modifier": 2},
+        )
+        cls.tough = template(
+            "Zäh", {"attribute": cls.toughness, "attribute_modifier": 1}
+        )
+        cls.herbalist = template(
+            "Kräuterweib", {"knowledge": cls.herbs, "knowledge_modifier": 1}
+        )
+        cls.druid = template("Druide", {"unlocks_spell_origin": cls.druids})
+        cls.healthy = template(
+            "Gesund", {"aspect": "base_max_health", "aspect_modifier": 2}
+        )
+        # Rows the card does not list (no amount, or 0) find nothing.
+        cls.unlisted = template(
+            "Unscheinbar",
+            {"attribute": cls.quickness, "attribute_modifier": 0},
+            {"skill": cls.quick_draw},
+            {"aspect": "base_max_health"},
+        )
+
+        cls.quirk = Quirk.objects.create(
+            name_de="Hektisch", category=QuirkCategory.objects.create(name_de="Geist")
+        )
+        cls.quirk.quirkmodifier_set.create(
+            attribute=cls.quickness, attribute_modifier=1
+        )
+        cls.riot_gear = RiotGear.objects.create(
+            name_de="Laufschuhe",
+            type=RiotGearType.objects.create(name_de="Schuhe"),
+            weight=1,
+            price=1,
+        )
+        cls.riot_gear.extensions.add(cls.extension)
+        cls.riot_gear.riotgearmodifier_set.create(
+            attribute=cls.quickness, attribute_modifier=1
+        )
+        cls.body_modification = BodyModification.objects.create(
+            name_de="Reflexbooster",
+            type=BodyModificationType.objects.create(name_de="Nerven"),
+            price=1,
+        )
+        cls.body_modification.extensions.add(cls.extension)
+        cls.body_modification.bodymodificationmodifier_set.create(
+            attribute=cls.quickness, attribute_modifier=1
+        )
+
+    def listing(self, object_type="template"):
+        from apps.characters.character_objects import get_character_object_class
+
+        request = RequestFactory().get("/")
+        request.world = None
+        request.user = self.character.created_by
+        return get_character_object_class(object_type)(request, self.character)
+
+    def found(self, q, object_type="template"):
+        listing = self.listing(object_type)
+        objects = listing.narrow(listing.child_model.objects.all(), q)
+        return sorted(str(obj.name) for obj in objects)
+
+    def test_templates_are_found_by_the_names_their_modifiers_list(self):
+        from django.utils import translation
+
+        expected = {
+            "de": {
+                "schnelligkeit": ["Sprinter"],
+                # The attribute and the skill of one template: listed once.
+                "schnell": ["Sprinter"],
+                "kräuter": ["Kräuterweib"],
+                "druid": ["Druide"],
+                "lebenspunkte": ["Gesund"],
+                "zähigkeit": ["Zäh"],
+            },
+            "en": {
+                "quickness": ["Sprinter"],
+                "quick": ["Sprinter"],
+                "herbal": ["Kräuterweib"],
+                "druidic": ["Druide"],
+                "max health": ["Gesund"],
+                # The German name where the English one is missing.
+                "zähigkeit": ["Zäh"],
+            },
+        }
+        for language, searches in expected.items():
+            for q, names in searches.items():
+                with self.subTest(language=language, q=q):
+                    with translation.override(language):
+                        self.assertEqual(self.found(q), names)
+
+    def test_a_template_with_two_matching_modifiers_counts_once(self):
+        listing = self.listing()
+        category = str(self.sprinter.category_id)
+        self.assertEqual(listing.counts("schnell")[category], 1)
+        self.assertEqual(
+            [
+                template.name
+                for template in listing.pane_page(category, "schnell").objects
+            ],
+            ["Sprinter"],
+        )
+
+    def test_the_modifier_names_cost_the_search_no_query(self):
+        from apps.characters.character_objects import CharacterObject
+
+        def queries(listing):
+            listing.panes  # noqa: B018 (the tabs, built before the counted part)
+            category = str(self.sprinter.category_id)
+            with CaptureQueriesContext(connection) as context:
+                counts = listing.counts("sprinter")
+                page = listing.pane_page(category, "sprinter")
+            # Both find the template by its name.
+            self.assertEqual(counts[category], 1)
+            self.assertEqual(len(page.objects), 1)
+            return len(context)
+
+        plain = self.listing()
+        plain.modifier_model = CharacterObject.modifier_model
+        self.assertEqual(queries(self.listing()), queries(plain))
+
+    def test_quirks_riot_gear_and_body_modifications_are_found_by_them_too(self):
+        for object_type, name in (
+            ("quirk", "Hektisch"),
+            ("riot_gear", "Laufschuhe"),
+            ("body_modification", "Reflexbooster"),
+        ):
+            with self.subTest(object_type=object_type):
+                self.assertEqual(self.found("schnelligkeit", object_type), [name])
+
+
 class CharacterObjectSearchTests(TestCase):
     """The lazy card list's panes, search, filters and pages
     (``CharacterObject.panes``, ``counts``, ``pane_page``, ``read_search``)."""
