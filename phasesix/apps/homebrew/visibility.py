@@ -385,8 +385,10 @@ def may_write_homebrew(obj, user):
     homebrew as on the site: the game master of its campaign
     (``campaigns.views.CampaignHomebrewMixin``) and staff (the curators
     desk); its creator only while they may still edit the character it was
-    made for.
+    made for. Visitors (``user`` anonymous) change nothing.
     """
+    if not user.is_authenticated:
+        return False
     if user.is_superuser:
         return True
     if not obj.is_homebrew:
@@ -406,25 +408,18 @@ def may_write_homebrew(obj, user):
     )
 
 
-def may_write_foe(foe, user):
-    """Whether ``user`` may change ``foe`` in the site's sense of who reads
-    its motives (:func:`shows_motives`): its creator (or a superuser) for
-    homebrew, a superuser alone for core foes, whoever may edit the master
-    plot for its plot lore. The MCP edits foes by :func:`may_write_homebrew`."""
-    if foe.is_lore and foe.homebrew_plot.may_edit(user):
-        return True
-    return foe.may_edit(user) and (foe.is_homebrew or user.is_superuser)
-
-
 def shows_motives(foe, user, editable=None):
     """Whether ``user`` reads ``foe``'s motives and tactics.
 
     A canon foe's are public. Homebrew's are a secret like hidden homebrew
-    (``sees_campaign_secrets``): only who may write the foe (``editable``,
-    its ``may_write_foe``: its creator, a master's editors for plot lore, a
-    superuser) reads them, and the game master of the campaign whose
-    homebrew it is (``runs_campaign_of``), or of the campaign the character
-    plays in whose own homebrew it is (``runs_character_campaign_of``).
+    (``sees_campaign_secrets``): only who may write the foe reads them
+    (``editable``, by default :func:`may_write_homebrew`: the game master of
+    its campaign and staff, its creator while they may still edit the
+    character it was brewed for, a master's editors for plot lore, a
+    superuser), and the game master of the campaign whose homebrew it is
+    (``runs_campaign_of``, also for a lore copy), or of the campaign the
+    character plays in whose own homebrew it is
+    (``runs_character_campaign_of``).
     Other players never do, not even of a foe a scene shows them or one
     they keep as a companion, and neither do visitors. ``user`` may be None
     or anonymous.
@@ -437,7 +432,7 @@ def shows_motives(foe, user, editable=None):
     if user is None:
         user = AnonymousUser()
     if editable is None:
-        editable = may_write_foe(foe, user)
+        editable = may_write_homebrew(foe, user)
     return bool(
         editable or runs_campaign_of(foe, user) or runs_character_campaign_of(foe, user)
     )

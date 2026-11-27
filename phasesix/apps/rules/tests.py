@@ -262,6 +262,7 @@ class FoeWidgetRenderingTests(TestCase):
 
         game_master = User.objects.create_user("motives-gm")
         player = User.objects.create_user("motives-player")
+        curator = User.objects.create_user("motives-curator", is_staff=True)
         campaign = Campaign.objects.create(
             name="Motives",
             created_by=game_master,
@@ -300,6 +301,8 @@ class FoeWidgetRenderingTests(TestCase):
                 {"request": request_of(game_master), "user": player},
                 True,
             ),
+            # Staff may change any homebrew foe, so they read its motives.
+            ("staff's request", {"request": request_of(curator)}, True),
             # Without a request (object_widget's own context), ``user`` does.
             ("game master, no request", {"user": game_master}, True),
             ("player, no request", {"user": player}, False),

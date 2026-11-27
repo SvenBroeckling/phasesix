@@ -35,7 +35,7 @@ from apps.armory.models import ProtectionType
 from apps.campaigns.models import Campaign
 from apps.homebrew.models import make_lore
 from apps.homebrew.pages import site_url
-from apps.homebrew.visibility import may_write_foe, may_write_homebrew, shows_motives
+from apps.homebrew.visibility import may_write_homebrew, shows_motives
 from apps.knowledge.docs import (
     Doc,
     Entry,
@@ -123,7 +123,9 @@ FOE_FIELDS = {
     "encounters to the group; null clears it.",
     "motives_and_tactics": "One sentence on what the foe wants and how it "
     'fights, such as "guards the nest, flees from fire"; translated. A '
-    "homebrew foe shows it only to its creator, who may write the foe and the game "
+    "homebrew foe shows it only to whoever may write the foe (its campaign's "
+    "game master, staff, its creator while they may edit the character it "
+    "was brewed for; a master plot's editors for its lore) and to the game "
     "master of its campaign (for a character's own foe, the campaign the "
     "character plays in), never to other players; a canon foe's is public.",
     "group_size": "For a minion or horde only: how many creatures the entry "
@@ -480,10 +482,7 @@ class FoeDoc(Doc):
         actions = foe.foeaction_set.order_by("pk")
         extensions = list(foe.extensions.all())
         body = [foe.short_description or ""]
-        # Who writes them reads them, and as on the site whoever
-        # ``may_write_foe`` (its creator, also without a character to edit).
-        readers = editable or may_write_foe(foe, self.user)
-        if foe.motives_and_tactics and shows_motives(foe, self.user, readers):
+        if foe.motives_and_tactics and shows_motives(foe, self.user, editable):
             body.append(f"## Motives and tactics\n\n{foe.motives_and_tactics}")
         body += [
             "## Values\n\n"

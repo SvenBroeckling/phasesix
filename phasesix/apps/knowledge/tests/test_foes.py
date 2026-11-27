@@ -370,14 +370,14 @@ class FoeDocTest(FoeEditTestCase):
                 self.write(self.path, {"health": health}, token, expect_error=not may)
         self.call("read", token=self.outsider_token, path=self.path, expect_error=True)
 
-        # The creator handed the character over: the game master's foe now.
-        # Its motives stay theirs to read, as on the site.
+        # The creator handed the character over: the game master's foe now,
+        # and its motives no longer theirs to read (on the site neither).
         self.pc.created_by = self.outsider
         self.pc.save()
         self.write(self.path, {"health": 2}, expect_error=True)
         text = self.call("read", path=self.path, lang="en")
         self.assertIn("editable: false", text)
-        self.assertIn(motives, text)
+        self.assertNotIn(motives, text)
         self.pc.created_by = self.user
         self.pc.save()
         # Brewed for no character: neither.
