@@ -1,6 +1,7 @@
 import re
 
 from django.template import Library
+from django.urls import reverse
 from django.utils.html import conditional_escape, format_html
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext as _
@@ -255,6 +256,20 @@ def resolve_rulebook_chapter_links(value, mode="web"):
     return mark_safe(value)
 
 
+def _wiki_page_slugs(world):
+    """The slugs of ``world``'s wiki pages, with one query per world instance.
+
+    A card list links the same pages from hundreds of texts. The instance is
+    the request's (``request.world``, fetched per request by the middleware)
+    or a freshly fetched one, so the slugs live as long as a request.
+    """
+    slugs = getattr(world, "_wiki_page_slugs", None)
+    if slugs is None:
+        slugs = set(WikiPage.objects.filter(world=world).values_list("slug", flat=True))
+        world._wiki_page_slugs = slugs
+    return slugs
+
+
 @register.filter
 def replace_wiki_tags(value, world):
     """Resolve ``[[slug|Label]]`` links and ``{{image-slug|classes}}`` images.
@@ -277,15 +292,14 @@ def replace_wiki_tags(value, world):
         if not world:
             return text
 
-        try:
-            obj = WikiPage.objects.get(world=world, slug=tag)
-        except WikiPage.DoesNotExist:
+        if tag not in _wiki_page_slugs(world):
             return text
 
         # The label is part of the already safe ``value``.
-        return format_html(
-            '<a href="{}">{}</a>', obj.get_absolute_url(), mark_safe(text)
+        url = reverse(
+            "worlds:wiki_page", kwargs={"world_slug": world.slug, "slug": tag}
         )
+        return format_html('<a href="{}">{}</a>', url, mark_safe(text))
 
     def _repl_image_tags(match_object):
         tag, _, formatters = match_object.group(0).strip("{}").partition("|")

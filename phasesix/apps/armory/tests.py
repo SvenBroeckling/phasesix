@@ -1,4 +1,6 @@
+from django.db import connection
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from apps.armory.models import (
@@ -169,6 +171,64 @@ class RiotGearDetailTests(MaterialWorldMixin, TestCase):
         response = self.get_world(reverse("armory:riot_gear_list"))
 
         self.assertContains(response, f'href="{self.riot_gear.get_absolute_url()}"')
+
+
+@override_settings(ALLOWED_HOSTS=["testserver", WORLD_HOST])
+class MaterialListQueryTests(MaterialWorldMixin, TestCase):
+    """The material lists cost the same queries however many cards and
+    categories they show, extension badges included."""
+
+    def add(self, model, category_model, category, extension=None, **fields):
+        obj = model.objects.create(
+            name_de=f"{category} {model.__name__}",
+            type=category_model.objects.get_or_create(name_de=category)[0],
+            weight=1,
+            price=1,
+            **fields,
+        )
+        obj.extensions.add(extension or self.core, self.world_extension)
+        return obj
+
+    def test_queries_grow_neither_with_cards_nor_with_categories(self):
+        for url_name, model, category_model in (
+            ("armory:weapon_list", Weapon, WeaponType),
+            ("armory:item_list", Item, ItemType),
+            ("armory:riot_gear_list", RiotGear, RiotGearType),
+        ):
+            with self.subTest(url_name=url_name):
+                foreign = self.add(
+                    model, category_model, "Fremd", self.foreign_extension
+                )
+                foreign.extensions.remove(self.world_extension)
+                self.add(model, category_model, "Fremd", is_homebrew=True)
+                for category in ("Eins", "Zwei"):
+                    self.add(model, category_model, category)
+
+                def listing(url_name=url_name):
+                    with CaptureQueriesContext(connection) as queries:
+                        response = self.get_world(reverse(url_name))
+                    self.assertEqual(response.status_code, 200)
+                    character_object = response.context["character_object"]
+                    return len(queries), [
+                        (category.name_de, [obj.pk for obj in objects])
+                        for category, objects in character_object.category_listing
+                    ]
+
+                few, _listing = listing()
+                for _number in range(3):
+                    for category in ("Eins", "Zwei", "Drei"):
+                        self.add(model, category_model, category)
+                many, categories = listing()
+
+                self.assertEqual(few, many)
+                # Foreign-world and homebrew objects stay out, each object
+                # once although it is in two of the world's extensions.
+                self.assertEqual(
+                    sorted((name, len(pks)) for name, pks in categories),
+                    [("Drei", 3), ("Eins", 4), ("Zwei", 4)],
+                )
+                for _name, pks in categories:
+                    self.assertEqual(pks, sorted(pks))
 
 
 class RiotGearProtectionOrderTests(TestCase):

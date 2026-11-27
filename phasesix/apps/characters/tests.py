@@ -4446,7 +4446,7 @@ class CharacterObjectPickerQueryTests(TestCase):
         self.assertEqual(response.status_code, 200)
         return response, len(context)
 
-    def test_picker_queries_do_not_grow_with_the_cards_of_a_category(self):
+    def test_picker_queries_grow_neither_with_cards_nor_with_categories(self):
         ItemType.objects.create(name_de="Empty")
         for object_type, add in (
             ("item", self.add_item),
@@ -4459,19 +4459,23 @@ class CharacterObjectPickerQueryTests(TestCase):
                     add(category)
                 response, few = self.picker(object_type)
                 for _number in range(4):
-                    for category in ("Tools", "Rope"):
+                    for category in ("Tools", "Rope", "Chain"):
                         add(category)
                 response, many = self.picker(object_type)
                 self.assertEqual(few, many)
                 self.assertContains(response, f"Tools {object_type}", count=5)
-                # Each category with cards is listed once, empty ones not at all.
+                # Each category with cards is listed once, empty ones not at
+                # all, and its cards come in the order of their ids.
                 listing = response.context["character_object"].category_listing
                 self.assertEqual(
                     sorted(
                         (category.name_de, len(cards)) for category, cards in listing
                     ),
-                    [("Rope", 5), ("Tools", 5)],
+                    [("Chain", 4), ("Rope", 5), ("Tools", 5)],
                 )
+                for _category, cards in listing:
+                    ids = [card.pk for card in cards]
+                    self.assertEqual(ids, sorted(ids))
 
     def test_a_players_foe_picker_queries_do_not_grow_with_homebrew_foes(self):
         # A player in a campaign whose game master brewed foes the players

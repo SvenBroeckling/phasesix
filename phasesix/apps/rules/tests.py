@@ -218,6 +218,19 @@ class ReplaceWikiImageTagsTests(TestCase):
             html, f'Im <a href="{self.page.get_absolute_url()}"><em>Hafen</em></a>.'
         )
 
+    def test_wiki_links_of_many_texts_look_up_the_pages_once(self):
+        # A card list links the same pages from hundreds of texts.
+        with self.assertNumQueries(1):
+            for _ in range(3):
+                html = self.render(
+                    "[[hafen|Hafen]], [[hafen|Kai]] und [[nirgends|Nichts]]"
+                )
+
+        url = self.page.get_absolute_url()
+        self.assertEqual(
+            html, f'<a href="{url}">Hafen</a>, <a href="{url}">Kai</a> und Nichts'
+        )
+
 
 class FoeWidgetRenderingTests(TestCase):
     def test_object_widget_renders_foe_description_without_request(self):
