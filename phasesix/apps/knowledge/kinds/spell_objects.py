@@ -1,11 +1,14 @@
-"""Spells as documents (``/spells/<id>.md``), on the shared
-``rules_objects`` spec: their rules, costs, origin, type, variant and shape.
+"""Spells as documents (``/spells/<id>.md``) with their homebrew lists
+(``/campaigns/<slug>/spells/``, ``/characters/<slug>/homebrew-spells/``,
+``/plots/<id>/spells/``), on the shared ``rules_objects`` spec: their rules,
+costs, origin, type, variant and shape.
 """
 
 from apps.knowledge.kinds.rules_objects import (
     ObjectDoc,
     ObjectSpec,
     everything,
+    homebrew_list_patterns,
     object_patterns,
     object_searcher,
 )
@@ -57,6 +60,7 @@ SPELL = ObjectSpec(
     required=("name", "rules", "type", "variant", "spell_point_cost"),
     category="origin",
     category_key="spell_origin",
+    relation="spells",
     text="rules",
     values=lambda spell: {
         "type": str(spell.type),
@@ -87,4 +91,4 @@ class SpellDoc(ObjectDoc):
 
 search_spells = object_searcher(SPELL)
 
-patterns = object_patterns(SPELL, SpellDoc)
+patterns = [*object_patterns(SPELL, SpellDoc), *homebrew_list_patterns(SPELL)]
