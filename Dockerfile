@@ -13,7 +13,9 @@ WORKDIR /app
 # Install Python dependencies
 COPY phasesix/pyproject.toml /app/
 COPY phasesix/uv.lock /app/
-RUN uv sync --frozen --no-dev
+# The prod extra builds psycopg's C implementation against the system libpq
+# (this image has the compiler and libpq-dev).
+RUN uv sync --frozen --no-dev --extra prod
 
 ARG GIT_COMMIT_HASH
 RUN echo $GIT_COMMIT_HASH > /app/git_commit_hash.txt
@@ -28,7 +30,7 @@ ENV PYTHONUNBUFFERED=1
 # Install system dependencies
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-    curl libpq-dev libpango-1.0-0 libpangoft2-1.0-0 libmagic1 poppler-utils \
+    curl libpq5 libpango-1.0-0 libpangoft2-1.0-0 libmagic1 poppler-utils \
     && rm -rf /var/lib/apt/lists/*
 
 # Set work directory
