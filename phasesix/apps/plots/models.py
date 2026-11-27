@@ -307,8 +307,8 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         return self.name
 
     @classmethod
-    def from_db(cls, db, field_names, values):
-        instance = super().from_db(db, field_names, values)
+    def from_db(cls, db, field_names, values, *, fetch_mode=None):
+        instance = super().from_db(db, field_names, values, fetch_mode=fetch_mode)
         # The world it was loaded with, so ``save`` sees a move to another one.
         instance._loaded_world_extension_id = instance.__dict__.get(
             "world_extension_id"
