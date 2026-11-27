@@ -10915,8 +10915,13 @@ msgstr ""
 "sind."
 
 #: apps/plots/templates/plots/xhr_plot_from_description_modal.html:20
+#: apps/portal/templates/portal/_searchable_object_card_list.html:24
 msgid "Try again"
 msgstr "Erneut versuchen"
+
+#: apps/portal/templates/portal/_searchable_object_card_list.html:23
+msgid "The cards could not be loaded."
+msgstr "Die Karten ließen sich nicht laden."
 
 #: apps/plots/templates/plots/xhr_plot_from_description_modal.html:22
 msgid "Create plot structure"

@@ -6,7 +6,8 @@ from operator import or_
 from urllib.parse import urlencode
 
 from django.core.exceptions import FieldDoesNotExist
-from django.db.models import Count, Prefetch, Q
+from django.db.models import Count, F, Prefetch, Q, Value
+from django.db.models.functions import Coalesce, Collate, NullIf
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils.translation import get_language
@@ -90,14 +91,12 @@ class Budget:
 
 @dataclass
 class CardFilter:
-    """A filter of the card list, applied in the browser.
+    """A filter of the card list, applied by the server (``filter_q``).
 
-    Each card carries its value as ``data-filter-<param>``
-    (``card_filter_attrs``); ``choices`` are ``(value, label)`` of the values
-    the listed objects have, in their natural order. The value "" stands for
-    objects without one. An object can be in several of a filter's values,
-    space-separated on its card; that card matches as soon as one of them is
-    the chosen one (``searchable_object_card_list.js``).
+    ``choices`` are ``(value, label)`` of the values the listed objects have,
+    in their natural order; ``read_search`` accepts only these. The value ""
+    stands for "any". An object can have several of a filter's values (a foe
+    in several worlds); it matches as soon as one of them is the chosen one.
     """
 
     param: str
@@ -116,14 +115,43 @@ HOMEBREW_PANE = "homebrew"
 CREATE_TAB = "create"
 
 
+#: The collation of the lists' name order: ICU's root collation sorts
+#: letters as both languages expect (case-insensitive, "Ä" with "A"), which
+#: the database's C collation does not.
+NAME_COLLATION = "und-x-icu"
+
+
+def current_language():
+    """The language of transmeta's columns the reader sees: the active one,
+    or the fallback (German) for a language without columns."""
+    fallback = fallback_language()
+    language = (get_language() or fallback)[:2]
+    if language not in {code for code, _name in get_languages()}:
+        return fallback
+    return language
+
+
+def name_order(model, field="name"):
+    """``order_by`` arguments for ``model`` by its ``field`` as shown: the
+    translated name in the current language, German where that is empty,
+    alphabetical (``NAME_COLLATION``), then by id so pages stay stable."""
+    if field in get_all_translatable_fields(model):
+        fallback = fallback_language()
+        shown = F(f"{field}_{fallback}")
+        language = current_language()
+        if language != fallback:
+            shown = Coalesce(NullIf(F(f"{field}_{language}"), Value("")), shown)
+    else:
+        shown = F(field)
+    return Collate(shown, NAME_COLLATION).asc(), "pk"
+
+
 def translated_icontains(field, q, prefix=""):
     """``Q`` for ``q`` in the translated ``<prefix><field>`` as a card shows
     it: in the current language, or in German where that is empty (the
     fallback of transmeta's getter). German alone for German readers."""
     fallback = fallback_language()
-    language = (get_language() or fallback)[:2]
-    if language not in {code for code, _name in get_languages()}:
-        language = fallback
+    language = current_language()
     in_fallback = Q(**{f"{prefix}{field}_{fallback}__icontains": q})
     if language == fallback:
         return in_fallback
@@ -295,13 +323,13 @@ class CharacterObject:
             return self.model.objects.all()
 
     def order_categories(self, qs):
-        """The order of the picker's category tabs: the model's, then by id.
+        """The order of the picker's category tabs: by name as shown, then
+        by id.
 
-        The tie-break keeps one order across requests (categories often share
-        their default ``ordering``): the page's tabs and a later search's
-        "first category with a match" must agree.
+        The tie-break keeps one order across requests: the page's tabs and a
+        later search's "first category with a match" must agree.
         """
-        return qs.order_by(*self.model._meta.ordering, "pk")
+        return qs.order_by(*name_order(self.model))
 
     def get_category_qs(self):
         qs = self.get_category_candidates()
@@ -362,9 +390,9 @@ class CharacterObject:
         return self.choosable(exclude_homebrew(self.in_extensions(qs)))
 
     def in_list_order(self, qs):
-        """``qs`` with its cards' relations, ordered by the model's ordering,
-        then by id, so a pane keeps one order on every render and page."""
-        return self.prefetch_cards(qs).order_by(*self.child_model._meta.ordering, "pk")
+        """``qs`` with its cards' relations, ordered by name as shown, then
+        by id, so a pane keeps one order on every render and page."""
+        return self.prefetch_cards(qs).order_by(*name_order(self.child_model))
 
     def objects_of_categories(self, categories):
         """The canon objects of ``categories`` the picker lists, with their
@@ -948,9 +976,6 @@ class LanguageObject(CharacterObject):
         if world_extension and world_extension.exclusive_languages:
             qs = qs.filter(language__extensions__type="w")
         return qs
-
-    def order_categories(self, qs):
-        return qs.order_by(f"name_{get_language()}", "pk")
 
     def remove(self, pk):
         self.character.characterlanguage_set.filter(id=pk).delete()
