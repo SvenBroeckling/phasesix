@@ -326,25 +326,6 @@ button.story-slot-count {
   gap: 0.5rem;
 }
 
-/* Reputation in the vitals band (fragments/status.html) */
-
-.character-vital-hint {
-  color: var(--bs-secondary-color);
-  font-size: 0.85rem;
-}
-
-.character-vital-reputation.has-unspent {
-  box-shadow: inset 0 -2px 0 var(--bs-primary);
-
-  .character-vital-number {
-    color: var(--bs-primary);
-  }
-
-  .character-vital-hint {
-    color: var(--bs-body-color);
-  }
-}
-
 // A pet's role and tier under its name on the sheet: the badges of its sidebar, smaller.
 .story-contact .foe-badges {
   margin: 0.1rem 0 0.35rem;

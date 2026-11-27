@@ -16,5 +16,5 @@
     {% protection_type_symbol rgp.riot_gear_protection.protection_type size_class="" color_class="text-secondary opacity-50" %}
   {% endfor %}
 {% empty %}
-  {% trans "- no available protection -" %}
+  {% trans "- no available protection -" as empty_text %}<span class="character-vital-empty" title="{{ empty_text }}"><span aria-hidden="true">–</span><span class="visually-hidden">{{ empty_text }}</span></span>
 {% endfor %}
