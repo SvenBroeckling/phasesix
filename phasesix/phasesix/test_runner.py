@@ -5,6 +5,7 @@ import os
 import shutil
 import tempfile
 import time
+import unittest
 from pathlib import Path
 
 import django
@@ -12,7 +13,13 @@ from cachalot.settings import cachalot_settings
 from django.conf import settings
 from django.db import connections
 from django.test import TestCase, override_settings
-from django.test.runner import DiscoverRunner, ParallelTestSuite, RemoteTestRunner
+from django.test.runner import (
+    DiscoverRunner,
+    ParallelTestSuite,
+    RemoteTestResult,
+    RemoteTestRunner,
+)
+from django.utils import translation
 from django.utils.log import configure_logging
 from django_libsass import SassCompiler
 
@@ -89,8 +96,38 @@ def durations_path():
     return Path(cache) / "phasesix" / "test-durations.json"
 
 
+class DefaultLanguageResultMixin:
+    """Every test starts, and every test class sets up, in the default
+    language (``LANGUAGE_CODE``), as in a fresh process.
+
+    The active language is per thread, and a request of the test client
+    leaves the language it chose active (``LocaleMiddleware`` activates it
+    and nothing deactivates it): a request with ``Accept-Language: en`` or by
+    a user who reads English made the next test in the same worker run in
+    English. Which test came next depended on how the classes were spread
+    over the workers, so a test that reads translated names in the default
+    language failed now and then in the full suite only.
+    """
+
+    def startTest(self, test):
+        translation.deactivate()
+        super().startTest(test)
+
+    def stopTest(self, test):
+        super().stopTest(test)
+        # The next class's setUpClass/setUpTestData runs before its first
+        # startTest.
+        translation.deactivate()
+
+
+class DefaultLanguageRemoteTestResult(DefaultLanguageResultMixin, RemoteTestResult):
+    pass
+
+
 class TimedRemoteTestRunner(RemoteTestRunner):
     """Note how long each test class took, for the next run's order."""
+
+    resultclass = DefaultLanguageRemoteTestResult
 
     def run(self, test):
         # Running a suite empties it.
@@ -164,6 +201,12 @@ class PhaseSixTestRunner(DiscoverRunner):
         cachalot_settings.reload()
         # django.setup() configured logging before the override.
         configure_logging(settings.LOGGING_CONFIG, settings.LOGGING)
+
+    def get_resultclass(self):
+        """The result class of a run in this process (without ``--parallel``
+        or with ``--parallel 1``), starting each test in the default language."""
+        base = super().get_resultclass() or unittest.TextTestResult
+        return type(base.__name__, (DefaultLanguageResultMixin, base), {})
 
     def setup_databases(self, **kwargs):
         self._test_databases = TestDatabases(connections["default"], self.log)

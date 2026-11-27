@@ -562,3 +562,29 @@ class ErrorPageConnectionTests(TransactionTestCase):
                             response.context["brand_name"], world.brand_name
                         )
                         await sync_to_async(_drop_other_database_connections)()
+
+
+class TestRunnerLanguageTests(SimpleTestCase):
+    def test_each_test_starts_in_the_default_language(self):
+        """A test client request leaves its language active on the thread;
+        the runner's results put the default back around every test, in the
+        workers as in a run in one process."""
+        from phasesix.test_runner import (
+            DefaultLanguageRemoteTestResult,
+            PhaseSixTestRunner,
+        )
+
+        self.addCleanup(translation.deactivate)
+        serial = PhaseSixTestRunner(parallel=1).get_resultclass()
+        results = {
+            "worker": DefaultLanguageRemoteTestResult(),
+            "one process": serial(io.StringIO(), descriptions=False, verbosity=0),
+        }
+        for where, result in results.items():
+            with self.subTest(where=where):
+                translation.activate("en")
+                result.startTest(self)
+                self.assertEqual(translation.get_language(), settings.LANGUAGE_CODE)
+                translation.activate("en")
+                result.stopTest(self)
+                self.assertEqual(translation.get_language(), settings.LANGUAGE_CODE)
