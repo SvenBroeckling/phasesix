@@ -1,6 +1,8 @@
 """The document paths, resolved with ``urlconf=PATHS_URLCONF`` only."""
 
 from apps.knowledge.kinds import (
+    armory_objects,
+    body_modification_objects,
     character_companions,
     character_gear,
     character_magic,
@@ -13,11 +15,13 @@ from apps.knowledge.kinds import (
     items,
     plots,
     root,
+    spell_objects,
     table_files,  # noqa: F401 (registers the file creators)
     table_notes,  # noqa: F401 (only registers table object creators)
     table_source_creators,  # noqa: F401 (registers its creators)
     table_sources,
     tables,
+    template_objects,
     world,
 )
 
@@ -35,6 +39,10 @@ urlpatterns = [
     *foes.patterns,
     *extensions.patterns,
     *items.patterns,
+    *armory_objects.patterns,
+    *spell_objects.patterns,
+    *template_objects.patterns,
+    *body_modification_objects.patterns,
     *tables.patterns,
     *table_sources.patterns,
 ]

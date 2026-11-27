@@ -179,7 +179,11 @@ class ArmorTest(GearTestCase):
 
     def test_add_buy_equip_and_remove_armor(self):
         text = self.call("read", path=self.path("armor", "available.md"))
-        self.assertIn(f"Vest - id {self.vest.pk}; Vests, price 40.00", text)
+        self.assertIn(
+            f"[Vest](/riot-gear/{self.vest.pk}.md) - id {self.vest.pk}; Vests, "
+            "price 40.00",
+            text,
+        )
         self.assertNotIn("Forcefield", text)
 
         path = self.add("armor", id=self.vest.pk, buy=True)
@@ -331,7 +335,8 @@ class BodyModificationsTest(GearTestCase):
     def test_available_lists_the_sockets(self):
         text = self.call("read", path=self.path("body-modifications", "available.md"))
         self.assertIn(
-            f"Eye - id {self.eye.pk}; Implants, price 25.00; sockets: Head "
+            f"[Eye](/body-modifications/{self.eye.pk}.md) - id {self.eye.pk}; "
+            "Implants, price 25.00; sockets: Head "
             f"(id {self.head.pk}, 2 sockets)",
             text,
         )

@@ -1,0 +1,86 @@
+"""Character templates as documents (``/templates/<id>.md``), on the shared
+``rules_objects`` spec: their rules, cost, category, modifiers and the
+templates they require.
+"""
+
+from apps.knowledge.kinds.rules_objects import (
+    Choice,
+    ObjectDoc,
+    ObjectSpec,
+    RowList,
+    everything,
+    modifier_rows,
+    object_patterns,
+    object_searcher,
+    visible_objects,
+)
+from apps.rules.models import (
+    Template,
+    TemplateCategory,
+    TemplateModifier,
+    TemplateRequirement,
+)
+
+TEMPLATE = ObjectSpec(
+    key="template",
+    segment="templates",
+    model=Template,
+    singular="template",
+    fields={
+        "name": "The template's name.",
+        "rules": "What the template gives, as Markdown.",
+        "category": "The template category, by name or id.",
+        "cost": "Its cost in reputation, -1000 to 1000.",
+        "show_rules_in_combat": "true to show its rules in combat.",
+        "show_in_attack_dice_rolls": "true to show it with attack dice rolls.",
+        "is_mastery": "true for a mastery.",
+        "npc_only": "true if only NPCs may take it.",
+        "quote": "A quote shown with it.",
+        "quote_author": "Who said the quote.",
+        "modifiers": "",
+        "requirements": "",
+    },
+    translated=("name", "rules"),
+    choices={"category": everything(TemplateCategory)},
+    ranges={"cost": (-1000, 1000)},
+    rows=(
+        modifier_rows(TemplateModifier, "template"),
+        RowList(
+            name="requirements",
+            model=TemplateRequirement,
+            owner="template",
+            hint="The templates a character needs before taking this one.",
+            fields={"required_template": "A template, by name or id (search for it)."},
+            choices={
+                "required_template": Choice(
+                    lambda user: visible_objects(Template, user), listed=False
+                )
+            },
+            required=("required_template",),
+            unique="required_template",
+        ),
+    ),
+    required=("name", "category"),
+    category="category",
+    category_key="template_category",
+    text="rules",
+    values=lambda template: {
+        "cost": template.cost,
+        "mastery": "yes" if template.is_mastery else None,
+        "npc only": "yes" if template.npc_only else None,
+        "rules in combat": "yes" if template.show_rules_in_combat else None,
+        "in attack dice rolls": "yes" if template.show_in_attack_dice_rolls else None,
+        "quote": template.quote or None,
+        "quote author": template.quote_author or None,
+    },
+    related=("category",),
+)
+
+
+class TemplateDoc(ObjectDoc):
+    spec = TEMPLATE
+
+
+search_templates = object_searcher(TEMPLATE)
+
+patterns = object_patterns(TEMPLATE, TemplateDoc)

@@ -1,0 +1,743 @@
+"""Rules objects as documents: items, weapons, riot gear, spells, templates
+and body modifications, described once per type by an :class:`ObjectSpec`.
+
+A spec names the model, its writable fields with their hints, the translated
+ones, the choices of its foreign keys and coded fields, its many-to-many
+lists and its child rows (:class:`RowList`: a weapon's keywords, a template's
+modifiers). Everything else is shared here:
+
+* who reads an object (:func:`visible_objects`: canon, the homebrew of
+  participated campaigns as the reader sees it, of listed characters, the
+  plot lore of editable master plots, own) and who changes it
+  (:func:`may_write`: a superuser canon; homebrew as on the site, the
+  campaign's game master and staff, its creator only while they may still
+  edit its character; plot lore whoever may edit the master plot),
+* the object document (:class:`ObjectDoc`, ``/<segment>/<id>.md``): values,
+  child rows, fields and ``write``, the image slot ``main`` where the model
+  has an image, the game master's ``visible_to_players``,
+* writing fields (:meth:`ObjectSpec.assign`, child rows and lists replaced
+  as a whole, after the object is saved) and creating an object
+  (:func:`create_object`), which the homebrew lists (items now) and the
+  canon lists of superusers build on,
+* search (:func:`object_searcher`) and the links of the character relations'
+  ``available.md`` (:func:`object_link`).
+
+A type's module defines its spec, ``ObjectDoc`` subclass, ``patterns`` and
+searcher: ``items.py``, ``armory_objects.py`` (weapons, riot gear),
+``spell_objects.py``, ``template_objects.py`` and
+``body_modification_objects.py``.
+"""
+
+import math
+from dataclasses import dataclass, field
+from decimal import Decimal
+
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import models
+from django.db.models import Q
+from django.http import Http404
+from django.shortcuts import get_object_or_404
+from django.urls import path
+from django.utils import translation
+
+from apps.homebrew.models import make_lore
+from apps.homebrew.pages import site_url
+from apps.knowledge.docs import (
+    LANGUAGES,
+    Doc,
+    Entry,
+    check_choice,
+    check_range,
+    check_type,
+    document,
+    image_url,
+    link,
+    save_image,
+    searcher,
+)
+from apps.knowledge.kinds.data import (
+    _campaign_ref,
+    _short,
+    _with_visibility,
+    _world_ref,
+    campaign_homebrew_q,
+    editable_plots,
+    listed_characters,
+    visibility_values,
+    write_visibility,
+)
+from apps.knowledge.kinds.foes import (
+    _choice,
+    _fill_fallback,
+    _names,
+    visibility_fields,
+)
+from apps.knowledge.kinds.world import matching, untranslated
+from apps.rules.models import CHARACTER_ASPECT_CHOICES
+
+#: ``{model: route name}`` of the object documents, for :func:`object_link`.
+OBJECT_ROUTES = {}
+
+PROMPT_NOTES = """\
+Rules objects: weapons (/weapons/<id>.md), riot gear (/riot-gear/<id>.md), \
+spells (/spells/<id>.md), templates (/templates/<id>.md) and body \
+modifications (/body-modifications/<id>.md) have documents like items: \
+values, child rows (a weapon's keywords, a template's modifiers and \
+requirements, riot gear's protection, a body modification's socket \
+locations) as lists in the frontmatter, and `fields` when you may change \
+them. A list you write replaces the whole list. Search finds them; a \
+character's available.md links them. Core content is changed by superusers \
+only; homebrew by its campaign's game master, staff, and its creator while \
+they may still edit the character it was made for. Write names and texts \
+with lang="de", then again with lang="en"."""
+
+
+# Choices
+
+
+@dataclass(frozen=True)
+class Choice:
+    """The choices of a foreign key (or of a list's entries): ``queryset``
+    gives them for the writing user; ``listed`` names them in the hint
+    (leave it off for long lists, such as all templates)."""
+
+    queryset: object
+    listed: bool = True
+
+    def objects(self, user):
+        return self.queryset(user)
+
+    def hint(self, user):
+        if not self.listed:
+            return ""
+        return f" Choices: {_names(self.objects(user))}."
+
+
+def everything(model):
+    """A :class:`Choice` of every ``model`` row."""
+    return Choice(lambda user: model.objects.all())
+
+
+def code_names(choices):
+    return ", ".join(f"{code} ({label})" for code, label in choices)
+
+
+def code_choice(name, value, choices):
+    """The code of ``value``: a code, or a label in any language."""
+    if isinstance(value, str):
+        text = value.strip().lower()
+        for code, label in choices:
+            names = {str(code).lower()}
+            for lang in LANGUAGES:
+                with translation.override(lang):
+                    names.add(str(label).lower())
+            if text in names:
+                return code
+    raise ValidationError(
+        f"{name}: no choice '{value}'; use a code or name of: {code_names(choices)}"
+    )
+
+
+def amount(name, value, model_field):
+    """``value`` for the ``DecimalField`` ``model_field``, from 0 to its maximum."""
+    places = model_field.decimal_places
+    maximum = Decimal(10) ** (model_field.max_digits - places) - Decimal(1).scaleb(
+        -places
+    )
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValidationError(f"{name}: expected a number")
+    if isinstance(value, float) and not math.isfinite(value):
+        raise ValidationError(f"{name}: expected a number")
+    # str() keeps 0.1 from turning into the float's long binary expansion.
+    number = Decimal(str(value))
+    if not 0 <= number <= maximum or number != round(number, places):
+        raise ValidationError(
+            f"{name}: must be from 0 to {maximum}, with at most "
+            f"{'two' if places == 2 else places} decimals"
+        )
+    return number.quantize(Decimal(1).scaleb(-places))
+
+
+def _foreign_key(name, value, choice, model_field, user):
+    if value is None and model_field.null:
+        return None
+    return _choice(choice.objects(user), value, name)
+
+
+# Child rows
+
+
+@dataclass(frozen=True)
+class RowList:
+    """Child rows of an object, written as one list field of objects:
+    ``[{"keyword": "Scharf", "value": 2}, ...]`` replaces all of them.
+
+    ``model`` is the row model, ``owner`` its foreign key to the object,
+    ``fields`` the row's fields with their hints; ``choices`` and ``codes``
+    resolve foreign keys and coded fields like the object's own, ``ranges``
+    bound integers. ``required`` fields every row needs, ``unique`` a field
+    no two rows may share, ``minimum`` the rows the list needs, ``check`` a
+    function ``(name, row values)`` for further rules.
+    """
+
+    name: str
+    model: type
+    owner: str
+    hint: str
+    fields: dict
+    choices: dict = field(default_factory=dict)
+    codes: dict = field(default_factory=dict)
+    ranges: dict = field(default_factory=dict)
+    required: tuple = ()
+    unique: str = None
+    minimum: int = 0
+    check: object = None
+
+    def field_hint(self, user):
+        parts = []
+        for sub, hint in self.fields.items():
+            if sub in self.choices:
+                hint += self.choices[sub].hint(user)
+            elif sub in self.codes:
+                hint += f" Choices: {code_names(self.codes[sub])}."
+            parts.append(f"{sub}: {hint}")
+        return f"{self.hint} A list of objects, replacing the current ones: " + (
+            " ".join(parts)
+        )
+
+    def rows(self, obj):
+        return self.model.objects.filter(**{self.owner: obj}).order_by("pk")
+
+    def read(self, obj):
+        """The rows as the list ``write`` takes, with names for foreign keys;
+        empty values are left out."""
+        result = []
+        for row in self.rows(obj):
+            values = {}
+            for sub in self.fields:
+                value = getattr(row, sub)
+                if value is None or value is False:
+                    continue
+                if isinstance(value, models.Model):
+                    value = str(value)
+                values[sub] = value
+            result.append(values)
+        return result
+
+    def parse(self, value, user):
+        """The rows ``value`` describes, unsaved (``{field: value}`` each)."""
+        if not isinstance(value, list):
+            raise ValidationError(f"{self.name}: expected a list of objects")
+        if len(value) < self.minimum:
+            raise ValidationError(f"{self.name}: needs at least {self.minimum}")
+        parsed, seen = [], set()
+        for number, entry in enumerate(value, start=1):
+            name = f"{self.name}[{number}]"
+            if not isinstance(entry, dict):
+                raise ValidationError(f"{name}: expected an object")
+            unknown = sorted(set(entry) - set(self.fields))
+            if unknown:
+                raise ValidationError(
+                    f"{name}: unknown field '{unknown[0]}'; fields: "
+                    + ", ".join(self.fields)
+                )
+            for sub in self.required:
+                if entry.get(sub) is None:
+                    raise ValidationError(f"{name}.{sub}: required")
+            row = {}
+            for sub, item in entry.items():
+                label = f"{name}.{sub}"
+                model_field = self.model._meta.get_field(sub)
+                if sub in self.choices:
+                    row[sub] = _foreign_key(
+                        label, item, self.choices[sub], model_field, user
+                    )
+                elif sub in self.codes and item is not None:
+                    row[sub] = code_choice(label, item, self.codes[sub])
+                else:
+                    check_type(label, model_field, item)
+                    if item is None and not model_field.null:
+                        raise ValidationError(f"{label}: required")
+                    if sub in self.ranges and item is not None:
+                        check_range(label, item, *self.ranges[sub])
+                    row[sub] = item
+            if self.unique:
+                key = row.get(self.unique)
+                if key in seen:
+                    raise ValidationError(
+                        f"{name}.{self.unique}: '{key}' is listed twice"
+                    )
+                seen.add(key)
+            if self.check:
+                self.check(name, row)
+            parsed.append(row)
+        return parsed
+
+    def replace(self, obj, rows):
+        self.rows(obj).delete()
+        self.model.objects.bulk_create(
+            [self.model(**{self.owner: obj}, **row) for row in rows]
+        )
+
+
+MODIFIER_TARGETS = ("aspect", "attribute", "skill", "knowledge")
+MODIFIER_RANGE = (-1000, 1000)
+
+
+def _check_modifier(name, row):
+    """A modifier row names what it changes and by how much, together."""
+    for target in MODIFIER_TARGETS:
+        has_target = row.get(target) is not None
+        has_amount = row.get(f"{target}_modifier") is not None
+        if has_target != has_amount:
+            raise ValidationError(f"{name}: {target} and {target}_modifier go together")
+    if not any(row.get(target) is not None for target in MODIFIER_TARGETS) and not (
+        row.get("unlocks_spell_origin") or row.get("allows_priest_actions")
+    ):
+        raise ValidationError(
+            f"{name}: name an aspect, attribute, skill or knowledge with its "
+            "modifier, a spell origin it unlocks, or allows_priest_actions"
+        )
+
+
+def modifier_rows(model, owner):
+    """The :class:`RowList` ``modifiers`` of a ``ModifierBase`` subclass."""
+    from apps.magic.models import SpellOrigin
+    from apps.rules.models import Attribute, Knowledge, Skill
+
+    amount_hint = "The amount, -1000 to 1000."
+    return RowList(
+        name="modifiers",
+        model=model,
+        owner=owner,
+        hint=(
+            "What it changes on a character's values, one row per change, as "
+            "the sheet adds it up."
+        ),
+        fields={
+            "aspect": "An aspect, by code or name.",
+            "aspect_modifier": amount_hint,
+            "attribute": "An attribute, by name or id.",
+            "attribute_modifier": amount_hint,
+            "skill": "A skill, by name or id.",
+            "skill_modifier": amount_hint,
+            "knowledge": "A knowledge, by name or id.",
+            "knowledge_modifier": amount_hint,
+            "unlocks_spell_origin": "A spell origin it unlocks, by name or id.",
+            "allows_priest_actions": "true if it allows the acts of a priest.",
+        },
+        choices={
+            "attribute": everything(Attribute),
+            "skill": everything(Skill),
+            "knowledge": everything(Knowledge),
+            "unlocks_spell_origin": everything(SpellOrigin),
+        },
+        codes={"aspect": CHARACTER_ASPECT_CHOICES},
+        ranges={f"{target}_modifier": MODIFIER_RANGE for target in MODIFIER_TARGETS},
+        check=_check_modifier,
+    )
+
+
+# The spec
+
+
+@dataclass(frozen=True)
+class ObjectSpec:
+    """What the documents of one model's objects read and write.
+
+    ``key`` is the route name and document type (``"weapon"``), ``segment``
+    the path (``/weapons/<id>.md``). ``fields`` are the writable fields with
+    their hints: translated ones (``translated``) in the call's language,
+    foreign keys through ``choices`` (a :class:`Choice` each), coded fields
+    through ``codes`` (``(code, label)`` pairs), decimal amounts from 0 to
+    what the column holds, integers within ``ranges``, many-to-many fields
+    through ``many`` (a :class:`Choice` each, written as a list) and child
+    rows through ``rows`` (a :class:`RowList` each). ``required`` names what
+    a new object needs, ``defaults`` what it starts with otherwise.
+    ``category`` is the foreign key shown as ``category_key`` in the
+    frontmatter, ``text`` the translated field that opens the body,
+    ``sections`` further text fields, each under its own heading, and
+    ``values`` gives ``{label: value}`` of the body's values.
+    """
+
+    key: str
+    segment: str
+    model: type
+    singular: str
+    fields: dict
+    translated: tuple = ()
+    choices: dict = field(default_factory=dict)
+    codes: dict = field(default_factory=dict)
+    ranges: dict = field(default_factory=dict)
+    many: dict = field(default_factory=dict)
+    rows: tuple = ()
+    required: tuple = ("name",)
+    defaults: dict = field(default_factory=dict)
+    category: str = "type"
+    category_key: str = None
+    text: str = "description"
+    sections: tuple = ()
+    values: object = None
+    related: tuple = ()
+
+    @property
+    def has_image(self):
+        return any(f.name == "image" for f in self.model._meta.concrete_fields)
+
+    @property
+    def image_slots(self):
+        return ["main"] if self.has_image else []
+
+    @property
+    def has_extensions(self):
+        return any(m2m.name == "extensions" for m2m in self.model._meta.many_to_many)
+
+    def field_hints(self, user):
+        """``fields`` with the current choices in their hints."""
+        hints = dict(self.fields)
+        for name, choice in {**self.choices, **self.many}.items():
+            hints[name] += choice.hint(user)
+        for name, choices in self.codes.items():
+            hints[name] += f" Choices: {code_names(choices)}."
+        for rows in self.rows:
+            hints[rows.name] = rows.field_hint(user)
+        return hints
+
+    def assign(self, obj, fields, user):
+        """Validate ``fields`` and set the object's own on ``obj``; returns a
+        function that writes the lists and child rows once ``obj`` is saved.
+        Nothing is saved."""
+        unknown = sorted(set(fields) - set(self.fields))
+        if unknown:
+            raise ValidationError(
+                f"unknown field '{unknown[0]}'; writable: {', '.join(self.fields)}"
+            )
+        lang = translation.get_language()
+        assigned, later = [], []
+        rows = {row_list.name: row_list for row_list in self.rows}
+        for name, value in fields.items():
+            if name in rows:
+                parsed = rows[name].parse(value, user)
+                later.append(lambda o, r=rows[name], p=parsed: r.replace(o, p))
+                continue
+            if name in self.many:
+                if not isinstance(value, list):
+                    raise ValidationError(f"{name}: expected a list of names or ids")
+                chosen = [
+                    _choice(self.many[name].objects(user), entry, name)
+                    for entry in value
+                ]
+                later.append(lambda o, n=name, c=chosen: getattr(o, n).set(c))
+                continue
+            attname = f"{name}_{lang}" if name in self.translated else name
+            model_field = self.model._meta.get_field(attname)
+            if name in self.choices:
+                value = _foreign_key(name, value, self.choices[name], model_field, user)
+            elif name in self.codes and value is not None:
+                value = code_choice(name, value, self.codes[name])
+            elif isinstance(model_field, models.DecimalField):
+                value = amount(name, value, model_field)
+            else:
+                check_type(name, model_field, value)
+                check_choice(name, model_field, value)
+                if name in self.ranges and value is not None:
+                    check_range(name, value, *self.ranges[name])
+            setattr(obj, attname, value)
+            assigned.append(model_field.name)
+        others = [f.name for f in obj._meta.fields if f.name not in assigned]
+        obj.clean_fields(exclude=others)
+
+        def write_later(saved):
+            for step in later:
+                step(saved)
+
+        return write_later
+
+    def read_rows(self, obj):
+        """The lists and child rows, as ``write`` takes them."""
+        values = {
+            name: [str(entry) for entry in getattr(obj, name).all()]
+            for name in self.many
+        }
+        for row_list in self.rows:
+            values[row_list.name] = row_list.read(obj)
+        return values
+
+
+# Who reads and writes
+
+
+def visible_objects(model, user):
+    """The ``model`` objects ``user`` reads: canon, homebrew of participated
+    campaigns as ``user`` sees it (``campaign_homebrew_q``: nothing hidden
+    for a player), the homebrew of listed characters (a campaign's only as
+    its players see it, unless ``user`` runs it), the plot lore of the master
+    plots ``user`` may edit, own. Staff read all of it, as on the curators
+    desk, since they may change any homebrew (:func:`may_write`)."""
+    if user.is_staff:
+        return model.objects.all()
+    lore = model.objects.lore().filter(homebrew_plot__in=editable_plots(user))
+    # A character's homebrew that is also a campaign's follows the campaign's
+    # rule: an NPC's hidden gear stays hidden from the players.
+    characters = Q(
+        is_homebrew=True,
+        homebrew_character__in=listed_characters(user),
+        homebrew_campaign__isnull=True,
+    )
+    return model.objects.filter(
+        Q(is_homebrew=False)
+        | campaign_homebrew_q(model, user)
+        | characters
+        | Q(pk__in=lore.values("pk"))
+        | Q(created_by=user)
+    ).distinct()
+
+
+def may_write(obj, user):
+    """Whether ``user`` may change ``obj``, its child rows and its image.
+
+    Canon is a superuser's alone: a curator who accepts homebrew keeps its
+    ``created_by``, and core content stays as reviewed. Plot lore belongs to
+    its master plot, so whoever may edit the master changes it. Other
+    homebrew as on the site: the game master of its campaign
+    (``campaigns.views.CampaignHomebrewMixin``) and staff (the curators
+    desk); its creator only while they may still edit the character it was
+    made for.
+    """
+    if user.is_superuser:
+        return True
+    if not obj.is_homebrew:
+        return False
+    if obj.is_lore:
+        return obj.homebrew_plot.may_edit(user)
+    if user.is_staff:
+        return True
+    campaign = obj.homebrew_campaign
+    if campaign is not None and campaign.may_edit(user):
+        return True
+    character = obj.homebrew_character
+    return (
+        obj.created_by_id == user.pk
+        and character is not None
+        and character.may_edit(user)
+    )
+
+
+def readable_object(spec, user, pk):
+    obj = get_object_or_404(spec.model.objects.select_related(*spec.related), pk=pk)
+    if not visible_objects(spec.model, user).filter(pk=obj.pk).exists():
+        raise Http404(f"No such {spec.singular}.")
+    return obj
+
+
+def editable_object(spec, user, pk):
+    obj = readable_object(spec, user, pk)
+    if not may_write(obj, user):
+        raise PermissionDenied(f"You may not edit this {spec.singular}.")
+    return obj
+
+
+def object_link(obj):
+    """The path of ``obj``'s document, or ``None`` for a model without one."""
+    route = OBJECT_ROUTES.get(type(obj))
+    return link(route, id=obj.pk) if route else None
+
+
+def object_entry(spec, obj):
+    category = getattr(obj, spec.category) or ""
+    text = getattr(obj, spec.text, "") if spec.text else ""
+    return Entry(
+        link(spec.key, id=obj.pk),
+        obj.name,
+        _with_visibility(
+            obj,
+            f"{category}" + (f": {_short(text, 120)}" if text else ""),
+        ),
+    )
+
+
+def homebrew_owner(obj, user):
+    """The frontmatter ``campaign`` and ``character``, or ``plot``, of homebrew."""
+    if obj.is_lore:
+        return {"plot": link("plot", plot=obj.homebrew_plot_id)}
+    character = obj.homebrew_character
+    if character is not None and not character.may_view_sheet(user):
+        character = None
+    return {
+        "campaign": _campaign_ref(obj.homebrew_campaign, user),
+        "character": link("character", slug=character.slug) if character else None,
+    }
+
+
+def create_object(
+    spec,
+    user,
+    fields,
+    *,
+    extensions,
+    is_homebrew=True,
+    campaign=None,
+    character=None,
+    plot=None,
+    visible=True,
+):
+    """A new object of ``spec`` from ``fields``; returns its path.
+
+    Homebrew of ``campaign`` and/or ``character``, plot lore of the master
+    ``plot``, or canon (``is_homebrew=False``, for superusers); it joins
+    ``extensions``. ``visible`` is its ``visible_to_players`` unless the game
+    master of ``campaign`` writes the field ``visible_to_players``. The
+    caller checks who may create it there.
+    """
+    fields = dict(fields)
+    if "visible_to_players" in fields:
+        value = fields.pop("visible_to_players")
+        if campaign is None or not campaign.may_edit(user):
+            raise ValidationError(
+                "visible_to_players: only the campaign's game master chooses it"
+            )
+        if not isinstance(value, bool):
+            raise ValidationError("visible_to_players: expected true or false")
+        visible = value
+    for name in spec.required:
+        if name == "name" or fields.get(name) is not None:
+            continue
+        if name in spec.choices:
+            choices = _names(spec.choices[name].objects(user))
+            raise ValidationError(f"{name}: required; use a name or id of: {choices}")
+        raise ValidationError(f"{name}: required")
+    obj = spec.model(
+        created_by=user,
+        is_homebrew=is_homebrew,
+        homebrew_campaign=campaign,
+        homebrew_character=character,
+        visible_to_players=visible,
+        **spec.defaults,
+    )
+    if plot is not None:
+        make_lore(obj, plot, save=False)
+    write_later = spec.assign(obj, fields, user)
+    # Required German text (a name, a spell's rules) from the call's language.
+    _fill_fallback(obj, spec.translated)
+    obj.save()
+    if spec.has_extensions:
+        obj.extensions.set(extensions)
+    write_later(obj)
+    return link(spec.key, id=obj.pk)
+
+
+# The document
+
+
+class ObjectDoc(Doc):
+    """``/<segment>/<id>.md`` of ``spec``'s model."""
+
+    spec = None
+
+    def read(self):
+        spec = self.spec
+        obj = readable_object(spec, self.user, self.id)
+        editable = may_write(obj, self.user)
+        fields = visibility_fields(
+            obj, self.user, spec.field_hints(self.user) if editable else {}
+        )
+        lines = [
+            f"* {name}: {value}"
+            for name, value in spec.values(obj).items()
+            if value is not None
+        ]
+        text = getattr(obj, spec.text, "") if spec.text else ""
+        sections = [
+            f"## {name.replace('_', ' ').capitalize()}\n\n{getattr(obj, name)}"
+            for name in spec.sections
+            if getattr(obj, name)
+        ]
+        body = "\n\n".join(
+            [
+                text or "",
+                *sections,
+                "## Values\n\n"
+                + ("" if editable else "Read-only.\n\n")
+                + "\n".join(lines),
+            ]
+        )
+        extensions = obj.extensions.all() if spec.has_extensions else []
+        return document(
+            spec.key,
+            obj.name,
+            body,
+            description=_short(text),
+            resource=site_url(obj, self.user),
+            editable=bool(fields),
+            fields=fields,
+            image=image_url(obj.image) if spec.has_image else None,
+            image_slots=spec.image_slots if editable and spec.has_image else None,
+            lang=self.ctx.lang,
+            untranslated=untranslated(obj, spec.translated) if editable else None,
+            **{spec.category_key: str(getattr(obj, spec.category) or "") or None},
+            **spec.read_rows(obj),
+            world=_world_ref(extensions, self.user) if extensions else None,
+            is_homebrew=obj.is_homebrew,
+            **(homebrew_owner(obj, self.user) if obj.is_homebrew else {}),
+            **visibility_values(obj, self.user),
+        )
+
+    def write(self, fields):
+        spec = self.spec
+        fields = dict(fields)
+        if "visible_to_players" in fields:
+            obj = readable_object(spec, self.user, self.id)
+            write_visibility(obj, self.user, fields.pop("visible_to_players"))
+            if not fields:
+                return link(spec.key, id=obj.pk)
+        obj = editable_object(spec, self.user, self.id)
+        write_later = spec.assign(obj, fields, self.user)
+        obj.save()
+        write_later(obj)
+        return link(spec.key, id=obj.pk)
+
+    def upload_image(
+        self, image, *, slot="main", caption="", copyright="", copyright_url=""
+    ):
+        spec = self.spec
+        if not spec.has_image:
+            raise PermissionDenied(f"A {spec.singular} has no image.")
+        obj = editable_object(spec, self.user, self.id)
+        if slot not in spec.image_slots:
+            raise ValidationError(
+                f"Unknown image slot '{slot}'; image_slots: "
+                f"{', '.join(spec.image_slots)}."
+            )
+        save_image(obj, image, copyright=copyright, copyright_url=copyright_url)
+        return image_url(obj.image)
+
+
+def object_patterns(spec, doc_class):
+    """The route of ``spec``'s document, registered for :func:`object_link`."""
+    OBJECT_ROUTES[spec.model] = spec.key
+    return [path(f"{spec.segment}/<int:id>.md", doc_class, name=spec.key)]
+
+
+def object_searcher(spec):
+    """Register a searcher of ``spec``'s readable objects: name matches first,
+    then matches in the text fields."""
+    texts = [name for name in spec.translated if name != "name"]
+
+    def search(ctx, query):
+        objects = visible_objects(spec.model, ctx.user).select_related(spec.category)
+        by_name = matching("name", query)
+        order = f"name_{translation.get_language()}"
+        yield from (
+            object_entry(spec, obj)
+            for obj in objects.filter(by_name).order_by(order)[:30]
+        )
+        if not texts:
+            return
+        by_text = Q()
+        for name in texts:
+            by_text |= matching(name, query)
+        rest = objects.filter(by_text).exclude(by_name).order_by(order)[:30]
+        yield from (object_entry(spec, obj) for obj in rest)
+
+    search.__name__ = f"search_{spec.segment.replace('-', '_')}"
+    return searcher(search)

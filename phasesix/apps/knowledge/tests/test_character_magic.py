@@ -61,7 +61,9 @@ class SpellsTest(CharacterTestCase):
 
     def test_spells_from_unlocked_origins_within_spell_points(self):
         available = self.call("read", path=self.path("spells", "available.md"))
-        self.assertIn(f"* Spark - id {self.spark.pk}", available)
+        self.assertIn(
+            f"* [Spark](/spells/{self.spark.pk}.md) - id {self.spark.pk}", available
+        )
         self.assertIn("Spell points available: 3", available)
         self.assertNotIn("Frost", available)
         index = self.path("spells")
