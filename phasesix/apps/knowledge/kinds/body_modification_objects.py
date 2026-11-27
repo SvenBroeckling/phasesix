@@ -1,6 +1,8 @@
-"""Body modifications as documents (``/body-modifications/<id>.md``), on
-the shared ``rules_objects`` spec: their values, the socket locations they
-take, their modifiers and their image.
+"""Body modifications as documents (``/body-modifications/<id>.md``) with
+their homebrew lists (``/campaigns/<slug>/body-modifications/``,
+``/characters/<slug>/homebrew-body-modifications/``; master plots have none,
+as on the site), on the shared ``rules_objects`` spec: their values, the
+socket locations they take, their modifiers and their image.
 """
 
 from apps.body_modifications.models import (
@@ -15,6 +17,7 @@ from apps.knowledge.kinds.rules_objects import (
     ObjectSpec,
     RowList,
     everything,
+    homebrew_list_patterns,
     modifier_rows,
     object_patterns,
     object_searcher,
@@ -87,6 +90,9 @@ BODY_MODIFICATION = ObjectSpec(
     required=("name", "description", "type", "socket_locations"),
     defaults={"price": 10},
     category_key="body_modification_type",
+    plural="body modifications",
+    relation="body-modifications",
+    lore=False,
     sections=("rules",),
     values=lambda mod: {
         "activation": mod.get_activation_display(),
@@ -114,4 +120,7 @@ class BodyModificationDoc(ObjectDoc):
 
 search_body_modifications = object_searcher(BODY_MODIFICATION)
 
-patterns = object_patterns(BODY_MODIFICATION, BodyModificationDoc)
+patterns = [
+    *object_patterns(BODY_MODIFICATION, BodyModificationDoc),
+    *homebrew_list_patterns(BODY_MODIFICATION),
+]

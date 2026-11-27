@@ -20,7 +20,7 @@ from apps.body_modifications.models import (
 from apps.knowledge.docs import read_frontmatter
 from apps.knowledge.models import AccessToken
 from apps.knowledge.tests.test_data import DataTestCase
-from apps.knowledge.tests.utils import create_user
+from apps.knowledge.tests.utils import create_plot, create_user
 from apps.magic.models import BaseSpell, SpellOrigin, SpellType, SpellVariant
 from apps.rules.models import Attribute, Extension, Template, TemplateCategory
 
@@ -395,4 +395,271 @@ class RulesObjectLinkTest(RulesObjectTestCase):
         self.assertIn(
             f"/spells/{self.objects['spells'][0].pk}.md",
             self.call("search", query="Brennt", lang="de"),
+        )
+
+
+class RulesObjectHomebrewListTest(RulesObjectTestCase):
+    """The homebrew lists of the five types: a campaign's (its game master),
+    a character's (whoever may edit it) and a master plot's lore (its
+    editors, staff); body modifications have no plot lore."""
+
+    #: Per type: what a new one is created with (German), its English name,
+    #: and what its document then lists (in English).
+    SAMPLES = {
+        "weapons": (
+            {
+                "name": "Säbel",
+                "description": "Krumm.",
+                "type": "Schwerter",
+                "is_hand_to_hand_weapon": True,
+                "keywords": [{"keyword": "Scharf", "value": 2}],
+            },
+            "Sabre",
+            {
+                "keywords": [{"keyword": "Sharp", "value": 2}],
+                # Not named: those of a hand-to-hand weapon, as on the site.
+                "attack_modes": ["Hand to Hand"],
+                "weapon_type": "Swords",
+            },
+        ),
+        "riot-gear": (
+            {
+                "name": "Lederweste",
+                "type": "Westen",
+                "protection": [{"protection_type": "Ballistisch", "value": 2}],
+            },
+            "Leather vest",
+            {
+                "protection": [{"protection_type": "Ballistic", "value": 2}],
+                "armor_type": "Vests",
+            },
+        ),
+        "spells": (
+            {
+                "name": "Glut",
+                "rules": "Wärmt.",
+                "type": "Feuer",
+                "variant": "Geschoss",
+                "spell_point_cost": 1,
+                "origin": "Druidisch",
+            },
+            "Ember",
+            {"spell_origin": "Druidic"},
+        ),
+        "templates": (
+            {
+                "name": "Leichtfuß",
+                "category": "Talente",
+                "modifiers": [{"attribute": "Schnelligkeit", "attribute_modifier": 1}],
+            },
+            "Light foot",
+            {
+                "modifiers": [{"attribute": "Quickness", "attribute_modifier": 1}],
+                "template_category": "Talents",
+            },
+        ),
+        "body-modifications": (
+            {
+                "name": "Nachtsicht",
+                "description": "Sieht im Dunkeln.",
+                "type": "Implantate",
+                "socket_locations": [{"socket_location": "Arm"}],
+            },
+            "Night vision",
+            {
+                "socket_locations": [{"socket_location": "Arm", "socket_amount": 1}],
+                "body_modification_type": "Implants",
+            },
+        ),
+    }
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        for name_de, name_en in (
+            ("Nahkampf", "Hand to Hand"),
+            ("Wurf", "Throwing"),
+            ("Salve", "Burst mode"),
+            ("Einzelschuss", "Single shot"),
+        ):
+            AttackMode.objects.create(name_de=name_de, name_en=name_en)
+        cls.extra = Extension.objects.create(
+            name_de="Extra", identifier="rules-extra", type="x"
+        )
+        cls.campaign.extensions.add(cls.extra)
+        cls.pc.extensions.add(cls.core)
+        cls.master = create_plot("Master", cls.staff, extensions_from=cls.campaign)
+
+    def created(self, segment, path):
+        model = {
+            "weapons": Weapon,
+            "riot-gear": RiotGear,
+            "spells": BaseSpell,
+            "templates": Template,
+            "body-modifications": BodyModification,
+        }[segment]
+        self.assertRegex(path, rf"^Saved /{segment}/\d+\.md$")
+        return model.objects.get(pk=path.split("/")[-1].removesuffix(".md"))
+
+    def create_and_translate(self, segment, where, token):
+        """Create the sample of ``segment`` in the list ``where`` in German,
+        name it in English, check both read back, return the object."""
+        german, english, expected = self.SAMPLES[segment]
+        obj = self.created(segment, self.write(where, german, token=token, lang="de"))
+        path = f"/{segment}/{obj.pk}.md"
+        self.write(path, {"name": english}, token=token)
+        self.assertEqual(
+            self.read(path, token=token, lang="de")["title"], german["name"]
+        )
+        en = self.read(path, token=token)
+        self.assertEqual(en["title"], english)
+        for name, value in expected.items():
+            self.assertEqual(en[name], value, name)
+        return obj
+
+    def test_the_game_master_creates_campaign_homebrew(self):
+        campaign = self.read(f"/campaigns/{self.campaign.slug}.md")
+        for segment in self.SAMPLES:
+            key = segment.replace("-", "_")
+            where = f"/campaigns/{self.campaign.slug}/{segment}/"
+            with self.subTest(segment=segment):
+                self.assertEqual(campaign[key], f"{where}index.md")
+                self.assertIn(
+                    "Write here", self.call("read", path=where, token=self.gm_token)
+                )
+                self.assertNotIn("Write here", self.call("read", path=where))
+                german = self.SAMPLES[segment][0]
+                self.write(where, german, expect_error=True, lang="de")
+                obj = self.create_and_translate(segment, where, self.gm_token)
+                self.assertEqual(
+                    (obj.is_homebrew, obj.homebrew_campaign, obj.homebrew_character),
+                    (True, self.campaign, None),
+                )
+                self.assertEqual(
+                    (obj.created_by, obj.visible_to_players), (self.gm, False)
+                )
+                if hasattr(obj, "extensions"):
+                    self.assertEqual(
+                        set(obj.extensions.all()), set(self.campaign.extensions.all())
+                    )
+                listed = self.call("read", path=where, token=self.gm_token, lang="en")
+                self.assertIn(
+                    f"](/{segment}/{obj.pk}.md) - hidden from players", listed
+                )
+
+    def test_whoever_may_edit_a_character_creates_its_homebrew(self):
+        character = self.read(f"/characters/{self.pc.slug}.md")
+        relation = {"riot-gear": "armor"}
+        for segment in self.SAMPLES:
+            where = f"/characters/{self.pc.slug}/homebrew-{segment}/"
+            with self.subTest(segment=segment):
+                self.assertEqual(
+                    character[f"homebrew_{segment.replace('-', '_')}"],
+                    f"{where}index.md",
+                )
+                sheet_list = (
+                    f"/characters/{self.pc.slug}/{relation.get(segment, segment)}/"
+                )
+                self.assertIn(
+                    f"create it in {where}index.md", self.call("read", path=sheet_list)
+                )
+                german = self.SAMPLES[segment][0]
+                self.write(where, german, token=self.outsider_token, expect_error=True)
+                obj = self.create_and_translate(segment, where, None)
+                # Also the campaign's, so the sheet offers it; brewed for a
+                # player character, so the group sees it. Not added to it.
+                self.assertEqual(
+                    (obj.homebrew_character, obj.homebrew_campaign, obj.created_by),
+                    (self.pc, self.campaign, self.user),
+                )
+                self.assertTrue(obj.visible_to_players)
+                if hasattr(obj, "extensions"):
+                    self.assertEqual(set(obj.extensions.all()), {self.core})
+                available = self.call(
+                    "read", path=f"{sheet_list}available.md", lang="en"
+                )
+                self.assertIn(f"](/{segment}/{obj.pk}.md)", available)
+                self.assertNotIn(
+                    f"/{segment}/{obj.pk}.md", self.call("read", path=sheet_list)
+                )
+
+    def test_a_master_plots_editors_create_its_lore(self):
+        master = self.read(f"/plots/{self.master.pk}.md", token=self.staff_token)
+        for segment in self.SAMPLES:
+            where = f"/plots/{self.master.pk}/{segment}/"
+            with self.subTest(segment=segment):
+                german = self.SAMPLES[segment][0]
+                if segment == "body-modifications":
+                    # No plot lore of them, as on the site.
+                    self.assertNotIn("lore_body_modifications", master)
+                    self.write(where, german, token=self.staff_token, expect_error=True)
+                    continue
+                self.assertEqual(
+                    master[f"lore_{segment.replace('-', '_')}"], f"{where}index.md"
+                )
+                self.write(where, german, token=self.gm_token, expect_error=True)
+                # A campaign plot has no lore: its game master is sent to the
+                # campaign's list.
+                text = self.write(
+                    f"/plots/{self.plot.pk}/{segment}/",
+                    german,
+                    token=self.gm_token,
+                    expect_error=True,
+                    lang="de",
+                )
+                self.assertIn(
+                    f"/campaigns/{self.campaign.slug}/{segment}/index.md", text
+                )
+                obj = self.create_and_translate(segment, where, self.staff_token)
+                self.assertTrue(obj.is_lore)
+                self.assertEqual(obj.homebrew_plot, self.master)
+                if hasattr(obj, "extensions"):
+                    self.assertEqual(
+                        set(obj.extensions.all()),
+                        {self.campaign.world_extension, self.campaign.epoch_extension},
+                    )
+
+    def test_a_new_one_needs_its_required_fields(self):
+        where = f"/campaigns/{self.campaign.slug}/{{}}/"
+        cases = {
+            "weapons": ({"name": "X"}, "type: required; use a name or id of: "),
+            "riot-gear": ({"name": "X"}, "type: required"),
+            "spells": (
+                {"name": "X", "rules": "Y", "type": "Fire"},
+                "variant: required",
+            ),
+            "templates": ({"name": "X"}, "category: required"),
+            "body-modifications": (
+                {"name": "X", "description": "Y", "type": "Implants"},
+                "socket_locations: required",
+            ),
+        }
+        for segment, (fields, message) in cases.items():
+            with self.subTest(segment=segment):
+                text = self.write(
+                    where.format(segment),
+                    fields,
+                    token=self.gm_token,
+                    expect_error=True,
+                )
+                self.assertIn(message, text)
+
+    def test_a_type_registers_its_lists_once(self):
+        from apps.knowledge.docs import HOMEBREW_LISTS
+        from apps.knowledge.kinds.armory_objects import WEAPON
+        from apps.knowledge.kinds.rules_objects import homebrew_list_patterns
+
+        registered = list(HOMEBREW_LISTS)
+        self.assertEqual(len(homebrew_list_patterns(WEAPON)), 3)
+        self.assertEqual(HOMEBREW_LISTS, registered)
+        self.assertCountEqual(
+            [entry.segment for entry in registered],
+            [
+                "items",
+                "weapons",
+                "riot-gear",
+                "spells",
+                "templates",
+                "body-modifications",
+            ],
         )

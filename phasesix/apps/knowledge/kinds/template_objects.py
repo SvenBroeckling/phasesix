@@ -1,6 +1,8 @@
-"""Character templates as documents (``/templates/<id>.md``), on the shared
-``rules_objects`` spec: their rules, cost, category, modifiers and the
-templates they require.
+"""Character templates as documents (``/templates/<id>.md``) with their
+homebrew lists (``/campaigns/<slug>/templates/``,
+``/characters/<slug>/homebrew-templates/``, ``/plots/<id>/templates/``), on
+the shared ``rules_objects`` spec: their rules, cost, category, modifiers and
+the templates they require.
 """
 
 from apps.knowledge.kinds.rules_objects import (
@@ -9,6 +11,7 @@ from apps.knowledge.kinds.rules_objects import (
     ObjectSpec,
     RowList,
     everything,
+    homebrew_list_patterns,
     modifier_rows,
     object_patterns,
     object_searcher,
@@ -63,6 +66,7 @@ TEMPLATE = ObjectSpec(
     required=("name", "category"),
     category="category",
     category_key="template_category",
+    relation="templates",
     text="rules",
     values=lambda template: {
         "cost": template.cost,
@@ -83,4 +87,7 @@ class TemplateDoc(ObjectDoc):
 
 search_templates = object_searcher(TEMPLATE)
 
-patterns = object_patterns(TEMPLATE, TemplateDoc)
+patterns = [
+    *object_patterns(TEMPLATE, TemplateDoc),
+    *homebrew_list_patterns(TEMPLATE),
+]

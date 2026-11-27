@@ -1,5 +1,7 @@
 """Weapons and riot gear as documents (``/weapons/<id>.md``,
-``/riot-gear/<id>.md``), on the shared ``rules_objects`` spec.
+``/riot-gear/<id>.md``) with their homebrew lists (``/campaigns/<slug>/weapons/``,
+``/characters/<slug>/homebrew-weapons/``, ``/plots/<id>/weapons/``, the same
+for ``riot-gear``), on the shared ``rules_objects`` spec.
 
 A weapon has keywords (rows with a value) and attack modes; riot gear has
 its protection per protection type and modifiers. Whoever may change one
@@ -24,10 +26,35 @@ from apps.knowledge.kinds.rules_objects import (
     ObjectSpec,
     RowList,
     everything,
+    homebrew_list_patterns,
     modifier_rows,
     object_patterns,
     object_searcher,
 )
+
+#: The attack modes a new weapon gets without a list of its own, by its kind,
+#: as the site's homebrew form gives them (``CreateWeaponForm.save``).
+DEFAULT_ATTACK_MODES = {
+    "hand to hand": ("Hand to Hand",),
+    "throwing": ("Throwing",),
+    "ranged": ("Burst mode", "Single shot"),
+}
+
+
+def _default_attack_modes(weapon, fields, user):
+    """Give a new weapon the attack modes of its kind, unless ``fields``
+    named its own."""
+    if "attack_modes" in fields:
+        return
+    if weapon.is_hand_to_hand_weapon:
+        kind = "hand to hand"
+    elif weapon.is_throwing_weapon:
+        kind = "throwing"
+    else:
+        kind = "ranged"
+    weapon.attack_modes.set(
+        AttackMode.objects.filter(name_en__in=DEFAULT_ATTACK_MODES[kind])
+    )
 
 
 def _yes(value):
@@ -48,7 +75,8 @@ WEAPON = ObjectSpec(
         "weight": "Weight in kg, 0 to 9999.99.",
         "price": "The price, 0 to 999999.99, as in the rules' weapon lists.",
         "attack_modes": "The attack modes, a list of names or ids, replacing "
-        "the current ones.",
+        "the current ones. A new weapon without them gets those of its kind: "
+        "Hand to Hand, Throwing, or Burst mode and Single shot.",
         "keywords": "",
     },
     translated=("name", "description"),
@@ -73,6 +101,9 @@ WEAPON = ObjectSpec(
     required=("name", "type"),
     defaults={"weight": 1, "price": 10},
     category_key="weapon_type",
+    plural="weapons",
+    relation="weapons",
+    after_create=_default_attack_modes,
     values=lambda weapon: {
         "weight": weapon.weight,
         "price": weapon.price,
@@ -122,6 +153,8 @@ RIOT_GEAR = ObjectSpec(
     required=("name", "type"),
     defaults={"weight": 1, "price": 10},
     category_key="armor_type",
+    plural="riot gear",
+    relation="armor",
     values=lambda riot_gear: {
         "encumbrance": riot_gear.encumbrance,
         "concealment": riot_gear.concealment,
@@ -146,5 +179,7 @@ search_riot_gear = object_searcher(RIOT_GEAR)
 
 patterns = [
     *object_patterns(WEAPON, WeaponDoc),
+    *homebrew_list_patterns(WEAPON),
     *object_patterns(RIOT_GEAR, RiotGearDoc),
+    *homebrew_list_patterns(RIOT_GEAR),
 ]

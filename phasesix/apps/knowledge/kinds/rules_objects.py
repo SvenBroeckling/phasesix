@@ -947,17 +947,19 @@ def homebrew_list_patterns(spec):
     """The routes of ``spec``'s homebrew lists (see ``docs.HomebrewList``),
     registered so the campaign, character and plot documents and the
     character's relation list link them: a campaign's, a character's and,
-    with ``spec.lore``, a master plot's."""
+    with ``spec.lore``, a master plot's. A type is registered once, however
+    often its patterns are built."""
     segment = spec.segment
-    HOMEBREW_LISTS.append(
-        HomebrewList(
-            model=spec.model,
-            segment=segment,
-            singular=spec.singular,
-            plural=spec.plural_name,
-            lore=spec.lore,
+    if not any(entry.model is spec.model for entry in HOMEBREW_LISTS):
+        HOMEBREW_LISTS.append(
+            HomebrewList(
+                model=spec.model,
+                segment=segment,
+                singular=spec.singular,
+                plural=spec.plural_name,
+                lore=spec.lore,
+            )
         )
-    )
     name = spec.model.__name__
 
     def doc_class(base, **extra):
