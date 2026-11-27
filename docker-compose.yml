@@ -4,8 +4,13 @@ volumes:
   static-files:
 
 services:
+  # Channels layer and Celery broker: nothing may be evicted here.
   redis:
     image: redis
+  # The cache (CACHE_URL): bounded, the least recently used keys go first.
+  cache:
+    image: redis
+    command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru --save "" --appendonly no
   db:
     image: postgres
     volumes:
@@ -26,6 +31,7 @@ services:
     depends_on:
       - db
       - redis
+      - cache
   # Background tasks (phasesix/celery.py); scale it as needed.
   celery_worker:
     build: .
@@ -37,6 +43,7 @@ services:
     depends_on:
       - db
       - redis
+      - cache
   # The schedule (CELERY_BEAT_SCHEDULE): exactly one.
   celery_beat:
     build: .
@@ -45,3 +52,4 @@ services:
       - .env.docker
     depends_on:
       - redis
+      - cache

@@ -29,6 +29,8 @@ You need a Linux (WSL2 works too), macOS (untested) or Windows (untested) machin
 
 Phase Six relies on a local [redis](https://redis.io/) server. The installation depends on your system. For linux, use your package manager (i.e. `apt install redis-server`). On macOS, use Homebrew to `brew install redis`.
 
+The cache (with django-cachalot's ORM query cache) uses `CACHE_URL`, by default the same Redis as `REDIS_HOST`/`REDIS_PORT`. In production it should be a Redis of its own with `maxmemory` and `maxmemory-policy allkeys-lru`: cachalot's keys only ever grow, and that policy must not evict the Channels layer or the Celery queues.
+
 #### PostgreSQL
 
 Phase Six runs on [PostgreSQL](https://www.postgresql.org/) only, in development and in tests as in production. Install it with your package manager (i.e. `apt install postgresql`, or `brew install postgresql` on macOS), then create a role and a database owned by it. The role needs `CREATEDB` so the test runner can create its `test_<name>` database:
@@ -50,7 +52,7 @@ $ . .venv/bin/activate
 
 #### Environment, Database, Superuser
 
-This project uses a `.env` file to set basic settings (like mail server and database). There is an example `.env.example`, which can be copied to the name `.env` in the project folder. Adjust the settings for your needs, in particular `DATABASE_NAME`, `DATABASE_USER`, `DATABASE_PASSWORD`, `DATABASE_HOST` and `DATABASE_PORT` for the database created above. All of them are required; `DATABASE_ENGINE` is optional and defaults to `django.db.backends.postgresql`.
+This project uses a `.env` file to set basic settings (like mail server and database). There is an example `.env.example`, which can be copied to the name `.env` in the project folder. Adjust the settings for your needs, in particular `DATABASE_NAME`, `DATABASE_USER`, `DATABASE_PASSWORD`, `DATABASE_HOST` and `DATABASE_PORT` for the database created above. All of them are required.
 
 To create the database tables, run the django migrations:
 
@@ -122,8 +124,13 @@ The public sites (phasesix.org, tirakans-reiche.de, division-v.de) run as a Dock
 - `celery_worker` (any number of replicas) and `celery_beat` (exactly one): the same image, started as
   `celery -A phasesix worker` and `celery -A phasesix beat`. They run background tasks and the nightly jobs
   (`CELERY_BEAT_SCHEDULE`).
-- PostgreSQL behind pgbouncer, and Redis for the cache, the Channels layer and the Celery broker. Because of
-  the Redis Channels layer, broadcasts reach clients on any process.
+- PostgreSQL behind pgbouncer in transaction pooling mode, so Django keeps no persistent connections
+  (`CONN_MAX_AGE=0`) and uses no server-side cursors (`DISABLE_SERVER_SIDE_CURSORS`).
+- Redis for the Channels layer and the Celery broker. Because of the Redis Channels layer, broadcasts reach
+  clients on any process.
+- A second Redis for the cache (`CACHE_URL`), with `maxmemory` and `allkeys-lru`. django-cachalot caches ORM
+  queries there for up to 7 days; after a restore or another write outside Django, run
+  `manage.py invalidate_cachalot`.
 
 Recommended for any static/media host: `Cache-Control: no-cache` for `/static/table/` (the table's
 modules have no hashed file names, so browsers must revalidate them after a deploy), `Vary: Origin` when

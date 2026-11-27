@@ -588,3 +588,31 @@ class TestRunnerLanguageTests(SimpleTestCase):
                 translation.activate("en")
                 result.stopTest(self)
                 self.assertEqual(translation.get_language(), settings.LANGUAGE_CODE)
+
+
+class CachalotSettingsTests(SimpleTestCase):
+    def test_cachalot_caches_the_default_database(self):
+        """The runner turns cachalot off, so no other test notices when it
+        covers no database (as with the engine alias "postgresql_psycopg2").
+        This reads the project settings as they are outside the tests."""
+        from cachalot import settings as cachalot
+        from django.apps import apps
+
+        from phasesix import settings as project
+
+        self.assertTrue(getattr(project, "CACHALOT_ENABLED", True))
+        self.assertIn(
+            project.CACHES["default"]["BACKEND"], cachalot.SUPPORTED_CACHE_BACKENDS
+        )
+        # The converter reads settings.DATABASES, the project's own dict
+        # (the test setup only renames the database in it).
+        self.assertIs(settings.DATABASES, project.DATABASES)
+        databases = cachalot.Settings.converters["CACHALOT_DATABASES"](
+            getattr(project, "CACHALOT_DATABASES", cachalot.SUPPORTED_ONLY)
+        )
+        self.assertIn("default", databases)
+
+        tables = {model._meta.db_table for model in apps.get_models()}
+        for table in project.CACHALOT_UNCACHABLE_TABLES:
+            with self.subTest(table=table):
+                self.assertIn(table, tables | {"django_migrations"})
