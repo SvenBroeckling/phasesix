@@ -1,9 +1,12 @@
+import logging
 from urllib.parse import urlencode
 
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
 from django.urls import reverse
+
+logger = logging.getLogger(__name__)
 
 EMAIL_THEMES = {
     "tirakan": {
@@ -60,4 +63,17 @@ def send_templated_email(
         recipients,
     )
     message.attach_alternative(html_body, "text/html")
-    return message.send(fail_silently=fail_silently)
+    try:
+        return message.send()
+    except OSError:
+        # What Django's deprecated fail_silently swallowed in the SMTP backend
+        # (smtplib.SMTPException is an OSError).
+        if not fail_silently:
+            raise
+        logger.warning(
+            "Could not send %r to %d recipient(s)",
+            subject,
+            len(recipients),
+            exc_info=True,
+        )
+        return 0

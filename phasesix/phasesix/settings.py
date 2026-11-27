@@ -294,11 +294,20 @@ LOCALE_PATHS = [os.path.join(BASE_DIR, "locale")]
 
 DEFAULT_FROM_EMAIL = os.environ["DEFAULT_FROM_EMAIL"]
 SERVER_EMAIL = os.environ["DEFAULT_FROM_EMAIL"]
-EMAIL_HOST = os.environ["EMAIL_HOST"]
-EMAIL_HOST_PASSWORD = os.environ["EMAIL_PASSWORD"]
-EMAIL_HOST_USER = os.environ["EMAIL_USER"]
-EMAIL_PORT = int(os.environ["EMAIL_PORT"])
-EMAIL_USE_TLS = os.environ["EMAIL_USE_TLS"] == "True"
+# Django 6.1's mailers (they replace the EMAIL_* settings); the env
+# variables are the same as before. The test runner sends to locmem.
+MAILERS = {
+    "default": {
+        "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+        "OPTIONS": {
+            "host": os.environ["EMAIL_HOST"],
+            "port": int(os.environ["EMAIL_PORT"]),
+            "username": os.environ["EMAIL_USER"],
+            "password": os.environ["EMAIL_PASSWORD"],
+            "use_tls": os.environ["EMAIL_USE_TLS"] == "True",
+        },
+    }
+}
 
 TIME_ZONE = "UTC"
 
