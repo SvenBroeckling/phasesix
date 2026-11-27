@@ -9,13 +9,13 @@
     <h3 class="sidebar-section-title">{% trans "Your dice" %}</h3>
     <ul class="sidebar-entries">
       {% trans "Bonus Dice" as title %}{% trans "-Bonus" as minus_label %}{% trans "+Bonus" as plus_label %}
-      {% trans 'Add bonus dice to any roll in the game, or use them to create an additional action in combat at any time.<br><br>Bonus dice are expended on use and refresh at any rest.' as text %}
+      {% trans 'Add bonus dice to any roll in the game, or use them to create an additional action in combat at any time.<br><br>Per combat round, a character can gain at most one extra action with a bonus die and steal at most one action with a destiny die.<br><br>Bonus dice are expended on use and refresh at any rest.' as text %}
       {% url 'characters:modify_dice' pk=object.id mode="remove_bonus" as minus_url %}
       {% url 'characters:modify_dice' pk=object.id mode="add_bonus" as plus_url %}
       {% include "characters/sidebar/_dice_kind.html" with icon="fas fa-dice-six text-success" free=object.bonus_dice_free total=object.bonus_dice %}
 
       {% trans "Destiny Dice" as title %}{% trans "-Destiny" as minus_label %}{% trans "+Destiny" as plus_label %}
-      {% trans 'Destiny dice may be added to rolls just like bonus dice, but they always succeed on a 4+ roll. Additionally they may be used to steal an action in combat at any time.<br><br>Destiny dice are expended on use and refresh at any rest.' as text %}
+      {% trans 'Destiny dice may be added to rolls just like bonus dice, but they always succeed on a 4+ roll. Additionally they may be used to steal an action in combat at any time.<br><br>Per combat round, a character can gain at most one extra action with a bonus die and steal at most one action with a destiny die.<br><br>Destiny dice are expended on use and refresh at any rest.' as text %}
       {% url 'characters:modify_dice' pk=object.id mode="remove_destiny" as minus_url %}
       {% url 'characters:modify_dice' pk=object.id mode="add_destiny" as plus_url %}
       {% include "characters/sidebar/_dice_kind.html" with icon="fas fa-dice-four text-danger" free=object.destiny_dice_free total=object.destiny_dice %}
