@@ -43,6 +43,7 @@ from django.utils import translation
 from apps.homebrew.models import make_lore
 from apps.homebrew.pages import site_url
 from apps.knowledge.docs import (
+    CANON_LISTS,
     HOMEBREW_LISTS,
     LANGUAGES,
     Doc,
@@ -84,6 +85,12 @@ from apps.rules.models import CHARACTER_ASPECT_CHOICES
 #: ``{model: route name}`` of the object documents, for :func:`object_link`.
 OBJECT_ROUTES = {}
 
+EXTENSIONS_HINT = (
+    "The identifiers of the extensions it belongs to (from "
+    "/extensions/index.md; the core's for core content), a list replacing the "
+    "current ones."
+)
+
 PROMPT_NOTES = """\
 Rules objects: weapons (/weapons/<id>.md), riot gear (/riot-gear/<id>.md), \
 spells (/spells/<id>.md), templates (/templates/<id>.md) and body \
@@ -94,7 +101,9 @@ locations) as lists in the frontmatter, and `fields` when you may change \
 them. A list you write replaces the whole list. Search finds them; a \
 character's available.md links them. Core content is changed by superusers \
 only; homebrew by its campaign's game master, staff, and its creator while \
-they may still edit the character it was made for. Write names and texts \
+they may still edit the character it was made for. Superusers create core \
+content in /extensions/<identifier>/<type>/index.md (the core's list for the \
+core) and set the `extensions` of core content. Write names and texts \
 with lang="de", then again with lang="en"."""
 
 
@@ -103,15 +112,16 @@ with lang="de", then again with lang="en"."""
 
 @dataclass(frozen=True)
 class Choice:
-    """The choices of a foreign key (or of a list's entries): ``queryset``
-    gives them for the writing user; ``listed`` names them in the hint
-    (leave it off for long lists, such as all templates)."""
+    """The choices of a foreign key (or of a list's entries):
+    ``queryset(user, obj)`` gives them for the writing user and the object
+    written (``None`` in hints); ``listed`` names them in the hint (leave it
+    off for long lists, such as all templates)."""
 
     queryset: object
     listed: bool = True
 
-    def objects(self, user):
-        return self.queryset(user)
+    def objects(self, user, obj=None):
+        return self.queryset(user, obj)
 
     def hint(self, user):
         if not self.listed:
@@ -121,7 +131,7 @@ class Choice:
 
 def everything(model):
     """A :class:`Choice` of every ``model`` row."""
-    return Choice(lambda user: model.objects.all())
+    return Choice(lambda user, obj: model.objects.all())
 
 
 def code_names(choices):
@@ -164,10 +174,42 @@ def amount(name, value, model_field):
     return number.quantize(Decimal(1).scaleb(-places))
 
 
-def _foreign_key(name, value, choice, model_field, user):
+def _foreign_key(name, value, choice, model_field, user, obj=None):
     if value is None and model_field.null:
         return None
-    return _choice(choice.objects(user), value, name)
+    return _choice(choice.objects(user, obj), value, name)
+
+
+def extension_list(value, obj, user):
+    """The extensions ``value`` names by identifier, if ``user`` may set
+    ``obj``'s: a superuser, on canon (a homebrew object takes those of its
+    campaign, character or master plot)."""
+    from apps.rules.models import Extension
+
+    if not user.is_superuser:
+        raise PermissionDenied("extensions: only a superuser sets the extensions.")
+    if obj is not None and obj.is_homebrew:
+        raise ValidationError(
+            "extensions: homebrew takes its extensions from its campaign, "
+            "character or master plot."
+        )
+    if not isinstance(value, list) or not value:
+        raise ValidationError(
+            "extensions: expected a list of at least one identifier from "
+            "/extensions/index.md"
+        )
+    if not all(isinstance(identifier, str) for identifier in value):
+        raise ValidationError("extensions: expected identifiers (strings)")
+    found = {
+        extension.identifier: extension
+        for extension in Extension.objects.filter(identifier__in=value)
+    }
+    for identifier in value:
+        if identifier not in found:
+            raise ValidationError(
+                f"extensions: no extension '{identifier}'; see /extensions/index.md"
+            )
+    return [found[identifier] for identifier in dict.fromkeys(value)]
 
 
 # Child rows
@@ -230,8 +272,9 @@ class RowList:
             result.append(values)
         return result
 
-    def parse(self, value, user):
-        """The rows ``value`` describes, unsaved (``{field: value}`` each)."""
+    def parse(self, value, user, obj=None):
+        """The rows of ``obj`` that ``value`` describes, unsaved (``{field:
+        value}`` each)."""
         if not isinstance(value, list):
             raise ValidationError(f"{self.name}: expected a list of objects")
         if len(value) < self.minimum:
@@ -256,7 +299,7 @@ class RowList:
                 model_field = self.model._meta.get_field(sub)
                 if sub in self.choices:
                     row[sub] = _foreign_key(
-                        label, item, self.choices[sub], model_field, user
+                        label, item, self.choices[sub], model_field, user, obj
                     )
                 elif sub in self.codes and item is not None:
                     row[sub] = code_choice(label, item, self.codes[sub])
@@ -413,9 +456,21 @@ class ObjectSpec:
     def has_extensions(self):
         return any(m2m.name == "extensions" for m2m in self.model._meta.many_to_many)
 
-    def field_hints(self, user):
-        """``fields`` with the current choices in their hints."""
+    def writes_extensions(self, obj, user):
+        """Whether ``user`` sets ``obj``'s extensions: a superuser, on canon."""
+        return (
+            self.has_extensions
+            and user.is_superuser
+            and obj is not None
+            and not obj.is_homebrew
+        )
+
+    def field_hints(self, user, obj=None):
+        """``fields`` with the current choices in their hints, and
+        ``extensions`` where ``user`` may set them on ``obj``."""
         hints = dict(self.fields)
+        if self.writes_extensions(obj, user):
+            hints["extensions"] = EXTENSIONS_HINT
         for name, choice in {**self.choices, **self.many}.items():
             hints[name] += choice.hint(user)
         for name, choices in self.codes.items():
@@ -428,24 +483,29 @@ class ObjectSpec:
         """Validate ``fields`` and set the object's own on ``obj``; returns a
         function that writes the lists and child rows once ``obj`` is saved.
         Nothing is saved."""
+        fields = dict(fields)
+        later = []
+        if "extensions" in fields and self.has_extensions:
+            chosen = extension_list(fields.pop("extensions"), obj, user)
+            later.append(lambda o, c=chosen: o.extensions.set(c))
         unknown = sorted(set(fields) - set(self.fields))
         if unknown:
             raise ValidationError(
                 f"unknown field '{unknown[0]}'; writable: {', '.join(self.fields)}"
             )
         lang = translation.get_language()
-        assigned, later = [], []
+        assigned = []
         rows = {row_list.name: row_list for row_list in self.rows}
         for name, value in fields.items():
             if name in rows:
-                parsed = rows[name].parse(value, user)
+                parsed = rows[name].parse(value, user, obj)
                 later.append(lambda o, r=rows[name], p=parsed: r.replace(o, p))
                 continue
             if name in self.many:
                 if not isinstance(value, list):
                     raise ValidationError(f"{name}: expected a list of names or ids")
                 chosen = [
-                    _choice(self.many[name].objects(user), entry, name)
+                    _choice(self.many[name].objects(user, obj), entry, name)
                     for entry in value
                 ]
                 later.append(lambda o, n=name, c=chosen: getattr(o, n).set(c))
@@ -453,7 +513,9 @@ class ObjectSpec:
             attname = f"{name}_{lang}" if name in self.translated else name
             model_field = self.model._meta.get_field(attname)
             if name in self.choices:
-                value = _foreign_key(name, value, self.choices[name], model_field, user)
+                value = _foreign_key(
+                    name, value, self.choices[name], model_field, user, obj
+                )
             elif name in self.codes and value is not None:
                 value = code_choice(name, value, self.codes[name])
             elif isinstance(model_field, models.DecimalField):
@@ -662,7 +724,7 @@ class ObjectDoc(Doc):
         obj = readable_object(spec, self.user, self.id)
         editable = may_write(obj, self.user)
         fields = visibility_fields(
-            obj, self.user, spec.field_hints(self.user) if editable else {}
+            obj, self.user, spec.field_hints(self.user, obj) if editable else {}
         )
         lines = [
             f"* {name}: {value}"
@@ -693,6 +755,9 @@ class ObjectDoc(Doc):
             resource=site_url(obj, self.user),
             editable=bool(fields),
             fields=fields,
+            extensions=[extension.identifier for extension in extensions]
+            if not obj.is_homebrew
+            else None,
             image=image_url(obj.image) if spec.has_image else None,
             image_slots=spec.image_slots if editable and spec.has_image else None,
             lang=self.ctx.lang,
@@ -775,9 +840,9 @@ def _sorted_entries(spec, objects):
     )
 
 
-def create_hint(spec, where, user):
-    """What an editor writes to a homebrew list of ``spec`` ``where`` (``"for
-    the campaign"``) to create one."""
+def create_hint(spec, where, user, kind="homebrew"):
+    """What an editor writes to a list of ``spec`` ``where`` (``"for the
+    campaign"``) to create a ``kind`` one (homebrew or canon)."""
     required = list(spec.required)
     choices = "".join(
         f"; {name}: {_names(spec.choices[name].objects(user))}"
@@ -796,7 +861,7 @@ def create_hint(spec, where, user):
         else ""
     )
     return (
-        f" Write here to create a homebrew {spec.singular} {where} with the "
+        f" Write here to create a {kind} {spec.singular} {where} with the "
         f"fields of {article} {spec.singular} document ({', '.join(spec.fields)}; "
         f"required: {', '.join(required)}{choices}). The result is its path: "
         f"write it again with the other language{image}.{adding}"
@@ -986,3 +1051,98 @@ def homebrew_list_patterns(spec):
             )
         )
     return patterns
+
+
+# The canon lists of superusers
+
+
+class ExtensionObjectsIndex(Doc):
+    """``/extensions/<identifier>/<segment>/index.md``: the canon of
+    ``spec`` in exactly that extension (the core's list for the core). Only
+    superusers read it and create canon there, as with the canon foes; for
+    everyone else it does not exist. A model without extensions (spells) is
+    core content as a whole: only a mandatory extension lists it."""
+
+    spec = None
+
+    def get_extension(self):
+        from apps.knowledge.kinds.extensions import readable_extension
+
+        if not self.user.is_superuser:
+            raise Http404("No such document.")
+        extension = readable_extension(self.user, self.identifier)
+        if not self.spec.has_extensions and not extension.is_mandatory:
+            core = ", ".join(
+                link(f"extension-{self.spec.segment}", identifier=core.identifier)
+                for core in extension.__class__.objects.filter(is_mandatory=True)
+            )
+            raise Http404(
+                f"{self.spec.plural_name.capitalize()} have no extensions: canon "
+                f"ones are core content, listed in {core or 'the core'}."
+            )
+        return extension
+
+    def read(self):
+        spec = self.spec
+        extension = self.get_extension()
+        objects = spec.model.objects.filter(is_homebrew=False)
+        if spec.has_extensions:
+            objects = objects.filter(extensions=extension)
+        objects = objects.select_related(spec.category)
+        where = f"{extension.name} (`{extension.identifier}`)"
+        intro = (
+            f"Canon {spec.plural_name} in {where} alone: rules content, not "
+            f"homebrew. All extensions: {link('extensions')}."
+        ) + create_hint(spec, f"in {where}", self.user, kind="canon")
+        if spec.has_extensions:
+            intro += (
+                " `extensions` (identifiers from /extensions/index.md) adds it "
+                "to further extensions."
+            )
+        return index(
+            f"{extension.name}: canon {spec.plural_name}",
+            {spec.plural_name.capitalize(): _sorted_entries(spec, objects)},
+            intro=intro,
+        )
+
+    def write(self, fields):
+        spec = self.spec
+        extension = self.get_extension()
+        fields = dict(fields)
+        extensions = [extension]
+        if "extensions" in fields:
+            if not spec.has_extensions:
+                raise ValidationError(
+                    f"extensions: {spec.plural_name} have no extensions"
+                )
+            extensions += [
+                other
+                for other in extension_list(fields.pop("extensions"), None, self.user)
+                if other != extension
+            ]
+        return create_object(
+            spec,
+            self.user,
+            fields,
+            extensions=extensions,
+            is_homebrew=False,
+            visible=True,
+        )
+
+
+def canon_list_patterns(spec):
+    """The route of ``spec``'s canon lists (``extension-<segment>``), once."""
+    if spec.segment not in CANON_LISTS:
+        CANON_LISTS.append(spec.segment)
+    doc_class = type(
+        f"ExtensionObjectsIndex{spec.model.__name__}",
+        (ExtensionObjectsIndex,),
+        {"spec": spec},
+    )
+    return [
+        path(
+            f"extensions/<str:identifier>/{spec.segment}/index.md",
+            doc_class,
+            name=f"extension-{spec.segment}",
+        )
+    ]

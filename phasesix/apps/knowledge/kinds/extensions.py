@@ -15,7 +15,7 @@ from django.db.models import Count, Q
 from django.http import Http404
 from django.urls import path
 
-from apps.knowledge.docs import Doc, Entry, index, link
+from apps.knowledge.docs import CANON_LISTS, Doc, Entry, index, link
 from apps.knowledge.kinds.foes import canon_foes_intro, create_canon_foe
 from apps.knowledge.kinds.plots import foe_tags, joined
 from apps.knowledge.kinds.world import readable_extensions, readable_worlds, shorten
@@ -95,6 +95,16 @@ class ExtensionsIndex(Doc):
                 " As superuser, create a canon foe of an extension by writing "
                 "to its list."
             )
+            if CANON_LISTS:
+                intro += (
+                    " Canon rules objects of an extension (the core's for core "
+                    "content) have lists of their own, for superusers only: "
+                    + ", ".join(
+                        f"/extensions/<identifier>/{segment}/index.md"
+                        for segment in CANON_LISTS
+                    )
+                    + "."
+                )
         return index("Extensions", sections, intro=intro)
 
 

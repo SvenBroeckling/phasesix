@@ -19,6 +19,7 @@ from apps.armory.models import RARITY_CHOICES, Item, ItemType
 from apps.knowledge.kinds.rules_objects import (
     ObjectDoc,
     ObjectSpec,
+    canon_list_patterns,
     code_names,
     editable_object,
     everything,
@@ -123,4 +124,5 @@ patterns = [
     # /campaigns/<slug>/items/, /characters/<slug>/homebrew-items/ and
     # /plots/<id>/items/ (rules_objects.homebrew_list_patterns).
     *homebrew_list_patterns(ITEM),
+    *canon_list_patterns(ITEM),
 ]

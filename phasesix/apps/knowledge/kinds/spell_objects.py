@@ -7,6 +7,7 @@ costs, origin, type, variant and shape.
 from apps.knowledge.kinds.rules_objects import (
     ObjectDoc,
     ObjectSpec,
+    canon_list_patterns,
     everything,
     homebrew_list_patterns,
     object_patterns,
@@ -91,4 +92,8 @@ class SpellDoc(ObjectDoc):
 
 search_spells = object_searcher(SPELL)
 
-patterns = [*object_patterns(SPELL, SpellDoc), *homebrew_list_patterns(SPELL)]
+patterns = [
+    *object_patterns(SPELL, SpellDoc),
+    *homebrew_list_patterns(SPELL),
+    *canon_list_patterns(SPELL),
+]

@@ -142,6 +142,11 @@ class HomebrewList:
 #: The registered :class:`HomebrewList` of each type, items first.
 HOMEBREW_LISTS = []
 
+#: The path segments of the canon lists of the rules objects
+#: (``/extensions/<identifier>/<segment>/index.md``, route
+#: ``extension-<segment>``), for superusers; see ``kinds/rules_objects.py``.
+CANON_LISTS = []
+
 
 def homebrew_list_links(where, **kwargs):
     """Frontmatter links to the homebrew lists of every registered type.
