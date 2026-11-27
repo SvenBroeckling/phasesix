@@ -1,8 +1,22 @@
 // Feedback in the searchable object modal (portal/_searchable_object_card_list.html):
 // celebrates every added or bought object, blocks adding objects the character can only
 // have once and already has, blocks spending on unaffordable cards and keeps the shown
-// budget current after each purchase.
+// budget current after each purchase. The list loads its cards in pages and again after a
+// search (searchable_object_card_list.js), so what was added is remembered per object
+// (data-object-id) and put back on cards that come in later (object-cards:inserted).
 (function () {
+    // Per list element: how often each object (by data-object-id) was added in this modal.
+    const addedCounts = new WeakMap();
+
+    function countsOf(list) {
+        let counts = addedCounts.get(list);
+        if (!counts) {
+            counts = new Map();
+            addedCounts.set(list, counts);
+        }
+        return counts;
+    }
+
     function formAction(form) {
         const actionInput = form.querySelector('input[name="action"]');
         return actionInput ? actionInput.value : "add";
@@ -97,9 +111,19 @@
         return element;
     }
 
+    function showTally(card, count) {
+        const tally = childElement(card, "object-card-tally", '<i class="fas fa-check"></i> <span></span>');
+        tally.querySelector("span").textContent = `×${count}`;
+    }
+
     function celebrate(list, card, label, spent) {
-        const count = (Number(card.dataset.addedCount) || 0) + 1;
+        const id = card.dataset.objectId;
+        const counts = countsOf(list);
+        const count = ((id ? counts.get(id) : 0) || Number(card.dataset.addedCount) || 0) + 1;
         card.dataset.addedCount = count;
+        if (id) {
+            counts.set(id, count);
+        }
 
         const stamp = childElement(
             card,
@@ -109,8 +133,7 @@
         const cost = `${spent} ${list.dataset.budgetUnit || ""}`.trim();
         stamp.querySelector(".object-card-stamp-label").textContent = spent ? `${label} −${cost}` : label;
 
-        const tally = childElement(card, "object-card-tally", '<i class="fas fa-check"></i> <span></span>');
-        tally.querySelector("span").textContent = `×${count}`;
+        showTally(card, count);
 
         restartAnimation(card, "is-added");
         restartAnimation(stamp, "is-visible");
@@ -158,5 +181,30 @@
         if (list.hasAttribute("data-unique-objects")) {
             card.classList.add("is-owned");
         }
+    });
+
+    // Cards that came in after a search or with "Show more": the tally of what was added
+    // here and the affordability against the budget as it stands now, without animations.
+    document.addEventListener("object-cards:inserted", (event) => {
+        const list = event.target.closest(".searchable-object-card-list");
+        const container = event.detail && event.detail.container;
+        if (!list || !container) {
+            return;
+        }
+        const counts = addedCounts.get(list);
+        const budget = list.hasAttribute("data-budget-available") ? available(list) : null;
+        container.querySelectorAll(".searchable-object-card").forEach((card) => {
+            const count = counts && counts.get(card.dataset.objectId);
+            if (count) {
+                card.dataset.addedCount = count;
+                showTally(card, count);
+                if (list.hasAttribute("data-unique-objects")) {
+                    card.classList.add("is-owned");
+                }
+            }
+            if (budget !== null && card.hasAttribute("data-budget-cost")) {
+                card.classList.toggle("is-unaffordable", Number(card.dataset.budgetCost) > budget);
+            }
+        });
     });
 })();
