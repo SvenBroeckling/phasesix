@@ -252,14 +252,48 @@ LOGGING = {
     "disable_existing_loggers": False,
     "filters": {
         "require_debug_false": {"()": "django.utils.log.RequireDebugFalse"},
+        "require_debug_true": {"()": "django.utils.log.RequireDebugTrue"},
+    },
+    # Configuring the "django" logger resets its children, so the
+    # "django.server" parts of Django's DEFAULT_LOGGING are repeated here.
+    "formatters": {
+        "django.server": {
+            "()": "django.utils.log.ServerFormatter",
+            "format": "[{server_time}] {message}",
+            "style": "{",
+        }
     },
     "handlers": {
+        # As in Django's DEFAULT_LOGGING.
+        "console": {
+            "level": "INFO",
+            "filters": ["require_debug_true"],
+            "class": "logging.StreamHandler",
+        },
+        "django.server": {
+            "level": "INFO",
+            "class": "logging.StreamHandler",
+            "formatter": "django.server",
+        },
+        # As in DEFAULT_LOGGING, but a failing mail server doesn't break the
+        # request or the process that logged the error (phasesix/log.py).
+        "mail_admins": {
+            "level": "ERROR",
+            "filters": ["require_debug_false"],
+            "class": "phasesix.log.AdminEmailHandler",
+        },
         "request_console": {
             "class": "logging.StreamHandler",
             "filters": ["require_debug_false"],
         },
     },
     "loggers": {
+        "django": {"handlers": ["console", "mail_admins"], "level": "INFO"},
+        "django.server": {
+            "handlers": ["django.server"],
+            "level": "INFO",
+            "propagate": False,
+        },
         "django.request": {"handlers": ["request_console"], "level": "WARNING"},
     },
 }

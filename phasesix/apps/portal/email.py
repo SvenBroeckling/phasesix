@@ -70,9 +70,10 @@ def send_templated_email(
         # (smtplib.SMTPException is an OSError).
         if not fail_silently:
             raise
+        # Neither the subject (names, thread titles) nor the addresses.
         logger.warning(
-            "Could not send %r to %d recipient(s)",
-            subject,
+            "Could not send %s to %d recipient(s)",
+            text_template,
             len(recipients),
             exc_info=True,
         )
