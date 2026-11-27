@@ -1,14 +1,17 @@
 import math
 from dataclasses import dataclass
 from decimal import Decimal
-from functools import cached_property
+from functools import cached_property, reduce
+from operator import or_
+from urllib.parse import urlencode
 
 from django.core.exceptions import FieldDoesNotExist
-from django.db.models import Prefetch, Q
+from django.db.models import Count, Prefetch, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils.translation import get_language
 from django.utils.translation import gettext_lazy as _
+from transmeta import fallback_language, get_all_translatable_fields, get_languages
 
 from apps.armory.models import (
     CurrencyMapUnit,
@@ -102,6 +105,100 @@ class CardFilter:
     choices: list
 
 
+#: Cards per page of a pane (``CharacterObject.pane_page``); "Show more"
+#: loads the next one.
+PAGE_SIZE = 30
+#: The longest search the card lists take, as in the plot pickers.
+SEARCH_MAX_LENGTH = 100
+#: The key of the homebrew pane; a category's pane is keyed by its id.
+HOMEBREW_PANE = "homebrew"
+#: The "Create Homebrew" tab: not a pane, only ever the open tab.
+CREATE_TAB = "create"
+
+
+def translated_icontains(field, q, prefix=""):
+    """``Q`` for ``q`` in the translated ``<prefix><field>`` as a card shows
+    it: in the current language, or in German where that is empty (the
+    fallback of transmeta's getter). German alone for German readers."""
+    fallback = fallback_language()
+    language = (get_language() or fallback)[:2]
+    if language not in {code for code, _name in get_languages()}:
+        language = fallback
+    in_fallback = Q(**{f"{prefix}{field}_{fallback}__icontains": q})
+    if language == fallback:
+        return in_fallback
+    current = f"{prefix}{field}_{language}"
+    empty = Q(**{current: ""}) | Q(**{f"{current}__isnull": True})
+    return Q(**{f"{current}__icontains": q}) | (empty & in_fallback)
+
+
+def field_q(model, path, q):
+    """``Q`` for ``q`` (case-insensitive, anywhere) in the field ``path`` of
+    ``model``: ``"name"``, ``"type__name"``, ``"foeaction__name"``.
+
+    Translated fields match through ``translated_icontains``. A field behind a
+    to-many relation matches through a subquery of ids, so an object that
+    matches twice is still listed once.
+    """
+    *relations, name = path.split("__")
+    target, to_many = model, False
+    for relation in relations:
+        field = target._meta.get_field(relation)
+        to_many = to_many or field.many_to_many or field.one_to_many
+        target = field.related_model
+    prefix = "".join(f"{relation}__" for relation in relations)
+    if name in get_all_translatable_fields(target):
+        match = translated_icontains(name, q, prefix)
+    else:
+        match = Q(**{f"{prefix}{name}__icontains": q})
+    if to_many:
+        return Q(pk__in=model._default_manager.filter(match).values("pk"))
+    return match
+
+
+@dataclass
+class CardPane:
+    """A tab of the card list: the homebrew (``category`` None) or a category.
+
+    ``key`` names it in the GET parameters (``pane``, ``open``) and the
+    markup; ``total`` is how many objects it has, the search aside.
+    """
+
+    key: str
+    category: object
+    label: str
+    total: int
+
+
+@dataclass
+class CardPage:
+    """Up to ``PAGE_SIZE`` objects of a pane from ``offset`` on."""
+
+    objects: list
+    offset: int
+    has_more: bool
+    next_offset: int
+
+
+def choose_open_pane(counts, current=None):
+    """The tab to show for the matching ``counts`` (``{key: count}`` in nav
+    order) while ``current`` is open, as the browser list always chose it:
+
+    the "Create Homebrew" tab stays open (the search does not narrow it), so
+    does a pane that still has a match (the homebrew pane too); otherwise the
+    first category with a match. The homebrew pane is never chosen by itself.
+    None when nothing matches.
+    """
+    if current == CREATE_TAB:
+        return CREATE_TAB
+    if current is not None and counts.get(current, 0) > 0:
+        return current
+    return next(
+        (key for key, count in counts.items() if key != HOMEBREW_PANE and count > 0),
+        None,
+    )
+
+
 def get_character_object_class(object_type):
     for cls in CharacterObject.__subclasses__():
         if cls.object_type == object_type:
@@ -114,6 +211,11 @@ class CharacterObject:
     child_model = None
     #: The foreign key of ``child_model`` to its category (``model``).
     category_field = "type"
+    #: The fields a search looks in (``search_q``), as paths from
+    #: ``child_model``; translated ones in the reader's language.
+    search_fields = ("name",)
+    #: The GET parameters of ``card_filters``, in the order of ``query_string``.
+    filter_params = ()
     object_type = None
     homebrew_form_class = None
     #: List categories without objects too (``category_listing``).
@@ -246,23 +348,27 @@ class CharacterObject:
         in_scope = self.child_model.objects.filter(extension_q(self.get_extension_qs()))
         return qs.filter(pk__in=in_scope.values("pk"))
 
-    def objects_of_categories(self, categories):
-        """The canon objects of ``categories`` the picker lists, with their
-        cards' relations, as one queryset.
-
-        Ordered by the model's ordering, then by id, so each category's cards
-        keep one order on every render (``category_listing`` groups them).
-        """
+    def canon_scope(self, categories):
+        """The canon objects of ``categories`` the picker lists, plain (for
+        counts and filter choices)."""
         qs = self.child_model.objects.filter(
             **{f"{self.category_field}__in": categories}
         )
-        qs = self.choosable(exclude_homebrew(self.in_extensions(qs)))
+        return self.choosable(exclude_homebrew(self.in_extensions(qs)))
+
+    def in_list_order(self, qs):
+        """``qs`` with its cards' relations, ordered by the model's ordering,
+        then by id, so a pane keeps one order on every render and page."""
+        return self.prefetch_cards(qs).order_by(*self.child_model._meta.ordering, "pk")
+
+    def objects_of_categories(self, categories):
+        """The canon objects of ``categories`` the picker lists, with their
+        cards' relations, as one queryset in list order (``category_listing``
+        groups them)."""
         # The cards show their category, which a category's own related
         # manager used to hand them.
-        return (
-            self.prefetch_cards(qs)
-            .select_related(self.category_field)
-            .order_by(*self.child_model._meta.ordering, "pk")
+        return self.in_list_order(self.canon_scope(categories)).select_related(
+            self.category_field
         )
 
     def category_objects(self, category):
@@ -278,11 +384,7 @@ class CharacterObject:
         categories; categories without objects are left out unless
         ``lists_empty_categories``.
         """
-        if self.omit_category_qs:
-            return []
-        categories = list(
-            self.order_categories(self.get_category_candidates().distinct())
-        )
+        categories = self.categories
         if not categories:
             return []
         by_category = {category.pk: [] for category in categories}
@@ -295,9 +397,171 @@ class CharacterObject:
         ]
 
     @cached_property
+    def categories(self):
+        """The categories the list may show, in tab order (empty ones too)."""
+        if self.omit_category_qs:
+            return []
+        return list(self.order_categories(self.get_category_candidates().distinct()))
+
+    @cached_property
     def homebrew_listing(self):
         """The picker's homebrew tab: ``get_homebrew_qs`` with the cards' relations."""
         return list(self.prefetch_cards(self.get_homebrew_qs()))
+
+    # The lazy card list: panes loaded one page at a time, searched and
+    # filtered by the server (``?pane=…``, ``?search=1``).
+
+    @cached_property
+    def category_panes(self):
+        """A ``CardPane`` per category with objects (every category with
+        ``lists_empty_categories``), in tab order: one grouped query."""
+        categories = self.categories
+        if not categories:
+            return []
+        totals = dict(
+            self.canon_scope(categories)
+            .order_by()
+            .values_list(self.category_field)
+            .annotate(total=Count("pk"))
+        )
+        return [
+            CardPane(
+                str(category.pk), category, str(category), totals.get(category.pk, 0)
+            )
+            for category in categories
+            if totals.get(category.pk) or self.lists_empty_categories
+        ]
+
+    @cached_property
+    def homebrew_pane(self):
+        """The homebrew tab, for a logged-in user while there is homebrew."""
+        if self.user is None or not self.user.is_authenticated:
+            return None
+        total = self.get_homebrew_qs().count()
+        if not total:
+            return None
+        return CardPane(HOMEBREW_PANE, None, str(_("Homebrew")), total)
+
+    @cached_property
+    def panes(self):
+        """The tabs in nav order: the homebrew first, then the categories."""
+        homebrew = [self.homebrew_pane] if self.homebrew_pane else []
+        return homebrew + self.category_panes
+
+    def pane(self, key):
+        """The pane ``key``; ``Http404`` for any other."""
+        for pane in self.panes:
+            if pane.key == key:
+                return pane
+        raise Http404("No such pane.")
+
+    @property
+    def initial_pane(self):
+        """The tab open at first: "Create Homebrew" (``opens_on_create``,
+        when the list offers it), else the first category, else none."""
+        if self.homebrew_form is not None and self.opens_on_create:
+            return CREATE_TAB
+        if self.category_panes:
+            return self.category_panes[0].key
+        return None
+
+    def read_search(self, params):
+        """``(q, chosen)`` from GET ``params``: the search, trimmed and cut to
+        ``SEARCH_MAX_LENGTH``, and ``{param: value}`` of the filters set to
+        one of their choices; any other value is ignored."""
+        q = params.get("q", "").strip()[:SEARCH_MAX_LENGTH]
+        chosen = {}
+        if any(params.get(param) for param in self.filter_params):
+            for card_filter in self.card_filters:
+                value = params.get(card_filter.param, "")
+                if value in {str(choice) for choice, _label in card_filter.choices}:
+                    chosen[card_filter.param] = value
+        return q, chosen
+
+    def is_narrowed(self, q, chosen):
+        return bool(q) or bool(chosen)
+
+    def query_string(self, q, chosen):
+        """The search and the chosen filters as the list's GET parameters."""
+        params = [("q", q)] if q else []
+        params += [
+            (param, chosen[param]) for param in self.filter_params if param in chosen
+        ]
+        return urlencode(params)
+
+    def search_q(self, q):
+        """``Q`` for the objects with ``q`` in one of their ``search_fields``."""
+        if not q:
+            return Q()
+        return reduce(
+            or_, (field_q(self.child_model, path, q) for path in self.search_fields)
+        )
+
+    def filter_q(self, chosen):
+        """``Q`` for the objects matching the ``chosen`` filters (``read_search``)."""
+        return Q()
+
+    def narrow(self, qs, q="", chosen=None):
+        return qs.filter(self.search_q(q), self.filter_q(chosen or {}))
+
+    def pane_queryset(self, key, q="", chosen=None):
+        """The objects of pane ``key`` matching ``q`` and ``chosen``, with
+        their cards' relations, in list order."""
+        pane = self.pane(key)
+        if pane.category is None:
+            qs = self.in_list_order(self.get_homebrew_qs())
+        else:
+            qs = self.objects_of_categories([pane.category])
+        return self.narrow(qs, q, chosen)
+
+    def pane_page(self, key, q="", chosen=None, offset=0):
+        """The ``CardPage`` of pane ``key`` from ``offset`` on."""
+        offset = max(offset, 0)
+        # One object more than shown tells whether there is a next page.
+        objects = list(
+            self.pane_queryset(key, q, chosen)[offset : offset + PAGE_SIZE + 1]
+        )
+        return CardPage(
+            objects[:PAGE_SIZE], offset, len(objects) > PAGE_SIZE, offset + PAGE_SIZE
+        )
+
+    def counts(self, q="", chosen=None):
+        """``{key: matching objects}`` of every pane, in nav order: one
+        grouped query for the categories and one for the homebrew."""
+        chosen = chosen or {}
+        if not self.is_narrowed(q, chosen):
+            return {pane.key: pane.total for pane in self.panes}
+        counts = {}
+        if self.homebrew_pane:
+            counts[HOMEBREW_PANE] = self.narrow(
+                self.get_homebrew_qs(), q, chosen
+            ).count()
+        if self.category_panes:
+            matching = dict(
+                self.narrow(
+                    self.canon_scope([pane.category for pane in self.category_panes]),
+                    q,
+                    chosen,
+                )
+                .order_by()
+                .values_list(self.category_field)
+                .annotate(matching=Count("pk"))
+            )
+            for pane in self.category_panes:
+                counts[pane.key] = matching.get(pane.category.pk, 0)
+        return counts
+
+    def search_response(self, q, chosen, current=None):
+        """The ``?search=1`` answer but its ``html``: the counts per pane, the
+        pane to open (``choose_open_pane``), whether the list is narrowed and
+        the normalised query."""
+        counts = self.counts(q, chosen)
+        return {
+            "counts": counts,
+            "open": choose_open_pane(counts, current),
+            "narrowed": self.is_narrowed(q, chosen),
+            "query": self.query_string(q, chosen),
+        }
 
     @cached_property
     def sees_secrets(self):
@@ -398,7 +662,7 @@ class CharacterObject:
         """Whether the list opens on its "Create Homebrew" tab: without
         categories, or with a submitted form shown again with its errors."""
         form = self.homebrew_form
-        return not self.category_listing or (form is not None and form.is_bound)
+        return not self.category_panes or (form is not None and form.is_bound)
 
     @cached_property
     def card_filters(self):
@@ -456,6 +720,13 @@ class WeaponObject(CurrencyBudgetMixin, CharacterObject):
     object_type = "weapon"
     model = WeaponType
     child_model = Weapon
+    search_fields = (
+        "name",
+        "description",
+        "type__name",
+        "weaponkeyword__keyword__name",
+        "attack_modes__name",
+    )
     homebrew_form_class = CreateWeaponForm
 
     def prefetch_cards(self, qs):
@@ -482,6 +753,7 @@ class ItemObject(CurrencyBudgetMixin, CharacterObject):
     object_type = "item"
     model = ItemType
     child_model = Item
+    search_fields = ("name", "description", "type__name")
     homebrew_form_class = CreateItemForm
 
     def prefetch_cards(self, qs):
@@ -518,6 +790,7 @@ class RiotGearObject(CurrencyBudgetMixin, CharacterObject):
     object_type = "riot_gear"
     model = RiotGearType
     child_model = RiotGear
+    search_fields = ("name", "description", "type__name")
     homebrew_form_class = CreateRiotGearForm
 
     def prefetch_cards(self, qs):
@@ -554,6 +827,7 @@ class SpellObject(CharacterObject):
     object_type = "spell"
     model = SpellOrigin
     child_model = BaseSpell
+    search_fields = ("name", "rules", "origin__name")
     category_field = "origin"
     homebrew_form_class = CreateBaseSpellForm
 
@@ -602,6 +876,7 @@ class TemplateObject(CharacterObject):
     object_type = "template"
     model = TemplateCategory
     child_model = Template
+    search_fields = ("name", "rules", "quote", "category__name")
     category_field = "category"
     homebrew_form_class = CreateTemplateForm
 
@@ -653,6 +928,13 @@ class QuirkObject(CharacterObject):
     object_type = "quirk"
     model = QuirkCategory
     child_model = Quirk
+    search_fields = (
+        "name",
+        "description",
+        "positive_effects",
+        "negative_effects",
+        "category__name",
+    )
     category_field = "category"
     homebrew_form_class = CreateQuirkForm
 
@@ -680,6 +962,7 @@ class LanguageObject(CharacterObject):
     object_type = "language"
     model = LanguageGroup
     child_model = Language
+    search_fields = ("name", "country_name", "group__name")
     category_field = "group"
     homebrew_form_class = CreateLanguageForm
 
@@ -711,6 +994,7 @@ class BodyModificationObject(CurrencyBudgetMixin, CharacterObject):
     object_type = "body_modification"
     model = BodyModificationType
     child_model = BodyModification
+    search_fields = ("name", "description", "rules", "type__name")
     homebrew_form_class = CreateBodyModificationForm
 
     def prefetch_cards(self, qs):
@@ -759,6 +1043,16 @@ class FoeObject(CharacterObject):
     object_type = "foe"
     model = FoeType
     child_model = Foe
+    # Motives and tactics are not searchable: most viewers do not see them
+    # (``card_hides_motives``), and a hit would tell they are there.
+    search_fields = (
+        "name",
+        "short_description",
+        "type__name",
+        "foeaction__name",
+        "foefeature__name",
+    )
+    filter_params = ("role", "tier", "world")
     homebrew_form_class = CreateFoeForm
 
     @property
@@ -809,37 +1103,39 @@ class FoeObject(CharacterObject):
             key=lambda extension: extension.name,
         )
 
-    def world_choices(self, foes):
-        """The worlds of ``foes`` as the world filter's choices; empty when the
-        list does not filter by world or has less than two worlds to choose from."""
-        if not self.lists_worlds:
-            return []
-        worlds = {
-            extension.identifier: extension.name
-            for foe in foes
-            for extension in self.world_extensions(foe)
-        }
-        if len(worlds) < 2:
-            return []
-        return sorted(worlds.items(), key=lambda world: world[1])
-
     @cached_property
     def card_filters(self):
         """Role and tier, with the roles and tiers the listed foes have.
 
         On the card list that shows every world together, the world comes
-        first, with the worlds those foes are in (``lists_worlds``).
+        first, with the worlds those foes are in (``lists_worlds``), when
+        there are two or more. Two small queries over the list's scope.
         """
-        foes = [
-            *(foe for _category, objects in self.category_listing for foe in objects),
-            *self.homebrew_listing,
-        ]
+        scope = self.child_model.objects.filter(
+            Q(pk__in=self.canon_scope(self.categories).values("pk"))
+            | Q(pk__in=self.get_homebrew_qs().values("pk"))
+        )
         filters = []
-        worlds = self.world_choices(foes)
-        if worlds:
-            filters.append(CardFilter("world", _("world"), worlds))
-        roles = {foe.role for foe in foes if foe.role}
-        tiers = {foe.tier for foe in foes if foe.tier is not None}
+        if self.lists_worlds:
+            worlds = Extension.objects.filter(
+                type="w",
+                is_active=True,
+                pk__in=Foe.extensions.through.objects.filter(foe__in=scope).values(
+                    "extension_id"
+                ),
+            )
+            worlds = {extension.identifier: extension.name for extension in worlds}
+            if len(worlds) >= 2:
+                filters.append(
+                    CardFilter(
+                        "world",
+                        _("world"),
+                        sorted(worlds.items(), key=lambda world: world[1]),
+                    )
+                )
+        pairs = set(scope.order_by().values_list("role", "tier").distinct())
+        roles = {role for role, _tier in pairs if role}
+        tiers = {tier for _role, tier in pairs if tier is not None}
         filters += [
             CardFilter(
                 "role",
@@ -853,6 +1149,21 @@ class FoeObject(CharacterObject):
             ),
         ]
         return filters
+
+    def filter_q(self, chosen):
+        match = Q()
+        if "role" in chosen:
+            match &= Q(role=chosen["role"])
+        if "tier" in chosen:
+            match &= Q(tier=int(chosen["tier"]))
+        if "world" in chosen:
+            in_world = Foe.objects.filter(
+                extensions__identifier=chosen["world"],
+                extensions__type="w",
+                extensions__is_active=True,
+            )
+            match &= Q(pk__in=in_world.values("pk"))
+        return match
 
     def card_filter_values(self, obj):
         """Role, tier and, where the list filters by world, the worlds ``obj`` is
@@ -881,6 +1192,12 @@ class RecipeObject(CharacterObject):
     object_type = "recipe"
     model = RecipeCategory
     child_model = Recipe
+    search_fields = (
+        "name",
+        "description",
+        "category__name",
+        "recipeingredient__ingredient__name",
+    )
     category_field = "category"
     homebrew_form_class = CreateRecipeForm
 

@@ -4540,12 +4540,13 @@ class CharacterObjectPickerQueryTests(TestCase):
         # (portal/_card_filters.html, searchable_object_card_list.js) ...
         self.assertContains(response, 'data-filter-role="bruiser" data-filter-tier="2"')
         self.assertContains(response, 'name="tier" value="2"')
-        # ... without a query of their own: they read the listings the cards use.
+        # ... with one query of their own over the list's scope, however many
+        # foes it lists.
         from apps.characters.character_objects import FoeObject
 
         with patch.object(FoeObject, "card_filters", new=property(lambda self: [])):
             _response, without_filters = self.picker("foe")
-        self.assertEqual(queries, without_filters)
+        self.assertEqual(queries, without_filters + 1)
         self.assertEqual(
             [
                 (f.param, [value for value, _label in f.choices])
@@ -4567,6 +4568,215 @@ class CharacterObjectPickerQueryTests(TestCase):
         self.assertEqual(
             character_object.card_filter_values(spirit), {"role": "", "tier": ""}
         )
+
+
+class CharacterObjectSearchTests(TestCase):
+    """The lazy card list's panes, search, filters and pages
+    (``CharacterObject.panes``, ``counts``, ``pane_page``, ``read_search``)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.campaigns.models import Campaign
+        from apps.rules.models import Foe, FoeType
+
+        cls.owner = User.objects.create_user("search-player")
+        cls.game_master = User.objects.create_user("search-gm")
+        cls.extension = Extension.objects.create(
+            name_de="Suchwelt", identifier="search-world", type="w"
+        )
+        cls.campaign = Campaign.objects.create(
+            name="Search campaign",
+            created_by=cls.game_master,
+            world_extension=cls.extension,
+            epoch_extension=Extension.objects.create(
+                name_de="Suchepoche", identifier="search-epoch", type="e"
+            ),
+            currency_map=CurrencyMap.objects.create(name="Search coins"),
+        )
+        cls.character = make_character(cls.owner, campaign=cls.campaign)
+        cls.character.extensions.add(cls.extension)
+        cls.beasts = FoeType.objects.create(name_de="Tiere", name_en="Beasts")
+        cls.people = FoeType.objects.create(name_de="Leute", name_en="People")
+
+        def foe(name_de, foe_type, name_en="", **fields):
+            foe = Foe.objects.create(
+                name_de=name_de, name_en=name_en, type=foe_type, **fields
+            )
+            foe.extensions.add(cls.extension)
+            return foe
+
+        cls.foe = foe
+        cls.wolf = foe("Grauer Wolf", cls.beasts, "Grey wolf", role="bruiser", tier=2)
+        cls.wolf.foeaction_set.create(name_de="Biss")
+        cls.wolf.foeaction_set.create(name_de="Bisswunde")
+        cls.raven = foe("Rabe", cls.beasts, "Raven", role="skulk", tier=1)
+        # No English name: an English reader sees the German one.
+        cls.crow = foe("Krähe", cls.beasts)
+        cls.hunter = foe(
+            "Jägerin", cls.people, motives_and_tactics_de="Jagt den Wolf heimlich."
+        )
+        cls.brewed = foe(
+            "Gebrauter Wolf",
+            cls.people,
+            is_homebrew=True,
+            homebrew_campaign=cls.campaign,
+            visible_to_players=True,
+        )
+        cls.hidden = foe(
+            "Versteckter Wolf",
+            cls.people,
+            is_homebrew=True,
+            homebrew_campaign=cls.campaign,
+            visible_to_players=False,
+        )
+
+    def foes(self, user=None):
+        from apps.characters.character_objects import FoeObject
+
+        request = RequestFactory().get("/")
+        request.world = None
+        request.user = user or self.owner
+        return FoeObject(request, self.character, campaign=self.campaign)
+
+    def test_search_is_a_case_insensitive_substring_of_the_search_fields(self):
+        foes = self.foes()
+        beasts, people = str(self.beasts.pk), str(self.people.pk)
+
+        # By name; the hunter's motives ("Wolf") are not searchable.
+        self.assertEqual(foes.counts("WOLF"), {"homebrew": 1, beasts: 1, people: 0})
+        # An action matches, twice, and lists the wolf once.
+        self.assertEqual(foes.counts("biss")[beasts], 1)
+        page = foes.pane_page(beasts, "biss")
+        self.assertEqual(page.objects, [self.wolf])
+        # The category's name, and nothing for a miss.
+        self.assertEqual(foes.counts("tiere")[beasts], 3)
+        self.assertEqual(foes.counts("nirgends"), {"homebrew": 0, beasts: 0, people: 0})
+
+    def test_translated_fields_match_as_the_reader_sees_them(self):
+        foes = self.foes()
+        beasts = str(self.beasts.pk)
+
+        def names(q):
+            return {foe.name_de for foe in foes.pane_queryset(beasts, q)}
+
+        with translation.override("en"):
+            self.assertEqual(names("raven"), {"Rabe"})
+            self.assertEqual(names("rabe"), set())
+            self.assertEqual(names("krähe"), {"Krähe"})
+            self.assertEqual(foes.counts("beasts")[beasts], 3)
+        with translation.override("de"):
+            self.assertEqual(names("rabe"), {"Rabe"})
+            self.assertEqual(names("raven"), set())
+
+    def test_the_homebrew_pane_shows_what_the_viewer_may_see(self):
+        player, game_master = self.foes(), self.foes(self.game_master)
+
+        self.assertEqual(player.pane("homebrew").total, 1)
+        self.assertEqual(game_master.pane("homebrew").total, 2)
+        self.assertEqual(player.counts("versteckt")["homebrew"], 0)
+        self.assertEqual(game_master.counts("versteckt")["homebrew"], 1)
+        self.assertEqual(list(player.pane_queryset("homebrew", "wolf")), [self.brewed])
+        # Anonymous viewers get no homebrew pane, unknown keys a 404.
+        from django.contrib.auth.models import AnonymousUser
+        from django.http import Http404
+
+        self.assertNotIn("homebrew", self.foes(AnonymousUser()).counts())
+        with self.assertRaises(Http404):
+            player.pane("12345")
+
+    def test_filters_narrow_by_their_offered_choices_only(self):
+        foes = self.foes()
+        beasts = str(self.beasts.pk)
+
+        q, chosen = foes.read_search(
+            {"q": "  a" * 60, "role": "bruiser", "tier": "9", "world": "x"}
+        )
+        self.assertEqual(len(q), 100)
+        self.assertEqual(chosen, {"role": "bruiser"})
+        self.assertEqual(foes.query_string("", chosen), "role=bruiser")
+        self.assertEqual(foes.read_search({"role": "", "tier": "zwei"}), ("", {}))
+
+        self.assertEqual(foes.counts("", {"role": "bruiser"})[beasts], 1)
+        self.assertEqual(foes.counts("", {"tier": "1"})[beasts], 1)
+        self.assertEqual(
+            [
+                (f.param, [value for value, _label in f.choices])
+                for f in foes.card_filters
+            ],
+            [("role", ["bruiser", "skulk"]), ("tier", ["1", "2"])],
+        )
+
+    def test_panes_come_in_pages_in_list_order(self):
+        from apps.characters.character_objects import PAGE_SIZE
+
+        for number in range(PAGE_SIZE + 3):
+            self.foe(f"Spatz {number}", self.beasts)
+        foes = self.foes()
+        beasts = str(self.beasts.pk)
+
+        first = foes.pane_page(beasts)
+        second = foes.pane_page(beasts, offset=first.next_offset)
+
+        self.assertEqual((len(first.objects), first.has_more), (PAGE_SIZE, True))
+        self.assertEqual((len(second.objects), second.has_more), (6, False))
+        ids = [foe.pk for foe in first.objects + second.objects]
+        self.assertEqual(ids, sorted(ids))
+        self.assertEqual(
+            foes.pane_page(beasts, "spatz", offset=30).objects[0].name, "Spatz 30"
+        )
+
+    def test_the_open_pane_follows_the_tabs_rule(self):
+        from apps.characters.character_objects import choose_open_pane
+
+        counts = {"homebrew": 2, "7": 0, "12": 3, "15": 1}
+        self.assertEqual(choose_open_pane(counts, "15"), "15")
+        self.assertEqual(choose_open_pane(counts, "homebrew"), "homebrew")
+        self.assertEqual(choose_open_pane(counts, "7"), "12")
+        self.assertEqual(choose_open_pane(counts, None), "12")
+        self.assertEqual(choose_open_pane(counts, "create"), "create")
+        # Homebrew alone is never chosen by itself.
+        self.assertIsNone(choose_open_pane({"homebrew": 2, "7": 0}, "7"))
+
+        foes = self.foes()
+        response = foes.search_response("rabe", {}, str(self.people.pk))
+        self.assertEqual(
+            response,
+            {
+                "counts": {
+                    "homebrew": 0,
+                    str(self.beasts.pk): 1,
+                    str(self.people.pk): 0,
+                },
+                "open": str(self.beasts.pk),
+                "narrowed": True,
+                "query": "q=rabe",
+            },
+        )
+        # At first the first category is open, without categories the form.
+        self.assertEqual(foes.initial_pane, foes.panes[1].key)
+        foes.omit_category_qs = True
+        del foes.categories, foes.category_panes
+        self.assertEqual(foes.initial_pane, "create")
+
+    def test_queries_grow_neither_with_cards_nor_with_categories(self):
+        from apps.rules.models import FoeType
+
+        def queries():
+            foes = self.foes()
+            with CaptureQueriesContext(connection) as context:
+                self.assertTrue(foes.panes)
+                self.assertTrue(foes.card_filters)
+                foes.counts("a", {"role": "bruiser"})
+                foes.pane_page(foes.panes[-1].key, "a")
+            return len(context)
+
+        few = queries()
+        spirits = FoeType.objects.create(name_de="Geister")
+        for number in range(5):
+            for foe_type in (self.beasts, self.people, spirits):
+                foe = self.foe(f"Spuk {number}", foe_type)
+                foe.foeaction_set.create(name_de="Heulen")
+        self.assertEqual(queries(), few)
 
 
 class CharacterCombatKeywordTests(TestCase):
