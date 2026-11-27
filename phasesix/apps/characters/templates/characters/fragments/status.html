@@ -4,7 +4,7 @@
   The vitals above the sheet tabs (character page, table panel, campaign character sidebar): tiles in
   the sheet tab's language. Wounds and dice are the counters a player changes in play and lead; combat,
   protection and reputation follow. The layout follows the width the band gets (container queries in
-  _character_sheet.scss). Every tile opens its sidebar, where the counters are changed.
+  _character_vitals.scss). Every tile opens its sidebar, where the counters are changed.
 {% endcomment %}
 <div class="character-vitals-frame">
   <div class="character-vitals">
@@ -45,7 +45,7 @@
           <span class="character-vital-number">{% color_value_span object.actions 4 %}</span>
           <span class="character-vital-stat-label">{% trans "Actions" %}</span>
         </span>
-        <span class="character-vital-stat">
+        <span class="character-vital-stat" title="{% trans 'Minimum Roll' %}">
           <span class="character-vital-number">{% color_value_span object.minimum_roll 5 invert=True %}+</span>
           <span class="character-vital-stat-label">{% trans "Minimum Roll" %}</span>
         </span>

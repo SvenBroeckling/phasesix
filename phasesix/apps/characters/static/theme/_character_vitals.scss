@@ -49,9 +49,11 @@
 @container vitals (min-width: 66rem) {
   .character-vitals {
     grid-template-areas: "wounds protection combat dice reputation";
+    // The dice track holds nine dice on one line (the most a character has); protection and
+    // reputation give way first.
     grid-template-columns:
-      minmax(0, 1.6fr) minmax(0, 0.85fr) minmax(0, 1.35fr) minmax(0, 1.15fr)
-      minmax(0, 0.8fr);
+      minmax(0, 1.5fr) minmax(0, 0.7fr) minmax(0, 1.5fr) minmax(14.5rem, 1.2fr)
+      minmax(0, 0.7fr);
   }
 }
 
@@ -169,6 +171,25 @@
   }
 }
 
+// Dice and protection tokens in a flex row with a fixed gap: no fixed-width icons (fa-fw) and no
+// whitespace between them, so nine dice fit where seven did.
+.character-vital-dice .character-vital-icons,
+.character-vital-protection .character-vital-icons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.4rem;
+  // One line as tall as a line of hearts, so the tiles' values line up.
+  min-height: 1.84rem;
+
+  > i,
+  > span:not(.character-vital-empty),
+  > svg {
+    width: auto;
+    margin-right: 0;
+  }
+}
+
 // What the dice and protection tiles say instead of icons ("- no bonus dice -").
 .character-vital-dice .character-vital-icons,
 .character-vital-protection .character-vital-icons {
@@ -204,12 +225,13 @@
   font-variant-numeric: tabular-nums;
 }
 
+// Names wrap (and hyphenate) rather than being cut off where the tile is narrow.
 .character-vital-stat-label {
-  overflow: hidden;
   color: var(--bs-secondary-color);
   font-size: 0.78rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.25;
+  overflow-wrap: break-word;
+  hyphens: auto;
 }
 
 /* Reputation: the number with what it is; unspent points (for the editor) in the accent. */
