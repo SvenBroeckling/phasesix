@@ -286,6 +286,7 @@ class MarkupHtmlTests(SimpleTestCase):
 
         self.utils = utils
         utils._cached_markup_html.cache_clear()
+        utils._cached_short_markup_html.cache_clear()
 
     def test_cached_html_stays_sanitized(self):
         for _ in range(2):
@@ -302,7 +303,7 @@ class MarkupHtmlTests(SimpleTestCase):
 
         sanitized = utils.markup_html(text)
         self.assertEqual(utils.markup_html(text), sanitized)
-        self.assertEqual(utils._cached_markup_html.cache_info().hits, 1)
+        self.assertEqual(utils._cached_short_markup_html.cache_info().hits, 1)
         unsanitized = utils.markup_html(text, sanitize=False)
         stripped = utils.markup_html(text, tags={"em"}, attributes={}, strip=True)
         long_text = "b" * (utils.MARKUP_CACHED_CHARACTERS + 1)
@@ -315,14 +316,30 @@ class MarkupHtmlTests(SimpleTestCase):
         self.assertEqual(stripped, "bold <em>em</em>")
         self.assertEqual(long_html, f"<p>{long_text}</p>")
         # Only the two texts with the default tags were cached, and hit once.
-        info = utils._cached_markup_html.cache_info()
+        info = utils._cached_short_markup_html.cache_info()
         self.assertEqual((info.currsize, info.hits), (2, 1))
+        self.assertEqual(utils._cached_markup_html.cache_info().currsize, 0)
+
+        for number in range(utils.MARKUP_CACHED_SHORT_TEXTS + 10):
+            utils.markup_html(f"text {number}")
+        info = utils._cached_short_markup_html.cache_info()
+        self.assertEqual(info.maxsize, utils.MARKUP_CACHED_SHORT_TEXTS)
+        self.assertEqual(info.currsize, utils.MARKUP_CACHED_SHORT_TEXTS)
+
+    def test_longer_texts_have_a_smaller_cache_of_their_own(self):
+        utils = self.utils
+        padding = "a" * utils.MARKUP_SHORT_CHARACTERS
 
         for number in range(utils.MARKUP_CACHED_TEXTS + 10):
-            utils.markup_html(f"text {number}")
+            utils.markup_html(f"{padding} {number}")
+        utils.markup_html(f"{padding} 0")
+
         info = utils._cached_markup_html.cache_info()
         self.assertEqual(info.maxsize, utils.MARKUP_CACHED_TEXTS)
         self.assertEqual(info.currsize, utils.MARKUP_CACHED_TEXTS)
+        # Pushed out by the newer ones, the first text missed again.
+        self.assertEqual(info.hits, 0)
+        self.assertEqual(utils._cached_short_markup_html.cache_info().currsize, 0)
 
 
 def _raise(exception):

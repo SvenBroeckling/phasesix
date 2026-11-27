@@ -51,6 +51,7 @@ from apps.rules.models import (
     FoeType,
     Template,
     TemplateCategory,
+    extension_q,
     filter_for_extensions,
 )
 from apps.worlds.models import Language, LanguageGroup
@@ -111,6 +112,8 @@ def get_character_object_class(object_type):
 class CharacterObject:
     model = None
     child_model = None
+    #: The foreign key of ``child_model`` to its category (``model``).
+    category_field = "type"
     object_type = None
     homebrew_form_class = None
     #: List categories without objects too (``category_listing``).
@@ -227,27 +230,69 @@ class CharacterObject:
             return qs
         return qs.select_related("created_by__profile")
 
+    def in_extensions(self, qs):
+        """``qs`` narrowed to the objects in ``get_extension_qs`` (or the core).
+
+        Through a subquery of ids: joining the extensions would repeat an
+        object once per matching extension, and the DISTINCT that drops the
+        repeats compares every selected column; with the cards' wide
+        select_related that cost Postgres more than a second to plan for the
+        foes. Models without extensions pass through.
+        """
+        try:
+            self.child_model._meta.get_field("extensions")
+        except FieldDoesNotExist:
+            return qs
+        in_scope = self.child_model.objects.filter(extension_q(self.get_extension_qs()))
+        return qs.filter(pk__in=in_scope.values("pk"))
+
+    def objects_of_categories(self, categories):
+        """The canon objects of ``categories`` the picker lists, with their
+        cards' relations, as one queryset.
+
+        Ordered by the model's ordering, then by id, so each category's cards
+        keep one order on every render (``category_listing`` groups them).
+        """
+        qs = self.child_model.objects.filter(
+            **{f"{self.category_field}__in": categories}
+        )
+        qs = self.choosable(exclude_homebrew(self.in_extensions(qs)))
+        # The cards show their category, which a category's own related
+        # manager used to hand them.
+        return (
+            self.prefetch_cards(qs)
+            .select_related(self.category_field)
+            .order_by(*self.child_model._meta.ordering, "pk")
+        )
+
     def category_objects(self, category):
         """The canon objects of ``category`` the picker lists, as a queryset."""
-        items = filter_for_extensions(category.child_item_qs(), self.get_extension_qs())
-        return self.prefetch_cards(self.choosable(exclude_homebrew(items)))
+        return self.objects_of_categories([category])
 
     @cached_property
     def category_listing(self):
         """``[(category, objects)]`` for the picker's category tabs and panels.
 
-        Each category is fetched once with its cards' relations; categories
-        without objects are left out unless ``lists_empty_categories``.
+        The objects of all categories are fetched together, with their cards'
+        relations, so the queries grow neither with the cards nor with the
+        categories; categories without objects are left out unless
+        ``lists_empty_categories``.
         """
         if self.omit_category_qs:
             return []
-        listing = []
-        categories = self.order_categories(self.get_category_candidates().distinct())
-        for category in categories:
-            objects = list(self.category_objects(category))
-            if objects or self.lists_empty_categories:
-                listing.append((category, objects))
-        return listing
+        categories = list(
+            self.order_categories(self.get_category_candidates().distinct())
+        )
+        if not categories:
+            return []
+        by_category = {category.pk: [] for category in categories}
+        for obj in self.objects_of_categories(categories):
+            by_category[getattr(obj, f"{self.category_field}_id")].append(obj)
+        return [
+            (category, by_category[category.pk])
+            for category in categories
+            if by_category[category.pk] or self.lists_empty_categories
+        ]
 
     @cached_property
     def homebrew_listing(self):
@@ -417,7 +462,9 @@ class WeaponObject(CurrencyBudgetMixin, CharacterObject):
         return (
             super()
             .prefetch_cards(qs)
-            .prefetch_related("weaponkeyword_set__keyword", "attack_modes")
+            .prefetch_related(
+                "weaponkeyword_set__keyword", "attack_modes", "extensions"
+            )
         )
 
     def get_price(self, pk):
@@ -436,6 +483,10 @@ class ItemObject(CurrencyBudgetMixin, CharacterObject):
     model = ItemType
     child_model = Item
     homebrew_form_class = CreateItemForm
+
+    def prefetch_cards(self, qs):
+        # The rules page's cards list their extensions.
+        return super().prefetch_cards(qs).prefetch_related("extensions")
 
     def get_price(self, pk):
         return self.get_object(pk).price
@@ -482,6 +533,7 @@ class RiotGearObject(CurrencyBudgetMixin, CharacterObject):
                         "protection_type"
                     ).order_by("protection_type__ordering"),
                 ),
+                "extensions",
             )
         )
 
@@ -502,6 +554,7 @@ class SpellObject(CharacterObject):
     object_type = "spell"
     model = SpellOrigin
     child_model = BaseSpell
+    category_field = "origin"
     homebrew_form_class = CreateBaseSpellForm
 
     def get_budget(self):
@@ -549,18 +602,14 @@ class TemplateObject(CharacterObject):
     object_type = "template"
     model = TemplateCategory
     child_model = Template
+    category_field = "category"
     homebrew_form_class = CreateTemplateForm
 
     def get_category_candidates(self):
         return super().get_category_candidates().filter(allow_for_reputation=True)
 
     def prefetch_cards(self, qs):
-        # The category tabs' child_item_qs already fetch for_cards.
-        return qs
-
-    @cached_property
-    def homebrew_listing(self):
-        return list(self.get_homebrew_qs().for_cards())
+        return qs.for_cards()
 
     def choosable(self, qs):
         # The public list shows NPC-only templates too, marked as such.
@@ -604,6 +653,7 @@ class QuirkObject(CharacterObject):
     object_type = "quirk"
     model = QuirkCategory
     child_model = Quirk
+    category_field = "category"
     homebrew_form_class = CreateQuirkForm
 
     def prefetch_cards(self, qs):
@@ -630,6 +680,7 @@ class LanguageObject(CharacterObject):
     object_type = "language"
     model = LanguageGroup
     child_model = Language
+    category_field = "group"
     homebrew_form_class = CreateLanguageForm
 
     def get_owned_ids(self):
@@ -830,6 +881,7 @@ class RecipeObject(CharacterObject):
     object_type = "recipe"
     model = RecipeCategory
     child_model = Recipe
+    category_field = "category"
     homebrew_form_class = CreateRecipeForm
 
     def prefetch_cards(self, qs):

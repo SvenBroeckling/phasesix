@@ -79,6 +79,14 @@ MARKUP_ATTRIBUTES = {"a": ["href", "title"], "img": ["src", "alt"]}
 #: writes markup can fill the cache, so keep both limits small.
 MARKUP_CACHED_CHARACTERS = 8000
 MARKUP_CACHED_TEXTS = 256
+#: Short texts up to MARKUP_SHORT_CHARACTERS have an LRU of their own with
+#: MARKUP_CACHED_SHORT_TEXTS entries: the card lists (``searchable_object_card_list``)
+#: render a thousand of them per page (the foe list: 1044 texts, p99 300
+#: characters), which would push everything else out of the LRU above and miss
+#: on every render. Same worst case as above, scaled: 2 kB text + 10 kB HTML
+#: per entry, about 49 MB; card texts take about 1 kB per entry, about 4 MB.
+MARKUP_SHORT_CHARACTERS = 500
+MARKUP_CACHED_SHORT_TEXTS = 4096
 
 # Markdown and bleach parsers are not thread-safe but costly to build: one per
 # thread and configuration.
@@ -139,6 +147,13 @@ def _cached_markup_html(value, sanitize, strip, extensions):
     )
 
 
+@lru_cache(maxsize=MARKUP_CACHED_SHORT_TEXTS)
+def _cached_short_markup_html(value, sanitize, strip, extensions):
+    return _markup_html(
+        value, sanitize, MARKUP_TAGS, MARKUP_ATTRIBUTES, strip, extensions
+    )
+
+
 def markup_html(
     value,
     sanitize=True,
@@ -152,15 +167,18 @@ def markup_html(
     Without ``strip``, other tags stay visible as escaped text; with it, they go.
     With the default tags and attributes, the HTML of texts up to
     ``MARKUP_CACHED_CHARACTERS`` is cached: a page shows the same texts on
-    every render (a plot's spine renders about a hundred).
+    every render (a plot's spine renders about a hundred, a card list a
+    thousand short ones, which have a cache of their own).
     """
     if (
         tags is MARKUP_TAGS
         and attributes is MARKUP_ATTRIBUTES
         and isinstance(extensions, tuple)
-        and len(value) <= MARKUP_CACHED_CHARACTERS
     ):
-        return _cached_markup_html(value, sanitize, strip, extensions)
+        if len(value) <= MARKUP_SHORT_CHARACTERS:
+            return _cached_short_markup_html(value, sanitize, strip, extensions)
+        if len(value) <= MARKUP_CACHED_CHARACTERS:
+            return _cached_markup_html(value, sanitize, strip, extensions)
     return _markup_html(value, sanitize, tags, attributes, strip, extensions)
 
 
