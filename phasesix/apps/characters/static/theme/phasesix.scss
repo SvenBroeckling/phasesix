@@ -1,4 +1,4 @@
-// Theme build marker: 2026-11-27 merge V2 sheet tab + template card quotes
+// Theme build marker: 2026-11-28 ST1 rework: nine dice on one line, combat names wrap
 
 @import "palette_phasesix";
 
@@ -152,11 +152,6 @@ $phasesix-panel-cards:
 .page-toolbar .atmospheric-tabs .nav-link,
 .page-toolbar-more .dropdown-toggle {
     border-radius: $border-radius-sm $border-radius-sm 0 0;
-}
-
-.character-vitals {
-    overflow: hidden;
-    border-radius: $border-radius-lg;
 }
 
 .atmospheric-index-hero {

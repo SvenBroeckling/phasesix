@@ -1,58 +1,80 @@
 {% load characters_extras %}
 {% load i18n %}
-<div class="character-vitals">
-  <button type="button" class="character-vital character-vital-wounds"
-          data-sidebar-right-title="{% trans 'Wounds' %}"
-          data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=object.id sidebar_template="wounds" %}">
-    <span class="character-vital-label">{% trans "Wounds" %}</span>
-    <span class="character-vital-value">{% wound_display object %}</span>
-  </button>
-
-  <button type="button" class="character-vital"
-          data-sidebar-right-title="{% trans 'Protection' %}"
-          data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=object.id sidebar_template="protection" %}">
-    <span class="character-vital-label">{% trans "Protection" %}</span>
-    <span class="character-vital-value">{% protection_display object %}</span>
-  </button>
-
-  <button type="button" class="character-vital character-vital-combat"
-          data-sidebar-right-title="{% trans 'Combat' %}"
-          data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=object.id sidebar_template="combat" %}">
-    <span class="character-vital-label">{% trans "Combat" %}</span>
-    <span class="character-vital-value">
-      <span class="character-vital-stat" title="{% trans 'The dice you roll to evade a melee attack.' %}">
-        <span class="character-vital-number">{% color_value_span object.evasion 6 %}</span>
-        {% trans "Evasion" %}
+{% comment %}
+  The vitals above the sheet tabs (character page, table panel, campaign character sidebar): tiles in
+  the sheet tab's language. Wounds and dice are the counters a player changes in play and lead; combat,
+  protection and reputation follow. The layout follows the width the band gets (container queries in
+  _character_vitals.scss). Every tile opens its sidebar, where the counters are changed.
+{% endcomment %}
+<div class="character-vitals-frame">
+  <div class="character-vitals">
+    <button type="button" class="character-vital character-vital-wounds is-counter"
+            data-sidebar-right-title="{% trans 'Wounds' %}"
+            data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=object.id sidebar_template="wounds" %}">
+      <span class="character-vital-head">
+        <span class="character-vital-label">{% trans "Wounds" %}</span>
+        <span class="character-vital-count" title="{% trans 'Health' %}">
+          {{ object.health }}<span class="character-vital-of">/{{ object.max_health }}</span>{% if object.boost %} <span class="text-info">+{{ object.boost }}</span>{% endif %}
+        </span>
       </span>
-      <span class="character-vital-stat" title="{% trans 'The amount of actions you can use in combat.' %}">
-        <span class="character-vital-number">{% color_value_span object.actions 4 %}</span>
-        {% trans "Actions" %}
-      </span>
-      <span class="character-vital-stat">
-        <span class="character-vital-number">{% color_value_span object.minimum_roll 5 invert=True %}+</span>
-        {% trans "Minimum Roll" %}
-      </span>
-    </span>
-  </button>
+      <span class="character-vital-value character-vital-icons">{% wound_display object %}</span>
+    </button>
 
-  <button type="button" class="character-vital"
-          data-sidebar-right-title="{% trans 'Dice' %}"
-          data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=object.id sidebar_template="dice" %}">
-    <span class="character-vital-label">{% trans "Dice" %} / {% trans "Custom roll" %}</span>
-    <span class="character-vital-value">{% dice_display object %}</span>
-  </button>
+    <button type="button" class="character-vital character-vital-dice is-counter"
+            data-sidebar-right-title="{% trans 'Dice' %}"
+            data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=object.id sidebar_template="dice" %}">
+      <span class="character-vital-head">
+        <span class="character-vital-label">{% trans "Dice" %}</span>
+        <span class="character-vital-aside"><i class="fas fa-dice-d20" aria-hidden="true"></i> {% trans "Custom roll" %}</span>
+      </span>
+      <span class="character-vital-value character-vital-icons">{% dice_display object %}</span>
+    </button>
 
-  <button type="button" class="character-vital character-vital-reputation{% if may_edit and object.reputation_available > 0 %} has-unspent{% endif %}"
-          data-sidebar-right-title="{% trans 'Reputation' %}"
-          data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=object.id sidebar_template="reputation" %}">
-    <span class="character-vital-label">{% trans "Reputation" %}</span>
-    <span class="character-vital-value">
-      <span class="character-vital-number">{{ object.reputation_available }}</span>
-      {% if may_edit and object.reputation_available > 0 %}
-        <span class="character-vital-hint">{% trans "ready to spend" %}</span>
-      {% else %}
-        <span class="character-vital-hint">{% trans "available" %}</span>
-      {% endif %}
-    </span>
-  </button>
+    <button type="button" class="character-vital character-vital-combat"
+            data-sidebar-right-title="{% trans 'Combat' %}"
+            data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=object.id sidebar_template="combat" %}">
+      <span class="character-vital-head">
+        <span class="character-vital-label">{% trans "Combat" %}</span>
+      </span>
+      <span class="character-vital-value">
+        <span class="character-vital-stat" title="{% trans 'The dice you roll to evade a melee attack.' %}">
+          <span class="character-vital-number">{% color_value_span object.evasion 6 %}</span>
+          <span class="character-vital-stat-label">{% trans "Evasion" %}</span>
+        </span>
+        <span class="character-vital-stat" title="{% trans 'The amount of actions you can use in combat.' %}">
+          <span class="character-vital-number">{% color_value_span object.actions 4 %}</span>
+          <span class="character-vital-stat-label">{% trans "Actions" %}</span>
+        </span>
+        <span class="character-vital-stat" title="{% trans 'Minimum Roll' %}">
+          <span class="character-vital-number">{% color_value_span object.minimum_roll 5 invert=True %}+</span>
+          <span class="character-vital-stat-label">{% trans "Minimum Roll" %}</span>
+        </span>
+      </span>
+    </button>
+
+    <button type="button" class="character-vital character-vital-protection"
+            data-sidebar-right-title="{% trans 'Protection' %}"
+            data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=object.id sidebar_template="protection" %}">
+      <span class="character-vital-head">
+        <span class="character-vital-label">{% trans "Protection" %}</span>
+      </span>
+      <span class="character-vital-value character-vital-icons">{% protection_display object %}</span>
+    </button>
+
+    <button type="button" class="character-vital character-vital-reputation{% if may_edit and object.reputation_available > 0 %} has-unspent{% endif %}"
+            data-sidebar-right-title="{% trans 'Reputation' %}"
+            data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=object.id sidebar_template="reputation" %}">
+      <span class="character-vital-head">
+        <span class="character-vital-label">{% trans "Reputation" %}</span>
+      </span>
+      <span class="character-vital-value">
+        <span class="character-vital-number">{{ object.reputation_available }}</span>
+        {% if may_edit and object.reputation_available > 0 %}
+          <span class="character-vital-hint">{% trans "ready to spend" %}</span>
+        {% else %}
+          <span class="character-vital-hint">{% trans "available" %}</span>
+        {% endif %}
+      </span>
+    </button>
+  </div>
 </div>

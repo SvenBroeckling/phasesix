@@ -1,0 +1,267 @@
+/*
+ * The vitals above the sheet tabs (fragments/status.html): wounds, dice, combat, protection and
+ * reputation as tiles in the sheet tab's language (_character_sheet_tab.scss).
+ *
+ * Wounds and dice are the counters a player changes in play: they lead, on a tinted surface with
+ * larger icons and their count in the corner. Combat shows its three values as figures side by side;
+ * protection and reputation are quieter.
+ *
+ * The band follows the width it gets (character page, table panel, campaign sidebar iframe):
+ * - narrow (panel, phone): wounds, dice and combat each across, protection and reputation share a row;
+ * - from 40rem: wounds and dice share the first row, combat, protection and reputation the second;
+ * - from 66rem (a desktop page): one row, every tile only as tall as its content.
+ */
+
+.character-vitals-frame {
+  --vitals-border: rgba(var(--bs-primary-rgb), 0.24);
+  --vitals-border-strong: rgba(var(--bs-primary-rgb), 0.55);
+  --vitals-surface: rgba(var(--bs-primary-rgb), 0.045);
+
+  container: vitals / inline-size;
+  margin-bottom: 1.75rem;
+
+  .character-panel & {
+    margin-bottom: 1rem;
+  }
+}
+
+.character-vitals {
+  display: grid;
+  grid-template-areas:
+    "wounds wounds"
+    "dice dice"
+    "combat combat"
+    "protection reputation";
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+@container vitals (min-width: 40rem) {
+  .character-vitals {
+    grid-template-areas:
+      "wounds wounds dice dice"
+      "combat combat protection reputation";
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+}
+
+@container vitals (min-width: 66rem) {
+  .character-vitals {
+    grid-template-areas: "wounds protection combat dice reputation";
+    // The dice track holds nine dice on one line (the most a character has); protection and
+    // reputation give way first.
+    grid-template-columns:
+      minmax(0, 1.5fr) minmax(0, 0.7fr) minmax(0, 1.5fr) minmax(14.5rem, 1.2fr)
+      minmax(0, 0.7fr);
+  }
+}
+
+.character-vital-wounds { grid-area: wounds; }
+.character-vital-dice { grid-area: dice; }
+.character-vital-combat { grid-area: combat; }
+.character-vital-protection { grid-area: protection; }
+.character-vital-reputation { grid-area: reputation; }
+
+/* A tile: quiet label on top, strong value below; the whole tile opens its sidebar. */
+.character-vital {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+  padding: 0.55rem 0.75rem 0.6rem;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  border: 1px solid var(--vitals-border);
+  border-radius: var(--bs-border-radius);
+  background:
+    linear-gradient(145deg, var(--vitals-surface), transparent 60%),
+    var(--bs-tertiary-bg);
+  transition: border-color 140ms ease, background-color 140ms ease;
+
+  &:hover {
+    border-color: var(--vitals-border-strong);
+    background-color: rgba(var(--bs-primary-rgb), 0.1);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(var(--bs-primary-rgb), 0.75);
+    outline-offset: 1px;
+  }
+
+  // The in-play counters: a stronger surface.
+  &.is-counter {
+    border-color: rgba(var(--bs-primary-rgb), 0.36);
+    background:
+      linear-gradient(145deg, rgba(var(--bs-primary-rgb), 0.11), transparent 65%),
+      var(--bs-tertiary-bg);
+  }
+}
+
+.character-vital-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+// The sheet tab's section label: small caps, quiet.
+.character-vital-label {
+  color: var(--bs-secondary-color);
+  font-family: $headings-font-family;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+// Right in the head: the wounds' count, the dice tile's custom roll.
+.character-vital-count,
+.character-vital-aside {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.character-vital-count {
+  color: var(--bs-emphasis-color);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.character-vital-of {
+  color: var(--bs-secondary-color);
+  font-weight: 400;
+}
+
+.character-vital-aside {
+  overflow: hidden;
+  color: var(--bs-secondary-color);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+}
+
+.character-vital-value {
+  min-width: 0;
+  line-height: 1.5;
+}
+
+// Hearts, status effects, dice and protection tokens: one size, wrapping in tidy rows.
+.character-vital-icons {
+  font-size: 1.15rem;
+  line-height: 1.6;
+
+  > i,
+  > span:not(.consumed-by-dread-effect),
+  > svg {
+    margin-right: 0.12rem;
+  }
+
+  // _wound_display.html breaks before the status effects; without any the break is last.
+  br:last-child {
+    display: none;
+  }
+
+  .consumed-by-dread-effect {
+    margin-left: 0.25rem;
+    font-family: $headings-font-family;
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+}
+
+// Dice and protection tokens in a flex row with a fixed gap: no fixed-width icons (fa-fw) and no
+// whitespace between them, so nine dice fit where seven did.
+.character-vital-dice .character-vital-icons,
+.character-vital-protection .character-vital-icons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.4rem;
+  // One line as tall as a line of hearts, so the tiles' values line up.
+  min-height: 1.84rem;
+
+  > i,
+  > span:not(.character-vital-empty),
+  > svg {
+    width: auto;
+    margin-right: 0;
+  }
+}
+
+// What the dice and protection tiles say instead of icons ("- no bonus dice -").
+.character-vital-dice .character-vital-icons,
+.character-vital-protection .character-vital-icons {
+  color: var(--bs-secondary-color);
+}
+
+// Nothing to show: a quiet dash the size of a value; the text is its tooltip and for screen readers.
+.character-vital-empty {
+  color: var(--bs-secondary-color);
+  font-size: 1.45rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+/* Combat: three figures side by side, the value above its name. */
+.character-vital-combat .character-vital-value {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.character-vital-stat {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+// Values in the body font, as on the sheet tab: decorative heading digits read badly at a glance.
+.character-vital-number {
+  font-size: 1.45rem;
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+// Names wrap (and hyphenate) rather than being cut off where the tile is narrow.
+.character-vital-stat-label {
+  color: var(--bs-secondary-color);
+  font-size: 0.78rem;
+  line-height: 1.25;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+/* Reputation: the number with what it is; unspent points (for the editor) in the accent. */
+.character-vital-reputation .character-vital-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.4rem;
+}
+
+.character-vital-hint {
+  color: var(--bs-secondary-color);
+  font-size: 0.78rem;
+}
+
+.character-vital-reputation.has-unspent {
+  border-color: var(--vitals-border-strong);
+  box-shadow: inset 0 -2px 0 var(--bs-primary);
+
+  .character-vital-number {
+    color: var(--bs-primary-text-emphasis);
+  }
+
+  .character-vital-hint {
+    color: var(--bs-body-color);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .character-vital {
+    transition: none;
+  }
+}
