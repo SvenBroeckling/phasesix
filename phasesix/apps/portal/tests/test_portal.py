@@ -29,7 +29,11 @@ from sorl.thumbnail import get_thumbnail
 from sorl.thumbnail.models import KVStore
 
 from apps.forum.models import Board, Post, Thread
-from apps.portal.email import activation_url, email_brand_context
+from apps.portal.email import (
+    activation_url,
+    email_brand_context,
+    send_templated_email,
+)
 from apps.portal.models import Profile
 from apps.portal.templatetags.portal_extras import (
     absolute_url,
@@ -230,6 +234,26 @@ class EmailBrandingTests(SimpleTestCase):
             activation_url(request, "activation-token", "/characters/new/"),
             "https://tirakans-reiche.de/accounts/activate/?activation_key=activation-token&next=%2Fcharacters%2Fnew%2F",
         )
+
+
+class TemplatedEmailTests(SimpleTestCase):
+    def test_it_goes_through_the_default_mailer_and_may_fail_silently(self):
+        """fail_silently (the forum notification) swallows what Django's
+        deprecated argument of the same name swallowed in the SMTP backend."""
+        args = ("Subject", "a.txt", "a.html", {}, ["reader@example.com"])
+        with patch("apps.portal.email.render_to_string", return_value="body"):
+            self.assertEqual(send_templated_email(*args), 1)
+            self.assertEqual(mail.outbox[0].to, ["reader@example.com"])
+            self.assertEqual(mail.outbox[0].alternatives[0].mimetype, "text/html")
+
+            refused = smtplib.SMTPRecipientsRefused({"reader@example.com": (550, b"")})
+            with patch(
+                "apps.portal.email.EmailMultiAlternatives.send", side_effect=refused
+            ):
+                with self.assertLogs("apps.portal.email", "WARNING"):
+                    self.assertEqual(send_templated_email(*args, fail_silently=True), 0)
+                with self.assertRaises(smtplib.SMTPRecipientsRefused):
+                    send_templated_email(*args)
 
 
 class ImageFocalPointHelperTests(SimpleTestCase):

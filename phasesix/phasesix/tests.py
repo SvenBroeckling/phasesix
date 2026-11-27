@@ -13,7 +13,7 @@ from django.core.cache.backends.redis import RedisCache
 from django.core.exceptions import PermissionDenied, SuspiciousOperation
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import OperationalError, connection
-from django.http import QueryDict
+from django.http import HttpResponse, QueryDict
 from django.templatetags.static import static
 from django.test import (
     AsyncClient,
@@ -354,6 +354,7 @@ urlpatterns = [
     path("bad/", _raise(SuspiciousOperation("bad"))),
     path("denied/", _raise(PermissionDenied())),
     path("broken/", _raise(RuntimeError("broken"))),
+    path("unavailable/", lambda request: HttpResponse(status=503)),
     *project_urls.urlpatterns,
 ]
 handler400 = project_urls.handler400
@@ -462,6 +463,31 @@ class ErrorPageTests(TestCase):
                 self.assertContains(
                     response, f'<html lang="{language}"', status_code=500
                 )
+
+    def test_a_failing_mail_server_leaves_server_errors_their_response(self):
+        """The admins get every 5xx by mail; with the mail server down the
+        response still goes out (Django's handler raises with MAILERS)."""
+        refused = {
+            "default": {
+                "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+                "OPTIONS": {"host": "127.0.0.1", "port": 1},
+            }
+        }
+        with mock.patch("sys.stderr", new_callable=io.StringIO) as stderr:
+            for url, status in (("/broken/", 500), ("/unavailable/", 503)):
+                with self.subTest(url=url):
+                    with override_settings(MAILERS=refused):
+                        response = self.client.get(url)
+                    self.assertEqual(response.status_code, status)
+            self.assertIn(
+                "Could not mail the error to the admins: ConnectionRefusedError",
+                stderr.getvalue(),
+            )
+        self.assertNotIn(settings.ADMINS[0], stderr.getvalue())
+
+        # With a working mailer they get it.
+        self.client.get("/unavailable/")
+        self.assertEqual(mail.outbox[-1].to, settings.ADMINS)
 
     def test_server_error_renders_when_the_database_and_context_fail(self):
         """No database for the world middleware: the brand comes from the host, without a query."""

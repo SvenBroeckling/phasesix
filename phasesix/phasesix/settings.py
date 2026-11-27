@@ -252,14 +252,48 @@ LOGGING = {
     "disable_existing_loggers": False,
     "filters": {
         "require_debug_false": {"()": "django.utils.log.RequireDebugFalse"},
+        "require_debug_true": {"()": "django.utils.log.RequireDebugTrue"},
+    },
+    # Configuring the "django" logger resets its children, so the
+    # "django.server" parts of Django's DEFAULT_LOGGING are repeated here.
+    "formatters": {
+        "django.server": {
+            "()": "django.utils.log.ServerFormatter",
+            "format": "[{server_time}] {message}",
+            "style": "{",
+        }
     },
     "handlers": {
+        # As in Django's DEFAULT_LOGGING.
+        "console": {
+            "level": "INFO",
+            "filters": ["require_debug_true"],
+            "class": "logging.StreamHandler",
+        },
+        "django.server": {
+            "level": "INFO",
+            "class": "logging.StreamHandler",
+            "formatter": "django.server",
+        },
+        # As in DEFAULT_LOGGING, but a failing mail server doesn't break the
+        # request or the process that logged the error (phasesix/log.py).
+        "mail_admins": {
+            "level": "ERROR",
+            "filters": ["require_debug_false"],
+            "class": "phasesix.log.AdminEmailHandler",
+        },
         "request_console": {
             "class": "logging.StreamHandler",
             "filters": ["require_debug_false"],
         },
     },
     "loggers": {
+        "django": {"handlers": ["console", "mail_admins"], "level": "INFO"},
+        "django.server": {
+            "handlers": ["django.server"],
+            "level": "INFO",
+            "propagate": False,
+        },
         "django.request": {"handlers": ["request_console"], "level": "WARNING"},
     },
 }
@@ -294,11 +328,20 @@ LOCALE_PATHS = [os.path.join(BASE_DIR, "locale")]
 
 DEFAULT_FROM_EMAIL = os.environ["DEFAULT_FROM_EMAIL"]
 SERVER_EMAIL = os.environ["DEFAULT_FROM_EMAIL"]
-EMAIL_HOST = os.environ["EMAIL_HOST"]
-EMAIL_HOST_PASSWORD = os.environ["EMAIL_PASSWORD"]
-EMAIL_HOST_USER = os.environ["EMAIL_USER"]
-EMAIL_PORT = int(os.environ["EMAIL_PORT"])
-EMAIL_USE_TLS = os.environ["EMAIL_USE_TLS"] == "True"
+# Django 6.1's mailers (they replace the EMAIL_* settings); the env
+# variables are the same as before. The test runner sends to locmem.
+MAILERS = {
+    "default": {
+        "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+        "OPTIONS": {
+            "host": os.environ["EMAIL_HOST"],
+            "port": int(os.environ["EMAIL_PORT"]),
+            "username": os.environ["EMAIL_USER"],
+            "password": os.environ["EMAIL_PASSWORD"],
+            "use_tls": os.environ["EMAIL_USE_TLS"] == "True",
+        },
+    }
+}
 
 TIME_ZONE = "UTC"
 
