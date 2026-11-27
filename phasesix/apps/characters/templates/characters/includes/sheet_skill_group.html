@@ -1,0 +1,20 @@
+{% load characters_extras %}
+{# One skill group of the sheet tab (fragments/character.html). Takes `title`, `skills`. #}
+<div class="sheet-skill-group">
+  <h4 class="sheet-subtitle">{{ title }}</h4>
+  <ul class="sheet-rolls">
+    {% for skill in skills %}
+      <li>
+        <button type="button" class="sheet-roll"
+                data-sidebar-right-title="{{ skill.skill }}"
+                data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=skill.id sidebar_template="skill" %}">
+          <span class="sheet-roll-label">
+            <span class="sheet-roll-name">{{ skill.skill }}</span>
+            <span class="sheet-roll-meta">{{ skill.skill.reference_attribute_1.name }}</span>
+          </span>
+          <span class="sheet-roll-dice">{% color_value_span skill.value 7 %}</span>
+        </button>
+      </li>
+    {% endfor %}
+  </ul>
+</div>

@@ -1,7 +1,20 @@
-{% load rules_extras %}
+{% load i18n rules_extras characters_extras %}
 
 <div class="sidebar-stack">
-  <div class="sidebar-prose">
-    {{ object.template.rules|phasesix_markup }}
-  </div>
+  {% with template=object.template usage=object.template.rules|shadow_usage %}
+    <p class="sheet-tags">
+      {% if template.show_rules_in_combat %}
+        <span class="sheet-tag is-active"><i class="fas fa-bolt" aria-hidden="true"></i> {% trans 'Active' %}</span>
+      {% else %}
+        <span class="sheet-tag">{% trans 'Passive' %}</span>
+      {% endif %}
+      {% if usage %}
+        <span class="sheet-tag is-usage"><i class="fas fa-hourglass-half" aria-hidden="true"></i> {{ usage }}</span>
+      {% endif %}
+      <span class="sheet-tag">{{ template.category }}</span>
+    </p>
+    <div class="sidebar-prose">
+      {{ template.rules|phasesix_markup }}
+    </div>
+  {% endwith %}
 </div>

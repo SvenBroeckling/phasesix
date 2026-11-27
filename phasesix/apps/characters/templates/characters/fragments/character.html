@@ -1,27 +1,77 @@
-<div class="row">
-  <div class="col-md-4">
-    {% include 'characters/includes/physis_table.html' %}
-  </div>
+{% load i18n characters_extras %}
+{% comment %}
+  The sheet tab ("Bogen"): attributes, shadows, skills and knowledge. The same fragment fills the
+  character page, the table's character panel and the campaign character sidebar (which embeds
+  that panel) and the creation preview. Its layout follows the width it gets, not the viewport
+  (container queries in _character_sheet_tab.scss): one column in a panel or on a phone, the
+  skills beside the shadows on a wide page. Every entry is a button that opens its sidebar
+  (sidebar_right.js), where its roll button and breakdown are.
+{% endcomment %}
+{% sheet_shadows object as shadows %}
+{% sheet_knowledge object as knowledge_rows %}
+<div class="sheet-tab">
+  <div class="sheet-tab-grid">
 
-  <div class="col-md-4">
-    {% include 'characters/includes/persona_table.html' %}
-  </div>
+    <section class="sheet-block sheet-block-attributes" aria-label="{% trans 'Attributes' %}">
+      {% trans 'Persona' as persona_title %}{% trans 'Physis' as physis_title %}
+      {% include "characters/includes/sheet_attribute_group.html" with title=persona_title icon="gi-lorc-brain" attributes=object.characterattribute_set.persona_attributes %}
+      {% include "characters/includes/sheet_attribute_group.html" with title=physis_title icon="gi-lorc-muscle-up" attributes=object.characterattribute_set.physis_attributes %}
+    </section>
 
-  <div class="col-md-4">
-    {% include 'characters/includes/knowledge_table.html' %}
-  </div>
-</div>
+    {% if shadows %}
+      <section class="sheet-block sheet-block-shadows" aria-labelledby="sheet-shadows-{{ object.id }}">
+        <h3 class="sheet-block-title" id="sheet-shadows-{{ object.id }}">
+          <i class="gi gi-lorc-shadow-follower" aria-hidden="true"></i>
+          <span>{% trans 'Shadows' %}</span>
+          <span class="sheet-count">{{ shadows|length }}</span>
+        </h3>
+        <ul class="sheet-shadows">
+          {% for shadow in shadows %}
+            {% include "characters/includes/sheet_shadow.html" %}
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
 
-<div class="row mt-2">
-  <div class="col-md-4">
-    {% include 'characters/includes/mind_skill_table.html' %}
-  </div>
+    <section class="sheet-block sheet-block-skills" aria-labelledby="sheet-skills-{{ object.id }}">
+      <h3 class="sheet-block-title" id="sheet-skills-{{ object.id }}">
+        <i class="gi gi-lorc-gears" aria-hidden="true"></i>
+        <span>{% trans 'Skills' %}</span>
+        <span class="sheet-block-hint">{% trans 'Dice' %}</span>
+      </h3>
+      <div class="sheet-skill-groups">
+        {% trans 'mind' as mind_title %}{% trans 'practical' as practical_title %}
+        {% include "characters/includes/sheet_skill_group.html" with title=mind_title skills=object.skills.mind_skills %}
+        {% include "characters/includes/sheet_skill_group.html" with title=practical_title skills=object.skills.practical_skills %}
+      </div>
+    </section>
 
-  <div class="col-md-4">
-    {% include 'characters/includes/practical_skill_table.html' %}
-  </div>
+    {% if knowledge_rows %}
+      <section class="sheet-block sheet-block-knowledge" aria-labelledby="sheet-knowledge-{{ object.id }}">
+        <h3 class="sheet-block-title" id="sheet-knowledge-{{ object.id }}">
+          <i class="gi gi-lorc-book-cover" aria-hidden="true"></i>
+          <span>{% trans 'Knowledge' %}</span>
+          <span class="sheet-count">{{ knowledge_rows|length }}</span>
+        </h3>
+        <ul class="sheet-rolls is-knowledge">
+          {% for row in knowledge_rows %}
+            <li>
+              <button type="button" class="sheet-roll"
+                      data-sidebar-right-title="{{ row.knowledge }}"
+                      data-sidebar-right-url="{% url 'characters:xhr_sidebar_knowledge' pk=object.id sidebar_template="knowledge" knowledge_pk=row.knowledge.id %}">
+                <span class="sheet-roll-label">
+                  <span class="sheet-roll-name">{{ row.knowledge }}</span>
+                  <span class="sheet-roll-meta">
+                    {% trans 'Knowledge' %} {{ row.value }}{% if row.skill %} · {{ row.skill }} {{ row.skill_value }}{% endif %}
+                  </span>
+                </span>
+                <span class="sheet-roll-dice">{% color_value_span row.total 7 %}</span>
+              </button>
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
 
-  <div class="col-md-4">
-    {% include 'characters/includes/shadows_table.html' %}
   </div>
 </div>

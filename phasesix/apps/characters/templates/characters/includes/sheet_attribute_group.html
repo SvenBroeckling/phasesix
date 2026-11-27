@@ -1,0 +1,25 @@
+{% load characters_extras %}
+{# One attribute group of the sheet tab (fragments/character.html). Takes `title`, `icon`, `attributes`. #}
+<div class="sheet-attribute-group">
+  <h3 class="sheet-block-title">
+    <i class="gi {{ icon }}" aria-hidden="true"></i>
+    <span>{{ title }}</span>
+  </h3>
+  <ul class="sheet-attributes">
+    {% for attribute in attributes %}
+      <li>
+        <button type="button" class="sheet-attribute"
+                data-sidebar-right-title="{{ attribute.attribute }}"
+                data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=attribute.id sidebar_template="attribute" %}">
+          <span class="sheet-attribute-value">
+            {% color_value_span attribute.value 7 %}
+            {% if attribute.modifier != 0 %}
+              <span class="sheet-attribute-modifier">({% color_value_span attribute.modifier 2 algebraic_sign=True %})</span>
+            {% endif %}
+          </span>
+          <span class="sheet-attribute-name">{{ attribute.attribute.name }}</span>
+        </button>
+      </li>
+    {% endfor %}
+  </ul>
+</div>
