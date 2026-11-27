@@ -42,6 +42,7 @@ from django.utils import translation
 
 from apps.homebrew.models import make_lore
 from apps.homebrew.pages import site_url
+from apps.homebrew.visibility import may_write_homebrew
 from apps.knowledge.docs import (
     CANON_LISTS,
     HOMEBREW_LISTS,
@@ -576,34 +577,9 @@ def visible_objects(model, user):
     ).distinct()
 
 
-def may_write(obj, user):
-    """Whether ``user`` may change ``obj``, its child rows and its image.
-
-    Canon is a superuser's alone: a curator who accepts homebrew keeps its
-    ``created_by``, and core content stays as reviewed. Plot lore belongs to
-    its master plot, so whoever may edit the master changes it. Other
-    homebrew as on the site: the game master of its campaign
-    (``campaigns.views.CampaignHomebrewMixin``) and staff (the curators
-    desk); its creator only while they may still edit the character it was
-    made for.
-    """
-    if user.is_superuser:
-        return True
-    if not obj.is_homebrew:
-        return False
-    if obj.is_lore:
-        return obj.homebrew_plot.may_edit(user)
-    if user.is_staff:
-        return True
-    campaign = obj.homebrew_campaign
-    if campaign is not None and campaign.may_edit(user):
-        return True
-    character = obj.homebrew_character
-    return (
-        obj.created_by_id == user.pk
-        and character is not None
-        and character.may_edit(user)
-    )
+#: Whether ``user`` may change ``obj``, its child rows and its image
+#: (``homebrew.visibility.may_write_homebrew``, the rule foes use too).
+may_write = may_write_homebrew
 
 
 def readable_object(spec, user, pk):

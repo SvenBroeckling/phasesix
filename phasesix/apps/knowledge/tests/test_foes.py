@@ -1,10 +1,12 @@
 import base64
 
 from apps.armory.models import ProtectionType
+from apps.characters.models import Character
 from apps.knowledge.docs import image_url
+from apps.knowledge.models import AccessToken
 from apps.knowledge.prompts import world_prompt
 from apps.knowledge.tests.test_data import DataTestCase
-from apps.knowledge.tests.utils import image_bytes
+from apps.knowledge.tests.utils import create_user, image_bytes
 from apps.rules.models import (
     Extension,
     Foe,
@@ -16,7 +18,8 @@ from apps.worlds.models import World
 
 
 class FoeEditTestCase(DataTestCase):
-    """``self.user`` created the homebrew foe ``self.foe``; ``self.core`` is core."""
+    """``self.user`` brewed the homebrew foe ``self.foe`` for their character
+    ``self.pc`` in ``self.campaign``; ``self.core`` is core."""
 
     @classmethod
     def setUpTestData(cls):
@@ -34,6 +37,7 @@ class FoeEditTestCase(DataTestCase):
             type=cls.beast,
             is_homebrew=True,
             homebrew_campaign=cls.campaign,
+            homebrew_character=cls.pc,
             created_by=cls.user,
         )
         cls.bite = cls.foe.foeaction_set.create(
@@ -44,6 +48,17 @@ class FoeEditTestCase(DataTestCase):
         )
         cls.path = "/foes/ash-hound.md"
         cls.actions = "/foes/ash-hound/actions/"
+        # Another player of the campaign: reads the foe, changes nothing.
+        cls.fellow = create_user("fellow")
+        Character.objects.create(
+            name="Fellow",
+            created_by=cls.fellow,
+            campaign=cls.campaign,
+            lineage=cls.pc.lineage,
+            pronoun=cls.pc.pronoun,
+            currency_map=cls.pc.currency_map,
+        )
+        cls.other_token = AccessToken.issue(cls.fellow)
 
     def write(self, path, fields, token=None, expect_error=False, lang="en"):
         return self.call(
@@ -264,7 +279,7 @@ class FoeDocTest(FoeEditTestCase):
         self.write(
             self.path,
             {"protections": [{"type": "Fur", "value": 1}]},
-            token=self.gm_token,
+            token=self.other_token,
             expect_error=True,
         )
         self.assertFalse(self.foe.foeprotection_set.exists())
@@ -290,7 +305,7 @@ class FoeDocTest(FoeEditTestCase):
         text = self.write(self.path, {"name": ""}, expect_error=True, lang="de")
         self.assertIn("name_de", text)
         for token, path in (
-            (self.gm_token, self.path),
+            (self.other_token, self.path),
             (self.outsider_token, self.path),
             (self.token, "/foes/wolf.md"),
         ):
@@ -328,6 +343,82 @@ class FoeDocTest(FoeEditTestCase):
         self.foe.refresh_from_db()
         self.assertEqual(self.foe.health, 2)
 
+    def test_homebrew_foes_are_changed_as_on_the_site(self):
+        """As every rules object: the campaign's game master and staff, the
+        creator while they may still edit the character it was brewed for,
+        the master plot's editors for lore, a superuser alone for canon."""
+        from apps.homebrew.models import make_lore
+        from apps.knowledge.tests.utils import create_plot
+
+        Foe.objects.filter(pk=self.foe.pk).update(motives_and_tactics_en="Lurks.")
+        staff = AccessToken.issue(create_user("staff", is_staff=True))
+        motives = "## Motives and tactics"
+        cases = {
+            "creator": (None, True),
+            "game master": (self.gm_token, True),
+            "staff": (staff, True),
+            "superuser": (self.admin_token, True),
+            "other player": (self.other_token, False),
+        }
+        for health, (who, (token, may)) in enumerate(cases.items(), start=10):
+            with self.subTest(who=who):
+                text = self.call("read", token=token, path=self.path, lang="en")
+                self.assertIn(f"editable: {str(may).lower()}", text)
+                self.assertEqual(motives in text, may)
+                actions = self.call("read", token=token, path=f"{self.actions}index.md")
+                self.assertEqual("Write here" in actions, may)
+                self.write(self.path, {"health": health}, token, expect_error=not may)
+        self.call("read", token=self.outsider_token, path=self.path, expect_error=True)
+
+        # The creator handed the character over: the game master's foe now.
+        # Its motives stay theirs to read, as on the site.
+        self.pc.created_by = self.outsider
+        self.pc.save()
+        self.write(self.path, {"health": 2}, expect_error=True)
+        text = self.call("read", path=self.path, lang="en")
+        self.assertIn("editable: false", text)
+        self.assertIn(motives, text)
+        self.pc.created_by = self.user
+        self.pc.save()
+        # Brewed for no character: neither.
+        Foe.objects.filter(pk=self.foe.pk).update(homebrew_character=None)
+        self.write(self.path, {"health": 2}, expect_error=True)
+        self.write(self.path, {"health": 3}, token=self.gm_token)
+        self.foe.refresh_from_db()
+        self.assertEqual(self.foe.health, 3)
+
+        # Canon: a superuser alone.
+        for token in (self.gm_token, staff):
+            self.write("/foes/wolf.md", {"health": 1}, token, expect_error=True)
+        self.write("/foes/wolf.md", {"health": 8}, self.admin_token)
+
+        # Plot lore: whoever may edit the master plot (staff for a master).
+        master = create_plot("Master", self.admin, extensions_from=self.campaign)
+        make_lore(
+            Foe.objects.create(
+                name_de="Tresorgeist",
+                slug="vault-ghost",
+                type=self.beast,
+                created_by=self.gm,
+            ),
+            master,
+        )
+        lore = "/foes/vault-ghost.md"
+        self.write(lore, {"health": 4}, staff)
+        # Its creator reads it, but the master is not theirs to edit.
+        self.assertIn(
+            "editable: false", self.call("read", token=self.gm_token, path=lore)
+        )
+        self.write(lore, {"health": 5}, self.gm_token, expect_error=True)
+        self.assertEqual(
+            list(
+                Foe.objects.filter(slug__in=["wolf", "vault-ghost"])
+                .order_by("slug")
+                .values_list("health", flat=True)
+            ),
+            [4, 8],
+        )
+
 
 class FoeActionTest(FoeEditTestCase):
     def test_index_lists_actions(self):
@@ -335,7 +426,7 @@ class FoeActionTest(FoeEditTestCase):
         self.assertIn(f"* [Bite](/foes/ash-hound/actions/{self.bite.pk}.md)", text)
         self.assertIn("Write here to add one", text)
         other = self.call(
-            "read", token=self.gm_token, path=f"{self.actions}index.md", lang="de"
+            "read", token=self.other_token, path=f"{self.actions}index.md", lang="de"
         )
         self.assertIn("Biss", other)
         self.assertNotIn("Write here", other)
@@ -343,11 +434,11 @@ class FoeActionTest(FoeEditTestCase):
         self.write(
             self.actions,
             {"name": "Claw", "effect": "x"},
-            token=self.gm_token,
+            token=self.other_token,
             expect_error=True,
         )
-        self.write(action, {"skill": 1}, token=self.gm_token, expect_error=True)
-        self.call("delete", token=self.gm_token, expect_error=True, path=action)
+        self.write(action, {"skill": 1}, token=self.other_token, expect_error=True)
+        self.call("delete", token=self.other_token, expect_error=True, path=action)
         self.bite.refresh_from_db()
         self.assertEqual(self.bite.skill, 5)
         self.assertEqual(self.foe.foeaction_set.count(), 1)
@@ -608,16 +699,18 @@ class FoeFeatureTest(FoeEditTestCase):
         self.assertIn('kind: "reaction"', text)
 
         # Others read them but change nothing.
-        gm = self.call("read", token=self.gm_token, path=f"{features}index.md")
-        self.assertNotIn("Write here", gm)
-        self.write(second, {"kind": "passive"}, token=self.gm_token, expect_error=True)
+        other = self.call("read", token=self.other_token, path=f"{features}index.md")
+        self.assertNotIn("Write here", other)
+        self.write(
+            second, {"kind": "passive"}, token=self.other_token, expect_error=True
+        )
         self.write(
             features,
             {"name": "X", "description": "y"},
-            token=self.gm_token,
+            token=self.other_token,
             expect_error=True,
         )
-        self.call("delete", token=self.gm_token, expect_error=True, path=second)
+        self.call("delete", token=self.other_token, expect_error=True, path=second)
         self.assertEqual(self.foe.foefeature_set.count(), 2)
 
         self.call("delete", path=second)

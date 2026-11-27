@@ -375,10 +375,42 @@ def run_characters_homebrew_q(user):
     )
 
 
+def may_write_homebrew(obj, user):
+    """Whether ``user`` may change the rules object ``obj`` (a foe, an item,
+    a weapon, ...), its child rows and its image through the MCP.
+
+    Canon is a superuser's alone: a curator who accepts homebrew keeps its
+    ``created_by``, and core content stays as reviewed. Plot lore belongs to
+    its master plot, so whoever may edit the master changes it. Other
+    homebrew as on the site: the game master of its campaign
+    (``campaigns.views.CampaignHomebrewMixin``) and staff (the curators
+    desk); its creator only while they may still edit the character it was
+    made for.
+    """
+    if user.is_superuser:
+        return True
+    if not obj.is_homebrew:
+        return False
+    if obj.is_lore:
+        return obj.homebrew_plot.may_edit(user)
+    if user.is_staff:
+        return True
+    campaign = obj.homebrew_campaign
+    if campaign is not None and campaign.may_edit(user):
+        return True
+    character = obj.homebrew_character
+    return (
+        obj.created_by_id == user.pk
+        and character is not None
+        and character.may_edit(user)
+    )
+
+
 def may_write_foe(foe, user):
-    """Whether ``user`` may change ``foe``: its creator (or a superuser) for
+    """Whether ``user`` may change ``foe`` in the site's sense of who reads
+    its motives (:func:`shows_motives`): its creator (or a superuser) for
     homebrew, a superuser alone for core foes, whoever may edit the master
-    plot for its plot lore. The MCP's ``kinds.foes.may_write`` is this rule."""
+    plot for its plot lore. The MCP edits foes by :func:`may_write_homebrew`."""
     if foe.is_lore and foe.homebrew_plot.may_edit(user):
         return True
     return foe.may_edit(user) and (foe.is_homebrew or user.is_superuser)
