@@ -28,6 +28,11 @@
   </div>
 
   <div class="catalog-card-body">
+    {% if template.quote %}
+      <p class="catalog-card-quote mt-0 mb-3"><i>
+        {{ template.quote }}{% if template.quote_author %}<br>- {{ template.quote_author }}{% endif %}</i></p>
+    {% endif %}
+
     {% include "homebrew/_made_by_label.html" with creator=template.created_by extra_class="mb-2" %}
 
     {% if template.rules %}
@@ -48,11 +53,6 @@
     {% endif %}
 
     {% modifier_widget template.templatemodifier_set.all %}
-
-    {% if template.quote %}
-      <p class="catalog-card-quote"><i>
-        {{ template.quote }}{% if template.quote_author %}<br>- {{ template.quote_author }}{% endif %}</i></p>
-    {% endif %}
 
     {% if not world and not character %}
       {% for extension in template.extensions.all %}
