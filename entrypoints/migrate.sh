@@ -7,5 +7,4 @@
 /app/.venv/bin/python manage.py collectstatic --noinput \
     --ignore "table/dev.html" --ignore "table/dev-media/*" --ignore "table/js/dev/*" \
     --ignore "table/tsconfig.json"
-/app/.venv/bin/python manage.py compress -f
 

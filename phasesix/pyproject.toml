@@ -24,7 +24,9 @@ dependencies = [
     "hypercorn>=0.18.0",
     "markdown>=3.11.4",
     "pillow>=13.0.0",
-    "psycopg[binary]>=3.3.9",
+    # The driver's C implementation: psycopg[c] in the image (extra "prod", builds
+    # against the system libpq), psycopg[binary] in the dev group.
+    "psycopg>=3.3.9",
     "python-dotenv>=1.2.4",
     "requests>=2.34.2",
     "sorl-thumbnail>=13.5.0",
@@ -34,13 +36,22 @@ dependencies = [
     "django-ratelimit>=4.1.0",
     "pypdf>=7.2.0",
     "celery[redis]>=5.7.0",
+    # hiredis: the compiled reply parser, which redis-py uses when it is installed.
+    "redis[hiredis]>=8.2.0",
 ]
+
+[project.optional-dependencies]
+# Production image only (Dockerfile: uv sync --extra prod). Building it needs a C
+# compiler and pg_config (libpq-dev); at run time it links the system libpq5.
+prod = ["psycopg[c]>=3.3.9"]
 
 [dependency-groups]
 dev = [
     "django-debug-toolbar>=8.0.0",
     "ipython>=9.19.1",
     "pre-commit>=4.7.0",
+    # Self-contained driver for development; the image uses psycopg[c] instead.
+    "psycopg[binary]>=3.3.9",
     "pudb>=2026.1",
     "ruff>=0.17.6",
     "tblib>=3.2.2",
