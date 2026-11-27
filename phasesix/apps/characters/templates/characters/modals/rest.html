@@ -18,7 +18,8 @@
         <td>
           {% trans "Remove Stress" %}
           {% if object.is_consumed_by_dread %}
-            <br><span class="consumed-by-dread-effect">{% trans "Resolve Dread" %}</span>
+            {% trans "Resolve Dread" as dread %}
+            <br><span class="consumed-by-dread-effect" data-text="{{ dread }}">{{ dread }}</span>
             ({% color_value_span object.rest_stress_dice 6 %} {% trans "Dice" %})
           {% endif %}
         </td>
