@@ -1,6 +1,20 @@
 from django.templatetags.static import static
 from django.utils.translation import gettext as _
 
+# Default Open Graph image (1200x630) of each brand world by slug; PhaseSix and
+# every other world use the PhaseSix image.
+BRAND_OG_IMAGES = {
+    "tirakans-reiche": "img/og/tirakans-reiche.jpg",
+    "nexus": "img/og/nexus.jpg",
+}
+DEFAULT_OG_IMAGE = "img/og/phasesix.jpg"
+
+
+def brand_og_image(world):
+    """The static URL of the default og:image for ``world`` (``None``: PhaseSix)."""
+    slug = world.slug if world is not None else None
+    return static(BRAND_OG_IMAGES.get(slug, DEFAULT_OG_IMAGE))
+
 
 def brand_information(request):
     if request.world is not None:
@@ -9,6 +23,7 @@ def brand_information(request):
             "brand_domain_name": request.world.dns_domain_name,
             "brand_description": request.world.description_1,
             "brand_logo": request.world.brand_logo.url,
+            "brand_og_image": brand_og_image(request.world),
         }
     return {
         "brand_name": "Phase Six",
@@ -19,4 +34,5 @@ def brand_information(request):
             "start by exploring the rules or creating your own character."
         ),
         "brand_logo": static("img/phasesix_logo_2.png"),
+        "brand_og_image": brand_og_image(None),
     }
