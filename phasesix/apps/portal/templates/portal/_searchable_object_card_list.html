@@ -4,8 +4,20 @@
 {% load armory_extras %}
 {% load i18n static %}
 
-{% with link_to_detail=character_object.character_or_campaign|yesno:",True" category_listing=character_object.category_listing homebrew_listing=character_object.homebrew_listing budget=character_object.budget owned_ids=character_object.owned_ids card_filters=character_object.card_filters|with_choices %}
+{% comment %}
+  The card list of a character object (apps.characters.character_objects): the open tab's first
+  cards and the homebrew tab's come with the page, every other tab loads its cards when it opens,
+  and the search and the filters ask the server (searchable_object_card_list.js and the list's
+  GET parameters in apps.characters.card_list). Context from the searchable_object_card_list
+  tag: character_object, panes ([(pane, first page or None)]), initial_pane, list_url,
+  card_filters and the card context (budget, owned_ids, add_button, link_to_detail, world).
+{% endcomment %}
+{% with category_panes=character_object.category_panes %}
   <div class="row searchable-object-card-list"
+       data-list-url="{{ list_url }}"
+    {% if has_objects %}
+       data-has-objects
+    {% endif %}
        data-added-label="{% trans 'Added' %}"
        data-bought-label="{% trans 'Bought' %}"
     {% if owned_ids is not None %}
@@ -34,14 +46,16 @@
         </div>
       {% endif %}
 
-      {% if category_listing %}
+      {% if category_panes %}
         <div class="input-group input-group-sm searchable-object-card-list-search mb-3">
           <span class="input-group-text" aria-hidden="true"><i class="fas fa-search"></i></span>
-          <input type="text" class="form-control search-objects-input" placeholder="{% trans 'Search' %}" aria-label="{% trans 'Search' %}">
+          {# Shown while the server answers a search (.is-searching on the list); before the input, which keeps the group's rounded end. #}
+          <span class="spinner-border spinner-border-sm searchable-object-card-list-spinner" aria-hidden="true"></span>
+          <input type="text" class="form-control search-objects-input" placeholder="{% trans 'Search' %}" aria-label="{% trans 'Search' %}" autocomplete="off">
         </div>
 
         {% if card_filters %}
-          {# Narrows the cards with the search, in the browser (searchable_object_card_list.js); each card carries its values (card_filter_attrs). #}
+          {# Narrow the cards with the search, on the server (?search=1). #}
           <form class="card-filters mb-3" data-card-filters role="search" aria-label="{% trans 'Filters' %}">
             {% include "portal/_card_filters.html" with filters=card_filters id_prefix="card-filter" %}
           </form>
@@ -58,25 +72,18 @@
 
           {% if user.is_authenticated and character_object.homebrew_form %}
             <li class="nav-item searchable-object-card-list-nav-item" id="nav-item-create">
-              <a class="nav-link text-warning {% if character_object.opens_on_create %}active{% endif %}" href="#create-homebrew"
+              <a class="nav-link text-warning {% if initial_pane == 'create' %}active{% endif %}" href="#create-homebrew"
                  aria-controls="home" role="tab"
                  data-bs-toggle="tab">{% trans "Create Homebrew" %}</a>
             </li>
           {% endif %}
 
-          {% if user.is_authenticated and homebrew_listing %}
-            <li class="nav-item searchable-object-card-list-nav-item"
-                id="nav-item-homebrew">
-              <a class="nav-link text-warning" href="#category-homebrew" aria-controls="#i-homebrew" role="tab"
-                 data-bs-toggle="tab">{% trans "Homebrew" %}</a>
-            </li>
-          {% endif %}
-
-          {% for category, objects in category_listing %}
-            <li class="nav-item searchable-object-card-list-nav-item category-item" id="nav-item-{{ category.id }}">
-              <a class="nav-link {% if forloop.first and not character_object.opens_on_create %}active{% endif %}"
-                 href="#category-{{ category.id }}" aria-controls="home" role="tab"
-                 data-bs-toggle="tab">{{ category }}</a>
+          {% for pane, page in panes %}
+            <li class="nav-item searchable-object-card-list-nav-item{% if pane.category %} category-item{% endif %}"
+                id="nav-item-{{ pane.key }}" data-pane-nav="{{ pane.key }}">
+              <a class="nav-link{% if not pane.category %} text-warning{% endif %}{% if pane.key == initial_pane %} active{% endif %}"
+                 href="#category-{{ pane.key }}" aria-controls="category-{{ pane.key }}" role="tab"
+                 data-bs-toggle="tab">{{ pane.label }}</a>
             </li>
           {% endfor %}
         </ul>
@@ -93,8 +100,7 @@
       <div class="tab-content">
         {% if user.is_authenticated and character_object.homebrew_form %}
           <div role="tabpanel"
-               data-rel="#nav-create-homebrew"
-               class="tab-pane searchable-object-card-list-tab-pane {% if character_object.opens_on_create %}active{% endif %}"
+               class="tab-pane searchable-object-card-list-tab-pane {% if initial_pane == 'create' %}active{% endif %}"
                id="create-homebrew">
 
             {% if character_object.character %}
@@ -170,28 +176,15 @@
           </div>
         {% endif %}
 
-        {% if user.is_authenticated and homebrew_listing %}
+        {% for pane, page in panes %}
+          {# Without a page the tab is a placeholder that loads its cards when it opens. #}
           <div role="tabpanel"
-               data-rel="#nav-item-homebrew"
-               class="tab-pane searchable-object-card-list-tab-pane"
-               id="category-homebrew">
+               class="tab-pane searchable-object-card-list-tab-pane{% if pane.key == initial_pane %} active{% endif %}"
+               id="category-{{ pane.key }}" data-pane="{{ pane.key }}"{% if page %} data-loaded data-query=""{% endif %}>
             <div class="column-container column-layout-2 searchable-object-card-list-grid">
-              {% for object in homebrew_listing %}
-                {% include "portal/_searchable_object_card.html" %}
-              {% endfor %}
-            </div>
-          </div>
-        {% endif %}
-
-        {% for category, objects in category_listing %}
-          <div role="tabpanel"
-               data-rel="#nav-item-{{ category.id }}"
-               class="tab-pane searchable-object-card-list-tab-pane {% if forloop.first and not character_object.opens_on_create %}active{% endif %}"
-               id="category-{{ category.id }}">
-            <div class="column-container column-layout-2 searchable-object-card-list-grid">
-              {% for object in objects %}
-                {% include "portal/_searchable_object_card.html" %}
-              {% endfor %}
+              {% if page %}
+                {% include "portal/_searchable_object_card_page.html" %}
+              {% endif %}
             </div>
           </div>
         {% endfor %}

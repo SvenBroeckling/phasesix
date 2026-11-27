@@ -1,6 +1,7 @@
 from django.utils.translation import gettext_lazy as _
 from django.views.generic import ListView
 
+from apps.characters.card_list import CardListMixin
 from apps.characters.character_objects import FoeObject, TemplateObject
 from apps.rules.models import (
     Foe,
@@ -12,22 +13,18 @@ from apps.rules.models import (
 from phasesix.views import MaterialDetailView
 
 
-class TemplateListView(ListView):
+class TemplateListView(CardListMixin, ListView):
     model = TemplateCategory
 
-    def get_context_data(self, *, object_list=None, **kwargs):
-        context = super().get_context_data(**kwargs)
-        context["character_object"] = TemplateObject(self.request, character=None)
-        return context
+    def get_character_object(self):
+        return TemplateObject(self.request, character=None)
 
 
-class FoeListView(ListView):
+class FoeListView(CardListMixin, ListView):
     model = FoeType
 
-    def get_context_data(self, *, object_list=None, **kwargs):
-        context = super().get_context_data(**kwargs)
-        context["character_object"] = FoeObject(self.request, character=None)
-        return context
+    def get_character_object(self):
+        return FoeObject(self.request, character=None)
 
 
 class FoeDetailView(MaterialDetailView):

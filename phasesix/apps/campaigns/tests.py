@@ -1017,12 +1017,11 @@ class CampaignHomebrewVisibilityTests(TestCase):
             "characters:xhr_character_objects",
             kwargs={"pk": character.pk, "object_type": object_type},
         )
-        listing = (
-            self.client.get(url + "?omit_category_list=true")
-            .context["character_object"]
-            .homebrew_listing
-        )
-        return url, self.names(listing)
+        # The homebrew tab (?pane=homebrew) as its modal loads it.
+        listing = self.client.get(
+            url, {"omit_category_list": "true", "pane": "homebrew"}
+        ).context["page"]
+        return url, self.names(listing.objects)
 
     def test_pickers_offer_and_add_only_what_the_user_sees(self):
         for object_type, objects, shown in (

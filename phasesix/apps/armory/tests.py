@@ -210,8 +210,14 @@ class MaterialListQueryTests(MaterialWorldMixin, TestCase):
                     self.assertEqual(response.status_code, 200)
                     character_object = response.context["character_object"]
                     return len(queries), [
-                        (category.name_de, [obj.pk for obj in objects])
-                        for category, objects in character_object.category_listing
+                        (
+                            pane.label,
+                            [
+                                obj.pk
+                                for obj in character_object.pane_page(pane.key).objects
+                            ],
+                        )
+                        for pane in character_object.panes
                     ]
 
                 few, _listing = listing()

@@ -888,7 +888,7 @@ class RulesDetailViewTests(TestCase):
         self.assertEqual(self.offered_filters(self.foe_list("testserver")), [])
 
         # Two worlds and a foe of both: the worlds by their shown names before
-        # role and tier, and that foe carries both worlds for the browser filter.
+        # role and tier, and that foe is found by either world.
         hydra = Foe.objects.create(
             name_de="Hydra", type=self.foe.type, role="bruiser", tier=2
         )
@@ -901,7 +901,9 @@ class RulesDetailViewTests(TestCase):
         self.assertEqual(
             dict(offered)["world"], [("nexus", "Nexus"), ("tirakan", "Tirakan")]
         )
-        self.assertEqual(generic.card_filter_values(hydra)["world"], "nexus tirakan")
+        for world in ("nexus", "tirakan"):
+            _q, chosen = generic.read_search({"world": world})
+            self.assertIn(hydra, generic.narrow(Foe.objects.all(), chosen=chosen))
 
         # A world brand's page serves one world and never filters by it, even
         # though this one lists that foe of two worlds.
@@ -1006,21 +1008,24 @@ class TemplateListQueryTests(TestCase):
                     template=template, unlocks_spell_origin=cls.origin
                 )
 
-    def count_list_queries(self):
+    def count_list_queries(self, **params):
         with CaptureQueriesContext(connection) as queries:
-            response = self.client.get(reverse("rules:template_list"))
+            response = self.client.get(reverse("rules:template_list"), params)
         self.assertEqual(response.status_code, 200)
         return len(queries), response
 
     def test_query_count_does_not_grow_with_the_templates(self):
-        few, _ = self.count_list_queries()
+        # The page with its open tab, and the other tab loading as it opens.
+        magic = {"pane": str(self.magic.pk)}
+        few = self.count_list_queries()[0], self.count_list_queries(**magic)[0]
         self.add_templates(5)
 
-        many, response = self.count_list_queries()
+        many_page, page = self.count_list_queries()
+        many_tab, tab = self.count_list_queries(**magic)
 
-        self.assertEqual(many, few)
-        self.assertContains(response, "Kampf 5")
-        self.assertContains(response, "Magie 5")
+        self.assertEqual((many_page, many_tab), few)
+        self.assertContains(page, "Kampf 5")
+        self.assertContains(tab, "Magie 5")
 
     def test_prefetched_flags_match_the_queried_ones(self):
         plain = Template.objects.create(name_de="Schlicht", category=self.combat)

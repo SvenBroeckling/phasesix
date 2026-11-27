@@ -1,7 +1,7 @@
 {% load armory_extras i18n %}
 {% if budget %}{% budget_cost character_object object as cost %}{% endif %}
 <div class="searchable-object-card{% if budget and cost > budget.available %} is-unaffordable{% endif %}{% if budget.blocks_card %} blocks-when-unaffordable{% endif %}{% if owned_ids and object.id in owned_ids %} is-owned{% endif %}"
-  {% if budget %}data-budget-cost="{{ cost }}"{% endif %}{% if card_filters %} {% card_filter_attrs character_object object %}{% endif %}>
+  data-object-id="{{ object.pk }}"{% if budget %} data-budget-cost="{{ cost }}"{% endif %}>
   {% if budget %}
     <span class="object-budget-flag">{{ budget.unaffordable_label }}</span>
   {% endif %}

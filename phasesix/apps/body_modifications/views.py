@@ -3,20 +3,21 @@ from django.views.generic import TemplateView
 
 from apps.armory.views import MaterialDetailView
 from apps.body_modifications.models import BodyModification
+from apps.characters.card_list import CardListMixin
 from apps.characters.character_objects import BodyModificationObject
 
 
-class BodyModificationTypeListView(TemplateView):
+class BodyModificationTypeListView(CardListMixin, TemplateView):
     template_name = "characters/character_object_list.html"
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["title"] = _("Body Modifications")
         context["sub_title"] = _("Things you can integrate into your body")
-        context["character_object"] = BodyModificationObject(
-            self.request, character=None
-        )
         return context
+
+    def get_character_object(self):
+        return BodyModificationObject(self.request, character=None)
 
 
 class BodyModificationDetailView(MaterialDetailView):

@@ -12,7 +12,8 @@ from django.urls import reverse
 from PIL import Image
 
 from apps.portal.templatetags.portal_extras import absolute_url
-from apps.worlds.models import WikiPage, WikiPageImage, World
+from apps.rules.models import Extension, filter_for_extensions
+from apps.worlds.models import Language, LanguageGroup, WikiPage, WikiPageImage, World
 
 
 class WikiPagePermissionTests(TestCase):
@@ -1322,9 +1323,6 @@ class WikiPageCharacterCardTests(TestCase):
 
 class LanguageGroupListingTests(TestCase):
     def test_a_language_in_several_extensions_is_listed_once(self):
-        from apps.rules.models import Extension, filter_for_extensions
-        from apps.worlds.models import Language, LanguageGroup
-
         group = LanguageGroup.objects.create(name_de="Old tongues")
         language = Language.objects.create(
             name_de="Elvish",
@@ -1337,8 +1335,9 @@ class LanguageGroupListingTests(TestCase):
             Extension.objects.create(name_de="Epoch", identifier="epoch", type="e"),
         )
 
-        # The card list's language tab (CharacterObject.category_objects) narrows
-        # the group's languages to the character's extensions, both of them here.
+        # The language modal's category check and the catalog it adds from
+        # (CharacterObject.get_category_qs, catalog) narrow the group's languages
+        # to the character's extensions, both of them here.
         listed = filter_for_extensions(group.child_item_qs(), Extension.objects.all())
 
         self.assertEqual(list(listed), [language])

@@ -60,6 +60,61 @@
     }
 }
 
+/* The card list asks the server (searchable_object_card_list.js): a spinner in the search field
+   while it answers, dimmed cards while they are replaced, a spinner in a tab that loads its
+   first cards, and "Show more" below the cards of both columns. */
+.searchable-object-card-list-search {
+    position: relative;
+
+    .search-objects-input {
+        padding-right: 2rem;
+    }
+}
+
+.searchable-object-card-list-spinner {
+    position: absolute;
+    z-index: 5;
+    top: 50%;
+    right: 0.6rem;
+    margin-top: -0.5rem;
+    color: var(--bs-primary);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s ease;
+
+    .searchable-object-card-list.is-searching & {
+        opacity: 1;
+    }
+}
+
+.searchable-object-card-list {
+    .tab-content[aria-busy="true"] .searchable-object-card,
+    .searchable-object-card-list-tab-pane[aria-busy="true"] .searchable-object-card {
+        opacity: 0.6;
+        transition: opacity 0.15s ease 0.1s;
+    }
+
+    .searchable-object-card-list-tab-pane[aria-busy="true"]:not([data-loaded])::before {
+        content: "";
+        display: block;
+        width: 2rem;
+        height: 2rem;
+        margin: 2rem auto;
+        color: var(--bs-primary);
+        border: 0.25em solid currentColor;
+        border-right-color: transparent;
+        border-radius: 50%;
+        animation: 0.75s linear infinite spinner-border;
+    }
+}
+
+.searchable-object-card-more {
+    display: flex;
+    justify-content: center;
+    padding: 0.5rem 0 1rem;
+    column-span: all;
+}
+
 /* A modal sidebar leaves too little space for two catalog cards at tablet widths. */
 @media (min-width: 769px) and (max-width: 1200px) {
     .searchable-object-card-list-grid {
