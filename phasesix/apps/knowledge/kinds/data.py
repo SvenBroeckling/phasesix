@@ -37,6 +37,7 @@ from apps.knowledge.docs import (
     check_range,
     check_ranges,
     document,
+    homebrew_list_links,
     image_url,
     index,
     link,
@@ -408,7 +409,7 @@ class CharacterDoc(Doc):
             is_pregen=character.is_pregen,
             notes=link("notes", character=character.slug),
             **relation_links(character),
-            homebrew_items=link("character-homebrew-items", character=character.slug),
+            **homebrew_list_links("character", character=character.slug),
         )
 
     def write(self, fields):
@@ -775,7 +776,7 @@ class CampaignDoc(Doc):
             image_prompt=image_prompt_path(world),
             characters=[pc.path for pc in pcs],
             foes=link("campaign-foes", campaign=campaign.slug),
-            items=link("campaign-items", campaign=campaign.slug),
+            **homebrew_list_links("campaign", campaign=campaign.slug),
             tables=link("campaign-tables", campaign=campaign.slug)
             if editable
             else None,

@@ -77,7 +77,15 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.urls import path
 
-from apps.knowledge.docs import Doc, Entry, assign, document, index, link
+from apps.knowledge.docs import (
+    HOMEBREW_LISTS,
+    Doc,
+    Entry,
+    assign,
+    document,
+    index,
+    link,
+)
 from apps.knowledge.kinds.data import readable_character
 from apps.worlds.models import World
 
@@ -205,7 +213,20 @@ class Relation:
         return object_link(obj)
 
     def adding_note(self, character):
-        """A sentence for editors after the list's adding hint, or ``None``."""
+        """A sentence for editors after the list's adding hint, or ``None``:
+        where to make up a new one, for a catalog with homebrew lists."""
+        if not self.has_catalog:
+            return None
+        model = self.model._meta.get_field(self.catalog_field).related_model
+        for entry in HOMEBREW_LISTS:
+            if entry.model is model:
+                homebrew = link(
+                    f"character-homebrew-{entry.segment}", character=character.slug
+                )
+                return (
+                    f"To make up a new {entry.singular} for the character, "
+                    f"create it in {homebrew}."
+                )
         return None
 
     def catalog_object(self, row):

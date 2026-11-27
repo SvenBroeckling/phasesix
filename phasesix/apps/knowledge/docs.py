@@ -70,15 +70,16 @@ Shared route names and kwargs (``link(name, **kwargs)``)::
     campaign     /campaigns/<slug:slug>.md                        data
     campaign-foes /campaigns/<slug:campaign>/foes/index.md        foes
     plot-foes    /plots/<int:plot>/foes/index.md                  foes
+    plot-items   /plots/<int:plot>/items/index.md                 rules_objects
     item         /items/<int:id>.md                               items
     weapon       /weapons/<int:id>.md                             armory_objects
     riot-gear    /riot-gear/<int:id>.md                           armory_objects
     spell        /spells/<int:id>.md                              spell_objects
     template     /templates/<int:id>.md                           template_objects
     body-modification /body-modifications/<int:id>.md             body_modification_objects
-    campaign-items /campaigns/<slug:campaign>/items/index.md      items
+    campaign-items /campaigns/<slug:campaign>/items/index.md      rules_objects
     character-homebrew-items
-                 /characters/<slug:character>/homebrew-items/index.md  items
+                 /characters/<slug:character>/homebrew-items/index.md  rules_objects
     campaign-tables /campaigns/<slug:campaign>/tables/index.md    tables
     plot-tables  /plots/<int:plot>/tables/index.md                tables
     table        /tables/<int:table>.md                           tables
@@ -91,6 +92,15 @@ The ``character-<relation>`` routes live below
 e.g. ``templates``), see ``kinds/character_relations.py``.
 The ``table*`` documents are read by the table's game master only, see
 ``kinds/tables.py``.
+
+The homebrew lists of the rules objects (``kinds/rules_objects.py``) are
+registered per type in :data:`HOMEBREW_LISTS`, each with the routes
+``campaign-<segment>`` (``/campaigns/<slug:campaign>/<segment>/index.md``),
+``character-homebrew-<segment>``
+(``/characters/<slug:character>/homebrew-<segment>/index.md``) and, with plot
+lore, ``plot-<segment>`` (``/plots/<int:plot>/<segment>/index.md``); the
+campaign, character and plot documents link them through
+:func:`homebrew_list_links`.
 
 Link to documents only through :func:`link`, and keep these routes as listed.
 """
@@ -112,6 +122,52 @@ LANGUAGES = ("de", "en")
 Entry = namedtuple("Entry", "path title description")
 
 SEARCHERS = []
+
+
+@dataclass(frozen=True)
+class HomebrewList:
+    """The homebrew lists of one type of rules object (see the module docstring)."""
+
+    model: type
+    segment: str
+    singular: str
+    plural: str
+    lore: bool
+
+    @property
+    def key(self):
+        return self.segment.replace("-", "_")
+
+
+#: The registered :class:`HomebrewList` of each type, items first.
+HOMEBREW_LISTS = []
+
+
+def homebrew_list_links(where, **kwargs):
+    """Frontmatter links to the homebrew lists of every registered type.
+
+    ``where`` is ``"campaign"`` (``<segment>``, with ``campaign=<slug>``),
+    ``"character"`` (``homebrew_<segment>``, with ``character=<slug>``) or
+    ``"plot"`` (``lore_<segment>``, with ``plot=<id>``, only types with plot
+    lore); a ``-`` in the segment becomes ``_``.
+    """
+    if where == "campaign":
+        return {
+            entry.key: link(f"campaign-{entry.segment}", **kwargs)
+            for entry in HOMEBREW_LISTS
+        }
+    if where == "character":
+        return {
+            f"homebrew_{entry.key}": link(
+                f"character-homebrew-{entry.segment}", **kwargs
+            )
+            for entry in HOMEBREW_LISTS
+        }
+    return {
+        f"lore_{entry.key}": link(f"plot-{entry.segment}", **kwargs)
+        for entry in HOMEBREW_LISTS
+        if entry.lore
+    }
 
 
 @dataclass
