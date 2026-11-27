@@ -281,7 +281,8 @@ class FoeTest(DataTestCase):
         self.call("read", expect_error=True, path=path)
         kennel.plotelementfoe_set.update(is_visible=True)
         self.call("read", path=path)
-        self.call("read", token=self.admin_token, expect_error=True, path=path)
+        # Staff read every foe, since they may change any homebrew.
+        self.call("read", token=self.admin_token, path=path)
 
 
 class CampaignTest(DataTestCase):

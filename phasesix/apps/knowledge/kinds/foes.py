@@ -1,9 +1,10 @@
 """Foes: their values, actions, features and protection, a campaign's
 homebrew foes and a master plot's lore foes.
 
-Whoever may edit a homebrew foe (``Foe.may_edit``: its creator or a
-superuser; core foes only a superuser, see :func:`may_write`; plot lore also
-the master's editors) writes its values (role, tier, motives and tactics,
+Whoever may change a foe (:func:`may_write`, the rule of every rules object:
+core foes a superuser; plot lore the master's editors; other homebrew the
+campaign's game master and staff, its creator while they may still edit the
+character it was brewed for) writes its values (role, tier, motives and tactics,
 group size and protection among them), its actions
 (``/foes/<slug>/actions/``, like a character's notes), its features
 (``/foes/<slug>/features/``) and its image. The protection kinds are listed
@@ -34,7 +35,7 @@ from apps.armory.models import ProtectionType
 from apps.campaigns.models import Campaign
 from apps.homebrew.models import make_lore
 from apps.homebrew.pages import site_url
-from apps.homebrew.visibility import may_write_foe, shows_motives
+from apps.homebrew.visibility import may_write_foe, may_write_homebrew, shows_motives
 from apps.knowledge.docs import (
     Doc,
     Entry,
@@ -122,7 +123,7 @@ FOE_FIELDS = {
     "encounters to the group; null clears it.",
     "motives_and_tactics": "One sentence on what the foe wants and how it "
     'fights, such as "guards the nest, flees from fire"; translated. A '
-    "homebrew foe shows it only to who may write the foe and the game "
+    "homebrew foe shows it only to its creator, who may write the foe and the game "
     "master of its campaign (for a character's own foe, the campaign the "
     "character plays in), never to other players; a canon foe's is public.",
     "group_size": "For a minion or horde only: how many creatures the entry "
@@ -192,11 +193,12 @@ IMAGE_SLOTS = ["main"]
 
 
 #: Whether ``user`` may change ``foe``, its actions, features, protection and
-#: image (``homebrew.visibility.may_write_foe``). A curator who accepts a
-#: homebrew foe keeps its ``created_by``; only a superuser changes core foes,
-#: so they stay as reviewed. Plot lore belongs to its master plot, so whoever
-#: may edit the master changes it too.
-may_write = may_write_foe
+#: image: the rule of every rules object (``homebrew.visibility.
+#: may_write_homebrew``). A superuser alone changes core foes, so they stay as
+#: reviewed; the editors of the master plot its plot lore; other homebrew the
+#: campaign's game master and staff, its creator only while they may still
+#: edit the character it was brewed for.
+may_write = may_write_homebrew
 
 
 def may_set_extensions(foe, user):
@@ -478,7 +480,10 @@ class FoeDoc(Doc):
         actions = foe.foeaction_set.order_by("pk")
         extensions = list(foe.extensions.all())
         body = [foe.short_description or ""]
-        if foe.motives_and_tactics and shows_motives(foe, self.user, editable):
+        # Who writes them reads them, and as on the site whoever
+        # ``may_write_foe`` (its creator, also without a character to edit).
+        readers = editable or may_write_foe(foe, self.user)
+        if foe.motives_and_tactics and shows_motives(foe, self.user, readers):
             body.append(f"## Motives and tactics\n\n{foe.motives_and_tactics}")
         body += [
             "## Values\n\n"

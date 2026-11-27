@@ -534,7 +534,10 @@ def visible_foes(user):
     the master plots ``user`` may edit, the user's own, and as game master
     the own homebrew foes of the characters of their campaigns
     (``run_characters_homebrew_q``), which they see on those characters'
-    sheets: to read, as ``may_write`` stays the creator's."""
+    sheets. Staff read every foe, as on the curators desk, since they may
+    change any homebrew (``foes.may_write``)."""
+    if user.is_staff:
+        return Foe.objects.all()
     return Foe.objects.filter(
         Q(is_homebrew=False)
         | campaign_homebrew_q(Foe, user)
