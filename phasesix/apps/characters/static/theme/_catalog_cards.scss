@@ -154,11 +154,23 @@
   }
 }
 
+// Flavor text in the manner of a trading card: italic, quiet, its source set apart below.
 .catalog-card-quote {
-  margin: 1rem 0 0;
-  padding-left: 0.85rem;
+  margin: 0 0 1rem;
+  font-style: italic;
+  font-size: 0.95em;
+  line-height: 1.5;
   color: var(--bs-secondary-color);
-  border-left: 1px solid rgba(var(--bs-primary-rgb), 0.45);
+
+  footer {
+    margin-top: 0.35rem;
+    padding-left: 1.5rem;
+    font-size: 0.9em;
+
+    &::before {
+      content: "\2014\00a0";
+    }
+  }
 }
 
 .catalog-card-action {
