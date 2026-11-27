@@ -5,6 +5,8 @@ from decimal import Decimal
 
 from apps.armory.models import (
     AttackMode,
+    Item,
+    ItemType,
     Keyword,
     ProtectionType,
     RiotGear,
@@ -398,14 +400,17 @@ class RulesObjectLinkTest(RulesObjectTestCase):
         )
 
 
-class RulesObjectHomebrewListTest(RulesObjectTestCase):
-    """The homebrew lists of the five types: a campaign's (its game master),
-    a character's (whoever may edit it) and a master plot's lore (its
-    editors, staff); body modifications have no plot lore."""
+class RulesObjectCreateTestCase(RulesObjectTestCase):
+    """A sample per type to create through the lists, and a master plot."""
 
     #: Per type: what a new one is created with (German), its English name,
     #: and what its document then lists (in English).
     SAMPLES = {
+        "items": (
+            {"name": "Fackel", "description": "Brennt hell.", "type": "Werkzeuge"},
+            "Torch",
+            {"item_type": "Tools"},
+        ),
         "weapons": (
             {
                 "name": "Säbel",
@@ -489,9 +494,11 @@ class RulesObjectHomebrewListTest(RulesObjectTestCase):
         cls.campaign.extensions.add(cls.extra)
         cls.pc.extensions.add(cls.core)
         cls.master = create_plot("Master", cls.staff, extensions_from=cls.campaign)
+        ItemType.objects.create(name_de="Werkzeuge", name_en="Tools")
 
     def created(self, segment, path):
         model = {
+            "items": Item,
             "weapons": Weapon,
             "riot-gear": RiotGear,
             "spells": BaseSpell,
@@ -516,6 +523,12 @@ class RulesObjectHomebrewListTest(RulesObjectTestCase):
         for name, value in expected.items():
             self.assertEqual(en[name], value, name)
         return obj
+
+
+class RulesObjectHomebrewListTest(RulesObjectCreateTestCase):
+    """The homebrew lists of every type: a campaign's (its game master), a
+    character's (whoever may edit it) and a master plot's lore (its editors,
+    staff); body modifications have no plot lore."""
 
     def test_the_game_master_creates_campaign_homebrew(self):
         campaign = self.read(f"/campaigns/{self.campaign.slug}.md")
@@ -663,3 +676,212 @@ class RulesObjectHomebrewListTest(RulesObjectTestCase):
                 "body-modifications",
             ],
         )
+
+
+class RulesObjectCanonTest(RulesObjectCreateTestCase):
+    """Superusers create canon of every type in the core and in other
+    extensions (``/extensions/<identifier>/<type>/index.md``) and set the
+    extensions of canon; for everyone else those lists do not exist."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.genre = Extension.objects.create(
+            name_de="Genre", identifier="rules-genre", type="x"
+        )
+
+    def test_a_superuser_creates_canon_in_the_core_and_in_an_extension(self):
+        for segment in self.SAMPLES:
+            for extension in (self.core, self.genre):
+                where = f"/extensions/{extension.identifier}/{segment}/"
+                with self.subTest(segment=segment, extension=extension.identifier):
+                    german = self.SAMPLES[segment][0]
+                    if segment == "spells" and extension == self.genre:
+                        # Spells have no extensions: canon ones are core content.
+                        text = self.write(
+                            where, german, token=self.admin_token, expect_error=True
+                        )
+                        self.assertIn("/extensions/rules-core/spells/index.md", text)
+                        continue
+                    self.assertIn(
+                        "Write here to create a canon",
+                        self.call("read", path=where, token=self.admin_token),
+                    )
+                    obj = self.create_and_translate(segment, where, self.admin_token)
+                    self.assertEqual(
+                        (obj.is_homebrew, obj.created_by, obj.homebrew_campaign),
+                        (False, self.admin, None),
+                    )
+                    if hasattr(obj, "extensions"):
+                        self.assertEqual(set(obj.extensions.all()), {extension})
+                    listed = self.call("read", path=where, token=self.admin_token)
+                    self.assertIn(f"](/{segment}/{obj.pk}.md)", listed)
+                    # Core content for everyone to read, changed by superusers.
+                    doc = self.read(f"/{segment}/{obj.pk}.md")
+                    self.assertEqual(
+                        (doc["is_homebrew"], doc["editable"]), (False, False)
+                    )
+
+        weapon = Weapon.objects.get(name_en="Sabre", extensions=self.genre)
+        self.assertEqual(
+            list(weapon.attack_modes.values_list("name_en", flat=True)),
+            ["Hand to Hand"],
+        )
+        where = f"/extensions/{self.genre.identifier}/templates/"
+        self.write(
+            where,
+            {"name": "Zweifach", "category": "Talente", "extensions": ["rules-core"]},
+            token=self.admin_token,
+        )
+        self.assertEqual(
+            set(Template.objects.get(name_de="Zweifach").extensions.all()),
+            {self.genre, self.core},
+        )
+
+    def test_the_canon_lists_do_not_exist_for_anyone_else(self):
+        index = "/extensions/index.md"
+        self.assertIn(
+            "rules objects of an extension",
+            self.call("read", path=index, token=self.admin_token),
+        )
+        for who, token in (
+            ("staff", self.staff_token),
+            ("game master", self.gm_token),
+            ("player", None),
+        ):
+            with self.subTest(who=who):
+                self.assertNotIn(
+                    "rules objects of an extension",
+                    self.call("read", path=index, token=token),
+                )
+                for segment in self.SAMPLES:
+                    where = f"/extensions/{self.core.identifier}/{segment}/"
+                    self.read(f"{where}index.md", token=token, expect_error=True)
+                    self.write(
+                        where, self.SAMPLES[segment][0], token=token, expect_error=True
+                    )
+        self.assertEqual(
+            self.client.get(
+                f"/llm/extensions/{self.core.identifier}/weapons/index.md"
+            ).status_code,
+            401,
+        )
+        self.assertFalse(Weapon.objects.filter(name_de="Säbel").exists())
+
+    def test_a_superuser_sets_the_extensions_of_canon(self):
+        path = self.path("weapons", "core")
+        self.assertIn("extensions", self.read(path, token=self.admin_token)["fields"])
+        self.write(
+            path, {"extensions": ["rules-genre", "rules-core"]}, token=self.admin_token
+        )
+        doc = self.read(path)
+        self.assertEqual(doc["extensions"], ["rules-core", "rules-genre"])
+        cases = [
+            (path, self.staff_token, "You may not edit this weapon."),
+            # Staff change homebrew, but not where it belongs.
+            (self.path("weapons"), self.staff_token, "only a superuser sets the"),
+            (self.path("weapons"), self.admin_token, "homebrew takes its extensions"),
+            (path, self.admin_token, "no extension 'nope'"),
+        ]
+        for doc_path, token, message in cases:
+            with self.subTest(message=message):
+                fields = {"extensions": ["nope" if "nope" in message else "rules-core"]}
+                text = self.write(doc_path, fields, token=token, expect_error=True)
+                self.assertIn(message, text)
+        self.assertNotIn(
+            "extensions",
+            self.read(self.path("weapons"), token=self.admin_token)["fields"],
+        )
+
+    def test_a_template_requires_only_canon_and_its_own_homebrew(self):
+        """No requirement on another campaign's or master's homebrew, nor on
+        itself; a lore template's requirement on its master's lore follows
+        the copies into an adopting campaign."""
+        from apps.plots.lore import copy_homebrew
+
+        core = self.objects["templates"][0]
+        brewed = self.objects["templates"][1]
+        sibling = Template.objects.create(
+            name_de="Geschwister",
+            category=self.talents,
+            is_homebrew=True,
+            homebrew_campaign=self.campaign,
+            created_by=self.gm,
+        )
+        foreign = Template.objects.create(
+            name_de="Fremd",
+            category=self.talents,
+            is_homebrew=True,
+            homebrew_campaign=self.other_campaign,
+            created_by=self.outsider,
+        )
+        path = self.path("templates")
+        # Staff read everything, so only the rule keeps the foreign one out.
+        self.write(
+            path,
+            {
+                "requirements": [
+                    {"required_template": core.pk},
+                    {"required_template": sibling.pk},
+                ]
+            },
+            token=self.staff_token,
+        )
+        self.assertEqual(
+            {row.required_template for row in brewed.templaterequirement_set.all()},
+            {core, sibling},
+        )
+        for target in (foreign.pk, brewed.pk, "Fremd"):
+            with self.subTest(target=target):
+                text = self.write(
+                    path,
+                    {"requirements": [{"required_template": target}]},
+                    token=self.staff_token,
+                    expect_error=True,
+                )
+                self.assertIn("required_template: no choice", text)
+        # Creating: the game master's campaign template, the same rule.
+        where = f"/campaigns/{self.campaign.slug}/templates/"
+        fields = {"name": "Neu", "category": "Talente"}
+        self.write(
+            where,
+            fields | {"requirements": [{"required_template": foreign.pk}]},
+            token=self.gm_token,
+            expect_error=True,
+        )
+        self.write(
+            where,
+            fields | {"requirements": [{"required_template": sibling.pk}]},
+            token=self.gm_token,
+        )
+        # Canon requires canon only.
+        self.write(
+            self.path("templates", "core"),
+            {"requirements": [{"required_template": sibling.pk}]},
+            token=self.admin_token,
+            expect_error=True,
+        )
+
+        # Lore requires the master's lore, and its copies each other's.
+        lore = f"/plots/{self.master.pk}/templates/"
+        first = self.created(
+            "templates",
+            self.write(
+                lore, {"name": "Erste", "category": "Talente"}, token=self.staff_token
+            ),
+        )
+        second = self.created(
+            "templates",
+            self.write(
+                lore,
+                {
+                    "name": "Zweite",
+                    "category": "Talente",
+                    "requirements": [{"required_template": first.pk}],
+                },
+                token=self.staff_token,
+            ),
+        )
+        copies = copy_homebrew([first, second], campaign=self.campaign)
+        required = copies[second].templaterequirement_set.get().required_template
+        self.assertEqual(required, copies[first])

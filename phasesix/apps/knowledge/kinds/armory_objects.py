@@ -25,6 +25,7 @@ from apps.knowledge.kinds.rules_objects import (
     ObjectDoc,
     ObjectSpec,
     RowList,
+    canon_list_patterns,
     everything,
     homebrew_list_patterns,
     modifier_rows,
@@ -180,6 +181,8 @@ search_riot_gear = object_searcher(RIOT_GEAR)
 patterns = [
     *object_patterns(WEAPON, WeaponDoc),
     *homebrew_list_patterns(WEAPON),
+    *canon_list_patterns(WEAPON),
     *object_patterns(RIOT_GEAR, RiotGearDoc),
     *homebrew_list_patterns(RIOT_GEAR),
+    *canon_list_patterns(RIOT_GEAR),
 ]

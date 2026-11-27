@@ -16,6 +16,7 @@ from apps.knowledge.kinds.rules_objects import (
     ObjectDoc,
     ObjectSpec,
     RowList,
+    canon_list_patterns,
     everything,
     homebrew_list_patterns,
     modifier_rows,
@@ -123,4 +124,5 @@ search_body_modifications = object_searcher(BODY_MODIFICATION)
 patterns = [
     *object_patterns(BODY_MODIFICATION, BodyModificationDoc),
     *homebrew_list_patterns(BODY_MODIFICATION),
+    *canon_list_patterns(BODY_MODIFICATION),
 ]
