@@ -43,7 +43,8 @@
           {% endblocktrans %}
         </p>
         {% if object.is_consumed_by_dread %}
-          <span class="h4 consumed-by-dread-effect">{% trans "You are consumed by dread" %}</span>
+          {% trans "You are consumed by dread" as dread %}
+          <span class="h4 consumed-by-dread-effect" data-text="{{ dread }}">{{ dread }}</span>
         {% else %}
           <span class="h4">{% trans "You are not consumed by dread" %}</span>
         {% endif %}

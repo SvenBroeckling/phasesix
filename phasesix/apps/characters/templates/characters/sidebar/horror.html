@@ -26,7 +26,8 @@
   {% endwith %}
 
   {% if object.is_consumed_by_dread %}
-    <p class="sidebar-callout consumed-by-dread-effect">{% trans "You are consumed by dread" %}</p>
+    {% trans "You are consumed by dread" as dread %}
+    <p class="sidebar-callout consumed-by-dread-effect" data-text="{{ dread }}">{{ dread }}</p>
   {% endif %}
 
   {% if may_edit %}

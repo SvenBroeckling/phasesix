@@ -11,12 +11,38 @@
 }
 
 .ws-dice-result span.dice-box {
+  // Positioned like the crit dice, so each die still paints over the glow of the one before it.
+  position: relative;
   min-width: 25px;
 }
 
+// A crit die glows yellow and pulses. Only the opacity of a brighter layer between the die's background and its
+// number is animated: animating the background and box-shadow repainted the whole page 60 times a second, also
+// for dice scrolled out of view (report-C1).
 .ws-dice-result span.crit {
-  animation: glowing 5000ms infinite;
+  isolation: isolate;
+  background-color: #aaaa00;
+  box-shadow: 0 0 1px #aaaa00;
   color: black;
+}
+
+.ws-dice-result span.crit::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background-color: #ffff00;
+  box-shadow: 0 0 15px #ffff00;
+  opacity: 0;
+  pointer-events: none;
+  animation: glowing 5000ms infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-dice-result span.crit::after {
+    animation: none;
+  }
 }
 
 .ws-dice-result span.exploded {
@@ -33,16 +59,7 @@
 }
 
 @keyframes glowing {
-  0% {
-    background-color: #aaaa00;
-    box-shadow: 0 0 1px #aaaa00;
-  }
   50% {
-    background-color: #FFFF00;
-    box-shadow: 0 0 15px #FFFF00;
-  }
-  100% {
-    background-color: #aaaa00;
-    box-shadow: 0 0 1px #aaaa00;
+    opacity: 1;
   }
 }

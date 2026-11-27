@@ -42,20 +42,62 @@
     width: 8px;
 }
 
+// The dread label glows red and pulses. The glow sits on two copies of the text (data-text) with transparent
+// glyphs under the label, the weak one fading out while the strong one fades in. Only their opacity is animated:
+// an animated text-shadow made Chrome repaint and lay out the whole page 60 times a second for as long as the
+// label was on screen (report-C1).
 .consumed-by-dread-effect {
+    position: relative;
+    isolation: isolate;
     color: red;
-    text-shadow: 0 0 5px red, 2px 2px 3px rgba(255, 0, 0, 0.5);
+}
+
+// Inline, the copies could not lie over a label that wraps. The .h4 margin never applied to the inline label.
+span.consumed-by-dread-effect {
+    display: inline-block;
+    margin-bottom: 0;
+}
+
+.consumed-by-dread-effect::before,
+.consumed-by-dread-effect::after {
+    // "/ ''" keeps screen readers from reading the label three times.
+    content: #{'attr(data-text) / ""'};
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    box-sizing: border-box;
+    padding: inherit;
+    color: transparent;
+    pointer-events: none;
     animation: bleed 2s infinite;
 }
 
+.consumed-by-dread-effect::before {
+    text-shadow: 0 0 5px red, 2px 2px 3px rgba(255, 0, 0, 0.5);
+    animation-name: bleed-fade;
+}
+
+.consumed-by-dread-effect::after {
+    text-shadow: 0 0 15px red, 2px 2px 8px rgba(255, 0, 0, 0.8);
+    opacity: 0;
+}
+
 @keyframes bleed {
-    0% {
-        text-shadow: 0 0 5px red, 2px 2px 3px rgba(255, 0, 0, 0.5);
-    }
     50% {
-        text-shadow: 0 0 15px red, 2px 2px 8px rgba(255, 0, 0, 0.8);
-    }
-    100% {
-        text-shadow: 0 0 5px red, 2px 2px 3px rgba(255, 0, 0, 0.5);
+        opacity: 1;
     }
 }
+
+@keyframes bleed-fade {
+    50% {
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .consumed-by-dread-effect::before,
+    .consumed-by-dread-effect::after {
+        animation: none;
+    }
+}
+

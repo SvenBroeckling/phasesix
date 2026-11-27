@@ -18,5 +18,6 @@
 {% endfor %}
 
 {% if character.is_consumed_by_dread %}
-  <span class="consumed-by-dread-effect">{% trans "Dread" %}</span>
+  {% trans "Dread" as dread %}
+  <span class="consumed-by-dread-effect" data-text="{{ dread }}">{{ dread }}</span>
 {% endif %}
