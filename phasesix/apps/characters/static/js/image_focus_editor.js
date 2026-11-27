@@ -91,6 +91,11 @@ document.addEventListener("DOMContentLoaded", () => {
         initTriggers(event.detail?.target || document);
     });
 
+    // Card lists load their tabs, search results and "Show more" pages later (searchable_object_card_list.js).
+    document.addEventListener("object-cards:inserted", (event) => {
+        initTriggers(event.detail?.container || event.target);
+    });
+
     image.addEventListener("load", positionMarker);
     // The modal shows after its backdrop fades in: a quickly loaded image was measured hidden.
     modalElement.addEventListener("shown.bs.modal", positionMarker);
