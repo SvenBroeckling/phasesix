@@ -43,19 +43,23 @@ from django.utils import translation
 from apps.homebrew.models import make_lore
 from apps.homebrew.pages import site_url
 from apps.knowledge.docs import (
+    HOMEBREW_LISTS,
     LANGUAGES,
     Doc,
     Entry,
+    HomebrewList,
     check_choice,
     check_range,
     check_type,
     document,
     image_url,
+    index,
     link,
     save_image,
     searcher,
 )
 from apps.knowledge.kinds.data import (
+    HIDDEN_HOMEBREW_NOTE,
     _campaign_ref,
     _short,
     _with_visibility,
@@ -63,6 +67,7 @@ from apps.knowledge.kinds.data import (
     campaign_homebrew_q,
     editable_plots,
     listed_characters,
+    readable_character,
     visibility_values,
     write_visibility,
 )
@@ -72,6 +77,7 @@ from apps.knowledge.kinds.foes import (
     _names,
     visibility_fields,
 )
+from apps.knowledge.kinds.plots import LoreList, lore_extensions
 from apps.knowledge.kinds.world import matching, untranslated
 from apps.rules.models import CHARACTER_ASPECT_CHOICES
 
@@ -358,6 +364,13 @@ class ObjectSpec:
     frontmatter, ``text`` the translated field that opens the body,
     ``sections`` further text fields, each under its own heading, and
     ``values`` gives ``{label: value}`` of the body's values.
+
+    For the homebrew lists (:func:`homebrew_list_patterns`): ``plural`` names
+    the objects in titles and hints, ``relation`` the character's list a new
+    object is added through (``/characters/<slug>/<relation>/``), ``lore``
+    whether master plots have them as plot lore. ``after_create`` is called
+    as ``after_create(obj, fields, user)`` once a new object and its rows are
+    saved (a weapon's default attack modes).
     """
 
     key: str
@@ -379,6 +392,14 @@ class ObjectSpec:
     sections: tuple = ()
     values: object = None
     related: tuple = ()
+    plural: str = None
+    relation: str = None
+    lore: bool = True
+    after_create: object = None
+
+    @property
+    def plural_name(self):
+        return self.plural or f"{self.singular}s"
 
     @property
     def has_image(self):
@@ -623,6 +644,8 @@ def create_object(
     if spec.has_extensions:
         obj.extensions.set(extensions)
     write_later(obj)
+    if spec.after_create:
+        spec.after_create(obj, fields, user)
     return link(spec.key, id=obj.pk)
 
 
@@ -741,3 +764,223 @@ def object_searcher(spec):
 
     search.__name__ = f"search_{spec.segment.replace('-', '_')}"
     return searcher(search)
+
+
+# The homebrew lists
+
+
+def _sorted_entries(spec, objects):
+    return sorted(
+        (object_entry(spec, obj) for obj in objects), key=lambda e: e.title.lower()
+    )
+
+
+def create_hint(spec, where, user):
+    """What an editor writes to a homebrew list of ``spec`` ``where`` (``"for
+    the campaign"``) to create one."""
+    required = list(spec.required)
+    choices = "".join(
+        f"; {name}: {_names(spec.choices[name].objects(user))}"
+        for name in required
+        if name in spec.choices and spec.choices[name].listed
+    )
+    choices += "".join(
+        f"; {name}: {code_names(codes)}" for name, codes in spec.codes.items()
+    )
+    image = " and upload its image there" if spec.has_image else ""
+    article = "an" if spec.singular[0] in "aeiou" else "a"
+    adding = (
+        f' Add it to a character by writing {{"id": <{spec.singular} id>}} to '
+        f"the character's {spec.relation} list."
+        if spec.relation
+        else ""
+    )
+    return (
+        f" Write here to create a homebrew {spec.singular} {where} with the "
+        f"fields of {article} {spec.singular} document ({', '.join(spec.fields)}; "
+        f"required: {', '.join(required)}{choices}). The result is its path: "
+        f"write it again with the other language{image}.{adding}"
+    )
+
+
+class CampaignObjectsIndex(Doc):
+    """``/campaigns/<slug>/<segment>/index.md``: the campaign's homebrew of
+    ``spec``; its game master creates one by writing here."""
+
+    spec = None
+
+    def get_campaign(self):
+        from apps.campaigns.models import Campaign
+
+        campaign = get_object_or_404(Campaign, slug=self.campaign)
+        if not campaign.may_view(self.user):
+            raise PermissionDenied("You may not view this campaign.")
+        return campaign
+
+    def read(self):
+        spec = self.spec
+        campaign = self.get_campaign()
+        # All of it for the game master, marked where players do not see it;
+        # the rest only what players see.
+        objects = (
+            spec.model.objects.homebrew_seen_by(campaign, self.user)
+            .filter(pk__in=visible_objects(spec.model, self.user).values("pk"))
+            .select_related(spec.category)
+        )
+        if campaign.may_edit(self.user):
+            objects = objects.with_player_visibility(campaign)
+        intro = (
+            f"Homebrew {spec.plural_name} of [{campaign.name}]"
+            f"({link('campaign', slug=campaign.slug)})."
+        )
+        if campaign.may_edit(self.user):
+            intro += create_hint(spec, "for the campaign", self.user) + (
+                f" A new {spec.singular} is hidden from the players until you "
+                "show it: write visible_to_players: true with it, or to its "
+                "document later. " + HIDDEN_HOMEBREW_NOTE
+            )
+        return index(
+            f"{campaign.name}: homebrew {spec.plural_name}",
+            {spec.plural_name.capitalize(): _sorted_entries(spec, objects)},
+            intro=intro,
+        )
+
+    def write(self, fields):
+        campaign = self.get_campaign()
+        if not campaign.may_edit(self.user):
+            raise PermissionDenied(
+                f"Only the game master may create {self.spec.plural_name} here."
+            )
+        # Made through the MCP, mostly for the plot (treasure, keys): hidden
+        # from players until the game master shows it, like the foe list's.
+        return create_object(
+            self.spec,
+            self.user,
+            fields,
+            extensions=campaign.extensions.all(),
+            campaign=campaign,
+            visible=False,
+        )
+
+
+class CharacterObjectsIndex(Doc):
+    """``/characters/<slug>/homebrew-<segment>/index.md``: the homebrew of
+    ``spec`` made for the character; whoever may edit it creates one here.
+    It also belongs to the character's campaign, as on the sheet."""
+
+    spec = None
+
+    def read(self):
+        spec = self.spec
+        character = readable_character(self.user, self.character)
+        # A character's homebrew alone has no players to hide it from; what
+        # its campaign's players may not see visible_objects leaves out.
+        objects = (
+            visible_objects(spec.model, self.user)
+            .filter(
+                pk__in=spec.model.objects.homebrew(character=character, secrets=True)
+            )
+            .select_related(spec.category)
+        )
+        intro = (
+            f"Homebrew {spec.plural_name} made for [{character.name}]"
+            f"({link('character', slug=character.slug)})."
+        )
+        if character.may_edit(self.user):
+            intro += create_hint(spec, "for the character", self.user)
+        return index(
+            f"{character.name}: homebrew {spec.plural_name}",
+            {spec.plural_name.capitalize(): _sorted_entries(spec, objects)},
+            intro=intro,
+        )
+
+    def write(self, fields):
+        character = readable_character(self.user, self.character)
+        if not character.may_edit(self.user):
+            raise PermissionDenied(
+                f"You may not create {self.spec.plural_name} for this character."
+            )
+        # An NPC's homebrew is plot-side material: hidden from players at
+        # first, like what the game master makes for the plot.
+        return create_object(
+            self.spec,
+            self.user,
+            fields,
+            extensions=character.extensions.all(),
+            campaign=character.pc_or_npc_campaign,
+            character=character,
+            visible=not character.is_plot_character,
+        )
+
+
+class PlotObjectsIndex(LoreList):
+    """``/plots/<id>/<segment>/index.md``: the master's plot lore of
+    ``spec``; its editors create one by writing here."""
+
+    spec = None
+
+    def read(self):
+        spec = self.spec
+        plot = self.master()
+        objects = spec.model.objects.lore(plot).select_related(spec.category)
+        intro = (
+            f"Plot lore {spec.plural_name} of [{plot.name}]"
+            f"({link('plot', plot=plot.pk)}): the master plot's own "
+            f"{spec.plural_name}. Campaigns that adopt the plot get their own "
+            f"copies. Elements cannot link {spec.plural_name}; name them in the "
+            "element's text."
+        ) + create_hint(spec, "as plot lore", self.user)
+        return index(
+            f"{plot.name}: plot {spec.plural_name}",
+            {spec.plural_name.capitalize(): _sorted_entries(spec, objects)},
+            intro=intro,
+        )
+
+    def write(self, fields):
+        plot = self.master()
+        return create_object(
+            self.spec, self.user, fields, extensions=lore_extensions(plot), plot=plot
+        )
+
+
+def homebrew_list_patterns(spec):
+    """The routes of ``spec``'s homebrew lists (see ``docs.HomebrewList``),
+    registered so the campaign, character and plot documents and the
+    character's relation list link them: a campaign's, a character's and,
+    with ``spec.lore``, a master plot's."""
+    segment = spec.segment
+    HOMEBREW_LISTS.append(
+        HomebrewList(
+            model=spec.model,
+            segment=segment,
+            singular=spec.singular,
+            plural=spec.plural_name,
+            lore=spec.lore,
+        )
+    )
+    name = spec.model.__name__
+
+    def doc_class(base, **extra):
+        return type(f"{base.__name__}{name}", (base,), {"spec": spec, **extra})
+
+    patterns = [
+        path(
+            f"campaigns/<slug:campaign>/{segment}/index.md",
+            doc_class(CampaignObjectsIndex),
+            name=f"campaign-{segment}",
+        ),
+        path(
+            f"characters/<slug:character>/homebrew-{segment}/index.md",
+            doc_class(CharacterObjectsIndex),
+            name=f"character-homebrew-{segment}",
+        ),
+    ]
+    if spec.lore:
+        patterns.append(
+            path(
+                f"plots/<int:plot>/{segment}/index.md",
+                doc_class(PlotObjectsIndex, campaign_list=f"campaign-{segment}"),
+                name=f"plot-{segment}",
+            )
+        )
+    return patterns

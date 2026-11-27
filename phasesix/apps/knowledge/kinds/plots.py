@@ -36,6 +36,7 @@ from apps.campaigns.own_worlds import generic_world_extension
 from apps.characters.models import Character
 from apps.content_warnings import lists as warning_lists
 from apps.knowledge.docs import (
+    HOMEBREW_LISTS,
     Doc,
     Entry,
     assign,
@@ -43,6 +44,7 @@ from apps.knowledge.docs import (
     check_range,
     check_ranges,
     document,
+    homebrew_list_links,
     image_url,
     index,
     link,
@@ -329,7 +331,7 @@ class PlotView:
             return {}
         return {
             "lore_foes": link("plot-foes", plot=self.plot.pk),
-            "lore_items": link("plot-items", plot=self.plot.pk),
+            **homebrew_list_links("plot", plot=self.plot.pk),
         }
 
     def homebrew_entries(self):
@@ -348,10 +350,14 @@ class PlotView:
                     "Plot foes",
                     "The plot's own foes (plot lore); create new ones.",
                 ),
-                Entry(
-                    link("plot-items", plot=plot.pk),
-                    "Plot items",
-                    "The plot's own items (plot lore); create new ones.",
+                *(
+                    Entry(
+                        link(f"plot-{entry.segment}", plot=plot.pk),
+                        f"Plot {entry.plural}",
+                        f"The plot's own {entry.plural} (plot lore); create new ones.",
+                    )
+                    for entry in HOMEBREW_LISTS
+                    if entry.lore
                 ),
             ]
         return [
@@ -360,10 +366,13 @@ class PlotView:
                 "Campaign foes",
                 "The campaign's homebrew foes; create new ones.",
             ),
-            Entry(
-                link("campaign-items", campaign=plot.campaign.slug),
-                "Campaign items",
-                "The campaign's homebrew items; create new ones.",
+            *(
+                Entry(
+                    link(f"campaign-{entry.segment}", campaign=plot.campaign.slug),
+                    f"Campaign {entry.plural}",
+                    f"The campaign's homebrew {entry.plural}; create new ones.",
+                )
+                for entry in HOMEBREW_LISTS
             ),
         ]
 
