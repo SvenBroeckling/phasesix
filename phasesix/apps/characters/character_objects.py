@@ -1114,12 +1114,15 @@ class FoeObject(CharacterObject):
             .prefetch_cards(qs)
             # The owners the motives rule asks per card
             # (``homebrew.visibility.shows_motives``): the campaign's game
-            # master, that of the campaign of a character's own foe (the
-            # campaign it plays in, or its plot's), a lore foe's master plot.
+            # master, the character a foe was brewed for (whether its creator
+            # may still edit it) and the campaign of a character's own foe
+            # (the campaign it plays in, or its plot's), a lore foe's master
+            # plot.
             .select_related(
                 "type",
                 "wiki_page__world",
                 "homebrew_campaign__created_by",
+                "homebrew_character__created_by",
                 "homebrew_character__campaign__created_by",
                 "homebrew_character__plot__campaign__created_by",
                 "homebrew_plot",
