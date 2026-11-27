@@ -78,6 +78,15 @@ function paneIsFresh(pane, query) {
     return pane.loaded && pane.query === query;
 }
 
+/**
+ * Whether a failed tab load shows its error and "Try again": not when the load was cancelled
+ * (a newer load of the tab, a search), was replaced by a newer load, or a search started
+ * meanwhile, which fills or re-marks the panes itself.
+ */
+function loadFailureShowsError(aborted, stillCurrent, sameQuery) {
+    return !aborted && stillCurrent && sameQuery;
+}
+
 // ---- page wiring ----
 
 if (typeof document !== "undefined") {
@@ -158,7 +167,30 @@ if (typeof document !== "undefined") {
             );
         }
 
+        function clearLoadError(pane) {
+            pane.querySelector("[data-pane-error]")?.remove();
+        }
+
+        /** A failed tab load says so in the tab, with a button that loads it again. */
+        function showLoadError(list, pane) {
+            clearLoadError(pane);
+            const box = document.createElement("div");
+            box.className = "searchable-object-card-list-load-error alert alert-warning d-flex flex-wrap align-items-center gap-2";
+            box.setAttribute("role", "alert");
+            box.dataset.paneError = "";
+            const text = document.createElement("span");
+            text.textContent = list.dataset.loadErrorLabel || "The cards could not be loaded.";
+            const retry = document.createElement("button");
+            retry.type = "button";
+            retry.className = "btn btn-sm btn-outline-primary";
+            retry.dataset.paneRetry = "";
+            retry.textContent = list.dataset.retryLabel || "Try again";
+            box.append(text, retry);
+            pane.insertBefore(box, gridOf(pane));
+        }
+
         function fillPane(pane, html, query) {
+            clearLoadError(pane);
             gridOf(pane).innerHTML = html;
             pane.setAttribute("data-loaded", "");
             pane.dataset.query = query;
@@ -182,6 +214,7 @@ if (typeof document !== "undefined") {
             const controller = new AbortController();
             state.paneLoads.set(key, controller);
             const query = state.query;
+            clearLoadError(pane);
             setBusy(pane, true);
             fetch(cardListUrl(list.dataset.listUrl, query, { pane: key }), { signal: controller.signal })
                 .then((response) => (response.ok ? response.text() : Promise.reject(response.status)))
@@ -191,7 +224,13 @@ if (typeof document !== "undefined") {
                         fillPane(pane, html, query);
                     }
                 })
-                .catch(() => {})
+                .catch(() => {
+                    // Not marked loaded, so opening the tab again also retries.
+                    const current = state.paneLoads.get(key) === controller;
+                    if (loadFailureShowsError(controller.signal.aborted, current, state.query === query)) {
+                        showLoadError(list, pane);
+                    }
+                })
                 .finally(() => {
                     if (state.paneLoads.get(key) === controller) {
                         state.paneLoads.delete(key);
@@ -377,6 +416,16 @@ if (typeof document !== "undefined") {
                 list.querySelector("[data-card-filters]")?.reset();
                 search(list);
                 input?.focus();
+                return;
+            }
+
+            const retry = event.target.closest("[data-pane-retry]");
+            if (retry) {
+                const pane = retry.closest("[data-pane]");
+                const list = pane && searchable(pane);
+                if (list) {
+                    loadPane(list, pane);
+                }
                 return;
             }
 

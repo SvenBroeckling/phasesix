@@ -4479,7 +4479,7 @@ class CharacterObjectPickerQueryTests(TestCase):
                 self.assertEqual(few, many)
                 # Each category with cards is a tab once, empty ones not at all;
                 # only the open tab comes with its cards, the others load as they
-                # open, in the order of their ids.
+                # open. Cards of the same name come in the order of their ids.
                 self.assertEqual(
                     sorted(
                         (pane.label, pane.total)
@@ -4493,6 +4493,29 @@ class CharacterObjectPickerQueryTests(TestCase):
                 self.assertEqual(len(ids), 5)
                 self.assertEqual(ids, sorted(ids))
                 self.assertContains(tab, f"Tools {object_type}", count=5)
+
+    def test_someone_elses_character_gets_neither_tabs_nor_searches(self):
+        self.add_item("Tools")
+        url = reverse(
+            "characters:xhr_character_objects",
+            kwargs={"pk": self.character.pk, "object_type": "item"},
+        )
+        key = str(ItemType.objects.get(name_de="Tools").pk)
+        self.client.force_login(User.objects.create_user("picker-stranger"))
+        for params in ({}, {"pane": key}, {"search": "1", "q": "tools"}):
+            with self.subTest(params=params):
+                response = self.client.get(url, params)
+                self.assertEqual(response.status_code, 403)
+                self.assertNotContains(response, "Tools item", status_code=403)
+
+    def test_the_list_carries_its_load_error_in_the_readers_language(self):
+        self.add_item("Tools")
+        self.client.cookies["django_language"] = "de"
+        modal, _queries = self.picker("item")
+        self.assertContains(
+            modal, 'data-load-error-label="Die Karten ließen sich nicht laden."'
+        )
+        self.assertContains(modal, 'data-retry-label="Erneut versuchen"')
 
     def test_the_list_answers_its_tabs_and_searches(self):
         from apps.characters.character_objects import PAGE_SIZE
@@ -4775,11 +4798,73 @@ class CharacterObjectSearchTests(TestCase):
 
         self.assertEqual((len(first.objects), first.has_more), (PAGE_SIZE, True))
         self.assertEqual((len(second.objects), second.has_more), (6, False))
-        ids = [foe.pk for foe in first.objects + second.objects]
-        self.assertEqual(ids, sorted(ids))
+        # By name: "Spatz 10" before "Spatz 2".
         self.assertEqual(
-            foes.pane_page(beasts, "spatz", offset=30).objects[0].name, "Spatz 30"
+            [foe.name for foe in first.objects + second.objects],
+            ["Grauer Wolf", "Krähe", "Rabe"] + sorted(f"Spatz {n}" for n in range(33)),
         )
+        self.assertEqual(
+            [foe.name for foe in foes.pane_page(beasts, "spatz", offset=30).objects],
+            ["Spatz 7", "Spatz 8", "Spatz 9"],
+        )
+
+    def test_pages_of_cards_with_the_same_name_neither_repeat_nor_skip_one(self):
+        from apps.characters.character_objects import PAGE_SIZE
+
+        same = [self.foe("Spatz", self.beasts).pk for _number in range(PAGE_SIZE + 3)]
+        foes = self.foes()
+        beasts = str(self.beasts.pk)
+
+        first = foes.pane_page(beasts, "spatz")
+        second = foes.pane_page(beasts, "spatz", offset=first.next_offset)
+
+        self.assertEqual([foe.pk for foe in first.objects + second.objects], same)
+
+    def test_tabs_and_cards_come_in_the_readers_alphabetical_order(self):
+        from django.utils import translation
+
+        # Upper and lower case and umlauts do not matter: the database's own
+        # C collation would put "Äffchen" and "ape" last.
+        self.foe("Äffchen", self.beasts, "ape")
+        self.foe("Zecke", self.beasts, "Tick")
+        expected = {
+            "de": (
+                ["Leute", "Tiere"],
+                ["Äffchen", "Grauer Wolf", "Krähe", "Rabe", "Zecke"],
+            ),
+            # Without an English name the German one counts, as shown.
+            "en": (
+                ["Beasts", "People"],
+                ["ape", "Grey wolf", "Krähe", "Raven", "Tick"],
+            ),
+        }
+        for language, (tabs, cards) in expected.items():
+            with self.subTest(language=language), translation.override(language):
+                foes = self.foes()
+                self.assertEqual([pane.label for pane in foes.category_panes], tabs)
+                page = foes.pane_page(str(self.beasts.pk))
+                self.assertEqual([foe.name for foe in page.objects], cards)
+                # The first tab in that order opens, by itself and after a search.
+                first = foes.category_panes[0].key
+                self.assertEqual(foes.initial_pane, first)
+                self.assertEqual(foes.search_response("", {})["open"], first)
+
+    def test_every_object_types_tabs_and_cards_are_in_name_order(self):
+        from django.db.models.functions import Collate
+
+        from apps.characters import character_objects
+
+        for object_class in character_objects.CharacterObject.__subclasses__():
+            with self.subTest(object_type=object_class.object_type):
+                listing = object_class(RequestFactory().get("/"), self.character)
+                for qs in (
+                    listing.order_categories(object_class.model.objects.all()),
+                    listing.in_list_order(object_class.child_model.objects.all()),
+                ):
+                    by_name, by_id = qs.query.order_by
+                    self.assertIsInstance(by_name.expression, Collate)
+                    self.assertEqual(by_id, "pk")
+                    self.assertIn("name_de", str(qs.query))
 
     def test_the_open_pane_follows_the_tabs_rule(self):
         from apps.characters.character_objects import choose_open_pane

@@ -11,7 +11,7 @@ const SCRIPT = readFileSync(new URL("../static/js/searchable_object_card_list.js
 
 const page = vm.createContext({ URL, URLSearchParams });
 vm.runInContext(SCRIPT, page);
-const { cardListUrl, searchParams, hiddenPanes, showsEmptyState, paneIsFresh } = page;
+const { cardListUrl, searchParams, hiddenPanes, showsEmptyState, paneIsFresh, loadFailureShowsError } = page;
 
 test("a request keeps the list's own query and adds the search and its parameters", () => {
   const modal = "/xhr_character_objects/foe?campaign_pk=3&omit_category_list=true&place=plot";
@@ -57,4 +57,12 @@ test("a tab loads again unless it holds the cards of the current search", () => 
   assert.equal(paneIsFresh({ loaded: true, query: "" }, "q=wolf"), false, "loaded before the search");
   assert.equal(paneIsFresh({ loaded: true, query: "q=wolf" }, "q=wolf"), true);
   assert.equal(paneIsFresh({ loaded: false, query: "" }, ""), false, "a placeholder");
+});
+
+test("only a failed load that still counts shows its error and the retry", () => {
+  assert.equal(loadFailureShowsError(false, true, true), true);
+  // Cancelled by a newer load or a search, replaced by a newer load, or a search started.
+  assert.equal(loadFailureShowsError(true, true, true), false);
+  assert.equal(loadFailureShowsError(false, false, true), false);
+  assert.equal(loadFailureShowsError(false, true, false), false);
 });

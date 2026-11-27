@@ -20,6 +20,8 @@
     {% endif %}
        data-added-label="{% trans 'Added' %}"
        data-bought-label="{% trans 'Bought' %}"
+       data-load-error-label="{% trans 'The cards could not be loaded.' %}"
+       data-retry-label="{% trans 'Try again' %}"
     {% if owned_ids is not None %}
        data-unique-objects
        data-owned-label="{% trans 'Already added' %}"
