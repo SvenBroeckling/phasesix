@@ -14,32 +14,42 @@ from apps.worlds.wiki_links import WikiLinks
 register = Library()
 
 #: The tabs of the character panel (characters/includes/character_panel_sections.html), in their order:
-#: key, sheet fragment (also its refresh event, ``refresh-character-<fragment>``), label, icon and the
-#: ``sheet_section_context`` flag that shows the tab (None: always).
+#: key, sheet fragment (also its refresh event, ``refresh-character-<fragment>``), label, icon classes and
+#: the ``sheet_section_context`` flag that shows the tab (None: always). The vehicles tab takes the
+#: character's icon instead (``vehicle_tab_icon``).
 PANEL_TABS = (
-    ("combat", "combat", _("Combat"), "gi-lorc-crossed-swords", None),
-    ("sheet", "character", _("Sheet"), "gi-delapouite-person", None),
-    ("gear", "gear", _("Gear"), "gi-lorc-battle-gear", None),
-    ("magic", "magic", _("Magic"), "gi-lorc-fairy-wand", "show_magic"),
-    ("pantheon", "pantheon", _("Belief"), "gi-lorc-ankh", "show_pantheon"),
+    ("combat", "combat", _("Combat"), "gi gi-lorc-crossed-swords", None),
+    ("sheet", "character", _("Sheet"), "gi gi-delapouite-person", None),
+    ("gear", "gear", _("Gear"), "gi gi-lorc-battle-gear", None),
+    ("magic", "magic", _("Magic"), "gi gi-lorc-fairy-wand", "show_magic"),
+    ("pantheon", "pantheon", _("Belief"), "gi gi-lorc-ankh", "show_pantheon"),
     (
         "body_modifications",
         "body_modifications",
         _("Body Modifications"),
-        "gi-delapouite-cyber-eye",
+        "gi gi-delapouite-cyber-eye",
         "show_body_modifications",
     ),
-    ("horror", "horror", _("Horror"), "gi-lorc-monster-grasp", "show_horror"),
+    ("horror", "horror", _("Horror"), "gi gi-lorc-monster-grasp", "show_horror"),
     (
         "vehicles",
         "vehicles",
         _("Vehicles"),
-        "gi-delapouite-steering-wheel",
+        "gi gi-delapouite-city-car",
         "show_vehicles",
     ),
-    ("recipes", "recipes", _("Recipes"), "gi-lorc-potion-ball", "show_recipes"),
-    ("notes", "notes", _("Notes"), "gi-delapouite-bookshelf", None),
+    ("recipes", "recipes", _("Recipes"), "gi gi-lorc-potion-ball", "show_recipes"),
+    ("notes", "notes", _("Notes"), "gi gi-delapouite-bookshelf", None),
 )
+
+
+@register.simple_tag
+def vehicle_tab_icon(character):
+    """The vehicle tab's icon classes: the character's world's or epoch's
+    (``apps.vehicles.icons.vehicle_icon``)."""
+    from apps.vehicles.icons import vehicle_icon
+
+    return vehicle_icon(character)
 
 
 @register.simple_tag(takes_context=True)
@@ -52,6 +62,10 @@ def panel_tabs(context, default="combat"):
         for key, fragment, label, icon, flag in PANEL_TABS
         if flag is None or context.get(flag)
     ]
+    character = context.get("object")
+    for tab in tabs:
+        if tab["key"] == "vehicles" and character is not None:
+            tab["icon"] = vehicle_tab_icon(character)
     keys = {tab["key"] for tab in tabs}
     active = default if default in keys else tabs[0]["key"]
     for tab in tabs:

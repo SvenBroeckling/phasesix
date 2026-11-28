@@ -30,7 +30,7 @@
                 aria-controls="panel-pane-{{ object.id }}-{{ tab.key }}"
                 aria-selected="{{ tab.active|yesno:'true,false' }}"
                 title="{{ tab.label }}">
-          <i class="gi {{ tab.icon }}" aria-hidden="true"></i>
+          <i class="{{ tab.icon }}" aria-hidden="true"></i>
           <span class="character-panel-tab-label">{{ tab.label }}</span>
         </button>
       </li>

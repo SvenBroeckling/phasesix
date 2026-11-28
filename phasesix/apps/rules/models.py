@@ -3,7 +3,7 @@ import itertools
 from django.conf import settings
 from django.contrib import admin
 from django.core.exceptions import FieldError
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.db.models import Prefetch, Q, QuerySet, Sum
 from django.urls import reverse
@@ -344,6 +344,25 @@ class Extension(ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         _("FA Icon Class"), max_length=30, default="fas fa-book"
     )
     fa_icon_latex = models.CharField(_("FA Icon LaTeX"), max_length=30, default="")
+    vehicle_icon = models.CharField(
+        _("vehicle icon"),
+        max_length=60,
+        blank=True,
+        default="",
+        db_default="",
+        validators=[
+            RegexValidator(
+                r"^((fas|far|fab) fa-[a-z0-9-]+|gi gi-[a-z0-9-]+)$",
+                _(
+                    "A Font Awesome class such as 'fas fa-ship' or a Game Icon such as 'gi gi-delapouite-sailboat'."
+                ),
+            )
+        ],
+        help_text=_(
+            "The icon of the character sheet's vehicle tab for characters of this "
+            "world or epoch; empty: no opinion (the world's, else the epoch's, else a car)."
+        ),
+    )
 
     ordering = models.IntegerField(_("ordering"), default=100)
 

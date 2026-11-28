@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n characters_extras %}
 {% comment %}
   The sheet's vehicle tab (extension vehicles; also in the table panel and the campaign sidebar): each of the
   character's vehicles on a plate with its mounts around it, its values, pools, fuel, damage and rolls
@@ -8,7 +8,7 @@
 <section class="vehicle-bay" data-vehicle-bay="{{ object.id }}">
   <header class="vehicle-bay-head">
     <h3 class="sheet-block-title">
-      <i class="gi gi-delapouite-steering-wheel" aria-hidden="true"></i>
+      <i class="{% vehicle_tab_icon object %}" aria-hidden="true"></i>
       <span>{% trans "Vehicles" %}</span>
       {% if vehicles %}<span class="sheet-count">{{ vehicles|length }}</span>{% endif %}
     </h3>

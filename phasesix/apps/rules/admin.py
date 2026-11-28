@@ -75,6 +75,7 @@ class ExtensionAdmin(ModelAdmin):
             {
                 "fields": (
                     ("fa_icon_class", "fa_icon_latex"),
+                    "vehicle_icon",
                     "image",
                     ("image_copyright", "image_copyright_url"),
                     ("image_focal_x", "image_focal_y"),
