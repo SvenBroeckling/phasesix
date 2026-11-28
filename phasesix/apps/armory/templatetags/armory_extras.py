@@ -1,6 +1,5 @@
 from dataclasses import replace
 
-
 from django.template import Context, Library, Template
 
 from apps.armory.models import Item, RiotGear, Weapon
