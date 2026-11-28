@@ -315,14 +315,16 @@ class BodyModificationsTest(GearTestCase):
         cls.torso = SocketLocation.objects.create(
             name_de="Torso", name_en="Torso", identifier="torso"
         )
-        cls.eye = cls.scoped(cls.modification("Eye", implants, price=25))
+        cls.eye = cls.scoped(
+            cls.modification("Eye", implants, price=25, activation="a")
+        )
         BodyModificationSocketLocation.objects.create(
             body_modification=cls.eye, socket_location=cls.head, socket_amount=2
         )
         cls.socketless = cls.scoped(cls.modification("Ghost", implants))
 
     @classmethod
-    def modification(cls, name, mod_type, price=1):
+    def modification(cls, name, mod_type, price=1, **fields):
         return BodyModification.objects.create(
             name_de=name,
             name_en=name,
@@ -330,6 +332,7 @@ class BodyModificationsTest(GearTestCase):
             description_en=name,
             type=mod_type,
             price=price,
+            **fields,
         )
 
     def test_available_lists_the_sockets(self):
@@ -349,12 +352,18 @@ class BodyModificationsTest(GearTestCase):
         self.assertEqual(self.coins(), 75)
         row = self.pc.characterbodymodification_set.get()
         self.assertEqual((row.socket_location, row.socket_amount), (self.head, 2))
+        # An activatable modification comes switched off.
+        self.assertFalse(row.is_active)
+        self.call("write", path=path, fields={"is_active": True})
+        row.refresh_from_db()
+        self.assertTrue(row.is_active)
         self.call("write", path=path, fields={"is_active": False})
         row.refresh_from_db()
         self.assertFalse(row.is_active)
         text = self.call("read", path=path)
         self.assertIn('socket_location: "Head"', text)
         self.assertIn("is_active: false", text)
+        self.assertIn('power: "off"', text)
         text = self.refused(path, {"socket_location": self.torso.pk})
         self.assertIn("unknown field 'socket_location'", text)
         self.call("delete", path=path)
@@ -373,6 +382,56 @@ class BodyModificationsTest(GearTestCase):
                 )
         self.assertFalse(self.pc.characterbodymodification_set.exists())
         self.assertEqual(self.coins(), 100)
+
+    def test_a_passive_modification_is_always_on(self):
+        lung = self.scoped(self.modification("Lung", self.eye.type))
+        BodyModificationSocketLocation.objects.create(
+            body_modification=lung, socket_location=self.torso
+        )
+        path = self.add("body-modifications", id=lung.pk, socket_location=self.torso.pk)
+        row = self.pc.characterbodymodification_set.get()
+        self.assertTrue(row.is_active)
+        text = self.refused(path, {"is_active": False})
+        # Passive rows have no switch to write.
+        self.assertIn("unknown field 'is_active'; writable: power_priority", text)
+        row.refresh_from_db()
+        self.assertTrue(row.is_active)
+
+    def test_the_energy_deficit_takes_modifications_offline(self):
+        generator = self.modification(
+            "Generator", self.eye.type, energy_consumption_ma=-2
+        )
+        arm = self.modification("Arm", self.eye.type, energy_consumption_ma=2)
+        leg = self.modification("Leg", self.eye.type, energy_consumption_ma=1)
+        rows = {
+            mod.name_en: self.pc.characterbodymodification_set.create(
+                body_modification=mod, socket_location=self.torso
+            )
+            for mod in (generator, arm, leg)
+        }
+        # 2 mA for 3 wanted: the newest (leg) can't keep power, the arm fits.
+        index = self.call("read", path=self.path("body-modifications"))
+        self.assertIn(
+            "Energy: 2 mA supplied, 2 mA drawn. Offline for lack of energy "
+            "(1 mA short), so their modifiers don't count: Leg.",
+            index,
+        )
+        self.assertIn("Torso, 1 mA, offline (not enough energy)", index)
+        leg_path = self.path("body-modifications", f"{rows['Leg'].pk}.md")
+        text = self.call("read", path=leg_path)
+        self.assertIn('power: "offline"', text)
+        self.assertIn("power_priority: 0", text)
+
+        # Kept powered first, the leg takes the arm's place.
+        self.call("write", path=leg_path, fields={"power_priority": 1})
+        text = self.call("read", path=leg_path)
+        self.assertIn('power: "on"', text)
+        arm_text = self.call(
+            "read", path=self.path("body-modifications", f"{rows['Arm'].pk}.md")
+        )
+        self.assertIn('power: "offline"', arm_text)
+        text = self.refused(leg_path, {"power_priority": 5})
+        self.assertIn("power_priority", text)
 
 
 class CurrenciesTest(GearTestCase):

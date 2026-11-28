@@ -28,8 +28,33 @@ class CharacterBodyModificationQuerySet(models.QuerySet):
     def usable_in_combat(self):
         return self.filter(body_modification__usable_in_combat=True)
 
+    def switched_on(self):
+        """Passive rows are always on, activatable ones when switched on
+        (``apps.characters.energy.is_switched_on``)."""
+        return self.filter(
+            models.Q(is_active=True) | models.Q(body_modification__activation="p")
+        )
+
 
 class CharacterBodyModification(models.Model):
+    """A body modification built into a character.
+
+    ``is_active`` is the switch of an activatable modification; a passive one
+    is always on, whatever it says. Whether a switched-on one has power is
+    ``Character.body_modification_power`` (``apps.characters.energy``).
+    """
+
+    POWER_PRIORITIES = (
+        (1, _("last to go offline")),
+        (0, _("normal")),
+        (-1, _("first to go offline")),
+    )
+    # The sidebar's modes (XhrModifyBodyModificationView) per priority.
+    POWER_PRIORITY_MODES = {
+        "priority_high": 1,
+        "priority_normal": 0,
+        "priority_low": -1,
+    }
     objects = CharacterBodyModificationQuerySet.as_manager()
     character = models.ForeignKey(Character, models.CASCADE)
     body_modification = models.ForeignKey(
@@ -41,6 +66,15 @@ class CharacterBodyModification(models.Model):
     is_active = models.BooleanField(_("is active"), default=True)
     socket_amount = models.IntegerField(_("socket amount"), default=1)
     charges_used = models.IntegerField(_("charges used"), default=0)
+    power_priority = models.SmallIntegerField(
+        _("power priority"),
+        choices=POWER_PRIORITIES,
+        default=0,
+        help_text=_(
+            "Who keeps power in an energy deficit; within one priority the "
+            "most recently installed goes offline first."
+        ),
+    )
     created_at = models.DateTimeField(_("created at"), auto_now_add=True)
 
     class Meta:
@@ -51,6 +85,25 @@ class CharacterBodyModification(models.Model):
 
     def may_edit(self, user):
         return self.character.may_edit(user)
+
+    @property
+    def is_switchable(self):
+        """Only activatable modifications are switched on and off."""
+        return self.body_modification.activation == "a"
+
+    @property
+    def power_priority_options(self):
+        """``(mode, label, chosen)`` per priority, for the sidebar's buttons."""
+        labels = dict(self.POWER_PRIORITIES)
+        return [
+            (mode, labels[value], value == self.power_priority)
+            for mode, value in self.POWER_PRIORITY_MODES.items()
+        ]
+
+    @property
+    def power_state(self):
+        """``on``, ``off`` or ``offline`` (``apps.characters.energy``)."""
+        return self.character.body_modification_power().state(self)
 
     @property
     def charges_left(self):

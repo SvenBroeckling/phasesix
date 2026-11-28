@@ -22,6 +22,7 @@ from apps.characters.character_objects import (
     RiotGearObject,
     WeaponObject,
 )
+from apps.characters.energy import energy_use, is_switched_on
 from apps.characters.models import (
     CharacterBodyModification,
     CharacterCurrency,
@@ -313,14 +314,41 @@ class BodyModificationsRelation(GearRelation):
             "in available.md."
         ),
     }
-    fields = {"is_active": "true if the modification is switched on."}
+    fields = {
+        "is_active": (
+            "true if the activatable modification is switched on; passive ones "
+            "are always on."
+        ),
+        "power_priority": (
+            "Who keeps power in an energy deficit: 1 last to go offline, 0 "
+            "normal, -1 first to go offline; within one priority the most "
+            "recently installed goes offline first."
+        ),
+    }
 
     def rows(self, character):
-        return (
-            super()
-            .rows(character)
-            .select_related("body_modification__type", "socket_location")
+        # Through the character, so every row shares its body_modification_power.
+        return character.characterbodymodification_set.select_related(
+            "body_modification__type", "socket_location"
         )
+
+    def field_hints(self, row):
+        hints = dict(self.fields)
+        if not row.is_switchable:
+            del hints["is_active"]
+        return hints
+
+    def summary(self, character):
+        """The energy balance and what an energy deficit takes offline."""
+        power = character.body_modification_power()
+        text = f"Energy: {power.supply} mA supplied, {power.demand} mA drawn."
+        if power.offline:
+            names = ", ".join(str(row) for row in power.offline)
+            text += (
+                f" Offline for lack of energy ({power.shortfall} mA short), so "
+                f"their modifiers don't count: {names}."
+            )
+        return text
 
     def catalog(self, character):
         return (
@@ -358,14 +386,23 @@ class BodyModificationsRelation(GearRelation):
         return {"socket_location_pk": str(value)}
 
     def describe_row(self, row):
-        return f"{row.socket_location}" + ("" if row.is_active else ", inactive")
+        state = {
+            "on": "",
+            "off": ", switched off",
+            "offline": ", offline (not enough energy)",
+        }[row.power_state]
+        return f"{row.socket_location}, {energy_use(row)} mA{state}"
 
     def row_values(self, row):
         return {
             "modification_type": str(row.body_modification.type),
             "socket_location": str(row.socket_location),
             "socket_amount": row.socket_amount,
-            "is_active": row.is_active,
+            "activation": row.body_modification.get_activation_display(),
+            "is_active": is_switched_on(row),
+            "energy_consumption_ma": energy_use(row),
+            "power": row.power_state,
+            "power_priority": row.power_priority,
         }
 
 

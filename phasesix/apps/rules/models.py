@@ -47,7 +47,7 @@ CHARACTER_ASPECT_CHOICES = (
 class ModifierBaseQuerySet(models.QuerySet):
     def for_character(self, character):
         """The modifiers that reach ``character``, once per row that brings
-        them: every template, equipped riot gear, every quirk and active body
+        them: every template, equipped riot gear, every quirk and powered body
         modification (two rows of one object count twice). The value
         breakdowns (``apps.characters.breakdown.ModifierLedger``) count the same.
         """
@@ -66,7 +66,9 @@ class ModifierBaseQuerySet(models.QuerySet):
         if hasattr(self.model, "body_modification"):
             return self.filter(
                 body_modification__characterbodymodification__in=(
-                    character.characterbodymodification_set.filter(is_active=True)
+                    character.characterbodymodification_set.switched_on().exclude(
+                        pk__in=character.body_modification_power().offline_ids
+                    )
                 )
             )
         return self.none()

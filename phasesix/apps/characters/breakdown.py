@@ -32,6 +32,7 @@ from dataclasses import dataclass, replace
 from django.db.models import F
 from django.utils.translation import gettext, pgettext_lazy
 
+from apps.characters.energy import body_modification_power, energy_use
 from apps.rules.models import Knowledge
 
 BASE = "base"
@@ -138,8 +139,8 @@ class ModifierLedger:
     One query per source model (templates, riot gear, quirks, body
     modifications), joined from the character's own rows, so each modifier
     knows the row it came from. It counts what ``for_character`` counts: every
-    template row, equipped riot gear row, quirk and active body modification
-    row, for aspects, attributes, skills and knowledge alike.
+    template row, equipped riot gear row, quirk and powered body modification
+    row (``power``, ``apps.characters.energy``), for aspects, attributes, skills and knowledge alike.
 
     It also keeps the rows it read, with or without modifiers: ``templates``
     (every ``CharacterTemplate`` with its template) and ``equipped_riot_gear``
@@ -150,19 +151,52 @@ class ModifierLedger:
     """
 
     def __init__(self, character):
+        self._knowledge_totals = None
+        self.templates = {}
+        self.equipped_riot_gear = {}
+        self._character = character
+        self._power = None
+        rows = list(self._modifier_rows(character))
+        self._file_rows(rows)
+        # The energy modifiers count before the power is known, so a body
+        # modification's own energy modifier counts even when it goes
+        # offline; then the offline rows' modifiers are dropped. Without a
+        # body modification modifier the power waits until it is asked for.
+        if any(entry.kind == BODY_MODIFICATION for entry, _row in rows):
+            offline = self.power.offline_ids
+            if offline:
+                self._file_rows(
+                    (entry, row)
+                    for entry, row in rows
+                    if not (
+                        entry.kind == BODY_MODIFICATION and entry.source.pk in offline
+                    )
+                )
+
+    @property
+    def power(self):
+        """The body modifications' ``Power`` (``apps.characters.energy``),
+        from the lineage's energy and the energy modifiers."""
+        if self._power is None:
+            character = self._character
+            self._power = body_modification_power(
+                character._body_modification_rows(lambda row: True),
+                getattr(character.lineage, "base_energy", 0)
+                + self.aspect_total("base_energy"),
+            )
+        return self._power
+
+    def _file_rows(self, rows):
         self.aspects = defaultdict(list)
         self.attributes = defaultdict(list)
         self.skills = defaultdict(list)
         # Knowledge id -> its entries, in the order the sources bring them.
         self.knowledge = defaultdict(list)
-        self._knowledge_totals = None
-        self.templates = {}
-        self.equipped_riot_gear = {}
         # The character's rows whose modifiers allow priest actions, and per
         # unlocked spell origin id the rows that unlock it.
         self.priest_action_sources = set()
         self.spell_origin_sources = defaultdict(set)
-        for entry, row in self._modifier_rows(character):
+        for entry, row in rows:
             if row.m_allows_priest_actions:
                 self.priest_action_sources.add(entry.source)
             if row.m_unlocks_spell_origin is not None:
@@ -221,9 +255,9 @@ class ModifierLedger:
                 yield entry(QUIRK, row, row.quirk.name), row
 
         body_modifications = _with_modifiers(
-            character.characterbodymodification_set.filter(
-                is_active=True
-            ).select_related("body_modification"),
+            character.characterbodymodification_set.switched_on().select_related(
+                "body_modification"
+            ),
             "body_modification__bodymodificationmodifier",
         )
         for row in body_modifications:
@@ -457,38 +491,33 @@ class CharacterBreakdownMixin:
             ),
         )
 
+    def body_modification_power(self):
+        """The ``Power`` of the body modifications (``apps.characters.energy``):
+        the supply, the demand and which are offline; computed with the
+        modifier ledger, once per character object."""
+        return self.modifier_ledger().power
+
     def energy_produced_breakdown(self):
-        """The lineage's energy, its modifiers and the active body
+        """The lineage's energy, its modifiers and the switched-on body
         modifications that feed energy (a negative consumption)."""
+        power = self.body_modification_power()
         rows = self._body_modification_rows(
-            lambda row: (
-                row.is_active and (row.body_modification.energy_consumption_ma or 0) < 0
-            )
+            lambda row: power.is_powered(row) and energy_use(row) < 0
         )
         return self._aspect_breakdown(
             "base_energy",
-            *(
-                self._body_modification_entry(
-                    row, -row.body_modification.energy_consumption_ma
-                )
-                for row in rows
-            ),
+            *(self._body_modification_entry(row, -energy_use(row)) for row in rows),
         )
 
     def energy_consumed_breakdown(self):
-        """The active body modifications that consume energy (in mA)."""
+        """The powered body modifications that consume energy (in mA); the
+        offline ones draw nothing."""
+        power = self.body_modification_power()
         rows = self._body_modification_rows(
-            lambda row: (
-                row.is_active and (row.body_modification.energy_consumption_ma or 0) > 0
-            )
+            lambda row: power.is_powered(row) and energy_use(row) > 0
         )
         return Breakdown.from_entries(
-            [
-                self._body_modification_entry(
-                    row, row.body_modification.energy_consumption_ma
-                )
-                for row in rows
-            ]
+            [self._body_modification_entry(row, energy_use(row)) for row in rows]
         )
 
     def sockets_breakdown(self, location_identifier):

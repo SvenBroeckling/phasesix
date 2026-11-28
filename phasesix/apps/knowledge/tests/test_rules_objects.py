@@ -378,6 +378,19 @@ class RulesObjectWriteTest(RulesObjectTestCase):
                 self.assertIn(message, self.write(doc, fields, expect_error=True))
         self.assertFalse(template.templatemodifier_set.exists())
 
+    def test_a_body_modification_may_produce_energy(self):
+        # A generator has a negative consumption (rulebook "Energiebedarf").
+        path = self.path("body-modifications")
+        self.write(path, {"energy_consumption_ma": -4})
+        self.assertIn("energy consumption (mA): -4", self.read(path)["text"])
+        body_modification = BodyModification.objects.get(
+            pk=self.objects["body-modifications"][1].pk
+        )
+        self.assertEqual(body_modification.energy_consumption_ma, -4)
+        self.assertIn("negative means it produces", str(self.read(path)["fields"]))
+        message = self.write(path, {"energy_consumption_ma": -1001}, expect_error=True)
+        self.assertIn("must be from -1000 to 1000", message)
+
     def test_images_only_where_the_type_has_one(self):
         for segment, has_image in (
             ("weapons", True),

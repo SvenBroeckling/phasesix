@@ -641,6 +641,8 @@ def make_modified_character(user):
             price=1,
             bio_strain=step + 1,
             energy_consumption_ma=energy,
+            # A passive modification is always on; the eye is switched off.
+            activation="p" if active else "a",
         )
         if step:
             give(BodyModificationModifier, "body_modification", body_modification, step)
@@ -2811,9 +2813,11 @@ class CharacterValueQueryTests(TestCase):
     and what they cache is fresh after the writes that change it."""
 
     # Queries of one request for make_modified_character with a protecting
-    # helmet, as a logged-in owner (session and user included).
-    STATUS_FRAGMENT_QUERIES = 14
-    COMBAT_SIDEBAR_QUERIES = 13
+    # helmet, as a logged-in owner (session and user included). With modifiers
+    # of body modifications, the ledger reads every body modification row once
+    # for their power (BM2).
+    STATUS_FRAGMENT_QUERIES = 15
+    COMBAT_SIDEBAR_QUERIES = 14
 
     @classmethod
     def setUpTestData(cls):
@@ -5919,3 +5923,238 @@ class RollButtonLabelTests(SimpleTestCase):
                 # The roll sent to the server keeps its notation.
                 self.assertIn('data-dice-roll="2d6+1"', html)
                 self.assertIn(f'<span class="sidebar-roll-dice">{label}</span>', html)
+
+
+class BodyModificationPowerTests(TestCase):
+    """An energy deficit takes consuming body modifications offline (BM2,
+    ``apps.characters.energy``): in keep order, the newest first, producers
+    never; offline ones draw nothing and their modifiers don't count."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.body_modifications.models import (
+            BodyModification,
+            BodyModificationModifier,
+            BodyModificationSocketLocation,
+            BodyModificationType,
+            SocketLocation,
+        )
+
+        cls.owner = User.objects.create_user("power-owner")
+        cls.bodymod = Extension.objects.create(
+            name_de="Körpermodifikationen", identifier="bodymod", type="x"
+        )
+        cls.character = make_character(cls.owner)
+        cls.character.extensions.add(cls.bodymod)
+        cls.torso = SocketLocation.objects.create(name_de="Torso", identifier="torso")
+        implant = BodyModificationType.objects.create(name_de="Implantat")
+
+        def modification(name, energy, activation="p", **modifier):
+            mod = BodyModification.objects.create(
+                name_de=name,
+                type=implant,
+                price=1,
+                bio_strain=1,
+                energy_consumption_ma=energy,
+                activation=activation,
+            )
+            mod.extensions.add(cls.bodymod)
+            BodyModificationSocketLocation.objects.create(
+                body_modification=mod, socket_location=cls.torso
+            )
+            if modifier:
+                BodyModificationModifier.objects.create(
+                    body_modification=mod, **modifier
+                )
+            return mod
+
+        cls.generator = modification("Generator", -3)
+        cls.arm = modification(
+            "Cyberarm", 2, aspect="base_max_health", aspect_modifier=2
+        )
+        cls.eye = modification(
+            "Nachtsicht", 2, aspect="base_protection", aspect_modifier=1
+        )
+        cls.booster = modification("Reflexbooster", 1, activation="a")
+
+    def install(self, *mods, **fields):
+        return [
+            self.character.characterbodymodification_set.create(
+                body_modification=mod, socket_location=self.torso, **fields
+            )
+            for mod in mods
+        ]
+
+    def power(self):
+        self.character.clear_aspect_modifiers_cache()
+        return self.character.body_modification_power()
+
+    def test_the_rule_keeps_the_oldest_and_the_preferred_powered(self):
+        from apps.characters.energy import OFF, OFFLINE, ON, body_modification_power
+
+        def row(pk, energy, activation="p", is_active=True, priority=0):
+            return SimpleNamespace(
+                pk=pk,
+                created_at=pk,
+                is_active=is_active,
+                power_priority=priority,
+                body_modification=SimpleNamespace(
+                    activation=activation, energy_consumption_ma=energy
+                ),
+            )
+
+        generator, arm, eye, tiny = row(1, -3), row(2, 2), row(3, 2), row(4, 1)
+        booster_off = row(5, 5, activation="a", is_active=False)
+        power = body_modification_power([generator, arm, eye, tiny, booster_off])
+        # 3 mA: the arm (oldest) fits, the eye doesn't, the smaller newest does.
+        self.assertEqual(
+            [power.state(r) for r in (generator, arm, eye, tiny, booster_off)],
+            [ON, ON, OFFLINE, ON, OFF],
+        )
+        self.assertEqual(
+            (power.supply, power.demand, power.wanted, power.shortfall),
+            (3, 3, 5, 2),
+        )
+        self.assertEqual(power.offline, (eye,))
+
+        # Kept powered first, the eye takes the arm's place.
+        eye.power_priority = 1
+        power = body_modification_power([generator, arm, eye, tiny])
+        self.assertEqual(power.offline, (arm,))
+        # The lineage's energy and the modifiers count as supply.
+        self.assertEqual(body_modification_power([arm, eye], base_supply=4).offline, ())
+        # A producer never goes offline, even without any supply.
+        self.assertEqual(body_modification_power([generator], -10).offline, ())
+
+    def test_an_offline_modification_gives_nothing_but_its_bio_strain(self):
+        _generator, arm, eye = self.install(self.generator, self.arm, self.eye)
+        base_health = self.character.lineage.base_max_health
+        power = self.power()
+        # 3 mA for 4 wanted: the newer eye goes offline.
+        self.assertEqual(power.offline, (eye,))
+        self.assertEqual(arm.power_state, "on")
+        self.assertEqual(eye.power_state, "offline")
+        self.assertEqual(self.character.max_health, base_health + 2)
+        self.assertNotIn(
+            "Nachtsicht",
+            [e.label for e in self.character.base_protection_breakdown().entries],
+        )
+        self.assertEqual(self.character.energy_produced, 3)
+        self.assertEqual(self.character.energy_consumed, 2)
+        self.assertEqual(self.character.bio_strain, 3)
+
+        eye.power_priority = 1
+        eye.save()
+        power = self.power()
+        self.assertEqual(power.offline, (arm,))
+        self.assertEqual(self.character.max_health, base_health)
+        self.assertIn(
+            "Nachtsicht",
+            [e.label for e in self.character.base_protection_breakdown().entries],
+        )
+
+    def test_the_sheet_and_the_sidebars_say_what_is_offline(self):
+        _generator, arm, eye = self.install(self.generator, self.arm, self.eye)
+        self.client.force_login(self.owner)
+        with translation.override("de"):
+            fragment = self.client.get(
+                reverse(
+                    "characters:xhr_detail_fragment",
+                    kwargs={
+                        "pk": self.character.pk,
+                        "fragment_template": "body_modifications",
+                    },
+                )
+            ).content.decode()
+            self.assertIn("Wegen Energiemangel offline (es fehlen 1 mA):", fragment)
+            self.assertIn("offline, zu wenig Energie", fragment)
+            self.assertNotIn("exclamation", fragment)
+
+            def sidebar(pk, template):
+                return self.client.get(
+                    reverse(
+                        "characters:xhr_sidebar",
+                        kwargs={"pk": pk, "sidebar_template": template},
+                    )
+                ).content.decode()
+
+            text = sidebar(self.character.pk, "biostrain")
+            self.assertIn("brauchen 1 mA mehr, als sie bekommen", text)
+            self.assertIn("Nachtsicht", text)
+            text = sidebar(eye.pk, "body_modification")
+            self.assertIn("Offline: Die Körpermodifikationen brauchen 1 mA mehr", text)
+            # Passive: no switch; a consumer: the priority buttons.
+            self.assertNotIn("switch_active", text)
+            self.assertIn("priority_high", text)
+            self.assertIn('aria-pressed="true"', text)
+            self.assertNotIn("Offline:", sidebar(arm.pk, "body_modification"))
+
+    def test_the_switch_is_for_activatable_modifications_only(self):
+        arm, booster = self.install(self.arm, self.booster)
+        self.client.force_login(self.owner)
+
+        def modify(row, mode):
+            return self.client.post(
+                reverse(
+                    "characters:xhr_modify_body_modification",
+                    kwargs={
+                        "pk": self.character.pk,
+                        "body_modification_pk": row.pk,
+                        "mode": mode,
+                    },
+                )
+            )
+
+        response = modify(arm, "switch_active")
+        self.assertEqual(response.status_code, 409)
+        arm.refresh_from_db()
+        self.assertTrue(arm.is_active)
+        self.assertEqual(modify(booster, "switch_active").status_code, 200)
+        booster.refresh_from_db()
+        self.assertFalse(booster.is_active)
+        self.assertEqual(booster.power_state, "off")
+        with translation.override("de"):
+            text = self.client.get(
+                reverse(
+                    "characters:xhr_sidebar",
+                    kwargs={"pk": booster.pk, "sidebar_template": "body_modification"},
+                )
+            ).content.decode()
+        self.assertIn("switch_active", text)
+        self.assertIn("Ausgeschaltet: Sie verbraucht keine Energie", text)
+
+        for mode, value in (("priority_low", -1), ("priority_high", 1)):
+            modify(arm, mode)
+            arm.refresh_from_db()
+            self.assertEqual(arm.power_priority, value)
+
+    def test_an_activatable_modification_comes_switched_off(self):
+        self.client.force_login(self.owner)
+        url = reverse(
+            "characters:xhr_character_objects",
+            kwargs={"pk": self.character.pk, "object_type": "body_modification"},
+        )
+        for mod, on in ((self.booster, False), (self.arm, True)):
+            self.client.post(
+                url,
+                {
+                    "action": "add",
+                    "object_id": mod.pk,
+                    "socket_location_pk": self.torso.pk,
+                },
+            )
+            row = self.character.characterbodymodification_set.get(
+                body_modification=mod
+            )
+            self.assertEqual(row.is_active, on)
+
+    def test_the_pdf_marks_offline_modifications(self):
+        from apps.characters.sheet_pdf import _body_modification_line
+
+        _generator, arm, eye = self.install(self.generator, self.arm, self.eye)
+        power = self.power()
+        with translation.override("en"):
+            self.assertEqual(_body_modification_line(arm, power), "Cyberarm")
+            self.assertEqual(
+                _body_modification_line(eye, power), "Nachtsicht (offline)"
+            )

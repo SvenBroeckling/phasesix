@@ -21,14 +21,26 @@
       <li data-sidebar-right-title="{{ cbm.body_modification.name }}"
           data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=cbm.id sidebar_template="body_modification" %}"
           class="list-group-item d-flex justify-content-between align-items-center text-start">
-        <div class="d-flex align-items-center">
-          <i title="{% trans "Is active" %}"
-             class="fs-5 gi {% if cbm.is_active %}gi-guard13007-play-button text-success{% else %}gi gi-lord-berandas-power-button text-danger{% endif %} me-2"></i>
-          <div>
-            {{ cbm.body_modification.name }}
-            {% include "homebrew/_made_by_label.html" with creator=cbm.body_modification.created_by %}
+        {% with state=cbm.power_state %}
+          <div class="d-flex align-items-center{% if state != "on" %} body-modification-unpowered{% endif %}">
+            {% if state == "on" %}
+              <i class="fs-5 gi gi-guard13007-play-button text-success me-2" aria-hidden="true"></i>
+              <span class="visually-hidden">{% trans "On" context "body modification" %}:</span>
+            {% elif state == "offline" %}
+              <i class="fs-5 gi gi-lorc-power-lightning text-body-secondary me-2" aria-hidden="true"></i>
+            {% else %}
+              <i class="fs-5 gi gi-lord-berandas-power-button text-body-secondary me-2" aria-hidden="true"></i>
+              <span class="visually-hidden">{% trans "Off" context "body modification" %}:</span>
+            {% endif %}
+            <div>
+              {{ cbm.body_modification.name }}
+              {% if state == "offline" %}
+                <span class="body-modification-state">{% trans "offline, not enough energy" %}</span>
+              {% endif %}
+              {% include "homebrew/_made_by_label.html" with creator=cbm.body_modification.created_by %}
+            </div>
           </div>
-        </div>
+        {% endwith %}
         <span class="badge bg-dark rounded-pill">
             <i class="gi gi-delapouite-plug me-1"></i>
             {{ cbm.socket_amount }}

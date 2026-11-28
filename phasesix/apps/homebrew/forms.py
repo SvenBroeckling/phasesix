@@ -16,6 +16,7 @@ from apps.body_modifications.models import (
     BodyModification,
     BodyModificationSocketLocation,
 )
+from apps.characters.energy import starts_switched_on
 from apps.horror.models import Quirk, QuirkModifier
 from apps.magic.models import BaseSpell
 from apps.potions.models import Recipe
@@ -311,6 +312,7 @@ class CreateBodyModificationForm(CreateHomebrewForm):
                 body_modification=body_modification,
                 socket_location=bl.socket_location,
                 socket_amount=bl.socket_amount,
+                is_active=starts_switched_on(body_modification),
             )
             self.character.clear_aspect_modifiers_cache()
         return body_modification

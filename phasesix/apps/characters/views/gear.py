@@ -165,7 +165,17 @@ class XhrModifyBodyModificationView(CharacterEditView):
         if kwargs["mode"] == "remove_charge":
             modification.charges_used += 1
         if kwargs["mode"] == "switch_active":
+            if not modification.is_switchable:
+                # The rulebook: passive modifications can't be switched off.
+                return JsonResponse(
+                    {"error": _("A passive body modification is always on.")},
+                    status=409,
+                )
             modification.is_active = not modification.is_active
+        if kwargs["mode"] in modification.POWER_PRIORITY_MODES:
+            modification.power_priority = modification.POWER_PRIORITY_MODES[
+                kwargs["mode"]
+            ]
         modification.save()
         character.clear_aspect_modifiers_cache()
 
