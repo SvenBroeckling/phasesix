@@ -22934,6 +22934,11 @@ msgstr "Bereiche"
 msgid "Page actions"
 msgstr "Seitenaktionen"
 
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+#, python-format
+msgid "Rename %(name)s"
+msgstr "%(name)s umbenennen"
+
 #, python-format
 #~ msgid "Belongs to %(owner)s"
 #~ msgstr "Gehört %(owner)s"

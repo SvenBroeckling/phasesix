@@ -301,6 +301,11 @@ urlpatterns = [
         name="xhr_character_vehicle",
     ),
     path(
+        "xhr_vehicle_name/<int:pk>/<int:vehicle_pk>",
+        views.XhrVehicleNameView.as_view(),
+        name="xhr_vehicle_name",
+    ),
+    path(
         "xhr_vehicle_slot/<int:pk>/<int:vehicle_pk>/<int:mount_pk>",
         views.XhrVehicleSlotView.as_view(),
         name="xhr_vehicle_slot",

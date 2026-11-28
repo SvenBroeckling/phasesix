@@ -6538,13 +6538,34 @@ class VehicleTabTests(TestCase):
         row.refresh_from_db()
         self.assertFalse(row.charactervehicleprotectionused_set.exists())
         self.assertEqual(row.shields_used, 0)
-        self.change(row, "rename", "Brummer")
-        row.refresh_from_db()
-        self.assertEqual(row.display_name, "Brummer")
-        for mode, value in (("fuel", 7), ("spend_protection", 9999), ("fly", None)):
+        # The name is edited inline on the plate (inline_edit.js's protocol).
+        name_url = reverse(
+            "characters:xhr_vehicle_name",
+            kwargs={"pk": self.character.pk, "vehicle_pk": row.pk},
+        )
+        response = self.client.post(name_url, {"field": "name", "value": " <Brummer> "})
+        self.assertEqual(
+            response.json(), {"value": "<Brummer>", "html": "&lt;Brummer&gt;"}
+        )
+        response = self.client.post(name_url, {"field": "name", "value": ""})
+        self.assertEqual(response.json(), {"value": "", "html": row.vehicle.name})
+        self.assertEqual(
+            self.client.post(name_url, {"field": "type", "value": "x"}).status_code, 400
+        )
+        for mode, value in (
+            ("fuel", 7),
+            ("spend_protection", 9999),
+            ("fly", None),
+            ("rename", "x"),
+        ):
             with self.subTest(refused=mode):
                 self.assertEqual(self.change(row, mode, value).status_code, 404)
         # Viewers change nothing.
+        self.client.force_login(self.viewer)
+        self.assertEqual(
+            self.client.post(name_url, {"field": "name", "value": "Mine"}).status_code,
+            403,
+        )
         response = self.change(row, "damage", user=self.viewer)
         row.refresh_from_db()
         self.assertEqual(

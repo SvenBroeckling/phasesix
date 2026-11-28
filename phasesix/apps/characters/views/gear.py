@@ -4,6 +4,7 @@ from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.http import Http404, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404
+from django.utils.html import escape
 from django.utils.translation import gettext_lazy as _
 from django.views import View
 from django.views.generic import TemplateView
@@ -343,9 +344,9 @@ class XhrCharacterObjectsView(CardListMixin, TemplateView):
 class XhrCharacterVehicleView(CharacterEditView):
     """Change a character's vehicle in play (the sheet's vehicle tab): its
     structure, fuel gauge, the damage table's results, shields and protection
-    pool, its name. ``mode`` names the change; ``value`` (POST, or the query
-    string of an action trigger) carries the fuel level, the protection type or
-    the name. Every limit comes from the vehicle's
+    pool (its name: ``XhrVehicleNameView``). ``mode`` names the change;
+    ``value`` (POST, or the query string of an action trigger) carries the fuel
+    level or the protection type. Every limit comes from the vehicle's
     effective values (``CharacterVehicle.values()``)."""
 
     forbidden_response = FORBIDDEN
@@ -396,12 +397,33 @@ class XhrCharacterVehicleView(CharacterEditView):
         elif mode == "recover":
             row.recover_after_fight()
             return JsonResponse(OK)
-        elif mode == "rename":
-            row.name = value.strip()[:100]
         else:
             raise Http404("No such change.")
         row.save()
         return JsonResponse(OK)
+
+
+class XhrVehicleNameView(CharacterEditView):
+    """A character's own name for a vehicle, edited where it is shown: the
+    vehicle's name on its plate is an inline editor
+    (``modals_sidebars/js/inline_edit.js``), which posts ``field=name`` and
+    ``value``. An empty value goes back to the catalog name. Others than
+    editors get a 403."""
+
+    def edit(self, request, character, **kwargs):
+        row = get_object_or_404(
+            character.charactervehicle_set.select_related("vehicle"),
+            id=kwargs["vehicle_pk"],
+        )
+        field = request.POST.get("field", "")
+        if field != "name":
+            return JsonResponse(
+                {"error": str(_("Unknown field: %(field)s") % {"field": field})},
+                status=400,
+            )
+        row.name = request.POST.get("value", "").strip()[:100]
+        row.save(update_fields=["name"])
+        return JsonResponse({"value": row.name, "html": escape(row.display_name)})
 
 
 class XhrVehicleSlotView(TemplateView):
