@@ -14,6 +14,7 @@ class Migration(migrations.Migration):
             model_name="profile",
             name="hide_credits",
             field=models.BooleanField(
+                db_default=False,
                 default=False,
                 help_text='Don\'t name this user as the creator of anything on the site ("Made by" on cards, a world\'s authors, a character\'s "by"). Ownership and permissions stay the same.',
                 verbose_name="hide credits",
