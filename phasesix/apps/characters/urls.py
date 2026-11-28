@@ -294,6 +294,12 @@ urlpatterns = [
         views.XhrModifyBodyModificationView.as_view(),
         name="xhr_modify_body_modification",
     ),
+    # vehicles
+    path(
+        "xhr_character_vehicle/<int:pk>/<int:vehicle_pk>/<str:mode>",
+        views.XhrCharacterVehicleView.as_view(),
+        name="xhr_character_vehicle",
+    ),
     # items
     path(
         "xhr_modify_item/<int:pk>/<int:item_pk>/<mode>",

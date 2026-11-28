@@ -30,6 +30,13 @@ PANEL_TABS = (
         "show_body_modifications",
     ),
     ("horror", "horror", _("Horror"), "gi-lorc-monster-grasp", "show_horror"),
+    (
+        "vehicles",
+        "vehicles",
+        _("Vehicles"),
+        "gi-delapouite-steering-wheel",
+        "show_vehicles",
+    ),
     ("recipes", "recipes", _("Recipes"), "gi-lorc-potion-ball", "show_recipes"),
     ("notes", "notes", _("Notes"), "gi-delapouite-bookshelf", None),
 )

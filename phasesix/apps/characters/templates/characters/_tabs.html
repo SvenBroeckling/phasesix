@@ -64,6 +64,16 @@
   </li>
 {% endif %}
 
+{% if show_vehicles %}
+  <li class="nav-item" role="presentation">
+    <button type="button" class="nav-link" id="tab-vehicles" data-hash="vehicles"
+            data-bs-toggle="tab" data-bs-target="#v-vehicles" role="tab" aria-controls="v-vehicles" aria-selected="false">
+      <i class="gi gi-delapouite-steering-wheel" aria-hidden="true"></i>
+      <span>{% trans "Vehicles" %}</span>
+    </button>
+  </li>
+{% endif %}
+
 {% if show_recipes %}
   <li class="nav-item" role="presentation">
     <button type="button" class="nav-link" id="tab-recipes" data-hash="recipes"

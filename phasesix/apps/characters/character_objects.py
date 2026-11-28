@@ -908,6 +908,7 @@ class VehicleObject(CurrencyBudgetMixin, CharacterObject):
                         "protection_type"
                     ).order_by("protection_type__ordering"),
                 ),
+                "vehiclemount_set__default_machinery",
                 "extensions",
             )
         )

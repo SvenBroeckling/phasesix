@@ -10,6 +10,7 @@ from apps.potions.models import Recipe
 from apps.rules.models import Foe
 from apps.rules.models import Template as PhaseSixTemplate
 from apps.rules.templatetags.rules_extras import viewer, wiki_links_cache
+from apps.vehicles.models import Vehicle
 from apps.worlds.models import Language
 
 register = Library()
@@ -146,6 +147,7 @@ def _object_widget_source(model):
         Language: "{% load world_extras %}{% language_widget obj character=character add_button=add_button %}",
         BodyModification: "{% load body_modification_extras %}{% body_modification_widget obj character=character add_button=add_button link_to_detail=link_to_detail %}",
         Recipe: "{% load potions_extras %}{% recipe_widget obj character=character add_button=add_button %}",
+        Vehicle: "{% load vehicle_extras %}{% vehicle_widget obj character=character link_to_detail=link_to_detail %}",
     }
     return mapping.get(model, "")
 

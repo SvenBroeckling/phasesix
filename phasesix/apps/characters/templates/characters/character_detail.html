@@ -120,6 +120,16 @@
         </div>
       {% endif %}
 
+      {% if show_vehicles %}
+        <div class="tab-pane fade" id="v-vehicles" role="tabpanel" aria-labelledby="tab-vehicles" tabindex="0">
+          <div
+            data-pane-loader
+            hx-trigger="pane-shown, refresh-fragments from:document, refresh-character-vehicles from:document"
+            hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="vehicles" %}">
+          </div>
+        </div>
+      {% endif %}
+
       {% if show_recipes %}
         <div class="tab-pane fade" id="v-recipes" role="tabpanel" aria-labelledby="tab-recipes" tabindex="0">
           <div

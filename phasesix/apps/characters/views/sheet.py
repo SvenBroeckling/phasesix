@@ -80,9 +80,11 @@ def sheet_section_context(character):
 
     Body modifications need the extension bodymod to be added
     (``body_modifications_addable``); a character without it that still holds
-    some sees them, read-only."""
+    some sees them, read-only. Vehicles likewise need the extension vehicles
+    (``vehicles_addable``)."""
     enabled = character.extension_enabled
     bodymod = bool(enabled.get("bodymod"))
+    vehicles = bool(enabled.get("vehicles"))
     return {
         "show_magic": bool(enabled.get("magic") and character.is_magical),
         "show_pantheon": bool(enabled.get("pantheon")),
@@ -91,6 +93,8 @@ def sheet_section_context(character):
         "body_modifications_addable": bodymod,
         "show_horror": bool(enabled.get("horror")),
         "show_recipes": bool(enabled.get("potions")),
+        "show_vehicles": vehicles or character.charactervehicle_set.exists(),
+        "vehicles_addable": vehicles,
     }
 
 
@@ -542,6 +546,14 @@ class XhrDetailFragmentView(CharacterSheetAccessMixin, DetailView):
             context["body_modifications_addable"] = bool(
                 self.object.extension_enabled.get("bodymod")
             )
+        if self.kwargs["fragment_template"] == "vehicles":
+            from apps.characters.vehicle_sheet import vehicle_panels
+
+            # Held vehicles stay visible without the extension; adding needs it.
+            context["vehicles_addable"] = bool(
+                self.object.extension_enabled.get("vehicles")
+            )
+            context["vehicles"] = vehicle_panels(self.object)
         return context
 
     def get_template_names(self):

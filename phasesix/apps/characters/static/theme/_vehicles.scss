@@ -1,0 +1,687 @@
+// The sheet's vehicle tab (characters/fragments/vehicles.html, _vehicle_panel.html, _vehicle_slot.html): each
+// vehicle stands in the center of a blueprint plate with its mounts around it, joined to it by thin leader
+// lines; its instruments (structure, pools, values, fuel, damage, rolls) sit beside it as the sheet's tiles.
+// The picker's card (vehicles/_vehicle_widget.html) adds a small value grid to the catalog card.
+
+// The bay answers its own width, not the viewport's: the sheet page, the table's panel and the campaign
+// sidebar give it very different room.
+.vehicle-bay {
+  container-type: inline-size;
+}
+
+.vehicle-bay-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+
+  .sheet-block-title {
+    flex: 1;
+    margin-bottom: 0;
+  }
+}
+
+.vehicle-bay-switcher {
+  flex-wrap: wrap;
+  margin: .75rem 0 0;
+
+  .nav-link {
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+  }
+}
+
+.vehicle-bay-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .5rem;
+  padding: 2.5rem 1rem;
+  color: var(--bs-secondary-color);
+  text-align: center;
+
+  .gi {
+    font-size: 4rem;
+    color: rgba(var(--bs-primary-rgb), .45);
+  }
+
+  p {
+    max-width: 32rem;
+    margin: 0;
+  }
+}
+
+.vehicle-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 1.25rem;
+  margin-top: 1rem;
+
+  @container (max-width: 760px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// The plate: a blueprint grid in the brand's primary colour, the vehicle in the middle cell.
+.vehicle-plate {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr);
+  grid-template-areas:
+    "top-left top top-right"
+    "left center right"
+    "bottom-left bottom bottom-right";
+  gap: 1rem;
+  align-items: center;
+  padding: 1.25rem;
+  border: 1px solid rgba(var(--bs-primary-rgb), .28);
+  border-radius: var(--bs-border-radius-lg);
+  background-color: var(--bs-tertiary-bg);
+  background-image:
+    radial-gradient(circle at 50% 50%, rgba(var(--bs-primary-rgb), .12), transparent 60%),
+    linear-gradient(rgba(var(--bs-primary-rgb), .07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(var(--bs-primary-rgb), .07) 1px, transparent 1px);
+  background-size: 100% 100%, 24px 24px, 24px 24px;
+
+  .vehicle-panel.is-burning & {
+    box-shadow: inset 0 0 2.5rem rgba(var(--bs-danger-rgb), .25);
+  }
+
+  .vehicle-panel.is-wreck & {
+    filter: grayscale(.7);
+  }
+
+  @container (max-width: 520px) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "center center";
+    gap: .6rem;
+    padding: .75rem;
+  }
+}
+
+.vehicle-figure {
+  display: flex;
+  grid-area: center;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-height: 11rem;
+  margin: 0;
+  text-align: center;
+}
+
+.vehicle-figure-image {
+  width: 100%;
+  max-width: 20rem;
+  height: auto;
+  border: 1px solid rgba(var(--bs-primary-rgb), .35);
+  border-radius: var(--bs-border-radius);
+  box-shadow: 0 .75rem 2rem rgba(var(--bs-black-rgb), .45);
+}
+
+.vehicle-figure-sigil {
+  font-size: clamp(5rem, 9vw, 7.5rem);
+  line-height: 1;
+  color: rgba(var(--bs-primary-rgb), .8);
+  filter: drop-shadow(0 0 1.25rem rgba(var(--bs-primary-rgb), .35));
+}
+
+.vehicle-figure-caption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .15rem;
+}
+
+.vehicle-name {
+  font-family: $headings-font-family;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.vehicle-kind {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .2rem .6rem;
+  color: var(--bs-secondary-color);
+  font-size: .85rem;
+}
+
+.vehicle-flags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .3rem;
+  margin-top: .2rem;
+}
+
+.vehicle-flag {
+  padding: .05rem .5rem;
+  font-size: .75rem;
+  font-weight: 600;
+  border: 1px solid currentColor;
+  border-radius: var(--bs-border-radius-pill);
+
+  &.is-danger {
+    color: var(--bs-danger-text-emphasis);
+  }
+
+  &.is-warning {
+    color: var(--bs-warning-text-emphasis);
+  }
+}
+
+// A mount: dashed while empty, solid with machinery, striped once it failed.
+.vehicle-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: .2rem;
+  min-width: 0;
+  padding: .55rem .65rem;
+  font-size: .85rem;
+  border: 1px dashed rgba(var(--bs-primary-rgb), .45);
+  border-radius: var(--bs-border-radius);
+  background: rgba(var(--bs-body-bg-rgb), .7);
+
+  @each $place in top, right, bottom, left, top-left, top-right, bottom-right, bottom-left {
+    &.is-#{$place} {
+      grid-area: $place;
+    }
+  }
+
+  // Leader lines from the four main mounts to the vehicle.
+  &.is-top::after,
+  &.is-bottom::after,
+  &.is-left::after,
+  &.is-right::after {
+    position: absolute;
+    content: "";
+    border-color: rgba(var(--bs-primary-rgb), .4);
+    border-style: dashed;
+    border-width: 0;
+  }
+
+  &.is-top::after {
+    top: 100%;
+    left: 50%;
+    height: 1rem;
+    border-left-width: 1px;
+  }
+
+  &.is-bottom::after {
+    bottom: 100%;
+    left: 50%;
+    height: 1rem;
+    border-left-width: 1px;
+  }
+
+  &.is-left::after {
+    top: 50%;
+    left: 100%;
+    width: 1rem;
+    border-top-width: 1px;
+  }
+
+  &.is-right::after {
+    top: 50%;
+    right: 100%;
+    width: 1rem;
+    border-top-width: 1px;
+  }
+
+  &.is-filled {
+    border-style: solid;
+    background: rgba(var(--bs-primary-rgb), .1);
+  }
+
+  &.is-failed {
+    border-color: rgba(var(--bs-danger-rgb), .7);
+    background: repeating-linear-gradient(
+      -45deg,
+      rgba(var(--bs-danger-rgb), .12) 0 .4rem,
+      transparent .4rem .8rem
+    );
+  }
+
+  @container (max-width: 520px) {
+    &[class*="is-"] {
+      grid-area: auto;
+    }
+
+    &::after {
+      display: none;
+    }
+  }
+}
+
+.vehicle-extra-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: .6rem;
+  margin-top: .75rem;
+}
+
+.vehicle-slot-kind {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  color: var(--bs-secondary-color);
+  font-size: .75rem;
+  font-weight: 600;
+  letter-spacing: .04em;
+
+  .gi {
+    font-size: 1.05rem;
+    color: rgba(var(--bs-primary-rgb), .9);
+  }
+}
+
+.vehicle-slot-size {
+  display: inline-flex;
+  gap: .15rem;
+  margin-left: auto;
+}
+
+.vehicle-slot-pip {
+  width: .4rem;
+  height: .4rem;
+  border: 1px solid rgba(var(--bs-primary-rgb), .6);
+  border-radius: 50%;
+
+  &.is-on {
+    background: var(--bs-primary);
+  }
+}
+
+.vehicle-slot-place,
+.vehicle-slot-detail {
+  color: var(--bs-secondary-color);
+  font-size: .75rem;
+}
+
+.vehicle-slot-machinery {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.vehicle-slot-empty {
+  color: var(--bs-secondary-color);
+  font-style: italic;
+}
+
+.vehicle-slot-status {
+  color: var(--bs-danger-text-emphasis);
+  font-size: .75rem;
+  font-weight: 600;
+}
+
+.vehicle-stage-note {
+  margin: .5rem 0 0;
+  color: var(--bs-secondary-color);
+  font-size: .85rem;
+  text-align: center;
+}
+
+// The instruments: the sheet's tiles.
+.vehicle-instruments {
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+  min-width: 0;
+}
+
+.vehicle-gauge {
+  padding: .7rem .85rem;
+  border: 1px solid rgba(var(--bs-primary-rgb), .22);
+  border-radius: var(--bs-border-radius);
+  background: var(--bs-tertiary-bg);
+}
+
+.vehicle-gauge-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  margin-bottom: .45rem;
+}
+
+.vehicle-gauge-label {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  margin: 0;
+  color: var(--bs-secondary-color);
+  font-size: .75rem;
+  font-weight: 600;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.vehicle-gauge-value {
+  font-size: .95rem;
+
+  strong {
+    font-size: 1.35rem;
+  }
+}
+
+.vehicle-gauge-of {
+  color: var(--bs-secondary-color);
+}
+
+.vehicle-gauge-note {
+  margin: .4rem 0 0;
+  color: var(--bs-warning-text-emphasis);
+  font-size: .8rem;
+}
+
+.vehicle-bar {
+  position: relative;
+  height: .6rem;
+  overflow: hidden;
+  border-radius: var(--bs-border-radius-pill);
+  background: rgba(var(--bs-black-rgb), .35);
+}
+
+.vehicle-bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--bs-success);
+  transition: width .3s ease;
+
+  .vehicle-panel.is-wreck & {
+    background: var(--bs-danger);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+// Half the structure: from here on the damage table is rolled.
+.vehicle-bar-half {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  border-left: 1px dashed rgba(var(--bs-white-rgb), .5);
+}
+
+.vehicle-steppers {
+  display: flex;
+  gap: .4rem;
+  margin-top: .55rem;
+}
+
+.vehicle-step,
+.vehicle-toggle,
+.vehicle-recover {
+  color: var(--bs-body-color);
+  border: 1px solid rgba(var(--bs-primary-rgb), .35);
+  background: rgba(var(--bs-primary-rgb), .08);
+
+  &:hover,
+  &:focus-visible {
+    border-color: rgba(var(--bs-primary-rgb), .7);
+    background: rgba(var(--bs-primary-rgb), .18);
+  }
+
+  &.is-damage {
+    border-color: rgba(var(--bs-danger-rgb), .45);
+
+    &:hover,
+    &:focus-visible {
+      background: rgba(var(--bs-danger-rgb), .15);
+    }
+  }
+}
+
+.vehicle-pool {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .25rem .75rem;
+
+  & + & {
+    margin-top: .35rem;
+  }
+}
+
+.vehicle-pool-name {
+  font-size: .85rem;
+}
+
+.vehicle-pool-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .15rem;
+}
+
+.vehicle-values {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .5rem;
+  margin: 0;
+
+  @container (max-width: 420px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.vehicle-value {
+  padding: .45rem .6rem;
+  border: 1px solid rgba(var(--bs-primary-rgb), .18);
+  border-radius: var(--bs-border-radius-sm);
+  background: var(--bs-tertiary-bg);
+
+  dt {
+    color: var(--bs-secondary-color);
+    font-size: .7rem;
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+  }
+
+  dd {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 600;
+
+    &.is-down {
+      color: var(--bs-danger-text-emphasis);
+    }
+
+    small {
+      color: var(--bs-secondary-color);
+      font-size: .7rem;
+      font-weight: 400;
+    }
+  }
+
+  &.is-wide {
+    grid-column: span 2;
+  }
+
+  &.is-full {
+    grid-column: 1 / -1;
+
+    dd {
+      font-size: .95rem;
+    }
+  }
+}
+
+.vehicle-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .2rem .9rem;
+  margin: 0;
+  color: var(--bs-secondary-color);
+  font-size: .8rem;
+}
+
+// The fuel gauge, from empty to full: the filled steps light up in the colour of the level.
+.vehicle-fuel-gauge {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .25rem;
+}
+
+.vehicle-fuel-step {
+  padding: .35rem .25rem;
+  color: var(--bs-secondary-color);
+  font-size: .8rem;
+  text-align: center;
+  border: 1px solid rgba(var(--bs-primary-rgb), .25);
+  border-radius: var(--bs-border-radius-sm);
+  background: rgba(var(--bs-black-rgb), .2);
+
+  &.is-filled {
+    color: var(--bs-body-color);
+  }
+
+  @each $level, $colour in (1: warning, 2: primary, 3: success) {
+    .vehicle-fuel-gauge.is-at-#{$level} &.is-filled {
+      border-color: rgba(var(--bs-#{$colour}-rgb), .6);
+      background: rgba(var(--bs-#{$colour}-rgb), .22);
+    }
+  }
+
+  &.is-current {
+    font-weight: 700;
+    box-shadow: inset 0 -2px 0 currentColor;
+  }
+
+  &.is-current.is-level-0 {
+    color: var(--bs-danger-text-emphasis);
+  }
+
+  &:is(button):hover,
+  &:is(button):focus-visible {
+    border-color: rgba(var(--bs-primary-rgb), .8);
+  }
+}
+
+.vehicle-damage-results {
+  display: flex;
+  flex-direction: column;
+  gap: .35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vehicle-damage-result {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+
+  > .gi {
+    font-size: 1.25rem;
+    color: var(--bs-secondary-color);
+  }
+
+  &.is-active > .gi {
+    color: var(--bs-danger);
+  }
+}
+
+.vehicle-damage-name {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  font-size: .9rem;
+  line-height: 1.25;
+
+  small {
+    color: var(--bs-secondary-color);
+    font-size: .75rem;
+  }
+}
+
+.vehicle-counter {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+}
+
+.vehicle-damage-count {
+  min-width: 1.25rem;
+  font-weight: 700;
+  text-align: center;
+
+  .vehicle-damage-result.is-active & {
+    color: var(--bs-danger-text-emphasis);
+  }
+}
+
+.vehicle-rolls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+}
+
+.vehicle-roll {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  color: var(--bs-body-color);
+  border: 1px solid rgba(var(--bs-primary-rgb), .45);
+  background: rgba(var(--bs-primary-rgb), .14);
+
+  &:hover,
+  &:focus-visible {
+    background: rgba(var(--bs-primary-rgb), .28);
+  }
+}
+
+.vehicle-roll-dice {
+  padding: 0 .35rem;
+  font-weight: 700;
+  border-radius: var(--bs-border-radius-sm);
+  background: rgba(var(--bs-black-rgb), .3);
+}
+
+.vehicle-manage {
+  font-size: .85rem;
+
+  summary {
+    color: var(--bs-secondary-color);
+    cursor: pointer;
+  }
+
+  .vehicle-rename {
+    margin: .5rem 0;
+  }
+}
+
+// The picker's card: the vehicle's values in a small grid.
+.vehicle-card-values {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .35rem;
+  margin: 0 0 .75rem;
+
+  div {
+    text-align: center;
+  }
+
+  dt {
+    color: var(--bs-secondary-color);
+    font-size: .7rem;
+    font-weight: 400;
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 600;
+  }
+}

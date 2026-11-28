@@ -6395,3 +6395,187 @@ class WorldFixedExtensionTests(TestCase):
         self.assertEqual(
             self.extension_ids(campaign), {self.bodymod.pk, self.vehicles.pk}
         )
+
+
+class VehicleTabTests(TestCase):
+    """The sheet's vehicle tab (extension vehicles): the gate, the state in play
+    (characters:xhr_character_vehicle) and the rolls."""
+
+    def setUp(self):
+        from apps.armory.models import (
+            AttackMode,
+            Keyword,
+            ProtectionType,
+            Weapon,
+            WeaponType,
+        )
+        from apps.vehicles.models import (
+            Vehicle,
+            VehicleMachinery,
+            VehicleMount,
+            VehicleType,
+        )
+
+        self.owner = User.objects.create_user("vehicle-owner")
+        self.viewer = User.objects.create_user("vehicle-viewer")
+        self.character = make_character(self.owner)
+        self.epoch = Extension.objects.create(
+            name_de="Moderne", identifier="vehicle-tab-modern", type="e"
+        )
+        self.vehicles = Extension.objects.create(
+            name_de="Fahrzeuge", identifier="vehicles", type="x"
+        )
+        self.character.extensions.add(self.epoch)
+        heli = VehicleType.objects.create(name_de="Hubschrauber", kind="air")
+        heli.extensions.add(self.epoch)
+        self.vehicle = Vehicle.objects.create(
+            name_de="Libelle",
+            type=heli,
+            handling=2,
+            speed=4,
+            structure=10,
+            sensors=2,
+            autopilot=0,
+            shields=2,
+            price=100,
+        )
+        self.vehicle.extensions.add(self.epoch)
+        self.normal = ProtectionType.objects.create(name_de="Normal", letter_de="N")
+        self.vehicle.vehicleprotection_set.create(protection_type=self.normal, value=2)
+        self.mount = VehicleMount.objects.create(
+            vehicle=self.vehicle, kind="weapon", size=2
+        )
+        self.weapon = Weapon.objects.create(
+            name_de="MG",
+            type=WeaponType.objects.create(name_de="Gewehre"),
+            weight=1,
+            price=1,
+        )
+        self.weapon.attack_modes.add(
+            AttackMode.objects.create(name_de="Salve", dice_bonus=2)
+        )
+        self.weapon.weaponkeyword_set.create(
+            keyword=Keyword.objects.create(
+                name_de="Schadenspotential", identifier="damage_potential"
+            ),
+            value=3,
+        )
+        self.gun = VehicleMachinery.objects.create(
+            name_de="Lafette", kind="weapon", size=2, weapon=self.weapon
+        )
+        self.url = reverse("characters:detail", kwargs={"slug": self.character.slug})
+        self.fragment = reverse(
+            "characters:xhr_detail_fragment",
+            kwargs={"pk": self.character.pk, "fragment_template": "vehicles"},
+        )
+        self.client.force_login(self.owner)
+
+    def own(self):
+        return self.character.charactervehicle_set.create(vehicle=self.vehicle)
+
+    def change(self, row, mode, value=None, user=None):
+        if user is not None:
+            self.client.force_login(user)
+        url = reverse(
+            "characters:xhr_character_vehicle",
+            kwargs={"pk": self.character.pk, "vehicle_pk": row.pk, "mode": mode},
+        )
+        return self.client.post(url + (f"?value={value}" if value is not None else ""))
+
+    def test_the_tab_needs_the_extension_vehicles_to_add(self):
+        picker = reverse(
+            "characters:xhr_character_objects",
+            kwargs={"pk": self.character.pk, "object_type": "vehicle"},
+        )
+        self.assertNotContains(self.client.get(self.url), 'id="tab-vehicles"')
+        self.assertEqual(self.client.get(picker).status_code, 404)
+        # One held from before: shown, without the add button.
+        self.own()
+        self.assertContains(self.client.get(self.url), 'id="tab-vehicles"')
+        add_button = f'data-modal-url="{picker}"'
+        self.assertNotContains(self.client.get(self.fragment), add_button)
+        # With the extension the picker lists the epoch's vehicles as cards.
+        self.character.extensions.add(self.vehicles)
+        self.assertContains(self.client.get(self.fragment), add_button)
+        self.assertContains(self.client.get(picker), "Libelle")
+        self.client.post(picker, {"object_id": self.vehicle.pk, "action": "add"})
+        self.assertEqual(self.character.charactervehicle_set.count(), 2)
+        # The panel's tabs offer it too.
+        from apps.characters.templatetags.characters_extras import panel_tabs
+
+        self.assertIn(
+            "vehicles",
+            [
+                tab["key"]
+                for tab in panel_tabs(Context({"show_vehicles": True}), "sheet")
+            ],
+        )
+
+    def test_the_state_in_play_changes_within_the_vehicles_values(self):
+        row = self.own()
+        for mode, value, field, expected in (
+            ("damage", None, "structure_damage", 1),
+            ("repair", None, "structure_damage", 0),
+            ("repair", None, "structure_damage", 0),  # not below 0
+            ("fuel", 1, "fuel", 1),
+            ("engine_hit", None, "engine_hits", 1),
+            ("engine_repair", None, "engine_hits", 0),
+            ("steering_hit", None, "steering_hits", 1),
+            ("burning", None, "is_burning", True),
+            ("spend_shield", None, "shields_used", 1),
+            ("spend_shield", None, "shields_used", 2),
+            ("spend_shield", None, "shields_used", 2),  # not above the shields
+            ("restore_shield", None, "shields_used", 1),
+        ):
+            with self.subTest(mode=mode):
+                self.assertEqual(self.change(row, mode, value).status_code, 200)
+                row.refresh_from_db()
+                self.assertEqual(getattr(row, field), expected)
+        for _ in range(3):
+            self.change(row, "spend_protection", self.normal.pk)
+        self.assertEqual(row.charactervehicleprotectionused_set.get().value, 2)
+        self.change(row, "recover")
+        row.refresh_from_db()
+        self.assertFalse(row.charactervehicleprotectionused_set.exists())
+        self.assertEqual(row.shields_used, 0)
+        self.change(row, "rename", "Brummer")
+        row.refresh_from_db()
+        self.assertEqual(row.display_name, "Brummer")
+        for mode, value in (("fuel", 7), ("spend_protection", 9999), ("fly", None)):
+            with self.subTest(refused=mode):
+                self.assertEqual(self.change(row, mode, value).status_code, 404)
+        # Viewers change nothing.
+        response = self.change(row, "damage", user=self.viewer)
+        row.refresh_from_db()
+        self.assertEqual(
+            (response.json()["status"], row.structure_damage), ("forbidden", 0)
+        )
+
+    def test_the_rolls_follow_the_values_and_the_weapons(self):
+        from apps.characters.vehicle_sheet import vehicle_rolls
+
+        row = self.own()
+        row.install(self.mount, self.gun)
+        row.steering_hits = 1
+        rolls = {roll.key: roll for roll in vehicle_rolls(row, row.values(), 5, 4)}
+        # Fahren 5 + handling 2 - 1 (steering); a helicopter needs Luftfahrt.
+        self.assertEqual(rolls["drive"].dice, 6)
+        self.assertIn("+2", rolls["drive"].description)
+        self.assertEqual(rolls["sensors"].dice, 2)
+        self.assertNotIn("autopilot", rolls)  # 0: it needs a driver
+        attack = next(roll for key, roll in rolls.items() if key.startswith("attack-"))
+        # Schießen 4 + Salve 2 + damage potential 3; tempo 4 from the vehicle: +2.
+        self.assertEqual(attack.dice, 9)
+        self.assertIn("+2", attack.description)
+        # A failed weapon has no attack.
+        row.charactervehiclemachinery_set.update(is_operational=False)
+        row.forget_values()
+        self.assertFalse(
+            any(
+                key.startswith("attack-")
+                for key in (r.key for r in vehicle_rolls(row, row.values(), 5, 4))
+            )
+        )
+        # The tab shows the rolls as dice buttons of the character.
+        response = self.client.get(self.fragment)
+        self.assertContains(response, f'data-dice-character="{self.character.pk}"')

@@ -36,6 +36,7 @@ from apps.characters.views.gear import (  # noqa: F401
     ConditionView,
     XhrAddWeaponModificationView,
     XhrCharacterObjectsView,
+    XhrCharacterVehicleView,
     XhrModifyBodyModificationView,
     XhrModifyItemView,
     XhrPutIntoView,
