@@ -3787,6 +3787,37 @@ class PlotNpcSheetAccessTests(TestCase):
                 self.assertContains(panel, f'hx-get="{url}"')
                 self.assertEqual(self.get_as(self.game_master, url).status_code, 200)
 
+    def test_the_panel_opens_on_combat_at_the_table_and_on_the_sheet_elsewhere(self):
+        from apps.characters.templatetags.characters_extras import panel_tabs
+
+        def tabs(default, **flags):
+            return [
+                (tab["key"], tab["active"])
+                for tab in panel_tabs(Context(flags), default)
+            ]
+
+        # The extensions' tabs only where enabled, in one order; an unknown
+        # default falls back to the first tab.
+        self.assertEqual(
+            tabs("sheet", show_magic=True),
+            [
+                ("combat", False),
+                ("sheet", True),
+                ("gear", False),
+                ("magic", False),
+                ("notes", False),
+            ],
+        )
+        self.assertEqual(tabs("magic")[0], ("combat", True))
+
+        active = 'class="nav-link active"\n                id="panel-tab-{}-{}"'
+        table = self.get_as(self.game_master, self.panel_url(self.npc))
+        self.assertContains(table, active.format(self.npc.pk, "combat"))
+        sidebar = self.get_as(self.game_master, self.campaign_sidebar_url(self.npc))
+        self.assertContains(sidebar, active.format(self.npc.pk, "sheet"))
+        # Only the open tab loads with the panel; the others wait for their tab.
+        self.assertContains(sidebar, 'hx-trigger="load, panel-shown once', count=1)
+
     def test_campaign_sidebar_shows_players_no_game_values(self):
         # Every character's fragments: ".../xhr_detail_fragment/<pk>/<fragment>".
         fragment_prefix = self.fragment_url(self.npc, "status").rsplit("/", 2)[0]

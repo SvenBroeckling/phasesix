@@ -13,6 +13,44 @@ from apps.worlds.wiki_links import WikiLinks
 
 register = Library()
 
+#: The tabs of the character panel (characters/includes/character_panel_sections.html), in their order:
+#: key, sheet fragment (also its refresh event, ``refresh-character-<fragment>``), label, icon and the
+#: ``sheet_section_context`` flag that shows the tab (None: always).
+PANEL_TABS = (
+    ("combat", "combat", _("Combat"), "gi-lorc-crossed-swords", None),
+    ("sheet", "character", _("Sheet"), "gi-delapouite-person", None),
+    ("gear", "gear", _("Gear"), "gi-lorc-battle-gear", None),
+    ("magic", "magic", _("Magic"), "gi-lorc-fairy-wand", "show_magic"),
+    ("pantheon", "pantheon", _("Belief"), "gi-lorc-ankh", "show_pantheon"),
+    (
+        "body_modifications",
+        "body_modifications",
+        _("Body Modifications"),
+        "gi-delapouite-cyber-eye",
+        "show_body_modifications",
+    ),
+    ("horror", "horror", _("Horror"), "gi-lorc-monster-grasp", "show_horror"),
+    ("recipes", "recipes", _("Recipes"), "gi-lorc-potion-ball", "show_recipes"),
+    ("notes", "notes", _("Notes"), "gi-delapouite-bookshelf", None),
+)
+
+
+@register.simple_tag(takes_context=True)
+def panel_tabs(context, default="combat"):
+    """The character panel's tabs the character's extensions enable, ``default``
+    (a key of ``PANEL_TABS``) active: the table opens on combat, the campaign
+    page on the sheet. Each a dict with key, fragment, label, icon, active."""
+    tabs = [
+        {"key": key, "fragment": fragment, "label": label, "icon": icon}
+        for key, fragment, label, icon, flag in PANEL_TABS
+        if flag is None or context.get(flag)
+    ]
+    keys = {tab["key"] for tab in tabs}
+    active = default if default in keys else tabs[0]["key"]
+    for tab in tabs:
+        tab["active"] = tab["key"] == active
+    return tabs
+
 
 @register.inclusion_tag("characters/_arcana_display.html")
 def arcana_display(character):

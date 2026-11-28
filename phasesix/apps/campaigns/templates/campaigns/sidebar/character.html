@@ -2,63 +2,21 @@
 
 {% if show_game_values %}
   {% comment %}
-    The GM gets the table's character panel, in the sidebar itself (no iframe): the status row and the sheet's
-    sections, loaded when opened. A section's own sidebars (a skill, a shadow) open on top of this one, and back
+    The GM gets the table's character panel, in the sidebar itself (no iframe): its head with the GM's actions, the
+    status row and the sheet's fragments as tabs, each loaded when first shown. A section's own sidebars (a skill, a shadow) open on top of this one, and back
     returns here (the sidebar stack, sidebar_right.js). Rolls go through this page's campaign socket.
   {% endcomment %}
   <div class="character-panel-embed">
     <div data-app="characters" class="character-sheet character-sheet-content character-panel character-panel-inline">
-      {% include 'characters/includes/character_panel_sections.html' with may_edit=panel_may_edit %}
+      {# The sidebar's title names the character, its head has the GM's actions; on the campaign page the sheet tab opens first. #}
+      {% if may_edit %}
+        {% include "characters/includes/character_panel_header.html" with show_name=False may_view_sheet=False actions_template="campaigns/sidebar/_character_gm_actions.html" %}
+      {% else %}
+        {% include "characters/includes/character_panel_header.html" with show_name=False may_view_sheet=False %}
+      {% endif %}
+      {% include 'characters/includes/character_panel_sections.html' with may_edit=panel_may_edit panel_default_tab="sheet" %}
     </div>
 
-    {% if may_edit %}
-      <div class="character-panel-embed-actions">
-        {% if may_open_sheet %}
-          <a class="btn btn-primary btn-sm" href="{{ object.get_absolute_url }}"><i
-            class="fas fa-link fa-fw"></i> {% trans 'Go to character' %}</a>
-        {% endif %}
-        {% if object.image %}
-          <button class="btn btn-primary btn-sm show-to-players"
-                  data-show-command="show_npc"
-                  data-show-campaign="{{ campaign.id }}"
-                  data-show-item="{{ object.id }}">
-            <i class="fas fa-eye fa-fw" aria-hidden="true"></i> {% trans 'Show to players' %}
-          </button>
-        {% endif %}
-        {% if campaign and object.campaign_id or campaign and object.is_unclaimed_pregen %}
-          <button type="button"
-                  class="btn btn-outline-primary btn-sm"
-                  data-modal-url="{% url 'campaigns:xhr_change_player' pk=campaign.id character_pk=object.id %}"
-                  data-modal-title="{% blocktrans with name=object.name %}Change player of {{ name }}{% endblocktrans %}">
-            <i class="fas fa-user-tag fa-fw" aria-hidden="true"></i> {% trans 'Change player' %}
-          </button>
-        {% endif %}
-        {% if object.plot_id and not object.is_pregen %}
-          <button class="btn btn-outline-primary btn-sm"
-                  hx-post="{% url 'campaigns:xhr_add_npc_to_player_contacts' campaign_pk=campaign.id character_pk=object.id %}"
-                  hx-swap="outerHTML">
-            <i class="fas fa-user-plus fa-fw" aria-hidden="true"></i> {% trans 'Add to player contacts' %}
-          </button>
-        {% endif %}
-        {% if object.pc_or_npc_campaign and not object.is_unclaimed_pregen %}
-          <button type="button"
-                  class="btn btn-warning btn-sm"
-                  data-action-trigger-confirm="{% trans 'Switch character NPC status?' %}"
-                  data-action-trigger-event-after="sidebar-right-refresh,refresh-campaign-dramaturgy"
-                  data-action-trigger-url="{% url 'campaigns:xhr_switch_npc' pk=object.pc_or_npc_campaign.id character_pk=object.id %}">
-            <i class="fas fa-times fa-fw"></i> {% trans 'Switch NPC status' %}
-          </button>
-          {# A POST (action trigger): the view takes no GET. The character is no longer in the campaign, so its sidebar closes. #}
-          <button type="button"
-                  class="btn btn-danger btn-sm"
-                  data-action-trigger-confirm="{% trans 'Remove character from campaign?' %}"
-                  data-action-trigger-event-after="sidebar-right-hide,refresh-campaign-dramaturgy"
-                  data-action-trigger-url="{% url 'campaigns:xhr_remove_character' pk=object.pc_or_npc_campaign.id character_pk=object.id %}">
-            <i class="fas fa-times fa-fw" aria-hidden="true"></i> {% trans 'Remove from campaign' %}
-          </button>
-        {% endif %}
-      </div>
-    {% endif %}
   </div>
 {% else %}
   {# Players and the GM's player preview: no game values. #}
