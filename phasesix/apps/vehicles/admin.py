@@ -5,6 +5,7 @@ from unfold.admin import ModelAdmin, TabularInline
 from apps.vehicles.models import (
     Vehicle,
     VehicleMachinery,
+    VehicleMachineryProtection,
     VehicleMount,
     VehicleProtection,
     VehicleStation,
@@ -71,7 +72,8 @@ class VehicleProtectionInline(TabularInline):
 class VehicleMountInline(TabularInline):
     model = VehicleMount
     extra = 0
-    fields = ("name_de", "name_en", "kind", "size", "ordering")
+    fields = ("name_de", "name_en", "kind", "size", "default_machinery", "ordering")
+    autocomplete_fields = ("default_machinery",)
 
 
 class VehicleStationInline(TabularInline):
@@ -134,8 +136,14 @@ class VehicleAdmin(ModelAdmin):
     ]
 
 
+class VehicleMachineryProtectionInline(TabularInline):
+    model = VehicleMachineryProtection
+    extra = 0
+
+
 @admin.register(VehicleMachinery)
 class VehicleMachineryAdmin(ModelAdmin):
+    inlines = [VehicleMachineryProtectionInline]
     list_display = ("name_de", "name_en", "kind", "size", "weapon", "item", "price")
     list_editable = ("price",)
     list_filter = ("kind", "size", "extensions", "is_homebrew", "rarity")
@@ -154,6 +162,19 @@ class VehicleMachineryAdmin(ModelAdmin):
                     "extensions",
                     ("description_de", "description_en"),
                 )
+            },
+        ),
+        (
+            _("What it changes on the vehicle"),
+            {
+                "fields": (
+                    ("handling_modifier", "speed_modifier", "size_modifier"),
+                    ("structure_modifier", "sensors_modifier", "shields_modifier"),
+                ),
+                "description": _(
+                    "Added to the vehicle's values while installed and working; "
+                    "protection below."
+                ),
             },
         ),
         (_("Image"), {"fields": IMAGE_FIELDS, "classes": ("collapse",)}),

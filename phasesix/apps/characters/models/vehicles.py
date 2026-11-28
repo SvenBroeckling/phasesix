@@ -88,10 +88,32 @@ class CharacterVehicle(models.Model):
     def display_name(self):
         return self.name or self.vehicle.name
 
+    def values(self):
+        """The effective values (``apps.vehicles.values.vehicle_values``): the
+        vehicle's, changed by its operational machinery and its damage. The
+        machinery and the protection pool are read once per object (again after
+        ``refresh_from_db`` or an install); the damage fields count as they are."""
+        from apps.vehicles.values import installed_machinery, vehicle_values
+
+        if "_value_inputs" not in self.__dict__:
+            self._value_inputs = (
+                installed_machinery(self),
+                list(self.vehicle.get_protection()),
+            )
+        installed, protection = self._value_inputs
+        return vehicle_values(self, installed, protection)
+
+    def forget_values(self):
+        self.__dict__.pop("_value_inputs", None)
+
+    def refresh_from_db(self, *args, **kwargs):
+        super().refresh_from_db(*args, **kwargs)
+        self.forget_values()
+
     @property
     def structure(self):
         """The structure left."""
-        return max(self.vehicle.structure - self.structure_damage, 0)
+        return self.values().structure
 
     @property
     def is_wreck(self):
@@ -100,32 +122,57 @@ class CharacterVehicle(models.Model):
     @property
     def is_badly_damaged(self):
         """At half structure or below: the game master rolls on the damage table."""
-        return self.structure * 2 <= self.vehicle.structure
+        return self.structure * 2 <= self.values().structure_max
 
     @property
     def speed(self):
-        """The tempo after engine hits."""
-        return max(self.vehicle.speed - self.engine_hits, 0)
+        """The tempo after machinery and engine hits."""
+        return self.values().speed
 
     @property
     def handling(self):
-        """The handling after steering hits."""
-        return self.vehicle.handling - self.steering_hits
+        """The handling after machinery and steering hits."""
+        return self.values().handling
 
     @property
     def shields(self):
         """The shields left."""
-        return max(self.vehicle.shields - self.shields_used, 0)
+        return self.values().shields
 
     def clean(self):
-        if self.vehicle_id and self.structure_damage > self.vehicle.structure:
+        if not self.vehicle_id:
+            return
+        values = self.values()
+        if self.structure_damage > values.structure_max:
             raise ValidationError(
                 {"structure_damage": _("More than the vehicle's structure.")}
             )
-        if self.vehicle_id and self.shields_used > self.vehicle.shields:
+        if self.shields_used > values.shields_max:
             raise ValidationError(
                 {"shields_used": _("More than the vehicle's shields.")}
             )
+
+    def install_default_machinery(self):
+        """Install each mount's default machinery (``VehicleMount.default_machinery``)
+        that fits, on a newly added vehicle; mounts that already carry machinery
+        keep it."""
+        taken = set(
+            self.charactervehiclemachinery_set.values_list("mount_id", flat=True)
+        )
+        rows = [
+            self.charactervehiclemachinery_set.model(
+                character_vehicle=self, mount=mount, machinery=mount.default_machinery
+            )
+            for mount in self.vehicle.vehiclemount_set.select_related(
+                "default_machinery"
+            )
+            if mount.default_machinery_id
+            and mount.pk not in taken
+            and mount.fits(mount.default_machinery)
+        ]
+        self.charactervehiclemachinery_set.model.objects.bulk_create(rows)
+        self.forget_values()
+        return rows
 
     def recover_after_fight(self):
         """Protection and shields are full again after the fight; the structure is not."""
@@ -143,6 +190,7 @@ class CharacterVehicle(models.Model):
         installed, _created = self.charactervehiclemachinery_set.update_or_create(
             mount=mount, defaults={"machinery": machinery, "is_operational": True}
         )
+        self.forget_values()
         return installed
 
 

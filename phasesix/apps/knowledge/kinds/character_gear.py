@@ -539,9 +539,10 @@ PROTECTION_USED = RowList(
         "value": "How much of it is spent, 0 up to the vehicle's protection of that type.",
     },
     choices={
+        # The vehicle's pool with its working machinery (``CharacterVehicle.values``).
         "protection_type": Choice(
             lambda user, row: ProtectionType.objects.filter(
-                vehicleprotection__vehicle=row.vehicle_id
+                pk__in=[p.pk for p in row.values().protection]
             ),
             listed=False,
         )
@@ -601,23 +602,24 @@ class VehiclesRelation(GearRelation):
         return row.display_name
 
     def ranges(self, row):
+        values = row.values()
         return {
-            "structure_damage": (0, row.vehicle.structure),
-            "shields_used": (0, row.vehicle.shields),
+            "structure_damage": (0, values.structure_max),
+            "shields_used": (0, values.shields_max),
             "fuel": (0, 3),
             "engine_hits": (0, 6),
             "steering_hits": (0, 6),
         }
 
     def field_hints(self, row):
-        vehicle = row.vehicle
+        values = row.values()
         return {
             "name": "The character's own name for it; empty for the vehicle's name.",
             "structure_damage": (
-                f"Damage to its structure, 0 to {vehicle.structure}; at half or more the "
+                f"Damage to its structure, 0 to {values.structure_max}; at half or more the "
                 "game master rolls on the damage table, at all of it it is a wreck."
             ),
-            "shields_used": f"Shields spent this round, 0 to {vehicle.shields}.",
+            "shields_used": f"Shields spent this round, 0 to {values.shields_max}.",
             "fuel": "The fuel gauge: 3 full, 2 half, 1 reserve, 0 empty.",
             "engine_hits": "Damage results on the engine, 0 to 6: Tempo -1 each.",
             "steering_hits": "Damage results on the steering, 0 to 6: Handling -1 each.",
@@ -634,7 +636,7 @@ class VehiclesRelation(GearRelation):
             if rows.name in fields
         }
         if "protection_used" in lists:
-            pool = {p.protection_type_id: p.value for p in row.vehicle.get_protection()}
+            pool = {p.pk: value for p, value in row.values().protection.items()}
             for number, used in enumerate(lists["protection_used"], start=1):
                 most = pool.get(used["protection_type"].pk, 0)
                 check_range(f"protection_used[{number}].value", used["value"], 0, most)
@@ -644,6 +646,7 @@ class VehiclesRelation(GearRelation):
             row.save()
             if "machinery" in lists:
                 INSTALLED_MACHINERY.replace(row, lists["machinery"])
+                row.refresh_from_db()
             if "protection_used" in lists:
                 PROTECTION_USED.replace(row, lists["protection_used"])
 
@@ -653,18 +656,30 @@ class VehiclesRelation(GearRelation):
             item.mount_id: item
             for item in row.charactervehiclemachinery_set.select_related("machinery")
         }
+        values = row.values()
         return {
             "vehicle_type": str(vehicle.type),
             "name": row.name or None,
-            # As the rulebook's vehicle sheet names them (speed, structure, structure-max, ...).
-            "speed": row.speed,
-            "handling": row.handling,
-            "structure": row.structure,
-            "structure_max": vehicle.structure,
+            # As the rulebook's vehicle sheet names them (speed, structure, structure-max, ...);
+            # with the working machinery's modifiers (``apps.vehicles.values``).
+            "speed": values.speed,
+            "handling": values.handling,
+            "size": values.size,
+            "sensors": values.sensors,
+            "structure": values.structure,
+            "structure_max": values.structure_max,
             "structure_damage": row.structure_damage,
-            "shields": row.shields if vehicle.shields else None,
-            "shields_max": vehicle.shields or None,
+            "shields": values.shields if values.shields_max else None,
+            "shields_max": values.shields_max or None,
             "shields_used": row.shields_used,
+            "protection": [
+                {"protection_type": str(protection_type), "value": value}
+                for protection_type, value in values.protection.items()
+            ],
+            "machinery_modifiers": [
+                {"machinery": name, **changes} for name, changes in values.sources
+            ]
+            or None,
             "fuel": row.fuel,
             "fuel_gauge": row.get_fuel_display(),
             "engine_hits": row.engine_hits,

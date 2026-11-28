@@ -1089,6 +1089,73 @@ class VehicleDocumentsTest(RulesObjectCreateTestCase):
         self.assertEqual(list(car.vehiclemount_set.all()), [first])
         self.assertFalse(owned.charactervehiclemachinery_set.exists())
 
+    def test_mounts_name_a_default_and_machinery_its_modifiers(self):
+        from apps.vehicles.models import VehicleMachinery
+
+        car = Vehicle.objects.create(
+            name_de="Schützenpanzer", type=VehicleType.objects.get(name_de="Autos")
+        )
+        car.extensions.add(self.vehicles)
+        gun = VehicleMachinery.objects.create(
+            name_de="Turmkanone", kind="weapon", size=3
+        )
+        sensors = VehicleMachinery.objects.create(
+            name_de="Sensorpaket", kind="equipment", size=1
+        )
+        path = f"/vehicles/{car.pk}.md"
+        self.assertIn(
+            "does not fit a",
+            self.write(
+                path,
+                {
+                    "mounts": [
+                        {"kind": "weapon", "size": 2, "default_machinery": gun.pk}
+                    ]
+                },
+                token=self.admin_token,
+                expect_error=True,
+            ),
+        )
+        self.write(
+            path,
+            {
+                "mounts": [
+                    {"kind": "weapon", "size": 3, "default_machinery": "Turmkanone"}
+                ]
+            },
+            token=self.admin_token,
+        )
+        self.assertEqual(car.vehiclemount_set.get().default_machinery, gun)
+        self.assertIn('"default_machinery": "Turmkanone"', str(self.read(path)))
+
+        machinery = f"/vehicle-machinery/{sensors.pk}.md"
+        self.write(
+            machinery,
+            {
+                "sensors_modifier": 2,
+                "protection": [{"protection_type": "Ballistic", "value": -1}],
+            },
+            token=self.admin_token,
+        )
+        sensors.refresh_from_db()
+        self.assertEqual(sensors.sensors_modifier, 2)
+        self.assertEqual(
+            list(
+                sensors.vehiclemachineryprotection_set.values_list("value", flat=True)
+            ),
+            [-1],
+        )
+        self.assertIn("sensors modifier: +2", self.read(machinery, lang="en")["text"])
+        self.assertIn(
+            "sensors_modifier: must be from -20 to 20",
+            self.write(
+                machinery,
+                {"sensors_modifier": 21},
+                token=self.admin_token,
+                expect_error=True,
+            ),
+        )
+
     def test_a_vehicle_has_an_image_slot_and_search_finds_it(self):
         car = Vehicle.objects.create(
             name_de="Raumjäger",

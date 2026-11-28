@@ -240,3 +240,124 @@ class CharacterVehicleStateTests(VehicleTestCase):
             [(self.roof.pk, self.gun.pk)],
         )
         self.assertEqual(copy.charactervehicleprotectionused_set.get().value, 1)
+
+
+class DefaultMachineryAndModifierTests(VehicleTestCase):
+    """VH4: a mount's default machinery comes with the vehicle; working
+    machinery changes the instance's values (``apps.vehicles.values``)."""
+
+    def setUp(self):
+        super().setUp()
+        self.character.extensions.add(self.vehicles)
+        self.plating = VehicleMachinery.objects.create(
+            name_de="Zusatzpanzerung",
+            kind="equipment",
+            size=1,
+            handling_modifier=-1,
+            structure_modifier=4,
+            size_modifier=1,
+            sensors_modifier=2,
+            shields_modifier=1,
+        )
+        self.heavy = ProtectionType.objects.create(name_de="Kinetisch", letter_de="K")
+        self.plating.vehiclemachineryprotection_set.create(
+            protection_type=self.normal, value=2
+        )
+        self.plating.vehiclemachineryprotection_set.create(
+            protection_type=self.heavy, value=1
+        )
+
+    def test_a_default_must_fit_its_mount(self):
+        self.roof.default_machinery = self.cannon
+        with self.assertRaises(ValidationError):
+            self.roof.full_clean()
+        self.roof.default_machinery = self.gun
+        self.roof.full_clean()
+
+    def test_an_added_vehicle_comes_with_its_default_machinery(self):
+        VehicleMount.objects.filter(pk=self.roof.pk).update(default_machinery=self.gun)
+        VehicleMount.objects.filter(pk=self.rack.pk).update(
+            default_machinery=self.plating
+        )
+        self.sheet().add(self.car.pk)
+        owned = self.character.charactervehicle_set.get()
+        self.assertEqual(
+            sorted(
+                owned.charactervehiclemachinery_set.values_list(
+                    "mount__ordering", "machinery__name_de", "is_operational"
+                )
+            ),
+            [(1, "MG-Lafette", True), (2, "Zusatzpanzerung", True)],
+        )
+        # A copy keeps what is installed, without adding the defaults again.
+        copy = self.character.clone()
+        self.assertEqual(
+            copy.charactervehicle_set.get().charactervehiclemachinery_set.count(), 2
+        )
+
+    def test_working_machinery_changes_the_values(self):
+        owned = CharacterVehicle.objects.create(
+            character=self.character, vehicle=self.car
+        )
+        before = owned.values()
+        self.assertEqual(
+            (before.handling, before.size, before.structure_max, before.sensors),
+            (0, 2, 12, 1),
+        )
+        installed = owned.install(self.rack, self.plating)
+        values = owned.values()
+        self.assertEqual(
+            (
+                values.handling,
+                values.size,
+                values.structure,
+                values.structure_max,
+                values.sensors,
+                values.shields_max,
+            ),
+            (-1, 3, 16, 16, 3, 3),
+        )
+        self.assertEqual(
+            {str(p): v for p, v in values.protection.items()},
+            {"Normal": 4, "Kinetisch": 1},
+        )
+        self.assertEqual(values.sources[0][0], "Zusatzpanzerung")
+        # Damage counts on top, and the checks use the larger maximum.
+        owned.structure_damage = 14
+        owned.steering_hits = 1
+        owned.full_clean()
+        self.assertEqual((owned.structure, owned.handling), (2, -2))
+        # Failed machinery gives nothing; the damage may then exceed the vehicle.
+        installed.is_operational = False
+        installed.save()
+        owned.refresh_from_db()
+        values = owned.values()
+        self.assertEqual((values.structure_max, values.handling), (12, 0))
+        self.assertEqual(
+            {str(p): v for p, v in values.protection.items()}, {"Normal": 2}
+        )
+
+    def test_values_stay_in_their_ranges(self):
+        fast = VehicleMachinery.objects.create(
+            name_de="Nachbrenner",
+            kind="equipment",
+            size=1,
+            speed_modifier=5,
+            size_modifier=-4,
+        )
+        owned = CharacterVehicle.objects.create(
+            character=self.character, vehicle=self.car
+        )
+        owned.install(self.rack, fast)
+        values = owned.values()
+        self.assertEqual((values.speed, values.size), (6, 1))
+
+    def test_the_mount_kinds_have_german_labels(self):
+        from django.utils import translation
+
+        with translation.override("de"):
+            labels = [
+                str(label)
+                for _kind, label in VehicleMount._meta.get_field("kind").choices
+            ]
+        self.assertEqual(labels, ["Waffe", "Ausrüstung", "Panzerung"])
