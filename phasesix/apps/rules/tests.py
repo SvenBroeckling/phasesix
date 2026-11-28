@@ -1292,6 +1292,18 @@ class FoeMergeTests(TestCase):
         self.assertIn("plots.PlotElementFoe.foe: would repoint 1, would merge 1", text)
         self.assertIn("table.TableObject.foe: would repoint 1", text)
         self.assertIn("would delete wolf with 1 Foe, 1 FoeAction", text)
+        # The generic command applies the foe's rules (slugs, counts, wiki page).
+        generic = StringIO()
+        call_command(
+            "merge_objects",
+            "rules.Foe",
+            "wolf",
+            "core-wolf",
+            "--dry-run",
+            stdout=generic,
+        )
+        self.assertEqual(generic.getvalue(), text)
+        self.assertEqual(self.state(), before)
 
     def test_refusals(self):
         from unittest.mock import patch

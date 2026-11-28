@@ -1,4 +1,7 @@
-from django.contrib import admin
+from django import forms
+from django.contrib import admin, messages
+from django.contrib.admin import helpers
+from django.template.response import TemplateResponse
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin, TabularInline
 
@@ -23,6 +26,7 @@ from apps.armory.models import (
     WeaponType,
 )
 from phasesix.admin_filters import ShortDescriptionListFilter, ShortRulesListFilter
+from phasesix.merge import MergeError, merge_objects, options_for
 
 
 class WeaponKeywordInline(TabularInline):
@@ -213,8 +217,76 @@ class ItemBrewingEffectAdmin(ModelAdmin):
     fieldsets = [(None, {"fields": (("name_de", "name_en"),)})]
 
 
+class MergeItemForm(forms.Form):
+    new = forms.ModelChoiceField(
+        queryset=Item.objects.none(),
+        label=_("Merge into"),
+        help_text=_(
+            "The item that stays. Every reference to the selected item moves to "
+            "it, then the selected item is deleted."
+        ),
+    )
+
+    def __init__(self, old, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["new"].queryset = Item.objects.exclude(pk=old.pk).order_by(
+            "name_de", "pk"
+        )
+        self.fields["new"].label_from_instance = lambda item: f"{item} ({item.pk})"
+
+
 @admin.register(Item)
 class ItemAdmin(ModelAdmin):
+    actions = ["merge_into"]
+
+    @admin.action(
+        description=_("Merge into another item"), permissions=["delete", "change"]
+    )
+    def merge_into(self, request, queryset):
+        """``phasesix.merge`` with the item rules (``apps.armory.item_merge``)
+        for one selected item: pick the item that stays, see the dry run, then
+        merge."""
+        if queryset.count() != 1:
+            self.message_user(
+                request, _("Select exactly one item to merge."), messages.WARNING
+            )
+            return None
+        old = queryset.get()
+        form = MergeItemForm(old, request.POST if "new" in request.POST else None)
+        preview = None
+        if form.is_bound and form.is_valid():
+            new = form.cleaned_data["new"]
+            try:
+                if request.POST.get("confirm") == f"{old.pk}:{new.pk}":
+                    result = merge_objects(old, new, **options_for(Item))
+                    self.message_user(request, "; ".join(result.lines()))
+                    return None
+                preview = merge_objects(old, new, dry_run=True, **options_for(Item))
+            except MergeError as error:
+                self.message_user(request, str(error), messages.ERROR)
+                return None
+        return TemplateResponse(
+            request,
+            "admin/merge_into.html",
+            {
+                **self.admin_site.each_context(request),
+                "title": _("Merge %(item)s into another item") % {"item": old},
+                "description": _(
+                    "%(item)s is merged into the item you pick: the characters' "
+                    "items, recipe ingredients, vehicle machinery, copies and text "
+                    "links point at that item, then %(item)s is deleted. The item "
+                    "that stays keeps its own name, text and values."
+                )
+                % {"item": old},
+                "opts": self.model._meta,
+                "old": old,
+                "form": form,
+                "preview": preview,
+                "confirm": preview and f"{old.pk}:{form.cleaned_data['new'].pk}",
+                "action_checkbox_name": helpers.ACTION_CHECKBOX_NAME,
+            },
+        )
+
     list_display = (
         "name_de",
         "name_en",

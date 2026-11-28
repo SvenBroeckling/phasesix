@@ -336,3 +336,183 @@ class ForceOnWeaponPageTests(MaterialWorldMixin, TestCase):
         # The rule with the weapon's value, as tile tooltip and in the keyword list.
         self.assertEqual(content.count("Schutzpool um 2, und er wird 2 m"), 2)
         self.assertNotIn("{X}", content)
+
+
+class ItemMergeTests(TestCase):
+    """``merge_objects armory.Item <old> <new>`` (``phasesix.merge`` with the rules of
+    ``apps.armory.item_merge``): every relation kind moves to the item that stays."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import User
+
+        from apps.characters.tests import make_character
+        from apps.potions.models import (
+            Recipe,
+            RecipeCategory,
+            RecipeDifficulty,
+            RecipeIngredientUnit,
+        )
+        from apps.vehicles.models import VehicleMachinery
+
+        cls.admin = User.objects.create_superuser("item-merge-admin")
+        item_type = ItemType.objects.create(name_de="Werkzeug")
+        cls.core = Extension.objects.create(
+            name_de="Kern", identifier="merge-core", is_mandatory=True
+        )
+        cls.scifi = Extension.objects.create(
+            name_de="Scifi", identifier="merge-scifi", type="e"
+        )
+        cls.old = Item.objects.create(
+            name_de="Handschnellen", type=item_type, weight=1, price=5
+        )
+        cls.old.extensions.add(cls.scifi)
+        cls.new = Item.objects.create(
+            name_de="Handschellen", type=item_type, weight=1, price=5
+        )
+        cls.new.extensions.add(cls.core)
+        cls.character = make_character(cls.admin)
+        cls.character.characteritem_set.create(item=cls.old, quantity=2)
+        cls.character.characteritem_set.create(item=cls.new, quantity=1)
+        recipe = Recipe.objects.create(
+            category=RecipeCategory.objects.create(name_de="Tränke"),
+            difficulty=RecipeDifficulty.objects.create(name_de="Leicht"),
+            name_de="Trank",
+            expected_amount=1,
+        )
+        cls.bundle = RecipeIngredientUnit.objects.create(name_de="Bund")
+        cls.gram = RecipeIngredientUnit.objects.create(name_de="Gramm")
+        for item, quantity, unit in (
+            (cls.old, 2, cls.bundle),
+            (cls.new, 3, cls.bundle),
+            (cls.old, 50, cls.gram),
+        ):
+            recipe.recipeingredient_set.create(
+                ingredient=item, quantity=quantity, unit=unit
+            )
+        cls.recipe = recipe
+        cls.machinery = VehicleMachinery.objects.create(
+            name_de="Werkzeugkiste", kind="equipment", item=cls.old
+        )
+        cls.copy = Item.objects.create(
+            name_de="Handschnellen (Kopie)",
+            type=item_type,
+            weight=1,
+            price=5,
+            copied_from=cls.old,
+        )
+        cls.note = cls.character.characternote_set.create(
+            text=(
+                f"/items/{cls.old.pk}.md: [Fesseln](/items/{cls.old.pk}.md), "
+                f"[Seite](https://phasesix.org/armory/items/{cls.old.pk}/) und "
+                f"[anderes](/items/{cls.old.pk}0.md), "
+                f"[Zeile](/characters/{cls.character.slug}/items/{cls.old.pk}.md)"
+            )
+        )
+
+    def merge(self, *args, dry_run=False):
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        out = StringIO()
+        options = ["--dry-run"] if dry_run else []
+        call_command(
+            "merge_objects",
+            "armory.Item",
+            *(str(a) for a in args),
+            *options,
+            stdout=out,
+        )
+        return out.getvalue()
+
+    def state(self):
+        return (
+            list(self.character.characteritem_set.values_list("item", "quantity")),
+            list(
+                self.recipe.recipeingredient_set.order_by("pk").values_list(
+                    "ingredient", "quantity", "unit"
+                )
+            ),
+            self.machinery.__class__.objects.get(pk=self.machinery.pk).item_id,
+            Item.objects.filter(pk=self.copy.pk).values_list("copied_from", flat=True)[
+                0
+            ],
+            self.note.__class__.objects.get(pk=self.note.pk).text,
+            Item.objects.filter(pk=self.old.pk).exists(),
+        )
+
+    def test_every_relation_moves_to_the_item_that_stays(self):
+        text = self.merge(self.old.pk, self.new.pk)
+        self.assertIn(
+            "potions.RecipeIngredient.ingredient: repoint 1, merge 1 clashing", text
+        )
+        self.assertIn("characters.CharacterNote.text: rewrite links in 1", text)
+        items, ingredients, machinery, copied_from, note, old_exists = self.state()
+        # Characters keep a row per item (each with its own quantity and state).
+        self.assertCountEqual(items, [(self.new.pk, 2), (self.new.pk, 1)])
+        # One recipe row per unit: the same unit adds up, another unit stays.
+        self.assertCountEqual(
+            ingredients,
+            [(self.new.pk, 5, self.bundle.pk), (self.new.pk, 50, self.gram.pk)],
+        )
+        self.assertEqual((machinery, copied_from), (self.new.pk, self.new.pk))
+        # The item's document and page; not a longer id, and not a character's
+        # item row of the same number (/characters/<slug>/items/<row id>.md).
+        self.assertEqual(
+            note,
+            f"/items/{self.new.pk}.md: [Fesseln](/items/{self.new.pk}.md), "
+            f"[Seite](https://phasesix.org/armory/items/{self.new.pk}/) und "
+            f"[anderes](/items/{self.old.pk}0.md), "
+            f"[Zeile](/characters/{self.character.slug}/items/{self.old.pk}.md)",
+        )
+        self.assertFalse(old_exists)
+        # The item that stays keeps its own extensions.
+        self.assertEqual(list(self.new.extensions.all()), [self.core])
+
+    def test_a_dry_run_and_a_refused_merge_change_nothing(self):
+        from django.core.management.base import CommandError
+
+        from apps.characters.models import CharacterItem
+        from phasesix import merge
+
+        before = self.state()
+        text = self.merge(self.old.pk, self.new.pk, dry_run=True)
+        self.assertIn("(dry run)", text)
+        self.assertIn("would delete Handschnellen", text)
+        self.assertEqual(self.state(), before)
+        for old, new, message in (
+            (999999, self.new.pk, "no armory.Item with the pk '999999'"),
+            (self.old.pk, self.old.pk, "into itself"),
+            ("abc", self.new.pk, "'abc' is not an id"),
+        ):
+            with self.subTest(old=old):
+                with self.assertRaisesMessage(CommandError, message):
+                    self.merge(old, new)
+        # A reference the merge would miss stops the delete.
+        found = [
+            (model, field)
+            for model, field in merge.references(Item)
+            if model is not CharacterItem
+        ]
+        with self.assertRaisesMessage(
+            merge.MergeError, "would also delete rows of characters.CharacterItem"
+        ):
+            merge.merge_objects(
+                self.old, self.new, found=found, **merge.options_for(Item)
+            )
+        self.assertEqual(self.state(), before)
+
+    def test_the_admin_action_previews_then_merges(self):
+        self.client.force_login(self.admin)
+        url = reverse("admin:armory_item_changelist")
+        post = {
+            "action": "merge_into",
+            "_selected_action": [self.old.pk],
+            "new": self.new.pk,
+        }
+        response = self.client.post(url, post)
+        self.assertContains(response, "would repoint")
+        self.assertTrue(Item.objects.filter(pk=self.old.pk).exists())
+        self.client.post(url, {**post, "confirm": f"{self.old.pk}:{self.new.pk}"})
+        self.assertFalse(Item.objects.filter(pk=self.old.pk).exists())
