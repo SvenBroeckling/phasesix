@@ -27,6 +27,8 @@
     </div>
   {% endif %}
 
+  {% include "potions/_recipe_result.html" with recipe=object.recipe extra_class="mb-0" %}
+
   {% if object.recipe.recipeingredient_set.exists %}
     <section class="sidebar-section">
       <h3 class="sidebar-section-title">{% trans "Ingredients" %}</h3>

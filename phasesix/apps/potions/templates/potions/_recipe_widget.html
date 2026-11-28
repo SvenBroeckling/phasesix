@@ -7,6 +7,7 @@
     <h4 class="mb-0">{{ recipe }}</h4>
     <small class="text-muted">{{ recipe.difficulty }}</small>
     {% include "homebrew/_made_by_label.html" with creator=recipe.created_by extra_class="mb-2" %}
+    {% include "potions/_recipe_result.html" %}
 
     {% if recipe.description %}
       <p class="mt-2">

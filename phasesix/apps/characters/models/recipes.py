@@ -10,7 +10,9 @@ from apps.characters.models.character import Character
 
 class CharacterRecipeQuerySet(models.QuerySet):
     def with_recipe_details(self):
-        return self.select_related("recipe", "recipe__difficulty").prefetch_related(
+        return self.select_related(
+            "recipe", "recipe__difficulty", "recipe__result_item"
+        ).prefetch_related(
             "recipe__recipeingredient_set",
             "recipe__recipeingredient_set__ingredient",
             "recipe__recipeingredient_set__unit",

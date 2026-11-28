@@ -1,0 +1,12 @@
+{% load i18n %}
+{% comment %}
+  What a recipe yields ("Ergibt Elixier des Chronos ×3"): its result item and, above one, the expected amount.
+  Needs `recipe`; renders nothing without a result item. Used by the recipe card, the sheet's recipe cards and the
+  recipe sidebar.
+{% endcomment %}
+{% if recipe.result_item_id %}
+  <p class="recipe-result {{ extra_class|default:'mb-2' }}">
+    <i class="gi gi-lorc-potion-ball" aria-hidden="true"></i>
+    {% trans "Yields" %} <strong>{{ recipe.result_item }}</strong>{% if recipe.expected_amount > 1 %} &times;{{ recipe.expected_amount }}{% endif %}
+  </p>
+{% endif %}

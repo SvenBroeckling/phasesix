@@ -81,6 +81,15 @@ class Recipe(HomebrewModel, PhaseSixModel, metaclass=TransMeta):
     expected_amount = models.PositiveIntegerField(
         _("expected amount"), blank=True, null=True
     )
+    result_item = models.ForeignKey(
+        "armory.Item",
+        verbose_name=_("result item"),
+        help_text=_("The item one brew yields, as many as the expected amount."),
+        blank=True,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name="result_of_recipes",
+    )
 
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -109,6 +118,7 @@ class Recipe(HomebrewModel, PhaseSixModel, metaclass=TransMeta):
             "category": self.category.name,
             "difficulty": self.difficulty.name,
             "expected_amount": self.expected_amount,
+            "result_item": self.result_item.name if self.result_item_id else None,
             "ingredients": [
                 ingredient.as_dict() for ingredient in self.recipeingredient_set.all()
             ],

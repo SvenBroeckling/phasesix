@@ -47,9 +47,10 @@ from apps.rules.models import Extension
 
 
 def ingredient_items(user, recipe):
-    """The items ``user`` may put into ``recipe``: those they read, and for a
-    canon recipe canon items only, since everyone reads a canon recipe and
-    would read a homebrew ingredient's name (staff read every homebrew)."""
+    """The items ``user`` may put into ``recipe`` (its ingredients and the item
+    it yields): those they read, and for a canon recipe canon items only, since
+    everyone reads a canon recipe and would read a homebrew item's name (staff
+    read every homebrew)."""
     items = visible_objects(Item, user)
     if recipe is None or not recipe.is_homebrew:
         items = items.filter(is_homebrew=False)
@@ -85,12 +86,15 @@ def ingredient_rows(recipe):
     )
 
 
+def item_link(item):
+    """``item`` as a Markdown link to its document (its name alone without one)."""
+    target = object_link(item)
+    return f"[{item.name}]({target})" if target else item.name
+
+
 def ingredient_line(row):
     unit = f" {row.unit}" if row.unit else ""
-    item = row.ingredient
-    target = object_link(item)
-    name = f"[{item.name}]({target})" if target else item.name
-    return f"{row.quantity}{unit} {name}"
+    return f"{row.quantity}{unit} {item_link(row.ingredient)}"
 
 
 RECIPE = ObjectSpec(
@@ -104,12 +108,16 @@ RECIPE = ObjectSpec(
         "category": "The recipe category, by name or id.",
         "difficulty": "How hard it is to brew, by name or id.",
         "expected_amount": "How many portions one brew yields, 1 to 1000, or null.",
+        "result_item": (
+            "The item one brew yields, by id or exact name (search finds items), or null."
+        ),
         "ingredients": "",
     },
     translated=("name", "description"),
     choices={
         "category": everything(RecipeCategory),
         "difficulty": everything(RecipeDifficulty),
+        "result_item": Choice(lambda user, obj: ingredient_items(user, obj), False),
     },
     ranges={"expected_amount": (1, 1000)},
     rows=(INGREDIENTS,),
@@ -120,12 +128,13 @@ RECIPE = ObjectSpec(
     values=lambda recipe: {
         "difficulty": str(recipe.difficulty),
         "expected amount": recipe.expected_amount,
+        "result item": item_link(recipe.result_item) if recipe.result_item_id else None,
         "ingredients": ", ".join(
             ingredient_line(row) for row in ingredient_rows(recipe)
         )
         or None,
     },
-    related=("category", "difficulty"),
+    related=("category", "difficulty", "result_item"),
 )
 
 
