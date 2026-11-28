@@ -107,6 +107,17 @@ class VehiclePanel:
         return self.row.vehicle
 
     @property
+    def catalog_name(self):
+        """The catalog vehicle's name for the subtitle, or None: only beside
+        the character's own name, and only if it says something the own name
+        and the type don't (a "Van" of the type "Van" shows no "Van Van")."""
+        own = self.row.name.strip().casefold()
+        catalog = self.vehicle.name.strip()
+        if not own or catalog.casefold() in (own, str(self.vehicle.type).casefold()):
+            return None
+        return catalog
+
+    @property
     def structure_percent(self):
         values = self.values
         if not values.structure_max:

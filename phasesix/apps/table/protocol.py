@@ -22,7 +22,13 @@ from django.utils.translation import gettext as _
 
 from apps.table.models import Table, TableObject
 from apps.table.path_styles import PATH_MARKERS, PATH_MOTIONS, PATH_STYLES
-from apps.table.sources import campaign_foes, campaign_pets, npcs, table_vehicles
+from apps.table.sources import (
+    campaign_foes,
+    campaign_pets,
+    npcs,
+    player_characters,
+    table_vehicles,
+)
 
 # What this consumer and the table's JavaScript speak (``protocolVersion.js``
 # holds the same number; a test keeps them equal). Raise both in every change
@@ -1033,7 +1039,8 @@ def _clean_value(table, field, value):
         if table.campaign_id:
             characters = table.campaign.characters()
         else:
-            characters = npcs(table.scope)
+            # A master plot's NPCs and its pregens (VH5).
+            characters = npcs(table.scope) | player_characters(table.scope)
         if not characters.filter(pk=value).exists():
             raise ProtocolError(_("unknown character"))
         return value

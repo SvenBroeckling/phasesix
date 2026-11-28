@@ -107,6 +107,34 @@ class VehicleSourceTests(TestCase):
         self.assertEqual(token_defaults("vehicle", self.truck)["width"], 300)
 
 
+class VehicleSubtitleTests(TestCase):
+    """The panel's subtitle names the catalog vehicle only beside an own
+    name that differs from it and from the type (VH5: no "Van  Van")."""
+
+    @classmethod
+    def setUpTestData(cls):
+        create_table_world(cls)
+        create_vehicles(cls)
+
+    def test_the_catalog_name_only_when_it_says_something(self):
+        from apps.characters.vehicle_sheet import vehicle_panels
+
+        def subtitle(own, catalog, type_name):
+            Vehicle.objects.filter(pk=self.car_model.pk).update(name_de=catalog)
+            VehicleType.objects.filter(pk=self.car_model.type_id).update(
+                name_de=type_name
+            )
+            CharacterVehicle.objects.filter(pk=self.car.pk).update(name=own)
+            return vehicle_panels(Character.objects.get(pk=self.character.pk))[
+                0
+            ].catalog_name
+
+        self.assertIsNone(subtitle("", "Van", "Van"))
+        self.assertIsNone(subtitle("Meine Kiste", "Van", "van"))
+        self.assertIsNone(subtitle("van", "Van", "Lieferwagen"))
+        self.assertEqual(subtitle("Meine Kiste", "Van", "Lieferwagen"), "Van")
+
+
 class VehicleTokenConsumerTests(TableSocketTestMixin, TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -286,3 +314,77 @@ class VehiclePanelTests(TestCase):
         self.client.force_login(self.gm)
         response = self.client.get(self.table.get_absolute_url())
         self.assertContains(response, "vehicle_panel_url")
+
+
+class MasterTablePregenTests(TableSocketTestMixin, TestCase):
+    """A master plot's table offers its pregens as characters and their
+    vehicles (VH5), without controllers, as its NPCs."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import User
+
+        from apps.plots.models import Plot
+        from apps.table.models import Table
+
+        create_table_world(cls)
+        create_vehicles(cls)
+        cls.staff = User.objects.create_superuser("master-staff")
+        cls.master = Plot.objects.create(
+            name="Hausgeist",
+            player_abstract="",
+            gm_description="",
+            world_extension=cls.campaign.world_extension,
+            epoch_extension=cls.campaign.epoch_extension,
+            created_by=cls.staff,
+        )
+        fields = {
+            "lineage": cls.character.lineage,
+            "pronoun": cls.character.pronoun,
+            "currency_map": cls.character.currency_map,
+            "created_by": cls.staff,
+            "plot": cls.master,
+        }
+        cls.pregen = Character.objects.create(
+            name="Vorgefertigt", is_pregen=True, **fields
+        )
+        cls.master_npc = Character.objects.create(name="Spuk", **fields)
+        cls.van = CharacterVehicle.objects.create(
+            character=cls.pregen, vehicle=cls.car_model
+        )
+        cls.master_table = Table.objects.create(plot=cls.master, name="Master table")
+
+    def test_pregens_and_their_vehicles_are_sources(self):
+        sources = {
+            (s["kind"], s["id"]): s["owner_user_id"] for s in token_sources(self.master)
+        }
+        self.assertEqual(
+            sources,
+            {
+                ("character", self.pregen.pk): None,
+                ("vehicle", self.van.pk): None,
+                ("npc", self.master_npc.pk): None,
+            },
+        )
+        self.assertEqual(
+            resolve_source(self.master, character_id=self.pregen.pk),
+            ("character", self.pregen),
+        )
+        self.assertEqual(
+            resolve_source(self.master, character_id=self.master_npc.pk),
+            ("npc", self.master_npc),
+        )
+        self.assertEqual(token_defaults("character", self.pregen)["controlled_by"], [])
+        self.assertEqual(token_defaults("vehicle", self.van)["controlled_by"], [])
+
+    def test_the_gm_places_a_pregen_and_its_vehicle(self):
+        gm = self.join(self.staff, table=self.master_table)
+        for fields in (
+            {"character_id": self.pregen.pk},
+            {"character_vehicle_id": self.van.pk},
+        ):
+            with self.subTest(fields=fields):
+                gm.send_json_to({"type": "object.create", "kind": "token", **fields})
+                message = gm.receive_json_from()
+                self.assertEqual(message["type"], "object.upserted", message)
+                self.assertEqual(message["object"]["controlled_by"], [])
