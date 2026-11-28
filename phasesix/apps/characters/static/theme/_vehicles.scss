@@ -261,6 +261,87 @@
   }
 }
 
+// An editor's slot is a button that opens the slot's dialog (characters/modals/vehicle_slot.html).
+button.vehicle-slot {
+  width: 100%;
+  color: var(--bs-body-color);
+  text-align: left;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    border-color: rgba(var(--bs-primary-rgb), .85);
+    background-color: rgba(var(--bs-primary-rgb), .16);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(var(--bs-primary-rgb), .7);
+    outline-offset: 2px;
+  }
+}
+
+.vehicle-slot-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.vehicle-slot-dialog-mount {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem .75rem;
+  margin: 0;
+  color: var(--bs-secondary-color);
+}
+
+.vehicle-slot-dialog-choices {
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+}
+
+.vehicle-slot-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem 1rem;
+  padding: .6rem .75rem;
+  border: 1px solid rgba(var(--bs-primary-rgb), .22);
+  border-radius: var(--bs-border-radius);
+  background: var(--bs-tertiary-bg);
+
+  &.is-current,
+  &.is-installed {
+    border-color: rgba(var(--bs-primary-rgb), .6);
+  }
+
+  &.is-failed {
+    border-color: rgba(var(--bs-danger-rgb), .7);
+  }
+}
+
+.vehicle-slot-choice-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  span {
+    color: var(--bs-secondary-color);
+    font-size: .85rem;
+  }
+}
+
+.vehicle-slot-effects {
+  color: var(--bs-info-text-emphasis) !important;
+}
+
+.vehicle-slot-choice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+}
+
 .vehicle-extra-slots {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));

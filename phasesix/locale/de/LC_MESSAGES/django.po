@@ -22689,7 +22689,7 @@ msgstr "Name und Entfernen"
 
 #: apps/characters/templates/characters/fragments/_vehicle_panel.html
 msgid "Add one to drive, chase and fight with it."
-msgstr "Füge eins hinzu, um damit zu fahren, zu verfolgen und zu kämpfen."
+msgstr "Füge ein Fahrzeug hinzu, um damit zu fahren, zu verfolgen und zu kämpfen."
 
 #: apps/characters/templates/characters/fragments/_vehicle_panel.html
 msgid "Astronomy"
@@ -22831,6 +22831,38 @@ msgstr "Die Wahrnehmung des Fahrzeugs selbst"
 #: apps/characters/templates/characters/fragments/_vehicle_panel.html
 msgid "Mount"
 msgstr "Halterung"
+
+#: apps/characters/templates/characters/modals/vehicle_slot.html
+msgid "No machinery of this kind and size is available to this character."
+msgstr "Für diesen Charakter gibt es keinen Aufbau dieser Art und Größe."
+
+#: apps/characters/templates/characters/modals/vehicle_slot.html
+msgid "Installed"
+msgstr "Eingebaut"
+
+#: apps/characters/templates/characters/modals/vehicle_slot.html
+msgid "Mark as failed"
+msgstr "Als ausgefallen markieren"
+
+#: apps/characters/templates/characters/modals/vehicle_slot.html
+msgid "Working again"
+msgstr "Läuft wieder"
+
+#: apps/characters/templates/characters/modals/vehicle_slot.html
+msgid "Nothing is installed on this mount."
+msgstr "Auf dieser Halterung ist nichts eingebaut."
+
+#: apps/characters/templates/characters/modals/vehicle_slot.html
+msgid "Machinery that fits"
+msgstr "Passende Aufbauten"
+
+#: apps/characters/templates/characters/modals/vehicle_slot.html
+msgid "Replace"
+msgstr "Austauschen"
+
+#: apps/characters/templates/characters/modals/vehicle_slot.html
+msgid "Install"
+msgstr "Einbauen"
 
 #~ msgid "Crew and capacity"
 #~ msgstr "Besatzung und Kapazität"

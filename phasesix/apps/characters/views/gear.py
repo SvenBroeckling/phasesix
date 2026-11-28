@@ -402,3 +402,100 @@ class XhrCharacterVehicleView(CharacterEditView):
             raise Http404("No such change.")
         row.save()
         return JsonResponse(OK)
+
+
+class XhrVehicleSlotView(TemplateView):
+    """A mount of a character's vehicle (the vehicle tab's slot): GET shows what
+    is installed and the machinery that fits (characters/modals/vehicle_slot.html);
+    POST ``action`` installs ``machinery`` (``buy`` pays its price like gear),
+    removes it, or toggles ``operational`` (the damage table's "a mount fails").
+    Only editors; installing and removing need the extension vehicles, as adding
+    a vehicle does."""
+
+    template_name = "characters/modals/vehicle_slot.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        self.character = get_object_or_404(Character, id=kwargs["pk"])
+        if not self.character.may_edit(request.user):
+            raise PermissionDenied()
+        self.row = get_object_or_404(
+            self.character.charactervehicle_set.select_related("vehicle"),
+            id=kwargs["vehicle_pk"],
+        )
+        self.mount = get_object_or_404(
+            self.row.vehicle.vehiclemount_set, id=kwargs["mount_pk"]
+        )
+        self.installed = (
+            self.row.charactervehiclemachinery_set.select_related("machinery__weapon")
+            .filter(mount=self.mount)
+            .first()
+        )
+        self.may_change = bool(self.character.extension_enabled.get("vehicles"))
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        from apps.characters.vehicle_sheet import fitting_machinery
+
+        context = super().get_context_data(**kwargs)
+        context.update(
+            {
+                "object": self.character,
+                "row": self.row,
+                "mount": self.mount,
+                "installed": self.installed,
+                "may_change": self.may_change,
+                # What is installed already is listed above, not again.
+                "choices": fitting_machinery(
+                    self.character, self.request.user, self.mount
+                ).exclude(pk=getattr(self.installed, "machinery_id", None))
+                if self.may_change
+                else [],
+                "currency_unit": self.currency_unit(),
+            }
+        )
+        return context
+
+    def currency_unit(self):
+        from apps.armory.models import CurrencyMapUnit
+
+        try:
+            return self.character.common_currency_unit
+        except CurrencyMapUnit.DoesNotExist:
+            return None
+
+    def post(self, request, *args, **kwargs):
+        from apps.characters.vehicle_sheet import fitting_machinery
+
+        action = request.GET.get("action", request.POST.get("action", ""))
+        if action == "operational":
+            if self.installed is None:
+                raise Http404("Nothing is installed here.")
+            self.installed.is_operational = not self.installed.is_operational
+            self.installed.save(update_fields=["is_operational"])
+            return JsonResponse(OK)
+        if not self.may_change:
+            raise Http404("Not available for this character.")
+        if action == "remove":
+            if self.installed is not None:
+                self.installed.delete()
+            return JsonResponse(OK)
+        if action != "install":
+            raise Http404("No such action.")
+        value = request.GET.get("machinery", request.POST.get("machinery", ""))
+        machinery = get_object_or_404(
+            fitting_machinery(self.character, request.user, self.mount),
+            pk=id_or_404(value),
+        )
+        buy = request.GET.get("buy", request.POST.get("buy", "")) == "1"
+        with transaction.atomic():
+            if (
+                buy
+                and machinery.price
+                and not self.character.subtract_currency(machinery.price)
+            ):
+                return JsonResponse(
+                    {"status": "error", "message": str(_("Not enough money."))},
+                    status=400,
+                )
+            self.row.install(self.mount, machinery)
+        return JsonResponse(OK)
