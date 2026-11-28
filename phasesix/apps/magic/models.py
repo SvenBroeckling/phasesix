@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.db.models import Prefetch
 from django.utils.translation import gettext_lazy as _
 from transmeta import TransMeta
 
@@ -103,6 +104,9 @@ class SpellOrigin(SearchableCardListMixin, ModelWithImage, metaclass=TransMeta):
                 for obj in exclude_homebrew(
                     self.child_item_qs(extension_qs=extension_qs)
                 )
+                # What the spells' dicts show, in a few queries for all of them.
+                .select_related("type", "origin", "variant", "shape")
+                .prefetch_related("extensions")
             ],
         }
 
@@ -266,12 +270,34 @@ class SpellTemplateCategory(models.Model, metaclass=TransMeta):
                 for obj in exclude_homebrew(
                     self.child_item_qs(extension_qs=extension_qs)
                 )
+                # What the templates' dicts show, in a few queries for all of them.
+                .select_related("category")
+                .prefetch_related(
+                    "extensions",
+                    Prefetch(
+                        "spelltemplatemodifier_set",
+                        queryset=SpellTemplateModifier.objects.select_related(
+                            "variant_change", "type_change", "shape_change"
+                        ),
+                    ),
+                )
             ],
         }
 
 
+class SpellTemplateQuerySet(ExtensionSelectQuerySet):
+    def offered_to(self, character):
+        """The spell templates ``character`` may add to a spell: those of its
+        extensions (and the core). Through ids, so the result has no repeats."""
+        return self.filter(
+            pk__in=SpellTemplate.objects.for_extensions(character.extensions).values(
+                "pk"
+            )
+        )
+
+
 class SpellTemplate(PhaseSixModel, metaclass=TransMeta):
-    objects = ExtensionSelectQuerySet.as_manager()
+    objects = SpellTemplateQuerySet.as_manager()
 
     name = models.CharField(_("name"), max_length=120)
     category = models.ForeignKey(SpellTemplateCategory, on_delete=models.CASCADE)

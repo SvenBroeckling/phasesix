@@ -60,6 +60,13 @@ class SpellsTest(CharacterTestCase):
         cls.huge = SpellTemplate.objects.create(
             name_de="Huge", name_en="Huge", category=category, spell_point_cost=5
         )
+        # Another world's template: not offered to the character.
+        cls.alien = SpellTemplate.objects.create(
+            name_de="Alien", name_en="Alien", category=category, spell_point_cost=1
+        )
+        for template in (cls.wide, cls.huge):
+            template.extensions.add(cls.world)
+        cls.alien.extensions.add(cls.elsewhere)
 
     def test_spells_from_unlocked_origins_within_spell_points(self):
         available = self.call("read", path=self.path("spells", "available.md"))
@@ -89,8 +96,10 @@ class SpellsTest(CharacterTestCase):
         index = self.path("spell-templates")
         available = self.call("read", path=self.path("spell-templates", "available.md"))
         self.assertIn(f"* Wide - id {self.wide.pk}; spell points 1", available)
+        self.assertNotIn("Alien", available)
 
         for fields, message in (
+            ({"id": self.alien.pk, "spell": spell.pk}, "use an id from"),
             ({"id": self.wide.pk}, "spell: required"),
             ({"id": self.wide.pk, "spell": other.pk}, "use an id from"),
             ({"id": self.huge.pk, "spell": spell.pk}, "Not enough spell points"),

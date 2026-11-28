@@ -43,13 +43,6 @@ class CharacterCastSpellView(View):
         return HttpResponseRedirect(character.get_absolute_url())
 
 
-def offered_spell_templates(character):
-    """The spell templates ``character`` may add: those of its extensions."""
-    return SpellTemplate.objects.filter(
-        pk__in=SpellTemplate.objects.for_extensions(character.extensions).values("pk")
-    )
-
-
 class XhrAddSpellTemplateView(CharacterEditView, TemplateView):
     """The spell sidebar's "Add Modification" modal (GET, ``pk`` is the spell row)
     and adding one (POST, ``pk`` is the character)."""
@@ -61,8 +54,11 @@ class XhrAddSpellTemplateView(CharacterEditView, TemplateView):
             CharacterSpell.objects.select_related("character"), id=kwargs["pk"]
         )
         character = character_spell.character
+        # As the POST (CharacterEditView): only who may edit the character.
+        if not character.may_edit(self.request.user):
+            raise PermissionDenied()
         templates = (
-            offered_spell_templates(character)
+            SpellTemplate.objects.offered_to(character)
             .prefetch_related("spelltemplatemodifier_set")
             .order_by("pk")
         )
@@ -88,7 +84,9 @@ class XhrAddSpellTemplateView(CharacterEditView, TemplateView):
             pk = int(request.POST.get("spell_template_pk", ""))
         except ValueError:
             raise Http404("No such spell template.") from None
-        spell_template = get_object_or_404(offered_spell_templates(character), pk=pk)
+        spell_template = get_object_or_404(
+            SpellTemplate.objects.offered_to(character), pk=pk
+        )
         character_spell = get_object_or_404(
             character.characterspell_set, id=request.POST["character_spell_pk"]
         )

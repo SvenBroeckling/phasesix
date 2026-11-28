@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n world_extras %}
 {# Before typing: recent searches (filled from this browser's storage) and places to browse. #}
 <div class="search-palette-empty">
   <div class="search-palette-recent-block" data-search-recent hidden>
@@ -13,7 +13,9 @@
       <a href="{% url 'worlds:list' %}"><i class="gi gi-lorc-globe" aria-hidden="true"></i>{% translate "Worlds" %}</a>
     {% endif %}
     <a href="{% url 'rulebook:download' %}"><i class="gi gi-delapouite-book-cover" aria-hidden="true"></i>{% translate "Rules" %}</a>
-    <a href="{% url 'magic:spell_origin_list' %}"><i class="gi gi-lorc-magic-swirl" aria-hidden="true"></i>{% translate "Spells" %}</a>
+    {% if request.world|world_has_extension:"magic" %}
+      <a href="{% url 'magic:spell_origin_list' %}"><i class="gi gi-lorc-magic-swirl" aria-hidden="true"></i>{% translate "Spells" %}</a>
+    {% endif %}
     <a href="{% url 'rules:foe_list' %}"><i class="gi gi-delapouite-axe-sword" aria-hidden="true"></i>{% translate "Material" %}</a>
   </div>
 </div>
