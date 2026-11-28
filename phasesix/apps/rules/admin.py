@@ -1,10 +1,13 @@
 from django import forms
-from django.contrib import admin
+from django.contrib import admin, messages
+from django.contrib.admin import helpers
 from django.core.validators import MaxValueValidator
+from django.template.response import TemplateResponse
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin, StackedInline, TabularInline
 
 from apps.homebrew.pages import site_url
+from apps.rules.foe_merge import MergeError, merge_foe
 from apps.rules.models import (
     Attribute,
     Extension,
@@ -400,10 +403,69 @@ class FoeAdminForm(forms.ModelForm):
         return cleaned_data
 
 
+class MergeFoeForm(forms.Form):
+    new = forms.ModelChoiceField(
+        queryset=Foe.objects.none(),
+        label=_("Merge into"),
+        help_text=_(
+            "The foe that stays. Every reference to the selected foe moves to "
+            "it, then the selected foe is deleted."
+        ),
+    )
+
+    def __init__(self, old, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["new"].queryset = Foe.objects.exclude(pk=old.pk).order_by(
+            "name_de", "slug"
+        )
+        self.fields["new"].label_from_instance = lambda foe: f"{foe} ({foe.slug})"
+
+
 @admin.register(Foe)
 class FoeAdmin(ModelAdmin):
     form = FoeAdminForm
     inlines = [FoeProtectionInline, FoeFeatureInline, FoeActionInline]
+    actions = ["merge_into"]
+
+    @admin.action(
+        description=_("Merge into another foe"), permissions=["delete", "change"]
+    )
+    def merge_into(self, request, queryset):
+        """``apps.rules.foe_merge`` for one selected foe: pick the foe that
+        stays, see the dry run, then merge."""
+        if queryset.count() != 1:
+            self.message_user(
+                request, _("Select exactly one foe to merge."), messages.WARNING
+            )
+            return None
+        old = queryset.get()
+        form = MergeFoeForm(old, request.POST if "new" in request.POST else None)
+        preview = None
+        if form.is_bound and form.is_valid():
+            new = form.cleaned_data["new"]
+            try:
+                if request.POST.get("confirm") == old.slug + ":" + new.slug:
+                    result = merge_foe(old, new)
+                    self.message_user(request, "; ".join(result.lines()))
+                    return None
+                preview = merge_foe(old, new, dry_run=True)
+            except MergeError as error:
+                self.message_user(request, str(error), messages.ERROR)
+                return None
+        return TemplateResponse(
+            request,
+            "admin/rules/foe/merge_into.html",
+            {
+                **self.admin_site.each_context(request),
+                "title": _("Merge %(foe)s into another foe") % {"foe": old},
+                "opts": self.model._meta,
+                "old": old,
+                "form": form,
+                "preview": preview,
+                "confirm": preview and f"{old.slug}:{preview.new}",
+                "action_checkbox_name": helpers.ACTION_CHECKBOX_NAME,
+            },
+        )
 
     def view_on_site(self, obj):
         # A homebrew foe has no rules page; its campaign's or master's page,

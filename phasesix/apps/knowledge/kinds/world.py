@@ -542,6 +542,38 @@ class WikiConcept(WorldDoc):
         return image_url(file)
 
 
+# What a world's foe list covers (``world_foes``).
+FOES_OF_WORLD = "world"
+FOES_OF_CAMPAIGNS = "campaigns"
+FOES_OF_ALL = "all"
+
+
+def world_foes(world):
+    """``(scope, canon foes)`` of ``world``'s foe list.
+
+    A world with an extension (``FOES_OF_WORLD``): the extension, its fixed
+    epoch and fixed extensions and the core (``Foe.objects.for_world``). A
+    community world has none of its own; its campaigns (``Campaign.world``)
+    are set in a world extension and an epoch, so it shows theirs
+    (``FOES_OF_CAMPAIGNS``, ``Campaign.foe_extensions``: world, epoch,
+    extensions and the plot's further epochs) and the core. Without a campaign
+    (``FOES_OF_ALL``) every active extension's, as the generic brand does.
+    """
+    from apps.campaigns.models import Campaign
+
+    if world.extension:
+        return FOES_OF_WORLD, Foe.objects.for_world(world).without_homebrew()
+    ids = set()
+    for campaign in Campaign.objects.filter(world=world):
+        ids.update(campaign.foe_extensions().values_list("pk", flat=True))
+    if ids:
+        scope = FOES_OF_CAMPAIGNS
+        extensions = Extension.objects.filter(Q(is_mandatory=True) | Q(pk__in=ids))
+    else:
+        scope, extensions = FOES_OF_ALL, Extension.objects.active()
+    return scope, Foe.objects.filter(extensions__in=extensions).without_homebrew()
+
+
 class WorldFoes(WorldDoc):
     """The world's canon foes; a superuser creates one by writing here."""
 
@@ -551,9 +583,8 @@ class WorldFoes(WorldDoc):
         from apps.knowledge.kinds.plots import foe_tags, joined
 
         world = self.world_object
-        foes = Foe.objects.none()
-        if world.extension:
-            foes = Foe.objects.for_world(world).without_homebrew().distinct()
+        scope, foes = world_foes(world)
+        foes = foes.distinct()
         entries = sorted(
             (
                 Entry(
@@ -565,10 +596,22 @@ class WorldFoes(WorldDoc):
             ),
             key=lambda e: e.title.lower(),
         )
+        if scope == FOES_OF_WORLD:
+            scope = "Canon foes of the world, its epoch, its extensions and the core"
+        elif scope == FOES_OF_CAMPAIGNS:
+            scope = (
+                "Canon foes of the rules the world's campaigns are set in (their "
+                "world, epochs and extensions) and the core; the world has no "
+                "extension of its own"
+            )
+        else:
+            scope = (
+                "The world has no extension of its own and no campaign yet, so "
+                "these are the canon foes of every extension"
+            )
         intro = (
-            "Canon foes of the world, its epoch, its extensions and the core; "
-            "each row gives the foe's role and tier where set. The foes of one "
-            f"extension alone are in {link('extensions')}."
+            f"{scope}; each row gives the foe's role and tier where set. The foes "
+            f"of one extension alone are in {link('extensions')}."
         )
         if self.user.is_superuser and world.extension:
             intro += " " + world_foes_intro()

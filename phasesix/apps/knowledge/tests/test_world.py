@@ -159,6 +159,46 @@ class WorldReadTest(WorldTestCase):
         self.assertNotIn("eigen", text)
         self.assertNotIn("fremd", text)
 
+    def test_a_community_world_lists_the_foes_of_its_campaigns_rules(self):
+        from apps.knowledge.tests.utils import create_campaign
+
+        foe_type = FoeType.objects.create(name_de="Bestie")
+        community = World.objects.create(
+            name_de="Salz",
+            brand_name_de="Salz",
+            slug="salz",
+            created_by=self.owner,
+            visibility=World.Visibility.PUBLIC,
+        )
+        campaign = create_campaign("Salz", self.owner)
+        campaign.world = community
+        campaign.save()
+        core = Extension.objects.create(
+            name_de="Kern", identifier="kern", type="x", is_mandatory=True
+        )
+        foes = {}
+        for slug, extension in (
+            ("kraken", core),
+            ("dandy", campaign.epoch_extension),
+            ("robot", Extension.objects.create(name_de="Z", identifier="z", type="e")),
+        ):
+            foes[slug] = Foe.objects.create(name_de=slug, slug=slug, type=foe_type)
+            foes[slug].extensions.add(extension)
+
+        text = self.call("read", path="/worlds/salz/foes/index.md")
+        self.assertIn("/foes/kraken.md", text)
+        self.assertIn("/foes/dandy.md", text)
+        self.assertNotIn("robot", text)
+        self.assertIn("the world's campaigns are set in", text)
+
+        # Without a campaign: every active extension's, as the generic brand.
+        campaign.world = None
+        campaign.save()
+        text = self.call("read", path="/worlds/salz/foes/index.md")
+        for slug in foes:
+            self.assertIn(f"/foes/{slug}.md", text)
+        self.assertIn("no campaign yet", text)
+
 
 class WikiWriteTest(WorldTestCase):
     def test_authors_write_the_name_and_description_of_their_own_world(self):

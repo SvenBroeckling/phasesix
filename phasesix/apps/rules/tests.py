@@ -1186,3 +1186,153 @@ class ConvertPassiveFoeActionsTests(TestCase):
             ["Kalt", "Doppelt"],
         )
         self.assertIn("Converted 1 actions, skipped 6.", listing)
+
+
+class FoeMergeTests(TestCase):
+    """``merge_foe`` (FM1): every reference to the old foe moves to the new
+    one, clashes merge, the old foe goes; a dry run changes nothing."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import User
+
+        from apps.characters.tests import make_character
+        from apps.knowledge.tests.utils import create_campaign, create_plot
+        from apps.plots.models import PlotElement
+
+        cls.admin = User.objects.create_superuser("merge-admin")
+        foe_type = FoeType.objects.create(name_de="Tier")
+        cls.campaign = create_campaign("Merge", cls.admin)
+        cls.plot = create_plot("Merge plot", cls.admin, campaign=cls.campaign)
+        cls.scene = PlotElement.objects.create(plot=cls.plot, name="Wald")
+        cls.other_scene = PlotElement.objects.create(plot=cls.plot, name="Höhle")
+        cls.world = World.objects.create(
+            name_de="Merge", brand_name_de="Merge", slug="merge-world"
+        )
+        cls.character = make_character(cls.admin)
+        cls.foe_type = foe_type
+
+    def setUp(self):
+        from apps.plots.models import PlotElementFoe, PlotFoe
+        from apps.table.models import Table, TableObject
+
+        self.old = Foe.objects.create(name_de="Wolf", slug="wolf", type=self.foe_type)
+        self.new = Foe.objects.create(
+            name_de="Wolf", slug="core-wolf", type=self.foe_type
+        )
+        self.old.foeaction_set.create(name_de="Biss")
+        self.old.wiki_page = WikiPage.objects.create(
+            world=self.world, slug="wolf", name_de="Wolf", created_by=self.admin
+        )
+        self.old.save()
+        # Both foes in one scene and in the pool: clashes.
+        PlotElementFoe.objects.create(plotelement=self.scene, foe=self.old, count=3)
+        PlotElementFoe.objects.create(plotelement=self.scene, foe=self.new, count=2)
+        PlotElementFoe.objects.create(
+            plotelement=self.other_scene, foe=self.old, count=4
+        )
+        PlotFoe.objects.get_or_create(plot=self.plot, foe=self.new)
+        self.character_foe = CharacterFoe.objects.create(
+            character=self.character, foe=self.old, name="Fang"
+        )
+        table = Table.objects.create(campaign=self.campaign, name="Lichtung")
+        self.token = TableObject.objects.create(
+            table=table, kind=TableObject.KIND_TOKEN, foe=self.old
+        )
+        self.copy = Foe.objects.create(
+            name_de="Wolf", slug="wolf-copy", type=self.foe_type, copied_from=self.old
+        )
+
+    def state(self):
+        from apps.plots.models import PlotElementFoe, PlotFoe
+
+        return {
+            "scenes": sorted(
+                PlotElementFoe.objects.values_list(
+                    "plotelement__name", "foe__slug", "count"
+                )
+            ),
+            "pool": sorted(PlotFoe.objects.values_list("foe__slug", flat=True)),
+            "character": CharacterFoe.objects.get(pk=self.character_foe.pk).foe.slug,
+            "token": type(self.token).objects.get(pk=self.token.pk).foe.slug,
+            "copy": Foe.objects.get(pk=self.copy.pk).copied_from.slug,
+            "old": Foe.objects.filter(slug="wolf").exists(),
+        }
+
+    def test_every_reference_moves_and_clashes_merge(self):
+        from apps.rules.foe_merge import merge_foe
+
+        result = merge_foe("wolf", "core-wolf")
+        self.assertEqual(
+            self.state(),
+            {
+                # The forest adds up 3 + 2; the cave's link moves.
+                "scenes": [("Höhle", "core-wolf", 4), ("Wald", "core-wolf", 5)],
+                "pool": ["core-wolf"],
+                "character": "core-wolf",
+                "token": "core-wolf",
+                "copy": "core-wolf",
+                "old": False,
+            },
+        )
+        self.assertEqual(result.merged["plots.PlotElementFoe.foe"], 1)
+        self.assertEqual(result.repointed["plots.PlotElementFoe.foe"], 1)
+        self.assertEqual(result.merged["plots.PlotFoe.foe"], 1)
+        self.assertFalse(FoeAction.objects.filter(name_de="Biss").exists())
+        self.new.refresh_from_db()
+        self.assertEqual(self.new.wiki_page.slug, "wolf")
+
+    def test_a_dry_run_changes_nothing(self):
+        before = self.state()
+        out = StringIO()
+        call_command("merge_foe", "wolf", "core-wolf", "--dry-run", stdout=out)
+        self.assertEqual(self.state(), before)
+        text = out.getvalue()
+        self.assertIn("wolf -> core-wolf (dry run)", text)
+        self.assertIn("plots.PlotElementFoe.foe: would repoint 1, would merge 1", text)
+        self.assertIn("table.TableObject.foe: would repoint 1", text)
+        self.assertIn("would delete wolf with 1 Foe, 1 FoeAction", text)
+
+    def test_refusals(self):
+        from unittest.mock import patch
+
+        from django.core.management.base import CommandError
+
+        from apps.rules import foe_merge
+
+        for old, new, message in (
+            ("nope", "core-wolf", "no foe with the slug 'nope'"),
+            ("wolf", "wolf", "into itself"),
+        ):
+            with self.subTest(old=old, new=new):
+                with self.assertRaisesMessage(CommandError, message):
+                    call_command("merge_foe", old, new)
+        # A reference the merge would miss stops the delete; nothing changes.
+        before = self.state()
+        references = [
+            (model, field)
+            for model, field in foe_merge.foe_references()
+            if model is not CharacterFoe
+        ]
+        with patch.object(foe_merge, "foe_references", return_value=references):
+            with self.assertRaisesMessage(
+                foe_merge.MergeError,
+                "would also delete rows of characters.CharacterFoe",
+            ):
+                foe_merge.merge_foe("wolf", "core-wolf")
+        self.assertEqual(self.state(), before)
+
+    def test_the_admin_action_previews_then_merges(self):
+        self.client.force_login(self.admin)
+        url = reverse("admin:rules_foe_changelist")
+        post = {"action": "merge_into", "_selected_action": [self.old.pk]}
+        response = self.client.post(url, post)
+        self.assertContains(response, "core-wolf")
+        response = self.client.post(url, {**post, "new": self.new.pk})
+        self.assertContains(response, "would repoint")
+        self.assertTrue(Foe.objects.filter(slug="wolf").exists())
+        response = self.client.post(
+            url, {**post, "new": self.new.pk, "confirm": "wolf:core-wolf"}
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Foe.objects.filter(slug="wolf").exists())
