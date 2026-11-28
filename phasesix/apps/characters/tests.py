@@ -6205,3 +6205,19 @@ class BodyModificationPowerTests(TestCase):
             self.assertEqual(
                 _body_modification_line(eye, power), "Nachtsicht (offline)"
             )
+
+    def test_a_copy_keeps_the_switch_and_the_priority(self):
+        arm, booster = self.install(self.arm, self.booster)
+        arm.power_priority = 1
+        arm.save()
+        booster.is_active = False
+        booster.save()
+        copy = self.character.clone()
+        self.assertEqual(
+            sorted(
+                copy.characterbodymodification_set.values_list(
+                    "body_modification__name_de", "is_active", "power_priority"
+                )
+            ),
+            [("Cyberarm", True, 1), ("Reflexbooster", False, 0)],
+        )

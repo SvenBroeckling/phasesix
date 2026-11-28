@@ -70,6 +70,7 @@ class CharacterBodyModification(models.Model):
         _("power priority"),
         choices=POWER_PRIORITIES,
         default=0,
+        db_default=0,
         help_text=_(
             "Who keeps power in an energy deficit; within one priority the "
             "most recently installed goes offline first."

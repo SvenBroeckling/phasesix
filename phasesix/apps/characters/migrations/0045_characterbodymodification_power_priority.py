@@ -20,6 +20,7 @@ class Migration(migrations.Migration):
                     (-1, "first to go offline"),
                 ],
                 default=0,
+                db_default=0,
                 help_text="Who keeps power in an energy deficit; within one priority the most recently installed goes offline first.",
                 verbose_name="power priority",
             ),

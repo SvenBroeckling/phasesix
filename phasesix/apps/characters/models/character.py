@@ -553,6 +553,7 @@ class Character(
                     is_active=bm.is_active,
                     socket_amount=bm.socket_amount,
                     charges_used=bm.charges_used,
+                    power_priority=bm.power_priority,
                 )
 
             for rg in self.characterriotgear_set.all():
