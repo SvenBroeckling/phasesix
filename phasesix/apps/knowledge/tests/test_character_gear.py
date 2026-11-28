@@ -561,6 +561,36 @@ class VehiclesTest(GearTestCase):
         ):
             self.assertIn(line, text)
 
+    def test_the_campaigns_hidden_machinery_only_for_its_game_master(self):
+        from apps.vehicles.models import VehicleMachinery
+
+        hidden = VehicleMachinery.objects.create(
+            name_de="Geheimwaffe",
+            name_en="Secret gun",
+            kind="weapon",
+            size=1,
+            is_homebrew=True,
+            homebrew_campaign=self.campaign,
+            visible_to_players=False,
+        )
+        path = self.add("vehicles", id=self.car.pk)
+        install = {"machinery": [{"mount": self.roof.pk, "machinery": hidden.pk}]}
+        # The player can neither install it by id nor by its exact name.
+        for value in (hidden.pk, "Secret gun"):
+            with self.subTest(value=value):
+                install["machinery"][0]["machinery"] = value
+                self.assertIn("no choice", self.refused(path, install))
+        self.assertFalse(
+            self.pc.charactervehicle_set.get().charactervehiclemachinery_set.exists()
+        )
+        self.call("write", token=self.gm_token, path=path, fields=install)
+        self.assertEqual(
+            self.pc.charactervehicle_set.get()
+            .charactervehiclemachinery_set.get()
+            .machinery,
+            hidden,
+        )
+
     def test_without_the_extension_none_are_offered(self):
         self.pc.extensions.remove(self.vehicles)
         text = self.refused(self.path("vehicles"), {"id": self.car.pk})

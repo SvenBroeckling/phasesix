@@ -462,20 +462,25 @@ class CurrenciesRelation(Relation):
         }
 
 
-def _offered_machinery(character):
-    """The machinery a character may install: canon of its extensions, and the
-    homebrew of the character, its campaign and its master plot."""
+def _offered_machinery(character, user):
+    """The machinery ``user`` may install on the character's vehicles: canon of
+    its extensions, and the homebrew of the character, its campaign and its
+    master plot, the campaign's hidden homebrew only for its game master (as
+    ``CharacterObject.sees_secrets``)."""
     from apps.homebrew.models import lore_plot_of
+    from apps.homebrew.visibility import sees_campaign_secrets
     from apps.vehicles.models import VehicleMachinery
+
+    campaign = character.pc_or_npc_campaign
 
     canon = VehicleMachinery.objects.without_homebrew().for_extensions(
         character.extensions.all()
     )
     homebrew = VehicleMachinery.objects.homebrew(
         character=character,
-        campaign=character.pc_or_npc_campaign,
+        campaign=campaign,
         plot=lore_plot_of(character),
-        secrets=True,
+        secrets=campaign is None or sees_campaign_secrets(campaign, user),
     )
     return VehicleMachinery.objects.filter(
         pk__in=canon.values("pk").union(homebrew.values("pk"))
@@ -512,7 +517,7 @@ INSTALLED_MACHINERY = RowList(
             listed=False,
         ),
         "machinery": Choice(
-            lambda user, row: _offered_machinery(row.character), listed=False
+            lambda user, row: _offered_machinery(row.character, user), listed=False
         ),
     },
     required=("mount", "machinery"),
