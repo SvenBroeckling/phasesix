@@ -2,7 +2,8 @@
   One line of a breakdown card (_breakdown.html, _breakdown_group.html), inside its `li`.
   Takes `row_url` (the source's sidebar or ""), `row_title` (that sidebar's title),
   `row_icon` (a game icon class) or `row_glyph` (a character for the sigil), `row_label`,
-  `row_caption`, `row_note`, `row_amount` (text).
+  `row_caption`, `row_note`, `row_amount` (text), and optional `row_live`: a key under which
+  campaign_socket.js updates the amount live (data-live, e.g. "latest-initiative-<character id>").
 {% endcomment %}
 {% if row_url %}
   <button type="button" class="sidebar-breakdown-row is-link"
@@ -18,7 +19,7 @@
     <span class="sidebar-breakdown-kind">{{ row_caption }}{% if row_caption and row_note %}, {% endif %}{% if row_note %}<em class="sidebar-breakdown-note">{{ row_note }}</em>{% endif %}</span>
   {% endif %}
 </span>
-<span class="sidebar-breakdown-amount">{{ row_amount }}</span>
+<span class="sidebar-breakdown-amount"{% if row_live %} data-live="{{ row_live }}"{% endif %}>{{ row_amount }}</span>
 {% if row_url %}
   <span class="sidebar-breakdown-go" aria-hidden="true"><i class="fas fa-chevron-right"></i></span>
   </button>

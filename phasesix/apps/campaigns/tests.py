@@ -2121,6 +2121,44 @@ class DiceConsumerAuthorisationTests(TestCase):
         consumer.send.assert_not_called()
 
 
+@patch("apps.campaigns.consumers._send_to_discord")
+@patch("apps.campaigns.consumers.broadcast_roll")
+@patch("apps.campaigns.consumers.get_channel_layer")
+class RollAnnouncementTests(TestCase):
+    """The roll message in the room carries what the sheets show live."""
+
+    @classmethod
+    def setUpTestData(cls):
+        DiceConsumerAuthorisationTests.setUpTestData.__func__(cls)
+
+    def test_an_initiative_roll_carries_the_new_latest_initiative(self, layer, *_):
+        from unittest.mock import AsyncMock
+
+        from apps.campaigns.consumers import send_roll
+
+        layer.return_value.group_send = AsyncMock()
+        character = self.player_character
+        for save_to in ("initiative", None):
+            with self.subTest(save_to=save_to):
+                roll = send_roll(character.pk, "3d6", "Initiative", "", save_to=save_to)
+
+                room, event = layer.return_value.group_send.call_args.args
+                self.assertEqual(room, character.ws_room_name)
+                character.refresh_from_db()
+                if save_to:
+                    self.assertEqual(
+                        (
+                            event["message"]["character_id"],
+                            event["message"]["latest_initiative"],
+                        ),
+                        (character.pk, roll.get_sum()),
+                    )
+                    self.assertEqual(character.latest_initiative, roll.get_sum())
+                else:
+                    self.assertNotIn("latest_initiative", event["message"])
+                    self.assertNotIn("character_id", event["message"])
+
+
 class RollButtonVisibilityTests(TestCase):
     """Users without edit rights get no roll buttons that would be refused."""
 
