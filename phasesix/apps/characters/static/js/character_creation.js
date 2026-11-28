@@ -46,7 +46,6 @@ document.addEventListener("DOMContentLoaded", function () {
     );
 
     /* Template selection */
-    let debounceTimer = null;
 
     function displayWarnings(warnings) {
         let element = $("[data-app='characters'] .character-warnings");
@@ -61,51 +60,8 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     }
 
-    body.on(
-        "keyup",
-        "[data-app='characters'] #id_creation_template_search_q",
-        function (e) {
-            let q = $(this).val();
-
-            function updateTabs() {
-                $("[data-app='characters'] .tab-pane").each(function (index) {
-                    let elem = $(this);
-                    let ct = elem.find(".constructed-template:not(.d-none)");
-                    if (ct.length === 0) {
-                        elem.addClass("d-none");
-                        $(elem.data("rel")).addClass("disabled");
-                    } else {
-                        elem.removeClass("d-none");
-                        $(elem.data("rel")).removeClass("disabled");
-                    }
-                    $(
-                        "[data-app='characters'] a[data-bs-toggle=\"tab\"]:not(.disabled):first",
-                    ).tab("show");
-                });
-            }
-
-            if (debounceTimer) {
-                clearTimeout(debounceTimer);
-            }
-            debounceTimer = setTimeout(function () {
-                $("[data-app='characters'] .constructed-template").each(
-                    function (index) {
-                        if (
-                            $(this)
-                                .text()
-                                .toLowerCase()
-                                .search(q.toLowerCase()) > -1
-                        ) {
-                            $(this).removeClass("d-none");
-                        } else {
-                            $(this).addClass("d-none");
-                        }
-                    },
-                );
-                updateTabs();
-            }, 100);
-        },
-    );
+    // The template search asks the server (searchable_object_card_list.js on the
+    // step's lazy card list); the click below adds or removes a template.
 
     body.on(
         "click",

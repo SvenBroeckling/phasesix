@@ -35,6 +35,7 @@ def card_context(request, character_object, add_button=False):
     widget behind it), for the shell's inline tabs and the fragments alike."""
     return {
         "character_object": character_object,
+        "card_template": character_object.card_template,
         "budget": character_object.budget,
         "owned_ids": character_object.owned_ids,
         "add_button": add_button,

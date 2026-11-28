@@ -1,6 +1,5 @@
 """The character creation wizard."""
 
-from collections import defaultdict
 from urllib.parse import urlencode
 
 from django import forms
@@ -18,6 +17,13 @@ from django.views.generic import DetailView, FormView, TemplateView
 
 from apps.armory.models import CurrencyMapUnit
 from apps.campaigns.models import Campaign
+from apps.characters.card_list import (
+    CardListMixin,
+    card_context,
+    inline_panes,
+    list_url,
+)
+from apps.characters.character_objects import CreationTemplateObject
 from apps.characters.forms import (
     CreateCharacterDataForm,
     CreateCharacterExtensionsForm,
@@ -34,7 +40,6 @@ from apps.rules.models import (
     Lineage,
     Skill,
     Template,
-    TemplateCategory,
 )
 
 
@@ -456,30 +461,42 @@ class XhrCreateCharacterPreviewView(CharacterCreationAccessMixin, DetailView):
         return context
 
 
-class CreateCharacterConstructedView(CharacterCreationAccessMixin, DetailView):
+class CreateCharacterConstructedView(
+    CardListMixin, CharacterCreationAccessMixin, DetailView
+):
+    """The template step of a new character: a lazy card list of the templates
+    it may start with (``CreationTemplateObject``), one tab's first cards with
+    the page, the others and the search from the server (``card_list``)."""
+
     template_name = "characters/create_character_constructed.html"
     model = Character
 
+    def get_character_object(self):
+        character = self.get_object()
+        return CreationTemplateObject(
+            self.request,
+            character,
+            campaign=character.pc_or_npc_campaign,
+            user=self.request.user,
+        )
+
+    def get_object(self, queryset=None):
+        if not hasattr(self, "_character"):
+            self._character = super().get_object(queryset)
+        return self._character
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        categories = list(
-            TemplateCategory.objects.filter(allow_at_character_creation=True)
+        character_object = self.character_object
+        panes = inline_panes(self.request, character_object)
+        context.update(
+            card_context(self.request, character_object),
+            panes=panes,
+            initial_pane=character_object.initial_pane,
+            has_objects=any(pane.total for pane, _page in panes),
+            list_url=list_url(self.request, character_object),
+            warnings=self.object.warnings(self.request.world),
         )
-        # Canon templates and the homebrew the user may give the character
-        # (no hidden homebrew of the campaign for a player, no other
-        # campaign's), by category.
-        offered = defaultdict(list)
-        for template in offered_templates(self.object, self.request.user).filter(
-            category__in=categories
-        ):
-            offered[template.category_id].append(template)
-        for category in categories:
-            category.offered_templates = offered[category.pk]
-        context["template_categories"] = categories
-        context["warnings"] = self.object.warnings(self.request.world)
-        context["character_template_ids"] = [
-            ct.template.id for ct in self.object.charactertemplate_set.all()
-        ]
         return context
 
     def post(self, request, *args, **kwargs):

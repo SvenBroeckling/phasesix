@@ -1871,6 +1871,125 @@ class NpcOnlyTemplateTests(TestCase):
         self.assertFalse(self.pc.charactertemplate_set.exists())
 
 
+class CharacterTemplateStepTests(TestCase):
+    """The template step of a new character as a lazy, server-searched card
+    list (CG1): the first tab's first cards come with the page, the others,
+    "Show more" and the search from the server, with what the step offered
+    before (creation categories, extensions, own homebrew in its category)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.rules.models import Attribute, Skill, TemplateModifier
+
+        cls.owner = User.objects.create_user("step-owner")
+        cls.world = Extension.objects.create(
+            name_de="Welt", identifier="cg1-w", type="w"
+        )
+        elsewhere = Extension.objects.create(
+            name_de="Fern", identifier="cg1-x", type="x"
+        )
+        cls.character = make_character(cls.owner, name="Neu")
+        epoch = Extension.objects.create(name_de="Epoche", identifier="cg1-e", type="e")
+        cls.character.extensions.add(cls.world, epoch)
+        first = TemplateCategory.objects.create(name_de="A Herkunft", sort_order=1)
+        cls.second = TemplateCategory.objects.create(name_de="B Talent", sort_order=2)
+        later = TemplateCategory.objects.create(
+            name_de="C Später", sort_order=3, allow_at_character_creation=False
+        )
+
+        def template(name, category, *extensions, **fields):
+            obj = Template.objects.create(
+                name_de=name, category=category, cost=1, **fields
+            )
+            obj.extensions.add(*(extensions or (cls.world,)))
+            return obj
+
+        cls.origins = [template(f"Herkunft {n:02}", first) for n in range(35)]
+        cls.sneak = template("Schatten", cls.second)
+        attribute = Attribute.objects.create(name_de="Geschick", identifier="cg1-dex")
+        skill = Skill.objects.create(
+            name_de="Schleichen",
+            reference_attribute_1=attribute,
+            reference_attribute_2=attribute,
+        )
+        TemplateModifier.objects.create(
+            template=cls.sneak, skill=skill, skill_modifier=1
+        )
+        template("Fremd", cls.second, elsewhere)
+        template("Später", later)
+        cls.own = template(
+            "Eigenes", cls.second, is_homebrew=True, homebrew_character=cls.character
+        )
+        other = make_character(User.objects.create_user("step-other"), name="Andere")
+        template(
+            "Fremdes Eigenes", cls.second, is_homebrew=True, homebrew_character=other
+        )
+        cls.character.charactertemplate_set.create(template=cls.origins[0])
+        cls.url = reverse(
+            "characters:create_character_constructed", kwargs={"pk": cls.character.pk}
+        )
+
+    def setUp(self):
+        self.client.force_login(self.owner)
+
+    def names(self, html):
+        return set(re.findall(r'data-template-id="(\d+)"', html))
+
+    def test_the_page_brings_the_first_tabs_first_cards_only(self):
+        response = self.client.get(self.url)
+        html = response.content.decode()
+        panes = [pane.label for pane, _page in response.context["panes"]]
+        self.assertEqual(panes, ["A Herkunft", "B Talent"])
+        cards = self.names(html)
+        self.assertEqual(len(cards), 30)
+        self.assertIn('data-pane-more data-offset="30"', html)
+        self.assertNotIn(str(self.sneak.pk), cards)
+        # The character's template is marked, the second tab waits.
+        self.assertRegex(
+            html,
+            rf'class="constructed-template selected"\s+data-object-id="{self.origins[0].pk}"',
+        )
+        self.assertIn(f'data-pane="{self.second.pk}"', html)
+
+    def test_tabs_show_more_and_the_search_come_from_the_server(self):
+        tab = self.client.get(self.url, {"pane": str(self.second.pk)}).content.decode()
+        # Its own homebrew in its category; neither another extension's nor
+        # another character's.
+        self.assertEqual(self.names(tab), {str(self.sneak.pk), str(self.own.pk)})
+        more = self.client.get(
+            self.url, {"pane": self.origins[0].category_id, "offset": 30}
+        ).content.decode()
+        self.assertEqual(len(self.names(more)), 5)
+        # A modifier's name finds its template (L5).
+        answer = self.client.get(self.url, {"search": "1", "q": "schleich"}).json()
+        self.assertEqual(
+            answer["counts"],
+            {str(self.origins[0].category_id): 0, str(self.second.pk): 1},
+        )
+        self.assertEqual(answer["open"], str(self.second.pk))
+        self.assertEqual(self.names(answer["html"]), {str(self.sneak.pk)})
+
+    def test_the_page_costs_the_same_queries_with_more_templates(self):
+        def queries():
+            with CaptureQueriesContext(connection) as context:
+                self.client.get(self.url)
+            return len(context.captured_queries)
+
+        before = queries()
+        for n in range(20):
+            Template.objects.create(
+                name_de=f"Noch {n}", category=self.second, cost=1
+            ).extensions.add(self.world)
+        self.assertEqual(queries(), before)
+
+    def test_others_may_not_open_the_step(self):
+        self.client.force_login(User.objects.create_user("step-stranger"))
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.assertEqual(
+            self.client.get(self.url, {"search": "1", "q": "a"}).status_code, 403
+        )
+
+
 class MalformedIdTests(TestCase):
     """Ids from query and form parameters that are not numbers, or no longer
     exist, answer 404 instead of raising."""
