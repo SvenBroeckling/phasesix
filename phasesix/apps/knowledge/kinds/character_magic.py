@@ -95,7 +95,8 @@ class SpellTemplatesRelation(Relation):
     def create_hints(self, character):
         return {
             "spell": "The id of the spell row to modify, from "
-            f"{self.spells_link(character)} (required)."
+            f"{self.spells_link(character)} (required). A template that sets the "
+            "affinity, school or shape replaces the spell's template that set it before."
         }
 
     def rows(self, character):
@@ -127,12 +128,18 @@ class SpellTemplatesRelation(Relation):
             "spell",
             self.spells_link(character),
         )
-        if obj.spell_point_cost > character.spell_points_available:
+        # A template that sets the affinity, school or shape replaces the one setting it
+        # before (CharacterSpell.add_template), which gives its spell points back.
+        freed = sum(
+            row.spell_template.spell_point_cost
+            for row in character_spell.rows_replaced_by(obj)
+        )
+        if obj.spell_point_cost - freed > character.spell_points_available:
             raise ValidationError(
                 f"Not enough spell points: {obj} costs {obj.spell_point_cost}. "
                 + spell_points(character)
             )
-        return character_spell.characterspelltemplate_set.create(spell_template=obj)
+        return character_spell.add_template(obj)
 
     def remove(self, character, row):
         raise ValidationError(

@@ -35,6 +35,9 @@ then. A followed redirect counts as success only when it ends on this site with 
 (`data-login-url` on `<body>`, so an expired session is not shown as a success). Anything else takes the error path: the
 response is rendered and `fetch-form:error` dispatched.
 
+After a response is rendered into the container (the form with its errors, or the page a followed redirect leads to),
+the element with `autofocus` in it, if any, gets the focus, so keyboard users stay where the response puts them.
+
 Every fetch form is sent with `mode: "same-origin"`. When the request fails (network error, or a redirect off the site),
 the submit button is enabled again and `fetch-form:error` is dispatched.
 

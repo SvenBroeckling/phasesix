@@ -4473,6 +4473,95 @@ class SpellExtensionTests(TestCase):
                 panes = self.spell_object(character, world).category_panes
                 self.assertEqual([(pane.label, pane.total) for pane in panes], origins)
 
+    def spell_template(self, name, *modifiers, category=None):
+        from apps.magic.models import SpellTemplate, SpellTemplateCategory
+
+        template = SpellTemplate.objects.create(
+            name_de=name,
+            category=category
+            or SpellTemplateCategory.objects.create(name_de=f"Kategorie {name}"),
+            spell_point_cost=1,
+        )
+        template.extensions.add(self.world)
+        for fields in modifiers:
+            template.spelltemplatemodifier_set.create(**fields)
+        return template
+
+    def test_a_new_affinity_school_or_shape_replaces_the_old_one(self):
+        from apps.magic.models import SpellShape
+
+        cone = self.templates["Kegel"]
+        cloud = self.spell_template(
+            "Wolke",
+            {"shape_change": SpellShape.objects.create(name_de="Wolke")},
+            {"attribute": "arcana_cost", "attribute_modifier": 1},
+        )
+        quick = self.spell_template(
+            "Schnell", {"attribute": "actions", "attribute_modifier": -1}
+        )
+        # A template added twice before the rule (or by the sheet copy), then rows in
+        # the order they were added: the latest shape counts.
+        for template in (cone, cone, cloud):
+            self.row.characterspelltemplate_set.create(spell_template=template)
+        self.assertEqual(str(self.row.shape), "Wolke")
+        self.assertEqual(self.row.arcana_cost, 2)
+
+        menu = self.client.get(
+            reverse("characters:xhr_add_spell_template", kwargs={"pk": self.row.pk})
+        ).context["menu"]
+        offers = {
+            str(offer.template): offer
+            for group in menu.groups
+            for offer in group.offers
+        }
+        self.assertEqual(offers["Kegel"].replaces, ["Wolke"])
+        self.assertEqual(offers["Schnell"].replaces, [])
+        # Kegel back: the shape changes, and Wolke's arcana goes with it.
+        effects = {str(e.label): (e.before, e.after) for e in offers["Kegel"].effects}
+        self.assertEqual(effects["Form"][1].name, "Kegel")
+        self.assertEqual(effects["Arkana"], (2, 1))
+
+        url = reverse(
+            "characters:xhr_add_spell_template", kwargs={"pk": self.character.pk}
+        )
+        for template in (cone, quick, quick):
+            self.client.post(
+                url,
+                {"spell_template_pk": template.pk, "character_spell_pk": self.row.pk},
+            )
+        # Kegel replaced both shape rows (Kegel twice, Wolke); Schnell stacks.
+        self.assertEqual(
+            sorted(
+                self.row.characterspelltemplate_set.values_list(
+                    "spell_template__name_de", flat=True
+                )
+            ),
+            ["Kegel", "Schnell", "Schnell"],
+        )
+        self.assertEqual((str(self.row.shape), self.row.arcana_cost), ("Kegel", 1))
+
+    def test_actions_and_arcana_cost_stay_at_one(self):
+        quick = self.spell_template(
+            "Schnell", {"attribute": "actions", "attribute_modifier": -1}
+        )
+        easy = self.spell_template(
+            "Einfach", {"attribute": "arcana_cost", "attribute_modifier": -3}
+        )
+        for template in (quick, quick, easy):
+            self.row.characterspelltemplate_set.create(spell_template=template)
+        self.assertEqual((self.row.actions, self.row.arcana_cost), (1, 1))
+        # The modal reads the same rule: one more "Schnell" leaves the actions at 1.
+        menu = self.client.get(
+            reverse("characters:xhr_add_spell_template", kwargs={"pk": self.row.pk})
+        ).context["menu"]
+        (effect,) = next(
+            offer.effects
+            for group in menu.groups
+            for offer in group.offers
+            if str(offer.template) == "Schnell"
+        )
+        self.assertEqual((effect.before, effect.after, effect.amount), (1, 1, -1))
+
     def test_spell_templates_are_offered_within_the_extensions(self):
         modal = reverse("characters:xhr_add_spell_template", kwargs={"pk": self.row.pk})
         # Only who may edit the character opens the modal, as only they add.
@@ -4497,6 +4586,28 @@ class SpellExtensionTests(TestCase):
                     url, {"spell_template_pk": pk, "character_spell_pk": self.row.pk}
                 )
                 self.assertEqual(response.status_code, status)
+                if status == 404:
+                    # The modal shows a short message, not the site's error page.
+                    self.assertTemplateUsed(
+                        response, "characters/modals/_spell_template_error.html"
+                    )
+        # Adding leads back to the modal (it stays open), the added template marked.
+        self.assertEqual(response.url, f"{modal}?added={self.templates['Kegel'].pk}")
+        menu = self.client.get(response.url).context["menu"]
+        self.assertEqual(
+            [(o.added, g.open) for g in menu.groups for o in g.offers], [(True, True)]
+        )
+        self.client.force_login(User.objects.create_user("spell-intruder"))
+        response = self.client.post(
+            url,
+            {
+                "spell_template_pk": self.templates["Kegel"].pk,
+                "character_spell_pk": self.row.pk,
+            },
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(response.context["forbidden"])
+        self.client.force_login(self.owner)
         self.assertEqual(
             list(
                 self.row.characterspelltemplate_set.values_list(
@@ -4505,8 +4616,8 @@ class SpellExtensionTests(TestCase):
             ),
             ["Kegel"],
         )
-        # The modal then shows it as applied, its shape as the spell's own, and the
-        # spell's values as the sheet reads them.
+        # The modal then shows it as applied and its shape as the spell's own; adding it
+        # again would replace it, so the range stays.
         menu = self.client.get(modal).context["menu"]
         (offer,) = menu.groups[0].offers
         effects = {str(effect.label): effect for effect in offer.effects}
@@ -4515,7 +4626,7 @@ class SpellExtensionTests(TestCase):
         reach = self.row.range
         self.assertEqual(
             (effects["Reichweite"].before, effects["Reichweite"].after),
-            (reach, reach + 5),
+            (reach, reach),
         )
         self.assertEqual(menu.applied, [("Kegel", 1)])
         row = type(self.row).objects.get(pk=self.row.pk)

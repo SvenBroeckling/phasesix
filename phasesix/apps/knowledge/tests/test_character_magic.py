@@ -120,6 +120,26 @@ class SpellsTest(CharacterTestCase):
         )
         self.assertTrue(CharacterSpellTemplate.objects.filter(pk=row.pk).exists())
 
+        # A new affinity replaces the old one and gives its spell points back: with
+        # 1 point left, Glow fits, and Dark (1) fits after it because Glow goes.
+        affinities = {}
+        for name in ("Glow", "Dark"):
+            template = SpellTemplate.objects.create(
+                name_de=name, name_en=name, category=self.wide.category
+            )
+            template.extensions.add(self.world)
+            template.spelltemplatemodifier_set.create(
+                variant_change=SpellVariant.objects.create(name_de=name, name_en=name)
+            )
+            affinities[name] = template
+        for name in ("Glow", "Dark"):
+            self.write(index, {"id": affinities[name].pk, "spell": spell.pk})
+        self.assertEqual(
+            sorted(str(t) for t in spell.characterspelltemplate_set.all()),
+            ["Dark", "Wide"],
+        )
+        self.assertEqual(str(spell.variant), "Dark")
+
 
 class RecipesTest(CharacterTestCase):
     @classmethod

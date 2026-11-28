@@ -1,5 +1,14 @@
 import { dispatch } from "./common.js";
 
+// Content set with innerHTML does not apply `autofocus`: focus it, so the keyboard stays where
+// the rendered response says (the field with an error, the row just changed).
+function focusAutofocus(container) {
+    const element = container.querySelector("[autofocus]");
+    if (element) {
+        element.focus({ preventScroll: false });
+    }
+}
+
 document.addEventListener("submit", (event) => {
     const form = event.target;
     const container = form.closest(".fetch-form-container");
@@ -86,6 +95,7 @@ document.addEventListener("submit", (event) => {
                         setButtonState("enabled");
                         container.innerHTML = text;
                         htmx.process(container);
+                        focusAutofocus(container);
                         dispatch(eventAfter);
                         return undefined;
                     });
@@ -119,6 +129,7 @@ document.addEventListener("submit", (event) => {
                     // one) needs processing like the content of a fresh sidebar.
                     container.innerHTML = text;
                     htmx.process(container);
+                    focusAutofocus(container);
                     dispatch(eventOnRender);
                 }
             })

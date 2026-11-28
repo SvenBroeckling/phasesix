@@ -4,6 +4,8 @@ from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.http import Http404, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404
+from django.template.response import TemplateResponse
+from django.urls import reverse
 from django.views import View
 from django.views.generic import TemplateView
 
@@ -45,7 +47,7 @@ class CharacterCastSpellView(View):
 
 class XhrAddSpellTemplateView(CharacterEditView, TemplateView):
     """The spell sidebar's "Add Modification" modal (GET, ``pk`` is the spell row)
-    and adding one (POST, ``pk`` is the character)."""
+    and adding one (POST, ``pk`` is the character), which leads back to the modal."""
 
     template_name = "characters/modals/add_spell_template.html"
 
@@ -76,22 +78,46 @@ class XhrAddSpellTemplateView(CharacterEditView, TemplateView):
         context["character_spell"] = character_spell
         # Per category (only those with templates the character may add): what each
         # template changes on this spell and costs, and what the spell has already.
-        context["menu"] = spell_modification_menu(character_spell, templates)
+        # After adding (the POST's redirect, ``?added=<template id>``): that template's
+        # tile says so, its category is the open tab and its button takes the focus.
+        try:
+            added_pk = int(self.request.GET.get("added", ""))
+        except ValueError:
+            added_pk = None
+        context["menu"] = spell_modification_menu(character_spell, templates, added_pk)
         return context
+
+    def post(self, request, *args, **kwargs):
+        # The modal renders what a failed POST answers: a short message, not an error page.
+        try:
+            return super().post(request, *args, **kwargs)
+        except (Http404, PermissionDenied) as error:
+            forbidden = isinstance(error, PermissionDenied)
+            return TemplateResponse(
+                request,
+                "characters/modals/_spell_template_error.html",
+                {"forbidden": forbidden},
+                status=403 if forbidden else 404,
+            )
 
     def edit(self, request, character, **kwargs):
         try:
             pk = int(request.POST.get("spell_template_pk", ""))
+            spell_pk = int(request.POST.get("character_spell_pk", ""))
         except ValueError:
-            raise Http404("No such spell template.") from None
+            raise Http404("No such spell or spell template.") from None
         spell_template = get_object_or_404(
             SpellTemplate.objects.offered_to(character), pk=pk
         )
-        character_spell = get_object_or_404(
-            character.characterspell_set, id=request.POST["character_spell_pk"]
+        character_spell = get_object_or_404(character.characterspell_set, id=spell_pk)
+        # A new affinity, school or shape replaces the spell's old one (in one transaction).
+        character_spell.add_template(spell_template)
+        # The modal follows this redirect (data-fetch-form-follow-redirect) and shows the
+        # spell's new values in place, with the added template marked.
+        url = reverse(
+            "characters:xhr_add_spell_template", kwargs={"pk": character_spell.pk}
         )
-        character_spell.characterspelltemplate_set.create(spell_template=spell_template)
-        return HttpResponseRedirect(character.get_absolute_url())
+        return HttpResponseRedirect(f"{url}?added={spell_template.pk}")
 
 
 class CharacterRecipeActionView(View):

@@ -1,10 +1,73 @@
 """Spells a character knows."""
 
-from django.db import models
+from dataclasses import dataclass
+
+from django.db import models, transaction
 from django.utils.translation import gettext_lazy as _
 
 from apps.characters.models.character import Character
 from apps.characters.models.traits import CharacterAttribute, CharacterSkill
+
+# The spell template modifiers that set one of the spell's kinds (affinity, school, shape).
+# A spell has one of each: a new template that sets a kind replaces the ones setting it before.
+REPLACING_KINDS = ("variant_change", "type_change", "shape_change")
+
+
+@dataclass(frozen=True)
+class SpellValues:
+    power: int
+    range: int
+    actions: int
+    arcana_cost: int
+    variant: object
+    spell_type: object
+    shape: object
+
+
+def spell_values(spell, templates):
+    """The values of ``spell`` (a ``BaseSpell``) with the spell ``templates`` applied, oldest
+    first. The rules (rulebook, magic chapter): the modifiers add up; actions and arcana cost
+    stay at 1 or more ("jedoch mindestens 1"); the latest template that sets the affinity,
+    school or shape counts. The sheet (CharacterSpell's properties) and the "Add Modification"
+    modal (spell_modifications.py) both read the values through this."""
+    modifiers = [
+        modifier
+        for template in templates
+        for modifier in template.spelltemplatemodifier_set.all()
+    ]
+
+    def total(attribute):
+        return sum(
+            modifier.attribute_modifier or 0
+            for modifier in modifiers
+            if modifier.attribute == attribute
+        )
+
+    def latest(change_field, own):
+        for modifier in reversed(modifiers):
+            if getattr(modifier, f"{change_field}_id"):
+                return getattr(modifier, change_field)
+        return own
+
+    return SpellValues(
+        power=1 + total("power"),
+        range=spell.range + total("range"),
+        actions=max(1, spell.actions + total("actions")),
+        arcana_cost=max(1, spell.arcana_cost + total("arcana_cost")),
+        variant=latest("variant_change", spell.variant),
+        spell_type=latest("type_change", spell.type),
+        shape=latest("shape_change", spell.shape),
+    )
+
+
+def replacing_kinds(template):
+    """The kinds (``REPLACING_KINDS``) ``template`` sets."""
+    return {
+        kind
+        for modifier in template.spelltemplatemodifier_set.all()
+        for kind in REPLACING_KINDS
+        if getattr(modifier, f"{kind}_id")
+    }
 
 
 class CharacterSpell(models.Model):
@@ -38,14 +101,44 @@ class CharacterSpell(models.Model):
 
         return da + sc
 
-    def modifier_attribute_modification(self, attribute_name):
-        mod = 0
-        for t in self.characterspelltemplate_set.all():
-            for m in t.spell_template.spelltemplatemodifier_set.filter(
-                attribute=attribute_name
-            ):
-                mod += m.attribute_modifier
-        return mod
+    def applied_rows(self):
+        """The applied template rows with their templates and modifiers, oldest first.
+        Uses a prefetch of ``characterspelltemplate_set`` when the caller made one."""
+        rows = self.characterspelltemplate_set.all()
+        if "characterspelltemplate_set" not in getattr(
+            self, "_prefetched_objects_cache", {}
+        ):
+            rows = rows.select_related("spell_template").prefetch_related(
+                "spell_template__spelltemplatemodifier_set"
+            )
+        return sorted(rows, key=lambda row: row.pk)
+
+    def current_values(self):
+        """The spell's values with its templates (``spell_values``)."""
+        return spell_values(
+            self.spell, [row.spell_template for row in self.applied_rows()]
+        )
+
+    def rows_replaced_by(self, template):
+        """The applied rows ``template`` would replace: those whose template sets an
+        affinity, school or shape that ``template`` sets too (the whole row goes, with
+        any other modifier of its template)."""
+        kinds = replacing_kinds(template)
+        if not kinds:
+            return []
+        return [
+            row
+            for row in self.applied_rows()
+            if kinds & replacing_kinds(row.spell_template)
+        ]
+
+    def add_template(self, template):
+        """Apply ``template``; it replaces the templates that set the same affinity,
+        school or shape (``rows_replaced_by``). Returns the new row."""
+        with transaction.atomic():
+            for row in self.rows_replaced_by(template):
+                row.delete()
+            return self.characterspelltemplate_set.create(spell_template=template)
 
     @property
     def name(self):
@@ -53,25 +146,15 @@ class CharacterSpell(models.Model):
 
     @property
     def spell_type(self):
-        for t in self.characterspelltemplate_set.all():
-            for m in t.spell_template.spelltemplatemodifier_set.filter(
-                type_change__isnull=False
-            ):
-                return m.type_change
-        return self.spell.type
+        return self.current_values().spell_type
 
     @property
     def variant(self):
-        for t in self.characterspelltemplate_set.all():
-            for m in t.spell_template.spelltemplatemodifier_set.filter(
-                variant_change__isnull=False
-            ):
-                return m.variant_change
-        return self.spell.variant
+        return self.current_values().variant
 
     @property
     def power(self):
-        return 1 + self.modifier_attribute_modification("power")
+        return self.current_values().power
 
     @property
     def needs_concentration(self):
@@ -91,20 +174,15 @@ class CharacterSpell(models.Model):
 
     @property
     def range(self):
-        return self.spell.range + self.modifier_attribute_modification("range")
+        return self.current_values().range
 
     @property
     def shape(self):
-        for t in self.characterspelltemplate_set.all():
-            for m in t.spell_template.spelltemplatemodifier_set.filter(
-                shape_change__isnull=False
-            ):
-                return m.shape_change
-        return self.spell.shape
+        return self.current_values().shape
 
     @property
     def actions(self):
-        return self.spell.actions + self.modifier_attribute_modification("actions")
+        return self.current_values().actions
 
     @property
     def is_ritual(self):
@@ -112,9 +190,7 @@ class CharacterSpell(models.Model):
 
     @property
     def arcana_cost(self):
-        return self.spell.arcana_cost + self.modifier_attribute_modification(
-            "arcana_cost"
-        )
+        return self.current_values().arcana_cost
 
     @property
     def spell_point_cost(self):
