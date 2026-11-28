@@ -1,0 +1,31 @@
+/* Barlow Condensed (SIL Open Font License 1.1, OFL.txt): the Sternlos slanted sign headings. */
+
+/* barlow-condensed-600 - latin */
+@font-face {
+  font-display: swap;
+  font-family: 'Barlow Condensed';
+  font-style: normal;
+  font-weight: 600;
+  src: url('barlow-condensed-v13-latin-600.woff2') format('woff2'),
+       url('barlow-condensed-v13-latin-600.ttf') format('truetype');
+}
+
+/* barlow-condensed-600italic - latin */
+@font-face {
+  font-display: swap;
+  font-family: 'Barlow Condensed';
+  font-style: italic;
+  font-weight: 600;
+  src: url('barlow-condensed-v13-latin-600italic.woff2') format('woff2'),
+       url('barlow-condensed-v13-latin-600italic.ttf') format('truetype');
+}
+
+/* barlow-condensed-700italic - latin */
+@font-face {
+  font-display: swap;
+  font-family: 'Barlow Condensed';
+  font-style: italic;
+  font-weight: 700;
+  src: url('barlow-condensed-v13-latin-700italic.woff2') format('woff2'),
+       url('barlow-condensed-v13-latin-700italic.ttf') format('truetype');
+}

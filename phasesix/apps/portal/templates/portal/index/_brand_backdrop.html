@@ -1,0 +1,1 @@
+{% load thumbnail %}{% if request.world.image %}{% thumbnail request.world.image "1600" format="JPEG" quality=80 as backdrop %} style="--brand-backdrop: url('{{ backdrop.url }}')"{% endthumbnail %}{% endif %}

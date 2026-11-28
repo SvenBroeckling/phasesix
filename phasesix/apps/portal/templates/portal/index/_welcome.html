@@ -1,5 +1,6 @@
 {% load i18n %}
-<header class="container-fluid atmospheric-index-welcome">
+{# --brand-backdrop: the world's picture, for a brand that shows it behind the strip (sternlos.scss); other brands ignore it #}
+<header class="container-fluid atmospheric-index-welcome"{% include "portal/index/_brand_backdrop.html" %}>
   <div class="container py-4">
     <div class="d-flex flex-column flex-md-row align-items-center gap-3 text-center text-md-start">
       <img class="index-welcome-logo" src="{{ brand_logo }}" alt="">

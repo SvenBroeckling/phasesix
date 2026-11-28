@@ -25,11 +25,11 @@ EMAIL_THEMES = {
     },
     # Sternlos (sternlos.de): the world's extension is still called project2070.
     "project2070": {
-        "background": "#0e0d13",
-        "surface": "#14131a",
-        "primary": "#2ec4cf",
-        "text": "#f2f1f8",
-        "muted": "#a6a5b5",
+        "background": "#0b0a10",
+        "surface": "#15121c",
+        "primary": "#ff4fae",
+        "text": "#fff5fb",
+        "muted": "#aaa4b8",
     },
     "phasesix": {
         "background": "#0c1118",
