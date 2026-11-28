@@ -3,8 +3,8 @@
 Shadows are the rules of the character's templates (and its horror quirks). A template
 whose rules show on the combat tab (``Template.show_rules_in_combat``) counts as active:
 it is what a player does or triggers in play. The rules text is free text, so how often a
-shadow may be used is read from it (``usage_limit``): "zweimal pro Sitzung", "once per
-combat" and the like.
+shadow may be used is read from it (``usage_limit``): "zweimal pro Sitzung", "Einmal am
+Tag", "once per combat" and the like.
 """
 
 import re
@@ -15,7 +15,7 @@ _ENGLISH_COUNTS = {"once": 1, "twice": 2, "thrice": 3}
 
 _USAGE_DE = re.compile(
     r"\b(?P<count>einmal|zweimal|dreimal|viermal|fünfmal|\d+\s*-?\s*mal)\s+"
-    r"(?P<per>pro|je|in jeder|jede[nrs]?)\s+"
+    r"(?P<per>pro|je|am|in jeder|jede[nrs]?)\s+"
     r"(?P<unit>Kampfrunde|Runde|Kampf|Spielsitzung|Sitzung|Szene|Rast|Tag|Abenteuer)\b",
     re.IGNORECASE,
 )
@@ -25,7 +25,8 @@ _USAGE_EN = re.compile(
     r"(?P<unit>combat round|round|combat|fight|session|scene|rest|day|adventure)\b",
     re.IGNORECASE,
 )
-_REACTION = re.compile(r"\b(als (eine )?Reaktion|as a reaction)\b", re.IGNORECASE)
+# "As an reaction" is tolerated: a typo the site's English rules texts had.
+_REACTION = re.compile(r"\b(als (eine )?Reaktion|as an? reaction)\b", re.IGNORECASE)
 
 
 def usage_limit(text):
@@ -66,6 +67,11 @@ class Shadow:
     usage: str | None = None
     reaction: bool = False
     effects: list = field(default_factory=list)
+
+    @property
+    def dom_id(self):
+        """The prefix of the card's element ids (its button's name and description)."""
+        return f"sheet-shadow-{self.sidebar_template}-{self.pk}"
 
 
 def sheet_shadows(character):

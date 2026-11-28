@@ -49,10 +49,10 @@
 @container vitals (min-width: 66rem) {
   .character-vitals {
     grid-template-areas: "wounds protection combat dice reputation";
-    // The dice track holds nine dice on one line (the most a character has); protection and
+    // The dice track holds eleven dice on one line (the most a character has); protection and
     // reputation give way first.
     grid-template-columns:
-      minmax(0, 1.5fr) minmax(0, 0.7fr) minmax(0, 1.5fr) minmax(14.5rem, 1.2fr)
+      minmax(0, 1.5fr) minmax(0, 0.7fr) minmax(0, 1.5fr) minmax(17rem, 1.2fr)
       minmax(0, 0.7fr);
   }
 }
@@ -188,6 +188,31 @@
     width: auto;
     margin-right: 0;
   }
+}
+
+// Many protection tokens (more than status.html's count_beyond): one per kind with its count.
+.protection-count {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.05rem;
+  white-space: nowrap;
+}
+
+.protection-count-number {
+  color: var(--bs-emphasis-color);
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+
+  .is-used & {
+    color: var(--bs-secondary-color);
+    font-weight: 400;
+  }
+}
+
+.protection-count-times {
+  color: var(--bs-secondary-color);
+  font-weight: 400;
 }
 
 // What the dice and protection tiles say instead of icons ("- no bonus dice -").
