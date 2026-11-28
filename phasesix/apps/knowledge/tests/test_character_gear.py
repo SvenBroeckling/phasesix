@@ -320,6 +320,11 @@ class BodyModificationsTest(GearTestCase):
             body_modification=cls.eye, socket_location=cls.head, socket_amount=2
         )
         cls.socketless = cls.scoped(cls.modification("Ghost", implants))
+        # The sheet offers body modifications only with the extension bodymod.
+        cls.bodymod = Extension.objects.create(
+            name_de="Bodymod", name_en="Bodymod", identifier="bodymod", type="x"
+        )
+        cls.pc.extensions.add(cls.bodymod)
 
     @classmethod
     def modification(cls, name, mod_type, price=1):
@@ -359,6 +364,25 @@ class BodyModificationsTest(GearTestCase):
         self.assertIn("unknown field 'socket_location'", text)
         self.call("delete", path=path)
         self.assertFalse(self.pc.characterbodymodification_set.exists())
+
+    def test_without_bodymod_none_are_offered_and_held_ones_stay(self):
+        self.pc.extensions.remove(self.bodymod)
+        held = self.pc.characterbodymodification_set.create(
+            body_modification=self.eye, socket_location=self.head, socket_amount=2
+        )
+        note = "that needs the extension bodymod"
+        text = self.call("read", path=self.path("body-modifications"))
+        self.assertIn(note, text)
+        self.assertIn(f"/body-modifications/{held.pk}.md", text)
+        text = self.call("read", path=self.path("body-modifications", "available.md"))
+        self.assertIn(note, text)
+        self.assertNotIn("Eye", text)
+        text = self.refused(
+            self.path("body-modifications"),
+            {"id": self.eye.pk, "socket_location": self.head.pk},
+        )
+        self.assertIn(note, text)
+        self.assertEqual(self.pc.characterbodymodification_set.count(), 1)
 
     def test_wrong_sockets_are_refused_with_the_choices(self):
         for socket in (self.torso.pk, None, "head"):
