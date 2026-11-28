@@ -122,6 +122,7 @@ class World(ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         ("theme/phasesix.scss", "theme/phasesix.scss"),
         ("theme/tirakan.scss", "theme/tirakan.scss"),
         ("theme/nexus.scss", "theme/nexus.scss"),
+        ("theme/sternlos.scss", "theme/sternlos.scss"),
     )
     PDF_BACKGROUND_CHOICES = (
         ("img/pdf_backgrounds/phasesix-background.png", "PhaseSix"),

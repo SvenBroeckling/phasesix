@@ -1,0 +1,52 @@
+// The Sternlos palette and fonts: Bootstrap variables shared by sternlos.scss (the site) and
+// table_sternlos.scss (the virtual table's brand layer).
+//
+// Europe 2070 at night in the rain: wet asphalt with a violet cast, teal guidance-system neon as the
+// primary, magenta advertising neon, sodium-orange street light for cautions and special states, the
+// gold of the propaganda star circle and its grey-blue uniforms. The site is dark only (base.html sets
+// data-bs-theme="dark"). Every colour below keeps WCAG AA (4.5:1) as text on body, secondary and
+// tertiary backgrounds; filled buttons and badges get black text (Bootstrap's color-contrast), which
+// keeps AA on each of them.
+
+$font-size-base: 1.05rem;
+$font-family-sans-serif:
+    "Noto Sans",
+    -apple-system,
+    system-ui,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Roboto,
+    "Helvetica Neue",
+    Arial,
+    sans-serif !default;
+// European road signs and office forms: a semi-condensed grotesque.
+$headings-font-family: "Barlow Semi Condensed", "Noto Sans", system-ui, sans-serif;
+$headings-font-weight: 600;
+
+$primary: #2ec4cf;
+$secondary: #7d8ba3;
+
+$blue: #2ec4cf;
+$red: #ef5a72;
+$pink: #e0489a;
+$purple: #a46be0;
+$orange: #f29b3f;
+$yellow: #ddb757;
+$cyan: #62c6ea;
+$green: #5cc28d;
+
+$body-color-dark: #dcdce6;
+$body-bg-dark: #0e0d13;
+$body-secondary-bg-dark: #1b1a23;
+$body-tertiary-bg-dark: #14131a;
+$body-secondary-color-dark: #a6a5b5;
+$body-emphasis-color-dark: #f2f1f8;
+$border-color-dark: #2e2c38;
+$border-color-translucent-dark: rgba(#cfd3ea, 0.13);
+$headings-color-dark: #f2f1f8;
+$link-color-dark: #5fd6de;
+$link-hover-color-dark: #9fe8ec;
+
+$border-radius: 0.3rem;
+$border-radius-sm: 0.2rem;
+$border-radius-lg: 0.45rem;
