@@ -1,0 +1,22 @@
+{% load i18n %}
+{% comment %}
+  A mount of a character's vehicle on the plate (characters/fragments/_vehicle_panel.html, `slot`:
+  apps.characters.vehicle_sheet.Slot): its kind and size, the installed machinery and whether it works.
+{% endcomment %}
+<div class="vehicle-slot is-{{ slot.place }} is-kind-{{ slot.mount.kind }}{% if slot.installed %} is-filled{% endif %}{% if not slot.is_operational %} is-failed{% endif %}">
+  <span class="vehicle-slot-kind">
+    <i class="gi {{ slot.icon }}" aria-hidden="true"></i>
+    <span>{{ slot.mount.get_kind_display }}</span>
+    <span class="vehicle-slot-size" title="{% trans 'Size' %}: {{ slot.mount.get_size_display }}" aria-label="{% trans 'Size' %}: {{ slot.mount.get_size_display }}">
+      {% for size in "123" %}<span class="vehicle-slot-pip{% if forloop.counter <= slot.mount.size %} is-on{% endif %}"></span>{% endfor %}
+    </span>
+  </span>
+  {% if slot.mount.name %}<span class="vehicle-slot-place">{{ slot.mount.name }}</span>{% endif %}
+  {% if slot.machinery %}
+    <span class="vehicle-slot-machinery">{{ slot.machinery }}</span>
+    {% if slot.machinery.weapon %}<span class="vehicle-slot-detail">{{ slot.machinery.weapon }}</span>{% endif %}
+    {% if not slot.is_operational %}<span class="vehicle-slot-status">{% trans "Failed" %}</span>{% endif %}
+  {% else %}
+    <span class="vehicle-slot-empty">{% trans "Empty" %}</span>
+  {% endif %}
+</div>

@@ -22530,6 +22530,238 @@ msgstr "Bereiche"
 msgid "Page actions"
 msgstr "Seitenaktionen"
 
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Wreck"
+msgstr "Wrack"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "At half structure or below the game master rolls on the damage table."
+msgstr "Bei halber Struktur oder weniger würfelt die Spielleitung auf der Schadenstabelle."
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "This vehicle has no mounts for machinery."
+msgstr "Dieses Fahrzeug hat keine Halterungen für Aufbauten."
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Protection and shields are full again after the fight; the structure is not."
+msgstr "Schutz und Schilde sind nach dem Kampf wieder voll, die Struktur nicht."
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "It needs a driver."
+msgstr "Es braucht einen Fahrer."
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Fuel"
+msgstr "Treibstoff"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "On reserve: minimum roll +1 on manoeuvres."
+msgstr "Auf Reserve gilt Mindestwurf +1 auf Manöver."
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Empty: it stops at the end of the scene."
+msgstr "Leer bleibt das Fahrzeug am Ende der Szene stehen."
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Tempo -1 each"
+msgstr "Je Treffer Tempo -1"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Put out"
+msgstr "Löschen"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Set on fire"
+msgstr "In Brand setzen"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Name and removal"
+msgstr "Name und Entfernen"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Add one to drive, chase and fight with it."
+msgstr "Füge eins hinzu, um damit zu fahren, zu verfolgen und zu kämpfen."
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Astronomy"
+msgstr "Astronomie"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+#, python-format
+msgid "Driving with handling %(handling)+d"
+msgstr "Fahren mit Handling %(handling)+d"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+#, python-format
+msgid "Without the knowledge %(knowledge)s: minimum roll +2"
+msgstr "Ohne das Wissen %(knowledge)s gilt Mindestwurf +2"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Driving"
+msgstr "Fahren"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Without a driver, one action per round"
+msgstr "Ohne Fahrer, eine Aktion pro Runde"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Shooting from the vehicle: minimum roll +2 (tempo 4 or more)"
+msgstr "Schuss aus dem Fahrzeug, Mindestwurf +2 (ab Tempo 4)"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Shooting from the vehicle: minimum roll +1"
+msgstr "Schuss aus dem Fahrzeug, Mindestwurf +1"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "The item that stays. Every reference to the selected item moves to it, then the selected item is deleted."
+msgstr "Der Gegenstand, der bleibt. Alle Verweise auf den ausgewählten Gegenstand gehen auf ihn über, dann wird der ausgewählte gelöscht."
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Merge into another item"
+msgstr "In einen anderen Gegenstand zusammenführen"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Select exactly one item to merge."
+msgstr "Wähle genau einen Gegenstand zum Zusammenführen."
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+#, python-format
+msgid "Merge %(item)s into another item"
+msgstr "%(item)s in einen anderen Gegenstand zusammenführen"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+#, python-format
+msgid "%(item)s is merged into the item you pick: the characters' items, recipe ingredients, vehicle machinery, copies and text links point at that item, then %(item)s is deleted. The item that stays keeps its own name, text and values."
+msgstr "%(item)s geht in dem Gegenstand auf, den du wählst. Die Gegenstände der Charaktere, Zutaten von Rezepten, Fahrzeugaufbauten, Kopien und Links in Texten zeigen dann auf diesen Gegenstand, danach wird %(item)s gelöscht. Der Gegenstand, der bleibt, behält seinen Namen, Text und seine Werte."
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Repaired"
+msgstr "Repariert"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Hit"
+msgstr "Treffer"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Badly damaged"
+msgstr "Schwer beschädigt"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Burning"
+msgstr "Brennt"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgctxt "vehicle"
+msgid "Structure"
+msgstr "Struktur"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "After the fight"
+msgstr "Nach dem Kampf"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Shields"
+msgstr "Schilde"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Spend a shield"
+msgstr "Schild verbrauchen"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Restore a shield"
+msgstr "Schild zurückholen"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Handling"
+msgstr "Handling"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Tempo"
+msgstr "Tempo"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Autopilot"
+msgstr "Autopilot"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Seats"
+msgstr "Sitze"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Cargo"
+msgstr "Fracht"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Drive"
+msgstr "Antrieb"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Damage table"
+msgstr "Schadenstabelle"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgctxt "vehicle damage"
+msgid "Engine"
+msgstr "Motor"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgctxt "vehicle damage"
+msgid "Steering"
+msgstr "Lenkung"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Handling -1 each"
+msgstr "Je Treffer Handling -1"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Fire"
+msgstr "Brand"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "1 structure each round until put out"
+msgstr "Jede Runde 1 Struktur, bis jemand löscht"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Own name"
+msgstr "Eigener Name"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+#, python-format
+msgid "Remove %(name)s with its machinery?"
+msgstr "%(name)s mit seinen Aufbauten entfernen?"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Remove vehicle"
+msgstr "Fahrzeug entfernen"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Failed"
+msgstr "Ausgefallen"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Add vehicle"
+msgstr "Fahrzeug hinzufügen"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "No vehicle yet."
+msgstr "Noch kein Fahrzeug."
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Aviation"
+msgstr "Luftfahrt"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Seafaring"
+msgstr "Seefahrt"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "The vehicle's own perception"
+msgstr "Die Wahrnehmung des Fahrzeugs selbst"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html
+msgid "Mount"
+msgstr "Halterung"
+
 #~ msgid "Crew and capacity"
 #~ msgstr "Besatzung und Kapazität"
 

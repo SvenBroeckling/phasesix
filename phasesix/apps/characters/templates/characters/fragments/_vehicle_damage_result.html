@@ -1,0 +1,22 @@
+{% load i18n %}
+{% comment %}
+  A result of the damage table that adds up (characters/fragments/_vehicle_panel.html): `name`, `effect`, `count`,
+  the modes `hit` and `repair` of characters:xhr_character_vehicle, `icon`.
+{% endcomment %}
+<li class="vehicle-damage-result{% if count %} is-active{% endif %}">
+  <i class="gi {{ icon }}" aria-hidden="true"></i>
+  <span class="vehicle-damage-name">{{ name }}<small>{{ effect }}</small></span>
+  {% if may_edit %}
+    <span class="vehicle-counter">
+      <button type="button" class="btn btn-sm vehicle-step" aria-label="{% trans 'Repaired' %}: {{ name }}"{% if not count %} disabled{% endif %}
+              data-action-trigger-event-after="refresh-character-vehicles"
+              data-action-trigger-url="{% url 'characters:xhr_character_vehicle' pk=object.id vehicle_pk=row.pk mode=repair %}"><i class="fas fa-minus" aria-hidden="true"></i></button>
+      <span class="vehicle-damage-count">{{ count }}</span>
+      <button type="button" class="btn btn-sm vehicle-step is-damage" aria-label="{% trans 'Hit' %}: {{ name }}"
+              data-action-trigger-event-after="refresh-character-vehicles"
+              data-action-trigger-url="{% url 'characters:xhr_character_vehicle' pk=object.id vehicle_pk=row.pk mode=hit %}"><i class="fas fa-plus" aria-hidden="true"></i></button>
+    </span>
+  {% else %}
+    <span class="vehicle-damage-count">{{ count|default:"–" }}</span>
+  {% endif %}
+</li>

@@ -1,0 +1,242 @@
+{% load i18n characters_extras portal_extras %}
+{% comment %}
+  One character's vehicle (characters/fragments/vehicles.html, `panel`: apps.characters.vehicle_sheet.VehiclePanel):
+  the plate with the vehicle in the center and its mounts around it, the instruments next to it (structure,
+  protection pool, shields, values, fuel, damage results) and its rolls. Editors (`may_edit`) change the state.
+{% endcomment %}
+{% with row=panel.row values=panel.values vehicle=panel.vehicle %}
+  <article class="vehicle-panel{% if values.structure == 0 %} is-wreck{% endif %}{% if row.is_burning %} is-burning{% endif %}"
+           aria-label="{{ row.display_name }}">
+
+    {# The plate: the vehicle in the center, its mounts around it. #}
+    <div class="vehicle-stage">
+      <div class="vehicle-plate">
+        <figure class="vehicle-figure">
+          {% if vehicle.image %}
+            <img class="vehicle-figure-image" src="{% image_url vehicle geometry="480x360" crop="center" %}" alt=""
+                 width="480" height="360" {% focal_image_attrs vehicle editor=False image_url="480x360" %}>
+          {% else %}
+            <i class="gi {{ panel.kind_icon }} vehicle-figure-sigil" aria-hidden="true"></i>
+          {% endif %}
+          <figcaption class="vehicle-figure-caption">
+            <span class="vehicle-name">{{ row.display_name }}</span>
+            <span class="vehicle-kind">{% if row.name %}<span>{{ vehicle.name }}</span>{% endif %}<span>{{ vehicle.type }}</span></span>
+            <span class="vehicle-flags">
+              {% if values.structure == 0 %}
+                <span class="vehicle-flag is-danger">{% trans "Wreck" %}</span>
+              {% elif row.is_badly_damaged %}
+                <span class="vehicle-flag is-warning" title="{% trans 'At half structure or below the game master rolls on the damage table.' %}">{% trans "Badly damaged" %}</span>
+              {% endif %}
+              {% if row.is_burning %}<span class="vehicle-flag is-danger"><i class="gi gi-carl-olsen-flame" aria-hidden="true"></i> {% trans "Burning" %}</span>{% endif %}
+            </span>
+          </figcaption>
+        </figure>
+
+        {% for slot in panel.slots %}
+          {% include "characters/fragments/_vehicle_slot.html" %}
+        {% endfor %}
+      </div>
+      {% if panel.extra_slots %}
+        <div class="vehicle-extra-slots">
+          {% for slot in panel.extra_slots %}
+            {% include "characters/fragments/_vehicle_slot.html" %}
+          {% endfor %}
+        </div>
+      {% endif %}
+      {% if not panel.slots %}
+        <p class="vehicle-stage-note">{% trans "This vehicle has no mounts for machinery." %}</p>
+      {% endif %}
+    </div>
+
+    {# The instruments: what the vehicle is now, and what changes in play. #}
+    <div class="vehicle-instruments">
+      <section class="vehicle-gauge vehicle-structure" aria-labelledby="vehicle-structure-{{ row.pk }}">
+        <div class="vehicle-gauge-head">
+          <h4 class="vehicle-gauge-label" id="vehicle-structure-{{ row.pk }}">{% translate "Structure" context "vehicle" %}</h4>
+          <span class="vehicle-gauge-value"><strong>{{ values.structure }}</strong><span class="vehicle-gauge-of">/{{ values.structure_max }}</span></span>
+        </div>
+        <div class="vehicle-bar" role="progressbar" aria-valuemin="0" aria-valuemax="{{ values.structure_max }}" aria-valuenow="{{ values.structure }}"
+             aria-label="{% translate "Structure" context "vehicle" %}">
+          <span class="vehicle-bar-fill" style="width: {{ panel.structure_percent }}%"></span>
+          <span class="vehicle-bar-half" aria-hidden="true"></span>
+        </div>
+        {% if may_edit %}
+          <div class="vehicle-steppers">
+            <button type="button" class="btn btn-sm vehicle-step is-damage"
+                    data-action-trigger-event-after="refresh-character-vehicles"
+                    data-action-trigger-url="{% url 'characters:xhr_character_vehicle' pk=object.id vehicle_pk=row.pk mode='damage' %}">
+              <i class="fas fa-minus fa-fw" aria-hidden="true"></i> {% trans "Damage" %}
+            </button>
+            <button type="button" class="btn btn-sm vehicle-step"
+                    data-action-trigger-event-after="refresh-character-vehicles"
+                    data-action-trigger-url="{% url 'characters:xhr_character_vehicle' pk=object.id vehicle_pk=row.pk mode='repair' %}">
+              <i class="gi gi-lorc-auto-repair fa-fw" aria-hidden="true"></i> {% trans "Repair" %}
+            </button>
+          </div>
+        {% endif %}
+      </section>
+
+      {% if panel.protection or values.shields_max %}
+        <section class="vehicle-gauge vehicle-pools" aria-labelledby="vehicle-pools-{{ row.pk }}">
+          <div class="vehicle-gauge-head">
+            <h4 class="vehicle-gauge-label" id="vehicle-pools-{{ row.pk }}">{% trans "Protection" %}</h4>
+            {% if may_edit %}
+              <button type="button" class="btn btn-sm vehicle-recover"
+                      title="{% trans 'Protection and shields are full again after the fight; the structure is not.' %}"
+                      data-action-trigger-event-after="refresh-character-vehicles"
+                      data-action-trigger-url="{% url 'characters:xhr_character_vehicle' pk=object.id vehicle_pk=row.pk mode='recover' %}">
+                <i class="fas fa-undo-alt fa-fw" aria-hidden="true"></i> {% trans "After the fight" %}
+              </button>
+            {% endif %}
+          </div>
+          {% if values.shields_max %}
+            <div class="vehicle-pool">
+              <span class="vehicle-pool-name">{% trans "Shields" %}</span>
+              <span class="vehicle-pool-tokens">
+                {% for i in values.shields|to_range %}
+                  {% if may_edit %}<button type="button" class="sidebar-token" aria-label="{% trans 'Spend a shield' %}"
+                          data-action-trigger-event-after="refresh-character-vehicles"
+                          data-action-trigger-url="{% url 'characters:xhr_character_vehicle' pk=object.id vehicle_pk=row.pk mode='spend_shield' %}">{% endif %}
+                  {% protection_symbol icon_class="gi-delapouite-roman-shield" color_class="text-info" letter="S" title=_("Shields") size_class="" %}
+                  {% if may_edit %}</button>{% endif %}
+                {% endfor %}
+                {% for i in row.shields_used|to_range %}
+                  {% if may_edit %}<button type="button" class="sidebar-token is-used" aria-label="{% trans 'Restore a shield' %}"
+                          data-action-trigger-event-after="refresh-character-vehicles"
+                          data-action-trigger-url="{% url 'characters:xhr_character_vehicle' pk=object.id vehicle_pk=row.pk mode='restore_shield' %}">{% endif %}
+                  {% protection_symbol icon_class="gi-delapouite-roman-shield" color_class="text-secondary opacity-50" letter="S" title=_("Shields") size_class="" %}
+                  {% if may_edit %}</button>{% endif %}
+                {% endfor %}
+              </span>
+            </div>
+          {% endif %}
+          {% for pool in panel.protection %}
+            <div class="vehicle-pool">
+              <span class="vehicle-pool-name">{{ pool.protection_type.name }}</span>
+              <span class="vehicle-pool-tokens">
+                {% for i in pool.available|to_range %}
+                  {% if may_edit %}<button type="button" class="sidebar-token"
+                          aria-label="{% trans 'Spend protection' %}: {{ pool.protection_type.name }}"
+                          data-action-trigger-event-after="refresh-character-vehicles"
+                          data-action-trigger-url="{% url 'characters:xhr_character_vehicle' pk=object.id vehicle_pk=row.pk mode='spend_protection' %}?value={{ pool.protection_type.pk }}">{% endif %}
+                  {% protection_type_symbol pool.protection_type size_class="" %}
+                  {% if may_edit %}</button>{% endif %}
+                {% endfor %}
+                {% for i in pool.used|to_range %}
+                  {% if may_edit %}<button type="button" class="sidebar-token is-used"
+                          aria-label="{% trans 'Restore protection' %}: {{ pool.protection_type.name }}"
+                          data-action-trigger-event-after="refresh-character-vehicles"
+                          data-action-trigger-url="{% url 'characters:xhr_character_vehicle' pk=object.id vehicle_pk=row.pk mode='restore_protection' %}?value={{ pool.protection_type.pk }}">{% endif %}
+                  {% protection_type_symbol pool.protection_type size_class="" color_class="text-secondary opacity-50" %}
+                  {% if may_edit %}</button>{% endif %}
+                {% endfor %}
+              </span>
+            </div>
+          {% endfor %}
+        </section>
+      {% endif %}
+
+      <dl class="vehicle-values">
+        <div class="vehicle-value"><dt>{% trans "Handling" %}</dt><dd class="{% if values.handling < vehicle.handling %}is-down{% endif %}">{{ values.handling|stringformat:"+d" }}</dd></div>
+        <div class="vehicle-value"><dt>{% trans "Tempo" %}</dt><dd class="{% if values.speed < vehicle.speed %}is-down{% endif %}">{{ values.speed }}</dd></div>
+        <div class="vehicle-value"><dt>{% trans "Size" %}</dt><dd>{{ values.size }}</dd></div>
+        <div class="vehicle-value"><dt>{% trans "Sensors" %}</dt><dd>{{ values.sensors }}</dd></div>
+        <div class="vehicle-value"><dt>{% trans "Autopilot" %}</dt><dd>{% if vehicle.autopilot %}{{ vehicle.autopilot }}{% else %}<span title="{% trans 'It needs a driver.' %}">–</span>{% endif %}</dd></div>
+        <div class="vehicle-value"><dt>{% trans "Seats" %}</dt><dd>{{ vehicle.seats }}</dd></div>
+        <div class="vehicle-value is-wide"><dt>{% trans "Cargo" %}</dt><dd>{{ vehicle.cargo }} <small>kg</small></dd></div>
+        <div class="vehicle-value is-full"><dt>{% trans "Drive" %}</dt><dd>{{ vehicle.get_drive_display }}</dd></div>
+      </dl>
+      {% if panel.sources %}
+        <p class="vehicle-sources">
+          {% for name, changes in panel.sources %}
+            <span>{{ name }}: {% for label, amount in changes %}{{ label }} {{ amount|stringformat:"+d" }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>
+          {% endfor %}
+        </p>
+      {% endif %}
+
+      <section class="vehicle-gauge vehicle-fuel" aria-labelledby="vehicle-fuel-{{ row.pk }}">
+        <div class="vehicle-gauge-head">
+          <h4 class="vehicle-gauge-label" id="vehicle-fuel-{{ row.pk }}"><i class="gi gi-delapouite-jerrycan" aria-hidden="true"></i> {% trans "Fuel" %}</h4>
+          <span class="vehicle-gauge-value">{{ row.get_fuel_display }}</span>
+        </div>
+        <div class="vehicle-fuel-gauge is-at-{{ row.fuel }}{% if may_edit %} is-editable{% endif %}" role="group" aria-label="{% trans 'Fuel' %}">
+          {% for level, label in panel.fuel_levels %}
+            {% if may_edit %}
+              <button type="button" class="vehicle-fuel-step is-level-{{ level }}{% if row.fuel >= level and level > 0 %} is-filled{% endif %}{% if row.fuel == level %} is-current{% endif %}"
+                      aria-pressed="{% if row.fuel == level %}true{% else %}false{% endif %}"
+                      data-action-trigger-event-after="refresh-character-vehicles"
+                      data-action-trigger-url="{% url 'characters:xhr_character_vehicle' pk=object.id vehicle_pk=row.pk mode='fuel' %}?value={{ level }}">{{ label }}</button>
+            {% else %}
+              <span class="vehicle-fuel-step is-level-{{ level }}{% if row.fuel >= level and level > 0 %} is-filled{% endif %}{% if row.fuel == level %} is-current{% endif %}">{{ label }}</span>
+            {% endif %}
+          {% endfor %}
+        </div>
+        {% if row.fuel == 1 %}<p class="vehicle-gauge-note">{% trans "On reserve: minimum roll +1 on manoeuvres." %}</p>{% elif row.fuel == 0 %}<p class="vehicle-gauge-note">{% trans "Empty: it stops at the end of the scene." %}</p>{% endif %}
+      </section>
+
+      <section class="vehicle-gauge vehicle-damage" aria-labelledby="vehicle-damage-{{ row.pk }}">
+        <div class="vehicle-gauge-head">
+          <h4 class="vehicle-gauge-label" id="vehicle-damage-{{ row.pk }}">{% trans "Damage table" %}</h4>
+        </div>
+        <ul class="vehicle-damage-results">
+          {% translate "Engine" context "vehicle damage" as engine_label %}{% translate "Steering" context "vehicle damage" as steering_label %}
+          {% include "characters/fragments/_vehicle_damage_result.html" with name=engine_label effect=_("Tempo -1 each") count=row.engine_hits hit="engine_hit" repair="engine_repair" icon="gi-lorc-cog" %}
+          {% include "characters/fragments/_vehicle_damage_result.html" with name=steering_label effect=_("Handling -1 each") count=row.steering_hits hit="steering_hit" repair="steering_repair" icon="gi-delapouite-steering-wheel" %}
+          <li class="vehicle-damage-result{% if row.is_burning %} is-active{% endif %}">
+            <i class="gi gi-carl-olsen-flame" aria-hidden="true"></i>
+            <span class="vehicle-damage-name">{% trans "Fire" %}<small>{% trans "1 structure each round until put out" %}</small></span>
+            {% if may_edit %}
+              <button type="button" class="btn btn-sm vehicle-toggle" aria-pressed="{{ row.is_burning|yesno:'true,false' }}"
+                      data-action-trigger-event-after="refresh-character-vehicles"
+                      data-action-trigger-url="{% url 'characters:xhr_character_vehicle' pk=object.id vehicle_pk=row.pk mode='burning' %}">
+                {% if row.is_burning %}{% trans "Put out" %}{% else %}{% trans "Set on fire" %}{% endif %}
+              </button>
+            {% else %}
+              <span class="vehicle-damage-count">{% if row.is_burning %}{% trans "Burning" %}{% else %}–{% endif %}</span>
+            {% endif %}
+          </li>
+        </ul>
+      </section>
+
+      <section class="vehicle-rolls" aria-label="{% trans 'Rolls' %}">
+        {% for roll in panel.rolls %}
+          <button type="button" class="btn vehicle-roll dice-roll"
+                  data-dice-roll="{{ roll.dice }}d6"
+                  data-dice-header="{{ roll.header }}"
+                  data-dice-description="{{ roll.description }}"
+                  data-dice-character="{{ object.id }}">
+            <i class="{{ roll.icon }}" aria-hidden="true"></i>
+            <span class="vehicle-roll-label">{{ roll.label }}</span>
+            <span class="vehicle-roll-dice">{{ roll.dice }}{% trans "d6" %}</span>
+          </button>
+        {% endfor %}
+      </section>
+
+      {% if may_edit %}
+        <details class="vehicle-manage">
+          <summary>{% trans "Name and removal" %}</summary>
+          <form class="vehicle-rename"
+                hx-post="{% url 'characters:xhr_character_vehicle' pk=object.id vehicle_pk=row.pk mode='rename' %}"
+                hx-swap="none"
+                hx-on::after-request="if (event.detail.successful) htmx.trigger(document.body, 'refresh-character-vehicles')">
+            <label class="form-label" for="vehicle-name-{{ row.pk }}">{% trans "Own name" %}</label>
+            <div class="input-group input-group-sm">
+              <input class="form-control" id="vehicle-name-{{ row.pk }}" name="value" maxlength="100"
+                     value="{{ row.name }}" placeholder="{{ vehicle.name }}">
+              <button type="submit" class="btn btn-outline-primary">{% trans "Save" %}</button>
+            </div>
+          </form>
+          {% if vehicles_addable %}{# Without the extension the vehicle stays, read-only. #}
+          <button type="button" class="btn btn-sm btn-outline-danger vehicle-remove"
+                  data-action-trigger-method="DELETE"
+                  data-action-trigger-confirm="{% blocktrans with name=row.display_name %}Remove {{ name }} with its machinery?{% endblocktrans %}"
+                  data-action-trigger-event-after="refresh-character-vehicles"
+                  data-action-trigger-url="{% url 'characters:xhr_character_objects' pk=object.id object_type="vehicle" %}?object_id={{ row.pk }}">
+            <i class="fas fa-trash fa-fw" aria-hidden="true"></i> {% trans "Remove vehicle" %}
+          </button>
+          {% endif %}
+        </details>
+      {% endif %}
+    </div>
+  </article>
+{% endwith %}

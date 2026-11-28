@@ -1,0 +1,83 @@
+{% load i18n characters_extras portal_extras rules_extras thumbnail %}
+{% comment %}
+  A catalog vehicle's card (vehicle_extras.vehicle_widget): its picture or its kind's sigil, its values, its
+  protection and mounts, and for a character's picker the add and buy actions (characters:xhr_character_objects).
+{% endcomment %}
+<article class="catalog-card vehicle-card mb-3">
+  <div class="catalog-card-visual">
+    {% if vehicle.image %}
+      {% focal_crop vehicle as image_crop %}
+      {% thumbnail vehicle.image "800x450" crop=image_crop as thumb %}
+        <img src="{{ thumb.url }}" alt="{{ vehicle }}" loading="lazy" decoding="async" {% focal_image_attrs vehicle thumbnail="800x450" %}>
+      {% endthumbnail %}
+    {% else %}
+      <span class="catalog-card-sigil" aria-hidden="true">
+        {% if vehicle.type.kind == "air" %}<i class="gi gi-delapouite-helicopter"></i>{% elif vehicle.type.kind == "water" %}<i class="gi gi-delapouite-sailboat"></i>{% elif vehicle.type.kind == "space" %}<i class="gi gi-delapouite-spaceship"></i>{% elif vehicle.type.kind == "drone" %}<i class="gi gi-delapouite-delivery-drone"></i>{% else %}<i class="gi gi-delapouite-city-car"></i>{% endif %}
+      </span>
+    {% endif %}
+    <span class="catalog-card-shade"></span>
+    <div class="catalog-card-heading">
+      <span class="catalog-card-type">{{ vehicle.type }}</span>
+      <h3>{{ vehicle }}</h3>
+    </div>
+  </div>
+
+  <div class="catalog-card-body">
+    {% include "homebrew/_made_by_label.html" with creator=vehicle.created_by extra_class="mb-2" %}
+    {% if vehicle.description %}<div class="catalog-card-description">{{ vehicle.description|phasesix_markup }}</div>{% endif %}
+
+    <dl class="vehicle-card-values">
+      <div><dt>{% trans "Handling" %}</dt><dd>{{ vehicle.handling|stringformat:"+d" }}</dd></div>
+      <div><dt>{% trans "Tempo" %}</dt><dd>{{ vehicle.speed }}</dd></div>
+      <div><dt>{% trans "Size" %}</dt><dd>{{ vehicle.size }}</dd></div>
+      <div><dt>{% translate "Structure" context "vehicle" %}</dt><dd>{{ vehicle.structure }}</dd></div>
+      <div><dt>{% trans "Sensors" %}</dt><dd>{{ vehicle.sensors }}</dd></div>
+      <div><dt>{% trans "Autopilot" %}</dt><dd>{{ vehicle.autopilot|default:"–" }}</dd></div>
+      <div><dt>{% trans "Seats" %}</dt><dd>{{ vehicle.seats }}</dd></div>
+      {% if vehicle.shields %}<div><dt>{% trans "Shields" %}</dt><dd>{{ vehicle.shields }}</dd></div>{% endif %}
+    </dl>
+
+    <div class="catalog-card-meta">
+      <span title="{% trans 'Drive' %}"><i class="gi gi-delapouite-jerrycan" aria-hidden="true"></i>{{ vehicle.get_drive_display }}</span>
+      <span title="{% trans 'Price' %}"><i class="fas fa-coins" aria-hidden="true"></i>{{ vehicle.price|floatformat:0 }}</span>
+      <span title="{% trans 'Rarity' %}"><i class="fas fa-gem" aria-hidden="true"></i>{{ vehicle.get_rarity_display }}</span>
+      {% for protection in vehicle.get_protection %}
+        <span title="{{ protection.protection_type.name }}">{% protection_type_symbol protection.protection_type size_class="" %}{{ protection.value }}</span>
+      {% endfor %}
+      {% for mount in vehicle.vehiclemount_set.all %}
+        <span title="{% trans 'Mount' %}"><i class="gi {% if mount.kind == 'weapon' %}gi-delapouite-crosshair{% elif mount.kind == 'armor' %}gi-delapouite-attached-shield{% else %}gi-delapouite-toolbox{% endif %}" aria-hidden="true"></i>{{ mount.get_kind_display }} {{ mount.size }}{% if mount.default_machinery_id %}: {{ mount.default_machinery }}{% endif %}</span>
+      {% endfor %}
+    </div>
+
+    {% if character %}
+      {% with currency_unit=character.common_currency_unit %}
+        <div class="dropdown catalog-card-action">
+          <button class="btn btn-primary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"
+                  data-danger="{% trans 'Not possible' %}" data-success="{% trans 'Added' %}">
+            {% trans 'Add' %}
+          </button>
+          <ul class="dropdown-menu">
+            <li class="dropdown-item">
+              <form action="{% url 'characters:xhr_character_objects' pk=character.id object_type="vehicle" %}"
+                    data-fetch-form="true" data-fetch-form-event-after="refresh-character-vehicles" method="post" class="px-3 py-1">
+                {% csrf_token %}
+                <input type="hidden" name="object_id" value="{{ vehicle.id }}">
+                <input type="hidden" name="action" value="add">
+                <button type="submit" class="dropdown-item" data-danger="{% trans 'Not possible' %}" data-success="{% trans 'Added' %}">{% trans 'Add' %}</button>
+              </form>
+            </li>
+            <li class="dropdown-item">
+              <form action="{% url 'characters:xhr_character_objects' pk=character.id object_type="vehicle" %}"
+                    data-fetch-form="true" data-fetch-form-event-after="refresh-character-vehicles,refresh-character-gear" method="post" class="px-3 py-1">
+                {% csrf_token %}
+                <input type="hidden" name="object_id" value="{{ vehicle.id }}">
+                <input type="hidden" name="action" value="buy">
+                <button type="submit" class="dropdown-item" data-danger="{% trans 'Not possible' %}" data-success="{% trans 'Added' %}">{% trans 'Buy' %} <i class="ms-1 {{ currency_unit.fa_icon_class }} {{ currency_unit.color_class }}" aria-hidden="true"></i> {{ vehicle.price|floatformat:0 }}</button>
+              </form>
+            </li>
+          </ul>
+        </div>
+      {% endwith %}
+    {% endif %}
+  </div>
+</article>

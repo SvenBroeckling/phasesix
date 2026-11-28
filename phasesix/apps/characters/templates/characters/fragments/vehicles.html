@@ -1,0 +1,59 @@
+{% load i18n %}
+{% comment %}
+  The sheet's vehicle tab (extension vehicles; also in the table panel and the campaign sidebar): each of the
+  character's vehicles on a plate with its mounts around it, its values, pools, fuel, damage and rolls
+  (apps.characters.vehicle_sheet.vehicle_panels gives `vehicles`). Editors change the state in play; adding a
+  vehicle needs the extension (`vehicles_addable`), held ones stay visible without it.
+{% endcomment %}
+<section class="vehicle-bay" data-vehicle-bay>
+  <header class="vehicle-bay-head">
+    <h3 class="sheet-block-title">
+      <i class="gi gi-delapouite-steering-wheel" aria-hidden="true"></i>
+      <span>{% trans "Vehicles" %}</span>
+      {% if vehicles %}<span class="sheet-count">{{ vehicles|length }}</span>{% endif %}
+    </h3>
+    {% if may_edit and vehicles_addable %}
+      <button type="button" class="btn btn-sm btn-outline-primary vehicle-bay-add"
+              data-modal-url="{% url 'characters:xhr_character_objects' pk=object.id object_type="vehicle" %}"
+              data-modal-size-class="modal-xl"
+              data-modal-event-after="refresh-character-vehicles"
+              data-modal-title="{% trans 'Add vehicle' %}">
+        <i class="fas fa-plus fa-fw" aria-hidden="true"></i> {% trans "Add vehicle" %}
+      </button>
+    {% endif %}
+  </header>
+
+  {% if vehicles|length > 1 %}
+    <ul class="nav atmospheric-tabs vehicle-bay-switcher" role="tablist" aria-label="{% trans 'Vehicles' %}">
+      {% for panel in vehicles %}
+        <li class="nav-item" role="presentation">
+          <button type="button" class="nav-link{% if forloop.first %} active{% endif %}"
+                  id="vehicle-tab-{{ panel.row.pk }}" data-bs-toggle="tab"
+                  data-bs-target="#vehicle-pane-{{ panel.row.pk }}" role="tab"
+                  aria-controls="vehicle-pane-{{ panel.row.pk }}"
+                  aria-selected="{{ forloop.first|yesno:'true,false' }}">
+            <i class="gi {{ panel.kind_icon }}" aria-hidden="true"></i>
+            <span>{{ panel.row.display_name }}</span>
+            {% if panel.values.structure == 0 %}<span class="badge text-bg-danger">{% trans "Wreck" %}</span>{% endif %}
+          </button>
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+
+  {% if vehicles %}
+    <div class="tab-content">
+      {% for panel in vehicles %}
+        <div class="tab-pane{% if forloop.first %} show active{% endif %}" id="vehicle-pane-{{ panel.row.pk }}"
+             role="tabpanel"{% if vehicles|length > 1 %} aria-labelledby="vehicle-tab-{{ panel.row.pk }}"{% endif %}>
+          {% include "characters/fragments/_vehicle_panel.html" %}
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="vehicle-bay-empty">
+      <i class="gi gi-delapouite-city-car" aria-hidden="true"></i>
+      <p>{% trans "No vehicle yet." %}{% if may_edit and vehicles_addable %} {% trans "Add one to drive, chase and fight with it." %}{% endif %}</p>
+    </div>
+  {% endif %}
+</section>

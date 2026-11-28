@@ -338,3 +338,67 @@ class XhrCharacterObjectsView(CardListMixin, TemplateView):
         if self.character:
             return HttpResponseRedirect(self.character.get_absolute_url())
         return HttpResponseRedirect(self.campaign.get_absolute_url())
+
+
+class XhrCharacterVehicleView(CharacterEditView):
+    """Change a character's vehicle in play (the sheet's vehicle tab): its
+    structure, fuel gauge, the damage table's results, shields and protection
+    pool, its name. ``mode`` names the change; ``value`` (POST, or the query
+    string of an action trigger) carries the fuel level, the protection type or
+    the name. Every limit comes from the vehicle's
+    effective values (``CharacterVehicle.values()``)."""
+
+    forbidden_response = FORBIDDEN
+    MAX_HITS = 6
+
+    def edit(self, request, character, **kwargs):
+        row = get_object_or_404(
+            character.charactervehicle_set.select_related("vehicle"),
+            id=kwargs["vehicle_pk"],
+        )
+        values = row.values()
+        mode = kwargs["mode"]
+        # A form's field, or the action trigger's query string (it posts no body).
+        value = request.POST.get("value", request.GET.get("value", ""))
+        if mode == "damage":
+            row.structure_damage = min(row.structure_damage + 1, values.structure_max)
+        elif mode == "repair":
+            row.structure_damage = max(row.structure_damage - 1, 0)
+        elif mode == "fuel":
+            level = id_or_404(value)
+            if level not in dict(row.FUEL_CHOICES):
+                raise Http404("No such fuel level.")
+            row.fuel = level
+        elif mode in ("engine_hit", "steering_hit"):
+            field = mode.replace("_hit", "_hits")
+            setattr(row, field, min(getattr(row, field) + 1, self.MAX_HITS))
+        elif mode in ("engine_repair", "steering_repair"):
+            field = mode.replace("_repair", "_hits")
+            setattr(row, field, max(getattr(row, field) - 1, 0))
+        elif mode == "burning":
+            row.is_burning = not row.is_burning
+        elif mode == "spend_shield":
+            row.shields_used = min(row.shields_used + 1, values.shields_max)
+        elif mode == "restore_shield":
+            row.shields_used = max(row.shields_used - 1, 0)
+        elif mode in ("spend_protection", "restore_protection"):
+            pool = {ptype.pk: total for ptype, total in values.protection.items()}
+            protection_type = id_or_404(value)
+            if protection_type not in pool:
+                raise Http404("The vehicle has no protection of this type.")
+            spent, _created = row.charactervehicleprotectionused_set.get_or_create(
+                protection_type_id=protection_type
+            )
+            step = 1 if mode == "spend_protection" else -1
+            spent.value = min(max(spent.value + step, 0), pool[protection_type])
+            spent.save()
+            return JsonResponse(OK)
+        elif mode == "recover":
+            row.recover_after_fight()
+            return JsonResponse(OK)
+        elif mode == "rename":
+            row.name = value.strip()[:100]
+        else:
+            raise Http404("No such change.")
+        row.save()
+        return JsonResponse(OK)

@@ -1,0 +1,283 @@
+"""What the sheet's vehicle tab shows of a character's vehicles (``characters/fragments/vehicles.html``).
+
+Every value comes from ``CharacterVehicle.values()`` (``apps.vehicles.values.vehicle_values``): the vehicle's,
+changed by its operational machinery and its damage. The tab draws each vehicle in the center of a plate with its
+mounts around it (``SLOT_PLACES``), and next to it the values, the protection pool, the shields, the fuel gauge, the
+damage table's results and the rolls of the rules (rulebook "Fahrzeuge und Drohnen"): Fahren with the handling, the
+sensors, the autopilot, and the attacks of installed weapons.
+"""
+
+from dataclasses import dataclass, field
+
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy, pgettext
+
+from apps.characters.models import CharacterVehicle
+
+#: Where the mounts sit around the vehicle, in order; more mounts line up below it.
+SLOT_PLACES = (
+    "top",
+    "right",
+    "bottom",
+    "left",
+    "top-left",
+    "top-right",
+    "bottom-right",
+    "bottom-left",
+)
+
+#: The Game Icon of a vehicle type's kind, when the vehicle has no image.
+KIND_ICONS = {
+    "ground": "gi-delapouite-city-car",
+    "air": "gi-delapouite-helicopter",
+    "water": "gi-delapouite-sailboat",
+    "space": "gi-delapouite-spaceship",
+    "drone": "gi-delapouite-delivery-drone",
+}
+
+#: The Game Icon of a mount's kind.
+MOUNT_ICONS = {
+    "weapon": "gi-delapouite-crosshair",
+    "equipment": "gi-delapouite-toolbox",
+    "armor": "gi-delapouite-attached-shield",
+}
+
+#: The knowledge each kind's drivers need (rules: "Fahren"); without it the minimum roll rises by 2.
+KIND_KNOWLEDGE = {
+    "air": gettext_lazy("Aviation"),
+    "water": gettext_lazy("Seafaring"),
+    "space": gettext_lazy("Astronomy"),
+}
+
+#: The fuel gauge from empty to full, so it fills to the right.
+FUEL_LEVELS = (0, 1, 2, 3)
+
+
+@dataclass
+class Slot:
+    mount: object
+    place: str
+    icon: str
+    installed: object = None
+
+    @property
+    def machinery(self):
+        return self.installed.machinery if self.installed else None
+
+    @property
+    def is_operational(self):
+        return self.installed is None or self.installed.is_operational
+
+
+@dataclass
+class Roll:
+    key: str
+    label: str
+    dice: int
+    header: str
+    description: str = ""
+    icon: str = "fas fa-dice-five"
+
+
+@dataclass
+class ProtectionPool:
+    protection_type: object
+    total: int
+    used: int
+
+    @property
+    def available(self):
+        return max(self.total - self.used, 0)
+
+
+@dataclass
+class VehiclePanel:
+    row: CharacterVehicle
+    values: object
+    slots: list
+    extra_slots: list
+    protection: list
+    rolls: list
+    kind_icon: str
+    sources: tuple = ()
+    fuel_levels: list = field(default_factory=list)
+
+    @property
+    def vehicle(self):
+        return self.row.vehicle
+
+    @property
+    def structure_percent(self):
+        values = self.values
+        if not values.structure_max:
+            return 0
+        return round(100 * values.structure / values.structure_max)
+
+
+def _skill_value(character, name_en):
+    row = (
+        character.characterskill_set.with_skill().filter(skill__name_en=name_en).first()
+    )
+    return row.value if row else 0
+
+
+def _damage_potential(weapon):
+    for row in weapon.weaponkeyword_set.all():
+        if row.keyword.identifier == "damage_potential":
+            return row.value
+    return 0
+
+
+def vehicle_rolls(row, values, driving, shooting):
+    """The rolls of a character's vehicle: Fahren with the handling, the
+    sensors, the autopilot and an attack per mode of each installed,
+    operational weapon."""
+    vehicle = row.vehicle
+    name = row.display_name
+    rolls = []
+    description = _("Driving with handling %(handling)+d") % {
+        "handling": values.handling
+    }
+    knowledge = KIND_KNOWLEDGE.get(vehicle.type.kind)
+    if knowledge:
+        description += ". " + _(
+            "Without the knowledge %(knowledge)s: minimum roll +2"
+        ) % {"knowledge": knowledge}
+    rolls.append(
+        Roll(
+            "drive",
+            _("Driving"),
+            max(driving + values.handling, 0),
+            f"{name}: {_('Driving')}",
+            description,
+            "gi gi-delapouite-steering-wheel",
+        )
+    )
+    if values.sensors:
+        rolls.append(
+            Roll(
+                "sensors",
+                _("Sensors"),
+                values.sensors,
+                f"{name}: {_('Sensors')}",
+                _("The vehicle's own perception"),
+                "gi gi-lorc-radar-sweep",
+            )
+        )
+    if vehicle.autopilot:
+        rolls.append(
+            Roll(
+                "autopilot",
+                _("Autopilot"),
+                vehicle.autopilot,
+                f"{name}: {_('Autopilot')}",
+                _("Without a driver, one action per round"),
+                "gi gi-delapouite-mono-wheel-robot",
+            )
+        )
+    if values.speed >= 4:
+        from_vehicle = _("Shooting from the vehicle: minimum roll +2 (tempo 4 or more)")
+    else:
+        from_vehicle = _("Shooting from the vehicle: minimum roll +1")
+    for installed in row.charactervehiclemachinery_set.all():
+        weapon = installed.machinery.weapon
+        if weapon is None or not installed.is_operational:
+            continue
+        potential = _damage_potential(weapon)
+        for mode in weapon.attack_modes.all():
+            rolls.append(
+                Roll(
+                    f"attack-{installed.pk}-{mode.pk}",
+                    f"{installed.machinery}: {mode}",
+                    max(shooting + mode.dice_bonus + potential, 0),
+                    f"{name}: {installed.machinery} ({mode})",
+                    from_vehicle,
+                    "gi gi-delapouite-crosshair",
+                )
+            )
+    return rolls
+
+
+def source_labels(sources):
+    """The machinery that changes the values (``VehicleValues.sources``), with
+    readable labels: ``[(machinery, [(label, amount), ...]), ...]``."""
+    labels = {
+        "handling": _("Handling"),
+        "speed": _("Tempo"),
+        "size": _("Size"),
+        "structure": pgettext("vehicle", "Structure"),
+        "sensors": _("Sensors"),
+        "shields": _("Shields"),
+    }
+    return [
+        (
+            name,
+            [
+                (labels.get(key, key.removeprefix("protection ")), amount)
+                for key, amount in changes.items()
+            ],
+        )
+        for name, changes in sources
+    ]
+
+
+def vehicle_panels(character):
+    """The ``VehiclePanel`` of each of the character's vehicles, in order."""
+    rows = list(
+        character.charactervehicle_set.with_vehicle()
+        .select_related("vehicle__type")
+        .prefetch_related(
+            "vehicle__vehiclemount_set",
+            "charactervehicleprotectionused_set",
+            "charactervehiclemachinery_set__machinery__weapon__attack_modes",
+            "charactervehiclemachinery_set__machinery__weapon__weaponkeyword_set__keyword",
+        )
+    )
+    if not rows:
+        return []
+    driving = _skill_value(character, "Driving")
+    shooting = _skill_value(character, "Shooting")
+    panels = []
+    for row in rows:
+        values = row.values()
+        installed = {
+            item.mount_id: item for item in row.charactervehiclemachinery_set.all()
+        }
+        slots = [
+            Slot(
+                mount,
+                SLOT_PLACES[index] if index < len(SLOT_PLACES) else "extra",
+                MOUNT_ICONS.get(mount.kind, "gi-lorc-cog"),
+                installed.get(mount.pk),
+            )
+            for index, mount in enumerate(row.vehicle.vehiclemount_set.all())
+        ]
+        used = {
+            spent.protection_type_id: spent.value
+            for spent in row.charactervehicleprotectionused_set.all()
+        }
+        panels.append(
+            VehiclePanel(
+                row=row,
+                values=values,
+                slots=[slot for slot in slots if slot.place != "extra"],
+                extra_slots=[slot for slot in slots if slot.place == "extra"],
+                protection=[
+                    ProtectionPool(
+                        protection_type, total, used.get(protection_type.pk, 0)
+                    )
+                    for protection_type, total in values.protection.items()
+                    if total
+                ],
+                rolls=vehicle_rolls(row, values, driving, shooting),
+                kind_icon=KIND_ICONS.get(
+                    row.vehicle.type.kind, "gi-delapouite-city-car"
+                ),
+                sources=source_labels(values.sources),
+                fuel_levels=[
+                    (level, dict(CharacterVehicle.FUEL_CHOICES)[level])
+                    for level in FUEL_LEVELS
+                ],
+            )
+        )
+    return panels
