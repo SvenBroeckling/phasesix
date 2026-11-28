@@ -3823,10 +3823,14 @@ class PlotNpcSheetAccessTests(TestCase):
         self.assertNotContains(response, "<iframe")
         self.assertNotContains(response, "{#")
         self.assertTrue(response.context["panel_may_edit"])
+        # The head opens the sheet in a new tab (SB1), as the table's panel does.
+        new_tab = f'href="{self.npc.get_absolute_url()}" target="_blank" rel="noopener"'
+        self.assertContains(response, new_tab, count=1)
         # The table still embeds the panel page.
         panel = self.get_as(self.game_master, self.panel_url(self.npc))
         self.assertEqual(panel.status_code, 200)
         self.assertContains(panel, 'data-embedded="table"')
+        self.assertContains(panel, new_tab, count=1)
         for fragment in self.PANEL_FRAGMENTS:
             with self.subTest(fragment=fragment):
                 url = self.fragment_url(self.npc, fragment)

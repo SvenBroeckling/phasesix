@@ -245,6 +245,22 @@ class FoePanelTest(FoePanelFixtures):
             reverse("table:foe_panel", kwargs={"pk": self.token.pk}),
         )
 
+    def test_the_head_links_the_foes_page_where_it_has_one(self):
+        def new_tab_link():
+            return (
+                self.get_panel(self.gm)
+                .content.decode()
+                .count(f'href="{self.foe.get_absolute_url()}" target="_blank"')
+            )
+
+        # No page: in no extension, so its page does not show it.
+        self.assertEqual(new_tab_link(), 0)
+        self.foe.extensions.add(self.campaign.world_extension)
+        self.assertEqual(new_tab_link(), 1)
+        # A homebrew foe has no page.
+        Foe.objects.filter(pk=self.foe.pk).update(is_homebrew=True)
+        self.assertEqual(new_tab_link(), 0)
+
     def test_panel_shows_the_tokens_health_and_rolls_on_the_token(self):
         response = self.get_panel(self.gm)
         context = response.context

@@ -372,6 +372,12 @@ class CampaignDramaturgyFragmentTests(TestCase):
         )
         self.assertContains(response, 'data-dice-roll="5d6"')
         self.assertContains(response, 'data-dice-header="Lake wraith: Wail"')
+        # The foe's page in a new tab (SB1), once it has one: in an extension
+        # of the site.
+        new_tab = f'href="{self.foe.get_absolute_url()}" target="_blank"'
+        self.assertNotIn(new_tab, content)
+        self.foe.extensions.add(self.campaign.world_extension)
+        self.assertContains(self.foe_sidebar(self.game_master), new_tab, count=1)
 
     def test_players_and_the_player_preview_get_no_roll_buttons(self):
         from apps.plots.models import Plot

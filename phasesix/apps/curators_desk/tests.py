@@ -927,6 +927,12 @@ class MasterPlotCuratorsDeskTests(TestCase):
         )
         self.assertTrue(response.context["show_game_values"])
         panel_url = reverse("table:character_panel", kwargs={"pk": npc.pk})
+        # In an iframe: the curators desk page has no campaign socket, the panel
+        # page has its own, so its rolls (the custom roll too) go out (SB1).
+        self.assertContains(
+            response,
+            f'<iframe class="character-panel-embed-frame" src="{panel_url}?toasts=1"',
+        )
         self.assertEqual(self.client.get(f"{panel_url}?toasts=1").status_code, 200)
         for fragment in ("status", "character", "combat", "gear", "notes"):
             with self.subTest(fragment=fragment):

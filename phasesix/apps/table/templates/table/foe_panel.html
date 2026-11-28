@@ -29,12 +29,13 @@
   <div class="atmospheric-sidebar foe-panel">
     <div class="sidebar-stack">
       {% if foe.image %}{% image_url foe "240x240" as portrait %}{% endif %}
+      {% foe_page_url foe as foe_page %}
       {% if name != foe.name %}
         {% with kind=foe.name|add:", "|add:foe.type.name %}
-          {% include "table/_panel_identity.html" with image=portrait %}
+          {% include "table/_panel_identity.html" with image=portrait page_url=foe_page %}
         {% endwith %}
       {% else %}
-        {% include "table/_panel_identity.html" with image=portrait kind=foe.type.name %}
+        {% include "table/_panel_identity.html" with image=portrait kind=foe.type.name page_url=foe_page %}
       {% endif %}
 
       {% url 'table:foe_health' pk=token.pk mode='wound' as wound_url %}
