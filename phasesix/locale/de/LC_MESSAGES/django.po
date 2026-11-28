@@ -22373,6 +22373,10 @@ msgstr "Bereiche"
 msgid "Page actions"
 msgstr "Seitenaktionen"
 
+#: templates/shared/_open_in_new_tab.html:7
+msgid "Open in a new tab"
+msgstr "In neuem Tab öffnen"
+
 #, python-format
 #~ msgid "Already changed by %(name)s"
 #~ msgstr "Schon geändert durch %(name)s"
