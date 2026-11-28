@@ -1612,3 +1612,28 @@ class WorldDescriptionLinkTests(TestCase):
         )
         document = WorldProvider().document(self.world)
         self.assertNotIn("[[", f"{document}")
+
+    def test_a_private_worlds_links_only_for_who_may_see_it(self):
+        World.objects.filter(pk=self.world.pk).update(
+            is_core=False, visibility=World.Visibility.PRIVATE, created_by=self.author
+        )
+        link = f'<a href="{self.page_url}">OWL</a>'
+        self.client.logout()
+        html = self.get("/", HTTP_HOST=STERNLOS_HOST)
+        self.assertNotIn(link, html)
+        self.assertIn("Mitten in OWL und Nirgends.", html)
+        self.assertNotIn("[[", html)
+        # The creator gets the links: the tags ask ``visible_to`` for the viewer.
+        from django.contrib.auth.models import AnonymousUser
+        from django.template import Context, Template
+
+        template = Template(
+            "{% load world_extras %}{% world_description_inline world %}|"
+            "{% world_description world %}"
+        )
+        world = World.objects.get(pk=self.world.pk)
+        for user, linked in ((AnonymousUser(), False), (self.author, True)):
+            with self.subTest(user=user):
+                html = template.render(Context({"world": world, "user": user}))
+                self.assertEqual(html.count(link), 2 if linked else 0, html)
+                self.assertNotIn("[[", html)
