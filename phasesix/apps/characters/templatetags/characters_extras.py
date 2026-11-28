@@ -281,6 +281,12 @@ def character_skill_value(character, skill):
     return character.characterskill_set.get(skill=skill).value
 
 
+@register.simple_tag
+def currency_quantities(character):
+    """``Character.currency_quantities``: every unit with its quantity."""
+    return character.currency_quantities()
+
+
 @register.filter
 def currency_quantity(object, currency_map_unit):
     return object.currency_quantity(currency_map_unit)

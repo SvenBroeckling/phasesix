@@ -1,7 +1,6 @@
 """Equipment a character carries: body modifications, weapons, riot gear, items and money."""
 
 from django.db import models
-from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
 from apps.characters.models.character import Character
@@ -63,9 +62,15 @@ class CharacterBodyModification(models.Model):
 
 class CharacterWeaponQuerySet(models.QuerySet):
     def with_weapon(self):
-        """Load everything the weapon cards show in a fixed number of queries."""
-        return self.select_related("weapon", "weapon__type").prefetch_related(
-            "modifications", "weapon__attack_modes"
+        """Load everything the weapon cards show in a fixed number of queries:
+        the weapon with its type and creator, its attack modes, and the
+        keywords of the weapon and of its modifications (``modified_keywords``)."""
+        return self.select_related(
+            "weapon", "weapon__type", "weapon__created_by__profile"
+        ).prefetch_related(
+            "weapon__attack_modes",
+            "weapon__weaponkeyword_set__keyword",
+            "modifications__weaponmodificationkeyword_set__keyword",
         )
 
 
@@ -85,11 +90,14 @@ class CharacterWeapon(models.Model):
         return self.character.may_edit(user)
 
     def value_for_attack_mode(self, attack_mode):
-        skill = self.character.characterskill_set.ranged_combat_skill()
-        if self.weapon.is_hand_to_hand_weapon:
-            skill = self.character.characterskill_set.hand_to_hand_combat_skill()
+        # Throwing before hand to hand before shooting; one query for the row.
+        skills = self.character.characterskill_set.with_skill()
         if self.weapon.is_throwing_weapon:
-            skill = self.character.characterskill_set.throwing_combat_skill()
+            skill = skills.throwing_combat_skill()
+        elif self.weapon.is_hand_to_hand_weapon:
+            skill = skills.hand_to_hand_combat_skill()
+        else:
+            skill = skills.ranged_combat_skill()
         return skill.value + attack_mode.dice_bonus + self.damage_potential
 
     @property
@@ -110,9 +118,11 @@ class CharacterWeapon(models.Model):
 
     @property
     def has_modifications_with_rules(self):
-        return self.modifications.filter(
-            Q(rules_de__isnull=False) | Q(rules_en__isnull=False)
-        ).exists()
+        # From the modifications with_weapon prefetched (no query per weapon).
+        return any(
+            modification.rules_de is not None or modification.rules_en is not None
+            for modification in self.modifications.all()
+        )
 
     @property
     def modified_keywords(self):
@@ -132,7 +142,7 @@ class CharacterWeapon(models.Model):
                 "show_in_dice_rolls": k.keyword.show_in_dice_rolls,
                 "show_in_summary": k.keyword.show_in_summary,
             }
-            for k in self.weapon.weaponkeyword_set.order_by("-keyword__ordering")
+            for k in self._weapon_keywords()
         }
         for mod in self.modifications.all():
             for k in mod.weaponmodificationkeyword_set.all():
@@ -148,6 +158,19 @@ class CharacterWeapon(models.Model):
                         "show_in_summary": k.keyword.show_in_summary,
                     }
         return weapon_keywords
+
+    def _weapon_keywords(self):
+        """The weapon's keywords by descending keyword ordering: from the rows
+        ``with_weapon`` prefetched, else in one query."""
+        prefetched = getattr(self.weapon, "_prefetched_objects_cache", {})
+        if "weaponkeyword_set" in prefetched:
+            return sorted(
+                prefetched["weaponkeyword_set"],
+                key=lambda row: -row.keyword.ordering,
+            )
+        return self.weapon.weaponkeyword_set.select_related("keyword").order_by(
+            "-keyword__ordering"
+        )
 
     @property
     def damage_potential(self):
@@ -172,8 +195,11 @@ class CharacterWeapon(models.Model):
 
 class CharacterRiotGearQuerySet(models.QuerySet):
     def with_gear(self):
-        """Load the riot gear and its type with the row; the sheet shows both."""
-        return self.select_related("riot_gear", "riot_gear__type")
+        """Load the riot gear, its type and its creator with the row; the
+        sheet shows all three."""
+        return self.select_related(
+            "riot_gear", "riot_gear__type", "riot_gear__created_by__profile"
+        )
 
     def shields(self):
         return self.filter(riot_gear__type__is_shield=True)
@@ -206,8 +232,9 @@ class CharacterRiotGearProtectionUsed(models.Model):
 
 class CharacterItemQuerySet(models.QuerySet):
     def with_item(self):
-        """Load the item and its type with the row; the sheet shows both."""
-        return self.select_related("item", "item__type")
+        """Load the item, its type and its creator with the row; the sheet
+        shows all three."""
+        return self.select_related("item", "item__type", "item__created_by__profile")
 
     def usable_in_combat(self):
         return self.with_item().filter(item__usable_in_combat=True)

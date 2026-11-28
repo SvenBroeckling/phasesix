@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ObjectDoesNotExist, PermissionDenied
+from django.db.models import Prefetch, prefetch_related_objects
 from django.http import Http404, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -40,6 +41,7 @@ from apps.characters.models import (
     CharacterRiotGear,
     CharacterSkill,
     CharacterSpell,
+    CharacterSpellTemplate,
     CharacterTemplate,
     CharacterWeapon,
 )
@@ -47,6 +49,7 @@ from apps.characters.openai import CharacterLeadImageService, CharacterRandomFil
 from apps.characters.sheet_pdf import render_character_sheet
 from apps.characters.template_removal import TemplateRemoval
 from apps.characters.views.base import CharacterEditView
+from apps.magic.models import SpellTemplateModifier
 from apps.portal.models import user_may_use_ai
 from apps.portal.profile import render_own_profile_lists
 from apps.rules.models import Knowledge, StatusEffect
@@ -471,8 +474,52 @@ class XhrRemoveTemplateView(TemplateView):
         )
 
 
+#: The fragments that list the character's spells (``characterspell_set.all``).
+SPELL_FRAGMENTS = {"combat", "magic"}
+
+
+def prefetch_fragment_rows(character, fragment):
+    """Load what ``fragment`` lists of ``character`` up front, so its rows do
+    not query one by one: the spells with what their cards show, and their
+    modifications with the modifiers their values are computed from
+    (``CharacterSpell.applied_rows`` uses this prefetch)."""
+    if fragment in SPELL_FRAGMENTS:
+        prefetch_related_objects(
+            [character],
+            Prefetch(
+                "characterspell_set",
+                queryset=CharacterSpell.objects.select_related(
+                    "spell__type__reference_attribute",
+                    "spell__variant",
+                    "spell__shape",
+                    "spell__origin",
+                    "spell__created_by__profile",
+                ).prefetch_related(
+                    Prefetch(
+                        "characterspelltemplate_set",
+                        queryset=CharacterSpellTemplate.objects.select_related(
+                            "spell_template"
+                        ).prefetch_related(
+                            Prefetch(
+                                "spell_template__spelltemplatemodifier_set",
+                                queryset=SpellTemplateModifier.objects.select_related(
+                                    "variant_change", "type_change", "shape_change"
+                                ),
+                            )
+                        ),
+                    )
+                ),
+            ),
+        )
+
+
 class XhrDetailFragmentView(CharacterSheetAccessMixin, DetailView):
     model = Character
+
+    def get_object(self, queryset=None):
+        character = super().get_object(queryset)
+        prefetch_fragment_rows(character, self.kwargs["fragment_template"])
+        return character
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

@@ -49,9 +49,10 @@
            data-sidebar-right-title="{% trans 'Currency' %}"
            data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=object.id sidebar_template="currency" %}">
         <div class="card-body text-center">
-          {% for unit in object.currency_map.currencymapunit_set.all %}
+          {% currency_quantities object as currencies %}
+          {% for unit, quantity in currencies %}
             <i class="ms-1 {{ unit.fa_icon_class }} {{ unit.color_class }}"></i>
-            {{ object|currency_quantity:unit }}
+            {{ quantity }}
           {% endfor %}
         </div>
       </div>

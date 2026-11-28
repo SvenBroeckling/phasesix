@@ -1,9 +1,15 @@
 {% load i18n portal_extras rules_extras %}
 
 {% if show_game_values %}
-  {# The GM gets the table's character panel itself, so it looks and behaves as in the table. #}
+  {% comment %}
+    The GM gets the table's character panel, in the sidebar itself (no iframe): the status row and the sheet's
+    sections, loaded when opened. A section's own sidebars (a skill, a shadow) open on top of this one, and back
+    returns here (the sidebar stack, sidebar_right.js). Rolls go through this page's campaign socket.
+  {% endcomment %}
   <div class="character-panel-embed">
-    <iframe class="character-panel-embed-frame" src="{{ character_panel_url }}" title="{{ object.name }}"></iframe>
+    <div data-app="characters" class="character-sheet character-sheet-content character-panel character-panel-inline">
+      {% include 'characters/includes/character_panel_sections.html' with may_edit=panel_may_edit %}
+    </div>
 
     {% if may_edit %}
       <div class="character-panel-embed-actions">

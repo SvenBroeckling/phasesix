@@ -4,6 +4,12 @@
      data-action-error-title="{% trans 'Not saved' %}"
      data-action-error-message="{% trans 'The change did not go through. Reload the page and try again.' %}">
   <div class="offcanvas-header">
+    {# Back to the sidebar this one was opened from (the stack, sidebar_right.js); its label names it. #}
+    {% blocktrans asvar back_label with title="__TITLE__" %}Back to {{ title }}{% endblocktrans %}
+    <button type="button" class="btn sidebar-right-back" data-sidebar-right-back hidden
+            data-label-template="{{ back_label }}">
+      <i class="fas fa-arrow-left" aria-hidden="true"></i>
+    </button>
     <h5 class="offcanvas-title" id="offcanvasLabel"></h5>
     <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="{% trans 'Close' %}"></button>
   </div>

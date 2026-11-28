@@ -433,6 +433,33 @@
   }
 }
 
+// The sidebar's back button (sidebar_right.js stack): before the title while a sidebar is open on top
+// of another one (a skill opened from the character panel); quiet until hovered or focused.
+.sidebar-right-back {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  margin: -0.25rem 0.5rem -0.25rem -0.25rem;
+  padding: 0;
+  color: var(--bs-secondary-color);
+  border: 1px solid transparent;
+  border-radius: var(--bs-border-radius);
+
+  &:hover,
+  &:focus-visible {
+    color: var(--bs-body-color);
+    border-color: rgba(var(--bs-primary-rgb), 0.45);
+    background: rgba(var(--bs-primary-rgb), 0.1);
+  }
+
+  &[hidden] {
+    display: none;
+  }
+}
+
 // Sidebar content on its way (sidebar_right.js): the old content (a refresh) dims and a quiet
 // spinner fades in, both only after a moment, so a fast answer shows neither. Iframes in the
 // content stay invisible, with the spinner, until their page is ready.

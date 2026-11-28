@@ -58,6 +58,7 @@ from apps.campaigns.statistics import campaign_statistics
 from apps.characters.forms import CreateCharacterExtensionsForm
 from apps.characters.models import Character, Contact
 from apps.characters.utils import is_tirakan_world
+from apps.characters.views.sheet import sheet_section_context
 from apps.content_warnings.lists import plot_warnings_prefetch
 from apps.curators_desk.lore import (
     field_rows,
@@ -1184,11 +1185,12 @@ class XhrCharacterSidebarView(BaseSidebarView):
             not self.object.is_plot_character
             or (not as_player and self.object.may_view_sheet(self.request.user))
         )
-        # Game values (the table's character panel) are for the GM only.
+        # Game values (the table's character panel) are for the GM only; the
+        # panel's sections edit as the character's sheet allows.
         context["show_game_values"] = context["may_edit"]
-        context["character_panel_url"] = reverse(
-            "table:character_panel", kwargs={"pk": self.object.pk}
-        )
+        if context["show_game_values"]:
+            context["panel_may_edit"] = self.object.may_edit(self.request.user)
+            context.update(sheet_section_context(self.object))
         context["wiki_links"] = WikiLinks.for_plot(None, campaign)
         return context
 

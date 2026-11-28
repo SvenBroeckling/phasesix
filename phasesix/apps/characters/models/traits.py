@@ -20,10 +20,23 @@ class CharacterSkillQuerySet(models.QuerySet):
         return self.filter(extension_q(extension_rm, "skill__"))
 
     def mind_skills(self):
-        return self.filter(skill__kind="m").order_by(f"skill__name_{get_language()}")
+        return (
+            self.with_skill()
+            .filter(skill__kind="m")
+            .order_by(f"skill__name_{get_language()}")
+        )
 
     def practical_skills(self):
-        return self.filter(skill__kind="p").order_by(f"skill__name_{get_language()}")
+        return (
+            self.with_skill()
+            .filter(skill__kind="p")
+            .order_by(f"skill__name_{get_language()}")
+        )
+
+    def with_skill(self):
+        """The skill and its reference attribute with the row: the sheet tab
+        shows both for every skill."""
+        return self.select_related("skill__reference_attribute_1")
 
     def ranged_combat_skill(self):
         return self.get(skill__name_en="Shooting")
