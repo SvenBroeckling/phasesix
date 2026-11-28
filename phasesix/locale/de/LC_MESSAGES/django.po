@@ -23004,6 +23004,89 @@ msgctxt "favorite toggle"
 msgid "Favorite"
 msgstr "Favorit"
 
+#: apps/characters/character_objects.py:1008
+msgid "World or epoch"
+msgstr "Welt oder Epoche"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:66
+#, python-format
+msgid "%(name)s in the material"
+msgstr "%(name)s im Material"
+
+#: apps/characters/templates/characters/fragments/vehicles.html:19
+msgid "Vehicles in the material"
+msgstr "Fahrzeuge im Material"
+
+#: apps/characters/templates/characters/modals/vehicle_slot.html:22
+msgid "In the material"
+msgstr "Im Material"
+
+#: apps/search/providers/content.py:208
+msgid "Vehicle"
+msgstr "Fahrzeug"
+
+#: apps/search/providers/content.py:217
+msgctxt "search kind"
+msgid "Vehicle machinery"
+msgstr "Fahrzeugaufbau"
+
+#: apps/search/providers/content.py:218 apps/vehicles/views.py:83
+msgid "Vehicle machinery"
+msgstr "Fahrzeugaufbauten"
+
+#: apps/vehicles/templates/vehicles/vehicle_detail.html:13
+msgid "Kind"
+msgstr "Art"
+
+#: apps/vehicles/templates/vehicles/vehicle_detail.html:16
+msgid "Needs a driver"
+msgstr "Braucht einen Fahrer"
+
+#: apps/vehicles/templates/vehicles/vehicle_detail.html:28
+#, python-format
+msgid "%(cargo)s kg"
+msgstr "%(cargo)s kg"
+
+#: apps/vehicles/templates/vehicles/vehicle_detail.html:49
+msgid "No protection"
+msgstr "Kein Schutz"
+
+#: apps/vehicles/templates/vehicles/vehicle_detail.html:56
+msgid "Stations"
+msgstr "Stationen"
+
+#: apps/vehicles/templates/vehicles/vehicle_detail.html:67
+msgid "Mounts"
+msgstr "Halterungen"
+
+#: apps/vehicles/templates/vehicles/vehicle_detail.html:82
+msgid "Comes with"
+msgstr "Ab Werk:"
+
+#: apps/vehicles/templates/vehicles/vehicle_detail.html:94
+msgid "All machinery for the mounts"
+msgstr "Alle Aufbauten für die Halterungen"
+
+#: apps/vehicles/templates/vehicles/vehicle_list.html:22
+msgid "Vehicles and machinery"
+msgstr "Fahrzeuge und Aufbauten"
+
+#: apps/vehicles/templates/vehicles/vehiclemachinery_detail.html:26
+msgid "What it is"
+msgstr "Was es ist"
+
+#: apps/vehicles/templates/vehicles/vehiclemachinery_detail.html:54
+msgid "Comes with these vehicles"
+msgstr "Ab Werk auf diesen Fahrzeugen"
+
+#: apps/vehicles/views.py:40
+msgid "Vehicles, ships and drones and their values"
+msgstr "Fahrzeuge, Schiffe und Drohnen mit ihren Werten"
+
+#: apps/vehicles/views.py:54
+msgid "Machinery for the mounts: mounted weapons, equipment and armour"
+msgstr "Aufbauten für die Halterungen: Waffen, Ausrüstung und Panzerung"
+
 #~ msgid "Name and removal"
 #~ msgstr "Name und Entfernen"
 

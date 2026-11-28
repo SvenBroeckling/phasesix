@@ -1,0 +1,62 @@
+{% extends "shared/material_detail.html" %}
+{% load i18n characters_extras rules_extras vehicle_extras %}
+{% comment %}
+  A vehicle machinery's Material page (vehicles:machinery_detail, VM1): its mount kind and size, the weapon it fires
+  or the item it is (linked), what it changes on the vehicle, its protection, and the vehicles that come with it.
+{% endcomment %}
+
+{% block material_sigil %}<i class="gi {% if object.kind == 'weapon' %}gi-delapouite-crosshair{% elif object.kind == 'armor' %}gi-delapouite-attached-shield{% else %}gi-delapouite-toolbox{% endif %}"></i>{% endblock %}
+
+{% block material_type %}{{ object.get_kind_display }}, {{ object.get_size_display }}{% endblock %}
+
+{% block material_meta %}
+  <span title="{% trans 'Rarity' %}"><i class="fas fa-gem" aria-hidden="true"></i>{{ object.get_rarity_display }}</span>
+{% endblock %}
+
+{% block material_stats %}
+  {% for label, value in object|machinery_modifiers %}
+    {% include "shared/_material_stat.html" with label=label value=value|stringformat:"+d" %}
+  {% endfor %}
+  {% trans "Price" as label %}{% include "shared/_material_stat.html" with label=label value=object.price|floatformat:0 icon="fas fa-coins" %}
+{% endblock %}
+
+{% block material_cards %}
+  {% if object.weapon or object.item %}
+    <section class="material-detail-card">
+      {% trans "What it is" as title %}{% include "shared/_material_card_title.html" with title=title icon="gi gi-delapouite-axe-sword" %}
+      <dl class="material-detail-list">
+        {% if object.weapon %}
+          <dt>{% trans "Weapon" %}</dt>
+          <dd>{% if object.weapon.is_homebrew %}{{ object.weapon }}{% else %}<a href="{{ object.weapon.get_absolute_url }}">{{ object.weapon }}</a>{% endif %}</dd>
+        {% endif %}
+        {% if object.item %}
+          <dt>{% trans "Item" %}</dt>
+          <dd>{% if object.item.is_homebrew %}{{ object.item }}{% else %}<a href="{{ object.item.get_absolute_url }}">{{ object.item }}</a>{% endif %}</dd>
+        {% endif %}
+      </dl>
+    </section>
+  {% endif %}
+
+  {% if object.vehiclemachineryprotection_set.all %}
+    <section class="material-detail-card">
+      {% trans "Protection" as title %}{% include "shared/_material_card_title.html" with title=title icon="fas fa-shield-alt" %}
+      <dl class="material-detail-list">
+        {% for row in object.vehiclemachineryprotection_set.all %}
+          <dt>{% protection_type_symbol row.protection_type size_class="" %} {{ row.protection_type.name }}</dt>
+          <dd>{{ row.value|stringformat:"+d" }}</dd>
+        {% endfor %}
+      </dl>
+    </section>
+  {% endif %}
+
+  {% if default_on %}
+    <section class="material-detail-card">
+      {% trans "Comes with these vehicles" as title %}{% include "shared/_material_card_title.html" with title=title icon="gi gi-delapouite-city-car" %}
+      <ul class="material-detail-link-chips">
+        {% for vehicle in default_on %}
+          <li><a href="{{ vehicle.get_absolute_url }}">{{ vehicle }}</a></li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+{% endblock %}

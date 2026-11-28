@@ -24,7 +24,7 @@ from transmeta import TransMeta
 from apps.armory.models import RARITY_CHOICES
 from apps.homebrew.models import HomebrewModel, HomebrewQuerySet, exclude_homebrew
 from apps.rules.models import ExtensionSelectQuerySet
-from phasesix.models import ModelWithImage, PhaseSixModel
+from phasesix.models import MaterialDetailMixin, ModelWithImage, PhaseSixModel
 from phasesix.utils import name_sort_key
 
 
@@ -115,8 +115,17 @@ class VehicleQuerySet(ExtensionSelectQuerySet, HomebrewQuerySet):
     pass
 
 
-class Vehicle(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
+class Vehicle(
+    MaterialDetailMixin,
+    HomebrewModel,
+    ModelWithImage,
+    PhaseSixModel,
+    metaclass=TransMeta,
+):
     """A vehicle of the catalog, with the values of the rules' table "Werte eines Fahrzeugs"."""
+
+    #: Its Material page (``vehicles:vehicle_detail``, VM1).
+    detail_url_name = "vehicles:vehicle_detail"
 
     DRIVE_MUSCLE = "muscle"
     DRIVE_WIND = "wind"
@@ -496,9 +505,16 @@ class VehicleMachineryQuerySet(ExtensionSelectQuerySet, HomebrewQuerySet):
 
 
 class VehicleMachinery(
-    HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta
+    MaterialDetailMixin,
+    HomebrewModel,
+    ModelWithImage,
+    PhaseSixModel,
+    metaclass=TransMeta,
 ):
     """Machinery (Aufbau) for a vehicle's mounts: a mounted weapon, equipment or armour, or a jump drive."""
+
+    #: Its Material page (``vehicles:machinery_detail``, VM1).
+    detail_url_name = "vehicles:machinery_detail"
 
     objects = VehicleMachineryQuerySet.as_manager()
     image_upload_to = "vehicle_machinery_images"

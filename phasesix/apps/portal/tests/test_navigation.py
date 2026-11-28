@@ -51,6 +51,8 @@ class MainNavSectionTests(TestCase):
                     reverse("armory:item_detail", args=[1]),
                     reverse("magic:basespell_detail", args=[1]),
                     reverse("body_modifications:body_modification_type_list"),
+                    reverse("vehicles:vehicle_list"),
+                    reverse("vehicles:machinery_detail", args=[1]),
                     reverse("plots:library"),
                     reverse("plots:library_plot", args=[1]),
                 ],
@@ -132,6 +134,10 @@ class MainNavSectionTests(TestCase):
             "body_modifications": (
                 reverse("body_modifications:body_modification_type_list"),
                 reverse("body_modifications:body_modification_detail", args=[1]),
+            ),
+            "vehicles": (
+                reverse("vehicles:vehicle_list"),
+                reverse("vehicles:machinery_detail", args=[1]),
             ),
         }
         self.assertEqual(set(pages), set(MATERIAL_TABS))

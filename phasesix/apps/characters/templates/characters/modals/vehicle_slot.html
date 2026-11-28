@@ -1,4 +1,4 @@
-{% load i18n characters_extras %}
+{% load i18n characters_extras world_extras %}
 {% comment %}
   A mount of a character's vehicle (characters:xhr_vehicle_slot, opened from the vehicle tab's slot): what is
   installed, whether it works, and the machinery that fits (its kind, not larger), to install for free or to buy.
@@ -17,6 +17,10 @@
       <div class="vehicle-slot-choice is-installed{% if not installed.is_operational %} is-failed{% endif %}">
         <div class="vehicle-slot-choice-text">
           <strong>{{ installed.machinery }}</strong>
+          {% if not installed.machinery.is_homebrew and request.world|world_has_extension:"vehicles" %}
+            {# Its Material page (VM1) in a new tab, so the dialog stays. #}
+            <a class="small" href="{{ installed.machinery.get_absolute_url }}" target="_blank" rel="noopener">{% trans "In the material" %}</a>
+          {% endif %}
           {% if installed.machinery.weapon %}<span>{{ installed.machinery.weapon }}</span>{% endif %}
           {% if not installed.is_operational %}<span class="vehicle-slot-status">{% trans "Failed" %}</span>{% endif %}
         </div>

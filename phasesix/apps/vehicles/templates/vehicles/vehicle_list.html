@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% load i18n armory_extras %}
+{% comment %}
+  The vehicles' Material page (VM1, vehicles.views): the vehicles by type or the machinery by mount kind
+  (``section``), each a searchable card list with its filters. A switch between the two sits above the list.
+{% endcomment %}
+
+{% block title %}{{ title }} - {{ block.super }}{% endblock %}
+{% block in_page_title %}{{ title }}{% endblock %}
+{% block in_page_subtitle %}{{ sub_title }}{% endblock %}
+
+{% block opengraph %}
+  {% include "shared/opengraph.html" with og_title=title og_description=sub_title|default:brand_description|striptags|truncatechars:200 %}
+{% endblock %}
+
+{% block page_actions %}
+  {% trans "Material" as toolbar_label %}
+  {% include "shared/page_toolbar.html" with tabs_template="armory/_tabs.html" toolbar_label=toolbar_label link_tabs=True %}
+{% endblock %}
+
+{% block content %}
+  <nav class="vehicle-material-switch mb-3" aria-label="{% trans 'Vehicles and machinery' %}">
+    <ul class="nav nav-pills">
+      <li class="nav-item">
+        <a class="nav-link{% if section == 'vehicles' %} active{% endif %}" href="{% url 'vehicles:vehicle_list' %}"
+           {% if section == 'vehicles' %}aria-current="page"{% endif %}>
+          <i class="gi gi-delapouite-city-car me-1" aria-hidden="true"></i>{% trans "Vehicles" %}
+        </a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link{% if section == 'machinery' %} active{% endif %}" href="{% url 'vehicles:machinery_list' %}"
+           {% if section == 'machinery' %}aria-current="page"{% endif %}>
+          <i class="gi gi-delapouite-toolbox me-1" aria-hidden="true"></i>{% translate "Machinery" context "vehicle" %}
+        </a>
+      </li>
+    </ul>
+  </nav>
+  {% searchable_object_card_list character_object %}
+{% endblock %}

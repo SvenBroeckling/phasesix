@@ -4566,6 +4566,8 @@ class CharacterObjectCatalogTests(TestCase):
         from apps.characters.character_objects import CharacterObject
 
         for cls in CharacterObject.__subclasses__():
+            if not cls.on_sheet:  # Material pages only: nothing to add.
+                continue
             with self.subTest(object_type=cls.object_type):
                 source = inspect.getsource(cls.add)
                 self.assertIn("self.get_object(pk)", source)
@@ -5656,6 +5658,8 @@ class CharacterObjectSearchTests(TestCase):
         from apps.characters import character_objects
 
         for object_class in character_objects.CharacterObject.__subclasses__():
+            if not object_class.on_sheet:  # its tabs are the mount kinds
+                continue
             with self.subTest(object_type=object_class.object_type):
                 listing = object_class(RequestFactory().get("/"), self.character)
                 for qs in (
@@ -6721,6 +6725,30 @@ class VehicleTabTests(TestCase):
             kwargs={"pk": self.character.pk, "vehicle_pk": row.pk, "mode": mode},
         )
         return self.client.post(url + (f"?value={value}" if value is not None else ""))
+
+    def test_the_tab_links_the_vehicles_material(self):
+        """VM1: the tab links the Material page, a canon vehicle's type its
+        page and an installed machinery its page from the slot's dialog."""
+        row = self.own()
+        row.install(self.mount, self.gun)
+        html = self.client.get(self.fragment).content.decode()
+        self.assertIn(f'href="{reverse("vehicles:vehicle_list")}"', html)
+        self.assertIn(f'href="{self.vehicle.get_absolute_url()}"', html)
+        dialog = self.client.get(
+            reverse(
+                "characters:xhr_vehicle_slot",
+                kwargs={
+                    "pk": self.character.pk,
+                    "vehicle_pk": row.pk,
+                    "mount_pk": self.mount.pk,
+                },
+            )
+        ).content.decode()
+        self.assertIn(f'href="{self.gun.get_absolute_url()}"', dialog)
+        # Homebrew has no Material page.
+        type(self.vehicle).objects.filter(pk=self.vehicle.pk).update(is_homebrew=True)
+        html = self.client.get(self.fragment).content.decode()
+        self.assertNotIn(f'href="{self.vehicle.get_absolute_url()}"', html)
 
     def test_the_tab_needs_the_extension_vehicles_to_add(self):
         picker = reverse(

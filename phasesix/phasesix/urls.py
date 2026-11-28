@@ -31,6 +31,7 @@ urlpatterns = [
     path("forum/", include("apps.forum.urls", namespace="forum")),
     path("rulebook/", include("apps.rulebook.urls", namespace="rulebook")),
     path("homebrew/", include("apps.homebrew.urls", namespace="homebrew")),
+    path("rules/vehicles/", include("apps.vehicles.urls", namespace="vehicles")),
     path("rules/", include("apps.rules.urls", namespace="rules")),
     path("armory/", include("apps.armory.urls", namespace="armory")),
     path(

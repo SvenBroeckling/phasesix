@@ -31,7 +31,7 @@ MAIN_NAV_SECTIONS = {
     "rules": Section(apps=frozenset({"rulebook"})),
     # Material: the tabs of armory/_tabs.html with their detail pages.
     "material": Section(
-        apps=frozenset({"rules", "armory", "magic", "body_modifications"}),
+        apps=frozenset({"rules", "armory", "magic", "body_modifications", "vehicles"}),
         url_names=frozenset({"plots:library", "plots:library_plot"}),
     ),
     "forum": Section(apps=frozenset({"forum"})),
@@ -124,6 +124,17 @@ MATERIAL_TABS = {
     "body_modifications": MaterialTab(
         "body_modifications:body_modification_type_list",
         frozenset({"body_modifications:body_modification_detail"}),
+    ),
+    # The vehicles and their machinery (VM1): one tab for both lists.
+    "vehicles": MaterialTab(
+        "vehicles:vehicle_list",
+        frozenset(
+            {
+                "vehicles:vehicle_detail",
+                "vehicles:machinery_list",
+                "vehicles:machinery_detail",
+            }
+        ),
     ),
 }
 

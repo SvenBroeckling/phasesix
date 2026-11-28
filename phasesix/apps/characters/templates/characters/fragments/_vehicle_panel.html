@@ -6,6 +6,7 @@
   rename the vehicle on its name (inline_edit.js) and find renaming and removing (`vehicles_addable`) in the ⋮ menu
   next to it, as the campaign sidebar's character actions do.
 {% endcomment %}
+{% load world_extras %}
 {% with row=panel.row values=panel.values vehicle=panel.vehicle %}
   <article class="vehicle-panel{% if values.structure == 0 %} is-wreck{% endif %}{% if row.is_burning %} is-burning{% endif %}"
            aria-label="{{ row.display_name }}">
@@ -62,7 +63,7 @@
                 <span class="vehicle-name">{{ row.display_name }}</span>
               {% endif %}
             </span>
-            <span class="vehicle-kind">{% if panel.catalog_name %}<span>{{ panel.catalog_name }}</span>{% endif %}<span>{{ vehicle.type }}</span></span>
+            <span class="vehicle-kind">{% if panel.catalog_name %}<span>{{ panel.catalog_name }}</span>{% endif %}<span>{# A canon vehicle's type links to its Material page (VM1), on brands that list vehicles. #}{% if not vehicle.is_homebrew and request.world|world_has_extension:"vehicles" %}<a href="{{ vehicle.get_absolute_url }}" target="_blank" rel="noopener" title="{% blocktrans with name=vehicle.name %}{{ name }} in the material{% endblocktrans %}">{{ vehicle.type }}</a>{% else %}{{ vehicle.type }}{% endif %}</span></span>
             <span class="vehicle-flags">
               {% if values.structure == 0 %}
                 <span class="vehicle-flag is-danger">{% trans "Wreck" %}</span>
