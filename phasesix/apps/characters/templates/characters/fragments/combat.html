@@ -281,10 +281,10 @@
                       <button type="button" class="combat-card-open"
                               data-sidebar-right-title="{{ cbm.body_modification }}"
                               data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=cbm.id sidebar_template="body_modification" %}">{{ cbm.body_modification }}</button>
-                      <span class="combat-row-meta">{{ cbm.body_modification.type }}</span>
+                      <span class="combat-row-meta">{{ cbm.body_modification.type }}{% with state=cbm.power_state %}{% if state == "offline" %}, {% trans "offline, not enough energy" %}{% elif state == "off" %}, {% trans "switched off" %}{% endif %}{% endwith %}</span>
                       {% include "homebrew/_made_by_label.html" with creator=cbm.body_modification.created_by extra_class="combat-card-credit" %}
                     </span>
-                    {% if cbm.body_modification.skill %}
+                    {% if cbm.body_modification.skill and cbm.power_state == "on" %}
                       {% character_skill_value object cbm.body_modification.skill as skill_value %}
                       <span class="combat-attack">
                         <span class="combat-attack-name">{{ cbm.body_modification.skill.name }}</span>

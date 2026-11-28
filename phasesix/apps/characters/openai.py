@@ -11,6 +11,7 @@ from django.db.models import Q
 
 from apps.armory.models import Item, RiotGear, Weapon
 from apps.body_modifications.models import BodyModification
+from apps.characters.energy import starts_switched_on
 from apps.curators_desk.utils import get_homebrew_models
 from apps.homebrew.models import homebrew_for_character
 from apps.horror.models import Quirk
@@ -351,6 +352,7 @@ class CharacterRandomFillService:
                         body_modification=modification,
                         socket_location=socket_location.socket_location,
                         socket_amount=socket_location.socket_amount,
+                        is_active=starts_switched_on(modification),
                     )
                     self.character.clear_aspect_modifiers_cache()
                     added["body_modifications"] += 1

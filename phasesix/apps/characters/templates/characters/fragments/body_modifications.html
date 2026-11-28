@@ -34,11 +34,14 @@
           {% endblocktrans %}
         </p>
         <div class="fs-3 d-flex align-items-center gap-2">
-          <i class="gi gi-lorc-power-lightning text-warning fs-2" title="{% trans 'Biostrain' %}"></i>
+          <i class="gi gi-lorc-power-lightning text-warning fs-2" aria-hidden="true"></i>
+          <span class="visually-hidden">{% trans "Energy produced" %}:</span>
           +{{ object.energy_produced }} mA
-          <i class="gi gi-lorc-power-lightning text-danger fs-2" title="{% trans 'Biostrain' %}"></i>
+          <i class="gi gi-lorc-power-lightning text-danger fs-2" aria-hidden="true"></i>
+          <span class="visually-hidden">{% trans "Energy consumed" %}:</span>
           -{{ object.energy_consumed }} mA
         </div>
+        {% include "characters/fragments/_body_modifications_offline.html" with power=object.body_modification_power %}
       </div>
     </div>
   </div>

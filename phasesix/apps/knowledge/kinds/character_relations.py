@@ -60,7 +60,8 @@ in ``catalog()``:
                                    ``fields``), e.g. its container choices
     sheet_post(character, obj, fields)  the sheet ``add``'s ``request.POST``
     row_title(row), section(obj), describe_catalog(obj), describe_row(row),
-    row_values(row), row_body(row), budget(character)   presentation
+    row_values(row), row_body(row), budget(character), summary(character)
+                                   presentation
     catalog_link(obj)              path of a catalog object's own document
     adding_note(character)         a sentence after the list's adding hint
 
@@ -206,6 +207,10 @@ class Relation:
 
     def budget(self, character):
         """A sentence on what the character can still spend, or ``None``."""
+        return None
+
+    def summary(self, character):
+        """A sentence for the list's intro, or ``None``: a total of the rows."""
         return None
 
     def catalog_link(self, obj):
@@ -402,6 +407,8 @@ class RelationIndex(Doc):
             f"{relation.title} of "
             f"[{character.name}]({link('character', slug=character.slug)})."
         )
+        if summary := relation.summary(character):
+            intro += " " + summary
         if unavailable := relation.unavailable(character):
             intro += " " + unavailable
         elif character.may_edit(self.user):

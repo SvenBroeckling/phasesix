@@ -210,3 +210,26 @@
     min-height: 10rem;
   }
 }
+
+/* The sheet's power states (BM2): switched off or offline in an energy deficit, said in quiet text. */
+
+.body-modification-unpowered {
+  color: var(--bs-secondary-color);
+}
+
+.body-modification-state {
+  display: block;
+  font-size: 0.85rem;
+  font-style: italic;
+}
+
+.body-modification-offline-note {
+  margin: 0 0 0.5rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.9rem;
+}
+
+.body-modification-priority {
+  flex-wrap: wrap;
+  margin-bottom: 0.5rem;
+}

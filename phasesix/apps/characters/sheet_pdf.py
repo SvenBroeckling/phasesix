@@ -13,7 +13,7 @@ import textwrap
 
 from django.utils.html import strip_tags
 from django.utils.text import slugify
-from django.utils.translation import override
+from django.utils.translation import override, pgettext
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import NameObject
 
@@ -50,6 +50,17 @@ def character_sheet_world_book(character):
 def _lines(prefix, entries):
     """Map entries to the numbered line fields ``prefix-1``, ``prefix-2``, ..."""
     return {f"{prefix}-{i}": entry for i, entry in enumerate(entries, start=1)}
+
+
+def _body_modification_line(row, power):
+    """The modification's name, marked when an energy deficit takes it
+    offline or it is switched off (``apps.characters.energy``)."""
+    state = power.state(row)
+    if state == "offline":
+        return f"{row.body_modification} ({pgettext('body modification', 'offline')})"
+    if state == "off":
+        return f"{row.body_modification} ({pgettext('body modification', 'off')})"
+    return str(row.body_modification)
 
 
 def _rows(prefix, rows):
@@ -252,6 +263,7 @@ def _extension_values(character):
         modifications = character.characterbodymodification_set.select_related(
             "body_modification", "socket_location"
         )
+        power = character.body_modification_power()
         for location in (
             "head",
             "torso",
@@ -266,7 +278,7 @@ def _extension_values(character):
                 _lines(
                     prefix,
                     [
-                        m.body_modification
+                        _body_modification_line(m, power)
                         for m in modifications
                         if m.socket_location.identifier == location
                     ],

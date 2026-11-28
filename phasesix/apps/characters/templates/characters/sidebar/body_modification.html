@@ -1,6 +1,6 @@
 {% load i18n armory_extras characters_extras rules_extras thumbnail %}
 
-{% with body_modification=object.body_modification %}
+{% with body_modification=object.body_modification state=object.power_state power=object.character.body_modification_power %}
   <div class="sidebar-stack">
     <div class="sidebar-hero">
       <div class="sidebar-figure">
@@ -17,11 +17,20 @@
           <span class="sidebar-figure-label"><i class="gi gi-lorc-bolt-shield text-info" aria-hidden="true"></i> {% trans 'Charges' %}</span>
         </div>
       {% endif %}
+      {% if state == "offline" %}
+        <p class="sidebar-hero-note">
+          {% blocktrans trimmed with shortfall=power.shortfall %}
+            Offline: the body modifications want {{ shortfall }} mA more than they get. Its effects don't count until there is enough energy.
+          {% endblocktrans %}
+        </p>
+      {% elif state == "off" %}
+        <p class="sidebar-hero-note">{% trans "Switched off: it draws no energy and its effects don't count." %}</p>
+      {% endif %}
     </div>
 
     {% if may_edit %}
       <div class="sidebar-actions">
-        {% if body_modification.activation == "p" %}
+        {% if object.is_switchable %}
           <button type="button" class="btn btn-primary"
                   data-action-trigger-url="{% url 'characters:xhr_modify_body_modification' pk=object.character.id body_modification_pk=object.id mode="switch_active" %}"
                   data-action-trigger-event-after="refresh-character-body_modifications,sidebar-right-refresh">
@@ -33,11 +42,11 @@
           </button>
         {% endif %}
 
-        {% if body_modification.dice_roll_string %}
+        {% if state == "on" and body_modification.dice_roll_string %}
           {% include "characters/sidebar/_roll_button.html" with dice_roll=body_modification.dice_roll_string header=body_modification description=body_modification.dice_roll_string character=object.character.id %}
         {% endif %}
 
-        {% if body_modification.attribute %}
+        {% if state == "on" and body_modification.attribute %}
           {% character_attribute_value object.character body_modification.attribute as roll_dice %}
           {% trans 'Roll' as roll_word %}{% trans 'd6' as d6 %}
           {% with header=body_modification|stringformat:"s"|add:" - "|add:body_modification.attribute.name roll_dice_text=roll_dice|stringformat:"d" %}
@@ -45,7 +54,7 @@
           {% endwith %}
         {% endif %}
 
-        {% if body_modification.skill %}
+        {% if state == "on" and body_modification.skill %}
           {% character_skill_value object.character body_modification.skill as roll_dice %}
           {% trans 'Roll' as roll_word %}{% trans 'd6' as d6 %}
           {% with header=body_modification|stringformat:"s"|add:" - "|add:body_modification.skill.name roll_dice_text=roll_dice|stringformat:"d" %}
@@ -53,7 +62,7 @@
           {% endwith %}
         {% endif %}
 
-        {% if body_modification.knowledge and object.character|has_knowledge:body_modification.knowledge %}
+        {% if state == "on" and body_modification.knowledge and object.character|has_knowledge:body_modification.knowledge %}
           {% character_knowledge_value object.character body_modification.knowledge as roll_dice %}
           {% trans 'Roll' as roll_word %}{% trans 'd6' as d6 %}
           {% with header=body_modification|stringformat:"s"|add:" - "|add:body_modification.knowledge.name roll_dice_text=roll_dice|stringformat:"d" %}
@@ -68,6 +77,26 @@
           {% include "characters/sidebar/_stepper.html" with label=stepper_label events="refresh-character-body_modifications,sidebar-right-refresh" %}
         {% endif %}
       </div>
+    {% endif %}
+
+    {% if body_modification.energy_consumption_ma > 0 %}
+      <section class="sidebar-section" aria-labelledby="body-modification-priority-{{ object.id }}">
+        <h3 class="sidebar-section-title" id="body-modification-priority-{{ object.id }}">{% trans "In an energy deficit" %}</h3>
+        {% if may_edit %}
+          <div class="body-modification-priority btn-group" role="group" aria-labelledby="body-modification-priority-{{ object.id }}">
+            {% for mode, label, chosen in object.power_priority_options %}
+              <button type="button"
+                      class="btn btn-sm btn-outline-secondary{% if chosen %} active{% endif %}"
+                      aria-pressed="{% if chosen %}true{% else %}false{% endif %}"
+                      data-action-trigger-url="{% url 'characters:xhr_modify_body_modification' pk=object.character.id body_modification_pk=object.id mode=mode %}"
+                      data-action-trigger-event-after="refresh-character-body_modifications,sidebar-right-refresh">{{ label|capfirst }}</button>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="body-modification-offline-note">{{ object.get_power_priority_display|capfirst }}</p>
+        {% endif %}
+        <p class="body-modification-offline-note">{% trans "Within one choice, the most recently installed goes offline first." %}</p>
+      </section>
     {% endif %}
 
     {% if body_modification.image %}

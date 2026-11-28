@@ -39,7 +39,10 @@ BODY_MODIFICATION = ObjectSpec(
         "price": "The price, 0 to 9999.99.",
         "rarity": "The rarity, by code or name.",
         "bio_strain": "The strain on the body, 0 to 100.",
-        "energy_consumption_ma": "Energy use in mA, 0 to 1000.",
+        "energy_consumption_ma": (
+            "Energy use in mA, -1000 to 1000; negative means it produces "
+            "energy (a generator)."
+        ),
         "charges": "Charges, 0 to 1000, or null.",
         "usable_in_combat": "true if it can be used in combat.",
         "attribute": "The attribute of its roll, by name or id, or null.",
@@ -64,7 +67,7 @@ BODY_MODIFICATION = ObjectSpec(
     },
     ranges={
         "bio_strain": (0, 100),
-        "energy_consumption_ma": (0, 1000),
+        "energy_consumption_ma": (-1000, 1000),
         "charges": (0, 1000),
     },
     rows=(

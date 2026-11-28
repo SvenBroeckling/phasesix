@@ -11,6 +11,9 @@
       {% for modification in object.characterbodymodification_set.all %}
         <div class="pdf-list-entry">
           <strong>{{ modification.body_modification }}</strong>
+          {% with state=modification.power_state %}
+            {% if state == "offline" %}({% trans "offline, not enough energy" %}){% elif state == "off" %}({% trans "switched off" %}){% endif %}
+          {% endwith %}
           {% if modification.body_modification.description %}
             <span class="text-muted">— {{ modification.body_modification.description|phasesix_markup }}</span>
           {% endif %}

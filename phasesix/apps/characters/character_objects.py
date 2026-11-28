@@ -31,6 +31,7 @@ from apps.body_modifications.models import (
     BodyModificationSocketLocation,
     BodyModificationType,
 )
+from apps.characters.energy import starts_switched_on
 from apps.homebrew.forms import (
     CreateBaseSpellForm,
     CreateBodyModificationForm,
@@ -1109,6 +1110,7 @@ class BodyModificationObject(CurrencyBudgetMixin, CharacterObject):
             body_modification=obj,
             socket_location=socket_location,
             socket_amount=bm_socket_location.socket_amount,
+            is_active=starts_switched_on(obj),
         )
         self.character.clear_aspect_modifiers_cache()
 

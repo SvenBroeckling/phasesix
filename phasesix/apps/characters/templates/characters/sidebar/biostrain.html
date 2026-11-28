@@ -16,6 +16,29 @@
     </div>
   </div>
 
+  {% with power=object.body_modification_power %}
+    {% if power.offline %}
+      <section class="sidebar-section">
+        <h3 class="sidebar-section-title">{% trans "Offline" context "body modification" %}</h3>
+        <p class="body-modification-offline-note">
+          {% blocktrans trimmed with shortfall=power.shortfall %}
+            The body modifications want {{ shortfall }} mA more than they get. These stay offline until there is enough energy:
+          {% endblocktrans %}
+        </p>
+        <ul class="sidebar-list">
+          {% for row in power.offline %}
+            <li class="sidebar-list-item">
+              <button type="button" class="btn btn-link p-0 text-start"
+                      data-sidebar-right-title="{{ row.body_modification.name }}"
+                      data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=row.id sidebar_template="body_modification" %}">{{ row.body_modification.name }}</button>
+              <span class="sidebar-fact-value">{{ row.body_modification.energy_consumption_ma }} mA</span>
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+  {% endwith %}
+
   {% include "characters/sidebar/_breakdown_group.html" with items=breakdown_items key="biostrain_values" %}
 
   {% if socket_items %}
@@ -30,6 +53,10 @@
         {% blocktrans %}
           Body modifications require energy to function. Some body modifications feed energy into the local power grid.
           However, functional body modifications usually require energy to function.
+          <br>
+          <br>
+          If they want more energy than they get, some go offline until there is enough again: their effects don't count.
+          The body modification's sidebar says which keep power first.
           <br>
           <br>
           Energy is measured in milliamperes (mA).
