@@ -6225,3 +6225,173 @@ class BodyModificationPowerTests(TestCase):
             ),
             [("Cyberarm", True, 1), ("Reflexbooster", False, 0)],
         )
+
+
+class WorldFixedExtensionTests(TestCase):
+    """A world's fixed extensions count for its characters, campaigns and
+    plots (BM3, ``apps.characters.world_extensions``); its fixed epoch doesn't."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.armory.models import CurrencyMap
+
+        cls.owner = User.objects.create_user("world-owner")
+        cls.bodymod = Extension.objects.create(
+            name_de="Körpermodifikationen", identifier="bm3-bodymod", type="x"
+        )
+        cls.vehicles = Extension.objects.create(
+            name_de="Fahrzeuge", identifier="bm3-vehicles", type="x"
+        )
+        cls.magic = Extension.objects.create(
+            name_de="Magie", identifier="bm3-magic", type="x"
+        )
+        cls.modern = Extension.objects.create(
+            name_de="Moderne", identifier="bm3-modern", type="e"
+        )
+        cls.scifi = Extension.objects.create(
+            name_de="Scifi", identifier="bm3-scifi", type="e"
+        )
+        cls.nexus = Extension.objects.create(
+            name_de="Nexus", identifier="bm3-nexus", type="w", fixed_epoch=cls.modern
+        )
+        cls.nexus.fixed_extensions.add(cls.bodymod, cls.vehicles)
+        cls.plain = Extension.objects.create(
+            name_de="Ohne", identifier="bm3-plain", type="w"
+        )
+        cls.currency = CurrencyMap.objects.create(name="BM3 coins")
+
+    def extension_ids(self, owner):
+        return set(
+            type(owner).objects.get(pk=owner.pk).extensions.values_list("pk", flat=True)
+        )
+
+    def character(self, *extensions):
+        character = make_character(self.owner)
+        character.extensions.add(*extensions)
+        return character
+
+    def campaign(self, world):
+        from apps.campaigns.models import Campaign
+
+        return Campaign.objects.create(
+            name="BM3",
+            created_by=self.owner,
+            world_extension=world,
+            epoch_extension=self.scifi,
+            currency_map=self.currency,
+        )
+
+    def test_a_character_of_the_world_gets_its_fixed_extensions_not_its_epoch(self):
+        character = self.character(self.nexus, self.scifi)
+        self.assertEqual(
+            self.extension_ids(character),
+            {self.nexus.pk, self.scifi.pk, self.bodymod.pk, self.vehicles.pk},
+        )
+        self.assertTrue(character.extension_enabled.get("bm3-bodymod"))
+        # Taking one away or setting the extensions anew gives it back.
+        character.extensions.remove(self.bodymod)
+        character.extensions.set([self.nexus, self.modern])
+        self.assertEqual(
+            self.extension_ids(character),
+            {self.nexus.pk, self.modern.pk, self.bodymod.pk, self.vehicles.pk},
+        )
+        # From the extension's side too.
+        other = make_character(self.owner)
+        self.nexus.character_set.add(other)
+        self.assertIn(self.bodymod.pk, self.extension_ids(other))
+        # A world without fixed extensions adds nothing.
+        self.assertEqual(
+            self.extension_ids(self.character(self.plain, self.scifi)),
+            {self.plain.pk, self.scifi.pk},
+        )
+
+    def test_a_world_change_brings_the_new_worlds_extensions(self):
+        character = self.character(self.plain, self.magic)
+        character.extensions.remove(self.plain)
+        character.extensions.add(self.nexus)
+        self.assertEqual(
+            self.extension_ids(character),
+            {self.nexus.pk, self.magic.pk, self.bodymod.pk, self.vehicles.pk},
+        )
+
+    def test_a_new_fixed_extension_reaches_everything_in_the_world(self):
+        character = self.character(self.nexus)
+        campaign = self.campaign(self.nexus)
+        self.nexus.fixed_extensions.add(self.magic)
+        for owner in (character, campaign):
+            with self.subTest(owner=type(owner).__name__):
+                self.assertIn(self.magic.pk, self.extension_ids(owner))
+        # Taken off the world, it stays where it is.
+        self.nexus.fixed_extensions.remove(self.magic)
+        self.assertIn(self.magic.pk, self.extension_ids(character))
+        self.assertNotIn(self.magic.pk, self.extension_ids(self.character(self.plain)))
+
+    def test_campaigns_plots_and_their_characters_keep_the_world_extensions(self):
+        from apps.plots.models import Plot
+        from apps.plots.npcs import create_quick_npc
+
+        campaign = self.campaign(self.nexus)
+        self.assertEqual(
+            self.extension_ids(campaign), {self.bodymod.pk, self.vehicles.pk}
+        )
+        campaign.extensions.set([self.magic])
+        self.assertEqual(
+            self.extension_ids(campaign),
+            {self.magic.pk, self.bodymod.pk, self.vehicles.pk},
+        )
+        plot = Plot.objects.create(
+            name="BM3 plot",
+            player_abstract="",
+            gm_description="",
+            world_extension=self.plain,
+            epoch_extension=self.scifi,
+            created_by=self.owner,
+        )
+        self.assertEqual(self.extension_ids(plot), set())
+        plot.world_extension = self.nexus
+        plot.save()
+        self.assertEqual(self.extension_ids(plot), {self.bodymod.pk, self.vehicles.pk})
+
+        # The campaign's rules for its characters, a plot NPC and a copy.
+        player = make_character(self.owner, campaign=campaign)
+        player.extensions.add(self.nexus)
+        campaign.apply_settings_to_characters(rules=True, currency=False)
+        npc = create_quick_npc(plot, self.owner, "Argen")
+        copy = npc.clone()
+        for character in (player, npc, copy):
+            with self.subTest(character=character.name):
+                self.assertLessEqual(
+                    {self.bodymod.pk, self.vehicles.pk}, self.extension_ids(character)
+                )
+                self.assertNotIn(self.modern.pk, self.extension_ids(character))
+
+    def test_the_migration_fills_in_old_rows(self):
+        import importlib
+
+        from django.apps import apps as django_apps
+
+        from apps.characters.models import Character
+        from apps.characters.world_extensions import missing_world_extensions
+
+        character = self.character(self.nexus)
+        campaign = self.campaign(self.nexus)
+        # Rows from before BM3, written past the receivers.
+        Character.extensions.through.objects.filter(
+            character=character, extension__in=[self.bodymod, self.vehicles]
+        ).delete()
+        type(campaign).extensions.through.objects.filter(campaign=campaign).delete()
+        self.assertEqual(
+            missing_world_extensions(Character, [character.pk]),
+            {character.pk: {self.bodymod.pk, self.vehicles.pk}},
+        )
+        migration = importlib.import_module(
+            "apps.characters.migrations.0046_complete_world_extensions"
+        )
+        migration.complete(django_apps, None)
+        self.assertEqual(
+            self.extension_ids(character),
+            {self.nexus.pk, self.bodymod.pk, self.vehicles.pk},
+        )
+        self.assertEqual(
+            self.extension_ids(campaign), {self.bodymod.pk, self.vehicles.pk}
+        )
