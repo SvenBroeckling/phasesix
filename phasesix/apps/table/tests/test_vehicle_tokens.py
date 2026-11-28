@@ -253,6 +253,26 @@ class VehiclePanelTests(TestCase):
         names = [name for name, _dice in self.drivers(self.get(self.gm))]
         self.assertEqual(names, ["Player character", "Other character"])
 
+    def test_drivers_roll_at_least_one_die_in_the_vehicles_room(self):
+        # A character of no campaign rolls in a room of its own: its roll would
+        # be dropped on the vehicle's socket, so it is no driver here.
+        loner = Character.objects.create(
+            name="Loner",
+            created_by=self.gm,
+            lineage=self.character.lineage,
+            pronoun=self.character.pronoun,
+            currency_map=self.character.currency_map,
+        )
+        TableObject.objects.create(
+            table=self.table, kind=TableObject.KIND_TOKEN, character=loner
+        )
+        Vehicle.objects.filter(pk=self.car_model.pk).update(handling=-3)
+        drivers = self.drivers(self.get(self.gm))
+        self.assertEqual(
+            [name for name, _dice in drivers], ["Player character", "Other character"]
+        )
+        self.assertTrue(all(dice >= 1 for _name, dice in drivers), drivers)
+
     def test_the_panel_reloads_as_a_fragment(self):
         response = self.get(self.player, fragment=True)
         self.assertEqual(response.status_code, 200)

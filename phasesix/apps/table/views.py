@@ -679,9 +679,10 @@ class Driver:
 
 def vehicle_drivers(token, user, handling):
     """The characters at the token's table the user may roll for (the GM all,
-    a player their own): the campaign's player characters and the characters
-    with a token on the table, the vehicle's owner first, each with Driving +
-    ``handling`` dice (at least 0)."""
+    a player their own) who roll in the vehicle character's room: the
+    campaign's player characters and the characters with a token on the
+    table, the vehicle's owner first, each with Driving + ``handling`` dice
+    (at least 1)."""
     from apps.characters.models import CharacterSkill
 
     owner = token.character_vehicle.character
@@ -690,8 +691,16 @@ def vehicle_drivers(token, user, handling):
         | Q(pk__in=token.table.tableobject_set.values("character_id"))
         | Q(pk=owner.pk)
     ).select_related("campaign", "plot__campaign", "created_by")
+    # A roll goes out on the vehicle character's socket room, which takes
+    # only characters of the same room (the campaign's; on a master plot's
+    # table each NPC has its own): others would be dropped there.
+    room = owner.ws_room_name
     characters = sorted(
-        (character for character in at_table if character.may_edit(user)),
+        (
+            character
+            for character in at_table
+            if character.may_edit(user) and character.ws_room_name == room
+        ),
         key=lambda character: (character.pk != owner.pk, character.name.casefold()),
     )
     driving = {
@@ -701,8 +710,9 @@ def vehicle_drivers(token, user, handling):
             skill__name_en="Driving",
         )
     }
+    # At least one die: "0d6" is no roll.
     return [
-        Driver(character, max(driving.get(character.pk, 0) + handling, 0))
+        Driver(character, max(driving.get(character.pk, 0) + handling, 1))
         for character in characters
     ]
 
