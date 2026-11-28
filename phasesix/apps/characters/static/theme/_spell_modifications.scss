@@ -1,0 +1,389 @@
+/*
+ * "Add Modification" for a spell (characters/modals/add_spell_template.html), in the sheet's language
+ * (_character_sheet_tab.scss, _character_vitals.scss): the spell's values as a strip on top, the
+ * free spell points as a figure, the categories as pills, each modification as a tile that says
+ * what it changes on this spell (before → after) and what it costs.
+ *
+ * The modal fills a large modal on the page and the narrow one of the table panel, so the tiles
+ * follow the width they get (container query on .spellmod): one column, two from 36rem.
+ */
+
+.spellmod {
+  --spellmod-border: rgba(var(--bs-primary-rgb), 0.24);
+  --spellmod-border-strong: rgba(var(--bs-primary-rgb), 0.55);
+  --spellmod-rule: rgba(var(--bs-primary-rgb), 0.12);
+
+  container: spellmod / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+/* The spell as it is now. */
+.spellmod-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.75rem 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--spellmod-border);
+}
+
+.spellmod-spell {
+  display: flex;
+  flex: 1 1 18rem;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.spellmod-spell-name {
+  margin: 0;
+  color: var(--bs-emphasis-color);
+  font-family: $headings-font-family;
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+
+.spellmod-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0;
+}
+
+.spellmod-stat {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding: 0.15rem 0.55rem;
+  border: 1px solid var(--spellmod-border);
+  border-radius: var(--bs-border-radius);
+  background: var(--bs-tertiary-bg);
+
+  dt {
+    color: var(--bs-secondary-color);
+    font-size: 0.75rem;
+    font-weight: 400;
+  }
+
+  dd {
+    margin: 0;
+    color: var(--bs-emphasis-color);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+// The free spell points: the number every cost is weighed against.
+.spellmod-points {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 0.45rem 0.8rem;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.36);
+  border-radius: var(--bs-border-radius);
+  background:
+    linear-gradient(145deg, rgba(var(--bs-primary-rgb), 0.11), transparent 65%),
+    var(--bs-tertiary-bg);
+
+  &.is-over {
+    border-color: rgba(var(--bs-warning-rgb), 0.55);
+
+    .spellmod-points-value {
+      color: var(--bs-warning-text-emphasis);
+    }
+  }
+}
+
+.spellmod-points-value {
+  color: var(--bs-emphasis-color);
+  font-size: 1.6rem;
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.spellmod-points-label {
+  color: var(--bs-secondary-color);
+  font-size: 0.75rem;
+}
+
+// Narrow (phone, table panel): one line across, under the spell's values.
+@container spellmod (max-width: 35.99rem) {
+  .spellmod-points {
+    flex: 1 1 100%;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 0.6rem;
+  }
+}
+
+/* What the spell has already. */
+.spellmod-applied {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.6rem;
+}
+
+.spellmod-applied-label {
+  color: var(--bs-secondary-color);
+  font-family: $headings-font-family;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.spellmod-applied-list,
+.spellmod-states,
+.spellmod-effects,
+.spellmod-offers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.spellmod-applied-list,
+.spellmod-states {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.spellmod-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.05rem 0.5rem;
+  color: var(--bs-body-color);
+  font-size: 0.75rem;
+  border: 1px solid var(--spellmod-border);
+  border-radius: var(--bs-border-radius-pill);
+
+  &.is-applied,
+  &.is-active {
+    color: var(--bs-primary-text-emphasis);
+    border-color: var(--spellmod-border-strong);
+    background: rgba(var(--bs-primary-rgb), 0.12);
+  }
+
+  &.is-note {
+    color: var(--bs-secondary-color);
+  }
+
+  &.is-over {
+    color: var(--bs-warning-text-emphasis);
+    border-color: rgba(var(--bs-warning-rgb), 0.45);
+    background: rgba(var(--bs-warning-rgb), 0.1);
+  }
+}
+
+.spellmod-tag-count {
+  font-weight: 600;
+}
+
+/* The categories: pills with their count. */
+.spellmod-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.spellmod-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.8rem;
+  color: var(--bs-body-color);
+  border: 1px solid var(--spellmod-border);
+  border-radius: var(--bs-border-radius-pill);
+  background: transparent;
+  transition: border-color 140ms ease, background-color 140ms ease;
+
+  &:hover {
+    color: var(--bs-emphasis-color);
+    border-color: var(--spellmod-border-strong);
+  }
+
+  &.active {
+    color: var(--bs-primary-text-emphasis);
+    border-color: var(--spellmod-border-strong);
+    background: rgba(var(--bs-primary-rgb), 0.14);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(var(--bs-primary-rgb), 0.75);
+    outline-offset: 2px;
+  }
+}
+
+.spellmod-tab-count {
+  min-width: 1.4rem;
+  padding: 0 0.35rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.72rem;
+  text-align: center;
+  border: 1px solid var(--spellmod-border);
+  border-radius: var(--bs-border-radius-pill);
+}
+
+.spellmod .tab-pane:focus-visible {
+  outline: 2px solid rgba(var(--bs-primary-rgb), 0.5);
+  outline-offset: 4px;
+}
+
+/* The modifications. */
+.spellmod-offers {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+
+@container spellmod (min-width: 36rem) {
+  .spellmod-offers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.spellmod-offer {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-width: 0;
+  padding: 0.65rem 0.8rem 0.7rem;
+  border: 1px solid var(--spellmod-border);
+  border-radius: var(--bs-border-radius);
+  background:
+    linear-gradient(145deg, rgba(var(--bs-primary-rgb), 0.045), transparent 60%),
+    var(--bs-tertiary-bg);
+
+  &.is-applied {
+    border-left: 3px solid var(--bs-primary);
+  }
+}
+
+.spellmod-offer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.spellmod-offer-name {
+  min-width: 0;
+  margin: 0;
+  color: var(--bs-emphasis-color);
+  font-family: $headings-font-family;
+  font-size: 1rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+// The cost: a figure in the body font, as on the sheet.
+.spellmod-cost {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.1;
+
+  &.is-over .spellmod-cost-value {
+    color: var(--bs-warning-text-emphasis);
+  }
+}
+
+.spellmod-cost-value {
+  color: var(--bs-emphasis-color);
+  font-size: 1.25rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.spellmod-cost-label {
+  color: var(--bs-secondary-color);
+  font-size: 0.68rem;
+}
+
+// What it changes on this spell: the value before, muted, and after, in the accent.
+.spellmod-effects {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.spellmod-effect {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.45rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.spellmod-effect-label {
+  color: var(--bs-secondary-color);
+  font-size: 0.8rem;
+}
+
+.spellmod-effect-before {
+  color: var(--bs-secondary-color);
+}
+
+.spellmod-effect-arrow {
+  color: rgba(var(--bs-primary-rgb), 0.8);
+}
+
+.spellmod-effect-after {
+  color: var(--bs-primary-text-emphasis);
+  font-size: 1.05rem;
+  font-weight: 600;
+
+  .spellmod-effect.is-active & {
+    color: var(--bs-emphasis-color);
+  }
+}
+
+.spellmod-effect-amount {
+  color: var(--bs-secondary-color);
+  font-size: 0.75rem;
+}
+
+.spellmod-rules {
+  margin: 0;
+  color: var(--bs-secondary-color);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.spellmod-offer-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  margin-top: auto;
+
+  form {
+    margin-left: auto;
+  }
+}
+
+.spellmod-admin {
+  position: absolute;
+  bottom: 2px;
+  left: 4px;
+  font-size: 0.6rem;
+}
+
+.spellmod-empty {
+  margin: 0;
+  color: var(--bs-secondary-color);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spellmod-tab {
+    transition: none;
+  }
+}
