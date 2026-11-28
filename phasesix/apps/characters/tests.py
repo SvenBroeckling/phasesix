@@ -5198,6 +5198,29 @@ class CharacterCombatKeywordTests(TestCase):
         ):
             self.assertNotContains(self.combat(), "Durchschlag")
 
+    def test_combat_shadows_are_the_templates_whose_rules_show_in_combat(self):
+        from apps.characters.sheet_tab import combat_shadows
+
+        category = TemplateCategory.objects.create(name_de="Talent")
+        rules = "Einmal pro Kampf darf der Charakter als Reaktion parieren."
+        for name, in_combat in (("Parade", True), ("Bergsteiger", False)):
+            self.character.add_template(
+                Template.objects.create(
+                    name_de=name,
+                    category=category,
+                    rules_de=rules,
+                    show_rules_in_combat=in_combat,
+                )
+            )
+
+        (shadow,) = combat_shadows(self.character)
+
+        self.assertEqual(
+            (shadow.name, shadow.active, shadow.usage, shadow.reaction),
+            ("Parade", True, "1× pro Kampf", True),
+        )
+        self.assertEqual(shadow.sidebar_template, "template_shadow")
+
 
 class CompanionSidebarTests(TestCase):
     """The companion sidebar's attribute tiles roll as the character for its

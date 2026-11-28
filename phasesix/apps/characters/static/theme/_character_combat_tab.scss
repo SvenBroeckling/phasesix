@@ -1,0 +1,440 @@
+/*
+ * The combat tab (fragments/combat.html) in the sheet tab's language (_character_sheet_tab.scss) and
+ * the status row's tiles (_character_vitals.scss).
+ *
+ * - A band of tiles: initiative (rolls), evasion, the movement ranges.
+ * - Attack cards: the dice of each attack mode as a pill in a chip, the range in the corner, keywords
+ *   as tags (their rule on hover), the magazine as a gauge. Spells use the magic accent (warning).
+ * - Rows for items and body modifications; the standard actions' rules and the combat shadows beside.
+ *
+ * The fragment fills the character page, the table panel and the campaign character sidebar, so the
+ * layout follows its own width (container queries on .combat-tab):
+ * - narrow (panel, phone): one column, the band's tiles wrap;
+ * - from 40rem: attack cards in two columns where they fit, items beside body modifications;
+ * - from 62rem (a desktop page): attacks and gear on the left, actions and shadows in their own column.
+ */
+
+.combat-tab {
+  --sheet-border: rgba(var(--bs-primary-rgb), 0.24);
+  --sheet-border-strong: rgba(var(--bs-primary-rgb), 0.55);
+  --sheet-rule: rgba(var(--bs-primary-rgb), 0.12);
+  --sheet-surface: rgba(var(--bs-primary-rgb), 0.045);
+  --sheet-hover: rgba(var(--bs-primary-rgb), 0.1);
+  --combat-accent-rgb: var(--bs-primary-rgb);
+
+  container: combat-tab / inline-size;
+}
+
+/* The band: the status row's tiles, wrapping by the width they get. */
+.combat-band {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+
+  > .character-vital {
+    flex: 1 1 10rem;
+  }
+
+  > .combat-band-movement {
+    flex: 2 1 17rem;
+  }
+}
+
+.combat-band-frame {
+  margin-bottom: 1.5rem;
+}
+
+// Not a button: the movement tile only shows its figures.
+.character-vital.combat-band-movement {
+  cursor: default;
+
+  &:hover {
+    border-color: var(--vitals-border);
+    background-color: var(--bs-tertiary-bg);
+  }
+}
+
+.combat-figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.combat-unit {
+  margin-left: 0.15em;
+  color: var(--bs-secondary-color);
+  font-size: 0.72rem;
+  font-weight: 500;
+
+  .character-vital-number > & {
+    font-size: 0.6em;
+  }
+}
+
+/* Two columns on a wide page; one below. */
+.combat-tab-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+}
+
+@container combat-tab (min-width: 62rem) {
+  .combat-tab-grid {
+    grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+    gap: 1.5rem 1.75rem;
+    align-items: start;
+  }
+}
+
+.combat-main,
+.combat-side {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.combat-block {
+  min-width: 0;
+}
+
+/* Attack cards: weapons, unarmed, shields, spells. */
+.combat-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(#{"min(100%, 22rem)"}, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.combat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.6rem 0.75rem 0.65rem;
+  cursor: pointer;
+  border: 1px solid var(--sheet-border);
+  border-left: 3px solid rgba(var(--combat-accent-rgb), 0.7);
+  border-radius: var(--bs-border-radius);
+  background:
+    linear-gradient(145deg, rgba(var(--combat-accent-rgb), 0.07), transparent 60%),
+    var(--bs-tertiary-bg);
+  transition: border-color 140ms ease, background-color 140ms ease;
+
+  &:hover {
+    border-color: var(--sheet-border-strong);
+    border-left-color: rgba(var(--combat-accent-rgb), 1);
+    background-color: var(--sheet-hover);
+  }
+
+  &.is-spell {
+    --combat-accent-rgb: var(--bs-warning-rgb);
+  }
+}
+
+.combat-card-head {
+  display: grid;
+  grid-template-areas:
+    "title range"
+    "type range";
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 0.75rem;
+  align-items: baseline;
+}
+
+.combat-card-title {
+  grid-area: title;
+  min-width: 0;
+  margin: 0;
+  font-size: 1rem;
+}
+
+// The card's name is its button (keyboard); a click anywhere on the card opens the same sidebar.
+.combat-card-open {
+  padding: 0;
+  color: var(--bs-emphasis-color);
+  font-family: $headings-font-family;
+  font-size: inherit;
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+  border: 0;
+  border-radius: var(--bs-border-radius-sm);
+  background: none;
+
+  &:focus-visible {
+    outline: 2px solid rgba(var(--bs-primary-rgb), 0.75);
+    outline-offset: 2px;
+  }
+}
+
+.combat-card-type {
+  grid-area: type;
+  min-width: 0;
+  color: var(--bs-secondary-color);
+  font-size: 0.78rem;
+}
+
+// Values in the body font, as on the sheet tab and in the status row.
+.combat-range {
+  grid-area: range;
+  align-self: start;
+  font-size: 1.15rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+// "Made by": as quiet as the card's type; its link stays a link.
+.combat-card-credit {
+  font-size: 0.75rem;
+}
+
+.combat-card > .combat-card-credit {
+  margin-top: -0.2rem;
+}
+
+/* An attack mode: its name and the dice in a pill. */
+.combat-attacks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.combat-attack {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.15rem 0.2rem 0.15rem 0.6rem;
+  border: 1px solid var(--sheet-border);
+  border-radius: var(--bs-border-radius);
+  background: rgba(var(--bs-body-bg-rgb), 0.5);
+}
+
+.combat-attack-name {
+  min-width: 0;
+  font-size: 0.85rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.combat-dice {
+  flex: none;
+  min-width: 2.1rem;
+  padding: 0.05rem 0.4rem;
+  font-size: 1.1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  border-radius: var(--bs-border-radius-sm);
+  background: rgba(var(--combat-accent-rgb), 0.14);
+}
+
+/* Keywords, spell costs and the magazine. */
+.combat-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.4rem;
+}
+
+.combat-tag {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  padding: 0.05rem 0.5rem;
+  color: var(--bs-body-color);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  border: 1px solid var(--sheet-border);
+  border-radius: var(--bs-border-radius-pill);
+
+  > i {
+    color: var(--bs-secondary-color);
+  }
+
+  > span:last-child {
+    font-weight: 600;
+  }
+
+  &.is-rare {
+    color: var(--bs-primary-text-emphasis);
+    border-color: rgba(var(--bs-primary-rgb), 0.55);
+  }
+
+  &.is-arcana {
+    color: var(--bs-warning-text-emphasis);
+    border-color: rgba(var(--bs-warning-rgb), 0.45);
+  }
+}
+
+.combat-ammo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.combat-ammo-label {
+  color: var(--bs-secondary-color);
+  font-size: 0.75rem;
+}
+
+.combat-ammo-count {
+  font-weight: 600;
+}
+
+.combat-ammo-of {
+  color: var(--bs-secondary-color);
+  font-weight: 400;
+}
+
+.combat-ammo-gauge {
+  display: block;
+  width: 3.5rem;
+  height: 0.35rem;
+  overflow: hidden;
+  border-radius: var(--bs-border-radius-pill);
+  background: rgba(var(--bs-primary-rgb), 0.15);
+
+  > span {
+    display: block;
+    width: #{"clamp(0%, var(--fill), 100%)"};
+    height: 100%;
+    background: var(--bs-primary);
+  }
+}
+
+/* Items and body modifications: rows like the sheet's skills. */
+.combat-gear {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(#{"min(100%, 18rem)"}, 1fr));
+  gap: 1.25rem 1.5rem;
+}
+
+.combat-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  > li + li {
+    border-top: 1px solid var(--sheet-rule);
+  }
+}
+
+.combat-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.5rem;
+  cursor: pointer;
+  border-radius: var(--bs-border-radius-sm);
+  transition: background-color 140ms ease;
+
+  &:hover {
+    background-color: var(--sheet-hover);
+  }
+
+  .combat-card-open {
+    font-family: inherit;
+    font-weight: 500;
+  }
+
+  .combat-attack {
+    flex: none;
+    max-width: 55%;
+  }
+}
+
+.combat-row-label {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.combat-row-meta {
+  color: var(--bs-secondary-color);
+  font-size: 0.75rem;
+}
+
+/* The standard actions' rules. */
+.combat-rules {
+  margin: 0;
+}
+
+.combat-rule {
+  padding: 0.45rem 0.25rem;
+
+  & + & {
+    border-top: 1px solid var(--sheet-rule);
+  }
+
+  dt {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    color: var(--bs-emphasis-color);
+    font-weight: 600;
+  }
+
+  dd {
+    margin: 0.1rem 0 0;
+    color: var(--bs-secondary-color);
+    font-size: 0.86rem;
+    line-height: 1.45;
+  }
+}
+
+.combat-rule-range {
+  margin-left: auto;
+  color: var(--bs-body-color);
+  font-size: 0.82rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Shadows that act in combat: the sheet tab's cards, with their whole rules. */
+.combat-shadows .sheet-shadow-text {
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+}
+
+// Between 40 and 62rem the side column runs the full width: its rules and cards in two columns.
+@container combat-tab (min-width: 40rem) and (max-width: 61.99rem) {
+  .combat-shadows .sheet-shadows {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .combat-rules {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 1.5rem;
+  }
+
+  .combat-rule {
+    border-bottom: 1px solid var(--sheet-rule);
+
+    & + & {
+      border-top: 0;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .combat-card,
+  .combat-row {
+    transition: none;
+  }
+}
