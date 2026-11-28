@@ -1,0 +1,14 @@
+{% load i18n %}
+{% comment %}
+  A quiet help button in a vehicle instrument's head (characters/fragments/_vehicle_panel.html): opens the vehicle's
+  rules sidebar (characters/sidebar/vehicle_rules.html) with the rule `topic` first. Takes `row`, `topic` and `label`
+  (what the instrument is called).
+{% endcomment %}
+{% blocktrans asvar help_label %}Rules: {{ label }}{% endblocktrans %}
+<button type="button" class="btn btn-sm vehicle-rule-help"
+        title="{{ help_label }}"
+        data-sidebar-right-title="{{ row.display_name }}: {% trans 'Rules' %}"
+        data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=row.pk sidebar_template='vehicle_rules' %}?topic={{ topic }}">
+  <i class="fas fa-info-circle fa-fw" aria-hidden="true"></i>
+  <span class="visually-hidden">{{ help_label }}</span>
+</button>

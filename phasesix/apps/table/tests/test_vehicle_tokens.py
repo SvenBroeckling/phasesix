@@ -299,6 +299,13 @@ class VehiclePanelTests(TestCase):
         driving = self.character.characterskill_set.get(skill__name_en="Driving").value
         self.assertEqual(self.drivers(response), [("Player character", driving + 1)])
         self.assertContains(response, "data-vehicle-driver-roll")
+        # Fahren with its driver choice leads the panel's actions block.
+        html = response.content.decode()
+        actions = html.index('class="vehicle-actions"')
+        self.assertLess(actions, html.index("data-vehicle-driver-roll"))
+        self.assertLess(
+            html.index("data-vehicle-driver-roll"), html.index("vehicle-structure")
+        )
         self.assertContains(response, f'data-dice-roll="{driving + 1}d6"')
         self.assertContains(response, "data-free")
         # The panel's own Fahren roll (the owner's) gives way to it.

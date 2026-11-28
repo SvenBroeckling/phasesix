@@ -16,6 +16,7 @@ from apps.characters.card_list import CardListMixin
 from apps.characters.character_objects import get_character_object_class
 from apps.characters.models import Character, CharacterWeapon
 from apps.characters.views.base import FORBIDDEN, OK, CharacterEditView, id_or_404
+from apps.vehicles.rules import uses_fuel
 
 
 class CharacterAttackView(View):
@@ -366,6 +367,9 @@ class XhrCharacterVehicleView(CharacterEditView):
         elif mode == "repair":
             row.structure_damage = max(row.structure_damage - 1, 0)
         elif mode == "fuel":
+            # Only a vehicle with an engine keeps a fuel gauge.
+            if not uses_fuel(row.vehicle):
+                raise Http404("No fuel gauge.")
             level = id_or_404(value)
             if level not in dict(row.FUEL_CHOICES):
                 raise Http404("No such fuel level.")

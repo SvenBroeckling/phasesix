@@ -10,3 +10,11 @@ def vehicle_widget(context, vehicle, character=None, link_to_detail=False):
         {"vehicle": vehicle, "character": character, "link_to_detail": link_to_detail}
     )
     return context
+
+
+@register.filter
+def uses_fuel(vehicle):
+    """Whether ``vehicle`` keeps a fuel gauge (``apps.vehicles.rules.uses_fuel``)."""
+    from apps.vehicles.rules import uses_fuel as vehicle_uses_fuel
+
+    return vehicle_uses_fuel(vehicle)

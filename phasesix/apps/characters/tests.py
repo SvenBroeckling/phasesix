@@ -6640,6 +6640,72 @@ class VehicleTabTests(TestCase):
     def own(self):
         return self.character.charactervehicle_set.create(vehicle=self.vehicle)
 
+    def test_only_a_vehicle_with_an_engine_keeps_a_fuel_gauge(self):
+        from apps.characters.sheet_pdf import _vehicle_values
+        from apps.knowledge.kinds.character_gear import VehiclesRelation
+        from apps.vehicles.models import Vehicle
+
+        heli = self.own()
+        coach = self.character.charactervehicle_set.create(
+            vehicle=Vehicle.objects.create(
+                name_de="Kutsche",
+                type=self.vehicle.type,
+                drive=Vehicle.DRIVE_MUSCLE,
+                structure=8,
+            )
+        )
+        self.character.extensions.add(self.vehicles)
+
+        def fuel_url(row):
+            return reverse(
+                "characters:xhr_character_vehicle",
+                kwargs={"pk": self.character.pk, "vehicle_pk": row.pk, "mode": "fuel"},
+            )
+
+        with translation.override("de"):
+            html = self.client.get(self.fragment).content.decode()
+        self.assertIn(fuel_url(heli), html)
+        self.assertNotIn(fuel_url(coach), html)
+        # The damage table's first result is the drive's, for every vehicle.
+        self.assertIn("Antrieb", html)
+        self.assertNotIn(">Motor<", html)
+        # The actions come first, up with the controls; the damage roll is the editors'.
+        self.assertLess(
+            html.index('class="vehicle-actions"'), html.index("vehicle-structure")
+        )
+        self.assertIn('data-dice-roll="1d6"', html)
+        self.client.force_login(self.viewer)
+        self.assertNotIn(
+            'data-dice-roll="1d6"', self.client.get(self.fragment).content.decode()
+        )
+        self.client.force_login(self.owner)
+        self.assertEqual(
+            self.client.post(fuel_url(coach) + "?value=1").status_code, 404
+        )
+        # The MCP row and the PDF follow the same rule.
+        rows = VehiclesRelation().for_user(self.owner)
+        self.assertEqual(rows.row_values(coach)["fuel_gauge"], None)
+        self.assertNotIn("fuel", rows.field_hints(coach))
+        self.assertIn("fuel", rows.field_hints(heli))
+        values = _vehicle_values(self.character)
+        number = next(n for n in (1, 2) if values[f"vehicle-{n}-name"] == "Kutsche")
+        gauge = ("full", "half", "reserve", "empty")
+        self.assertFalse(any(values[f"vehicle-{number}-fuel-{name}"] for name in gauge))
+        self.assertTrue(
+            any(values[f"vehicle-{3 - number}-fuel-{name}"] for name in gauge)
+        )
+        # The rules sidebar: the asked topic first; a coach's drive instead of fuel.
+        sidebar = reverse(
+            "characters:xhr_sidebar",
+            kwargs={"pk": coach.pk, "sidebar_template": "vehicle_rules"},
+        )
+        response = self.client.get(sidebar, {"topic": "damage"})
+        keys = [rule.key for rule in response.context["rules"]]
+        self.assertEqual(keys[0], "damage")
+        self.assertNotIn("autopilot", keys)
+        fuel_rule = next(r for r in response.context["rules"] if r.key == "fuel")
+        self.assertEqual(fuel_rule.title, coach.vehicle.get_drive_display())
+
     def change(self, row, mode, value=None, user=None):
         if user is not None:
             self.client.force_login(user)
@@ -6901,7 +6967,7 @@ class VehicleTabTests(TestCase):
             ("N", "N"),
         )
         self.assertEqual(values["vehicle-1-mounts-1-1"], "Lafette / MG")
-        self.assertIn("Motor -1", values["vehicle-1-damage"])
+        self.assertIn("Antrieb -1", values["vehicle-1-damage"])
         # Drones go to the drones table.
         self.assertEqual((values["drones-1-1"], values["drones-1-8"]), ("Wespe", 3))
         self.assertNotIn("vehicle-2-name", values)

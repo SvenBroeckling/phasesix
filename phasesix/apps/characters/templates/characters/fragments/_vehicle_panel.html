@@ -1,4 +1,4 @@
-{% load i18n characters_extras portal_extras %}
+{% load i18n characters_extras portal_extras vehicle_extras %}
 {% comment %}
   One character's vehicle (characters/fragments/vehicles.html, `panel`: apps.characters.vehicle_sheet.VehiclePanel):
   the plate with the vehicle in the center and its mounts around it, the instruments next to it (structure,
@@ -92,9 +92,13 @@
 
     {# The instruments: what the vehicle is now, and what changes in play. #}
     <div class="vehicle-instruments">
+      {# The actions first, up with the controls (VH8). #}
+      {% include "characters/fragments/_vehicle_actions.html" %}
+
       <section class="vehicle-gauge vehicle-structure" aria-labelledby="vehicle-structure-{{ row.pk }}">
         <div class="vehicle-gauge-head">
           <h4 class="vehicle-gauge-label" id="vehicle-structure-{{ row.pk }}">{% translate "Structure" context "vehicle" %}</h4>
+          {% translate "Structure" context "vehicle" as label %}{% include "characters/fragments/_vehicle_rule_help.html" with topic="structure" %}
           <span class="vehicle-gauge-value"><strong>{{ values.structure }}</strong><span class="vehicle-gauge-of">/{{ values.structure_max }}</span></span>
         </div>
         <div class="vehicle-bar" role="progressbar" aria-valuemin="0" aria-valuemax="{{ values.structure_max }}" aria-valuenow="{{ values.structure }}"
@@ -122,6 +126,7 @@
         <section class="vehicle-gauge vehicle-pools" aria-labelledby="vehicle-pools-{{ row.pk }}">
           <div class="vehicle-gauge-head">
             <h4 class="vehicle-gauge-label" id="vehicle-pools-{{ row.pk }}">{% trans "Protection" %}</h4>
+            {% trans "Protection" as label %}{% include "characters/fragments/_vehicle_rule_help.html" with topic="protection" %}
             {% if may_edit %}
               <button type="button" class="btn btn-sm vehicle-recover"
                       title="{% trans 'Protection and shields are full again after the fight; the structure is not.' %}"
@@ -178,6 +183,9 @@
         </section>
       {% endif %}
 
+      <div class="vehicle-values-head">
+        {% trans "Values" as label %}{% include "characters/fragments/_vehicle_rule_help.html" with topic="handling" %}
+      </div>
       <dl class="vehicle-values">
         <div class="vehicle-value"><dt>{% trans "Handling" %}</dt><dd class="{% if values.handling < vehicle.handling %}is-down{% endif %}">{{ values.handling|stringformat:"+d" }}</dd></div>
         <div class="vehicle-value"><dt>{% trans "Tempo" %}</dt><dd class="{% if values.speed < vehicle.speed %}is-down{% endif %}">{{ values.speed }}</dd></div>
@@ -196,9 +204,12 @@
         </p>
       {% endif %}
 
+      {# Only a vehicle with an engine keeps a fuel gauge (apps.vehicles.rules.uses_fuel). #}
+      {% if vehicle|uses_fuel %}
       <section class="vehicle-gauge vehicle-fuel" aria-labelledby="vehicle-fuel-{{ row.pk }}">
         <div class="vehicle-gauge-head">
           <h4 class="vehicle-gauge-label" id="vehicle-fuel-{{ row.pk }}"><i class="gi gi-delapouite-jerrycan" aria-hidden="true"></i> {% trans "Fuel" %}</h4>
+          {% trans "Fuel" as label %}{% include "characters/fragments/_vehicle_rule_help.html" with topic="fuel" %}
           <span class="vehicle-gauge-value">{{ row.get_fuel_display }}</span>
         </div>
         <div class="vehicle-fuel-gauge is-at-{{ row.fuel }}{% if may_edit %} is-editable{% endif %}" role="group" aria-label="{% trans 'Fuel' %}">
@@ -215,13 +226,16 @@
         </div>
         {% if row.fuel == 1 %}<p class="vehicle-gauge-note">{% trans "On reserve: minimum roll +1 on manoeuvres." %}</p>{% elif row.fuel == 0 %}<p class="vehicle-gauge-note">{% trans "Empty: it stops at the end of the scene." %}</p>{% endif %}
       </section>
+      {% endif %}
 
       <section class="vehicle-gauge vehicle-damage" aria-labelledby="vehicle-damage-{{ row.pk }}">
         <div class="vehicle-gauge-head">
           <h4 class="vehicle-gauge-label" id="vehicle-damage-{{ row.pk }}">{% trans "Damage table" %}</h4>
+          {% trans "Damage table" as label %}{% include "characters/fragments/_vehicle_rule_help.html" with topic="damage" %}
         </div>
         <ul class="vehicle-damage-results">
-          {% translate "Engine" context "vehicle damage" as engine_label %}{% translate "Steering" context "vehicle damage" as steering_label %}
+          {# The first result is the drive's for every vehicle: engine, team, rowers or rigging (rulebook 2026-11-29). #}
+          {% translate "Drive" context "vehicle damage" as engine_label %}{% translate "Steering" context "vehicle damage" as steering_label %}
           {% include "characters/fragments/_vehicle_damage_result.html" with name=engine_label effect=_("Tempo -1 each") count=row.engine_hits hit="engine_hit" repair="engine_repair" icon="gi-lorc-cog" %}
           {% include "characters/fragments/_vehicle_damage_result.html" with name=steering_label effect=_("Handling -1 each") count=row.steering_hits hit="steering_hit" repair="steering_repair" icon="gi-delapouite-steering-wheel" %}
           <li class="vehicle-damage-result{% if row.is_burning %} is-active{% endif %}">
@@ -240,19 +254,6 @@
         </ul>
       </section>
 
-      <section class="vehicle-rolls" aria-label="{% trans 'Rolls' %}">
-        {% for roll in panel.rolls %}
-          <button type="button" class="btn vehicle-roll dice-roll"
-                  data-dice-roll="{{ roll.dice }}d6"
-                  data-dice-header="{{ roll.header }}"
-                  data-dice-description="{{ roll.description }}"
-                  data-dice-character="{{ object.id }}">
-            <i class="{{ roll.icon }}" aria-hidden="true"></i>
-            <span class="vehicle-roll-label">{{ roll.label }}</span>
-            <span class="vehicle-roll-dice">{{ roll.dice }}{% trans "d6" %}</span>
-          </button>
-        {% endfor %}
-      </section>
     </div>
   </article>
 {% endwith %}

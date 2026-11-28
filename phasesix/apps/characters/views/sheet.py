@@ -43,6 +43,7 @@ from apps.characters.models import (
     CharacterSpell,
     CharacterSpellTemplate,
     CharacterTemplate,
+    CharacterVehicle,
     CharacterWeapon,
 )
 from apps.characters.openai import CharacterLeadImageService, CharacterRandomFillService
@@ -364,6 +365,7 @@ class XhrSidebarView(CharacterSheetAccessMixin, DetailView):
         "weaponless": Character,
         "wounds": Character,
         "recipe": CharacterRecipe,
+        "vehicle_rules": CharacterVehicle,
     }
 
     def get_model(self):
@@ -443,6 +445,14 @@ class XhrSidebarView(CharacterSheetAccessMixin, DetailView):
                 )
                 for name in names
             ]
+        if sidebar_template == "vehicle_rules":
+            from apps.vehicles.rules import vehicle_rules
+
+            # The asked rule first (a help button of the vehicle panel names it).
+            topic = self.request.GET.get("topic", "")
+            rules = vehicle_rules(self.object.vehicle, self.object.values())
+            context["topic"] = topic
+            context["rules"] = sorted(rules, key=lambda rule: rule.key != topic)
         if sidebar_template == "biostrain":
             context["socket_items"] = [
                 BreakdownItem(

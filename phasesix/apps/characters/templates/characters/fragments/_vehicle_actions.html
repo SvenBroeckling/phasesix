@@ -1,0 +1,47 @@
+{% load i18n %}
+{% comment %}
+  A vehicle's actions in one block, at the top of its instruments (characters/fragments/_vehicle_panel.html), styled
+  as the sidebars' rolls (.sidebar-roll: label left, dice right): Fahren first and filled, then sensors, autopilot and
+  the attacks of its working weapons, and for editors the damage roll (1d6 on the damage table, due at half the
+  structure or below; its description says what each result means, the damage table below applies it). A host can put its own Fahren in front (`drive_choice_template`: the table's
+  vehicle token panel with its driver choice, table/_vehicle_driver.html); that host leaves the drive roll out of
+  `panel.rolls`. Needs `object`, `panel`, `row`.
+{% endcomment %}
+{% if panel.rolls or drive_choice_template or may_edit %}
+  <section class="vehicle-actions" aria-labelledby="vehicle-actions-{{ row.pk }}">
+    <div class="vehicle-gauge-head">
+      <h4 class="vehicle-gauge-label" id="vehicle-actions-{{ row.pk }}"><i class="fas fa-dice-five" aria-hidden="true"></i> {% trans "Actions" %}</h4>
+      {% trans "Rolls" as label %}{% include "characters/fragments/_vehicle_rule_help.html" with topic="rolls" %}
+    </div>
+    {% if drive_choice_template %}{% include drive_choice_template %}{% endif %}
+    <div class="vehicle-action-grid">
+      {% for roll in panel.rolls %}
+        <button type="button" class="btn sidebar-roll vehicle-action dice-roll {% if roll.key == 'drive' %}btn-primary is-lead{% else %}btn-outline-primary{% endif %}"
+                data-dice-roll="{{ roll.dice }}d6"
+                data-dice-header="{{ roll.header }}"
+                data-dice-description="{{ roll.description }}"
+                data-dice-character="{{ object.id }}">
+          <i class="{{ roll.icon }} fa-fw" aria-hidden="true"></i>
+          <span class="sidebar-roll-label">{{ roll.label }}</span>
+          <span class="sidebar-roll-dice">{{ roll.dice }}{% trans "d6" %}</span>
+        </button>
+      {% endfor %}
+      {% if may_edit %}
+        {% translate "Drive" context "vehicle damage" as drive_label %}{% translate "Steering" context "vehicle damage" as steering_label %}
+        {% blocktrans asvar damage_meaning trimmed with drive=drive_label steering=steering_label %}
+          1–2: {{ drive }}, tempo −1. 3–4: {{ steering }}, handling −1. 5: a machinery fails. 6: fire, 1 structure each round until put out.
+        {% endblocktrans %}
+        <button type="button" class="btn sidebar-roll vehicle-action is-damage dice-roll{% if row.is_badly_damaged %} is-due{% endif %}"
+                data-dice-roll="1d6"
+                data-dice-header="{{ row.display_name }}: {% trans 'Damage table' %}"
+                data-dice-description="{{ damage_meaning }}"
+                data-dice-character="{{ object.id }}"
+                title="{{ damage_meaning }}">
+          <i class="gi gi-lorc-cracked-shield fa-fw" aria-hidden="true"></i>
+          <span class="sidebar-roll-label">{% trans "Damage roll" %}{% if row.is_badly_damaged %}<small>{% trans "due: at half structure or below" %}</small>{% endif %}</span>
+          <span class="sidebar-roll-dice">1{% trans "d6" %}</span>
+        </button>
+      {% endif %}
+    </div>
+  </section>
+{% endif %}
