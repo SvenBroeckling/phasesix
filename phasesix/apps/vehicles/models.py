@@ -107,7 +107,7 @@ class Vehicle(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta)
 
     name = models.CharField(_("name"), max_length=100)
     description = models.TextField(_("description"), blank=True, null=True)
-    vehicle_type = models.ForeignKey(
+    type = models.ForeignKey(
         VehicleType, on_delete=models.CASCADE, verbose_name=_("vehicle type")
     )
     handling = models.IntegerField(

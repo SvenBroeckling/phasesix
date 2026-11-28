@@ -61,8 +61,9 @@ edit the character. Everything else is in the relation lists the \
 frontmatter links, at /characters/<slug>/<relation>/: templates, \
 attributes, skills, languages, quirks, status-effects, reputation-awards, \
 contacts, foes (its companions and familiars, not the world's foes), \
-spells, spell-templates, recipes, weapons, armor, items, body-modifications \
-and currencies. index.md lists the rows and its intro says what writing to \
+spells, spell-templates, recipes, weapons, armor, items, body-modifications, \
+vehicles (with the extension vehicles; a vehicle's row also holds its state \
+in play: damage, fuel, installed machinery) and currencies. index.md lists the rows and its intro says what writing to \
 it adds; available.md, where a list has one, lists what may be added, \
 with the ids to write; a row's document takes its "fields", and deleting it removes the row. \
 Attributes and skills are fixed rows that cannot be added or removed. \

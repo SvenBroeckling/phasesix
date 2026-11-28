@@ -458,6 +458,115 @@ class BodyModificationsTest(GearTestCase):
         self.assertIn("power_priority", text)
 
 
+class VehiclesTest(GearTestCase):
+    """A character's vehicles (extension vehicles): added and bought like gear, with their state in play,
+    installed machinery and spent protection as the row's fields."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        from apps.armory.models import ProtectionType
+        from apps.vehicles.models import (
+            Vehicle,
+            VehicleMachinery,
+            VehicleMount,
+            VehicleType,
+        )
+
+        cls.vehicles = Extension.objects.create(
+            name_de="Fahrzeuge", identifier="vehicles", type="x"
+        )
+        cls.pc.extensions.add(cls.vehicles)
+        cars = cls.scoped(VehicleType.objects.create(name_de="Autos", name_en="Cars"))
+        cls.car = cls.scoped(
+            Vehicle.objects.create(
+                name_de="Stadtauto",
+                name_en="City car",
+                type=cars,
+                structure=12,
+                shields=2,
+                price=40,
+            )
+        )
+        cls.normal = ProtectionType.objects.create(name_de="Normal", name_en="Normal")
+        cls.car.vehicleprotection_set.create(protection_type=cls.normal, value=2)
+        cls.roof = VehicleMount.objects.create(
+            vehicle=cls.car, name_de="Dach", name_en="Roof", kind="weapon", size=2
+        )
+        cls.gun = cls.scoped(
+            VehicleMachinery.objects.create(
+                name_de="MG-Lafette", name_en="MG mount", kind="weapon", size=2
+            )
+        )
+        cls.cannon = cls.scoped(
+            VehicleMachinery.objects.create(
+                name_de="Kanone", name_en="Cannon", kind="weapon", size=3
+            )
+        )
+
+    def test_available_and_bought_with_a_name(self):
+        text = self.call("read", path=self.path("vehicles", "available.md"))
+        self.assertIn(
+            f"[City car](/vehicles/{self.car.pk}.md) - id {self.car.pk}", text
+        )
+        self.assertIn("speed 3, handling +0, size 2, structure 12", text)
+        path = self.add("vehicles", id=self.car.pk, name="Rostlaube", buy=True)
+        self.assertEqual(self.coins(), 60)
+        row = self.pc.charactervehicle_set.get()
+        self.assertEqual((row.vehicle, row.name, row.fuel), (self.car, "Rostlaube", 3))
+        text = self.call("read", path=path)
+        self.assertIn("structure: 12\nstructure_max: 12", text)
+        self.assertIn(f'"id": {self.roof.pk}, "mount": "Roof (Weapon, Medium)"', text)
+
+    def test_the_state_in_play_is_written_within_the_vehicles_values(self):
+        path = self.add("vehicles", id=self.car.pk)
+        for fields, error in (
+            ({"fuel": 4}, "fuel: must be one of 3, 2, 1, or 0"),
+            ({"structure_damage": 13}, "structure_damage: must be from 0 to 12"),
+            ({"shields_used": 3}, "shields_used: must be from 0 to 2"),
+            (
+                {"protection_used": [{"protection_type": "Normal", "value": 3}]},
+                "protection_used[1].value: must be from 0 to 2",
+            ),
+            (
+                {"machinery": [{"mount": self.roof.pk, "machinery": "Cannon"}]},
+                "does not fit the mount",
+            ),
+        ):
+            with self.subTest(fields=fields):
+                self.assertIn(error, self.refused(path, fields))
+        self.call(
+            "write",
+            path=path,
+            fields={
+                "structure_damage": 6,
+                "fuel": 1,
+                "engine_hits": 1,
+                "is_burning": True,
+                "protection_used": [{"protection_type": "Normal", "value": 2}],
+                "machinery": [{"mount": self.roof.pk, "machinery": "MG mount"}],
+            },
+        )
+        row = self.pc.charactervehicle_set.get()
+        self.assertEqual(
+            (row.structure, row.speed, row.fuel, row.is_burning), (6, 2, 1, True)
+        )
+        installed = row.charactervehiclemachinery_set.get()
+        self.assertEqual((installed.mount, installed.machinery), (self.roof, self.gun))
+        text = self.call("read", path=path)
+        for line in (
+            "is_badly_damaged: true",
+            'fuel_gauge: "Reserve"',
+            '"machinery": "MG mount", "is_operational": true',
+        ):
+            self.assertIn(line, text)
+
+    def test_without_the_extension_none_are_offered(self):
+        self.pc.extensions.remove(self.vehicles)
+        text = self.refused(self.path("vehicles"), {"id": self.car.pk})
+        self.assertIn("that needs the extension vehicles", text)
+
+
 class CurrenciesTest(GearTestCase):
     def test_units_of_the_currency_map_are_added_and_set(self):
         foreign = CurrencyMapUnit.objects.create(

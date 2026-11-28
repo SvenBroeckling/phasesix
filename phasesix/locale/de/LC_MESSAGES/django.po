@@ -22488,6 +22488,258 @@ msgstr "Seitenaktionen"
 msgid "Open in a new tab"
 msgstr "In neuem Tab öffnen"
 
+#: apps/characters/models/vehicles.py
+msgid "Full"
+msgstr "Voll"
+
+#: apps/characters/models/vehicles.py
+msgid "Half"
+msgstr "Halb"
+
+#: apps/characters/models/vehicles.py
+msgid "Reserve"
+msgstr "Reserve"
+
+#: apps/characters/models/vehicles.py
+msgid "The character's own name for it; empty: the vehicle's name."
+msgstr "Wie der Charakter es nennt. Leer lassen für den Namen des Fahrzeugs."
+
+#: apps/characters/models/vehicles.py
+msgid "structure damage"
+msgstr "Strukturschaden"
+
+#: apps/characters/models/vehicles.py
+msgid "shields used"
+msgstr "Verbrauchte Schilde"
+
+#: apps/characters/models/vehicles.py
+msgid "fuel"
+msgstr "Treibstoff"
+
+#: apps/characters/models/vehicles.py
+msgid "engine hits"
+msgstr "Treffer am Motor"
+
+#: apps/characters/models/vehicles.py
+msgid "Damage results on the engine: Tempo -1 each."
+msgstr "Ergebnisse der Schadenstabelle am Motor, jedes senkt das Tempo um 1."
+
+#: apps/characters/models/vehicles.py
+msgid "steering hits"
+msgstr "Treffer an der Lenkung"
+
+#: apps/characters/models/vehicles.py
+msgid "Damage results on the steering: Handling -1 each."
+msgstr "Ergebnisse der Schadenstabelle an der Lenkung, jedes senkt das Handling um 1."
+
+#: apps/characters/models/vehicles.py
+msgid "is burning"
+msgstr "Brennt"
+
+#: apps/characters/models/vehicles.py
+msgid "Loses 1 structure each round until someone puts the fire out."
+msgstr "Verliert jede Runde 1 Struktur, bis jemand löscht."
+
+#: apps/characters/models/vehicles.py
+msgid "character vehicle"
+msgstr "Fahrzeug eines Charakters"
+
+#: apps/characters/models/vehicles.py
+msgid "character vehicles"
+msgstr "Fahrzeuge von Charakteren"
+
+#: apps/characters/models/vehicles.py
+msgid "More than the vehicle's structure."
+msgstr "Mehr als die Struktur des Fahrzeugs."
+
+#: apps/characters/models/vehicles.py
+msgid "More than the vehicle's shields."
+msgstr "Mehr als die Schilde des Fahrzeugs."
+
+#: apps/characters/models/vehicles.py
+msgid "This mount is not on this vehicle."
+msgstr "Diese Halterung gehört nicht zu diesem Fahrzeug."
+
+#: apps/characters/models/vehicles.py
+msgid "This machinery does not fit this mount."
+msgstr "Dieser Aufbau passt nicht auf diese Halterung."
+
+#: apps/characters/models/vehicles.py
+msgid "mount"
+msgstr "Halterung"
+
+#: apps/characters/models/vehicles.py
+msgid "machinery"
+msgstr "Aufbau"
+
+#: apps/characters/models/vehicles.py
+msgid "installed machinery"
+msgstr "Eingebaute Aufbauten"
+
+#: apps/vehicles/admin.py
+msgid "Values"
+msgstr "Werte"
+
+#: apps/vehicles/models.py
+msgid "Ground"
+msgstr "Boden"
+
+#: apps/vehicles/models.py
+msgid "Air"
+msgstr "Luft"
+
+#: apps/vehicles/models.py
+msgid "Water"
+msgstr "Wasser"
+
+#: apps/vehicles/models.py
+msgid "Space"
+msgstr "Raum"
+
+#: apps/vehicles/models.py
+msgid "Drone"
+msgstr "Drohne"
+
+#: apps/vehicles/models.py
+msgid "Muscle power and draught animals"
+msgstr "Muskelkraft und Zugtiere"
+
+#: apps/vehicles/models.py
+msgid "Wind"
+msgstr "Wind"
+
+#: apps/vehicles/models.py
+msgid "Combustion engine"
+msgstr "Verbrenner"
+
+#: apps/vehicles/models.py
+msgid "Electric"
+msgstr "Strom"
+
+#: apps/vehicles/models.py
+msgid "Hydrogen"
+msgstr "Wasserstoff"
+
+#: apps/vehicles/models.py
+msgid "Reactor"
+msgstr "Reaktor"
+
+#: apps/vehicles/models.py
+msgid "-3 to +3: dice added to or taken from rolls on Driving."
+msgstr "-3 bis +3. So viele Würfel kommen bei Proben auf Fahren dazu oder fallen weg."
+
+#: apps/vehicles/models.py
+msgid "tempo"
+msgstr "Tempo"
+
+#: apps/vehicles/models.py
+msgid "1 to 6: a step, not a speed (bicycle 1, city car 3, jet 6)."
+msgstr "1 bis 6, eine Stufe statt einer Geschwindigkeit (Fahrrad 1, Stadtauto 3, Düsenflugzeug 6)."
+
+#: apps/vehicles/models.py
+msgid "1 to 5 (motorbike 1, car 2, van 3, truck 4, tank or ship 5): ramming and cover."
+msgstr "1 bis 5 (Motorrad 1, Auto 2, Lieferwagen 3, Lastwagen 4, Panzer oder Schiff 5). Zählt beim Rammen und für die Deckung."
+
+#: apps/vehicles/models.py
+msgid "structure"
+msgstr "Struktur"
+
+#: apps/vehicles/models.py
+msgid "The vehicle's health."
+msgstr "Die Lebenspunkte des Fahrzeugs."
+
+#: apps/vehicles/models.py
+msgid "sensors"
+msgstr "Sensoren"
+
+#: apps/vehicles/models.py
+msgid "Dice for the vehicle's own perception."
+msgstr "Würfel für die Wahrnehmung des Fahrzeugs selbst."
+
+#: apps/vehicles/models.py
+msgid "autopilot"
+msgstr "Autopilot"
+
+#: apps/vehicles/models.py
+msgid "Dice it acts with without a driver; 0: it needs a driver."
+msgstr "Würfel, mit denen es ohne Fahrer handelt. Bei 0 braucht es einen Fahrer."
+
+#: apps/vehicles/models.py
+msgid "seats"
+msgstr "Sitze"
+
+#: apps/vehicles/models.py
+msgid "cargo"
+msgstr "Fracht"
+
+#: apps/vehicles/models.py
+msgid "In kg."
+msgstr "In Kilogramm."
+
+#: apps/vehicles/models.py
+msgid "drive"
+msgstr "Antrieb"
+
+#: apps/vehicles/models.py
+msgid "shields"
+msgstr "Schilde"
+
+#: apps/vehicles/models.py
+msgid "A second protection pool before its protection, recovering 1 per round while the engine runs; 0: none."
+msgstr "Ein zweiter Schutzpool vor dem Schutz, der sich jede Runde um 1 erholt, solange die Maschine läuft. Bei 0 hat es keine Schilde."
+
+#: apps/vehicles/models.py
+msgid "vehicle protection"
+msgstr "Fahrzeugschutz"
+
+#: apps/vehicles/models.py
+msgid "vehicle protections"
+msgstr "Fahrzeugschutz"
+
+#: apps/vehicles/models.py
+msgid "Where it sits, e.g. roof or bow; optional."
+msgstr "Wo sie sitzt, etwa auf dem Dach oder am Bug. Kann leer bleiben."
+
+#: apps/vehicles/models.py
+msgid "vehicle mount"
+msgstr "Fahrzeughalterung"
+
+#: apps/vehicles/models.py
+msgid "vehicle mounts"
+msgstr "Fahrzeughalterungen"
+
+#: apps/vehicles/models.py
+msgid "Steering"
+msgstr "Steuer"
+
+#: apps/vehicles/models.py
+msgid "Gunnery"
+msgstr "Geschütz"
+
+#: apps/vehicles/models.py
+msgid "Engineering"
+msgstr "Maschine"
+
+#: apps/vehicles/models.py
+msgid "Sensors"
+msgstr "Sensoren"
+
+#: apps/vehicles/models.py
+msgid "vehicle station"
+msgstr "Fahrzeugstation"
+
+#: apps/vehicles/models.py
+msgid "vehicle stations"
+msgstr "Fahrzeugstationen"
+
+#: apps/vehicles/models.py
+msgid "The weapon it fires, for a weapon mount."
+msgstr "Bei einer Waffenhalterung die Waffe, die er abfeuert."
+
+#: apps/vehicles/models.py
+msgid "The item it is, for equipment."
+msgstr "Bei Ausrüstung der Gegenstand, um den es sich handelt."
+
 #~ msgid "Is active"
 #~ msgstr "Ist aktiv"
 

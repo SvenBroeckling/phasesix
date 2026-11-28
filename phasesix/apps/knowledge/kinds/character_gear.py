@@ -1,4 +1,4 @@
-"""A character's gear, as on the sheet: weapons, armor, items, body modifications, money.
+"""A character's gear, as on the sheet: weapons, armor, items, body modifications, vehicles, money.
 
 Weapons, armor (riot gear), items and body modifications are added like in the
 sheet's object modal and can be bought (``buy``). Weapon modifications are a
@@ -7,19 +7,23 @@ take a quantity and a container, which the modal leaves to later clicks.
 Currencies are the units of the character's currency map with their amounts,
 as in the sheet's currency sidebar; the currency map itself is chosen only at
 character creation, so it stays read-only. Counters the sheet changes during
-play (charges, ammunition, protection used) are not written here.
+play (charges, ammunition, protection used) are not written here, except a
+vehicle's: its state in play (damage, shields, fuel, the damage table's
+results, spent protection) and its installed machinery are its row's fields,
+as the sheet has no vehicle controls yet (VH3).
 """
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils.translation import get_language
 
-from apps.armory.models import CurrencyMapUnit, WeaponModification
+from apps.armory.models import CurrencyMapUnit, ProtectionType, WeaponModification
 from apps.body_modifications.models import BodyModificationSocketLocation
 from apps.characters.character_objects import (
     BodyModificationObject,
     ItemObject,
     RiotGearObject,
+    VehicleObject,
     WeaponObject,
 )
 from apps.characters.energy import energy_use, is_switched_on
@@ -28,6 +32,9 @@ from apps.characters.models import (
     CharacterCurrency,
     CharacterItem,
     CharacterRiotGear,
+    CharacterVehicle,
+    CharacterVehicleMachinery,
+    CharacterVehicleProtectionUsed,
     CharacterWeapon,
 )
 from apps.knowledge.docs import assign, check_range, check_ranges, link
@@ -37,7 +44,9 @@ from apps.knowledge.kinds.character_relations import (
     catalog_object,
     relation_patterns,
 )
+from apps.knowledge.kinds.rules_objects import Choice, RowList
 from apps.rules.models import filter_for_extensions
+from apps.vehicles.models import VehicleMount
 
 CONDITION_HINT = (
     "Condition in percent, 0 to 100; the sheet's damage and repair buttons "
@@ -453,10 +462,238 @@ class CurrenciesRelation(Relation):
         }
 
 
+def _offered_machinery(character):
+    """The machinery a character may install: canon of its extensions, and the
+    homebrew of the character, its campaign and its master plot."""
+    from apps.homebrew.models import lore_plot_of
+    from apps.vehicles.models import VehicleMachinery
+
+    canon = VehicleMachinery.objects.without_homebrew().for_extensions(
+        character.extensions.all()
+    )
+    homebrew = VehicleMachinery.objects.homebrew(
+        character=character,
+        campaign=character.pc_or_npc_campaign,
+        plot=lore_plot_of(character),
+        secrets=True,
+    )
+    return VehicleMachinery.objects.filter(
+        pk__in=canon.values("pk").union(homebrew.values("pk"))
+    )
+
+
+def _check_installation(name, row):
+    """The machinery fits its mount (the mount is the vehicle's: its choices)."""
+    mount, machinery = row["mount"], row["machinery"]
+    if not mount.fits(machinery):
+        raise ValidationError(
+            f"{name}: {machinery} ({machinery.get_kind_display()}, "
+            f"{machinery.get_size_display()}) does not fit the mount {mount}"
+        )
+
+
+#: The installed machinery of a character's vehicle (``CharacterVehicleMachinery``), written as a whole list.
+INSTALLED_MACHINERY = RowList(
+    name="machinery",
+    model=CharacterVehicleMachinery,
+    owner="character_vehicle",
+    hint="The machinery installed on its mounts, one per mount.",
+    fields={
+        "mount": "A mount of the vehicle, by id (see `mounts`).",
+        "machinery": (
+            "A machinery that fits the mount (same kind, not larger), by exact name or id."
+        ),
+        "is_operational": "false once it failed (the damage table); true if left out.",
+    },
+    choices={
+        # The row's document lists them (``mounts``), so the hints don't.
+        "mount": Choice(
+            lambda user, row: VehicleMount.objects.filter(vehicle=row.vehicle_id),
+            listed=False,
+        ),
+        "machinery": Choice(
+            lambda user, row: _offered_machinery(row.character), listed=False
+        ),
+    },
+    required=("mount", "machinery"),
+    unique="mount",
+    check=_check_installation,
+)
+
+#: Spent protection of a character's vehicle, per protection type.
+PROTECTION_USED = RowList(
+    name="protection_used",
+    model=CharacterVehicleProtectionUsed,
+    owner="character_vehicle",
+    hint=(
+        "Protection spent in this fight, per protection type; empty again after the "
+        "fight (the protection pool is full again)."
+    ),
+    fields={
+        "protection_type": "A protection type of the vehicle's pool (its document), by name or id.",
+        "value": "How much of it is spent, 0 up to the vehicle's protection of that type.",
+    },
+    choices={
+        "protection_type": Choice(
+            lambda user, row: ProtectionType.objects.filter(
+                vehicleprotection__vehicle=row.vehicle_id
+            ),
+            listed=False,
+        )
+    },
+    required=("protection_type", "value"),
+    unique="protection_type",
+)
+
+
+class VehiclesRelation(GearRelation):
+    """A character's vehicles and drones (extension ``vehicles``), with their state in play."""
+
+    name = "vehicles"
+    title = "Vehicles"
+    singular = "vehicle"
+    model = CharacterVehicle
+    catalog_field = "vehicle"
+    character_object = VehicleObject
+    create_fields = {"name": "The character's own name for it; optional."}
+
+    def rows(self, character):
+        return super().rows(character).with_vehicle()
+
+    def catalog(self, character):
+        sheet = self.sheet_object(character)
+        return (
+            sheet.catalog()
+            .exclude(pk__in=sheet.owned_ids or ())
+            .select_related("type")
+            .order_by("type__ordering", f"name_{get_language()}")
+        )
+
+    def section(self, obj):
+        return str(obj.type)
+
+    def describe_catalog(self, obj):
+        return (
+            f"{obj.type}, speed {obj.speed}, handling {obj.handling:+d}, "
+            f"size {obj.size}, structure {obj.structure}, {price_text(obj)}"
+        )
+
+    def sheet_post(self, character, obj, fields):
+        return {}
+
+    def add(self, character, obj, fields):
+        fields = dict(fields)
+        name = fields.pop("name", "")
+        if not isinstance(name, str):
+            raise ValidationError("name: expected a string")
+        row = super().add(character, obj, fields)
+        if name:
+            row.name = name.strip()[:100]
+            row.save(update_fields=["name"])
+        return row
+
+    def row_title(self, row):
+        return row.display_name
+
+    def ranges(self, row):
+        return {
+            "structure_damage": (0, row.vehicle.structure),
+            "shields_used": (0, row.vehicle.shields),
+            "fuel": (0, 3),
+            "engine_hits": (0, 6),
+            "steering_hits": (0, 6),
+        }
+
+    def field_hints(self, row):
+        vehicle = row.vehicle
+        return {
+            "name": "The character's own name for it; empty for the vehicle's name.",
+            "structure_damage": (
+                f"Damage to its structure, 0 to {vehicle.structure}; at half or more the "
+                "game master rolls on the damage table, at all of it it is a wreck."
+            ),
+            "shields_used": f"Shields spent this round, 0 to {vehicle.shields}.",
+            "fuel": "The fuel gauge: 3 full, 2 half, 1 reserve, 0 empty.",
+            "engine_hits": "Damage results on the engine, 0 to 6: Tempo -1 each.",
+            "steering_hits": "Damage results on the steering, 0 to 6: Handling -1 each.",
+            "is_burning": "true while it burns: 1 structure per round until put out.",
+            "machinery": INSTALLED_MACHINERY.field_hint(self.user),
+            "protection_used": PROTECTION_USED.field_hint(self.user),
+        }
+
+    def update(self, character, row, fields):
+        fields = dict(fields)
+        lists = {
+            rows.name: rows.parse(fields.pop(rows.name), self.user, row)
+            for rows in (INSTALLED_MACHINERY, PROTECTION_USED)
+            if rows.name in fields
+        }
+        if "protection_used" in lists:
+            pool = {p.protection_type_id: p.value for p in row.vehicle.get_protection()}
+            for number, used in enumerate(lists["protection_used"], start=1):
+                most = pool.get(used["protection_type"].pk, 0)
+                check_range(f"protection_used[{number}].value", used["value"], 0, most)
+        assign(row, fields, tuple(self.field_hints(row)))
+        check_ranges(row, fields, self.ranges(row))
+        with transaction.atomic():
+            row.save()
+            if "machinery" in lists:
+                INSTALLED_MACHINERY.replace(row, lists["machinery"])
+            if "protection_used" in lists:
+                PROTECTION_USED.replace(row, lists["protection_used"])
+
+    def row_values(self, row):
+        vehicle = row.vehicle
+        installed = {
+            item.mount_id: item
+            for item in row.charactervehiclemachinery_set.select_related("machinery")
+        }
+        return {
+            "vehicle_type": str(vehicle.type),
+            "name": row.name or None,
+            # As the rulebook's vehicle sheet names them (speed, structure, structure-max, ...).
+            "speed": row.speed,
+            "handling": row.handling,
+            "structure": row.structure,
+            "structure_max": vehicle.structure,
+            "structure_damage": row.structure_damage,
+            "shields": row.shields if vehicle.shields else None,
+            "shields_max": vehicle.shields or None,
+            "shields_used": row.shields_used,
+            "fuel": row.fuel,
+            "fuel_gauge": row.get_fuel_display(),
+            "engine_hits": row.engine_hits,
+            "steering_hits": row.steering_hits,
+            "is_burning": row.is_burning,
+            "is_badly_damaged": row.is_badly_damaged,
+            "is_wreck": row.is_wreck,
+            "mounts": [
+                {
+                    "id": mount.pk,
+                    "mount": str(mount),
+                    "machinery": str(installed[mount.pk].machinery)
+                    if mount.pk in installed
+                    else None,
+                    "is_operational": installed[mount.pk].is_operational
+                    if mount.pk in installed
+                    else None,
+                }
+                for mount in vehicle.vehiclemount_set.all()
+            ],
+            "protection_used": [
+                {"protection_type": str(used.protection_type), "value": used.value}
+                for used in row.charactervehicleprotectionused_set.select_related(
+                    "protection_type"
+                )
+            ],
+        }
+
+
 patterns = relation_patterns(
     WeaponsRelation,
     ArmorRelation,
     ItemsRelation,
     BodyModificationsRelation,
+    VehiclesRelation,
     CurrenciesRelation,
 )

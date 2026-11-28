@@ -893,15 +893,14 @@ class VehicleObject(CurrencyBudgetMixin, CharacterObject):
     object_type = "vehicle"
     model = VehicleType
     child_model = Vehicle
-    category_field = "vehicle_type"
-    search_fields = ("name", "description", "vehicle_type__name")
+    search_fields = ("name", "description", "type__name")
     required_extension = "vehicles"
 
     def prefetch_cards(self, qs):
         return (
             super()
             .prefetch_cards(qs)
-            .select_related("vehicle_type")
+            .select_related("type")
             .prefetch_related(
                 Prefetch(
                     "vehicleprotection_set",

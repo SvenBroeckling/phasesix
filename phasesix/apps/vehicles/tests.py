@@ -35,7 +35,7 @@ class VehicleTestCase(TestCase):
         cls.cars.extensions.add(cls.epoch)
         cls.car = Vehicle.objects.create(
             name_de="Stadtauto",
-            vehicle_type=cls.cars,
+            type=cls.cars,
             handling=0,
             speed=3,
             size=2,
@@ -62,7 +62,7 @@ class VehicleTestCase(TestCase):
             name_de="Kanone", kind="weapon", size=3
         )
         cls.cart = Vehicle.objects.create(
-            name_de="Ochsenkarren", vehicle_type=cls.cars, speed=1, structure=8
+            name_de="Ochsenkarren", type=cls.cars, speed=1, structure=8
         )
         cls.cart.extensions.add(cls.other_epoch)
         cls.user = User.objects.create_user("driver")
@@ -89,9 +89,7 @@ class VehicleCatalogTests(VehicleTestCase):
             ("size", 6),
         ):
             with self.subTest(field=field, value=value):
-                vehicle = Vehicle(
-                    name_de="Test", vehicle_type=self.cars, **{field: value}
-                )
+                vehicle = Vehicle(name_de="Test", type=self.cars, **{field: value})
                 with self.assertRaises(ValidationError) as caught:
                     vehicle.full_clean()
                 self.assertIn(field, caught.exception.message_dict)

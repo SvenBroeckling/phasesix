@@ -349,6 +349,35 @@ class AdoptLoreTests(PlotLoreTestCase):
 
 
 class CopyHomebrewTests(PlotLoreTestCase):
+    def test_machinery_installed_on_an_npcs_vehicle_counts_as_used_inside(self):
+        from apps.plots.lore import used_elsewhere
+        from apps.vehicles.models import (
+            Vehicle,
+            VehicleMachinery,
+            VehicleMount,
+            VehicleType,
+        )
+
+        vehicle = Vehicle.objects.create(
+            name_de="Moorkutsche",
+            type=VehicleType.objects.create(name_de="Kutsche"),
+        )
+        mount = VehicleMount.objects.create(vehicle=vehicle, kind="weapon")
+        gun = VehicleMachinery.objects.create(name_de="Bolzenwerfer")
+        self.npc.charactervehicle_set.create(vehicle=vehicle).install(mount, gun)
+
+        self.assertFalse(used_elsewhere(gun, [], [self.master.pk]))
+        # A character of no plot or campaign of these: used elsewhere.
+        drifter = Character.objects.create(
+            name="Drifter",
+            created_by=self.gm,
+            lineage=self.lineage,
+            pronoun=self.pronoun,
+            currency_map=self.currency,
+        )
+        drifter.charactervehicle_set.create(vehicle=vehicle).install(mount, gun)
+        self.assertTrue(used_elsewhere(gun, [], [self.master.pk]))
+
     def test_a_lore_vehicle_comes_with_its_rows_and_the_npcs_installation(self):
         from apps.vehicles.models import (
             Vehicle,
@@ -360,7 +389,7 @@ class CopyHomebrewTests(PlotLoreTestCase):
         vehicle = make_lore(
             Vehicle.objects.create(
                 name_de="Moorkutsche",
-                vehicle_type=VehicleType.objects.create(name_de="Kutsche"),
+                type=VehicleType.objects.create(name_de="Kutsche"),
             ),
             self.master,
         )

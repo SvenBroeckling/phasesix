@@ -464,6 +464,7 @@ def inside_q(relation, campaign_ids, plot_ids):
     would leave them linked to the source campaign's homebrew.
     """
     from apps.campaigns.models import Campaign, CampaignRecipe
+    from apps.characters.models import CharacterVehicleMachinery
     from apps.plots.models import Plot, PlotElement, PlotElementFoe, PlotFoe
     from apps.table.models import TableObject
 
@@ -489,6 +490,11 @@ def inside_q(relation, campaign_ids, plot_ids):
         (TableObject, "foe"): Q(table__campaign__in=campaign_ids)
         | Q(table__plot__in=plot_ids),
         (CampaignRecipe, "recipe"): Q(campaign__in=campaign_ids),
+        # Machinery installed on the characters' vehicles (_repoint_vehicle_installations).
+        (CharacterVehicleMachinery, "machinery"): Q(
+            character_vehicle__character__campaign__in=campaign_ids
+        )
+        | Q(character_vehicle__character__plot__in=plot_ids),
         (Campaign, "forbidden_templates"): Q(pk__in=campaign_ids),
     }
     return covered.get((model, name))
@@ -499,8 +505,8 @@ def used_elsewhere(obj, campaign_ids, plot_ids, selected=()):
 
     Every reverse relation counts but the object's own child rows
     (``CHILD_ROWS``). Only relations ``repoint`` covers can be inside
-    (``inside_q``); others (another canon lineage using a template, a
-    vehicle's machinery) count as outside, and so do rows of other objects
+    (``inside_q``); others (another canon lineage using a template, vehicle
+    machinery firing a weapon) count as outside, and so do rows of other objects
     unless they are ``selected`` too.
     """
     model = type(obj)

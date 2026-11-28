@@ -19,9 +19,7 @@ from apps.characters.models.character import Character
 class CharacterVehicleQuerySet(models.QuerySet):
     def with_vehicle(self):
         """The catalog vehicle, its type and its creator with the row."""
-        return self.select_related(
-            "vehicle__vehicle_type", "vehicle__created_by__profile"
-        )
+        return self.select_related("vehicle__type", "vehicle__created_by__profile")
 
 
 class CharacterVehicle(models.Model):
