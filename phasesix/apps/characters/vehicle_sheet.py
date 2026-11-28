@@ -198,6 +198,42 @@ def vehicle_rolls(row, values, driving, shooting):
     return rolls
 
 
+def offered_machinery(character, user):
+    """The machinery ``user`` may install on the character's vehicles (the
+    sheet's slots and the MCP): canon of its extensions, and the homebrew of the
+    character, its campaign and its master plot, the campaign's hidden homebrew
+    only for its game master (as ``CharacterObject.sees_secrets``)."""
+    from apps.homebrew.models import lore_plot_of
+    from apps.homebrew.visibility import sees_campaign_secrets
+    from apps.vehicles.models import VehicleMachinery
+
+    campaign = character.pc_or_npc_campaign
+    canon = VehicleMachinery.objects.without_homebrew().for_extensions(
+        character.extensions.all()
+    )
+    homebrew = VehicleMachinery.objects.homebrew(
+        character=character,
+        campaign=campaign,
+        plot=lore_plot_of(character),
+        secrets=campaign is None or sees_campaign_secrets(campaign, user),
+    )
+    return VehicleMachinery.objects.filter(
+        pk__in=canon.values("pk").union(homebrew.values("pk"))
+    )
+
+
+def fitting_machinery(character, user, mount):
+    """The offered machinery that fits ``mount``: its kind, not larger; the
+    largest first."""
+    return (
+        offered_machinery(character, user)
+        .filter(kind=mount.kind, size__lte=mount.size)
+        .select_related("weapon")
+        .prefetch_related("vehiclemachineryprotection_set__protection_type")
+        .order_by("-size", "name_de", "pk")
+    )
+
+
 def source_labels(sources):
     """The machinery that changes the values (``VehicleValues.sources``), with
     readable labels: ``[(machinery, [(label, amount), ...]), ...]``."""
@@ -219,6 +255,21 @@ def source_labels(sources):
         )
         for name, changes in sources
     ]
+
+
+def machinery_effects(machinery):
+    """What ``machinery`` changes on a vehicle while installed and operational,
+    as ``[(label, amount), ...]`` (``source_labels``'s labels)."""
+    from apps.vehicles.values import MODIFIED
+
+    changes = {
+        name: getattr(machinery, f"{name}_modifier")
+        for name in MODIFIED
+        if getattr(machinery, f"{name}_modifier")
+    }
+    for extra in machinery.vehiclemachineryprotection_set.all():
+        changes[f"protection {extra.protection_type}"] = extra.value
+    return source_labels([(str(machinery), changes)])[0][1]
 
 
 def vehicle_panels(character):

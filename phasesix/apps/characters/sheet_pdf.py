@@ -13,6 +13,7 @@ import textwrap
 
 from django.utils.html import strip_tags
 from django.utils.text import slugify
+from django.utils.translation import gettext as _
 from django.utils.translation import override, pgettext
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import NameObject
@@ -293,6 +294,137 @@ def _extension_values(character):
     return values
 
 
+#: The fuel gauge's checkboxes on the sheet (``vehicle-N-fuel-<name>``) by level.
+FUEL_FIELDS = ((3, "full"), (2, "half"), (1, "reserve"), (0, "empty"))
+
+
+def _protection_text(pools):
+    return " ".join(
+        f"{pool.protection_type.letter or pool.protection_type.name}{pool.available}"
+        for pool in pools
+        if pool.available
+    )
+
+
+def _damage_text(row):
+    results = []
+    if row.engine_hits:
+        results.append(f"{pgettext('vehicle damage', 'Engine')} {-row.engine_hits}")
+    if row.steering_hits:
+        results.append(f"{pgettext('vehicle damage', 'Steering')} {-row.steering_hits}")
+    if row.is_burning:
+        results.append(_("Burning"))
+    return _join(results)
+
+
+def _mount_rows(panel):
+    """The sheet's mount table: machinery (or the empty mount), the attack dice
+    per mode (the narrow column holds the numbers, the notes name the modes),
+    range, notes."""
+    attacks = {}
+    for roll in panel.rolls:
+        if roll.key.startswith("attack-"):
+            installed_pk = int(roll.key.split("-")[1])
+            mode = roll.label.rsplit(": ", 1)[-1]
+            attacks.setdefault(installed_pk, []).append((mode, roll.dice))
+    rows = []
+    for slot in [*panel.slots, *panel.extra_slots]:
+        machinery = slot.machinery
+        weapon = machinery.weapon if machinery else None
+        modes = attacks.get(slot.installed.pk, []) if slot.installed else []
+        range_meter = ""
+        if weapon is not None:
+            for keyword in weapon.weaponkeyword_set.all():
+                if keyword.keyword.identifier == "range_meter":
+                    range_meter = f"{keyword.value} m"
+        rows.append(
+            [
+                _join([machinery, weapon], " / ")
+                if machinery
+                else f"{slot.mount.get_kind_display()} {slot.mount.size}",
+                " / ".join(str(dice) for _mode, dice in modes),
+                range_meter,
+                _join(
+                    [
+                        slot.mount.name,
+                        " / ".join(mode for mode, _dice in modes),
+                        _("Failed") if not slot.is_operational else "",
+                    ]
+                ),
+            ]
+        )
+    return rows
+
+
+def _vehicle_values(character):
+    """The sheet's vehicle page (rulebook ``\\VehiclePanel``, ``\\DronesPanel``):
+    the first two vehicles that are not drones in ``vehicle-1``/``vehicle-2``
+    with their effective values (``vehicle_values``), the drones and any further
+    vehicles as rows of the ``drones`` table."""
+    from apps.characters.vehicle_sheet import vehicle_panels
+
+    panels = vehicle_panels(character)
+    if not panels:
+        return {}
+    vehicles = [p for p in panels if p.vehicle.type.kind != "drone"]
+    table = [p for p in panels if p.vehicle.type.kind == "drone"] + vehicles[2:]
+    values = {}
+    for number, panel in enumerate(vehicles[:2], start=1):
+        prefix = f"vehicle-{number}"
+        row, effective, vehicle = panel.row, panel.values, panel.vehicle
+        values.update(
+            {
+                f"{prefix}-name": row.display_name,
+                f"{prefix}-type": vehicle.type,
+                f"{prefix}-drive": vehicle.get_drive_display(),
+                f"{prefix}-handling": f"{effective.handling:+d}",
+                f"{prefix}-speed": effective.speed,
+                f"{prefix}-size": effective.size,
+                f"{prefix}-sensors": effective.sensors,
+                f"{prefix}-autopilot": vehicle.autopilot or "",
+                f"{prefix}-seats": vehicle.seats,
+                f"{prefix}-cargo": vehicle.cargo,
+                f"{prefix}-structure": effective.structure,
+                f"{prefix}-structure-max": effective.structure_max,
+                f"{prefix}-shields": effective.shields if effective.shields_max else "",
+                f"{prefix}-damage": _damage_text(row),
+            }
+        )
+        for level, name in FUEL_FIELDS:
+            values[f"{prefix}-fuel-{name}"] = row.fuel == level
+        values.update(
+            _lines(
+                f"{prefix}-protection",
+                [
+                    pool.protection_type.letter or "?"
+                    for pool in panel.protection
+                    for _point in range(pool.available)
+                ],
+            )
+        )
+        values.update(_rows(f"{prefix}-mounts", _mount_rows(panel)))
+    values.update(
+        _rows(
+            "drones",
+            [
+                [
+                    panel.row.display_name,
+                    f"{panel.values.handling:+d}",
+                    panel.values.speed,
+                    panel.values.size,
+                    f"{panel.values.structure}/{panel.values.structure_max}",
+                    _protection_text(panel.protection),
+                    panel.values.sensors,
+                    panel.vehicle.autopilot or "",
+                    _join([panel.vehicle.type, _damage_text(panel.row)]),
+                ]
+                for panel in table
+            ],
+        )
+    )
+    return values
+
+
 def character_sheet_values(character, language, user):
     """Return ``{field name: value}`` for the character sheet in ``language``, as
     ``user`` may see it (the campaign only if they may view it).
@@ -305,6 +437,7 @@ def character_sheet_values(character, language, user):
             **_character_values(character, user),
             **_gear_values(character),
             **_extension_values(character),
+            **_vehicle_values(character),
         }
 
 

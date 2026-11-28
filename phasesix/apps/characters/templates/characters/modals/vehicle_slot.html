@@ -1,0 +1,73 @@
+{% load i18n characters_extras %}
+{% comment %}
+  A mount of a character's vehicle (characters:xhr_vehicle_slot, opened from the vehicle tab's slot): what is
+  installed, whether it works, and the machinery that fits (its kind, not larger), to install for free or to buy.
+  Installing and removing need the extension vehicles (`may_change`); the operational toggle is state in play.
+{% endcomment %}
+<div class="vehicle-slot-dialog">
+  <p class="vehicle-slot-dialog-mount">
+    <span>{{ mount.get_kind_display }}</span>
+    <span>{% trans "Size" %} {{ mount.get_size_display }}</span>
+    {% if mount.name %}<span>{{ mount.name }}</span>{% endif %}
+  </p>
+
+  <section class="vehicle-slot-dialog-current" aria-labelledby="slot-current-{{ mount.pk }}">
+    <h4 class="vehicle-gauge-label" id="slot-current-{{ mount.pk }}">{% trans "Installed" %}</h4>
+    {% if installed %}
+      <div class="vehicle-slot-choice is-installed{% if not installed.is_operational %} is-failed{% endif %}">
+        <div class="vehicle-slot-choice-text">
+          <strong>{{ installed.machinery }}</strong>
+          {% if installed.machinery.weapon %}<span>{{ installed.machinery.weapon }}</span>{% endif %}
+          {% if not installed.is_operational %}<span class="vehicle-slot-status">{% trans "Failed" %}</span>{% endif %}
+        </div>
+        <div class="vehicle-slot-choice-actions">
+          <button type="button" class="btn btn-sm vehicle-toggle" aria-pressed="{{ installed.is_operational|yesno:'false,true' }}"
+                  data-action-trigger-event-after="refresh-character-vehicles,modal-hide"
+                  data-action-trigger-url="{% url 'characters:xhr_vehicle_slot' pk=object.id vehicle_pk=row.pk mount_pk=mount.pk %}?action=operational">
+            {% if installed.is_operational %}{% trans "Mark as failed" %}{% else %}{% trans "Working again" %}{% endif %}
+          </button>
+          {% if may_change %}
+            <button type="button" class="btn btn-sm btn-outline-danger"
+                    data-action-trigger-event-after="refresh-character-vehicles,modal-hide"
+                    data-action-trigger-url="{% url 'characters:xhr_vehicle_slot' pk=object.id vehicle_pk=row.pk mount_pk=mount.pk %}?action=remove">
+              {% trans "Remove" %}
+            </button>
+          {% endif %}
+        </div>
+      </div>
+    {% else %}
+      <p class="vehicle-slot-empty">{% trans "Nothing is installed on this mount." %}</p>
+    {% endif %}
+  </section>
+
+  {% if may_change %}
+    <section class="vehicle-slot-dialog-choices" aria-labelledby="slot-choices-{{ mount.pk }}">
+      <h4 class="vehicle-gauge-label" id="slot-choices-{{ mount.pk }}">{% trans "Machinery that fits" %}</h4>
+      {% for machinery in choices %}
+        <div class="vehicle-slot-choice{% if installed and installed.machinery_id == machinery.pk %} is-current{% endif %}">
+          <div class="vehicle-slot-choice-text">
+            <strong>{{ machinery }}</strong>
+            <span>{{ machinery.get_kind_display }}, {{ machinery.get_size_display }}{% if machinery.weapon %}: {{ machinery.weapon }}{% endif %}</span>
+            {% with effects=machinery|machinery_effects %}{% if effects %}<span class="vehicle-slot-effects">{{ effects }}</span>{% endif %}{% endwith %}
+          </div>
+          <div class="vehicle-slot-choice-actions">
+            <button type="button" class="btn btn-sm btn-outline-primary"
+                    data-action-trigger-event-after="refresh-character-vehicles,modal-hide"
+                    data-action-trigger-url="{% url 'characters:xhr_vehicle_slot' pk=object.id vehicle_pk=row.pk mount_pk=mount.pk %}?action=install&amp;machinery={{ machinery.pk }}">
+              {% if installed %}{% trans "Replace" %}{% else %}{% trans "Install" %}{% endif %}
+            </button>
+            {% if machinery.price %}
+              <button type="button" class="btn btn-sm btn-primary"
+                      data-action-trigger-event-after="refresh-character-vehicles,refresh-character-gear,modal-hide"
+                      data-action-trigger-url="{% url 'characters:xhr_vehicle_slot' pk=object.id vehicle_pk=row.pk mount_pk=mount.pk %}?action=install&amp;machinery={{ machinery.pk }}&amp;buy=1">
+                {% trans "Buy" %}{% if currency_unit %} <i class="{{ currency_unit.fa_icon_class }} {{ currency_unit.color_class }}" aria-hidden="true"></i>{% endif %} {{ machinery.price|floatformat:0 }}
+              </button>
+            {% endif %}
+          </div>
+        </div>
+      {% empty %}
+        <p class="vehicle-slot-empty">{% trans "No machinery of this kind and size is available to this character." %}</p>
+      {% endfor %}
+    </section>
+  {% endif %}
+</div>

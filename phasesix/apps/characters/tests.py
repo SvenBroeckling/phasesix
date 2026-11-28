@@ -6579,3 +6579,141 @@ class VehicleTabTests(TestCase):
         # The tab shows the rolls as dice buttons of the character.
         response = self.client.get(self.fragment)
         self.assertContains(response, f'data-dice-character="{self.character.pk}"')
+
+    def slot(self, row, user=None, **params):
+        if user is not None:
+            self.client.force_login(user)
+        url = reverse(
+            "characters:xhr_vehicle_slot",
+            kwargs={
+                "pk": self.character.pk,
+                "vehicle_pk": row.pk,
+                "mount_pk": self.mount.pk,
+            },
+        )
+        return url + (
+            "?" + "&".join(f"{k}={v}" for k, v in params.items()) if params else ""
+        )
+
+    def test_a_slot_installs_buys_and_removes_fitting_machinery(self):
+        from apps.armory.models import CurrencyMapUnit
+        from apps.vehicles.models import VehicleMachinery
+
+        self.character.extensions.add(self.vehicles)
+        self.gun.extensions.add(self.epoch)
+        self.gun.price = 30
+        self.gun.save()
+        too_big = VehicleMachinery.objects.create(
+            name_de="Kanone", kind="weapon", size=3
+        )
+        too_big.extensions.add(self.epoch)
+        other_kind = VehicleMachinery.objects.create(
+            name_de="Winde", kind="equipment", size=1
+        )
+        other_kind.extensions.add(self.epoch)
+        coin = CurrencyMapUnit.objects.create(
+            currency_map=self.character.currency_map,
+            name_de="Münze",
+            value=1,
+            is_common=True,
+        )
+        purse = self.character.charactercurrency_set.create(
+            currency_map_unit=coin, quantity=40
+        )
+        row = self.own()
+
+        # The dialog offers what fits: the mount's kind, not larger.
+        dialog = self.client.get(self.slot(row))
+        self.assertEqual(list(dialog.context["choices"]), [self.gun])
+        self.assertEqual(
+            self.client.get(self.slot(row, user=self.viewer)).status_code, 403
+        )
+        self.client.force_login(self.owner)
+        for refused in (too_big, other_kind):
+            with self.subTest(refused=refused.name_de):
+                response = self.client.post(
+                    self.slot(row, action="install", machinery=refused.pk)
+                )
+                self.assertEqual(response.status_code, 404)
+        # Bought: paid like gear; a second time there is not enough money.
+        self.client.post(self.slot(row, action="install", machinery=self.gun.pk, buy=1))
+        purse.refresh_from_db()
+        self.assertEqual(
+            (row.charactervehiclemachinery_set.get().machinery, purse.quantity),
+            (self.gun, 10),
+        )
+        self.assertEqual(
+            self.client.post(
+                self.slot(row, action="install", machinery=self.gun.pk, buy=1)
+            ).status_code,
+            400,
+        )
+        self.client.post(self.slot(row, action="operational"))
+        self.assertFalse(row.charactervehiclemachinery_set.get().is_operational)
+        self.client.post(self.slot(row, action="remove"))
+        self.assertFalse(row.charactervehiclemachinery_set.exists())
+        # Without the extension: only the operational toggle (state in play).
+        row.install(self.mount, self.gun)
+        self.character.extensions.remove(self.vehicles)
+        self.assertEqual(
+            self.client.post(self.slot(row, action="remove")).status_code, 404
+        )
+        self.client.post(self.slot(row, action="operational"))
+        self.assertFalse(row.charactervehiclemachinery_set.get().is_operational)
+        # The tab's slot opens the dialog for editors only.
+        self.assertContains(
+            self.client.get(self.fragment), f'data-modal-url="{self.slot(row)}"'
+        )
+        self.client.force_login(self.viewer)
+        self.assertNotContains(
+            self.client.get(self.fragment), f'data-modal-url="{self.slot(row)}"'
+        )
+
+    def test_the_pdf_fills_the_vehicle_page(self):
+        from apps.characters.sheet_pdf import _vehicle_values
+        from apps.vehicles.models import Vehicle, VehicleType
+
+        row = self.own()
+        row.install(self.mount, self.gun)
+        row.structure_damage = 3
+        row.fuel = 1
+        row.engine_hits = 1
+        row.save()
+        drones = VehicleType.objects.create(name_de="Drohnen", kind="drone")
+        drone = Vehicle.objects.create(
+            name_de="Wespe", type=drones, autopilot=3, structure=4
+        )
+        self.character.charactervehicle_set.create(vehicle=drone)
+        values = _vehicle_values(self.character)
+        self.assertEqual(
+            {
+                name: values[f"vehicle-1-{name}"]
+                for name in (
+                    "name",
+                    "handling",
+                    "speed",
+                    "structure",
+                    "structure-max",
+                    "fuel-reserve",
+                    "fuel-full",
+                )
+            },
+            {
+                "name": "Libelle",
+                "handling": "+2",
+                "speed": 3,
+                "structure": 7,
+                "structure-max": 10,
+                "fuel-reserve": True,
+                "fuel-full": False,
+            },
+        )
+        self.assertEqual(
+            (values["vehicle-1-protection-1"], values["vehicle-1-protection-2"]),
+            ("N", "N"),
+        )
+        self.assertEqual(values["vehicle-1-mounts-1-1"], "Lafette / MG")
+        self.assertIn("Motor -1", values["vehicle-1-damage"])
+        # Drones go to the drones table.
+        self.assertEqual((values["drones-1-1"], values["drones-1-8"]), ("Wespe", 3))
+        self.assertNotIn("vehicle-2-name", values)
