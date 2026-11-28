@@ -695,14 +695,6 @@ class RulesObjectCanonTest(RulesObjectCreateTestCase):
             for extension in (self.core, self.genre):
                 where = f"/extensions/{extension.identifier}/{segment}/"
                 with self.subTest(segment=segment, extension=extension.identifier):
-                    german = self.SAMPLES[segment][0]
-                    if segment == "spells" and extension == self.genre:
-                        # Spells have no extensions: canon ones are core content.
-                        text = self.write(
-                            where, german, token=self.admin_token, expect_error=True
-                        )
-                        self.assertIn("/extensions/rules-core/spells/index.md", text)
-                        continue
                     self.assertIn(
                         "Write here to create a canon",
                         self.call("read", path=where, token=self.admin_token),

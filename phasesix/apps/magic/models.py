@@ -9,6 +9,7 @@ from apps.homebrew.models import (
     HomebrewQuerySet,
     exclude_homebrew,
 )
+from apps.rules.models import ExtensionSelectQuerySet
 from phasesix.models import MaterialDetailMixin, ModelWithImage, PhaseSixModel
 
 SPELL_ATTRIBUTE_CHOICES = (
@@ -86,7 +87,8 @@ class SpellOrigin(SearchableCardListMixin, ModelWithImage, metaclass=TransMeta):
         return self.name
 
     def child_item_qs(self, extension_qs=None):
-        # TODO: Implement extensions on basespells
+        if extension_qs is not None:
+            return self.basespell_set.for_extensions(extension_qs).distinct()
         return self.basespell_set.distinct()
 
     def as_dict(self, extension_qs=None):
@@ -105,8 +107,20 @@ class SpellOrigin(SearchableCardListMixin, ModelWithImage, metaclass=TransMeta):
         }
 
 
+def extension_dicts(obj):
+    """``obj``'s extensions as the book export (``as_dict``) lists them."""
+    return [
+        {"name": e.name, "identifier": e.identifier, "icon": e.fa_icon_latex}
+        for e in obj.extensions.all()
+    ]
+
+
+class BaseSpellQuerySet(ExtensionSelectQuerySet, HomebrewQuerySet):
+    pass
+
+
 class BaseSpell(MaterialDetailMixin, HomebrewModel, PhaseSixModel, metaclass=TransMeta):
-    objects = HomebrewQuerySet.as_manager()
+    objects = BaseSpellQuerySet.as_manager()
     detail_url_name = "magic:basespell_detail"
     DURATION_UNITS = (
         ("actions", _("actions")),
@@ -128,6 +142,7 @@ class BaseSpell(MaterialDetailMixin, HomebrewModel, PhaseSixModel, metaclass=Tra
         blank=True,
         verbose_name=_("created by"),
     )
+    extensions = models.ManyToManyField("rules.Extension")
 
     spell_point_cost = models.IntegerField(_("spell point cost"))
     arcana_cost = models.IntegerField(_("arcana cost"), default=1)
@@ -186,6 +201,7 @@ class BaseSpell(MaterialDetailMixin, HomebrewModel, PhaseSixModel, metaclass=Tra
 
     def as_dict(self):
         return {
+            "extensions": extension_dicts(self),
             "id": self.id,
             "name": self.name,
             "spell_point_cost": self.spell_point_cost,
@@ -238,7 +254,8 @@ class SpellTemplateCategory(models.Model, metaclass=TransMeta):
         return self.name
 
     def child_item_qs(self, extension_qs=None):
-        # TODO: Implement extensions on spelltemplates
+        if extension_qs is not None:
+            return self.spelltemplate_set.for_extensions(extension_qs).distinct()
         return self.spelltemplate_set.distinct()
 
     def as_dict(self, extension_qs=None):
@@ -254,8 +271,11 @@ class SpellTemplateCategory(models.Model, metaclass=TransMeta):
 
 
 class SpellTemplate(PhaseSixModel, metaclass=TransMeta):
+    objects = ExtensionSelectQuerySet.as_manager()
+
     name = models.CharField(_("name"), max_length=120)
     category = models.ForeignKey(SpellTemplateCategory, on_delete=models.CASCADE)
+    extensions = models.ManyToManyField("rules.Extension")
 
     spell_point_cost = models.IntegerField(
         verbose_name=_("spell point cost"), default=1
@@ -278,6 +298,7 @@ class SpellTemplate(PhaseSixModel, metaclass=TransMeta):
 
     def as_dict(self):
         return {
+            "extensions": extension_dicts(self),
             "id": self.id,
             "name": self.name,
             "spell_point_cost": self.spell_point_cost,

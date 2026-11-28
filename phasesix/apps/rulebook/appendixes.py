@@ -106,7 +106,12 @@ class SpellsAppendix(Appendix):
     chapter_id = "chapter-magic"
 
     def get_queryset(self):
-        return self.canon(BaseSpell.objects.order_by("origin"))
+        # Distinct: a spell in two of the world's extensions joins twice.
+        return self.canon(
+            BaseSpell.objects.for_world(self.world_book.world)
+            .distinct()
+            .order_by("origin")
+        )
 
 
 class SpellTemplatesAppendix(Appendix):
@@ -115,7 +120,11 @@ class SpellTemplatesAppendix(Appendix):
     chapter_id = "chapter-magic"
 
     def get_queryset(self):
-        return self.canon(SpellTemplate.objects.order_by("category"))
+        return self.canon(
+            SpellTemplate.objects.for_world(self.world_book.world)
+            .distinct()
+            .order_by("category")
+        )
 
 
 class QuirksAppendix(Appendix):

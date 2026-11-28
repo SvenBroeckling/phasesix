@@ -253,10 +253,6 @@ class SpellProvider(MaterialProvider):
     text_fields = ("rules", "quote")
     context_field = "origin"
 
-    def visible(self, user, world):
-        # Spells have no extensions: every brand shows them (BaseSpellDetailView).
-        return BaseSpell.objects.without_homebrew()
-
 
 @register
 class EntityProvider(Provider):

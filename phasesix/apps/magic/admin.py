@@ -40,6 +40,8 @@ class BaseSpellAdmin(ModelAdmin):
     search_fields = ("name_de", "name_en", "rules_de", "rules_en")
     list_filter = (
         ShortRulesListFilter,
+        "is_homebrew",
+        "extensions",
         "origin",
         "type",
         "variant",
@@ -48,12 +50,14 @@ class BaseSpellAdmin(ModelAdmin):
         "actions",
         "arcana_cost",
     )
+    filter_horizontal = ("extensions",)
     fieldsets = [
         (
             None,
             {
                 "fields": (
                     ("name_de", "name_en"),
+                    "extensions",
                     ("origin", "type", "variant", "shape"),
                     ("spell_point_cost", "arcana_cost", "range"),
                     "is_ritual",
@@ -97,11 +101,21 @@ class SpellTemplateModifierInline(TabularInline):
 class SpellTemplateAdmin(ModelAdmin):
     list_display = ("name_de", "name_en", "category", "spell_point_cost")
     list_editable = "category", "spell_point_cost"
-    list_filter = "spell_point_cost", "category"
+    list_filter = "extensions", "spell_point_cost", "category"
+    filter_horizontal = ("extensions",)
     search_fields = ("name_de", "name_en", "rules_de", "rules_en")
     inlines = [SpellTemplateModifierInline]
     fieldsets = [
-        (None, {"fields": (("name_de", "name_en"), ("category", "spell_point_cost"))}),
+        (
+            None,
+            {
+                "fields": (
+                    ("name_de", "name_en"),
+                    "extensions",
+                    ("category", "spell_point_cost"),
+                )
+            },
+        ),
         (_("Rules"), {"fields": (("rules_de", "rules_en"), ("quote", "quote_author"))}),
     ]
 
