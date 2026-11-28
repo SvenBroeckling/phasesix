@@ -1,0 +1,25 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% comment %}
+  The admin's "merge into" action of a model with phasesix.merge (items): pick the object that stays, see the dry
+  run, then merge. Takes `old`, `form`, `description`, `preview`, `confirm` and `action_checkbox_name`.
+{% endcomment %}
+
+{% block content %}
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="merge_into">
+    <input type="hidden" name="{{ action_checkbox_name }}" value="{{ old.pk }}">
+    <p>{{ description }}</p>
+    {{ form.as_p }}
+    {% if preview %}
+      <h2>{% translate "What the merge changes" %}</h2>
+      <pre>{% for line in preview.lines %}{{ line }}
+{% endfor %}</pre>
+      <input type="hidden" name="confirm" value="{{ confirm }}">
+      <button type="submit" class="button default">{% translate "Merge and delete" %}</button>
+    {% else %}
+      <button type="submit" class="button">{% translate "Show what changes" %}</button>
+    {% endif %}
+  </form>
+{% endblock %}
