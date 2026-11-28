@@ -36,7 +36,7 @@
       </div>
 
       {% if r.riot_gear.type.is_shield %}
-        <i class="fas fa-shield-alt fa-fw"></i> {% trans 'Cover' %}:
+        <i class="fas fa-shield-alt fa-fw" aria-hidden="true"></i> {% trans 'Cover' %}:
         {% color_value_span r.riot_gear.shield_cover 6 invert=True %}+<br>
       {% else %}
         <span class="w-100 fs-3">

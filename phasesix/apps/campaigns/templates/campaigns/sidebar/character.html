@@ -43,7 +43,7 @@
   {% if may_open_sheet %}
     <a class="btn btn-primary w-100 btn-sm mb-2"
        href="{{ object.get_absolute_url }}"><i
-      class="fas fa-link fa-fw"></i> {% trans 'Go to character' %}</a>
+      class="fas fa-link fa-fw" aria-hidden="true"></i> {% trans 'Go to character' %}</a>
   {% endif %}
 
   {% if object.description %}

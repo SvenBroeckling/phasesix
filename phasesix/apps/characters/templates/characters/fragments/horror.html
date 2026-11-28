@@ -17,13 +17,13 @@
         </p>
         <p>
           {% for i in object.calculated_base_stress|to_range %}
-            <i class="fas fa-2x fa-frown text-danger" title="{% trans 'Base stress' %}"></i>
+            <i class="fas fa-2x fa-frown text-danger" title="{% trans 'Base stress' %}" role="img" aria-label="{% trans 'Base stress' %}"></i>
           {% endfor %}
           {% for i in object.stress|subtract:object.calculated_base_stress|to_range %}
-            <i class="fas fa-2x fa-meh text-warning" title="{% trans 'Stress' %}"></i>
+            <i class="fas fa-2x fa-meh text-warning" title="{% trans 'Stress' %}" role="img" aria-label="{% trans 'Stress' %}"></i>
           {% endfor %}
           {% for i in object.available_stress|to_range %}
-            <i class="far fa-2x fa-meh text-warning" title="{% trans 'Possible Stress' %}"></i>
+            <i class="far fa-2x fa-meh text-warning" title="{% trans 'Possible Stress' %}" role="img" aria-label="{% trans 'Possible Stress' %}"></i>
           {% endfor %}
         </p>
       </div>
@@ -70,7 +70,7 @@
                data-modal-title="{% trans 'Choose Quirk' %}"
                data-modal-size-class="modal-xl"
                data-modal-event-after="refresh-fragments"
-               href=""><i class="fas fa-shapes fa-fw"></i> {% trans 'Choose Quirk' %}</a>
+               href=""><i class="fas fa-shapes fa-fw" aria-hidden="true"></i> {% trans 'Choose Quirk' %}</a>
           </div>
         </div>
       </div>

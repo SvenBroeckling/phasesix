@@ -15,7 +15,7 @@
         {% if ci.item.concealment > 0 %}
           <span class="float-end">
             <i class="fas fa-eye-slash fa-fw"
-               title="{% trans 'Concealment' %}"></i> {% color_value_span ci.item.concealment 6 invert=True %}
+               title="{% trans 'Concealment' %}" role="img" aria-label="{% trans 'Concealment' %}"></i> {% color_value_span ci.item.concealment 6 invert=True %}
           </span>
         {% endif %}
       </div>

@@ -51,7 +51,7 @@
           <button class="btn btn-sm btn-success {% if character_recipe.prepared_amount <= 0 %}disabled{% endif %}"
                   data-action-trigger-event-after="refresh-character-recipes,sidebar-right-refresh"
                   data-action-trigger-url="{% url 'characters:recipe_action' pk=character_recipe.id mode='use' %}">
-            <i class="fas fa-flask fa-fw"></i> {% trans "Use" %}
+            <i class="fas fa-flask fa-fw" aria-hidden="true"></i> {% trans "Use" %}
           </button>
         </div>
       {% endif %}

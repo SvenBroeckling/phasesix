@@ -112,7 +112,7 @@
     }
 
     function showTally(card, count) {
-        const tally = childElement(card, "object-card-tally", '<i class="fas fa-check"></i> <span></span>');
+        const tally = childElement(card, "object-card-tally", '<i class="fas fa-check" aria-hidden="true"></i> <span></span>');
         tally.querySelector("span").textContent = `×${count}`;
     }
 
@@ -128,7 +128,7 @@
         const stamp = childElement(
             card,
             "object-card-stamp",
-            '<i class="fas fa-check"></i><span class="object-card-stamp-label"></span>',
+            '<i class="fas fa-check" aria-hidden="true"></i><span class="object-card-stamp-label"></span>',
         );
         const cost = `${spent} ${list.dataset.budgetUnit || ""}`.trim();
         stamp.querySelector(".object-card-stamp-label").textContent = spent ? `${label} −${cost}` : label;

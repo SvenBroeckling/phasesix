@@ -36,17 +36,17 @@
 
     <div class="catalog-card-meta">
       <span title="{% trans 'Encumbrance' %}">
-        <i class="fas fa-weight"></i>{{ riot_gear.encumbrance }}
+        <i class="fas fa-weight" aria-hidden="true"></i>{{ riot_gear.encumbrance }}
       </span>
       <span title="{% trans 'Weight' %}">
-        <i class="fas fa-weight-hanging"></i>{{ riot_gear.weight|floatformat:-2 }}
+        <i class="fas fa-weight-hanging" aria-hidden="true"></i>{{ riot_gear.weight|floatformat:-2 }}
       </span>
       <span title="{% trans 'Price' %}">
-        <i class="fas fa-coins"></i>{{ riot_gear.price|floatformat:0 }}
+        <i class="fas fa-coins" aria-hidden="true"></i>{{ riot_gear.price|floatformat:0 }}
       </span>
       {% if riot_gear.type.is_shield %}
         <span title="{% trans 'Cover' %}">
-          <i class="fas fa-shield-alt"></i>{{ riot_gear.shield_cover }}+
+          <i class="fas fa-shield-alt" aria-hidden="true"></i>{{ riot_gear.shield_cover }}+
         </span>
       {% endif %}
     </div>

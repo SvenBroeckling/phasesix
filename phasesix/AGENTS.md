@@ -113,7 +113,10 @@ card or navigation variants.
   its SVG/JS build: an icon stays the `<i class="fas fa-…">` in the template.
   Style icons with `i` or `.fas`/`.far` selectors (no `svg` or
   `.svg-inline--fa`), and swap an icon in JavaScript by changing its classes.
-  A rule on `i` reaches Font Awesome and Game Icons alike.
+  A rule on `i` reaches Font Awesome and Game Icons alike. The webfont gives
+  icons no accessible name: mark a decorative icon `aria-hidden="true"`, give
+  an icon that carries meaning `role="img"` and an `aria-label` (next to its
+  `title` tooltip), and put the name of an icon-only button on the button.
 - No warning icons (`exclamation-triangle`, `exclamation-circle` and the like)
   for ordinary information or soft limits, such as a cost over a budget, a
   missing value or a hint; the user finds them alarming and asked to avoid

@@ -625,8 +625,16 @@ class XhrToggleFavoriteView(View):
         character.is_favorite = not character.is_favorite
         character.save()
 
-        icon_class = "fas" if character.is_favorite else "far"
-        return HttpResponse(f'<i class="{icon_class} fa-star fa-2x text-warning"></i>')
+        return render(
+            request,
+            "shared/_favorite_button.html",
+            {
+                "url": reverse(
+                    "characters:xhr_toggle_favorite", kwargs={"pk": character.pk}
+                ),
+                "is_favorite": character.is_favorite,
+            },
+        )
 
 
 class XhrArchiveCharacterView(View):

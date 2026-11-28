@@ -1219,7 +1219,7 @@ class XhrAddNpcToPlayerContactsView(View):
         return HttpResponse(
             # Replaces its entry in the GM's actions menu (campaigns/sidebar/_character_gm_actions.html).
             '<button type="button" class="dropdown-item" disabled>'
-            '<i class="fas fa-user-check fa-fw"></i> '
+            '<i class="fas fa-user-check fa-fw" aria-hidden="true"></i> '
             + str(_("Added to player contacts"))
             + "</button>"
         )
@@ -1352,9 +1352,16 @@ class XhrCampaignToggleFavoriteView(View):
         campaign.is_favorite = not campaign.is_favorite
         campaign.save()
 
-        icon_class = "fas" if campaign.is_favorite else "far"
-        template = f'<i class="{icon_class} fa-star fa-2x text-warning"></i>'
-        return HttpResponse(template)
+        return render(
+            request,
+            "shared/_favorite_button.html",
+            {
+                "url": reverse(
+                    "campaigns:xhr_toggle_favorite", kwargs={"pk": campaign.pk}
+                ),
+                "is_favorite": campaign.is_favorite,
+            },
+        )
 
 
 class XhrArchiveCampaignView(View):
