@@ -166,7 +166,9 @@ def searchable_object_card_list(
     """The card list of ``character_object`` with its open tab's first cards
     (``apps.characters.card_list``, which also answers its tabs and searches)."""
     request = context["request"]
-    # A list can open with filters chosen (``?socket=head``, the body tab's per-socket add).
+    # A list can open with filters chosen (``?socket=head``, the body tab's per-socket add)
+    # or a search (``?q=``): it starts with their matches, the search box shows the
+    # search, and the script searches once so the other tabs and counts follow.
     q, chosen = character_object.read_search(request.GET)
     panes = inline_panes(request, character_object, q, chosen)
     return {
@@ -180,7 +182,8 @@ def searchable_object_card_list(
             replace(card_filter, value=chosen.get(card_filter.param, ""))
             for card_filter in with_choices(character_object.card_filters)
         ],
-        "preset_search": bool(chosen),
+        "search_q": q,
+        "preset_search": character_object.is_narrowed(q, chosen),
     }
 
 

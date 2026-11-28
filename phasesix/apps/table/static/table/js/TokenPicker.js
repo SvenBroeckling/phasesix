@@ -17,6 +17,8 @@ const GROUPS = /** @type {const} */ ([
   ["npc", "tokens.npcs"],
   ["plot_foe", "tokens.plotFoes"],
 ]);
+/** A master plot's table offers its pregens as characters (`sources.player_characters`). */
+const MASTER_GROUP_LABELS = /** @type {Record<string, import("./i18n.js").LabelKey>} */ ({ character: "tokens.pregens" });
 /** Hints shown below a group's heading. */
 const GROUP_HINTS = /** @type {Record<string, import("./i18n.js").LabelKey>} */ ({ plot_foe: "tokens.plotFoesHint" });
 
@@ -30,13 +32,15 @@ export class TokenPicker {
   /**
    * @param {{root: HTMLElement, viewport: HTMLElement, camera: Camera, sync: Sync,
    *   onError: (message: string) => void, onShowcase?: (source: TokenSource) => void,
-   *   snapDrop?: (at: {x: number, y: number}) => {x: number, y: number}}} options  `snapDrop`:
-   *   where a token dropped at a point goes (the table's snapping)
+   *   snapDrop?: (at: {x: number, y: number}) => {x: number, y: number}, isMaster?: () => boolean}} options
+   *   `snapDrop`: where a token dropped at a point goes (the table's snapping); `isMaster`: whether
+   *   it is a master plot's table, whose characters are its pregens
    */
-  constructor({ root, viewport, camera, sync, onError, onShowcase, snapDrop = (at) => at }) {
+  constructor({ root, viewport, camera, sync, onError, onShowcase, snapDrop = (at) => at, isMaster = () => false }) {
     /** Shows the source's image to everyone; the button is left out without it. */
     this.onShowcase = onShowcase;
     this.snapDrop = snapDrop;
+    this.isMaster = isMaster;
     this.root = root;
     this.viewport = viewport;
     this.camera = camera;
@@ -137,7 +141,7 @@ export class TokenPicker {
       if (!group.length) continue;
       const heading = document.createElement("div");
       heading.className = "table-token-picker__group";
-      heading.textContent = t(label);
+      heading.textContent = t((this.isMaster() && MASTER_GROUP_LABELS[kind]) || label);
       this.list.append(heading);
       const hint = GROUP_HINTS[kind];
       if (hint) {

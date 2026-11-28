@@ -37,7 +37,8 @@ def content_warning_labels(
     a text shown when there are no content warnings (nothing is shown
     otherwise); ``cut`` marks how many the list cards show, for the author's
     summary on the curators' desk; ``caption=False`` leaves out the visible
-    caption of "quiet" and "list" where a heading names the list already.
+    caption of "quiet" and "list" where a heading names the list already,
+    and with it the list's own label (screen readers heard the name twice).
     """
     if variant not in LABEL_VARIANTS:
         raise ValueError(f"Unknown content warning label variant: {variant!r}")
@@ -62,6 +63,7 @@ def content_warning_labels(
         "inline": variant in INLINE_VARIANTS,
         "quiet": variant == "quiet",
         "caption": bool(caption) and variant in ("quiet", "list"),
+        "headed": not caption,
         "empty": empty,
         "cut": cut if len(entries) > cut else 0,
     }

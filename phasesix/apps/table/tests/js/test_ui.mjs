@@ -59,6 +59,20 @@ test("initials take two words and fall back for an empty name", () => {
   );
 });
 
+test("initials leave out the owner in brackets and characters before a word's first letter", () => {
+  assert.deepEqual(
+    [
+      initials("Späher (Petra-Janine von Hochenstolzen)"),
+      initials("Stadtauto (Tilda"),
+      initials('Piotr "Vlad" Vladimsolov'),
+      initials("(Unbekannt)"),
+      initials("- 7th Legion"),
+      initials("(…)"),
+    ],
+    ["S", "S", "PV", "U", "7L", "?"],
+  );
+});
+
 test("a control the user is editing keeps its value, except a select where asked", () => {
   const control = { type: "text", value: "old" };
   setValue(control, 5);

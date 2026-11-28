@@ -622,5 +622,23 @@ class ContentWarningLabelsTests(ContentWarningFixtures, TestCase):
         )
         self.assertTrue(response.context["content_warnings_described"])
 
+    def test_the_story_pages_name_the_quiet_list_once(self):
+        """The heading names the list: no own label, so screen readers hear
+        "Inhaltshinweise" once (review CW3); the list cards keep theirs."""
+        master = self.add_master(0)
+        lists.set_plot_warnings(master, [self.time_loops])
+        content = self.client.get(
+            reverse("plots:library_plot", kwargs={"pk": master.pk})
+        ).content.decode()
+        section = content[content.index("data-chronicle-content-warnings") :]
+        section = section[: section.index("</section>")]
+        self.assertIn("Zeitschleifen", section)
+        self.assertIn('aria-labelledby="chronicle-content-notes-title"', content)
+        self.assertNotIn("aria-label=", section)
+        library = self.client.get(reverse("plots:library")).content.decode()
+        self.assertRegex(
+            library, r'class="content-warning-labels is-quiet"[^>]* aria-label="'
+        )
+
     def create_extra(self):
         return self.warning("test-extra", "Testextra", "Test extra", self.real, 5)

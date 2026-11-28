@@ -3567,9 +3567,16 @@ class CharacterDetailTabsTests(TestCase):
                     response, f'name="object_id" value="{hidden.pk}"'
                 )
                 self.assertContains(response, "data-preset-search")
+        # A search in the URL narrows the same way, and the search box shows it.
+        response = self.client.get(picker, {"q": "Visor"})
+        self.assertContains(response, f'name="object_id" value="{visor.pk}"')
+        self.assertNotContains(response, f'name="object_id" value="{eye.pk}"')
+        self.assertContains(response, "data-preset-search")
+        self.assertContains(response, 'autocomplete="off" value="Visor"')
         self.assertContains(
             self.client.get(picker), f'name="object_id" value="{visor.pk}"'
         )
+        self.assertNotContains(self.client.get(picker), "data-preset-search")
         self.client.post(picker, add)
         self.assertEqual(self.character.characterbodymodification_set.count(), 2)
 
@@ -6905,3 +6912,27 @@ class VehicleTabTests(TestCase):
         # Drones go to the drones table.
         self.assertEqual((values["drones-1-1"], values["drones-1-8"]), ("Wespe", 3))
         self.assertNotIn("vehicle-2-name", values)
+
+
+class FavoriteButtonTests(TestCase):
+    """The favourite star (shared/_favorite_button.html, MN1): a fixed name with
+    aria-pressed for the state, and an id from its URL so htmx keeps the focus
+    on the swapped button."""
+
+    def test_the_toggle_keeps_the_name_and_the_id_and_flips_the_state(self):
+        from django.utils import translation
+
+        user = User.objects.create_user("fav-owner")
+        character = make_character(user)
+        self.client.force_login(user)
+        url = reverse("characters:xhr_toggle_favorite", kwargs={"pk": character.pk})
+        with translation.override("de"):
+            first = self.client.post(url).content.decode()
+            second = self.client.post(url).content.decode()
+        button_id = f'id="favorite-{slugify(url)}"'
+        for text, pressed in ((first, "true"), (second, "false")):
+            with self.subTest(pressed=pressed):
+                self.assertIn(button_id, text)
+                self.assertIn(f'aria-pressed="{pressed}"', text)
+                self.assertIn('aria-label="Favorit"', text)
+                self.assertNotIn("favorites", text)
