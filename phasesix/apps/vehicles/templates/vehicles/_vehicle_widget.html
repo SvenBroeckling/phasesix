@@ -2,6 +2,7 @@
 {% comment %}
   A catalog vehicle's card (vehicle_extras.vehicle_widget): its picture or its kind's sigil, its values, its
   protection and mounts, and for a character's picker the add and buy actions (characters:xhr_character_objects).
+  On the Material page (``link_to_detail``) a canon vehicle's name links to its page (vehicles:vehicle_detail).
 {% endcomment %}
 <article class="catalog-card vehicle-card mb-3">
   <div class="catalog-card-visual">
@@ -18,7 +19,13 @@
     <span class="catalog-card-shade"></span>
     <div class="catalog-card-heading">
       <span class="catalog-card-type">{{ vehicle.type }}</span>
-      <h3>{{ vehicle }}</h3>
+      <h3>
+        {% if link_to_detail and not vehicle.is_homebrew %}
+          <a class="catalog-card-title-link stretched-link" href="{{ vehicle.get_absolute_url }}">{{ vehicle }}</a>
+        {% else %}
+          {{ vehicle }}
+        {% endif %}
+      </h3>
     </div>
   </div>
 

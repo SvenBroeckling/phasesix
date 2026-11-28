@@ -181,6 +181,9 @@
               <li><a href="{% url 'magic:spell_origin_list' %}">{% trans 'Spells' %}</a></li>
             {% endif %}
             <li><a href="{% url 'armory:riot_gear_list' %}">{% trans 'Armour' %}</a></li>
+            {% if request.world|world_has_extension:"vehicles" %}
+              <li><a href="{% url 'vehicles:vehicle_list' %}">{% trans 'Vehicles' %}</a></li>
+            {% endif %}
           </ul>
         </div>
       </div>

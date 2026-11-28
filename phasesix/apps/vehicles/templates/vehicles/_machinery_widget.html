@@ -1,0 +1,56 @@
+{% load i18n characters_extras portal_extras rules_extras thumbnail vehicle_extras %}
+{% comment %}
+  A vehicle machinery's card on the Material page (vehicle_extras.machinery_widget, VehicleMachineryObject): its
+  picture or its kind's sigil, its mount kind and size, what it is (a weapon or an item), what it changes on the
+  vehicle while it works, its protection, price and rarity. A canon machinery's name links to its page.
+{% endcomment %}
+<article class="catalog-card vehicle-card mb-3">
+  <div class="catalog-card-visual">
+    {% if machinery.image %}
+      {% focal_crop machinery as image_crop %}
+      {% thumbnail machinery.image "800x450" crop=image_crop as thumb %}
+        <img src="{{ thumb.url }}" alt="{{ machinery }}" loading="lazy" decoding="async" {% focal_image_attrs machinery thumbnail="800x450" %}>
+      {% endthumbnail %}
+    {% else %}
+      <span class="catalog-card-sigil" aria-hidden="true">
+        <i class="gi {% if machinery.kind == 'weapon' %}gi-delapouite-crosshair{% elif machinery.kind == 'armor' %}gi-delapouite-attached-shield{% else %}gi-delapouite-toolbox{% endif %}"></i>
+      </span>
+    {% endif %}
+    <span class="catalog-card-shade"></span>
+    <div class="catalog-card-heading">
+      <span class="catalog-card-type">{{ machinery.get_kind_display }}, {{ machinery.get_size_display }}</span>
+      <h3>
+        {% if link_to_detail and not machinery.is_homebrew %}
+          <a class="catalog-card-title-link stretched-link" href="{{ machinery.get_absolute_url }}">{{ machinery }}</a>
+        {% else %}
+          {{ machinery }}
+        {% endif %}
+      </h3>
+    </div>
+  </div>
+
+  <div class="catalog-card-body">
+    {% include "homebrew/_made_by_label.html" with creator=machinery.created_by extra_class="mb-2" %}
+    {% if machinery.description %}<div class="catalog-card-description">{{ machinery.description|phasesix_markup }}</div>{% endif %}
+
+    {% with modifiers=machinery|machinery_modifiers %}
+      {% if modifiers %}
+        <dl class="vehicle-card-values">
+          {% for label, value in modifiers %}
+            <div><dt>{{ label }}</dt><dd>{{ value|stringformat:"+d" }}</dd></div>
+          {% endfor %}
+        </dl>
+      {% endif %}
+    {% endwith %}
+
+    <div class="catalog-card-meta">
+      {% if machinery.weapon %}<span title="{% trans 'Weapon' %}"><i class="gi gi-delapouite-axe-sword" aria-hidden="true"></i>{{ machinery.weapon }}</span>{% endif %}
+      {% if machinery.item %}<span title="{% trans 'Item' %}"><i class="fas fa-box" aria-hidden="true"></i>{{ machinery.item }}</span>{% endif %}
+      <span title="{% trans 'Price' %}"><i class="fas fa-coins" aria-hidden="true"></i>{{ machinery.price|floatformat:0 }}</span>
+      <span title="{% trans 'Rarity' %}"><i class="fas fa-gem" aria-hidden="true"></i>{{ machinery.get_rarity_display }}</span>
+      {% for protection in machinery.vehiclemachineryprotection_set.all %}
+        <span title="{{ protection.protection_type.name }}">{% protection_type_symbol protection.protection_type size_class="" %}{{ protection.value|stringformat:"+d" }}</span>
+      {% endfor %}
+    </div>
+  </div>
+</article>

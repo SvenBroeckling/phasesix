@@ -6,6 +6,7 @@ exactly what the user could open. Material without its own detail page
 """
 
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 
 from apps.armory.models import Item, RiotGear, Weapon
 from apps.body_modifications.models import BodyModification
@@ -13,6 +14,7 @@ from apps.magic.models import BaseSpell
 from apps.pantheon.models import Entity
 from apps.rules.models import Extension, Foe, FoeAction, FoeFeature, Template
 from apps.search.registry import Provider, get, register
+from apps.vehicles.models import Vehicle, VehicleMachinery
 from apps.worlds.models import WikiPage, World
 from phasesix.utils import plain_text
 
@@ -187,6 +189,44 @@ class BodyModificationProvider(MaterialProvider):
         if world is not None and not world.has_extension("bodymod"):
             return self.model.objects.none()
         return super().visible(user, world)
+
+
+class VehicleMaterialProvider(MaterialProvider):
+    """Vehicles and their machinery (VM1): only brands with the extension
+    vehicles list them, like their Material pages."""
+
+    def visible(self, user, world):
+        if world is not None and not world.has_extension("vehicles"):
+            return self.model.objects.none()
+        return super().visible(user, world)
+
+
+@register
+class VehicleProvider(VehicleMaterialProvider):
+    kind = "vehicle"
+    model = Vehicle
+    label = _("Vehicle")
+    label_plural = _("Vehicles")
+    icon = "gi-delapouite-city-car"
+
+
+@register
+class VehicleMachineryProvider(VehicleMaterialProvider):
+    kind = "vehicle_machinery"
+    model = VehicleMachinery
+    label = pgettext_lazy("search kind", "Vehicle machinery")
+    label_plural = _("Vehicle machinery")
+    icon = "gi-delapouite-toolbox"
+    context_field = "kind"
+
+    def index_queryset(self):
+        # Its kind (weapon, equipment, armour) is a choice, not a relation.
+        return self.model.objects.without_homebrew()
+
+    def document(self, obj):
+        data = super().document(obj)
+        data["context"] = str(obj.get_kind_display())
+        return data
 
 
 @register

@@ -67,7 +67,14 @@ from apps.rules.models import (
     extension_q,
     filter_for_extensions,
 )
-from apps.vehicles.models import Vehicle, VehicleProtection, VehicleType
+from apps.vehicles.models import (
+    MOUNT_KIND_CHOICES,
+    MOUNT_SIZE_CHOICES,
+    Vehicle,
+    VehicleMachinery,
+    VehicleProtection,
+    VehicleType,
+)
 from apps.worlds.models import Language, LanguageGroup
 
 
@@ -274,7 +281,7 @@ def choose_open_pane(counts, current=None):
 
 def get_character_object_class(object_type):
     for cls in CharacterObject.__subclasses__():
-        if cls.object_type == object_type:
+        if cls.on_sheet and cls.object_type == object_type:
             return cls
     raise Http404(f"Unknown object type: {object_type}")
 
@@ -303,6 +310,10 @@ class CharacterObject:
     #: The identifier of an extension without which these objects are not
     #: offered at all (``enabled``), on top of their own extensions.
     required_extension = None
+    #: Whether characters take these objects (the sheet's pickers,
+    #: ``characters:xhr_character_objects``); False for a list only the
+    #: Material pages show (the vehicle machinery).
+    on_sheet = True
 
     def get_price(self, pk):
         """Default price for non-priced objects is 0."""
@@ -936,6 +947,193 @@ class VehicleObject(CurrencyBudgetMixin, CharacterObject):
         self.character.charactervehicle_set.create(
             vehicle=obj
         ).install_default_machinery()
+
+    filter_params = ("extension", "kind", "size", "rarity")
+
+    @cached_property
+    def card_filters(self):
+        """The world or epoch, the kind, the size and the rarity, each with the
+        values the listed vehicles have (the Material page's filters, VM1)."""
+        return vehicle_card_filters(
+            self,
+            [
+                (
+                    "kind",
+                    VehicleType._meta.get_field("kind").verbose_name,
+                    "type__kind",
+                    VehicleType.KIND_CHOICES,
+                ),
+                (
+                    "size",
+                    Vehicle._meta.get_field("size").verbose_name,
+                    "size",
+                    [(size, str(size)) for size in range(1, 6)],
+                ),
+                (
+                    "rarity",
+                    Vehicle._meta.get_field("rarity").verbose_name,
+                    "rarity",
+                    Vehicle._meta.get_field("rarity").choices,
+                ),
+            ],
+        )
+
+    def filter_q(self, chosen):
+        return vehicle_filter_q(
+            self.child_model,
+            chosen,
+            {"kind": "type__kind", "size": "size", "rarity": "rarity"},
+        )
+
+
+def vehicle_card_filters(character_object, fields):
+    """``CardFilter``s of a vehicle or machinery list: its world and epoch
+    extensions when its objects are in two or more, then per ``(param, label,
+    path, choices)`` of ``fields`` the choices its objects have. A few small
+    queries over the list's scope (canon and the homebrew it shows)."""
+    model = character_object.child_model
+    scope = model.objects.filter(
+        Q(pk__in=character_object.canon_scope(character_object.categories).values("pk"))
+        | Q(pk__in=character_object.get_homebrew_qs().values("pk"))
+    )
+    filters = []
+    settings = Extension.objects.filter(
+        type__in=("w", "e"),
+        is_active=True,
+        pk__in=model.extensions.through.objects.filter(
+            **{f"{model._meta.model_name}__in": scope}
+        ).values("extension_id"),
+    ).order_by("type", "ordering", "pk")
+    settings = [(extension.identifier, extension.name) for extension in settings]
+    if len(settings) >= 2:
+        filters.append(CardFilter("extension", _("World or epoch"), settings))
+    for param, label, path, choices in fields:
+        present = {
+            str(value) for value in scope.order_by().values_list(path, flat=True)
+        }
+        filters.append(
+            CardFilter(
+                param,
+                label,
+                [
+                    (str(value), str(text))
+                    for value, text in choices
+                    if str(value) in present
+                ],
+            )
+        )
+    return filters
+
+
+def vehicle_filter_q(model, chosen, paths):
+    """``Q`` for the vehicles or machinery matching ``chosen``: the world or
+    epoch extension, and each of ``paths`` (``{param: field path}``)."""
+    match = Q()
+    for param, path in paths.items():
+        if param in chosen:
+            match &= Q(**{path: chosen[param]})
+    if "extension" in chosen:
+        in_setting = model.objects.filter(
+            extensions__identifier=chosen["extension"], extensions__is_active=True
+        )
+        match &= Q(pk__in=in_setting.values("pk"))
+    return match
+
+
+@dataclass(frozen=True)
+class MountKind:
+    """A mount kind as a tab of the machinery list (``VehicleMachineryObject``):
+    machinery has no category model, its kind is its category."""
+
+    pk: str
+    label: str
+
+    def __str__(self):
+        return str(self.label)
+
+
+class VehicleMachineryObject(CharacterObject):
+    """The vehicle machinery of the Material page (VM1): one tab per mount kind
+    (weapon, equipment, armour), searched and filtered like the vehicles. Not
+    offered to characters: they install machinery on a vehicle's mounts."""
+
+    object_type = "vehicle_machinery"
+    on_sheet = False
+    model = VehicleMachinery
+    child_model = VehicleMachinery
+    category_field = "kind"
+    search_fields = ("name", "description", "weapon__name", "item__name")
+    required_extension = "vehicles"
+    filter_params = ("extension", "size", "rarity")
+
+    def get_category_candidates(self):
+        return [MountKind(kind, label) for kind, label in MOUNT_KIND_CHOICES]
+
+    def order_categories(self, categories):
+        return categories
+
+    @cached_property
+    def categories(self):
+        if not self.enabled:
+            return []
+        return self.get_category_candidates()
+
+    def get_category_qs(self):
+        return self.categories
+
+    def objects_of_categories(self, categories):
+        return self.in_list_order(self.canon_scope(categories))
+
+    def canon_scope(self, categories):
+        kinds = [category.pk for category in categories]
+        return exclude_homebrew(
+            self.in_extensions(self.child_model.objects.filter(kind__in=kinds))
+        )
+
+    def prefetch_cards(self, qs):
+        return (
+            super()
+            .prefetch_cards(qs)
+            .select_related("weapon", "item")
+            .prefetch_related(
+                "extensions",
+                "vehiclemachineryprotection_set__protection_type",
+            )
+        )
+
+    def catalog(self):
+        return self.child_model.objects.none()
+
+    @cached_property
+    def card_filters(self):
+        return vehicle_card_filters(
+            self,
+            [
+                (
+                    "size",
+                    VehicleMachinery._meta.get_field("size").verbose_name,
+                    "size",
+                    MOUNT_SIZE_CHOICES,
+                ),
+                (
+                    "rarity",
+                    VehicleMachinery._meta.get_field("rarity").verbose_name,
+                    "rarity",
+                    VehicleMachinery._meta.get_field("rarity").choices,
+                ),
+            ],
+        )
+
+    def filter_q(self, chosen):
+        return vehicle_filter_q(
+            self.child_model, chosen, {"size": "size", "rarity": "rarity"}
+        )
+
+    def add(self, pk):
+        raise Http404("Machinery is installed on a vehicle's mounts.")
+
+    def remove(self, pk):
+        raise Http404("Machinery is installed on a vehicle's mounts.")
 
 
 class SpellObject(CharacterObject):

@@ -1,0 +1,96 @@
+{% extends "shared/material_detail.html" %}
+{% load i18n characters_extras rules_extras %}
+{% comment %}
+  A vehicle's Material page (vehicles:vehicle_detail, VM1): its values, protection pool, stations and mounts with
+  their position, size, kind and default machinery (linked to the machinery's page).
+{% endcomment %}
+
+{% block material_sigil %}<i class="gi {% if object.type.kind == 'air' %}gi-delapouite-helicopter{% elif object.type.kind == 'water' %}gi-delapouite-sailboat{% elif object.type.kind == 'space' %}gi-delapouite-spaceship{% elif object.type.kind == 'drone' %}gi-delapouite-delivery-drone{% else %}gi-delapouite-city-car{% endif %}"></i>{% endblock %}
+
+{% block material_type %}{{ object.type }}, {{ object.get_rarity_display }}{% endblock %}
+
+{% block material_meta %}
+  <span title="{% trans 'Kind' %}"><i class="gi gi-lorc-compass" aria-hidden="true"></i>{{ object.type.get_kind_display }}</span>
+  <span title="{% trans 'Drive' %}"><i class="gi gi-delapouite-jerrycan" aria-hidden="true"></i>{{ object.get_drive_display }}</span>
+  {% if object.needs_driver %}
+    <span><i class="gi gi-delapouite-steering-wheel" aria-hidden="true"></i>{% trans "Needs a driver" %}</span>
+  {% endif %}
+{% endblock %}
+
+{% block material_stats %}
+  {% trans "Handling" as label %}{% include "shared/_material_stat.html" with label=label value=object.handling|stringformat:"+d" %}
+  {% trans "Tempo" as label %}{% include "shared/_material_stat.html" with label=label value=object.speed %}
+  {% trans "Size" as label %}{% include "shared/_material_stat.html" with label=label value=object.size %}
+  {% translate "Structure" context "vehicle" as label %}{% include "shared/_material_stat.html" with label=label value=object.structure %}
+  {% trans "Sensors" as label %}{% include "shared/_material_stat.html" with label=label value=object.sensors %}
+  {% trans "Autopilot" as label %}{% include "shared/_material_stat.html" with label=label value=object.autopilot|default:"–" %}
+  {% trans "Seats" as label %}{% include "shared/_material_stat.html" with label=label value=object.seats %}
+  {% blocktrans with cargo=object.cargo asvar cargo_value %}{{ cargo }} kg{% endblocktrans %}
+  {% trans "Cargo" as label %}{% include "shared/_material_stat.html" with label=label value=cargo_value %}
+  {% if object.shields %}
+    {% trans "Shields" as label %}{% include "shared/_material_stat.html" with label=label value=object.shields %}
+  {% endif %}
+  {% trans "Concealment" as label %}{% include "shared/_material_stat.html" with label=label value=object.concealment %}
+  {% trans "Price" as label %}{% include "shared/_material_stat.html" with label=label value=object.price|floatformat:0 icon="fas fa-coins" %}
+{% endblock %}
+
+{% block material_cards %}
+  {% with protection=object.get_protection %}
+    <section class="material-detail-card">
+      {% trans "Protection" as title %}{% include "shared/_material_card_title.html" with title=title icon="fas fa-shield-alt" %}
+      {% if protection %}
+        <dl class="material-detail-list">
+          {% for row in protection %}
+            <dt>{% protection_type_symbol row.protection_type size_class="" %} {{ row.protection_type.name }}</dt>
+            <dd>{{ row.value }}</dd>
+          {% endfor %}
+        </dl>
+      {% else %}
+        <p class="text-body-secondary mb-0">{% trans "No protection" %}</p>
+      {% endif %}
+    </section>
+  {% endwith %}
+
+  {% if object.vehiclestation_set.all %}
+    <section class="material-detail-card">
+      {% trans "Stations" as title %}{% include "shared/_material_card_title.html" with title=title icon="gi gi-lorc-cog" %}
+      <dl class="material-detail-list">
+        {% for station in object.vehiclestation_set.all %}
+          <dt>{{ station.get_kind_display }}</dt>
+          <dd>{{ station.count }}</dd>
+        {% endfor %}
+      </dl>
+    </section>
+  {% endif %}
+
+  <section class="material-detail-card material-detail-card-wide">
+    {% trans "Mounts" as title %}{% include "shared/_material_card_title.html" with title=title icon="gi gi-delapouite-crosshair" %}
+    {% if object.vehiclemount_set.all %}
+      <dl class="material-detail-list">
+        {% for mount in object.vehiclemount_set.all %}
+          <div class="material-detail-list-item">
+            <dt>
+              {{ mount.get_kind_display }}, {{ mount.get_size_display }}
+              {% with position=mount.position_label %}
+                {% if position or mount.name %}
+                  <small class="text-body-secondary fw-normal">{% if position %}{{ position }}{% if mount.name and mount.name|lower != position|lower %}: {{ mount.name }}{% endif %}{% else %}{{ mount.name }}{% endif %}</small>
+                {% endif %}
+              {% endwith %}
+            </dt>
+            <dd>
+              {% if mount.default_machinery %}
+                {% trans "Comes with" %}
+                {% if mount.default_machinery.is_homebrew %}{{ mount.default_machinery }}{% else %}<a href="{{ mount.default_machinery.get_absolute_url }}">{{ mount.default_machinery }}</a>{% endif %}
+              {% else %}
+                {% trans "Empty" %}
+              {% endif %}
+            </dd>
+          </div>
+        {% endfor %}
+      </dl>
+    {% else %}
+      <p class="text-body-secondary mb-0">{% trans "This vehicle has no mounts for machinery." %}</p>
+    {% endif %}
+    <p class="small mt-2 mb-0"><a href="{% url 'vehicles:machinery_list' %}">{% trans "All machinery for the mounts" %}</a></p>
+  </section>
+{% endblock %}

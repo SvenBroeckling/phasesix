@@ -11,3 +11,6 @@
 {% if request.world|world_has_extension:"bodymod" %}
   {% include "armory/_tab.html" with tab="body_modifications" icon="gi gi-lorc-power-lightning" label=_("Body Modifications") %}
 {% endif %}
+{% if request.world|world_has_extension:"vehicles" %}
+  {% include "armory/_tab.html" with tab="vehicles" icon="gi gi-delapouite-city-car" label=_("Vehicles") %}
+{% endif %}

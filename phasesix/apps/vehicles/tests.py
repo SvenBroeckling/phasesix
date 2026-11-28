@@ -1,10 +1,15 @@
+from urllib.parse import urlencode
+
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.http import Http404
-from django.test import RequestFactory, TestCase
+from django.test import RequestFactory, TestCase, override_settings
+from django.urls import reverse
+from django.utils import translation
 
-from apps.armory.models import ProtectionType
+from apps.armory.models import ProtectionType, Weapon, WeaponType
+from apps.armory.tests import WORLD_HOST, MaterialWorldMixin
 from apps.characters.character_objects import VehicleObject
 from apps.characters.models import CharacterVehicle
 from apps.characters.tests import make_character
@@ -582,3 +587,196 @@ class MountPositionTests(VehicleTestCase):
         slots[self.roof.pk].mount = self.roof
         with translation.override("de"):
             self.assertEqual(slots[self.roof.pk].place_text, "Fahrerseite")
+
+
+@override_settings(ALLOWED_HOSTS=["testserver", WORLD_HOST])
+class VehicleMaterialTests(MaterialWorldMixin, TestCase):
+    """VM1: the vehicles' and the machinery's Material pages: card lists with
+    filters and server search, detail pages, the brand gate and the search."""
+
+    def setUp(self):
+        super().setUp()
+        self.vehicles_extension = Extension.objects.create(
+            name_de="Fahrzeuge", name_en="Vehicles", identifier="vehicles", type="x"
+        )
+        self.world_extension.fixed_extensions.add(self.vehicles_extension)
+        self.ships = VehicleType.objects.create(name_de="Schiffe", kind="water")
+        self.cars = VehicleType.objects.create(name_de="Autos", kind="ground")
+        self.gun = VehicleMachinery.objects.create(
+            name_de="Deckgeschütz",
+            kind="weapon",
+            size=2,
+            handling_modifier=-1,
+            weapon=Weapon.objects.create(
+                name_de="Kanone",
+                type=WeaponType.objects.create(name_de="Geschütze"),
+                weight=1,
+                price=1,
+            ),
+        )
+        self.gun.extensions.add(self.world_extension)
+        self.gun.weapon.extensions.add(self.world_extension)
+        self.drive = VehicleMachinery.objects.create(
+            name_de="Sprungantrieb", kind="equipment", size=3
+        )
+        self.drive.extensions.add(self.foreign_extension)
+        self.cog = Vehicle.objects.create(
+            name_de="Kogge",
+            type=self.ships,
+            size=5,
+            structure=40,
+            seats=12,
+            cargo=8000,
+            rarity="r",
+        )
+        self.cog.extensions.add(self.world_extension)
+        self.cog.vehicleprotection_set.create(
+            protection_type=ProtectionType.objects.create(
+                name_de="Normal", letter_de="N"
+            ),
+            value=3,
+        )
+        self.cog.vehiclestation_set.create(kind="steering", count=2)
+        VehicleMount.objects.create(
+            vehicle=self.cog,
+            name_de="Geschützdeck",
+            kind="weapon",
+            size=2,
+            position="left",
+            default_machinery=self.gun,
+        )
+        self.cart = Vehicle.objects.create(name_de="Karren", type=self.cars, size=2)
+        self.cart.extensions.add(self.core)
+        self.shuttle = Vehicle.objects.create(name_de="Fähre", type=self.cars, size=3)
+        self.shuttle.extensions.add(self.foreign_extension)
+        self.raft = Vehicle.objects.create(
+            name_de="Floß", type=self.ships, is_homebrew=True
+        )
+        self.raft.extensions.add(self.world_extension)
+
+    def test_the_list_shows_the_brands_canon_vehicles_by_type(self):
+        response = self.get_world(reverse("vehicles:vehicle_list"))
+        self.assertEqual(response.status_code, 200)
+        character_object = response.context["character_object"]
+        self.assertEqual(
+            {
+                pane.label: [v.name for v in character_object.pane_queryset(pane.key)]
+                for pane in character_object.panes
+            },
+            {"Autos": ["Karren"], "Schiffe": ["Kogge"]},
+        )
+        # The first tab's cards link to their pages; the Material tab is active.
+        self.assertContains(response, f'href="{self.cart.get_absolute_url()}"')
+        self.assertContains(response, 'aria-current="page"')
+        # Filters with the values the listed vehicles have.
+        filters = {f.param: f.choices for f in character_object.card_filters}
+        self.assertEqual(
+            [value for value, _label in filters["kind"]], ["ground", "water"]
+        )
+        self.assertEqual([value for value, _label in filters["size"]], ["2", "5"])
+        self.assertNotIn("extension", filters)
+
+    def test_the_server_search_and_the_filters_narrow_the_tabs(self):
+        url = reverse("vehicles:vehicle_list")
+        for params, counts in (
+            ({"q": "kog"}, {str(self.cars.pk): 0, str(self.ships.pk): 1}),
+            ({"kind": "ground"}, {str(self.cars.pk): 1, str(self.ships.pk): 0}),
+            ({"size": "5"}, {str(self.cars.pk): 0, str(self.ships.pk): 1}),
+            ({"rarity": "r"}, {str(self.cars.pk): 0, str(self.ships.pk): 1}),
+        ):
+            with self.subTest(params=params):
+                answer = self.get_world(f"{url}?{urlencode({'search': 1, **params})}")
+                self.assertEqual(answer.json()["counts"], counts)
+
+    def test_the_generic_site_filters_by_world_or_epoch(self):
+        response = self.client.get(reverse("vehicles:vehicle_list"))
+        filters = {
+            f.param: f.choices
+            for f in response.context["character_object"].card_filters
+        }
+        self.assertEqual(
+            {value for value, _label in filters["extension"]}, {"foreign", "world"}
+        )
+        answer = self.client.get(
+            reverse("vehicles:vehicle_list"), {"search": 1, "extension": "foreign"}
+        ).json()
+        self.assertEqual(
+            answer["counts"], {str(self.cars.pk): 1, str(self.ships.pk): 0}
+        )
+
+    def test_the_machinery_list_has_a_tab_per_mount_kind(self):
+        response = self.get_world(reverse("vehicles:machinery_list"))
+        self.assertEqual(response.status_code, 200)
+        character_object = response.context["character_object"]
+        self.assertEqual(
+            [(pane.key, pane.total) for pane in character_object.panes], [("weapon", 1)]
+        )
+        self.assertContains(response, f'href="{self.gun.get_absolute_url()}"')
+        self.assertContains(response, "Deckgeschütz")
+        self.assertNotContains(response, "Sprungantrieb")
+        # The generic site has the other world's jump drive as equipment.
+        response = self.client.get(reverse("vehicles:machinery_list"))
+        self.assertEqual(
+            [pane.key for pane in response.context["character_object"].panes],
+            ["weapon", "equipment"],
+        )
+        answer = self.client.get(
+            reverse("vehicles:machinery_list"), {"search": 1, "q": "kanone"}
+        ).json()
+        self.assertEqual(answer["counts"], {"weapon": 1, "equipment": 0})
+        self.assertEqual(
+            self.client.get(
+                reverse("vehicles:machinery_list"), {"pane": "equipment"}
+            ).status_code,
+            200,
+        )
+
+    def test_the_detail_pages_show_values_mounts_and_machinery(self):
+        with translation.override("de"):
+            response = self.get_world(self.cog.get_absolute_url())
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "vehicles/vehicle_detail.html")
+        for text in ("8000 kg", "Backbord", "Geschützdeck", "Steuer"):
+            with self.subTest(text=text):
+                self.assertContains(response, text)
+        self.assertContains(response, f'href="{self.gun.get_absolute_url()}"')
+
+        response = self.get_world(self.gun.get_absolute_url())
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "vehicles/vehiclemachinery_detail.html")
+        self.assertContains(response, f'href="{self.gun.weapon.get_absolute_url()}"')
+        self.assertContains(response, f'href="{self.cog.get_absolute_url()}"')
+        self.assertContains(response, "-1")
+        # Another world's, homebrew: no page on this brand.
+        for obj in (self.shuttle, self.raft, self.drive):
+            with self.subTest(obj=obj):
+                self.assertEqual(
+                    self.get_world(obj.get_absolute_url()).status_code, 404
+                )
+
+    def test_a_brand_without_vehicles_has_no_vehicle_pages(self):
+        from apps.search.providers.content import (
+            VehicleMachineryProvider,
+            VehicleProvider,
+        )
+
+        list_url = reverse("vehicles:vehicle_list")
+        self.assertContains(self.get_world(reverse("armory:weapon_list")), list_url)
+        self.world_extension.fixed_extensions.remove(self.vehicles_extension)
+        for url in (
+            list_url,
+            reverse("vehicles:machinery_list"),
+            self.cog.get_absolute_url(),
+            self.gun.get_absolute_url(),
+        ):
+            with self.subTest(url=url):
+                self.assertEqual(self.get_world(url).status_code, 404)
+        self.assertNotContains(
+            self.get_world(reverse("armory:weapon_list")), f'href="{list_url}"'
+        )
+        for provider in (VehicleProvider(), VehicleMachineryProvider()):
+            with self.subTest(provider=provider.kind):
+                self.assertFalse(provider.visible(None, self.world).exists())
+                self.assertTrue(provider.visible(None, None).exists())
+                document = provider.document(provider.index_queryset().first())
+                self.assertTrue(document["url"].startswith("/rules/vehicles/"))
