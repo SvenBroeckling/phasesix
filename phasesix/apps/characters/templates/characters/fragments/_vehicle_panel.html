@@ -20,7 +20,7 @@
           {% endif %}
           <figcaption class="vehicle-figure-caption">
             <span class="vehicle-name">{{ row.display_name }}</span>
-            <span class="vehicle-kind">{% if row.name %}<span>{{ vehicle.name }}</span>{% endif %}<span>{{ vehicle.type }}</span></span>
+            <span class="vehicle-kind">{% if panel.catalog_name %}<span>{{ panel.catalog_name }}</span>{% endif %}<span>{{ vehicle.type }}</span></span>
             <span class="vehicle-flags">
               {% if values.structure == 0 %}
                 <span class="vehicle-flag is-danger">{% trans "Wreck" %}</span>

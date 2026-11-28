@@ -20,7 +20,7 @@ from apps.table.world_items import campaign_world
 from apps.worlds.models import WikiPage
 
 TOKEN_SECTIONS = (
-    (sources.KIND_CHARACTER, "Player characters"),
+    (sources.KIND_CHARACTER, "Player characters (on a master plot: its pregens)"),
     (sources.KIND_PET, "Pets"),
     (sources.KIND_VEHICLE, "Vehicles"),
     (sources.KIND_NPC, "NPCs"),

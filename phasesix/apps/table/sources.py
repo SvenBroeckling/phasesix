@@ -160,9 +160,10 @@ def is_master(campaign):
 
 
 def player_characters(campaign):
-    """The campaign's player characters; a master plot has none."""
+    """The campaign's player characters; a master plot's are its predefined
+    characters (pregens), which its table offers as characters too (VH5)."""
     if is_master(campaign):
-        return Character.objects.none()
+        return campaign.plot_npc_set.filter(campaign__isnull=True, is_pregen=True)
     return campaign.character_set.all()
 
 
@@ -324,7 +325,7 @@ def token_sources(campaign):
             character.id,
             character.name,
             token_image_url(character),
-            owner_user_id=character.created_by_id,
+            owner_user_id=None if character.is_pregen else character.created_by_id,
         )
         for character in player_characters(campaign)
     ]
@@ -345,7 +346,9 @@ def token_sources(campaign):
             vehicle.id,
             vehicle_name(vehicle),
             token_image_url(vehicle.vehicle),
-            owner_user_id=vehicle.character.created_by_id,
+            owner_user_id=(
+                None if vehicle.character.is_pregen else vehicle.character.created_by_id
+            ),
             # By the catalog's size, without a query per vehicle; a placed
             # token takes the size with its machinery (``vehicle_cells``).
             cells=cells_for_size(vehicle.vehicle.size),
@@ -451,7 +454,7 @@ def resolve_source(
         raise LookupError("Unknown token source.") from e
     if is_master(campaign):
         if character.campaign_id is None and character.plot_id == campaign.id:
-            return KIND_NPC, character
+            return (KIND_CHARACTER if character.is_pregen else KIND_NPC), character
         raise LookupError("Unknown token source.")
     if character.campaign_id == campaign.id:
         return KIND_CHARACTER, character
@@ -516,6 +519,13 @@ def token_defaults(source_kind, obj):
     )
     if source_kind == KIND_CHARACTER:
         owner_id = obj.created_by_id
+    # A master plot's pregen has no player yet (its creator is the master's
+    # author): neither it nor its vehicle gets a controller, as its NPCs.
+    character = (
+        obj if source_kind == KIND_CHARACTER else getattr(obj, "character", None)
+    )
+    if character is not None and character.is_pregen:
+        owner_id = None
     if owner_id is not None:
         controlled_by = [owner_id]
 
