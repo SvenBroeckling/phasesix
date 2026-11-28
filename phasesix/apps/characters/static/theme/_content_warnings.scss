@@ -8,6 +8,10 @@
 //
 // Classes
 //   .content-warning-labels           the list: wrapping labels, led by the warning mark (variants without a class)
+//     .is-quiet                       list cards (plot library, chronicles): a muted line of text under a small
+//                                     title instead of labels and the mark, so it reads as optional info below the
+//                                     plot's description; topics separated by dots (their names contain commas)
+//     .content-warning-labels-title   with .is-quiet: the title ("Content notes"), hidden from screen readers
 //     .is-list                        a <ul> outside links (curators' desk header): same look, list reset
 //     .is-aside                       a <ul> as the content of a box whose heading names it (the campaign's aside
 //                                     card, T68): no mark, labels a little larger
@@ -130,6 +134,57 @@ $content-warning-icon-font: "Font Awesome 5 Free";
   font-size: inherit;
   line-height: inherit;
   text-align: start;
+}
+
+// The quiet line on list cards: secondary text, no fill, no border, no mark. A topic with a description has a dotted
+// underline: its tooltip says more. "and n more" is written out and follows the last topic without a dot.
+.content-warning-labels.is-quiet {
+  display: block;
+  padding-left: 0;
+  color: var(--bs-secondary-color);
+  font-size: 0.75rem;
+  line-height: 1.45;
+
+  &::before {
+    content: none;
+  }
+
+  .content-warning-labels-title {
+    margin-right: 0.4em;
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  // A topic breaks between its words only, never inside one: "Be-sessenheit" in a quiet line reads as noise.
+  .content-warning-label {
+    display: inline;
+    padding: 0;
+    color: inherit;
+    hyphens: manual;
+    background: none;
+    border: 0;
+    border-radius: 0;
+
+    &[title]:not(.content-warning-label-more) {
+      text-decoration: underline dotted;
+      text-decoration-color: rgba(var(--bs-body-color-rgb), 0.35);
+      text-underline-offset: 0.2em;
+    }
+
+    // The dot after every topic that another topic follows.
+    &:has(+ .content-warning-label:not(.content-warning-label-more))::after {
+      content: "·";
+      content: "·" / "";
+      text-decoration: none;
+      display: inline-block;
+    }
+  }
+
+  .content-warning-label-more {
+    white-space: nowrap;
+  }
 }
 
 // The last label and "+n" in one piece, so "+n" never wraps into a row of its own (span variant on cards).

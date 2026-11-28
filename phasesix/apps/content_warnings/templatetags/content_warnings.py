@@ -10,12 +10,15 @@ from apps.content_warnings.widget import CampaignWidget
 register = Library()
 
 # How a label list is marked up (content_warnings/_labels.html and
-# _content_warnings.scss). "" is phrasing content (spans with list roles), so
-# it also fits inside the links and buttons of cards; the others are real
-# lists for places outside links. "detail" writes each topic's description
-# out next to its name, "aside" leaves out the warning mark for a box whose
-# heading already says what the labels are.
-LABEL_VARIANTS = ("", "list", "aside", "detail")
+# _content_warnings.scss). "" and "quiet" are phrasing content (spans with list
+# roles), so they also fit inside the links and buttons of cards; the others
+# are real lists for places outside links. "quiet" is a muted line of text
+# under a short title instead of labels with the warning mark, for list cards
+# where the content warnings are secondary to the plot's description. "detail"
+# writes each topic's description out next to its name, "aside" leaves out the
+# warning mark for a box whose heading already says what the labels are.
+LABEL_VARIANTS = ("", "quiet", "list", "aside", "detail")
+INLINE_VARIANTS = ("", "quiet")
 
 
 @register.inclusion_tag("content_warnings/_labels.html")
@@ -54,6 +57,8 @@ def content_warning_labels(
         "entries": entries,
         "more": more,
         "variant": variant,
+        "inline": variant in INLINE_VARIANTS,
+        "quiet": variant == "quiet",
         "empty": empty,
         "cut": cut if len(entries) > cut else 0,
     }
