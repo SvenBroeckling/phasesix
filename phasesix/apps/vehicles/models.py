@@ -13,9 +13,11 @@ weapons and armour. The sheet offers them only to characters with the extension 
 """
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 from sorl.thumbnail import get_thumbnail
 from transmeta import TransMeta
 
@@ -195,7 +197,9 @@ class Vehicle(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta)
                 self.vehicleprotection_set.all(),
                 key=lambda row: (row.protection_type.ordering, row.pk),
             )
-        return self.vehicleprotection_set.order_by("protection_type__ordering", "pk")
+        return self.vehicleprotection_set.select_related("protection_type").order_by(
+            "protection_type__ordering", "pk"
+        )
 
     @property
     def needs_driver(self):
@@ -227,9 +231,9 @@ class VehicleProtection(models.Model):
 
 #: What a mount carries and what a machinery needs (``VehicleMount.kind``, ``VehicleMachinery.kind``).
 MOUNT_KIND_CHOICES = (
-    ("weapon", _("Weapon")),
-    ("equipment", _("Equipment")),
-    ("armor", _("Armor")),
+    ("weapon", pgettext_lazy("vehicle mount", "Weapon")),
+    ("equipment", pgettext_lazy("vehicle mount", "Equipment")),
+    ("armor", pgettext_lazy("vehicle mount", "Armor")),
 )
 #: Mount and machinery sizes: a machinery fits a mount of its kind that is not smaller.
 MOUNT_SIZE_CHOICES = (
@@ -257,6 +261,18 @@ class VehicleMount(models.Model, metaclass=TransMeta):
         _("size"), choices=MOUNT_SIZE_CHOICES, default=2
     )
     ordering = models.IntegerField(_("ordering"), default=10)
+    default_machinery = models.ForeignKey(
+        "VehicleMachinery",
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="default_on_mounts",
+        verbose_name=_("default machinery"),
+        help_text=_(
+            "Installed when a character gets the vehicle (the turret gun of an "
+            "armoured carrier); it must fit the mount."
+        ),
+    )
 
     class Meta:
         ordering = ("ordering", "id")
@@ -271,6 +287,12 @@ class VehicleMount(models.Model, metaclass=TransMeta):
     def fits(self, machinery):
         """Whether ``machinery`` can be installed here: same kind, not larger."""
         return machinery.kind == self.kind and machinery.size <= self.size
+
+    def clean(self):
+        if self.default_machinery_id and not self.fits(self.default_machinery):
+            raise ValidationError(
+                {"default_machinery": _("This machinery does not fit this mount.")}
+            )
 
 
 class VehicleStation(models.Model):
@@ -342,6 +364,34 @@ class VehicleMachinery(
     rarity = models.CharField(
         _("rarity"), max_length=1, default="c", choices=RARITY_CHOICES
     )
+    # What it changes on the vehicle while installed and operational
+    # (``apps.vehicles.values.vehicle_values``); protection in
+    # ``VehicleMachineryProtection``.
+    handling_modifier = models.SmallIntegerField(
+        _("handling modifier"), default=0, db_default=0, validators=between(-6, 6)
+    )
+    speed_modifier = models.SmallIntegerField(
+        _("tempo modifier"), default=0, db_default=0, validators=between(-5, 5)
+    )
+    size_modifier = models.SmallIntegerField(
+        _("size modifier"),
+        default=0,
+        db_default=0,
+        validators=between(-4, 4),
+        help_text=_("For ramming and cover, e.g. a ram guard."),
+    )
+    structure_modifier = models.SmallIntegerField(
+        _("structure modifier"),
+        default=0,
+        db_default=0,
+        validators=between(-1000, 1000),
+    )
+    sensors_modifier = models.SmallIntegerField(
+        _("sensors modifier"), default=0, db_default=0, validators=between(-20, 20)
+    )
+    shields_modifier = models.SmallIntegerField(
+        _("shields modifier"), default=0, db_default=0, validators=between(-100, 100)
+    )
     extensions = models.ManyToManyField(
         "rules.Extension",
         blank=True,
@@ -370,3 +420,30 @@ class VehicleMachinery(
         return get_thumbnail(
             self.image, geometry, crop=self.get_image_crop(crop), quality=99
         ).url
+
+
+class VehicleMachineryProtection(models.Model):
+    """Protection of one type that a machinery adds to (or, negative, takes
+    from) the vehicle's pool while installed and operational (armour plating
+    N2 K1)."""
+
+    machinery = models.ForeignKey(VehicleMachinery, on_delete=models.CASCADE)
+    protection_type = models.ForeignKey(
+        "armory.ProtectionType", on_delete=models.CASCADE
+    )
+    value = models.SmallIntegerField(
+        _("value"), default=1, validators=between(-100, 100)
+    )
+
+    class Meta:
+        verbose_name = _("machinery protection")
+        verbose_name_plural = _("machinery protections")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("machinery", "protection_type"),
+                name="vehicles_machinery_protection_once_per_type",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.protection_type.letter}{self.value:+d}"

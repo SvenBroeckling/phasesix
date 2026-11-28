@@ -7,6 +7,8 @@ characters and master plots. A character's vehicles are a relation in ``characte
 
 from dataclasses import dataclass
 
+from django.core.exceptions import ValidationError
+
 from apps.armory.models import Item, ProtectionType, Weapon
 from apps.knowledge.kinds.rules_objects import (
     Choice,
@@ -23,6 +25,7 @@ from apps.vehicles.models import (
     MOUNT_KIND_CHOICES,
     Vehicle,
     VehicleMachinery,
+    VehicleMachineryProtection,
     VehicleMount,
     VehicleProtection,
     VehicleStation,
@@ -55,6 +58,20 @@ class OrderedRowList(RowList):
                 fresh.save()
         for row in current[len(rows) :]:
             row.delete()
+
+
+def _check_default_machinery(name, row):
+    """A mount's default machinery fits it (same kind, not larger)."""
+    machinery = row.get("default_machinery")
+    if machinery is None:
+        return
+    mount = VehicleMount(kind=row["kind"], size=row.get("size") or 2)
+    if not mount.fits(machinery):
+        raise ValidationError(
+            f"{name}.default_machinery: {machinery} ({machinery.get_kind_display()}, "
+            f"{machinery.get_size_display()}) does not fit a {mount.get_kind_display()} "
+            f"mount of size {mount.get_size_display()}"
+        )
 
 
 def canon_only(model):
@@ -158,10 +175,16 @@ VEHICLE = ObjectSpec(
                 "name_en": "Where it sits, in English (e.g. roof); optional.",
                 "kind": "What it carries.",
                 "size": f"Its size, {SIZE_HINT} (2 if left out); machinery fits if it is not larger.",
+                "default_machinery": (
+                    "The machinery a character's vehicle comes with on this mount (it must fit), "
+                    "by exact name or id of a canon machinery, or null for an empty mount."
+                ),
             },
+            choices={"default_machinery": canon_only(VehicleMachinery)},
             codes={"kind": MOUNT_KIND_CHOICES},
             ranges={"size": (1, 3)},
             required=("kind",),
+            check=_check_default_machinery,
         ),
         RowList(
             name="stations",
@@ -217,6 +240,13 @@ VEHICLE_MACHINERY = ObjectSpec(
         "item": "The item it is (equipment), by exact name or id, or null.",
         "price": "The price, 0 to 99999999.99.",
         "rarity": "The rarity, by code or name.",
+        "handling_modifier": "Added to the vehicle's handling while installed and working, -6 to 6.",
+        "speed_modifier": "Added to the vehicle's tempo, -5 to 5 (the tempo stays 0 to 6).",
+        "size_modifier": "Added to its size for ramming and cover, -4 to 4 (the size stays 1 to 5).",
+        "structure_modifier": "Added to its structure, -1000 to 1000.",
+        "sensors_modifier": "Added to its sensor dice, -20 to 20.",
+        "shields_modifier": "Added to its shields, -100 to 100.",
+        "protection": "",
     },
     translated=("name", "description"),
     choices={"weapon": canon_only(Weapon), "item": canon_only(Item)},
@@ -224,7 +254,34 @@ VEHICLE_MACHINERY = ObjectSpec(
         "kind": MOUNT_KIND_CHOICES,
         "rarity": VehicleMachinery._meta.get_field("rarity").choices,
     },
-    ranges={"size": (1, 3)},
+    ranges={
+        "size": (1, 3),
+        "handling_modifier": (-6, 6),
+        "speed_modifier": (-5, 5),
+        "size_modifier": (-4, 4),
+        "structure_modifier": (-1000, 1000),
+        "sensors_modifier": (-20, 20),
+        "shields_modifier": (-100, 100),
+    },
+    rows=(
+        RowList(
+            name="protection",
+            model=VehicleMachineryProtection,
+            owner="machinery",
+            hint=(
+                "Protection it adds to the vehicle's pool while installed and working, per "
+                "protection type (negative takes some away)."
+            ),
+            fields={
+                "protection_type": "A protection type, by name or id.",
+                "value": "The protection, -100 to 100 (1 if left out).",
+            },
+            choices={"protection_type": everything(ProtectionType)},
+            ranges={"value": (-100, 100)},
+            required=("protection_type",),
+            unique="protection_type",
+        ),
+    ),
     required=("name", "kind"),
     category=None,
     plural="vehicle machinery",
@@ -236,6 +293,11 @@ VEHICLE_MACHINERY = ObjectSpec(
         "item": str(machinery.item) if machinery.item_id else None,
         "price": machinery.price,
         "rarity": f"{machinery.get_rarity_display()} ({machinery.rarity})",
+        **{
+            f"{name} modifier": f"{getattr(machinery, f'{name}_modifier'):+d}"
+            for name in ("handling", "speed", "size", "structure", "sensors", "shields")
+            if getattr(machinery, f"{name}_modifier")
+        },
     },
     related=("weapon", "item"),
 )

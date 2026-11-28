@@ -591,6 +591,56 @@ class VehiclesTest(GearTestCase):
             hidden,
         )
 
+    def test_added_with_its_default_machinery_and_its_modifiers(self):
+        from apps.vehicles.models import VehicleMachinery, VehicleMount
+
+        plating = self.scoped(
+            VehicleMachinery.objects.create(
+                name_de="Zusatzpanzerung",
+                name_en="Extra plating",
+                kind="armor",
+                size=1,
+                handling_modifier=-1,
+                structure_modifier=4,
+            )
+        )
+        plating.vehiclemachineryprotection_set.create(
+            protection_type=self.normal, value=2
+        )
+        hull = VehicleMount.objects.create(
+            vehicle=self.car, kind="armor", size=1, default_machinery=plating
+        )
+        VehicleMount.objects.filter(pk=self.roof.pk).update(default_machinery=self.gun)
+        path = self.add("vehicles", id=self.car.pk)
+        row = self.pc.charactervehicle_set.get()
+        self.assertEqual(
+            dict(row.charactervehiclemachinery_set.values_list("mount", "machinery")),
+            {self.roof.pk: self.gun.pk, hull.pk: plating.pk},
+        )
+        text = self.call("read", path=path)
+        for line in (
+            "handling: -1",
+            "structure: 16\nstructure_max: 16",
+            '"protection_type": "Normal", "value": 4',
+            '"machinery": "Extra plating", "handling": -1, "structure": 4, '
+            '"protection Normal": 2',
+        ):
+            with self.subTest(line=line):
+                self.assertIn(line, text)
+        # The plating's protection may be spent; the larger structure taken.
+        self.call(
+            "write",
+            path=path,
+            fields={
+                "structure_damage": 15,
+                "protection_used": [{"protection_type": "Normal", "value": 4}],
+            },
+        )
+        self.assertIn(
+            "structure_damage: must be from 0 to 16",
+            self.refused(path, {"structure_damage": 17}),
+        )
+
     def test_without_the_extension_none_are_offered(self):
         self.pc.extensions.remove(self.vehicles)
         text = self.refused(self.path("vehicles"), {"id": self.car.pk})

@@ -920,7 +920,10 @@ class VehicleObject(CurrencyBudgetMixin, CharacterObject):
 
     def add(self, pk):
         obj = self.get_object(pk)
-        self.character.charactervehicle_set.create(vehicle=obj)
+        # A catalog vehicle comes with its mounts' default machinery.
+        self.character.charactervehicle_set.create(
+            vehicle=obj
+        ).install_default_machinery()
 
 
 class SpellObject(CharacterObject):
