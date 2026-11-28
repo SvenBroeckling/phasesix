@@ -4349,6 +4349,7 @@ class SpellExtensionTests(TestCase):
         from apps.magic.models import (
             BaseSpell,
             SpellOrigin,
+            SpellShape,
             SpellTemplate,
             SpellTemplateCategory,
             SpellType,
@@ -4419,6 +4420,12 @@ class SpellExtensionTests(TestCase):
             )
             template.extensions.add(extension)
             cls.templates[name] = template
+        cls.templates["Kegel"].spelltemplatemodifier_set.create(
+            shape_change=SpellShape.objects.create(name_de="Kegel")
+        )
+        cls.templates["Kegel"].spelltemplatemodifier_set.create(
+            attribute="range", attribute_modifier=5
+        )
 
     def setUp(self):
         self.client.force_login(self.owner)
@@ -4475,8 +4482,8 @@ class SpellExtensionTests(TestCase):
         response = self.client.get(modal)
         self.assertEqual(
             [
-                (str(category), [str(t) for t in category.offered_templates])
-                for category in response.context["spell_template_categories"]
+                (str(group.category), [str(offer.template) for offer in group.offers])
+                for group in response.context["menu"].groups
             ],
             [("Form", ["Kegel"])],
         )
@@ -4497,6 +4504,32 @@ class SpellExtensionTests(TestCase):
                 )
             ),
             ["Kegel"],
+        )
+        # The modal then shows it as applied, its shape as the spell's own, and the
+        # spell's values as the sheet reads them.
+        menu = self.client.get(modal).context["menu"]
+        (offer,) = menu.groups[0].offers
+        effects = {str(effect.label): effect for effect in offer.effects}
+        self.assertEqual(offer.applied, 1)
+        self.assertTrue(effects["Form"].active)
+        reach = self.row.range
+        self.assertEqual(
+            (effects["Reichweite"].before, effects["Reichweite"].after),
+            (reach, reach + 5),
+        )
+        self.assertEqual(menu.applied, [("Kegel", 1)])
+        row = type(self.row).objects.get(pk=self.row.pk)
+        self.assertEqual(
+            [value for _label, value in menu.stats],
+            [
+                row.power,
+                row.range,
+                row.actions,
+                row.arcana_cost,
+                row.variant,
+                row.spell_type,
+                row.shape,
+            ],
         )
 
 

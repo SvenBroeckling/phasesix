@@ -2,7 +2,6 @@
 
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Prefetch
 from django.http import Http404, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.views import View
@@ -10,8 +9,9 @@ from django.views.generic import TemplateView
 
 from apps.campaigns.consumers import roll_and_send
 from apps.characters.models import CharacterRecipe, CharacterSpell
+from apps.characters.spell_modifications import spell_modification_menu
 from apps.characters.views.base import OK, CharacterEditView
-from apps.magic.models import SpellTemplate, SpellTemplateCategory
+from apps.magic.models import SpellTemplate
 from apps.potions.models import RecipeIngredient
 
 
@@ -51,7 +51,10 @@ class XhrAddSpellTemplateView(CharacterEditView, TemplateView):
 
     def get_context_data(self, **kwargs):
         character_spell = get_object_or_404(
-            CharacterSpell.objects.select_related("character"), id=kwargs["pk"]
+            CharacterSpell.objects.select_related(
+                "character", "spell__type", "spell__variant", "spell__shape"
+            ),
+            id=kwargs["pk"],
         )
         character = character_spell.character
         # As the POST (CharacterEditView): only who may edit the character.
@@ -59,24 +62,21 @@ class XhrAddSpellTemplateView(CharacterEditView, TemplateView):
             raise PermissionDenied()
         templates = (
             SpellTemplate.objects.offered_to(character)
-            .prefetch_related("spelltemplatemodifier_set")
+            .select_related("category")
+            .prefetch_related(
+                "spelltemplatemodifier_set__variant_change",
+                "spelltemplatemodifier_set__type_change",
+                "spelltemplatemodifier_set__shape_change",
+            )
             .order_by("pk")
         )
 
         context = super().get_context_data(**kwargs)
         context["character"] = character
         context["character_spell"] = character_spell
-        # Only categories with templates the character may add, each with those.
-        context["spell_template_categories"] = (
-            SpellTemplateCategory.objects.filter(spelltemplate__in=templates)
-            .distinct()
-            .order_by("pk")
-            .prefetch_related(
-                Prefetch(
-                    "spelltemplate_set", queryset=templates, to_attr="offered_templates"
-                )
-            )
-        )
+        # Per category (only those with templates the character may add): what each
+        # template changes on this spell and costs, and what the spell has already.
+        context["menu"] = spell_modification_menu(character_spell, templates)
         return context
 
     def edit(self, request, character, **kwargs):
