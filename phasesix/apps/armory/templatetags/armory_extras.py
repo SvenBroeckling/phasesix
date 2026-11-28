@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 from django.template import Context, Library, Template
 
 from apps.armory.models import Item, RiotGear, Weapon
@@ -110,6 +112,9 @@ def object_widget(
                 "hide_motives": hide_motives,
                 "world": context.get("world", None),
                 "user": context["user"],
+                # The list's GET parameters, e.g. the body modification list opened
+                # for one socket (?socket=, its card installs there in one click).
+                "request": context.get("request"),
                 # One set of wiki links for every card of the page.
                 "wiki_links_cache": wiki_links_cache(context),
             }
@@ -161,7 +166,9 @@ def searchable_object_card_list(
     """The card list of ``character_object`` with its open tab's first cards
     (``apps.characters.card_list``, which also answers its tabs and searches)."""
     request = context["request"]
-    panes = inline_panes(request, character_object)
+    # A list can open with filters chosen (``?socket=head``, the body tab's per-socket add).
+    q, chosen = character_object.read_search(request.GET)
+    panes = inline_panes(request, character_object, q, chosen)
     return {
         **card_context(request, character_object, add_button),
         "user": context["user"],
@@ -169,7 +176,11 @@ def searchable_object_card_list(
         "initial_pane": character_object.initial_pane,
         "has_objects": any(pane.total for pane, _page in panes),
         "list_url": list_url(request, character_object),
-        "card_filters": with_choices(character_object.card_filters),
+        "card_filters": [
+            replace(card_filter, value=chosen.get(card_filter.param, ""))
+            for card_filter in with_choices(character_object.card_filters)
+        ],
+        "preset_search": bool(chosen),
     }
 
 

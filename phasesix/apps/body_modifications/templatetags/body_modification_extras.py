@@ -37,3 +37,16 @@ def body_modification_widget(
         }
     )
     return context
+
+
+@register.filter
+def socket_for(body_modification, identifier):
+    """The modification's ``BodyModificationSocketLocation`` at the socket location
+    ``identifier`` (the body tab opens the list for one socket, ``?socket=``), or
+    None when it doesn't fit there. Reads the prefetched socket locations."""
+    if not identifier:
+        return None
+    for socket in body_modification.bodymodificationsocketlocation_set.all():
+        if socket.socket_location.identifier == identifier:
+            return socket
+    return None

@@ -1,0 +1,88 @@
+{% load i18n %}
+{% comment %}
+  A socket location on the body plate (characters/fragments/body_modifications.html, `socket`:
+  apps.characters.body_mod_sheet.Socket): its sockets as pips (used, free), the modifications installed there with
+  their power state, priority, switch and rolls, and for editors with the extension bodymod one add that opens the
+  list for this socket (?socket=, BodyModificationObject.card_filters). Needs `object`, `may_edit`,
+  `body_modifications_addable`.
+{% endcomment %}
+{% with location=socket.location %}
+  <section class="body-socket is-{{ socket.place }}{% if not socket.rows %} is-empty{% endif %}"
+           aria-labelledby="body-socket-{{ object.id }}-{{ location.identifier }}">
+    <header class="body-socket-head">
+      <i class="{{ location.gi_icon_class|default:'gi gi-delapouite-plug' }} body-socket-icon" aria-hidden="true"></i>
+      <h4 class="body-socket-name" id="body-socket-{{ object.id }}-{{ location.identifier }}">{{ location }}</h4>
+      {% blocktrans asvar sockets_label with used=socket.used total=socket.total %}{{ used }} of {{ total }} sockets used{% endblocktrans %}
+      <span class="body-socket-pips" role="img" aria-label="{{ sockets_label }}" title="{{ sockets_label }}">
+        {% for used in socket.pips %}<span class="body-socket-pip{% if used %} is-used{% endif %}"></span>{% endfor %}
+      </span>
+      {% if may_edit and body_modifications_addable %}
+        {% blocktrans asvar add_label with location=location %}Add to {{ location }}{% endblocktrans %}
+        <button type="button" class="btn btn-sm body-socket-add"
+                data-modal-url="{% url 'characters:xhr_character_objects' pk=object.id object_type="body_modification" %}?socket={{ location.identifier|urlencode }}"
+                data-modal-size-class="modal-xl"
+                data-modal-event-after="refresh-character-body_modifications"
+                data-modal-title="{% trans 'Add Body Modification' %}: {{ location }}"
+                title="{{ add_label }}">
+          <i class="fas fa-plus fa-fw" aria-hidden="true"></i>
+          <span class="visually-hidden">{{ add_label }}</span>
+        </button>
+      {% endif %}
+    </header>
+
+    <ul class="body-socket-mods">
+      {% for mod in socket.rows %}
+        {% with row=mod.row modification=mod.modification %}
+          <li class="body-mod is-{{ mod.state }}">
+            <div class="body-mod-main">
+              <button type="button" class="body-mod-name"
+                      data-sidebar-right-title="{{ modification.name }}"
+                      data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=row.id sidebar_template="body_modification" %}">
+                <span class="body-mod-lamp" aria-hidden="true"></span>
+                <span>{{ modification.name }}</span>
+                <span class="visually-hidden">
+                  ({% if mod.state == "on" %}{% trans "On" context "body modification" %}{% elif mod.state == "off" %}{% trans "off" context "body modification" %}{% else %}{% trans "offline" context "body modification" %}{% endif %})
+                </span>
+              </button>
+              {% if row.socket_amount > 1 %}
+                <span class="body-mod-sockets" title="{{ sockets_label }}">&times;{{ row.socket_amount }}</span>
+              {% endif %}
+              {% if may_edit and row.is_switchable %}
+                <button type="button" class="btn btn-sm body-mod-switch" aria-pressed="{{ row.is_active|yesno:'true,false' }}"
+                        data-action-trigger-url="{% url 'characters:xhr_modify_body_modification' pk=object.id body_modification_pk=row.id mode="switch_active" %}"
+                        data-action-trigger-event-after="refresh-character-body_modifications"
+                        title="{% if row.is_active %}{% trans 'Turn off' %}{% else %}{% trans 'Turn on' %}{% endif %}">
+                  <i class="gi gi-lord-berandas-power-button" aria-hidden="true"></i>
+                  <span class="visually-hidden">{% if row.is_active %}{% trans 'Turn off' %}{% else %}{% trans 'Turn on' %}{% endif %}: {{ modification.name }}</span>
+                </button>
+              {% endif %}
+            </div>
+            {% if mod.state == "offline" or row.power_priority and modification.energy_consumption_ma > 0 %}
+              <p class="body-mod-status">
+                {% if mod.state == "offline" %}<span class="is-offline">{% trans "offline, not enough energy" %}</span>{% endif %}
+                {% if row.power_priority and modification.energy_consumption_ma > 0 %}<span>{{ row.get_power_priority_display|capfirst }}</span>{% endif %}
+              </p>
+            {% endif %}
+            {% if mod.rolls %}
+              <div class="body-mod-rolls">
+                {% for roll in mod.rolls %}
+                  <button type="button" class="btn btn-sm body-mod-roll dice-roll"
+                          data-dice-roll="{% if roll.dice_roll %}{{ roll.dice_roll }}{% else %}{{ roll.dice }}d6{% endif %}"
+                          data-dice-header="{{ roll.header }}"
+                          data-dice-description="{% if roll.dice_roll %}{{ roll.dice_roll }}{% else %}{{ roll.dice }}{% trans 'd6' %}{% endif %}"
+                          data-dice-character="{{ object.id }}">
+                    <i class="fas fa-dice-five" aria-hidden="true"></i>
+                    <span>{{ roll.label }}</span>
+                    <span class="body-mod-roll-dice">{% if roll.dice_roll %}{{ roll.dice_roll }}{% else %}{{ roll.dice }}{% trans "d6" %}{% endif %}</span>
+                  </button>
+                {% endfor %}
+              </div>
+            {% endif %}
+          </li>
+        {% endwith %}
+      {% empty %}
+        <li class="body-socket-empty">{% trans "No modification yet" %}</li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endwith %}

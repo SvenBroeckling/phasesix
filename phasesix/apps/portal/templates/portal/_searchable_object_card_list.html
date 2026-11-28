@@ -18,6 +18,9 @@
     {% if has_objects %}
        data-has-objects
     {% endif %}
+    {% if preset_search %}
+       data-preset-search
+    {% endif %}
        data-added-label="{% trans 'Added' %}"
        data-bought-label="{% trans 'Bought' %}"
        data-load-error-label="{% trans 'The cards could not be loaded.' %}"

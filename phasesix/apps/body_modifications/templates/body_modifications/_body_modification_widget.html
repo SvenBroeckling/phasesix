@@ -102,19 +102,41 @@
     {% endif %}
 
     {% if character %}
-      <div class="dropdown body-modification-card-action">
-        <button class="btn btn-sm btn-primary dropdown-toggle d-flex align-items-center"
-                type="button"
-                id="socket-dropdown-{{ body_modification.id }}"
-                data-danger="{% trans 'Not possible' %}"
-                data-success="{% trans 'Added' %}"
-                data-bs-toggle="dropdown"
-                aria-expanded="false">
-          <i class="gi gi-delapouite-plug me-1"></i>
-          {% trans 'Add' %}
-        </button>
-        <ul class="dropdown-menu" aria-labelledby="socket-dropdown-{{ body_modification.id }}">
-          {% with socket_locations=body_modification.bodymodificationsocketlocation_set.all %}
+      {# Opened for one socket (the body tab's add, ?socket=): installing there is one click, the rest is in the menu. #}
+      {% with socket_param=request.GET.socket %}{% with chosen=body_modification|socket_for:socket_param socket_locations=body_modification.bodymodificationsocketlocation_set.all %}
+        <div class="btn-group body-modification-card-action">
+          {% if chosen %}
+            <form action="{% url 'characters:xhr_character_objects' pk=character.id object_type='body_modification' %}"
+                  data-fetch-form="true"
+                  data-fetch-form-event-after="refresh-character-body_modifications"
+                  method="post">
+              {% csrf_token %}
+              <input type="hidden" name="object_id" value="{{ body_modification.id }}">
+              <input type="hidden" name="socket_location_pk" value="{{ chosen.socket_location.id }}">
+              <input type="hidden" name="action" value="add">
+              <button class="btn btn-sm btn-primary d-flex align-items-center" type="submit"
+                      data-danger="{% trans 'Not possible' %}"
+                      data-success="{% trans 'Added' %}">
+                <i class="{{ chosen.socket_location.gi_icon_class|default:'gi gi-delapouite-plug' }} me-1" aria-hidden="true"></i>
+                {% blocktrans with location=chosen.socket_location %}Install: {{ location }}{% endblocktrans %}
+              </button>
+            </form>
+          {% endif %}
+          <button class="btn btn-sm {% if chosen %}btn-outline-primary dropdown-toggle dropdown-toggle-split{% else %}btn-primary dropdown-toggle d-flex align-items-center{% endif %}"
+                  type="button"
+                  id="socket-dropdown-{{ body_modification.id }}"
+                  data-danger="{% trans 'Not possible' %}"
+                  data-success="{% trans 'Added' %}"
+                  data-bs-toggle="dropdown"
+                  aria-expanded="false">
+            {% if chosen %}
+              <span class="visually-hidden">{% trans 'More ways to add' %}</span>
+            {% else %}
+              <i class="gi gi-delapouite-plug me-1" aria-hidden="true"></i>
+              {% trans 'Add' %}
+            {% endif %}
+          </button>
+          <ul class="dropdown-menu" aria-labelledby="socket-dropdown-{{ body_modification.id }}">
             <li><h6 class="dropdown-header">{% trans 'Add' %}</h6></li>
             {% for sl in socket_locations %}
               <li>
@@ -148,9 +170,9 @@
                 </li>
               {% endfor %}
             {% endif %}
-          {% endwith %}
-        </ul>
-      </div>
+          </ul>
+        </div>
+      {% endwith %}{% endwith %}
     {% endif %}
 
     {% if user.is_superuser %}

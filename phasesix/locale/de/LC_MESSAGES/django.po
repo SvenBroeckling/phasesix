@@ -22950,6 +22950,56 @@ msgid "Rename %(name)s"
 msgstr "%(name)s umbenennen"
 
 #, python-format
+msgid "Install: %(location)s"
+msgstr "Einbauen: %(location)s"
+
+msgid "More ways to add"
+msgstr "Weitere Einbauorte und Kauf"
+
+msgid "Healing and spells"
+msgstr "Heilung und Zauber"
+
+msgid "Healing"
+msgstr "Heilung"
+
+#, python-format
+msgid "minimum roll +%(amount)s"
+msgstr "Mindestwurf +%(amount)s"
+
+#, python-format
+msgid "%(used)s of %(total)s sockets used"
+msgstr "%(used)s von %(total)s Fassungen belegt"
+
+#, python-format
+msgid "Add to %(location)s"
+msgstr "%(location)s: Modifikation einbauen"
+
+msgid "No effects yet."
+msgstr "Noch ohne Auswirkungen."
+
+#, python-format
+msgid "%(free)s mA free"
+msgstr "%(free)s mA frei"
+
+#, python-format
+msgid "%(free)s mA surplus: switching on an active modification takes a Resistance roll against a discharge."
+msgstr "%(free)s mA Überschuss: Wer eine aktive Modifikation einschaltet, würfelt auf Resistenz gegen einen Stromschlag."
+
+#, python-format
+msgid "Biostrain %(value)s, effects above 5, 10 and 15"
+msgstr "Biolast %(value)s, Auswirkungen ab 6, 11 und 16"
+
+#, python-format
+msgid "From %(limit)s: Endurance and rest dice drop."
+msgstr "Ab %(limit)s sinken Ausdauer und Rastwürfel."
+
+#, python-format
+msgid "Endurance −%(tier)s, %(tier)s rest die fewer"
+msgid_plural "Endurance −%(tier)s, %(tier)s rest dice fewer"
+msgstr[0] "Ausdauer −%(tier)s, %(tier)s Rastwürfel weniger"
+msgstr[1] "Ausdauer −%(tier)s, %(tier)s Rastwürfel weniger"
+
+#, python-format
 #~ msgid "Belongs to %(owner)s"
 #~ msgstr "Gehört %(owner)s"
 

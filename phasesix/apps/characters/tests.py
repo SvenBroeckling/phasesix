@@ -3548,10 +3548,28 @@ class CharacterDetailTabsTests(TestCase):
         self.assertContains(response, "Kunstauge")
         self.assertNotContains(response, picker)
 
-        # With bodymod the sheet offers them again.
+        # With bodymod the sheet offers them again: each socket adds with the
+        # list opened for it (only what fits there, one click to install there).
         self.enable("bodymod")
-        self.assertContains(self.client.get(fragment), picker)
-        self.assertEqual(self.client.get(picker).status_code, 200)
+        self.assertContains(self.client.get(fragment), f"{picker}?socket=torso")
+        head = SocketLocation.objects.create(name_de="Kopf", identifier="head")
+        visor = BodyModification.objects.create(name_de="Visor", type=eye.type, price=0)
+        visor.extensions.add(*self.character.extensions.all())
+        BodyModificationSocketLocation.objects.create(
+            body_modification=visor, socket_location=head
+        )
+        for socket, shown, hidden in (("torso", eye, visor), ("head", visor, eye)):
+            with self.subTest(socket=socket):
+                response = self.client.get(picker, {"socket": socket})
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, f'name="object_id" value="{shown.pk}"')
+                self.assertNotContains(
+                    response, f'name="object_id" value="{hidden.pk}"'
+                )
+                self.assertContains(response, "data-preset-search")
+        self.assertContains(
+            self.client.get(picker), f'name="object_id" value="{visor.pk}"'
+        )
         self.client.post(picker, add)
         self.assertEqual(self.character.characterbodymodification_set.count(), 2)
 
@@ -6222,6 +6240,36 @@ class BodyModificationPowerTests(TestCase):
             "Nachtsicht",
             [e.label for e in self.character.base_protection_breakdown().entries],
         )
+
+    def test_the_tab_reads_the_energy_and_the_biostrain(self):
+        from apps.characters.body_mod_sheet import Strain, body_panel
+
+        self.install(self.generator, self.arm, self.eye)
+        self.character.clear_aspect_modifiers_cache()
+        panel = body_panel(self.character)
+        torso = next(s for s in panel.sockets if s.location == self.torso)
+        self.assertEqual(
+            (torso.place, [m.modification.name for m in torso.rows], torso.used),
+            ("torso", ["Generator", "Cyberarm", "Nachtsicht"], 3),
+        )
+        self.assertEqual([m.state for m in torso.rows], ["on", "on", "offline"])
+        self.assertEqual(
+            (panel.energy.supply, panel.energy.demand, panel.energy.shortfall),
+            (3, 2, 1),
+        )
+        # The rulebook's tiers: above 5, 10 and 15; half of it (rounded up)
+        # on the minimum roll of healing.
+        for value, tier, minimum in (
+            (0, 0, 0),
+            (5, 0, 3),
+            (6, 1, 3),
+            (11, 2, 6),
+            (16, 3, 8),
+        ):
+            with self.subTest(biostrain=value):
+                strain = Strain(value, magic=False)
+                self.assertEqual((strain.tier, strain.minimum_roll), (tier, minimum))
+                self.assertEqual(len(strain.effects), bool(minimum) + bool(tier))
 
     def test_the_sheet_and_the_sidebars_say_what_is_offline(self):
         _generator, arm, eye = self.install(self.generator, self.arm, self.eye)
