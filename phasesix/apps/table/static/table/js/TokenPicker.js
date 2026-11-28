@@ -13,6 +13,7 @@ const DRAG_TYPE = "application/x-phasesix-token-source";
 const GROUPS = /** @type {const} */ ([
   ["character", "tokens.characters"],
   ["pet", "tokens.pets"],
+  ["vehicle", "tokens.vehicles"],
   ["npc", "tokens.npcs"],
   ["plot_foe", "tokens.plotFoes"],
 ]);
@@ -249,6 +250,7 @@ function isSourceDrag(event) {
  */
 export function sourceLink(kind, id) {
   if (kind === "pet") return { character_foe_id: id };
+  if (kind === "vehicle") return { character_vehicle_id: id };
   if (kind === "plot_foe") return { foe_id: id };
   return { character_id: id };
 }

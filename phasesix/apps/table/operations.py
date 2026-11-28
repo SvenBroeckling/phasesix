@@ -156,6 +156,8 @@ def get_object(table, object_id, queryset=None, include_hidden=True):
         "foe",
         "character_foe__foe",
         "character_foe__character",
+        "character_vehicle__vehicle",
+        "character_vehicle__character",
         *PLOT_ITEM_RELATED,
     ).first()
     if obj is None:
@@ -366,9 +368,19 @@ def token_patch(table, patch):
         defaults.pop("kind")
         defaults.pop("url")
     x, y = patch.get("x", 0.0), patch.get("y", 0.0)
+    snapped = None
     if "width" not in patch and "height" not in patch:
-        size = protocol.grid_cell_at(table, x, y) or sources.TOKEN_SIZE
-        patch["width"] = patch["height"] = size
+        # A vehicle spans several cells (``sources.vehicle_cells``), every
+        # other source one.
+        cells = max(
+            1, round(defaults.get("width", sources.TOKEN_SIZE) / sources.TOKEN_SIZE)
+        )
+        cell = protocol.grid_cell_at(table, x, y)
+        patch["width"] = patch["height"] = (cell or sources.TOKEN_SIZE) * cells
+        if cell and cells > 1:
+            # The client snaps a drop into one cell; a bigger token lines up
+            # with the grid lines instead, as a moved one does.
+            snapped = protocol.snap_drop(table, x, y, patch["width"])
     width = patch.get("width", defaults.get("width", sources.TOKEN_SIZE))
     height = patch.get("height", defaults.get("height", sources.TOKEN_SIZE))
     default_data = defaults.pop("data", {})
@@ -376,7 +388,7 @@ def token_patch(table, patch):
     if "health" in default_data and patch.get("character_foe_id"):
         data["health"] = default_data["health"]
     patch = {**defaults, **patch, "data": data}
-    patch["x"], patch["y"] = x - width / 2, y - height / 2
+    patch["x"], patch["y"] = snapped or (x - width / 2, y - height / 2)
     return patch
 
 
@@ -709,6 +721,8 @@ def broadcast_fog_changes(table, changes, told=()):
                     "foe",
                     "character_foe__foe",
                     "character_foe__character",
+                    "character_vehicle__vehicle",
+                    "character_vehicle__character",
                     *PLOT_ITEM_RELATED,
                 )
                 .prefetch_related("controlled_by")

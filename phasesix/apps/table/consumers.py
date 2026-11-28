@@ -659,6 +659,8 @@ class TableConsumer(WebsocketConsumer):
                 "foe",
                 "character_foe__foe",
                 "character_foe__character",
+                "character_vehicle__vehicle",
+                "character_vehicle__character",
                 *PLOT_ITEM_RELATED,
             ).prefetch_related("controlled_by")
         }

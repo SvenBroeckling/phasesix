@@ -22,7 +22,7 @@ from django.utils.translation import gettext as _
 
 from apps.table.models import Table, TableObject
 from apps.table.path_styles import PATH_MARKERS, PATH_MOTIONS, PATH_STYLES
-from apps.table.sources import campaign_foes, campaign_pets, npcs
+from apps.table.sources import campaign_foes, campaign_pets, npcs, table_vehicles
 
 # What this consumer and the table's JavaScript speak (``protocolVersion.js``
 # holds the same number; a test keeps them equal). Raise both in every change
@@ -42,7 +42,7 @@ GM_FIELDS = (*UPDATE_FIELDS, *GM_ONLY_FIELDS)
 PLAYER_FIELDS = TRANSFORM_FIELDS
 # ``foe_id`` names a foe of the campaign plot; the token links it and keeps
 # its own health.
-SOURCE_LINKS = ("character_id", "character_foe_id", "foe_id")
+SOURCE_LINKS = ("character_id", "character_foe_id", "foe_id", "character_vehicle_id")
 CREATE_FIELDS = (*GM_FIELDS, *SOURCE_LINKS)
 CREATE_KINDS = (
     TableObject.KIND_NOTE,
@@ -1044,6 +1044,13 @@ def _clean_value(table, field, value):
         if not campaign_pets(table.scope).filter(pk=value).exists():
             raise ProtocolError(_("unknown pet"))
         return value
+    if field == "character_vehicle_id":
+        if value is None:
+            return None
+        value = _database_id(field, value)
+        if not table_vehicles(table.scope).filter(pk=value).exists():
+            raise ProtocolError(_("unknown vehicle"))
+        return value
     if field == "foe_id":
         if value is None:
             return None
@@ -1168,6 +1175,15 @@ def scaled_path_nodes(nodes, sx, sy):
         }
         for node in nodes
     ]
+
+
+def snap_drop(table, x, y, size):
+    """Top left of a new ``size`` × ``size`` token dropped at x/y, snapped to
+    the grid of the battlemap there if it snaps; None otherwise."""
+    battlemap = battlemap_at(_battlemaps(table), x, y)
+    if battlemap is None or not _grid_snaps(battlemap):
+        return None
+    return snap_position(battlemap, _grid_size(battlemap), x, y, size, size)
 
 
 def grid_cell_at(table, x, y):
@@ -1391,6 +1407,8 @@ def carry_tokens_on(battlemap, before, include_hidden=True):
             "foe",
             "character_foe__foe",
             "character_foe__character",
+            "character_vehicle__vehicle",
+            "character_vehicle__character",
         )
         .prefetch_related("controlled_by")
         # A stable lock order, so concurrent carries can't deadlock.

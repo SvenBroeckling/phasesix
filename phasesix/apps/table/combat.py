@@ -143,6 +143,8 @@ def tokens_for(table, token_ids, user, is_gm):
             "foe",
             "character_foe__foe",
             "character_foe__character",
+            "character_vehicle__vehicle",
+            "character_vehicle__character",
         )
     }
     result = []
@@ -303,6 +305,8 @@ def combatants_to_roll(table, content, user, is_gm):
         "token__foe",
         "token__character_foe__foe",
         "token__character_foe__character",
+        "token__character_vehicle__vehicle",
+        "token__character_vehicle__character",
     )
     if content.get("who") == "npcs":
         require_gm(is_gm)

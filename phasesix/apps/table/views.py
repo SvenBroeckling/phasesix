@@ -286,6 +286,9 @@ class TableDetailView(TemplateView):
             "pet_panel_url": reverse(
                 "table:pet_panel", kwargs={"pk": uuid.UUID(int=0)}
             ).replace("/00000000-0000-0000-0000-000000000000/", "/{id}/"),
+            "vehicle_panel_url": reverse(
+                "table:vehicle_panel", kwargs={"pk": uuid.UUID(int=0)}
+            ).replace("/00000000-0000-0000-0000-000000000000/", "/{id}/"),
             "portrait_url": reverse(
                 "table:portrait",
                 kwargs={"pk": self.table.pk, "object_id": uuid.UUID(int=0)},
@@ -636,6 +639,60 @@ class PetPanelView(TemplateView):
             resistances=list(pet.foe.resistances.all()),
             weaknesses=list(pet.foe.weaknesses.all()),
             room_url=room_url(self.request, pet.character.ws_room_name),
+        )
+        return context
+
+
+def vehicle_token_for_user(user, pk):
+    """A vehicle token for the table's GM, or for its character's player while
+    the token is not hidden from players (as a pet token)."""
+    token = get_object_or_404(
+        TableObject.objects.filter(
+            pk=pk, kind=TableObject.KIND_TOKEN, character_vehicle__isnull=False
+        ).select_related(
+            "table__campaign",
+            "table__plot",
+            "character_vehicle__character",
+            "character_vehicle__vehicle__type",
+        )
+    )
+    if not user.is_authenticated or not (
+        token.table.is_gm(user)
+        or (
+            token.character_vehicle.character.created_by_id == user.pk
+            and not token.hidden_from_players
+        )
+    ):
+        raise PermissionDenied
+    return token
+
+
+@method_decorator(xframe_options_sameorigin, name="dispatch")
+class VehiclePanelView(TemplateView):
+    """A vehicle token's panel: for now its values and machinery, read only
+    (VT1a); VT1b replaces it with the sheet's vehicle panel and its controls."""
+
+    template_name = "table/vehicle_panel.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        self.token = vehicle_token_for_user(request.user, kwargs["pk"])
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        vehicle = self.token.character_vehicle
+        installed = {
+            row.mount_id: row
+            for row in vehicle.charactervehiclemachinery_set.select_related("machinery")
+        }
+        context.update(
+            token=self.token,
+            vehicle=vehicle,
+            values=vehicle.values(),
+            mounts=[
+                (mount, installed.get(mount.pk))
+                for mount in vehicle.vehicle.vehiclemount_set.all()
+            ],
         )
         return context
 

@@ -42,6 +42,7 @@ export function veilOf(object) {
     character_id: null,
     foe_id: null,
     character_foe_id: null,
+    character_vehicle_id: null,
     owner_character_id: null,
     data: sealed ? { sealed: true } : {},
   };

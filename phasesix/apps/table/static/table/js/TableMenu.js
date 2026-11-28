@@ -44,7 +44,13 @@ export class TableMenu {
     const openCharacter = this.table.canOpenCharacter(object)
       ? {
           label: t(
-            object.data.character_foe_id != null ? "pet.open" : object.data.character_id != null ? "character.open" : "foe.open",
+            object.data.character_vehicle_id != null
+              ? "vehicle.open"
+              : object.data.character_foe_id != null
+                ? "pet.open"
+                : object.data.character_id != null
+                  ? "character.open"
+                  : "foe.open",
           ),
           action: () => this.table.openCharacter(object),
         }

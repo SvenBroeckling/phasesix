@@ -92,7 +92,8 @@ def clone_table(
                 character_id = _npc_id(npc_map, source.character_id)
                 if character_id is None:
                     continue
-            if source.character_foe_id:
+            # Pets and vehicles belong to the campaign's characters.
+            if source.character_foe_id or source.character_vehicle_id:
                 continue
             data = copy.deepcopy(source.data)
             if (

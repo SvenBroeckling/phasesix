@@ -256,6 +256,8 @@ class TableObjectQuerySet(models.QuerySet):
             "foe",
             "character_foe__foe",
             "character_foe__character",
+            "character_vehicle__vehicle",
+            "character_vehicle__character",
             *(PLOT_ITEM_RELATED if for_gm else ()),
         ).prefetch_related("controlled_by")
 
@@ -355,6 +357,15 @@ class TableObject(PhaseSixModel):
         blank=True,
         verbose_name=_("pet"),
     )
+    # A vehicle of one of the table's characters; its character's player
+    # controls the token (VT1a).
+    character_vehicle = models.ForeignKey(
+        "characters.CharacterVehicle",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        verbose_name=_("vehicle"),
+    )
     # The handout or location of the table's plot made from this image
     # (``plot_items.create_plot_item``), at most one; written by the server
     # only. Either side is deleted and renamed on its own.
@@ -430,7 +441,21 @@ class TableObject(PhaseSixModel):
             and self.character_foe.character.created_by_id == user.pk
         ):
             return True
+        if (
+            self.character_vehicle_id
+            and self.character_vehicle.character.created_by_id == user.pk
+        ):
+            return True
         return user.pk in self.controller_ids()
+
+    @property
+    def owner_character_id(self):
+        """The character a pet or vehicle token belongs to, else None."""
+        if self.character_foe_id:
+            return self.character_foe.character_id
+        if self.character_vehicle_id:
+            return self.character_vehicle.character_id
+        return None
 
     def get_url(self):
         """The uploaded file, else the image of a token's character or foe."""
@@ -442,6 +467,8 @@ class TableObject(PhaseSixModel):
 
         if self.character_foe_id:
             return pet_image_url(self.character_foe)
+        if self.character_vehicle_id:
+            return token_image_url(self.character_vehicle.vehicle)
         if self.foe_id:
             return token_image_url(self.foe)
         if self.character_id:
@@ -528,10 +555,10 @@ class TableObject(PhaseSixModel):
             "character_id": self.character_id,
             "foe_id": self.foe_id,
             "character_foe_id": self.character_foe_id,
-            # The pet's owner, whose character panel the pet opens.
-            "owner_character_id": (
-                self.character_foe.character_id if self.character_foe_id else None
-            ),
+            "character_vehicle_id": self.character_vehicle_id,
+            # The character of a pet or vehicle: whose panel the pet opens,
+            # whose player may open the vehicle's, whose frame both wear.
+            "owner_character_id": self.owner_character_id,
             "data": self.data if for_gm else self.player_data(),
         }
         if for_gm and (self.handout_id or self.location_id):

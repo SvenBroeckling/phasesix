@@ -47,6 +47,7 @@ SOURCE_LINKS = {
     sources.KIND_CHARACTER: "character_id",
     sources.KIND_NPC: "character_id",
     sources.KIND_PET: "character_foe_id",
+    sources.KIND_VEHICLE: "character_vehicle_id",
     sources.KIND_PLOT_FOE: "foe_id",
     sources.KIND_WORLD_FOE: "foe_id",
 }
@@ -94,16 +95,18 @@ def _spot(table, position):
 class TokenCreator(Creator):
     kind = TableObject.KIND_TOKEN
     description = (
-        "A token of a player character, NPC, pet or foe with the defaults of "
-        "the table's token picker: its image, name, border colour and health; "
-        "a PC's or pet's player controls it. It is one cell of the battlemap "
-        "it lands on, else 100 px. Each foe token keeps its own health. "
+        "A token of a player character, NPC, pet, vehicle or foe with the "
+        "defaults of the table's token picker: its image, name, border colour "
+        "and health; a PC's player controls it and its pets and vehicles. It "
+        "is one cell of the battlemap it lands on, else 100 px; a vehicle is "
+        "square and 1 to 3 cells across by its size (1: 1, 2 and 3: 2, 4 and "
+        "5: 3). Each foe token keeps its own health. "
         '"auto" and "near" never put it on a map, as they take a spot that '
         'covers nothing, maps included: use {"on": ...} for that.'
     )
     fields = {
         "source": 'The token source as sources.md lists it: "<kind> <id>" with '
-        "kind character, npc, pet, plot_foe or world_foe, such as "
+        "kind character, npc, pet, vehicle, plot_foe or world_foe, such as "
         '"npc 12".',
         "count": "For a plot_foe or world_foe: how many tokens of it to place, "
         f"1 to {PlotElementFoe.MAX_COUNT} (default 1), such as a scene's count. "
@@ -118,7 +121,23 @@ class TokenCreator(Creator):
 
     def size(self, table, fields, position):
         side = grid_under(table, position) or sources.TOKEN_SIZE
-        return side, side
+        return side * self.cells(table, fields), side * self.cells(table, fields)
+
+    @staticmethod
+    def cells(table, fields):
+        """A vehicle's cells across (``sources.vehicle_cells``), else 1; an
+        unknown source is refused by ``create``."""
+        value = fields.get("source")
+        if not isinstance(value, str) or not value.strip().startswith(
+            sources.KIND_VEHICLE + " "
+        ):
+            return 1
+        try:
+            _kind, pk = reference("source", value, (sources.KIND_VEHICLE,))
+            vehicle = sources.get_source(table.scope, sources.KIND_VEHICLE, pk)
+        except (ValidationError, LookupError):
+            return 1
+        return sources.vehicle_cells(vehicle)
 
     def create(self, table, user, fields, values):
         kind, pk = reference("source", fields["source"], tuple(SOURCE_LINKS))

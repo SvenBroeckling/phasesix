@@ -310,15 +310,20 @@ export class Access extends Emitter {
   }
 
   /**
-   * Whether the user may open a token's sheet: the GM any character, foe or pet; a player their
-   * own characters and the pets of those that they see. (The table adds whether it has a panel.)
+   * Whether the user may open a token's sheet: the GM any character, foe, pet or vehicle; a player
+   * their own characters and the pets and vehicles of those that they see. (The table adds whether it has a panel.)
    * @param {AccessObject | null | undefined} object
    */
   mayOpenSheet(object) {
     if (!object || object.kind !== "token" || this.readOnly) return false;
     if (this.mayManage) return true;
-    const { character_id: characterId, character_foe_id: petId, owner_character_id: ownerId } = object.data;
-    if (petId != null) return this.sees(object) && ownerId != null && this.characters.includes(ownerId);
+    const {
+      character_id: characterId,
+      character_foe_id: petId,
+      character_vehicle_id: vehicleId,
+      owner_character_id: ownerId,
+    } = object.data;
+    if (petId != null || vehicleId != null) return this.sees(object) && ownerId != null && this.characters.includes(ownerId);
     return characterId != null && this.characters.includes(characterId);
   }
 

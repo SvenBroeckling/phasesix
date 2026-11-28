@@ -168,7 +168,7 @@ const INTERACTIVE = "button, input, select, textarea, label, a, [contenteditable
 export class Table {
   /**
    * @param {HTMLElement} root
-   * @param {{sync: Sync, players?: Player[], gmUserIds?: number[], maxUploadMb?: number, characterPanelUrl?: string, foePanelUrl?: string, petPanelUrl?: string,
+   * @param {{sync: Sync, players?: Player[], gmUserIds?: number[], maxUploadMb?: number, characterPanelUrl?: string, foePanelUrl?: string, petPanelUrl?: string, vehiclePanelUrl?: string,
    *   myCharacters?: OwnCharacter[], dicePrefs?: DicePrefsConfig | null, diceLogUrl?: string,
    *   tablePrefs?: import("./types.js").TablePrefsConfig | null,
    *   role?: import("./types.js").ConfigMe["role"], locked?: boolean, loginUrl?: string | null,
@@ -183,6 +183,7 @@ export class Table {
     characterPanelUrl,
     foePanelUrl,
     petPanelUrl,
+    vehiclePanelUrl,
     myCharacters = [],
     dicePrefs = null,
     diceLogUrl,
@@ -199,7 +200,7 @@ export class Table {
     this._dialogLinks = { loginUrl, backUrl };
     if (role === "viewer" || role === "preview") {
       // Nothing to roll, no sheets to open, no dice preferences to save.
-      characterPanelUrl = foePanelUrl = petPanelUrl = undefined;
+      characterPanelUrl = foePanelUrl = petPanelUrl = vehiclePanelUrl = undefined;
       myCharacters = [];
       dicePrefs = null;
       tablePrefs = null;
@@ -535,6 +536,7 @@ export class Table {
           urlTemplate: characterPanelUrl,
           foeUrlTemplate: foePanelUrl,
           petUrlTemplate: petPanelUrl,
+          vehicleUrlTemplate: vehiclePanelUrl,
           onClose: () => this._syncCharacterButton(),
           onPortrait: (characterId, portrait) =>
             portrait ? this.showPanelPortrait(characterId, portrait) : this.showPrivatePortrait(characterId),
@@ -981,16 +983,19 @@ export class Table {
   canOpenCharacter(object) {
     const panel = this.characterPanel;
     if (!panel || !object || !this.access.mayOpenSheet(object)) return false;
+    if (object.data.character_vehicle_id != null) return panel.hasVehicles;
     if (object.data.character_foe_id != null) return panel.hasPets;
     if (object.data.character_id == null) return panel.hasFoes && object.data.foe_id != null;
     return true;
   }
 
-  /** @param {TableObject} object  a character, foe or pet token */
+  /** @param {TableObject} object  a character, foe, pet or vehicle token */
   openCharacter(object) {
     if (!this.canOpenCharacter(object)) return;
-    const { character_foe_id: petId, character_id: characterId, foe_id: foeId, name } = object.data;
-    if (petId != null) this.characterPanel?.openPet(object.id, petId, name);
+    const { character_foe_id: petId, character_vehicle_id: vehicleId, character_id: characterId, foe_id: foeId, name } =
+      object.data;
+    if (vehicleId != null) this.characterPanel?.openVehicle(object.id, name);
+    else if (petId != null) this.characterPanel?.openPet(object.id, petId, name);
     else if (characterId != null) this.characterPanel?.open(characterId, this._characterName(characterId) || name);
     else if (foeId != null) this.characterPanel?.openFoe(object.id, name);
     this._syncCharacterButton();

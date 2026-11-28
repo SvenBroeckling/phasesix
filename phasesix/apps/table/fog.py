@@ -357,12 +357,16 @@ class FogMaps:
 def is_fogged(table, obj, fog_maps=None):
     """Whether the fog hides ``obj``: its centre lies in unexplored fog of the
     battlemap there, and players don't know it already (no map-layer object,
-    no PC or pet token, no controllers). GM info is never fogged."""
+    no PC, pet or PC vehicle token, no controllers). GM info is never fogged."""
     if (
         obj.layer == TableObject.LAYER_MAP
         or obj.kind == TableObject.KIND_GMINFO
         or obj.character_foe_id is not None
         or is_pc_token(obj)
+        or (
+            obj.character_vehicle_id is not None
+            and obj.character_vehicle.character.campaign_id is not None
+        )
     ):
         return False
     if not (fog_maps or FogMaps(table)).fogged_at(*centre(obj)):
@@ -403,13 +407,27 @@ def refresh_fogged(table, area=None):
         "fogged",
         "character__campaign_id",
         "character_foe_id",
+        "character_vehicle__character__campaign_id",
         "controlled",
     )
     changes = {}
-    for pk, x, y, width, height, kind, fogged, campaign_id, pet, controlled in rows:
+    for (
+        pk,
+        x,
+        y,
+        width,
+        height,
+        kind,
+        fogged,
+        campaign_id,
+        pet,
+        vehicle_campaign_id,
+        controlled,
+    ) in rows:
         known = (
             controlled
             or pet is not None
+            or vehicle_campaign_id is not None
             or (kind == TableObject.KIND_TOKEN and campaign_id is not None)
         )
         now = not known and fog_maps.fogged_at(x + width / 2, y + height / 2)

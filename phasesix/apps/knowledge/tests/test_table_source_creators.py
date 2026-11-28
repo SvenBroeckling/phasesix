@@ -120,6 +120,33 @@ class SourceCreatorTest(TableFixture):
         self.assertEqual(self.table.tableobject_set.count(), count)
         self.group_send.assert_not_called()
 
+    def test_a_vehicle_token_is_placed_by_its_character_vehicle(self):
+        from apps.characters.models import CharacterVehicle
+        from apps.vehicles.models import Vehicle, VehicleType
+
+        truck = CharacterVehicle.objects.create(
+            character=self.pc,
+            vehicle=Vehicle.objects.create(
+                name_de="Laster",
+                name_en="Truck",
+                type=VehicleType.objects.create(name_de="Autos"),
+                size=4,
+            ),
+        )
+        sources_md = self.read(f"/tables/{self.table.pk}/sources.md")
+        self.assertIn(f"- vehicle {truck.pk}", sources_md)
+        obj = self.create(kind="token", source=f"vehicle {truck.pk}", position="auto")
+        self.assertEqual(obj.character_vehicle, truck)
+        self.assertEqual(obj.data["shape"], "square")
+        self.assertEqual(obj.data["border"], {"color": "#fd7e14", "width": 3})
+        # Size 4: three cells, 100 px each off the maps ("auto").
+        self.assertEqual((obj.width, obj.height), (300, 300))
+        self.assertEqual(
+            list(obj.controlled_by.values_list("pk", flat=True)), [self.player.pk]
+        )
+        text = self.read(f"/tables/{self.table.pk}/objects/{obj.pk}.md")
+        self.assertIn(f'"kind": "vehicle", "id": {truck.pk}', text)
+
     def test_every_token_source_of_sources_md_makes_a_token(self):
         sources_md = self.read(f"/tables/{self.table.pk}/sources.md")
         for source, link, border in (

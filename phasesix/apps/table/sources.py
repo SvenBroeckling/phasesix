@@ -25,7 +25,7 @@ from django.db.models import F, Q
 from sorl.thumbnail import get_thumbnail
 from transmeta import get_real_fieldname, get_real_fieldname_in_each_language
 
-from apps.characters.models import Character, CharacterFoe
+from apps.characters.models import Character, CharacterFoe, CharacterVehicle
 from apps.plots.models import Plot
 from apps.rules import protection
 from apps.rules.models import Foe
@@ -34,12 +34,15 @@ KIND_CHARACTER = "character"
 KIND_NPC = "npc"
 # A pet (``CharacterFoe``) of one of the campaign's player characters.
 KIND_PET = "pet"
+# A vehicle (``CharacterVehicle``) of one of the table's characters: the
+# campaign's player characters and NPCs, a master plot's NPCs.
+KIND_VEHICLE = "vehicle"
 # A foe of the campaign plot's elements; each placed token has its own health.
 KIND_PLOT_FOE = "plot_foe"
 # Another foe in the campaign's scope, placed from the GM's world picker.
 KIND_WORLD_FOE = "world_foe"
 FOE_KINDS = (KIND_PLOT_FOE, KIND_WORLD_FOE)
-KIND_ORDER = (KIND_CHARACTER, KIND_PET, KIND_NPC, KIND_PLOT_FOE)
+KIND_ORDER = (KIND_CHARACTER, KIND_PET, KIND_VEHICLE, KIND_NPC, KIND_PLOT_FOE)
 # Handouts and locations of the plot are no token sources; the GM shows their
 # image in the showcase from the campaign page ("Show to players").
 KIND_HANDOUT = "handout"
@@ -56,6 +59,7 @@ DEFAULT_BORDER_COLORS = {
     KIND_CHARACTER: "#3d8bfd",
     KIND_NPC: "#adb5bd",
     KIND_PET: "#20c997",
+    KIND_VEHICLE: "#fd7e14",
     KIND_PLOT_FOE: "#dc3545",
     KIND_WORLD_FOE: "#dc3545",
 }
@@ -93,8 +97,31 @@ def pet_image_owner(pet):
     return pet if pet.image else pet.foe
 
 
+def vehicle_name(vehicle):
+    """A vehicle token's label: the character's own name for it, else the
+    vehicle's with its owner's (``Stadtauto (Tilda)``)."""
+    if vehicle.name:
+        return vehicle.name
+    return f"{vehicle.vehicle.name} ({vehicle.character.name})"
+
+
+def cells_for_size(size):
+    """Grid cells across for a vehicle's size: 1 for size 1, 2 for sizes 2
+    and 3, 3 for sizes 4 and 5."""
+    return 1 if size <= 1 else 2 if size <= 3 else 3
+
+
+def vehicle_cells(vehicle):
+    """How many grid cells a vehicle token spans across, by its size with
+    its machinery (``CharacterVehicle.values``)."""
+    return cells_for_size(vehicle.values().size)
+
+
 def token_portrait_url(token):
-    """Whole image of a token's character, foe or pet (else its foe), or None."""
+    """Whole image of a token's character, foe, pet (else its foe) or
+    vehicle, or None."""
+    if token.character_vehicle_id:
+        return showcase_image_url(token.character_vehicle.vehicle)
     if token.character_id:
         return showcase_image_url(token.character)
     if token.foe_id:
@@ -111,6 +138,8 @@ def showcase(source_kind, obj):
     fade, shown again after a local close) from the same one again.
     """
     image_owner = pet_image_owner(obj) if source_kind == KIND_PET else obj
+    if source_kind == KIND_VEHICLE:
+        image_owner = obj.vehicle
     return {
         "key": uuid.uuid4().hex,
         "kind": source_kind,
@@ -120,6 +149,8 @@ def showcase(source_kind, obj):
 
 
 def source_name(source_kind, obj):
+    if source_kind == KIND_VEHICLE:
+        return vehicle_name(obj)
     return str(obj) if source_kind == KIND_PET else obj.name
 
 
@@ -256,6 +287,17 @@ def campaign_pets(campaign):
     )
 
 
+def table_vehicles(campaign):
+    """The vehicles of the table's characters: the campaign's player
+    characters and NPCs (a master plot's NPCs), with vehicle and owner."""
+    characters = (
+        npcs(campaign).values("pk").union(player_characters(campaign).values("pk"))
+    )
+    return CharacterVehicle.objects.filter(
+        character__in=Character.objects.filter(pk__in=characters)
+    ).select_related("vehicle__type", "character")
+
+
 def character_health(character):
     # max_health needs the lineage and the aspect modifiers (a few queries),
     # so it is only computed for a single token, not for the picker list.
@@ -298,6 +340,19 @@ def token_sources(campaign):
         for pet in campaign_pets(campaign)
     ]
     sources += [
+        _source(
+            KIND_VEHICLE,
+            vehicle.id,
+            vehicle_name(vehicle),
+            token_image_url(vehicle.vehicle),
+            owner_user_id=vehicle.character.created_by_id,
+            # By the catalog's size, without a query per vehicle; a placed
+            # token takes the size with its machinery (``vehicle_cells``).
+            cells=cells_for_size(vehicle.vehicle.size),
+        )
+        for vehicle in table_vehicles(campaign)
+    ]
+    sources += [
         _source(KIND_NPC, npc.id, npc.name, token_image_url(npc))
         for npc in npcs(campaign)
     ]
@@ -332,6 +387,7 @@ def get_source(campaign, kind, source_id):
         KIND_CHARACTER: player_characters(campaign).select_related("lineage"),
         KIND_NPC: npcs(campaign).select_related("lineage"),
         KIND_PET: campaign_pets(campaign),
+        KIND_VEHICLE: table_vehicles(campaign),
         KIND_PLOT_FOE: plot_foes(campaign),
         KIND_WORLD_FOE: world_foes(campaign),
     }
@@ -344,6 +400,7 @@ def get_source(campaign, kind, source_id):
         ValueError,
         Character.DoesNotExist,
         CharacterFoe.DoesNotExist,
+        CharacterVehicle.DoesNotExist,
         Foe.DoesNotExist,
     ) as e:
         raise LookupError("Unknown token source.") from e
@@ -354,6 +411,7 @@ def resolve_source(
     character_id=None,
     character_foe_id=None,
     foe_id=None,
+    character_vehicle_id=None,
 ):
     """Return ``(kind, obj)`` for a token source of this campaign.
 
@@ -362,9 +420,12 @@ def resolve_source(
     Raises ``LookupError`` for missing ids, malformed ids or sources
     that do not belong to the campaign.
     """
-    ids = (character_id, character_foe_id, foe_id)
+    ids = (character_id, character_foe_id, foe_id, character_vehicle_id)
     if sum(value is not None for value in ids) != 1:
-        raise LookupError("Give one of character_id, character_foe_id or foe_id.")
+        raise LookupError(
+            "Give one of character_id, character_foe_id, foe_id or "
+            "character_vehicle_id."
+        )
     try:
         if foe_id is not None:
             foe = campaign_foes(campaign).get(pk=int(foe_id))
@@ -372,6 +433,10 @@ def resolve_source(
             return (KIND_PLOT_FOE if in_plot else KIND_WORLD_FOE), foe
         if character_foe_id is not None:
             return KIND_PET, campaign_pets(campaign).get(pk=int(character_foe_id))
+        if character_vehicle_id is not None:
+            return KIND_VEHICLE, table_vehicles(campaign).get(
+                pk=int(character_vehicle_id)
+            )
         character = Character.objects.select_related("lineage", "plot").get(
             pk=int(character_id)
         )
@@ -380,6 +445,7 @@ def resolve_source(
         ValueError,
         Character.DoesNotExist,
         CharacterFoe.DoesNotExist,
+        CharacterVehicle.DoesNotExist,
         Foe.DoesNotExist,
     ) as e:
         raise LookupError("Unknown token source.") from e
@@ -405,8 +471,15 @@ def token_defaults(source_kind, obj):
     protection (``pet_protection_used``), which it follows from then on
     (``signals``).
     """
-    no_links = {"character_id": None, "foe_id": None, "character_foe_id": None}
+    no_links = {
+        "character_id": None,
+        "foe_id": None,
+        "character_foe_id": None,
+        "character_vehicle_id": None,
+    }
     extra_data = {}
+    shape = "round"
+    size = TOKEN_SIZE
     if source_kind in FOE_KINDS:
         name = obj.name
         image_url = token_image_url(obj)
@@ -418,6 +491,15 @@ def token_defaults(source_kind, obj):
         health = pet_health(obj)
         links = {**no_links, "character_foe_id": obj.id}
         extra_data = {"protection_used": pet_protection_used(obj)}
+    elif source_kind == KIND_VEHICLE:
+        # Square, as many cells across as its size says (``vehicle_cells``);
+        # no health bar: its structure is the vehicle's (VT1b shows it).
+        name = vehicle_name(obj)
+        image_url = token_image_url(obj.vehicle)
+        health = None
+        links = {**no_links, "character_vehicle_id": obj.id}
+        shape = "square"
+        size = TOKEN_SIZE * vehicle_cells(obj)
     elif source_kind in (KIND_CHARACTER, KIND_NPC):
         name = obj.name
         image_url = token_image_url(obj)
@@ -427,8 +509,11 @@ def token_defaults(source_kind, obj):
         raise ValueError(f"Unknown token source kind: {source_kind}")
 
     controlled_by = []
-    # A pet follows its owner's character: the PC's player controls both.
-    owner_id = obj.character.created_by_id if source_kind == KIND_PET else None
+    # A pet or vehicle follows its owner's character: the PC's player
+    # controls them all.
+    owner_id = (
+        obj.character.created_by_id if source_kind in (KIND_PET, KIND_VEHICLE) else None
+    )
     if source_kind == KIND_CHARACTER:
         owner_id = obj.created_by_id
     if owner_id is not None:
@@ -439,8 +524,8 @@ def token_defaults(source_kind, obj):
         "layer": "tokens",
         "name": name,
         "url": image_url,
-        "width": TOKEN_SIZE,
-        "height": TOKEN_SIZE,
+        "width": size,
+        "height": size,
         "controlled_by": controlled_by,
         **links,
         "data": {
@@ -448,8 +533,8 @@ def token_defaults(source_kind, obj):
                 "color": DEFAULT_BORDER_COLORS[source_kind],
                 "width": 3,
             },
-            "shape": "round",
-            "health": health,
+            "shape": shape,
+            **({"health": health} if health is not None else {}),
             **extra_data,
         },
     }
