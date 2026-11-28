@@ -1,11 +1,11 @@
-{% load i18n static portal_extras %}
+{% load i18n static portal_extras world_extras %}
 <header class="container-fluid hero atmospheric-index-hero py-5">
   <div class="container py-3">
     <div class="row align-items-center">
       <div class="col-12 col-lg-6 text-center text-lg-start atmospheric-index-hero-content mb-4">
         <img class="display-logo mb-3" src="{{ brand_logo }}" alt="">
         <h1 class="display-5 mb-2">{{ brand_name }}</h1>
-        <p class="lead mb-4">{{ brand_description }}</p>
+        <p class="lead mb-4">{% if request.world %}{% world_description_inline request.world %}{% else %}{{ brand_description }}{% endif %}</p>
         <div class="d-flex flex-wrap gap-2 align-items-center justify-content-center justify-content-lg-start">
           <a href="{{ character_create_url }}" class="btn btn-primary">
             <i class="fas fa-user-plus me-1" aria-hidden="true"></i> {% translate "Create character" %}

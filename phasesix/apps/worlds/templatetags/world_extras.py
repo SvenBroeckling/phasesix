@@ -1,6 +1,40 @@
 from django.template import Library
+from django.template.defaultfilters import truncatewords_html
+from django.utils.html import conditional_escape
+
+from apps.worlds.wiki_links import WikiLinks
+from phasesix.utils import markup_html, plain_text
 
 register = Library()
+
+# A world's description (``World.description_1/2/3``, Markdown with
+# ``[[slug|Label]]`` links to its wiki) outside the world page (WD1): where a
+# link fits, the links go to the world's own active wiki pages (``WikiLinks``:
+# only a listed, active world, which its viewer sees already); where none can
+# go (inside a card that is a link, a meta tag), the labels alone
+# (``plain_text``). Never the raw markup.
+register.filter("plain_text", plain_text)
+
+
+@register.simple_tag
+def world_description(world, field="description_1", words=None):
+    """The description as HTML with its wiki links, cut after ``words``
+    words (``truncatewords_html``) if given."""
+    value = getattr(world, field, None)
+    if not value:
+        return ""
+    html = WikiLinks(world).replace(markup_html(value))
+    return truncatewords_html(html, words) if words else html
+
+
+@register.simple_tag
+def world_description_inline(world, field="description_1"):
+    """The description as one run of text with its wiki links, for a
+    paragraph of its own (the start page's hero): escaped, no Markdown."""
+    value = getattr(world, field, None)
+    if not value:
+        return ""
+    return WikiLinks(world).replace(conditional_escape(value))
 
 
 @register.filter
