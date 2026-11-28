@@ -403,9 +403,10 @@ class ItemMergeTests(TestCase):
         )
         cls.note = cls.character.characternote_set.create(
             text=(
-                f"[Fesseln](/items/{cls.old.pk}.md), "
-                f"[Seite](/armory/items/{cls.old.pk}/) und "
-                f"[anderes](/items/{cls.old.pk}0.md)"
+                f"/items/{cls.old.pk}.md: [Fesseln](/items/{cls.old.pk}.md), "
+                f"[Seite](https://phasesix.org/armory/items/{cls.old.pk}/) und "
+                f"[anderes](/items/{cls.old.pk}0.md), "
+                f"[Zeile](/characters/{cls.character.slug}/items/{cls.old.pk}.md)"
             )
         )
 
@@ -456,11 +457,14 @@ class ItemMergeTests(TestCase):
             [(self.new.pk, 5, self.bundle.pk), (self.new.pk, 50, self.gram.pk)],
         )
         self.assertEqual((machinery, copied_from), (self.new.pk, self.new.pk))
+        # The item's document and page; not a longer id, and not a character's
+        # item row of the same number (/characters/<slug>/items/<row id>.md).
         self.assertEqual(
             note,
-            f"[Fesseln](/items/{self.new.pk}.md), "
-            f"[Seite](/armory/items/{self.new.pk}/) und "
-            f"[anderes](/items/{self.old.pk}0.md)",
+            f"/items/{self.new.pk}.md: [Fesseln](/items/{self.new.pk}.md), "
+            f"[Seite](https://phasesix.org/armory/items/{self.new.pk}/) und "
+            f"[anderes](/items/{self.old.pk}0.md), "
+            f"[Zeile](/characters/{self.character.slug}/items/{self.old.pk}.md)",
         )
         self.assertFalse(old_exists)
         # The item that stays keeps its own extensions.

@@ -14,7 +14,8 @@ object's row; the old row goes, after an optional ``clash`` callback per model a
 counts or quantities).
 
 **Text links:** text fields of the project's apps that link the old object's site page or MCP document are
-rewritten to the new one (history in reversion and the admin log stays as it was; the search index follows the
+rewritten to the new one (an MCP path only where a path starts, so ``/characters/x/items/205.md``, a character's
+item row, is not the item ``/items/205.md``) (history in reversion and the admin log stays as it was; the search index follows the
 delete).
 
 Before the delete a collector checks that it takes only the old object's own rows; anything else aborts. All of
@@ -22,12 +23,13 @@ it is one transaction; a dry run does the real work and rolls it back, so its co
 The new object keeps its own name, text, values and extensions.
 """
 
+import re
 from collections import Counter
 from dataclasses import dataclass, field
 
 from django.apps import apps
 from django.db import DEFAULT_DB_ALIAS, models, transaction
-from django.db.models import F, Value
+from django.db.models import F, Func, Value
 from django.db.models.deletion import Collector
 from django.db.models.functions import Replace
 
@@ -193,6 +195,37 @@ def link_texts(obj):
     return [text for text in texts if text]
 
 
+#: What may stand right before an MCP document path for it to be a whole path: the
+#: text's start or anything but a path character. ``/characters/x/items/205.md``
+#: (a character's item row) is not the item document ``/items/205.md``.
+PATH_START = r"(^|[^\w/.-])"
+
+
+def _rewrite(rows, name, old_text, new_text):
+    """Replace ``old_text`` by ``new_text`` in the field ``name`` of ``rows``;
+    returns the pks of the rows it changed. An MCP document path (``.md``) only
+    where a path starts (``PATH_START``); a site URL anywhere (also in a full
+    URL)."""
+    if old_text.endswith(".md"):
+        pattern = PATH_START + re.escape(old_text)
+        rows = rows.filter(**{f"{name}__regex": pattern})
+        replacement = Func(
+            F(name),
+            Value(pattern),
+            Value(r"\1" + new_text.replace("\\", "\\\\")),
+            Value("g"),
+            function="REGEXP_REPLACE",
+            output_field=models.TextField(),
+        )
+    else:
+        rows = rows.filter(**{f"{name}__contains": old_text})
+        replacement = Replace(F(name), Value(old_text), Value(new_text))
+    pks = set(rows.values_list("pk", flat=True))
+    if pks:
+        rows.model.objects.filter(pk__in=pks).update(**{name: replacement})
+    return pks
+
+
 def _rewrite_links(pairs, result):
     """Rewrite ``(old text, new text)`` in the text fields of the project's apps."""
     for model in apps.get_models():
@@ -207,11 +240,7 @@ def _rewrite_links(pairs, result):
             name = model_field.attname
             touched = set()
             for old_text, new_text in pairs:
-                rows = model.objects.filter(**{f"{name}__contains": old_text})
-                touched.update(rows.values_list("pk", flat=True))
-                rows.update(
-                    **{name: Replace(F(name), Value(old_text), Value(new_text))}
-                )
+                touched |= _rewrite(model.objects.all(), name, old_text, new_text)
             if touched:
                 result.links[f"{model._meta.label}.{name}"] += len(touched)
 
