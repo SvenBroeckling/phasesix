@@ -559,3 +559,12 @@ def shadow_usage(rules):
     from apps.characters.sheet_tab import usage_limit
 
     return usage_limit(rules)
+
+
+@register.filter
+def machinery_effects(machinery):
+    """``Handling -1, Normaler Schutz +2``: what vehicle machinery changes
+    (``apps.characters.vehicle_sheet.machinery_effects``)."""
+    from apps.characters.vehicle_sheet import machinery_effects as effects
+
+    return ", ".join(f"{label} {amount:+d}" for label, amount in effects(machinery))

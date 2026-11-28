@@ -8,7 +8,7 @@
   <span class="vehicle-damage-name">{{ name }}<small>{{ effect }}</small></span>
   {% if may_edit %}
     <span class="vehicle-counter">
-      <button type="button" class="btn btn-sm vehicle-step" aria-label="{% trans 'Repaired' %}: {{ name }}"{% if not count %} disabled{% endif %}
+      <button type="button" class="btn btn-sm vehicle-step" aria-label="{% trans 'Repair' %}: {{ name }}"{% if not count %} disabled{% endif %}
               data-action-trigger-event-after="refresh-character-vehicles"
               data-action-trigger-url="{% url 'characters:xhr_character_vehicle' pk=object.id vehicle_pk=row.pk mode=repair %}"><i class="fas fa-minus" aria-hidden="true"></i></button>
       <span class="vehicle-damage-count">{{ count }}</span>
