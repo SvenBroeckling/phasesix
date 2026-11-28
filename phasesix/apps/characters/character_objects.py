@@ -30,6 +30,7 @@ from apps.body_modifications.models import (
     BodyModificationModifier,
     BodyModificationSocketLocation,
     BodyModificationType,
+    SocketLocation,
 )
 from apps.characters.energy import starts_switched_on
 from apps.homebrew.forms import (
@@ -110,6 +111,9 @@ class CardFilter:
     param: str
     label: str
     choices: list
+    #: The chosen value, when the list opens with it (``?<param>=``): the body tab's
+    #: per-socket add opens the body modification list for that socket.
+    value: str = ""
 
 
 #: Cards per page of a pane (``CharacterObject.pane_page``); "Show more"
@@ -1156,6 +1160,37 @@ class BodyModificationObject(CurrencyBudgetMixin, CharacterObject):
     modifier_owner = "body_modification"
     homebrew_form_class = CreateBodyModificationForm
     required_extension = "bodymod"
+    #: The body tab's per-socket add opens the list with ``?socket=<identifier>``.
+    filter_params = ("socket",)
+
+    @cached_property
+    def card_filters(self):
+        """The socket locations the listed modifications fit."""
+        scope = self.child_model.objects.filter(
+            Q(pk__in=self.canon_scope(self.categories).values("pk"))
+            | Q(pk__in=self.get_homebrew_qs().values("pk"))
+        )
+        locations = SocketLocation.objects.filter(
+            pk__in=BodyModificationSocketLocation.objects.filter(
+                body_modification__in=scope
+            ).values("socket_location_id")
+        )
+        return [
+            CardFilter(
+                "socket",
+                _("socket location"),
+                [(location.identifier, location.name) for location in locations],
+            )
+        ]
+
+    def filter_q(self, chosen):
+        if "socket" not in chosen:
+            return Q()
+        return Q(
+            pk__in=BodyModificationSocketLocation.objects.filter(
+                socket_location__identifier=chosen["socket"]
+            ).values("body_modification_id")
+        )
 
     def prefetch_cards(self, qs):
         return (

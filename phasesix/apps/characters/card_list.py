@@ -111,15 +111,17 @@ def card_list_response(request, character_object, add_button=False):
     )
 
 
-def inline_panes(request, character_object):
+def inline_panes(request, character_object, q="", chosen=None):
     """``[(pane, page or None)]`` in nav order for the shell: the open tab (a
     category) and the homebrew tab come with their first cards, the others load
-    when they open."""
+    when they open. A list opened with a search or filters (``q``, ``chosen``)
+    starts with their matches; the list's script then searches once to show the
+    other tabs' matches."""
     initial = character_object.initial_pane
     return [
         (
             pane,
-            character_object.pane_page(pane.key)
+            character_object.pane_page(pane.key, q, chosen)
             if pane.key in (initial, HOMEBREW_PANE)
             else None,
         )

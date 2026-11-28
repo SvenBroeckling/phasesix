@@ -543,9 +543,12 @@ class XhrDetailFragmentView(CharacterSheetAccessMixin, DetailView):
         context["may_edit"] = self.object.may_edit(self.request.user)
         if self.kwargs["fragment_template"] == "body_modifications":
             # Held body modifications stay visible without bodymod; adding needs it.
+            from apps.characters.body_mod_sheet import body_panel
+
             context["body_modifications_addable"] = bool(
                 self.object.extension_enabled.get("bodymod")
             )
+            context["body"] = body_panel(self.object)
         if self.kwargs["fragment_template"] == "vehicles":
             from apps.characters.vehicle_sheet import vehicle_panels
 

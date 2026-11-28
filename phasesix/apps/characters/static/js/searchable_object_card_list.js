@@ -469,15 +469,29 @@ if (typeof document !== "undefined") {
             }
         });
 
+        // A list opened with filters chosen (data-preset-search: the body tab's per-socket add,
+        // ?socket=) searches once at the start, so its tabs and counts follow the filters too.
+        function startPresetSearches(root) {
+            const lists = root.matches?.("[data-preset-search]")
+                ? [root]
+                : [...root.querySelectorAll("[data-preset-search]")];
+            for (const list of lists) {
+                list.removeAttribute("data-preset-search");
+                search(list);
+            }
+        }
+
         // "Show more" of panes the server rendered: in the page, and in modals and sidebars
         // filled later.
         observeSentinels(document);
+        startPresetSearches(document);
         if (typeof MutationObserver !== "undefined") {
             new MutationObserver((records) => {
                 for (const record of records) {
                     for (const node of record.addedNodes) {
                         if (node.nodeType === 1) {
                             observeSentinels(node);
+                            startPresetSearches(node);
                         }
                     }
                 }

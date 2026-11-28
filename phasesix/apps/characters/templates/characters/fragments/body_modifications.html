@@ -1,120 +1,89 @@
 {% load i18n %}
-<div class="row mb-3">
-  <div class="col-12 col-md-6 mb-2">
-    <div class="card h-100"
-         data-sidebar-right-title="{% trans 'Biostrain and Energy' %}"
-         data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=object.id sidebar_template="biostrain" %}">
-      <div class="card-body">
-        <h5 class="card-title">{% trans "Biostrain" %}</h5>
-        <p>
-          {% blocktrans %}
-            Body modifications are permanent changes to your character's physique.
-            These modifications introduce bio-strain, which can be
-            dangerous.
-          {% endblocktrans %}
-        </p>
-        <div class="fs-3 d-flex align-items-center gap-2">
-          <i class="gi gi-lorc-broken-heart text-danger fs-2" title="{% trans 'Body Modifications' %}"></i>
-          {{ object.bio_strain }} {% trans "Biostrain" %}
-        </div>
+{% comment %}
+  The body modification tab (also a panel tab on the table and in the campaign sidebar): the body plate with the
+  socket locations around the figure, and the instruments for energy and biostrain (`body`:
+  apps.characters.body_mod_sheet.body_panel). Each socket adds for itself, with the list opened for it; adding needs
+  the extension bodymod (`body_modifications_addable`), held modifications stay visible without it.
+{% endcomment %}
+{% with energy=body.energy strain=body.strain %}
+  <section class="body-bay" aria-labelledby="body-bay-title-{{ object.id }}">
+    <header class="body-bay-head">
+      <h3 class="sheet-block-title" id="body-bay-title-{{ object.id }}">
+        <i class="gi gi-lorc-mechanical-arm" aria-hidden="true"></i>
+        <span>{% trans "Body Modifications" %}</span>
+      </h3>
+      <button type="button" class="btn btn-sm body-bay-details"
+              data-sidebar-right-title="{% trans 'Biostrain and Energy' %}"
+              data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=object.id sidebar_template="biostrain" %}">
+        {% trans "Where the biostrain comes from" %}
+      </button>
+    </header>
+
+    <div class="body-panel">
+      <div class="body-plate">
+        <figure class="body-figure" aria-hidden="true">
+          <i class="gi gi-delapouite-vitruvian-man body-figure-sigil"></i>
+        </figure>
+        {% for socket in body.sockets %}
+          {% include "characters/fragments/_body_socket.html" %}
+        {% endfor %}
+      </div>
+
+      <div class="body-instruments">
+        <section class="body-gauge body-energy{% if energy.shortfall %} is-short{% elif energy.surplus_risk %} is-surplus{% endif %}"
+                 aria-labelledby="body-energy-{{ object.id }}">
+          <div class="body-gauge-head">
+            <h4 class="body-gauge-label" id="body-energy-{{ object.id }}">
+              <i class="gi gi-lorc-power-lightning" aria-hidden="true"></i> {% trans "Energy" %}
+            </h4>
+            <span class="body-gauge-value"><strong>{{ energy.demand }}</strong><span class="body-gauge-of">/{{ energy.supply }} mA</span></span>
+          </div>
+          <div class="body-meter" role="progressbar" aria-valuemin="0" aria-valuemax="{{ energy.supply }}" aria-valuenow="{{ energy.demand }}"
+               aria-label="{% trans 'Energy consumed' %}">
+            <span class="body-meter-fill" style="width: {{ energy.percent }}%"></span>
+          </div>
+          <p class="body-gauge-note">
+            {% if energy.shortfall %}
+              {% blocktrans trimmed with shortfall=energy.shortfall %}
+                Offline for lack of energy ({{ shortfall }} mA short):
+              {% endblocktrans %}
+              {% for row in energy.power.offline %}{{ row.body_modification.name }}{% if not forloop.last %}, {% endif %}{% endfor %}
+            {% elif energy.surplus_risk %}
+              {% blocktrans trimmed with free=energy.free %}
+                {{ free }} mA surplus: switching on an active modification takes a Resistance roll against a discharge.
+              {% endblocktrans %}
+            {% else %}
+              {% blocktrans trimmed with free=energy.free %}{{ free }} mA free{% endblocktrans %}
+            {% endif %}
+          </p>
+        </section>
+
+        <section class="body-gauge body-strain is-tier-{{ strain.tier }}" aria-labelledby="body-strain-{{ object.id }}">
+          <div class="body-gauge-head">
+            <h4 class="body-gauge-label" id="body-strain-{{ object.id }}">
+              <i class="gi gi-lorc-broken-heart" aria-hidden="true"></i> {% trans "Biostrain" %}
+            </h4>
+            <span class="body-gauge-value"><strong>{{ strain.value }}</strong></span>
+          </div>
+          <div class="body-strain-track" role="img"
+               aria-label="{% blocktrans with value=strain.value %}Biostrain {{ value }}, effects above 5, 10 and 15{% endblocktrans %}">
+            {% for n, filled, tier_start in strain.cells %}<span class="body-strain-cell{% if filled %} is-filled{% endif %}{% if tier_start %} is-tier-start{% endif %}"></span>{% endfor %}
+          </div>
+          <div class="body-strain-scale" aria-hidden="true"><span>0</span><span>5</span><span>10</span><span>15</span><span>20</span></div>
+          {% if strain.effects %}
+            <ul class="body-gauge-effects">
+              {% for line in strain.effects %}<li>{{ line }}</li>{% endfor %}
+            </ul>
+          {% else %}
+            <p class="body-gauge-note">{% trans "No effects yet." %}</p>
+          {% endif %}
+          {% if strain.next_limit is not None %}
+            <p class="body-gauge-note">
+              {% blocktrans trimmed with limit=strain.next_limit|add:1 %}From {{ limit }}: Endurance and rest dice drop.{% endblocktrans %}
+            </p>
+          {% endif %}
+        </section>
       </div>
     </div>
-  </div>
-
-  <div class="col-12 col-md-6 mb-2">
-    <div class="card h-100"
-         data-sidebar-right-title="{% trans 'Biostrain and Energy' %}"
-         data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=object.id sidebar_template="biostrain" %}">
-      <div class="card-body">
-        <h5 class="card-title">{% trans "Energy Consumption" %}</h5>
-        <p>
-          {% blocktrans %}
-            Energy is the amount of power your body modifications have available.
-            The energy-producing body modifications and the energy-consuming body modifications need to be balanced.
-          {% endblocktrans %}
-        </p>
-        <div class="fs-3 d-flex align-items-center gap-2">
-          <i class="gi gi-lorc-power-lightning text-warning fs-2" aria-hidden="true"></i>
-          <span class="visually-hidden">{% trans "Energy produced" %}:</span>
-          +{{ object.energy_produced }} mA
-          <i class="gi gi-lorc-power-lightning text-danger fs-2" aria-hidden="true"></i>
-          <span class="visually-hidden">{% trans "Energy consumed" %}:</span>
-          -{{ object.energy_consumed }} mA
-        </div>
-        {% include "characters/fragments/_body_modifications_offline.html" with power=object.body_modification_power %}
-      </div>
-    </div>
-  </div>
-</div>
-
-<div class="row justify-content-center">
-  <div class="col-12 col-md-4 text-center">
-    {% with sockets=object.sockets_head %}
-      {% with qs=object.characterbodymodification_set.head %}
-        {% with icon_class="gi gi-delapouite-vr-headset" %}
-          {% trans "Head" as location_name %}
-          {% include "characters/fragments/_body_modifications_socket_location.html" %}
-        {% endwith %}
-      {% endwith %}
-    {% endwith %}
-  </div>
-</div>
-
-<div class="row justify-content-center mt-3">
-  <div class="col-12 col-md-4 text-center mb-2">
-    {% with sockets=object.sockets_left_arm %}
-      {% with qs=object.characterbodymodification_set.left_arm %}
-        {% with icon_class="gi gi-delapouite-forearm" %}
-          {% trans "Left Arm" as location_name %}
-          {% include "characters/fragments/_body_modifications_socket_location.html" %}
-        {% endwith %}
-      {% endwith %}
-    {% endwith %}
-  </div>
-
-  <div class="col-12 col-md-4 text-center mb-2">
-    {% with sockets=object.sockets_torso %}
-      {% with qs=object.characterbodymodification_set.torso %}
-        {% with icon_class="gi gi-delapouite-muscular-torso" %}
-          {% trans "Torso" as location_name %}
-          {% include "characters/fragments/_body_modifications_socket_location.html" %}
-        {% endwith %}
-      {% endwith %}
-    {% endwith %}
-  </div>
-
-  <div class="col-12 col-md-4 text-center mb-2">
-    {% with sockets=object.sockets_right_arm %}
-      {% with qs=object.characterbodymodification_set.right_arm %}
-        {% with icon_class="gi gi-delapouite-forearm mirrored" %}
-          {% trans "Right Arm" as location_name %}
-          {% include "characters/fragments/_body_modifications_socket_location.html" %}
-        {% endwith %}
-      {% endwith %}
-    {% endwith %}
-  </div>
-</div>
-
-<div class="row justify-content-center mt-3">
-  <div class="col-12 col-md-4 text-center mb-2">
-    {% with sockets=object.sockets_left_leg %}
-      {% with qs=object.characterbodymodification_set.left_leg %}
-        {% with icon_class="gi gi-delapouite-leg mirrored" %}
-          {% trans "Left Leg" as location_name %}
-          {% include "characters/fragments/_body_modifications_socket_location.html" %}
-        {% endwith %}
-      {% endwith %}
-    {% endwith %}
-  </div>
-
-  <div class="col-12 col-md-4 text-center mb-2">
-    {% with sockets=object.sockets_right_leg %}
-      {% with qs=object.characterbodymodification_set.right_leg %}
-        {% with icon_class="gi gi-delapouite-leg" %}
-          {% trans "Right Leg" as location_name %}
-          {% include "characters/fragments/_body_modifications_socket_location.html" %}
-        {% endwith %}
-      {% endwith %}
-    {% endwith %}
-  </div>
-</div>
+  </section>
+{% endwith %}
