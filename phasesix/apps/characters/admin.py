@@ -25,6 +25,27 @@ class CharacterReputationAwardInline(TabularInline):
     extra = 0
 
 
+class CharacterVehicleInline(TabularInline):
+    """The character's vehicles with their state; their machinery and spent
+    protection are on each vehicle's own page (the change link). A vehicle
+    added here comes with its mounts' default machinery, as on the sheet."""
+
+    model = CharacterVehicle
+    extra = 0
+    autocomplete_fields = ("vehicle",)
+    show_change_link = True
+    fields = (
+        "vehicle",
+        "name",
+        "structure_damage",
+        "shields_used",
+        "fuel",
+        "engine_hits",
+        "steering_hits",
+        "is_burning",
+    )
+
+
 @admin.register(Pronoun)
 class PronounAdmin(ModelAdmin):
     list_display = (
@@ -67,7 +88,11 @@ class CharacterAdmin(ModelAdmin):
     list_editable = ("may_appear_on_start_page",)
     list_filter = "campaign", "extensions", "plot", "plot__campaign", "created_by"
     search_fields = ("name",)
-    inlines = [CharacterTemplateInline, CharacterReputationAwardInline]
+    inlines = [
+        CharacterTemplateInline,
+        CharacterReputationAwardInline,
+        CharacterVehicleInline,
+    ]
     filter_horizontal = ("extensions",)
     list_select_related = ("created_by", "pronoun", "plot__campaign", "campaign")
     fieldsets = [
@@ -127,6 +152,18 @@ class CharacterAdmin(ModelAdmin):
         ),
     ]
 
+    def save_formset(self, request, form, formset, change):
+        """New vehicles get their mounts' default machinery (VI1)."""
+        new = [
+            inline.instance
+            for inline in formset.forms
+            if formset.model is CharacterVehicle and inline.instance.pk is None
+        ]
+        super().save_formset(request, form, formset, change)
+        for vehicle in new:
+            if vehicle.pk is not None:
+                vehicle.install_default_machinery()
+
     @admin.display(description=_("NPC of campaign"), ordering="plot__campaign")
     def plot_campaign(self, obj):
         return obj.npc_campaign
@@ -161,6 +198,14 @@ class CharacterVehicleAdmin(ModelAdmin):
     search_fields = ("name", "character__name", "vehicle__name_de", "vehicle__name_en")
     autocomplete_fields = ("character", "vehicle")
     inlines = [CharacterVehicleMachineryInline, CharacterVehicleProtectionUsedInline]
+
+    def save_related(self, request, form, formsets, change):
+        """A vehicle added here gets its mounts' default machinery, besides
+        what the machinery rows install."""
+        super().save_related(request, form, formsets, change)
+        if not change:
+            form.instance.install_default_machinery()
+
     fields = (
         ("character", "vehicle", "name"),
         ("structure_damage", "shields_used", "fuel"),

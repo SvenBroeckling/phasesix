@@ -361,3 +361,129 @@ class DefaultMachineryAndModifierTests(VehicleTestCase):
                 for _kind, label in VehicleMount._meta.get_field("kind").choices
             ]
         self.assertEqual(labels, ["Waffe", "Ausrüstung", "Panzerung"])
+
+
+class VehicleTabIconTests(VehicleTestCase):
+    """VI1: the vehicle tab's icon is the world's, else the epoch's, else the car."""
+
+    def test_the_world_then_the_epoch_then_the_car(self):
+        from apps.vehicles.icons import DEFAULT_VEHICLE_ICON, vehicle_icon
+
+        world = Extension.objects.create(
+            name_de="Welt", identifier="vi-world", type="w"
+        )
+        self.character.extensions.add(world)
+        self.assertEqual(vehicle_icon(self.character), DEFAULT_VEHICLE_ICON)
+        Extension.objects.filter(pk=self.epoch.pk).update(
+            vehicle_icon="gi gi-delapouite-sailboat"
+        )
+        self.assertEqual(vehicle_icon(self.character), "gi gi-delapouite-sailboat")
+        Extension.objects.filter(pk=world.pk).update(vehicle_icon="fas fa-ship")
+        self.assertEqual(vehicle_icon(self.character), "fas fa-ship")
+
+    def test_only_icon_classes_are_accepted(self):
+        for value, valid in (
+            ("fas fa-ship", True),
+            ("gi gi-delapouite-sailboat", True),
+            ("", True),
+            ("fa-ship", False),
+            ('gi" onmouseover="x', False),
+        ):
+            with self.subTest(value=value):
+                self.epoch.vehicle_icon = value
+                others = [
+                    f.name for f in Extension._meta.fields if f.name != "vehicle_icon"
+                ]
+                if valid:
+                    self.epoch.clean_fields(exclude=others)
+                else:
+                    with self.assertRaises(ValidationError):
+                        self.epoch.clean_fields(exclude=others)
+
+    def test_the_tabs_show_it(self):
+        from django.template import Context, Template
+
+        Extension.objects.filter(pk=self.epoch.pk).update(
+            vehicle_icon="gi gi-delapouite-sailboat"
+        )
+        html = Template(
+            "{% load characters_extras %}{% vehicle_tab_icon object %}|"
+            "{% panel_tabs as tabs %}{% for tab in tabs %}{{ tab.key }}={{ tab.icon }};{% endfor %}"
+        ).render(Context({"object": self.character, "show_vehicles": True}))
+        self.assertTrue(html.startswith("gi gi-delapouite-sailboat|"))
+        self.assertIn("vehicles=gi gi-delapouite-sailboat;", html)
+        self.assertIn("combat=gi gi-lorc-crossed-swords;", html)
+
+    def test_the_defaults_exist_and_the_migration_keeps_set_icons(self):
+        import importlib
+        from pathlib import Path
+
+        from django.apps import apps as django_apps
+        from django.conf import settings
+
+        from apps.vehicles.icons import DEFAULT_VEHICLE_ICON
+
+        migration = importlib.import_module(
+            "apps.rules.migrations.0041_vehicle_icon_defaults"
+        )
+        static = Path(settings.BASE_DIR) / "apps/characters/static/vendor"
+        css = {
+            "gi": (static / "game-icons/gameicons.css").read_text(),
+            "fa": (static / "fontawesome/css/all.min.css").read_text(),
+        }
+        for icon in {*migration.DEFAULTS.values(), DEFAULT_VEHICLE_ICON}:
+            with self.subTest(icon=icon):
+                prefix, name = icon.split()
+                sheet = css["gi" if prefix == "gi" else "fa"]
+                self.assertIn(f".{name}:before", sheet)
+
+        victorian = Extension.objects.create(
+            name_de="Viktorianisch", identifier="victorian", type="e"
+        )
+        modern = Extension.objects.create(
+            name_de="Moderne", identifier="modern", type="e", vehicle_icon="fas fa-car"
+        )
+        migration.set_defaults(django_apps, None)
+        victorian.refresh_from_db()
+        modern.refresh_from_db()
+        self.assertEqual(victorian.vehicle_icon, "gi gi-delapouite-sailboat")
+        self.assertEqual(modern.vehicle_icon, "fas fa-car")
+
+
+class CharacterVehicleAdminTests(VehicleTestCase):
+    """VI1: superusers give characters vehicles in the character admin; a new
+    one comes with its default machinery."""
+
+    def test_a_vehicle_added_in_the_character_admin(self):
+        from django.urls import reverse
+
+        from phasesix.test_utils import admin_change_form_data
+
+        VehicleMount.objects.filter(pk=self.roof.pk).update(default_machinery=self.gun)
+        admin = User.objects.create_superuser("vi-admin")
+        self.client.force_login(admin)
+        url = reverse("admin:characters_character_change", args=[self.character.pk])
+        data = admin_change_form_data(self.client.get(url))
+        prefix = "charactervehicle_set"
+        data.update(
+            {
+                f"{prefix}-TOTAL_FORMS": "1",
+                f"{prefix}-0-vehicle": str(self.car.pk),
+                f"{prefix}-0-name": "Rostlaube",
+                f"{prefix}-0-structure_damage": "2",
+                f"{prefix}-0-shields_used": "0",
+                f"{prefix}-0-fuel": "3",
+                f"{prefix}-0-engine_hits": "0",
+                f"{prefix}-0-steering_hits": "0",
+            }
+        )
+        response = self.client.post(url, data)
+        self.assertEqual(response.status_code, 302, response.content[:2000])
+        owned = self.character.charactervehicle_set.get()
+        self.assertEqual((owned.name, owned.structure_damage), ("Rostlaube", 2))
+        self.assertEqual(
+            list(
+                owned.charactervehiclemachinery_set.values_list("machinery", flat=True)
+            ),
+            [self.gun.pk],
+        )

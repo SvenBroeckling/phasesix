@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n characters_extras %}
 <li class="nav-item" role="presentation">
   <button type="button" class="nav-link active" id="tab-sheet" data-hash="sheet"
           data-bs-toggle="tab" data-bs-target="#v-sheet" role="tab" aria-controls="v-sheet" aria-selected="true">
@@ -68,7 +68,7 @@
   <li class="nav-item" role="presentation">
     <button type="button" class="nav-link" id="tab-vehicles" data-hash="vehicles"
             data-bs-toggle="tab" data-bs-target="#v-vehicles" role="tab" aria-controls="v-vehicles" aria-selected="false">
-      <i class="gi gi-delapouite-steering-wheel" aria-hidden="true"></i>
+      <i class="{% vehicle_tab_icon object %}" aria-hidden="true"></i>
       <span>{% trans "Vehicles" %}</span>
     </button>
   </li>
