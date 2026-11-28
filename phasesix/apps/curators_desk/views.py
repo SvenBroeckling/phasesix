@@ -899,8 +899,15 @@ class TranslateHomebrewView(View):
 
 
 class GenerateHomebrewImageView(View):
-    @staticmethod
-    def _build_image_prompt(form):
+    #: The world's image prompt is cut to this; the image model takes 32,000
+    #: characters, and the item's own text follows it.
+    MAX_STYLE_CHARS = 24000
+
+    @classmethod
+    def _build_image_prompt(cls, form, world=None):
+        """The item's English texts as an illustration prompt, after the image
+        prompt of ``world`` (the object's world, ``homebrew_world``) if it has
+        one, as the LLM access follows it (``/worlds/<w>/image-prompt.md``)."""
         values = []
         for field_name in form.fields:
             if not field_name.endswith("_en"):
@@ -912,10 +919,13 @@ class GenerateHomebrewImageView(View):
             values.append(str(form.instance))
         joined = " ".join(values)
         prompt_parts = []
-        if hasattr(form.instance, "extensions"):
-            world_extension = form.instance.extensions.filter(type="w").first()
-            if world_extension and world_extension.image_prompt_prefix:
-                prompt_parts.append(world_extension.image_prompt_prefix.strip())
+        style = (world.image_prompt or "").strip() if world is not None else ""
+        if style:
+            prompt_parts.append(
+                f'Follow the image style guide of the world "{world.name}" below '
+                "for one square illustration.\n\n"
+                f"{style[: cls.MAX_STYLE_CHARS]}\n\n"
+            )
         prompt_parts.append(
             f"Create a square (1:1) illustration for the following item: {joined}."
         )
@@ -955,7 +965,8 @@ class GenerateHomebrewImageView(View):
             form.add_error(None, _("OpenAI API key is not configured."))
             return render_review_form(request, obj, form)
 
-        prompt = self._build_image_prompt(form)
+        world = resolve.homebrew_world(obj) or request.world
+        prompt = self._build_image_prompt(form, world)
 
         try:
             image_bytes = generate_square_image(prompt)

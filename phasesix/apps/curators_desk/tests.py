@@ -257,6 +257,61 @@ class HomebrewAIViewTests(TestCase):
         with self.item.image.open("rb") as image:
             self.assertEqual(image.read(), png)
 
+    def test_the_image_prompt_follows_the_objects_world(self):
+        from apps.armory.models import CurrencyMap
+        from apps.campaigns.models import Campaign
+        from apps.rules.models import Extension
+        from apps.worlds.models import World
+
+        buffer = io.BytesIO()
+        Image.new("RGB", (4, 4), "#3b5a7a").save(buffer, "PNG")
+        png = base64.b64encode(buffer.getvalue()).decode()
+
+        def prompt():
+            with patch("phasesix.ai.OpenAI") as openai:
+                openai.return_value.images.generate.return_value = SimpleNamespace(
+                    data=[SimpleNamespace(b64_json=png)]
+                )
+                self.post("generate_homebrew_image", {f"{self.prefix}-name_en": "Rope"})
+            return openai.return_value.images.generate.call_args.kwargs["prompt"]
+
+        # Without a world: the item alone.
+        self.assertTrue(prompt().startswith("Create a square (1:1) illustration"))
+        # The world of its world extension: that world's image prompt first.
+        world_extension = Extension.objects.create(
+            name_de="Welt", identifier="ai-world", type="w"
+        )
+        World.objects.create(
+            name_de="Welt",
+            slug="ai-world",
+            extension=world_extension,
+            image_prompt="Ink and ember.",
+        )
+        self.item.extensions.add(world_extension)
+        text = prompt()
+        self.assertTrue(
+            text.startswith('Follow the image style guide of the world "Welt"')
+        )
+        self.assertLess(text.index("Ink and ember."), text.index("Rope"))
+        # A campaign's homebrew: the campaign's own world comes first.
+        own = World.objects.create(
+            name_de="Moor", slug="ai-moor", image_prompt="Watercolour moor."
+        )
+        self.item.homebrew_campaign = Campaign.objects.create(
+            name="Moor",
+            created_by=User.objects.create_user("ai-gm"),
+            world=own,
+            world_extension=world_extension,
+            epoch_extension=Extension.objects.create(
+                name_de="Epoche", identifier="ai-epoch", type="e"
+            ),
+            currency_map=CurrencyMap.objects.create(name="Coins"),
+        )
+        self.item.save()
+        text = prompt()
+        self.assertIn("Watercolour moor.", text)
+        self.assertNotIn("Ink and ember.", text)
+
     def test_staff_without_ai_permission_may_not_use_the_ai(self):
         self.client.force_login(User.objects.create_user("staff", is_staff=True))
 

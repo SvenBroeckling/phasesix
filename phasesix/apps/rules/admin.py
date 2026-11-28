@@ -79,13 +79,6 @@ class ExtensionAdmin(ModelAdmin):
                 "classes": ("collapse",),
             },
         ),
-        (
-            _("Image generation"),
-            {
-                "fields": ("image_prompt_prefix",),
-                "classes": ("collapse",),
-            },
-        ),
     ]
 
 

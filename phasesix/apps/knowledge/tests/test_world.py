@@ -217,13 +217,10 @@ class WikiWriteTest(WorldTestCase):
         for fields in ({"image_prompt": 3}, {"style": "x"}):
             with self.subTest(fields=fields):
                 self.call("write", path=path, fields=fields, expect_error=True)
-        # A core world is edited in the admin; without its own prompt it shows
-        # its extension's prefix, read-only, to every reader.
-        self.world.extension.image_prompt_prefix = "Oil painting, warm light."
-        self.world.extension.save()
+        # A core world is edited in the admin; without its own prompt it says
+        # there is none (its extension has no prompt to fall back on).
         core = self.call("read", path="/worlds/welt/image-prompt.md")
-        self.assertIn("Oil painting, warm light.", core)
-        self.assertIn('source: "extension"', core)
+        self.assertIn("no image prompt yet", core)
         self.assertIn("editable: false", core)
         self.call(
             "write",

@@ -45,3 +45,22 @@ def character_world(character):
         return campaign_world(campaign)
     extension = character.world
     return extension_world(extension.pk if extension else None)
+
+
+def homebrew_world(obj):
+    """The world a homebrew object is made for: its character's, its
+    campaign's, its master plot's (plot lore), else that of its world
+    extension; ``None`` without any."""
+    character = getattr(obj, "homebrew_character", None)
+    if character is not None:
+        return character_world(character)
+    campaign = getattr(obj, "homebrew_campaign", None)
+    if campaign is not None:
+        return campaign_world(campaign)
+    plot = getattr(obj, "homebrew_plot", None)
+    if plot is not None:
+        return plot_world(plot)
+    if any(m2m.name == "extensions" for m2m in obj._meta.many_to_many):
+        extension = obj.extensions.filter(type="w").first()
+        return extension_world(extension.pk if extension else None)
+    return None
