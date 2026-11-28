@@ -374,27 +374,15 @@ class WorldImagePrompt(WorldDoc):
     """How images for the world should look, for the LLM that generates them.
 
     Everyone who reads the world reads it; its authors write it, like the
-    world's texts. Without a prompt of its own a world shows its extension's
-    ``image_prompt_prefix`` (read-only), else says that there is none.
+    world's texts. Without a prompt it says that there is none.
     """
 
     def read(self):
         world = self.world_object
         editable = text_editable(world, self.user)
         prompt = world.image_prompt.strip()
-        fallback = (
-            (world.extension.image_prompt_prefix or "").strip()
-            if world.extension
-            else ""
-        )
         if prompt:
             source, body, description = "world", prompt, None
-        elif fallback:
-            source, body = "extension", fallback
-            description = (
-                "The world has no image prompt of its own. This is the prompt "
-                "prefix of its extension (read-only); follow it."
-            )
         else:
             source, body = None, ""
             description = "The world has no image prompt yet. Match the style of its existing images."
