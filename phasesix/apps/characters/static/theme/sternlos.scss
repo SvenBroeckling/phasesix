@@ -1,4 +1,4 @@
-// Theme build marker: 2026-11-28 ST3: Sternlos, much further from PhaseSix
+// Theme build marker: 2026-11-28 ST3 rework: text over the Sternlos backdrop
 
 @import "palette_sternlos";
 
@@ -315,7 +315,8 @@ footer::before {
     isolation: isolate;
     border-bottom: 0;
     background:
-        linear-gradient(90deg, rgba(var(--bs-body-bg-rgb), 0.96) 0%, rgba(var(--bs-body-bg-rgb), 0.72) 42%, rgba(var(--bs-body-bg-rgb), 0.5) 100%),
+        // At least .72 darkening anywhere: body text keeps 6:1 even over a white pixel of the picture.
+        linear-gradient(90deg, rgba(var(--bs-body-bg-rgb), 0.96) 0%, rgba(var(--bs-body-bg-rgb), 0.8) 42%, rgba(var(--bs-body-bg-rgb), 0.72) 100%),
         linear-gradient(0deg, rgba(var(--bs-body-bg-rgb), 0.85), transparent 45%),
         var(--brand-backdrop, none) center 30% / cover no-repeat,
         var(--bs-body-bg);
@@ -361,6 +362,16 @@ footer::before {
     }
 }
 
+// Text over the picture takes the body colour, not the muted one (AA over the brightest neon too).
+.atmospheric-index-welcome,
+.atmospheric-index-hero {
+    .lead,
+    .index-hero-note,
+    p {
+        color: var(--bs-body-color);
+    }
+}
+
 // Outline buttons over the picture get a dark backing, so their text stays readable on bright neon.
 .atmospheric-index-welcome .btn-outline-primary,
 .atmospheric-index-hero .btn-outline-primary {
@@ -382,7 +393,8 @@ footer::before {
     .atmospheric-index-welcome,
     .atmospheric-index-hero {
         background:
-            linear-gradient(0deg, rgba(var(--bs-body-bg-rgb), 0.95) 15%, rgba(var(--bs-body-bg-rgb), 0.55) 100%),
+            // The text runs the full width on narrow screens: at least .82 darkening everywhere.
+            linear-gradient(0deg, rgba(var(--bs-body-bg-rgb), 0.95) 15%, rgba(var(--bs-body-bg-rgb), 0.82) 100%),
             var(--brand-backdrop, none) 40% 30% / cover no-repeat,
             var(--bs-body-bg);
     }

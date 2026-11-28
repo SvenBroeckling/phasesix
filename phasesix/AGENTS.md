@@ -170,8 +170,9 @@ restrained brand-specific overrides.
   keyed by the world's extension identifier). The character sheet PDF's look
   comes from the rulebook's sheet build (`WorldBook.character_sheet_pdf_*`);
   nothing reads `World.pdf_background`. The start page passes the world's
-  picture as `--brand-backdrop` (`portal/index/_brand_backdrop.html`) for a
-  brand that wants it behind its welcome strip and hero.
+  picture as `--brand-backdrop` (`portal/index/_brand_backdrop.html`, only for
+  the Sternlos theme there, so other brands make no thumbnail) behind its
+  welcome strip and hero.
 - Put Tirakan-only presentation overrides in
   `apps/characters/static/theme/_tirakan_brand.scss`. Do not hard-code Tirakan
   colors into shared component partials.
