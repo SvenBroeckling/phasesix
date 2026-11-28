@@ -176,29 +176,91 @@ class VehicleTokenConsumerTests(TableSocketTestMixin, TestCase):
 
 
 class VehiclePanelTests(TestCase):
+    """The vehicle token's panel (VT1b): the sheet's vehicle panel with its
+    controls for the vehicle's editors and a Fahren roll with a driver."""
+
     @classmethod
     def setUpTestData(cls):
+        from apps.characters.models import CharacterAttribute, CharacterSkill
+        from apps.rules.models import Attribute, Skill
+
         create_table_world(cls)
         create_vehicles(cls)
         cls.token = TableObject.objects.create(
             table=cls.table, kind=TableObject.KIND_TOKEN, character_vehicle=cls.car
         )
+        Vehicle.objects.filter(pk=cls.car_model.pk).update(handling=1)
+        deftness = Attribute.objects.create(name_de="Geschick", identifier="deftness")
+        driving = Skill.objects.create(
+            name_de="Fahren",
+            name_en="Driving",
+            reference_attribute_1=deftness,
+            reference_attribute_2=deftness,
+        )
+        cls.other_character = Character.objects.get(name="Other character")
+        for character, modifier in ((cls.character, 2), (cls.other_character, 0)):
+            CharacterSkill.objects.create(character=character, skill=driving)
+            CharacterAttribute.objects.create(
+                character=character, attribute=deftness, modifier=modifier
+            )
 
-    def get(self, user):
+    def get(self, user, fragment=False):
         self.client.force_login(user)
-        return self.client.get(reverse("table:vehicle_panel", args=[self.token.pk]))
+        url = reverse("table:vehicle_panel", args=[self.token.pk])
+        return self.client.get(url + ("?fragment=1" if fragment else ""))
 
-    def test_the_gm_and_the_owner_see_the_vehicles_values(self):
+    def drivers(self, response):
+        return [
+            (driver.character.name, driver.dice)
+            for driver in response.context["drivers"]
+        ]
+
+    def test_the_gm_and_the_owner_get_the_sheets_vehicle_panel(self):
+        controls = reverse(
+            "characters:xhr_character_vehicle",
+            kwargs={
+                "pk": self.character.pk,
+                "vehicle_pk": self.car.pk,
+                "mode": "damage",
+            },
+        )
         for user in (self.gm, self.player):
             with self.subTest(user=user.username):
                 response = self.get(user)
                 self.assertEqual(response.status_code, 200)
-                self.assertContains(response, "Stadtauto")
-                self.assertContains(response, "12 / 12")
+                self.assertContains(response, 'class="vehicle-panel')
+                self.assertContains(response, controls)
+                # Adding and removing stay on the sheet.
+                self.assertNotContains(response, "vehicle-remove")
         self.assertEqual(self.get(self.other_player).status_code, 403)
         TableObject.objects.filter(pk=self.token.pk).update(hidden=True)
         self.assertEqual(self.get(self.player).status_code, 403)
         self.assertEqual(self.get(self.gm).status_code, 200)
+
+    def test_the_driver_is_a_character_the_user_may_roll_for(self):
+        response = self.get(self.player)
+        # Their own character only: Driving (skill row) + handling 1.
+        driving = self.character.characterskill_set.get(skill__name_en="Driving").value
+        self.assertEqual(self.drivers(response), [("Player character", driving + 1)])
+        self.assertContains(response, "data-vehicle-driver-roll")
+        self.assertContains(response, f'data-dice-roll="{driving + 1}d6"')
+        self.assertContains(response, "data-free")
+        # The panel's own Fahren roll (the owner's) gives way to it.
+        self.assertNotIn(
+            "drive", [roll.key for roll in response.context["panel"].rolls]
+        )
+        # The GM may roll for every character at the table.
+        names = [name for name, _dice in self.drivers(self.get(self.gm))]
+        self.assertEqual(names, ["Player character", "Other character"])
+
+    def test_the_panel_reloads_as_a_fragment(self):
+        response = self.get(self.player, fragment=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "<html")
+        self.assertContains(response, 'class="vehicle-panel')
+        page = self.get(self.player)
+        self.assertContains(page, "refresh-character-vehicles from:document")
+        self.assertContains(page, "vehicle_driver.js")
 
     def test_the_table_page_knows_the_vehicle_panel(self):
         self.client.force_login(self.gm)

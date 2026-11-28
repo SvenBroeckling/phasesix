@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
-{% load i18n static portal_extras rules_extras table_assets %}
+{% load i18n static table_assets compress %}
 
-{% block title %}{{ vehicle }} - {{ block.super }}{% endblock %}
+{% block title %}{{ panel.row.display_name }} - {{ block.super }}{% endblock %}
 {% block body_attributes %} class="character-panel-page" data-embedded="table"{% endblock %}
 {% block opengraph %}{% endblock %}
 {% block main_nav %}{% endblock %}
@@ -9,61 +9,23 @@
 {% block footer %}{% endblock %}
 
 {% block javascript %}
+  {% compress js %}
+    <script src="{% static 'js/campaign_socket.js' %}"></script>
+  {% endcompress %}
   <script src="{% table_asset_url 'table/js/panel_embed.js' %}"></script>
+  <script src="{% table_asset_url 'table/js/vehicle_driver.js' %}"></script>
 {% endblock %}
 
 {% block content %}
-  {# A vehicle token's panel for now (VT1a): its values with its machinery, read only. VT1b brings the sheet's vehicle panel with its controls and rolls. #}
-  <div class="atmospheric-sidebar foe-panel vehicle-token-panel">
-    <div class="sidebar-stack">
-      <header class="panel-identity">
-        <div class="panel-portrait">
-          <i class="gi gi-delapouite-jeep panel-portrait-sigil" aria-hidden="true"></i>
-          {% if vehicle.vehicle.image %}{% image_url vehicle.vehicle "240x240" as portrait %}<img src="{{ portrait }}" alt="" width="240" height="240">{% endif %}
-        </div>
-        <div class="panel-identity-text">
-          <h1 class="panel-identity-name">{{ vehicle.display_name }}</h1>
-          <p class="panel-identity-kind">{{ vehicle.vehicle.type }}{% if vehicle.name %}, {{ vehicle.vehicle.name }}{% endif %}</p>
-          <p class="panel-identity-kind">{% blocktrans with owner=vehicle.character.name %}Belongs to {{ owner }}{% endblocktrans %}</p>
-        </div>
-      </header>
+  {# Rolls go through the character's campaign socket, as on the character panel: the table shows them in its dice log. #}
+  <div class="d-none" id="room-url">{{ room_url }}</div>
+  <audio class="d-none" id="room-audio" src="{% static 'roll.mp3' %}"></audio>
 
-      <section class="sidebar-section" aria-labelledby="vehicle-values">
-        <h3 class="sidebar-section-title" id="vehicle-values">{% trans "Values" %}</h3>
-        <dl class="sidebar-facts">
-          <div class="sidebar-fact"><dt>{% trans "Structure" context "vehicle" %}</dt><dd>{{ values.structure }} / {{ values.structure_max }}</dd></div>
-          {% if values.shields_max %}<div class="sidebar-fact"><dt>{% trans "Shields" %}</dt><dd>{{ values.shields }} / {{ values.shields_max }}</dd></div>{% endif %}
-          {% for protection_type, value in values.protection.items %}
-            <div class="sidebar-fact"><dt>{{ protection_type }}</dt><dd>{{ value }}</dd></div>
-          {% endfor %}
-          <div class="sidebar-fact"><dt>{% trans "Tempo" %}</dt><dd>{{ values.speed }}</dd></div>
-          <div class="sidebar-fact"><dt>{% trans "Handling" %}</dt><dd>{{ values.handling|stringformat:"+d" }}</dd></div>
-          <div class="sidebar-fact"><dt>{% trans "Size" %}</dt><dd>{{ values.size }}</dd></div>
-          <div class="sidebar-fact"><dt>{% trans "Sensors" %}</dt><dd>{{ values.sensors }}</dd></div>
-          <div class="sidebar-fact"><dt>{% trans "Fuel" %}</dt><dd>{{ vehicle.get_fuel_display }}</dd></div>
-        </dl>
-        {% if vehicle.is_wreck %}
-          <p class="sidebar-hero-note">{% trans "The vehicle is a wreck." %}</p>
-        {% elif vehicle.is_badly_damaged %}
-          <p class="sidebar-hero-note">{% trans "Badly damaged: the game master rolls on the damage table." %}</p>
-        {% endif %}
-      </section>
-
-      {% if mounts %}
-        <section class="sidebar-section" aria-labelledby="vehicle-mounts">
-          <h3 class="sidebar-section-title" id="vehicle-mounts">{% trans "Machinery" %}</h3>
-          <dl class="sidebar-facts">
-            {% for mount, installed in mounts %}
-              <div class="sidebar-fact">
-                <dt>{{ mount }}</dt>
-                <dd>{% if installed %}{{ installed.machinery }}{% if not installed.is_operational %} ({% trans "failed" context "vehicle machinery" %}){% endif %}{% else %}{% trans "empty" context "vehicle mount" %}{% endif %}</dd>
-              </div>
-            {% endfor %}
-          </dl>
-        </section>
-      {% endif %}
-
-      <p class="sidebar-empty">{% trans "Damage, fuel and rolls are changed on the character sheet for now." %}</p>
-    </div>
+  {# The sheet's vehicle panel (VH3a); a change reloads it (refresh-character-vehicles, as on the sheet). #}
+  <div class="character-sheet character-panel vehicle-token-panel"
+       hx-get="{{ request.path }}?fragment=1"
+       hx-trigger="refresh-character-vehicles from:document"
+       hx-swap="innerHTML">
+    {% include "table/_vehicle_panel_body.html" %}
   </div>
 {% endblock %}
