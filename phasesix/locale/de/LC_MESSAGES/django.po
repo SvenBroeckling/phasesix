@@ -11345,6 +11345,20 @@ msgstr "Spracheinstellung"
 msgid "may use AI"
 msgstr "Darf KI verwenden"
 
+#: apps/portal/models.py:105
+msgid "hide credits"
+msgstr "Nicht als Urheber nennen"
+
+#: apps/portal/models.py:108
+msgid ""
+"Don't name this user as the creator of anything on the site (\"Made by\" on "
+"cards, a world's authors, a character's \"by\"). Ownership and permissions "
+"stay the same."
+msgstr ""
+"Diese Person nirgends auf der Seite als Urheber nennen (\"Erstellt von\" auf "
+"Karten, Autoren einer Welt, \"von\" bei Charakteren). Besitz und Rechte "
+"bleiben gleich."
+
 #: apps/portal/models.py:109 apps/search/providers/people.py:189
 #: phasesix/settings.py:475
 msgid "Profiles"

@@ -9,10 +9,13 @@
     {% if world.visibility == "private" %}
       <span class="badge text-bg-secondary"><i class="fas fa-lock" aria-hidden="true"></i> {% trans "Private" %}</span>
     {% endif %}
-    {% if world.created_by %}
-      {% trans "Authors" %}:
-      <a href="{{ world.created_by.profile.get_absolute_url }}">{{ world.created_by }}</a>{% for member in world.members.all %}, <a href="{{ member.profile.get_absolute_url }}">{{ member }}</a>{% endfor %}
-    {% endif %}
+    {# Its creator and members, without those who hide their credits (portal.credits). #}
+    {% with authors=world.author_list|credited_only %}
+      {% if authors %}
+        {% trans "Authors" %}:
+        {% for author in authors %}<a href="{{ author.profile.get_absolute_url }}">{{ author }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}
+      {% endif %}
+    {% endwith %}
   {% endif %}
 {% endblock %}
 
