@@ -1217,7 +1217,8 @@ class XhrAddNpcToPlayerContactsView(View):
             )
 
         return HttpResponse(
-            '<button class="btn btn-outline-primary btn-sm" disabled>'
+            # Replaces its entry in the GM's actions menu (campaigns/sidebar/_character_gm_actions.html).
+            '<button type="button" class="dropdown-item" disabled>'
             '<i class="fas fa-user-check fa-fw"></i> '
             + str(_("Added to player contacts"))
             + "</button>"

@@ -21,41 +21,9 @@
   <audio class="d-none" id="room-audio" src="{% static 'roll.mp3' %}"></audio>
 
   <div data-app="characters" class="character-sheet character-sheet-content character-panel">
-    <header class="character-panel-header">
-      {% if object.image %}
-        {# The portrait opens large: on the table in its private portrait viewer, in a campaign sidebar in the site modal (panel_embed.js). #}
-        {% thumbnail object.image "1600x1600" upscale=False quality=90 as large %}
-          {% blocktrans with name=object.name asvar portrait_label %}View portrait of {{ name }}{% endblocktrans %}
-          <button type="button" class="character-panel-portrait-button"
-                  data-panel-portrait
-                  data-character-id="{{ object.pk }}"
-                  data-portrait-name="{{ object.name }}"
-                  data-portrait-image="{{ large.url }}"
-                  data-modal-url="{% url 'campaigns:xhr_character_sidebar' pk=object.pk sidebar_template='character_portrait' %}"
-                  data-modal-title="{{ object.name }}"
-                  data-modal-size-class="modal-lg"
-                  title="{{ portrait_label }}"
-                  aria-label="{{ portrait_label }}">
-            <img class="character-panel-portrait" src="{% image_url object geometry="240x240" crop="center" %}" alt="" width="240" height="240"
-                 {% focal_image_attrs object editor=False image_url="240x240" %}>
-          </button>
-        {% endthumbnail %}
-      {% else %}
-        <img class="character-panel-portrait" src="{{ object.get_image_url }}" alt="" aria-hidden="true">
-      {% endif %}
-      <div class="character-panel-heading">
-        <h1 class="h5 mb-0">{{ object }}</h1>
-        <div class="small text-body-secondary">{{ object.lineage }}</div>
-      </div>
-      {% if may_view_sheet %}
-        <a class="btn btn-sm btn-outline-secondary" href="{{ object.get_absolute_url }}" target="_blank" rel="noopener"
-           title="{% trans 'Open the full character sheet' %}">
-          <i class="fas fa-external-link-alt" aria-hidden="true"></i>
-          <span class="visually-hidden">{% trans 'Open the full character sheet' %}</span>
-        </a>
-      {% endif %}
-    </header>
+    {% include "characters/includes/character_panel_header.html" with show_name=True %}
 
-    {% include 'characters/includes/character_panel_sections.html' %}
+    {# At the table the combat tab opens first. #}
+    {% include 'characters/includes/character_panel_sections.html' with panel_default_tab="combat" %}
   </div>
 {% endblock %}

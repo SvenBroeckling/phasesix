@@ -12,19 +12,21 @@
   }
 }
 
+// The panel's head (characters/includes/character_panel_header.html): the portrait, the name in the
+// brand's heading face, the lineage and the table role (NPC tag or player), the link to the full sheet.
 .character-panel-header {
   display: flex;
   align-items: center;
-  gap: .75rem;
-  margin-bottom: .75rem;
+  gap: .85rem;
+  margin-bottom: .85rem;
 }
 
 // The portrait (240 px thumbnail, focal crop) is large enough to recognise the character; a click
-// opens it whole (panel_embed.js).
+// opens it whole (panel_embed.js). Small enough that the status row and the tabs come first.
 .character-panel-portrait {
   display: block;
-  width: 7rem;
-  height: 7rem;
+  width: 4.75rem;
+  height: 4.75rem;
   flex: none;
   object-fit: cover;
   border: 1px solid rgba(var(--bs-primary-rgb), .5);
@@ -87,113 +89,119 @@
 .character-panel-heading {
   flex: 1;
   min-width: 0;
+}
 
-  h1 {
+.character-panel-name {
+  margin: 0;
+  font-size: 1.3rem;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.character-panel-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .2rem .6rem;
+  margin: .25rem 0 0;
+  color: var(--bs-secondary-color);
+  font-size: .85rem;
+}
+
+// A plot's NPC: a quiet tag in the brand colour; a player character names its player instead.
+.character-panel-role {
+  padding: .05rem .45rem;
+  color: var(--bs-primary-text-emphasis);
+  font-size: .75rem;
+  font-weight: 600;
+  border: 1px solid rgba(var(--bs-primary-rgb), .45);
+  border-radius: var(--bs-border-radius-pill);
+}
+
+.character-panel-player .fas {
+  margin-right: .25rem;
+  opacity: .75;
+}
+
+.character-panel-sheet-link {
+  align-self: flex-start;
+}
+
+// The tabs (characters/includes/character_panel_sections.html): the site's tab strip (atmospheric-tabs) in
+// one row across the panel. Only the open tab shows its name, the others their icon (the name is their
+// tooltip and stays readable to screen readers), so all 3 to 9 tabs fit into the 420 px panel. The strip
+// stays at the top while the open tab scrolls, so the reader can switch from deep inside a long tab.
+.character-panel-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  margin: .9rem 0 .75rem;
+  // The sidebar's own colour inside the campaign page's offcanvas, the page's in the table's iframe.
+  background: var(--bs-offcanvas-bg, var(--bs-body-bg));
+}
+
+.character-panel-tablist.atmospheric-tabs {
+  flex-wrap: nowrap;
+  gap: .25rem;
+  padding: .25rem;
+  // Narrower than the tabs' icons (a phone at 320 px with 9 tabs): scroll sideways rather than wrap.
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  .nav-item {
+    flex: 1 0 auto;
+  }
+
+  .nav-link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .4rem;
+    width: 100%;
+    min-width: 2.5rem;
+    padding: .5rem .6rem;
+    font-size: .85rem;
+    white-space: nowrap;
+
+    .gi {
+      font-size: 1.15em;
+      opacity: .75;
+    }
+
+    &.active .gi,
+    &:hover .gi {
+      opacity: 1;
+    }
+
+    &:focus-visible {
+      outline: 2px solid rgba(var(--bs-primary-rgb), .7);
+      outline-offset: -2px;
+    }
+  }
+
+  // The open tab takes the room its name needs.
+  .nav-item:has(> .active) {
+    flex-grow: 2;
+  }
+
+  .nav-link:not(.active) .character-panel-tab-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
     overflow: hidden;
-    text-overflow: ellipsis;
+    clip-path: inset(50%);
     white-space: nowrap;
   }
 }
 
-// Collapsible sections (<details>): compact header rows, all closed when the panel opens.
-.character-panel {
-  // Lets the open section's height animate to `auto` (where the browser supports it).
-  interpolate-size: allow-keywords;
-}
-
-.character-panel-section {
-  margin-top: .25rem;
-
-  // The full sheet spaces its modules apart; the panel's headers sit close together.
-  .character-panel & + & {
-    margin-top: .25rem;
-    padding-top: 0;
-    border-top: 0;
-  }
-
-  &[open] {
-    margin-bottom: .75rem;
-  }
-
-  &::details-content {
-    block-size: 0;
-    overflow: hidden;
-    transition: block-size .2s ease, content-visibility .2s allow-discrete;
-  }
-
-  &[open]::details-content {
-    block-size: auto;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    &::details-content {
-      transition: none;
-    }
-  }
-}
-
-.character-panel-title {
-  display: flex;
-  align-items: center;
-  gap: .5rem;
-  margin: 0;
-  padding: .4rem .25rem;
-  color: var(--bs-secondary-color);
-  font-size: .8rem;
-  letter-spacing: .1em;
-  text-transform: uppercase;
-  list-style: none;
-  cursor: pointer;
-  border-bottom: 1px solid rgba(var(--bs-primary-rgb), .35);
-  border-radius: .25rem .25rem 0 0;
-  user-select: none;
-
-  &::-webkit-details-marker {
-    display: none;
-  }
-
-  // The chevron: points right when closed, down when open.
-  &::after {
-    width: .45rem;
-    height: .45rem;
-    margin-right: .25rem;
-    content: "";
-    border-right: 2px solid currentColor;
-    border-bottom: 2px solid currentColor;
-    transform: rotate(-45deg);
-    transition: transform .2s ease;
-  }
-
-  &:hover,
-  &:focus-visible {
-    color: var(--bs-body-color);
-    background: rgba(var(--bs-primary-rgb), .08);
-  }
-
-  &:focus-visible {
-    outline: 2px solid rgba(var(--bs-primary-rgb), .6);
-    outline-offset: 1px;
-  }
-
-  .character-panel-section[open] > & {
-    margin-bottom: .5rem;
-    color: var(--bs-body-color);
-
-    &::after {
-      transform: rotate(45deg);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    &::after {
-      transition: none;
-    }
-  }
-}
-
-.character-panel-label {
-  flex: 1;
-  min-width: 0;
+// A tab whose fragment is on its way keeps some height, so the panel does not jump while it loads.
+.character-panel-pane:empty {
+  min-height: 8rem;
 }
 
 // The GM's character sidebar on the campaign page shows the panel inline (campaigns/sidebar/character.html):
@@ -224,12 +232,25 @@
   }
 }
 
-.character-panel-embed-actions {
+// The GM's actions in the campaign sidebar's panel head (campaigns/sidebar/_character_gm_actions.html).
+.character-panel-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: .5rem;
-  padding-top: .75rem;
-  border-top: 1px solid rgba(var(--bs-primary-rgb), .35);
+  align-self: flex-start;
+  gap: .25rem;
+}
+
+.character-panel-sheet-link,
+.character-panel-action {
+  color: var(--bs-secondary-color);
+  border: 1px solid rgba(var(--bs-primary-rgb), .25);
+
+  &:hover,
+  &:focus-visible,
+  &[aria-expanded="true"] {
+    color: var(--bs-body-color);
+    border-color: rgba(var(--bs-primary-rgb), .55);
+    background: rgba(var(--bs-primary-rgb), .12);
+  }
 }
 
 /*
