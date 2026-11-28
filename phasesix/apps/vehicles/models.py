@@ -1,33 +1,62 @@
+"""Vehicles and drones (extension ``vehicles``): the catalog.
+
+The rules are the rulebook chapter "Fahrzeuge und Drohnen": a vehicle has a type (ground, air, water, space or
+drone), handling (dice on Fahren, -3..+3), a tempo step (1..6) instead of a speed, a size (1..5, for ramming and
+cover), structure (its health), a protection pool like armour (``VehicleProtection``), sensor and autopilot dice,
+seats, cargo, a drive, mounts for machinery (``VehicleMount``), and big vehicles stations (``VehicleStation``) and
+shields. What a character owns, and its damage, fuel and installed machinery, is the instance
+(``characters.CharacterVehicle``).
+
+Catalog rows are rules content: filtered by extensions (``ExtensionSelectQuerySet``), homebrew and plot lore like
+weapons and armour. The sheet offers them only to characters with the extension ``vehicles``
+(``apps.characters.character_objects.VehicleObject``).
+"""
+
+from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
-from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from sorl.thumbnail import get_thumbnail
 from transmeta import TransMeta
 
+from apps.armory.models import RARITY_CHOICES
 from apps.homebrew.models import HomebrewModel, HomebrewQuerySet
+from apps.rules.models import ExtensionSelectQuerySet
 from phasesix.models import ModelWithImage, PhaseSixModel
-from phasesix.utils import static_thumbnail
 
 
-class VehicleTypeQuerySet(HomebrewQuerySet):
-    def for_extensions(self, extensions):
-        """Filter vehicle types by extensions"""
-        if not extensions:
-            return self.none()
-        return self.filter(extensions__in=extensions).distinct()
+def between(low, high):
+    return [MinValueValidator(low), MaxValueValidator(high)]
+
+
+class VehicleTypeQuerySet(ExtensionSelectQuerySet, HomebrewQuerySet):
+    pass
 
 
 class VehicleType(HomebrewModel, PhaseSixModel, metaclass=TransMeta):
-    """Vehicle type categorizes vehicles (Car, Motorcycle, Tank, Spaceship)"""
+    """A kind of vehicle (car, motorbike, sailing ship, combat drone): the catalog's categories."""
+
+    KIND_GROUND = "ground"
+    KIND_AIR = "air"
+    KIND_WATER = "water"
+    KIND_SPACE = "space"
+    KIND_DRONE = "drone"
+    KIND_CHOICES = (
+        (KIND_GROUND, _("Ground")),
+        (KIND_AIR, _("Air")),
+        (KIND_WATER, _("Water")),
+        (KIND_SPACE, _("Space")),
+        (KIND_DRONE, _("Drone")),
+    )
 
     objects = VehicleTypeQuerySet.as_manager()
 
     name = models.CharField(_("name"), max_length=100)
     description = models.TextField(_("description"), blank=True, null=True)
-    is_flying = models.BooleanField(_("is flying"), default=False)
-    is_water = models.BooleanField(_("is water"), default=False)
-    is_space = models.BooleanField(_("is space"), default=False)
-
+    kind = models.CharField(
+        _("kind"), max_length=10, choices=KIND_CHOICES, default=KIND_GROUND
+    )
+    ordering = models.IntegerField(_("ordering"), default=10)
     extensions = models.ManyToManyField(
         "rules.Extension",
         blank=True,
@@ -36,6 +65,7 @@ class VehicleType(HomebrewModel, PhaseSixModel, metaclass=TransMeta):
     )
 
     class Meta:
+        ordering = ("ordering", "id")
         translate = ("name", "description")
         verbose_name = _("vehicle type")
         verbose_name_plural = _("vehicle types")
@@ -43,76 +73,253 @@ class VehicleType(HomebrewModel, PhaseSixModel, metaclass=TransMeta):
     def __str__(self):
         return self.name
 
-    def child_item_qs(self):
-        return self.vehicle_set.all()
+    def child_item_qs(self, extension_qs=None):
+        """The type's vehicles (``CharacterObject`` picker categories)."""
+        if extension_qs is not None:
+            return self.vehicle_set.for_extensions(extension_qs).distinct()
+        return self.vehicle_set.distinct()
 
 
-class MountPoint(HomebrewModel, metaclass=TransMeta):
-    """Defines a mounting point on a vehicle where machinery or weapons can be installed"""
+class VehicleQuerySet(ExtensionSelectQuerySet, HomebrewQuerySet):
+    pass
+
+
+class Vehicle(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
+    """A vehicle of the catalog, with the values of the rules' table "Werte eines Fahrzeugs"."""
+
+    DRIVE_MUSCLE = "muscle"
+    DRIVE_WIND = "wind"
+    DRIVE_COMBUSTION = "combustion"
+    DRIVE_ELECTRIC = "electric"
+    DRIVE_HYDROGEN = "hydrogen"
+    DRIVE_REACTOR = "reactor"
+    DRIVE_CHOICES = (
+        (DRIVE_MUSCLE, _("Muscle power and draught animals")),
+        (DRIVE_WIND, _("Wind")),
+        (DRIVE_COMBUSTION, _("Combustion engine")),
+        (DRIVE_ELECTRIC, _("Electric")),
+        (DRIVE_HYDROGEN, _("Hydrogen")),
+        (DRIVE_REACTOR, _("Reactor")),
+    )
+
+    objects = VehicleQuerySet.as_manager()
+    image_upload_to = "vehicle_images"
 
     name = models.CharField(_("name"), max_length=100)
     description = models.TextField(_("description"), blank=True, null=True)
-
-    TYPE_CHOICES = (
-        ("weapon", _("Weapon Mount")),
-        ("equipment", _("Equipment Mount")),
-        ("armor", _("Armor Mount")),
-        ("engine", _("Engine Mount")),
-        ("special", _("Special Mount")),
+    vehicle_type = models.ForeignKey(
+        VehicleType, on_delete=models.CASCADE, verbose_name=_("vehicle type")
     )
-    mount_type = models.CharField(
-        _("mount type"), max_length=20, choices=TYPE_CHOICES, default="weapon"
+    handling = models.IntegerField(
+        _("handling"),
+        default=0,
+        validators=between(-3, 3),
+        help_text=_("-3 to +3: dice added to or taken from rolls on Driving."),
     )
-
-    SIZE_CHOICES = (
-        ("tiny", _("Tiny")),
-        ("small", _("Small")),
-        ("medium", _("Medium")),
-        ("large", _("Large")),
-        ("huge", _("Huge")),
+    speed = models.PositiveSmallIntegerField(
+        _("tempo"),
+        default=3,
+        validators=between(1, 6),
+        help_text=_("1 to 6: a step, not a speed (bicycle 1, city car 3, jet 6)."),
     )
-    size = models.CharField(
-        _("size"), max_length=10, choices=SIZE_CHOICES, default="medium"
+    size = models.PositiveSmallIntegerField(
+        _("size"),
+        default=2,
+        validators=between(1, 5),
+        help_text=_(
+            "1 to 5 (motorbike 1, car 2, van 3, truck 4, tank or ship 5): ramming and cover."
+        ),
     )
-
-    DIRECTION_CHOICES = (
-        ("front", _("Front")),
-        ("rear", _("Rear")),
-        ("left", _("Left")),
-        ("right", _("Right")),
-        ("top", _("Top")),
-        ("bottom", _("Bottom")),
-        ("turret", _("Turret (360°)")),
+    structure = models.PositiveIntegerField(
+        _("structure"), default=10, help_text=_("The vehicle's health.")
     )
-    direction = models.CharField(
-        _("direction"), max_length=10, choices=DIRECTION_CHOICES, default="front"
+    sensors = models.PositiveSmallIntegerField(
+        _("sensors"), default=0, help_text=_("Dice for the vehicle's own perception.")
     )
-
+    autopilot = models.PositiveSmallIntegerField(
+        _("autopilot"),
+        default=0,
+        help_text=_("Dice it acts with without a driver; 0: it needs a driver."),
+    )
+    seats = models.PositiveSmallIntegerField(_("seats"), default=1)
+    cargo = models.PositiveIntegerField(_("cargo"), default=0, help_text=_("In kg."))
+    drive = models.CharField(
+        _("drive"), max_length=12, choices=DRIVE_CHOICES, default=DRIVE_COMBUSTION
+    )
+    shields = models.PositiveSmallIntegerField(
+        _("shields"),
+        default=0,
+        help_text=_(
+            "A second protection pool before its protection, recovering 1 per round while the engine runs; 0: none."
+        ),
+    )
+    concealment = models.IntegerField(_("concealment"), default=0)
+    price = models.DecimalField(_("price"), decimal_places=2, max_digits=10, default=0)
+    rarity = models.CharField(
+        _("rarity"), max_length=1, default="c", choices=RARITY_CHOICES
+    )
     extensions = models.ManyToManyField(
         "rules.Extension",
         blank=True,
-        related_name="mount_points",
+        related_name="vehicles",
         verbose_name=_("extensions"),
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name=_("created by"),
+        blank=True,
+        null=True,
+        on_delete=models.SET_NULL,
     )
 
     class Meta:
         translate = ("name", "description")
-        verbose_name = _("mount point")
-        verbose_name_plural = _("mount points")
+        verbose_name = _("vehicle")
+        verbose_name_plural = _("vehicles")
 
     def __str__(self):
-        return f"{self.name} ({self.get_mount_type_display()}, {self.get_size_display()}, {self.get_direction_display()})"
+        return self.name
+
+    def get_image_url(self, geometry="180", crop="center"):
+        """The image's thumbnail, or ``None`` without one (callers show a sigil)."""
+        if not self.image:
+            return None
+        return get_thumbnail(
+            self.image, geometry, crop=self.get_image_crop(crop), quality=99
+        ).url
+
+    def get_protection(self):
+        """The protection pool by protection type order (then id); sorts a prefetch too."""
+        if "vehicleprotection_set" in getattr(self, "_prefetched_objects_cache", {}):
+            return sorted(
+                self.vehicleprotection_set.all(),
+                key=lambda row: (row.protection_type.ordering, row.pk),
+            )
+        return self.vehicleprotection_set.order_by("protection_type__ordering", "pk")
+
+    @property
+    def needs_driver(self):
+        return self.autopilot == 0
+
+
+class VehicleProtection(models.Model):
+    """One protection type of a vehicle's pool, like ``armory.RiotGearProtection``."""
+
+    vehicle = models.ForeignKey(Vehicle, on_delete=models.CASCADE)
+    protection_type = models.ForeignKey(
+        "armory.ProtectionType", on_delete=models.CASCADE
+    )
+    value = models.PositiveSmallIntegerField(_("value"), default=1)
+
+    class Meta:
+        verbose_name = _("vehicle protection")
+        verbose_name_plural = _("vehicle protections")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("vehicle", "protection_type"),
+                name="vehicles_protection_once_per_type",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.protection_type.letter}{self.value}"
+
+
+#: What a mount carries and what a machinery needs (``VehicleMount.kind``, ``VehicleMachinery.kind``).
+MOUNT_KIND_CHOICES = (
+    ("weapon", _("Weapon")),
+    ("equipment", _("Equipment")),
+    ("armor", _("Armor")),
+)
+#: Mount and machinery sizes: a machinery fits a mount of its kind that is not smaller.
+MOUNT_SIZE_CHOICES = (
+    (1, _("Small")),
+    (2, _("Medium")),
+    (3, _("Large")),
+)
+
+
+class VehicleMount(models.Model, metaclass=TransMeta):
+    """A point on a catalog vehicle where machinery can be installed (a roof turret, a cargo rack)."""
+
+    vehicle = models.ForeignKey(Vehicle, on_delete=models.CASCADE)
+    name = models.CharField(
+        _("name"),
+        max_length=100,
+        blank=True,
+        default="",
+        help_text=_("Where it sits, e.g. roof or bow; optional."),
+    )
+    kind = models.CharField(
+        _("kind"), max_length=10, choices=MOUNT_KIND_CHOICES, default="weapon"
+    )
+    size = models.PositiveSmallIntegerField(
+        _("size"), choices=MOUNT_SIZE_CHOICES, default=2
+    )
+    ordering = models.IntegerField(_("ordering"), default=10)
+
+    class Meta:
+        ordering = ("ordering", "id")
+        translate = ("name",)
+        verbose_name = _("vehicle mount")
+        verbose_name_plural = _("vehicle mounts")
+
+    def __str__(self):
+        label = f"{self.get_kind_display()}, {self.get_size_display()}"
+        return f"{self.name} ({label})" if self.name else label
+
+    def fits(self, machinery):
+        """Whether ``machinery`` can be installed here: same kind, not larger."""
+        return machinery.kind == self.kind and machinery.size <= self.size
+
+
+class VehicleStation(models.Model):
+    """A station of a big vehicle or ship, where a character acts for it (rules: "Große Fahrzeuge")."""
+
+    KIND_CHOICES = (
+        ("steering", _("Steering")),
+        ("gunnery", _("Gunnery")),
+        ("engineering", _("Engineering")),
+        ("sensors", _("Sensors")),
+    )
+
+    vehicle = models.ForeignKey(Vehicle, on_delete=models.CASCADE)
+    kind = models.CharField(_("kind"), max_length=12, choices=KIND_CHOICES)
+    count = models.PositiveSmallIntegerField(_("count"), default=1)
+
+    class Meta:
+        verbose_name = _("vehicle station")
+        verbose_name_plural = _("vehicle stations")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("vehicle", "kind"), name="vehicles_station_once_per_kind"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.get_kind_display()} ×{self.count}"
+
+
+class VehicleMachineryQuerySet(ExtensionSelectQuerySet, HomebrewQuerySet):
+    pass
 
 
 class VehicleMachinery(
     HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta
 ):
-    """Represents equipment, weapons, or systems that can be mounted on a vehicle"""
+    """Machinery (Aufbau) for a vehicle's mounts: a mounted weapon, equipment or armour, or a jump drive."""
 
+    objects = VehicleMachineryQuerySet.as_manager()
     image_upload_to = "vehicle_machinery_images"
+
     name = models.CharField(_("name"), max_length=100)
     description = models.TextField(_("description"), blank=True, null=True)
-
+    kind = models.CharField(
+        _("kind"), max_length=10, choices=MOUNT_KIND_CHOICES, default="weapon"
+    )
+    size = models.PositiveSmallIntegerField(
+        _("size"), choices=MOUNT_SIZE_CHOICES, default=2
+    )
     weapon = models.ForeignKey(
         "armory.Weapon",
         on_delete=models.SET_NULL,
@@ -120,8 +327,8 @@ class VehicleMachinery(
         null=True,
         verbose_name=_("weapon"),
         related_name="vehicle_machinery",
+        help_text=_("The weapon it fires, for a weapon mount."),
     )
-
     item = models.ForeignKey(
         "armory.Item",
         on_delete=models.SET_NULL,
@@ -129,27 +336,24 @@ class VehicleMachinery(
         null=True,
         verbose_name=_("item"),
         related_name="vehicle_machinery",
+        help_text=_("The item it is, for equipment."),
     )
-
-    weight = models.FloatField(_("weight"), default=0)
-    price = models.IntegerField(_("price"), default=0)
-
-    required_mount_type = models.CharField(
-        _("required mount type"), max_length=20, choices=MountPoint.TYPE_CHOICES
+    price = models.DecimalField(_("price"), decimal_places=2, max_digits=10, default=0)
+    rarity = models.CharField(
+        _("rarity"), max_length=1, default="c", choices=RARITY_CHOICES
     )
-    required_mount_size = models.CharField(
-        _("required mount size"), max_length=10, choices=MountPoint.SIZE_CHOICES
-    )
-
-    power_consumption = models.IntegerField(
-        _("power consumption"), default=0, help_text=_("Energy units required")
-    )
-
     extensions = models.ManyToManyField(
         "rules.Extension",
         blank=True,
         related_name="vehicle_machinery",
         verbose_name=_("extensions"),
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name=_("created by"),
+        blank=True,
+        null=True,
+        on_delete=models.SET_NULL,
     )
 
     class Meta:
@@ -161,326 +365,8 @@ class VehicleMachinery(
         return self.name
 
     def get_image_url(self, geometry="180", crop="center"):
-        """Get image URL with thumbnailing"""
-        if self.image:
-            return get_thumbnail(
-                self.image, geometry, crop=self.get_image_crop(crop), quality=99
-            ).url
-
-        return static_thumbnail(
-            "img/silhouette.png",
-            geometry_string=geometry,
-            crop=crop,
-        )
-
-
-class FuelType(models.Model, metaclass=TransMeta):
-    """Different types of fuel or power sources for vehicles"""
-
-    name = models.CharField(_("name"), max_length=100)
-    description = models.TextField(_("description"), blank=True, null=True)
-
-    is_renewable = models.BooleanField(_("is renewable"), default=False)
-    energy_density = models.IntegerField(_("energy density"), default=100)
-    cost_per_unit = models.IntegerField(_("cost per unit"), default=1)
-
-    extensions = models.ManyToManyField(
-        "rules.Extension",
-        blank=True,
-        related_name="fuel_types",
-        verbose_name=_("extensions"),
-    )
-
-    class Meta:
-        translate = ("name", "description")
-        verbose_name = _("fuel type")
-        verbose_name_plural = _("fuel types")
-
-    def __str__(self):
-        return self.name
-
-
-class VehicleQuerySet(HomebrewQuerySet):
-    """Custom queryset for vehicles"""
-
-    def for_world(self, world):
-        if world is None:
-            return self.all()
-
-        world_extensions = world.extension.id if world.extension else None
-        if world_extensions:
-            return self.filter(extensions__id=world_extensions).distinct()
-        return self.none()
-
-
-class Vehicle(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
-    """Main vehicle model"""
-
-    objects = VehicleQuerySet.as_manager()
-    image_upload_to = "vehicle_images"
-
-    name = models.CharField(_("name"), max_length=100)
-    description = models.TextField(_("description"), blank=True, null=True)
-    vehicle_type = models.ForeignKey(
-        "vehicles.VehicleType",
-        on_delete=models.CASCADE,
-        verbose_name=_("vehicle type"),
-    )
-
-    crew_required = models.IntegerField(
-        _("crew required"),
-        default=1,
-        help_text=_("Minimum number of crew needed to operate"),
-    )
-    passenger_capacity = models.IntegerField(_("passenger capacity"), default=0)
-    cargo_capacity = models.FloatField(
-        _("cargo capacity"), default=0, help_text=_("Cargo capacity in kg")
-    )
-
-    max_speed = models.IntegerField(
-        _("maximum speed"), default=0, help_text=_("Maximum speed in km/h")
-    )
-    acceleration = models.FloatField(
-        _("acceleration"), default=0, help_text=_("Acceleration rate")
-    )
-    handling = models.IntegerField(
-        _("handling"), default=0, help_text=_("Handling rating")
-    )
-    durability = models.IntegerField(
-        _("durability"), default=10, help_text=_("Vehicle health points")
-    )
-    armor = models.IntegerField(_("armor"), default=0, help_text=_("Damage reduction"))
-
-    fuel_type = models.ForeignKey(
-        "vehicles.FuelType",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        verbose_name=_("fuel type"),
-    )
-    fuel_capacity = models.FloatField(_("fuel capacity"), default=0)
-    fuel_efficiency = models.FloatField(
-        _("fuel efficiency"), default=0, help_text=_("Distance per unit of fuel")
-    )
-    range = models.IntegerField(
-        _("range"), default=0, help_text=_("Maximum range in km")
-    )
-
-    energy_capacity = models.IntegerField(
-        _("energy capacity"), default=0, help_text=_("Energy storage capacity")
-    )
-    power_output = models.IntegerField(
-        _("power output"), default=0, help_text=_("Power generated")
-    )
-
-    length = models.FloatField(_("length"), default=0, help_text=_("Length in meters"))
-    width = models.FloatField(_("width"), default=0, help_text=_("Width in meters"))
-    height = models.FloatField(_("height"), default=0, help_text=_("Height in meters"))
-    weight = models.FloatField(_("weight"), default=0, help_text=_("Weight in kg"))
-
-    evasion = models.IntegerField(
-        _("evasion"), default=0, help_text=_("Ability to avoid attacks")
-    )
-    stealth = models.IntegerField(
-        _("stealth"), default=0, help_text=_("Stealth rating")
-    )
-
-    mount_points = models.ManyToManyField(
-        "vehicles.MountPoint",
-        through="VehicleMountPoint",
-        verbose_name=_("mount points"),
-        related_name="vehicles",
-    )
-
-    RARITY_CHOICES = (
-        ("common", _("Common")),
-        ("uncommon", _("Uncommon")),
-        ("rare", _("Rare")),
-        ("very_rare", _("Very Rare")),
-        ("legendary", _("Legendary")),
-    )
-    rarity = models.CharField(
-        _("rarity"), max_length=10, choices=RARITY_CHOICES, default="common"
-    )
-    price = models.IntegerField(_("price"), default=0)
-
-    extensions = models.ManyToManyField(
-        "rules.Extension",
-        blank=True,
-        related_name="vehicles",
-        verbose_name=_("extensions"),
-    )
-
-    TECH_LEVEL_CHOICES = (
-        (1, _("Primitive")),
-        (2, _("Basic")),
-        (3, _("Advanced")),
-        (4, _("Futuristic")),
-        (5, _("Cutting-Edge")),
-        (6, _("Alien/Otherworldly")),
-    )
-    tech_level = models.IntegerField(
-        _("tech level"), choices=TECH_LEVEL_CHOICES, default=2
-    )
-
-    class Meta:
-        translate = ("name", "description")
-        verbose_name = _("vehicle")
-        verbose_name_plural = _("vehicles")
-
-    def __str__(self):
-        return self.name
-
-    def get_absolute_url(self):
-        return reverse("vehicles:detail", args=[self.id])
-
-    def get_image_url(self, geometry="180", crop="center"):
-        """Get image URL with thumbnailing"""
-        if self.image:
-            return get_thumbnail(
-                self.image, geometry, crop=self.get_image_crop(crop), quality=99
-            ).url
-
-        return static_thumbnail(
-            "img/silhouette.png",
-            geometry_string=geometry,
-            crop=crop,
-        )
-
-    def get_mounted_weapons(self):
-        """Return all weapons mounted on this vehicle"""
-        return self.vehiclemountpoint_set.filter(
-            mounted_machinery__isnull=False, mounted_machinery__weapon__isnull=False
-        )
-
-    def get_mounted_equipment(self):
-        """Return all equipment mounted on this vehicle"""
-        return self.vehiclemountpoint_set.filter(
-            mounted_machinery__isnull=False, mounted_machinery__item__isnull=False
-        )
-
-    def total_power_consumption(self):
-        """Calculate total power consumed by all mounted machinery"""
-        total = 0
-        for mount in self.vehiclemountpoint_set.filter(mounted_machinery__isnull=False):
-            if mount.mounted_machinery:
-                total += mount.mounted_machinery.power_consumption
-        return total
-
-    def remaining_power(self):
-        """Calculate remaining power available"""
-        return self.power_output - self.total_power_consumption()
-
-    def is_operational(self):
-        """Check if vehicle has enough power to operate"""
-        return self.remaining_power() >= 0
-
-    def calculate_range(self):
-        """Calculate actual range based on fuel efficiency and capacity"""
-        if self.fuel_efficiency and self.fuel_capacity:
-            return self.fuel_efficiency * self.fuel_capacity
-        return self.range
-
-
-class VehicleMountPoint(models.Model):
-    """Through model to connect vehicles with mount points and installed machinery"""
-
-    vehicle = models.ForeignKey("vehicles.Vehicle", on_delete=models.CASCADE)
-    mount_point = models.ForeignKey("vehicles.MountPoint", on_delete=models.CASCADE)
-
-    mounted_machinery = models.ForeignKey(
-        "vehicles.VehicleMachinery",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        verbose_name=_("mounted machinery"),
-    )
-
-    custom_name = models.CharField(
-        _("custom name"), max_length=100, blank=True, null=True
-    )
-
-    is_operational = models.BooleanField(_("is operational"), default=True)
-    damage_level = models.IntegerField(_("damage level"), default=0)
-
-    class Meta:
-        verbose_name = _("vehicle mount point")
-        verbose_name_plural = _("vehicle mount points")
-        unique_together = ("vehicle", "mount_point")
-
-    def __str__(self):
-        if self.custom_name:
-            return f"{self.custom_name} on {self.vehicle.name}"
-        return f"{self.mount_point.name} on {self.vehicle.name}"
-
-    def is_compatible(self):
-        """Check if the mounted machinery is compatible with this mount point"""
-        if not self.mounted_machinery:
-            return True
-
-        return (
-            self.mounted_machinery.required_mount_type == self.mount_point.mount_type
-            and self.mounted_machinery.required_mount_size == self.mount_point.size
-        )
-
-
-class VehicleStatusEffect(models.Model, metaclass=TransMeta):
-    """Status effects that can be applied to vehicles (damaged, emp, etc.)"""
-
-    name = models.CharField(_("name"), max_length=100)
-    description = models.TextField(_("description"), blank=True, null=True)
-
-    speed_modifier = models.IntegerField(_("speed modifier"), default=0)
-    handling_modifier = models.IntegerField(_("handling modifier"), default=0)
-    armor_modifier = models.IntegerField(_("armor modifier"), default=0)
-    power_modifier = models.IntegerField(_("power modifier"), default=0)
-    evasion_modifier = models.IntegerField(_("evasion modifier"), default=0)
-
-    duration = models.IntegerField(
-        _("duration"), default=1, help_text=_("Duration in rounds, -1 for permanent")
-    )
-
-    is_positive = models.BooleanField(_("is positive"), default=False)
-
-    class Meta:
-        translate = ("name", "description")
-        verbose_name = _("vehicle status effect")
-        verbose_name_plural = _("vehicle status effects")
-
-    def __str__(self):
-        return self.name
-
-
-class ActiveVehicleStatusEffect(models.Model):
-    """Instance of a status effect currently affecting a vehicle"""
-
-    vehicle = models.ForeignKey(
-        "vehicles.Vehicle",
-        on_delete=models.CASCADE,
-        related_name="active_status_effects",
-    )
-    status_effect = models.ForeignKey(
-        "vehicles.VehicleStatusEffect",
-        on_delete=models.CASCADE,
-    )
-
-    remaining_duration = models.IntegerField(_("remaining duration"), default=1)
-    applied_at = models.DateTimeField(_("applied at"), auto_now_add=True)
-    applied_by = models.ForeignKey(
-        "characters.Character",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="vehicle_effects_applied",
-    )
-
-    class Meta:
-        verbose_name = _("active vehicle status effect")
-        verbose_name_plural = _("active vehicle status effects")
-
-    def __str__(self):
-        return f"{self.status_effect.name} on {self.vehicle.name}"
-
-    def is_expired(self):
-        """Check if this effect has expired"""
-        return self.status_effect.duration > 0 and self.remaining_duration <= 0
+        if not self.image:
+            return None
+        return get_thumbnail(
+            self.image, geometry, crop=self.get_image_crop(crop), quality=99
+        ).url

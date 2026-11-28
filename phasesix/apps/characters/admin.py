@@ -6,6 +6,9 @@ from apps.characters.models import (
     Character,
     CharacterReputationAward,
     CharacterTemplate,
+    CharacterVehicle,
+    CharacterVehicleMachinery,
+    CharacterVehicleProtectionUsed,
     Pronoun,
 )
 
@@ -127,3 +130,39 @@ class CharacterAdmin(ModelAdmin):
     @admin.display(description=_("NPC of campaign"), ordering="plot__campaign")
     def plot_campaign(self, obj):
         return obj.npc_campaign
+
+
+class CharacterVehicleMachineryInline(TabularInline):
+    model = CharacterVehicleMachinery
+    extra = 0
+    autocomplete_fields = ("machinery",)
+
+
+class CharacterVehicleProtectionUsedInline(TabularInline):
+    model = CharacterVehicleProtectionUsed
+    extra = 0
+
+
+@admin.register(CharacterVehicle)
+class CharacterVehicleAdmin(ModelAdmin):
+    """A character's vehicle and its state in play (extension vehicles)."""
+
+    list_display = (
+        "__str__",
+        "character",
+        "vehicle",
+        "structure_damage",
+        "fuel",
+        "engine_hits",
+        "steering_hits",
+        "is_burning",
+    )
+    list_filter = ("fuel", "is_burning")
+    search_fields = ("name", "character__name", "vehicle__name_de", "vehicle__name_en")
+    autocomplete_fields = ("character", "vehicle")
+    inlines = [CharacterVehicleMachineryInline, CharacterVehicleProtectionUsedInline]
+    fields = (
+        ("character", "vehicle", "name"),
+        ("structure_damage", "shields_used", "fuel"),
+        ("engine_hits", "steering_hits", "is_burning"),
+    )

@@ -349,6 +349,58 @@ class AdoptLoreTests(PlotLoreTestCase):
 
 
 class CopyHomebrewTests(PlotLoreTestCase):
+    def test_a_lore_vehicle_comes_with_its_rows_and_the_npcs_installation(self):
+        from apps.vehicles.models import (
+            Vehicle,
+            VehicleMachinery,
+            VehicleMount,
+            VehicleType,
+        )
+
+        vehicle = make_lore(
+            Vehicle.objects.create(
+                name_de="Moorkutsche",
+                vehicle_type=VehicleType.objects.create(name_de="Kutsche"),
+            ),
+            self.master,
+        )
+        vehicle.vehicleprotection_set.create(
+            protection_type=ProtectionType.objects.first()
+            or ProtectionType.objects.create(name_de="Normal"),
+            value=1,
+        )
+        vehicle.vehiclestation_set.create(kind="steering")
+        mounts = [
+            VehicleMount.objects.create(vehicle=vehicle, kind="weapon", ordering=n)
+            for n in (1, 2)
+        ]
+        gun = make_lore(
+            VehicleMachinery.objects.create(name_de="Bolzenwerfer"), self.master
+        )
+        owned = self.npc.charactervehicle_set.create(vehicle=vehicle)
+        owned.install(mounts[1], gun)
+
+        campaign = self.create_campaign()
+        mapping = copy_homebrew([vehicle, gun], campaign=campaign)
+        repoint(mapping, npcs=[self.npc.pk])
+
+        copy = mapping[vehicle]
+        self.assertEqual(copy.homebrew_campaign, campaign)
+        self.assertEqual(
+            (
+                copy.vehicleprotection_set.count(),
+                copy.vehiclestation_set.count(),
+                copy.vehiclemount_set.count(),
+            ),
+            (1, 1, 2),
+        )
+        owned.refresh_from_db()
+        installed = owned.charactervehiclemachinery_set.get()
+        self.assertEqual(owned.vehicle, copy)
+        self.assertEqual(installed.machinery, mapping[gun])
+        # The mount at the same place of the copy (the second).
+        self.assertEqual(installed.mount, list(copy.vehiclemount_set.all())[1])
+
     def test_copies_go_to_exactly_one_owner(self):
         campaign = self.create_campaign()
 

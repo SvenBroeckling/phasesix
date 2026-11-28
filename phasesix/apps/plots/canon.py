@@ -37,6 +37,7 @@ NPC_RELATIONS = (
     "contact__occupation",
     "characterbodymodification__body_modification",
     "characterriotgear__riot_gear",
+    "charactervehicle__vehicle",
     "characterweapon__weapon",
     "characteritem__item",
     "characterspell__spell",

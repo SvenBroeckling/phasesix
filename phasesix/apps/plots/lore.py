@@ -44,7 +44,11 @@ CHILD_ROWS = {
     "rulebook.book": ("chapter_set",),
     "rules.foe": ("foeaction_set", "foefeature_set", "foeprotection_set"),
     "rules.template": ("templatemodifier_set", "templaterequirement_set"),
-    "vehicles.vehicle": ("vehiclemountpoint_set",),
+    "vehicles.vehicle": (
+        "vehicleprotection_set",
+        "vehiclemount_set",
+        "vehiclestation_set",
+    ),
 }
 
 
@@ -272,6 +276,7 @@ def repoint(mapping, *, plot=None, npcs=None, tables=(), campaign=None):
             )
             for path in NPC_RELATIONS:
                 _repoint_npc_relation(path, npc_ids, pairs)
+            _repoint_vehicle_installations(npc_ids, pairs)
         if tables:
             _update(TableObject.objects.filter(table__in=tables), "foe_id", foes)
         if campaign is not None:
@@ -318,6 +323,32 @@ def _repoint_npc_relation(path, npc_ids, pairs):
         field.attname,
         pairs.get(field.related_model, {}),
     )
+
+
+def _repoint_vehicle_installations(npc_ids, pairs):
+    """The machinery installed on the NPCs' vehicles: the copied machinery, on the
+    mount at the same place of the copied vehicle (a copy keeps its mounts' order)."""
+    from apps.characters.models import CharacterVehicleMachinery
+    from apps.vehicles.models import VehicleMachinery, VehicleMount
+
+    rows = CharacterVehicleMachinery.objects.filter(
+        character_vehicle__character__in=npc_ids
+    )
+    _update(rows, "machinery_id", pairs.get(VehicleMachinery, {}))
+    moved = rows.exclude(mount__vehicle=models.F("character_vehicle__vehicle"))
+    for row in moved.select_related("mount", "character_vehicle"):
+        old = list(
+            VehicleMount.objects.filter(vehicle_id=row.mount.vehicle_id).values_list(
+                "pk", flat=True
+            )
+        )
+        new = list(
+            VehicleMount.objects.filter(
+                vehicle_id=row.character_vehicle.vehicle_id
+            ).values_list("pk", flat=True)
+        )
+        row.mount_id = new[old.index(row.mount_id)]
+        row.save(update_fields=["mount"])
 
 
 def campaign_copies(objects, campaign):
