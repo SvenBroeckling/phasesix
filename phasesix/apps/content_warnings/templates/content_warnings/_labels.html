@@ -1,21 +1,24 @@
 {% load i18n %}
 {% comment %}
-  Content warnings as labels (content_warning_labels, styles in _content_warnings.scss). Without a variant the list is
-  phrasing content (spans with list roles), so it also fits inside the links and buttons of cards; "list", "aside" and
-  "detail" are a real <ul>. All but "aside" and "detail" start with the warning mark (a CSS glyph, hidden from screen
-  readers: the list's label names it). "detail" sits in a section whose heading names it, so it has no label of its
-  own, and writes each topic's description out next to its name; the others carry it as a tooltip. "+n" is a quiet
-  label with its text for screen readers, kept on one row with the last label in the span variant. ``cut``: the
-  labels past it are set off and a note says that list cards show only the first ones. Nothing at all without
-  entries, unless ``empty``.
+  Content warnings as labels (content_warning_labels, styles in _content_warnings.scss). Without a variant and with
+  "quiet" the list is phrasing content (spans with list roles, ``inline``), so it also fits inside the links and
+  buttons of cards; "list", "aside" and "detail" are a real <ul>. Without a variant and with "list" it starts with the
+  warning mark (a CSS glyph, hidden from screen readers: the list's label names it). "quiet" is a muted line of text
+  for list cards instead: a short title ("Content notes", hidden from screen readers, who hear it as the list's
+  label), the topics separated by dots and "and n more" written out. "detail" sits in a section whose heading names
+  it, so it has no label of its own, and writes each topic's description out next to its name; the others carry it
+  as a tooltip. "+n" is a quiet label with its text for screen readers, kept on one row with the last label in the
+  span variant. ``cut``: the labels past it are set off and a note says that list cards show only the first ones.
+  Nothing at all without entries, unless ``empty``.
 {% endcomment %}
-{% with list_tag=variant|yesno:"ul,span" item_tag=variant|yesno:"li,span" %}
+{% with list_tag=inline|yesno:"span,ul" item_tag=inline|yesno:"span,li" %}
   {% if entries %}
-    {% trans "Content warnings" as list_label %}
-    <{{ list_tag }} class="content-warning-labels{% if variant %} is-{{ variant }}{% endif %}"{% if not variant %} role="list"{% endif %}{% if variant != "detail" %} aria-label="{{ list_label }}"{% endif %} data-content-warning-labels>
+    {% if quiet %}{% trans "Content notes" as list_label %}{% else %}{% trans "Content warnings" as list_label %}{% endif %}
+    <{{ list_tag }} class="content-warning-labels{% if variant %} is-{{ variant }}{% endif %}"{% if inline %} role="list"{% endif %}{% if variant != "detail" %} aria-label="{{ list_label }}"{% endif %} data-content-warning-labels>
+      {% if quiet %}<span class="content-warning-labels-title" aria-hidden="true">{{ list_label }}</span>{% endif %}
       {% for entry in entries %}
         {% if more and forloop.last and not variant %}<span class="content-warning-labels-tail" role="none">{% endif %}
-        <{{ item_tag }} class="content-warning-label{% if entry.is_own %} is-own{% endif %}{% if cut and forloop.counter > cut %} is-past-cut{% endif %}"{% if not variant %} role="listitem"{% endif %}{% if entry.description and variant != "detail" %} title="{{ entry.description }}"{% endif %}>
+        <{{ item_tag }} class="content-warning-label{% if entry.is_own %} is-own{% endif %}{% if cut and forloop.counter > cut %} is-past-cut{% endif %}"{% if inline %} role="listitem"{% endif %}{% if entry.description and variant != "detail" %} title="{{ entry.description }}"{% endif %}>
           {% if variant == "detail" and entry.description %}
             <span class="content-warning-label-name">{{ entry.name }}</span><span class="visually-hidden">: </span><span class="content-warning-label-note">{{ entry.description }}</span>
           {% else %}
@@ -25,9 +28,13 @@
       {% endfor %}
       {% if more %}
         {% blocktrans asvar more_text count counter=more trimmed %}and {{ counter }} more{% plural %}and {{ counter }} more{% endblocktrans %}
-        <{{ item_tag }} class="content-warning-label content-warning-label-more"{% if not variant %} role="listitem"{% endif %} title="{{ more_text }}" data-content-warning-more="{{ more }}">
-          <span aria-hidden="true">+{{ more }}</span>
-          <span class="visually-hidden">{{ more_text }}</span>
+        <{{ item_tag }} class="content-warning-label content-warning-label-more"{% if inline %} role="listitem"{% endif %} title="{{ more_text }}" data-content-warning-more="{{ more }}">
+          {% if quiet %}
+            {{ more_text }}
+          {% else %}
+            <span aria-hidden="true">+{{ more }}</span>
+            <span class="visually-hidden">{{ more_text }}</span>
+          {% endif %}
         </{{ item_tag }}>
         {% if not variant %}</span>{% endif %}
       {% endif %}

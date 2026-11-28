@@ -577,6 +577,9 @@ class ContentWarningLabelsTests(ContentWarningFixtures, TestCase):
             masters[0],
             [self.time_loops, self.krakens, self.glass_eyes, self.create_extra()],
         )
+        # The plot library and the chronicles show them as a quiet line under
+        # the description; choosing a plot for a campaign keeps the labels.
+        quiet_pages = {"plot library", "world chronicles"}
         pages = {
             "plot library": (reverse("plots:library"), None),
             "world chronicles": (self.world_page.get_absolute_url(), None),
@@ -603,6 +606,9 @@ class ContentWarningLabelsTests(ContentWarningFixtures, TestCase):
                 self.assertEqual(content.count("Zeitschleifen"), 3)
                 self.assertEqual(content.count("Tiefseekraken"), 3)
                 self.assertIn('data-content-warning-more="1"', content)
+                self.assertEqual(
+                    "content-warning-labels is-quiet" in content, page in quiet_pages
+                )
         # Detail pages show all of a master's warnings in its order.
         response = self.client.get(
             reverse("plots:library_plot", kwargs={"pk": masters[1].pk})

@@ -46,7 +46,7 @@
               <p>{{ plot.player_abstract|strip_wiki_tags|striptags|truncatewords:32 }}</p>
             {% endif %}
             {# Last in the excerpt, level across a row of cards. #}
-            {% content_warning_labels plot limit=3 %}
+            {% content_warning_labels plot limit=3 variant="quiet" %}
           </div>
 
           <div class="chronicle-index-foot">

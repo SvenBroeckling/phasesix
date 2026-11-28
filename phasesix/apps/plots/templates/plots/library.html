@@ -64,7 +64,7 @@
             {% endif %}
             {# The content warnings and the link sit at the card's foot, level across a row of cards. #}
             <div class="plot-library-card-foot">
-              {% content_warning_labels plot limit=3 %}
+              {% content_warning_labels plot limit=3 variant="quiet" %}
               <div class="catalog-card-action">
                 <a class="btn btn-outline-primary btn-sm" href="{{ plot_url }}">
                   {% trans "Read the story" %} <i class="fas fa-long-arrow-alt-right" aria-hidden="true"></i>

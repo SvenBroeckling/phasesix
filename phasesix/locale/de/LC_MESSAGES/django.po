@@ -7466,6 +7466,10 @@ msgstr ""
 "Archiviert. Der Charakter erscheint nicht mehr in deinem Menü und auf der "
 "Startseite. Dein Profil zeigt ihn unter \"Archiviert\"."
 
+#: apps/content_warnings/templates/content_warnings/_labels.html:16
+msgid "Content notes"
+msgstr "Inhaltshinweise"
+
 #: apps/content_warnings/apps.py:7
 #: apps/content_warnings/templates/content_warnings/_labels.html:14
 #: apps/content_warnings/templates/content_warnings/campaign/_editor_body.html:10
