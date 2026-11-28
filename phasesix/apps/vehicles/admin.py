@@ -84,7 +84,7 @@ class VehicleAdmin(ModelAdmin):
     list_display = (
         "name_de",
         "name_en",
-        "vehicle_type",
+        "type",
         "handling",
         "speed",
         "size",
@@ -97,7 +97,7 @@ class VehicleAdmin(ModelAdmin):
         ShortDescriptionListFilter,
         "is_homebrew",
         "extensions",
-        "vehicle_type",
+        "type",
         "drive",
         "rarity",
     )
@@ -110,7 +110,7 @@ class VehicleAdmin(ModelAdmin):
             {
                 "fields": (
                     ("name_de", "name_en"),
-                    "vehicle_type",
+                    "type",
                     "extensions",
                     ("description_de", "description_en"),
                 )

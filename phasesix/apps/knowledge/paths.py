@@ -23,6 +23,7 @@ from apps.knowledge.kinds import (
     table_sources,
     tables,
     template_objects,
+    vehicle_objects,
     world,
 )
 
@@ -45,6 +46,7 @@ urlpatterns = [
     *template_objects.patterns,
     *body_modification_objects.patterns,
     *recipe_objects.patterns,
+    *vehicle_objects.patterns,
     *tables.patterns,
     *table_sources.patterns,
 ]

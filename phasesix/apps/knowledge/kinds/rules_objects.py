@@ -1,5 +1,5 @@
-"""Rules objects as documents: items, weapons, riot gear, spells, templates
-and body modifications, described once per type by an :class:`ObjectSpec`.
+"""Rules objects as documents: items, weapons, riot gear, spells, templates,
+body modifications and vehicles, described once per type by an :class:`ObjectSpec`.
 
 A spec names the model, its writable fields with their hints, the translated
 ones, the choices of its foreign keys and coded fields, its many-to-many
@@ -24,8 +24,9 @@ modifiers). Everything else is shared here:
 
 A type's module defines its spec, ``ObjectDoc`` subclass, ``patterns`` and
 searcher: ``items.py``, ``armory_objects.py`` (weapons, riot gear),
-``spell_objects.py``, ``template_objects.py`` and
-``body_modification_objects.py``.
+``spell_objects.py``, ``template_objects.py``,
+``body_modification_objects.py`` and ``vehicle_objects.py`` (vehicles, vehicle
+types, vehicle machinery).
 """
 
 import math
@@ -95,11 +96,13 @@ EXTENSIONS_HINT = (
 PROMPT_NOTES = """\
 Rules objects: weapons (/weapons/<id>.md), riot gear (/riot-gear/<id>.md), \
 spells (/spells/<id>.md), templates (/templates/<id>.md), body \
-modifications (/body-modifications/<id>.md) and potion recipes \
-(/recipes/<id>.md) have documents like items: values, child rows (a \
-weapon's keywords, a template's modifiers and requirements, riot gear's \
-protection, a body modification's socket locations, a recipe's \
-ingredients) as lists in the frontmatter, and `fields` when you may change \
+modifications (/body-modifications/<id>.md), potion recipes \
+(/recipes/<id>.md), vehicles and drones (/vehicles/<id>.md, extension \
+vehicles) with their types (/vehicle-types/<id>.md) and the machinery for \
+their mounts (/vehicle-machinery/<id>.md) have documents like items: values, \
+child rows (a weapon's keywords, a template's modifiers and requirements, \
+riot gear's protection, a body modification's socket locations, a recipe's \
+ingredients, a vehicle's protection, mounts and stations) as lists in the frontmatter, and `fields` when you may change \
 them. A recipe also says in which worlds it can be brewed and which \
 ingredients are missing elsewhere; /worlds/<slug>/recipes/index.md lists a \
 world's recipes that way. A list you write replaces the whole list. Search finds them; a \
@@ -429,7 +432,7 @@ class ObjectSpec:
     rows through ``rows`` (a :class:`RowList` each). ``required`` names what
     a new object needs, ``defaults`` what it starts with otherwise.
     ``category`` is the foreign key shown as ``category_key`` in the
-    frontmatter, ``text`` the translated field that opens the body,
+    frontmatter (``None`` for a model without one, such as vehicle machinery), ``text`` the translated field that opens the body,
     ``sections`` further text fields, each under its own heading, and
     ``values`` gives ``{label: value}`` of the body's values.
 
@@ -468,6 +471,14 @@ class ObjectSpec:
     @property
     def plural_name(self):
         return self.plural or f"{self.singular}s"
+
+    def with_category(self, queryset):
+        """``queryset`` with the category loaded; as it is for a model without one."""
+        return queryset.select_related(self.category) if self.category else queryset
+
+    def category_of(self, obj):
+        """The name of ``obj``'s category, ``""`` without one."""
+        return str(getattr(obj, self.category) or "") if self.category else ""
 
     @property
     def has_image(self):
@@ -627,7 +638,7 @@ def object_link(obj):
 
 
 def object_entry(spec, obj):
-    category = getattr(obj, spec.category) or ""
+    category = spec.category_of(obj)
     text = getattr(obj, spec.text, "") if spec.text else ""
     return Entry(
         link(spec.key, id=obj.pk),
@@ -689,8 +700,14 @@ def create_object(
             choices = _names(spec.choices[name].objects(user))
             raise ValidationError(f"{name}: required; use a name or id of: {choices}")
         raise ValidationError(f"{name}: required")
+    # Types (vehicle types) have no author.
+    author = (
+        {"created_by": user}
+        if any(f.name == "created_by" for f in spec.model._meta.concrete_fields)
+        else {}
+    )
     obj = spec.model(
-        created_by=user,
+        **author,
         is_homebrew=is_homebrew,
         homebrew_campaign=campaign,
         homebrew_character=character,
@@ -764,7 +781,11 @@ class ObjectDoc(Doc):
             image_slots=spec.image_slots if editable and spec.has_image else None,
             lang=self.ctx.lang,
             untranslated=untranslated(obj, spec.translated) if editable else None,
-            **{spec.category_key: str(getattr(obj, spec.category) or "") or None},
+            **(
+                {spec.category_key: spec.category_of(obj) or None}
+                if spec.category
+                else {}
+            ),
             **spec.read_rows(obj),
             world=_world_ref(extensions, self.user) if extensions else None,
             is_homebrew=obj.is_homebrew,
@@ -820,7 +841,7 @@ def object_searcher(spec):
     texts = [name for name in spec.translated if name != "name"]
 
     def search(ctx, query):
-        objects = visible_objects(spec.model, ctx.user).select_related(spec.category)
+        objects = spec.with_category(visible_objects(spec.model, ctx.user))
         by_name = matching("name", query)
         order = f"name_{translation.get_language()}"
         yield from (
@@ -895,11 +916,10 @@ class CampaignObjectsIndex(Doc):
         campaign = self.get_campaign()
         # All of it for the game master, marked where players do not see it;
         # the rest only what players see.
-        objects = (
-            spec.model.objects.homebrew_seen_by(campaign, self.user)
-            .filter(pk__in=visible_objects(spec.model, self.user).values("pk"))
-            .select_related(spec.category)
+        objects = spec.model.objects.homebrew_seen_by(campaign, self.user).filter(
+            pk__in=visible_objects(spec.model, self.user).values("pk")
         )
+        objects = spec.with_category(objects)
         if campaign.may_edit(self.user):
             objects = objects.with_player_visibility(campaign)
         intro = (
@@ -948,13 +968,10 @@ class CharacterObjectsIndex(Doc):
         character = readable_character(self.user, self.character)
         # A character's homebrew alone has no players to hide it from; what
         # its campaign's players may not see visible_objects leaves out.
-        objects = (
-            visible_objects(spec.model, self.user)
-            .filter(
-                pk__in=spec.model.objects.homebrew(character=character, secrets=True)
-            )
-            .select_related(spec.category)
+        objects = visible_objects(spec.model, self.user).filter(
+            pk__in=spec.model.objects.homebrew(character=character, secrets=True)
         )
+        objects = spec.with_category(objects)
         intro = (
             f"Homebrew {spec.plural_name} made for [{character.name}]"
             f"({link('character', slug=character.slug)})."
@@ -995,7 +1012,7 @@ class PlotObjectsIndex(LoreList):
     def read(self):
         spec = self.spec
         plot = self.master()
-        objects = spec.model.objects.lore(plot).select_related(spec.category)
+        objects = spec.with_category(spec.model.objects.lore(plot))
         intro = (
             f"Plot lore {spec.plural_name} of [{plot.name}]"
             f"({link('plot', plot=plot.pk)}): the master plot's own "
@@ -1097,7 +1114,7 @@ class ExtensionObjectsIndex(Doc):
         objects = spec.model.objects.filter(is_homebrew=False)
         if spec.has_extensions:
             objects = objects.filter(extensions=extension)
-        objects = objects.select_related(spec.category)
+        objects = spec.with_category(objects)
         where = f"{extension.name} (`{extension.identifier}`)"
         intro = (
             f"Canon {spec.plural_name} in {where} alone: rules content, not "

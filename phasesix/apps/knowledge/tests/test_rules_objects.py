@@ -31,6 +31,7 @@ from apps.potions.models import (
     RecipeIngredientUnit,
 )
 from apps.rules.models import Attribute, Extension, Template, TemplateCategory
+from apps.vehicles.models import Vehicle, VehicleType
 
 
 class RulesObjectTestCase(DataTestCase):
@@ -542,7 +543,31 @@ class RulesObjectCreateTestCase(RulesObjectTestCase):
                 "body_modification_type": "Implants",
             },
         ),
+        "vehicles": (
+            {
+                "name": "Stadtauto",
+                "description": "Klein und wendig.",
+                "type": "Autos",
+                "speed": 3,
+                "structure": 12,
+                "drive": "electric",
+                "protection": [{"protection_type": "Ballistisch", "value": 2}],
+                "mounts": [{"kind": "weapon", "name_de": "Dach", "name_en": "Roof"}],
+            },
+            "City car",
+            {
+                "vehicle_type": "Cars",
+                "protection": [{"protection_type": "Ballistic", "value": 2}],
+                "mounts": [
+                    {"name_de": "Dach", "name_en": "Roof", "kind": "weapon", "size": 2}
+                ],
+                "stations": [],
+            },
+        ),
     }
+
+    #: Types the sheet offers only with an extension (BM1's required_extension).
+    GATED = {"body-modifications": "bodymod", "vehicles": "vehicles"}
 
     @classmethod
     def setUpTestData(cls):
@@ -561,6 +586,7 @@ class RulesObjectCreateTestCase(RulesObjectTestCase):
         cls.pc.extensions.add(cls.core)
         cls.master = create_plot("Master", cls.staff, extensions_from=cls.campaign)
         ItemType.objects.create(name_de="Werkzeuge", name_en="Tools")
+        VehicleType.objects.create(name_de="Autos", name_en="Cars")
 
     def created(self, segment, path):
         model = {
@@ -571,6 +597,7 @@ class RulesObjectCreateTestCase(RulesObjectTestCase):
             "templates": Template,
             "body-modifications": BodyModification,
             "recipes": Recipe,
+            "vehicles": Vehicle,
         }[segment]
         self.assertRegex(path, rf"^Saved /{segment}/\d+\.md$")
         return model.objects.get(pk=path.split("/")[-1].removesuffix(".md"))
@@ -633,12 +660,13 @@ class RulesObjectHomebrewListTest(RulesObjectCreateTestCase):
         for segment in self.SAMPLES:
             where = f"/characters/{self.pc.slug}/homebrew-{segment}/"
             with self.subTest(segment=segment):
-                if segment == "body-modifications":
-                    # The sheet offers body modifications only with bodymod;
-                    # the other types are checked before, without it.
+                if segment in self.GATED:
+                    # The sheet offers these only with their extension.
                     self.pc.extensions.add(
                         Extension.objects.create(
-                            name_de="Bodymod", identifier="bodymod", type="x"
+                            name_de=self.GATED[segment],
+                            identifier=self.GATED[segment],
+                            type="x",
                         )
                     )
                 self.assertEqual(
@@ -753,6 +781,7 @@ class RulesObjectHomebrewListTest(RulesObjectCreateTestCase):
                 "templates",
                 "body-modifications",
                 "recipes",
+                "vehicles",
             ],
         )
 
@@ -956,3 +985,119 @@ class RulesObjectCanonTest(RulesObjectCreateTestCase):
         copies = copy_homebrew([first, second], campaign=self.campaign)
         required = copies[second].templaterequirement_set.get().required_template
         self.assertEqual(required, copies[first])
+
+
+class VehicleDocumentsTest(RulesObjectCreateTestCase):
+    """Vehicle types and machinery as canon of the extension vehicles, a vehicle's
+    ranges, mounts that keep what characters installed, its image slot and search."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.vehicles = Extension.objects.create(
+            name_de="Fahrzeuge", identifier="vehicles", type="x"
+        )
+
+    def canon(self, segment):
+        return f"/extensions/{self.vehicles.identifier}/{segment}/"
+
+    def test_a_superuser_creates_vehicle_types_and_machinery(self):
+        from apps.vehicles.models import VehicleMachinery
+
+        text = self.write(
+            self.canon("vehicle-types"),
+            {"name": "Drohnen", "kind": "drone"},
+            token=self.admin_token,
+            lang="de",
+        )
+        drones = VehicleType.objects.get(name_de="Drohnen")
+        self.assertEqual(text, f"Saved /vehicle-types/{drones.pk}.md")
+        self.assertEqual(
+            (drones.kind, set(drones.extensions.all())), ("drone", {self.vehicles})
+        )
+        self.write(
+            self.canon("vehicle-machinery"),
+            {"name": "Sprungantrieb", "kind": "equipment", "size": 3},
+            token=self.admin_token,
+            lang="de",
+        )
+        drive = VehicleMachinery.objects.get(name_de="Sprungantrieb")
+        doc = self.read(f"/vehicle-machinery/{drive.pk}.md", lang="de")
+        self.assertEqual(doc["extensions"], ["vehicles"])
+        self.assertIn("Groß", doc["text"])
+        self.assertIn(
+            "size: must be one of 1, 2, or 3",
+            self.write(
+                f"/vehicle-machinery/{drive.pk}.md",
+                {"size": 4},
+                token=self.admin_token,
+                expect_error=True,
+            ),
+        )
+
+    def test_a_vehicles_values_stay_in_the_rules_ranges(self):
+        for field, value in (("handling", 4), ("speed", 0), ("size", 6)):
+            with self.subTest(field=field):
+                self.assertIn(
+                    f"{field}: must be from",
+                    self.write(
+                        self.canon("vehicles"),
+                        {"name": "Zu viel", "type": "Autos", field: value},
+                        token=self.admin_token,
+                        expect_error=True,
+                    ),
+                )
+        self.assertFalse(Vehicle.objects.exists())
+
+    def test_rewriting_the_mounts_keeps_what_characters_installed(self):
+        from apps.characters.models import CharacterVehicle
+        from apps.vehicles.models import VehicleMachinery, VehicleMount
+
+        car = Vehicle.objects.create(
+            name_de="Lieferwagen", type=VehicleType.objects.get(name_de="Autos")
+        )
+        car.extensions.add(self.vehicles)
+        first, second = (
+            VehicleMount.objects.create(vehicle=car, kind="weapon", ordering=n)
+            for n in (1, 2)
+        )
+        gun = VehicleMachinery.objects.create(name_de="MG", kind="weapon", size=1)
+        owned = CharacterVehicle.objects.create(character=self.pc, vehicle=car)
+        owned.install(second, gun)
+        path = f"/vehicles/{car.pk}.md"
+
+        self.write(
+            path,
+            {
+                "mounts": [
+                    {"kind": "weapon", "size": 3},
+                    {"kind": "weapon", "name_de": "Dach"},
+                    {"kind": "equipment"},
+                ]
+            },
+            token=self.admin_token,
+        )
+        mounts = list(car.vehiclemount_set.all())
+        self.assertEqual([m.pk for m in mounts[:2]], [first.pk, second.pk])
+        self.assertEqual(
+            [(m.kind, m.size, m.name_de) for m in mounts],
+            [("weapon", 3, ""), ("weapon", 2, "Dach"), ("equipment", 2, "")],
+        )
+        self.assertEqual(owned.charactervehiclemachinery_set.get().mount, second)
+        # A mount left out takes its installed machinery with it.
+        self.write(path, {"mounts": [{"kind": "weapon"}]}, token=self.admin_token)
+        self.assertEqual(list(car.vehiclemount_set.all()), [first])
+        self.assertFalse(owned.charactervehiclemachinery_set.exists())
+
+    def test_a_vehicle_has_an_image_slot_and_search_finds_it(self):
+        car = Vehicle.objects.create(
+            name_de="Raumjäger",
+            name_en="Space fighter",
+            type=VehicleType.objects.get(name_de="Autos"),
+        )
+        car.extensions.add(self.core)
+        doc = self.read(f"/vehicles/{car.pk}.md", token=self.admin_token)
+        self.assertEqual(doc["image_slots"], ["main"])
+        self.assertIn(
+            f"/vehicles/{car.pk}.md", self.call("search", query="Raumjäger", lang="de")
+        )
