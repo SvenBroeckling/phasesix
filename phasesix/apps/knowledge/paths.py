@@ -14,6 +14,7 @@ from apps.knowledge.kinds import (
     foes,
     items,
     plots,
+    recipe_objects,
     root,
     spell_objects,
     table_files,  # noqa: F401 (registers the file creators)
@@ -43,6 +44,7 @@ urlpatterns = [
     *spell_objects.patterns,
     *template_objects.patterns,
     *body_modification_objects.patterns,
+    *recipe_objects.patterns,
     *tables.patterns,
     *table_sources.patterns,
 ]

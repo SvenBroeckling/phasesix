@@ -1,5 +1,5 @@
-"""The documents of weapons, riot gear, spells, templates and body
-modifications (``kinds/rules_objects.py`` and the type modules)."""
+"""The documents of weapons, riot gear, spells, templates, body
+modifications and recipes (``kinds/rules_objects.py`` and the type modules)."""
 
 from decimal import Decimal
 
@@ -24,6 +24,12 @@ from apps.knowledge.models import AccessToken
 from apps.knowledge.tests.test_data import DataTestCase
 from apps.knowledge.tests.utils import create_plot, create_user
 from apps.magic.models import BaseSpell, SpellOrigin, SpellType, SpellVariant
+from apps.potions.models import (
+    Recipe,
+    RecipeCategory,
+    RecipeDifficulty,
+    RecipeIngredientUnit,
+)
 from apps.rules.models import Attribute, Extension, Template, TemplateCategory
 
 
@@ -80,6 +86,19 @@ class RulesObjectTestCase(DataTestCase):
         cls.arm = SocketLocation.objects.create(
             name_de="Arm", name_en="Arm", identifier="rules-arm"
         )
+        cls.potions = RecipeCategory.objects.create(name_de="Tränke", name_en="Potions")
+        cls.easy = RecipeDifficulty.objects.create(name_de="leicht", name_en="easy")
+        cls.piece = RecipeIngredientUnit.objects.create(
+            name_de="Stück", name_en="Piece"
+        )
+        cls.berry = Item.objects.create(
+            name_de="Moosbeere",
+            name_en="Moss berry",
+            type=ItemType.objects.create(name_de="Kräuter", name_en="Herbs"),
+            weight=0,
+            price=1,
+        )
+        cls.berry.extensions.add(cls.core)
 
         def make(model, name, **fields):
             core = model.objects.create(name_de=f"{name} (Kern)", **fields)
@@ -108,6 +127,7 @@ class RulesObjectTestCase(DataTestCase):
                 spell_point_cost=2,
             ),
             "templates": make(Template, "Flink", category=cls.talents),
+            "recipes": make(Recipe, "Trank", category=cls.potions, difficulty=cls.easy),
             "body-modifications": make(
                 BodyModification,
                 "Reflexe",
@@ -166,9 +186,11 @@ class RulesObjectPermissionTest(RulesObjectTestCase):
                             self.assertEqual(doc["is_homebrew"], which == "brewed")
                         self.write(
                             path,
-                            {"price": 3}
-                            if segment in ("weapons", "riot-gear")
-                            else {"quote_author": who},
+                            {
+                                "weapons": {"price": 3},
+                                "riot-gear": {"price": 3},
+                                "recipes": {"expected_amount": 2},
+                            }.get(segment, {"quote_author": who}),
                             token=token,
                             expect_error=who not in editors,
                         )
@@ -463,6 +485,25 @@ class RulesObjectCreateTestCase(RulesObjectTestCase):
                 "template_category": "Talents",
             },
         ),
+        "recipes": (
+            {
+                "name": "Heiltrank",
+                "description": "Heilt kleine Wunden.",
+                "category": "Tränke",
+                "difficulty": "leicht",
+                "expected_amount": 3,
+                "ingredients": [
+                    {"ingredient": "Moosbeere", "quantity": 2, "unit": "Stück"}
+                ],
+            },
+            "Healing potion",
+            {
+                "recipe_category": "Potions",
+                "ingredients": [
+                    {"ingredient": "Moss berry", "quantity": 2, "unit": "Piece"}
+                ],
+            },
+        ),
         "body-modifications": (
             {
                 "name": "Nachtsicht",
@@ -504,6 +545,7 @@ class RulesObjectCreateTestCase(RulesObjectTestCase):
             "spells": BaseSpell,
             "templates": Template,
             "body-modifications": BodyModification,
+            "recipes": Recipe,
         }[segment]
         self.assertRegex(path, rf"^Saved /{segment}/\d+\.md$")
         return model.objects.get(pk=path.split("/")[-1].removesuffix(".md"))
@@ -674,6 +716,7 @@ class RulesObjectHomebrewListTest(RulesObjectCreateTestCase):
                 "spells",
                 "templates",
                 "body-modifications",
+                "recipes",
             ],
         )
 

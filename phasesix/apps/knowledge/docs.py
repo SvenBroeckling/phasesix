@@ -77,6 +77,8 @@ Shared route names and kwargs (``link(name, **kwargs)``)::
     spell        /spells/<int:id>.md                              spell_objects
     template     /templates/<int:id>.md                           template_objects
     body-modification /body-modifications/<int:id>.md             body_modification_objects
+    recipe       /recipes/<int:id>.md                             recipe_objects
+    world-recipes /worlds/<slug:world>/recipes/index.md           recipe_objects
     campaign-items /campaigns/<slug:campaign>/items/index.md      rules_objects
     character-homebrew-items
                  /characters/<slug:character>/homebrew-items/index.md  rules_objects

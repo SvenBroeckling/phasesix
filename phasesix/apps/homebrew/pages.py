@@ -5,7 +5,7 @@ def site_url(obj, user):
     """The page of ``obj`` (an item, a foe, ... with ``HomebrewModel``)
     for ``user``, or None.
 
-    Canon has its rules page. Homebrew has no page of its own (the rules
+    Canon has its rules page (None for a kind without, such as recipes). Homebrew has no page of its own (the rules
     pages show canon only), so it is the page of what keeps it, if ``user``
     may open that: the master plot's editor for plot lore
     (``Plot.may_edit``), else its campaign's page (``Campaign.may_view``) or
@@ -15,7 +15,9 @@ def site_url(obj, user):
     see. ``user`` None checks nothing, for the admin's staff.
     """
     if not obj.is_homebrew:
-        return obj.get_absolute_url()
+        # Canon has its rules page, if its kind has one (recipes have none).
+        get_url = getattr(obj, "get_absolute_url", None)
+        return get_url() if get_url else None
     if obj.is_lore:
         plot = obj.homebrew_plot
         return plot.get_editor_url() if user is None or plot.may_edit(user) else None

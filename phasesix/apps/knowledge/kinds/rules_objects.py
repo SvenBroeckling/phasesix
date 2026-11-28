@@ -94,12 +94,15 @@ EXTENSIONS_HINT = (
 
 PROMPT_NOTES = """\
 Rules objects: weapons (/weapons/<id>.md), riot gear (/riot-gear/<id>.md), \
-spells (/spells/<id>.md), templates (/templates/<id>.md) and body \
-modifications (/body-modifications/<id>.md) have documents like items: \
-values, child rows (a weapon's keywords, a template's modifiers and \
-requirements, riot gear's protection, a body modification's socket \
-locations) as lists in the frontmatter, and `fields` when you may change \
-them. A list you write replaces the whole list. Search finds them; a \
+spells (/spells/<id>.md), templates (/templates/<id>.md), body \
+modifications (/body-modifications/<id>.md) and potion recipes \
+(/recipes/<id>.md) have documents like items: values, child rows (a \
+weapon's keywords, a template's modifiers and requirements, riot gear's \
+protection, a body modification's socket locations, a recipe's \
+ingredients) as lists in the frontmatter, and `fields` when you may change \
+them. A recipe also says in which worlds it can be brewed and which \
+ingredients are missing elsewhere; /worlds/<slug>/recipes/index.md lists a \
+world's recipes that way. A list you write replaces the whole list. Search finds them; a \
 character's available.md links them. Core content is changed by superusers \
 only; homebrew by its campaign's game master, staff, and its creator while \
 they may still edit the character it was made for. Superusers create core \
@@ -178,7 +181,28 @@ def amount(name, value, model_field):
 def _foreign_key(name, value, choice, model_field, user, obj=None):
     if value is None and model_field.null:
         return None
+    if not choice.listed:
+        return _unlisted_choice(choice.objects(user, obj), value, name)
     return _choice(choice.objects(user, obj), value, name)
+
+
+def _unlisted_choice(queryset, value, name):
+    """``_choice`` for a long list (all items): the same match by id or name in
+    any language, an error that does not name every choice."""
+    found = None
+    if isinstance(value, int) and not isinstance(value, bool):
+        found = queryset.filter(pk=value).first()
+    elif isinstance(value, str) and value.strip():
+        names = Q()
+        for lang in LANGUAGES:
+            names |= Q(**{f"name_{lang}__iexact": value.strip()})
+        found = queryset.filter(names).order_by("pk").first()
+    if found is None:
+        raise ValidationError(
+            f"{name}: no choice '{value}'; use an id or the exact name "
+            "(search finds them)"
+        )
+    return found
 
 
 def extension_list(value, obj, user):
@@ -707,6 +731,8 @@ class ObjectDoc(Doc):
             for name, value in spec.values(obj).items()
             if value is not None
         ]
+        extra_lines, extra_values = self.extra(obj)
+        lines += extra_lines
         text = getattr(obj, spec.text, "") if spec.text else ""
         sections = [
             f"## {name.replace('_', ' ').capitalize()}\n\n{getattr(obj, name)}"
@@ -744,7 +770,13 @@ class ObjectDoc(Doc):
             is_homebrew=obj.is_homebrew,
             **(homebrew_owner(obj, self.user) if obj.is_homebrew else {}),
             **visibility_values(obj, self.user),
+            **extra_values,
         )
+
+    def extra(self, obj):
+        """Further lines of the body's values and frontmatter values of a type
+        (a recipe's worlds), as ``(lines, {key: value})``; none by default."""
+        return [], {}
 
     def write(self, fields):
         spec = self.spec
