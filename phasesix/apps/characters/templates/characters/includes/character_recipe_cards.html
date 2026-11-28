@@ -19,6 +19,7 @@
         </span>
       </div>
       {% include "homebrew/_made_by_label.html" with creator=character_recipe.recipe.created_by extra_class="mb-2" %}
+      {% include "potions/_recipe_result.html" with recipe=character_recipe.recipe %}
 
       <p class="mt-2">
         {{ character_recipe.recipe.description|phasesix_markup }}

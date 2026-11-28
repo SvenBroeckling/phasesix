@@ -85,6 +85,22 @@ class RecipeIngredientTest(RulesObjectTestCase):
             expect_error=True,
         )
 
+    def test_the_result_item_is_written_by_name_or_id(self):
+        path = self.path("recipes", "core")
+        recipe = self.objects["recipes"][0]
+        token = self.admin_token
+        self.write(path, {"result_item": "Moosbeere"}, token=token)
+        self.assertIn(
+            f"result item: [Moss berry](/items/{self.berry.pk}.md)",
+            self.read(path, token=token)["text"],
+        )
+        recipe.refresh_from_db()
+        self.assertEqual(recipe.result_item, self.berry)
+        self.assertEqual(recipe.as_dict()["result_item"], recipe.result_item.name)
+        self.write(path, {"result_item": None}, token=token)
+        recipe.refresh_from_db()
+        self.assertIsNone(recipe.result_item)
+
     def test_a_canon_recipe_takes_canon_items_only(self):
         brewed_item = Item.objects.create(
             name_de="Hausgebraut",
@@ -97,18 +113,28 @@ class RecipeIngredientTest(RulesObjectTestCase):
         )
         rows = [{"ingredient": brewed_item.pk, "quantity": 1}]
         # A superuser reads every homebrew, but its name would show to every
-        # reader of the canon recipe.
-        self.assertIn(
-            "no choice",
-            self.write(
-                self.path("recipes", "core"),
-                {"ingredients": rows},
-                token=self.admin_token,
-                expect_error=True,
-            ),
-        )
+        # reader of the canon recipe: as an ingredient or as its result.
+        for fields in ({"ingredients": rows}, {"result_item": brewed_item.pk}):
+            with self.subTest(fields=fields):
+                self.assertIn(
+                    "no choice",
+                    self.write(
+                        self.path("recipes", "core"),
+                        fields,
+                        token=self.admin_token,
+                        expect_error=True,
+                    ),
+                )
         # The campaign's homebrew recipe takes it.
-        self.write(self.path("recipes"), {"ingredients": rows})
+        self.write(
+            self.path("recipes"), {"ingredients": rows, "result_item": brewed_item.pk}
+        )
+        self.assertEqual(
+            self.objects["recipes"][1]
+            .__class__.objects.get(pk=self.objects["recipes"][1].pk)
+            .result_item,
+            brewed_item,
+        )
         self.assertEqual(
             list(
                 self.objects["recipes"][1].recipeingredient_set.values_list(

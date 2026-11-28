@@ -103,6 +103,13 @@ class DumpApiViewRecipeTests(TestCase):
             description_de="Heilt Wunden",
             description_en="Restores health",
             expected_amount=2,
+            result_item=Item.objects.create(
+                name_de="Heiltrank",
+                name_en="Healing draught",
+                type=item_type,
+                weight=Decimal("0.20"),
+                price=Decimal("12.00"),
+            ),
         )
         recipe.extensions.add(alchemy)
         RecipeIngredient.objects.create(
@@ -146,6 +153,7 @@ class DumpApiViewRecipeTests(TestCase):
                             "category": "Potions",
                             "difficulty": "Simple",
                             "expected_amount": 2,
+                            "result_item": "Healing draught",
                             "ingredients": [
                                 {
                                     "ingredient": "Moon herb",

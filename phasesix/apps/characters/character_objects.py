@@ -1301,7 +1301,7 @@ class RecipeObject(CharacterObject):
         return (
             super()
             .prefetch_cards(qs)
-            .select_related("difficulty")
+            .select_related("difficulty", "result_item")
             .prefetch_related(
                 Prefetch(
                     "recipeingredient_set",

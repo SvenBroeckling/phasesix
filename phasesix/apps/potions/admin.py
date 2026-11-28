@@ -58,6 +58,7 @@ class RecipeAdmin(ModelAdmin):
     list_editable = ("category", "difficulty", "expected_amount")
     list_filter = ("category", "difficulty", "extensions", "is_homebrew")
     inlines = [RecipeIngredientInline]
+    autocomplete_fields = ("result_item",)
     fieldsets = [
         (
             None,
@@ -66,6 +67,7 @@ class RecipeAdmin(ModelAdmin):
                     ("name_de", "name_en"),
                     ("description_de", "description_en"),
                     ("category", "difficulty", "expected_amount"),
+                    "result_item",
                     "extensions",
                 )
             },
