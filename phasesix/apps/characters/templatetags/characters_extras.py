@@ -85,9 +85,34 @@ def protection_symbol(
     )
 
 
+def protection_counts(character):
+    """The character's protection tokens counted per kind: ``{"base": n, "kinds":
+    [{"type": protection type, "available": n, "used": n}, ...]}``, the kinds in
+    the order of ``total_protection_available``, and the number of all tokens."""
+    kinds = {}
+    for row in character.total_protection_available:
+        protection_type = row["riot_gear_protection"].protection_type
+        kind = kinds.setdefault(
+            protection_type.pk, {"type": protection_type, "available": 0, "used": 0}
+        )
+        kind["available"] += row["available_protection"]
+        kind["used"] += row["used_protection"]
+    base = character.base_protection
+    total = base + sum(kind["available"] + kind["used"] for kind in kinds.values())
+    return {"base": base, "kinds": list(kinds.values())}, total
+
+
 @register.inclusion_tag("characters/_protection_display.html", takes_context=True)
-def protection_display(context, character):
-    context.update({"character": character})
+def protection_display(context, character, count_beyond=None):
+    """The character's protection tokens. With more than ``count_beyond`` of them,
+    one token per kind with its count instead (the status row's protection tile:
+    a heavily armoured character would make the whole row tall)."""
+    counts = None
+    if count_beyond is not None:
+        counts, total = protection_counts(character)
+        if total <= count_beyond:
+            counts = None
+    context.update({"character": character, "protection_counts": counts})
     return context
 
 

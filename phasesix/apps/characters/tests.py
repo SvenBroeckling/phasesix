@@ -2866,6 +2866,52 @@ class CharacterValueQueryTests(TestCase):
         self.assertEqual(self.count(status), self.STATUS_FRAGMENT_QUERIES)
         self.assertEqual(self.count(combat), self.COMBAT_SIDEBAR_QUERIES)
 
+    def test_many_protection_tokens_are_counted_per_kind(self):
+        from django.template import Context
+
+        from apps.armory.models import RiotGearProtection
+        from apps.characters.templatetags.characters_extras import protection_display
+        from apps.characters.views.counters import CharacterSpendProtectionView
+
+        coat = self.data.riot_gear["Mantel"]
+        coat.is_equipped = True
+        coat.save()
+        for protection_type, value in ((self.types[1], 4), (self.types[0], 3)):
+            RiotGearProtection.objects.create(
+                riot_gear=coat.riot_gear, protection_type=protection_type, value=value
+            )
+        request = RequestFactory().post("/")
+        request.user = self.owner
+        CharacterSpendProtectionView().edit(
+            request,
+            self.fresh(),
+            protection_type_pk=self.types[0].pk,
+            riot_gear_pk=self.helmet.riot_gear_id,
+        )
+        character = self.fresh()
+        base = character.base_protection
+        self.assertGreater(base, 0)
+        tokens = base + 2 + 3 + 4
+
+        def counts(count_beyond):
+            context = protection_display(Context(), character, count_beyond)
+            return context["protection_counts"]
+
+        # The helmet's and the coat's kind 0 are one kind, in the kinds' order.
+        self.assertEqual(
+            counts(tokens - 1),
+            {
+                "base": base,
+                "kinds": [
+                    {"type": self.types[0], "available": 4, "used": 1},
+                    {"type": self.types[1], "available": 4, "used": 0},
+                ],
+            },
+        )
+        # Up to the limit, and without one (the PDF card), every token shows.
+        self.assertIsNone(counts(tokens))
+        self.assertIsNone(counts(None))
+
     def test_cached_values_are_fresh_after_the_writes_of_a_request(self):
         from apps.characters.views.counters import (
             CharacterRestoreAllProtectionView,
@@ -5316,13 +5362,33 @@ class ShadowUsageLimitTests(SimpleTestCase):
             ("kann einmal pro Kampfrunde als Reaktion angreifen", "1× pro Kampfrunde"),
             ("Once per session the character may reroll.", "1× per session"),
             ("You may use it 3 times per day.", "3× per day"),
+            # "Arkane Erholung" in German and English.
+            ("Einmal am Tag kannst du außerhalb einer Rast d", "1× am Tag"),
+            ("Once a day, outside of a rest, you can renew", "1× a day"),
+            ("may reroll up to 3 dice twice a session", "2× a session"),
             ("Der Mindestwurf ist um 1 verringert.", None),
+            # Counts and units that are no limit, as in the rules texts of the site.
+            ("Charakter erhält +1 Aktion in jeder Runde des nächsten Kampfes", None),
+            ("Der Charakter darf in jeder Kampfrunde eine Aktion abgeben.", None),
+            ("Er hat einmal versucht, Gold zu stehlen.", None),
+            ("Once the character's turn begins in the first round", None),
+            ("Einmal am Rastplatz angekommen, ruht er.", None),
             ("", None),
         ):
             with self.subTest(text):
                 self.assertEqual(usage_limit(text), limit)
-        self.assertTrue(is_reaction("Als eine Reaktion im Kampf kannst du würfeln."))
-        self.assertFalse(is_reaction("Als eine Aktion im Kampf kannst du würfeln."))
+        for text, reaction in (
+            ("Als eine Reaktion im Kampf kannst du würfeln.", True),
+            ("kann der Schildblock auch als Reaktion ausgeführt werden", True),
+            ("The shield block can also be performed as a reaction.", True),
+            # "Taschenspieler Trick" had the article wrong in English.
+            ("As an reaction while in combat, you can roll", True),
+            ("Als eine Aktion im Kampf kannst du würfeln.", False),
+            ("As an action while in combat, you can roll", False),
+            ("", False),
+        ):
+            with self.subTest(text):
+                self.assertIs(is_reaction(text), reaction)
 
 
 class RollButtonLabelTests(SimpleTestCase):

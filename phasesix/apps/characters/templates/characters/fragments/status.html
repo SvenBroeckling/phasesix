@@ -58,7 +58,7 @@
       <span class="character-vital-head">
         <span class="character-vital-label">{% trans "Protection" %}</span>
       </span>
-      <span class="character-vital-value character-vital-icons">{% protection_display object %}</span>
+      <span class="character-vital-value character-vital-icons">{% protection_display object count_beyond=10 %}</span>
     </button>
 
     <button type="button" class="character-vital character-vital-reputation{% if may_edit and object.reputation_available > 0 %} has-unspent{% endif %}"

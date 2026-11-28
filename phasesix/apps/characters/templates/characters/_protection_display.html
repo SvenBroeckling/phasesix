@@ -1,20 +1,36 @@
 {% load i18n %}
 {% load characters_extras %}
+{% trans "Base protection" as base_protection_title %}
+{% if protection_counts %}
+  {# Many tokens (protection_display's count_beyond): one per kind with its count, used ones faded. #}
+  {% if protection_counts.base %}
+    <span class="protection-count">{% protection_symbol icon_class="gi-delapouite-roman-shield" color_class="text-info" letter="B" title=base_protection_title size_class="" %}<span class="protection-count-number"><span class="protection-count-times">×</span>{{ protection_counts.base }}</span></span>
+  {% endif %}
+  {% for kind in protection_counts.kinds %}
+    {% if kind.available %}
+      <span class="protection-count">{% protection_type_symbol kind.type size_class="" %}<span class="protection-count-number"><span class="protection-count-times">×</span>{{ kind.available }}</span></span>
+    {% endif %}
+    {% if kind.used %}
+      <span class="protection-count is-used">{% protection_type_symbol kind.type size_class="" color_class="text-secondary opacity-50" %}<span class="protection-count-number"><span class="protection-count-times">×</span>{{ kind.used }}</span></span>
+    {% endif %}
+  {% endfor %}
+{% else %}
+  {% if character.base_protection %}
+    {% for i in character.base_protection|to_range %}
+      {% protection_symbol icon_class="gi-delapouite-roman-shield" color_class="text-info" letter="B" title=base_protection_title size_class="" %}
+    {% endfor %}
+  {% endif %}
 
-{% if character.base_protection %}
-  {% trans "Base protection" as base_protection_title %}
-  {% for i in character.base_protection|to_range %}
-    {% protection_symbol icon_class="gi-delapouite-roman-shield" color_class="text-info" letter="B" title=base_protection_title size_class="" %}
+  {% for rgp in character.total_protection_available %}
+    {% for i in rgp.available_protection|to_range %}
+      {% protection_type_symbol rgp.riot_gear_protection.protection_type size_class="" %}
+    {% endfor %}
+    {% for i in rgp.used_protection|to_range %}
+      {% protection_type_symbol rgp.riot_gear_protection.protection_type size_class="" color_class="text-secondary opacity-50" %}
+    {% endfor %}
+  {% empty %}
+    {% if not character.base_protection %}
+      {% trans "- no available protection -" as empty_text %}<span class="character-vital-empty" title="{{ empty_text }}"><span aria-hidden="true">–</span><span class="visually-hidden">{{ empty_text }}</span></span>
+    {% endif %}
   {% endfor %}
 {% endif %}
-
-{% for rgp in character.total_protection_available %}
-  {% for i in rgp.available_protection|to_range %}
-    {% protection_type_symbol rgp.riot_gear_protection.protection_type size_class="" %}
-  {% endfor %}
-  {% for i in rgp.used_protection|to_range %}
-    {% protection_type_symbol rgp.riot_gear_protection.protection_type size_class="" color_class="text-secondary opacity-50" %}
-  {% endfor %}
-{% empty %}
-  {% trans "- no available protection -" as empty_text %}<span class="character-vital-empty" title="{{ empty_text }}"><span aria-hidden="true">–</span><span class="visually-hidden">{{ empty_text }}</span></span>
-{% endfor %}

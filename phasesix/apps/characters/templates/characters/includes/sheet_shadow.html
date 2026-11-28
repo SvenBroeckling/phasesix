@@ -2,12 +2,17 @@
 {% comment %}
   One shadow card of the sheet tab (fragments/character.html). Takes `shadow` (sheet_tab.Shadow)
   and `object`. The rules show as plain text, clamped; the whole card opens the shadow's sidebar.
+  The button is named by its head (name and tags) and described by its text and source, so a
+  screen reader announces the short name first, not the whole rules text.
 {% endcomment %}
+{% with shadow_id=shadow.dom_id %}
 <li class="sheet-shadow{% if shadow.active %} is-active{% endif %}">
   <button type="button" class="sheet-shadow-button"
+          aria-labelledby="{{ shadow_id }}-name"
+          aria-describedby="{% if shadow.text %}{{ shadow_id }}-text {% else %}{% for kind, effect in shadow.effects %}{{ shadow_id }}-{{ kind }} {% endfor %}{% endif %}{{ shadow_id }}-source"
           data-sidebar-right-title="{{ shadow.name }}"
           data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=shadow.pk sidebar_template=shadow.sidebar_template %}">
-    <span class="sheet-shadow-head">
+    <span class="sheet-shadow-head" id="{{ shadow_id }}-name">
       <span class="sheet-shadow-name">{{ shadow.name }}</span>
       {% if shadow.active %}
         <span class="sheet-tag is-active"><i class="fas fa-bolt" aria-hidden="true"></i> {% trans 'Active' %}</span>
@@ -20,17 +25,18 @@
       {% endif %}
     </span>
     {% if shadow.text %}
-      <span class="sheet-shadow-text">{{ shadow.text|phasesix_markup|striptags }}</span>
+      <span class="sheet-shadow-text" id="{{ shadow_id }}-text">{{ shadow.text|phasesix_markup|striptags }}</span>
     {% else %}
       {% for kind, effect in shadow.effects %}
-        <span class="sheet-shadow-text is-{{ kind }}">
+        <span class="sheet-shadow-text is-{{ kind }}" id="{{ shadow_id }}-{{ kind }}">
           <span class="visually-hidden">{% if kind == "positive" %}{% trans 'Positive effects' %}{% else %}{% trans 'Negative effects' %}{% endif %}:</span>
           {{ effect|phasesix_markup|striptags }}
         </span>
       {% endfor %}
     {% endif %}
-    <span class="sheet-shadow-source">
+    <span class="sheet-shadow-source" id="{{ shadow_id }}-source">
       {% if shadow.source == "quirk" %}{% trans 'Quirk' %}{% else %}{{ shadow.source }}{% endif %}
     </span>
   </button>
 </li>
+{% endwith %}
