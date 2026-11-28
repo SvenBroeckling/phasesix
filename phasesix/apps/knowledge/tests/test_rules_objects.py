@@ -633,6 +633,14 @@ class RulesObjectHomebrewListTest(RulesObjectCreateTestCase):
         for segment in self.SAMPLES:
             where = f"/characters/{self.pc.slug}/homebrew-{segment}/"
             with self.subTest(segment=segment):
+                if segment == "body-modifications":
+                    # The sheet offers body modifications only with bodymod;
+                    # the other types are checked before, without it.
+                    self.pc.extensions.add(
+                        Extension.objects.create(
+                            name_de="Bodymod", identifier="bodymod", type="x"
+                        )
+                    )
                 self.assertEqual(
                     character[f"homebrew_{segment.replace('-', '_')}"],
                     f"{where}index.md",
@@ -654,7 +662,10 @@ class RulesObjectHomebrewListTest(RulesObjectCreateTestCase):
                 )
                 self.assertTrue(obj.visible_to_players)
                 if hasattr(obj, "extensions"):
-                    self.assertEqual(set(obj.extensions.all()), {self.core})
+                    # The character's: core, plus bodymod for body modifications.
+                    self.assertEqual(
+                        set(obj.extensions.all()), set(self.pc.extensions.all())
+                    )
                 available = self.call(
                     "read", path=f"{sheet_list}available.md", lang="en"
                 )

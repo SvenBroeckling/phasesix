@@ -76,12 +76,19 @@ class CharacterSheetAccessMixin:
 
 
 def sheet_section_context(character):
-    """The ``show_*`` flags of the sheet sections the character's extensions enable."""
+    """The ``show_*`` flags of the sheet sections the character's extensions enable.
+
+    Body modifications need the extension bodymod to be added
+    (``body_modifications_addable``); a character without it that still holds
+    some sees them, read-only."""
     enabled = character.extension_enabled
+    bodymod = bool(enabled.get("bodymod"))
     return {
         "show_magic": bool(enabled.get("magic") and character.is_magical),
         "show_pantheon": bool(enabled.get("pantheon")),
-        "show_body_modifications": bool(enabled.get("bodymod")),
+        "show_body_modifications": bodymod
+        or character.characterbodymodification_set.exists(),
+        "body_modifications_addable": bodymod,
         "show_horror": bool(enabled.get("horror")),
         "show_recipes": bool(enabled.get("potions")),
     }
@@ -530,6 +537,11 @@ class XhrDetailFragmentView(CharacterSheetAccessMixin, DetailView):
         context = super().get_context_data(**kwargs)
         context["fragment_template"] = self.kwargs["fragment_template"]
         context["may_edit"] = self.object.may_edit(self.request.user)
+        if self.kwargs["fragment_template"] == "body_modifications":
+            # Held body modifications stay visible without bodymod; adding needs it.
+            context["body_modifications_addable"] = bool(
+                self.object.extension_enabled.get("bodymod")
+            )
         return context
 
     def get_template_names(self):

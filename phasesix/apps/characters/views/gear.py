@@ -270,6 +270,9 @@ class XhrCharacterObjectsView(CardListMixin, TemplateView):
             campaign=self.campaign,
             omit_category_qs=request.GET.get("omit_category_list", "false") == "true",
         )
+        # Body modifications only with the extension bodymod: no picker, no add.
+        if not self.character_object.enabled:
+            raise Http404("Not available for this character.")
         return super().dispatch(request, *args, **kwargs)
 
     def get_context_data(self, **kwargs):

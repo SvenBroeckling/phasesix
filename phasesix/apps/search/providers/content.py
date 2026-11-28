@@ -182,6 +182,12 @@ class BodyModificationProvider(MaterialProvider):
     icon = "gi-lorc-mechanical-arm"
     text_fields = ("description", "rules", "quote")
 
+    def visible(self, user, world):
+        # Only brands with the extension bodymod list body modifications.
+        if world is not None and not world.has_extension("bodymod"):
+            return self.model.objects.none()
+        return super().visible(user, world)
+
 
 @register
 class TemplateProvider(MaterialProvider):

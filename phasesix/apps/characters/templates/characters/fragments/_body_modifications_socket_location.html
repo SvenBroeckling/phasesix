@@ -1,7 +1,7 @@
 {% load i18n %}
 <div class="card h-100">
   <div
-    {% if may_edit %}
+    {% if may_edit and body_modifications_addable %}
       data-modal-url="{% url 'characters:xhr_character_objects' pk=object.id object_type="body_modification" %}"
       data-modal-size-class="modal-xl"
       data-modal-event-after="refresh-character-body_modifications"
