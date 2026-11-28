@@ -126,13 +126,13 @@ class WorldBook(models.Model, metaclass=TransMeta):
     book_website = models.URLField(gt("book website"), blank=True, null=True)
     book_heading_font = models.CharField(
         gt("book heading font"),
-        max_length=20,
+        max_length=40,
         default="Oxanium",
         choices=get_font_choices(),
     )
     book_body_font = models.CharField(
         gt("book body font"),
-        max_length=20,
+        max_length=40,
         default="Playfair Display",
         choices=get_font_choices(),
     )

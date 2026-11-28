@@ -159,6 +159,11 @@ BRAND_LOOKS = {
         "frames": ("circuit", "neon", "gears"),
         "light": "electric-lamp",
     },
+    "sternlos": {
+        "pattern": "cobbles",
+        "frames": ("neon", "rivets", "stainedglass"),
+        "light": "electric-lamp",
+    },
 }
 # The music beside the travel map (static/table/sandbox/yavonian-folk-music.mp3).
 MUSIC_TITLE = "Yavonian Folk Music"

@@ -23,7 +23,7 @@ from apps.table.table_settings import PATTERNS
 from apps.table.tests.utils import ASSET_KEYS, IMPORT, SERVER_KEYS, walk
 from apps.worlds.models import World
 
-HOSTS = ["testserver", "tirakan.test", "nexus.test"]
+HOSTS = ["testserver", "tirakan.test", "nexus.test", "sternlos.test"]
 
 
 def png():
@@ -45,9 +45,13 @@ class TableSandboxTests(TestCase):
         cls.nexus = Extension.objects.create(
             name_en="Nexus", identifier="sandbox-nexus", type="w"
         )
+        cls.sternlos = Extension.objects.create(
+            name_en="Sternlos", identifier="sandbox-sternlos", type="w"
+        )
         for extension, host, theme in (
             (cls.tirakan, "tirakan.test", "theme/tirakan.scss"),
             (cls.nexus, "nexus.test", "theme/nexus.scss"),
+            (cls.sternlos, "sternlos.test", "theme/sternlos.scss"),
         ):
             World.objects.create(
                 name_de=extension.name_en,
@@ -452,6 +456,7 @@ class TableSandboxTests(TestCase):
         for host, brand in (
             ("tirakan.test", "tirakan"),
             ("nexus.test", "nexus"),
+            ("sternlos.test", "sternlos"),
             ("testserver", "phasesix"),
         ):
             with self.subTest(host=host):

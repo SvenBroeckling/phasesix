@@ -78,6 +78,13 @@ OG_STYLES = {
         text="#eef6f8",
         muted="#dee2e6",
     ),
+    "theme/sternlos.scss": OgStyle(
+        heading_font="theme/fonts/BarlowSemiCondensed/barlow-semi-condensed-v16-latin-700.ttf",
+        primary="#2ec4cf",
+        accent="#5fd6de",
+        text="#f2f1f8",
+        muted="#dcdce6",
+    ),
 }
 DEFAULT_STYLE = OG_STYLES["theme/phasesix.scss"]
 

@@ -129,15 +129,17 @@ card or navigation variants.
 ### Brand Themes
 
 The default PhaseSix brand is served when no world matches the request domain.
-`apps/worlds/middleware.py` selects configured world brands, including Tirakan and
-Nexus, from their database-backed domain names. Shared atmospheric components
-must work for all three brands, while each theme entrypoint may add restrained
-brand-specific overrides.
+`apps/worlds/middleware.py` selects configured world brands, including Tirakan,
+Nexus and Sternlos, from their database-backed domain names. Shared atmospheric
+components must work for all four brands, while each theme entrypoint may add
+restrained brand-specific overrides.
 
 - Treat `apps/characters/static/theme/phasesix.scss`,
-  `apps/characters/static/theme/nexus.scss`, and
-  `apps/characters/static/theme/tirakan.scss` as the source of truth for each
-  brand's Bootstrap palette and brand-specific presentation. Use Bootstrap CSS
+  `apps/characters/static/theme/nexus.scss`,
+  `apps/characters/static/theme/tirakan.scss`, and
+  `apps/characters/static/theme/sternlos.scss` (palettes in
+  `_palette_<brand>.scss`) as the source of truth for each brand's Bootstrap
+  palette and brand-specific presentation. Use Bootstrap CSS
   variables in shared partials so changing a theme palette updates all
   atmospheric elements.
 - Keep PhaseSix clean, polished, and system-neutral. It is the common toolkit
@@ -151,6 +153,18 @@ brand-specific overrides.
   charcoal foreground panels, muted ember-gold primary accents, and restrained
   secondary colors. Avoid saturated orange embers and broadly brown-tinted
   panels.
+- Keep Sternlos a rainy near-future Europe: violet-cast asphalt surfaces, teal
+  neon primary, magenta for what is active right now, sodium orange and the
+  gold of the propaganda stars for cautions and the rating, Barlow Semi
+  Condensed headings. Its one ornament is the empty five-star rating under the
+  page title; panels are glass with a lit neon strip instead of corner
+  brackets. It is dark only, like every brand.
+- A new brand also needs: its choice in `World.SCSS_FILE_CHOICES` (and
+  `PDF_BACKGROUND_CHOICES` once it has a background), `table_<brand>.scss` plus
+  `apps/table/brand.py`'s `TABLE_BRANDS`, its heading font in `base.html` and
+  `table/_brand_css.html`, `sandbox.BRAND_LOOKS`, `OG_STYLES`
+  (`apps/portal/wrapup/og_image.py`) and `EMAIL_THEMES` (`apps/portal/email.py`,
+  keyed by the world's extension identifier).
 - Put Tirakan-only presentation overrides in
   `apps/characters/static/theme/_tirakan_brand.scss`. Do not hard-code Tirakan
   colors into shared component partials.
@@ -163,15 +177,16 @@ brand-specific overrides.
   unless the other brand explicitly needs it.
 - Each theme entrypoint contains a `Theme build marker` comment. For every SCSS
   change, including imported partials, update that comment in
-  `phasesix.scss`, `nexus.scss`, and `tirakan.scss`. This changes their source
-  timestamps/content so `collectstatic` recompiles every theme instead of
-  serving stale generated CSS.
+  `phasesix.scss`, `nexus.scss`, `tirakan.scss`, and `sternlos.scss`. This
+  changes their source timestamps/content so `collectstatic` recompiles every
+  theme instead of serving stale generated CSS.
 
-After UI style changes, compile all three active themes:
+After UI style changes, compile all four active themes:
 
 - `uv run python -c "import sass; sass.compile(filename='apps/characters/static/theme/tirakan.scss', include_paths=['apps/characters/static/theme'])"`
 - `uv run python -c "import sass; sass.compile(filename='apps/characters/static/theme/phasesix.scss', include_paths=['apps/characters/static/theme'])"`
 - `uv run python -c "import sass; sass.compile(filename='apps/characters/static/theme/nexus.scss', include_paths=['apps/characters/static/theme'])"`
+- `uv run python -c "import sass; sass.compile(filename='apps/characters/static/theme/sternlos.scss', include_paths=['apps/characters/static/theme'])"`
 
 ## Background Tasks (Celery)
 
