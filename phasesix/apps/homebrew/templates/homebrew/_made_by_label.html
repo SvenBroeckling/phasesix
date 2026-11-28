@@ -1,6 +1,6 @@
-{% load i18n %}
-
-{% if creator %}
+{% load i18n portal_extras %}
+{# "Made by" the creator, unless they hide their credits (portal.credits). #}
+{% if creator|credited %}
   <div class="small {{ text_class|default:"text-muted" }} {{ extra_class|default:"" }}">
     {% trans "Made by" %}
     <a href="{{ creator.profile.get_absolute_url }}" class="{{ link_class|default:"link-secondary" }}">{{ creator }}</a>

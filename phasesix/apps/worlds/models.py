@@ -282,6 +282,12 @@ class World(ModelWithImage, PhaseSixModel, metaclass=TransMeta):
     def __str__(self):
         return self.name
 
+    def author_list(self):
+        """Its creator and its members, with their profiles: the world page's
+        authors (credits filtered there, ``portal_extras.credited_only``)."""
+        members = list(self.members.select_related("profile").order_by("pk"))
+        return ([self.created_by] if self.created_by_id else []) + members
+
     def may_edit(self, user):
         """Core worlds are edited by staff, a user's world by its creator and
         its members."""

@@ -32,10 +32,21 @@ admin.site.register(Group, GroupAdmin)
 
 @admin.register(Profile)
 class ProfileAdmin(ModelAdmin):
-    list_display = ("user", "may_use_ai", "created_at", "updated_at")
-    list_filter = ("may_use_ai",)
+    list_display = ("user", "may_use_ai", "hide_credits", "created_at", "updated_at")
+    list_filter = ("may_use_ai", "hide_credits")
     fieldsets = [
-        (None, {"fields": ("user", "slug", "bio", "api_key", "may_use_ai")}),
+        (
+            None,
+            {
+                "fields": (
+                    "user",
+                    "slug",
+                    "bio",
+                    "api_key",
+                    ("may_use_ai", "hide_credits"),
+                )
+            },
+        ),
         (
             _("Preferences"),
             {

@@ -28,7 +28,7 @@
                 {% if campaign %}
                   <br><a href="{{ campaign.get_absolute_url }}">{{ campaign }}</a>
                 {% endif %}
-                {% if object.created_by %}
+                {% if object.created_by|credited %}
                   <br>{% blocktrans with t_created_by=object.created_by|capfirst t_created_by_url=object.created_by.profile.get_absolute_url %}by <a href="{{ t_created_by_url }}">{{ t_created_by }}</a>{% endblocktrans %}
                 {% endif %}
               </p>

@@ -60,7 +60,7 @@ class WorldListView(ListView):
         context["community_worlds"] = (
             World.objects.community()
             .exclude(slug=None)
-            .select_related("created_by")
+            .select_related("created_by__profile")
             .for_cards(self.request.user)
             .order_by("-modified_at")
             if self.request.world is None

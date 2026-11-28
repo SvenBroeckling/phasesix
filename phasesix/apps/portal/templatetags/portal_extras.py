@@ -7,6 +7,7 @@ from django.utils.text import capfirst
 from sorl.thumbnail import get_thumbnail
 
 from apps.characters.utils import phasesix_character_creation_url
+from apps.portal.credits import credited_users, shows_credit
 from apps.portal.navigation import (
     MAIN_NAV_SECTIONS,
     MATERIAL_TABS,
@@ -15,6 +16,19 @@ from apps.portal.navigation import (
 )
 
 register = Library()
+
+
+@register.filter
+def credited(user):
+    """Whether the page names ``user`` as a creator ("Made by …"):
+    ``portal.credits.shows_credit``, the one rule every credit uses."""
+    return shows_credit(user)
+
+
+@register.filter
+def credited_only(users):
+    """``users`` without those who hide their credits (a world's authors)."""
+    return credited_users(users)
 
 
 @register.filter

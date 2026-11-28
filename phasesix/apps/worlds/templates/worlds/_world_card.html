@@ -22,7 +22,7 @@
         {% if world.visibility == "private" %}
           <span class="badge text-bg-secondary"><i class="fas fa-lock" aria-hidden="true"></i> {% trans "Private" %}</span>
         {% endif %}
-        {% if show_authors and world.created_by %}
+        {% if show_authors and world.created_by|credited %}
           {% blocktrans with creator=world.created_by %}by {{ creator }}{% endblocktrans %}
         {% endif %}
       </p>

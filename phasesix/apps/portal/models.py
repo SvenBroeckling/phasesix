@@ -96,6 +96,19 @@ class Profile(ModelWithImage):
         default=False,
     )
 
+    hide_credits = models.BooleanField(
+        _("hide credits"),
+        default=False,
+        # In the database too: a running old release that creates a profile
+        # during the rollout does not know the column.
+        db_default=False,
+        help_text=_(
+            "Don't name this user as the creator of anything on the site (\"Made "
+            'by" on cards, a world\'s authors, a character\'s "by"). Ownership '
+            "and permissions stay the same."
+        ),
+    )
+
     def __str__(self):
         return self.user.username
 
