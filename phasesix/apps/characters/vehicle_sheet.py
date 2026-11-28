@@ -26,6 +26,39 @@ SLOT_PLACES = (
     "bottom-left",
 )
 
+#: The places a mount with a side (``VehicleMount.position``) takes on the plate, the first free one: the
+#: front at the top, the rear at the bottom, the left (port) on the left, the right (starboard) on the right.
+#: The other positions (top, bottom, center) and mounts without one fill the free places in ``SLOT_PLACES``.
+POSITION_PLACES = {
+    "front": ("top", "top-left", "top-right"),
+    "rear": ("bottom", "bottom-left", "bottom-right"),
+    "left": ("left", "top-left", "bottom-left"),
+    "right": ("right", "top-right", "bottom-right"),
+}
+
+
+def slot_places(mounts):
+    """The plate place of each of ``mounts`` (in order), or "extra" for those below the plate.
+
+    Mounts with a side take the first free place of their side first, in their order; when their side is full
+    they go below the plate rather than on another side. Then the others fill the free places in today's
+    order (``SLOT_PLACES``), so a vehicle without positions looks as before.
+    """
+    places = [None] * len(mounts)
+    taken = set()
+    for index, mount in enumerate(mounts):
+        preferred = POSITION_PLACES.get(mount.position)
+        if preferred:
+            place = next((p for p in preferred if p not in taken), "extra")
+            places[index] = place
+            taken.add(place)
+    free = [place for place in SLOT_PLACES if place not in taken]
+    for index, place in enumerate(places):
+        if place is None:
+            places[index] = free.pop(0) if free else "extra"
+    return places
+
+
 #: The Game Icon of a vehicle type's kind, when the vehicle has no image.
 KIND_ICONS = {
     "ground": "gi-delapouite-city-car",
@@ -59,6 +92,16 @@ class Slot:
     place: str
     icon: str
     installed: object = None
+    #: The mount's position named for the vehicle's kind (Backbord, Fahrerseite), "" without one.
+    position_label: str = ""
+
+    @property
+    def place_text(self):
+        """Where the mount sits: its position's name and its own name, once if they're the same."""
+        name = self.mount.name or ""
+        if not self.position_label or name.casefold() == self.position_label.casefold():
+            return name
+        return f"{self.position_label}, {name}" if name else self.position_label
 
     @property
     def machinery(self):
@@ -305,14 +348,17 @@ def vehicle_panels(character):
         installed = {
             item.mount_id: item for item in row.charactervehiclemachinery_set.all()
         }
+        mounts = list(row.vehicle.vehiclemount_set.all())
+        kind = row.vehicle.type.kind
         slots = [
             Slot(
                 mount,
-                SLOT_PLACES[index] if index < len(SLOT_PLACES) else "extra",
+                place,
                 MOUNT_ICONS.get(mount.kind, "gi-lorc-cog"),
                 installed.get(mount.pk),
+                mount.position_label(kind),
             )
-            for index, mount in enumerate(row.vehicle.vehiclemount_set.all())
+            for mount, place in zip(mounts, slot_places(mounts), strict=True)
         ]
         used = {
             spent.protection_type_id: spent.value

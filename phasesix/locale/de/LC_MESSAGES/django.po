@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 22:27+0000\n"
+"POT-Creation-Date: 2026-11-28 23:05+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -249,8 +249,8 @@ msgstr "Legendär"
 #: apps/rules/models.py:851 apps/rules/models.py:877 apps/rules/models.py:1007
 #: apps/rules/models.py:1162 apps/rules/models.py:1191 apps/table/models.py:72
 #: apps/table/models.py:316 apps/table/models.py:655 apps/table/models.py:810
-#: apps/vehicles/models.py:56 apps/vehicles/models.py:110
-#: apps/vehicles/models.py:251 apps/vehicles/models.py:337
+#: apps/vehicles/models.py:70 apps/vehicles/models.py:137
+#: apps/vehicles/models.py:401 apps/vehicles/models.py:504
 #: apps/worlds/models.py:185 apps/worlds/models.py:453
 #: apps/worlds/models.py:687 apps/worlds/models.py:699
 #: apps/worlds/models.py:782 apps/worlds/models.py:841
@@ -270,8 +270,8 @@ msgstr "Name"
 #: apps/potions/models.py:39 apps/potions/models.py:80 apps/rules/models.py:340
 #: apps/rules/models.py:447 apps/rules/models.py:521 apps/rules/models.py:540
 #: apps/rules/models.py:572 apps/rules/models.py:615 apps/rules/models.py:1192
-#: apps/vehicles/models.py:57 apps/vehicles/models.py:111
-#: apps/vehicles/models.py:338
+#: apps/vehicles/models.py:71 apps/vehicles/models.py:138
+#: apps/vehicles/models.py:505
 msgid "description"
 msgstr "Beschreibung"
 
@@ -282,7 +282,7 @@ msgstr "Beschreibung"
 #: apps/pantheon/models.py:14 apps/pantheon/models.py:55
 #: apps/plots/models.py:959 apps/potions/models.py:40 apps/rules/models.py:367
 #: apps/rules/models.py:838 apps/rules/models.py:1203 apps/table/models.py:852
-#: apps/vehicles/models.py:61 apps/vehicles/models.py:263
+#: apps/vehicles/models.py:75 apps/vehicles/models.py:424
 #: apps/worlds/models.py:266 apps/worlds/models.py:486
 msgid "ordering"
 msgstr "Sortierung"
@@ -321,18 +321,18 @@ msgstr "Gewicht"
 
 #: apps/armory/models.py:108 apps/armory/models.py:287
 #: apps/armory/models.py:429 apps/armory/models.py:580
-#: apps/body_modifications/models.py:87 apps/vehicles/models.py:159
-#: apps/vehicles/models.py:363
+#: apps/body_modifications/models.py:87 apps/vehicles/models.py:186
+#: apps/vehicles/models.py:530
 msgid "price"
 msgstr "Preis"
 
 #: apps/armory/models.py:110 apps/body_modifications/models.py:89
-#: apps/vehicles/models.py:161 apps/vehicles/models.py:365
+#: apps/vehicles/models.py:188 apps/vehicles/models.py:532
 msgid "rarity"
 msgstr "Seltenheit"
 
 #: apps/armory/models.py:112 apps/armory/models.py:578
-#: apps/vehicles/models.py:158
+#: apps/vehicles/models.py:185
 msgid "concealment"
 msgstr "Verborgenheit"
 
@@ -343,7 +343,7 @@ msgstr "Verborgenheit"
 #: apps/pantheon/models.py:77 apps/plots/models.py:296
 #: apps/potions/models.py:96 apps/rules/models.py:443 apps/rules/models.py:694
 #: apps/rules/models.py:1002 apps/table/models.py:406
-#: apps/vehicles/models.py:171 apps/vehicles/models.py:403
+#: apps/vehicles/models.py:198 apps/vehicles/models.py:570
 #: apps/worlds/models.py:144 apps/worlds/models.py:450
 #: apps/worlds/models.py:655
 msgid "created by"
@@ -383,7 +383,7 @@ msgstr "Würfelstring"
 msgid "Shows a roll button at the item if not empty."
 msgstr "Zeigt einen Button an wenn der Wert gefüllt ist."
 
-#: apps/armory/models.py:161 apps/vehicles/models.py:359
+#: apps/armory/models.py:161 apps/vehicles/models.py:526
 msgid "item"
 msgstr "Gegenstand"
 
@@ -447,7 +447,7 @@ msgstr "Ist Nahkampfwaffe"
 msgid "is throwing weapon"
 msgstr "Ist Wurfwaffe"
 
-#: apps/armory/models.py:299 apps/vehicles/models.py:350
+#: apps/armory/models.py:299 apps/vehicles/models.py:517
 msgid "weapon"
 msgstr "Waffe"
 
@@ -492,8 +492,8 @@ msgstr "Schlüsselworte"
 #: apps/armory/models.py:350 apps/armory/models.py:467
 #: apps/armory/models.py:641 apps/armory/models.py:663
 #: apps/characters/models/gear.py:281 apps/characters/models/vehicles.py:204
-#: apps/rules/models.py:1244 apps/vehicles/models.py:216
-#: apps/vehicles/models.py:435
+#: apps/rules/models.py:1244 apps/vehicles/models.py:316
+#: apps/vehicles/models.py:656
 msgid "value"
 msgstr "Wert"
 
@@ -982,8 +982,8 @@ msgstr "Alle möglichen nützlichen Dinge"
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_details.html:69
 #: apps/forum/views.py:115 apps/magic/admin.py:140 apps/magic/admin.py:166
 #: apps/pantheon/admin.py:36 apps/plots/admin.py:140 apps/rulebook/admin.py:34
-#: apps/rules/admin.py:543 apps/vehicles/admin.py:134
-#: apps/vehicles/admin.py:180 apps/worlds/admin.py:92 apps/worlds/admin.py:182
+#: apps/rules/admin.py:543 apps/vehicles/admin.py:142
+#: apps/vehicles/admin.py:188 apps/worlds/admin.py:92 apps/worlds/admin.py:182
 #: apps/worlds/forms.py:25
 msgid "Image"
 msgstr "Bild"
@@ -2750,7 +2750,7 @@ msgstr "Glück"
 #: apps/campaigns/templates/campaigns/fragments/statistics.html:66
 #: apps/campaigns/templates/campaigns/fragments/statistics.html:88
 #: apps/campaigns/templates/campaigns/fragments/statistics.html:101
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:201
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:243
 msgid "Rolls"
 msgstr "Würfe"
 
@@ -3191,7 +3191,7 @@ msgid "Add feature"
 msgstr "Merkmal hinzufügen"
 
 #: apps/campaigns/templates/campaigns/modals/homebrew_form.html:27
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:82
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:124
 #: apps/characters/templates/characters/fragments/status.html:56
 #: apps/characters/templates/characters/fragments/status.html:59
 #: apps/characters/templates/characters/pdf/cards/gear/armour.html:8
@@ -3217,7 +3217,6 @@ msgstr "Schutz hinzufügen"
 #: apps/campaigns/templates/campaigns/modals/homebrew_form.html:34
 #: apps/campaigns/templates/campaigns/modals/settings.html:12
 #: apps/characters/templates/base.html:98
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:226
 #: apps/characters/templates/characters/modals/edit_description.html:9
 #: apps/characters/templates/characters/modals/edit_foe.html:10
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_lore_form.html:49
@@ -3669,10 +3668,12 @@ msgstr "Inhalte mit %(name)s verknüpfen"
 #: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:104
 #: apps/campaigns/templates/campaigns/sidebar/_character_gm_actions.html:18
 #: apps/campaigns/templates/campaigns/sidebar/_character_gm_actions.html:20
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:37
 msgid "More actions"
 msgstr "Weitere Aktionen"
 
 #: apps/campaigns/templates/campaigns/plot/_spine_node_main.html:106
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:39
 #, python-format
 msgid "More actions for %(name)s"
 msgstr "Weitere Aktionen für %(name)s"
@@ -3990,8 +3991,8 @@ msgid "epoch"
 msgstr "Epoche"
 
 #: apps/campaigns/views.py:1015 apps/rules/models.py:396
-#: apps/table/models.py:813 apps/vehicles/models.py:66
-#: apps/vehicles/models.py:167 apps/vehicles/models.py:399
+#: apps/table/models.py:813 apps/vehicles/models.py:80
+#: apps/vehicles/models.py:194 apps/vehicles/models.py:566
 #: apps/worlds/models.py:878
 msgid "extensions"
 msgstr "Erweiterungen"
@@ -4152,11 +4153,11 @@ msgid "Seed Money"
 msgstr "Startkapital"
 
 #: apps/characters/forms.py:127
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:142
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:184
 #: apps/characters/templates/characters/fragments/_vehicle_slot.html:19
 #: apps/characters/templates/characters/fragments/description.html:39
 #: apps/characters/templates/characters/modals/vehicle_slot.html:10
-#: apps/characters/vehicle_sheet.py:254 apps/characters/views/creation.py:372
+#: apps/characters/vehicle_sheet.py:296 apps/characters/views/creation.py:372
 #: apps/vehicles/templates/vehicles/_vehicle_widget.html:32
 msgid "Size"
 msgstr "Größe"
@@ -4216,8 +4217,8 @@ msgstr ""
 "Dieser Charakter darf auf der Startseite für anonyme Besucher erscheinen "
 "(hat z.B. nur freie Bilder)"
 
-#: apps/characters/models/character.py:217 apps/vehicles/models.py:128
-#: apps/vehicles/models.py:261 apps/vehicles/models.py:343
+#: apps/characters/models/character.py:217 apps/vehicles/models.py:155
+#: apps/vehicles/models.py:411 apps/vehicles/models.py:510
 msgid "size"
 msgstr "Größe"
 
@@ -4516,7 +4517,7 @@ msgid "Empty"
 msgstr "Leer"
 
 #: apps/characters/models/vehicles.py:41 apps/table/models.py:367
-#: apps/vehicles/models.py:179
+#: apps/vehicles/models.py:206
 msgid "vehicle"
 msgstr "Fahrzeug"
 
@@ -4583,7 +4584,7 @@ msgid "This mount is not on this vehicle."
 msgstr "Diese Halterung gehört nicht zu diesem Fahrzeug."
 
 #: apps/characters/models/vehicles.py:189
-#: apps/characters/models/vehicles.py:253 apps/vehicles/models.py:294
+#: apps/characters/models/vehicles.py:253 apps/vehicles/models.py:461
 msgid "This machinery does not fit this mount."
 msgstr "Dieser Aufbau passt nicht auf diese Halterung."
 
@@ -4615,20 +4616,20 @@ msgid "off"
 msgstr "aus"
 
 #: apps/characters/sheet_pdf.py:312
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:182
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:224
 msgctxt "vehicle damage"
 msgid "Engine"
 msgstr "Motor"
 
 #: apps/characters/sheet_pdf.py:314
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:182
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:224
 msgctxt "vehicle damage"
 msgid "Steering"
 msgstr "Lenkung"
 
 #: apps/characters/sheet_pdf.py:316
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:30
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:195
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:72
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:237
 msgid "Burning"
 msgstr "Brennt"
 
@@ -5198,7 +5199,7 @@ msgid "Set %(fact_label)s"
 msgstr "%(fact_label)s festlegen"
 
 #: apps/characters/templates/characters/fragments/_vehicle_damage_result.html:11
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:73
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:115
 #: apps/characters/templates/characters/sidebar/riot_gear.html:38
 #: apps/characters/templates/characters/sidebar/weapon.html:44
 msgid "Repair"
@@ -5209,33 +5210,56 @@ msgid "Hit"
 msgstr "Treffer"
 
 #: apps/characters/templates/characters/fragments/_vehicle_panel.html:26
+#, python-format
+msgid "Rename %(name)s"
+msgstr "%(name)s umbenennen"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:32
+msgid "Own name"
+msgstr "Eigener Name"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:44
+#: apps/content_warnings/templates/content_warnings/campaign/_editor_body.html:53
+msgid "Rename"
+msgstr "Umbenennen"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:52
+#, python-format
+msgid "Remove %(name)s with its machinery?"
+msgstr "%(name)s mit seinen Aufbauten entfernen?"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:55
+msgid "Remove vehicle"
+msgstr "Fahrzeug entfernen"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:68
 #: apps/characters/templates/characters/fragments/vehicles.html:37
 msgid "Wreck"
 msgstr "Wrack"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:28
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:70
 msgid "At half structure or below the game master rolls on the damage table."
 msgstr ""
 "Bei halber Struktur oder weniger würfelt die Spielleitung auf der "
 "Schadenstabelle."
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:28
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:70
 msgid "Badly damaged"
 msgstr "Schwer beschädigt"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:47
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:89
 msgid "This vehicle has no mounts for machinery."
 msgstr "Dieses Fahrzeug hat keine Halterungen für Aufbauten."
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:55
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:59
-#: apps/characters/vehicle_sheet.py:255
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:97
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:101
+#: apps/characters/vehicle_sheet.py:297
 #: apps/vehicles/templates/vehicles/_vehicle_widget.html:33
 msgctxt "vehicle"
 msgid "Structure"
 msgstr "Struktur"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:68
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:110
 #: apps/characters/templates/characters/sidebar/foe.html:21
 #: apps/characters/templates/characters/sidebar/riot_gear.html:34
 #: apps/characters/templates/characters/sidebar/weapon.html:40
@@ -5244,129 +5268,129 @@ msgstr "Struktur"
 msgid "Damage"
 msgstr "Schaden"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:85
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:127
 msgid ""
 "Protection and shields are full again after the fight; the structure is not."
 msgstr ""
 "Schutz und Schilde sind nach dem Kampf wieder voll, die Struktur nicht."
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:88
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:130
 msgid "After the fight"
 msgstr "Nach dem Kampf"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:94
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:100
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:107
-#: apps/characters/vehicle_sheet.py:257
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:136
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:142
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:149
+#: apps/characters/vehicle_sheet.py:299
 #: apps/vehicles/templates/vehicles/_vehicle_widget.html:37
 msgid "Shields"
 msgstr "Schilde"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:97
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:139
 msgid "Spend a shield"
 msgstr "Schild verbrauchen"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:104
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:146
 msgid "Restore a shield"
 msgstr "Schild zurückholen"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:119
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:161
 #: apps/characters/templates/characters/sidebar/protection.html:34
 #: apps/rules/templates/rules/_foe_protection_tokens.html:15
 msgid "Spend protection"
 msgstr "Schutz ausgeben"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:127
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:169
 #: apps/characters/templates/characters/sidebar/protection.html:46
 #: apps/rules/templates/rules/_foe_protection_tokens.html:18
 msgid "Restore protection"
 msgstr "Schutz wiederherstellen"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:140
-#: apps/characters/vehicle_sheet.py:252
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:182
+#: apps/characters/vehicle_sheet.py:294
 #: apps/vehicles/templates/vehicles/_vehicle_widget.html:30
 msgid "Handling"
 msgstr "Handling"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:141
-#: apps/characters/vehicle_sheet.py:253
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:183
+#: apps/characters/vehicle_sheet.py:295
 #: apps/vehicles/templates/vehicles/_vehicle_widget.html:31
 msgid "Tempo"
 msgstr "Tempo"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:143
-#: apps/characters/vehicle_sheet.py:171 apps/characters/vehicle_sheet.py:173
-#: apps/characters/vehicle_sheet.py:256 apps/vehicles/models.py:305
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:185
+#: apps/characters/vehicle_sheet.py:213 apps/characters/vehicle_sheet.py:215
+#: apps/characters/vehicle_sheet.py:298 apps/vehicles/models.py:472
 #: apps/vehicles/templates/vehicles/_vehicle_widget.html:34
 msgid "Sensors"
 msgstr "Sensoren"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:144
-#: apps/characters/vehicle_sheet.py:182 apps/characters/vehicle_sheet.py:184
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:186
+#: apps/characters/vehicle_sheet.py:224 apps/characters/vehicle_sheet.py:226
 #: apps/vehicles/templates/vehicles/_vehicle_widget.html:35
 msgid "Autopilot"
 msgstr "Autopilot"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:144
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:186
 msgid "It needs a driver."
 msgstr "Es braucht einen Fahrer."
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:145
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:187
 #: apps/vehicles/templates/vehicles/_vehicle_widget.html:36
 msgid "Seats"
 msgstr "Sitze"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:146
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:188
 msgid "Cargo"
 msgstr "Fracht"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:147
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:189
 #: apps/vehicles/templates/vehicles/_vehicle_widget.html:41
 msgid "Drive"
 msgstr "Antrieb"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:159
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:162
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:201
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:204
 msgid "Fuel"
 msgstr "Treibstoff"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:174
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:216
 msgid "On reserve: minimum roll +1 on manoeuvres."
 msgstr "Auf Reserve gilt Mindestwurf +1 auf Manöver."
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:174
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:216
 msgid "Empty: it stops at the end of the scene."
 msgstr "Leer bleibt das Fahrzeug am Ende der Szene stehen."
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:179
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:221
 msgid "Damage table"
 msgstr "Schadenstabelle"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:183
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:225
 msgid "Tempo -1 each"
 msgstr "Je Treffer Tempo -1"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:184
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:226
 msgid "Handling -1 each"
 msgstr "Je Treffer Handling -1"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:187
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:229
 msgid "Fire"
 msgstr "Brand"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:187
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:229
 msgid "1 structure each round until put out"
 msgstr "Jede Runde 1 Struktur, bis jemand löscht"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:192
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:234
 msgid "Put out"
 msgstr "Löschen"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:192
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:234
 msgid "Set on fire"
 msgstr "In Brand setzen"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:210
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:252
 #: apps/characters/templates/characters/fragments/combat.html:32
 #: apps/characters/templates/characters/sidebar/_custom_roll.html:26
 #: apps/characters/templates/characters/sidebar/_roll_button.html:21
@@ -5390,23 +5414,6 @@ msgstr "In Brand setzen"
 #: apps/table/templates/table/pet_panel.html:72
 msgid "d6"
 msgstr "W6"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:217
-msgid "Name and removal"
-msgstr "Name und Entfernen"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:222
-msgid "Own name"
-msgstr "Eigener Name"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:232
-#, python-format
-msgid "Remove %(name)s with its machinery?"
-msgstr "%(name)s mit seinen Aufbauten entfernen?"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:235
-msgid "Remove vehicle"
-msgstr "Fahrzeug entfernen"
 
 #: apps/characters/templates/characters/fragments/advancement.html:4
 #: apps/characters/templates/characters/sidebar/reputation.html:2
@@ -7892,46 +7899,46 @@ msgctxt "dice notation, the d of 2d6"
 msgid "d"
 msgstr "W"
 
-#: apps/characters/vehicle_sheet.py:47
+#: apps/characters/vehicle_sheet.py:79
 msgid "Aviation"
 msgstr "Luftfahrt"
 
-#: apps/characters/vehicle_sheet.py:48
+#: apps/characters/vehicle_sheet.py:80
 msgid "Seafaring"
 msgstr "Seefahrt"
 
-#: apps/characters/vehicle_sheet.py:49
+#: apps/characters/vehicle_sheet.py:81
 msgid "Astronomy"
 msgstr "Astronomie"
 
-#: apps/characters/vehicle_sheet.py:149
+#: apps/characters/vehicle_sheet.py:191
 #, python-format
 msgid "Driving with handling %(handling)+d"
 msgstr "Fahren mit Handling %(handling)+d"
 
-#: apps/characters/vehicle_sheet.py:155
+#: apps/characters/vehicle_sheet.py:197
 #, python-format
 msgid "Without the knowledge %(knowledge)s: minimum roll +2"
 msgstr "Ohne das Wissen %(knowledge)s gilt Mindestwurf +2"
 
-#: apps/characters/vehicle_sheet.py:160 apps/characters/vehicle_sheet.py:162
+#: apps/characters/vehicle_sheet.py:202 apps/characters/vehicle_sheet.py:204
 #: apps/table/templates/table/_vehicle_panel_body.html:14
 msgid "Driving"
 msgstr "Fahren"
 
-#: apps/characters/vehicle_sheet.py:174
+#: apps/characters/vehicle_sheet.py:216
 msgid "The vehicle's own perception"
 msgstr "Die Wahrnehmung des Fahrzeugs selbst"
 
-#: apps/characters/vehicle_sheet.py:185
+#: apps/characters/vehicle_sheet.py:227
 msgid "Without a driver, one action per round"
 msgstr "Ohne Fahrer, eine Aktion pro Runde"
 
-#: apps/characters/vehicle_sheet.py:190
+#: apps/characters/vehicle_sheet.py:232
 msgid "Shooting from the vehicle: minimum roll +2 (tempo 4 or more)"
 msgstr "Schuss aus dem Fahrzeug, Mindestwurf +2 (ab Tempo 4)"
 
-#: apps/characters/vehicle_sheet.py:192
+#: apps/characters/vehicle_sheet.py:234
 msgid "Shooting from the vehicle: minimum roll +1"
 msgstr "Schuss aus dem Fahrzeug, Mindestwurf +1"
 
@@ -8038,21 +8045,27 @@ msgstr ""
 "Verfügung stehen. \n"
 "     Sie wird normalerweise von der Kampagne oder der Welt vorgegeben."
 
-#: apps/characters/views/gear.py:171
+#: apps/characters/views/gear.py:172
 msgid "A passive body modification is always on."
 msgstr "Eine passive Körpermodifikation ist immer an."
 
-#: apps/characters/views/gear.py:293
+#: apps/characters/views/gear.py:294
 msgid "Already added."
 msgstr "Bereits vorhanden."
 
-#: apps/characters/views/gear.py:305 apps/characters/views/gear.py:497
+#: apps/characters/views/gear.py:306 apps/characters/views/gear.py:519
 msgid "Not enough money."
 msgstr "Nicht genug Geld."
 
-#: apps/characters/views/gear.py:308 apps/characters/views/gear.py:316
+#: apps/characters/views/gear.py:309 apps/characters/views/gear.py:317
 msgid "Not possible."
 msgstr "Nicht möglich."
+
+#: apps/characters/views/gear.py:421 apps/table/dice.py:164
+#: apps/table/preferences.py:184
+#, python-format
+msgid "Unknown field: %(field)s"
+msgstr "Unbekanntes Feld: %(field)s"
 
 #: apps/characters/views/magic.py:47
 #, python-format
@@ -8261,6 +8274,7 @@ msgid "own topics"
 msgstr "eigene Themen"
 
 #: apps/content_warnings/models.py:198 apps/table/models.py:659
+#: apps/vehicles/models.py:414
 msgid "position"
 msgstr "Position"
 
@@ -8431,10 +8445,6 @@ msgstr ""
 #, python-format
 msgid "New name for %(name)s"
 msgstr "Neuer Name für %(name)s"
-
-#: apps/content_warnings/templates/content_warnings/campaign/_editor_body.html:53
-msgid "Rename"
-msgstr "Umbenennen"
 
 #: apps/content_warnings/templates/content_warnings/campaign/_editor_body.html:54
 #, python-format
@@ -10470,8 +10480,8 @@ msgstr "Priesteraktion Würfe"
 
 #: apps/plots/admin.py:65 apps/plots/admin.py:164 apps/rules/models.py:522
 #: apps/rules/models.py:541 apps/rules/models.py:1194 apps/table/models.py:315
-#: apps/vehicles/models.py:59 apps/vehicles/models.py:258
-#: apps/vehicles/models.py:309 apps/vehicles/models.py:340
+#: apps/vehicles/models.py:73 apps/vehicles/models.py:408
+#: apps/vehicles/models.py:476 apps/vehicles/models.py:507
 msgid "kind"
 msgstr "Art"
 
@@ -10849,7 +10859,7 @@ msgstr "One-Shot"
 msgid "Short"
 msgstr "Kurz"
 
-#: apps/plots/models.py:67 apps/vehicles/models.py:241
+#: apps/plots/models.py:67 apps/vehicles/models.py:341
 msgid "Medium"
 msgstr "Mittel"
 
@@ -10969,7 +10979,7 @@ msgstr "Spielerzusammenfassung"
 msgid "visible to players"
 msgstr "für Spieler sichtbar"
 
-#: apps/plots/models.py:1005 apps/vehicles/models.py:310
+#: apps/plots/models.py:1005 apps/vehicles/models.py:477
 msgid "count"
 msgstr "Anzahl"
 
@@ -14569,11 +14579,6 @@ msgstr ""
 #: apps/table/dice.py:160 apps/table/preferences.py:180
 msgid "Expected a JSON object."
 msgstr "Erwartet wurde ein JSON-Objekt."
-
-#: apps/table/dice.py:164 apps/table/preferences.py:184
-#, python-format
-msgid "Unknown field: %(field)s"
-msgstr "Unbekanntes Feld: %(field)s"
 
 #: apps/table/dice.py:169
 msgid "Unknown dice skin."
@@ -21204,93 +21209,93 @@ msgstr "Erlaubt sind 1 bis %(max)d Tokens."
 msgid "Not found in the world."
 msgstr "In der Welt nicht gefunden."
 
-#: apps/vehicles/admin.py:122
+#: apps/vehicles/admin.py:130
 msgid "Values"
 msgstr "Werte"
 
-#: apps/vehicles/admin.py:168
+#: apps/vehicles/admin.py:176
 msgid "What it changes on the vehicle"
 msgstr "Was es am Fahrzeug ändert"
 
-#: apps/vehicles/admin.py:175
+#: apps/vehicles/admin.py:183
 msgid ""
 "Added to the vehicle's values while installed and working; protection below."
 msgstr ""
 "Wird zu den Werten des Fahrzeugs addiert, solange der Aufbau eingebaut ist "
 "und funktioniert. Den Schutz trägst du unten ein."
 
-#: apps/vehicles/models.py:47
+#: apps/vehicles/models.py:61
 msgid "Ground"
 msgstr "Boden"
 
-#: apps/vehicles/models.py:48
+#: apps/vehicles/models.py:62
 msgid "Air"
 msgstr "Luft"
 
-#: apps/vehicles/models.py:49
+#: apps/vehicles/models.py:63
 msgid "Water"
 msgstr "Wasser"
 
-#: apps/vehicles/models.py:50
+#: apps/vehicles/models.py:64
 msgid "Space"
 msgstr "Raum"
 
-#: apps/vehicles/models.py:51
+#: apps/vehicles/models.py:65
 msgid "Drone"
 msgstr "Drohne"
 
-#: apps/vehicles/models.py:72 apps/vehicles/models.py:113
+#: apps/vehicles/models.py:86 apps/vehicles/models.py:140
 msgid "vehicle type"
 msgstr "Fahrzeugtyp"
 
-#: apps/vehicles/models.py:73
+#: apps/vehicles/models.py:87
 msgid "vehicle types"
 msgstr "Fahrzeugtypen"
 
-#: apps/vehicles/models.py:99
+#: apps/vehicles/models.py:126
 msgid "Muscle power and draught animals"
 msgstr "Muskelkraft und Zugtiere"
 
-#: apps/vehicles/models.py:100
+#: apps/vehicles/models.py:127
 msgid "Wind"
 msgstr "Wind"
 
-#: apps/vehicles/models.py:101
+#: apps/vehicles/models.py:128
 msgid "Combustion engine"
 msgstr "Verbrenner"
 
-#: apps/vehicles/models.py:102
+#: apps/vehicles/models.py:129
 msgid "Electric"
 msgstr "Strom"
 
-#: apps/vehicles/models.py:103
+#: apps/vehicles/models.py:130
 msgid "Hydrogen"
 msgstr "Wasserstoff"
 
-#: apps/vehicles/models.py:104
+#: apps/vehicles/models.py:131
 msgid "Reactor"
 msgstr "Reaktor"
 
-#: apps/vehicles/models.py:116
+#: apps/vehicles/models.py:143
 msgid "handling"
 msgstr "Handling"
 
-#: apps/vehicles/models.py:119
+#: apps/vehicles/models.py:146
 msgid "-3 to +3: dice added to or taken from rolls on Driving."
 msgstr ""
 "-3 bis +3. So viele Würfel kommen bei Proben auf Fahren dazu oder fallen weg."
 
-#: apps/vehicles/models.py:122
+#: apps/vehicles/models.py:149
 msgid "tempo"
 msgstr "Tempo"
 
-#: apps/vehicles/models.py:125
+#: apps/vehicles/models.py:152
 msgid "1 to 6: a step, not a speed (bicycle 1, city car 3, jet 6)."
 msgstr ""
 "1 bis 6, eine Stufe statt einer Geschwindigkeit (Fahrrad 1, Stadtauto 3, "
 "Düsenflugzeug 6)."
 
-#: apps/vehicles/models.py:132
+#: apps/vehicles/models.py:159
 msgid ""
 "1 to 5 (motorbike 1, car 2, van 3, truck 4, tank or ship 5): ramming and "
 "cover."
@@ -21298,52 +21303,52 @@ msgstr ""
 "1 bis 5 (Motorrad 1, Auto 2, Lieferwagen 3, Lastwagen 4, Panzer oder Schiff "
 "5). Zählt beim Rammen und für die Deckung."
 
-#: apps/vehicles/models.py:136
+#: apps/vehicles/models.py:163
 msgid "structure"
 msgstr "Struktur"
 
-#: apps/vehicles/models.py:136
+#: apps/vehicles/models.py:163
 msgid "The vehicle's health."
 msgstr "Die Lebenspunkte des Fahrzeugs."
 
-#: apps/vehicles/models.py:139
+#: apps/vehicles/models.py:166
 msgid "sensors"
 msgstr "Sensoren"
 
-#: apps/vehicles/models.py:139
+#: apps/vehicles/models.py:166
 msgid "Dice for the vehicle's own perception."
 msgstr "Würfel für die Wahrnehmung des Fahrzeugs selbst."
 
-#: apps/vehicles/models.py:142
+#: apps/vehicles/models.py:169
 msgid "autopilot"
 msgstr "Autopilot"
 
-#: apps/vehicles/models.py:144
+#: apps/vehicles/models.py:171
 msgid "Dice it acts with without a driver; 0: it needs a driver."
 msgstr ""
 "Würfel, mit denen es ohne Fahrer handelt. Bei 0 braucht es einen Fahrer."
 
-#: apps/vehicles/models.py:146
+#: apps/vehicles/models.py:173
 msgid "seats"
 msgstr "Sitze"
 
-#: apps/vehicles/models.py:147
+#: apps/vehicles/models.py:174
 msgid "cargo"
 msgstr "Fracht"
 
-#: apps/vehicles/models.py:147
+#: apps/vehicles/models.py:174
 msgid "In kg."
 msgstr "In Kilogramm."
 
-#: apps/vehicles/models.py:149
+#: apps/vehicles/models.py:176
 msgid "drive"
 msgstr "Antrieb"
 
-#: apps/vehicles/models.py:152
+#: apps/vehicles/models.py:179
 msgid "shields"
 msgstr "Schilde"
 
-#: apps/vehicles/models.py:155
+#: apps/vehicles/models.py:182
 msgid ""
 "A second protection pool before its protection, recovering 1 per round while "
 "the engine runs; 0: none."
@@ -21351,50 +21356,173 @@ msgstr ""
 "Ein zweiter Schutzpool vor dem Schutz, der sich jede Runde um 1 erholt, "
 "solange die Maschine läuft. Bei 0 hat es keine Schilde."
 
-#: apps/vehicles/models.py:180
+#: apps/vehicles/models.py:207
 msgid "vehicles"
 msgstr "Fahrzeuge"
 
-#: apps/vehicles/models.py:219
+#: apps/vehicles/models.py:319
 msgid "vehicle protection"
 msgstr "Fahrzeugschutz"
 
-#: apps/vehicles/models.py:220
+#: apps/vehicles/models.py:320
 msgid "vehicle protections"
 msgstr "Fahrzeugschutz"
 
-#: apps/vehicles/models.py:234
+#: apps/vehicles/models.py:334
 msgctxt "vehicle mount"
 msgid "Weapon"
 msgstr "Waffe"
 
-#: apps/vehicles/models.py:235
+#: apps/vehicles/models.py:335
 msgctxt "vehicle mount"
 msgid "Equipment"
 msgstr "Ausrüstung"
 
-#: apps/vehicles/models.py:236
+#: apps/vehicles/models.py:336
 msgctxt "vehicle mount"
 msgid "Armor"
 msgstr "Panzerung"
 
-#: apps/vehicles/models.py:240
+#: apps/vehicles/models.py:340
 msgid "Small"
 msgstr "Klein"
 
-#: apps/vehicles/models.py:242
+#: apps/vehicles/models.py:342
 msgid "Large"
 msgstr "Groß"
 
-#: apps/vehicles/models.py:255
+#: apps/vehicles/models.py:349
+msgctxt "vehicle position"
+msgid "Front (bow)"
+msgstr "Vorne (Bug)"
+
+#: apps/vehicles/models.py:350
+msgctxt "vehicle position"
+msgid "Rear (stern)"
+msgstr "Hinten (Heck)"
+
+#: apps/vehicles/models.py:351
+msgctxt "vehicle position"
+msgid "Left (port, driver's side)"
+msgstr "Links (Backbord, Fahrerseite)"
+
+#: apps/vehicles/models.py:352
+msgctxt "vehicle position"
+msgid "Right (starboard, passenger side)"
+msgstr "Rechts (Steuerbord, Beifahrerseite)"
+
+#: apps/vehicles/models.py:353
+msgctxt "vehicle position"
+msgid "Top (roof, deck)"
+msgstr "Oben (Dach, Deck)"
+
+#: apps/vehicles/models.py:354
+msgctxt "vehicle position"
+msgid "Bottom (underside)"
+msgstr "Unten (Unterseite)"
+
+#: apps/vehicles/models.py:355 apps/vehicles/models.py:368
+msgctxt "vehicle position"
+msgid "Center"
+msgstr "Mitte"
+
+#: apps/vehicles/models.py:362
+msgctxt "vehicle position"
+msgid "Front"
+msgstr "Vorne"
+
+#: apps/vehicles/models.py:363
+msgctxt "vehicle position"
+msgid "Rear"
+msgstr "Hinten"
+
+#: apps/vehicles/models.py:364
+msgctxt "vehicle position"
+msgid "Left"
+msgstr "Links"
+
+#: apps/vehicles/models.py:365
+msgctxt "vehicle position"
+msgid "Right"
+msgstr "Rechts"
+
+#: apps/vehicles/models.py:366
+msgctxt "vehicle position"
+msgid "Top"
+msgstr "Oben"
+
+#: apps/vehicles/models.py:367
+msgctxt "vehicle position"
+msgid "Bottom"
+msgstr "Unten"
+
+#: apps/vehicles/models.py:371
+msgctxt "vehicle position, ship"
+msgid "Bow"
+msgstr "Bug"
+
+#: apps/vehicles/models.py:372
+msgctxt "vehicle position, ship"
+msgid "Stern"
+msgstr "Heck"
+
+#: apps/vehicles/models.py:373
+msgctxt "vehicle position, ship"
+msgid "Port"
+msgstr "Backbord"
+
+#: apps/vehicles/models.py:374
+msgctxt "vehicle position, ship"
+msgid "Starboard"
+msgstr "Steuerbord"
+
+#: apps/vehicles/models.py:377
+msgctxt "vehicle position, ground"
+msgid "Front"
+msgstr "Front"
+
+#: apps/vehicles/models.py:378
+msgctxt "vehicle position, ground"
+msgid "Rear"
+msgstr "Heck"
+
+#: apps/vehicles/models.py:379
+msgctxt "vehicle position, ground"
+msgid "Driver's side"
+msgstr "Fahrerseite"
+
+#: apps/vehicles/models.py:380
+msgctxt "vehicle position, ground"
+msgid "Passenger side"
+msgstr "Beifahrerseite"
+
+#: apps/vehicles/models.py:381
+msgctxt "vehicle position, ground"
+msgid "Roof"
+msgstr "Dach"
+
+#: apps/vehicles/models.py:382
+msgctxt "vehicle position, ground"
+msgid "Underbody"
+msgstr "Unterboden"
+
+#: apps/vehicles/models.py:405
 msgid "Where it sits, e.g. roof or bow; optional."
 msgstr "Wo sie sitzt, etwa auf dem Dach oder am Bug. Kann leer bleiben."
 
-#: apps/vehicles/models.py:270
+#: apps/vehicles/models.py:421
+msgid ""
+"Where on the vehicle it sits; the blueprint places it there. Empty: no side, "
+"it takes the next free place."
+msgstr ""
+"Wo es am Fahrzeug sitzt. Der Bauplan zeigt es an dieser Stelle. Leer heißt: "
+"keine Seite, es kommt auf den nächsten freien Platz."
+
+#: apps/vehicles/models.py:431
 msgid "default machinery"
 msgstr "Standardaufbau"
 
-#: apps/vehicles/models.py:272
+#: apps/vehicles/models.py:433
 msgid ""
 "Installed when a character gets the vehicle (the turret gun of an armoured "
 "carrier); it must fit the mount."
@@ -21402,79 +21530,79 @@ msgstr ""
 "Wird eingebaut, wenn ein Charakter das Fahrzeug bekommt (etwa die Turmkanone "
 "eines Schützenpanzers). Er muss in die Halterung passen."
 
-#: apps/vehicles/models.py:280
+#: apps/vehicles/models.py:441
 msgid "vehicle mount"
 msgstr "Fahrzeughalterung"
 
-#: apps/vehicles/models.py:281
+#: apps/vehicles/models.py:442
 msgid "vehicle mounts"
 msgstr "Fahrzeughalterungen"
 
-#: apps/vehicles/models.py:302
+#: apps/vehicles/models.py:469
 msgid "Steering"
 msgstr "Steuer"
 
-#: apps/vehicles/models.py:303
+#: apps/vehicles/models.py:470
 msgid "Gunnery"
 msgstr "Geschütz"
 
-#: apps/vehicles/models.py:304
+#: apps/vehicles/models.py:471
 msgid "Engineering"
 msgstr "Maschine"
 
-#: apps/vehicles/models.py:313
+#: apps/vehicles/models.py:480
 msgid "vehicle station"
 msgstr "Fahrzeugstation"
 
-#: apps/vehicles/models.py:314
+#: apps/vehicles/models.py:481
 msgid "vehicle stations"
 msgstr "Fahrzeugstationen"
 
-#: apps/vehicles/models.py:352
+#: apps/vehicles/models.py:519
 msgid "The weapon it fires, for a weapon mount."
 msgstr "Bei einer Waffenhalterung die Waffe, die er abfeuert."
 
-#: apps/vehicles/models.py:361
+#: apps/vehicles/models.py:528
 msgid "The item it is, for equipment."
 msgstr "Bei Ausrüstung der Gegenstand, um den es sich handelt."
 
-#: apps/vehicles/models.py:371
+#: apps/vehicles/models.py:538
 msgid "handling modifier"
 msgstr "Handlingmodifikator"
 
-#: apps/vehicles/models.py:374
+#: apps/vehicles/models.py:541
 msgid "tempo modifier"
 msgstr "Tempomodifikator"
 
-#: apps/vehicles/models.py:377
+#: apps/vehicles/models.py:544
 msgid "size modifier"
 msgstr "Größenmodifikator"
 
-#: apps/vehicles/models.py:381
+#: apps/vehicles/models.py:548
 msgid "For ramming and cover, e.g. a ram guard."
 msgstr "Für Rammen und Deckung, etwa ein Rammschutz."
 
-#: apps/vehicles/models.py:384
+#: apps/vehicles/models.py:551
 msgid "structure modifier"
 msgstr "Strukturmodifikator"
 
-#: apps/vehicles/models.py:390
+#: apps/vehicles/models.py:557
 msgid "sensors modifier"
 msgstr "Sensormodifikator"
 
-#: apps/vehicles/models.py:393
+#: apps/vehicles/models.py:560
 msgid "shields modifier"
 msgstr "Schildmodifikator"
 
-#: apps/vehicles/models.py:411 apps/vehicles/models.py:412
+#: apps/vehicles/models.py:578 apps/vehicles/models.py:579
 msgid "vehicle machinery"
 msgstr "Fahrzeugmechanik"
 
-#: apps/vehicles/models.py:439
+#: apps/vehicles/models.py:660
 msgid "machinery protection"
 msgstr "Schutz des Aufbaus"
 
-#: apps/vehicles/models.py:440
+#: apps/vehicles/models.py:661
 msgid "machinery protections"
 msgstr "Schutz der Aufbauten"
 
@@ -22944,10 +23072,8 @@ msgstr "Bereiche"
 msgid "Page actions"
 msgstr "Seitenaktionen"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-#, python-format
-msgid "Rename %(name)s"
-msgstr "%(name)s umbenennen"
+#~ msgid "Name and removal"
+#~ msgstr "Name und Entfernen"
 
 #, python-format
 #~ msgid "Belongs to %(owner)s"
@@ -23023,24 +23149,6 @@ msgstr "%(name)s umbenennen"
 #~ msgid "Huge"
 #~ msgstr "Riesig"
 
-#~ msgid "Front"
-#~ msgstr "Front"
-
-#~ msgid "Rear"
-#~ msgstr "Rückseite"
-
-#~ msgid "Left"
-#~ msgstr "Links"
-
-#~ msgid "Right"
-#~ msgstr "Rechts"
-
-#~ msgid "Top"
-#~ msgstr "Oben"
-
-#~ msgid "Bottom"
-#~ msgstr "Unten"
-
 #~ msgid "Turret (360°)"
 #~ msgstr "Turmgeschütz (360°)"
 
@@ -23085,9 +23193,6 @@ msgstr "%(name)s umbenennen"
 
 #~ msgid "Minimum number of crew needed to operate"
 #~ msgstr "Minimale Besatzungsgröße für den Betrieb"
-
-#~ msgid "passenger capacity"
-#~ msgstr "Passagierkapazität"
 
 #~ msgid "cargo capacity"
 #~ msgstr "Ladungskapazität"

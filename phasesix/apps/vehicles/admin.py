@@ -72,7 +72,15 @@ class VehicleProtectionInline(TabularInline):
 class VehicleMountInline(TabularInline):
     model = VehicleMount
     extra = 0
-    fields = ("name_de", "name_en", "kind", "size", "default_machinery", "ordering")
+    fields = (
+        "name_de",
+        "name_en",
+        "kind",
+        "size",
+        "position",
+        "default_machinery",
+        "ordering",
+    )
     autocomplete_fields = ("default_machinery",)
 
 

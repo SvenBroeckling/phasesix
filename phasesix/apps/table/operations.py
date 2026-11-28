@@ -370,17 +370,19 @@ def token_patch(table, patch):
     x, y = patch.get("x", 0.0), patch.get("y", 0.0)
     snapped = None
     if "width" not in patch and "height" not in patch:
-        # A vehicle spans several cells (``sources.vehicle_cells``), every
-        # other source one.
-        cells = max(
-            1, round(defaults.get("width", sources.TOKEN_SIZE) / sources.TOKEN_SIZE)
+        # A vehicle spans a rectangle of cells (``sources.vehicle_footprint``),
+        # every other source one cell.
+        across, down = (
+            max(1, round(defaults.get(side, sources.TOKEN_SIZE) / sources.TOKEN_SIZE))
+            for side in ("width", "height")
         )
         cell = protocol.grid_cell_at(table, x, y)
-        patch["width"] = patch["height"] = (cell or sources.TOKEN_SIZE) * cells
-        if cell and cells > 1:
+        patch["width"] = (cell or sources.TOKEN_SIZE) * across
+        patch["height"] = (cell or sources.TOKEN_SIZE) * down
+        if cell and max(across, down) > 1:
             # The client snaps a drop into one cell; a bigger token lines up
             # with the grid lines instead, as a moved one does.
-            snapped = protocol.snap_drop(table, x, y, patch["width"])
+            snapped = protocol.snap_drop(table, x, y, patch["width"], patch["height"])
     width = patch.get("width", defaults.get("width", sources.TOKEN_SIZE))
     height = patch.get("height", defaults.get("height", sources.TOKEN_SIZE))
     default_data = defaults.pop("data", {})

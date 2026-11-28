@@ -1,6 +1,8 @@
-"""Vehicle tokens (VT1a): the vehicles of the table's characters as square tokens,
-sized by the vehicle's size, controlled by the character's player, with a
-simple panel."""
+"""Vehicle tokens (VT1a): the vehicles of the table's characters as tokens,
+rectangles by the vehicle's kind and size (VH7), controlled by the
+character's player, with a simple panel."""
+
+from unittest import mock
 
 from django.test import TestCase
 from django.urls import reverse
@@ -9,6 +11,7 @@ from apps.characters.models import Character, CharacterVehicle
 from apps.table.models import TableObject
 from apps.table.sources import (
     cells_for_size,
+    footprint_for,
     get_source,
     resolve_source,
     token_defaults,
@@ -69,7 +72,8 @@ class VehicleSourceTests(TestCase):
                     "image_url": None,
                     "owner_user_id": self.gm.pk,
                     "health": None,
-                    "cells": 3,
+                    "cells": 5,
+                    "cells_down": 3,
                 },
                 {
                     "kind": "vehicle",
@@ -78,7 +82,8 @@ class VehicleSourceTests(TestCase):
                     "image_url": None,
                     "owner_user_id": self.player.pk,
                     "health": None,
-                    "cells": 2,
+                    "cells": 3,
+                    "cells_down": 2,
                 },
             ],
         )
@@ -95,16 +100,38 @@ class VehicleSourceTests(TestCase):
             with self.subTest(kwargs=kwargs), self.assertRaises(LookupError):
                 resolve_source(self.campaign, **kwargs)
 
-    def test_a_vehicle_token_is_square_and_sized_by_the_vehicle(self):
+    def test_a_vehicle_token_is_a_rectangle_by_the_vehicles_kind_and_size(self):
         self.assertEqual([cells_for_size(n) for n in range(1, 6)], [1, 2, 2, 3, 3])
+        for kind, expected in (
+            ("ground", [(2, 1), (3, 2), (3, 2), (5, 3), (5, 3)]),
+            ("space", [(2, 1), (3, 2), (3, 2), (5, 3), (5, 3)]),
+            ("water", [(2, 1), (4, 2), (4, 2), (6, 3), (6, 3)]),
+            ("air", [(1, 1), (2, 2), (2, 2), (3, 3), (3, 3)]),
+            ("drone", [(1, 1), (2, 2), (2, 2), (3, 3), (3, 3)]),
+        ):
+            with self.subTest(kind=kind):
+                self.assertEqual(
+                    [footprint_for(kind, size) for size in range(1, 6)], expected
+                )
         defaults = token_defaults("vehicle", self.car)
         self.assertEqual(defaults["character_vehicle_id"], self.car.pk)
         self.assertIsNone(defaults["character_id"])
-        self.assertEqual((defaults["width"], defaults["height"]), (200, 200))
+        self.assertEqual((defaults["width"], defaults["height"]), (300, 200))
         self.assertEqual(defaults["data"]["shape"], "square")
         self.assertNotIn("health", defaults["data"])
         self.assertEqual(defaults["controlled_by"], [self.player.pk])
-        self.assertEqual(token_defaults("vehicle", self.truck)["width"], 300)
+        truck = token_defaults("vehicle", self.truck)
+        self.assertEqual((truck["width"], truck["height"]), (500, 300))
+
+    def test_the_image_is_cropped_to_the_tokens_rectangle(self):
+        self.car_model.image = "vehicle_images/car.jpg"
+        with mock.patch.object(
+            Vehicle, "get_image_url", autospec=True, return_value="/thumb.jpg"
+        ) as thumbnail:
+            self.assertEqual(token_defaults("vehicle", self.car)["url"], "/thumb.jpg")
+        # 3 x 2 cells: 384 x 256, cropped around the focal point
+        # (``get_image_url``'s default crop).
+        thumbnail.assert_called_once_with(self.car_model, geometry="384x256")
 
 
 class VehicleSubtitleTests(TestCase):
@@ -154,10 +181,10 @@ class VehicleTokenConsumerTests(TableSocketTestMixin, TestCase):
         self.assertEqual(token["owner_character_id"], self.character.pk)
         self.assertEqual(token["controlled_by"], [self.player.pk])
         self.assertEqual(token["data"]["shape"], "square")
-        # Two cells of 100 px, centred on the drop point.
+        # Three by two cells of 100 px, centred on the drop point.
         self.assertEqual(
             (token["x"], token["y"], token["width"], token["height"]),
-            (200, 200, 200, 200),
+            (150, 200, 300, 200),
         )
 
         player = self.join(self.player)
@@ -187,13 +214,14 @@ class VehicleTokenConsumerTests(TableSocketTestMixin, TestCase):
             data={"grid": {"size": 50}},
         )
         gm = self.join(self.gm)
-        # The client snaps a drop into a cell's centre (75, 75).
-        token = self.create(gm, x=75, y=75, character_vehicle_id=self.truck.pk)[
+        # The client snaps a drop into a cell's centre (175, 75); the truck,
+        # five by three cells, lines up with the grid lines around it.
+        token = self.create(gm, x=175, y=75, character_vehicle_id=self.truck.pk)[
             "object"
         ]
         self.assertEqual(
             (token["x"], token["y"], token["width"], token["height"]),
-            (0, 0, 150, 150),
+            (50, 0, 250, 150),
         )
 
     def test_vehicles_of_other_characters_are_refused(self):

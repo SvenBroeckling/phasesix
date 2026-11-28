@@ -99,8 +99,10 @@ class TokenCreator(Creator):
         "defaults of the table's token picker: its image, name, border colour "
         "and health; a PC's player controls it and its pets and vehicles. It "
         "is one cell of the battlemap it lands on, else 100 px; a vehicle is "
-        "square and 1 to 3 cells across by its size (1: 1, 2 and 3: 2, 4 and "
-        "5: 3). Each foe token keeps its own health. "
+        "a rectangle lying on its long side, 1 to 3 cells down by its size "
+        "(1: 1, 2 and 3: 2, 4 and 5: 3) and longer across by its kind (ground "
+        "vehicles and spaceships 2, 3 or 5 cells, ships 2, 4 or 6, aircraft "
+        "and drones square). Each foe token keeps its own health. "
         '"auto" and "near" never put it on a map, as they take a spot that '
         'covers nothing, maps included: use {"on": ...} for that.'
     )
@@ -121,23 +123,25 @@ class TokenCreator(Creator):
 
     def size(self, table, fields, position):
         side = grid_under(table, position) or sources.TOKEN_SIZE
-        return side * self.cells(table, fields), side * self.cells(table, fields)
+        across, down = self.cells(table, fields)
+        return side * across, side * down
 
     @staticmethod
     def cells(table, fields):
-        """A vehicle's cells across (``sources.vehicle_cells``), else 1; an
-        unknown source is refused by ``create``."""
+        """A vehicle's ``(cells across, cells down)``
+        (``sources.vehicle_footprint``), else one cell; an unknown source is
+        refused by ``create``."""
         value = fields.get("source")
         if not isinstance(value, str) or not value.strip().startswith(
             sources.KIND_VEHICLE + " "
         ):
-            return 1
+            return 1, 1
         try:
             _kind, pk = reference("source", value, (sources.KIND_VEHICLE,))
             vehicle = sources.get_source(table.scope, sources.KIND_VEHICLE, pk)
         except (ValidationError, LookupError):
-            return 1
-        return sources.vehicle_cells(vehicle)
+            return 1, 1
+        return sources.vehicle_footprint(vehicle)
 
     def create(self, table, user, fields, values):
         kind, pk = reference("source", fields["source"], tuple(SOURCE_LINKS))

@@ -22,13 +22,27 @@ from sorl.thumbnail import get_thumbnail
 from transmeta import TransMeta
 
 from apps.armory.models import RARITY_CHOICES
-from apps.homebrew.models import HomebrewModel, HomebrewQuerySet
+from apps.homebrew.models import HomebrewModel, HomebrewQuerySet, exclude_homebrew
 from apps.rules.models import ExtensionSelectQuerySet
 from phasesix.models import ModelWithImage, PhaseSixModel
+from phasesix.utils import name_sort_key
 
 
 def between(low, high):
     return [MinValueValidator(low), MaxValueValidator(high)]
+
+
+def _extensions_dict(obj):
+    """An object's extensions for the rulebook dump, as items list them."""
+    return [
+        {"name": e.name, "identifier": e.identifier, "icon": e.fa_icon_latex}
+        for e in obj.extensions.all()
+    ]
+
+
+def _by_name(objects):
+    """``objects`` by name in the active language, then by pk: the dump's order."""
+    return sorted(objects, key=lambda obj: (name_sort_key(obj.name), obj.pk))
 
 
 class VehicleTypeQuerySet(ExtensionSelectQuerySet, HomebrewQuerySet):
@@ -80,6 +94,21 @@ class VehicleType(HomebrewModel, PhaseSixModel, metaclass=TransMeta):
         if extension_qs is not None:
             return self.vehicle_set.for_extensions(extension_qs).distinct()
         return self.vehicle_set.distinct()
+
+    def as_dict(self, extension_qs=None):
+        """The type with its canon vehicles for the rulebook dump (``api:dump_api``, model ``vehicles``)."""
+        vehicles = (
+            exclude_homebrew(self.child_item_qs(extension_qs=extension_qs))
+            .select_related("type")
+            .prefetch_related(*Vehicle.AS_DICT_PREFETCH)
+        )
+        return {
+            "name": self.name,
+            "description": self.description,
+            "kind": self.kind,
+            "kind_label": self.get_kind_display(),
+            "objects": [vehicle.as_dict() for vehicle in _by_name(vehicles)],
+        }
 
 
 class VehicleQuerySet(ExtensionSelectQuerySet, HomebrewQuerySet):
@@ -205,6 +234,79 @@ class Vehicle(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta)
     def needs_driver(self):
         return self.autopilot == 0
 
+    #: What ``as_dict`` reads, for the dump's querysets.
+    AS_DICT_PREFETCH = (
+        "extensions",
+        "vehicleprotection_set__protection_type",
+        "vehiclemount_set__default_machinery",
+        "vehiclestation_set",
+    )
+
+    def as_dict(self):
+        """The vehicle for the rulebook dump: its values, protection pool, mounts (with their position and
+        default machinery) and stations."""
+        kind = self.type.kind
+        station_order = [code for code, _label in VehicleStation.KIND_CHOICES]
+        return {
+            "extensions": _extensions_dict(self),
+            "name": self.name,
+            "description": self.description,
+            "type": self.type.name,
+            "kind": kind,
+            "handling": self.handling,
+            "speed": self.speed,
+            "size": self.size,
+            "structure": self.structure,
+            "sensors": self.sensors,
+            "autopilot": self.autopilot,
+            "needs_driver": self.needs_driver,
+            "seats": self.seats,
+            "cargo": self.cargo,
+            "drive": self.drive,
+            "drive_label": self.get_drive_display(),
+            "shields": self.shields,
+            "concealment": self.concealment,
+            "price": int(self.price),
+            "rarity": self.get_rarity_display(),
+            "protections": [
+                {
+                    "type": p.protection_type.name,
+                    "letter": p.protection_type.letter,
+                    "value": p.value,
+                }
+                for p in self.get_protection()
+            ],
+            "mounts": [
+                {
+                    "id": mount.pk,
+                    "name": mount.name,
+                    "kind": mount.kind,
+                    "kind_label": mount.get_kind_display(),
+                    "size": mount.size,
+                    "size_label": mount.get_size_display(),
+                    "position": mount.position,
+                    "position_label": mount.position_label(kind),
+                    "default_machinery": (
+                        mount.default_machinery.name
+                        if mount.default_machinery
+                        else None
+                    ),
+                }
+                for mount in self.vehiclemount_set.all()
+            ],
+            "stations": [
+                {
+                    "kind": station.kind,
+                    "label": station.get_kind_display(),
+                    "count": station.count,
+                }
+                for station in sorted(
+                    self.vehiclestation_set.all(),
+                    key=lambda station: station_order.index(station.kind),
+                )
+            ],
+        }
+
 
 class VehicleProtection(models.Model):
     """One protection type of a vehicle's pool, like ``armory.RiotGearProtection``."""
@@ -242,6 +344,56 @@ MOUNT_SIZE_CHOICES = (
     (3, _("Large")),
 )
 
+#: Where on the vehicle a mount sits (``VehicleMount.position``); empty: no side. The sheet's blueprint
+#: places by it (``apps.characters.vehicle_sheet.slot_places``): left on the left, right on the right, the
+#: front at the top, the rear at the bottom.
+MOUNT_POSITION_CHOICES = (
+    ("front", pgettext_lazy("vehicle position", "Front (bow)")),
+    ("rear", pgettext_lazy("vehicle position", "Rear (stern)")),
+    ("left", pgettext_lazy("vehicle position", "Left (port, driver's side)")),
+    ("right", pgettext_lazy("vehicle position", "Right (starboard, passenger side)")),
+    ("top", pgettext_lazy("vehicle position", "Top (roof, deck)")),
+    ("bottom", pgettext_lazy("vehicle position", "Bottom (underside)")),
+    ("center", pgettext_lazy("vehicle position", "Center")),
+)
+#: The positions' names by the vehicle type's kind: ships, aircraft and spacecraft have a bow, a stern, port
+#: and starboard; ground vehicles a front, a rear, a driver's and a passenger side and a roof. Drones and
+#: unknown kinds get the plain names.
+MOUNT_POSITION_LABELS = {
+    "plain": {
+        "front": pgettext_lazy("vehicle position", "Front"),
+        "rear": pgettext_lazy("vehicle position", "Rear"),
+        "left": pgettext_lazy("vehicle position", "Left"),
+        "right": pgettext_lazy("vehicle position", "Right"),
+        "top": pgettext_lazy("vehicle position", "Top"),
+        "bottom": pgettext_lazy("vehicle position", "Bottom"),
+        "center": pgettext_lazy("vehicle position", "Center"),
+    },
+    "ship": {
+        "front": pgettext_lazy("vehicle position, ship", "Bow"),
+        "rear": pgettext_lazy("vehicle position, ship", "Stern"),
+        "left": pgettext_lazy("vehicle position, ship", "Port"),
+        "right": pgettext_lazy("vehicle position, ship", "Starboard"),
+    },
+    "ground": {
+        "front": pgettext_lazy("vehicle position, ground", "Front"),
+        "rear": pgettext_lazy("vehicle position, ground", "Rear"),
+        "left": pgettext_lazy("vehicle position, ground", "Driver's side"),
+        "right": pgettext_lazy("vehicle position, ground", "Passenger side"),
+        "top": pgettext_lazy("vehicle position, ground", "Roof"),
+        "bottom": pgettext_lazy("vehicle position, ground", "Underbody"),
+    },
+}
+_POSITION_NAMING = {"water": "ship", "air": "ship", "space": "ship", "ground": "ground"}
+
+
+def mount_position_label(position, kind):
+    """The name of the mount ``position`` on a vehicle of the type kind ``kind``; "" without a position."""
+    if not position:
+        return ""
+    naming = MOUNT_POSITION_LABELS.get(_POSITION_NAMING.get(kind), {})
+    return str(naming.get(position) or MOUNT_POSITION_LABELS["plain"][position])
+
 
 class VehicleMount(models.Model, metaclass=TransMeta):
     """A point on a catalog vehicle where machinery can be installed (a roof turret, a cargo rack)."""
@@ -259,6 +411,17 @@ class VehicleMount(models.Model, metaclass=TransMeta):
     )
     size = models.PositiveSmallIntegerField(
         _("size"), choices=MOUNT_SIZE_CHOICES, default=2
+    )
+    position = models.CharField(
+        _("position"),
+        max_length=6,
+        choices=MOUNT_POSITION_CHOICES,
+        blank=True,
+        default="",
+        db_default="",
+        help_text=_(
+            "Where on the vehicle it sits; the blueprint places it there. Empty: no side, it takes the next free place."
+        ),
     )
     ordering = models.IntegerField(_("ordering"), default=10)
     default_machinery = models.ForeignKey(
@@ -283,6 +446,12 @@ class VehicleMount(models.Model, metaclass=TransMeta):
     def __str__(self):
         label = f"{self.get_kind_display()}, {self.get_size_display()}"
         return f"{self.name} ({label})" if self.name else label
+
+    def position_label(self, kind=None):
+        """The position's name for the vehicle's kind (``kind``, else the vehicle type's); "" without one."""
+        if not self.position:
+            return ""
+        return mount_position_label(self.position, kind or self.vehicle.type.kind)
 
     def fits(self, machinery):
         """Whether ``machinery`` can be installed here: same kind, not larger."""
@@ -420,6 +589,60 @@ class VehicleMachinery(
         return get_thumbnail(
             self.image, geometry, crop=self.get_image_crop(crop), quality=99
         ).url
+
+    #: The values it changes on the vehicle (``as_dict``'s ``modifiers``), by the vehicle value's name.
+    MODIFIERS = ("handling", "speed", "size", "structure", "sensors", "shields")
+
+    @classmethod
+    def dump_categories(cls, extension_qs):
+        """The canon machinery of ``extension_qs`` for the rulebook dump (``api:dump_api``, model
+        ``vehicle_machinery``): one category per mount kind (weapon, equipment, armour), by name."""
+        machinery = _by_name(
+            exclude_homebrew(cls.objects.for_extensions(extension_qs).distinct())
+            .select_related("weapon", "item")
+            .prefetch_related(
+                "extensions", "vehiclemachineryprotection_set__protection_type"
+            )
+        )
+        return [
+            {
+                "name": label,
+                "kind": kind,
+                "objects": [m.as_dict() for m in machinery if m.kind == kind],
+            }
+            for kind, label in MOUNT_KIND_CHOICES
+        ]
+
+    def as_dict(self):
+        """The machinery for the rulebook dump: its mount kind and size, what it is (a weapon, an item) and
+        what it changes on the vehicle while it works."""
+        return {
+            "extensions": _extensions_dict(self),
+            "name": self.name,
+            "description": self.description,
+            "kind": self.kind,
+            "kind_label": self.get_kind_display(),
+            "size": self.size,
+            "size_label": self.get_size_display(),
+            "weapon": self.weapon.name if self.weapon else None,
+            "item": self.item.name if self.item else None,
+            "price": int(self.price),
+            "rarity": self.get_rarity_display(),
+            "modifiers": {
+                name: getattr(self, f"{name}_modifier") for name in self.MODIFIERS
+            },
+            "protections": [
+                {
+                    "type": p.protection_type.name,
+                    "letter": p.protection_type.letter,
+                    "value": p.value,
+                }
+                for p in sorted(
+                    self.vehiclemachineryprotection_set.all(),
+                    key=lambda p: (p.protection_type.ordering, p.pk),
+                )
+            ],
+        }
 
 
 class VehicleMachineryProtection(models.Model):

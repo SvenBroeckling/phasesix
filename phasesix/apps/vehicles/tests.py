@@ -487,3 +487,98 @@ class CharacterVehicleAdminTests(VehicleTestCase):
             ),
             [self.gun.pk],
         )
+
+
+class MountPositionTests(VehicleTestCase):
+    """VH7: a mount's optional position places it on the blueprint and is named for the vehicle's kind."""
+
+    def test_mounts_with_a_side_take_their_side_and_the_others_flow(self):
+        from types import SimpleNamespace
+
+        from apps.characters.vehicle_sheet import slot_places
+
+        def places(*positions):
+            return slot_places([SimpleNamespace(position=p) for p in positions])
+
+        # Without positions: today's order, the ninth below the plate.
+        self.assertEqual(
+            places(*[""] * 9),
+            [
+                "top",
+                "right",
+                "bottom",
+                "left",
+                "top-left",
+                "top-right",
+                "bottom-right",
+                "bottom-left",
+                "extra",
+            ],
+        )
+        # Port left, starboard right, bow at the top, stern at the bottom; the rest fills what's free.
+        self.assertEqual(
+            places("", "left", "right", "front", "rear", "top", "center"),
+            ["top-left", "left", "right", "top", "bottom", "top-right", "bottom-right"],
+        )
+        # A full side spills into its corners, then below the plate, never onto another side.
+        self.assertEqual(
+            places("left", "left", "left", "left", ""),
+            ["left", "top-left", "bottom-left", "extra", "top"],
+        )
+
+    def test_positions_are_named_for_the_vehicles_kind(self):
+        from django.utils import translation
+
+        from apps.vehicles.models import mount_position_label
+
+        with translation.override("de"):
+            for kind, expected in (
+                ("ground", ["Front", "Heck", "Fahrerseite", "Beifahrerseite", "Dach"]),
+                ("water", ["Bug", "Heck", "Backbord", "Steuerbord", "Oben"]),
+                ("space", ["Bug", "Heck", "Backbord", "Steuerbord", "Oben"]),
+                ("drone", ["Vorne", "Hinten", "Links", "Rechts", "Oben"]),
+            ):
+                with self.subTest(kind=kind):
+                    self.assertEqual(
+                        [
+                            mount_position_label(p, kind)
+                            for p in ("front", "rear", "left", "right", "top")
+                        ],
+                        expected,
+                    )
+            self.assertEqual(mount_position_label("", "ground"), "")
+        with translation.override("en"):
+            self.assertEqual(mount_position_label("left", "air"), "Port")
+            self.assertEqual(mount_position_label("right", "ground"), "Passenger side")
+
+    def test_the_sheet_places_and_names_the_mounts(self):
+        from django.template.loader import render_to_string
+        from django.utils import translation
+
+        from apps.characters.vehicle_sheet import vehicle_panels
+
+        VehicleMount.objects.filter(pk=self.roof.pk).update(position="left")
+        VehicleMount.objects.filter(pk=self.rack.pk).update(position="front")
+        self.character.charactervehicle_set.create(vehicle=self.car)
+        with translation.override("de"):
+            panel = vehicle_panels(self.character)[0]
+            slots = {slot.mount.pk: slot for slot in panel.slots}
+            self.assertEqual(
+                (slots[self.roof.pk].place, slots[self.roof.pk].place_text),
+                ("left", "Fahrerseite, Dach"),
+            )
+            self.assertEqual(
+                (slots[self.rack.pk].place, slots[self.rack.pk].place_text),
+                ("top", "Front"),
+            )
+            html = render_to_string(
+                "characters/fragments/_vehicle_slot.html",
+                {"slot": slots[self.roof.pk], "panel": panel, "may_edit": False},
+            )
+        self.assertIn("is-left", html)
+        self.assertIn('<span class="vehicle-slot-place">Fahrerseite, Dach</span>', html)
+        # The position's name and the mount's own name only once when they match.
+        self.roof.name_de = "Fahrerseite"
+        slots[self.roof.pk].mount = self.roof
+        with translation.override("de"):
+            self.assertEqual(slots[self.roof.pk].place_text, "Fahrerseite")

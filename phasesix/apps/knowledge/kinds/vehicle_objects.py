@@ -23,6 +23,7 @@ from apps.knowledge.kinds.rules_objects import (
 )
 from apps.vehicles.models import (
     MOUNT_KIND_CHOICES,
+    MOUNT_POSITION_CHOICES,
     Vehicle,
     VehicleMachinery,
     VehicleMachineryProtection,
@@ -175,13 +176,19 @@ VEHICLE = ObjectSpec(
                 "name_en": "Where it sits, in English (e.g. roof); optional.",
                 "kind": "What it carries.",
                 "size": f"Its size, {SIZE_HINT} (2 if left out); machinery fits if it is not larger.",
+                "position": (
+                    "Where on the vehicle it sits, for the sheet's blueprint: front (bow) at the top, "
+                    "rear (stern) at the bottom, left (port, driver's side) on the left, right "
+                    "(starboard, passenger side) on the right; top (roof, deck), bottom (underside) "
+                    "and center take the next free place. Empty or null (the default): no side."
+                ),
                 "default_machinery": (
                     "The machinery a character's vehicle comes with on this mount (it must fit), "
                     "by exact name or id of a canon machinery, or null for an empty mount."
                 ),
             },
             choices={"default_machinery": canon_only(VehicleMachinery)},
-            codes={"kind": MOUNT_KIND_CHOICES},
+            codes={"kind": MOUNT_KIND_CHOICES, "position": MOUNT_POSITION_CHOICES},
             ranges={"size": (1, 3)},
             required=("kind",),
             check=_check_default_machinery,

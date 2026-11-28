@@ -139,8 +139,9 @@ class SourceCreatorTest(TableFixture):
         self.assertEqual(obj.character_vehicle, truck)
         self.assertEqual(obj.data["shape"], "square")
         self.assertEqual(obj.data["border"], {"color": "#fd7e14", "width": 3})
-        # Size 4: three cells, 100 px each off the maps ("auto").
-        self.assertEqual((obj.width, obj.height), (300, 300))
+        # A ground vehicle of size 4: five cells across and three down, 100 px
+        # each off the maps ("auto"), as the picker places it.
+        self.assertEqual((obj.width, obj.height), (500, 300))
         self.assertEqual(
             list(obj.controlled_by.values_list("pk", flat=True)), [self.player.pk]
         )

@@ -1184,13 +1184,14 @@ def scaled_path_nodes(nodes, sx, sy):
     ]
 
 
-def snap_drop(table, x, y, size):
-    """Top left of a new ``size`` × ``size`` token dropped at x/y, snapped to
-    the grid of the battlemap there if it snaps; None otherwise."""
+def snap_drop(table, x, y, width, height=None):
+    """Top left of a new ``width`` × ``height`` token (square without a
+    height) dropped at x/y, snapped to the grid of the battlemap there if it
+    snaps; None otherwise."""
     battlemap = battlemap_at(_battlemaps(table), x, y)
     if battlemap is None or not _grid_snaps(battlemap):
         return None
-    return snap_position(battlemap, _grid_size(battlemap), x, y, size, size)
+    return snap_position(battlemap, _grid_size(battlemap), x, y, width, height or width)
 
 
 def grid_cell_at(table, x, y):

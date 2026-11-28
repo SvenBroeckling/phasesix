@@ -1089,6 +1089,43 @@ class VehicleDocumentsTest(RulesObjectCreateTestCase):
         self.assertEqual(list(car.vehiclemount_set.all()), [first])
         self.assertFalse(owned.charactervehiclemachinery_set.exists())
 
+    def test_mounts_take_an_optional_position(self):
+        from apps.vehicles.models import VehicleMount
+
+        car = Vehicle.objects.create(
+            name_de="Kutter", type=VehicleType.objects.get(name_de="Autos")
+        )
+        car.extensions.add(self.vehicles)
+        first = VehicleMount.objects.create(vehicle=car, kind="weapon", ordering=1)
+        path = f"/vehicles/{car.pk}.md"
+        self.write(
+            path,
+            {
+                "mounts": [
+                    {"kind": "weapon", "position": "left"},
+                    {"kind": "weapon", "position": "Rear (stern)"},
+                    {"kind": "equipment", "position": None},
+                    {"kind": "equipment", "position": ""},
+                    {"kind": "armor"},
+                ]
+            },
+            token=self.admin_token,
+        )
+        mounts = list(car.vehiclemount_set.all())
+        self.assertEqual(mounts[0].pk, first.pk)
+        self.assertEqual([m.position for m in mounts], ["left", "rear", "", "", ""])
+        self.assertIn('"position": "left"', str(self.read(path)))
+        self.assertIn(
+            "no choice 'aft'",
+            self.write(
+                path,
+                {"mounts": [{"kind": "weapon", "position": "aft"}]},
+                token=self.admin_token,
+                expect_error=True,
+            ),
+        )
+        self.assertEqual(car.vehiclemount_set.count(), 5)
+
     def test_mounts_name_a_default_and_machinery_its_modifiers(self):
         from apps.vehicles.models import VehicleMachinery
 

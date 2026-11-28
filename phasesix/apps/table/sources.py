@@ -67,7 +67,7 @@ DEFAULT_BORDER_COLORS = {
 WORLD_FOE_LIMIT = 50
 
 
-def token_image_url(obj):
+def token_image_url(obj, geometry=TOKEN_IMAGE_GEOMETRY):
     """Thumbnail URL of the model's own image, or None without an image.
 
     The models' ``get_image_url`` falls back to a silhouette; the table client
@@ -75,7 +75,7 @@ def token_image_url(obj):
     """
     if not obj.image:
         return None
-    return obj.get_image_url(geometry=TOKEN_IMAGE_GEOMETRY)
+    return obj.get_image_url(geometry=geometry)
 
 
 def pet_image_url(pet):
@@ -106,15 +106,39 @@ def vehicle_name(vehicle):
 
 
 def cells_for_size(size):
-    """Grid cells across for a vehicle's size: 1 for size 1, 2 for sizes 2
-    and 3, 3 for sizes 4 and 5."""
+    """The short side of a vehicle token in grid cells, by the vehicle's
+    size: 1 for size 1, 2 for sizes 2 and 3, 3 for sizes 4 and 5."""
     return 1 if size <= 1 else 2 if size <= 3 else 3
 
 
-def vehicle_cells(vehicle):
-    """How many grid cells a vehicle token spans across, by its size with
-    its machinery (``CharacterVehicle.values``)."""
-    return cells_for_size(vehicle.values().size)
+#: The long side of a vehicle token per short side (``cells_for_size``), by
+#: its type's kind: ships long, ground vehicles and spaceships about 5:3,
+#: aircraft and drones square. Other kinds are square.
+VEHICLE_LONG_SIDES = {
+    "ground": {1: 2, 2: 3, 3: 5},
+    "space": {1: 2, 2: 3, 3: 5},
+    "water": {1: 2, 2: 4, 3: 6},
+}
+
+
+def footprint_for(kind, size):
+    """``(cells across, cells down)`` of a vehicle token: lying on its long
+    side, by the vehicle type's ``kind`` and the vehicle's ``size``."""
+    short = cells_for_size(size)
+    return VEHICLE_LONG_SIDES.get(kind, {}).get(short, short), short
+
+
+def vehicle_footprint(vehicle):
+    """``(cells across, cells down)`` of a character's vehicle's token, by
+    its kind and its size with its machinery (``CharacterVehicle.values``)."""
+    return footprint_for(vehicle.vehicle.type.kind, vehicle.values().size)
+
+
+def vehicle_image_url(vehicle, footprint):
+    """The catalog vehicle's image cropped to the token's ``footprint``
+    around its focal point, or None without an image."""
+    across, down = footprint
+    return token_image_url(vehicle, geometry=f"{round(256 * across / down)}x256")
 
 
 def token_portrait_url(token):
@@ -305,6 +329,23 @@ def character_health(character):
     return {"value": character.health, "max": character.max_health}
 
 
+def _vehicle_source(vehicle, footprint):
+    """A vehicle as a token source, ``footprint`` cells large: by the
+    catalog's size, without a query per vehicle; a placed token takes the
+    size with its machinery (``vehicle_footprint``)."""
+    return _source(
+        KIND_VEHICLE,
+        vehicle.id,
+        vehicle_name(vehicle),
+        vehicle_image_url(vehicle.vehicle, footprint),
+        owner_user_id=(
+            None if vehicle.character.is_pregen else vehicle.character.created_by_id
+        ),
+        cells=footprint[0],
+        cells_down=footprint[1],
+    )
+
+
 def _source(kind, obj_id, name, image_url, owner_user_id=None, health=None, **extra):
     return {
         "kind": kind,
@@ -341,17 +382,8 @@ def token_sources(campaign):
         for pet in campaign_pets(campaign)
     ]
     sources += [
-        _source(
-            KIND_VEHICLE,
-            vehicle.id,
-            vehicle_name(vehicle),
-            token_image_url(vehicle.vehicle),
-            owner_user_id=(
-                None if vehicle.character.is_pregen else vehicle.character.created_by_id
-            ),
-            # By the catalog's size, without a query per vehicle; a placed
-            # token takes the size with its machinery (``vehicle_cells``).
-            cells=cells_for_size(vehicle.vehicle.size),
+        _vehicle_source(
+            vehicle, footprint_for(vehicle.vehicle.type.kind, vehicle.vehicle.size)
         )
         for vehicle in table_vehicles(campaign)
     ]
@@ -483,6 +515,7 @@ def token_defaults(source_kind, obj):
     extra_data = {}
     shape = "round"
     size = TOKEN_SIZE
+    height = None
     if source_kind in FOE_KINDS:
         name = obj.name
         image_url = token_image_url(obj)
@@ -495,14 +528,16 @@ def token_defaults(source_kind, obj):
         links = {**no_links, "character_foe_id": obj.id}
         extra_data = {"protection_used": pet_protection_used(obj)}
     elif source_kind == KIND_VEHICLE:
-        # Square, as many cells across as its size says (``vehicle_cells``);
+        # A rectangle of cells by its kind and size (``vehicle_footprint``);
         # no health bar: its structure is the vehicle's (VT1b shows it).
+        footprint = vehicle_footprint(obj)
         name = vehicle_name(obj)
-        image_url = token_image_url(obj.vehicle)
+        image_url = vehicle_image_url(obj.vehicle, footprint)
         health = None
         links = {**no_links, "character_vehicle_id": obj.id}
         shape = "square"
-        size = TOKEN_SIZE * vehicle_cells(obj)
+        size = TOKEN_SIZE * footprint[0]
+        height = TOKEN_SIZE * footprint[1]
     elif source_kind in (KIND_CHARACTER, KIND_NPC):
         name = obj.name
         image_url = token_image_url(obj)
@@ -535,7 +570,7 @@ def token_defaults(source_kind, obj):
         "name": name,
         "url": image_url,
         "width": size,
-        "height": size,
+        "height": height or size,
         "controlled_by": controlled_by,
         **links,
         "data": {

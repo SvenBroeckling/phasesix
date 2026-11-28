@@ -468,7 +468,8 @@
  * @property {string} name
  * @property {string | null} image_url
  * @property {number | null} owner_user_id
- * @property {number} [cells]  a vehicle's cells across by its catalog size (1 to 3)
+ * @property {number} [cells]  a vehicle's cells across by its kind and catalog size (1 to 6)
+ * @property {number} [cells_down]  a vehicle's cells down by its catalog size (1 to 3)
  * @property {{value: number, max: number} | null} health
  * @property {string | null} [role]  plot foes: as in `FoeInfo`
  * @property {string | null} [role_display]
