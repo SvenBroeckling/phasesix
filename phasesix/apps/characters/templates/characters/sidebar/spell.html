@@ -15,13 +15,18 @@
       <span class="sidebar-figure-value">{{ object.character.arcana }}<span class="sidebar-figure-of">/ {{ object.character.max_arcana }}</span></span>
       <span class="sidebar-figure-label">{% trans "Arcana" %}</span>
     </div>
+    {% if may_edit and not can_cast %}
+      {# Why Cast is off: said plainly, no warning icon (AGENTS.md). #}
+      <p class="sidebar-hero-note" id="spell-cast-note-{{ object.id }}">{% trans "Not enough arcana to cast this spell. Rest or restore arcana first." %}</p>
+    {% endif %}
   </div>
 
   {% if may_edit %}
     <div class="sidebar-actions">
       <button type="button" class="btn btn-primary sidebar-roll"
               data-action-trigger-event-after="refresh-character-magic,sidebar-right-hide"
-              data-action-trigger-url="{% url 'characters:cast_spell' pk=object.id %}">
+              data-action-trigger-url="{% url 'characters:cast_spell' pk=object.id %}"{% if not can_cast %}
+              disabled aria-describedby="spell-cast-note-{{ object.id }}"{% endif %}>
         <i class="fas fa-fw fa-dice-five" aria-hidden="true"></i>
         <span class="sidebar-roll-label">{% trans 'Cast' %}</span>
         <span class="sidebar-roll-dice">{{ object.dice_value }}{% trans "d6" %}</span>
