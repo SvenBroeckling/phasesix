@@ -1,0 +1,18 @@
+{% load i18n rules_extras %}
+{% comment %}
+  One template of the character creation's template step (CreationTemplateObject.card_template), in a page of the
+  lazy card list (portal/_searchable_object_card_page.html): a click adds or removes it (character_creation.js).
+  Context: object, character_object, owned_ids (the character's templates).
+{% endcomment %}
+<div class="constructed-template{% if owned_ids and object.id in owned_ids %} selected{% endif %}"
+     data-object-id="{{ object.pk }}"
+     data-template-id="{{ object.pk }}"
+     data-add-url="{% url 'characters:xhr_constructed_add_template' pk=character_object.character.id %}"
+     data-remove-url="{% url 'characters:xhr_constructed_remove_template' pk=character_object.character.id %}"
+     data-preview-url="{% url 'characters:xhr_create_character_preview' pk=character_object.character.id %}">
+  <span class="constructed-template-selected-indicator">
+    <i class="fas fa-check" aria-hidden="true"></i>
+    {% trans "Selected" %}
+  </span>
+  {% template_widget object %}
+</div>

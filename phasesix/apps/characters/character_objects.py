@@ -44,7 +44,11 @@ from apps.homebrew.forms import (
     CreateTemplateForm,
     CreateWeaponForm,
 )
-from apps.homebrew.models import exclude_homebrew, lore_plot_of
+from apps.homebrew.models import (
+    exclude_homebrew,
+    homebrew_for_character,
+    lore_plot_of,
+)
 from apps.homebrew.visibility import sees_campaign_secrets
 from apps.horror.models import Quirk, QuirkCategory, QuirkModifier
 from apps.magic.models import BaseSpell, SpellOrigin
@@ -289,6 +293,8 @@ class CharacterObject:
     homebrew_form_class = None
     #: List categories without objects too (``category_panes``).
     lists_empty_categories = False
+    #: The card of one object in the list (``card_list.card_context``).
+    card_template = "portal/_searchable_object_card.html"
     #: The identifier of an extension without which these objects are not
     #: offered at all (``enabled``), on top of their own extensions.
     required_extension = None
@@ -1037,6 +1043,43 @@ class TemplateObject(CharacterObject):
             self.character.add_template(template)
         else:
             raise ValueError()
+
+
+class CreationTemplateObject(TemplateObject):
+    """The templates of a new character's template step (``/new/constructed/<pk>``,
+    CG1) as a lazy, server-searched card list.
+
+    It offers what the step always offered: the categories allowed at
+    character creation, and in them the templates the user may give the
+    character (``creation.offered_templates``: canon within its extensions or
+    the core, playable unless it is a plot NPC, and the homebrew it may use,
+    the campaign's hidden homebrew only for the game master), in their
+    categories, with no homebrew tab of their own. The step shows its own
+    character points instead of a budget and toggles a card on click
+    (``character_creation.js``), so the cards are its own
+    (``card_template``); there is no "Create Homebrew" tab.
+    """
+
+    homebrew_form_class = None
+    card_template = "characters/_constructed_template_card.html"
+
+    def get_category_candidates(self):
+        return TemplateCategory.objects.filter(allow_at_character_creation=True)
+
+    def canon_scope(self, categories):
+        qs = Template.objects.filter(category__in=categories)
+        return homebrew_for_character(
+            self.in_extensions(qs).choosable_for(self.character),
+            self.character,
+            self.user,
+        )
+
+    @cached_property
+    def homebrew_pane(self):
+        return None
+
+    def get_budget(self):
+        return None
 
 
 class QuirkObject(CharacterObject):

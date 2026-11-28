@@ -13,14 +13,19 @@
 {% endblock %}
 
 {% block content %}
-  <div data-app="characters" class="character-construction-layout">
+  {# A lazy card list (apps.characters.card_list, searchable_object_card_list.js): the open tab's first cards come with the page, the other tabs, "Show more" and the search ask the server. A click on a card adds or removes the template (character_creation.js). #}
+  <div data-app="characters" class="character-construction-layout searchable-object-card-list"
+       data-list-url="{{ list_url }}"{% if has_objects %} data-has-objects{% endif %}
+       data-load-error-label="{% trans 'The cards could not be loaded.' %}"
+       data-retry-label="{% trans 'Try again' %}">
     <aside class="character-construction-sidebar initial-data">
       <div class="character-construction-panel">
         <label class="visually-hidden" for="id_creation_template_search_q">{% trans "Search templates" %}</label>
-        <div class="input-group character-template-search">
+        <div class="input-group character-template-search searchable-object-card-list-search">
           <span class="input-group-text"><i class="fas fa-search" aria-hidden="true"></i></span>
-          <input type="search" class="form-control" placeholder="{% trans "Search templates" %}"
-                 id="id_creation_template_search_q">
+          <span class="spinner-border spinner-border-sm searchable-object-card-list-spinner" aria-hidden="true"></span>
+          <input type="search" class="form-control search-objects-input" placeholder="{% trans "Search templates" %}"
+                 id="id_creation_template_search_q" autocomplete="off">
         </div>
         <div class="character-points-display">
           <span class="character-points-value template-points">{{ character.remaining_template_points }}</span>
@@ -45,38 +50,30 @@
 
     <section class="character-construction-main template-list" aria-label="{% trans "Character templates" %}">
       <ul class="nav nav-tabs atmospheric-tabs character-template-tabs" role="tablist">
-        {% for tc in template_categories %}
-          <li class="nav-item">
-            <a class="nav-link {% if forloop.first %}active{% endif %}" data-bs-toggle="tab"
-               href="#tc{{ tc.id }}" id="tab{{ tc.id }}">
-              {{ tc }}
-            </a>
+        {% for pane, page in panes %}
+          <li class="nav-item searchable-object-card-list-nav-item" data-pane-nav="{{ pane.key }}">
+            <a class="nav-link{% if pane.key == initial_pane %} active{% endif %}" data-bs-toggle="tab"
+               href="#tc{{ pane.key }}" id="tab{{ pane.key }}" role="tab" aria-controls="tc{{ pane.key }}">{{ pane.label }}</a>
           </li>
         {% endfor %}
       </ul>
 
+      <div class="card-filters-empty" data-card-filters-empty hidden>
+        <p class="mb-2">{% trans "No template matches the search." %}</p>
+        <button type="button" class="btn btn-sm btn-outline-primary" data-card-filters-clear>
+          <i class="fas fa-undo-alt fa-fw" aria-hidden="true"></i> {% trans "Clear search" %}
+        </button>
+      </div>
       <div class="tab-content">
-        {% for tc in template_categories %}
-          <div class="tab-pane fade {% if forloop.first %}show active{% endif %}" id="tc{{ tc.id }}"
-               data-rel="#tab{{ tc.id }}">
-            <div class="column-container column-layout-2">
-              {% for i in tc.offered_templates %}
-                {% has_extensions i object.extensions.all as has_extension %}
-                {# NPC-only templates are for plot NPCs. #}
-                {% if has_extension and not i.npc_only or has_extension and object.is_plot_npc %}
-                  <div class="constructed-template {% if i.id in character_template_ids %}selected{% endif %}"
-                       data-template-id="{{ i.id }}"
-                       data-add-url="{% url 'characters:xhr_constructed_add_template' pk=object.id %}"
-                       data-remove-url="{% url 'characters:xhr_constructed_remove_template' pk=object.id %}"
-                       data-preview-url="{% url 'characters:xhr_create_character_preview' pk=object.id %}">
-                    <span class="constructed-template-selected-indicator">
-                      <i class="fas fa-check" aria-hidden="true"></i>
-                      {% trans "Selected" %}
-                    </span>
-                    {% template_widget i %}
-                  </div>
-                {% endif %}
-              {% endfor %}
+        {% for pane, page in panes %}
+          {# Without a page the tab is a placeholder that loads its cards when it opens. #}
+          <div class="tab-pane fade searchable-object-card-list-tab-pane{% if pane.key == initial_pane %} show active{% endif %}"
+               id="tc{{ pane.key }}" role="tabpanel" aria-labelledby="tab{{ pane.key }}"
+               data-pane="{{ pane.key }}"{% if page %} data-loaded data-query=""{% endif %}>
+            <div class="column-container column-layout-2 searchable-object-card-list-grid">
+              {% if page %}
+                {% include "portal/_searchable_object_card_page.html" %}
+              {% endif %}
             </div>
           </div>
         {% endfor %}

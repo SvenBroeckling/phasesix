@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 22:02+0000\n"
+"POT-Creation-Date: 2026-11-28 22:27+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -20,7 +20,7 @@ msgstr ""
 #: apps/body_modifications/admin.py:121
 #: apps/campaigns/templates/campaigns/_tabs.html:14
 #: apps/campaigns/templates/campaigns/fragments/homebrew.html:18
-#: apps/characters/character_objects.py:503
+#: apps/characters/character_objects.py:509
 #: apps/curators_desk/templates/curators_desk/fragments/_template_list.html:17
 #: apps/horror/admin.py:45 apps/magic/admin.py:83 apps/pantheon/admin.py:47
 #: apps/pantheon/admin.py:84 apps/plots/admin.py:153
@@ -621,7 +621,7 @@ msgstr "Seltenheit"
 #: apps/characters/templates/characters/pdf/cards/story/story.html:19
 #: apps/characters/templates/characters/sidebar/item.html:123
 #: apps/characters/templates/characters/sidebar/riot_gear.html:95
-#: apps/characters/views/creation.py:375
+#: apps/characters/views/creation.py:380
 #: apps/rulebook/templates/rulebook/pdf/appendix/items.html:17
 #: apps/rulebook/templates/rulebook/pdf/appendix/riot_gear.html:17
 msgid "Weight"
@@ -752,7 +752,7 @@ msgid "Cover"
 msgstr "Deckung"
 
 #: apps/armory/templates/armory/_tabs.html:2 apps/campaigns/homebrew.py:55
-#: apps/characters/templates/base.html:168 apps/curators_desk/views.py:525
+#: apps/characters/templates/base.html:169 apps/curators_desk/views.py:525
 #: apps/plots/templates/plots/_chronicle_npcs.html:22
 #: apps/plots/visibility.py:473 apps/rulebook/appendixes.py:150
 #: apps/rules/templates/rules/foetype_list.html:7
@@ -764,7 +764,7 @@ msgid "Foes"
 msgstr "Gegner"
 
 #: apps/armory/templates/armory/_tabs.html:3 apps/campaigns/homebrew.py:43
-#: apps/characters/templates/base.html:176 apps/curators_desk/views.py:516
+#: apps/characters/templates/base.html:177 apps/curators_desk/views.py:516
 #: apps/rules/templates/rules/templatecategory_list.html:8
 msgid "Templates"
 msgstr "Schablonen"
@@ -781,7 +781,7 @@ msgstr "Abenteuer"
 
 #: apps/armory/templates/armory/_tabs.html:5 apps/armory/views.py:42
 #: apps/armory/views.py:77 apps/campaigns/homebrew.py:18
-#: apps/characters/templates/base.html:178
+#: apps/characters/templates/base.html:179
 #: apps/characters/templates/characters/fragments/combat.html:238
 #: apps/characters/templates/characters/fragments/gear.html:36
 #: apps/curators_desk/views.py:519 apps/plots/visibility.py:495
@@ -793,7 +793,7 @@ msgstr "Gegenstände"
 
 #: apps/armory/templates/armory/_tabs.html:6 apps/armory/views.py:16
 #: apps/armory/views.py:53 apps/campaigns/homebrew.py:22
-#: apps/characters/templates/base.html:177
+#: apps/characters/templates/base.html:178
 #: apps/characters/templates/characters/fragments/combat.html:78
 #: apps/characters/templates/characters/fragments/gear.html:20
 #: apps/curators_desk/views.py:262 apps/curators_desk/views.py:520
@@ -803,13 +803,13 @@ msgid "Weapons"
 msgstr "Waffen"
 
 #: apps/armory/templates/armory/_tabs.html:7
-#: apps/characters/templates/base.html:182
+#: apps/characters/templates/base.html:183
 #: apps/characters/templates/characters/pdf/cards/gear/armour.html:5
 msgid "Armour"
 msgstr "Rüstung"
 
 #: apps/armory/templates/armory/_tabs.html:9 apps/campaigns/homebrew.py:36
-#: apps/characters/templates/base.html:180
+#: apps/characters/templates/base.html:181
 #: apps/characters/templates/characters/fragments/combat.html:190
 #: apps/curators_desk/views.py:263 apps/curators_desk/views.py:523
 #: apps/rulebook/appendixes.py:105 apps/search/providers/content.py:257
@@ -1115,7 +1115,7 @@ msgstr "Energieverbrauch"
 
 #: apps/body_modifications/templates/body_modifications/bodymodification_detail.html:38
 #: apps/characters/templates/_main_nav.html:44
-#: apps/characters/templates/base.html:169
+#: apps/characters/templates/base.html:170
 #: apps/characters/templates/characters/sidebar/wounds.html:83
 #: apps/magic/admin.py:81 apps/magic/admin.py:119 apps/rules/admin.py:157
 #: apps/search/templates/search/_palette_empty.html:15 phasesix/settings.py:492
@@ -1668,7 +1668,7 @@ msgstr "Kampagne"
 msgid "Campaigns"
 msgstr "Kampagnen"
 
-#: apps/campaigns/models.py:584 apps/campaigns/tests.py:3908
+#: apps/campaigns/models.py:584 apps/campaigns/tests.py:3907
 msgid "(copy)"
 msgstr "(Kopie)"
 
@@ -1936,7 +1936,7 @@ msgstr "Einladungslink kopiert"
 
 #: apps/campaigns/templates/campaigns/_actions.html:59
 #: apps/campaigns/templates/campaigns/modals/delete_homebrew.html:22
-#: apps/characters/templates/base.html:86
+#: apps/characters/templates/base.html:87
 #: apps/modals_sidebars/templates/modals_sidebars/sidebar_right.html:14
 #: apps/plots/templates/plots/fragments/masters.html:63
 #: apps/search/templates/search/palette.html:25
@@ -2060,7 +2060,7 @@ msgstr "Startressourcen"
 #: apps/portal/templates/portal/index/_own_campaigns.html:56
 #: apps/portal/templates/portal/index/_tour.html:69
 #: apps/portal/templates/portal/index/_tour.html:97
-#: apps/portal/templates/portal/index/_welcome.html:17
+#: apps/portal/templates/portal/index/_welcome.html:18
 msgid "Create campaign"
 msgstr "Kampagne erstellen"
 
@@ -2100,7 +2100,7 @@ msgid "Choose a world to play in."
 msgstr "Wähle eine Welt, um darin zu spielen."
 
 #: apps/campaigns/templates/campaigns/create_campaign.html:42
-#: apps/campaigns/tests.py:3029 apps/campaigns/views.py:333
+#: apps/campaigns/tests.py:3028 apps/campaigns/views.py:333
 msgid "Your own world"
 msgstr "Deine eigene Welt"
 
@@ -2165,7 +2165,7 @@ msgid "Optional extension"
 msgstr "Optionale Erweiterung"
 
 #: apps/campaigns/templates/campaigns/create_campaign_extensions.html:47
-#: apps/characters/templates/characters/create_character_constructed.html:74
+#: apps/characters/templates/characters/_constructed_template_card.html:15
 msgid "Selected"
 msgstr "Ausgewählt"
 
@@ -2886,7 +2886,7 @@ msgid "Forbidden templates"
 msgstr "Verbotene Schablonen"
 
 #: apps/campaigns/templates/campaigns/modals/apply_settings.html:45
-#: apps/campaigns/tests.py:3717
+#: apps/campaigns/tests.py:3716
 #, python-format
 msgid "Also apply to the player character?"
 msgid_plural "Also apply to all %(counter)s player characters?"
@@ -2894,13 +2894,13 @@ msgstr[0] "Auch auf den Spielercharakter anwenden?"
 msgstr[1] "Auch auf alle %(counter)s Spielercharaktere anwenden?"
 
 #: apps/campaigns/templates/campaigns/modals/apply_settings.html:49
-#: apps/campaigns/tests.py:3763
+#: apps/campaigns/tests.py:3762
 #, python-format
 msgid "Sets their %(fields)s to the campaign's."
 msgstr "Setzt ihre %(fields)s auf die der Kampagne."
 
 #: apps/campaigns/templates/campaigns/modals/apply_settings.html:50
-#: apps/campaigns/tests.py:3759
+#: apps/campaigns/tests.py:3758
 msgid "Money is converted into the new currency."
 msgstr "Geld wird in die neue Währung umgerechnet."
 
@@ -2946,7 +2946,7 @@ msgstr ""
 #: apps/campaigns/templates/campaigns/modals/homebrew_form.html:31
 #: apps/campaigns/templates/campaigns/modals/plot_table_question.html:81
 #: apps/campaigns/templates/campaigns/modals/remove_plot.html:17
-#: apps/characters/templates/base.html:96
+#: apps/characters/templates/base.html:97
 #: apps/characters/templates/characters/modals/add_to_start_page.html:16
 #: apps/characters/templates/characters/modals/remove_from_start_page.html:25
 #: apps/characters/templates/characters/modals/remove_template.html:86
@@ -3216,7 +3216,7 @@ msgstr "Schutz hinzufügen"
 
 #: apps/campaigns/templates/campaigns/modals/homebrew_form.html:34
 #: apps/campaigns/templates/campaigns/modals/settings.html:12
-#: apps/characters/templates/base.html:97
+#: apps/characters/templates/base.html:98
 #: apps/characters/templates/characters/fragments/_vehicle_panel.html:226
 #: apps/characters/templates/characters/modals/edit_description.html:9
 #: apps/characters/templates/characters/modals/edit_foe.html:10
@@ -3333,7 +3333,7 @@ msgstr ""
 "Abenteuer, kommen sie nicht zurück. Das lässt sich nicht rückgängig machen."
 
 #: apps/campaigns/templates/campaigns/modals/remove_plot.html:23
-#: apps/campaigns/tests.py:2658
+#: apps/campaigns/tests.py:2657
 msgid "Delete plot and its NPCs"
 msgstr "Abenteuer und seine NSCs löschen"
 
@@ -3952,7 +3952,7 @@ msgstr "W6"
 msgid "Custom Roll"
 msgstr "Individueller Wurf"
 
-#: apps/campaigns/tests.py:3764 apps/campaigns/views.py:1016
+#: apps/campaigns/tests.py:3763 apps/campaigns/views.py:1016
 msgid "currency"
 msgstr "Währung"
 
@@ -4056,20 +4056,20 @@ msgctxt "evasion"
 msgid "half, rounded up"
 msgstr "halbiert, aufgerundet"
 
-#: apps/characters/character_objects.py:763
+#: apps/characters/character_objects.py:769
 msgid "Money"
 msgstr "Geld"
 
-#: apps/characters/character_objects.py:766
+#: apps/characters/character_objects.py:772
 msgid "Too expensive"
 msgstr "Zu teuer"
 
-#: apps/characters/character_objects.py:767
+#: apps/characters/character_objects.py:773
 #, python-brace-format
 msgid "Not enough money: {missing} missing"
 msgstr "Nicht genug Geld: Es fehlen {missing}"
 
-#: apps/characters/character_objects.py:941
+#: apps/characters/character_objects.py:947
 #: apps/characters/templates/characters/_tabs.html:39
 #: apps/characters/templates/characters/fragments/magic.html:21
 #: apps/characters/templates/characters/modals/add_spell_template.html:115
@@ -4078,16 +4078,16 @@ msgstr "Nicht genug Geld: Es fehlen {missing}"
 msgid "Spell points"
 msgstr "Zauberpunkte"
 
-#: apps/characters/character_objects.py:944
+#: apps/characters/character_objects.py:950
 msgid "Not enough spell points"
 msgstr "Zu wenig Zauberpunkte"
 
-#: apps/characters/character_objects.py:945
+#: apps/characters/character_objects.py:951
 #, python-brace-format
 msgid "Not enough spell points: {missing} missing"
 msgstr "Zu wenig Zauberpunkte: Es fehlen {missing}"
 
-#: apps/characters/character_objects.py:1013
+#: apps/characters/character_objects.py:1019
 #: apps/characters/templates/characters/fragments/advancement.html:15
 #: apps/characters/templates/characters/fragments/status.html:65
 #: apps/characters/templates/characters/fragments/status.html:68
@@ -4095,16 +4095,16 @@ msgstr "Zu wenig Zauberpunkte: Es fehlen {missing}"
 msgid "Reputation"
 msgstr "Reputation"
 
-#: apps/characters/character_objects.py:1016
+#: apps/characters/character_objects.py:1022
 msgid "Not enough reputation"
 msgstr "Zu wenig Reputation"
 
-#: apps/characters/character_objects.py:1017
+#: apps/characters/character_objects.py:1023
 #, python-brace-format
 msgid "Not enough reputation: {missing} missing"
 msgstr "Zu wenig Reputation: Es fehlen {missing}"
 
-#: apps/characters/character_objects.py:1241 apps/worlds/models.py:280
+#: apps/characters/character_objects.py:1284 apps/worlds/models.py:280
 #: apps/worlds/models.py:464
 msgid "world"
 msgstr "Welt"
@@ -4121,7 +4121,7 @@ msgstr "Neue Gegenstände, Schablonen und andere Dinge in Phase Six"
 msgid "Phase Six latest updates"
 msgstr "Phase Six letzte Aktualisierungen"
 
-#: apps/characters/forms.py:95 apps/characters/views/creation.py:360
+#: apps/characters/forms.py:95 apps/characters/views/creation.py:365
 #: apps/curators_desk/templates/curators_desk/fragments/extension_grid.html:49
 #: apps/curators_desk/views.py:335 apps/forum/forms.py:6
 #: apps/plots/forms.py:299 apps/plots/forms.py:401 apps/plots/kickoff.py:210
@@ -4132,7 +4132,7 @@ msgstr "Name"
 
 #: apps/characters/forms.py:97
 #: apps/characters/templates/characters/fragments/description.html:60
-#: apps/characters/views/creation.py:382
+#: apps/characters/views/creation.py:387
 msgid "Pronouns"
 msgstr "Pronomen"
 
@@ -4143,11 +4143,11 @@ msgstr "Pronomen"
 msgid "Lineage"
 msgstr "Abstammung"
 
-#: apps/characters/forms.py:106 apps/characters/views/creation.py:431
+#: apps/characters/forms.py:106 apps/characters/views/creation.py:436
 msgid "Currency Map"
 msgstr "Währungstabelle"
 
-#: apps/characters/forms.py:109 apps/characters/views/creation.py:397
+#: apps/characters/forms.py:109 apps/characters/views/creation.py:402
 msgid "Seed Money"
 msgstr "Startkapital"
 
@@ -4156,16 +4156,16 @@ msgstr "Startkapital"
 #: apps/characters/templates/characters/fragments/_vehicle_slot.html:19
 #: apps/characters/templates/characters/fragments/description.html:39
 #: apps/characters/templates/characters/modals/vehicle_slot.html:10
-#: apps/characters/vehicle_sheet.py:254 apps/characters/views/creation.py:367
+#: apps/characters/vehicle_sheet.py:254 apps/characters/views/creation.py:372
 #: apps/vehicles/templates/vehicles/_vehicle_widget.html:32
 msgid "Size"
 msgstr "Größe"
 
-#: apps/characters/forms.py:129 apps/characters/views/creation.py:391
+#: apps/characters/forms.py:129 apps/characters/views/creation.py:396
 msgid "Date of birth"
 msgstr "Geburtsdatum"
 
-#: apps/characters/forms.py:134 apps/characters/views/creation.py:341
+#: apps/characters/forms.py:134 apps/characters/views/creation.py:346
 msgid "Entity"
 msgstr "Gottheit"
 
@@ -4175,7 +4175,7 @@ msgstr "Gottheit"
 #: apps/characters/templates/characters/sidebar/grace.html:13
 #: apps/characters/templates/characters/sidebar/grace.html:34
 #: apps/characters/templates/characters/sidebar/grace.html:50
-#: apps/characters/views/creation.py:420
+#: apps/characters/views/creation.py:425
 msgid "Attitude"
 msgstr "Gesinnung"
 
@@ -4490,7 +4490,7 @@ msgstr "Basiswert"
 #: apps/characters/models/traits.py:125
 #: apps/characters/templates/characters/sidebar/attribute.html:17
 #: apps/characters/templatetags/characters_extras.py:444
-#: apps/characters/tests.py:2402
+#: apps/characters/tests.py:2521
 msgid "Manual adjustment"
 msgstr "Manuelle Anpassung"
 
@@ -4677,7 +4677,7 @@ msgid "Worlds"
 msgstr "Welten"
 
 #: apps/characters/templates/_main_nav.html:53
-#: apps/characters/templates/base.html:174
+#: apps/characters/templates/base.html:175
 #: apps/characters/templates/characters/character_object_list.html:15
 #: apps/plots/templates/plots/library.html:15
 #: apps/plots/templates/plots/library_plot.html:9
@@ -4698,11 +4698,11 @@ msgstr "Forum"
 #: apps/characters/templates/_main_nav.html:76
 #: apps/characters/templates/_main_nav.html:78
 #: apps/characters/templates/_main_nav.html:146
-#: apps/portal/templates/portal/index/_hero.html:11
+#: apps/portal/templates/portal/index/_hero.html:12
 #: apps/portal/templates/portal/index/_newcomers.html:24
 #: apps/portal/templates/portal/index/_own_characters.html:37
 #: apps/portal/templates/portal/index/_tour.html:38
-#: apps/portal/templates/portal/index/_welcome.html:14
+#: apps/portal/templates/portal/index/_welcome.html:15
 #: templates/django_registration/activation_complete.html:47
 msgid "Create character"
 msgstr "Charakter erstellen"
@@ -4765,59 +4765,59 @@ msgctxt "short navigation button"
 msgid "Sign up"
 msgstr "Registrieren"
 
-#: apps/characters/templates/base.html:80
+#: apps/characters/templates/base.html:81
 msgid "Image focus not saved"
 msgstr "Bildfokus nicht gespeichert"
 
-#: apps/characters/templates/base.html:81
+#: apps/characters/templates/base.html:82
 msgid "The image focus could not be saved. Please try again."
 msgstr ""
 "Der Bildfokus konnte nicht gespeichert werden. Bitte versuche es erneut."
 
-#: apps/characters/templates/base.html:85
+#: apps/characters/templates/base.html:86
 msgid "Adjust image focus"
 msgstr "Bildfokus ausrichten"
 
-#: apps/characters/templates/base.html:89
+#: apps/characters/templates/base.html:90
 msgid "Click the most important point in the image."
 msgstr "Klick auf den wichtigsten Punkt im Bild."
 
-#: apps/characters/templates/base.html:91
+#: apps/characters/templates/base.html:92
 msgid "Image focus preview"
 msgstr "Bildfokus Vorschau"
 
-#: apps/characters/templates/base.html:122
+#: apps/characters/templates/base.html:123
 msgid "Free online pen and paper rpg"
 msgstr "Freies online Pen'n'Paper Rollenspiel"
 
-#: apps/characters/templates/base.html:131
+#: apps/characters/templates/base.html:132
 #: apps/magic/templates/magic/basespell_detail.html:24
 #: templates/shared/material_detail.html:47
 msgid "Open image"
 msgstr "Bild öffnen"
 
-#: apps/characters/templates/base.html:159
+#: apps/characters/templates/base.html:160
 #: apps/portal/templates/portal/index/_newcomers.html:22
 #: templates/django_registration/activation_complete.html:40
 msgid "Create a character"
 msgstr "Erstelle einen Charakter"
 
-#: apps/characters/templates/base.html:163
-#: apps/portal/templates/portal/index/_hero.html:15
+#: apps/characters/templates/base.html:164
+#: apps/portal/templates/portal/index/_hero.html:16
 #: apps/portal/templates/portal/index/_newcomers.html:49
 #: apps/portal/templates/portal/index/_tour.html:87
-#: apps/portal/templates/portal/index/_welcome.html:21
+#: apps/portal/templates/portal/index/_welcome.html:22
 #: apps/table/templates/table/sandbox.html:8
 #: templates/django_registration/activation_complete.html:85
 #: templates/django_registration/activation_complete.html:92
 msgid "Try the table"
 msgstr "Spieltisch ausprobieren"
 
-#: apps/characters/templates/base.html:166 apps/table/sandbox.py:1206
+#: apps/characters/templates/base.html:167 apps/table/sandbox.py:1206
 msgid "Sign up"
 msgstr "Registrieren"
 
-#: apps/characters/templates/base.html:170
+#: apps/characters/templates/base.html:171
 msgid "Privacy"
 msgstr "Privatsphäre"
 
@@ -5084,32 +5084,51 @@ msgstr ""
 "alle Werte und Fähigkeiten deines Charakters."
 
 #: apps/characters/templates/characters/create_character_constructed.html:19
-#: apps/characters/templates/characters/create_character_constructed.html:22
+#: apps/portal/templates/portal/_searchable_object_card_list.html:23
+msgid "The cards could not be loaded."
+msgstr "Die Karten ließen sich nicht laden."
+
+#: apps/characters/templates/characters/create_character_constructed.html:20
+#: apps/plots/templates/plots/xhr_plot_from_description_modal.html:20
+#: apps/portal/templates/portal/_searchable_object_card_list.html:24
+msgid "Try again"
+msgstr "Erneut versuchen"
+
+#: apps/characters/templates/characters/create_character_constructed.html:23
+#: apps/characters/templates/characters/create_character_constructed.html:27
 msgid "Search templates"
 msgstr "Schablonen suchen"
 
-#: apps/characters/templates/characters/create_character_constructed.html:27
+#: apps/characters/templates/characters/create_character_constructed.html:32
 msgid "Character Points"
 msgstr "Charakterpunkte"
 
-#: apps/characters/templates/characters/create_character_constructed.html:29
+#: apps/characters/templates/characters/create_character_constructed.html:34
 msgid "Excess points will become the new characters initial reputation."
 msgstr ""
 "Überschüssige Punkte werden die initiale Reputation des neuen Charakters."
 
-#: apps/characters/templates/characters/create_character_constructed.html:37
+#: apps/characters/templates/characters/create_character_constructed.html:42
 msgid "Finish Character"
 msgstr "Charakter fertigstellen"
 
-#: apps/characters/templates/characters/create_character_constructed.html:40
+#: apps/characters/templates/characters/create_character_constructed.html:45
 msgid "Preview character"
 msgstr "Charaktervorschau"
 
-#: apps/characters/templates/characters/create_character_constructed.html:46
+#: apps/characters/templates/characters/create_character_constructed.html:51
 #: apps/search/providers/content.py:197 phasesix/admin_dashboard.py:25
 #: phasesix/settings.py:499
 msgid "Character templates"
 msgstr "Charakterschablonen"
+
+#: apps/characters/templates/characters/create_character_constructed.html:62
+msgid "No template matches the search."
+msgstr "Keine Schablone passt zur Suche."
+
+#: apps/characters/templates/characters/create_character_constructed.html:64
+msgid "Clear search"
+msgstr "Suche leeren"
 
 #: apps/characters/templates/characters/create_character_extensions.html:7
 #: apps/characters/templates/characters/create_character_extensions.html:11
@@ -6452,7 +6471,7 @@ msgstr ""
 "<strong>%(template)s</strong> gehört zur Entwicklung dieses Charakters."
 
 #: apps/characters/templates/characters/modals/remove_template.html:13
-#: apps/characters/tests.py:3304
+#: apps/characters/tests.py:3423
 msgid ""
 "Characters keep their templates as they develop. Removing one is an "
 "exception, for example to correct a mistake or because the group agreed on "
@@ -6793,7 +6812,7 @@ msgstr "Bildung"
 
 #: apps/characters/templates/characters/sidebar/_breakdown_compact_row.html:19
 #: apps/characters/templates/characters/sidebar/_breakdown_fold.html:18
-#: apps/characters/tests.py:2490
+#: apps/characters/tests.py:2609
 msgid "Nothing changes this value."
 msgstr "Nichts verändert diesen Wert."
 
@@ -6811,7 +6830,7 @@ msgstr[1] "%(counter)s Quellen"
 
 #: apps/characters/templates/characters/sidebar/_breakdown_fold.html:41
 #: apps/characters/templates/characters/sidebar/_breakdown_fold.html:60
-#: apps/characters/tests.py:2401
+#: apps/characters/tests.py:2520
 msgid "Total"
 msgstr "Gesamt"
 
@@ -7945,7 +7964,7 @@ msgstr "Grauen auflösen Wurf"
 msgid "%(unit)s: enter a whole number from 0 to %(max)s."
 msgstr "%(unit)s: Gib eine ganze Zahl von 0 bis %(max)s ein."
 
-#: apps/characters/views/creation.py:343
+#: apps/characters/views/creation.py:348
 msgid ""
 "Choose an entity if your character follows one. Leave this empty if they do "
 "not."
@@ -7953,21 +7972,21 @@ msgstr ""
 "Wähle eine Gottheit, wenn dein Charakter einer folgt. Lass das Feld leer, "
 "wenn nicht."
 
-#: apps/characters/views/creation.py:361
+#: apps/characters/views/creation.py:366
 msgid "Choose a suitable name for your character."
 msgstr "Wähle einen passenden Namen für deinen Charakter."
 
-#: apps/characters/views/creation.py:368
+#: apps/characters/views/creation.py:373
 #, python-format
 msgid "Enter the size of your character in %(unit)s."
 msgstr "Gib die Größe deines Charakters in %(unit)s an."
 
-#: apps/characters/views/creation.py:376
+#: apps/characters/views/creation.py:381
 #, python-format
 msgid "Enter the weight of your character in %(unit)s."
 msgstr "Gib das Gewicht deines Charakters in %(unit)s an."
 
-#: apps/characters/views/creation.py:384
+#: apps/characters/views/creation.py:389
 msgid ""
 "At several places in the interface, your character will be referred to using "
 "their pronouns. Choose the pronouns that best describe your character."
@@ -7975,11 +7994,11 @@ msgstr ""
 "An verschiedenen Stellen wird dein Charakter mit Pronomen angesprochen. "
 "Wähle die Pronomen, die am besten passen."
 
-#: apps/characters/views/creation.py:392
+#: apps/characters/views/creation.py:397
 msgid "Enter the birthdate of your character."
 msgstr "Gib das Geburtsdatum deines Charakters ein."
 
-#: apps/characters/views/creation.py:399
+#: apps/characters/views/creation.py:404
 msgid ""
 "Specify a starting capital for your character. The seed money is usually\n"
 "            defined by the game master and determines how much equipment the "
@@ -7992,7 +8011,7 @@ msgstr ""
 "Charakter zu\n"
 "      Beginn des Spiels haben kann."
 
-#: apps/characters/views/creation.py:422
+#: apps/characters/views/creation.py:427
 msgid ""
 "The attitude indicates the morality of the character. The value ranges\n"
 "            from 0 to 100, with an attitude of 0 corresponding to a deeply "
@@ -8009,7 +8028,7 @@ msgstr ""
 "Aktionen im Spiel verändert werden.\n"
 "     "
 
-#: apps/characters/views/creation.py:433
+#: apps/characters/views/creation.py:438
 msgid ""
 "The currency map specifies which currency units are available to the "
 "character.\n"
@@ -11433,7 +11452,7 @@ msgid "Nothing matches these filters."
 msgstr "Zu diesen Filtern passt nichts."
 
 #: apps/plots/templates/plots/sidebar/_picker_rows.html:18
-#: apps/portal/templates/portal/_searchable_object_card_page.html:14
+#: apps/portal/templates/portal/_searchable_object_card_page.html:15
 msgid "Show more"
 msgstr "Mehr anzeigen"
 
@@ -11626,11 +11645,6 @@ msgstr ""
 "Diese Anzahl bietet der Spieltisch an, wenn du die Gegner dieses Teils "
 "platzierst. Tokens, die schon auf einem Spieltisch stehen, bleiben, wie sie "
 "sind."
-
-#: apps/plots/templates/plots/xhr_plot_from_description_modal.html:20
-#: apps/portal/templates/portal/_searchable_object_card_list.html:24
-msgid "Try again"
-msgstr "Erneut versuchen"
 
 #: apps/plots/templates/plots/xhr_plot_from_description_modal.html:22
 msgid "Create plot structure"
@@ -12017,10 +12031,6 @@ msgstr "Stufe %(tier)s"
 msgid "Bought"
 msgstr "Gekauft"
 
-#: apps/portal/templates/portal/_searchable_object_card_list.html:23
-msgid "The cards could not be loaded."
-msgstr "Die Karten ließen sich nicht laden."
-
 #: apps/portal/templates/portal/_searchable_object_card_list.html:61
 msgid "Filters"
 msgstr "Filter"
@@ -12096,11 +12106,11 @@ msgstr ""
 msgid "Discover"
 msgstr "Entdecken"
 
-#: apps/portal/templates/portal/index/_hero.html:19
+#: apps/portal/templates/portal/index/_hero.html:20
 msgid "Download the rulebook"
 msgstr "Regelbuch herunterladen"
 
-#: apps/portal/templates/portal/index/_hero.html:23
+#: apps/portal/templates/portal/index/_hero.html:24
 msgid ""
 "Try it without an account: characters made without one are deleted daily. "
 "Sign up first to keep your characters and to play with friends."
@@ -12372,7 +12382,7 @@ msgstr "Homebrew einer Kampagne ansehen"
 msgid "Browse the material"
 msgstr "Material durchstöbern"
 
-#: apps/portal/templates/portal/index/_welcome.html:9
+#: apps/portal/templates/portal/index/_welcome.html:10
 #, python-format
 msgid "Welcome, %(t_name)s"
 msgstr "Willkommen, %(t_name)s"

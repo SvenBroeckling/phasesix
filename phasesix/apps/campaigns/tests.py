@@ -1354,14 +1354,13 @@ class CampaignHomebrewVisibilityTests(TestCase):
                     "characters:create_character_constructed", kwargs={"pk": self.pc.pk}
                 )
             )
-            (origins,) = [
-                c for c in page.context["template_categories"] if c.pk == category.pk
-            ]
+            # The template step's card list (CG1): the category's tab.
+            origins = page.context["character_object"].pane_queryset(str(category.pk))
             contact = self.client.get(
                 reverse("characters:xhr_contact", kwargs={"pk": self.pc.pk})
             )
             occupations = contact.context["form"].fields["occupation"].queryset
-            return self.names(origins.offered_templates), self.names(occupations)
+            return self.names(origins), self.names(occupations)
 
         self.assertEqual(offered(self.player), ({"Sailor", "Smuggler"},) * 2)
         self.assertEqual(offered(self.gm), ({"Sailor", "Smuggler", "Spy"},) * 2)
