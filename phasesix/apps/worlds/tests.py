@@ -1441,6 +1441,7 @@ class MultiWorldWikiLinkTests(TestCase):
                 dns_domain_name=host,
                 ordering=ordering,
                 brand_logo="brand_logos/wl1.png",
+                is_core=True,
             )
         tirakan, froeleikrfold = cls.worlds["tirakan"], cls.worlds["froeleikrfold"]
         # Wiki page slugs are unique site-wide: each slug is one world's.
@@ -1484,9 +1485,13 @@ class MultiWorldWikiLinkTests(TestCase):
         from apps.worlds.wiki_links import WikiLinks, object_worlds
 
         tirakan, froeleikrfold = self.worlds["tirakan"], self.worlds["froeleikrfold"]
-        self.assertEqual(object_worlds(self.foe), [tirakan, froeleikrfold])
         self.assertEqual(
-            object_worlds(self.foe, froeleikrfold), [froeleikrfold, tirakan]
+            object_worlds(self.foe, worlds=World.objects.all()),
+            [tirakan, froeleikrfold],
+        )
+        self.assertEqual(
+            object_worlds(self.foe, froeleikrfold, worlds=World.objects.all()),
+            [froeleikrfold, tirakan],
         )
         links = WikiLinks.for_object(self.foe, froeleikrfold)
         self.assertEqual(links.world, froeleikrfold)
@@ -1512,3 +1517,32 @@ class MultiWorldWikiLinkTests(TestCase):
                     self.assertIn(f'href="{self.url(froeleikrfold, "suedmeer")}"', html)
                     self.assertNotIn("fremdort", html)
                     self.assertNotIn("[[", html)
+
+    def test_a_private_worlds_pages_link_only_for_who_may_see_it(self):
+        from django.utils import translation
+
+        tirakan, froeleikrfold = self.worlds["tirakan"], self.worlds["froeleikrfold"]
+        # A community world like the real Froeleikrfold: private, its creator's.
+        World.objects.filter(pk=froeleikrfold.pk).update(
+            is_core=False,
+            visibility=World.Visibility.PRIVATE,
+            created_by=self.author,
+            dns_domain_name=None,
+        )
+        suedmeer = f'href="{self.url(froeleikrfold, "suedmeer")}"'
+        stranger = User.objects.create_user("wl1-stranger")
+        for user, linked in ((None, False), (stranger, False), (self.author, True)):
+            if user is None:
+                self.client.logout()
+            else:
+                self.client.force_login(user)
+            for path in (
+                reverse("rules:foe_detail", kwargs={"slug": self.foe.slug}),
+                self.item.get_absolute_url(),
+            ):
+                with self.subTest(user=user, path=path), translation.override("de"):
+                    html = self.client.get(path, HTTP_HOST=TIRAKAN_HOST)
+                    html = html.content.decode()
+                    self.assertIn(f'href="{self.url(tirakan, "ancatir")}"', html)
+                    self.assertEqual(suedmeer in html, linked)
+                    self.assertIn("Südmeer", html)

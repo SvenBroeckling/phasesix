@@ -1,5 +1,6 @@
 import re
 
+from django.contrib.auth.models import AnonymousUser
 from django.template import Library
 from django.urls import reverse
 from django.utils.html import conditional_escape, format_html
@@ -372,13 +373,24 @@ def wiki_links_cache(context):
     return cache
 
 
+def _viewer(context):
+    """The user the page is for: ``user`` (also in the cards' contexts), else
+    the request's, else anyone."""
+    user = context.get("user") or getattr(context.get("request"), "user", None)
+    return user if user is not None else AnonymousUser()
+
+
 def _wiki_links_for(context, obj, world):
     """``WikiLinks.for_object(obj, world)``, one per set of worlds per request
     (a card list renders hundreds of texts); the active worlds are read once."""
     cache = wiki_links_cache(context)
     if "worlds" not in cache:
+        # Only the worlds the viewer may see: a private world's pages stay
+        # labels for everyone else. The context's world is visible already.
         cache["worlds"] = list(
-            World.objects.filter(is_active=True, extension__isnull=False)
+            World.objects.visible_to(_viewer(context)).filter(
+                is_active=True, extension__isnull=False
+            )
         )
     worlds = object_worlds(obj, world, worlds=cache["worlds"])
     key = tuple(w.pk for w in worlds)

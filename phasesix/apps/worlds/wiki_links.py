@@ -10,6 +10,7 @@ slug wins. The world an object is shown with (the MCP's ``world``) is the
 first of the same list.
 """
 
+from django.contrib.auth.models import AnonymousUser
 from django.db.models import QuerySet
 from django.utils.functional import cached_property
 from django.utils.html import escape, format_html
@@ -38,12 +39,13 @@ def world_extension_ids(obj):
 
 def ordered_worlds(extension_ids, worlds=None):
     """The worlds of the world extensions ``extension_ids``, in ``WORLD_ORDER``;
-    out of ``worlds``, a queryset or a list of loaded worlds (default: the
-    active ones)."""
+    out of ``worlds``, a queryset or a list of loaded worlds: the worlds the
+    viewer may see (``World.objects.visible_to``). Default: those anyone may
+    see, so a private world's pages never show by accident."""
     if not extension_ids:
         return []
     if worlds is None:
-        worlds = World.objects.filter(is_active=True)
+        worlds = World.objects.visible_to(AnonymousUser()).filter(is_active=True)
     if isinstance(worlds, QuerySet):
         return list(
             worlds.filter(extension_id__in=extension_ids)
@@ -59,7 +61,8 @@ def ordered_worlds(extension_ids, worlds=None):
 
 def object_worlds(obj, context_world=None, worlds=None):
     """The worlds whose wikis ``obj``'s links resolve in, in order: the
-    context's world, then ``obj``'s own (``ordered_worlds``)."""
+    context's world (the viewer sees it already), then ``obj``'s own out of
+    ``worlds`` (``ordered_worlds``)."""
     found = [context_world] if context_world is not None else []
     for world in ordered_worlds(world_extension_ids(obj), worlds):
         if world not in found:
@@ -85,9 +88,13 @@ class WikiLinks:
         self.world = self.worlds[0] if self.worlds else None
 
     @classmethod
-    def for_object(cls, obj, context_world=None):
-        """The links of ``obj``'s texts (canon content of one or more worlds)."""
-        return cls(worlds=object_worlds(obj, context_world))
+    def for_object(cls, obj, context_world=None, user=None):
+        """The links of ``obj``'s texts (canon content of one or more worlds)
+        for ``user``: only worlds the user may see (anyone without a user)."""
+        worlds = World.objects.visible_to(user or AnonymousUser()).filter(
+            is_active=True
+        )
+        return cls(worlds=object_worlds(obj, context_world, worlds))
 
     @classmethod
     def for_plot(cls, plot, campaign=None):

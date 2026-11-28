@@ -63,5 +63,6 @@ def homebrew_world(obj):
     # Canon content of several worlds: the first in the wiki-link order (WL1).
     from apps.worlds.wiki_links import object_worlds
 
-    worlds = object_worlds(obj)
+    # Staff only (image prompts): every active world counts.
+    worlds = object_worlds(obj, worlds=World.objects.filter(is_active=True))
     return worlds[0] if worlds else None
