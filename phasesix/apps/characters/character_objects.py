@@ -33,6 +33,7 @@ from apps.body_modifications.models import (
     SocketLocation,
 )
 from apps.characters.energy import starts_switched_on
+from apps.characters.wire_pilot import jack_out_if_unplugged
 from apps.homebrew.forms import (
     CreateBaseSpellForm,
     CreateBodyModificationForm,
@@ -1216,6 +1217,7 @@ class BodyModificationObject(CurrencyBudgetMixin, CharacterObject):
     def remove(self, pk):
         self.character.characterbodymodification_set.filter(id=pk).delete()
         self.character.clear_aspect_modifiers_cache()
+        jack_out_if_unplugged(self.character)
 
     def add(self, pk):
         obj = self.get_object(pk)
@@ -1233,6 +1235,8 @@ class BodyModificationObject(CurrencyBudgetMixin, CharacterObject):
             is_active=starts_switched_on(obj),
         )
         self.character.clear_aspect_modifiers_cache()
+        # A new consumer can take the data jack offline (an energy deficit).
+        jack_out_if_unplugged(self.character)
 
 
 class FoeObject(CharacterObject):

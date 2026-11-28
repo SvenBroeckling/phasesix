@@ -45,6 +45,10 @@ BODY_MODIFICATION = ObjectSpec(
         ),
         "charges": "Charges, 0 to 1000, or null.",
         "usable_in_combat": "true if it can be used in combat.",
+        "allows_wire_piloting": (
+            "true if its wearer can jack into a vehicle or drone as a wire pilot "
+            "while it works (a data jack)."
+        ),
         "attribute": "The attribute of its roll, by name or id, or null.",
         "skill": "The skill of its roll, by name or id, or null.",
         "knowledge": "The knowledge of its roll, by name or id, or null.",
@@ -106,6 +110,7 @@ BODY_MODIFICATION = ObjectSpec(
         "energy consumption (mA)": mod.energy_consumption_ma,
         "charges": mod.charges,
         "usable in combat": "yes" if mod.usable_in_combat else None,
+        "allows wire piloting": "yes" if mod.allows_wire_piloting else None,
         "roll": " + ".join(
             str(part) for part in (mod.attribute, mod.skill, mod.knowledge) if part
         )

@@ -450,7 +450,14 @@ class XhrSidebarView(CharacterSheetAccessMixin, DetailView):
 
             # The asked rule first (a help button of the vehicle panel names it).
             topic = self.request.GET.get("topic", "")
-            rules = vehicle_rules(self.object.vehicle, self.object.values())
+            from apps.characters.wire_pilot import can_wire_pilot
+
+            rules = vehicle_rules(
+                self.object.vehicle,
+                self.object.values(),
+                wire_pilot=self.object.jacked_in
+                or can_wire_pilot(self.object.character),
+            )
             context["topic"] = topic
             context["rules"] = sorted(rules, key=lambda rule: rule.key != topic)
         if sidebar_template == "biostrain":
