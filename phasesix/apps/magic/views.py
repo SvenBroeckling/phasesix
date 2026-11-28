@@ -29,9 +29,10 @@ class BaseSpellDetailView(MaterialDetailView):
     related_field = "origin"
 
     def get_queryset(self):
-        # Spells have no extensions, so they cannot be scoped to the world.
-        return BaseSpell.objects.without_homebrew().select_related(
-            "type__reference_attribute", "origin", "variant", "shape"
+        return (
+            super()
+            .get_queryset()
+            .select_related("type__reference_attribute", "origin", "variant", "shape")
         )
 
     def get_context_data(self, **kwargs):

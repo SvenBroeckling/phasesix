@@ -88,3 +88,54 @@ class AppendixTests(TestCase):
                 )
                 for foe in foes
             ]
+
+    def test_the_magic_appendixes_list_the_worlds_spells_once(self):
+        from apps.magic.models import (
+            BaseSpell,
+            SpellTemplate,
+            SpellTemplateCategory,
+            SpellType,
+            SpellVariant,
+        )
+        from apps.rulebook.appendixes import SpellsAppendix, SpellTemplatesAppendix
+        from apps.rules.models import Attribute, Extension
+
+        magic = Extension.objects.create(name_de="Magie", identifier="book-magic")
+        world = Extension.objects.create(name_de="Welt", identifier="book-w", type="w")
+        world.fixed_extensions.add(magic)
+        elsewhere = Extension.objects.create(
+            name_de="Anderswo", identifier="book-x", type="w"
+        )
+        spell_fields = {
+            "type": SpellType.objects.create(
+                name_de="Hexerei",
+                reference_attribute=Attribute.objects.create(
+                    name_de="Geist", identifier="mind", kind="per"
+                ),
+            ),
+            "variant": SpellVariant.objects.create(name_de="Angriff"),
+            "spell_point_cost": 1,
+        }
+        category = SpellTemplateCategory.objects.create(name_de="Form")
+        for name, extensions, homebrew in (
+            # In the world and in its magic: listed once.
+            ("Both", (world, magic), False),
+            ("Magic", (magic,), False),
+            ("Elsewhere", (elsewhere,), False),
+            ("Homebrew", (world,), True),
+        ):
+            BaseSpell.objects.create(
+                name_de=name, rules_de=".", is_homebrew=homebrew, **spell_fields
+            ).extensions.add(*extensions)
+            if not homebrew:
+                SpellTemplate.objects.create(
+                    name_de=name, category=category
+                ).extensions.add(*extensions)
+
+        book = SimpleNamespace(world=SimpleNamespace(extension=world))
+        for appendix in (SpellsAppendix, SpellTemplatesAppendix):
+            with self.subTest(appendix=appendix.name):
+                self.assertCountEqual(
+                    [obj.name_de for obj in appendix(book).get_queryset()],
+                    ["Both", "Magic"],
+                )

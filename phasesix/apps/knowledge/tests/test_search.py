@@ -18,7 +18,9 @@ class LlmSearchTests(KnowledgeTestCase):
         super().setUpTestData()
         cls.owner = create_user("owner")
         cls.owner_token = AccessToken.issue(cls.owner)
-        Extension.objects.create(name_de="Kern", identifier="core", is_mandatory=True)
+        core = Extension.objects.create(
+            name_de="Kern", identifier="core", is_mandatory=True
+        )
         world = World.objects.create(name_de="Welt", slug="welt", is_core=True)
         hidden_extension = Extension.objects.create(
             name_de="Geheim", identifier="geheim", type="w"
@@ -46,7 +48,7 @@ class LlmSearchTests(KnowledgeTestCase):
             ),
             variant=SpellVariant.objects.create(name_de="Angriff"),
             spell_point_cost=1,
-        )
+        ).extensions.add(core)
         campaign = create_campaign("Drachenrunde", cls.owner, players=[cls.owner])
         campaign.visibility = Campaign.Visibility.PARTICIPANTS
         campaign.save()

@@ -27,6 +27,9 @@ class BaseSpellDetailViewTests(TestCase):
             "origin": origin,
             "spell_point_cost": 2,
         }
+        core = Extension.objects.create(
+            name_de="Kern", identifier="spell-core", is_mandatory=True
+        )
         cls.spell = BaseSpell.objects.create(
             name_de="Feuerball",
             rules_de="Ein Ball aus Feuer.",
@@ -37,8 +40,16 @@ class BaseSpellDetailViewTests(TestCase):
         cls.other_spell = BaseSpell.objects.create(
             name_de="Eislanze", rules_de="Eine Lanze aus Eis.", **spell_fields
         )
-        core = Extension.objects.create(
-            name_de="Kern", identifier="spell-core", is_mandatory=True
+        # In an extension no brand shows: no page, not among the related spells.
+        cls.retired_spell = BaseSpell.objects.create(
+            name_de="Vergessen", rules_de="Alt.", **spell_fields
+        )
+        for spell in (cls.spell, cls.other_spell):
+            spell.extensions.add(core)
+        cls.retired_spell.extensions.add(
+            Extension.objects.create(
+                name_de="Alt", identifier="spell-retired", is_active=False
+            )
         )
         cls.unlocking_template = Template.objects.create(
             name_de="Arkane Studien",
@@ -54,6 +65,7 @@ class BaseSpellDetailViewTests(TestCase):
             is_homebrew=True,
             **spell_fields,
         )
+        cls.homebrew_spell.extensions.add(core)
 
     def test_spell_detail_shows_rules_and_open_graph_tags(self):
         response = self.client.get(self.spell.get_absolute_url())
@@ -68,6 +80,8 @@ class BaseSpellDetailViewTests(TestCase):
         self.assertEqual(
             list(response.context["unlocking_templates"]), [self.unlocking_template]
         )
-        # The spell view scopes its own queryset: homebrew spells have no page.
-        response = self.client.get(self.homebrew_spell.get_absolute_url())
-        self.assertEqual(response.status_code, 404)
+        # Homebrew spells and spells outside the brand's extensions have no page.
+        for spell in (self.homebrew_spell, self.retired_spell):
+            with self.subTest(spell=spell.name):
+                response = self.client.get(spell.get_absolute_url())
+                self.assertEqual(response.status_code, 404)

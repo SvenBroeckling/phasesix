@@ -37,7 +37,7 @@ class SpellsTest(CharacterTestCase):
         variant = SpellVariant.objects.create(name_de="Hell")
 
         def spell(name, origin, cost):
-            return BaseSpell.objects.create(
+            spell = BaseSpell.objects.create(
                 name_de=name,
                 name_en=name,
                 rules_de=f"{name} rules",
@@ -47,6 +47,8 @@ class SpellsTest(CharacterTestCase):
                 variant=variant,
                 origin=origin,
             )
+            spell.extensions.add(cls.world)
+            return spell
 
         cls.spark = spell("Spark", cls.ember, 1)
         cls.blaze = spell("Blaze", cls.ember, 3)

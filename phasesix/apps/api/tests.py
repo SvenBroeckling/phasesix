@@ -8,6 +8,14 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from apps.armory.models import Item, ItemType, ProtectionType
+from apps.magic.models import (
+    BaseSpell,
+    SpellOrigin,
+    SpellTemplate,
+    SpellTemplateCategory,
+    SpellType,
+    SpellVariant,
+)
 from apps.portal.models import Profile
 from apps.potions.models import (
     Recipe,
@@ -18,6 +26,7 @@ from apps.potions.models import (
 )
 from apps.rulebook.models import Book, WorldBook
 from apps.rules.models import (
+    Attribute,
     Extension,
     Foe,
     FoeFeature,
@@ -227,10 +236,10 @@ class DumpApiViewWorldScopingTests(TestCase):
             name_en="Homebrew rat", type=self.beasts, is_homebrew=True
         ).extensions.add(self.core)
 
-    def dump(self, world=None, language="en"):
+    def dump(self, world=None, language="en", model="foes"):
         params = {"world": world} if world else {}
         return self.client.get(
-            reverse("api:dump_api", kwargs={"model": "foes"}),
+            reverse("api:dump_api", kwargs={"model": model}),
             params,
             headers={"authorization": "secret", "accept-language": language},
         )
@@ -256,6 +265,52 @@ class DumpApiViewWorldScopingTests(TestCase):
         ):
             with self.subTest(world=world):
                 self.assertEqual(self.foe_names(self.dump(world)), expected)
+
+    def test_spell_and_spell_template_dumps_follow_the_world(self):
+        origin = SpellOrigin.objects.create(name_en="Arcane")
+        spell_fields = {
+            "origin": origin,
+            "type": SpellType.objects.create(
+                name_en="Hex",
+                reference_attribute=Attribute.objects.create(
+                    name_en="Mind", identifier="mind", kind="per"
+                ),
+            ),
+            "variant": SpellVariant.objects.create(name_en="Attack"),
+            "spell_point_cost": 1,
+        }
+        category = SpellTemplateCategory.objects.create(name_en="Form")
+        for name, extension in (("Lizard bolt", self.tirakan), ("Dread", self.horror)):
+            BaseSpell.objects.create(
+                name_en=name, rules_en="-", **spell_fields
+            ).extensions.add(extension)
+            SpellTemplate.objects.create(
+                name_en=f"{name} form", category=category
+            ).extensions.add(extension)
+        BaseSpell.objects.create(
+            name_en="Homebrew bolt", rules_en="-", is_homebrew=True, **spell_fields
+        ).extensions.add(self.tirakan)
+
+        for world, spells in (
+            ("tirakan", ["Lizard bolt"]),
+            ("nexus", []),
+            ("phasesix", ["Dread", "Lizard bolt"]),
+        ):
+            with self.subTest(world=world):
+                expected = {"Arcane": spells} if spells else {}
+                dumped = self.foe_names(self.dump(world, model="spells"))
+                self.assertEqual(dumped, expected)
+                templates = {"Form": [f"{name} form" for name in spells]}
+                dumped = self.foe_names(self.dump(world, model="spell_templates"))
+                self.assertEqual(dumped, templates if spells else {})
+        # Spells and spell templates list their extensions, as items do.
+        spell = self.dump("tirakan", model="spells").json()[0]["objects"][0]
+        template = self.dump("tirakan", model="spell_templates").json()[0]
+        for dumped in (spell, template["objects"][0]):
+            self.assertEqual(
+                dumped["extensions"],
+                [{"name": "Tirakan", "identifier": "tirakan", "icon": ""}],
+            )
 
     def test_dump_keeps_the_rulebook_keys_and_adds_the_encounter_keys(self):
         rat = Foe.objects.get(name_en="Rat")

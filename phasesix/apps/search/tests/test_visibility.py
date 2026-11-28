@@ -103,14 +103,18 @@ class SearchVisibilityTests(TestCase):
             ),
         )
         variant = SpellVariant.objects.create(name_de="Angriff")
-        for name, homebrew in [("Drachenatem", False), ("Drachenruf", True)]:
+        for name, extension, homebrew in [
+            ("Drachenatem", core, False),
+            ("Drachenflug", nexus_ext, False),
+            ("Drachenruf", core, True),
+        ]:
             BaseSpell.objects.create(
                 name_de=name,
                 type=spell_type,
                 variant=variant,
                 spell_point_cost=1,
                 is_homebrew=homebrew,
-            )
+            ).extensions.add(extension)
 
         Foe.objects.create(
             name_de="Drachling",
@@ -143,12 +147,22 @@ class SearchVisibilityTests(TestCase):
             (
                 AnonymousUser(),
                 None,
-                public | {("item", "Drachenzahn"), ("item", "Drachendrohne")},
+                public
+                | {
+                    ("item", "Drachenzahn"),
+                    ("item", "Drachendrohne"),
+                    ("spell", "Drachenflug"),
+                },
             ),
             (
                 self.reader,
                 None,
-                public | {("item", "Drachenzahn"), ("item", "Drachendrohne")},
+                public
+                | {
+                    ("item", "Drachenzahn"),
+                    ("item", "Drachendrohne"),
+                    ("spell", "Drachenflug"),
+                },
             ),
             # The brand's material is its extensions and the core only.
             (AnonymousUser(), self.tirakan, public | {("item", "Drachenzahn")}),
@@ -159,6 +173,7 @@ class SearchVisibilityTests(TestCase):
                 | {
                     ("item", "Drachenzahn"),
                     ("item", "Drachendrohne"),
+                    ("spell", "Drachenflug"),
                     ("wiki", "Drachenversteck"),
                 },
             ),
