@@ -94,9 +94,12 @@
           {% if embedding.spell_origin %}
             <h2 class="mt-5 world-section-heading">{% trans "Spells" %}</h2>
             <div class="column-container column-layout-2 mt-4">
-              {% for spell in embedding.spell_origin.basespell_set.all %}
-                {% basespell_widget spell %}
-              {% endfor %}
+              {# The world's canon spells; a world's own page shows no extension badges. #}
+              {% with world=object.world %}
+                {% for spell in embedding.spells %}
+                  {% basespell_widget spell %}
+                {% endfor %}
+              {% endwith %}
             </div>
           {% endif %}
         {% endfor %}

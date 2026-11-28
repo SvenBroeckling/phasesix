@@ -891,18 +891,27 @@ class SpellObject(CharacterObject):
             return self.character.unlocked_spell_origins
         return SpellOrigin.objects.all()
 
-    # Unlocked origins are listed even without spells.
-    lists_empty_categories = True
+    @property
+    def lists_empty_categories(self):
+        """A character's unlocked origins are listed even without spells in its
+        extensions; the rules page lists only the origins with spells in its brand."""
+        return self.character is not None
 
     def prefetch_cards(self, qs):
-        return (
+        qs = (
             super()
             .prefetch_cards(qs)
             .select_related("type__reference_attribute", "variant", "shape", "origin")
         )
+        if self.character_or_campaign is None:
+            # The rules page's cards list their extensions.
+            qs = qs.prefetch_related("extensions")
+        return qs
 
     def get_category_qs(self):
-        return self.get_category_candidates()
+        if self.lists_empty_categories:
+            return self.get_category_candidates()
+        return super().get_category_qs()
 
     def remove(self, pk):
         self.character.characterspell_set.filter(id=pk).delete()

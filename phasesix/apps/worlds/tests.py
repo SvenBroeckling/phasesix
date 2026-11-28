@@ -1321,6 +1321,70 @@ class WikiPageCharacterCardTests(TestCase):
                 )
 
 
+class WikiPageSpellEmbeddingTests(TestCase):
+    """A wiki page's embedded spell origin lists the origin's canon spells in
+    the page's world, never homebrew or another world's."""
+
+    def test_the_embedding_lists_the_worlds_canon_spells(self):
+        from apps.magic.models import BaseSpell, SpellOrigin, SpellType, SpellVariant
+        from apps.rules.models import Attribute
+        from apps.worlds.models import WikiPageEmbedding
+
+        world_extension = Extension.objects.create(
+            name_de="Welt", identifier="embed-world", type="w"
+        )
+        elsewhere = Extension.objects.create(
+            name_de="Anderswo", identifier="embed-elsewhere", type="w"
+        )
+        retired = Extension.objects.create(
+            name_de="Alt", identifier="embed-retired", is_active=False
+        )
+        brand = World.objects.create(
+            name_de="Welt", slug="embed-world", extension=world_extension
+        )
+        community = World.objects.create(name_de="Eigen", slug="embed-own")
+        origin = SpellOrigin.objects.create(name_de="Arkan")
+        spell_fields = {
+            "origin": origin,
+            "type": SpellType.objects.create(
+                name_de="Hexerei",
+                reference_attribute=Attribute.objects.create(
+                    name_de="Geist", identifier="embed-mind", kind="per"
+                ),
+            ),
+            "variant": SpellVariant.objects.create(name_de="Angriff"),
+            "spell_point_cost": 1,
+        }
+        for name, extension, homebrew in (
+            ("Welt", world_extension, False),
+            ("Anderswo", elsewhere, False),
+            ("Alt", retired, False),
+            ("Hausgebraut", world_extension, True),
+        ):
+            BaseSpell.objects.create(
+                name_de=name, is_homebrew=homebrew, **spell_fields
+            ).extensions.add(extension)
+
+        for world, spells in (
+            (brand, ["Welt"]),
+            # A world of its own shows every active extension's spells.
+            (community, ["Welt", "Anderswo"]),
+        ):
+            with self.subTest(world=world.slug):
+                page = WikiPage.objects.create(
+                    name_de="Magie", slug=f"magie-{world.slug}", world=world
+                )
+                embedding = WikiPageEmbedding.objects.create(
+                    wiki_page=page, spell_origin=origin
+                )
+                self.assertEqual(
+                    [spell.name_de for spell in embedding.spells()], spells
+                )
+        self.assertFalse(
+            WikiPageEmbedding.objects.create(wiki_page=page).spells().exists()
+        )
+
+
 class LanguageGroupListingTests(TestCase):
     def test_a_language_in_several_extensions_is_listed_once(self):
         group = LanguageGroup.objects.create(name_de="Old tongues")
