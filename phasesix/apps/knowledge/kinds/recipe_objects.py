@@ -45,6 +45,17 @@ from apps.potions.models import (
 )
 from apps.rules.models import Extension
 
+
+def ingredient_items(user, recipe):
+    """The items ``user`` may put into ``recipe``: those they read, and for a
+    canon recipe canon items only, since everyone reads a canon recipe and
+    would read a homebrew ingredient's name (staff read every homebrew)."""
+    items = visible_objects(Item, user)
+    if recipe is None or not recipe.is_homebrew:
+        items = items.filter(is_homebrew=False)
+    return items
+
+
 INGREDIENTS = RowList(
     name="ingredients",
     model=RecipeIngredient,
@@ -59,8 +70,7 @@ INGREDIENTS = RowList(
         "unit": "The unit, by name or id, or null.",
     },
     choices={
-        # Items the writer reads: canon and the homebrew they may see.
-        "ingredient": Choice(lambda user, obj: visible_objects(Item, user), False),
+        "ingredient": Choice(lambda user, obj: ingredient_items(user, obj), False),
         "unit": everything(RecipeIngredientUnit),
     },
     ranges={"quantity": (1, 10000)},

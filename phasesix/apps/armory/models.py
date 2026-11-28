@@ -545,8 +545,15 @@ class RiotGearQuerySet(ExtensionSelectQuerySet, HomebrewQuerySet):
     pass
 
 
-class RiotGear(MaterialDetailMixin, HomebrewModel, PhaseSixModel, metaclass=TransMeta):
+class RiotGear(
+    MaterialDetailMixin,
+    HomebrewModel,
+    ModelWithImage,
+    PhaseSixModel,
+    metaclass=TransMeta,
+):
     objects = RiotGearQuerySet.as_manager()
+    image_upload_to = "riot_gear_images/"
     detail_url_name = "armory:riot_gear_detail"
 
     extensions = models.ManyToManyField("rules.Extension")

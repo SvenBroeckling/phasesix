@@ -165,6 +165,7 @@ class RiotGearAdmin(ModelAdmin):
                     ("shield_cover",),
                     ("concealment", "encumbrance"),
                     ("description_de", "description_en"),
+                    ("image", "image_copyright", "image_copyright_url"),
                 )
             },
         ),

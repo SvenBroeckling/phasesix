@@ -1,11 +1,18 @@
 {% load rules_extras %}
 {% load armory_extras %}
 {% load characters_extras %}
-{% load i18n %}
+{% load i18n portal_extras thumbnail %}
 {% for r in character.characterriotgear_set.with_gear %}
   <div class="card mb-4 position-relative"
        data-sidebar-right-title="{{ r.riot_gear }}"
        data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=r.id sidebar_template="riot_gear" %}">
+    {# Its artwork, like a weapon card's (character_weapon_cards.html). #}
+    {% if r.riot_gear.image %}
+      {% focal_crop r.riot_gear as image_crop %}
+      {% thumbnail r.riot_gear.image "800x450" crop=image_crop as thumb %}
+        <img class="card-img-top" src="{{ thumb.url }}" alt="{{ r.riot_gear }}" loading="lazy" decoding="async" {% focal_image_attrs r.riot_gear thumbnail="800x450" %}>
+      {% endthumbnail %}
+    {% endif %}
     <div class="card-body">
       {% if r.is_equipped %}
         <div class="top-0 end-0 small me-2 mt-1 text-warning position-absolute">{% trans "Equipped" %}</div>

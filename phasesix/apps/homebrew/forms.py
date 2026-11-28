@@ -199,6 +199,7 @@ class CreateRiotGearForm(CreateHomebrewForm):
             "weight",
             "price",
             "concealment",
+            "image",
         ]
 
     def save(self, commit=True):
