@@ -4,9 +4,22 @@
  * that stays at the bottom of the sidebar while the fields scroll.
  */
 
-// The form pads itself, so its footer can reach the sidebar's edges.
-.offcanvas-body:has(> .plot-form) {
+// The form pads itself, so its footer can reach the sidebar's edges. In the right sidebar the form sits in a
+// level of its stack (.sidebar-right-level, sidebar_right.js), which fills the sidebar's height so the footer
+// stays at the bottom.
+.offcanvas-body:has(> .plot-form),
+.offcanvas-body:has(> .sidebar-right-level > .plot-form) {
   padding: 0;
+}
+
+.sidebar-right-level:has(> .plot-form) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+
+  > .plot-form {
+    flex: 1 0 auto;
+  }
 }
 
 .plot-form {

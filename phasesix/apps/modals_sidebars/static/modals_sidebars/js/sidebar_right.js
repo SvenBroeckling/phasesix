@@ -376,7 +376,9 @@ class SidebarRight {
             // Stacked, an action that ends a sidebar (a roll, a save) goes back to its parent. A
             // modal opened from the sidebar (data-modal-event-show="sidebar-right-hide") closes
             // it all, as before: two focus traps (offcanvas and modal) must not stay open.
-            const modalOpen = document.querySelector(".modal.show");
+            // body.modal-open is set at once by Bootstrap's show(); .show only after the fade.
+            const modalOpen = document.body.classList.contains("modal-open")
+                || document.querySelector(".modal.show");
             if (this.stack.length && !modalOpen) {
                 const eventAfter = this.eventAfter;
                 this.back();
