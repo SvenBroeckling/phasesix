@@ -109,6 +109,12 @@ card or navigation variants.
 - Use bundled Font Awesome 5 names (`fas`, `far`) and verify new Game Icon
   classes exist locally. Preserve accessible labels and mark decorative icons
   with `aria-hidden="true"` where appropriate.
+- No warning icons (`exclamation-triangle`, `exclamation-circle` and the like)
+  for ordinary information or soft limits, such as a cost over a budget, a
+  missing value or a hint; the user finds them alarming and asked to avoid
+  them. Say it in quiet text, a caption or a muted colour instead (the content
+  notes and the spell modification modal do). Keep such an icon, if at all,
+  for real dangers such as a destructive action that cannot be undone.
 - Put shared SCSS partials under `apps/characters/static/theme/` and import them from
   `generic.scss`. Do not add template-local `<style>` blocks.
 

@@ -4542,6 +4542,36 @@ class SpellExtensionTests(TestCase):
         )
         self.assertEqual((str(self.row.shape), self.row.arcana_cost), ("Kegel", 1))
 
+    def test_cast_spends_arcana_and_says_so_when_there_is_too_little(self):
+        sidebar = reverse(
+            "characters:xhr_sidebar",
+            kwargs={"pk": self.row.pk, "sidebar_template": "spell"},
+        )
+        cast = reverse("characters:cast_spell", kwargs={"pk": self.row.pk})
+        cost = self.row.arcana_cost
+        for arcana, can_cast in ((0, False), (cost, True)):
+            with self.subTest(arcana=arcana):
+                type(self.character).objects.filter(pk=self.character.pk).update(
+                    arcana=arcana
+                )
+                response = self.client.get(sidebar)
+                self.assertEqual(response.context["can_cast"], can_cast)
+                # The Cast button posts to the cast view (action_trigger.js).
+                self.assertContains(response, f'data-action-trigger-url="{cast}"')
+                with patch("apps.characters.views.magic.roll_and_send") as roll:
+                    response = self.client.post(cast)
+                self.character.refresh_from_db()
+                if can_cast:
+                    self.assertEqual(response.status_code, 302)
+                    self.assertEqual(self.character.arcana, 0)
+                    roll.assert_called_once()
+                else:
+                    # Refused with a message the sidebar shows, nothing spent.
+                    self.assertEqual(response.status_code, 409)
+                    self.assertIn("Arkana", response.json()["error"])
+                    self.assertEqual(self.character.arcana, 0)
+                    roll.assert_not_called()
+
     def test_actions_and_arcana_cost_stay_at_one(self):
         quick = self.spell_template(
             "Schnell", {"attribute": "actions", "attribute_modifier": -1}

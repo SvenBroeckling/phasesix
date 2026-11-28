@@ -6,8 +6,8 @@
   - A list per category: each modification with what it changes on this spell (each value before
     and after, by the model's rules), its cost and its state: how often the spell has it, whether
     it is the spell's own already, which applied modification it replaces (a new affinity, school
-    or shape replaces the old one). A cost over the free spell points is marked (a warning only;
-    the legend above the list says it once).
+    or shape replaces the old one). A cost over the free spell points is in the warning colour
+    (no icon; a warning only, the legend above the list says it once, screen readers hear it).
   - Rules that only say what the before → after line shows stay for screen readers and as the
     row's tooltip.
   Adding posts to the same view; it leads back here (data-fetch-form-follow-redirect), so the
@@ -55,10 +55,8 @@
         {% endfor %}
       </div>
       {% if menu.any_over_budget %}
-        <p class="spellmod-legend">
-          <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
-          {% trans "More than your free spell points" %}
-        </p>
+        {# In the colour of the costs it explains; no warning icon (AGENTS.md). #}
+        <p class="spellmod-legend">{% trans "Costs in this colour are more than your free spell points." %}</p>
       {% endif %}
     </div>
 
@@ -113,7 +111,6 @@
 
                   <div class="spellmod-offer-side">
                     <span class="spellmod-cost{% if offer.over_budget %} is-over{% endif %}">
-                      {% if offer.over_budget %}<i class="fas fa-exclamation-triangle" aria-hidden="true"></i>{% endif %}
                       {{ offer.template.spell_point_cost }}
                       <abbr title="{% trans 'Spell points' %}">{% translate "SP" context "spell points, short" %}</abbr>
                       {% if offer.over_budget %}<span class="visually-hidden">{% trans "More than your free spell points" %}</span>{% endif %}
