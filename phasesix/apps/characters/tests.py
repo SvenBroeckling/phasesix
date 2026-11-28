@@ -3385,6 +3385,53 @@ class CharacterDetailTabsTests(TestCase):
         self.assertContains(response, self.fragment_url("body_modifications"))
         self.assertContains(response, self.fragment_url("horror"))
 
+    def test_body_modifications_need_bodymod_to_be_added(self):
+        from apps.body_modifications.models import (
+            BodyModification,
+            BodyModificationSocketLocation,
+            BodyModificationType,
+            SocketLocation,
+        )
+
+        torso = SocketLocation.objects.create(name_de="Torso", identifier="torso")
+        eye = BodyModification.objects.create(
+            name_de="Kunstauge",
+            type=BodyModificationType.objects.create(name_de="Implantat"),
+            price=0,
+        )
+        eye.extensions.add(*self.character.extensions.all())
+        BodyModificationSocketLocation.objects.create(
+            body_modification=eye, socket_location=torso, socket_amount=1
+        )
+        picker = reverse(
+            "characters:xhr_character_objects",
+            kwargs={"pk": self.character.pk, "object_type": "body_modification"},
+        )
+        fragment = self.fragment_url("body_modifications")
+        add = {"object_id": eye.pk, "socket_location_pk": torso.pk}
+
+        # Without bodymod: no tab, no picker, no add.
+        self.assertNotContains(self.client.get(self.url), fragment)
+        self.assertEqual(self.client.get(picker).status_code, 404)
+        self.assertEqual(self.client.post(picker, add).status_code, 404)
+        self.assertFalse(self.character.characterbodymodification_set.exists())
+
+        # One held anyway (from before the gate): shown, read-only.
+        self.character.characterbodymodification_set.create(
+            body_modification=eye, socket_location=torso
+        )
+        self.assertContains(self.client.get(self.url), fragment)
+        response = self.client.get(fragment)
+        self.assertContains(response, "Kunstauge")
+        self.assertNotContains(response, picker)
+
+        # With bodymod the sheet offers them again.
+        self.enable("bodymod")
+        self.assertContains(self.client.get(fragment), picker)
+        self.assertEqual(self.client.get(picker).status_code, 200)
+        self.client.post(picker, add)
+        self.assertEqual(self.character.characterbodymodification_set.count(), 2)
+
     def test_pantheon_opens_the_magic_tab_without_magic(self):
         self.enable("pantheon")
 

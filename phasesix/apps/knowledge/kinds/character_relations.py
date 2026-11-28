@@ -150,6 +150,10 @@ class Relation:
     def is_owned(self, character, pk):
         return False
 
+    def unavailable(self, character):
+        """Why nothing can be added to the character at all, or ``None``."""
+        return None
+
     def create_hints(self, character):
         """``{name: hint}`` of what adding takes besides ``id``; also the whitelist."""
         return dict(self.create_fields)
@@ -306,6 +310,17 @@ class SheetObjectRelation(Relation):
             hints["buy"] = BUY_HINT
         return hints
 
+    def unavailable(self, character):
+        """The sheet offers none of these without its ``required_extension``
+        (body modifications without bodymod); held rows stay."""
+        sheet = self.sheet_object(character)
+        if sheet.enabled:
+            return None
+        return (
+            f"{character.name} cannot take {self.title.lower()}: that needs the "
+            f"extension {sheet.required_extension}, which the character does not have."
+        )
+
     def catalog(self, character):
         """The sheet's catalog (``CharacterObject.catalog``) without owned objects."""
         sheet = self.sheet_object(character)
@@ -387,7 +402,9 @@ class RelationIndex(Doc):
             f"{relation.title} of "
             f"[{character.name}]({link('character', slug=character.slug)})."
         )
-        if character.may_edit(self.user):
+        if unavailable := relation.unavailable(character):
+            intro += " " + unavailable
+        elif character.may_edit(self.user):
             intro += " " + self.editing_hint(character)
             if note := relation.adding_note(character):
                 intro += " " + note
@@ -424,6 +441,8 @@ class RelationIndex(Doc):
                 f"{relation.title} cannot be added; write a row's document "
                 f"to change it."
             )
+        if unavailable := relation.unavailable(character):
+            raise ValidationError(unavailable)
         hints = relation.create_hints(character)
         if not relation.has_catalog:
             _check_fields(fields, tuple(hints))
@@ -523,6 +542,8 @@ class RelationAvailable(Doc):
         )
         if budget := relation.budget(character):
             intro += f" {budget}"
+        if unavailable := relation.unavailable(character):
+            intro += f" {unavailable}"
         return index(
             f"Available {relation.title.lower()}: {character.name}",
             sections or {relation.title: []},

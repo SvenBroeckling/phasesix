@@ -287,6 +287,9 @@ class CharacterObject:
     homebrew_form_class = None
     #: List categories without objects too (``category_panes``).
     lists_empty_categories = False
+    #: The identifier of an extension without which these objects are not
+    #: offered at all (``enabled``), on top of their own extensions.
+    required_extension = None
 
     def get_price(self, pk):
         """Default price for non-priced objects is 0."""
@@ -370,7 +373,21 @@ class CharacterObject:
         """
         return qs.order_by(*name_order(self.model))
 
+    @cached_property
+    def enabled(self):
+        """Whether the owner may take these objects at all: ``required_extension``
+        is among the character's (campaign's) extensions, or the brand's when
+        the owner has none (the rules list pages). Without it the picker, the
+        catalog and every add are empty or refused; held objects stay."""
+        if self.required_extension is None:
+            return True
+        return (
+            self.get_extension_qs().filter(identifier=self.required_extension).exists()
+        )
+
     def get_category_qs(self):
+        if not self.enabled:
+            return self.model.objects.none()
         qs = self.get_category_candidates()
         return (
             self.order_categories(qs)
@@ -646,6 +663,8 @@ class CharacterObject:
         A lazy queryset: listing the categories is its only query until it
         is evaluated, with one subquery per category.
         """
+        if not self.enabled:
+            return self.child_model.objects.none()
         extensions = self.get_extension_qs()
         scope = Q(pk__in=self.get_homebrew_qs().values("pk"))
         for category in self.get_category_candidates().distinct():
@@ -1050,6 +1069,7 @@ class BodyModificationObject(CurrencyBudgetMixin, CharacterObject):
     modifier_model = BodyModificationModifier
     modifier_owner = "body_modification"
     homebrew_form_class = CreateBodyModificationForm
+    required_extension = "bodymod"
 
     def prefetch_cards(self, qs):
         return (

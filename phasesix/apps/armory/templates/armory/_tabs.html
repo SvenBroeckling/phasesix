@@ -8,6 +8,6 @@
 {% if request.world|world_has_extension:"magic" %}
   {% include "armory/_tab.html" with tab="spells" icon="gi gi-lorc-fairy-wand" label=_("Spells") %}
 {% endif %}
-{% if request.world|world_has_extension:"body_modifications" %}
+{% if request.world|world_has_extension:"bodymod" %}
   {% include "armory/_tab.html" with tab="body_modifications" icon="gi gi-lorc-power-lightning" label=_("Body Modifications") %}
 {% endif %}
