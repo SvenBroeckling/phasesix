@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load i18n portal_extras thumbnail %}
+{% load i18n portal_extras thumbnail world_extras %}
 
 {% block title %}{% trans 'Create Campaign' %} - {{ block.super }}{% endblock %}
 {% block in_page_title %}{% trans 'Create a campaign' %}{% endblock %}
@@ -88,7 +88,7 @@
             <span class="creation-choice-card-type">{% trans "Your world" %}</span>
             <span class="creation-choice-card-title">{{ world }}</span>
             {% if world.description_1 %}
-              <span class="creation-choice-card-description">{{ world.description_1|striptags|truncatewords:18 }}</span>
+              <span class="creation-choice-card-description">{{ world.description_1|plain_text|truncatewords:18 }}</span>
             {% endif %}
             <span class="creation-choice-card-footer">
               <span>{% translate "Choose world" context "character creation card CTA" %}<i class="fas fa-arrow-right" aria-hidden="true"></i></span>

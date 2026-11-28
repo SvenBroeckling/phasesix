@@ -1,4 +1,4 @@
-{% load i18n portal_extras %}
+{% load i18n portal_extras world_extras %}
 {# One world of the world list or a profile; ``show_authors`` names its creator. #}
 <article class="world-card h-100">
   <a class="world-card-visual"
@@ -29,7 +29,7 @@
     {% endif %}
     {% if world.description_1 %}
       <div class="world-card-description">
-        {{ world.description_1|truncatewords_html:45 }}
+        {% world_description world words=45 %}
       </div>
     {% endif %}
     {% if world.listed_campaigns or world.page_count %}

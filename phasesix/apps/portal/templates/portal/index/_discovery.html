@@ -1,4 +1,4 @@
-{% load i18n thumbnail portal_extras rules_extras %}
+{% load i18n thumbnail portal_extras rules_extras world_extras %}
 {% if wiki_pages or worlds %}
   <section class="container-fluid bg-body-tertiary atmospheric-index-section atmospheric-index-discovery">
     <div class="container py-5">
@@ -55,7 +55,8 @@
               <div class="card-body index-lore-card-body">
                 <h3 class="h4">{{ world }}</h3>
                 <p>
-                  {{ world.description_1 }}
+                  {# The card is a link (stretched-link): the labels of its wiki links only. #}
+                  {{ world.description_1|plain_text }}
                   <a href="{% url "worlds:detail" slug=world.slug %}" class="index-lore-link stretched-link">{% translate "Discover" %}</a>
                 </p>
               </div>

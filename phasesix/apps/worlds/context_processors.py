@@ -1,6 +1,8 @@
 from django.templatetags.static import static
 from django.utils.translation import gettext as _
 
+from phasesix.utils import plain_text
+
 # Default Open Graph image (1200x630) of each brand world by slug; PhaseSix and
 # every other world use the PhaseSix image.
 BRAND_OG_IMAGES = {
@@ -21,7 +23,8 @@ def brand_information(request):
         return {
             "brand_name": request.world.brand_name,
             "brand_domain_name": request.world.dns_domain_name,
-            "brand_description": request.world.description_1,
+            # Meta and OG tags: the labels of its wiki links, no markup (WD1).
+            "brand_description": plain_text(request.world.description_1),
             "brand_logo": request.world.brand_logo.url,
             "brand_og_image": brand_og_image(request.world),
         }

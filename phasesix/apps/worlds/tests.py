@@ -1546,3 +1546,94 @@ class MultiWorldWikiLinkTests(TestCase):
                     self.assertIn(f'href="{self.url(tirakan, "ancatir")}"', html)
                     self.assertEqual(suedmeer in html, linked)
                     self.assertIn("Südmeer", html)
+
+
+STERNLOS_HOST = "sternlos.example.org"
+
+
+@override_settings(ALLOWED_HOSTS=["testserver", STERNLOS_HOST])
+class WorldDescriptionLinkTests(TestCase):
+    """A world's description shows its wiki links as links where one fits and
+    as labels elsewhere, never as raw ``[[…]]`` (WD1)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.author = User.objects.create_user("wd1-author")
+        cls.world = World.objects.create(
+            name_de="Sternlos",
+            brand_name_de="Sternlos",
+            slug="sternlos",
+            is_core=True,
+            is_showcase=True,
+            dns_domain_name=STERNLOS_HOST,
+            brand_logo="brand_logos/sternlos.png",
+            extension=Extension.objects.create(
+                name_de="Sternlos", identifier="wd1-sternlos", type="w"
+            ),
+            description_1_de="Mitten in [[owl|OWL]] und [[nowhere|Nirgends]].",
+            description_2_de="Seit [[owl|tausend Jahren]].",
+        )
+        cls.page = WikiPage.objects.create(
+            world=cls.world, slug="owl", name_de="Ostwestfalen", created_by=cls.author
+        )
+        cls.page_url = reverse(
+            "worlds:wiki_page", kwargs={"world_slug": "sternlos", "slug": "owl"}
+        )
+
+    def get(self, url, **kwargs):
+        from django.utils import translation
+
+        with translation.override("de"):
+            return self.client.get(url, **kwargs).content.decode()
+
+    def test_the_start_page_card_shows_the_labels(self):
+        html = self.get("/")
+        self.assertIn("Mitten in OWL und Nirgends.", html)
+        self.assertNotIn("[[", html)
+
+    def test_the_world_list_links_the_worlds_pages(self):
+        html = self.get(reverse("worlds:list"))
+        self.assertIn(f'<a href="{self.page_url}">OWL</a>', html)
+        self.assertIn("Nirgends", html)
+        self.assertNotIn("[[", html)
+
+    def test_the_brands_start_page_links_them_and_its_meta_has_labels(self):
+        html = self.get("/", HTTP_HOST=STERNLOS_HOST)
+        self.assertIn(f'<a href="{self.page_url}">OWL</a>', html)
+        self.assertIn('content="Mitten in OWL und Nirgends."', html)
+        self.assertNotIn("[[", html)
+
+    def test_search_and_plain_outputs_have_labels(self):
+        from apps.search.providers.content import WorldProvider
+        from apps.worlds.templatetags.world_extras import plain_text
+
+        self.assertEqual(
+            plain_text(self.world.description_1), "Mitten in OWL und Nirgends."
+        )
+        document = WorldProvider().document(self.world)
+        self.assertNotIn("[[", f"{document}")
+
+    def test_a_private_worlds_links_only_for_who_may_see_it(self):
+        World.objects.filter(pk=self.world.pk).update(
+            is_core=False, visibility=World.Visibility.PRIVATE, created_by=self.author
+        )
+        link = f'<a href="{self.page_url}">OWL</a>'
+        self.client.logout()
+        html = self.get("/", HTTP_HOST=STERNLOS_HOST)
+        self.assertNotIn(link, html)
+        self.assertIn("Mitten in OWL und Nirgends.", html)
+        self.assertNotIn("[[", html)
+        # The creator gets the links: the tags ask ``visible_to`` for the viewer.
+        from django.contrib.auth.models import AnonymousUser
+        from django.template import Context, Template
+
+        template = Template(
+            "{% load world_extras %}{% world_description_inline world %}|"
+            "{% world_description world %}"
+        )
+        world = World.objects.get(pk=self.world.pk)
+        for user, linked in ((AnonymousUser(), False), (self.author, True)):
+            with self.subTest(user=user):
+                html = template.render(Context({"world": world, "user": user}))
+                self.assertEqual(html.count(link), 2 if linked else 0, html)
+                self.assertNotIn("[[", html)
