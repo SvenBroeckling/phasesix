@@ -2,12 +2,18 @@
 {% comment %}
   "Add Modification" (the spell sidebar's button): the spell templates the character may add to one
   spell, per category (XhrAddSpellTemplateView, apps/characters/spell_modifications.py).
-  - On top, the spell as it is now: its values, the free spell points and what it has already.
-  - Each modification says what it changes on this spell (a value before and after, or the
-    affinity, school or shape it sets) and what it costs; tags say how often the spell has it,
-    whether it is the spell's own already and whether it costs more than the free points.
-  Adding posts to the same view as before; the modal closes and the magic tab reloads. Every
-  category pill is reachable with Tab (Bootstrap's arrow keys start once a pill has been used).
+  - On top, the spell as it is now: its values, what it has already and the free spell points.
+  - A list per category: each modification with what it changes on this spell (each value before
+    and after, by the model's rules), its cost and its state: how often the spell has it, whether
+    it is the spell's own already, which applied modification it replaces (a new affinity, school
+    or shape replaces the old one). A cost over the free spell points is marked (a warning only;
+    the legend above the list says it once).
+  - Rules that only say what the before → after line shows stay for screen readers and as the
+    row's tooltip.
+  Adding posts to the same view; it leads back here (data-fetch-form-follow-redirect), so the
+  modal stays open with the new values, the added row says "Added" and its button keeps the focus
+  (autofocus, fetch_form.js). The magic tab reloads behind it (refresh-character-magic).
+  Every category pill is reachable with Tab (Bootstrap's arrow keys start once a pill was used).
   Styles: _spell_modifications.scss.
 {% endcomment %}
 <div class="spellmod">
@@ -22,6 +28,12 @@
           </div>
         {% endfor %}
       </dl>
+      {% if menu.applied %}
+        <p class="spellmod-applied">
+          <span class="spellmod-applied-label">{% trans "Modifications" %}:</span>
+          {% for name, count in menu.applied %}{{ name }}{% if count > 1 %} {{ count }}×{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}
+        </p>
+      {% endif %}
     </div>
     <div class="spellmod-points{% if menu.points_available < 0 %} is-over{% endif %}">
       <span class="spellmod-points-value">{{ menu.points_available }}</span>
@@ -29,108 +41,105 @@
     </div>
   </header>
 
-  {% if menu.applied %}
-    <div class="spellmod-applied">
-      <span class="spellmod-applied-label">{% trans "Modifications" %}</span>
-      <ul class="spellmod-applied-list">
-        {% for name, count in menu.applied %}
-          <li class="spellmod-tag">{{ name }}{% if count > 1 %} <span class="spellmod-tag-count">{{ count }}×</span>{% endif %}</li>
-        {% endfor %}
-      </ul>
-    </div>
-  {% endif %}
-
   {% if menu.groups %}
-    <div class="spellmod-tabs nav" role="tablist">
-      {% for group in menu.groups %}
-        <button type="button" class="spellmod-tab nav-link{% if forloop.first %} active{% endif %}"
-                id="{{ group.dom_id }}-tab" role="tab"
-                data-bs-toggle="tab" data-bs-target="#{{ group.dom_id }}"
-                aria-controls="{{ group.dom_id }}"
-                aria-selected="{% if forloop.first %}true{% else %}false{% endif %}">
-          {{ group.category }} <span class="spellmod-tab-count">{{ group.offers|length }}</span>
-        </button>
-      {% endfor %}
+    <div class="spellmod-bar">
+      <div class="spellmod-tabs nav" role="tablist">
+        {% for group in menu.groups %}
+            <button type="button" class="spellmod-tab nav-link{% if group.open %} active{% endif %}"
+                    id="{{ group.dom_id }}-tab" role="tab"
+                    data-bs-toggle="tab" data-bs-target="#{{ group.dom_id }}"
+                    aria-controls="{{ group.dom_id }}"
+                    aria-selected="{% if group.open %}true{% else %}false{% endif %}">
+              {{ group.category }} <span class="spellmod-tab-count">{{ group.offers|length }}</span>
+            </button>
+        {% endfor %}
+      </div>
+      {% if menu.any_over_budget %}
+        <p class="spellmod-legend">
+          <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
+          {% trans "More than your free spell points" %}
+        </p>
+      {% endif %}
     </div>
 
     <div class="tab-content">
       {% for group in menu.groups %}
-        <div class="tab-pane{% if forloop.first %} active show{% endif %}" id="{{ group.dom_id }}"
+        <div class="tab-pane{% if group.open %} active show{% endif %}" id="{{ group.dom_id }}"
              role="tabpanel" aria-labelledby="{{ group.dom_id }}-tab" tabindex="0">
           <ul class="spellmod-offers">
             {% for offer in group.offers %}
-              <li class="spellmod-offer{% if offer.applied %} is-applied{% endif %}">
-                <div class="spellmod-offer-head">
-                  <h4 class="spellmod-offer-name" id="{{ offer.dom_id }}-name">{{ offer.template }}</h4>
-                  <span class="spellmod-cost{% if offer.over_budget %} is-over{% endif %}">
-                    <span class="spellmod-cost-value">{{ offer.template.spell_point_cost }}</span>
-                    <span class="spellmod-cost-label">{% trans "Spell points" %}</span>
-                  </span>
-                </div>
-
-                {% if offer.effects %}
-                  <ul class="spellmod-effects">
-                    {% for effect in offer.effects %}
-                      <li class="spellmod-effect{% if effect.active %} is-active{% endif %}">
-                        <span class="spellmod-effect-label">{{ effect.label }}</span>
-                        {% if not effect.active %}
-                          <span class="spellmod-effect-before">{{ effect.before|default_if_none:"–" }}</span>
-                          <span class="spellmod-effect-arrow">→</span>
-                        {% endif %}
-                        <span class="spellmod-effect-after">{{ effect.after }}</span>
-                        {% if effect.amount %}
-                          <span class="spellmod-effect-amount">({% if effect.amount > 0 %}+{% endif %}{{ effect.amount }})</span>
-                        {% endif %}
-                      </li>
-                    {% endfor %}
-                  </ul>
-                {% endif %}
-
-                {% if offer.template.rules %}
-                  <p class="spellmod-rules">{{ offer.template.rules }}</p>
-                {% endif %}
-
-                <div class="spellmod-offer-foot">
-                  <ul class="spellmod-states">
-                    {% if offer.applied %}
-                      <li class="spellmod-tag is-applied">
-                        <i class="fas fa-check" aria-hidden="true"></i>
-                        {% blocktrans trimmed count counter=offer.applied %}Applied once{% plural %}Applied {{ counter }} times{% endblocktrans %}
-                      </li>
-                    {% endif %}
-                    {% for effect in offer.effects %}
-                      {% if effect.active %}
-                        <li class="spellmod-tag is-active">{% trans "Active" %}</li>
-                      {% elif effect.changed_by %}
-                        <li class="spellmod-tag is-note">{% blocktrans trimmed with name=effect.changed_by %}Already changed by {{ name }}{% endblocktrans %}</li>
+                <li class="spellmod-offer{% if offer.applied %} is-applied{% endif %}{% if offer.added %} is-added{% endif %}"
+                    {% if offer.rules_restate and offer.template.rules %}title="{{ offer.template.rules }}"{% endif %}>
+                  <div class="spellmod-offer-main">
+                    <h4 class="spellmod-offer-name" id="{{ offer.dom_id }}-name">{{ offer.template }}</h4>
+                    <div class="spellmod-offer-line">
+                      {% for effect in offer.effects %}
+                        <span class="spellmod-effect{% if effect.active %} is-active{% endif %}">
+                          <span class="spellmod-effect-label">{{ effect.label }}</span>
+                          {% if not effect.active %}
+                            <span class="spellmod-effect-before">{{ effect.before|default_if_none:"–" }}</span>
+                            <span class="spellmod-effect-arrow">→</span>
+                          {% endif %}
+                          <span class="spellmod-effect-after">{{ effect.after|default_if_none:"–" }}</span>
+                          {% if effect.amount %}
+                            <span class="spellmod-effect-amount">({% if effect.amount > 0 %}+{% endif %}{{ effect.amount }})</span>
+                          {% endif %}
+                        </span>
+                      {% endfor %}
+                      {% for effect in offer.effects %}
+                        {% if effect.active %}<span class="spellmod-tag is-active">{% trans "Active" %}</span>{% endif %}
+                      {% endfor %}
+                      {% if offer.applied %}
+                        <span class="spellmod-tag is-applied">
+                          {% blocktrans trimmed count counter=offer.applied %}Applied once{% plural %}Applied {{ counter }} times{% endblocktrans %}
+                        </span>
                       {% endif %}
-                    {% endfor %}
-                    {% if offer.over_budget %}
-                      <li class="spellmod-tag is-over">
-                        <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
-                        {% trans "More than your free spell points" %}
-                      </li>
+                      {% for name in offer.replaces %}
+                        <span class="spellmod-tag is-replaces">
+                          <i class="fas fa-exchange-alt" aria-hidden="true"></i>
+                          {% blocktrans trimmed %}Replaces {{ name }}{% endblocktrans %}
+                        </span>
+                      {% endfor %}
+                      {% if offer.added %}
+                        <span class="spellmod-tag is-added" id="{{ offer.dom_id }}-added" role="status">
+                          <i class="fas fa-check" aria-hidden="true"></i> {% trans "Added" %}
+                        </span>
+                      {% endif %}
+                    </div>
+                    {% if offer.template.rules %}
+                      <p class="spellmod-rules{% if offer.rules_restate %} visually-hidden{% endif %}">{{ offer.template.rules }}</p>
                     {% endif %}
-                  </ul>
-                  <form action="{% url 'characters:xhr_add_spell_template' pk=character.id %}"
-                        data-fetch-form="true"
-                        data-fetch-form-close="modal"
-                        method="post">
-                    {% csrf_token %}
-                    <input type="hidden" name="spell_template_pk" value="{{ offer.template.id }}">
-                    <input type="hidden" name="character_spell_pk" value="{{ character_spell.id }}">
-                    <button type="submit" class="btn btn-sm btn-primary spellmod-add"
-                            id="{{ offer.dom_id }}-add" aria-labelledby="{{ offer.dom_id }}-add {{ offer.dom_id }}-name">
-                      <span class="form-submit-spinner spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
-                      <i class="fas fa-plus" aria-hidden="true"></i> {% trans "Add" %}
-                    </button>
-                  </form>
-                </div>
+                  </div>
 
-                {% if user.is_superuser %}
-                  <a class="spellmod-admin" href="{% url 'admin:magic_spelltemplate_change' offer.template.id %}">admin</a>
-                {% endif %}
-              </li>
+                  <div class="spellmod-offer-side">
+                    <span class="spellmod-cost{% if offer.over_budget %} is-over{% endif %}">
+                      {% if offer.over_budget %}<i class="fas fa-exclamation-triangle" aria-hidden="true"></i>{% endif %}
+                      {{ offer.template.spell_point_cost }}
+                      <abbr title="{% trans 'Spell points' %}">{% translate "SP" context "spell points, short" %}</abbr>
+                      {% if offer.over_budget %}<span class="visually-hidden">{% trans "More than your free spell points" %}</span>{% endif %}
+                    </span>
+                    <form action="{% url 'characters:xhr_add_spell_template' pk=character.id %}"
+                          data-fetch-form="true"
+                          data-fetch-form-follow-redirect="true"
+                          data-fetch-form-event-after="refresh-character-magic"
+                          method="post">
+                      {% csrf_token %}
+                      <input type="hidden" name="spell_template_pk" value="{{ offer.template.id }}">
+                      <input type="hidden" name="character_spell_pk" value="{{ character_spell.id }}">
+                      <button type="submit" class="btn btn-sm btn-outline-primary spellmod-add"
+                              id="{{ offer.dom_id }}-add"
+                              aria-labelledby="{{ offer.dom_id }}-add {{ offer.dom_id }}-name"{% if offer.added %}
+                              aria-describedby="{{ offer.dom_id }}-added" autofocus{% endif %}>
+                        <span class="form-submit-spinner spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+                        <i class="fas fa-plus" aria-hidden="true"></i> {% trans "Add" %}
+                      </button>
+                    </form>
+                    {% if user.is_superuser %}
+                      <a class="spellmod-admin" href="{% url 'admin:magic_spelltemplate_change' offer.template.id %}"
+                         title="{% trans 'Edit in admin' %}"><i class="fas fa-cog" aria-hidden="true"></i><span class="visually-hidden">{% trans "Edit in admin" %}</span></a>
+                    {% endif %}
+                  </div>
+                </li>
             {% endfor %}
           </ul>
         </div>

@@ -1,0 +1,15 @@
+{% load i18n %}
+{% comment %}
+  What the "Add Modification" modal shows when adding failed (XhrAddSpellTemplateView.post): the
+  fetch form renders this into the modal instead of the site's error page.
+{% endcomment %}
+<div class="spellmod">
+  <p class="spellmod-error" role="alert">
+    <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
+    {% if forbidden %}
+      {% trans "You may not change this character's spells." %}
+    {% else %}
+      {% trans "This spell or modification is no longer there. Close the window and open the spell again." %}
+    {% endif %}
+  </p>
+</div>
