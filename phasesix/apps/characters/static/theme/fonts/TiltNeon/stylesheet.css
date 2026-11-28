@@ -1,0 +1,11 @@
+/* Tilt Neon (SIL Open Font License 1.1, OFL.txt): the Sternlos neon-sign titles. */
+
+/* tilt-neon-regular - latin */
+@font-face {
+  font-display: swap;
+  font-family: 'Tilt Neon';
+  font-style: normal;
+  font-weight: 400;
+  src: url('tilt-neon-v12-latin-regular.woff2') format('woff2'),
+       url('tilt-neon-v12-latin-regular.ttf') format('truetype');
+}

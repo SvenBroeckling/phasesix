@@ -1,6 +1,6 @@
 /* The brand's touches on the table's chrome. The colours come from the brand layer
    (theme/table_<brand>.scss, loaded before the table CSS) through the --table-* tokens; this file
-   adds what tokens can't, keyed on <html data-table-brand="phasesix|nexus|tirakan">. PhaseSix,
+   adds what tokens can't, keyed on <html data-table-brand="phasesix|nexus|tirakan|sternlos">. PhaseSix,
    the neutral toolkit, keeps the table's own shapes. The board (cloth, objects, fog, token rings)
    looks the same in every brand. */
 
@@ -167,4 +167,66 @@
 [data-table-brand="tirakan"] .table-gminfo-card__title {
   font-size: 19px;
   font-weight: 400;
+}
+
+/* ---- Sternlos: the advert city's chrome -------------------------------------------------------- */
+
+/* Slanted condensed sign lettering on the headings and labels, as on the site (sternlos.scss). */
+[data-table-brand="sternlos"] .table-panel__title,
+[data-table-brand="sternlos"] .table-views__head,
+[data-table-brand="sternlos"] .table-menu__heading,
+[data-table-brand="sternlos"] .table-presence__title,
+[data-table-brand="sternlos"] .table-looks__title,
+[data-table-brand="sternlos"] .table-dice-prefs__heading,
+[data-table-brand="sternlos"] .table-frame-picker__heading,
+[data-table-brand="sternlos"] .table-character-panel__title,
+[data-table-brand="sternlos"] .table-gminfo-card__title,
+[data-table-brand="sternlos"] .table-initiative__title {
+  font-family: var(--table-heading-font, inherit);
+  font-style: italic;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* Sharp corners and teal augmented-reality brackets in the four corners of every floating panel
+   (gradients over the panel's own background colour; nothing is clipped or animated). */
+[data-table-brand="sternlos"] .table-menu,
+[data-table-brand="sternlos"] .table-frame-picker__menu,
+[data-table-brand="sternlos"] .table-hud__bar,
+[data-table-brand="sternlos"] .table-toast,
+[data-table-brand="sternlos"] .table-panel,
+[data-table-brand="sternlos"] .table-gminfo-card {
+  --sternlos-hud: rgba(63, 224, 232, 0.8);
+
+  border-radius: 0;
+  background-image:
+    linear-gradient(var(--sternlos-hud), var(--sternlos-hud)),
+    linear-gradient(var(--sternlos-hud), var(--sternlos-hud)),
+    linear-gradient(var(--sternlos-hud), var(--sternlos-hud)),
+    linear-gradient(var(--sternlos-hud), var(--sternlos-hud)),
+    linear-gradient(var(--sternlos-hud), var(--sternlos-hud)),
+    linear-gradient(var(--sternlos-hud), var(--sternlos-hud)),
+    linear-gradient(var(--sternlos-hud), var(--sternlos-hud)),
+    linear-gradient(var(--sternlos-hud), var(--sternlos-hud));
+  background-repeat: no-repeat;
+  background-position:
+    top left, top left, top right, top right,
+    bottom left, bottom left, bottom right, bottom right;
+  background-size:
+    10px 2px, 2px 10px, 10px 2px, 2px 10px,
+    10px 2px, 2px 10px, 10px 2px, 2px 10px;
+}
+
+/* The tool bar is a lit sign over a caution band. */
+[data-table-brand="sternlos"] .table-hud__bar {
+  border-color: rgba(var(--table-accent-rgb), 0.55);
+  box-shadow:
+    0 0 1rem rgba(var(--table-accent-rgb), 0.3),
+    0 3px 0 -1px #ffa53d;
+}
+
+[data-table-brand="sternlos"] .table-gminfo-card {
+  box-shadow:
+    0 0 1.6rem rgba(var(--table-accent-rgb), 0.25),
+    0 18px 50px rgba(var(--table-black-rgb), 0.6);
 }

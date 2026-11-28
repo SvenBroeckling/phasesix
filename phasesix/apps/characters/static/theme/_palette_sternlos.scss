@@ -1,12 +1,13 @@
 // The Sternlos palette and fonts: Bootstrap variables shared by sternlos.scss (the site) and
 // table_sternlos.scss (the virtual table's brand layer).
 //
-// Europe 2070 at night in the rain: wet asphalt with a violet cast, teal guidance-system neon as the
-// primary, magenta advertising neon, sodium-orange street light for cautions and special states, the
-// gold of the propaganda star circle and its grey-blue uniforms. The site is dark only (base.html sets
-// data-bs-theme="dark"). Every colour below keeps WCAG AA (4.5:1) as text on body, secondary and
-// tertiary backgrounds; filled buttons and badges get black text (Bootstrap's color-contrast), which
-// keeps AA on each of them.
+// Europe 2070 at night in the rain, seen through its adverts: wet asphalt with a violet cast, magenta
+// advertising neon as the lead (buttons, active states, glows), teal guidance-system neon as its
+// partner (links, info, the HUD brackets), sodium-orange street light for cautions and the hazard
+// bands, the gold of the propaganda star circle for the ratings. The site is dark only (base.html sets
+// data-bs-theme="dark"). Every colour keeps WCAG AA (4.5:1, here at least 5.7:1) as text on body,
+// secondary and tertiary backgrounds; filled buttons and badges get black text (Bootstrap's
+// color-contrast), at least 7:1.
 
 $font-size-base: 1.05rem;
 $font-family-sans-serif:
@@ -19,34 +20,35 @@ $font-family-sans-serif:
     "Helvetica Neue",
     Arial,
     sans-serif !default;
-// European road signs and office forms: a semi-condensed grotesque.
-$headings-font-family: "Barlow Semi Condensed", "Noto Sans", system-ui, sans-serif;
+// Slanted, condensed sign lettering for the headings (sternlos.scss sets italic and upper case);
+// page titles and section titles are neon tubes (Tilt Neon, $sternlos-neon-font).
+$headings-font-family: "Barlow Condensed", "Noto Sans", system-ui, sans-serif;
 $headings-font-weight: 600;
+$sternlos-neon-font: "Tilt Neon", "Barlow Condensed", system-ui, sans-serif;
 
-$primary: #2ec4cf;
-$secondary: #7d8ba3;
+$primary: #ff4fae;
+$secondary: #8796b0;
 
-$blue: #2ec4cf;
-$red: #ef5a72;
-$pink: #e0489a;
-$purple: #a46be0;
-$orange: #f29b3f;
-$yellow: #ddb757;
-$cyan: #62c6ea;
-$green: #5cc28d;
+$blue: #3fe0e8;
+$pink: #ff4fae;
+$red: #ff6a4d;
+$orange: #ffa53d;
+$yellow: #f2c94c;
+$cyan: #3fe0e8;
+$green: #4fd18b;
 
-$body-color-dark: #dcdce6;
-$body-bg-dark: #0e0d13;
-$body-secondary-bg-dark: #1b1a23;
-$body-tertiary-bg-dark: #14131a;
-$body-secondary-color-dark: #a6a5b5;
-$body-emphasis-color-dark: #f2f1f8;
-$border-color-dark: #2e2c38;
-$border-color-translucent-dark: rgba(#cfd3ea, 0.13);
-$headings-color-dark: #f2f1f8;
-$link-color-dark: #5fd6de;
-$link-hover-color-dark: #9fe8ec;
+$body-color-dark: #e2dfea;
+$body-bg-dark: #0b0a10;
+$body-secondary-bg-dark: #1d1926;
+$body-tertiary-bg-dark: #15121c;
+$body-secondary-color-dark: #aaa4b8;
+$body-emphasis-color-dark: #fff5fb;
+$border-color-dark: #332c3f;
+$border-color-translucent-dark: rgba(#e6d3f0, 0.13);
+$headings-color-dark: #fff5fb;
+$link-color-dark: #3fe0e8;
+$link-hover-color-dark: #9ff1f4;
 
-$border-radius: 0.3rem;
-$border-radius-sm: 0.2rem;
-$border-radius-lg: 0.45rem;
+$border-radius: 0;
+$border-radius-sm: 0;
+$border-radius-lg: 0.15rem;

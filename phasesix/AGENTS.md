@@ -153,18 +153,26 @@ restrained brand-specific overrides.
   charcoal foreground panels, muted ember-gold primary accents, and restrained
   secondary colors. Avoid saturated orange embers and broadly brown-tinted
   panels.
-- Keep Sternlos a rainy near-future Europe: violet-cast asphalt surfaces, teal
-  neon primary, magenta for what is active right now, sodium orange and the
-  gold of the propaganda stars for cautions and the rating, Barlow Semi
-  Condensed headings. Its one ornament is the empty five-star rating under the
-  page title; panels are glass with a lit neon strip instead of corner
-  brackets. It is dark only, like every brand.
-- A new brand also needs: its choice in `World.SCSS_FILE_CHOICES` (and
-  `PDF_BACKGROUND_CHOICES` once it has a background), `table_<brand>.scss` plus
+- Make Sternlos unmistakably its own world, the advert city of 2070:
+  magenta as primary and teal as its partner neon, sodium-orange hazard bands
+  under the navigation and page headers, neon-tube titles (Tilt Neon) and
+  slanted condensed upper-case headings (Barlow Condensed italic), a
+  "five empty stars, 0,0" rating chip on every page header, teal HUD corner
+  brackets on cards and tiles, scanlines and a sodium haze on the page, and the
+  world image with falling rain behind the start page. Nothing flickers; the
+  rain stops for `prefers-reduced-motion`. Its table chrome lives in
+  `apps/table/static/table/css/brand.css`. It is dark only, like every brand.
+- A new brand also needs: its choice in `World.SCSS_FILE_CHOICES`,
+  `table_<brand>.scss` plus
   `apps/table/brand.py`'s `TABLE_BRANDS`, its heading font in `base.html` and
   `table/_brand_css.html`, `sandbox.BRAND_LOOKS`, `OG_STYLES`
   (`apps/portal/wrapup/og_image.py`) and `EMAIL_THEMES` (`apps/portal/email.py`,
-  keyed by the world's extension identifier).
+  keyed by the world's extension identifier). The character sheet PDF's look
+  comes from the rulebook's sheet build (`WorldBook.character_sheet_pdf_*`);
+  nothing reads `World.pdf_background`. The start page passes the world's
+  picture as `--brand-backdrop` (`portal/index/_brand_backdrop.html`, only for
+  the Sternlos theme there, so other brands make no thumbnail) behind its
+  welcome strip and hero.
 - Put Tirakan-only presentation overrides in
   `apps/characters/static/theme/_tirakan_brand.scss`. Do not hard-code Tirakan
   colors into shared component partials.
