@@ -67,6 +67,14 @@ class CharacterVehicle(models.Model):
         default=False,
         help_text=_("Loses 1 structure each round until someone puts the fire out."),
     )
+    jacked_in = models.BooleanField(
+        _("jacked in"),
+        default=False,
+        help_text=_(
+            "Its character steers it as a wire pilot, jacked in through a working "
+            "data jack. Only counts while the jack works."
+        ),
+    )
 
     class Meta:
         ordering = ("id",)

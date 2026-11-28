@@ -16,6 +16,12 @@ from apps.characters.card_list import CardListMixin
 from apps.characters.character_objects import get_character_object_class
 from apps.characters.models import Character, CharacterWeapon
 from apps.characters.views.base import FORBIDDEN, OK, CharacterEditView, id_or_404
+from apps.characters.wire_pilot import (
+    can_wire_pilot,
+    is_jacked_in,
+    jack_in,
+    jack_out_if_unplugged,
+)
 from apps.vehicles.rules import uses_fuel
 
 
@@ -180,6 +186,8 @@ class XhrModifyBodyModificationView(CharacterEditView):
             ]
         modification.save()
         character.clear_aspect_modifiers_cache()
+        # A data jack switched off or out of power jacks its wire pilot out.
+        jack_out_if_unplugged(character)
 
         return JsonResponse(OK)
 
@@ -382,6 +390,16 @@ class XhrCharacterVehicleView(CharacterEditView):
             setattr(row, field, max(getattr(row, field) - 1, 0))
         elif mode == "burning":
             row.is_burning = not row.is_burning
+        elif mode == "jacked_in":
+            # Kabelpilot: jack in (and out of any other vehicle), or out again.
+            # Jacking in needs a working data jack (apps.characters.wire_pilot).
+            if is_jacked_in(row):
+                row.jacked_in = False
+            elif can_wire_pilot(character):
+                jack_in(row)
+                return JsonResponse(OK)
+            else:
+                raise Http404("No working data jack.")
         elif mode == "spend_shield":
             row.shields_used = min(row.shields_used + 1, values.shields_max)
         elif mode == "restore_shield":

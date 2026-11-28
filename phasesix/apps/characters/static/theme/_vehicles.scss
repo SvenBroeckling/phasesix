@@ -847,6 +847,66 @@ button.vehicle-slot {
   }
 }
 
+// Kabelpilot: the wire pilot's state and toggle in the actions block; jacked in, a glowing cable line on its left.
+.vehicle-wire {
+  margin-bottom: .55rem;
+  padding: .45rem .6rem;
+  border: 1px solid rgba(var(--bs-primary-rgb), .25);
+  border-radius: var(--bs-border-radius);
+  background: rgba(var(--bs-black-rgb), .18);
+
+  &.is-jacked {
+    border-color: rgba(var(--bs-primary-rgb), .6);
+    box-shadow: inset 3px 0 0 var(--bs-primary), 0 0 .9rem rgba(var(--bs-primary-rgb), .18);
+  }
+}
+
+.vehicle-wire-head {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+
+  > .gi {
+    font-size: 1.15rem;
+    color: var(--bs-primary);
+  }
+}
+
+.vehicle-wire-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+
+  small {
+    display: block;
+    color: var(--bs-secondary-color);
+    font-size: .75rem;
+    font-weight: 400;
+  }
+}
+
+.vehicle-wire-toggle {
+  border: 1px solid rgba(var(--bs-primary-rgb), .5);
+
+  &[aria-pressed="true"] {
+    color: var(--bs-body-color);
+    border-color: var(--bs-primary);
+    background: rgba(var(--bs-primary-rgb), .2);
+  }
+}
+
+.vehicle-wire-effects {
+  margin: .4rem 0 0;
+  padding-left: 1.6rem;
+  color: var(--bs-secondary-color);
+  font-size: .82rem;
+
+  .is-crash {
+    color: var(--bs-danger-text-emphasis);
+    font-weight: 600;
+  }
+}
+
 .vehicle-driver {
   display: flex;
   flex-direction: column;

@@ -6869,6 +6869,100 @@ class VehicleTabTests(TestCase):
         response = self.client.get(self.fragment)
         self.assertContains(response, f'data-dice-character="{self.character.pk}"')
 
+    def test_a_wire_pilot_jacks_into_one_vehicle_with_a_working_data_jack(self):
+        from django.core.exceptions import ValidationError
+
+        from apps.body_modifications.models import (
+            BodyModification,
+            BodyModificationType,
+            SocketLocation,
+        )
+        from apps.characters.vehicle_sheet import Slot, vehicle_panels
+        from apps.knowledge.kinds.character_gear import VehiclesRelation
+
+        heli = self.own()
+        heli.install(self.mount, self.gun)
+        second = self.character.charactervehicle_set.create(vehicle=self.vehicle)
+
+        def toggle(row):
+            return self.client.post(
+                reverse(
+                    "characters:xhr_character_vehicle",
+                    kwargs={
+                        "pk": self.character.pk,
+                        "vehicle_pk": row.pk,
+                        "mode": "jacked_in",
+                    },
+                )
+            )
+
+        def panel(row):
+            self.character.clear_aspect_modifiers_cache()
+            return next(p for p in vehicle_panels(self.character) if p.row.pk == row.pk)
+
+        rows = VehiclesRelation().for_user(self.owner)
+        # Without a data jack: no wire pilot.
+        self.assertEqual(toggle(heli).status_code, 404)
+        self.assertFalse(panel(heli).can_wire_pilot)
+        with self.assertRaises(ValidationError):
+            rows.update(self.character, heli, {"jacked_in": True})
+        plain = {roll.key: roll.dice for roll in panel(heli).rolls}
+
+        jack_mod = BodyModification.objects.create(
+            name_de="Datenbuchse",
+            type=BodyModificationType.objects.create(name_de="Verbesserungen"),
+            price=0,
+            activation="a",
+            energy_consumption_ma=0,
+            allows_wire_piloting=True,
+        )
+        jack = self.character.characterbodymodification_set.create(
+            body_modification=jack_mod,
+            socket_location=SocketLocation.objects.create(
+                name_de="Kopf", identifier="head"
+            ),
+            is_active=True,
+        )
+        self.assertEqual(toggle(heli).status_code, 200)
+        wired = panel(heli)
+        self.assertTrue(wired.jacked_in)
+        # +1 die on Fahren, the sensors and the mounts' weapons.
+        self.assertEqual(
+            {roll.key: roll.dice for roll in wired.rolls},
+            {key: dice + 1 for key, dice in plain.items()},
+        )
+        heli.refresh_from_db()
+        self.assertTrue(rows.row_values(heli)["jacked_in"])
+        # One vehicle at a time: jacking into the second jacks out of the first.
+        toggle(second)
+        heli.refresh_from_db()
+        self.assertEqual((heli.jacked_in, panel(second).jacked_in), (False, True))
+        # The data jack switched off jacks the wire pilot out.
+        self.client.post(
+            reverse(
+                "characters:xhr_modify_body_modification",
+                kwargs={
+                    "pk": self.character.pk,
+                    "body_modification_pk": jack.pk,
+                    "mode": "switch_active",
+                },
+            )
+        )
+        second.refresh_from_db()
+        self.assertFalse(second.jacked_in)
+        self.assertEqual(toggle(second).status_code, 404)
+        # The mount's caption names its position only once.
+        for name, label, text in (
+            ("Steuerbordrumpf", "Steuerbord", "Steuerbordrumpf"),
+            ("Bug des Steuerbordrumpfs", "Bug", "Bug des Steuerbordrumpfs"),
+            ("Dach", "Fahrerseite", "Fahrerseite, Dach"),
+        ):
+            with self.subTest(name=name):
+                mount = SimpleNamespace(name=name)
+                self.assertEqual(
+                    Slot(mount, "top", "", position_label=label).place_text, text
+                )
+
     def slot(self, row, user=None, **params):
         if user is not None:
             self.client.force_login(user)

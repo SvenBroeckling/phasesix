@@ -7,12 +7,38 @@
   vehicle token panel with its driver choice, table/_vehicle_driver.html); that host leaves the drive roll out of
   `panel.rolls`. Needs `object`, `panel`, `row`.
 {% endcomment %}
-{% if panel.rolls or drive_choice_template or may_edit %}
+{% if panel.rolls or drive_choice_template or may_edit or panel.can_wire_pilot %}
   <section class="vehicle-actions" aria-labelledby="vehicle-actions-{{ row.pk }}">
     <div class="vehicle-gauge-head">
       <h4 class="vehicle-gauge-label" id="vehicle-actions-{{ row.pk }}"><i class="fas fa-dice-five" aria-hidden="true"></i> {% trans "Actions" %}</h4>
       {% trans "Rolls" as label %}{% include "characters/fragments/_vehicle_rule_help.html" with topic="rolls" %}
     </div>
+    {# Kabelpilot (apps.characters.wire_pilot): only with a data jack; jacked in, the rolls below carry the +1 die. #}
+    {% if panel.can_wire_pilot or row.jacked_in %}
+      <div class="vehicle-wire{% if panel.jacked_in %} is-jacked{% endif %}">
+        <div class="vehicle-wire-head">
+          <i class="gi gi-delapouite-plug" aria-hidden="true"></i>
+          <span class="vehicle-wire-title">
+            {% trans "Wire pilot" %}
+            <small>{% if panel.jacked_in %}{% trans "jacked in" %}{% elif row.jacked_in %}{% trans "jacked out: the data jack doesn't work" %}{% else %}{% trans "not jacked in" %}{% endif %}</small>
+          </span>
+          {% if may_edit and panel.can_wire_pilot %}
+            <button type="button" class="btn btn-sm vehicle-wire-toggle" aria-pressed="{{ panel.jacked_in|yesno:'true,false' }}"
+                    data-action-trigger-event-after="refresh-character-vehicles"
+                    data-action-trigger-url="{% url 'characters:xhr_character_vehicle' pk=object.id vehicle_pk=row.pk mode='jacked_in' %}">
+              {% if panel.jacked_in %}{% trans "Jack out" %}{% else %}{% trans "Jack in" %}{% endif %}
+            </button>
+          {% endif %}
+        </div>
+        {% if panel.jacked_in %}
+          <ul class="vehicle-wire-effects">
+            <li>{% trans "+1 die on driving, sensors and the mounts' weapons" %}</li>
+            <li>{% trans "The vehicle gets an extra action." %}</li>
+            <li{% if values.structure == 0 %} class="is-crash"{% endif %}>{% trans "If it crashes: Geschockt 2 for the wire pilot." %}</li>
+          </ul>
+        {% endif %}
+      </div>
+    {% endif %}
     {% if drive_choice_template %}{% include drive_choice_template %}{% endif %}
     <div class="vehicle-action-grid">
       {% for roll in panel.rolls %}

@@ -89,7 +89,7 @@ class BodyModificationAdmin(ModelAdmin):
                         "price",
                     ),
                     ("bio_strain", "energy_consumption_ma", "charges"),
-                    ("usable_in_combat",),
+                    ("usable_in_combat", "allows_wire_piloting"),
                     (
                         "activation",
                         "dice_roll_string",
