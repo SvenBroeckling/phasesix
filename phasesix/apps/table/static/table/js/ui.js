@@ -121,11 +121,21 @@ export function setValue(control, value, selects = false) {
 }
 
 /**
- * The first letters of a name's first two words, for a token or avatar without a picture.
+ * The first letters of a name's first two words, for a token or avatar without a picture. A
+ * trailing "(…)" is left out (a vehicle's or pet's owner: "Späher (Tilda)" gives "S"), and so is
+ * whatever precedes a word's first letter or digit (quotes, brackets, dashes).
  * @param {string | null | undefined} name
  * @param {string} [fallback]  for an empty name
  */
 export function initials(name, fallback = "?") {
-  const parts = (name || "").trim().split(/\s+/).filter(Boolean);
-  return parts.slice(0, 2).map((part) => part[0].toUpperCase()).join("") || fallback;
+  const text = (name || "").trim();
+  const firsts = (/** @type {string} */ value) =>
+    value
+      .split(/\s+/)
+      .map((word) => word.match(/[\p{L}\p{N}]/u)?.[0])
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((letter) => /** @type {string} */ (letter).toUpperCase())
+      .join("");
+  return firsts(text.replace(/\s*\([^()]*\)?\s*$/u, "")) || firsts(text) || fallback;
 }

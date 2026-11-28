@@ -10,7 +10,7 @@
   and the search and the filters ask the server (searchable_object_card_list.js and the list's
   GET parameters in apps.characters.card_list). Context from the searchable_object_card_list
   tag: character_object, panes ([(pane, first page or None)]), initial_pane, list_url,
-  card_filters and the card context (budget, owned_ids, add_button, link_to_detail, world).
+  card_filters, search_q (a search the list opened with, ?q=) and the card context (budget, owned_ids, add_button, link_to_detail, world).
 {% endcomment %}
 {% with category_panes=character_object.category_panes %}
   <div class="row searchable-object-card-list"
@@ -56,7 +56,7 @@
           <span class="input-group-text" aria-hidden="true"><i class="fas fa-search" aria-hidden="true"></i></span>
           {# Shown while the server answers a search (.is-searching on the list); before the input, which keeps the group's rounded end. #}
           <span class="spinner-border spinner-border-sm searchable-object-card-list-spinner" aria-hidden="true"></span>
-          <input type="text" class="form-control search-objects-input" placeholder="{% trans 'Search' %}" aria-label="{% trans 'Search' %}" autocomplete="off">
+          <input type="text" class="form-control search-objects-input" placeholder="{% trans 'Search' %}" aria-label="{% trans 'Search' %}" autocomplete="off"{% if search_q %} value="{{ search_q }}"{% endif %}>
         </div>
 
         {% if card_filters %}

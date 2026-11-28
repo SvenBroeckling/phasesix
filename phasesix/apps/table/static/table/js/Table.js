@@ -563,6 +563,7 @@ export class Table {
       onError: (message) => this.hud.notify(message, "error"),
       onShowcase: (source) => this.showcaseSource(source),
       snapDrop: (at) => this._snapDrop(at),
+      isMaster: () => this.isMaster,
     });
     this.propPicker = new PropPicker({
       root,

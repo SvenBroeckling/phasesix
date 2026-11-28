@@ -655,6 +655,7 @@ def table_labels() -> dict[str, str]:
             "table", "Drag onto the table, or click to place in the middle"
         ),
         "tokens.characters": pgettext("table", "Player characters"),
+        "tokens.pregens": pgettext("table", "Predefined characters"),
         "tokens.npcs": pgettext("table", "NPCs"),
         "tokens.pets": pgettext("table", "Companions"),
         "tokens.vehicles": pgettext("table", "Vehicles"),

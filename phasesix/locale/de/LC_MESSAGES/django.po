@@ -4615,12 +4615,6 @@ msgctxt "body modification"
 msgid "off"
 msgstr "aus"
 
-#: apps/characters/sheet_pdf.py:312
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:224
-msgctxt "vehicle damage"
-msgid "Engine"
-msgstr "Motor"
-
 #: apps/characters/sheet_pdf.py:314
 #: apps/characters/templates/characters/fragments/_vehicle_panel.html:224
 msgctxt "vehicle damage"
@@ -5160,11 +5154,6 @@ msgctxt "body modification"
 msgid "On"
 msgstr "An"
 
-#: apps/characters/templates/characters/fragments/_body_modifications_socket_location.html:33
-msgctxt "body modification"
-msgid "Off"
-msgstr "Aus"
-
 #: apps/characters/templates/characters/fragments/_body_modifications_socket_location.html:38
 #: apps/characters/templates/characters/fragments/combat.html:284
 #: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:15
@@ -5439,41 +5428,6 @@ msgstr "Schablonen wählen"
 msgid "Biostrain and Energy"
 msgstr "Biolast und Energie"
 
-#: apps/characters/templates/characters/fragments/body_modifications.html:10
-msgid ""
-"\n"
-"            Body modifications are permanent changes to your character's "
-"physique.\n"
-"            These modifications introduce bio-strain, which can be\n"
-"            dangerous.\n"
-"          "
-msgstr ""
-"\n"
-"    Körpermodifikationen sind dauerhafte Veränderungen des Körperbaus.\n"
-"    Diese Veränderungen führen zu einer biologischen Belastung, die "
-"gefährlich sein kann.\n"
-"    "
-
-#: apps/characters/templates/characters/fragments/body_modifications.html:29
-msgid "Energy Consumption"
-msgstr "Energiebedarf"
-
-#: apps/characters/templates/characters/fragments/body_modifications.html:31
-msgid ""
-"\n"
-"            Energy is the amount of power your body modifications have "
-"available.\n"
-"            The energy-producing body modifications and the energy-consuming "
-"body modifications need to be balanced.\n"
-"          "
-msgstr ""
-"\n"
-"Energie ist die Menge an Leistung, die den Körpermodifikationen zur "
-"Verfügung steht.\n"
-"Energieerzeugende und energieverbrauchende Körpermodifikationen müssen im "
-"Gleichgewicht sein.\n"
-"     "
-
 #: apps/characters/templates/characters/fragments/body_modifications.html:38
 #: apps/characters/templates/characters/sidebar/biostrain.html:11
 #: apps/characters/views/sheet.py:293
@@ -5485,30 +5439,6 @@ msgstr "Erzeugte Energie"
 #: apps/characters/views/sheet.py:294
 msgid "Energy consumed"
 msgstr "Verbrauchte Energie"
-
-#: apps/characters/templates/characters/fragments/body_modifications.html:55
-msgid "Head"
-msgstr "Kopf"
-
-#: apps/characters/templates/characters/fragments/body_modifications.html:68
-msgid "Left Arm"
-msgstr "Linker Arm"
-
-#: apps/characters/templates/characters/fragments/body_modifications.html:79
-msgid "Torso"
-msgstr "Torso"
-
-#: apps/characters/templates/characters/fragments/body_modifications.html:90
-msgid "Right Arm"
-msgstr "Rechter Arm"
-
-#: apps/characters/templates/characters/fragments/body_modifications.html:103
-msgid "Left Leg"
-msgstr "Linkes Bein"
-
-#: apps/characters/templates/characters/fragments/body_modifications.html:114
-msgid "Right Leg"
-msgstr "Rechtes Bein"
 
 #: apps/characters/templates/characters/fragments/character.html:15
 #: apps/curators_desk/views.py:260 apps/curators_desk/views.py:330
@@ -23047,14 +22977,6 @@ msgstr "Passwort zurücksetzen"
 msgid "Enter your email address to reset your password."
 msgstr "Gib deine E-Mail Adresse ein, um dein Passwort zurückzusetzen."
 
-#: templates/shared/_favorite_button.html:7
-msgid "Remove from favorites"
-msgstr "Von Favoriten entfernen"
-
-#: templates/shared/_favorite_button.html:7
-msgid "Add to favorites"
-msgstr "Zu Favoriten hinzufügen"
-
 #: templates/shared/_open_in_new_tab.html:7
 msgid "Open in a new tab"
 msgstr "In neuem Tab öffnen"
@@ -23071,6 +22993,16 @@ msgstr "Bereiche"
 #: templates/shared/page_toolbar.html:41
 msgid "Page actions"
 msgstr "Seitenaktionen"
+
+#: apps/table/labels.py:658
+msgctxt "table"
+msgid "Predefined characters"
+msgstr "Vorgefertigte Charaktere"
+
+#: templates/shared/_favorite_button.html:9
+msgctxt "favorite toggle"
+msgid "Favorite"
+msgstr "Favorit"
 
 #~ msgid "Name and removal"
 #~ msgstr "Name und Entfernen"

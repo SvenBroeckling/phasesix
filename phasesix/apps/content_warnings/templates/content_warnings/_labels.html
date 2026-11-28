@@ -5,7 +5,8 @@
   buttons of cards; "list", "aside" and "detail" are a real <ul>. No variant has a warning mark. "quiet" is a muted
   line of text for list cards and the story pages: a short caption ("Content notes", hidden from screen readers, who
   hear it as the list's label), the topics separated by dots and "and n more" written out; "list" puts the same
-  caption before its labels. ``caption`` False leaves the caption out under a heading that names the list. "detail" sits in a section whose heading names
+  caption before its labels. ``caption`` False (``headed``) leaves the caption and the list's own label out under a
+  heading that names the list, so screen readers hear the name once. "detail" sits in a section whose heading names
   it, so it has no label of its own, and writes each topic's description out next to its name; the others carry it
   as a tooltip. "+n" is a quiet label with its text for screen readers, kept on one row with the last label in the
   span variant. ``cut``: the labels past it are set off and a note says that list cards show only the first ones.
@@ -15,7 +16,7 @@
   {% if entries %}
     {% if quiet %}{% trans "Content notes" as list_label %}{% else %}{% trans "Content warnings" as list_label %}{% endif %}
     {% if caption and not inline %}<p class="content-warning-labels-title" aria-hidden="true">{{ list_label }}</p>{% endif %}
-    <{{ list_tag }} class="content-warning-labels{% if variant %} is-{{ variant }}{% endif %}"{% if inline %} role="list"{% endif %}{% if variant != "detail" %} aria-label="{{ list_label }}"{% endif %} data-content-warning-labels>
+    <{{ list_tag }} class="content-warning-labels{% if variant %} is-{{ variant }}{% endif %}"{% if inline %} role="list"{% endif %}{% if variant != "detail" and not headed %} aria-label="{{ list_label }}"{% endif %} data-content-warning-labels>
       {% if caption and inline %}<span class="content-warning-labels-title" aria-hidden="true">{{ list_label }}</span>{% endif %}
       {% for entry in entries %}
         {% if more and forloop.last and not variant %}<span class="content-warning-labels-tail" role="none">{% endif %}

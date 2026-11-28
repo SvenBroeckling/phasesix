@@ -539,6 +539,7 @@ const ENGLISH = {
   "tokens.error": "Could not load the token list: {message}",
   "tokens.hint": "Drag onto the table, or click to place in the middle",
   "tokens.characters": "Player characters",
+  "tokens.pregens": "Predefined characters",
   "tokens.npcs": "NPCs",
   "tokens.pets": "Companions",
   "tokens.vehicles": "Vehicles",
