@@ -1,4 +1,4 @@
-// Theme build marker: 2026-11-28 ST3 rework: text over the Sternlos backdrop
+// Theme build marker: 2026-11-28 Sternlos: still rain, no animation
 
 @import "palette_sternlos";
 
@@ -14,9 +14,9 @@
  * - Caution: a sodium-orange hazard band runs under the navigation and above the footer.
  * - Augmented reality: panels and cards wear teal HUD corner brackets instead of rounded frames.
  * - The street: scanlines over wet asphalt with a sodium haze; on the start and world pages the epoch
- *   image fills the header, with rain falling over it.
+ *   image fills the header, with still rain streaks over it.
  *
- * Nothing flickers. The rain is the only motion and stops for prefers-reduced-motion. No image is
+ * Nothing moves or flickers. No image is
  * loaded on ordinary pages (the textures are gradients); the start page shows the world image.
  */
 
@@ -59,12 +59,12 @@ $sternlos-tube: $body-emphasis-color-dark;
     );
 }
 
-// Rain over a picture: thin slanted streaks on a layer twice the height that slides down. Only the
-// transform moves (composited, no repaint); the layer stands still for prefers-reduced-motion.
+// Rain over a picture: thin slanted streaks on a still layer (no animation: it distracted and cost
+// frames).
 @mixin sternlos-rain {
     content: "";
     position: absolute;
-    inset: -100% 0 0;
+    inset: 0;
     z-index: 0;
     pointer-events: none;
     background:
@@ -81,20 +81,6 @@ $sternlos-tube: $body-emphasis-color-dark;
             transparent calc(3.7rem + 1px) 5.1rem
         );
 
-    @media (prefers-reduced-motion: no-preference) {
-        animation: sternlos-rain 1.6s linear infinite;
-        will-change: transform;
-    }
-}
-
-@keyframes sternlos-rain {
-    from {
-        transform: translate3d(0, 0, 0);
-    }
-
-    to {
-        transform: translate3d(-0.6rem, 50%, 0);
-    }
 }
 
 /* ---- The street: asphalt, sodium haze, scanlines ------------------------------------------- */

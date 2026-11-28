@@ -159,8 +159,8 @@ restrained brand-specific overrides.
   slanted condensed upper-case headings (Barlow Condensed italic), a
   "five empty stars, 0,0" rating chip on every page header, teal HUD corner
   brackets on cards and tiles, scanlines and a sodium haze on the page, and the
-  world image with falling rain behind the start page. Nothing flickers; the
-  rain stops for `prefers-reduced-motion`. Its table chrome lives in
+  world image with still rain streaks behind the start page. Nothing moves or
+  flickers: the user found an animated rain annoying and slow. Its table chrome lives in
   `apps/table/static/table/css/brand.css`. It is dark only, like every brand.
 - A new brand also needs: its choice in `World.SCSS_FILE_CHOICES`,
   `table_<brand>.scss` plus
