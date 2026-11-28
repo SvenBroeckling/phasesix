@@ -160,7 +160,10 @@ class RecipesTest(CharacterTestCase):
 
     def test_add_and_remove_a_recipe(self):
         available = self.call("read", path=self.path("recipes", "available.md"))
-        self.assertIn(f"* Salve - id {self.salve.pk}", available)
+        # The catalog links the recipe's document (recipe_objects).
+        self.assertIn(
+            f"* [Salve](/recipes/{self.salve.pk}.md) - id {self.salve.pk}", available
+        )
         self.assertNotIn("Foreign brew", available)
         index = self.path("recipes")
         self.assertIn(

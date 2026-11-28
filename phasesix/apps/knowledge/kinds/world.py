@@ -281,6 +281,11 @@ class WorldConcept(WorldDoc):
             Entry(link("wiki-index", world=world.slug), "All wiki pages", None),
             Entry(link("world-foes", world=world.slug), "Foes", None),
             Entry(
+                link("world-recipes", world=world.slug),
+                "Recipes",
+                "Which canon potion recipes the world can brew.",
+            ),
+            Entry(
                 link("world-image-prompt", world=world.slug),
                 "Image prompt",
                 "Read it before you generate any image for this world.",
@@ -418,7 +423,8 @@ class WorldIndex(WorldDoc):
         intro = (
             f"The wiki of {world.name}. All pages: "
             f"{link('wiki-index', world=world.slug)}, foes: "
-            f"{link('world-foes', world=world.slug)}."
+            f"{link('world-foes', world=world.slug)}, recipes: "
+            f"{link('world-recipes', world=world.slug)}."
         )
         return index(world.name, {"Wiki": pages}, intro=intro)
 
