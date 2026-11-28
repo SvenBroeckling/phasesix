@@ -129,7 +129,9 @@ def chronicle_context(plot, user, world, page_url):
     are the plot's virtual tables ``user`` may look at in the read-only
     preview (``Table.may_preview``: whoever may read this chronicle), each
     with ``preview_url``, which leads back to ``page_url``.
-    ``content_warnings`` are the plot's, all of them, in the author's order.
+    ``content_warnings`` are the plot's, all of them, in the author's order;
+    ``content_warnings_described`` tells whether one has a description (the
+    page's "Descriptions" disclosure).
     """
     chronicle = Chronicle(plot)
     for pregen in chronicle.pregens:
@@ -144,6 +146,7 @@ def chronicle_context(plot, user, world, page_url):
     for table in tables:
         preview_url = reverse("table:preview", kwargs={"pk": table.pk})
         table.preview_url = f"{preview_url}?{urlencode({'back': page_url})}"
+    content_warnings = plot_warnings(plot)
     return {
         "chronicle": chronicle,
         "gm_view": may_see_spoilers(plot, user),
@@ -151,7 +154,10 @@ def chronicle_context(plot, user, world, page_url):
         "may_edit_plot": plot.may_edit(user),
         "tables": tables,
         "opengraph": chronicle.opengraph,
-        "content_warnings": plot_warnings(plot),
+        "content_warnings": content_warnings,
+        "content_warnings_described": any(
+            entry.description for entry in content_warnings
+        ),
     }
 
 

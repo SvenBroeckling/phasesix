@@ -7746,7 +7746,7 @@ msgstr "Thema wählen"
 
 #: apps/content_warnings/templates/content_warnings/campaign/_editor_add_list.html:27
 msgid "Every topic of the list is a content warning already."
-msgstr "Alle Themen der Liste sind schon Inhaltshinweise."
+msgstr "Alle Themen der Liste stehen schon in den Inhaltshinweisen."
 
 #: apps/content_warnings/templates/content_warnings/campaign/_editor_body.html:8
 msgid "Content warnings in order"
