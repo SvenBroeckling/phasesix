@@ -1,0 +1,19 @@
+{% load i18n %}
+{% comment %}
+  The rules of a character's vehicle (the vehicle panel's help buttons, characters/fragments/_vehicle_rule_help.html):
+  the rulebook's rules that apply to it (apps.vehicles.rules.vehicle_rules: shields, fuel and the autopilot only where
+  it has them), the asked `topic` first.
+{% endcomment %}
+<div class="sidebar-stack">
+  <dl class="sidebar-legend">
+    {% for rule in rules %}
+      <div class="sidebar-legend-item{% if rule.key == topic %} is-current{% endif %}">
+        <dt><i class="{{ rule.icon }}" aria-hidden="true"></i></dt>
+        <dd>
+          <span class="sidebar-legend-name">{{ rule.title }}</span>
+          {{ rule.text }}
+        </dd>
+      </div>
+    {% endfor %}
+  </dl>
+</div>

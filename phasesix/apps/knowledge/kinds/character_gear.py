@@ -48,6 +48,7 @@ from apps.knowledge.kinds.character_relations import (
 from apps.knowledge.kinds.rules_objects import Choice, RowList
 from apps.rules.models import filter_for_extensions
 from apps.vehicles.models import VehicleMount
+from apps.vehicles.rules import uses_fuel
 
 CONDITION_HINT = (
     "Condition in percent, 0 to 100; the sheet's damage and repair buttons "
@@ -596,8 +597,16 @@ class VehiclesRelation(GearRelation):
                 "game master rolls on the damage table, at all of it it is a wreck."
             ),
             "shields_used": f"Shields spent this round, 0 to {values.shields_max}.",
-            "fuel": "The fuel gauge: 3 full, 2 half, 1 reserve, 0 empty.",
-            "engine_hits": "Damage results on the engine, 0 to 6: Tempo -1 each.",
+            # Only a vehicle with an engine keeps a fuel gauge (``apps.vehicles.rules``).
+            **(
+                {"fuel": "The fuel gauge: 3 full, 2 half, 1 reserve, 0 empty."}
+                if uses_fuel(row.vehicle)
+                else {}
+            ),
+            "engine_hits": (
+                "Damage results on the drive (engine, team, rowers or rigging), "
+                "0 to 6: Tempo -1 each."
+            ),
             "steering_hits": "Damage results on the steering, 0 to 6: Handling -1 each.",
             "is_burning": "true while it burns: 1 structure per round until put out.",
             "machinery": INSTALLED_MACHINERY.field_hint(self.user),
@@ -656,8 +665,9 @@ class VehiclesRelation(GearRelation):
                 {"machinery": name, **changes} for name, changes in values.sources
             ]
             or None,
-            "fuel": row.fuel,
-            "fuel_gauge": row.get_fuel_display(),
+            # A vehicle without an engine has no fuel gauge.
+            "fuel": row.fuel if uses_fuel(vehicle) else None,
+            "fuel_gauge": row.get_fuel_display() if uses_fuel(vehicle) else None,
             "engine_hits": row.engine_hits,
             "steering_hits": row.steering_hits,
             "is_burning": row.is_burning,
