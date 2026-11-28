@@ -677,12 +677,13 @@ class Driver:
     dice: int
 
 
-def vehicle_drivers(token, user, handling):
+def vehicle_drivers(token, user, handling, owner_bonus=0):
     """The characters at the token's table the user may roll for (the GM all,
     a player their own) who roll in the vehicle character's room: the
     campaign's player characters and the characters with a token on the
     table, the vehicle's owner first, each with Driving + ``handling`` dice
-    (at least 1)."""
+    (at least 1). The owner adds ``owner_bonus``: one die as the vehicle's
+    wire pilot, jacked in (``apps.characters.wire_pilot``)."""
     from apps.characters.models import CharacterSkill
 
     owner = token.character_vehicle.character
@@ -712,7 +713,11 @@ def vehicle_drivers(token, user, handling):
     }
     # At least one die: "0d6" is no roll.
     return [
-        Driver(character, max(driving.get(character.pk, 0) + handling, 1))
+        Driver(
+            character,
+            max(driving.get(character.pk, 0) + handling, 1)
+            + (owner_bonus if character.pk == owner.pk else 0),
+        )
         for character in characters
     ]
 
@@ -750,7 +755,12 @@ class VehiclePanelView(TemplateView):
         # owner's own Driving.
         drive = next((roll for roll in panel.rolls if roll.key == "drive"), None)
         panel.rolls = [roll for roll in panel.rolls if roll.key != "drive"]
-        drivers = vehicle_drivers(self.token, self.request.user, panel.values.handling)
+        drivers = vehicle_drivers(
+            self.token,
+            self.request.user,
+            panel.values.handling,
+            owner_bonus=1 if panel.jacked_in else 0,
+        )
         context.update(
             token=self.token,
             object=character,

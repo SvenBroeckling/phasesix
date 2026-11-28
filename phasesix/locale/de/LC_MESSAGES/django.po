@@ -23004,6 +23004,51 @@ msgctxt "favorite toggle"
 msgid "Favorite"
 msgstr "Favorit"
 
+msgid "Its wearer can jack into a vehicle or drone as a wire pilot while it works (switched on and powered), like a data jack."
+msgstr "Wer sie trägt, kann sich als Kabelpilot in ein Fahrzeug oder eine Drohne einklinken, solange sie arbeitet (eingeschaltet und mit Energie versorgt), wie mit einer Datenbuchse."
+
+msgid "jacked in"
+msgstr "eingeklinkt"
+
+msgid "Its character steers it as a wire pilot, jacked in through a working data jack. Only counts while the jack works."
+msgstr "Der Charakter steuert es als Kabelpilot, eingeklinkt über eine funktionierende Datenbuchse. Zählt nur, solange die Buchse arbeitet."
+
+msgid "Wire pilot"
+msgstr "Kabelpilot"
+
+msgid "jacked out: the data jack doesn't work"
+msgstr "ausgeklinkt: Die Datenbuchse arbeitet nicht"
+
+msgid "not jacked in"
+msgstr "nicht eingeklinkt"
+
+msgid "Jack out"
+msgstr "Ausklinken"
+
+msgid "Jack in"
+msgstr "Einklinken"
+
+msgid "+1 die on driving, sensors and the mounts' weapons"
+msgstr "+1 Würfel auf Fahren, Sensoren und die Waffen der Aufbauten"
+
+msgid "If it crashes: Geschockt 2 for the wire pilot."
+msgstr "Crasht es, erhält der Kabelpilot Geschockt 2."
+
+msgid "Wire pilot: +1 die"
+msgstr "Kabelpilot: +1 Würfel"
+
+msgid "With a data jack the character jacks into the vehicle; jacking in costs an action, and so does jacking out. Jacked in, they steer without the remote-control penalty and roll one die more on Driving and on rolls with the vehicle's sensors and the weapons on its mounts, and the vehicle gets an extra action. A wire pilot is jacked into one vehicle at a time. If the vehicle crashes, the wire pilot gains Geschockt 2; if the data jack fails (ICE, an energy deficit), they are jacked out at once."
+msgstr "Mit einer Datenbuchse klinkt sich der Charakter direkt in das Fahrzeug ein. Das Einklinken kostet ebenso eine Aktion wie das Ausklinken. Eingeklinkt steuert er ohne den Malus der Fernsteuerung, erhält einen Würfel mehr auf Fahren und ebenso auf Proben mit den Sensoren und den Waffen der Aufbauten, und das Fahrzeug bekommt eine zusätzliche Aktion. Ein Kabelpilot kann immer nur in einem Fahrzeug eingeklinkt sein. Crasht das Fahrzeug, so erhält er Geschockt 2. Fällt die Datenbuchse aus, etwa durch ICE oder ein Energiedefizit, so ist er sofort ausgeklinkt."
+
+msgid "allows wire piloting"
+msgstr "erlaubt Kabelpiloten"
+
+msgid "The vehicle gets an extra action."
+msgstr "Das Fahrzeug bekommt eine zusätzliche Aktion."
+
+msgid "Driving: the skill plus the handling. Aircraft, ships and spaceships also need the knowledge Aviation, Seafaring or Astronomy, else minimum roll +2. Shooting from a moving vehicle: minimum roll +1, from tempo 4 +2; the driver who shoots has +2 on the shot and on the next Driving roll."
+msgstr "Fahren: die Fertigkeit plus das Handling. Für Flugzeuge braucht man zusätzlich das Wissen Luftfahrt, für Schiffe Seefahrt und für Raumschiffe Astronomie, sonst ist der Mindestwurf um 2 erhöht. Aus einem fahrenden Fahrzeug schießen Insassen mit Mindestwurf +1, ab Tempo 4 mit +2. Schießt der Fahrer selbst, so ist der Mindestwurf für den Schuss und für seine nächste Probe auf Fahren um 2 erhöht."
+
 #~ msgid "Name and removal"
 #~ msgstr "Name und Entfernen"
 

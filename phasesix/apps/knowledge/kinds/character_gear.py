@@ -38,6 +38,12 @@ from apps.characters.models import (
     CharacterWeapon,
 )
 from apps.characters.vehicle_sheet import offered_machinery
+from apps.characters.wire_pilot import (
+    can_wire_pilot,
+    is_jacked_in,
+    jack_in,
+    jack_out_if_unplugged,
+)
 from apps.knowledge.docs import assign, check_range, check_ranges, link
 from apps.knowledge.kinds.character_relations import (
     Relation,
@@ -337,6 +343,17 @@ class BodyModificationsRelation(GearRelation):
         ),
     }
 
+    def update(self, character, row, fields):
+        super().update(character, row, fields)
+        character.clear_aspect_modifiers_cache()
+        # A data jack switched off or out of power jacks its wire pilot out.
+        jack_out_if_unplugged(character)
+
+    def remove(self, character, row):
+        super().remove(character, row)
+        character.clear_aspect_modifiers_cache()
+        jack_out_if_unplugged(character)
+
     def rows(self, character):
         # Through the character, so every row shares its body_modification_power.
         return character.characterbodymodification_set.select_related(
@@ -609,12 +626,27 @@ class VehiclesRelation(GearRelation):
             ),
             "steering_hits": "Damage results on the steering, 0 to 6: Handling -1 each.",
             "is_burning": "true while it burns: 1 structure per round until put out.",
+            "jacked_in": (
+                "true: the character steers it as a wire pilot (Kabelpilot), jacked in "
+                "through a working data jack (+1 die on driving, sensors and the mounts' "
+                "weapons, an extra action); one vehicle at a time, jacking in here jacks "
+                "out of the others. false jacks out."
+            ),
             "machinery": INSTALLED_MACHINERY.field_hint(self.user),
             "protection_used": PROTECTION_USED.field_hint(self.user),
         }
 
     def update(self, character, row, fields):
         fields = dict(fields)
+        jack = fields.pop("jacked_in", None)
+        if jack is not None:
+            if not isinstance(jack, bool):
+                raise ValidationError("jacked_in: expected true or false")
+            if jack and not can_wire_pilot(character):
+                raise ValidationError(
+                    "jacked_in: the character has no working data jack (a body "
+                    "modification that allows wire piloting, switched on and powered)"
+                )
         lists = {
             rows.name: rows.parse(fields.pop(rows.name), self.user, row)
             for rows in (INSTALLED_MACHINERY, PROTECTION_USED)
@@ -629,6 +661,11 @@ class VehiclesRelation(GearRelation):
         check_ranges(row, fields, self.ranges(row))
         with transaction.atomic():
             row.save()
+            if jack:
+                jack_in(row)
+            elif jack is False:
+                row.jacked_in = False
+                row.save(update_fields=["jacked_in"])
             if "machinery" in lists:
                 INSTALLED_MACHINERY.replace(row, lists["machinery"])
                 row.refresh_from_db()
@@ -671,6 +708,8 @@ class VehiclesRelation(GearRelation):
             "engine_hits": row.engine_hits,
             "steering_hits": row.steering_hits,
             "is_burning": row.is_burning,
+            # Only while the data jack works (apps.characters.wire_pilot).
+            "jacked_in": is_jacked_in(row),
             "is_badly_damaged": row.is_badly_damaged,
             "is_wreck": row.is_wreck,
             "mounts": [

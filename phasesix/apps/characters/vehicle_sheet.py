@@ -99,7 +99,8 @@ class Slot:
     def place_text(self):
         """Where the mount sits: its position's name and its own name, once if they're the same."""
         name = self.mount.name or ""
-        if not self.position_label or name.casefold() == self.position_label.casefold():
+        # A name that says the position already ("Steuerbordrumpf" at Steuerbord) needs no prefix.
+        if not self.position_label or self.position_label.casefold() in name.casefold():
             return name
         return f"{self.position_label}, {name}" if name else self.position_label
 
@@ -144,6 +145,10 @@ class VehiclePanel:
     kind_icon: str
     sources: tuple = ()
     fuel_levels: list = field(default_factory=list)
+    #: Kabelpilot (apps.characters.wire_pilot): whether the character could jack in now (a working data jack),
+    #: and whether they steer this vehicle jacked in.
+    can_wire_pilot: bool = False
+    jacked_in: bool = False
 
     @property
     def vehicle(self):
@@ -182,12 +187,17 @@ def _damage_potential(weapon):
     return 0
 
 
-def vehicle_rolls(row, values, driving, shooting):
+def vehicle_rolls(row, values, driving, shooting, jacked_in=False):
     """The rolls of a character's vehicle: Fahren with the handling, the
     sensors, the autopilot and an attack per mode of each installed,
-    operational weapon."""
+    operational weapon. A wire pilot (``jacked_in``) rolls one die more on
+    Fahren, the sensors and the mounts' weapons (rulebook, Kabelpiloten)."""
+    from apps.characters.wire_pilot import DRIVING_BONUS
+
     vehicle = row.vehicle
     name = row.display_name
+    bonus = DRIVING_BONUS if jacked_in else 0
+    wired = (". " + str(_("Wire pilot: +1 die"))) if jacked_in else ""
     rolls = []
     description = _("Driving with handling %(handling)+d") % {
         "handling": values.handling
@@ -201,9 +211,9 @@ def vehicle_rolls(row, values, driving, shooting):
         Roll(
             "drive",
             _("Driving"),
-            max(driving + values.handling, 0),
+            max(driving + values.handling, 0) + bonus,
             f"{name}: {_('Driving')}",
-            description,
+            description + wired,
             "gi gi-delapouite-steering-wheel",
         )
     )
@@ -212,9 +222,9 @@ def vehicle_rolls(row, values, driving, shooting):
             Roll(
                 "sensors",
                 _("Sensors"),
-                values.sensors,
+                values.sensors + bonus,
                 f"{name}: {_('Sensors')}",
-                _("The vehicle's own perception"),
+                str(_("The vehicle's own perception")) + wired,
                 "gi gi-lorc-radar-sweep",
             )
         )
@@ -243,9 +253,9 @@ def vehicle_rolls(row, values, driving, shooting):
                 Roll(
                     f"attack-{installed.pk}-{mode.pk}",
                     f"{installed.machinery}: {mode}",
-                    max(shooting + mode.dice_bonus + potential, 0),
+                    max(shooting + mode.dice_bonus + potential, 0) + bonus,
                     f"{name}: {installed.machinery} ({mode})",
-                    from_vehicle,
+                    str(from_vehicle) + wired,
                     "gi gi-delapouite-crosshair",
                 )
             )
@@ -340,11 +350,16 @@ def vehicle_panels(character):
     )
     if not rows:
         return []
+    from apps.characters.wire_pilot import can_wire_pilot
+
     driving = _skill_value(character, "Driving")
     shooting = _skill_value(character, "Shooting")
+    # Whether the jack works, once per character (it is a power state of the body modifications).
+    can_pilot = can_wire_pilot(character)
     panels = []
     for row in rows:
         values = row.values()
+        jacked_in = row.jacked_in and can_pilot
         installed = {
             item.mount_id: item for item in row.charactervehiclemachinery_set.all()
         }
@@ -377,7 +392,7 @@ def vehicle_panels(character):
                     for protection_type, total in values.protection.items()
                     if total
                 ],
-                rolls=vehicle_rolls(row, values, driving, shooting),
+                rolls=vehicle_rolls(row, values, driving, shooting, jacked_in),
                 kind_icon=KIND_ICONS.get(
                     row.vehicle.type.kind, "gi-delapouite-city-car"
                 ),
@@ -386,6 +401,8 @@ def vehicle_panels(character):
                     (level, dict(CharacterVehicle.FUEL_CHOICES)[level])
                     for level in FUEL_LEVELS
                 ],
+                can_wire_pilot=can_pilot,
+                jacked_in=jacked_in,
             )
         )
     return panels

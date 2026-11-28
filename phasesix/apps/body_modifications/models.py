@@ -92,6 +92,14 @@ class BodyModification(
     energy_consumption_ma = models.IntegerField(_("energy consumption (mA)"), default=1)
     charges = models.IntegerField(_("charges"), null=True, blank=True)
     usable_in_combat = models.BooleanField(_("usable in combat"), default=False)
+    allows_wire_piloting = models.BooleanField(
+        _("allows wire piloting"),
+        default=False,
+        help_text=_(
+            "Its wearer can jack into a vehicle or drone as a wire pilot while it "
+            "works (switched on and powered), like a data jack."
+        ),
+    )
     attribute = models.ForeignKey(
         "rules.Attribute",
         verbose_name=_("attribute for usage"),

@@ -33,9 +33,10 @@ class Rule:
     text: str
 
 
-def vehicle_rules(vehicle, values):
+def vehicle_rules(vehicle, values, wire_pilot=False):
     """The rules that apply to ``vehicle`` with its effective ``values`` (``vehicle_values``), in the panel's order.
-    Shields, fuel and the autopilot only where the vehicle has them."""
+    Shields, fuel and the autopilot only where the vehicle has them, the wire pilot's only for a character with a
+    data jack (``wire_pilot``)."""
     rules = [
         Rule(
             "structure",
@@ -179,10 +180,26 @@ def vehicle_rules(vehicle, values):
             _("Rolls"),
             "fas fa-dice-five",
             _(
-                "Driving: the skill plus the handling. Aircraft and ships also need the knowledge Aviation or "
-                "Seafaring, else minimum roll +2. Shooting from a moving vehicle: minimum roll +1, from tempo 4 +2; "
-                "the driver who shoots has +2 on the shot and on the next Driving roll."
+                "Driving: the skill plus the handling. Aircraft, ships and spaceships also need the knowledge "
+                "Aviation, Seafaring or Astronomy, else minimum roll +2. Shooting from a moving vehicle: minimum roll "
+                "+1, from tempo 4 +2; the driver who shoots has +2 on the shot and on the next Driving roll."
             ),
         ),
     ]
+    if wire_pilot:
+        rules.append(
+            Rule(
+                "wire_pilot",
+                _("Wire pilot"),
+                "gi gi-delapouite-plug",
+                _(
+                    "With a data jack the character jacks into the vehicle; jacking in costs an action, and so does "
+                    "jacking out. Jacked in, they steer without the remote-control penalty and roll one die more on "
+                    "Driving and on rolls with the vehicle's sensors and the weapons on its mounts, and the vehicle "
+                    "gets an extra action. A wire pilot is jacked into one vehicle at a time. If the vehicle crashes, "
+                    "the wire pilot gains Geschockt 2; if the data jack fails (ICE, an energy deficit), they are "
+                    "jacked out at once."
+                ),
+            )
+        )
     return rules
