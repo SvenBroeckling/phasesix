@@ -287,13 +287,15 @@ class RowList:
 
     def read(self, obj):
         """The rows as the list ``write`` takes, with names for foreign keys;
-        empty values are left out."""
+        empty values (and an optional code left empty) are left out."""
         result = []
         for row in self.rows(obj):
             values = {}
             for sub in self.fields:
                 value = getattr(row, sub)
                 if value is None or value is False:
+                    continue
+                if sub in self.codes and value == "":
                     continue
                 if isinstance(value, models.Model):
                     value = str(value)
@@ -331,7 +333,14 @@ class RowList:
                         label, item, self.choices[sub], model_field, user, obj
                     )
                 elif sub in self.codes and item is not None:
-                    row[sub] = code_choice(label, item, self.codes[sub])
+                    row[sub] = (
+                        ""
+                        if item == "" and model_field.blank
+                        else code_choice(label, item, self.codes[sub])
+                    )
+                elif sub in self.codes and model_field.blank and not model_field.null:
+                    # An optional coded text field: null clears it.
+                    row[sub] = ""
                 else:
                     check_type(label, model_field, item)
                     if item is None and not model_field.null:

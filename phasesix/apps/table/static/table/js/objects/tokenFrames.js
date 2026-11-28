@@ -265,6 +265,9 @@ function layer(className, inner) {
   const svg = document.createElementNS(SVG_NS, "svg");
   svg.setAttribute("class", `tf-layer ${className}`);
   svg.setAttribute("viewBox", `${-FRAME_OVERHANG} ${-FRAME_OVERHANG} ${100 + 2 * FRAME_OVERHANG} ${100 + 2 * FRAME_OVERHANG}`);
+  // A longer token (a vehicle) stretches the frame along, as its CSS outline: the 12 % corners of a
+  // square shape stay on the frame.
+  svg.setAttribute("preserveAspectRatio", "none");
   svg.setAttribute("aria-hidden", "true");
   svg.innerHTML = inner;
   return svg;

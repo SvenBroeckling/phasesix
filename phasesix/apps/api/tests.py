@@ -515,6 +515,203 @@ class DumpApiViewWorldScopingTests(TestCase):
         self.assertEqual(response.status_code, 404)
 
 
+class DumpApiViewVehicleTests(TestCase):
+    """VH7: vehicles by type and machinery by mount kind, canon of the world's extensions."""
+
+    def setUp(self):
+        from apps.vehicles.models import (
+            Vehicle,
+            VehicleMachinery,
+            VehicleMount,
+            VehicleType,
+        )
+
+        user = User.objects.create_user(username="dump-user")
+        Profile.objects.filter(user=user).update(api_key="secret")
+        self.core = Extension.objects.create(
+            name_en="Core", identifier="core", is_mandatory=True
+        )
+        self.sea = Extension.objects.create(
+            name_en="Sea", identifier="sea", type="w", fa_icon_latex="anchor"
+        )
+        self.stars = Extension.objects.create(
+            name_en="Stars", identifier="stars", type="w"
+        )
+        World.objects.create(name_en="Sea", slug="sea", extension=self.sea)
+        World.objects.create(name_en="Stars", slug="stars", extension=self.stars)
+        self.ships = VehicleType.objects.create(
+            name_en="Ships", description_en="On water.", kind="water"
+        )
+        self.spaceships = VehicleType.objects.create(name_en="Spaceships", kind="space")
+        self.gun = VehicleMachinery.objects.create(
+            name_en="Deck gun", kind="weapon", size=2, handling_modifier=-1
+        )
+        self.gun.extensions.add(self.sea)
+        self.gun.vehiclemachineryprotection_set.create(
+            protection_type=ProtectionType.objects.create(
+                name_en="Normal", letter_en="N"
+            ),
+            value=1,
+        )
+        VehicleMachinery.objects.create(
+            name_en="Jump drive", kind="equipment", size=3
+        ).extensions.add(self.stars)
+        VehicleMachinery.objects.create(
+            name_en="Homebrew gun", kind="weapon", is_homebrew=True
+        ).extensions.add(self.sea)
+        self.cog = Vehicle.objects.create(
+            name_en="Cog",
+            type=self.ships,
+            handling=-1,
+            structure=40,
+            price=900,
+            seats=12,
+        )
+        self.cog.extensions.add(self.sea)
+        self.cog.vehicleprotection_set.create(
+            protection_type=ProtectionType.objects.get(name_en="Normal"), value=3
+        )
+        self.port_gun = VehicleMount.objects.create(
+            vehicle=self.cog,
+            name_en="Gun deck",
+            kind="weapon",
+            size=2,
+            position="left",
+            default_machinery=self.gun,
+            ordering=1,
+        )
+        VehicleMount.objects.create(vehicle=self.cog, kind="equipment", ordering=2)
+        self.cog.vehiclestation_set.create(kind="sensors", count=1)
+        self.cog.vehiclestation_set.create(kind="steering", count=2)
+        Vehicle.objects.create(name_en="Barge", type=self.ships).extensions.add(
+            self.core
+        )
+        Vehicle.objects.create(name_en="Shuttle", type=self.spaceships).extensions.add(
+            self.stars
+        )
+        Vehicle.objects.create(
+            name_en="Homebrew raft", type=self.ships, is_homebrew=True
+        ).extensions.add(self.sea)
+
+    def dump(self, model, world=None):
+        return self.client.get(
+            reverse("api:dump_api", kwargs={"model": model}),
+            {"world": world} if world else {},
+            headers={"authorization": "secret", "accept-language": "en"},
+        )
+
+    def names(self, response):
+        self.assertEqual(response.status_code, 200)
+        return {
+            category["name"]: [obj["name"] for obj in category["objects"]]
+            for category in response.json()
+        }
+
+    def test_vehicles_by_type_follow_the_world(self):
+        for world, expected in (
+            ("sea", {"Ships": ["Barge", "Cog"]}),
+            ("stars", {"Ships": ["Barge"], "Spaceships": ["Shuttle"]}),
+            (None, {"Ships": ["Barge", "Cog"], "Spaceships": ["Shuttle"]}),
+        ):
+            with self.subTest(world=world):
+                self.assertEqual(self.names(self.dump("vehicles", world)), expected)
+
+    def test_a_vehicle_has_its_values_mounts_stations_and_protection(self):
+        ships = self.dump("vehicles", "sea").json()[0]
+        self.assertEqual(
+            (ships["description"], ships["kind"], ships["kind_label"]),
+            ("On water.", "water", "Water"),
+        )
+        cog = ships["objects"][1]
+        self.assertEqual(
+            cog["extensions"], [{"name": "Sea", "identifier": "sea", "icon": "anchor"}]
+        )
+        self.assertEqual(
+            {
+                k: cog[k]
+                for k in ("type", "kind", "handling", "structure", "seats", "price")
+            },
+            {
+                "type": "Ships",
+                "kind": "water",
+                "handling": -1,
+                "structure": 40,
+                "seats": 12,
+                "price": 900,
+            },
+        )
+        self.assertEqual(
+            cog["protections"], [{"type": "Normal", "letter": "N", "value": 3}]
+        )
+        self.assertEqual(
+            cog["mounts"][0],
+            {
+                "id": self.port_gun.pk,
+                "name": "Gun deck",
+                "kind": "weapon",
+                "kind_label": "Weapon",
+                "size": 2,
+                "size_label": "Medium",
+                "position": "left",
+                "position_label": "Port",
+                "default_machinery": "Deck gun",
+            },
+        )
+        self.assertEqual(
+            (cog["mounts"][1]["position"], cog["mounts"][1]["default_machinery"]),
+            ("", None),
+        )
+        self.assertEqual(
+            cog["stations"],
+            [
+                {"kind": "steering", "label": "Steering", "count": 2},
+                {"kind": "sensors", "label": "Sensors", "count": 1},
+            ],
+        )
+
+    def test_machinery_by_mount_kind_follows_the_world(self):
+        self.assertEqual(
+            self.names(self.dump("vehicle_machinery", "sea")), {"Weapon": ["Deck gun"]}
+        )
+        self.assertEqual(
+            self.names(self.dump("vehicle_machinery")),
+            {"Weapon": ["Deck gun"], "Equipment": ["Jump drive"]},
+        )
+        gun = self.dump("vehicle_machinery", "sea").json()[0]["objects"][0]
+        self.assertEqual(
+            (
+                gun["kind"],
+                gun["size"],
+                gun["modifiers"]["handling"],
+                gun["protections"],
+            ),
+            ("weapon", 2, -1, [{"type": "Normal", "letter": "N", "value": 1}]),
+        )
+
+    def test_dump_queries_do_not_grow_with_the_vehicles(self):
+        from apps.vehicles.models import Vehicle
+
+        def queries(model):
+            with CaptureQueriesContext(connection) as context:
+                self.assertEqual(self.dump(model).status_code, 200)
+            return len(context.captured_queries)
+
+        before = queries("vehicles"), queries("vehicle_machinery")
+        for n in range(3):
+            ship = Vehicle.objects.create(name_en=f"Sloop {n}", type=self.ships)
+            ship.extensions.add(self.sea, self.core)
+            ship.vehicleprotection_set.create(
+                protection_type=ProtectionType.objects.get(name_en="Normal")
+            )
+            ship.vehiclemount_set.create(kind="weapon", default_machinery=self.gun)
+            ship.vehiclestation_set.create(kind="gunnery")
+            self.gun.pk = None
+            self.gun._state.adding = True
+            self.gun.save()
+            self.gun.extensions.add(self.sea)
+        self.assertEqual((queries("vehicles"), queries("vehicle_machinery")), before)
+
+
 class UploadRulebooksViewTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(username="upload-user", is_staff=True)

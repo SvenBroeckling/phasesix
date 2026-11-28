@@ -949,18 +949,20 @@ export class OfflineSync extends Emitter {
    * @returns {ObjectData}
    */
   _tokenObject(source, x, y) {
-    // A vehicle spans `source.cells` cells across (sources.vehicle_cells), square.
-    const cells = source.kind === "vehicle" ? source.cells ?? 1 : 1;
-    const size = (battlemapAt(this.objects.values(), x, y)?.grid.size ?? 100) * cells;
+    // A vehicle spans `source.cells` cells across and `source.cells_down` down (sources.vehicle_footprint).
+    const vehicle = source.kind === "vehicle";
+    const cell = battlemapAt(this.objects.values(), x, y)?.grid.size ?? 100;
+    const width = cell * (vehicle ? source.cells ?? 1 : 1);
+    const height = cell * (vehicle ? source.cells_down ?? source.cells ?? 1 : 1);
     return this._complete({
       kind: "token",
       name: source.name,
       url: source.image_url,
       layer: "tokens",
-      x: x - size / 2,
-      y: y - size / 2,
-      width: size,
-      height: size,
+      x: x - width / 2,
+      y: y - height / 2,
+      width,
+      height,
       character_id: source.kind === "character" || source.kind === "npc" ? source.id : null,
       foe_id: source.kind === "plot_foe" || source.kind === "world_foe" ? source.id : null,
       character_foe_id: source.kind === "pet" ? source.id : null,

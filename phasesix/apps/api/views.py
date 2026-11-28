@@ -17,12 +17,14 @@ from apps.armory.models import (
     WeaponType,
 )
 from apps.body_modifications.models import BodyModificationType
+from apps.homebrew.models import exclude_homebrew
 from apps.horror.models import QuirkCategory
 from apps.magic.models import SpellOrigin, SpellTemplateCategory
 from apps.portal.models import Profile
 from apps.potions.models import RecipeCategory
 from apps.rulebook.models import BOOK_VARIANTS, WorldBook
 from apps.rules.models import Extension, FoeType, TemplateCategory
+from apps.vehicles.models import VehicleMachinery, VehicleType
 from apps.worlds.models import World
 from phasesix.utils import name_sort_key, strip_wiki_tags
 
@@ -72,12 +74,19 @@ class DumpApiView(ApiKeyView):
             "body_modifications": BodyModificationType,
             "foes": FoeType,
             "recipes": RecipeCategory,
+            # The vehicle types, each with its vehicles.
+            "vehicles": VehicleType,
+            # Machinery by mount kind (weapon, equipment, armour); it has no category model.
+            "vehicle_machinery": VehicleMachinery,
         }
         if kwargs["model"] not in model_map:
             return JsonResponse(
                 {"error": f"Unknown model '{kwargs['model']}'"}, status=404
             )
-        qs = model_map[kwargs["model"]].objects.all()
+        model = model_map[kwargs["model"]]
+        qs = model.objects.all()
+        if kwargs["model"] == "vehicles":
+            qs = exclude_homebrew(qs)
 
         # The PhaseSix rulebook is the generic book and contains everything.
         world_identifier = request.GET.get("world") or "phasesix"
@@ -97,9 +106,11 @@ class DumpApiView(ApiKeyView):
             qs = sorted(
                 qs, key=lambda foe_type: (name_sort_key(foe_type.name), foe_type.pk)
             )
-        categories = [
-            _strip_wiki_tags_recursive(t.as_dict(extension_qs=extensions)) for t in qs
-        ]
+        if kwargs["model"] == "vehicle_machinery":
+            categories = model.dump_categories(extensions)
+        else:
+            categories = [t.as_dict(extension_qs=extensions) for t in qs]
+        categories = [_strip_wiki_tags_recursive(c) for c in categories]
         return JsonResponse([c for c in categories if c["objects"]], safe=False)
 
 
