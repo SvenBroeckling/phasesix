@@ -22999,6 +22999,70 @@ msgid_plural "Endurance −%(tier)s, %(tier)s rest dice fewer"
 msgstr[0] "Ausdauer −%(tier)s, %(tier)s Rastwürfel weniger"
 msgstr[1] "Ausdauer −%(tier)s, %(tier)s Rastwürfel weniger"
 
+msgid "How much the vehicle takes before it is a wreck, like a character's wounds. At half its structure or below the game master rolls once on the damage table. At 0 it is a wreck; if it is moving, it crashes, and everyone inside takes as many hits as its tempo was. A Mechanics roll repairs one structure per success, on the road at most half of what is missing."
+msgstr "Wie viel das Fahrzeug aushält, bevor es zum Wrack wird, wie die Wunden eines Charakters. Fällt die Struktur auf die Hälfte oder darunter, so würfelt die Spielleitung einmal auf der Schadenstabelle. Bei 0 ist das Fahrzeug ein Wrack. Ist es dabei in Fahrt, so crasht es, und alle Insassen nehmen so viele Treffer, wie das Tempo war. Eine Probe auf Mechanik repariert eine Struktur je Erfolg, unterwegs aber höchstens die Hälfte der fehlenden."
+
+msgid "Armour and body catch hits like armour does: hits go against the protection pool first, then against the structure. After the fight the pool is full again; the structure has to be repaired."
+msgstr "Panzerung und Karosserie fangen Treffer ab wie eine Rüstung. Treffer gehen zuerst gegen den Schutzpool und danach gegen die Struktur. Nach dem Kampf ist der Schutzpool wieder voll, die Struktur dagegen muss repariert werden."
+
+msgid "How fast it is, 1 to 6, not in kilometres per hour. In a chase the faster vehicle rolls one die more per tempo step it has more."
+msgstr "Wie schnell das Fahrzeug ist, als Stufe von 1 bis 6 und nicht in Kilometern pro Stunde. In einer Verfolgungsjagd erhält das schnellere Fahrzeug so viele Würfel mehr, wie es Tempostufen mehr hat."
+
+msgid "The dice the vehicle perceives with itself, through cameras or radar."
+msgstr "Die Würfel, mit denen das Fahrzeug selbst wahrnimmt, etwa über Kameras oder Radar."
+
+msgid "The dice it acts with when nobody steers, with one action per round. It follows only simple orders, such as “drive there” or “follow that car”."
+msgstr "Die Würfel, mit denen das Fahrzeug ohne Fahrer handelt, mit einer Aktion pro Runde. Ein Autopilot folgt nur einfachen Befehlen wie \"fahre dorthin\" oder \"folge dem Wagen\"."
+
+msgid "Kept on a gauge of four steps: full, half, reserve and empty. After a long drive or a chase it drops one step. On reserve the minimum roll for manoeuvres is 1 higher; an empty vehicle stops at the end of the scene."
+msgstr "Der Treibstoff eines Fahrzeugs mit Motor wird über eine Anzeige mit vier Stufen geführt: voll, halb, Reserve und leer. Nach einer langen Fahrt oder einer Verfolgungsjagd sinkt sie um eine Stufe. Auf Reserve ist der Mindestwurf für Manöver um 1 erhöht, und ein leeres Fahrzeug bleibt am Ende der Szene stehen."
+
+msgid "No fuel gauge: draught animals need feed. They scare easily: after a shot, an explosion or a fire nearby the driver rolls Driving; if it fails, they bolt, tempo +1 and handling −2, until someone calms them with another roll."
+msgstr "Keine Treibstoffanzeige: Zugtiere brauchen Futter. Sie erschrecken leicht. Fällt in der Nähe ein Schuss, gibt es eine Explosion oder ein Feuer, so würfelt der Kutscher auf Fahren. Misslingt der Wurf, so gehen die Tiere durch, das Tempo steigt um 1 und das Handling sinkt um 2, bis jemand sie mit einer weiteren Probe beruhigt."
+
+msgid "No fuel gauge: sails need wind. The game master sets its tempo to 1 to 3 by the weather."
+msgstr "Keine Treibstoffanzeige: Segel brauchen Wind. Die Spielleitung legt das Tempo je nach Wetter auf 1 bis 3 fest."
+
+msgid "Rolled with one d6 when the structure falls to half or below: 1–2 drive, tempo −1 (the engine, the team, the rowers or the rigging); 3–4 steering, handling −1; 5 a machinery fails; 6 fire, one structure per round until someone puts it out. Results add up. A Mechanics roll with minimum roll +1 mends one."
+msgstr "Fällt die Struktur auf die Hälfte oder darunter, so würfelt die Spielleitung einmal mit einem W6. Bei 1–2 trifft es den Antrieb (Motor, Zugtiere, Ruderer oder Takelage), das Tempo sinkt um 1. Bei 3–4 trifft es die Lenkung, das Handling sinkt um 1. Bei 5 fällt ein Aufbau aus, und bei 6 brennt das Fahrzeug und verliert jede Runde 1 Struktur, bis jemand löscht. Die Folgen zählen zusammen. Eine Probe auf Mechanik mit Mindestwurf +1 behebt eine davon."
+
+msgid "Mounts hold weapons or equipment, such as a gun on the roof. Machinery adds to the vehicle's values while it works; a failed one counts for nothing until it is mended."
+msgstr "Halterungen tragen Waffen oder Ausrüstung, etwa ein Geschütz auf dem Dach. Ein Aufbau verändert die Werte des Fahrzeugs, solange er funktioniert. Ein ausgefallener zählt nicht, bis er repariert ist."
+
+msgid "Driving: the skill plus the handling. Aircraft and ships also need the knowledge Aviation or Seafaring, else minimum roll +2. Shooting from a moving vehicle: minimum roll +1, from tempo 4 +2; the driver who shoots has +2 on the shot and on the next Driving roll."
+msgstr "Fahren: die Fertigkeit plus das Handling. Für Flugzeuge braucht man zusätzlich das Wissen Luftfahrt, für Schiffe Seefahrt, sonst ist der Mindestwurf um 2 erhöht. Aus einem fahrenden Fahrzeug schießen Insassen mit Mindestwurf +1, ab Tempo 4 mit +2. Schießt der Fahrer selbst, so ist der Mindestwurf für den Schuss und für seine nächste Probe auf Fahren um 2 erhöht."
+
+msgctxt "vehicle damage"
+msgid "Drive"
+msgstr "Antrieb"
+
+#, python-format
+msgid "Rules: %(label)s"
+msgstr "Regeln: %(label)s"
+
+msgid "A second protection pool in front of the vehicle's protection. It recovers one point at the start of every round while the engine runs."
+msgstr "Ein zweiter Schutzpool, der vor dem Schutz des Fahrzeugs liegt. Er erholt sich zu Beginn jeder Runde um eine Einheit, solange die Maschine läuft."
+
+msgid "How well it steers, −3 to +3: as many dice are added to or taken from every Driving roll."
+msgstr "Wie gut sich das Fahrzeug lenken lässt, von −3 bis +3. So viele Würfel kommen bei jeder Probe auf Fahren dazu oder fallen weg."
+
+msgid "1 to 5 (motorbike 1, car 2, van 3, lorry 4, tank or ship 5). It counts for ramming, where the impact is the difference of the sizes, and for cover."
+msgstr "1 bis 5 (Motorrad 1, Auto 2, Lieferwagen 3, Lastwagen 4, Panzer oder Schiff 5). Die Größe zählt beim Rammen, wo die Wucht der Unterschied der Größen ist, und für die Deckung."
+
+msgctxt "vehicle"
+msgid "Machinery"
+msgstr "Aufbauten"
+
+#, python-format
+msgid "1–2: %(drive)s, tempo −1. 3–4: %(steering)s, handling −1. 5: a machinery fails. 6: fire, 1 structure each round until put out."
+msgstr "1–2: %(drive)s, Tempo −1. 3–4: %(steering)s, Handling −1. 5: Ein Aufbau fällt aus. 6: Brand, jede Runde 1 Struktur, bis jemand löscht."
+
+msgid "due: at half structure or below"
+msgstr "fällig: Struktur auf der Hälfte oder darunter"
+
+msgid "Damage roll"
+msgstr "Schadenswurf"
+
 #, python-format
 #~ msgid "Belongs to %(owner)s"
 #~ msgstr "Gehört %(owner)s"

@@ -309,7 +309,7 @@ def _protection_text(pools):
 def _damage_text(row):
     results = []
     if row.engine_hits:
-        results.append(f"{pgettext('vehicle damage', 'Engine')} {-row.engine_hits}")
+        results.append(f"{pgettext('vehicle damage', 'Drive')} {-row.engine_hits}")
     if row.steering_hits:
         results.append(f"{pgettext('vehicle damage', 'Steering')} {-row.steering_hits}")
     if row.is_burning:
@@ -362,6 +362,7 @@ def _vehicle_values(character):
     with their effective values (``vehicle_values``), the drones and any further
     vehicles as rows of the ``drones`` table."""
     from apps.characters.vehicle_sheet import vehicle_panels
+    from apps.vehicles.rules import uses_fuel
 
     panels = vehicle_panels(character)
     if not panels:
@@ -390,8 +391,9 @@ def _vehicle_values(character):
                 f"{prefix}-damage": _damage_text(row),
             }
         )
+        # Only a vehicle with an engine keeps a fuel gauge: the others leave it blank.
         for level, name in FUEL_FIELDS:
-            values[f"{prefix}-fuel-{name}"] = row.fuel == level
+            values[f"{prefix}-fuel-{name}"] = uses_fuel(vehicle) and row.fuel == level
         values.update(
             _lines(
                 f"{prefix}-protection",

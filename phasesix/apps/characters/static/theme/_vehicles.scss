@@ -760,31 +760,131 @@ button.vehicle-slot {
   }
 }
 
-.vehicle-rolls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .4rem;
-}
+// The vehicle's actions (characters/fragments/_vehicle_actions.html): one block at the top of the instruments, its
+// rolls as the sidebars' roll buttons (.sidebar-roll: label left, dice right). Fahren leads, filled and full width;
+// the others share a grid. On the table the driver choice sits under Fahren (table/_vehicle_driver.html).
+.vehicle-actions {
+  padding: .7rem .85rem .8rem;
+  border: 1px solid rgba(var(--bs-primary-rgb), .38);
+  border-radius: var(--bs-border-radius);
+  background:
+    linear-gradient(145deg, rgba(var(--bs-primary-rgb), .12), transparent 60%),
+    var(--bs-tertiary-bg);
+  box-shadow: 0 .5rem 1.4rem rgba(var(--bs-black-rgb), .22);
 
-.vehicle-roll {
-  display: inline-flex;
-  align-items: center;
-  gap: .4rem;
-  color: var(--bs-body-color);
-  border: 1px solid rgba(var(--bs-primary-rgb), .45);
-  background: rgba(var(--bs-primary-rgb), .14);
-
-  &:hover,
-  &:focus-visible {
-    background: rgba(var(--bs-primary-rgb), .28);
+  .vehicle-gauge-head {
+    margin-bottom: .55rem;
   }
 }
 
-.vehicle-roll-dice {
-  padding: 0 .35rem;
-  font-weight: 700;
-  border-radius: var(--bs-border-radius-sm);
-  background: rgba(var(--bs-black-rgb), .3);
+.vehicle-action-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: .45rem;
+
+  // The table's and the phone's narrow panel: one roll per row, so no label breaks inside a word.
+  @container (max-width: 520px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  &:empty {
+    display: none;
+  }
+
+  .vehicle-driver + & {
+    margin-top: .45rem;
+  }
+}
+
+.vehicle-action {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  min-height: 2.5rem;
+  border-radius: var(--bs-border-radius);
+  text-align: left;
+
+  &.is-lead {
+    grid-column: 1 / -1;
+    min-height: 2.85rem;
+    font-weight: 600;
+  }
+
+  .sidebar-roll-label {
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+
+  .sidebar-roll-dice {
+    font-weight: 700;
+    white-space: nowrap;
+  }
+}
+
+// The damage roll: quiet until the structure is at half or below, then marked as due.
+.vehicle-action.is-damage {
+  color: var(--bs-body-color);
+  border: 1px dashed rgba(var(--bs-danger-rgb), .55);
+  background: transparent;
+
+  &:hover,
+  &:focus-visible {
+    border-style: solid;
+    background: rgba(var(--bs-danger-rgb), .12);
+  }
+
+  &.is-due {
+    border-style: solid;
+    border-color: var(--bs-danger);
+    background: rgba(var(--bs-danger-rgb), .16);
+  }
+
+  .sidebar-roll-label small {
+    display: block;
+    color: var(--bs-danger-text-emphasis);
+    font-size: .72rem;
+    font-weight: 400;
+  }
+}
+
+.vehicle-driver {
+  display: flex;
+  flex-direction: column;
+  gap: .45rem;
+
+  > .vehicle-action {
+    width: 100%;
+  }
+}
+
+.vehicle-driver-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem;
+}
+
+.vehicle-driver-field {
+  display: flex;
+  flex: 1 1 12rem;
+  align-items: center;
+  gap: .45rem;
+  margin: 0;
+  color: var(--bs-secondary-color);
+  font-size: .82rem;
+
+  &.is-dice {
+    flex: 0 1 8rem;
+  }
+
+  &[hidden] {
+    display: none;
+  }
+
+  .form-select,
+  .form-control {
+    flex: 1;
+    min-width: 0;
+  }
 }
 
 // The picker's card: the vehicle's values in a small grid.
@@ -808,4 +908,25 @@ button.vehicle-slot {
     margin: 0;
     font-weight: 600;
   }
+}
+
+// A quiet help button in an instrument's head: opens the vehicle's rules sidebar (characters/sidebar/vehicle_rules.html).
+.vehicle-rule-help {
+  --bs-btn-padding-x: .2rem;
+  --bs-btn-padding-y: 0;
+
+  margin-right: auto;
+  color: var(--bs-secondary-color);
+  border: 0;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--bs-primary);
+  }
+}
+
+.vehicle-values-head {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: -.35rem;
 }

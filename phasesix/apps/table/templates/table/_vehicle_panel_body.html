@@ -3,47 +3,14 @@
   A vehicle token's panel (VehiclePanelView): the driver's Fahren roll, then the sheet's vehicle panel
   (characters/fragments/_vehicle_panel.html, VH3a) with `object` (the vehicle's character), `panel`, `may_edit`
   and `vehicles_addable` (False: adding and removing stay on the sheet). Its own Fahren roll is left out of
-  `panel.rolls`: here the driver is chosen.
+  `panel.rolls`: here the driver is chosen, in the panel's actions block (table/_vehicle_driver.html).
 {% endcomment %}
 {# The bay is the container the panel's layout queries (theme/_vehicles.scss): one column in the table's narrow panel. #}
 <section class="vehicle-bay">
+{# Fahren with its driver choice leads the panel's actions block (table/_vehicle_driver.html). #}
 {% if drive %}
-  <section class="vehicle-driver mb-3" aria-labelledby="vehicle-driver-{{ panel.row.pk }}" data-vehicle-driver>
-    <h3 class="sheet-block-title" id="vehicle-driver-{{ panel.row.pk }}">
-      <i class="gi gi-delapouite-steering-wheel" aria-hidden="true"></i>
-      <span>{% trans "Driving" %}</span>
-    </h3>
-    <div class="vehicle-driver-choice d-flex flex-wrap align-items-end gap-2 mb-2">
-      <div class="flex-grow-1">
-      <label class="form-label" for="vehicle-driver-select-{{ panel.row.pk }}">{% trans "Driver" %}</label>
-      <select class="form-select form-select-sm" id="vehicle-driver-select-{{ panel.row.pk }}" data-vehicle-driver-select>
-        {% for driver in drivers %}
-          <option value="{{ driver.character.pk }}" data-dice="{{ driver.dice }}" data-name="{{ driver.character.name }}">{{ driver.character.name }} ({{ driver.dice }}{% trans "d6" %})</option>
-        {% endfor %}
-        <option value="" data-free>{% trans "No driver: choose the dice" %}</option>
-      </select>
-      </div>
-      <div class="vehicle-driver-free" data-vehicle-driver-free {% if drivers %}hidden{% endif %}>
-        <label class="form-label" for="vehicle-driver-dice-{{ panel.row.pk }}">{% trans "Dice" %}</label>
-        <input class="form-control form-control-sm" type="number" min="1" max="30" value="{{ free_dice|default:1 }}"
-               id="vehicle-driver-dice-{{ panel.row.pk }}" data-vehicle-driver-dice>
-      </div>
-    </div>
-    {% with first=drivers.0 %}
-      <button type="button" class="btn vehicle-roll dice-roll" data-vehicle-driver-roll
-              data-dice-roll="{% if first %}{{ first.dice }}{% else %}{{ free_dice|default:1 }}{% endif %}d6"
-              data-dice-header="{{ drive.header }}{% if first %} ({{ first.character.name }}){% endif %}"
-              data-header-base="{{ drive.header }}"
-              data-dice-description="{{ drive.description }}"
-              data-dice-character="{% if first %}{{ first.character.pk }}{% else %}{{ object.id }}{% endif %}"
-              data-owner-character="{{ object.id }}">
-        <i class="{{ drive.icon }}" aria-hidden="true"></i>
-        <span class="vehicle-roll-label">{{ drive.label }}</span>
-        <span class="vehicle-roll-dice" data-vehicle-driver-label>{% if first %}{{ first.dice }}{% else %}{{ free_dice|default:1 }}{% endif %}{% trans "d6" %}</span>
-      </button>
-    {% endwith %}
-  </section>
+  {% include "characters/fragments/_vehicle_panel.html" with drive_choice_template="table/_vehicle_driver.html" %}
+{% else %}
+  {% include "characters/fragments/_vehicle_panel.html" %}
 {% endif %}
-
-{% include "characters/fragments/_vehicle_panel.html" %}
 </section>

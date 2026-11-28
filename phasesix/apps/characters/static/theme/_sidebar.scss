@@ -724,6 +724,13 @@
   }
 }
 
+// The rule a help button asked for (characters/sidebar/vehicle_rules.html), first and marked.
+.sidebar-legend-item.is-current {
+  padding: .5rem .6rem;
+  border-left: 2px solid var(--bs-primary);
+  background: rgba(var(--bs-primary-rgb), .08);
+}
+
 .sidebar-legend-name {
   display: block;
   color: var(--bs-body-color);
