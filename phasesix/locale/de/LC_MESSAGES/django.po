@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 20:21+0000\n"
+"POT-Creation-Date: 2026-11-28 20:41+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -606,6 +606,7 @@ msgstr "Ist dies die übliche Einheit, mit der Menschen bezahlen?"
 #: apps/campaigns/templates/campaigns/sidebar/item.html:31
 #: apps/characters/templates/characters/sidebar/body_modification.html:136
 #: apps/characters/templates/characters/sidebar/item.html:119
+#: apps/vehicles/templates/vehicles/_vehicle_widget.html:43
 msgid "Rarity"
 msgstr "Seltenheit"
 
@@ -643,6 +644,7 @@ msgstr "Gewicht"
 #: apps/rulebook/templates/rulebook/pdf/appendix/riot_gear.html:21
 #: apps/rulebook/templates/rulebook/pdf/appendix/weapon_modifications.html:21
 #: apps/rulebook/templates/rulebook/pdf/appendix/weapons.html:20
+#: apps/vehicles/templates/vehicles/_vehicle_widget.html:42
 msgid "Price"
 msgstr "Preis"
 
@@ -664,6 +666,9 @@ msgstr "Preis"
 #: apps/potions/templates/potions/_recipe_widget.html:36
 #: apps/rules/templates/rules/_foe_widget.html:47
 #: apps/rules/templates/rules/_template_widget.html:76
+#: apps/vehicles/templates/vehicles/_vehicle_widget.html:56
+#: apps/vehicles/templates/vehicles/_vehicle_widget.html:66
+#: apps/vehicles/templates/vehicles/_vehicle_widget.html:75
 #: apps/worlds/templates/worlds/_language_widget.html:29
 msgid "Not possible"
 msgstr "Nicht möglich"
@@ -685,6 +690,9 @@ msgstr "Nicht möglich"
 #: apps/portal/templates/portal/_searchable_object_card_list.html:21
 #: apps/rules/templates/rules/_foe_widget.html:48
 #: apps/rules/templates/rules/_template_widget.html:77
+#: apps/vehicles/templates/vehicles/_vehicle_widget.html:56
+#: apps/vehicles/templates/vehicles/_vehicle_widget.html:66
+#: apps/vehicles/templates/vehicles/_vehicle_widget.html:75
 #: apps/worlds/templates/worlds/_language_widget.html:30
 msgid "Added"
 msgstr "Hinzugefügt"
@@ -710,6 +718,8 @@ msgstr "Hinzugefügt"
 #: apps/plots/templates/plots/sidebar/_npc_picker_row.html:30
 #: apps/rules/templates/rules/_foe_widget.html:49
 #: apps/rules/templates/rules/_template_widget.html:78
+#: apps/vehicles/templates/vehicles/_vehicle_widget.html:57
+#: apps/vehicles/templates/vehicles/_vehicle_widget.html:66
 #: apps/worlds/templates/worlds/_language_widget.html:31
 msgid "Add"
 msgstr "Hinzufügen"
@@ -718,6 +728,8 @@ msgstr "Hinzufügen"
 #: apps/armory/templates/armory/_riot_gear_widget.html:103
 #: apps/armory/templates/armory/_weapon_widget.html:78
 #: apps/body_modifications/templates/body_modifications/_body_modification_widget.html:135
+#: apps/characters/templates/characters/modals/vehicle_slot.html:63
+#: apps/vehicles/templates/vehicles/_vehicle_widget.html:75
 msgid "Buy"
 msgstr "Kaufen"
 
@@ -726,7 +738,7 @@ msgstr "Kaufen"
 #: apps/characters/templates/characters/includes/character_riot_gear_cards.html:35
 #: apps/characters/templates/characters/pdf/cards/gear/armour.html:9
 #: apps/characters/templates/characters/sidebar/riot_gear.html:91
-#: apps/characters/templatetags/characters_extras.py:424
+#: apps/characters/templatetags/characters_extras.py:431
 #: apps/rulebook/templates/rulebook/pdf/appendix/riot_gear.html:16
 msgid "Encumbrance"
 msgstr "Belastung"
@@ -762,7 +774,7 @@ msgstr "Schablonen"
 #: apps/plots/templates/plots/library.html:4
 #: apps/plots/templates/plots/library.html:5
 #: apps/plots/templates/plots/library.html:9
-#: apps/plots/templates/plots/library_plot.html:4 apps/table/views.py:340
+#: apps/plots/templates/plots/library_plot.html:4 apps/table/views.py:341
 #: phasesix/settings.py:478
 msgid "Plots"
 msgstr "Abenteuer"
@@ -824,7 +836,7 @@ msgstr "Verwendung"
 #: apps/armory/templates/armory/_usage_card.html:7
 #: apps/characters/templates/characters/pdf/cards/background/background.html:24
 #: apps/characters/templates/characters/sidebar/attribute.html:7
-#: apps/characters/templatetags/characters_extras.py:421
+#: apps/characters/templatetags/characters_extras.py:428
 #: apps/rulebook/templates/rulebook/pdf/appendix/spell_templates.html:23
 #: apps/rules/templates/rules/_modifier_widget.html:19
 msgid "Attribute"
@@ -833,7 +845,7 @@ msgstr "Attribut"
 #: apps/armory/templates/armory/_usage_card.html:11
 #: apps/characters/templates/characters/pdf/cards/background/background.html:30
 #: apps/characters/templates/characters/sidebar/skill.html:7
-#: apps/characters/templatetags/characters_extras.py:422
+#: apps/characters/templatetags/characters_extras.py:429
 #: apps/rules/models.py:555
 #: apps/rules/templates/rules/_foe_card_stat_block.html:101
 #: apps/rules/templates/rules/_modifier_widget.html:26
@@ -1069,7 +1081,7 @@ msgstr "Energie"
 #: apps/characters/templates/characters/sidebar/biostrain.html:7
 #: apps/characters/templates/characters/sidebar/biostrain.html:67
 #: apps/characters/templates/characters/sidebar/body_modification.html:12
-#: apps/characters/views/sheet.py:288
+#: apps/characters/views/sheet.py:292
 msgid "Biostrain"
 msgstr "Biolast"
 
@@ -1324,7 +1336,7 @@ msgstr "Eigenarten"
 
 #: apps/campaigns/homebrew.py:47
 #: apps/characters/templates/characters/includes/sheet_shadow.html:39
-#: apps/characters/templatetags/characters_extras.py:419
+#: apps/characters/templatetags/characters_extras.py:426
 msgid "Quirk"
 msgstr "Eigenart"
 
@@ -2738,6 +2750,7 @@ msgstr "Glück"
 #: apps/campaigns/templates/campaigns/fragments/statistics.html:66
 #: apps/campaigns/templates/campaigns/fragments/statistics.html:88
 #: apps/campaigns/templates/campaigns/fragments/statistics.html:101
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:201
 msgid "Rolls"
 msgstr "Würfe"
 
@@ -3135,7 +3148,7 @@ msgstr ""
 #: apps/characters/templates/characters/pdf/cards/overview/game_values.html:6
 #: apps/characters/templates/characters/sidebar/combat.html:11
 #: apps/characters/templates/characters/sidebar/spell.html:67
-#: apps/characters/views/sheet.py:275
+#: apps/characters/views/sheet.py:279
 #: apps/curators_desk/templates/curators_desk/fragments/_master_plot_menu.html:6
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_lore_form.html:35
 #: apps/homebrew/forms.py:433 apps/magic/models.py:19
@@ -3178,6 +3191,7 @@ msgid "Add feature"
 msgstr "Merkmal hinzufügen"
 
 #: apps/campaigns/templates/campaigns/modals/homebrew_form.html:27
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:82
 #: apps/characters/templates/characters/fragments/status.html:56
 #: apps/characters/templates/characters/fragments/status.html:59
 #: apps/characters/templates/characters/pdf/cards/gear/armour.html:8
@@ -3191,7 +3205,6 @@ msgstr "Merkmal hinzufügen"
 #: apps/rules/templates/rules/_foe_card_stat_block.html:73
 #: apps/rules/templates/rules/_foe_protection.html:43
 #: apps/rules/templates/rules/foe_detail.html:76
-#: apps/table/templates/table/vehicle_panel.html:37
 msgid "Protection"
 msgstr "Schutz"
 
@@ -3204,6 +3217,7 @@ msgstr "Schutz hinzufügen"
 #: apps/campaigns/templates/campaigns/modals/homebrew_form.html:34
 #: apps/campaigns/templates/campaigns/modals/settings.html:12
 #: apps/characters/templates/base.html:96
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:226
 #: apps/characters/templates/characters/modals/edit_description.html:9
 #: apps/characters/templates/characters/modals/edit_foe.html:10
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_lore_form.html:49
@@ -3365,6 +3379,7 @@ msgid "Remove %(name)s"
 msgstr "%(name)s entfernen"
 
 #: apps/campaigns/templates/campaigns/plot/_content_link.html:89
+#: apps/characters/templates/characters/modals/vehicle_slot.html:33
 #: apps/characters/templates/characters/sidebar/body_modification.html:151
 #: apps/characters/templates/characters/sidebar/item.html:145
 #: apps/characters/templates/characters/sidebar/quirk.html:27
@@ -3999,7 +4014,7 @@ msgstr ""
 "auf der Startseite. Dein Profil zeigt sie unter \"Archiviert\". Für die "
 "anderen Beteiligten ändert sich nichts."
 
-#: apps/campaigns/views.py:1387 apps/characters/views/sheet.py:670
+#: apps/campaigns/views.py:1387 apps/characters/views/sheet.py:682
 msgid "No longer archived."
 msgstr "Nicht mehr archiviert."
 
@@ -4054,25 +4069,25 @@ msgstr "Zu teuer"
 msgid "Not enough money: {missing} missing"
 msgstr "Nicht genug Geld: Es fehlen {missing}"
 
-#: apps/characters/character_objects.py:940
+#: apps/characters/character_objects.py:941
 #: apps/characters/templates/characters/_tabs.html:39
 #: apps/characters/templates/characters/fragments/magic.html:21
 #: apps/characters/templates/characters/modals/add_spell_template.html:115
 #: apps/characters/templates/characters/sidebar/magic.html:19
-#: apps/characters/views/sheet.py:287
+#: apps/characters/views/sheet.py:291
 msgid "Spell points"
 msgstr "Zauberpunkte"
 
-#: apps/characters/character_objects.py:943
+#: apps/characters/character_objects.py:944
 msgid "Not enough spell points"
 msgstr "Zu wenig Zauberpunkte"
 
-#: apps/characters/character_objects.py:944
+#: apps/characters/character_objects.py:945
 #, python-brace-format
 msgid "Not enough spell points: {missing} missing"
 msgstr "Zu wenig Zauberpunkte: Es fehlen {missing}"
 
-#: apps/characters/character_objects.py:1012
+#: apps/characters/character_objects.py:1013
 #: apps/characters/templates/characters/fragments/advancement.html:15
 #: apps/characters/templates/characters/fragments/status.html:65
 #: apps/characters/templates/characters/fragments/status.html:68
@@ -4080,16 +4095,16 @@ msgstr "Zu wenig Zauberpunkte: Es fehlen {missing}"
 msgid "Reputation"
 msgstr "Reputation"
 
-#: apps/characters/character_objects.py:1015
+#: apps/characters/character_objects.py:1016
 msgid "Not enough reputation"
 msgstr "Zu wenig Reputation"
 
-#: apps/characters/character_objects.py:1016
+#: apps/characters/character_objects.py:1017
 #, python-brace-format
 msgid "Not enough reputation: {missing} missing"
 msgstr "Zu wenig Reputation: Es fehlen {missing}"
 
-#: apps/characters/character_objects.py:1240 apps/worlds/models.py:279
+#: apps/characters/character_objects.py:1241 apps/worlds/models.py:279
 #: apps/worlds/models.py:463
 msgid "world"
 msgstr "Welt"
@@ -4123,7 +4138,7 @@ msgstr "Pronomen"
 
 #: apps/characters/forms.py:100
 #: apps/characters/templates/characters/pdf/character_pdf.html:155
-#: apps/characters/templatetags/characters_extras.py:415
+#: apps/characters/templatetags/characters_extras.py:422
 #: apps/plots/forms.py:308
 msgid "Lineage"
 msgstr "Abstammung"
@@ -4137,9 +4152,12 @@ msgid "Seed Money"
 msgstr "Startkapital"
 
 #: apps/characters/forms.py:127
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:142
+#: apps/characters/templates/characters/fragments/_vehicle_slot.html:19
 #: apps/characters/templates/characters/fragments/description.html:39
-#: apps/characters/views/creation.py:367
-#: apps/table/templates/table/vehicle_panel.html:41
+#: apps/characters/templates/characters/modals/vehicle_slot.html:10
+#: apps/characters/vehicle_sheet.py:243 apps/characters/views/creation.py:367
+#: apps/vehicles/templates/vehicles/_vehicle_widget.html:32
 msgid "Size"
 msgstr "Größe"
 
@@ -4432,10 +4450,10 @@ msgid "Recipe"
 msgstr "Rezept"
 
 #: apps/characters/models/recipes.py:40
-#: apps/characters/templates/characters/_tabs.html:72
+#: apps/characters/templates/characters/_tabs.html:82
 #: apps/characters/templates/characters/fragments/recipes.html:12
 #: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:64
-#: apps/characters/templatetags/characters_extras.py:33
+#: apps/characters/templatetags/characters_extras.py:40
 #: phasesix/settings.py:524
 msgid "Recipes"
 msgstr "Rezepte"
@@ -4465,13 +4483,13 @@ msgid "Modifier"
 msgstr "Modifikator"
 
 #: apps/characters/models/traits.py:123
-#: apps/characters/templatetags/characters_extras.py:414
+#: apps/characters/templatetags/characters_extras.py:421
 msgid "Base value"
 msgstr "Basiswert"
 
 #: apps/characters/models/traits.py:125
 #: apps/characters/templates/characters/sidebar/attribute.html:17
-#: apps/characters/templatetags/characters_extras.py:423
+#: apps/characters/templatetags/characters_extras.py:430
 #: apps/characters/tests.py:2402
 msgid "Manual adjustment"
 msgstr "Manuelle Anpassung"
@@ -4493,6 +4511,7 @@ msgid "Reserve"
 msgstr "Reserve"
 
 #: apps/characters/models/vehicles.py:34
+#: apps/characters/templates/characters/fragments/_vehicle_slot.html:29
 msgid "Empty"
 msgstr "Leer"
 
@@ -4585,15 +4604,39 @@ msgstr "Ist betriebsbereit"
 msgid "installed machinery"
 msgstr "Eingebaute Aufbauten"
 
-#: apps/characters/sheet_pdf.py:60
+#: apps/characters/sheet_pdf.py:61
 msgctxt "body modification"
 msgid "offline"
 msgstr "offline"
 
-#: apps/characters/sheet_pdf.py:62
+#: apps/characters/sheet_pdf.py:63
 msgctxt "body modification"
 msgid "off"
 msgstr "aus"
+
+#: apps/characters/sheet_pdf.py:312
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:182
+msgctxt "vehicle damage"
+msgid "Engine"
+msgstr "Motor"
+
+#: apps/characters/sheet_pdf.py:314
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:182
+msgctxt "vehicle damage"
+msgid "Steering"
+msgstr "Lenkung"
+
+#: apps/characters/sheet_pdf.py:316
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:30
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:195
+msgid "Burning"
+msgstr "Brennt"
+
+#: apps/characters/sheet_pdf.py:351
+#: apps/characters/templates/characters/fragments/_vehicle_slot.html:27
+#: apps/characters/templates/characters/modals/vehicle_slot.html:21
+msgid "Failed"
+msgstr "Ausgefallen"
 
 #: apps/characters/spell_modifications.py:26
 #: apps/rulebook/templates/rulebook/pdf/appendix/spell_templates.html:31
@@ -4908,14 +4951,22 @@ msgstr "Körper & Geist"
 msgid "Stress"
 msgstr "Stress"
 
-#: apps/characters/templates/characters/_tabs.html:81
+#: apps/characters/templates/characters/_tabs.html:72
+#: apps/characters/templates/characters/fragments/vehicles.html:12
+#: apps/characters/templates/characters/fragments/vehicles.html:27
+#: apps/characters/templatetags/characters_extras.py:36
+#: phasesix/settings.py:523
+msgid "Vehicles"
+msgstr "Fahrzeuge"
+
+#: apps/characters/templates/characters/_tabs.html:91
 #: apps/characters/templates/characters/character_form.html:42
 msgid "Background"
 msgstr "Werdegang"
 
-#: apps/characters/templates/characters/_tabs.html:89
+#: apps/characters/templates/characters/_tabs.html:99
 #: apps/characters/templates/characters/pdf/cards/story/supplement.html:25
-#: apps/characters/templatetags/characters_extras.py:34
+#: apps/characters/templatetags/characters_extras.py:41
 msgid "Notes"
 msgstr "Notizen"
 
@@ -5127,6 +5178,217 @@ msgstr "Klicke auf einen Gegenstand, um ihn in einen Container zu legen."
 msgid "Set %(fact_label)s"
 msgstr "%(fact_label)s festlegen"
 
+#: apps/characters/templates/characters/fragments/_vehicle_damage_result.html:11
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:73
+#: apps/characters/templates/characters/sidebar/riot_gear.html:38
+#: apps/characters/templates/characters/sidebar/weapon.html:44
+msgid "Repair"
+msgstr "Reparieren"
+
+#: apps/characters/templates/characters/fragments/_vehicle_damage_result.html:15
+msgid "Hit"
+msgstr "Treffer"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:26
+#: apps/characters/templates/characters/fragments/vehicles.html:37
+msgid "Wreck"
+msgstr "Wrack"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:28
+msgid "At half structure or below the game master rolls on the damage table."
+msgstr ""
+"Bei halber Struktur oder weniger würfelt die Spielleitung auf der "
+"Schadenstabelle."
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:28
+msgid "Badly damaged"
+msgstr "Schwer beschädigt"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:47
+msgid "This vehicle has no mounts for machinery."
+msgstr "Dieses Fahrzeug hat keine Halterungen für Aufbauten."
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:55
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:59
+#: apps/characters/vehicle_sheet.py:244
+#: apps/vehicles/templates/vehicles/_vehicle_widget.html:33
+msgctxt "vehicle"
+msgid "Structure"
+msgstr "Struktur"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:68
+#: apps/characters/templates/characters/sidebar/foe.html:21
+#: apps/characters/templates/characters/sidebar/riot_gear.html:34
+#: apps/characters/templates/characters/sidebar/weapon.html:40
+#: apps/characters/templates/characters/sidebar/wounds.html:32
+#: apps/table/templates/table/_panel_vitals.html:47
+msgid "Damage"
+msgstr "Schaden"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:85
+msgid ""
+"Protection and shields are full again after the fight; the structure is not."
+msgstr ""
+"Schutz und Schilde sind nach dem Kampf wieder voll, die Struktur nicht."
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:88
+msgid "After the fight"
+msgstr "Nach dem Kampf"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:94
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:100
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:107
+#: apps/characters/vehicle_sheet.py:246
+#: apps/vehicles/templates/vehicles/_vehicle_widget.html:37
+msgid "Shields"
+msgstr "Schilde"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:97
+msgid "Spend a shield"
+msgstr "Schild verbrauchen"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:104
+msgid "Restore a shield"
+msgstr "Schild zurückholen"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:119
+#: apps/characters/templates/characters/sidebar/protection.html:34
+#: apps/rules/templates/rules/_foe_protection_tokens.html:15
+msgid "Spend protection"
+msgstr "Schutz ausgeben"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:127
+#: apps/characters/templates/characters/sidebar/protection.html:46
+#: apps/rules/templates/rules/_foe_protection_tokens.html:18
+msgid "Restore protection"
+msgstr "Schutz wiederherstellen"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:140
+#: apps/characters/vehicle_sheet.py:241
+#: apps/vehicles/templates/vehicles/_vehicle_widget.html:30
+msgid "Handling"
+msgstr "Handling"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:141
+#: apps/characters/vehicle_sheet.py:242
+#: apps/vehicles/templates/vehicles/_vehicle_widget.html:31
+msgid "Tempo"
+msgstr "Tempo"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:143
+#: apps/characters/vehicle_sheet.py:160 apps/characters/vehicle_sheet.py:162
+#: apps/characters/vehicle_sheet.py:245 apps/vehicles/models.py:305
+#: apps/vehicles/templates/vehicles/_vehicle_widget.html:34
+msgid "Sensors"
+msgstr "Sensoren"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:144
+#: apps/characters/vehicle_sheet.py:171 apps/characters/vehicle_sheet.py:173
+#: apps/vehicles/templates/vehicles/_vehicle_widget.html:35
+msgid "Autopilot"
+msgstr "Autopilot"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:144
+msgid "It needs a driver."
+msgstr "Es braucht einen Fahrer."
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:145
+#: apps/vehicles/templates/vehicles/_vehicle_widget.html:36
+msgid "Seats"
+msgstr "Sitze"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:146
+msgid "Cargo"
+msgstr "Fracht"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:147
+#: apps/vehicles/templates/vehicles/_vehicle_widget.html:41
+msgid "Drive"
+msgstr "Antrieb"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:159
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:162
+msgid "Fuel"
+msgstr "Treibstoff"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:174
+msgid "On reserve: minimum roll +1 on manoeuvres."
+msgstr "Auf Reserve gilt Mindestwurf +1 auf Manöver."
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:174
+msgid "Empty: it stops at the end of the scene."
+msgstr "Leer bleibt das Fahrzeug am Ende der Szene stehen."
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:179
+msgid "Damage table"
+msgstr "Schadenstabelle"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:183
+msgid "Tempo -1 each"
+msgstr "Je Treffer Tempo -1"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:184
+msgid "Handling -1 each"
+msgstr "Je Treffer Handling -1"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:187
+msgid "Fire"
+msgstr "Brand"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:187
+msgid "1 structure each round until put out"
+msgstr "Jede Runde 1 Struktur, bis jemand löscht"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:192
+msgid "Put out"
+msgstr "Löschen"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:192
+msgid "Set on fire"
+msgstr "In Brand setzen"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:210
+#: apps/characters/templates/characters/fragments/combat.html:32
+#: apps/characters/templates/characters/sidebar/_custom_roll.html:26
+#: apps/characters/templates/characters/sidebar/_roll_button.html:21
+#: apps/characters/templates/characters/sidebar/body_modification.html:51
+#: apps/characters/templates/characters/sidebar/body_modification.html:59
+#: apps/characters/templates/characters/sidebar/body_modification.html:67
+#: apps/characters/templates/characters/sidebar/combat.html:59
+#: apps/characters/templates/characters/sidebar/initiative.html:12
+#: apps/characters/templates/characters/sidebar/item.html:25
+#: apps/characters/templates/characters/sidebar/item.html:33
+#: apps/characters/templates/characters/sidebar/item.html:41
+#: apps/characters/templates/characters/sidebar/spell.html:32
+#: apps/characters/templates/characters/sidebar/weapon.html:25
+#: apps/rulebook/templates/rulebook/pdf/appendix/foes.html:100
+#: apps/rules/templates/rules/_foe_actions_block.html:21
+#: apps/rules/templates/rules/_foe_attributes.html:38
+#: apps/table/templates/table/_vehicle_panel_body.html:21
+#: apps/table/templates/table/_vehicle_panel_body.html:42
+#: apps/table/templates/table/foe_panel.html:82
+#: apps/table/templates/table/pet_panel.html:49
+#: apps/table/templates/table/pet_panel.html:72
+msgid "d6"
+msgstr "W6"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:217
+msgid "Name and removal"
+msgstr "Name und Entfernen"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:222
+msgid "Own name"
+msgstr "Eigener Name"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:232
+#, python-format
+msgid "Remove %(name)s with its machinery?"
+msgstr "%(name)s mit seinen Aufbauten entfernen?"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:235
+msgid "Remove vehicle"
+msgstr "Fahrzeug entfernen"
+
 #: apps/characters/templates/characters/fragments/advancement.html:4
 #: apps/characters/templates/characters/sidebar/reputation.html:2
 msgid "Add character templates"
@@ -5188,13 +5450,13 @@ msgstr ""
 
 #: apps/characters/templates/characters/fragments/body_modifications.html:38
 #: apps/characters/templates/characters/sidebar/biostrain.html:11
-#: apps/characters/views/sheet.py:289
+#: apps/characters/views/sheet.py:293
 msgid "Energy produced"
 msgstr "Erzeugte Energie"
 
 #: apps/characters/templates/characters/fragments/body_modifications.html:41
 #: apps/characters/templates/characters/sidebar/biostrain.html:15
-#: apps/characters/views/sheet.py:290
+#: apps/characters/views/sheet.py:294
 msgid "Energy consumed"
 msgstr "Verbrauchte Energie"
 
@@ -5264,6 +5526,7 @@ msgstr "Fertigkeiten"
 #: apps/characters/templates/characters/modals/rest.html:32
 #: apps/characters/templates/characters/pdf/cards/overview/dice.html:3
 #: apps/characters/templates/characters/sidebar/initiative.html:35
+#: apps/table/templates/table/_vehicle_panel_body.html:27
 msgid "Dice"
 msgstr "Würfel"
 
@@ -5276,28 +5539,6 @@ msgstr "geistig"
 #: apps/rules/models.py:517
 msgid "practical"
 msgstr "praktisch"
-
-#: apps/characters/templates/characters/fragments/combat.html:32
-#: apps/characters/templates/characters/sidebar/_custom_roll.html:26
-#: apps/characters/templates/characters/sidebar/_roll_button.html:21
-#: apps/characters/templates/characters/sidebar/body_modification.html:51
-#: apps/characters/templates/characters/sidebar/body_modification.html:59
-#: apps/characters/templates/characters/sidebar/body_modification.html:67
-#: apps/characters/templates/characters/sidebar/combat.html:59
-#: apps/characters/templates/characters/sidebar/initiative.html:12
-#: apps/characters/templates/characters/sidebar/item.html:25
-#: apps/characters/templates/characters/sidebar/item.html:33
-#: apps/characters/templates/characters/sidebar/item.html:41
-#: apps/characters/templates/characters/sidebar/spell.html:32
-#: apps/characters/templates/characters/sidebar/weapon.html:25
-#: apps/rulebook/templates/rulebook/pdf/appendix/foes.html:100
-#: apps/rules/templates/rules/_foe_actions_block.html:21
-#: apps/rules/templates/rules/_foe_attributes.html:38
-#: apps/table/templates/table/foe_panel.html:82
-#: apps/table/templates/table/pet_panel.html:49
-#: apps/table/templates/table/pet_panel.html:72
-msgid "d6"
-msgstr "W6"
 
 #: apps/characters/templates/characters/fragments/combat.html:33
 #: apps/characters/templates/characters/sidebar/combat.html:67
@@ -5438,7 +5679,7 @@ msgstr "Stärke"
 #: apps/characters/templates/characters/sidebar/magic.html:25
 #: apps/characters/templates/characters/sidebar/magic.html:36
 #: apps/characters/templates/characters/sidebar/spell.html:16
-#: apps/characters/views/sheet.py:286 apps/magic/models.py:20
+#: apps/characters/views/sheet.py:290 apps/magic/models.py:20
 #: apps/magic/templates/magic/_basespell_widget.html:31
 #: apps/magic/templates/magic/basespell_detail.html:44
 #: apps/rulebook/templates/rulebook/pdf/appendix/spells.html:22
@@ -5704,7 +5945,7 @@ msgstr ""
 #: apps/characters/templates/characters/sidebar/horror.html:8
 #: apps/characters/templates/characters/sidebar/horror.html:23
 #: apps/characters/templates/characters/sidebar/horror.html:59
-#: apps/characters/views/sheet.py:284
+#: apps/characters/views/sheet.py:288
 msgid "Base stress"
 msgstr "Basisstress"
 
@@ -5913,7 +6154,7 @@ msgstr "Die Würfel, die du wirfst, um einem Nahkampfangriff auszuweichen."
 #: apps/characters/templates/characters/pdf/cards/overview/game_values.html:10
 #: apps/characters/templates/characters/sidebar/combat.html:7
 #: apps/characters/templates/characters/sidebar/combat.html:32
-#: apps/characters/views/sheet.py:274
+#: apps/characters/views/sheet.py:278
 msgid "Evasion"
 msgstr "Ausweichen"
 
@@ -5926,7 +6167,7 @@ msgstr "Die Anzahl der Aktionen, die du im Kampf benutzen kannst."
 #: apps/characters/templates/characters/pdf/cards/overview/dice.html:6
 #: apps/characters/templates/characters/pdf/cards/overview/game_values.html:14
 #: apps/characters/templates/characters/sidebar/combat.html:15
-#: apps/characters/views/sheet.py:276
+#: apps/characters/views/sheet.py:280
 msgid "Minimum Roll"
 msgstr "Mindestwurf"
 
@@ -5937,6 +6178,20 @@ msgstr "zum Ausgeben bereit"
 #: apps/characters/templates/characters/fragments/status.html:75
 msgid "available"
 msgstr "verfügbar"
+
+#: apps/characters/templates/characters/fragments/vehicles.html:20
+#: apps/characters/templates/characters/fragments/vehicles.html:21
+msgid "Add vehicle"
+msgstr "Fahrzeug hinzufügen"
+
+#: apps/characters/templates/characters/fragments/vehicles.html:56
+msgid "No vehicle yet."
+msgstr "Noch kein Fahrzeug."
+
+#: apps/characters/templates/characters/fragments/vehicles.html:56
+msgid "Add one to drive, chase and fight with it."
+msgstr ""
+"Füge ein Fahrzeug hinzu, um damit zu fahren, zu verfolgen und zu kämpfen."
 
 #: apps/characters/templates/characters/includes/character_item_cards.html:3
 #: apps/characters/templates/characters/sidebar/item.html:84
@@ -6325,7 +6580,7 @@ msgstr "Grauen auflösen"
 #: apps/characters/templates/characters/modals/rest.html:37
 #: apps/characters/templates/characters/pdf/cards/overview/dice.html:10
 #: apps/characters/templates/characters/sidebar/dice.html:11
-#: apps/characters/views/sheet.py:277
+#: apps/characters/views/sheet.py:281
 msgid "Bonus Dice"
 msgstr "Bonuswürfel"
 
@@ -6339,14 +6594,14 @@ msgstr "Erneuern"
 #: apps/characters/templates/characters/modals/rest.html:43
 #: apps/characters/templates/characters/pdf/cards/overview/dice.html:14
 #: apps/characters/templates/characters/sidebar/dice.html:17
-#: apps/characters/views/sheet.py:278
+#: apps/characters/views/sheet.py:282
 msgid "Destiny Dice"
 msgstr "Schicksalswürfel"
 
 #: apps/characters/templates/characters/modals/rest.html:47
 #: apps/characters/templates/characters/pdf/cards/overview/dice.html:18
 #: apps/characters/templates/characters/sidebar/dice.html:23
-#: apps/characters/views/sheet.py:279
+#: apps/characters/views/sheet.py:283
 msgid "Rerolls"
 msgstr "Wiederholungswürfe"
 
@@ -6355,6 +6610,38 @@ msgstr "Wiederholungswürfe"
 #: apps/characters/templates/characters/sidebar/wounds.html:46
 msgid "Rest"
 msgstr "Rast"
+
+#: apps/characters/templates/characters/modals/vehicle_slot.html:15
+msgid "Installed"
+msgstr "Eingebaut"
+
+#: apps/characters/templates/characters/modals/vehicle_slot.html:27
+msgid "Mark as failed"
+msgstr "Als ausgefallen markieren"
+
+#: apps/characters/templates/characters/modals/vehicle_slot.html:27
+msgid "Working again"
+msgstr "Läuft wieder"
+
+#: apps/characters/templates/characters/modals/vehicle_slot.html:39
+msgid "Nothing is installed on this mount."
+msgstr "Auf dieser Halterung ist nichts eingebaut."
+
+#: apps/characters/templates/characters/modals/vehicle_slot.html:45
+msgid "Machinery that fits"
+msgstr "Passende Aufbauten"
+
+#: apps/characters/templates/characters/modals/vehicle_slot.html:57
+msgid "Replace"
+msgstr "Austauschen"
+
+#: apps/characters/templates/characters/modals/vehicle_slot.html:57
+msgid "Install"
+msgstr "Einbauen"
+
+#: apps/characters/templates/characters/modals/vehicle_slot.html:69
+msgid "No machinery of this kind and size is available to this character."
+msgstr "Für diesen Charakter gibt es keinen Aufbau dieser Art und Größe."
 
 #: apps/characters/templates/characters/pdf/cards/background/background.html:18
 #: apps/rules/templates/rules/_modifier_widget.html:12
@@ -6916,14 +7203,6 @@ msgstr ""
 "im Spiel erneut zu würfeln.<br><br>Wiederholungswürfe werden bei der "
 "Verwendung erschöpft und frischen sich bei jeder Rast wieder auf."
 
-#: apps/characters/templates/characters/sidebar/foe.html:21
-#: apps/characters/templates/characters/sidebar/riot_gear.html:34
-#: apps/characters/templates/characters/sidebar/weapon.html:40
-#: apps/characters/templates/characters/sidebar/wounds.html:32
-#: apps/table/templates/table/_panel_vitals.html:47
-msgid "Damage"
-msgstr "Schaden"
-
 #: apps/characters/templates/characters/sidebar/foe.html:25
 #: apps/characters/templates/characters/sidebar/wounds.html:36
 #: apps/table/templates/table/_panel_vitals.html:53
@@ -7161,16 +7440,6 @@ msgstr[1] ""
 "Dein Basisschutz von %(counter)s gibt dir %(counter)s Schilde. Sie erneuern "
 "sich zu Beginn jeder deiner Kampfrunden."
 
-#: apps/characters/templates/characters/sidebar/protection.html:34
-#: apps/rules/templates/rules/_foe_protection_tokens.html:15
-msgid "Spend protection"
-msgstr "Schutz ausgeben"
-
-#: apps/characters/templates/characters/sidebar/protection.html:46
-#: apps/rules/templates/rules/_foe_protection_tokens.html:18
-msgid "Restore protection"
-msgstr "Schutz wiederherstellen"
-
 #: apps/characters/templates/characters/sidebar/protection.html:63
 msgid ""
 "\n"
@@ -7325,11 +7594,6 @@ msgstr "Zustand"
 msgid "Is equipped"
 msgstr "Ist ausgerüstet"
 
-#: apps/characters/templates/characters/sidebar/riot_gear.html:38
-#: apps/characters/templates/characters/sidebar/weapon.html:44
-msgid "Repair"
-msgstr "Reparieren"
-
 #: apps/characters/templates/characters/sidebar/riot_gear.html:67
 #: apps/characters/templates/characters/sidebar/riot_gear.html:80
 msgid "Shield Cover"
@@ -7445,7 +7709,7 @@ msgstr ""
 "      "
 
 #: apps/characters/templates/characters/sidebar/wounds.html:50
-#: apps/characters/views/sheet.py:285
+#: apps/characters/views/sheet.py:289
 msgid "Where the maximum comes from"
 msgstr "Woher das Maximum kommt"
 
@@ -7581,33 +7845,76 @@ msgstr ""
 "werden.\n"
 "          "
 
-#: apps/characters/templatetags/characters_extras.py:416
+#: apps/characters/templatetags/characters_extras.py:423
 msgid "Lineage template"
 msgstr "Abstammungsschablone"
 
-#: apps/characters/templatetags/characters_extras.py:417
+#: apps/characters/templatetags/characters_extras.py:424
 #: apps/search/providers/content.py:196
 msgid "Character template"
 msgstr "Charakterschablone"
 
-#: apps/characters/templatetags/characters_extras.py:418
+#: apps/characters/templatetags/characters_extras.py:425
 #: apps/curators_desk/views.py:522 phasesix/settings.py:517
 msgid "Riot gear"
 msgstr "Rüstung"
 
-#: apps/characters/templatetags/characters_extras.py:420
+#: apps/characters/templatetags/characters_extras.py:427
 #: apps/search/providers/content.py:180
 msgid "Body modification"
 msgstr "Körpermodifikation"
 
-#: apps/characters/templatetags/characters_extras.py:445
+#: apps/characters/templatetags/characters_extras.py:452
 msgid "Other"
 msgstr "Sonstiges"
 
-#: apps/characters/templatetags/characters_extras.py:521
+#: apps/characters/templatetags/characters_extras.py:528
 msgctxt "dice notation, the d of 2d6"
 msgid "d"
 msgstr "W"
+
+#: apps/characters/vehicle_sheet.py:47
+msgid "Aviation"
+msgstr "Luftfahrt"
+
+#: apps/characters/vehicle_sheet.py:48
+msgid "Seafaring"
+msgstr "Seefahrt"
+
+#: apps/characters/vehicle_sheet.py:49
+msgid "Astronomy"
+msgstr "Astronomie"
+
+#: apps/characters/vehicle_sheet.py:138
+#, python-format
+msgid "Driving with handling %(handling)+d"
+msgstr "Fahren mit Handling %(handling)+d"
+
+#: apps/characters/vehicle_sheet.py:144
+#, python-format
+msgid "Without the knowledge %(knowledge)s: minimum roll +2"
+msgstr "Ohne das Wissen %(knowledge)s gilt Mindestwurf +2"
+
+#: apps/characters/vehicle_sheet.py:149 apps/characters/vehicle_sheet.py:151
+#: apps/table/templates/table/_vehicle_panel_body.html:14
+msgid "Driving"
+msgstr "Fahren"
+
+#: apps/characters/vehicle_sheet.py:163
+msgid "The vehicle's own perception"
+msgstr "Die Wahrnehmung des Fahrzeugs selbst"
+
+#: apps/characters/vehicle_sheet.py:174
+msgid "Without a driver, one action per round"
+msgstr "Ohne Fahrer, eine Aktion pro Runde"
+
+#: apps/characters/vehicle_sheet.py:179
+msgid "Shooting from the vehicle: minimum roll +2 (tempo 4 or more)"
+msgstr "Schuss aus dem Fahrzeug, Mindestwurf +2 (ab Tempo 4)"
+
+#: apps/characters/vehicle_sheet.py:181
+msgid "Shooting from the vehicle: minimum roll +1"
+msgstr "Schuss aus dem Fahrzeug, Mindestwurf +1"
 
 #: apps/characters/views/counters.py:47
 msgid "Rest wound roll"
@@ -7720,7 +8027,7 @@ msgstr "Eine passive Körpermodifikation ist immer an."
 msgid "Already added."
 msgstr "Bereits vorhanden."
 
-#: apps/characters/views/gear.py:305
+#: apps/characters/views/gear.py:305 apps/characters/views/gear.py:497
 msgid "Not enough money."
 msgstr "Nicht genug Geld."
 
@@ -7735,112 +8042,112 @@ msgid ""
 msgstr ""
 "Nicht genug Arkana: %(spell)s kostet %(cost)s, %(character)s hat %(arcana)s."
 
-#: apps/characters/views/sheet.py:147
+#: apps/characters/views/sheet.py:151
 msgid "The start page image could not be created. Please try again later."
 msgstr ""
 "Das Startseitenbild konnte nicht erstellt werden. Bitte versuche es später "
 "erneut."
 
-#: apps/characters/views/sheet.py:151
+#: apps/characters/views/sheet.py:155
 msgid "The character was added to the start page."
 msgstr "Der Charakter wurde zur Startseite hinzugefügt."
 
-#: apps/characters/views/sheet.py:174
+#: apps/characters/views/sheet.py:178
 msgid "The character was removed from the start page."
 msgstr "Der Charakter wurde von der Startseite entfernt."
 
-#: apps/characters/views/sheet.py:177
+#: apps/characters/views/sheet.py:181
 msgid "The character is not on any start page."
 msgstr "Der Charakter ist auf keiner Startseite."
 
-#: apps/characters/views/sheet.py:190
+#: apps/characters/views/sheet.py:194
 msgid "Character cloned. You are now viewing the duplicate."
 msgstr "Charakter geklont. Du siehst nun die Kopie."
 
-#: apps/characters/views/sheet.py:211
+#: apps/characters/views/sheet.py:215
 msgid "Random fill failed. Please try again later."
 msgstr "Zufällige Befüllung fehlgeschlagen. Bitte versuche es später erneut."
 
-#: apps/characters/views/sheet.py:218
+#: apps/characters/views/sheet.py:222
 #, python-format
 msgid "Random fill complete. Added: %(summary)s"
 msgstr "Zufällige Befüllung abgeschlossen. Hinzugefügt: %(summary)s"
 
-#: apps/characters/views/sheet.py:221
+#: apps/characters/views/sheet.py:225
 msgid "Random fill complete. No changes were added."
 msgstr ""
 "Zufällige Befüllung abgeschlossen. Es wurden keine Änderungen hinzugefügt."
 
-#: apps/characters/views/sheet.py:242
+#: apps/characters/views/sheet.py:246
 msgid "Character deleted."
 msgstr "Charakter gelöscht."
 
-#: apps/characters/views/sheet.py:274
+#: apps/characters/views/sheet.py:278
 msgid "Where the evasion comes from"
 msgstr "Woher der Ausweichwert kommt"
 
-#: apps/characters/views/sheet.py:275
+#: apps/characters/views/sheet.py:279
 msgid "Where the actions come from"
 msgstr "Woher die Aktionen kommen"
 
-#: apps/characters/views/sheet.py:276
+#: apps/characters/views/sheet.py:280
 msgid "Where the minimum roll comes from"
 msgstr "Woher der Mindestwurf kommt"
 
-#: apps/characters/views/sheet.py:277
+#: apps/characters/views/sheet.py:281
 msgid "Where the bonus dice come from"
 msgstr "Woher die Bonuswürfel kommen"
 
-#: apps/characters/views/sheet.py:278
+#: apps/characters/views/sheet.py:282
 msgid "Where the destiny dice come from"
 msgstr "Woher die Schicksalswürfel kommen"
 
-#: apps/characters/views/sheet.py:279
+#: apps/characters/views/sheet.py:283
 msgid "Where the rerolls come from"
 msgstr "Woher die Wiederholungswürfe kommen"
 
-#: apps/characters/views/sheet.py:281
+#: apps/characters/views/sheet.py:285
 msgid "Rest Minimum Roll"
 msgstr "Rast-Mindestwurf"
 
-#: apps/characters/views/sheet.py:282
+#: apps/characters/views/sheet.py:286
 msgid "Where the rest minimum roll comes from"
 msgstr "Woher der Rast-Mindestwurf kommt"
 
-#: apps/characters/views/sheet.py:284
+#: apps/characters/views/sheet.py:288
 msgid "Where the base stress comes from"
 msgstr "Woher der Basisstress kommt"
 
-#: apps/characters/views/sheet.py:285
+#: apps/characters/views/sheet.py:289
 msgid "Stress maximum"
 msgstr "Stressmaximum"
 
-#: apps/characters/views/sheet.py:286
+#: apps/characters/views/sheet.py:290
 msgid "Where the arcana come from"
 msgstr "Woher die Arkana kommen"
 
-#: apps/characters/views/sheet.py:287
+#: apps/characters/views/sheet.py:291
 msgid "Where the spell points come from"
 msgstr "Woher die Zauberpunkte kommen"
 
-#: apps/characters/views/sheet.py:288
+#: apps/characters/views/sheet.py:292
 msgid "Where the biostrain comes from"
 msgstr "Woher die Biolast kommt"
 
-#: apps/characters/views/sheet.py:289
+#: apps/characters/views/sheet.py:293
 msgid "Where the energy comes from"
 msgstr "Woher die Energie kommt"
 
-#: apps/characters/views/sheet.py:290
+#: apps/characters/views/sheet.py:294
 msgid "What uses the energy"
 msgstr "Was die Energie verbraucht"
 
-#: apps/characters/views/sheet.py:447
+#: apps/characters/views/sheet.py:451
 #, python-brace-format
 msgid "Free sockets: {location}"
 msgstr "Freie Fassungen: {location}"
 
-#: apps/characters/views/sheet.py:666
+#: apps/characters/views/sheet.py:678
 msgid ""
 "Archived. It no longer shows in your menu and on the start page. Your "
 "profile lists it under Archived."
@@ -13101,21 +13408,21 @@ msgstr "Stresstest"
 #: apps/rulebook/templates/rulebook/pdf/appendix/foes.html:53
 #: apps/rules/templates/rules/_foe_card_stat_block.html:41
 #: apps/rules/templates/rules/foe_detail.html:21
-#: apps/rules/templatetags/rules_extras.py:49 apps/table/views.py:702
+#: apps/rules/templatetags/rules_extras.py:49 apps/table/views.py:761
 msgid "Strength"
 msgstr "Stärke"
 
 #: apps/rulebook/templates/rulebook/pdf/appendix/foes.html:54
 #: apps/rules/templates/rules/_foe_card_stat_block.html:45
 #: apps/rules/templates/rules/foe_detail.html:22
-#: apps/rules/templatetags/rules_extras.py:55 apps/table/views.py:703
+#: apps/rules/templatetags/rules_extras.py:55 apps/table/views.py:762
 msgid "Dexterity"
 msgstr "Gewandtheit"
 
 #: apps/rulebook/templates/rulebook/pdf/appendix/foes.html:55
 #: apps/rules/templates/rules/_foe_card_stat_block.html:49
 #: apps/rules/templates/rules/foe_detail.html:23
-#: apps/rules/templatetags/rules_extras.py:59 apps/table/views.py:704
+#: apps/rules/templatetags/rules_extras.py:59 apps/table/views.py:763
 msgid "Mind"
 msgstr "Geist"
 
@@ -19369,7 +19676,7 @@ msgstr "aus Abenteuergegnern werden nur Tokens erstellt"
 msgid "measures lie on the objects layer"
 msgstr "Messungen liegen auf der Objektebene"
 
-#: apps/table/operations.py:436 apps/table/views.py:1069
+#: apps/table/operations.py:436 apps/table/views.py:1128
 #, python-format
 msgid "The file is larger than %(size)s MB."
 msgstr "Die Datei ist größer als %(size)s MB."
@@ -19386,7 +19693,7 @@ msgstr "Der Inhalt der Datei passt nicht zu ihrem Dateityp."
 msgid "Only images, videos and audio files are allowed."
 msgstr "Nur Bilder, Videos und Audiodateien sind erlaubt."
 
-#: apps/table/operations.py:539 apps/table/views.py:614
+#: apps/table/operations.py:539 apps/table/views.py:615
 msgid "This companion can't be used here any more."
 msgstr "Dieser Begleiter kann hier nicht mehr genutzt werden."
 
@@ -19569,7 +19876,7 @@ msgid "This image is already the location “%(name)s”."
 msgstr "Dieses Bild ist schon der Ort \"%(name)s\"."
 
 #: apps/table/plot_items.py:609 apps/table/plot_items.py:677
-#: apps/table/views.py:1171
+#: apps/table/views.py:1230
 msgid "Choose a handout or a location."
 msgstr "Wähle ein Handout oder einen Ort."
 
@@ -19632,7 +19939,7 @@ msgctxt "table"
 msgid "Preview"
 msgstr "Vorschau"
 
-#: apps/table/preview.py:155 apps/table/views.py:946
+#: apps/table/preview.py:155 apps/table/views.py:1005
 msgid "Token not found."
 msgstr "Token nicht gefunden."
 
@@ -20678,6 +20985,14 @@ msgstr "Neuer Spieltisch"
 msgid "Create table"
 msgstr "Spieltisch anlegen"
 
+#: apps/table/templates/table/_vehicle_panel_body.html:18
+msgid "Driver"
+msgstr "Fahrer"
+
+#: apps/table/templates/table/_vehicle_panel_body.html:23
+msgid "No driver: choose the dice"
+msgstr "Ohne Fahrer: Würfel selbst wählen"
+
 #: apps/table/templates/table/foe_panel.html:60
 msgid ""
 "This table belongs to a master plot, which has no campaign to roll for, so "
@@ -20744,67 +21059,6 @@ msgstr ""
 msgid "Once your game master sets one up, you will find it here."
 msgstr "Sobald deine Spielleitung einen anlegt, findest du ihn hier."
 
-#: apps/table/templates/table/vehicle_panel.html:27
-#, python-format
-msgid "Belongs to %(owner)s"
-msgstr "Gehört %(owner)s"
-
-#: apps/table/templates/table/vehicle_panel.html:32 apps/vehicles/admin.py:122
-msgid "Values"
-msgstr "Werte"
-
-#: apps/table/templates/table/vehicle_panel.html:34
-msgctxt "vehicle"
-msgid "Structure"
-msgstr "Struktur"
-
-#: apps/table/templates/table/vehicle_panel.html:35
-msgid "Shields"
-msgstr "Schilde"
-
-#: apps/table/templates/table/vehicle_panel.html:39
-msgid "Tempo"
-msgstr "Tempo"
-
-#: apps/table/templates/table/vehicle_panel.html:40
-msgid "Handling"
-msgstr "Handling"
-
-#: apps/table/templates/table/vehicle_panel.html:42 apps/vehicles/models.py:305
-msgid "Sensors"
-msgstr "Sensoren"
-
-#: apps/table/templates/table/vehicle_panel.html:43
-msgid "Fuel"
-msgstr "Treibstoff"
-
-#: apps/table/templates/table/vehicle_panel.html:46
-msgid "The vehicle is a wreck."
-msgstr "Das Fahrzeug ist ein Wrack."
-
-#: apps/table/templates/table/vehicle_panel.html:48
-msgid "Badly damaged: the game master rolls on the damage table."
-msgstr "Schwer beschädigt: Die Spielleitung würfelt auf der Schadenstabelle."
-
-#: apps/table/templates/table/vehicle_panel.html:54
-msgid "Machinery"
-msgstr "Aufbauten"
-
-#: apps/table/templates/table/vehicle_panel.html:59
-msgctxt "vehicle machinery"
-msgid "failed"
-msgstr "ausgefallen"
-
-#: apps/table/templates/table/vehicle_panel.html:59
-msgctxt "vehicle mount"
-msgid "empty"
-msgstr "leer"
-
-#: apps/table/templates/table/vehicle_panel.html:66
-msgid "Damage, fuel and rolls are changed on the character sheet for now."
-msgstr ""
-"Schaden, Treibstoff und Würfe änderst du vorerst auf dem Charakterbogen."
-
 #: apps/table/uploads.py:117
 msgid "Unsupported image format."
 msgstr "Nicht unterstütztes Bildformat."
@@ -20814,67 +21068,67 @@ msgstr "Nicht unterstütztes Bildformat."
 msgid "The image has more than %(megapixels)s megapixels."
 msgstr "Das Bild hat mehr als %(megapixels)s Megapixel."
 
-#: apps/table/views.py:163
+#: apps/table/views.py:164
 msgctxt "table"
 msgid "This table belongs to a plot that is not published or not open to you."
 msgstr ""
 "Dieser Spieltisch gehört zu einem Abenteuer, das nicht veröffentlicht ist "
 "oder dir nicht offensteht."
 
-#: apps/table/views.py:167
+#: apps/table/views.py:168
 msgctxt "table"
 msgid "Log in if it is yours."
 msgstr "Melde dich an, wenn es dein Abenteuer ist."
 
-#: apps/table/views.py:168
+#: apps/table/views.py:169
 msgctxt "table"
 msgid "To the plots"
 msgstr "Zu den Abenteuern"
 
-#: apps/table/views.py:529
+#: apps/table/views.py:530
 msgid "Down"
 msgstr "Kampfunfähig"
 
-#: apps/table/views.py:531
+#: apps/table/views.py:532
 msgid "Unhurt"
 msgstr "Unverletzt"
 
-#: apps/table/views.py:533
+#: apps/table/views.py:534
 msgid "Wounded"
 msgstr "Verwundet"
 
-#: apps/table/views.py:535
+#: apps/table/views.py:536
 msgid "Badly wounded"
 msgstr "Schwer verwundet"
 
-#: apps/table/views.py:537
+#: apps/table/views.py:538
 msgid "Nearly dead"
 msgstr "Fast tot"
 
-#: apps/table/views.py:747
+#: apps/table/views.py:806
 #, python-format
 msgid "The roll counts, but its initiative was not stored: %(reason)s"
 msgstr ""
 "Der Wurf zählt, die Initiative wurde aber nicht gespeichert: %(reason)s"
 
-#: apps/table/views.py:909
+#: apps/table/views.py:968
 msgid "Invalid roll cursor."
 msgstr "Ungültige Position im Würfelprotokoll."
 
-#: apps/table/views.py:998 apps/table/views.py:1025
+#: apps/table/views.py:1057 apps/table/views.py:1084
 msgid "Invalid JSON."
 msgstr "Ungültiges JSON."
 
-#: apps/table/views.py:1085 apps/table/views.py:1194
+#: apps/table/views.py:1144 apps/table/views.py:1253
 msgid "No file uploaded."
 msgstr "Keine Datei hochgeladen."
 
-#: apps/table/views.py:1093 apps/table/views.py:1256 apps/table/views.py:1323
-#: apps/table/views.py:1387
+#: apps/table/views.py:1152 apps/table/views.py:1315 apps/table/views.py:1382
+#: apps/table/views.py:1446
 msgid "Invalid position."
 msgstr "Ungültige Position."
 
-#: apps/table/views.py:1108
+#: apps/table/views.py:1167
 msgid ""
 "Only images are kept as a handout or location; this file is on the table "
 "without one."
@@ -20882,30 +21136,34 @@ msgstr ""
 "Nur Bilder werden als Handout oder Ort behalten. Diese Datei liegt ohne "
 "Eintrag auf dem Spieltisch."
 
-#: apps/table/views.py:1199
+#: apps/table/views.py:1258
 msgid "Only images can be a table cloth."
 msgstr "Nur Bilder können ein Tischtuch sein."
 
-#: apps/table/views.py:1260 apps/table/views.py:1391
+#: apps/table/views.py:1319 apps/table/views.py:1450
 msgid "Unknown kind of addition."
 msgstr "Unbekannte Art von Ergänzung."
 
-#: apps/table/views.py:1269 apps/table/views.py:1329
+#: apps/table/views.py:1328 apps/table/views.py:1388
 msgid "Not found in the adventure."
 msgstr "Im Abenteuer nicht gefunden."
 
-#: apps/table/views.py:1278 apps/table/views.py:1406
+#: apps/table/views.py:1337 apps/table/views.py:1465
 msgid "The image can't be used on the table."
 msgstr "Das Bild kann nicht auf dem Spieltisch verwendet werden."
 
-#: apps/table/views.py:1337
+#: apps/table/views.py:1396
 #, python-format
 msgid "Place between 1 and %(max)d tokens."
 msgstr "Erlaubt sind 1 bis %(max)d Tokens."
 
-#: apps/table/views.py:1397
+#: apps/table/views.py:1456
 msgid "Not found in the world."
 msgstr "In der Welt nicht gefunden."
+
+#: apps/vehicles/admin.py:122
+msgid "Values"
+msgstr "Werte"
 
 #: apps/vehicles/admin.py:168
 msgid "What it changes on the vehicle"
@@ -21176,6 +21434,10 @@ msgstr "Schutz des Aufbaus"
 #: apps/vehicles/models.py:440
 msgid "machinery protections"
 msgstr "Schutz der Aufbauten"
+
+#: apps/vehicles/templates/vehicles/_vehicle_widget.html:48
+msgid "Mount"
+msgstr "Halterung"
 
 #: apps/worlds/admin.py:55
 msgid "Brand"
@@ -22091,10 +22353,6 @@ msgstr "Arsenal und Ausrüstung"
 msgid "Weapon modifications"
 msgstr "Waffenmodifikationen"
 
-#: phasesix/settings.py:523
-msgid "Vehicles"
-msgstr "Fahrzeuge"
-
 #: phasesix/settings.py:528
 msgid "Magic and powers"
 msgstr "Magie und Kräfte"
@@ -22643,226 +22901,34 @@ msgstr "Bereiche"
 msgid "Page actions"
 msgstr "Seitenaktionen"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "Wreck"
-msgstr "Wrack"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "At half structure or below the game master rolls on the damage table."
-msgstr "Bei halber Struktur oder weniger würfelt die Spielleitung auf der Schadenstabelle."
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "This vehicle has no mounts for machinery."
-msgstr "Dieses Fahrzeug hat keine Halterungen für Aufbauten."
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "Protection and shields are full again after the fight; the structure is not."
-msgstr "Schutz und Schilde sind nach dem Kampf wieder voll, die Struktur nicht."
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "It needs a driver."
-msgstr "Es braucht einen Fahrer."
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "On reserve: minimum roll +1 on manoeuvres."
-msgstr "Auf Reserve gilt Mindestwurf +1 auf Manöver."
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "Empty: it stops at the end of the scene."
-msgstr "Leer bleibt das Fahrzeug am Ende der Szene stehen."
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "Tempo -1 each"
-msgstr "Je Treffer Tempo -1"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "Put out"
-msgstr "Löschen"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "Set on fire"
-msgstr "In Brand setzen"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "Name and removal"
-msgstr "Name und Entfernen"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "Add one to drive, chase and fight with it."
-msgstr "Füge ein Fahrzeug hinzu, um damit zu fahren, zu verfolgen und zu kämpfen."
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "Astronomy"
-msgstr "Astronomie"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
 #, python-format
-msgid "Driving with handling %(handling)+d"
-msgstr "Fahren mit Handling %(handling)+d"
+#~ msgid "Belongs to %(owner)s"
+#~ msgstr "Gehört %(owner)s"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-#, python-format
-msgid "Without the knowledge %(knowledge)s: minimum roll +2"
-msgstr "Ohne das Wissen %(knowledge)s gilt Mindestwurf +2"
+#~ msgid "The vehicle is a wreck."
+#~ msgstr "Das Fahrzeug ist ein Wrack."
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "Driving"
-msgstr "Fahren"
+#~ msgid "Badly damaged: the game master rolls on the damage table."
+#~ msgstr ""
+#~ "Schwer beschädigt: Die Spielleitung würfelt auf der Schadenstabelle."
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "Without a driver, one action per round"
-msgstr "Ohne Fahrer, eine Aktion pro Runde"
+#~ msgid "Machinery"
+#~ msgstr "Aufbauten"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "Shooting from the vehicle: minimum roll +2 (tempo 4 or more)"
-msgstr "Schuss aus dem Fahrzeug, Mindestwurf +2 (ab Tempo 4)"
+#~ msgctxt "vehicle machinery"
+#~ msgid "failed"
+#~ msgstr "ausgefallen"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "Shooting from the vehicle: minimum roll +1"
-msgstr "Schuss aus dem Fahrzeug, Mindestwurf +1"
+#~ msgctxt "vehicle mount"
+#~ msgid "empty"
+#~ msgstr "leer"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "Repaired"
-msgstr "Repariert"
+#~ msgid "Damage, fuel and rolls are changed on the character sheet for now."
+#~ msgstr ""
+#~ "Schaden, Treibstoff und Würfe änderst du vorerst auf dem Charakterbogen."
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "Hit"
-msgstr "Treffer"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "Badly damaged"
-msgstr "Schwer beschädigt"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "Burning"
-msgstr "Brennt"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "After the fight"
-msgstr "Nach dem Kampf"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "Spend a shield"
-msgstr "Schild verbrauchen"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "Restore a shield"
-msgstr "Schild zurückholen"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "Autopilot"
-msgstr "Autopilot"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "Seats"
-msgstr "Sitze"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "Cargo"
-msgstr "Fracht"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "Drive"
-msgstr "Antrieb"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "Damage table"
-msgstr "Schadenstabelle"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgctxt "vehicle damage"
-msgid "Engine"
-msgstr "Motor"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgctxt "vehicle damage"
-msgid "Steering"
-msgstr "Lenkung"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "Handling -1 each"
-msgstr "Je Treffer Handling -1"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "Fire"
-msgstr "Brand"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "1 structure each round until put out"
-msgstr "Jede Runde 1 Struktur, bis jemand löscht"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "Own name"
-msgstr "Eigener Name"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-#, python-format
-msgid "Remove %(name)s with its machinery?"
-msgstr "%(name)s mit seinen Aufbauten entfernen?"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "Remove vehicle"
-msgstr "Fahrzeug entfernen"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "Failed"
-msgstr "Ausgefallen"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "Add vehicle"
-msgstr "Fahrzeug hinzufügen"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "No vehicle yet."
-msgstr "Noch kein Fahrzeug."
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "Aviation"
-msgstr "Luftfahrt"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "Seafaring"
-msgstr "Seefahrt"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "The vehicle's own perception"
-msgstr "Die Wahrnehmung des Fahrzeugs selbst"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html
-msgid "Mount"
-msgstr "Halterung"
-
-#: apps/characters/templates/characters/modals/vehicle_slot.html
-msgid "No machinery of this kind and size is available to this character."
-msgstr "Für diesen Charakter gibt es keinen Aufbau dieser Art und Größe."
-
-#: apps/characters/templates/characters/modals/vehicle_slot.html
-msgid "Installed"
-msgstr "Eingebaut"
-
-#: apps/characters/templates/characters/modals/vehicle_slot.html
-msgid "Mark as failed"
-msgstr "Als ausgefallen markieren"
-
-#: apps/characters/templates/characters/modals/vehicle_slot.html
-msgid "Working again"
-msgstr "Läuft wieder"
-
-#: apps/characters/templates/characters/modals/vehicle_slot.html
-msgid "Nothing is installed on this mount."
-msgstr "Auf dieser Halterung ist nichts eingebaut."
-
-#: apps/characters/templates/characters/modals/vehicle_slot.html
-msgid "Machinery that fits"
-msgstr "Passende Aufbauten"
-
-#: apps/characters/templates/characters/modals/vehicle_slot.html
-msgid "Replace"
-msgstr "Austauschen"
-
-#: apps/characters/templates/characters/modals/vehicle_slot.html
-msgid "Install"
-msgstr "Einbauen"
+#~ msgid "Repaired"
+#~ msgstr "Repariert"
 
 #~ msgid "Crew and capacity"
 #~ msgstr "Besatzung und Kapazität"

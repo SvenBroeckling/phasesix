@@ -3,6 +3,7 @@ import logging
 import math
 import posixpath
 import uuid
+from dataclasses import dataclass
 from urllib.parse import urlencode
 
 from django.conf import settings
@@ -667,32 +668,100 @@ def vehicle_token_for_user(user, pk):
     return token
 
 
+@dataclass(frozen=True)
+class Driver:
+    """A character who may drive a vehicle token's Fahren roll: their Driving
+    plus the vehicle's handling."""
+
+    character: object
+    dice: int
+
+
+def vehicle_drivers(token, user, handling):
+    """The characters at the token's table the user may roll for (the GM all,
+    a player their own) who roll in the vehicle character's room: the
+    campaign's player characters and the characters with a token on the
+    table, the vehicle's owner first, each with Driving + ``handling`` dice
+    (at least 1)."""
+    from apps.characters.models import CharacterSkill
+
+    owner = token.character_vehicle.character
+    at_table = Character.objects.filter(
+        Q(pk__in=sources.player_characters(token.table.scope).values("pk"))
+        | Q(pk__in=token.table.tableobject_set.values("character_id"))
+        | Q(pk=owner.pk)
+    ).select_related("campaign", "plot__campaign", "created_by")
+    # A roll goes out on the vehicle character's socket room, which takes
+    # only characters of the same room (the campaign's; on a master plot's
+    # table each NPC has its own): others would be dropped there.
+    room = owner.ws_room_name
+    characters = sorted(
+        (
+            character
+            for character in at_table
+            if character.may_edit(user) and character.ws_room_name == room
+        ),
+        key=lambda character: (character.pk != owner.pk, character.name.casefold()),
+    )
+    driving = {
+        row.character_id: row.value
+        for row in CharacterSkill.objects.with_skill().filter(
+            character__in=[character.pk for character in characters],
+            skill__name_en="Driving",
+        )
+    }
+    # At least one die: "0d6" is no roll.
+    return [
+        Driver(character, max(driving.get(character.pk, 0) + handling, 1))
+        for character in characters
+    ]
+
+
 @method_decorator(xframe_options_sameorigin, name="dispatch")
 class VehiclePanelView(TemplateView):
-    """A vehicle token's panel: for now its values and machinery, read only
-    (VT1a); VT1b replaces it with the sheet's vehicle panel and its controls."""
+    """A vehicle token's panel: the sheet's vehicle panel (VH3a,
+    ``characters/fragments/_vehicle_panel.html``) of the token's
+    ``CharacterVehicle``, with its controls for the vehicle's editors (the
+    character's player and the GM) and its rolls into the table's dice log
+    (the character's campaign socket). Fahren names its driver: one of the
+    table's characters the user may roll for, or a free number of dice.
+    ``?fragment=1`` answers the panel alone, which the page reloads after a
+    change (``refresh-character-vehicles``)."""
 
-    template_name = "table/vehicle_panel.html"
+    def get_template_names(self):
+        if self.request.GET.get("fragment") == "1":
+            return ["table/_vehicle_panel_body.html"]
+        return ["table/vehicle_panel.html"]
 
     def dispatch(self, request, *args, **kwargs):
         self.token = vehicle_token_for_user(request.user, kwargs["pk"])
         return super().dispatch(request, *args, **kwargs)
 
     def get_context_data(self, **kwargs):
+        from apps.characters.vehicle_sheet import vehicle_panels
+
         context = super().get_context_data(**kwargs)
         vehicle = self.token.character_vehicle
-        installed = {
-            row.mount_id: row
-            for row in vehicle.charactervehiclemachinery_set.select_related("machinery")
-        }
+        character = vehicle.character
+        panel = next(
+            panel for panel in vehicle_panels(character) if panel.row.pk == vehicle.pk
+        )
+        # Fahren comes with its driver (``vehicle_drivers``) instead of the
+        # owner's own Driving.
+        drive = next((roll for roll in panel.rolls if roll.key == "drive"), None)
+        panel.rolls = [roll for roll in panel.rolls if roll.key != "drive"]
+        drivers = vehicle_drivers(self.token, self.request.user, panel.values.handling)
         context.update(
             token=self.token,
-            vehicle=vehicle,
-            values=vehicle.values(),
-            mounts=[
-                (mount, installed.get(mount.pk))
-                for mount in vehicle.vehicle.vehiclemount_set.all()
-            ],
+            object=character,
+            panel=panel,
+            drive=drive,
+            drivers=drivers,
+            free_dice=drivers[0].dice if drivers else max(panel.values.handling, 1),
+            may_edit=character.may_edit(self.request.user),
+            # Adding and removing vehicles stays on the sheet.
+            vehicles_addable=False,
+            room_url=room_url(self.request, character.ws_room_name),
         )
         return context
 
