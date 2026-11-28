@@ -42,7 +42,9 @@
  * @property {number | null} character_id
  * @property {number | null} foe_id  a foe (rules.Foe) of the campaign plot; the token keeps its own health
  * @property {number | null} [character_foe_id]  a pet (CharacterFoe) of a player character
- * @property {number | null} [owner_character_id]  the pet's owner, whose sheet the pet opens
+ * @property {number | null} [character_vehicle_id]  a vehicle (CharacterVehicle) of one of the table's characters
+ * @property {number | null} [owner_character_id]  the pet's or vehicle's character: whose sheet the pet opens, whose
+ *   player may open the vehicle's panel
  * @property {Record<string, any>} data
  * @property {string} [html]  notes: `data.text` as the server renders it (Markdown, cleaned); clients never send it
  * @property {FogWire | null} [fog]  map-layer objects: the explored part of their fog of war (server-owned, see
@@ -352,7 +354,7 @@
  * The image the GM shows everyone (`showcase.show`); the server resolves name and image.
  * @typedef {Object} ShowcaseData
  * @property {string} key  new for every showcase
- * @property {"character" | "npc" | "pet" | "plot_foe" | "world_foe" | "handout" | "location"} kind  handouts and
+ * @property {"character" | "npc" | "pet" | "vehicle" | "plot_foe" | "world_foe" | "handout" | "location"} kind  handouts and
  *   locations come from the campaign page's "Show to players"
  * @property {string} name
  * @property {string | null} image_url  the whole image, or null: a name-only card
@@ -391,6 +393,7 @@
  * @property {string} [character_panel_url]  compact character sheet, `{id}` stands for the character id
  * @property {string} [foe_panel_url]  the GM's foe panel, `{id}` stands for the foe token's id
  * @property {string} [pet_panel_url]  a companion's panel, `{id}` stands for the pet token's id
+ * @property {string} [vehicle_panel_url]  a vehicle token's panel, `{id}` stands for the token's id
  * @property {OwnCharacter[]} [my_characters]  the user's own player characters in the campaign
  * @property {string} [dice_prefs_url]  the user's dice preferences (GET, POST a partial update)
  * @property {string} [dice_log_url]  authorized, paginated campaign roll history (GET)
@@ -456,15 +459,16 @@
  */
 
 /**
- * A campaign character, NPC, plot foe or pet that can be placed as a token.
+ * A campaign character, NPC, plot foe, pet or vehicle that can be placed as a token.
  * @typedef {Object} TokenSource
- * @property {"character" | "npc" | "pet" | "plot_foe" | "world_foe"} kind
- * @property {number} id  Character id (character, npc), CharacterFoe id (pet) or Foe id
+ * @property {"character" | "npc" | "pet" | "vehicle" | "plot_foe" | "world_foe"} kind
+ * @property {number} id  Character id (character, npc), CharacterFoe id (pet), CharacterVehicle id (vehicle) or Foe id
  *   (plot_foe: a foe of the campaign plot; world_foe: another foe in the campaign's scope, from
  *   the world picker; every placed foe token has its own health)
  * @property {string} name
  * @property {string | null} image_url
  * @property {number | null} owner_user_id
+ * @property {number} [cells]  a vehicle's cells across by its catalog size (1 to 3)
  * @property {{value: number, max: number} | null} health
  * @property {string | null} [role]  plot foes: as in `FoeInfo`
  * @property {string | null} [role_display]
@@ -506,7 +510,7 @@
 
 /**
  * The id a token source is named by in `object.create` and `showcase.show`.
- * @typedef {{character_id: number} | {character_foe_id: number} | {foe_id: number}} SourceLink
+ * @typedef {{character_id: number} | {character_foe_id: number} | {foe_id: number} | {character_vehicle_id: number}} SourceLink
  */
 
 /**

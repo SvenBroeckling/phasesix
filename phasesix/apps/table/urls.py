@@ -62,6 +62,7 @@ urlpatterns = [
     ),
     path("foe/<uuid:pk>/", views.FoePanelView.as_view(), name="foe_panel"),
     path("pet/<uuid:pk>/", views.PetPanelView.as_view(), name="pet_panel"),
+    path("vehicle/<uuid:pk>/", views.VehiclePanelView.as_view(), name="vehicle_panel"),
     path(
         "pet/<uuid:pk>/roll/<str:mode>/",
         views.PetRollView.as_view(),

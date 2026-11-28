@@ -949,7 +949,9 @@ export class OfflineSync extends Emitter {
    * @returns {ObjectData}
    */
   _tokenObject(source, x, y) {
-    const size = battlemapAt(this.objects.values(), x, y)?.grid.size ?? 100;
+    // A vehicle spans `source.cells` cells across (sources.vehicle_cells), square.
+    const cells = source.kind === "vehicle" ? source.cells ?? 1 : 1;
+    const size = (battlemapAt(this.objects.values(), x, y)?.grid.size ?? 100) * cells;
     return this._complete({
       kind: "token",
       name: source.name,
@@ -962,10 +964,18 @@ export class OfflineSync extends Emitter {
       character_id: source.kind === "character" || source.kind === "npc" ? source.id : null,
       foe_id: source.kind === "plot_foe" || source.kind === "world_foe" ? source.id : null,
       character_foe_id: source.kind === "pet" ? source.id : null,
-      // Offline the pet's owner is unknown: it opens no sheet (the harness has none anyway).
+      character_vehicle_id: source.kind === "vehicle" ? source.id : null,
+      // Offline the pet's or vehicle's owner is unknown: it opens no sheet (the harness has none anyway).
       owner_character_id: null,
-      controlled_by: (source.kind === "character" || source.kind === "pet") && source.owner_user_id ? [source.owner_user_id] : [],
-      data: { border: { ...DEFAULT_BORDER }, shape: "round", ...(source.health ? { health: { ...source.health } } : {}) },
+      controlled_by:
+        (source.kind === "character" || source.kind === "pet" || source.kind === "vehicle") && source.owner_user_id
+          ? [source.owner_user_id]
+          : [],
+      data: {
+        border: { ...DEFAULT_BORDER },
+        shape: source.kind === "vehicle" ? "square" : "round",
+        ...(source.health ? { health: { ...source.health } } : {}),
+      },
     });
   }
 
@@ -1166,6 +1176,7 @@ export class OfflineSync extends Emitter {
       character_id: null,
       foe_id: null,
       character_foe_id: null,
+      character_vehicle_id: null,
       owner_character_id: null,
       ...object,
       data: { ...(object.data || {}) },
@@ -1203,6 +1214,7 @@ function imageSize(url) {
  */
 function sourceMatches(source, link) {
   if (link.character_foe_id != null) return source.kind === "pet" && source.id === link.character_foe_id;
+  if (link.character_vehicle_id != null) return source.kind === "vehicle" && source.id === link.character_vehicle_id;
   if (link.foe_id != null) return source.kind === "plot_foe" && source.id === link.foe_id;
   return (source.kind === "character" || source.kind === "npc") && source.id === link.character_id;
 }

@@ -47,17 +47,18 @@ const FONTS_TIMEOUT_MS = 1500;
  */
 export class CharacterPanel {
   /**
-   * @param {{root: HTMLElement, urlTemplate: string, foeUrlTemplate?: string, petUrlTemplate?: string,
+   * @param {{root: HTMLElement, urlTemplate: string, foeUrlTemplate?: string, petUrlTemplate?: string, vehicleUrlTemplate?: string,
    *   onClose?: () => void,
    *   onPortrait?: (characterId: number, portrait?: {name: string, image_url: string | null}) => void,
    *   onNotice?: (message: string) => void}} options
    *   the templates contain `{id}` for the character id or the foe/pet token uuid
    */
-  constructor({ root, urlTemplate, foeUrlTemplate, petUrlTemplate, onClose, onPortrait, onNotice }) {
+  constructor({ root, urlTemplate, foeUrlTemplate, petUrlTemplate, vehicleUrlTemplate, onClose, onPortrait, onNotice }) {
     this.root = root;
     this.urlTemplate = urlTemplate;
     this.foeUrlTemplate = foeUrlTemplate;
     this.petUrlTemplate = petUrlTemplate;
+    this.vehicleUrlTemplate = vehicleUrlTemplate;
     this.onClose = onClose;
     this.onPortrait = onPortrait;
     this.onNotice = onNotice;
@@ -200,6 +201,23 @@ export class CharacterPanel {
     this._show(`pet:${tokenId}`, this.petUrlTemplate.replace("{id}", tokenId), name, "pet.frame");
     this.characterId = null;
     this.petId = petId;
+    this.portraitButton.hidden = true;
+  }
+
+  /** Whether a vehicle panel URL is known. */
+  get hasVehicles() {
+    return !!this.vehicleUrlTemplate;
+  }
+
+  /** Show the panel of a vehicle token (VT1a: its values, read only).
+   * @param {string} tokenId
+   * @param {string} name
+   */
+  openVehicle(tokenId, name) {
+    if (!this.vehicleUrlTemplate) return;
+    this._show(`vehicle:${tokenId}`, this.vehicleUrlTemplate.replace("{id}", tokenId), name, "vehicle.frame");
+    this.characterId = null;
+    this.petId = null;
     this.portraitButton.hidden = true;
   }
 

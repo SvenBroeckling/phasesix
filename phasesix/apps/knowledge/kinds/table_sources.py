@@ -22,6 +22,7 @@ from apps.worlds.models import WikiPage
 TOKEN_SECTIONS = (
     (sources.KIND_CHARACTER, "Player characters"),
     (sources.KIND_PET, "Pets"),
+    (sources.KIND_VEHICLE, "Vehicles"),
     (sources.KIND_NPC, "NPCs"),
     (sources.KIND_PLOT_FOE, "Plot foes"),
 )

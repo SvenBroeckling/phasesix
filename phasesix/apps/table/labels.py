@@ -657,6 +657,7 @@ def table_labels() -> dict[str, str]:
         "tokens.characters": pgettext("table", "Player characters"),
         "tokens.npcs": pgettext("table", "NPCs"),
         "tokens.pets": pgettext("table", "Companions"),
+        "tokens.vehicles": pgettext("table", "Vehicles"),
         "tokens.plotFoes": pgettext("table", "Adventure foes"),
         "tokens.plotFoesHint": pgettext(
             "table", "Each one placed is a new foe with its own health"
@@ -684,6 +685,8 @@ def table_labels() -> dict[str, str]:
         "foe.open": pgettext("table", "Open foe panel"),
         "pet.open": pgettext("table", "Open companion"),
         "pet.frame": pgettext("table", "Companion panel of {name}"),
+        "vehicle.open": pgettext("table", "Open vehicle"),
+        "vehicle.frame": pgettext("table", "Vehicle panel of {name}"),
         "foe.frame": pgettext("table", "Foe panel of {name}"),
         "tokens.showcase": pgettext("table", "Show the image of {name} to everyone"),
         "menu.showcase": pgettext("table", "Show image to everyone"),

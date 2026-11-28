@@ -169,8 +169,8 @@ class TokenSourceTests(TestCase):
             )
 
         # The query count does not grow with the sources.
-        # PCs, NPCs, pets and plot foes: one query each.
-        with self.assertNumQueries(4):
+        # PCs, NPCs, pets, vehicles and plot foes: one query each.
+        with self.assertNumQueries(5):
             token_sources(self.campaign)
 
         for i in range(3):
@@ -184,7 +184,7 @@ class TokenSourceTests(TestCase):
                 Foe.objects.create(name_en=f"Foe {i}", type=self.foe_type)
             )
 
-        with self.assertNumQueries(4):
+        with self.assertNumQueries(5):
             self.assertEqual(len(token_sources(self.campaign)), 14)
 
     def red_share_of_token_image(self, focal_x=None):

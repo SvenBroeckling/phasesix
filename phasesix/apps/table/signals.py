@@ -175,6 +175,8 @@ def sync_token_health(instance, keys=None):
                 "foe",
                 "character_foe__foe",
                 "character_foe__character",
+                "character_vehicle__vehicle",
+                "character_vehicle__character",
             )
             .prefetch_related("controlled_by")
         )
@@ -240,11 +242,13 @@ def player_saved(sender, instance, created, **kwargs):
 
 
 def broadcast_controllers(character_id):
-    """Send the campaign table tokens of a character and of its pets again,
+    """Send the campaign table tokens of a character, its pets and its vehicles again,
     after it changed hands: their ``controlled_by`` changed with it."""
     tokens = (
         TableObject.objects.filter(
-            Q(character_id=character_id) | Q(character_foe__character_id=character_id),
+            Q(character_id=character_id)
+            | Q(character_foe__character_id=character_id)
+            | Q(character_vehicle__character_id=character_id),
             table__campaign__isnull=False,
         )
         .select_related(
@@ -253,6 +257,8 @@ def broadcast_controllers(character_id):
             "foe",
             "character_foe__foe",
             "character_foe__character",
+            "character_vehicle__vehicle",
+            "character_vehicle__character",
         )
         .prefetch_related("controlled_by")
     )
@@ -297,6 +303,8 @@ def _send_to_gms(object_ids, using):
             "foe",
             "character_foe__foe",
             "character_foe__character",
+            "character_vehicle__vehicle",
+            "character_vehicle__character",
             *PLOT_ITEM_RELATED,
         )
         for obj in objects.prefetch_related("controlled_by"):

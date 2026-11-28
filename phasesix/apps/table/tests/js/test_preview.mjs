@@ -16,7 +16,7 @@ const PREVIEW = { user_id: null, is_gm: false, role: "preview" };
 const row = (id, kind, fields = {}) => ({
   id, kind, name: `Name of ${id}`, x: 10, y: 20, width: 64, height: 48, rotation: 15, z: 3, layer: "tokens",
   hidden: false, fogged: false, locked: true, url: `/media/${id}.png`, controlled_by: [7], character_id: 5,
-  foe_id: null, character_foe_id: null, owner_character_id: null, html: `<p>${id}</p>`, created_by_id: 1,
+  foe_id: null, character_foe_id: null, character_vehicle_id: null, owner_character_id: null, html: `<p>${id}</p>`, created_by_id: 1,
   data: { text: `Text of ${id}`, border: "red" }, ...fields,
 });
 const OBJECTS = [
@@ -49,7 +49,7 @@ test("a silhouette carries where an object lies and nothing of what it is", () =
         // GM info is a sealed pin, above everything like GM info itself.
         layer: object.kind === "gminfo" ? "tokens" : object.layer,
         hidden: false, locked: false, url: null, controlled_by: [], character_id: null, foe_id: null,
-        character_foe_id: null, owner_character_id: null, data: object.kind === "gminfo" ? { sealed: true } : {},
+        character_foe_id: null, character_vehicle_id: null, owner_character_id: null, data: object.kind === "gminfo" ? { sealed: true } : {},
       },
       object.id,
     );

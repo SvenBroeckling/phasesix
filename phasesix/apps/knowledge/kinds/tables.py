@@ -64,7 +64,7 @@ from apps.knowledge.kinds.table_placement import (
 )
 from apps.knowledge.kinds.world import readable_worlds
 from apps.plots.models import Plot
-from apps.table import convert, fog, operations, protocol
+from apps.table import convert, fog, operations, protocol, sources
 from apps.table.dice import SKINS as DICE_SKINS
 from apps.table.models import Table, TableObject
 from apps.table.path_styles import PATH_MARKERS, PATH_MOTIONS, PATH_STYLES
@@ -477,6 +477,8 @@ def table_objects(table):
         "foe",
         "character_foe__foe",
         "character_foe__character",
+        "character_vehicle__vehicle",
+        "character_vehicle__character",
         "handout",
         "location",
     ).order_by("z", "created_at")
@@ -493,7 +495,14 @@ def object_title(obj):
 
 
 def token_source(obj):
-    """``{kind, id, name}`` of the character, NPC, pet or foe a token shows."""
+    """``{kind, id, name}`` of the character, NPC, pet, vehicle or foe a token shows."""
+    if obj.character_vehicle_id:
+        vehicle = obj.character_vehicle
+        return {
+            "kind": "vehicle",
+            "id": vehicle.pk,
+            "name": sources.vehicle_name(vehicle),
+        }
     if obj.character_foe_id:
         pet = obj.character_foe
         return {"kind": "pet", "id": pet.pk, "name": str(pet)}
