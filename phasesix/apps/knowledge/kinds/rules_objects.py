@@ -1036,8 +1036,9 @@ class ExtensionObjectsIndex(Doc):
     """``/extensions/<identifier>/<segment>/index.md``: the canon of
     ``spec`` in exactly that extension (the core's list for the core). Only
     superusers read it and create canon there, as with the canon foes; for
-    everyone else it does not exist. A model without extensions (spells) is
-    core content as a whole: only a mandatory extension lists it."""
+    everyone else it does not exist. A model without extensions would be core
+    content as a whole: only a mandatory extension would list it (every type
+    here has extensions, spells too since magic 0020)."""
 
     spec = None
 

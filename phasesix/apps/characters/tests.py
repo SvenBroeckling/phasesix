@@ -4467,9 +4467,12 @@ class SpellExtensionTests(TestCase):
                 self.assertEqual([(pane.label, pane.total) for pane in panes], origins)
 
     def test_spell_templates_are_offered_within_the_extensions(self):
-        response = self.client.get(
-            reverse("characters:xhr_add_spell_template", kwargs={"pk": self.row.pk})
-        )
+        modal = reverse("characters:xhr_add_spell_template", kwargs={"pk": self.row.pk})
+        # Only who may edit the character opens the modal, as only they add.
+        self.client.force_login(User.objects.create_user("spell-stranger"))
+        self.assertEqual(self.client.get(modal).status_code, 403)
+        self.client.force_login(self.owner)
+        response = self.client.get(modal)
         self.assertEqual(
             [
                 (str(category), [str(t) for t in category.offered_templates])

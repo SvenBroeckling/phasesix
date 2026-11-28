@@ -352,6 +352,9 @@ class MasteringCanonTests(CanonTestCase):
         self.assertEqual(self.foe.homebrew_campaign, self.campaign)
         self.assertEqual(self.foe.created_by, self.game_master)
         self.assertCountEqual(self.foe.extensions.all(), [self.epoch, self.world])
+        # A spell joins the master's world, as the other homebrew does: the
+        # pickers and pages of that world offer it from now on.
+        self.assertCountEqual(self.spell.extensions.all(), [self.world])
         self.assertFalse(self.plot_extension.foe_set.exists())
         self.assertEqual(master.plotelement_set.get(name="Act one").foes.count(), 2)
         self.assertCountEqual(

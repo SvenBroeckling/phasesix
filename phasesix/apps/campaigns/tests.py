@@ -553,6 +553,16 @@ class CampaignCharacterIntegrationTests(TestCase):
                     self.assertEqual(response.status_code, 200)
                     self.assertNotContains(response, "Tirakan Essential")
                     self.assertNotContains(response, "/new/ruleset/")
+            # Neither test world has magic: only the generic brand's footer and
+            # search palette link to the spells.
+            spells = f'href="{reverse("magic:spell_origin_list")}"'
+            for url in (reverse("campaigns:create"), reverse("search:palette")):
+                with self.subTest(host=host, url=url, link="spells"):
+                    response = self.client.get(url, headers={"host": host})
+                    if host == "testserver":
+                        self.assertContains(response, spells)
+                    else:
+                        self.assertNotContains(response, spells)
 
     def test_the_tirakan_site_falls_back_to_its_own_currency(self):
         # The field is hidden there; a world and epoch without a map (a crafted
@@ -1428,6 +1438,60 @@ class CampaignHomebrewVisibilityTests(TestCase):
                 "player for their character": True,
             },
         )
+
+    def test_a_new_homebrew_spell_takes_its_owners_extensions(self):
+        from apps.magic.models import BaseSpell, SpellType, SpellVariant
+        from apps.rules.models import Attribute, Extension
+
+        magic = Extension.objects.create(name_de="Magie", identifier="brew-magic")
+        self.campaign.extensions.add(magic)
+        self.pc.extensions.add(self.campaign.world_extension, magic)
+        spell_type = SpellType.objects.create(
+            name_de="Hexerei",
+            reference_attribute=Attribute.objects.create(
+                name_de="Geist", identifier="brew-mind", kind="per"
+            ),
+        )
+        variant = SpellVariant.objects.create(name_de="Angriff")
+        base = reverse(
+            "characters:xhr_character_objects", kwargs={"object_type": "spell"}
+        )
+        pc_sheet = reverse(
+            "characters:xhr_character_objects",
+            kwargs={"pk": self.pc.pk, "object_type": "spell"},
+        )
+        for user, url, name, extensions in (
+            # The sheet's form: the character's extensions.
+            (
+                self.player,
+                pc_sheet,
+                "Funke",
+                {self.campaign.world_extension, magic},
+            ),
+            # The campaign's homebrew tab: the campaign's extensions.
+            (self.gm, f"{base}?campaign_pk={self.campaign.pk}", "Nebel", {magic}),
+        ):
+            with self.subTest(spell=name):
+                self.client.force_login(user)
+                self.client.post(
+                    url,
+                    {
+                        "action": "create_homebrew",
+                        "name_de": name,
+                        "rules_de": "Wirkt.",
+                        "spell_point_cost": 1,
+                        "arcana_cost": 1,
+                        "range": 0,
+                        "actions": 1,
+                        "type": spell_type.pk,
+                        "variant": variant.pk,
+                    },
+                )
+                spell = BaseSpell.objects.get(name_de=name)
+                self.assertEqual(
+                    (spell.is_homebrew, set(spell.extensions.all())),
+                    (True, extensions),
+                )
 
 
 class CampaignArchiveTests(TestCase):

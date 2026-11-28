@@ -312,6 +312,29 @@ class DumpApiViewWorldScopingTests(TestCase):
                 [{"name": "Tirakan", "identifier": "tirakan", "icon": ""}],
             )
 
+        # The queries do not grow with the spells and templates.
+        def queries(model):
+            with CaptureQueriesContext(connection) as context:
+                self.assertEqual(self.dump(model=model).status_code, 200)
+            return len(context.captured_queries)
+
+        before = {model: queries(model) for model in ("spells", "spell_templates")}
+        for n in range(3):
+            spell = BaseSpell.objects.create(
+                name_en=f"Bolt {n}", rules_en="-", **spell_fields
+            )
+            spell.extensions.add(self.tirakan, self.horror)
+            template = SpellTemplate.objects.create(
+                name_en=f"Form {n}", category=category
+            )
+            template.extensions.add(self.tirakan, self.horror)
+            template.spelltemplatemodifier_set.create(
+                attribute="range", attribute_modifier=n
+            )
+        for model, count in before.items():
+            with self.subTest(model=model):
+                self.assertEqual(queries(model), count)
+
     def test_dump_keeps_the_rulebook_keys_and_adds_the_encounter_keys(self):
         rat = Foe.objects.get(name_en="Rat")
         Foe.objects.filter(pk=rat.pk).update(

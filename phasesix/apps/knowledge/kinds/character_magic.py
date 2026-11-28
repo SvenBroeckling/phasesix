@@ -109,9 +109,11 @@ class SpellTemplatesRelation(Relation):
         return self.link(row.character_spell.character, "-row", id=row.pk)
 
     def catalog(self, character):
-        # The spell sidebar's modal offers every spell template.
-        return SpellTemplate.objects.select_related("category").order_by(
-            "category", f"name_{get_language()}"
+        # As the spell sidebar's modal: the templates of the character's extensions.
+        return (
+            SpellTemplate.objects.offered_to(character)
+            .select_related("category")
+            .order_by("category", f"name_{get_language()}")
         )
 
     def add(self, character, obj, fields):
