@@ -8,7 +8,9 @@
   color: var(--bs-body-color);
 
   > .row + .row,
-  > [x-data] > .row + .row {
+  > [x-data] > .row + .row,
+  > .sidebar-right-level > .row + .row,
+  > .sidebar-right-level > [x-data] > .row + .row {
     margin-top: 0.75rem;
   }
 

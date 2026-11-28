@@ -4,6 +4,16 @@ import { dispatch, sameOriginUrl } from "./common.js";
 const FRAME_REVEAL_TIMEOUT = 8000;
 // How long after a press its refresh may come and still give the pressed control the focus back.
 const PRESSED_FOCUS_TIMEOUT = 10000;
+// The history state of a level the sidebar pushed (the browser's back button goes back one level).
+const HISTORY_KEY = "sidebarRightDepth";
+
+/* The sidebar is a stack: a trigger inside the open sidebar (a skill in the character panel)
+   pushes the current sidebar and shows its own on top; the header's back button, the browser's
+   back button and `sidebar-right-hide` go back one level. Each level is a `.sidebar-right-level`
+   in the body: a parent stays in the page, hidden and inert, so it keeps what was opened in it,
+   its htmx refreshes (`refresh-character-*` from a roll in the child) still reach it, and back
+   shows it at once with its scroll and focus. Closing (✕, Escape, the backdrop) or a trigger
+   outside the sidebar ends the whole stack. Each pushed level is one browser history entry. */
 
 class SidebarRight {
     constructor() {
@@ -18,11 +28,29 @@ class SidebarRight {
         // and when it was pressed: a refresh much later was caused by something else.
         this.pressedId = null;
         this.pressedAt = 0;
+        // The parents of the shown sidebar, innermost last (`#snapshot`).
+        this.stack = [];
+        // History entries the stack pushed and a pending history.go() that unwinds them.
+        this.unwinding = false;
         this.setupGlobalListeners();
+        this.#setupStack();
     }
 
     get bodyElement() {
         return this.sidebarElement.querySelector(".offcanvas-body");
+    }
+
+    /* The shown level: the content of the sidebar on top (created when there is none). */
+    get levelElement() {
+        const levels = this.bodyElement.querySelectorAll(":scope > .sidebar-right-level");
+        let level = levels[levels.length - 1];
+        if (!level) {
+            level = document.createElement("div");
+            // A form in it renders its answer into its own level (fetch_form.js: the closest container).
+            level.className = "sidebar-right-level fetch-form-container";
+            this.bodyElement.replaceChildren(level);
+        }
+        return level;
     }
 
     get title() {
@@ -34,11 +62,11 @@ class SidebarRight {
     }
 
     get body() {
-        return this.sidebarElement.querySelector(".offcanvas-body").innerHTML;
+        return this.levelElement.innerHTML;
     }
 
     set body(body) {
-        const element = this.bodyElement;
+        const element = this.levelElement;
         element.innerHTML = body;
         htmx.process(element);
         this.#setLoading(false);
@@ -66,8 +94,9 @@ class SidebarRight {
     /* Iframes in the new content (the GM's character sidebar embeds the character panel page)
        stay invisible until their page has loaded and its fonts are ready, so the page appears
        complete instead of blank first, then without its icons. */
-    #revealFramesWhenReady(element) {
-        const frames = [...element.querySelectorAll("iframe")];
+    #revealFramesWhenReady(level) {
+        const element = this.bodyElement;
+        const frames = [...level.querySelectorAll("iframe")];
         if (!frames.length) return;
         element.classList.add("sidebar-right-frames-loading");
         element.setAttribute("aria-busy", "true");
@@ -133,6 +162,131 @@ class SidebarRight {
         });
     }
 
+    get backButton() {
+        return this.sidebarElement.querySelector("[data-sidebar-right-back]");
+    }
+
+    /* What a level needs to come back: its trigger's data and where the reader was. */
+    #snapshot(trigger) {
+        return {
+            url: this.mostRecentUrl,
+            iframe: this.iframe,
+            title: this.title,
+            sizeClass: this.sizeClass,
+            refreshAfter: this.refreshAfter,
+            eventAfter: this.eventAfter,
+            eventShow: this.eventShow,
+            scrollTop: this.bodyElement.scrollTop,
+            // The control that opened the child, found again after the parent is fetched anew.
+            triggerUrl: trigger?.dataset.sidebarRightUrl,
+            triggerId: trigger?.id || "",
+        };
+    }
+
+    #updateBackButton() {
+        const button = this.backButton;
+        if (!button) return;
+        const parent = this.stack.at(-1);
+        button.hidden = !parent;
+        if (parent) {
+            const label = (button.dataset.labelTemplate || "__TITLE__").replace("__TITLE__", this.#plainTitle(parent.title));
+            button.setAttribute("aria-label", label);
+            button.title = label;
+        }
+    }
+
+    #plainTitle(html) {
+        const span = document.createElement("span");
+        span.innerHTML = html || "";
+        return span.textContent.trim();
+    }
+
+    /* Show a trigger's sidebar on top of the current one. */
+    push(trigger) {
+        this.stack.push(this.#snapshot(trigger));
+        history.pushState({ [HISTORY_KEY]: this.stack.length }, "");
+        const parent = this.levelElement;
+        parent.hidden = true;
+        parent.inert = true;
+        // The pressed control is hidden with its level: the focus goes to the sidebar (its title
+        // names the child), where Escape and Tab keep working.
+        this.sidebarElement.focus({ preventScroll: true });
+        const level = document.createElement("div");
+        level.className = "sidebar-right-level fetch-form-container";
+        this.bodyElement.append(level);
+        this.bodyElement.scrollTop = 0;
+        this.fillSidebarFromDataSet(trigger.dataset);
+        this.#updateBackButton();
+    }
+
+    /* Back one level (the history entry of this level goes too). */
+    back() {
+        if (!this.stack.length) return;
+        history.back(); // popstate pops the level (#popLevel)
+    }
+
+    #popLevel() {
+        const parent = this.stack.pop();
+        if (!parent) return;
+        // An answer still on its way for the child is dropped with it.
+        this.request += 1;
+        this.levelElement.remove();
+        const level = this.levelElement;
+        level.hidden = false;
+        level.inert = false;
+        this.#setLoading(false);
+        this.title = parent.title;
+        this.sizeClassName = parent.sizeClass;
+        this.mostRecentUrl = parent.url;
+        this.iframe = parent.iframe;
+        this.refreshAfter = parent.refreshAfter;
+        this.eventAfter = parent.eventAfter;
+        this.eventShow = parent.eventShow;
+        this.#updateBackButton();
+        this.#restoreLevel(parent);
+    }
+
+    /* End the stack: forget the parents and drop their history entries. */
+    #endStack() {
+        if (!this.stack.length) return;
+        const depth = this.stack.length;
+        this.stack = [];
+        // Only the shown level stays; the parents go.
+        const shown = this.levelElement;
+        for (const level of this.bodyElement.querySelectorAll(":scope > .sidebar-right-level")) {
+            if (level !== shown) level.remove();
+        }
+        this.#updateBackButton();
+        this.unwinding = true;
+        history.go(-depth);
+    }
+
+    #restoreLevel(parent) {
+        const body = this.levelElement;
+        this.bodyElement.scrollTop = parent.scrollTop || 0;
+        let target = parent.triggerId ? document.getElementById(parent.triggerId) : null;
+        if (!target && parent.triggerUrl) {
+            target = [...body.querySelectorAll("[data-sidebar-right-url]")].find(
+                (el) => el.dataset.sidebarRightUrl === parent.triggerUrl,
+            );
+        }
+        if (target && body.contains(target)) target.focus({ preventScroll: true });
+        else this.sidebarElement.focus({ preventScroll: true });
+    }
+
+    #setupStack() {
+        this.backButton?.addEventListener("click", () => this.back());
+        window.addEventListener("popstate", () => {
+            if (this.unwinding) {
+                this.unwinding = false;
+                return;
+            }
+            if (this.stack.length) this.#popLevel();
+        });
+        // ✕, Escape or the backdrop: the whole stack closes.
+        this.sidebarElement.addEventListener("hidden.bs.offcanvas", () => this.#endStack());
+    }
+
     setupGlobalListeners() {
         this.sidebarElement.addEventListener(
             "click",
@@ -166,8 +320,16 @@ class SidebarRight {
                 return;
             }
             if (sidebarTrigger) {
-                this.fillSidebarFromDataSet(sidebarTrigger.dataset);
                 e.preventDefault();
+                // Opened from inside the shown sidebar: on top of it; from the page: a new stack.
+                const inside = this.bodyElement.contains(sidebarTrigger)
+                    && this.sidebarElement.classList.contains("show");
+                if (inside) {
+                    this.push(sidebarTrigger);
+                } else {
+                    this.#endStack();
+                    this.fillSidebarFromDataSet(sidebarTrigger.dataset);
+                }
                 this.offcanvas.show();
             }
         });
@@ -182,6 +344,7 @@ class SidebarRight {
         });
 
         document.addEventListener("sidebar-right-fetch-and-show", (event) => {
+            this.#endStack();
             this.fillSidebarFromDataSet(event.detail);
             this.offcanvas.show();
         });
@@ -210,6 +373,16 @@ class SidebarRight {
         });
 
         document.addEventListener("sidebar-right-hide", (event) => {
+            // Stacked, an action that ends a sidebar (a roll, a save) goes back to its parent. A
+            // modal opened from the sidebar (data-modal-event-show="sidebar-right-hide") closes
+            // it all, as before: two focus traps (offcanvas and modal) must not stay open.
+            const modalOpen = document.querySelector(".modal.show");
+            if (this.stack.length && !modalOpen) {
+                const eventAfter = this.eventAfter;
+                this.back();
+                dispatch(eventAfter);
+                return;
+            }
             this.offcanvas.hide();
             if (this.refreshAfter) {
                 window.location.reload();
@@ -251,10 +424,9 @@ class SidebarRight {
             this.body = `<iframe style="width: 100%; height: 100%" src="${this.mostRecentUrl}"></iframe>`;
             return;
         }
-        const element = this.bodyElement;
         if (!keepContent) {
-            element.replaceChildren();
-            element.classList.remove("sidebar-right-frames-loading");
+            this.levelElement.replaceChildren();
+            this.bodyElement.classList.remove("sidebar-right-frames-loading");
         }
         this.#setLoading(true);
         fetch(this.mostRecentUrl)

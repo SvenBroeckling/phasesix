@@ -870,6 +870,18 @@ class Character(
     def skills(self):
         return self.characterskill_set.for_extensions(self.extensions)
 
+    def currency_quantities(self):
+        """``[(unit, quantity)]`` for every unit of the character's currency
+        map, as ``currency_quantity`` counts them (the latest row of a unit),
+        in two queries for all units."""
+        latest = {}
+        for row in self.charactercurrency_set.order_by("id"):
+            latest[row.currency_map_unit_id] = row.quantity
+        return [
+            (unit, latest.get(unit.pk, 0))
+            for unit in self.currency_map.currencymapunit_set.all()
+        ]
+
     def currency_quantity(self, currency_map_unit):
         qs = self.charactercurrency_set.filter(currency_map_unit=currency_map_unit)
         return qs.latest("id").quantity if qs.exists() else 0
@@ -1015,8 +1027,21 @@ class Character(
             "_protection_rows_cache",
             "_body_modification_rows_cache",
             "_reputation_spent",
+            "_spell_casting_skill_row",
         ):
             self.__dict__.pop(name, None)
+
+    def spell_casting_skill_row(self):
+        """The character's Spell Casting row (with its skill), or None; loaded
+        once per character object, as every spell's dice need it (reset by
+        ``clear_aspect_modifiers_cache``)."""
+        if "_spell_casting_skill_row" not in self.__dict__:
+            self._spell_casting_skill_row = (
+                self.characterskill_set.with_skill()
+                .filter(skill__name_en="Spell Casting")
+                .first()
+            )
+        return self._spell_casting_skill_row
 
     # Character sheet counters. Each method applies one click and saves.
 

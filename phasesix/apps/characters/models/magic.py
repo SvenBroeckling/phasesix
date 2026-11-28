@@ -6,7 +6,7 @@ from django.db import models, transaction
 from django.utils.translation import gettext_lazy as _
 
 from apps.characters.models.character import Character
-from apps.characters.models.traits import CharacterAttribute, CharacterSkill
+from apps.characters.models.traits import CharacterAttribute
 
 # The spell template modifiers that set one of the spell's kinds (affinity, school, shape).
 # A spell has one of each: a new template that sets a kind replaces the ones setting it before.
@@ -88,17 +88,16 @@ class CharacterSpell(models.Model):
 
     @property
     def dice_value(self):
-        attribute = self.spell_type.reference_attribute
+        # The character's rows, loaded once for all its spells (attribute_rows,
+        # spell_casting_skill_row).
         try:
-            da = self.character.characterattribute_set.get(attribute=attribute).value
+            da = self.character.attribute_row(
+                attribute_id=self.spell_type.reference_attribute_id
+            ).value
         except CharacterAttribute.DoesNotExist:
             da = 0
-
-        try:
-            sc = self.character.characterskill_set.spell_casting_skill().value
-        except CharacterSkill.DoesNotExist:
-            sc = 0
-
+        skill = self.character.spell_casting_skill_row()
+        sc = skill.value if skill is not None else 0
         return da + sc
 
     def applied_rows(self):
@@ -197,10 +196,17 @@ class CharacterSpell(models.Model):
         from django.db.models import Sum, Value
         from django.db.models.functions import Coalesce
 
-        # Prefetch template costs in a single query
-        template_value = self.characterspelltemplate_set.aggregate(
-            total=Coalesce(Sum("spell_template__spell_point_cost"), Value(0))
-        )["total"]
+        if "characterspelltemplate_set" in getattr(
+            self, "_prefetched_objects_cache", {}
+        ):
+            # The modifications the sheet's fragments prefetched (applied_rows).
+            template_value = sum(
+                row.spell_template.spell_point_cost for row in self.applied_rows()
+            )
+        else:
+            template_value = self.characterspelltemplate_set.aggregate(
+                total=Coalesce(Sum("spell_template__spell_point_cost"), Value(0))
+            )["total"]
 
         return template_value + self.spell.spell_point_cost
 

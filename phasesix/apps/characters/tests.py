@@ -3766,22 +3766,24 @@ class PlotNpcSheetAccessTests(TestCase):
     def panel_url(self, character):
         return reverse("table:character_panel", kwargs={"pk": character.pk})
 
-    def test_campaign_sidebar_embeds_the_table_panel_for_the_game_master(self):
+    def test_campaign_sidebar_shows_the_table_panel_inline_for_the_game_master(self):
         response = self.get_as(self.game_master, self.campaign_sidebar_url(self.npc))
 
         self.assertTrue(response.context["show_game_values"])
         self.assertTrue(response.context["may_open_sheet"])
-        self.assertContains(
-            response,
-            f'<iframe class="character-panel-embed-frame" src="{self.panel_url(self.npc)}"',
-        )
-        # The campaign page shows the rolls itself, so the panel stays embedded-quiet.
+        # The panel's sections are in the sidebar itself, no iframe: the campaign
+        # page's sidebar stack opens their sidebars on top of it.
+        self.assertNotContains(response, "<iframe")
+        self.assertNotContains(response, "{#")
+        self.assertTrue(response.context["panel_may_edit"])
+        # The table still embeds the panel page.
         panel = self.get_as(self.game_master, self.panel_url(self.npc))
         self.assertEqual(panel.status_code, 200)
         self.assertContains(panel, 'data-embedded="table"')
         for fragment in self.PANEL_FRAGMENTS:
             with self.subTest(fragment=fragment):
                 url = self.fragment_url(self.npc, fragment)
+                self.assertContains(response, f'hx-get="{url}"')
                 self.assertContains(panel, f'hx-get="{url}"')
                 self.assertEqual(self.get_as(self.game_master, url).status_code, 200)
 
@@ -5491,6 +5493,104 @@ class CharacterCombatKeywordTests(TestCase):
         self.assertContains(
             response, "verringert sich sein Schutzpool um 2, und er wird 2 m"
         )
+
+    def test_the_sheet_fragments_query_the_same_for_more_rows(self):
+        """The fragments the sheet and the table's panel load cost no query per
+        weapon (keywords, modifications), item, spell (its modifications) or
+        skill: more rows, the same queries."""
+        from apps.armory.models import (
+            Item,
+            ItemType,
+            WeaponModification,
+            WeaponModificationType,
+        )
+        from apps.magic.models import (
+            BaseSpell,
+            SpellTemplate,
+            SpellTemplateCategory,
+            SpellType,
+            SpellVariant,
+        )
+        from apps.rules.models import Skill
+
+        keyword = force_keyword()
+        core = Extension.objects.create(
+            name_de="Kern", identifier="fragment-core", is_mandatory=True
+        )
+        weapon_type = WeaponType.objects.create(name_de="Hiebwaffen")
+        item_type = ItemType.objects.create(name_de="Kram")
+        mind = Attribute.objects.create(
+            name_de="Geist", identifier="fragment-mind", kind="per"
+        )
+        spell_type = SpellType.objects.create(
+            name_de="Hexerei", reference_attribute=mind
+        )
+        variant = SpellVariant.objects.create(name_de="Angriff")
+        spell_modification = SpellTemplate.objects.create(
+            name_de="Kegel",
+            category=SpellTemplateCategory.objects.create(name_de="Form"),
+        )
+        modification_type = WeaponModificationType.objects.create(name_de="Aufsatz")
+
+        def add(n):
+            for i in range(n):
+                name = f"{n}-{i}"
+                weapon = Weapon.objects.create(
+                    name_de=f"Keule {name}", type=weapon_type, weight=1, price=1
+                )
+                weapon.weaponkeyword_set.create(keyword=keyword, value=1)
+                row = self.character.characterweapon_set.create(weapon=weapon)
+                weapon_modification = WeaponModification.objects.create(
+                    name_de=f"Dorn {name}", type=modification_type, price=1
+                )
+                weapon_modification.weaponmodificationkeyword_set.create(
+                    keyword=keyword, value=1
+                )
+                row.modifications.add(weapon_modification)
+                item = Item.objects.create(
+                    name_de=f"Seil {name}",
+                    type=item_type,
+                    weight=1,
+                    price=1,
+                    usable_in_combat=True,
+                )
+                self.character.characteritem_set.create(item=item)
+                spell = BaseSpell.objects.create(
+                    name_de=f"Funke {name}",
+                    rules_de=".",
+                    type=spell_type,
+                    variant=variant,
+                    spell_point_cost=1,
+                )
+                character_spell = self.character.characterspell_set.create(spell=spell)
+                character_spell.characterspelltemplate_set.create(
+                    spell_template=spell_modification
+                )
+                skill = Skill.objects.create(
+                    name_de=f"Kunde {name}",
+                    kind="m",
+                    reference_attribute_1=mind,
+                    reference_attribute_2=mind,
+                )
+                skill.extensions.add(core)
+                self.character.characterskill_set.create(skill=skill)
+
+        def queries():
+            counts = {}
+            for fragment in ("character", "combat", "gear", "magic"):
+                url = reverse(
+                    "characters:xhr_detail_fragment",
+                    kwargs={"pk": self.character.pk, "fragment_template": fragment},
+                )
+                with CaptureQueriesContext(connection) as captured:
+                    self.assertEqual(self.client.get(url).status_code, 200)
+                counts[fragment] = len(captured)
+            return counts
+
+        add(1)
+        one = queries()
+        add(3)
+        self.assertEqual(queries(), one)
 
     def test_weaponless_piercing_shows_when_the_character_has_some(self):
         with patch.object(

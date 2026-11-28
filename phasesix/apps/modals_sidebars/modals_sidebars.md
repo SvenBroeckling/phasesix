@@ -181,8 +181,8 @@ element, but there is currently only a `SidebarRight` known. A sidebar on the le
 * `data-sidebar-right-body`: If set, the given content is copied as the first content in the sidebar.
 * `data-sidebar-right-body-from-id`: If set to an HTML ID (`#mytemplate`), the content of this element is copied into the sidebar.
 * `data-sidebar-right-iframe="true"`: If set, the content of the sidebar is loaded into an `iframe` and **not** via `fetch()`.
-  A fetched sidebar may also contain its own `iframe` (the GM's character sidebar embeds the table's character
-  panel). A page in such an iframe that posts `{type: "table-panel-key", key: "Escape"}` (`table/js/panel_embed.js`)
+  A fetched sidebar may also contain its own `iframe` (the curators' desk master plot sidebar embeds the table's
+  character panel; the campaign page shows it inline since CS1a). A page in such an iframe that posts `{type: "table-panel-key", key: "Escape"}` (`table/js/panel_embed.js`)
   closes the sidebar. One that posts `{type: "table-panel-portrait", modal: {modalUrl, modalTitle, modalSizeClass}}`
   (the panel's portrait button) opens that URL in the site modal of the page, as `modal-fetch-and-show` would; only a
   URL on this site (same origin) is accepted.
@@ -191,6 +191,27 @@ element, but there is currently only a `SidebarRight` known. A sidebar on the le
   sidebar keeps its width while it loads; the next trigger replaces it.
 * `data-sidebar-right-event-show`:  A comma separated list of event names to be dispatched from `document` after the sidebar is shown.
 * `data-sidebar-right-event-after`: A comma separated list of event names to be dispatched from `document` after the sidebar is closed.
+
+### The stack
+
+The sidebar is a stack. A trigger **inside the open sidebar** (a skill or shadow in the GM's character panel) does
+not replace it: the current sidebar stays in the page, hidden and `inert`, and the new one shows on top. Each level
+is a `.sidebar-right-level` (also a `.fetch-form-container`, so a form renders its answer into its own level) in the
+body.
+
+* The header's back button (`[data-sidebar-right-back]`, labelled "Back to <parent title>") shows while a parent
+  exists and goes back one level. The browser's back button does the same: every pushed level is one history entry.
+* Back shows the parent at once as it was: what was opened in it (the panel's sections), its scroll position, and
+  the focus on the control that opened the child. It is not fetched again: htmx refreshes still reach a hidden
+  parent (a roll in the child dispatches `refresh-character-*`, which the panel's sections listen to).
+* `sidebar-right-hide` while stacked goes back one level (and still dispatches the child's
+  `data-sidebar-right-event-after`): an action that ends a sidebar (a roll, a saved form with
+  `data-fetch-form-close="sidebar"`) returns to where it was opened. With a modal open (a modal opened from the
+  sidebar, `data-modal-event-show="sidebar-right-hide"`) it closes the whole sidebar as before, so the offcanvas'
+  and the modal's focus traps never compete.
+* Closing (✕, Escape, the backdrop), a trigger outside the sidebar or `sidebar-right-fetch-and-show` ends the whole
+  stack; its history entries are dropped.
+* On push the focus goes to the sidebar (its title names the new level), so Escape and Tab keep working.
 
 ### Loading
 
@@ -204,7 +225,7 @@ with the spinner) until their page has loaded and its fonts are ready, at most 8
 
 The following events can be dispatched in Javascript to influence the sidebar:
 
-* `sidebar-right-hide`: The sidebar is hidden and cleared.
+* `sidebar-right-hide`: The sidebar is hidden; while stacked, it goes back one level instead (see "The stack").
 * `sidebar-right-show`: The sidebar is shown with the current content.
 * `sidebar-right-refresh`: The most recent URL is fetched again; the current content stays until the answer is there.
 * `sidebar-right-fetch-and-show`:  A URL is fetched via GET and shown in the sidebar. The event must be a `CustomEvent` with the same `detail` object as the data set in the HTML (data-sidebar-right-url is mapped to sidebarRightUrl).

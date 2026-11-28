@@ -196,45 +196,39 @@
   min-width: 0;
 }
 
-// The character sidebar embeds the panel page in an iframe, as the table's fly-in does: the
-// page's viewport is the panel's width, so the sheet fragments get their narrow layout. The
-// sidebar takes the fly-in's width and the frame fills it; the GM's actions sit below.
-// Character sidebar triggers set `sidebar-right-character` (data-sidebar-right-size-class), so
-// the sidebar has this width already while the panel loads.
-.offcanvas.sidebar-right-character {
-  --bs-offcanvas-width: 420px;
-}
-
+// The GM's character sidebar on the campaign page shows the panel inline (campaigns/sidebar/character.html):
+// the table's width, the status row and the lazy sections, then the GM's actions. Character sidebar
+// triggers set `sidebar-right-character` (data-sidebar-right-size-class), so the sidebar has this width
+// already while the panel loads.
+.offcanvas.sidebar-right-character,
 .offcanvas:has(.character-panel-embed) {
   --bs-offcanvas-width: 420px;
-
-  .offcanvas-body {
-    display: flex;
-    flex-direction: column;
-    padding: 0;
-    overflow: hidden;
-  }
 }
 
 .character-panel-embed {
   display: flex;
-  flex: 1;
   flex-direction: column;
-  min-height: 0;
+  gap: .75rem;
 }
 
-.character-panel-embed-frame {
-  flex: 1;
-  width: 100%;
-  min-height: 0;
-  border: 0;
+// Inline, the viewport is the page's, not the panel's (as it was in the iframe): the fragments' viewport
+// layouts (Bootstrap's col-md-*, the card columns of _column_layout.scss) take the narrow one.
+.character-panel-inline {
+  .row > [class*="col-"] {
+    flex: 0 0 100%;
+    max-width: 100%;
+  }
+
+  .column-container {
+    column-count: 1;
+  }
 }
 
 .character-panel-embed-actions {
   display: flex;
   flex-wrap: wrap;
   gap: .5rem;
-  padding: .75rem;
+  padding-top: .75rem;
   border-top: 1px solid rgba(var(--bs-primary-rgb), .35);
 }
 
