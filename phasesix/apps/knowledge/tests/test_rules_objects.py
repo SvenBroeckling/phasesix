@@ -379,15 +379,27 @@ class RulesObjectWriteTest(RulesObjectTestCase):
         self.assertFalse(template.templatemodifier_set.exists())
 
     def test_images_only_where_the_type_has_one(self):
-        for segment, has_image in (("weapons", True), ("templates", False)):
+        for segment, has_image in (
+            ("weapons", True),
+            ("riot-gear", True),
+            ("templates", False),
+        ):
             with self.subTest(segment=segment):
                 path = self.path(segment)
                 doc = self.read(path)
                 self.assertEqual(
                     doc.get("image_slots"), ["main"] if has_image else None
                 )
+                self.assertIsNone(doc.get("image"))
                 response = self.upload(path)
                 self.assertEqual(response.status_code, 200 if has_image else 403)
+                if has_image:
+                    self.assertTrue(self.read(path)["image"])
+        # Only who may change it uploads its image (core riot gear: superusers).
+        response = self.upload(self.path("riot-gear", "core"))
+        self.assertEqual(response.status_code, 403)
+        response = self.upload(self.path("riot-gear", "core"), token=self.admin_token)
+        self.assertEqual(response.status_code, 200)
 
 
 class RulesObjectLinkTest(RulesObjectTestCase):

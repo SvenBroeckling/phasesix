@@ -85,6 +85,39 @@ class RecipeIngredientTest(RulesObjectTestCase):
             expect_error=True,
         )
 
+    def test_a_canon_recipe_takes_canon_items_only(self):
+        brewed_item = Item.objects.create(
+            name_de="Hausgebraut",
+            type=self.berry.type,
+            weight=0,
+            price=0,
+            is_homebrew=True,
+            homebrew_campaign=self.campaign,
+            created_by=self.user,
+        )
+        rows = [{"ingredient": brewed_item.pk, "quantity": 1}]
+        # A superuser reads every homebrew, but its name would show to every
+        # reader of the canon recipe.
+        self.assertIn(
+            "no choice",
+            self.write(
+                self.path("recipes", "core"),
+                {"ingredients": rows},
+                token=self.admin_token,
+                expect_error=True,
+            ),
+        )
+        # The campaign's homebrew recipe takes it.
+        self.write(self.path("recipes"), {"ingredients": rows})
+        self.assertEqual(
+            list(
+                self.objects["recipes"][1].recipeingredient_set.values_list(
+                    "ingredient", flat=True
+                )
+            ),
+            [brewed_item.pk],
+        )
+
     def test_an_ingredient_must_be_readable_for_the_writer(self):
         hidden = Item.objects.create(
             name_de="Geheimkraut",

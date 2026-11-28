@@ -1,15 +1,22 @@
-{% load armory_extras %}
+{% load armory_extras portal_extras %}
 {% load i18n characters_extras rules_extras thumbnail %}
 
 <article class="catalog-card mb-3">
   <div class="catalog-card-visual">
-    <span class="catalog-card-sigil" aria-hidden="true">
-      {% if riot_gear.type.is_shield %}
-        <i class="gi gi-lorc-shield-reflect"></i>
-      {% else %}
-        <i class="gi gi-delapouite-viking-helmet"></i>
-      {% endif %}
-    </span>
+    {% if riot_gear.image %}
+      {% focal_crop riot_gear as image_crop %}
+      {% thumbnail riot_gear.image "800x450" crop=image_crop as thumb %}
+        <img src="{{ thumb.url }}" alt="{{ riot_gear }}" loading="lazy" decoding="async" {% focal_image_attrs riot_gear thumbnail="800x450" %}>
+      {% endthumbnail %}
+    {% else %}
+      <span class="catalog-card-sigil" aria-hidden="true">
+        {% if riot_gear.type.is_shield %}
+          <i class="gi gi-lorc-shield-reflect"></i>
+        {% else %}
+          <i class="gi gi-delapouite-viking-helmet"></i>
+        {% endif %}
+      </span>
+    {% endif %}
     <span class="catalog-card-shade"></span>
     <div class="catalog-card-heading">
       <span class="catalog-card-type">{{ riot_gear.type }}</span>
