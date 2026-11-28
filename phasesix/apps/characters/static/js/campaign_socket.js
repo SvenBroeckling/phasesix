@@ -4,6 +4,22 @@ function escapeHtml(value) {
     return element.innerHTML
 }
 
+// A roll that changes a shown value carries it (campaigns/consumers.py, _send_to_channel): an
+// initiative roll the character's latest initiative. Every element with data-live="<key>" in this
+// page shows the new value, data-live-show="<key>" appears (it is hidden before the first roll).
+function showLiveValue(key, value) {
+    document.querySelectorAll(`[data-live-show="${key}"]`).forEach((element) => {
+        element.hidden = false
+    })
+    document.querySelectorAll(`[data-live="${key}"]`).forEach((element) => {
+        element.textContent = value
+        element.classList.remove("is-live-updated")
+        // Restart the highlight (_sidebar.scss) for a second roll in a row.
+        void element.offsetWidth
+        element.classList.add("is-live-updated")
+    })
+}
+
 $(function () {
     let socket = new ReconnectingWebSocket($('#room-url').text(), null, {reconnectInterval: 3000})
     let indicator = $('#dice-ws-connected')
@@ -54,6 +70,9 @@ $(function () {
         if (data.type !== 'dice_roll') {
             return
         } else {
+            if (data.message.latest_initiative != null && data.message.character_id) {
+                showLiveValue(`latest-initiative-${Number(data.message.character_id)}`, data.message.latest_initiative)
+            }
             const audioElement = document.getElementById('room-audio')
             let diceLogVisible = document.querySelector("#dice-log.show")
 

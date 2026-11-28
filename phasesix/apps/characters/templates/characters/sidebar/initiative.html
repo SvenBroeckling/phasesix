@@ -2,7 +2,8 @@
 {% comment %}
   Initiative: the dice (quickness d6), the latest roll and the roll itself, which the combat tab's
   Initiative tile opened directly before, so a click there no longer rolls by accident. The roll
-  button carries the same data-dice-* as the combat sidebar's (saved as the latest initiative).
+  button carries the same data-dice-* as the combat sidebar's (saved as the latest initiative); the
+  latest roll updates live when a roll arrives over the campaign socket (campaign_socket.js).
 {% endcomment %}
 {% with dice=object.attributes.quickness %}
 <div class="sidebar-stack">
@@ -11,12 +12,11 @@
       <span class="sidebar-figure-value">{{ dice }}{% trans "d6" %}</span>
       <span class="sidebar-figure-label">{% trans "Initiative" %}</span>
     </div>
-    {% if object.latest_initiative %}
-      <div class="sidebar-figure">
-        <span class="sidebar-figure-value">{{ object.latest_initiative }}</span>
-        <span class="sidebar-figure-label">{% trans "Latest roll" %}</span>
-      </div>
-    {% endif %}
+    {# Hidden until the first initiative roll; campaign_socket.js shows and updates it live. #}
+    <div class="sidebar-figure" data-live-show="latest-initiative-{{ object.id }}"{% if not object.latest_initiative %} hidden{% endif %}>
+      <span class="sidebar-figure-value" data-live="latest-initiative-{{ object.id }}">{{ object.latest_initiative }}</span>
+      <span class="sidebar-figure-label">{% trans "Latest roll" %}</span>
+    </div>
   </div>
 
   {% if may_edit and dice %}

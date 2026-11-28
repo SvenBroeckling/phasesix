@@ -40,22 +40,25 @@ def _send_roll_link_to_channel(ctx, roll_string, header):
     )
 
 
-def _send_to_channel(ctx, roll_obj):
+def _send_to_channel(ctx, roll_obj, latest_initiative=None):
+    """Announce a roll in its room. ``latest_initiative`` is the character's new
+    latest initiative after an initiative roll: the sheets in the room show it
+    at once (campaign_socket.js)."""
+    message = {
+        "roll": roll_obj.roll_string,
+        "result_list": roll_obj.get_dice_list(),
+        "result_html": render_to_string(
+            "campaigns/_dice_socket_results.html", {"roll": roll_obj}
+        ),
+        "header": roll_obj.header,
+        "description": roll_obj.description,
+        "character": ctx["character_name"],
+    }
+    if latest_initiative is not None and ctx["character"]:
+        message["character_id"] = ctx["character"].pk
+        message["latest_initiative"] = latest_initiative
     async_to_sync(get_channel_layer().group_send)(
-        ctx["ws_room_name"],
-        {
-            "type": "dice_roll",
-            "message": {
-                "roll": roll_obj.roll_string,
-                "result_list": roll_obj.get_dice_list(),
-                "result_html": render_to_string(
-                    "campaigns/_dice_socket_results.html", {"roll": roll_obj}
-                ),
-                "header": roll_obj.header,
-                "description": roll_obj.description,
-                "character": ctx["character_name"],
-            },
-        },
+        ctx["ws_room_name"], {"type": "dice_roll", "message": message}
     )
 
 
@@ -195,11 +198,13 @@ def send_roll(
             character_foe_id=character_foe_id,
         )
 
+        latest_initiative = None
         if save_to == "initiative" and ctx["character"]:
-            ctx["character"].latest_initiative = roll_obj.get_sum()
+            latest_initiative = roll_obj.get_sum()
+            ctx["character"].latest_initiative = latest_initiative
             ctx["character"].save()
 
-        _send_to_channel(ctx, roll_obj)
+        _send_to_channel(ctx, roll_obj, latest_initiative=latest_initiative)
         broadcast_roll(
             roll_obj,
             user=user,

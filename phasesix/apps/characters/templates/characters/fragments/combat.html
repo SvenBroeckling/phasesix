@@ -30,9 +30,7 @@
         </span>
         <span class="character-vital-value">
           <span class="character-vital-number">{{ object.attributes.quickness }}<span class="combat-unit">{% trans 'd6' %}</span></span>
-          {% if object.latest_initiative %}
-            <span class="character-vital-hint">{% trans "Latest roll" %} {{ object.latest_initiative }}</span>
-          {% endif %}
+          <span class="character-vital-hint" data-live-show="latest-initiative-{{ object.id }}"{% if not object.latest_initiative %} hidden{% endif %}>{% trans "Latest roll" %} <span data-live="latest-initiative-{{ object.id }}">{{ object.latest_initiative }}</span></span>
         </span>
       </button>
 

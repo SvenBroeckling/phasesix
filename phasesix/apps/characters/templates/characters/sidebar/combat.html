@@ -63,12 +63,13 @@
             {% include "characters/sidebar/_breakdown_row.html" with row_title=row_label row_icon="gi-lorc-mailed-fist" row_amount=amount %}
           {% endwith %}{% endwith %}
         </li>
-        {% if object.latest_initiative %}
-          {% trans "Initiative" as row_label %}{% trans "Latest roll" as row_caption %}
-          <li class="sidebar-breakdown-entry">
-            {% include "characters/sidebar/_breakdown_row.html" with row_url="" row_icon="gi-lorc-stopwatch" row_amount=object.latest_initiative %}
+        {# Hidden until the first initiative roll; campaign_socket.js shows and updates it live. #}
+        {% trans "Initiative" as row_label %}{% trans "Latest roll" as row_caption %}
+        {% with character_id=object.id|stringformat:"d" %}{% with live="latest-initiative-"|add:character_id %}
+          <li class="sidebar-breakdown-entry" data-live-show="{{ live }}"{% if not object.latest_initiative %} hidden{% endif %}>
+            {% include "characters/sidebar/_breakdown_row.html" with row_url="" row_icon="gi-lorc-stopwatch" row_amount=object.latest_initiative row_live=live %}
           </li>
-        {% endif %}
+        {% endwith %}{% endwith %}
         {% trans "Movement" as row_caption %}
         {% trans "Walk" as row_label %}
         <li class="sidebar-breakdown-entry">
