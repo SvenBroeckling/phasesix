@@ -41,3 +41,9 @@ from apps.characters.models.traits import (  # noqa: F401
     CharacterStatusEffect,
     CharacterTemplate,
 )
+from apps.characters.models.vehicles import (  # noqa: F401
+    CharacterVehicle,
+    CharacterVehicleMachinery,
+    CharacterVehicleProtectionUsed,
+    CharacterVehicleQuerySet,
+)

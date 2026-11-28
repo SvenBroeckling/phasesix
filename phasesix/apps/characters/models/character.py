@@ -568,6 +568,28 @@ class Character(
                         value=used.value,
                     )
 
+            for vehicle in self.charactervehicle_set.all():
+                new_vehicle = clone.charactervehicle_set.create(
+                    vehicle=vehicle.vehicle,
+                    name=vehicle.name,
+                    structure_damage=vehicle.structure_damage,
+                    shields_used=vehicle.shields_used,
+                    fuel=vehicle.fuel,
+                    engine_hits=vehicle.engine_hits,
+                    steering_hits=vehicle.steering_hits,
+                    is_burning=vehicle.is_burning,
+                )
+                for installed in vehicle.charactervehiclemachinery_set.all():
+                    new_vehicle.charactervehiclemachinery_set.create(
+                        mount=installed.mount,
+                        machinery=installed.machinery,
+                        is_operational=installed.is_operational,
+                    )
+                for used in vehicle.charactervehicleprotectionused_set.all():
+                    new_vehicle.charactervehicleprotectionused_set.create(
+                        protection_type=used.protection_type, value=used.value
+                    )
+
             for weapon in self.characterweapon_set.all():
                 new_weapon = clone.characterweapon_set.create(
                     weapon=weapon.weapon,

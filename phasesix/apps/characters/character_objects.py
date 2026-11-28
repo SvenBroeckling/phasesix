@@ -61,6 +61,7 @@ from apps.rules.models import (
     extension_q,
     filter_for_extensions,
 )
+from apps.vehicles.models import Vehicle, VehicleProtection, VehicleType
 from apps.worlds.models import Language, LanguageGroup
 
 
@@ -883,6 +884,44 @@ class RiotGearObject(CurrencyBudgetMixin, CharacterObject):
         obj = self.get_object(pk)
         self.character.characterriotgear_set.create(riot_gear=obj)
         self.character.clear_aspect_modifiers_cache()
+
+
+class VehicleObject(CurrencyBudgetMixin, CharacterObject):
+    """Vehicles and drones (extension ``vehicles``), bought or added like gear. The sheet's
+    picker comes later (VH3); the MCP adds through ``add`` (VH2)."""
+
+    object_type = "vehicle"
+    model = VehicleType
+    child_model = Vehicle
+    category_field = "vehicle_type"
+    search_fields = ("name", "description", "vehicle_type__name")
+    required_extension = "vehicles"
+
+    def prefetch_cards(self, qs):
+        return (
+            super()
+            .prefetch_cards(qs)
+            .select_related("vehicle_type")
+            .prefetch_related(
+                Prefetch(
+                    "vehicleprotection_set",
+                    queryset=VehicleProtection.objects.select_related(
+                        "protection_type"
+                    ).order_by("protection_type__ordering"),
+                ),
+                "extensions",
+            )
+        )
+
+    def get_price(self, pk):
+        return self.get_object(pk).price
+
+    def remove(self, pk):
+        self.character.charactervehicle_set.filter(id=pk).delete()
+
+    def add(self, pk):
+        obj = self.get_object(pk)
+        self.character.charactervehicle_set.create(vehicle=obj)
 
 
 class SpellObject(CharacterObject):
