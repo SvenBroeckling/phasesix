@@ -2,7 +2,9 @@
 {% comment %}
   One character's vehicle (characters/fragments/vehicles.html, `panel`: apps.characters.vehicle_sheet.VehiclePanel):
   the plate with the vehicle in the center and its mounts around it, the instruments next to it (structure,
-  protection pool, shields, values, fuel, damage results) and its rolls. Editors (`may_edit`) change the state.
+  protection pool, shields, values, fuel, damage results) and its rolls. Editors (`may_edit`) change the state,
+  rename the vehicle on its name (inline_edit.js) and find renaming and removing (`vehicles_addable`) in the ⋮ menu
+  next to it, as the campaign sidebar's character actions do.
 {% endcomment %}
 {% with row=panel.row values=panel.values vehicle=panel.vehicle %}
   <article class="vehicle-panel{% if values.structure == 0 %} is-wreck{% endif %}{% if row.is_burning %} is-burning{% endif %}"
@@ -19,7 +21,47 @@
             <i class="gi {{ panel.kind_icon }} vehicle-figure-sigil" aria-hidden="true"></i>
           {% endif %}
           <figcaption class="vehicle-figure-caption">
-            <span class="vehicle-name">{{ row.display_name }}</span>
+            <span class="vehicle-name-row">
+              {% if may_edit %}
+                {% blocktrans with name=row.display_name asvar rename_label %}Rename {{ name }}{% endblocktrans %}
+                {# Click, Enter or F2 opens the editor; an empty name goes back to the catalog name. #}
+                <span class="vehicle-name" data-vehicle-name="{{ row.pk }}" role="button" aria-label="{{ rename_label }}"
+                      data-inline-edit
+                      data-inline-edit-url="{% url 'characters:xhr_vehicle_name' pk=object.id vehicle_pk=row.pk %}"
+                      data-inline-edit-field="name"
+                      data-inline-edit-label="{% trans 'Own name' %}"
+                      data-inline-edit-placeholder="{{ vehicle.name }}"
+                      title="{{ rename_label }}"><template data-inline-edit-raw>{{ row.name }}</template><span data-inline-edit-display>{{ row.display_name }}</span></span>
+                <span class="dropdown vehicle-menu">
+                  <button type="button" class="btn btn-sm vehicle-menu-toggle" data-bs-toggle="dropdown" aria-expanded="false"
+                          title="{% trans 'More actions' %}">
+                    <i class="fas fa-ellipsis-v fa-fw" aria-hidden="true"></i>
+                    <span class="visually-hidden">{% blocktrans with name=row.display_name %}More actions for {{ name }}{% endblocktrans %}</span>
+                  </button>
+                  <ul class="dropdown-menu dropdown-menu-end">
+                    <li>
+                      <button type="button" class="dropdown-item" data-vehicle-rename="{{ row.pk }}">
+                        <i class="fas fa-pen fa-fw me-2" aria-hidden="true"></i>{% trans "Rename" %}
+                      </button>
+                    </li>
+                    {% if vehicles_addable %}{# Without the extension the vehicle stays, read-only. #}
+                      <li><hr class="dropdown-divider"></li>
+                      <li>
+                        <button type="button" class="dropdown-item text-danger"
+                                data-action-trigger-method="DELETE"
+                                data-action-trigger-confirm="{% blocktrans with name=row.display_name %}Remove {{ name }} with its machinery?{% endblocktrans %}"
+                                data-action-trigger-event-after="refresh-character-vehicles"
+                                data-action-trigger-url="{% url 'characters:xhr_character_objects' pk=object.id object_type="vehicle" %}?object_id={{ row.pk }}">
+                          <i class="fas fa-trash fa-fw me-2" aria-hidden="true"></i>{% trans "Remove vehicle" %}
+                        </button>
+                      </li>
+                    {% endif %}
+                  </ul>
+                </span>
+              {% else %}
+                <span class="vehicle-name">{{ row.display_name }}</span>
+              {% endif %}
+            </span>
             <span class="vehicle-kind">{% if panel.catalog_name %}<span>{{ panel.catalog_name }}</span>{% endif %}<span>{{ vehicle.type }}</span></span>
             <span class="vehicle-flags">
               {% if values.structure == 0 %}
@@ -211,32 +253,6 @@
           </button>
         {% endfor %}
       </section>
-
-      {% if may_edit %}
-        <details class="vehicle-manage">
-          <summary>{% trans "Name and removal" %}</summary>
-          <form class="vehicle-rename"
-                hx-post="{% url 'characters:xhr_character_vehicle' pk=object.id vehicle_pk=row.pk mode='rename' %}"
-                hx-swap="none"
-                hx-on::after-request="if (event.detail.successful) htmx.trigger(document.body, 'refresh-character-vehicles')">
-            <label class="form-label" for="vehicle-name-{{ row.pk }}">{% trans "Own name" %}</label>
-            <div class="input-group input-group-sm">
-              <input class="form-control" id="vehicle-name-{{ row.pk }}" name="value" maxlength="100"
-                     value="{{ row.name }}" placeholder="{{ vehicle.name }}">
-              <button type="submit" class="btn btn-outline-primary">{% trans "Save" %}</button>
-            </div>
-          </form>
-          {% if vehicles_addable %}{# Without the extension the vehicle stays, read-only. #}
-          <button type="button" class="btn btn-sm btn-outline-danger vehicle-remove"
-                  data-action-trigger-method="DELETE"
-                  data-action-trigger-confirm="{% blocktrans with name=row.display_name %}Remove {{ name }} with its machinery?{% endblocktrans %}"
-                  data-action-trigger-event-after="refresh-character-vehicles"
-                  data-action-trigger-url="{% url 'characters:xhr_character_objects' pk=object.id object_type="vehicle" %}?object_id={{ row.pk }}">
-            <i class="fas fa-trash fa-fw" aria-hidden="true"></i> {% trans "Remove vehicle" %}
-          </button>
-          {% endif %}
-        </details>
-      {% endif %}
     </div>
   </article>
 {% endwith %}

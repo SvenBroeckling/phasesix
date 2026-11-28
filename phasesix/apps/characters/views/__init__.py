@@ -44,6 +44,7 @@ from apps.characters.views.gear import (  # noqa: F401
     XhrRiotGearConditionView,
     XhrToggleRiotGearEquippedView,
     XhrUpdateItemSortOrderView,
+    XhrVehicleNameView,
     XhrVehicleSlotView,
     XhrWeaponConditionView,
 )

@@ -144,6 +144,62 @@
   overflow-wrap: anywhere;
 }
 
+// The name and, for editors, its ⋮ menu (rename, remove): the name itself is an inline editor.
+.vehicle-name-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .2rem;
+  max-width: 100%;
+
+  // The open editor takes the row's width.
+  &:has(.is-inline-editing) {
+    display: flex;
+    width: 100%;
+
+    .vehicle-menu {
+      display: none;
+    }
+  }
+
+  .vehicle-name[data-inline-edit] {
+    padding: 0 .35rem;
+
+    // A quiet pen while pointed at or focused: the name can be changed here.
+    &:not(.is-inline-editing):is(:hover, :focus-visible)::after {
+      content: "\f303";
+      margin-left: .4rem;
+      color: rgba(var(--bs-primary-rgb), .8);
+      font-family: "Font Awesome 5 Free";
+      font-size: .7em;
+      font-weight: 900;
+      vertical-align: .15em;
+    }
+
+    &.is-inline-editing {
+      flex: 1 1 auto;
+      min-width: 0;
+      font-size: 1rem;
+    }
+  }
+}
+
+.vehicle-menu-toggle {
+  --bs-btn-padding-x: .3rem;
+  --bs-btn-padding-y: .1rem;
+
+  color: var(--bs-secondary-color);
+  border: 1px solid transparent;
+
+  &:hover,
+  &:focus-visible,
+  &[aria-expanded="true"] {
+    color: var(--bs-body-color);
+    border-color: rgba(var(--bs-primary-rgb), .35);
+    background: rgba(var(--bs-primary-rgb), .1);
+  }
+}
+
 .vehicle-kind {
   display: flex;
   flex-wrap: wrap;
@@ -729,19 +785,6 @@ button.vehicle-slot {
   font-weight: 700;
   border-radius: var(--bs-border-radius-sm);
   background: rgba(var(--bs-black-rgb), .3);
-}
-
-.vehicle-manage {
-  font-size: .85rem;
-
-  summary {
-    color: var(--bs-secondary-color);
-    cursor: pointer;
-  }
-
-  .vehicle-rename {
-    margin: .5rem 0;
-  }
 }
 
 // The picker's card: the vehicle's values in a small grid.
