@@ -5,13 +5,15 @@
   The combat tab: what a player looks up in a fight. The same fragment fills the character page, the
   table's character panel and the campaign character sidebar (which embeds that panel), so its layout
   follows the width it gets (container queries in _character_combat_tab.scss).
-  - A band of tiles in the status row's language: initiative (rolls), evasion, the movement ranges.
+  - A band of tiles in the status row's language: initiative and evasion (each opens its sidebar, where
+    the roll is), the movement ranges.
   - Attack cards (unarmed, weapons, shields, spells): the dice of each attack mode as pills, the range,
     the keywords as tags with their rule on hover, the magazine as a gauge.
   - Rows for items and body modifications that are usable in combat.
   - Beside them on a wide page: the rules of the standard actions and the shadows that act in combat.
-  Every card and row that opens a sidebar does it through a button (sidebar_right.js); a card's button
-  covers the whole card, so a click anywhere on it opens the sidebar and links in it still work.
+  Every card and row carries its sidebar's data (a click anywhere on it opens the sidebar, links in it are
+  followed) and a button with the same data for the keyboard (sidebar_right.js). Nothing here rolls on a
+  single click. The shadow cards get their own id prefix: the sheet tab shows the same shadows.
 {% endcomment %}
 {% combat_shadows object as shadows %}
 {% with weapons=object.characterweapon_set.with_weapon shields=object.characterriotgear_set.with_gear.shields items=object.characteritem_set.usable_in_combat body_modifications=object.characterbodymodification_set.usable_in_combat spells=object.characterspell_set.all %}
@@ -19,22 +21,20 @@
 
   <div class="character-vitals-frame combat-band-frame">
     <div class="combat-band">
-      {% if may_edit %}
-        <button type="button" class="character-vital is-counter combat-band-initiative dice-roll" title="{% trans 'Roll Initiative' %}"
-                data-dice-roll="{{ object.attributes.quickness }}d6"
-                data-dice-header="{% trans 'Initiative' %}"
-                data-dice-description="{% trans 'Initiative (*Quickness*d6)' %}"
-                data-dice-save-to="initiative"
-                data-dice-character="{{ object.id }}">
-          <span class="character-vital-head">
-            <span class="character-vital-label">{% trans "Initiative" %}</span>
-            <span class="character-vital-aside"><i class="fas fa-dice-d20" aria-hidden="true"></i><span class="visually-hidden">{% trans "Roll Initiative" %}</span></span>
-          </span>
-          <span class="character-vital-value">
-            <span class="character-vital-number">{{ object.attributes.quickness }}<span class="combat-unit">{% trans 'd6' %}</span></span>
-          </span>
-        </button>
-      {% endif %}
+      {# Opens the initiative sidebar, where the roll is: a click on the tile never rolls by accident. #}
+      <button type="button" class="character-vital is-counter combat-band-initiative"
+              data-sidebar-right-title="{% trans 'Initiative' %}"
+              data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=object.id sidebar_template="initiative" %}">
+        <span class="character-vital-head">
+          <span class="character-vital-label">{% trans "Initiative" %}</span>
+        </span>
+        <span class="character-vital-value">
+          <span class="character-vital-number">{{ object.attributes.quickness }}<span class="combat-unit">{% trans 'd6' %}</span></span>
+          {% if object.latest_initiative %}
+            <span class="character-vital-hint">{% trans "Latest roll" %} {{ object.latest_initiative }}</span>
+          {% endif %}
+        </span>
+      </button>
 
       <button type="button" class="character-vital is-counter combat-band-evade"
               data-sidebar-right-title="{% trans 'Evade' %}"
@@ -354,7 +354,7 @@
           </h3>
           <ul class="sheet-shadows">
             {% for shadow in shadows %}
-              {% include "characters/includes/sheet_shadow.html" %}
+              {% include "characters/includes/sheet_shadow.html" with id_prefix="combat-" %}
             {% endfor %}
           </ul>
         </section>

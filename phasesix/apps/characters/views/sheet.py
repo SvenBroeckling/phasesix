@@ -329,6 +329,7 @@ class XhrSidebarView(CharacterSheetAccessMixin, DetailView):
         "magic": Character,
         "grace": Character,
         "horror": Character,
+        "initiative": Character,
         "quirk": CharacterQuirk,
         "item": CharacterItem,
         "knowledge": Character,  # Context depends on knowledge_pk
@@ -401,6 +402,11 @@ class XhrSidebarView(CharacterSheetAccessMixin, DetailView):
             context["attribute_breakdown"] = breakdown_or_none(self.object.breakdown)
         elif sidebar_template == "skill":
             context["skill_breakdown"] = breakdown_or_none(self.object.breakdown)
+        elif sidebar_template == "initiative":
+            # Quickness gives the dice, deftness breaks a tie (rulebook, "Initiative").
+            rows = self.object.attribute_rows()
+            context["quickness"] = rows.get("quickness")
+            context["deftness"] = rows.get("deftness")
         elif sidebar_template == "priest_action":
             # Only one the character may use, not any priest action by id.
             context["priest_action"] = get_object_or_404(

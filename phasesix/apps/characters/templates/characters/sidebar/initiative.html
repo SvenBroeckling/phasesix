@@ -1,0 +1,78 @@
+{% load i18n characters_extras %}
+{% comment %}
+  Initiative: the dice (quickness d6), the latest roll and the roll itself, which the combat tab's
+  Initiative tile opened directly before, so a click there no longer rolls by accident. The roll
+  button carries the same data-dice-* as the combat sidebar's (saved as the latest initiative).
+{% endcomment %}
+{% with dice=object.attributes.quickness %}
+<div class="sidebar-stack">
+  <div class="sidebar-hero">
+    <div class="sidebar-figure">
+      <span class="sidebar-figure-value">{{ dice }}{% trans "d6" %}</span>
+      <span class="sidebar-figure-label">{% trans "Initiative" %}</span>
+    </div>
+    {% if object.latest_initiative %}
+      <div class="sidebar-figure">
+        <span class="sidebar-figure-value">{{ object.latest_initiative }}</span>
+        <span class="sidebar-figure-label">{% trans "Latest roll" %}</span>
+      </div>
+    {% endif %}
+  </div>
+
+  {% if may_edit and dice %}
+    <div class="sidebar-actions">
+      {% trans "Initiative" as initiative_header %}{% trans "Initiative (*Quickness*d6)" as initiative_description %}{% trans "Roll Initiative" as initiative_label %}
+      {% include "characters/sidebar/_roll_button.html" with dice=dice header=initiative_header description=initiative_description label=initiative_label save_to="initiative" character=object.id %}
+    </div>
+  {% endif %}
+
+  {% if quickness or deftness %}
+    <section class="sidebar-section">
+      <h3 class="sidebar-section-title">{% trans "Where the initiative comes from" %}</h3>
+      <div class="sidebar-breakdown">
+        <ul class="sidebar-breakdown-list is-compact">
+          {% if quickness %}
+            {% trans "Dice" as row_caption %}
+            {% url 'characters:xhr_sidebar' pk=quickness.id sidebar_template="attribute" as row_url %}
+            <li class="sidebar-breakdown-entry">
+              {% with amount=quickness.value|stringformat:"d" %}
+                {% include "characters/sidebar/_breakdown_row.html" with row_title=quickness.attribute.name row_label=quickness.attribute.name row_icon="gi-lorc-run" row_amount=amount %}
+              {% endwith %}
+            </li>
+          {% endif %}
+          {% if deftness %}
+            {% trans "On a tie" as row_caption %}
+            {% url 'characters:xhr_sidebar' pk=deftness.id sidebar_template="attribute" as row_url %}
+            <li class="sidebar-breakdown-entry">
+              {% with amount=deftness.value|stringformat:"d" %}
+                {% include "characters/sidebar/_breakdown_row.html" with row_title=deftness.attribute.name row_label=deftness.attribute.name row_icon="gi-lorc-juggler" row_amount=amount %}
+              {% endwith %}
+            </li>
+          {% endif %}
+        </ul>
+      </div>
+    </section>
+  {% endif %}
+
+  <div class="sidebar-prose">
+    <p>
+      {% blocktrans trimmed %}
+        Every combatant rolls as many d6 as their Quickness. The exploding dice rule applies as usual, and the
+        results are added up. The combatant with the highest result starts the fight, the others follow in the
+        order of their results.
+      {% endblocktrans %}
+    </p>
+    <p>
+      {% blocktrans trimmed %}
+        If two combatants have the same result, the higher Quickness goes first, and if that is the same as well,
+        the higher Deftness.
+      {% endblocktrans %}
+    </p>
+    <p>
+      {% blocktrans trimmed %}
+        PhaseSix saves the result as the character's latest roll.
+      {% endblocktrans %}
+    </p>
+  </div>
+</div>
+{% endwith %}

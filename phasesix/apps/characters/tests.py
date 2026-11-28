@@ -5358,6 +5358,33 @@ class CharacterCombatKeywordTests(TestCase):
         ):
             self.assertNotContains(self.combat(), "Durchschlag")
 
+    def test_initiative_rolls_in_its_sidebar_not_on_the_tile(self):
+        # Nothing in the combat tab rolls on a single click (players rolled by accident).
+        self.assertNotContains(self.combat(), "data-dice-roll")
+
+        for identifier, value in (("quickness", 4), ("deftness", 3)):
+            self.character.characterattribute_set.create(
+                attribute=Attribute.objects.create(
+                    name_de=identifier.title(), identifier=identifier, kind="phy"
+                ),
+                modifier=value - 1,
+            )
+        url = reverse(
+            "characters:xhr_sidebar",
+            kwargs={"pk": self.character.pk, "sidebar_template": "initiative"},
+        )
+        response = self.client.get(url)
+        quickness = self.character.attributes()["quickness"]
+        self.assertEqual((quickness, response.context["quickness"].value), (4, 4))
+        self.assertEqual(response.context["deftness"].attribute.identifier, "deftness")
+        self.assertContains(response, f'data-dice-roll="{quickness}d6"')
+        self.assertContains(response, 'data-dice-save-to="initiative"')
+
+        self.client.force_login(User.objects.create_user("combat-viewer"))
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "data-dice-roll")
+
     def test_combat_shadows_are_the_templates_whose_rules_show_in_combat(self):
         from apps.characters.sheet_tab import combat_shadows
 

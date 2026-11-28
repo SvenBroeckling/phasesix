@@ -3,9 +3,10 @@
   One shadow card of the sheet tab (fragments/character.html). Takes `shadow` (sheet_tab.Shadow)
   and `object`. The rules show as plain text, clamped; the whole card opens the shadow's sidebar.
   The button is named by its head (name and tags) and described by its text and source, so a
-  screen reader announces the short name first, not the whole rules text.
+  screen reader announces the short name first, not the whole rules text. `id_prefix` (optional) keeps
+  the ids unique where another tab of the page shows the same shadow (the combat tab: "combat-").
 {% endcomment %}
-{% with shadow_id=shadow.dom_id %}
+{% with shadow_id=id_prefix|default:""|add:shadow.dom_id %}
 <li class="sheet-shadow{% if shadow.active %} is-active{% endif %}">
   <button type="button" class="sheet-shadow-button"
           aria-labelledby="{{ shadow_id }}-name"
