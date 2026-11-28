@@ -74,25 +74,26 @@ class Shadow:
         return f"sheet-shadow-{self.sidebar_template}-{self.pk}"
 
 
+def template_shadow(character_template):
+    """A template with rules as a shadow card; active when its rules show in combat."""
+    template = character_template.template
+    rules = template.rules or ""
+    return Shadow(
+        name=template.name,
+        source=str(template.category),
+        text=rules,
+        sidebar_template="template_shadow",
+        pk=character_template.pk,
+        active=template.show_rules_in_combat,
+        usage=usage_limit(rules),
+        reaction=is_reaction(rules),
+    )
+
+
 def sheet_shadows(character):
     """The character's shadows, actives first: templates with rules, then quirks."""
-    shadows = []
     templates = character.templates_with_rules.select_related("template__category")
-    for character_template in templates:
-        template = character_template.template
-        rules = template.rules or ""
-        shadows.append(
-            Shadow(
-                name=template.name,
-                source=str(template.category),
-                text=rules,
-                sidebar_template="template_shadow",
-                pk=character_template.pk,
-                active=template.show_rules_in_combat,
-                usage=usage_limit(rules),
-                reaction=is_reaction(rules),
-            )
-        )
+    shadows = [template_shadow(character_template) for character_template in templates]
     for character_quirk in character.characterquirk_set.select_related("quirk"):
         quirk = character_quirk.quirk
         shadows.append(
@@ -114,6 +115,14 @@ def sheet_shadows(character):
         )
     # Stable: within actives and passives the templates keep their order.
     return sorted(shadows, key=lambda shadow: not shadow.active)
+
+
+def combat_shadows(character):
+    """The combat tab's shadows: the templates whose rules show in combat."""
+    templates = character.templates_with_combat_rules.select_related(
+        "template__category"
+    )
+    return [template_shadow(character_template) for character_template in templates]
 
 
 @dataclass

@@ -487,6 +487,14 @@ def sheet_shadows(character):
 
 
 @register.simple_tag
+def combat_shadows(character):
+    """The combat tab's shadows (``apps.characters.sheet_tab``)."""
+    from apps.characters.sheet_tab import combat_shadows as shadows
+
+    return shadows(character)
+
+
+@register.simple_tag
 def sheet_knowledge(character):
     """The sheet tab's knowledge rows (``apps.characters.sheet_tab``)."""
     from apps.characters.sheet_tab import sheet_knowledge as knowledge
