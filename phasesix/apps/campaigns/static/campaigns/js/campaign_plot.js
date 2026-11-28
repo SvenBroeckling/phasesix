@@ -711,15 +711,8 @@
     };
 
     function setIcon(button, icon) {
-        // Font Awesome's script has replaced the <i> with an <svg>; a new <i>
-        // is turned into the matching icon by its DOM watcher.
-        const glyph = button.querySelector(":scope > i.fas, :scope > svg.svg-inline--fa");
-        if (glyph) {
-            const replacement = document.createElement("i");
-            replacement.className = "fas " + icon;
-            replacement.setAttribute("aria-hidden", "true");
-            glyph.replaceWith(replacement);
-        }
+        const glyph = button.querySelector(":scope > i.fas");
+        if (glyph) glyph.className = "fas " + icon;
     }
 
     function applyPartState(root, elementId, state) {

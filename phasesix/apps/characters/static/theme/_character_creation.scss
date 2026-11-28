@@ -84,7 +84,7 @@
       border-color: rgba(var(--bs-success-rgb), 0.45);
     }
 
-    // Font Awesome's script turns the <i> into an <svg>, so the check is drawn here.
+    // A chosen card's button shows a check instead of its own icon.
     .creation-choice-card-select {
       color: var(--bs-success);
 

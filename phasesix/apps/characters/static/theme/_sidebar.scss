@@ -1066,7 +1066,7 @@
   grid-column: 2 / 4;
 }
 
-// The open/closed chevron, drawn here because Font Awesome swaps <i> for an <svg>.
+// The open/closed chevron, drawn in CSS so it can turn with the fold.
 .sidebar-fold-mark {
   grid-column: 4;
   justify-self: center;
@@ -1355,11 +1355,11 @@
     margin-top: 0.3rem;
   }
 
-  &.is-positive svg {
+  &.is-positive > i {
     color: var(--bs-success);
   }
 
-  &.is-negative svg {
+  &.is-negative > i {
     color: var(--bs-danger);
   }
 }
@@ -1575,7 +1575,7 @@
     hyphens: auto;
     overflow-wrap: break-word;
 
-    svg {
+    i {
       flex: 0 0 auto;
     }
   }

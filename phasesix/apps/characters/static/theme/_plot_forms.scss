@@ -71,8 +71,7 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
 
-  > i,
-  > .svg-inline--fa {
+  > i {
     flex: none;
     color: rgba(var(--bs-primary-rgb), 0.85);
   }

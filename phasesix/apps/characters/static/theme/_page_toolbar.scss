@@ -106,7 +106,6 @@
     align-items: center;
     gap: 0.6rem;
 
-    // Font Awesome's JavaScript replaces <i> with <svg>
     i,
     svg {
       width: 1.1rem;
@@ -313,7 +312,7 @@
       width: 100%;
     }
 
-    // One height for every action, whatever its icon (Font Awesome SVG or Game Icon glyph) and
+    // One height for every action, whatever its icon (Font Awesome or Game Icon glyph) and
     // whether it is a link, a button, a split button or a dropdown: a 44 px touch target.
     > .btn,
     > .btn-group > .btn,

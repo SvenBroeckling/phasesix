@@ -109,6 +109,11 @@ card or navigation variants.
 - Use bundled Font Awesome 5 names (`fas`, `far`) and verify new Game Icon
   classes exist locally. Preserve accessible labels and mark decorative icons
   with `aria-hidden="true"` where appropriate.
+- Font Awesome loads as a webfont (`vendor/fontawesome/css/all.min.css`), not
+  its SVG/JS build: an icon stays the `<i class="fas fa-…">` in the template.
+  Style icons with `i` or `.fas`/`.far` selectors (no `svg` or
+  `.svg-inline--fa`), and swap an icon in JavaScript by changing its classes.
+  A rule on `i` reaches Font Awesome and Game Icons alike.
 - Put shared SCSS partials under `apps/characters/static/theme/` and import them from
   `generic.scss`. Do not add template-local `<style>` blocks.
 
