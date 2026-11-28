@@ -4340,6 +4340,163 @@ class CharacterObjectCatalogTests(TestCase):
                 self.assertNotIn(".objects.get(", source)
 
 
+class SpellExtensionTests(TestCase):
+    """Spells and spell templates are offered within the character's extensions;
+    the rules page lists the spell origins with spells in its brand."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.magic.models import (
+            BaseSpell,
+            SpellOrigin,
+            SpellTemplate,
+            SpellTemplateCategory,
+            SpellType,
+            SpellVariant,
+        )
+        from apps.rules.models import TemplateModifier
+        from apps.worlds.models import World
+
+        cls.owner = User.objects.create_user("spell-owner")
+        cls.world = Extension.objects.create(
+            name_de="Welt", identifier="spell-world", type="w"
+        )
+        elsewhere = Extension.objects.create(
+            name_de="Anderswo", identifier="spell-elsewhere", type="w"
+        )
+        cls.brand = World.objects.create(
+            name_de="Welt", slug="spell-world", extension=cls.world
+        )
+        cls.character = make_character(cls.owner)
+        cls.character.extensions.add(cls.world)
+        cls.arcane = SpellOrigin.objects.create(name_de="Arkan")
+        # Unlocked, but its only spell is another world's.
+        cls.ice = SpellOrigin.objects.create(name_de="Eis")
+        mage = Template.objects.create(
+            name_de="Magier", category=TemplateCategory.objects.create(name_de="M")
+        )
+        for fields in (
+            {"unlocks_spell_origin": cls.arcane},
+            {"unlocks_spell_origin": cls.ice},
+            {"aspect": "base_spell_points", "aspect_modifier": 5},
+        ):
+            TemplateModifier.objects.create(template=mage, **fields)
+        cls.character.charactertemplate_set.create(template=mage)
+        spell_fields = {
+            "type": SpellType.objects.create(
+                name_de="Hexerei",
+                reference_attribute=Attribute.objects.create(
+                    name_de="Geist", identifier="spell-mind", kind="per"
+                ),
+            ),
+            "variant": SpellVariant.objects.create(name_de="Angriff"),
+            "spell_point_cost": 1,
+        }
+        cls.spells = {}
+        for name, origin, extension in (
+            ("Feuerball", cls.arcane, cls.world),
+            ("Fremdfeuer", cls.arcane, elsewhere),
+            ("Eislanze", cls.ice, elsewhere),
+        ):
+            spell = BaseSpell.objects.create(
+                name_de=name, origin=origin, **spell_fields
+            )
+            spell.extensions.add(extension)
+            cls.spells[name] = spell
+        cls.row = cls.character.characterspell_set.create(
+            spell=cls.spells["Fremdfeuer"]
+        )
+        category = SpellTemplateCategory.objects.create(name_de="Form")
+        other_category = SpellTemplateCategory.objects.create(name_de="Fremd")
+        cls.templates = {}
+        for name, template_category, extension in (
+            ("Kegel", category, cls.world),
+            ("Fremdkegel", category, elsewhere),
+            ("Fremdwand", other_category, elsewhere),
+        ):
+            template = SpellTemplate.objects.create(
+                name_de=name, category=template_category
+            )
+            template.extensions.add(extension)
+            cls.templates[name] = template
+
+    def setUp(self):
+        self.client.force_login(self.owner)
+
+    def spell_object(self, character, world):
+        from django.contrib.auth.models import AnonymousUser
+
+        from apps.characters.character_objects import SpellObject
+
+        request = RequestFactory().get("/")
+        request.world, request.user = world, AnonymousUser()
+        return SpellObject(request, character)
+
+    def test_spells_are_offered_within_the_extensions(self):
+        url = reverse(
+            "characters:xhr_character_objects",
+            kwargs={"pk": self.character.pk, "object_type": "spell"},
+        )
+        for name, status in (
+            ("Fremdfeuer", 404),
+            ("Eislanze", 404),
+            ("Feuerball", 302),
+        ):
+            with self.subTest(spell=name):
+                response = self.client.post(
+                    url, {"action": "add", "object_id": self.spells[name].pk}
+                )
+                self.assertEqual(response.status_code, status)
+        # A spell held from before stays on the sheet.
+        self.assertCountEqual(
+            self.character.characterspell_set.values_list("spell__name_de", flat=True),
+            ["Fremdfeuer", "Feuerball"],
+        )
+
+    def test_the_rules_page_lists_the_origins_with_spells_in_its_brand(self):
+        for character, world, origins in (
+            # A character sees its unlocked origins, empty ones too.
+            (self.character, self.brand, [("Arkan", 1), ("Eis", 0)]),
+            # The world brand's rules page: only origins with its spells.
+            (None, self.brand, [("Arkan", 1)]),
+            # The generic brand shows every active extension's spells.
+            (None, None, [("Arkan", 2), ("Eis", 1)]),
+        ):
+            with self.subTest(character=character, world=world):
+                panes = self.spell_object(character, world).category_panes
+                self.assertEqual([(pane.label, pane.total) for pane in panes], origins)
+
+    def test_spell_templates_are_offered_within_the_extensions(self):
+        response = self.client.get(
+            reverse("characters:xhr_add_spell_template", kwargs={"pk": self.row.pk})
+        )
+        self.assertEqual(
+            [
+                (str(category), [str(t) for t in category.offered_templates])
+                for category in response.context["spell_template_categories"]
+            ],
+            [("Form", ["Kegel"])],
+        )
+        url = reverse(
+            "characters:xhr_add_spell_template", kwargs={"pk": self.character.pk}
+        )
+        for name, status in (("Fremdkegel", 404), ("x", 404), ("Kegel", 302)):
+            with self.subTest(template=name):
+                pk = self.templates[name].pk if name in self.templates else name
+                response = self.client.post(
+                    url, {"spell_template_pk": pk, "character_spell_pk": self.row.pk}
+                )
+                self.assertEqual(response.status_code, status)
+        self.assertEqual(
+            list(
+                self.row.characterspelltemplate_set.values_list(
+                    "spell_template__name_de", flat=True
+                )
+            ),
+            ["Kegel"],
+        )
+
+
 class CharacterObjectQueryTests(TestCase):
     """Adding or buying resolves the object with one catalog query, however
     many categories the character has."""

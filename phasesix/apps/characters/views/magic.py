@@ -2,6 +2,7 @@
 
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.db.models import Prefetch
 from django.http import Http404, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.views import View
@@ -42,21 +43,52 @@ class CharacterCastSpellView(View):
         return HttpResponseRedirect(character.get_absolute_url())
 
 
+def offered_spell_templates(character):
+    """The spell templates ``character`` may add: those of its extensions."""
+    return SpellTemplate.objects.filter(
+        pk__in=SpellTemplate.objects.for_extensions(character.extensions).values("pk")
+    )
+
+
 class XhrAddSpellTemplateView(CharacterEditView, TemplateView):
+    """The spell sidebar's "Add Modification" modal (GET, ``pk`` is the spell row)
+    and adding one (POST, ``pk`` is the character)."""
+
     template_name = "characters/modals/add_spell_template.html"
 
     def get_context_data(self, **kwargs):
-        character_spell = CharacterSpell.objects.get(id=kwargs["pk"])
+        character_spell = get_object_or_404(
+            CharacterSpell.objects.select_related("character"), id=kwargs["pk"]
+        )
         character = character_spell.character
+        templates = (
+            offered_spell_templates(character)
+            .prefetch_related("spelltemplatemodifier_set")
+            .order_by("pk")
+        )
 
         context = super().get_context_data(**kwargs)
         context["character"] = character
         context["character_spell"] = character_spell
-        context["spell_template_categories"] = SpellTemplateCategory.objects.all()
+        # Only categories with templates the character may add, each with those.
+        context["spell_template_categories"] = (
+            SpellTemplateCategory.objects.filter(spelltemplate__in=templates)
+            .distinct()
+            .order_by("pk")
+            .prefetch_related(
+                Prefetch(
+                    "spelltemplate_set", queryset=templates, to_attr="offered_templates"
+                )
+            )
+        )
         return context
 
     def edit(self, request, character, **kwargs):
-        spell_template = SpellTemplate.objects.get(id=request.POST["spell_template_pk"])
+        try:
+            pk = int(request.POST.get("spell_template_pk", ""))
+        except ValueError:
+            raise Http404("No such spell template.") from None
+        spell_template = get_object_or_404(offered_spell_templates(character), pk=pk)
         character_spell = get_object_or_404(
             character.characterspell_set, id=request.POST["character_spell_pk"]
         )

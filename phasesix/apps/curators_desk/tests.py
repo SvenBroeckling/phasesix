@@ -1927,6 +1927,19 @@ class ExtensionGridTests(TestCase):
             response.context["extensions"],
             [self.core, self.epoch, self.world, self.extension],
         )
+        # Spell templates (and spells) toggle the same way.
+        from apps.magic.models import SpellTemplate, SpellTemplateCategory
+
+        template = SpellTemplate.objects.create(
+            name_de="Kegel",
+            category=SpellTemplateCategory.objects.create(name_de="Form"),
+        )
+        self.client.post(
+            reverse("curators_desk:extension_grid", kwargs={"type": "spelltemplate"}),
+            {"object": template.id, "extension": self.extension.id},
+            HTTP_HX_REQUEST="true",
+        )
+        self.assertEqual(list(template.extensions.all()), [self.extension])
 
     def test_toggle_rejects_unknown_types_and_objects(self):
         bad_type_url = reverse("curators_desk:extension_grid", kwargs={"type": "nope"})

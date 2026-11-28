@@ -13,7 +13,7 @@
   {% for stc in spell_template_categories %}
     <div role="tabpanel" class="tab-pane {% if forloop.first %}active{% endif %} " id="stc{{ stc.id }}">
       <div class="column-container">
-        {% for st in stc.spelltemplate_set.all %}
+        {% for st in stc.offered_templates %}
           <div class="card mb-3">
             <div class="card-header">
               <span class="badge bg-dark float-end">{{ st.spell_point_cost }}</span>

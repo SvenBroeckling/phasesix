@@ -60,7 +60,7 @@ from apps.curators_desk.utils import (
     with_translation_status,
 )
 from apps.homebrew.models import has_lore
-from apps.magic.models import BaseSpell
+from apps.magic.models import BaseSpell, SpellTemplate
 from apps.plots.forms import MasterPlotCreateForm, MasterPlotSettingsForm
 from apps.plots.lore import (
     adopting_plots,
@@ -507,6 +507,8 @@ class ExtensionGrid(TemplateView):
             "admin:armory_weaponmodification_change",
         ),
         "riotgear": (RiotGear, "admin:armory_riotgear_change"),
+        "spell": (BaseSpell, "admin:magic_basespell_change"),
+        "spelltemplate": (SpellTemplate, "admin:magic_spelltemplate_change"),
         "foe": (Foe, "admin:rules_foe_change"),
     }
 
@@ -518,6 +520,8 @@ class ExtensionGrid(TemplateView):
         ("weapon", _("Weapons")),
         ("weaponmodification", _("Weapon mods")),
         ("riotgear", _("Riot gear")),
+        ("spell", _("Spells")),
+        ("spelltemplate", _("Spell templates")),
         ("foe", _("Foes")),
     )
 

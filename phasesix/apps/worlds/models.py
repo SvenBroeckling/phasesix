@@ -805,6 +805,30 @@ class WikiPageEmbedding(PhaseSixModel):
         "magic.SpellOrigin", blank=True, null=True, on_delete=models.SET_NULL
     )
 
+    def spells(self):
+        """The canon spells of ``spell_origin`` in the page's world: its
+        extensions and the core. A world without an extension of its own (a
+        community world) shows those of every active extension, as the generic
+        brand does."""
+        if self.spell_origin_id is None:
+            return apps.get_model("magic", "BaseSpell").objects.none()
+        Extension = apps.get_model("rules", "Extension")
+        world = self.wiki_page.world
+        if world is not None and world.extension_id is None:
+            world = None
+        return (
+            self.spell_origin.child_item_qs(Extension.objects.for_world(world))
+            .filter(is_homebrew=False)
+            .select_related(
+                "type__reference_attribute",
+                "variant",
+                "shape",
+                "origin",
+                "created_by__profile",
+            )
+            .order_by("pk")
+        )
+
 
 class LanguageGroup(models.Model, metaclass=TransMeta):
     name = models.CharField(_("name"), max_length=100)
