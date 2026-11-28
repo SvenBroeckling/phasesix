@@ -51,6 +51,7 @@ from apps.knowledge.kinds.data import (
     HIDDEN_HOMEBREW_NOTE,
     VISIBILITY_FIELD,
     _short,
+    _wiki_link_paths,
     _world_ref,
     flag_decides,
     foe_entry,
@@ -524,6 +525,7 @@ class FoeDoc(Doc):
                 .values_list("identifier", flat=True)
             ),
             world=_world_ref(extensions, self.user),
+            links=_wiki_link_paths(extensions, self.user, *body),
             is_homebrew=foe.is_homebrew,
             plot=link("plot", plot=foe.homebrew_plot_id) if foe.is_lore else None,
             action_list=link("foe-actions", foe=foe.slug),

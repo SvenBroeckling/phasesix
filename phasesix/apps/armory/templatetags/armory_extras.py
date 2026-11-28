@@ -9,7 +9,7 @@ from apps.magic.models import BaseSpell
 from apps.potions.models import Recipe
 from apps.rules.models import Foe
 from apps.rules.models import Template as PhaseSixTemplate
-from apps.rules.templatetags.rules_extras import viewer
+from apps.rules.templatetags.rules_extras import viewer, wiki_links_cache
 from apps.worlds.models import Language
 
 register = Library()
@@ -109,6 +109,8 @@ def object_widget(
                 "hide_motives": hide_motives,
                 "world": context.get("world", None),
                 "user": context["user"],
+                # One set of wiki links for every card of the page.
+                "wiki_links_cache": wiki_links_cache(context),
             }
         )
     )

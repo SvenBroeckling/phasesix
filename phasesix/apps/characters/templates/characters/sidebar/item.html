@@ -106,7 +106,7 @@
 
   {% if object.item.description %}
     <div class="sidebar-prose">
-      {{ object.item.description|phasesix_markup }}
+      {% wiki_markup object.item.description object.item %}
     </div>
   {% endif %}
 

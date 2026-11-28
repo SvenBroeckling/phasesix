@@ -3,7 +3,7 @@
 
 {% block opengraph %}
   {% if object.image %}{% image_url object "1200x630" as og_image %}{% endif %}
-  {% include "shared/opengraph.html" with og_title=object og_description=object.short_description|default:brand_description|striptags|truncatechars:200 og_image_path=og_image %}
+  {% include "shared/opengraph.html" with og_title=object og_description=object.short_description|default:brand_description|strip_wiki_tags|striptags|truncatechars:200 og_image_path=og_image %}
 {% endblock %}
 
 {% block material_sigil %}<i class="gi gi-lorc-monster-grasp"></i>{% endblock %}
@@ -32,7 +32,7 @@
 
 {% block material_main %}
   {% if object.short_description %}
-    <div class="material-detail-description">{% wiki_text object.short_description %}</div>
+    <div class="material-detail-description">{% wiki_text object.short_description object %}</div>
   {% endif %}
   {% include "rules/_foe_motives.html" with foe=object %}
 {% endblock %}

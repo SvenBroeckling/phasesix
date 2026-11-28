@@ -1405,3 +1405,144 @@ class LanguageGroupListingTests(TestCase):
         listed = filter_for_extensions(group.child_item_qs(), Extension.objects.all())
 
         self.assertEqual(list(listed), [language])
+
+
+TIRAKAN_HOST = "tirakan.example.org"
+FROELEIKRFOLD_HOST = "froeleikrfold.example.org"
+
+
+@override_settings(ALLOWED_HOSTS=["testserver", TIRAKAN_HOST, FROELEIKRFOLD_HOST])
+class MultiWorldWikiLinkTests(TestCase):
+    """Canon content of several worlds links its wiki tags across them, the
+    context's world first, then by ``World.ordering`` (WL1)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.armory.models import Item, ItemType
+        from apps.rules.models import Foe, FoeType
+
+        cls.author = User.objects.create_user("wl1-author")
+        cls.core = Extension.objects.create(
+            name_de="Kern", identifier="wl1-core", is_mandatory=True
+        )
+        cls.worlds = {}
+        for slug, host, ordering in (
+            ("tirakan", TIRAKAN_HOST, 1),
+            ("froeleikrfold", FROELEIKRFOLD_HOST, 4),
+        ):
+            extension = Extension.objects.create(
+                name_de=slug, identifier=f"wl1-{slug}", type="w"
+            )
+            cls.worlds[slug] = World.objects.create(
+                name_de=slug,
+                brand_name_de=slug,
+                slug=f"wl1-{slug}",
+                extension=extension,
+                dns_domain_name=host,
+                ordering=ordering,
+                brand_logo="brand_logos/wl1.png",
+                is_core=True,
+            )
+        tirakan, froeleikrfold = cls.worlds["tirakan"], cls.worlds["froeleikrfold"]
+        # Wiki page slugs are unique site-wide: each slug is one world's.
+        other = World.objects.create(
+            name_de="Fremd", brand_name_de="Fremd", slug="wl1-other"
+        )
+        for world, slug in (
+            (tirakan, "ancatir"),
+            (froeleikrfold, "suedmeer"),
+            (other, "fremdort"),
+        ):
+            WikiPage.objects.create(
+                world=world, slug=slug, name_de=slug, created_by=cls.author
+            )
+        text = (
+            "Lauert bei [[ancatir|Ancatir]], im [[suedmeer|Südmeer]] und nie in "
+            "[[fremdort|Fremdort]]."
+        )
+        cls.foe = Foe.objects.create(
+            name_de="Fel'war",
+            slug="felwar",
+            type=FoeType.objects.create(name_de="Bestie"),
+            short_description_de=text,
+        )
+        cls.item = Item.objects.create(
+            name_de="Kompass",
+            description_de=text,
+            type=ItemType.objects.create(name_de="Kram"),
+            price=1,
+            weight=1,
+        )
+        for obj in (cls.foe, cls.item):
+            obj.extensions.add(froeleikrfold.extension, tirakan.extension)
+
+    def url(self, world, slug):
+        return reverse(
+            "worlds:wiki_page", kwargs={"world_slug": world.slug, "slug": slug}
+        )
+
+    def test_the_order_is_the_context_world_then_world_ordering(self):
+        from apps.worlds.wiki_links import WikiLinks, object_worlds
+
+        tirakan, froeleikrfold = self.worlds["tirakan"], self.worlds["froeleikrfold"]
+        self.assertEqual(
+            object_worlds(self.foe, worlds=World.objects.all()),
+            [tirakan, froeleikrfold],
+        )
+        self.assertEqual(
+            object_worlds(self.foe, froeleikrfold, worlds=World.objects.all()),
+            [froeleikrfold, tirakan],
+        )
+        links = WikiLinks.for_object(self.foe, froeleikrfold)
+        self.assertEqual(links.world, froeleikrfold)
+        html = links.replace("[[ancatir|A]] [[suedmeer|S]] [[fremdort|F]]")
+        self.assertIn(f'<a href="{self.url(tirakan, "ancatir")}">A</a>', html)
+        self.assertIn(f'<a href="{self.url(froeleikrfold, "suedmeer")}">S</a>', html)
+        # A page of a world the foe isn't in stays its label.
+        self.assertTrue(html.endswith(" F"))
+
+    def test_both_brands_link_the_foe_and_the_item(self):
+        from django.utils import translation
+
+        tirakan, froeleikrfold = self.worlds["tirakan"], self.worlds["froeleikrfold"]
+        for host in (TIRAKAN_HOST, FROELEIKRFOLD_HOST):
+            for path in (
+                reverse("rules:foe_detail", kwargs={"slug": self.foe.slug}),
+                self.item.get_absolute_url(),
+            ):
+                with self.subTest(host=host, path=path), translation.override("de"):
+                    html = self.client.get(path, HTTP_HOST=host).content.decode()
+                    # Each world's page links from both brands.
+                    self.assertIn(f'href="{self.url(tirakan, "ancatir")}"', html)
+                    self.assertIn(f'href="{self.url(froeleikrfold, "suedmeer")}"', html)
+                    self.assertNotIn("fremdort", html)
+                    self.assertNotIn("[[", html)
+
+    def test_a_private_worlds_pages_link_only_for_who_may_see_it(self):
+        from django.utils import translation
+
+        tirakan, froeleikrfold = self.worlds["tirakan"], self.worlds["froeleikrfold"]
+        # A community world like the real Froeleikrfold: private, its creator's.
+        World.objects.filter(pk=froeleikrfold.pk).update(
+            is_core=False,
+            visibility=World.Visibility.PRIVATE,
+            created_by=self.author,
+            dns_domain_name=None,
+        )
+        suedmeer = f'href="{self.url(froeleikrfold, "suedmeer")}"'
+        stranger = User.objects.create_user("wl1-stranger")
+        for user, linked in ((None, False), (stranger, False), (self.author, True)):
+            if user is None:
+                self.client.logout()
+            else:
+                self.client.force_login(user)
+            for path in (
+                reverse("rules:foe_detail", kwargs={"slug": self.foe.slug}),
+                self.item.get_absolute_url(),
+            ):
+                with self.subTest(user=user, path=path), translation.override("de"):
+                    html = self.client.get(path, HTTP_HOST=TIRAKAN_HOST)
+                    html = html.content.decode()
+                    self.assertIn(f'href="{self.url(tirakan, "ancatir")}"', html)
+                    self.assertEqual(suedmeer in html, linked)
+                    self.assertIn("Südmeer", html)

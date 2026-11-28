@@ -551,3 +551,42 @@ class ImageUploadTest(WorldTestCase):
         self.assertEqual(self.upload("worlds/welt.md").status_code, 403)
         self.world.refresh_from_db()
         self.assertFalse(self.world.image)
+
+
+class MultiWorldLinksTest(KnowledgeTestCase):
+    """The MCP shows a foe of two worlds with the first world in
+    ``World.ordering`` and lists its wiki links across both (WL1)."""
+
+    def test_the_foe_doc_names_the_first_world_and_links_both(self):
+        foe_type = FoeType.objects.create(name_de="Bestie")
+        worlds = {}
+        for slug, ordering in (("tirakan", 1), ("froeleikrfold", 4)):
+            worlds[slug] = World.objects.create(
+                is_core=True,
+                name_de=slug,
+                brand_name_de=slug,
+                slug=f"wl1-{slug}",
+                ordering=ordering,
+                extension=Extension.objects.create(
+                    name_de=slug, identifier=f"wl1-{slug}", type="w"
+                ),
+            )
+        tirakan, froeleikrfold = worlds["tirakan"], worlds["froeleikrfold"]
+        WikiPage.objects.create(world=tirakan, slug="ancatir", name_de="Ancatir")
+        WikiPage.objects.create(world=froeleikrfold, slug="suedmeer", name_de="Meer")
+        foe = Foe.objects.create(
+            name_de="Fel'war",
+            slug="felwar",
+            type=foe_type,
+            short_description_de="Bei [[ancatir|Ancatir]] und im [[suedmeer|Meer]].",
+        )
+        # Froeleikrfold's world is the older one; the ordering decides.
+        foe.extensions.add(froeleikrfold.extension, tirakan.extension)
+
+        text = self.call("read", path="/foes/felwar.md")
+        self.assertIn('world: "/worlds/wl1-tirakan.md"', text)
+        self.assertIn(
+            'links: ["/worlds/wl1-tirakan/wiki/ancatir.md", '
+            '"/worlds/wl1-froeleikrfold/wiki/suedmeer.md"]',
+            text,
+        )
