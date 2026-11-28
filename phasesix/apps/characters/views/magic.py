@@ -6,6 +6,7 @@ from django.http import Http404, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.template.response import TemplateResponse
 from django.urls import reverse
+from django.utils.translation import gettext as _
 from django.views import View
 from django.views.generic import TemplateView
 
@@ -26,22 +27,45 @@ class CharacterModifyArcanaView(CharacterEditView):
 
 
 class CharacterCastSpellView(View):
+    """The spell sidebar's Cast: spends the spell's arcana and rolls it. Without
+    enough arcana it says so (``{"error": ...}``, shown by the sidebar) instead of
+    doing nothing."""
+
     def post(self, request, *args, **kwargs):
-        character_spell = CharacterSpell.objects.get(id=kwargs["pk"])
+        character_spell = get_object_or_404(
+            CharacterSpell.objects.select_related("character", "spell"),
+            id=kwargs["pk"],
+        )
         character = character_spell.character
         if not character.may_edit(request.user):
             raise PermissionDenied()
-        if character_spell.arcana_cost <= character.arcana:
-            character.arcana -= character_spell.arcana_cost
-            roll_and_send(
-                character.id,
-                f"{character_spell.dice_value}d6",
-                header=character_spell.spell.name,
-                description=f"{character_spell.spell.rules}",
-                minimum_roll=character.minimum_roll,
-                user=request.user,
+        cost = character_spell.arcana_cost
+        if cost > character.arcana:
+            return JsonResponse(
+                {
+                    "error": _(
+                        "Not enough arcana: %(spell)s costs %(cost)s, "
+                        "%(character)s has %(arcana)s."
+                    )
+                    % {
+                        "spell": character_spell.name,
+                        "cost": cost,
+                        "character": character.name,
+                        "arcana": character.arcana,
+                    }
+                },
+                status=409,
             )
-            character.save()
+        character.arcana -= cost
+        roll_and_send(
+            character.id,
+            f"{character_spell.dice_value}d6",
+            header=character_spell.spell.name,
+            description=f"{character_spell.spell.rules}",
+            minimum_roll=character.minimum_roll,
+            user=request.user,
+        )
+        character.save()
         return HttpResponseRedirect(character.get_absolute_url())
 
 

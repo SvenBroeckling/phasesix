@@ -4,7 +4,7 @@
  * on top with the free spell points beside, the categories as pills, and each modification as a
  * row of a list (like the sheet's skill rows): what it changes on this spell (before → after) and
  * its state on the left, the cost and a quiet add button on the right. A cost over the free spell
- * points carries a small mark; the legend beside the pills says it once.
+ * points is in the warning colour; the legend beside the pills, in that colour, says it once.
  *
  * The modal fills a large modal on the page and the narrow one of the table panel; below 32rem a
  * row puts the cost and the button under the text (container query on .spellmod).
@@ -337,13 +337,6 @@
     font-size: 0.72rem;
     font-weight: 400;
     text-decoration: none;
-  }
-
-  > i,
-  > svg {
-    align-self: center;
-    font-size: 0.68rem;
-    opacity: 0.85;
   }
 
   &.is-over {

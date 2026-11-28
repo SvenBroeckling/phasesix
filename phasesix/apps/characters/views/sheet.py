@@ -403,6 +403,11 @@ class XhrSidebarView(CharacterSheetAccessMixin, DetailView):
             )
         elif sidebar_template == "attribute":
             context["attribute_breakdown"] = breakdown_or_none(self.object.breakdown)
+        elif sidebar_template == "spell":
+            # Cast is off without enough arcana (CharacterCastSpellView refuses it).
+            context["can_cast"] = (
+                self.object.arcana_cost <= self.object.character.arcana
+            )
         elif sidebar_template == "skill":
             context["skill_breakdown"] = breakdown_or_none(self.object.breakdown)
         elif sidebar_template == "initiative":
