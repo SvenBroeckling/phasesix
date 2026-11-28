@@ -22934,7 +22934,7 @@ msgid "result item"
 msgstr "Ergebnis"
 
 msgid "The item one brew yields, as many as the expected amount."
-msgstr "Der Gegenstand, den ein Brauvorgang ergibt, so oft wie die erwartete Menge."
+msgstr "Der Gegenstand, den ein Brauvorgang ergibt, in der erwarteten Menge."
 
 msgid "Yields"
 msgstr "Ergibt"

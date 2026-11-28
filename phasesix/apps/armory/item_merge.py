@@ -7,8 +7,8 @@ What points at an item, and what happens to it when the old item is merged into 
 * ``potions.RecipeIngredient.ingredient``: repointed; a recipe that already needs the new item in the same unit
   keeps one row with both quantities added up (a clash, though the database allows both rows). In another unit
   both rows stay.
-* ``vehicles.VehicleMachinery.item``, ``armory.Item.copied_from`` (copies, plot and campaign lore made from
-  it): repointed.
+* ``potions.Recipe.result_item``, ``vehicles.VehicleMachinery.item``, ``armory.Item.copied_from`` (copies, plot and
+  campaign lore made from it): repointed.
 * Its own extensions and brewing effects go with it; the new item keeps its own.
 * Texts linking its page (``/armory/items/<id>/``) or MCP document (``/items/<id>.md``) link the new item.
 """
