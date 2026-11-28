@@ -613,6 +613,14 @@ class ContentWarningLabelsTests(ContentWarningFixtures, TestCase):
             [str(entry.name) for entry in response.context["content_warnings"]],
             ["Zeitschleifen", "Tiefseekraken", "Glasaugen"],
         )
+        # Their descriptions sit in a disclosure, offered when one has any.
+        self.assertFalse(response.context["content_warnings_described"])
+        self.glass_eyes.description_de = "Augen aus Glas."
+        self.glass_eyes.save()
+        response = self.client.get(
+            reverse("plots:library_plot", kwargs={"pk": masters[1].pk})
+        )
+        self.assertTrue(response.context["content_warnings_described"])
 
     def create_extra(self):
         return self.warning("test-extra", "Testextra", "Test extra", self.real, 5)

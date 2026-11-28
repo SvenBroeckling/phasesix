@@ -53,17 +53,25 @@
 
 <div class="chronicle-facts">
   <div class="material-detail-stats plot-scope-stats">{% include 'plots/includes/_plot_scope.html' with variant="tiles" %}</div>
-  <section class="material-detail-stat content-warnings-tile{% if not content_warnings %} is-empty{% endif %}" aria-labelledby="chronicle-content-warnings-title" data-chronicle-content-warnings>
-    <h2 class="material-detail-stat-label content-warnings-tile-title" id="chronicle-content-warnings-title">
-      <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>{% trans "Content warnings" %}
-    </h2>
-    {% if content_warnings %}
-      {% content_warning_labels plot entries=content_warnings variant="detail" %}
-    {% else %}
-      <p class="content-warnings-tile-empty">{% trans "The author has not stated any content warnings." %}</p>
-      <p class="content-warnings-tile-note">{% trans "Agree on your group's lines and veils before you play." %}</p>
-    {% endif %}
-  </section>
 </div>
+
+{# The content notes: a quiet line below the scope, before the story; the topics' descriptions in a disclosure. #}
+<section class="chronicle-content-notes" aria-labelledby="chronicle-content-notes-title" data-chronicle-content-warnings>
+  <h2 class="chronicle-content-notes-title" id="chronicle-content-notes-title">{% trans "Content notes" %}</h2>
+  {% if content_warnings %}
+    {% content_warning_labels plot entries=content_warnings variant="quiet" caption=False %}
+    {% if content_warnings_described %}
+      <details class="chronicle-content-notes-more">
+        <summary>{% trans "Descriptions" %}</summary>
+        {% content_warning_labels plot entries=content_warnings variant="detail" %}
+      </details>
+    {% endif %}
+  {% else %}
+    <p class="chronicle-content-notes-empty">
+      {% trans "The author has not stated any content warnings." %}
+      {% trans "Agree on your group's lines and veils before you play." %}
+    </p>
+  {% endif %}
+</section>
 
 {% include "plots/_chronicle.html" %}

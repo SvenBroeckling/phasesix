@@ -13,17 +13,18 @@ register = Library()
 # _content_warnings.scss). "" and "quiet" are phrasing content (spans with list
 # roles), so they also fit inside the links and buttons of cards; the others
 # are real lists for places outside links. "quiet" is a muted line of text
-# under a short title instead of labels with the warning mark, for list cards
-# where the content warnings are secondary to the plot's description. "detail"
-# writes each topic's description out next to its name, "aside" leaves out the
-# warning mark for a box whose heading already says what the labels are.
+# after a short caption, for list cards and the story pages, where the content
+# notes are secondary to the plot's own text. "list" is labels after the same
+# caption. "detail" writes each topic's description out next to its name,
+# "aside" is labels for a box whose heading already says what they are.
+# No variant has a warning mark: content notes inform, they do not warn.
 LABEL_VARIANTS = ("", "quiet", "list", "aside", "detail")
 INLINE_VARIANTS = ("", "quiet")
 
 
 @register.inclusion_tag("content_warnings/_labels.html")
 def content_warning_labels(
-    owner, limit=None, variant="", entries=None, empty="", cut=None
+    owner, limit=None, variant="", entries=None, empty="", cut=None, caption=True
 ):
     """The content warnings of a plot or campaign as labels: all of them, or
     the first ``limit`` and how many more ("+n").
@@ -35,7 +36,8 @@ def content_warning_labels(
     Presentation only: ``variant`` is one of ``LABEL_VARIANTS``; ``empty`` is
     a text shown when there are no content warnings (nothing is shown
     otherwise); ``cut`` marks how many the list cards show, for the author's
-    summary on the curators' desk.
+    summary on the curators' desk; ``caption=False`` leaves out the visible
+    caption of "quiet" and "list" where a heading names the list already.
     """
     if variant not in LABEL_VARIANTS:
         raise ValueError(f"Unknown content warning label variant: {variant!r}")
@@ -59,6 +61,7 @@ def content_warning_labels(
         "variant": variant,
         "inline": variant in INLINE_VARIANTS,
         "quiet": variant == "quiet",
+        "caption": bool(caption) and variant in ("quiet", "list"),
         "empty": empty,
         "cut": cut if len(entries) > cut else 0,
     }

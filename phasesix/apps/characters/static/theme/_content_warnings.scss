@@ -1,21 +1,24 @@
 // Content warnings (apps/content_warnings): what a master plot or campaign may contain, and the group's lines and
 // veils. Markup: content_warnings/_labels.html through the tag content_warning_labels.
 //
-// The colour is Bootstrap's warning, the semantic colour for cautions: a content warning tells a group what may
+// The colour is Bootstrap's warning, the semantic colour for cautions: a content note tells a group what may
 // come up so it can decide, it does not report damage. Danger stays reserved for destructive or harmful states
-// (AGENTS.md). The warning colour only tints borders, backgrounds and the mark; the names stay in the body colour
-// for contrast, and the warning mark (a triangle) and the list's label say what the labels are, not the colour.
+// (AGENTS.md). The warning colour only tints the labels' borders and backgrounds; the names stay in the body colour
+// for contrast. There is no warning mark: the content notes inform, they do not warn, and a caption or heading
+// ("Content notes") says what the labels are, not the colour.
 //
 // Classes
-//   .content-warning-labels           the list: wrapping labels, led by the warning mark (variants without a class)
-//     .is-quiet                       list cards (plot library, chronicles): a muted line of text under a small
-//                                     title instead of labels and the mark, so it reads as optional info below the
-//                                     plot's description; topics separated by dots (their names contain commas)
-//     .content-warning-labels-title   with .is-quiet: the title ("Content notes"), hidden from screen readers
-//     .is-list                        a <ul> outside links (curators' desk header): same look, list reset
+//   .content-warning-labels           the list: wrapping labels (variants without a class)
+//     .is-quiet                       list cards and the story pages: a muted line of text after a small caption
+//                                     instead of labels, so it reads as optional info below the plot's own text;
+//                                     topics separated by dots (their names contain commas)
+//     .is-list                        a <ul> outside links (curators' desk header): labels after the caption
 //     .is-aside                       a <ul> as the content of a box whose heading names it (the campaign's aside
-//                                     card, T68): no mark, labels a little larger
-//     .is-detail                      a <ul> on a detail page: no mark, each description written out in the label
+//                                     card, T68): labels a little larger
+//     .is-detail                      a <ul> of labels, each description written out in the label (the story
+//                                     pages' "Descriptions" disclosure)
+//   .content-warning-labels-title     the caption ("Content notes") of .is-quiet and .is-list, hidden from screen
+//                                     readers (the list's label says it)
 //   .content-warning-label            one topic
 //     .content-warning-label-name     with .is-detail: the topic's name ...
 //     .content-warning-label-note     ... and its description, quieter, after a thin rule
@@ -26,7 +29,7 @@
 //     .is-own                         an own topic of the campaign (not from the catalogue): dotted border
 //   .content-warning-labels-hint      the note under a list with ``cut``
 //   .content-warning-labels-empty     the text of a list without entries (the tag's ``empty``)
-//   .content-warnings-tile            the detail pages' tile beside the scope tiles (a .material-detail-stat)
+//   .chronicle-content-notes          the story pages' block below the scope tiles: heading, quiet line, disclosure
 //
 // --content-warning-tint sets the labels' fill (default 0.07; a brand override may raise it).
 //
@@ -45,45 +48,36 @@ $content-warning-icon-font: "Font Awesome 5 Free";
 }
 
 .content-warning-labels {
-  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: 0.3rem;
   align-items: baseline;
   min-width: 0;
   margin: 0;
-  // Space above the list comes from this variable (placement rules below), not from padding, so the mark keeps its
-  // place beside the first row.
-  padding: var(--content-warning-labels-space, 0px) 0 0 1.1em;
+  // Space above the list comes from this variable (placement rules below).
+  padding: var(--content-warning-labels-space, 0px) 0 0;
   font-size: 0.75rem;
   line-height: 1.3;
   text-align: start;
   list-style: none;
 
-  // The warning mark: a small triangle hanging left of the first row, so a label as wide as the row stays beside it
-  // instead of leaving the mark alone on a line.
-  &::before {
-    @include content-warning-glyph("\f071");
-
-    position: absolute;
-    top: calc(var(--content-warning-labels-space, 0px) + 0.7em);
-    left: 0;
-    color: rgba(var(--bs-warning-rgb), 0.85);
-    font-size: 0.8em;
-  }
-
-  &.is-aside,
-  &.is-detail {
-    padding-left: 0;
-
-    &::before {
-      content: none;
-    }
-  }
-
   &.is-aside {
     font-size: 0.8rem;
   }
+}
+
+// The caption of .is-quiet (a span at the start of the line) and .is-list (a line above the labels): small, muted
+// capitals, like the cards' type line.
+.content-warning-labels-title {
+  color: var(--bs-secondary-color);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+p.content-warning-labels-title {
+  margin: 0 0 0.3rem;
 }
 
 .content-warning-label {
@@ -140,21 +134,12 @@ $content-warning-icon-font: "Font Awesome 5 Free";
 // underline: its tooltip says more. "and n more" is written out and follows the last topic without a dot.
 .content-warning-labels.is-quiet {
   display: block;
-  padding-left: 0;
   color: var(--bs-secondary-color);
   font-size: 0.75rem;
   line-height: 1.45;
 
-  &::before {
-    content: none;
-  }
-
   .content-warning-labels-title {
     margin-right: 0.4em;
-    font-size: 0.68rem;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
   }
 
   // A topic breaks between its words only, never inside one: "Be-sessenheit" in a quiet line reads as noise.
@@ -313,16 +298,15 @@ $content-warning-icon-font: "Font Awesome 5 Free";
   margin-top: 0.5rem;
 }
 
-// The detail pages (plots/_chronicle_page.html): a tile beside the scope tiles, as wide as the row allows; below
-// them on narrow screens. The tile takes the stat tile's frame, its corner and mark in the warning colour.
+// The story pages (plots/_chronicle_page.html): the scope tiles, then the content notes as a quiet block before the
+// story: the heading as the quiet line's caption, the topics, and their descriptions in a disclosure.
 .chronicle-facts {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
   align-items: flex-start;
-  margin-bottom: 2rem;
+  margin-bottom: 1rem;
 
-  // The scope tiles keep the width they had alone (.plot-scope-stats); the content warnings take the rest.
   > .material-detail-stats {
     flex: 0 0 24rem;
     max-width: 100%;
@@ -330,43 +314,55 @@ $content-warning-icon-font: "Font Awesome 5 Free";
   }
 }
 
-.content-warnings-tile {
-  flex: 1 1 20rem;
-  min-width: 0;
-  text-align: start;
-  gap: 0.55rem;
+.chronicle-content-notes {
+  margin-bottom: 2rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.8rem;
+  line-height: 1.45;
 
-  &::before {
-    border-color: rgba(var(--bs-warning-rgb), 0.6);
+  > .content-warning-labels.is-quiet {
+    display: inline;
+    font-size: inherit;
   }
 
-  .content-warnings-tile-title {
+  // The empty text keeps the block's size: two classes outweigh .wiki-page p.
+  .chronicle-content-notes-empty {
+    display: inline;
     margin: 0;
-    font-family: var(--bs-body-font-family);
-    font-weight: 400;
-    line-height: 1.3;
+    font-size: inherit;
+    line-height: inherit;
+    text-align: start;
+  }
+}
 
-    i,
-    svg {
-      color: rgba(var(--bs-warning-rgb), 0.85);
+// The heading reads as the line's caption (.content-warning-labels-title), set in the body font so it stays
+// readable in every brand's heading face.
+.chronicle-content-notes .chronicle-content-notes-title {
+  display: inline;
+  margin: 0 0.4em 0 0;
+  color: var(--bs-secondary-color);
+  font-family: var(--bs-body-font-family);
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: inherit;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.chronicle-content-notes-more {
+  margin-top: 0.35rem;
+
+  > summary {
+    width: fit-content;
+    color: var(--bs-secondary-color);
+    cursor: pointer;
+
+    &:hover {
+      color: var(--bs-body-color);
     }
   }
-}
 
-// Two classes, so .wiki-page p (larger, justified) does not reach the tile's own text.
-.content-warnings-tile .content-warnings-tile-empty,
-.content-warnings-tile .content-warnings-tile-note {
-  margin: 0;
-  line-height: 1.5;
-  text-align: start;
-}
-
-.content-warnings-tile .content-warnings-tile-empty {
-  color: var(--bs-body-color);
-  font-size: 0.95rem;
-}
-
-.content-warnings-tile .content-warnings-tile-note {
-  color: var(--bs-secondary-color);
-  font-size: 0.82rem;
+  > .content-warning-labels {
+    margin-top: 0.5rem;
+  }
 }
