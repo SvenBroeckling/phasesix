@@ -1702,7 +1702,7 @@ msgstr ""
 
 #: apps/campaigns/session_zero.py:39
 msgid "Name the content warnings"
-msgstr "Inhaltswarnungen nennen"
+msgstr "Inhaltshinweise nennen"
 
 #: apps/campaigns/session_zero.py:40
 msgid "Sensitive topics the campaign will or may contain"
@@ -3544,7 +3544,7 @@ msgstr "Was die Gruppe vor der ersten Sitzung gemeinsam klärt."
 
 #: apps/campaigns/templates/campaigns/plot/_session_zero.html:35
 msgid "To the content warnings"
-msgstr "Zu den Inhaltswarnungen"
+msgstr "Zu den Inhaltshinweisen"
 
 #: apps/campaigns/templates/campaigns/plot/_session_zero.html:37
 msgid "To the lines and veils"
@@ -7477,7 +7477,7 @@ msgstr "Inhaltshinweise"
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_details.html:55
 #: apps/plots/forms.py:192 apps/plots/templates/plots/_chronicle_page.html:58
 msgid "Content warnings"
-msgstr "Inhaltswarnungen"
+msgstr "Inhaltshinweise"
 
 #: apps/content_warnings/forms.py:76
 msgid "Choose topics of the list only."
@@ -7511,11 +7511,11 @@ msgstr "Schreib das Thema in Worten, nicht nur in Ziffern."
 
 #: apps/content_warnings/models.py:58
 msgid "content warning category"
-msgstr "Kategorie der Inhaltswarnungen"
+msgstr "Kategorie der Inhaltshinweise"
 
 #: apps/content_warnings/models.py:59
 msgid "content warning categories"
-msgstr "Kategorien der Inhaltswarnungen"
+msgstr "Kategorien der Inhaltshinweise"
 
 #: apps/content_warnings/models.py:95 apps/horror/models.py:48
 #: apps/rules/models.py:684
@@ -7537,11 +7537,11 @@ msgstr "Die Reihenfolge innerhalb der Kategorie."
 #: apps/content_warnings/models.py:127 apps/content_warnings/models.py:233
 #: apps/content_warnings/models.py:266
 msgid "content warning"
-msgstr "Inhaltswarnung"
+msgstr "Inhaltshinweis"
 
 #: apps/content_warnings/models.py:128
 msgid "content warnings"
-msgstr "Inhaltswarnungen"
+msgstr "Inhaltshinweise"
 
 #: apps/content_warnings/models.py:148
 msgid "Another topic of the catalogue has this name already."
@@ -7562,19 +7562,19 @@ msgstr "Position"
 
 #: apps/content_warnings/models.py:244
 msgid "plot content warning"
-msgstr "Inhaltswarnung eines Abenteuers"
+msgstr "Inhaltshinweis eines Abenteuers"
 
 #: apps/content_warnings/models.py:245
 msgid "plot content warnings"
-msgstr "Inhaltswarnungen von Abenteuern"
+msgstr "Inhaltshinweise von Abenteuern"
 
 #: apps/content_warnings/models.py:295
 msgid "campaign content warning"
-msgstr "Inhaltswarnung einer Kampagne"
+msgstr "Inhaltshinweis einer Kampagne"
 
 #: apps/content_warnings/models.py:296
 msgid "campaign content warnings"
-msgstr "Inhaltswarnungen von Kampagnen"
+msgstr "Inhaltshinweise von Kampagnen"
 
 #: apps/content_warnings/models.py:328
 #: apps/content_warnings/templates/content_warnings/campaign/_add_limit.html:22
@@ -7606,7 +7606,7 @@ msgstr "Grenzen und Schleier"
 #, python-format
 msgid "and %(counter)s more"
 msgid_plural "and %(counter)s more"
-msgstr[0] "und %(counter)s weitere"
+msgstr[0] "und %(counter)s weiterer"
 msgstr[1] "und %(counter)s weitere"
 
 #: apps/content_warnings/templates/content_warnings/_labels.html:37
@@ -7660,11 +7660,11 @@ msgstr "Diese Kampagne kann enthalten:"
 #: apps/content_warnings/templates/content_warnings/campaign/_current.html:8
 #: apps/content_warnings/templates/content_warnings/campaign/_group_body.html:9
 msgid "No content warnings yet."
-msgstr "Noch keine Inhaltswarnungen."
+msgstr "Noch keine Inhaltshinweise."
 
 #: apps/content_warnings/templates/content_warnings/campaign/_editor.html:5
 msgid "Edit content warnings"
-msgstr "Inhaltswarnungen bearbeiten"
+msgstr "Inhaltshinweise bearbeiten"
 
 #: apps/content_warnings/templates/content_warnings/campaign/_editor.html:10
 msgid "Add from the list"
@@ -7676,11 +7676,11 @@ msgstr "Thema wählen"
 
 #: apps/content_warnings/templates/content_warnings/campaign/_editor_add_list.html:27
 msgid "Every topic of the list is a content warning already."
-msgstr "Alle Themen der Liste sind schon Inhaltswarnungen."
+msgstr "Alle Themen der Liste sind schon Inhaltshinweise."
 
 #: apps/content_warnings/templates/content_warnings/campaign/_editor_body.html:8
 msgid "Content warnings in order"
-msgstr "Inhaltswarnungen in ihrer Reihenfolge"
+msgstr "Inhaltshinweise in ihrer Reihenfolge"
 
 #: apps/content_warnings/templates/content_warnings/campaign/_editor_body.html:11
 msgid "The new order could not be saved. Try again, or reload the page."
@@ -7703,7 +7703,7 @@ msgstr "%(name)s nach unten schieben"
 #: apps/content_warnings/templates/content_warnings/campaign/_editor_body.html:27
 #, python-format
 msgid "Remove %(name)s from the content warnings"
-msgstr "%(name)s aus den Inhaltswarnungen entfernen"
+msgstr "%(name)s aus den Inhaltshinweisen entfernen"
 
 #: apps/content_warnings/templates/content_warnings/campaign/_editor_body.html:42
 msgid "Own topics of this campaign"
@@ -7848,7 +7848,7 @@ msgid ""
 "a topic from the list, or delete an own topic in the editor."
 msgstr ""
 "Diese Kampagne hat schon %(limit)d eigene Themen, mehr geht nicht. Wähle ein "
-"Thema aus der Liste oder lösche unter \"Inhaltswarnungen bearbeiten\" ein "
+"Thema aus der Liste oder lösche unter \"Inhaltshinweise bearbeiten\" ein "
 "eigenes Thema."
 
 #: apps/content_warnings/widget.py:88
@@ -7863,7 +7863,7 @@ msgstr "Häufige Themen"
 
 #: apps/content_warnings/widget.py:259 apps/content_warnings/widget.py:288
 msgid "Content warnings of this campaign"
-msgstr "Inhaltswarnungen dieser Kampagne"
+msgstr "Inhaltshinweise dieser Kampagne"
 
 #: apps/content_warnings/widget.py:260 apps/content_warnings/widget.py:291
 msgid "Topics added in this campaign"
@@ -8420,7 +8420,7 @@ msgid ""
 "their own content warnings."
 msgstr ""
 "Heikle Themen, die in diesem Abenteuer vorkommen können. Kampagnen, die es "
-"übernehmen, fügen sie ihren eigenen Inhaltswarnungen hinzu."
+"übernehmen, fügen sie ihren eigenen Inhaltshinweisen hinzu."
 
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_details.html:77
 #: apps/portal/admin.py:63 apps/worlds/admin.py:193
@@ -8460,7 +8460,7 @@ msgstr "Erweiterung"
 
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_header.html:47
 msgid "No content warnings stated."
-msgstr "Keine Inhaltswarnungen angegeben."
+msgstr "Keine Inhaltshinweise angegeben."
 
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_header.html:54
 #, python-format
@@ -10362,7 +10362,7 @@ msgstr "Alle Spoiler verbergen"
 
 #: apps/plots/templates/plots/_chronicle_page.html:63
 msgid "The author has not stated any content warnings."
-msgstr "Zu diesem Abenteuer sind keine Inhaltswarnungen angegeben."
+msgstr "Zu diesem Abenteuer sind keine Inhaltshinweise angegeben."
 
 #: apps/plots/templates/plots/_chronicle_page.html:64
 msgid "Agree on your group's lines and veils before you play."
