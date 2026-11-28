@@ -1,0 +1,25 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="merge_into">
+    <input type="hidden" name="{{ action_checkbox_name }}" value="{{ old.pk }}">
+    <p>
+      {% blocktranslate trimmed with foe=old slug=old.slug %}
+        {{ foe }} ({{ slug }}) is merged into the foe you pick: scenes, plot pools, the characters' foes, table tokens and copies point at that foe, then {{ foe }} is deleted. The foe that stays keeps its own name, text and values.
+      {% endblocktranslate %}
+    </p>
+    {{ form.as_p }}
+    {% if preview %}
+      <h2>{% translate "What the merge changes" %}</h2>
+      <pre>{% for line in preview.lines %}{{ line }}
+{% endfor %}</pre>
+      <input type="hidden" name="confirm" value="{{ confirm }}">
+      <button type="submit" class="button default">{% translate "Merge and delete" %}</button>
+    {% else %}
+      <button type="submit" class="button">{% translate "Show what changes" %}</button>
+    {% endif %}
+  </form>
+{% endblock %}
