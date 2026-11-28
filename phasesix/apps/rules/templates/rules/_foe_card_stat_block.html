@@ -12,7 +12,7 @@
   {% foe_motives_shown foe hide=hide_motives as motives_shown %}
   {% if foe.short_description and not hide_description or motives_shown %}
     {% if foe.short_description and not hide_description %}
-      <p class="foe-statblock-lore">{% wiki_text foe.short_description %}</p>
+      <p class="foe-statblock-lore">{% wiki_text foe.short_description foe %}</p>
     {% endif %}
     {% if motives_shown %}{% include "rules/_foe_motives.html" %}{% endif %}
     <hr class="foe-statblock-rule">

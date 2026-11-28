@@ -28,7 +28,7 @@
 
   <div class="item-card-body position-relative">
     <div class="item-card-description">
-      {{ item.description|to_first_linebreak|phasesix_markup }}
+      {% wiki_markup item.description|to_first_linebreak item %}
     </div>
     {% include "homebrew/_made_by_label.html" with creator=item.created_by extra_class="mt-2" %}
 

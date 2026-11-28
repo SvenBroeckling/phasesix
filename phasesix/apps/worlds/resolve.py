@@ -60,7 +60,8 @@ def homebrew_world(obj):
     plot = getattr(obj, "homebrew_plot", None)
     if plot is not None:
         return plot_world(plot)
-    if any(m2m.name == "extensions" for m2m in obj._meta.many_to_many):
-        extension = obj.extensions.filter(type="w").first()
-        return extension_world(extension.pk if extension else None)
-    return None
+    # Canon content of several worlds: the first in the wiki-link order (WL1).
+    from apps.worlds.wiki_links import object_worlds
+
+    worlds = object_worlds(obj)
+    return worlds[0] if worlds else None

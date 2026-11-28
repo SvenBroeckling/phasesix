@@ -1204,10 +1204,9 @@ class FoeObject(CharacterObject):
                 "weaknesses",
             )
         )
-        if self.lists_worlds:
-            # The worlds of the world filter and of the cards, once for all of them.
-            qs = qs.prefetch_related("extensions")
-        return qs
+        # The worlds of the world filter, and those the cards' wiki links
+        # resolve in (``rules_extras.wiki_text``), once for all of them.
+        return qs.prefetch_related("extensions")
 
     @cached_property
     def card_filters(self):

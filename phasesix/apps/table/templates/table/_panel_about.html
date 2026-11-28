@@ -12,7 +12,7 @@
     {% include "rules/_foe_motives.html" %}
     {% if foe.short_description %}
       <div class="sidebar-prose">
-        <p>{% wiki_text foe.short_description %}</p>
+        <p>{% wiki_text foe.short_description foe %}</p>
       </div>
     {% endif %}
     {% if foe.wiki_page %}

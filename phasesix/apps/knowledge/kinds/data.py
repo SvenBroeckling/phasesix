@@ -48,10 +48,11 @@ from apps.knowledge.docs import (
 from apps.knowledge.kinds import content_warnings
 from apps.knowledge.kinds.plots import PlotView, foe_tags, joined
 from apps.knowledge.kinds.tables import tables_line
-from apps.knowledge.kinds.world import image_prompt_path, readable_worlds
+from apps.knowledge.kinds.world import image_prompt_path, page_path, readable_worlds
 from apps.plots.models import Plot
 from apps.rules.models import Foe
 from apps.worlds import resolve
+from apps.worlds.wiki_links import WikiLinks, ordered_worlds
 
 PROMPT_NOTES = """\
 Characters: you can write a character's name, description, pronoun, size \
@@ -104,16 +105,29 @@ def _world_path(world, user):
     return link("world", world=world.slug)
 
 
-def _world_ref(extensions, user):
-    """The path of a world of ``extensions`` that ``user`` may read, or None."""
-    world = (
-        readable_worlds(user)
-        .filter(extension__in=extensions)
-        .exclude(slug=None)
-        .order_by("-is_active", "pk")
-        .first()
+def _object_worlds(extensions, user):
+    """The worlds of the world extensions among ``extensions`` that ``user``
+    may read, in the order of ``apps.worlds.wiki_links`` (WL1), active ones
+    first. The MCP has no context world."""
+    worlds = ordered_worlds(
+        [extension.pk for extension in extensions if extension.type == "w"],
+        readable_worlds(user),
     )
-    return link("world", world=world.slug) if world else None
+    return sorted(worlds, key=lambda world: not world.is_active)
+
+
+def _world_ref(extensions, user):
+    """The path of the first world of ``_object_worlds``, or None."""
+    worlds = _object_worlds(extensions, user)
+    return link("world", world=worlds[0].slug) if worlds else None
+
+
+def _wiki_link_paths(extensions, user, *texts):
+    """The paths of the wiki pages that ``[[slug|Label]]`` links in ``texts``
+    name, across the object's worlds, the first world with the page winning
+    (``apps.worlds.wiki_links``); None without any."""
+    pages = WikiLinks(worlds=_object_worlds(extensions, user)).linked_pages(*texts)
+    return [page_path(page) for page in pages] or None
 
 
 def _plot_ref(plot, user):

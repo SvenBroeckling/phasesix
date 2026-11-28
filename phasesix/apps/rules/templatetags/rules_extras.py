@@ -12,8 +12,8 @@ from apps.homebrew.visibility import shows_motives
 from apps.rulebook.models import Chapter
 from apps.rules.models import Foe, modifiers_for_qs
 from apps.rules.protection import states as protection_states
-from apps.worlds.models import WikiPage, WikiPageImage
-from apps.worlds.wiki_links import WikiLinks
+from apps.worlds.models import WikiPage, WikiPageImage, World
+from apps.worlds.wiki_links import WikiLinks, object_worlds
 from phasesix.utils import WIKI_IMAGE_RE, markup_html, strip_wiki_tags
 
 register = Library()
@@ -357,16 +357,82 @@ def resolve_wiki_links(value, wiki_links):
     return wiki_links.replace(value)
 
 
-@register.simple_tag(takes_context=True)
-def wiki_text(context, value):
-    """Escape plain text and link its wiki tags for the world in the context.
+def wiki_links_cache(context):
+    """The ``WikiLinks`` of a request, by their worlds: on the request, else
+    handed on as ``wiki_links_cache`` (the cards of ``object_widget`` render
+    in contexts of their own), else for this render."""
+    request = context.get("request")
+    cache = getattr(request, "_wiki_links_by_worlds", None)
+    if cache is None:
+        cache = context.get("wiki_links_cache")
+    if cache is None:
+        cache = context.render_context.setdefault("_wiki_links_by_worlds", {})
+    if request is not None:
+        request._wiki_links_by_worlds = cache
+    return cache
 
-    Widgets rendered through ``object_widget`` get ``world`` but no ``request``.
-    """
+
+def _wiki_links_for(context, obj, world):
+    """``WikiLinks.for_object(obj, world)``, one per set of worlds per request
+    (a card list renders hundreds of texts); the active worlds are read once."""
+    cache = wiki_links_cache(context)
+    if "worlds" not in cache:
+        cache["worlds"] = list(
+            World.objects.filter(is_active=True, extension__isnull=False)
+        )
+    worlds = object_worlds(obj, world, worlds=cache["worlds"])
+    key = tuple(w.pk for w in worlds)
+    if key not in cache:
+        cache[key] = WikiLinks(worlds=worlds)
+    return cache[key]
+
+
+@register.simple_tag(takes_context=True)
+def wiki_markup(context, value, obj):
+    """``value`` as Markdown (``phasesix_markup``) with its wiki tags linked
+    across the context's world and ``obj``'s own worlds (WL1): the description
+    of canon content such as an item."""
+    if not value:
+        return ""
+    links = _wiki_links_for(context, obj, _context_world(context))
+    return replace_wiki_tags(links.replace(phasesix_markup(value)), links.world)
+
+
+def _context_world(context):
+    """The context's world: ``world``, a ``campaign``'s world (its sidebars),
+    else the brand's."""
+    from apps.campaigns.models import Campaign
+    from apps.worlds import resolve
+
     world = context.get("world")
+    campaign = context.get("campaign")
+    if world is None and isinstance(campaign, Campaign):
+        world = resolve.campaign_world(campaign)
     if world is None:
         world = getattr(context.get("request"), "world", None)
-    return replace_wiki_tags(conditional_escape(value), world)
+    return world
+
+
+@register.simple_tag(takes_context=True)
+def wiki_text(context, value, obj=None):
+    """Escape plain text and link its wiki tags for the world in the context.
+
+    With ``obj`` (canon content such as a foe), the links resolve across the
+    context's world and ``obj``'s own worlds, the context's first
+    (``apps.worlds.wiki_links``, WL1). Widgets rendered through
+    ``object_widget`` get ``world`` but no ``request``.
+    """
+    value = conditional_escape(value)
+    if obj is None:
+        world = context.get("world")
+        if world is None:
+            world = getattr(context.get("request"), "world", None)
+    else:
+        world = _context_world(context)
+        links = _wiki_links_for(context, obj, world)
+        value = links.replace(value)
+        world = links.world
+    return replace_wiki_tags(value, world)
 
 
 @register.simple_tag

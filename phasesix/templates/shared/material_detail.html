@@ -19,7 +19,7 @@
 
 {% block opengraph %}
   {% if object.image %}{% image_url object "1200x630" as og_image %}{% endif %}
-  {% include "shared/opengraph.html" with og_title=object og_description=object.description|default:brand_description|striptags|truncatechars:200 og_image_path=og_image %}
+  {% include "shared/opengraph.html" with og_title=object og_description=object.description|default:brand_description|strip_wiki_tags|striptags|truncatechars:200 og_image_path=og_image %}
 {% endblock %}
 
 {% block header %}
@@ -72,7 +72,7 @@
       {% include "homebrew/_made_by_label.html" with creator=object.created_by extra_class="mb-3" %}
       {% block material_main %}
         {% if object.description %}
-          <div class="material-detail-description">{{ object.description|phasesix_markup }}</div>
+          <div class="material-detail-description">{% wiki_markup object.description object %}</div>
         {% endif %}
       {% endblock %}
     </div>
