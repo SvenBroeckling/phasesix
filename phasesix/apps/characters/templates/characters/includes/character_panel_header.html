@@ -2,8 +2,8 @@
 {% comment %}
   The character panel's head: the portrait (opens large), the name, the lineage and who the character is at the table
   (a plot's NPC, else its player). ``show_name``: the table's panel page names the character here; the campaign page's
-  sidebar has the name in its title. ``may_view_sheet`` adds the link to the full sheet, ``actions_template`` a host's
-  own controls at the end (the campaign page's GM actions).
+  sidebar has the name in its title. ``may_view_sheet`` adds the link that opens the sheet in a new tab,
+  ``actions_template`` a host's own controls after it (the campaign page's GM actions).
 {% endcomment %}
 <header class="character-panel-header">
   {% if object.image %}
@@ -44,12 +44,10 @@
     </p>
   </div>
 
-  {% if may_view_sheet %}
-    <a class="btn btn-sm character-panel-sheet-link" href="{{ object.get_absolute_url }}" target="_blank" rel="noopener"
-       title="{% trans 'Open the full character sheet' %}">
-      <i class="fas fa-external-link-alt" aria-hidden="true"></i>
-      <span class="visually-hidden">{% trans 'Open the full character sheet' %}</span>
-    </a>
+  {% if may_view_sheet or actions_template %}
+    <div class="character-panel-actions">
+      {% if may_view_sheet %}{% include "shared/_open_in_new_tab.html" with url=object.get_absolute_url %}{% endif %}
+      {% if actions_template %}{% include actions_template %}{% endif %}
+    </div>
   {% endif %}
-  {% if actions_template %}{% include actions_template %}{% endif %}
 </header>

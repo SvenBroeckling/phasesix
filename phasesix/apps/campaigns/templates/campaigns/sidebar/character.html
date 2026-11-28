@@ -1,6 +1,15 @@
 {% load i18n portal_extras rules_extras %}
 
-{% if show_game_values %}
+{% if show_game_values and character_panel_url %}
+  {% comment %}
+    The curators' desk (a master plot's NPC or pregen, XhrMasterPlotSidebarView): its page has no campaign socket
+    (campaign_socket.js), so the table's panel page comes in an iframe with its own socket to the character's room,
+    and ``?toasts=1`` shows the rolls there.
+  {% endcomment %}
+  <div class="character-panel-embed character-panel-embed-framed">
+    <iframe class="character-panel-embed-frame" src="{{ character_panel_url }}" title="{{ object.name }}"></iframe>
+  </div>
+{% elif show_game_values %}
   {% comment %}
     The GM gets the table's character panel, in the sidebar itself (no iframe): its head with the GM's actions, the
     status row and the sheet's fragments as tabs, each loaded when first shown. A section's own sidebars (a skill, a shadow) open on top of this one, and back
@@ -10,9 +19,9 @@
     <div data-app="characters" class="character-sheet character-sheet-content character-panel character-panel-inline">
       {# The sidebar's title names the character, its head has the GM's actions; on the campaign page the sheet tab opens first. #}
       {% if may_edit %}
-        {% include "characters/includes/character_panel_header.html" with show_name=False may_view_sheet=False actions_template="campaigns/sidebar/_character_gm_actions.html" %}
+        {% include "characters/includes/character_panel_header.html" with show_name=False may_view_sheet=may_open_sheet actions_template="campaigns/sidebar/_character_gm_actions.html" %}
       {% else %}
-        {% include "characters/includes/character_panel_header.html" with show_name=False may_view_sheet=False %}
+        {% include "characters/includes/character_panel_header.html" with show_name=False may_view_sheet=may_open_sheet %}
       {% endif %}
       {% include 'characters/includes/character_panel_sections.html' with may_edit=panel_may_edit panel_default_tab="sheet" %}
     </div>

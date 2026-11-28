@@ -3,69 +3,67 @@
   The GM's actions on a character of the campaign, in the panel's head (characters/includes/character_panel_header.html,
   from campaigns/sidebar/character.html): showing the portrait to the players right there, the rest in one menu.
 {% endcomment %}
-<div class="character-panel-actions">
-  {% if object.image %}
-    <button type="button" class="btn btn-sm character-panel-action show-to-players"
-            data-show-command="show_npc"
-            data-show-campaign="{{ campaign.id }}"
-            data-show-item="{{ object.id }}"
-            title="{% trans 'Show to players' %}">
-      <i class="fas fa-eye fa-fw" aria-hidden="true"></i>
-      <span class="visually-hidden">{% trans 'Show to players' %}</span>
-    </button>
-  {% endif %}
-  <div class="dropdown">
-    <button type="button" class="btn btn-sm character-panel-action" data-bs-toggle="dropdown" aria-expanded="false"
-            title="{% trans 'More actions' %}">
-      <i class="fas fa-ellipsis-v fa-fw" aria-hidden="true"></i>
-      <span class="visually-hidden">{% trans 'More actions' %}</span>
-    </button>
-    <ul class="dropdown-menu dropdown-menu-end">
-      {% if may_open_sheet %}
-        <li>
-          <a class="dropdown-item" href="{{ object.get_absolute_url }}">
-            <i class="fas fa-link fa-fw" aria-hidden="true"></i> {% trans 'Go to character' %}
-          </a>
-        </li>
-      {% endif %}
-      {% if campaign and object.campaign_id or campaign and object.is_unclaimed_pregen %}
-        <li>
-          <button type="button" class="dropdown-item"
-                  data-modal-url="{% url 'campaigns:xhr_change_player' pk=campaign.id character_pk=object.id %}"
-                  data-modal-title="{% blocktrans with name=object.name %}Change player of {{ name }}{% endblocktrans %}">
-            <i class="fas fa-user-tag fa-fw" aria-hidden="true"></i> {% trans 'Change player' %}
-          </button>
-        </li>
-      {% endif %}
-      {% if object.plot_id and not object.is_pregen %}
-        <li>
-          <button type="button" class="dropdown-item"
-                  hx-post="{% url 'campaigns:xhr_add_npc_to_player_contacts' campaign_pk=campaign.id character_pk=object.id %}"
-                  hx-swap="outerHTML">
-            <i class="fas fa-user-plus fa-fw" aria-hidden="true"></i> {% trans 'Add to player contacts' %}
-          </button>
-        </li>
-      {% endif %}
-      {% if object.pc_or_npc_campaign and not object.is_unclaimed_pregen %}
-        <li><hr class="dropdown-divider"></li>
-        <li>
-          <button type="button" class="dropdown-item"
-                  data-action-trigger-confirm="{% trans 'Switch character NPC status?' %}"
-                  data-action-trigger-event-after="sidebar-right-refresh,refresh-campaign-dramaturgy"
-                  data-action-trigger-url="{% url 'campaigns:xhr_switch_npc' pk=object.pc_or_npc_campaign.id character_pk=object.id %}">
-            <i class="fas fa-exchange-alt fa-fw" aria-hidden="true"></i> {% trans 'Switch NPC status' %}
-          </button>
-        </li>
-        <li>
-          {# A POST (action trigger): the view takes no GET. The character is no longer in the campaign, so its sidebar closes. #}
-          <button type="button" class="dropdown-item text-danger"
-                  data-action-trigger-confirm="{% trans 'Remove character from campaign?' %}"
-                  data-action-trigger-event-after="sidebar-right-hide,refresh-campaign-dramaturgy"
-                  data-action-trigger-url="{% url 'campaigns:xhr_remove_character' pk=object.pc_or_npc_campaign.id character_pk=object.id %}">
-            <i class="fas fa-times fa-fw" aria-hidden="true"></i> {% trans 'Remove from campaign' %}
-          </button>
-        </li>
-      {% endif %}
-    </ul>
-  </div>
+{% if object.image %}
+  <button type="button" class="btn btn-sm character-panel-action show-to-players"
+          data-show-command="show_npc"
+          data-show-campaign="{{ campaign.id }}"
+          data-show-item="{{ object.id }}"
+          title="{% trans 'Show to players' %}">
+    <i class="fas fa-eye fa-fw" aria-hidden="true"></i>
+    <span class="visually-hidden">{% trans 'Show to players' %}</span>
+  </button>
+{% endif %}
+<div class="dropdown">
+  <button type="button" class="btn btn-sm character-panel-action" data-bs-toggle="dropdown" aria-expanded="false"
+          title="{% trans 'More actions' %}">
+    <i class="fas fa-ellipsis-v fa-fw" aria-hidden="true"></i>
+    <span class="visually-hidden">{% trans 'More actions' %}</span>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    {% if may_open_sheet %}
+      <li>
+        <a class="dropdown-item" href="{{ object.get_absolute_url }}">
+          <i class="fas fa-link fa-fw" aria-hidden="true"></i> {% trans 'Go to character' %}
+        </a>
+      </li>
+    {% endif %}
+    {% if campaign and object.campaign_id or campaign and object.is_unclaimed_pregen %}
+      <li>
+        <button type="button" class="dropdown-item"
+                data-modal-url="{% url 'campaigns:xhr_change_player' pk=campaign.id character_pk=object.id %}"
+                data-modal-title="{% blocktrans with name=object.name %}Change player of {{ name }}{% endblocktrans %}">
+          <i class="fas fa-user-tag fa-fw" aria-hidden="true"></i> {% trans 'Change player' %}
+        </button>
+      </li>
+    {% endif %}
+    {% if object.plot_id and not object.is_pregen %}
+      <li>
+        <button type="button" class="dropdown-item"
+                hx-post="{% url 'campaigns:xhr_add_npc_to_player_contacts' campaign_pk=campaign.id character_pk=object.id %}"
+                hx-swap="outerHTML">
+          <i class="fas fa-user-plus fa-fw" aria-hidden="true"></i> {% trans 'Add to player contacts' %}
+        </button>
+      </li>
+    {% endif %}
+    {% if object.pc_or_npc_campaign and not object.is_unclaimed_pregen %}
+      <li><hr class="dropdown-divider"></li>
+      <li>
+        <button type="button" class="dropdown-item"
+                data-action-trigger-confirm="{% trans 'Switch character NPC status?' %}"
+                data-action-trigger-event-after="sidebar-right-refresh,refresh-campaign-dramaturgy"
+                data-action-trigger-url="{% url 'campaigns:xhr_switch_npc' pk=object.pc_or_npc_campaign.id character_pk=object.id %}">
+          <i class="fas fa-exchange-alt fa-fw" aria-hidden="true"></i> {% trans 'Switch NPC status' %}
+        </button>
+      </li>
+      <li>
+        {# A POST (action trigger): the view takes no GET. The character is no longer in the campaign, so its sidebar closes. #}
+        <button type="button" class="dropdown-item text-danger"
+                data-action-trigger-confirm="{% trans 'Remove character from campaign?' %}"
+                data-action-trigger-event-after="sidebar-right-hide,refresh-campaign-dramaturgy"
+                data-action-trigger-url="{% url 'campaigns:xhr_remove_character' pk=object.pc_or_npc_campaign.id character_pk=object.id %}">
+          <i class="fas fa-times fa-fw" aria-hidden="true"></i> {% trans 'Remove from campaign' %}
+        </button>
+      </li>
+    {% endif %}
+  </ul>
 </div>

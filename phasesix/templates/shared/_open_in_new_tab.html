@@ -1,0 +1,9 @@
+{% load i18n %}
+{% comment %}
+  An icon button that opens ``url`` in a new tab: the character's sheet in its panel head
+  (characters/includes/character_panel_header.html), a foe's page in the foe sidebars and panels.
+{% endcomment %}
+<a class="btn btn-sm outlink-button" href="{{ url }}" target="_blank" rel="noopener"
+   title="{% trans 'Open in a new tab' %}" aria-label="{% trans 'Open in a new tab' %}">
+  <i class="fas fa-external-link-alt" aria-hidden="true"></i>
+</a>

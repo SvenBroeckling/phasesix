@@ -22484,6 +22484,10 @@ msgstr "Bereiche"
 msgid "Page actions"
 msgstr "Seitenaktionen"
 
+#: templates/shared/_open_in_new_tab.html:7
+msgid "Open in a new tab"
+msgstr "In neuem Tab öffnen"
+
 #~ msgid "Is active"
 #~ msgstr "Ist aktiv"
 

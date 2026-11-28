@@ -390,3 +390,23 @@ def templates_for_world(qs, world):
 @register.filter
 def multiply(value, arg):
     return value * arg
+
+
+@register.simple_tag(takes_context=True)
+def foe_page_url(context, foe):
+    """The URL of ``foe``'s page (``rules:foe_detail``) if the reader can open it
+    here: a canon foe of this brand's extensions, as the page shows them
+    (``MaterialDetailView``). Homebrew foes have no page: ``""``."""
+    from apps.rules.models import Extension
+
+    if foe is None or foe.is_homebrew:
+        return ""
+    request = context.get("request")
+    world = getattr(request, "world", None)
+    visible = (
+        Foe.objects.without_homebrew()
+        .for_extensions(Extension.objects.for_world(world))
+        .filter(pk=foe.pk)
+        .exists()
+    )
+    return foe.get_absolute_url() if visible else ""

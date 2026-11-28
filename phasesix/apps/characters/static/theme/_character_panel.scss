@@ -123,10 +123,6 @@
   opacity: .75;
 }
 
-.character-panel-sheet-link {
-  align-self: flex-start;
-}
-
 // The tabs (characters/includes/character_panel_sections.html): the site's tab strip (atmospheric-tabs) in
 // one row across the panel. Only the open tab shows its name, the others their icon (the name is their
 // tooltip and stays readable to screen readers), so all 3 to 9 tabs fit into the 420 px panel. The strip
@@ -219,6 +215,35 @@
   gap: .75rem;
 }
 
+// The curators' desk embeds the panel page in an iframe (no campaign socket on that page): the frame
+// fills the sidebar, whose body then neither pads nor scrolls itself.
+.offcanvas:has(.character-panel-embed-framed) .offcanvas-body {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+// The stack's level (sidebar_right.js) passes the height on to the frame.
+.sidebar-right-level:has(> .character-panel-embed-framed) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.character-panel-embed-framed {
+  flex: 1;
+  min-height: 0;
+}
+
+.character-panel-embed-frame {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+}
+
 // Inline, the viewport is the page's, not the panel's (as it was in the iframe): the fragments' viewport
 // layouts (Bootstrap's col-md-*, the card columns of _column_layout.scss) take the narrow one.
 .character-panel-inline {
@@ -239,7 +264,9 @@
   gap: .25rem;
 }
 
-.character-panel-sheet-link,
+// Icon buttons in a panel's head: the GM's actions and the new-tab link (shared/_open_in_new_tab.html),
+// which the foe panels and foe sidebars show too.
+.outlink-button,
 .character-panel-action {
   color: var(--bs-secondary-color);
   border: 1px solid rgba(var(--bs-primary-rgb), .25);
@@ -251,6 +278,19 @@
     border-color: rgba(var(--bs-primary-rgb), .55);
     background: rgba(var(--bs-primary-rgb), .12);
   }
+}
+
+.panel-identity > .outlink-button,
+.sidebar-outlink-row > .outlink-button {
+  align-self: flex-start;
+  margin-left: auto;
+}
+
+// The foe sidebar (campaigns/sidebar/plot_foe.html): its badges, the new-tab link at the end of the row.
+.sidebar-outlink-row {
+  display: flex;
+  align-items: flex-start;
+  gap: .5rem;
 }
 
 /*

@@ -1,4 +1,4 @@
-{% load i18n portal_extras %}
+{% load i18n portal_extras rules_extras %}
 
 <div class="sidebar-stack">
   <figure class="sidebar-image is-portrait">
@@ -6,7 +6,16 @@
          src="{% image_url object geometry="600x600" crop="center" %}"
          alt="{{ object.name }}" {% focal_image_attrs object editor=False image_url="600x600" %}>
   </figure>
-  {% include "rules/_foe_badges.html" with foe=object %}
+  {% foe_page_url object as foe_page %}
+  {% if foe_page %}
+    {# The foe's page in a new tab, beside what it is. #}
+    <div class="sidebar-outlink-row">
+      {% include "rules/_foe_badges.html" with foe=object %}
+      {% include "shared/_open_in_new_tab.html" with url=foe_page %}
+    </div>
+  {% else %}
+    {% include "rules/_foe_badges.html" with foe=object %}
+  {% endif %}
 
   {% if may_edit %}
     <div class="sidebar-actions">

@@ -2,7 +2,8 @@
 {% comment %}
   Who the foe or pet panel is about: the portrait, the name and what it is.
   Takes `name`, `kind` (e.g. the foe type), `image` (a URL, or nothing: then a sigil stands in)
-  and `foe`, whose role and tier stand under the kind (rules/_foe_badges.html).
+  and `foe`, whose role and tier stand under the kind (rules/_foe_badges.html). `page_url`: the foe's page, opened in
+  a new tab (rules_extras.foe_page_url), if it has one.
   The sigil also sits under the picture, so a picture that fails to load leaves no hole.
 {% endcomment %}
 <header class="panel-identity">
@@ -15,4 +16,5 @@
     {% if kind %}<p class="panel-identity-kind">{{ kind }}</p>{% endif %}
     {% include "rules/_foe_badges.html" %}
   </div>
+  {% if page_url %}{% include "shared/_open_in_new_tab.html" with url=page_url %}{% endif %}
 </header>
