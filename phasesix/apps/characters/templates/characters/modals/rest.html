@@ -7,14 +7,14 @@
   {% csrf_token %}
   <table class="table">
     <tr>
-      <th><i class="fas fa-heart text-danger" title="{% trans 'Health' %}"> </i> {% trans 'Wounds' %}</th>
+      <th><i class="fas fa-heart text-danger" title="{% trans 'Health' %}" aria-hidden="true"> </i> {% trans 'Wounds' %}</th>
       <td>
         {% color_value_span object.rest_wound_dice 6 %} {% trans 'Dice' %}
       </td>
     </tr>
     {% if object.extension_enabled.horror %}
       <tr>
-        <th><i class="fas fa-meh text-warning" title="{% trans 'Stress' %}"></i> {% trans 'Stress' %}</th>
+        <th><i class="fas fa-meh text-warning" title="{% trans 'Stress' %}" aria-hidden="true"></i> {% trans 'Stress' %}</th>
         <td>
           {% trans "Remove Stress" %}
           {% if object.is_consumed_by_dread %}
@@ -27,24 +27,24 @@
     {% endif %}
     {% if object.extension_enabled.magic %}
       <tr>
-        <th><i class="gi-lorc-fairy-wand text-warning"></i> {% trans 'Arcana' %}</th>
+        <th><i class="gi-lorc-fairy-wand text-warning" aria-hidden="true"></i> {% trans 'Arcana' %}</th>
         <td>
           {% color_value_span object.rest_arcana_dice 6 %} {% trans 'Dice' %}
         </td>
       </tr>
     {% endif %}
     <tr>
-      <th><i class="fas fa-fw fa-dice-six text-success" title="{% trans 'Bonus Dice' %}"></i> {% trans 'Bonus Dice' %}
+      <th><i class="fas fa-fw fa-dice-six text-success" title="{% trans 'Bonus Dice' %}" aria-hidden="true"></i> {% trans 'Bonus Dice' %}
       </th>
       <td>{% trans 'Refresh' %}</td>
     </tr>
     <tr>
       <th><i class="fas fa-fw fa-dice-four text-danger"
-             title="{% trans 'Destiny Dice' %}"></i> {% trans 'Destiny Dice' %}</th>
+             title="{% trans 'Destiny Dice' %}" aria-hidden="true"></i> {% trans 'Destiny Dice' %}</th>
       <td>{% trans 'Refresh' %}</td>
     </tr>
     <tr>
-      <th><i class="fas fa-fw fa-dice-one text-info" title="{% trans 'Rerolls' %}"></i> {% trans 'Rerolls' %}</th>
+      <th><i class="fas fa-fw fa-dice-one text-info" title="{% trans 'Rerolls' %}" aria-hidden="true"></i> {% trans 'Rerolls' %}</th>
       <td>{% trans 'Refresh' %}</td>
     </tr>
   </table>

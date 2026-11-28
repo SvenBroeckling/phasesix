@@ -39,7 +39,7 @@
             <i class="{{ currency_unit.fa_icon_class }} {{ currency_unit.color_class }}"></i>
           {% endwith %}
         {% else %}
-          <i class="fas fa-coins"></i>
+          <i class="fas fa-coins" aria-hidden="true"></i>
         {% endif %}
         {{ body_modification.price|floatformat:0 }}
       </span>

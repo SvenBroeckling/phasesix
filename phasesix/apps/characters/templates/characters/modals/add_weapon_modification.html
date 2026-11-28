@@ -45,7 +45,7 @@
                   {% if character.currency_map %}
                     {% with cmu=character.currency_map.currencymapunit_set.earliest %}
                       <br>
-                      <i class="{{ cmu.fa_icon_class }} {{ cmu.color_class }} fa-fw"></i>
+                      <i class="{{ cmu.fa_icon_class }} {{ cmu.color_class }} fa-fw" aria-hidden="true"></i>
                       {% trans 'Price' %}:
                       {% color_value_span wm.price 1000 invert=True %}
                     {% endwith %}

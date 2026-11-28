@@ -50,7 +50,7 @@
 
       {% if category_panes %}
         <div class="input-group input-group-sm searchable-object-card-list-search mb-3">
-          <span class="input-group-text" aria-hidden="true"><i class="fas fa-search"></i></span>
+          <span class="input-group-text" aria-hidden="true"><i class="fas fa-search" aria-hidden="true"></i></span>
           {# Shown while the server answers a search (.is-searching on the list); before the input, which keeps the group's rounded end. #}
           <span class="spinner-border spinner-border-sm searchable-object-card-list-spinner" aria-hidden="true"></span>
           <input type="text" class="form-control search-objects-input" placeholder="{% trans 'Search' %}" aria-label="{% trans 'Search' %}" autocomplete="off">

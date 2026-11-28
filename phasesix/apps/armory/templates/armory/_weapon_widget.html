@@ -27,8 +27,8 @@
     {% include "homebrew/_made_by_label.html" with creator=weapon.created_by extra_class="mb-2" %}
     <div class="catalog-card-description">{{ weapon.description|phasesix_markup }}</div>
     <div class="catalog-card-meta">
-      <span><i class="fas fa-weight-hanging"></i>{{ weapon.weight|floatformat:-2 }}</span>
-      <span><i class="fas fa-coins"></i>{{ weapon.price|floatformat:0 }}</span>
+      <span><i class="fas fa-weight-hanging" aria-hidden="true"></i>{{ weapon.weight|floatformat:-2 }}</span>
+      <span><i class="fas fa-coins" aria-hidden="true"></i>{{ weapon.price|floatformat:0 }}</span>
     </div>
 
     {% for kw in weapon.weaponkeyword_set.all %}

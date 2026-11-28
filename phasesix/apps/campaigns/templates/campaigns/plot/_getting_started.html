@@ -38,7 +38,7 @@
           {% for step in checklist.steps %}
             <li class="getting-started-step{% if step.done %} is-done{% endif %}">
               <span class="getting-started-mark" aria-hidden="true">
-                <i class="{% if step.done %}fas fa-check{% else %}far fa-circle{% endif %}"></i>
+                <i class="{% if step.done %}fas fa-check{% else %}far fa-circle{% endif %}" aria-hidden="true"></i>
               </span>
               <span class="getting-started-label">
                 {{ step.label }}

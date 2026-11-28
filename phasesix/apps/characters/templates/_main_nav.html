@@ -11,7 +11,7 @@
           {% main_nav_active "home" as active %}
           <a href="/"
              class="nav-link {{ active }} d-md-flex flex-md-column align-items-center justify-content-center">
-            <i class="fas fa-home mb-0"></i>
+            <i class="fas fa-home mb-0" aria-hidden="true"></i>
             <span class="d-none d-md-inline">{% trans "Home" %}</span>
           </a>
         </li>
@@ -21,7 +21,7 @@
             {% main_nav_active "worlds" as active %}
             <a href="{{ request.world.get_absolute_url }}"
                class="nav-link {{ active }} d-md-flex flex-md-column align-items-center justify-content-center">
-              <i class="fas fa-spa mb-0"></i>
+              <i class="fas fa-spa mb-0" aria-hidden="true"></i>
               <span class="d-none d-md-inline">{% trans "World" %}</span>
             </a>
           </li>
@@ -30,7 +30,7 @@
             {% main_nav_active "worlds" as active %}
             <a href="{% url "worlds:list" %}"
                class="nav-link {{ active }} d-md-flex flex-md-column align-items-center justify-content-center">
-              <i class="fas fa-spa mb-0"></i>
+              <i class="fas fa-spa mb-0" aria-hidden="true"></i>
               <span class="d-none d-md-inline">{% trans "Worlds" %}</span>
             </a>
           </li>
@@ -40,7 +40,7 @@
           {% main_nav_active "rules" as active %}
           <a href="{% url "rulebook:download" %}"
              class="nav-link {{ active }} d-md-flex flex-md-column align-items-center justify-content-center">
-            <i class="fas fa-book-dead mb-0"></i>
+            <i class="fas fa-book-dead mb-0" aria-hidden="true"></i>
             <span class="d-none d-md-inline">{% trans "Rules" %}</span>
           </a>
         </li>
@@ -49,7 +49,7 @@
           {% main_nav_active "material" as active %}
           <a href="{% url "rules:foe_list" %}"
              class="nav-link {{ active }} d-md-flex flex-md-column align-items-center justify-content-center">
-            <i class="fas fa-cat mb-0"></i>
+            <i class="fas fa-cat mb-0" aria-hidden="true"></i>
             <span class="d-none d-md-inline">{% trans "Material" %}</span>
           </a>
         </li>
@@ -58,7 +58,7 @@
           {% main_nav_active "forum" as active %}
           <a href="{% url 'forum:board_detail' pk=3 %}"
              class="nav-link {{ active }} d-md-flex flex-md-column align-items-center justify-content-center">
-            <i class="fas fa-comment mb-0"></i>
+            <i class="fas fa-comment mb-0" aria-hidden="true"></i>
             <span class="d-none d-md-inline">{% trans "Forum" %}</span>
           </a>
         </li>
@@ -97,14 +97,14 @@
             <a class="language-link nav-link d-md-flex flex-md-column align-items-center justify-content-center"
                data-language="en"
                href="{% url 'set_language' %}">
-              <i class="fas fa-flag d-none d-md-inline"></i>
+              <i class="fas fa-flag d-none d-md-inline" aria-hidden="true"></i>
               DE
             </a>
           {% else %}
             <a class="language-link nav-link d-md-flex flex-md-column align-items-center justify-content-center"
                data-language="de"
                href="{% url 'set_language' %}">
-              <i class="fas fa-flag d-none d-md-inline"></i>
+              <i class="fas fa-flag d-none d-md-inline" aria-hidden="true"></i>
               EN
             </a>
           {% endif %}
@@ -116,7 +116,7 @@
             <button type="button"
                     data-bs-toggle="dropdown"
                     class="nav-link {{ active }} d-md-flex flex-md-column align-items-center justify-content-center">
-              <i class="fas fa-user"></i>
+              <i class="fas fa-user" aria-hidden="true"></i>
               <span class="d-none d-md-inline">{{ request.user|capfirst }}</span>
             </button>
             <ul class="dropdown-menu dropdown-menu-end shadow user-menu">
@@ -246,7 +246,7 @@
           {% else %}
             <a href="{% url "login" %}"
                class="nav-link d-md-flex flex-md-column align-items-center justify-content-center">
-              <i class="fas fa-user"></i>
+              <i class="fas fa-user" aria-hidden="true"></i>
               <span class="d-none d-md-inline">{% trans 'Login' %}</span>
             </a>
           {% endif %}

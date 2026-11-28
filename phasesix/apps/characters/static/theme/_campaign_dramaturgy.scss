@@ -202,14 +202,11 @@
   background: transparent;
   color: var(--bs-secondary-color);
 
-  // Font Awesome's JS replaces the <i> with an inline <svg>; match both.
-  i,
-  .svg-inline--fa {
+  i {
     transition: transform 200ms ease;
   }
 
-  &[aria-expanded="false"] i,
-  &[aria-expanded="false"] .svg-inline--fa {
+  &[aria-expanded="false"] i {
     transform: rotate(-90deg);
   }
 
@@ -473,8 +470,7 @@
   }
 }
 
-.dramaturgy-register-chevron,
-.dramaturgy-register-toggle .svg-inline--fa {
+.dramaturgy-register-chevron {
   flex: none;
   align-self: center;
   width: 0.7rem;
@@ -484,8 +480,7 @@
 }
 
 .dramaturgy-register-group.is-collapsed {
-  .dramaturgy-register-chevron,
-  .dramaturgy-register-toggle .svg-inline--fa {
+  .dramaturgy-register-chevron {
     transform: rotate(-90deg);
   }
 }
@@ -905,11 +900,11 @@ article.dramaturgy-choice:hover {
     gap: 0.5rem;
   }
 
-  .svg-inline--fa {
+  .dropdown-item > i {
     color: var(--bs-secondary-color);
   }
 
-  .text-danger .svg-inline--fa {
+  .dropdown-item.text-danger > i {
     color: inherit;
   }
 }
@@ -1519,8 +1514,7 @@ article.dramaturgy-choice:hover {
   gap: 0.3rem;
   width: 2.9rem;
 
-  i,
-  .svg-inline--fa {
+  i {
     opacity: 0.7;
   }
 }
@@ -1662,11 +1656,9 @@ article.dramaturgy-choice:hover {
 @media (prefers-reduced-motion: reduce) {
   .spine-node-marker,
   .spine-collapse-toggle i,
-  .spine-collapse-toggle .svg-inline--fa,
   .dramaturgy-chip,
   .dramaturgy-entry,
-  .dramaturgy-register-chevron,
-  .dramaturgy-register-toggle .svg-inline--fa {
+  .dramaturgy-register-chevron {
     transition: none;
   }
 }

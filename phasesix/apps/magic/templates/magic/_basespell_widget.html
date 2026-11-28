@@ -27,17 +27,17 @@
 
     {% trans "Instant" as t_duration %}
     <div class="catalog-card-meta">
-      <span title="{% trans 'Spell Casting' %}"><i class="fas fa-dice-five"></i>{{ basespell.type.reference_attribute.name }}</span>
+      <span title="{% trans 'Spell Casting' %}"><i class="fas fa-dice-five" aria-hidden="true"></i>{{ basespell.type.reference_attribute.name }}</span>
       <span title="{% trans 'Arcana' %}"><i class="gi gi-lorc-fairy-wand"></i>{{ basespell.arcana_cost }}</span>
-      <span title="{% trans 'Range' %}"><i class="fas fa-arrows-alt-h"></i>{{ basespell.range }}</span>
-      <span title="{% trans 'Actions' %}"><i class="fas fa-hourglass"></i>{{ basespell.actions }}</span>
+      <span title="{% trans 'Range' %}"><i class="fas fa-arrows-alt-h" aria-hidden="true"></i>{{ basespell.range }}</span>
+      <span title="{% trans 'Actions' %}"><i class="fas fa-hourglass" aria-hidden="true"></i>{{ basespell.actions }}</span>
       <span title="{% trans 'Duration' %}">
-        <i class="far fa-clock"></i>{{ basespell.duration|default:t_duration }}
+        <i class="far fa-clock" aria-hidden="true"></i>{{ basespell.duration|default:t_duration }}
         {% if basespell.duration %}{{ basespell.get_duration_unit_display }}{% endif %}
       </span>
       <span title="{% trans 'Spell Point Cost' %}"><i class="gi gi-delapouite-book-cover"></i>{{ basespell.spell_point_cost }}</span>
-      {% if basespell.is_ritual %}<span><i class="fas fa-book-open"></i>{% trans 'Ritual' %}</span>{% endif %}
-      {% if basespell.needs_concentration %}<span><i class="fas fa-eye"></i>{% trans "Needs concentration" %}</span>{% endif %}
+      {% if basespell.is_ritual %}<span><i class="fas fa-book-open" aria-hidden="true"></i>{% trans 'Ritual' %}</span>{% endif %}
+      {% if basespell.needs_concentration %}<span><i class="fas fa-eye" aria-hidden="true"></i>{% trans "Needs concentration" %}</span>{% endif %}
     </div>
 
     {% if not world and not character %}

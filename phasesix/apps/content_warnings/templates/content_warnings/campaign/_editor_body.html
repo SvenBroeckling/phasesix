@@ -14,7 +14,7 @@
           <form method="post" action="{% url 'content_warnings:move_warning' pk=campaign.id %}">
             {% csrf_token %}
             <input type="hidden" name="value" value="{{ topic.value }}">
-            <span class="content-warnings-editor-handle" data-content-warnings-handle hidden aria-hidden="true"><i class="fas fa-grip-vertical"></i></span>
+            <span class="content-warnings-editor-handle" data-content-warnings-handle hidden aria-hidden="true"><i class="fas fa-grip-vertical" aria-hidden="true"></i></span>
             <span class="content-warnings-editor-place" aria-hidden="true">{{ forloop.counter }}</span>
             <span class="content-warnings-editor-name">{{ topic.name }}{% if topic.is_own %} <span class="content-warnings-editor-own">({% trans "own topic" %})</span>{% endif %}</span>
             <span class="content-warnings-editor-actions">

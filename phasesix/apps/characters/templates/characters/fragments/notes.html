@@ -21,7 +21,7 @@
              class="card mb-3">
           <div class="card-header">
             {% if note.is_private %}
-              <span class="float-end"><i class="fas fa-lock"></i></span>
+              <span class="float-end"><i class="fas fa-lock" aria-hidden="true"></i></span>
             {% endif %}
             {{ note.subject|default:"Note" }}
           </div>

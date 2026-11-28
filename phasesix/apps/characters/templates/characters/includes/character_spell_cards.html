@@ -24,17 +24,17 @@
         </p>
 
         <i
-          class="fas fa-dice-five fa-fw"></i> {{ object.spell_casting_skill_row.skill.name }}: {% color_value_span object.dice_value 5 %}
+          class="fas fa-dice-five fa-fw" aria-hidden="true"></i> {{ object.spell_casting_skill_row.skill.name }}: {% color_value_span object.dice_value 5 %}
         <small class="text-muted">{{ s.spell_type.reference_attribute.name }}</small><br>
         <i class="gi-lorc-fairy-wand"></i> {% trans 'Arcana' %}:
         {% for a in s.arcana_cost|to_range %}<i class="gi-lorc-fairy-wand text-warning"></i>{% endfor %}<br>
-        <i class="fas fa-bolt fa-fw"></i> {% trans 'Power' %}: {% color_value_span s.power 4 %}<br>
-        <i class="fas fa-arrows-alt-h fa-fw"></i> {% trans 'Range' %}: {% color_value_span s.range 4 %}<br>
-        <i class="fas fa-circle fa-fw"></i> {% trans 'Shape' %}: {{ s.shape|default:"-" }}<br>
-        <i class="fas fa-hourglass fa-fw"></i> {% trans 'Actions' %}: {% color_value_span s.actions 3 invert=True %}<br>
+        <i class="fas fa-bolt fa-fw" aria-hidden="true"></i> {% trans 'Power' %}: {% color_value_span s.power 4 %}<br>
+        <i class="fas fa-arrows-alt-h fa-fw" aria-hidden="true"></i> {% trans 'Range' %}: {% color_value_span s.range 4 %}<br>
+        <i class="fas fa-circle fa-fw" aria-hidden="true"></i> {% trans 'Shape' %}: {{ s.shape|default:"-" }}<br>
+        <i class="fas fa-hourglass fa-fw" aria-hidden="true"></i> {% trans 'Actions' %}: {% color_value_span s.actions 3 invert=True %}<br>
 
         {% trans "Instant" as t_duration %}
-        <i class="fas fa-hourglass fa-fw"></i> {% trans 'Duration' %}:
+        <i class="fas fa-hourglass fa-fw" aria-hidden="true"></i> {% trans 'Duration' %}:
         {{ s.duration|default:t_duration }} {% if s.duration %}{{ s.get_duration_unit_display }}{% endif %}
         {% if s.needs_concentration %}
           <small><i>({% trans "Needs concentration" %})</i></small>{% endif %}<br>
@@ -47,7 +47,7 @@
       {% if s.characterspelltemplate_set.exists %}
         <ul class="list-group list-group-flush">
           {% for st in s.characterspelltemplate_set.all %}
-            <li class="list-group-item"><i class="fas fa-puzzle-piece fa-fw"></i> {{ st }}</li>
+            <li class="list-group-item"><i class="fas fa-puzzle-piece fa-fw" aria-hidden="true"></i> {{ st }}</li>
           {% endfor %}
         </ul>
       {% endif %}

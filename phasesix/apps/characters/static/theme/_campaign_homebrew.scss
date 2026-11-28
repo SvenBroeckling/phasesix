@@ -95,7 +95,7 @@
     border-width: 0.15em;
   }
 
-  &:has(.action-trigger-spinner:not(.d-none)) > svg {
+  &:has(.action-trigger-spinner:not(.d-none)) > i {
     display: none;
   }
 }
@@ -221,7 +221,7 @@
     border-width: 0.15em;
   }
 
-  &:has(.action-trigger-spinner:not(.d-none)) > svg {
+  &:has(.action-trigger-spinner:not(.d-none)) > i {
     visibility: hidden;
   }
 

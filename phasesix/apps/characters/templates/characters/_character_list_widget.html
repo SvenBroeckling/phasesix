@@ -41,15 +41,8 @@
   {% if may_edit or archive_toggle %}
     <div class="list-widget-actions position-absolute top-0 end-0 m-2 d-flex flex-column gap-1" style="z-index: 1;">
       {% if may_edit %}
-        <button class="btn"
-                hx-post="{% url "characters:xhr_toggle_favorite" pk=character.id %}"
-                hx-swap="innerHTML">
-          {% if character.is_favorite %}
-            <i title="{% trans "Remove from favorites" %}" class="fas fa-star fa-2x text-warning"></i>
-          {% else %}
-            <i title="{% trans "Add to favorites" %}" class="far fa-star fa-2x text-warning"></i>
-          {% endif %}
-        </button>
+        {% url "characters:xhr_toggle_favorite" pk=character.id as favorite_url %}
+        {% include "shared/_favorite_button.html" with url=favorite_url is_favorite=character.is_favorite %}
       {% endif %}
       {% if archive_toggle %}
         {% if character.archived_at %}

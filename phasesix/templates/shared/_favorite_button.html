@@ -1,0 +1,15 @@
+{% load i18n %}
+{% comment %}
+  The favourite star on a character's or campaign's list card (characters/_character_list_widget.html,
+  campaigns/_campaign_list_widget.html). ``url`` toggles it; the toggle view answers with this button again
+  (XhrToggleFavoriteView, XhrCampaignToggleFavoriteView), so its name and state stay right.
+{% endcomment %}
+{% if is_favorite %}{% trans "Remove from favorites" as label %}{% else %}{% trans "Add to favorites" as label %}{% endif %}
+<button type="button" class="btn"
+        hx-post="{{ url }}"
+        hx-swap="outerHTML"
+        aria-pressed="{{ is_favorite|yesno:'true,false' }}"
+        aria-label="{{ label }}"
+        title="{{ label }}">
+  <i class="{{ is_favorite|yesno:'fas,far' }} fa-star fa-2x text-warning" aria-hidden="true"></i>
+</button>

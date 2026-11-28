@@ -1,6 +1,6 @@
 {% load i18n %}
 {# One chosen topic of ContentWarningsField (ordered_warnings.html): handle, place, the topic's checkbox, the position field (the order without JavaScript) and the arrow buttons (with it). As ``template`` the slot stays empty, the field has no name and the labels carry %(name)s: content_warnings.js fills them for a topic ticked in the catalogue. #}
-<span class="ordered-warnings-handle" data-content-warnings-handle aria-hidden="true"><i class="fas fa-grip-vertical"></i></span>
+<span class="ordered-warnings-handle" data-content-warnings-handle aria-hidden="true"><i class="fas fa-grip-vertical" aria-hidden="true"></i></span>
 <span class="ordered-warnings-place" data-ordered-warnings-place aria-hidden="true">{{ place }}</span>
 <div class="ordered-warnings-topic" data-ordered-warnings-topic>
   {% if not template %}
