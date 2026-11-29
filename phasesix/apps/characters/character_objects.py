@@ -1235,8 +1235,7 @@ class TemplateObject(CharacterObject):
         )
 
     def remove(self, pk):
-        self.character.charactertemplate_set.filter(id=pk).delete()
-        self.character.clear_aspect_modifiers_cache()
+        self.character.remove_template_row(pk)
 
     def add(self, pk):
         template = self.get_object(pk)

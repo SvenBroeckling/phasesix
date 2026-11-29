@@ -2581,9 +2581,25 @@ class PlotKickoffTests(OwnPlotTestCase):
     def test_quick_npc_belongs_to_the_plot_and_its_game_master(self):
         from apps.characters.models import CharacterSkill
         from apps.plots.npcs import create_quick_npc
-        from apps.rules.models import Lineage, Skill
+        from apps.rules.models import (
+            Lineage,
+            Skill,
+            Template,
+            TemplateCategory,
+            TemplateModifier,
+        )
 
-        lizard = Lineage.objects.create(name_en="Lizard Folk", npc_only=True)
+        # The lizard's base is 10 and its lineage template adds 1.
+        scales = Template.objects.create(
+            name_en="Scales",
+            category=TemplateCategory.objects.create(name_en="Lineage"),
+        )
+        TemplateModifier.objects.create(
+            template=scales, aspect="base_max_health", aspect_modifier=1
+        )
+        lizard = Lineage.objects.create(
+            name_en="Lizard Folk", npc_only=True, base_max_health=10, template=scales
+        )
         elf = Lineage.objects.create(name_en="Elf")
         for lineage in (lizard, elf):
             lineage.extensions.add(self.world)
@@ -2616,6 +2632,9 @@ class PlotKickoffTests(OwnPlotTestCase):
             self.plot, self.game_master, "Scaled one", lineage=lizard
         )
         self.assertEqual(lizard_npc.lineage, lizard)
+        # It starts at full health, its lineage template's bonus included.
+        lizard_npc.refresh_from_db()
+        self.assertEqual((lizard_npc.health, lizard_npc.max_health), (11, 11))
 
 
 class PlotLinkDiscoveryTests(OwnPlotTestCase):

@@ -2,7 +2,13 @@ from django.urls import clear_url_caches
 
 from apps.armory.models import CurrencyMapUnit, Item, ItemType
 from apps.characters.character_objects import ItemObject
-from apps.characters.models import CharacterAttribute, CharacterItem, Contact, Pronoun
+from apps.characters.models import (
+    Character,
+    CharacterAttribute,
+    CharacterItem,
+    Contact,
+    Pronoun,
+)
 from apps.knowledge import paths
 from apps.knowledge.kinds.character_relations import (
     RELATIONS,
@@ -59,6 +65,14 @@ class TemplatesRelationTest(DataTestCase):
         cls.base = f"/characters/{cls.pc.slug}/templates"
 
     def test_add_read_and_remove_a_template(self):
+        from apps.rules.models import TemplateModifier
+
+        # Its health bonus arrives healed, the damage taken stays (TW1).
+        TemplateModifier.objects.create(
+            template=self.brawler, aspect="base_max_health", aspect_modifier=2
+        )
+        maximum = self.pc.max_health
+        Character.objects.filter(pk=self.pc.pk).update(health=maximum - 1)
         path = self.call(
             "write", path=f"{self.base}/index.md", fields={"id": self.brawler.pk}
         )
@@ -66,7 +80,11 @@ class TemplatesRelationTest(DataTestCase):
         self.assertEqual(path, f"Saved {self.base}/{row.pk}.md")
         path = path.removeprefix("Saved ")
         self.assertEqual(row.template, self.brawler)
+        self.pc.refresh_from_db()
         self.assertEqual(self.pc.reputation_available, 1)
+        self.assertEqual(
+            (self.pc.health, self.pc.max_health), (maximum + 1, maximum + 2)
+        )
 
         listing = self.call("read", path=f"{self.base}/index.md")
         self.assertIn(f"* [Brawler]({self.base}/{row.pk}.md) - Combat, cost 2", listing)
@@ -92,6 +110,8 @@ class TemplatesRelationTest(DataTestCase):
         # The delete ran on another object; reload what this one cached.
         self.pc.refresh_from_db()
         self.assertEqual(self.pc.reputation_available, 3)
+        # The lower max clamps the health.
+        self.assertEqual((self.pc.health, self.pc.max_health), (maximum, maximum))
 
     def test_add_refuses_out_of_scope_owned_and_unaffordable_ids(self):
         index_path = f"{self.base}/index.md"

@@ -107,6 +107,7 @@ def create_quick_npc(
         name=name,
         description=quick_npc_description(role, note),
         lineage=lineage,
+        health=lineage.base_max_health,
         pronoun=pronoun or default_pronoun(),
         size=size,
         weight=weight,
