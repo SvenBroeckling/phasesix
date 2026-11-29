@@ -1,0 +1,36 @@
+{% load i18n characters_extras rules_extras world_extras %}
+{% comment %}
+  The text column of a machinery in the mount slot dialog (characters/modals/vehicle_slot.html): its name (long names
+  wrap here, the actions keep their own column), kind, size and weapon, what it changes and its description. A long
+  description shows its start and opens in place (a <details>, no script). Takes `machinery` and, for the installed
+  one, `installed` (its row: the Material link and whether it failed).
+{% endcomment %}
+<div class="vehicle-slot-choice-text">
+  <strong class="vehicle-slot-choice-name">{{ machinery }}</strong>
+  <span class="vehicle-slot-choice-meta">{{ machinery.get_kind_display }}, {{ machinery.get_size_display }}{% if machinery.weapon %}: {{ machinery.weapon }}{% endif %}</span>
+  {% with effects=machinery|machinery_effects %}{% if effects %}<span class="vehicle-slot-effects">{{ effects }}</span>{% endif %}{% endwith %}
+  {% if installed %}
+    {% if not installed.is_operational %}<span class="vehicle-slot-status">{% trans "Failed" %}</span>{% endif %}
+    {% if not machinery.is_homebrew and request.world|world_has_extension:"vehicles" %}
+      {# Its Material page (VM1) in a new tab, so the dialog stays. #}
+      <a class="vehicle-slot-material small" href="{{ machinery.get_absolute_url }}" target="_blank" rel="noopener">{% trans "In the material" %}</a>
+    {% endif %}
+  {% endif %}
+  {% if machinery.description %}
+    {# Markdown with its wiki tags linked, like an item's description (wiki_markup, WL1). #}
+    {% wiki_markup machinery.description machinery as description %}
+    {% with plain=description|striptags %}
+      {% if plain|length > 160 %}
+        <details class="vehicle-slot-description">
+          <summary>
+            <span class="vehicle-slot-description-start">{{ plain|truncatechars:150 }}</span>
+            <span class="vehicle-slot-description-toggle"><span class="is-more">{% trans "More" %}</span><span class="is-less">{% trans "Less" %}</span></span>
+          </summary>
+          <div class="vehicle-slot-description-text">{{ description }}</div>
+        </details>
+      {% else %}
+        <div class="vehicle-slot-description-text">{{ description }}</div>
+      {% endif %}
+    {% endwith %}
+  {% endif %}
+</div>
