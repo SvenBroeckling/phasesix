@@ -235,6 +235,7 @@ class RulesObjectWriteTest(RulesObjectTestCase):
                     "attack_modes": ["Hieb", "Thrust"],
                     "price": 12.5,
                     "is_hand_to_hand_weapon": True,
+                    "rarity": "Rare",
                 },
                 {
                     "keywords": [{"keyword": "Sharp", "value": 2}],
@@ -319,7 +320,11 @@ class RulesObjectWriteTest(RulesObjectTestCase):
 
         weapon = Weapon.objects.get(pk=self.objects["weapons"][0].pk)
         self.assertEqual(
-            (weapon.price, weapon.is_hand_to_hand_weapon), (Decimal("12.50"), True)
+            (weapon.price, weapon.is_hand_to_hand_weapon, weapon.rarity),
+            (Decimal("12.50"), True, "r"),
+        )
+        self.assertIn(
+            "rarity: Rare (r)", self.read(self.path("weapons", "core"))["text"]
         )
         mod = BodyModification.objects.get(pk=self.objects["body-modifications"][0].pk)
         self.assertEqual((mod.rarity, mod.activation), ("r", "a"))

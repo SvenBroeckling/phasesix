@@ -10,6 +10,7 @@ English text and, for a weapon, its image.
 """
 
 from apps.armory.models import (
+    RARITY_CHOICES,
     AttackMode,
     Keyword,
     ProtectionType,
@@ -73,6 +74,7 @@ WEAPON = ObjectSpec(
         "type": "The weapon type, by name or id.",
         "is_hand_to_hand_weapon": "true for a weapon of close combat.",
         "is_throwing_weapon": "true for a weapon that is thrown.",
+        "rarity": "The rarity, by code or name.",
         "weight": "Weight in kg, 0 to 9999.99.",
         "price": "The price, 0 to 999999.99, as in the rules' weapon lists.",
         "attack_modes": "The attack modes, a list of names or ids, replacing "
@@ -82,6 +84,7 @@ WEAPON = ObjectSpec(
     },
     translated=("name", "description"),
     choices={"type": everything(WeaponType)},
+    codes={"rarity": RARITY_CHOICES},
     many={"attack_modes": everything(AttackMode)},
     rows=(
         RowList(
@@ -106,6 +109,7 @@ WEAPON = ObjectSpec(
     relation="weapons",
     after_create=_default_attack_modes,
     values=lambda weapon: {
+        "rarity": f"{weapon.get_rarity_display()} ({weapon.rarity})",
         "weight": weapon.weight,
         "price": weapon.price,
         "hand to hand": _yes(weapon.is_hand_to_hand_weapon),

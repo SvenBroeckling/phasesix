@@ -340,6 +340,7 @@ class FoeEncounterFieldsTests(TestCase):
         "group_size",
         "features",
         "protections",
+        "action_count",
     }
 
     @classmethod
@@ -428,6 +429,7 @@ class FoeEncounterFieldsTests(TestCase):
                 "group_size": None,
                 "features": [],
                 "protections": [],
+                "action_count": 2,
             },
         )
 
@@ -435,6 +437,7 @@ class FoeEncounterFieldsTests(TestCase):
             role=Foe.Role.MINION,
             tier=2,
             group_size=6,
+            actions=1,
             motives_and_tactics_de="Hält die Reihe.",
             motives_and_tactics_en="Holds the line.",
         )
@@ -468,6 +471,7 @@ class FoeEncounterFieldsTests(TestCase):
                 "tier": 2,
                 "motives_and_tactics": "Holds the line.",
                 "group_size": 6,
+                "action_count": 1,
             },
         )
         self.assertEqual(

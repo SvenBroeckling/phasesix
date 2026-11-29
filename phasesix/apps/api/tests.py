@@ -7,7 +7,12 @@ from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
-from apps.armory.models import Item, ItemType, ProtectionType
+from apps.armory.models import Item, ItemType, ProtectionType, Weapon, WeaponType
+from apps.body_modifications.models import (
+    BodyModification,
+    BodyModificationModifier,
+    BodyModificationType,
+)
 from apps.magic.models import (
     BaseSpell,
     SpellOrigin,
@@ -32,6 +37,12 @@ from apps.rules.models import (
     FoeFeature,
     FoeResistanceOrWeakness,
     FoeType,
+    Knowledge,
+    Lineage,
+    Skill,
+    Template,
+    TemplateCategory,
+    TemplateModifier,
 )
 from apps.worlds.models import World
 
@@ -350,6 +361,7 @@ class DumpApiViewWorldScopingTests(TestCase):
             tier=1,
             group_size=12,
             motives_and_tactics_en="Swarms whatever bleeds.",
+            actions=3,
         )
         FoeFeature.objects.create(
             foe=rat,
@@ -396,6 +408,7 @@ class DumpApiViewWorldScopingTests(TestCase):
             "group_size",
             "features",
             "protections",
+            "action_count",
         }
         for name in ("Rat", "Striped horse"):
             with self.subTest(foe=name):
@@ -419,6 +432,7 @@ class DumpApiViewWorldScopingTests(TestCase):
                 "protections": [
                     {"type": "Poison Protection", "letter": "P", "value": 2}
                 ],
+                "action_count": 3,
             },
         )
         self.assertEqual(
@@ -431,6 +445,7 @@ class DumpApiViewWorldScopingTests(TestCase):
                 "group_size": None,
                 "features": [],
                 "protections": [],
+                "action_count": 2,
             },
         )
 
@@ -513,6 +528,146 @@ class DumpApiViewWorldScopingTests(TestCase):
             headers={"authorization": "secret"},
         )
         self.assertEqual(response.status_code, 404)
+
+
+class DumpApiViewRulesExportTests(TestCase):
+    """Keys the LaTeX rulebook prints: lineage base values on lineage templates,
+    the skill of a knowledge modifier and a weapon's rarity."""
+
+    def setUp(self):
+        user = User.objects.create_user(username="dump-user")
+        Profile.objects.filter(user=user).update(api_key="secret")
+        self.core = Extension.objects.create(
+            name_en="Core", identifier="core", is_mandatory=True
+        )
+        logic = Attribute.objects.create(
+            name_en="Logic", identifier="logic", kind="per"
+        )
+        mechanics = Skill.objects.create(
+            name_en="Mechanics",
+            kind="p",
+            reference_attribute_1=logic,
+            reference_attribute_2=logic,
+        )
+        self.hacking = Knowledge.objects.create(name_en="Hacking", skill=mechanics)
+        self.cooking = Knowledge.objects.create(name_en="Cooking")
+
+    def dump(self, model):
+        response = self.client.get(
+            reverse("api:dump_api", kwargs={"model": model}),
+            headers={"authorization": "secret", "accept-language": "en"},
+        )
+        self.assertEqual(response.status_code, 200)
+        return {obj["name"]: obj for c in response.json() for obj in c["objects"]}
+
+    def template(self, name, category, **kwargs):
+        template = Template.objects.create(name_en=name, category=category, **kwargs)
+        template.extensions.add(self.core)
+        return template
+
+    def test_a_lineage_template_carries_its_lineage_base_values(self):
+        lineages = TemplateCategory.objects.create(name_en="Lineage")
+        talents = TemplateCategory.objects.create(name_en="Talents")
+        android = self.template("Android", lineages, cost=0)
+        Lineage.objects.create(
+            name_en="Android",
+            template=android,
+            base_max_health=6,
+            base_max_stress=10,
+            base_base_stress=1,
+            base_evasion=2,
+            base_max_arcana=0,
+            base_energy=5,
+            base_languages=1,
+            base_contacts=2,
+            template_points=15,
+            base_sockets_head=3,
+        )
+        # A homebrew lineage on the same template is not the canon one.
+        Lineage.objects.create(name_en="Odd", template=android, is_homebrew=True)
+        self.template("Tough", talents)
+
+        templates = self.dump("templates")
+
+        self.assertEqual(
+            templates["Android"]["lineage"],
+            {
+                "name": "Android",
+                "npc_only": False,
+                "max_health": 6,
+                "max_stress": 10,
+                "base_stress": 1,
+                "max_arcana": 0,
+                "spell_points": 0,
+                "actions": 2,
+                "minimum_roll": 5,
+                "bonus_dice": 0,
+                "destiny_dice": 0,
+                "rerolls": 0,
+                "evasion": 2,
+                "protection": 0,
+                "languages": 1,
+                "contacts": 2,
+                "template_points": 15,
+                "bio_strain": 0,
+                "energy": 5,
+                "sockets": {
+                    "head": 3,
+                    "torso": 4,
+                    "left_arm": 2,
+                    "right_arm": 2,
+                    "left_leg": 2,
+                    "right_leg": 2,
+                },
+            },
+        )
+        self.assertIsNone(templates["Tough"]["lineage"])
+
+    def test_knowledge_modifiers_name_the_knowledges_skill(self):
+        talents = TemplateCategory.objects.create(name_en="Talents")
+        hacker = self.template("Hacker", talents)
+        TemplateModifier.objects.create(
+            template=hacker, knowledge=self.hacking, knowledge_modifier=1
+        )
+        TemplateModifier.objects.create(
+            template=hacker, knowledge=self.cooking, knowledge_modifier=2
+        )
+        implants = BodyModificationType.objects.create(name_en="Implants")
+        jack = BodyModification.objects.create(
+            name_en="Data jack", description_en="A jack.", type=implants, price=1
+        )
+        jack.extensions.add(self.core)
+        BodyModificationModifier.objects.create(
+            body_modification=jack, knowledge=self.hacking, knowledge_modifier=2
+        )
+
+        hacker_mods = self.dump("templates")["Hacker"]["modifiers"]
+        jack_mods = self.dump("body_modifications")["Data jack"]["modifiers"]
+
+        # "knowledge" stays as it was; a knowledge without a skill has no entry.
+        self.assertEqual(hacker_mods["knowledge"], {"Hacking": "+1", "Cooking": "+2"})
+        self.assertEqual(hacker_mods["knowledge_skills"], {"Hacking": "Mechanics"})
+        self.assertEqual(jack_mods["knowledge"], {"Hacking": "+2"})
+        self.assertEqual(jack_mods["knowledge_skills"], {"Hacking": "Mechanics"})
+
+    def test_a_weapon_has_its_rarity(self):
+        swords = WeaponType.objects.create(name_en="Swords")
+        for name, rarity in (("Sabre", "r"), ("Club", None)):
+            weapon = Weapon.objects.create(
+                name_en=name,
+                type=swords,
+                weight=1,
+                price=5,
+                **({"rarity": rarity} if rarity else {}),
+            )
+            weapon.extensions.add(self.core)
+
+        weapons = self.dump("weapons")
+
+        self.assertEqual(
+            {name: (w["rarity"], w["rarity_code"]) for name, w in weapons.items()},
+            {"Sabre": ("Rare", "r"), "Club": ("Common", "c")},
+        )
 
 
 class DumpApiViewVehicleTests(TestCase):
