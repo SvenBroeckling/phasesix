@@ -544,6 +544,34 @@ class FoeEncounterFieldsTests(TestCase):
         with translation.override(None):
             self.assertEqual(str(kept), "Schildwall")
 
+    def test_admin_saves_an_action_without_an_effect(self):
+        from django.contrib.auth.models import User
+
+        self.foe.extensions.add(
+            Extension.objects.create(name_de="Kern", identifier="admin-core-2")
+        )
+        self.client.force_login(User.objects.create_superuser("foe-action-admin"))
+        url = reverse("admin:rules_foe_change", args=[self.foe.pk])
+        data = admin_change_form_data(self.client.get(url))
+        n = int(data["foeaction_set-TOTAL_FORMS"])
+        data.update(
+            {
+                "foeaction_set-TOTAL_FORMS": str(n + 1),
+                f"foeaction_set-{n}-foe": self.foe.pk,
+                f"foeaction_set-{n}-name_de": "Schlag",
+                f"foeaction_set-{n}-skill": "5",
+                f"foeaction_set-{n}-effect_de": "",
+                f"foeaction_set-{n}-effect_en": "",
+            }
+        )
+
+        with translation.override("en"):
+            response = self.client.post(url, data)
+
+        self.assertEqual(response.status_code, 302)
+        action = self.foe.foeaction_set.get(name_de="Schlag")
+        self.assertEqual((action.skill, action.effect_de), (5, ""))
+
     def test_extension_identifiers_are_unique(self):
         Extension.objects.create(name_de="Kern", identifier="unique-core")
         with self.assertRaises(IntegrityError), transaction.atomic():
@@ -839,6 +867,19 @@ class RulesDetailViewTests(TestCase):
 
     def get(self, obj, host="tirakan.test"):
         return self.client.get(obj.get_absolute_url(), headers={"host": host})
+
+    def test_an_action_without_an_effect_renders_cleanly(self):
+        FoeAction.objects.create(foe=self.foe, name_de="Schlag", skill=5)
+
+        response = self.get(self.foe)
+
+        self.assertContains(response, "Schlag")
+        # The detail list fills its cell with a dash; no empty effect markup.
+        self.assertContains(response, "<dd>&ndash;</dd>", html=True)
+        self.assertNotContains(response, '<div class="foe-statblock-action-effect">\n')
+        self.assertEqual(
+            FoeAction.objects.get(name_de="Schlag").as_dict()["effect"], ""
+        )
 
     def test_foe_detail_offers_no_rolls(self):
         response = self.get(self.foe)
