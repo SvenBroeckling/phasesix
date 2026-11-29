@@ -46,7 +46,11 @@ from apps.characters.models import (
     CharacterVehicle,
     CharacterWeapon,
 )
-from apps.characters.openai import CharacterLeadImageService, CharacterRandomFillService
+from apps.characters.openai import (
+    CharacterLeadImageService,
+    CharacterRandomFillService,
+    LeadImageError,
+)
 from apps.characters.sheet_pdf import render_character_sheet
 from apps.characters.template_removal import TemplateRemoval
 from apps.characters.views.base import CharacterEditView
@@ -138,20 +142,21 @@ class AddCharacterToStartPageView(CharacterStartPageView, FormView):
         context["character"] = self.character
         return context
 
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["character"] = self.character
+        kwargs["brand_world"] = self.request.world
+        return kwargs
+
     def form_valid(self, form):
+        """Errors stay in the modal: the form is rendered again with them."""
         try:
             CharacterLeadImageService(
                 character=self.character, world=form.cleaned_data["world"]
             ).create()
-        except ValueError as exc:
-            form.add_error(None, gettext(str(exc)))
+        except LeadImageError as exc:
+            form.add_error(None, str(exc))
             return self.form_invalid(form)
-        except Exception:
-            messages.error(
-                self.request,
-                _("The start page image could not be created. Please try again later."),
-            )
-            return HttpResponseRedirect(self.character.get_absolute_url())
 
         messages.success(self.request, _("The character was added to the start page."))
         return HttpResponseRedirect(self.character.get_absolute_url())

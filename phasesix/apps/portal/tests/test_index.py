@@ -261,6 +261,22 @@ class AnonymousIndexTests(IndexTestData):
         self.assertEqual(response.context["tour_world"], self.brand)
         self.assertNotIn("worlds", response.context)
 
+    def test_a_brand_hero_shows_only_its_own_worlds_lead_images(self):
+        own = WorldLeadImage.objects.create(world=self.brand, image=png("own.png"))
+        other_world = World.objects.create(
+            is_core=True, name_de="Sternlos", brand_name_de="Sternlos"
+        )
+        other = WorldLeadImage.objects.create(world=other_world, image=png("other.png"))
+
+        brand_heroes = {
+            self.get_index(host=BRAND_HOST).context["lead_image"] for _ in range(8)
+        }
+        self.assertEqual(brand_heroes, {own})
+        # PhaseSix itself shows the lead images of every world.
+        self.assertEqual(
+            {self.get_index().context["lead_image"] for _ in range(30)}, {own, other}
+        )
+
 
 class LoggedInIndexTests(IndexTestData):
     @classmethod
