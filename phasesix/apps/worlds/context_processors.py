@@ -8,6 +8,7 @@ from phasesix.utils import plain_text
 BRAND_OG_IMAGES = {
     "tirakans-reiche": "img/og/tirakans-reiche.jpg",
     "nexus": "img/og/nexus.jpg",
+    "projekt-2070": "img/og/sternlos.jpg",
 }
 DEFAULT_OG_IMAGE = "img/og/phasesix.jpg"
 

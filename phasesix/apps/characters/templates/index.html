@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load campaign_extras portal_extras thumbnail %}
+{% load campaign_extras portal_extras %}
 
 {% block extraheader %}
   {% if lead_image %}
@@ -8,14 +8,8 @@
 {% endblock %}
 
 {% block opengraph %}
-  {% if lead_image %}
-    {% focal_crop lead_image as crop %}
-    {% thumbnail lead_image.image "1200x630" crop=crop as image %}
-      {% include "shared/opengraph.html" with og_title=brand_name og_description=brand_description og_image_path=image.url %}
-    {% endthumbnail %}
-  {% else %}
-    {% include "shared/opengraph.html" with og_title=brand_name og_description=brand_description %}
-  {% endif %}
+  {# The brand's default image: the hero's lead image is a transparent cut-out. #}
+  {% include "shared/opengraph.html" with og_title=brand_name og_description=brand_description %}
 {% endblock %}
 
 {% block header %}{% endblock %}

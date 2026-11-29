@@ -40,6 +40,9 @@ class CharacterLeadImageService:
     transparent pixels is refused rather than saved as an opaque picture.
     """
 
+    # A request waits in a web worker: at most 90 s, without retries (a real
+    # cut-out took 18 s; the SDK default is 600 s with two retries).
+    CLIENT_OPTIONS = {"timeout": 90, "max_retries": 0}
     # The input formats images.edit takes; others are sent as PNG.
     API_IMAGE_TYPES = {"image/png", "image/jpeg", "image/webp"}
     PROMPT = (
@@ -57,7 +60,7 @@ class CharacterLeadImageService:
             raise LeadImageError(gettext("This character does not have an image."))
         model = settings.OPENAI_LEAD_IMAGE_MODEL
         try:
-            client = get_client()
+            client = get_client(**self.CLIENT_OPTIONS)
         except ValueError as exc:
             raise LeadImageError(
                 gettext("The OpenAI API key is not configured.")
