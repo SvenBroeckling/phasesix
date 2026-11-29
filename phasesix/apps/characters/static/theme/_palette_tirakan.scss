@@ -1,5 +1,7 @@
 // The Tirakan palette and fonts: Bootstrap variables shared by tirakan.scss (the site) and
 // table_tirakan.scss (the virtual table's brand layer).
+@import "brand_colors";
+
 
 $font-size-base: 1.05rem;
 $font-family-sans-serif:
@@ -24,13 +26,13 @@ $yellow: #aa925d;
 $cyan: #718d88;
 $green: #71805f;
 
-$body-color-dark: #d2ccc3;
+$body-color-dark: $tirakan-body-color;
 $body-bg-dark: #080808;
 $body-secondary-bg-dark: #151515;
 $body-tertiary-bg-dark: #101112;
 $body-emphasis-color-dark: #e8e0d4;
-$border-color-dark: #383633;
+$border-color-dark: $tirakan-border-color;
 $border-color-translucent-dark: rgba(#e1d8cb, 0.13);
-$headings-color-dark: #e2d8c9;
-$link-color-dark: #bea078;
+$headings-color-dark: $tirakan-headings-color;
+$link-color-dark: $tirakan-link-color;
 $link-hover-color-dark: #d6b98f;

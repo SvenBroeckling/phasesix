@@ -8,6 +8,8 @@
 // The site is dark only (base.html sets data-bs-theme="dark"). Every colour keeps WCAG AA (4.5:1, here
 // at least 5.4:1) as text on body, secondary and tertiary backgrounds; filled buttons and badges get
 // black text (Bootstrap's color-contrast), at least 6.5:1.
+@import "brand_colors";
+
 
 $font-size-base: 1.05rem;
 $font-family-sans-serif:
@@ -26,27 +28,27 @@ $headings-font-family: "Barlow Condensed", "Noto Sans", system-ui, sans-serif;
 $headings-font-weight: 600;
 $sternlos-neon-font: "Tilt Neon", "Barlow Condensed", system-ui, sans-serif;
 
-$primary: #c577a2;
+$primary: $sternlos-pink;
 $secondary: #8796b0;
 
-$blue: #56bfc6;
-$pink: #c577a2;
+$blue: $sternlos-cyan;
+$pink: $sternlos-pink;
 $red: #ff6a4d;
 $orange: #e0a35a;
 $yellow: #d7b75f;
-$cyan: #56bfc6;
+$cyan: $sternlos-cyan;
 $green: #4fd18b;
 
-$body-color-dark: #e2dfea;
+$body-color-dark: $sternlos-body-color;
 $body-bg-dark: #0b0a10;
 $body-secondary-bg-dark: #1d1926;
 $body-tertiary-bg-dark: #15121c;
-$body-secondary-color-dark: #aaa4b8;
-$body-emphasis-color-dark: #fff5fb;
-$border-color-dark: #332c3f;
+$body-secondary-color-dark: $sternlos-secondary-color;
+$body-emphasis-color-dark: $sternlos-headings-color;
+$border-color-dark: $sternlos-border-color;
 $border-color-translucent-dark: rgba(#e6d3f0, 0.13);
-$headings-color-dark: #fff5fb;
-$link-color-dark: #56bfc6;
+$headings-color-dark: $sternlos-headings-color;
+$link-color-dark: $sternlos-cyan;
 $link-hover-color-dark: #a6dde1;
 
 $border-radius: 0;
