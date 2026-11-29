@@ -1,0 +1,258 @@
+/* The weapon's "Modifications" modal (characters/modals/add_weapon_modification.html): the weapon
+   with its installed parts, then every fitting modification grouped by type under sticky headers. */
+
+.wm-bench {
+  display: grid;
+  gap: 1.5rem;
+}
+
+/* The weapon: its name and type, the parts installed on it. */
+.wm-weapon {
+  display: grid;
+  gap: 0.9rem 1.5rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.3);
+  border-radius: var(--bs-border-radius);
+  background:
+    linear-gradient(145deg, rgba(var(--bs-primary-rgb), 0.08), transparent 60%),
+    var(--bs-tertiary-bg);
+
+  @include media-breakpoint-up(md) {
+    grid-template-columns: minmax(12rem, auto) 1fr;
+    align-items: center;
+  }
+}
+
+.wm-weapon-id {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.wm-weapon-icon {
+  color: rgba(var(--bs-primary-rgb), 0.8);
+  font-size: 2rem;
+}
+
+.wm-weapon-name {
+  margin: 0;
+  font-size: 1.35rem;
+  line-height: 1.15;
+}
+
+.wm-weapon-type {
+  color: var(--bs-secondary-color);
+  font-size: 0.85rem;
+}
+
+.wm-installed-title {
+  margin: 0 0 0.35rem;
+  color: var(--bs-secondary-color);
+  font-family: $font-family-sans-serif;
+  font-size: 0.8rem;
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.wm-plates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wm-plate {
+  display: grid;
+  padding: 0.2rem 0.6rem 0.25rem;
+  border-left: 2px solid var(--bs-primary);
+  background: rgba(var(--bs-primary-rgb), 0.08);
+  line-height: 1.2;
+}
+
+.wm-plate-type {
+  color: var(--bs-secondary-color);
+  font-size: 0.72rem;
+}
+
+.wm-plate-name {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.wm-installed-empty {
+  margin: 0;
+  color: var(--bs-secondary-color);
+  font-size: 0.9rem;
+}
+
+/* A type of modification: its header stays at the top while its parts scroll by. */
+.wm-group-title {
+  position: sticky;
+  top: calc(-1 * var(--bs-modal-padding, 1rem));
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0.5rem 0.6rem 0.45rem;
+  border-bottom: 1px solid rgba(var(--bs-primary-rgb), 0.35);
+  // An opaque band in every brand (the modals' own backgrounds differ), tinted like the modal header.
+  background:
+    linear-gradient(rgba(var(--bs-primary-rgb), 0.07), rgba(var(--bs-primary-rgb), 0.07)),
+    var(--bs-tertiary-bg);
+  font-size: 1.05rem;
+}
+
+.wm-group-rule {
+  color: var(--bs-secondary-color);
+  font-family: $font-family-sans-serif;
+  font-size: 0.78rem;
+  font-style: normal;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.wm-options {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A part: what it is and changes on the left, its price and the one click on the right. */
+.wm-option {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.4rem 1.25rem;
+  padding: 0.8rem 0.25rem 0.8rem 0.6rem;
+  border-left: 2px solid transparent;
+
+  & + & {
+    border-top: 1px solid var(--bs-border-color-translucent);
+  }
+
+  &.is-installed {
+    border-left-color: var(--bs-success);
+    background: rgba(var(--bs-success-rgb), 0.05);
+  }
+
+  @include media-breakpoint-down(sm) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.wm-option-main {
+  min-width: 0;
+  max-width: 68ch;
+}
+
+.wm-option-name {
+  margin: 0 0 0.3rem;
+  font-family: $font-family-sans-serif;
+  font-size: 1rem;
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.wm-effects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0 0 0.4rem;
+  padding: 0;
+  list-style: none;
+}
+
+.wm-effect {
+  padding: 0.05rem 0.45rem;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.35);
+  border-radius: var(--bs-border-radius-sm);
+  font-size: 0.8rem;
+  cursor: help;
+
+  strong {
+    color: var(--bs-primary-text-emphasis);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.wm-option-rules,
+.wm-option-description {
+  > :last-child {
+    margin-bottom: 0;
+  }
+}
+
+.wm-option-rules {
+  font-size: 0.92rem;
+}
+
+.wm-option-description {
+  margin-top: 0.25rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.85rem;
+}
+
+.wm-option-replaces {
+  margin: 0.35rem 0 0;
+  color: var(--bs-secondary-color);
+  font-size: 0.82rem;
+  font-style: italic;
+}
+
+.wm-option-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.45rem;
+
+  @include media-breakpoint-down(sm) {
+    flex-direction: row;
+    align-items: center;
+  }
+}
+
+.wm-price {
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.wm-add {
+  min-width: 6.5rem;
+}
+
+.wm-installed-tag {
+  color: var(--bs-success-text-emphasis);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.wm-admin {
+  color: var(--bs-secondary-color);
+  font-size: 0.8rem;
+  opacity: 0.6;
+
+  &:hover,
+  &:focus-visible {
+    opacity: 1;
+  }
+}
+
+.wm-none {
+  color: var(--bs-secondary-color);
+}
+
+/* On phones the modal is full height (modal-fullscreen-md-down): the body fills it. */
+@include media-breakpoint-down(md) {
+  .modal-fullscreen-md-down .modal-body:has(> .wm-bench) {
+    height: auto;
+  }
+}

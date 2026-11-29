@@ -7654,3 +7654,109 @@ class AttackModeCritTests(TestCase):
                     (roll.crit_count, roll.successes_count),
                     (2 if can_crit else 0, 2),
                 )
+
+
+class WeaponModificationModalTests(TestCase):
+    """WM1: the weapon's modification modal lists what fits the weapon by
+    type (no empty types), marks what is installed and what a one-per-weapon
+    type replaces, shows the common currency, and admin links only to staff
+    who may change modifications."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.armory.models import (
+            CurrencyMapUnit,
+            Keyword,
+            WeaponModification,
+            WeaponModificationType,
+        )
+
+        cls.owner = User.objects.create_user("wm-owner")
+        cls.character = make_character(cls.owner)
+        cls.coins = CurrencyMapUnit.objects.create(
+            currency_map=cls.character.currency_map, name_de="Taler", is_common=True
+        )
+        core = Extension.objects.create(
+            name_de="Kern", identifier="wm-core", is_mandatory=True
+        )
+        pistols = WeaponType.objects.create(name_de="Pistolen")
+        rifles = WeaponType.objects.create(name_de="Gewehre")
+        weapon = Weapon.objects.create(
+            name_de="Pistole", type=pistols, weight=1, price=1
+        )
+        cls.row = cls.character.characterweapon_set.create(weapon=weapon)
+        sights = WeaponModificationType.objects.create(
+            name_de="Visiere", unique_equip=True
+        )
+        barrels = WeaponModificationType.objects.create(name_de="Lauf")
+        stocks = WeaponModificationType.objects.create(name_de="Schaft")
+        capacity = Keyword.objects.create(identifier="wm-capacity", name_de="Kapazität")
+
+        def mod(name, mod_type, weapon_type, price=10):
+            obj = WeaponModification.objects.create(
+                name_de=name, type=mod_type, price=price
+            )
+            obj.extensions.add(core)
+            obj.available_for_weapon_types.add(weapon_type)
+            return obj
+
+        cls.red_dot = mod("Rotpunkt", sights, pistols)
+        cls.holo = mod("Holo", sights, pistols, price=80)
+        cls.silencer = mod("Schalldämpfer", barrels, pistols)
+        cls.silencer.weaponmodificationkeyword_set.create(keyword=capacity, value=-1)
+        mod("Kolben", stocks, rifles)
+        cls.row.modifications.add(cls.red_dot)
+
+    def context(self, user):
+        self.client.force_login(user)
+        response = self.client.get(
+            reverse(
+                "characters:xhr_add_weapon_modification",
+                kwargs={"pk": self.character.pk},
+            ),
+            {"character_weapon_id": self.row.pk},
+        )
+        self.assertEqual(response.status_code, 200)
+        return response.context
+
+    def test_the_modal_shows_what_fits_and_what_is_installed(self):
+        context = self.context(self.owner)
+
+        groups = {
+            str(group.type): {
+                str(option.modification): (
+                    option.installed,
+                    [str(m) for m in option.replaces],
+                    [(row.keyword.name, row.value) for row in option.keywords],
+                )
+                for option in group.options
+            }
+            for group in context["groups"]
+        }
+        # The stock only fits rifles: its type is left out.
+        self.assertEqual(
+            groups,
+            {
+                "Lauf": {"Schalldämpfer": (False, [], [("Kapazität", -1)])},
+                "Visiere": {
+                    "Holo": (False, ["Rotpunkt"], []),
+                    "Rotpunkt": (True, [], []),
+                },
+            },
+        )
+        self.assertEqual(context["installed"], [self.red_dot])
+        self.assertEqual(context["currency_unit"], self.coins)
+        self.assertFalse(context["show_admin_links"])
+
+    def test_admin_links_only_for_staff_who_may_change_modifications(self):
+        from django.contrib.auth.models import Permission
+
+        staff = User.objects.create_user("wm-staff", is_staff=True)
+        self.character.created_by = staff
+        self.character.save()
+        self.assertFalse(self.context(staff)["show_admin_links"])
+        staff.user_permissions.add(
+            Permission.objects.get(codename="change_weaponmodification")
+        )
+        staff = User.objects.get(pk=staff.pk)
+        self.assertTrue(self.context(staff)["show_admin_links"])
