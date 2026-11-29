@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 15:55+0000\n"
+"POT-Creation-Date: 2026-11-29 15:57+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -651,10 +651,10 @@ msgstr "Gewicht"
 #: apps/body_modifications/templates/body_modifications/_body_modification_widget.html:36
 #: apps/body_modifications/templates/body_modifications/bodymodification_detail.html:20
 #: apps/campaigns/templates/campaigns/sidebar/item.html:47
-#: apps/characters/templates/characters/modals/add_weapon_modification.html:49
+#: apps/characters/templates/characters/modals/add_weapon_modification.html:72
 #: apps/characters/templates/characters/sidebar/item.html:133
 #: apps/characters/templates/characters/sidebar/riot_gear.html:105
-#: apps/characters/templates/characters/sidebar/weapon.html:97
+#: apps/characters/templates/characters/sidebar/weapon.html:98
 #: apps/rulebook/templates/rulebook/pdf/appendix/body_modifications.html:31
 #: apps/rulebook/templates/rulebook/pdf/appendix/items.html:19
 #: apps/rulebook/templates/rulebook/pdf/appendix/riot_gear.html:21
@@ -678,7 +678,6 @@ msgstr "Preis"
 #: apps/armory/templates/armory/_weapon_widget.html:77
 #: apps/body_modifications/templates/body_modifications/_body_modification_widget.html:118
 #: apps/body_modifications/templates/body_modifications/_body_modification_widget.html:128
-#: apps/characters/templates/characters/modals/add_weapon_modification.html:63
 #: apps/characters/templates/characters/sidebar/currency.html:27
 #: apps/characters/templates/characters/sidebar/reputation.html:61
 #: apps/horror/templates/horror/_quirk_widget.html:32
@@ -706,7 +705,6 @@ msgstr "Nicht möglich"
 #: apps/body_modifications/templates/body_modifications/_body_modification_widget.html:129
 #: apps/campaigns/templates/campaigns/modals/_foe_campaign_row.html:13
 #: apps/characters/templates/characters/modals/add_spell_template.html:103
-#: apps/characters/templates/characters/modals/add_weapon_modification.html:64
 #: apps/horror/templates/horror/_quirk_widget.html:33
 #: apps/portal/templates/portal/_searchable_object_card_list.html:24
 #: apps/rules/templates/rules/_foe_widget.html:48
@@ -731,6 +729,7 @@ msgstr "Hinzugefügt"
 #: apps/characters/templates/characters/fragments/gear.html:27
 #: apps/characters/templates/characters/fragments/gear.html:43
 #: apps/characters/templates/characters/modals/add_spell_template.html:131
+#: apps/characters/templates/characters/modals/add_weapon_modification.html:86
 #: apps/content_warnings/templates/content_warnings/campaign/_add_limit.html:25
 #: apps/content_warnings/templates/content_warnings/campaign/_editor_add_list.html:23
 #: apps/content_warnings/templates/content_warnings/campaign/_editor_add_topic.html:15
@@ -980,7 +979,7 @@ msgid "Capacity consumed"
 msgstr "Benutzte Kapazität"
 
 #: apps/armory/templates/armory/weapon_detail.html:42
-#: apps/characters/templates/characters/sidebar/weapon.html:76
+#: apps/characters/templates/characters/sidebar/weapon.html:77
 msgid "Keywords"
 msgstr "Schlüsselworte"
 
@@ -3446,7 +3445,7 @@ msgstr "%(name)s entfernen"
 #: apps/characters/templates/characters/sidebar/quirk.html:27
 #: apps/characters/templates/characters/sidebar/riot_gear.html:118
 #: apps/characters/templates/characters/sidebar/template.html:37
-#: apps/characters/templates/characters/sidebar/weapon.html:146
+#: apps/characters/templates/characters/sidebar/weapon.html:147
 #: apps/homebrew/templates/homebrew/_formset_row.html:26
 #: apps/plots/templates/plots/xhr_plot_foe_modal.html:21
 #: apps/worlds/templates/worlds/sidebar/world_settings.html:62
@@ -6691,8 +6690,8 @@ msgstr ""
 #: apps/characters/templates/characters/modals/add_spell_template.html:33
 #: apps/characters/templates/characters/pdf/cards/magic/spells.html:40
 #: apps/characters/templates/characters/sidebar/spell.html:82
-#: apps/characters/templates/characters/sidebar/weapon.html:55
-#: apps/characters/templates/characters/sidebar/weapon.html:106
+#: apps/characters/templates/characters/sidebar/weapon.html:56
+#: apps/characters/templates/characters/sidebar/weapon.html:107
 msgid "Modifications"
 msgstr "Modifikationen"
 
@@ -6726,6 +6725,8 @@ msgid "More than your free spell points"
 msgstr "Mehr als deine freien Zauberpunkte"
 
 #: apps/characters/templates/characters/modals/add_spell_template.html:136
+#: apps/characters/templates/characters/modals/add_weapon_modification.html:92
+#: apps/characters/templates/characters/modals/add_weapon_modification.html:93
 #: apps/characters/templates/characters/sidebar/_admin_link.html:7
 msgid "Edit in admin"
 msgstr "Im Admin bearbeiten"
@@ -6747,13 +6748,39 @@ msgstr ""
 "Wähle die Welt, in der dieser Charakter auf der Startseite erscheinen soll. "
 "Das Charakterbild wird bearbeitet, um seinen Hintergrund zu entfernen."
 
-#: apps/characters/templates/characters/modals/add_weapon_modification.html:27
-msgid "(equipped)"
-msgstr "(ausgerüstet)"
+#: apps/characters/templates/characters/modals/add_weapon_modification.html:19
+#: apps/characters/templates/characters/modals/add_weapon_modification.html:76
+#: apps/characters/templates/characters/modals/vehicle_slot.html:15
+msgid "Installed"
+msgstr "Eingebaut"
+
+#: apps/characters/templates/characters/modals/add_weapon_modification.html:30
+msgid "Nothing yet. Pick a modification below."
+msgstr "Noch nichts eingebaut. Wähle unten eine Modifikation."
+
+#: apps/characters/templates/characters/modals/add_weapon_modification.html:39
+msgid "one per weapon"
+msgstr "eine pro Waffe"
+
+#: apps/characters/templates/characters/modals/add_weapon_modification.html:48
+msgid "Changes"
+msgstr "Ändert"
 
 #: apps/characters/templates/characters/modals/add_weapon_modification.html:64
-msgid "Add modification"
-msgstr "Modifikation hinzufügen"
+#, python-format
+msgid "Replaces %(names)s"
+msgstr "Ersetzt %(names)s"
+
+#: apps/characters/templates/characters/modals/add_weapon_modification.html:86
+#: apps/characters/templates/characters/modals/vehicle_slot.html:61
+msgid "Replace"
+msgstr "Austauschen"
+
+#: apps/characters/templates/characters/modals/add_weapon_modification.html:103
+msgid "No modification fits this weapon in this character's extensions."
+msgstr ""
+"Für diese Waffe passt in den Erweiterungen dieses Charakters keine "
+"Modifikation."
 
 #: apps/characters/templates/characters/modals/contacts.html:10
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_lore_form.html:49
@@ -6942,10 +6969,6 @@ msgstr "Die Biolast erhöht ihn um %(amount)s."
 msgid "Rest"
 msgstr "Rast"
 
-#: apps/characters/templates/characters/modals/vehicle_slot.html:15
-msgid "Installed"
-msgstr "Eingebaut"
-
 #: apps/characters/templates/characters/modals/vehicle_slot.html:22
 msgid "In the material"
 msgstr "Im Material"
@@ -6965,10 +6988,6 @@ msgstr "Auf dieser Halterung ist nichts eingebaut."
 #: apps/characters/templates/characters/modals/vehicle_slot.html:49
 msgid "Machinery that fits"
 msgstr "Passende Aufbauten"
-
-#: apps/characters/templates/characters/modals/vehicle_slot.html:61
-msgid "Replace"
-msgstr "Austauschen"
 
 #: apps/characters/templates/characters/modals/vehicle_slot.html:61
 msgid "Install"
@@ -8004,7 +8023,6 @@ msgstr "Zauber ausführen"
 
 #: apps/characters/templates/characters/sidebar/spell.html:39
 #: apps/characters/templates/characters/sidebar/spell.html:40
-#: apps/characters/templates/characters/sidebar/weapon.html:54
 msgid "Add Modification"
 msgstr "Modifikatoren hinzufügen"
 
@@ -8034,7 +8052,12 @@ msgstr "Angriff:"
 msgid "Reload"
 msgstr "Nachladen"
 
-#: apps/characters/templates/characters/sidebar/weapon.html:131
+#: apps/characters/templates/characters/sidebar/weapon.html:55
+#: phasesix/settings.py:519
+msgid "Weapon modifications"
+msgstr "Waffenmodifikationen"
+
+#: apps/characters/templates/characters/sidebar/weapon.html:132
 msgid "Remove Modification"
 msgstr "Modifikatoren entfernen"
 
@@ -8408,23 +8431,23 @@ msgstr ""
 "Verfügung stehen. \n"
 "     Sie wird normalerweise von der Kampagne oder der Welt vorgegeben."
 
-#: apps/characters/views/gear.py:180
+#: apps/characters/views/gear.py:182
 msgid "A passive body modification is always on."
 msgstr "Eine passive Körpermodifikation ist immer an."
 
-#: apps/characters/views/gear.py:304
+#: apps/characters/views/gear.py:369
 msgid "Already added."
 msgstr "Bereits vorhanden."
 
-#: apps/characters/views/gear.py:316 apps/characters/views/gear.py:556
+#: apps/characters/views/gear.py:381 apps/characters/views/gear.py:621
 msgid "Not enough money."
 msgstr "Nicht genug Geld."
 
-#: apps/characters/views/gear.py:319 apps/characters/views/gear.py:327
+#: apps/characters/views/gear.py:384 apps/characters/views/gear.py:392
 msgid "Not possible."
 msgstr "Nicht möglich."
 
-#: apps/characters/views/gear.py:458 apps/table/dice.py:164
+#: apps/characters/views/gear.py:523 apps/table/dice.py:164
 #: apps/table/preferences.py:184
 #, python-format
 msgid "Unknown field: %(field)s"
@@ -23190,10 +23213,6 @@ msgstr "Welten und Wiki"
 msgid "Armory and gear"
 msgstr "Arsenal und Ausrüstung"
 
-#: phasesix/settings.py:519
-msgid "Weapon modifications"
-msgstr "Waffenmodifikationen"
-
 #: phasesix/settings.py:532
 msgid "Magic and powers"
 msgstr "Magie und Kräfte"
@@ -23738,6 +23757,12 @@ msgstr "Bereiche"
 #: templates/shared/page_toolbar.html:41
 msgid "Page actions"
 msgstr "Seitenaktionen"
+
+#~ msgid "(equipped)"
+#~ msgstr "(ausgerüstet)"
+
+#~ msgid "Add modification"
+#~ msgstr "Modifikation hinzufügen"
 
 #, python-format
 #~ msgid "%(count)s other template no longer requires it."
@@ -26032,9 +26057,6 @@ msgstr "Seitenaktionen"
 
 #~ msgid "Amor"
 #~ msgstr "Rüstung"
-
-#~ msgid "Change"
-#~ msgstr "Ändern"
 
 #~ msgid "Mind Skills"
 #~ msgstr "Geistige Fertigkeiten"
