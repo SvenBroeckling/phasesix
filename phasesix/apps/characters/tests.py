@@ -7926,7 +7926,9 @@ class WeaponModificationModalTests(TestCase):
                 response = post()
                 self.assertEqual(response.status_code, 302)
                 self.assertIn(f"done={done}", response.url)
-                followed = self.client.get(response.url)
+                followed = self.client.get(
+                    response.url, headers={"accept-language": "en"}
+                )
                 self.assertEqual(followed.context["done"], done)
                 self.assertEqual(str(followed.context["done_message"]), message)
                 self.assertTrue(followed.context["may_edit"])
