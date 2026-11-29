@@ -7402,7 +7402,7 @@ class VehicleTabTests(TestCase):
         self.assertEqual(attack.dice, 9)
         # Shooting from the vehicle counts its current tempo, not the top speed 4.
         for current, penalty in ((0, "no penalty"), (2, "+1"), (4, "+2")):
-            with self.subTest(current_tempo=current):
+            with self.subTest(current_tempo=current), translation.override("en"):
                 row.current_speed = current
                 rolls = vehicle_rolls(row, row.values(), 5, 4)
                 attack = next(roll for roll in rolls if roll.key.startswith("attack-"))
