@@ -2,9 +2,14 @@ import random
 
 
 def roll_single(kind) -> int:
-    result = random.randint(1, kind)
-    while result % 6 == 0:
-        result += random.randint(1, kind)
+    """One die of ``kind`` sides. Only a W6 explodes: each 6 adds another
+    W6, and the die is the sum of its throws (6 + 5 = 11). Other dice
+    (d10, d12, d20, ...) are a single throw."""
+    throw = random.randint(1, kind)
+    result = throw
+    while kind == 6 and throw == 6:
+        throw = random.randint(1, kind)
+        result += throw
     return result
 
 

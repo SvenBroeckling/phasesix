@@ -520,4 +520,5 @@ class PetCombatTests(TestCase):
         self.assertTrue(combat.may_act_for(self.token, self.player, False))
         self.assertFalse(combat.may_act_for(self.token, self.other_player, False))
         self.assertEqual(combat.initiative_dice(self.token), 3)
-        self.assertGreaterEqual(combat.tiebreak(self.token), 3 * combat.TIEBREAK_SPREAD)
+        spread = combat.TIEBREAK_SPREAD
+        self.assertGreaterEqual(combat.tiebreak(self.token), (3 * spread + 3) * spread)

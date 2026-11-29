@@ -67,6 +67,8 @@ class ItemType(SearchableCardListMixin, PhaseSixModel, metaclass=TransMeta):
                 for obj in exclude_homebrew(
                     self.child_item_qs(extension_qs=extension_qs)
                 )
+                .select_related("type", "attribute", "skill", "knowledge__skill")
+                .prefetch_related("extensions", "brewing_effects")
             ],
         }
 
@@ -184,6 +186,18 @@ class Item(
             "skill": self.skill.name if self.skill else None,
             "knowledge": self.knowledge.name if self.knowledge else None,
             "dice_roll_string": self.dice_roll_string,
+            # Keys the rulebook prints since RB7; the ones above stay as they are.
+            "rarity_code": self.rarity,
+            # The skill the item's knowledge is rolled with ("Hacken (Mechanik)").
+            "knowledge_skill": (
+                self.knowledge.skill.name
+                if self.knowledge and self.knowledge.skill
+                else None
+            ),
+            # What an ingredient brings to a brew, by name.
+            "brewing_effects": sorted(
+                str(effect.name) for effect in self.brewing_effects.all()
+            ),
         }
 
 
