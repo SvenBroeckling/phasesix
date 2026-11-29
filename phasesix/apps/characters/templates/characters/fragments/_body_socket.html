@@ -7,7 +7,7 @@
   `body_modifications_addable`.
 {% endcomment %}
 {% with location=socket.location %}
-  <section class="body-socket is-{{ socket.place }}{% if not socket.rows %} is-empty{% endif %}"
+  <section class="body-socket is-{{ socket.place }}{% if not socket.rows %} is-empty{% endif %}{% if socket.overloaded %} is-overloaded{% endif %}"
            aria-labelledby="body-socket-{{ object.id }}-{{ location.identifier }}">
     <header class="body-socket-head">
       <i class="{{ location.gi_icon_class|default:'gi gi-delapouite-plug' }} body-socket-icon" aria-hidden="true"></i>
@@ -29,6 +29,9 @@
         </button>
       {% endif %}
     </header>
+    {% if socket.overloaded %}
+      <p class="body-socket-overload">{% trans "Overloaded: more sockets taken than there are, so the biostrain here counts double." %}</p>
+    {% endif %}
 
     <ul class="body-socket-mods">
       {% for mod in socket.rows %}

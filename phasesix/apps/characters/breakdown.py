@@ -32,6 +32,7 @@ from dataclasses import dataclass, replace
 from django.db.models import F
 from django.utils.translation import gettext, pgettext_lazy
 
+from apps.characters.body_rules import strain_minimum_roll, strain_tier
 from apps.characters.energy import body_modification_power, energy_use
 from apps.rules.models import Knowledge
 
@@ -389,10 +390,19 @@ class CharacterBreakdownMixin:
         return self._aspect_breakdown("base_minimum_roll")
 
     def rest_minimum_roll_breakdown(self):
-        """The minimum roll plus the rest minimum roll modifiers."""
+        """The minimum roll plus the rest minimum roll modifiers and half the
+        biostrain (``bio_strain_minimum_roll_entry``)."""
         return self._aspect_breakdown(
             "base_minimum_roll",
             *self.modifier_ledger().aspect_entries("base_rest_minimum_roll"),
+            self.bio_strain_minimum_roll_entry(),
+        )
+
+    def spell_minimum_roll_breakdown(self):
+        """The minimum roll of spell casting: the minimum roll plus half the
+        biostrain."""
+        return self._aspect_breakdown(
+            "base_minimum_roll", self.bio_strain_minimum_roll_entry()
         )
 
     def bonus_dice_breakdown(self):
@@ -479,17 +489,64 @@ class CharacterBreakdownMixin:
         )
 
     def bio_strain_breakdown(self):
-        """Every body modification's bio strain, active or not."""
+        """Every body modification's bio strain, active or not. A socket location
+        with more sockets taken than it has (``sockets_breakdown`` below 0) is
+        overloaded: its modifications' bio strain counts double, as a second
+        entry each (``apps.characters.body_rules``). Loaded once per character
+        object (reset by ``clear_aspect_modifiers_cache``)."""
+        cached = self.__dict__.get("_bio_strain_breakdown")
+        if cached is not None:
+            return cached
         rows = self._body_modification_rows(
             lambda row: row.body_modification.bio_strain is not None
         )
-        return self._aspect_breakdown(
-            "base_bio_strain",
-            *(
-                self._body_modification_entry(row, row.body_modification.bio_strain)
-                for row in rows
-            ),
+        overloaded = {
+            identifier
+            for identifier in {row.socket_location.identifier for row in rows}
+            if self.sockets_breakdown(identifier).total < 0
+        }
+        entries = []
+        for row in rows:
+            strain = row.body_modification.bio_strain
+            entries.append(self._body_modification_entry(row, strain))
+            if row.socket_location.identifier in overloaded:
+                entries.append(
+                    BreakdownEntry(
+                        BODY_MODIFICATION,
+                        row.body_modification.name,
+                        strain,
+                        source=row,
+                        note=gettext("socket overload, counts double"),
+                    )
+                )
+        breakdown = self._bio_strain_breakdown = self._aspect_breakdown(
+            "base_bio_strain", *entries
         )
+        return breakdown
+
+    @property
+    def bio_strain_tier(self):
+        """0 to 3: how far the biostrain is above 5, 10 and 15."""
+        return strain_tier(self.bio_strain_breakdown().total)
+
+    @property
+    def bio_strain_minimum_roll(self):
+        """What the biostrain adds to the minimum roll of rest rolls and spells."""
+        return strain_minimum_roll(self.bio_strain_breakdown().total)
+
+    def bio_strain_minimum_roll_entry(self):
+        """Half the biostrain, rounded up, as a term of a minimum roll (rest
+        rolls, spells); amount 0 without biostrain."""
+        return BreakdownEntry(
+            OTHER,
+            gettext("Biostrain"),
+            self.bio_strain_minimum_roll,
+            note=pgettext_lazy("biostrain", "half, rounded up"),
+        )
+
+    def bio_strain_endurance_entry(self):
+        """The biostrain tier as a negative term of Endurance; amount 0 below 6."""
+        return BreakdownEntry(OTHER, gettext("Biostrain"), -self.bio_strain_tier)
 
     def body_modification_power(self):
         """The ``Power`` of the body modifications (``apps.characters.energy``):

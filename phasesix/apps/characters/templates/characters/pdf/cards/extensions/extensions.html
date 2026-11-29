@@ -7,6 +7,12 @@
       <div class="row mb-2">
         <div class="col-6">{% trans "Biostrain" %}: <strong>{{ object.bio_strain }}</strong></div>
         <div class="col-6">{% trans "Energy" %}: <strong>+{{ object.energy_produced }} / -{{ object.energy_consumed }} mA</strong></div>
+        {% if object.bio_strain_minimum_roll %}
+          <div class="col-12 text-muted">
+            {% blocktrans trimmed with amount=object.bio_strain_minimum_roll %}Rest rolls and spells: minimum roll +{{ amount }}{% endblocktrans %}{% if object.bio_strain_tier %};
+              {% blocktrans trimmed count tier=object.bio_strain_tier %}Endurance −{{ tier }}, {{ tier }} rest die fewer{% plural %}Endurance −{{ tier }}, {{ tier }} rest dice fewer{% endblocktrans %}{% endif %}
+          </div>
+        {% endif %}
       </div>
       {% for modification in object.characterbodymodification_set.all %}
         <div class="pdf-list-entry">

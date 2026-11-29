@@ -40,7 +40,8 @@ class CharacterCastSpellView(View):
         if not character.may_edit(request.user):
             raise PermissionDenied()
         cost = character_spell.arcana_cost
-        if cost > character.arcana:
+        arcana = character.current_arcana
+        if cost > arcana:
             return JsonResponse(
                 {
                     "error": _(
@@ -51,18 +52,18 @@ class CharacterCastSpellView(View):
                         "spell": character_spell.name,
                         "cost": cost,
                         "character": character.name,
-                        "arcana": character.arcana,
+                        "arcana": arcana,
                     }
                 },
                 status=409,
             )
-        character.arcana -= cost
+        character.arcana = arcana - cost
         roll_and_send(
             character.id,
             f"{character_spell.dice_value}d6",
             header=character_spell.spell.name,
             description=f"{character_spell.spell.rules}",
-            minimum_roll=character.minimum_roll,
+            minimum_roll=character.spell_minimum_roll,
             user=request.user,
         )
         character.save()

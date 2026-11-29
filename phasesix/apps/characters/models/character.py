@@ -314,7 +314,8 @@ class Character(
 
     health = models.IntegerField(_("health"), default=6)
     boost = models.IntegerField(_("boost"), default=0)
-    arcana = models.IntegerField(_("arcana"), default=3)
+    # The arcana left; ``current_arcana`` is what counts (never above the max).
+    arcana = models.IntegerField(_("arcana"), default=0)
     base_stress = models.IntegerField(_("base stress"), default=0)
     stress = models.IntegerField(_("stress"), default=0)
 
@@ -1024,43 +1025,54 @@ class Character(
         return self.charactertemplate_set.filter(template__show_rules_in_combat=True)
 
     @contextmanager
-    def health_following_max(self):
+    def counters_following_max(self):
         """Change the character's templates (or whatever else moves its max
-        health) inside this block, and its health follows the max (TW1).
+        health and max arcana) inside this block, and its health and arcana
+        follow their maxima (TW1, RB3).
 
-        When the max rises, the health rises by the same amount, so a new
-        template's health bonus arrives healed while the damage taken stays
-        taken (6/11 with +2 is 8/13). When it falls, the health is clamped to
-        the new max. It never goes below 0. The aspect modifier cache is
-        cleared before and after, so both maxima are read fresh.
+        When a max rises, the counter rises by the same amount, so a new
+        template's bonus arrives full while what was spent stays spent (6/11
+        health with +2 is 8/13). When it falls, the counter is clamped to the
+        new max. It never goes below 0. The aspect modifier cache is cleared
+        before and after, so both maxima are read fresh.
         """
         self.clear_aspect_modifiers_cache()
-        before = self.max_health
+        before = {"health": self.max_health, "arcana": self.max_arcana}
         yield
         self.clear_aspect_modifiers_cache()
-        after = self.max_health
-        if after == before:
+        after = {"health": self.max_health, "arcana": self.max_arcana}
+        changed = {
+            name: Greatest(
+                Least(
+                    F(name) + (after[name] - before[name])
+                    if after[name] > before[name]
+                    else F(name),
+                    Value(after[name]),
+                ),
+                Value(0),
+            )
+            for name in after
+            if after[name] != before[name]
+        }
+        if not changed:
             return
-        health = F("health") + (after - before) if after > before else F("health")
-        type(self).objects.filter(pk=self.pk).update(
-            health=Greatest(Least(health, Value(after)), Value(0))
-        )
-        self.refresh_from_db(fields=["health"])
+        type(self).objects.filter(pk=self.pk).update(**changed)
+        self.refresh_from_db(fields=list(changed))
 
     def add_template(self, template):
-        """Give the character ``template`` once; its health follows the max."""
+        """Give the character ``template`` once; health and arcana follow their max."""
         if not self.charactertemplate_set.filter(template=template).exists():
-            with self.health_following_max():
+            with self.counters_following_max():
                 self.charactertemplate_set.create(template=template)
 
     def remove_template(self, template):
-        """Take every copy of ``template``; the health is clamped to the max."""
-        with self.health_following_max():
+        """Take every copy of ``template``; health and arcana are clamped to their max."""
+        with self.counters_following_max():
             self.charactertemplate_set.filter(template=template).delete()
 
     def remove_template_row(self, row_pk):
         """Take one ``CharacterTemplate`` row (the sheet's remove)."""
-        with self.health_following_max():
+        with self.counters_following_max():
             self.charactertemplate_set.filter(pk=row_pk).delete()
 
     def refresh_from_db(self, using=None, fields=None, from_queryset=None):
@@ -1083,6 +1095,7 @@ class Character(
             "_body_modification_rows_cache",
             "_reputation_spent",
             "_spell_casting_skill_row",
+            "_bio_strain_breakdown",
         ):
             self.__dict__.pop(name, None)
 
@@ -1101,12 +1114,11 @@ class Character(
     # Character sheet counters. Each method applies one click and saves.
 
     def modify_arcana(self, mode):
+        arcana = self.current_arcana
         if mode == "restore":
-            if self.arcana < self.max_arcana:
-                self.arcana += 1
+            self.arcana = min(arcana + 1, self.max_arcana)
         elif mode == "use":
-            if self.arcana > 0:
-                self.arcana -= 1
+            self.arcana = max(arcana - 1, 0)
         self.save()
 
     def modify_grace(self, mode):
@@ -1361,8 +1373,16 @@ class Character(
         return self.max_arcana_breakdown().total
 
     @property
+    def current_arcana(self):
+        """The stored arcana, never above the max: a source that gave max arcana
+        (equipped riot gear, a powered body modification, a quirk) may be gone
+        since they were restored. Templates move the stored arcana with the max
+        (``counters_following_max``)."""
+        return max(min(self.arcana, self.max_arcana), 0)
+
+    @property
     def arcana_used(self):
-        return self.max_arcana - self.arcana
+        return self.max_arcana - self.current_arcana
 
     # Body Modifications
 
@@ -1422,6 +1442,10 @@ class Character(
     @property
     def rest_minimum_roll(self):
         return self.rest_minimum_roll_breakdown().total
+
+    @property
+    def spell_minimum_roll(self):
+        return self.spell_minimum_roll_breakdown().total
 
     @property
     def rerolls(self):
@@ -1540,25 +1564,36 @@ class Character(
     def evasion(self):
         return self.evasion_breakdown().total
 
+    # Every rest roll has one die fewer per biostrain tier (``bio_strain_tier``).
+
     @property
     def rest_wound_dice(self):
-        return (
+        return max(
             self.get_attribute_value("resistance")
             + self.get_attribute_value("endurance")
             + self.get_attribute_value("willpower")
+            - self.bio_strain_tier,
+            0,
         )
 
     @property
     def rest_arcana_dice(self):
-        return (
+        return max(
             self.get_attribute_value("charm")
             + self.get_attribute_value("conscientiousness")
             + self.get_attribute_value("willpower")
+            - self.bio_strain_tier,
+            0,
         )
 
     @property
     def rest_stress_dice(self):
-        return self.get_attribute_value("willpower") + self.get_attribute_value("logic")
+        return max(
+            self.get_attribute_value("willpower")
+            + self.get_attribute_value("logic")
+            - self.bio_strain_tier,
+            0,
+        )
 
     @property
     def weaponless_attack_dice(self):
@@ -1598,7 +1633,7 @@ class Character(
         return max(ic, rc, wc)
 
     def randomize(self, reputation):
-        with self.health_following_max():
+        with self.counters_following_max():
             while reputation > 0:
                 template = (
                     Template.objects.choosable_for(self)

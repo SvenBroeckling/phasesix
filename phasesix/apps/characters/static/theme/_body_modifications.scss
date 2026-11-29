@@ -332,6 +332,11 @@
     background: rgba(var(--bs-body-bg-rgb), .55);
   }
 
+  // More sockets taken than there are: the biostrain there counts double.
+  &.is-overloaded {
+    border-color: rgba(var(--bs-warning-rgb), .7);
+  }
+
   &.is-head { grid-area: head; }
   &.is-torso { grid-area: torso; }
   &.is-left-arm { grid-area: left-arm; }
@@ -446,6 +451,13 @@
   margin: .45rem 0 0;
   padding: 0;
   list-style: none;
+}
+
+.body-socket-overload {
+  margin: .35rem 0 0;
+  color: var(--bs-warning-text-emphasis);
+  font-size: .8rem;
+  line-height: 1.3;
 }
 
 .body-socket-empty {

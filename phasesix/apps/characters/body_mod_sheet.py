@@ -2,23 +2,26 @@
 plate with its socket locations around the figure, and the instruments for energy and
 biostrain, in the vehicle tab's visual language (``vehicle_sheet``).
 
-The rules come from the rulebook ("Körpermodifikationen"):
-
-- Biostrain: half of it, rounded up, is added to the minimum roll of every healing
-  (and of spells where the world has magic). Above 5, 10 and 15 the character's
-  Endurance drops by 1, 2 or 3 and every rest roll has as many dice fewer.
-- Energy (``apps.characters.energy``): a deficit takes consumers offline; a surplus of
-  10 mA or more risks a discharge whenever an activatable modification is switched on
-  (a Resistance roll, the minimum roll raised by the surplus).
+The rules (``apps.characters.body_rules``) come from the rulebook ("Körpermodifikationen"):
+biostrain tiers, half the biostrain on the minimum roll of rest rolls and spells, the
+double biostrain of an overloaded socket location, and the discharge risk of an energy
+surplus. The values themselves come from the character (``Character.bio_strain_breakdown``,
+``Character.body_modification_power``), so the tab, the sidebars and the rolls agree.
 """
 
-import math
 from dataclasses import dataclass, field
 
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 
 from apps.body_modifications.models import SocketLocation
+from apps.characters.body_rules import (
+    STRAIN_TIERS,
+    SURPLUS_RISK_MA,
+    discharge_minimum_roll_bonus,
+    strain_minimum_roll,
+    strain_tier,
+)
 
 #: Where a socket location sits on the plate (a grid area around the figure).
 SOCKET_PLACES = {
@@ -29,11 +32,8 @@ SOCKET_PLACES = {
     "left_leg": "left-leg",
     "right_leg": "right-leg",
 }
-#: The biostrain track's length and its tiers (the rulebook's "greater than").
+#: The biostrain track's length (the tiers are ``body_rules.STRAIN_TIERS``).
 STRAIN_TRACK = 20
-STRAIN_TIERS = (5, 10, 15)
-#: From this surplus on, switching on an activatable modification risks a discharge.
-SURPLUS_RISK_MA = 10
 
 
 @dataclass
@@ -78,6 +78,11 @@ class Socket:
         return self.free + self.used
 
     @property
+    def overloaded(self):
+        """More sockets taken than the location has: its biostrain counts double."""
+        return self.free < 0
+
+    @property
     def pips(self):
         """``True`` per used socket, ``False`` per free one (at most 8 shown)."""
         return ([True] * self.used + [False] * max(self.free, 0))[:8]
@@ -92,12 +97,12 @@ class Strain:
 
     @property
     def tier(self):
-        return sum(1 for limit in STRAIN_TIERS if self.value > limit)
+        return strain_tier(self.value)
 
     @property
     def minimum_roll(self):
-        """Added to the minimum roll of healing (and spells)."""
-        return math.ceil(max(self.value, 0) / 2)
+        """Added to the minimum roll of rest rolls (and spells)."""
+        return strain_minimum_roll(self.value)
 
     @property
     def cells(self):
@@ -113,7 +118,7 @@ class Strain:
         lines = []
         if self.minimum_roll:
             lines.append(
-                (_("Healing and spells") if self.magic else _("Healing"))
+                (_("Rest rolls and spells") if self.magic else _("Rest rolls"))
                 + ": "
                 + str(_("minimum roll +%(amount)s") % {"amount": self.minimum_roll})
             )
@@ -139,6 +144,8 @@ class Energy:
     """The energy balance (``Character.body_modification_power``) as a meter."""
 
     power: object
+    #: The character's minimum roll, the base of the discharge roll's.
+    minimum_roll: int = 5
 
     @property
     def supply(self):
@@ -166,6 +173,16 @@ class Energy:
     @property
     def surplus_risk(self):
         return self.free >= SURPLUS_RISK_MA
+
+    @property
+    def discharge_bonus(self):
+        """What the surplus adds to the discharge roll's minimum roll."""
+        return discharge_minimum_roll_bonus(self.free)
+
+    @property
+    def discharge_minimum_roll(self):
+        """The minimum roll of the Resistance roll against a discharge."""
+        return self.minimum_roll + self.discharge_bonus
 
 
 @dataclass
@@ -239,7 +256,7 @@ def body_panel(character):
         )
     return BodyPanel(
         sockets=sockets,
-        energy=Energy(power),
+        energy=Energy(power, character.minimum_roll),
         strain=Strain(
             character.bio_strain, bool(character.extension_enabled.get("magic"))
         ),

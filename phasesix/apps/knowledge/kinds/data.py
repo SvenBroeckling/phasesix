@@ -275,7 +275,7 @@ def _values(character):
             f"{character.health}/{character.max_health}",
             f"boost {character.boost}",
         ],
-        "Arcana": [f"{character.arcana}/{character.max_arcana}"],
+        "Arcana": [f"{character.current_arcana}/{character.max_arcana}"],
         "Stress": [f"{character.stress}"],
         "Protection": [f"base {character.base_protection}", *protection],
         "Templates": [t.template.name for t in templates],

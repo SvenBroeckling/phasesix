@@ -49,8 +49,9 @@
               {% endblocktrans %}
               {% for row in energy.power.offline %}{{ row.body_modification.name }}{% if not forloop.last %}, {% endif %}{% endfor %}
             {% elif energy.surplus_risk %}
-              {% blocktrans trimmed with free=energy.free %}
-                {{ free }} mA surplus: switching on an active modification takes a Resistance roll against a discharge.
+              {% blocktrans trimmed with free=energy.free roll=energy.discharge_minimum_roll bonus=energy.discharge_bonus %}
+                {{ free }} mA surplus: switching on an active modification takes a Resistance roll against a discharge,
+                minimum roll {{ roll }}+ (+{{ bonus }} for the surplus).
               {% endblocktrans %}
             {% else %}
               {% blocktrans trimmed with free=energy.free %}{{ free }} mA free{% endblocktrans %}
@@ -79,7 +80,7 @@
           {% endif %}
           {% if strain.next_limit is not None %}
             <p class="body-gauge-note">
-              {% blocktrans trimmed with limit=strain.next_limit|add:1 %}From {{ limit }}: Endurance and rest dice drop.{% endblocktrans %}
+              {% blocktrans trimmed with limit=strain.next_limit|add:1 %}From {{ limit }}: Endurance and rest dice drop one more.{% endblocktrans %}
             </p>
           {% endif %}
         </section>
