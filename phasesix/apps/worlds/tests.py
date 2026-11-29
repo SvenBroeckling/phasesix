@@ -3,6 +3,7 @@ from io import BytesIO
 
 from django.conf import settings
 from django.contrib.auth.models import User
+from django.contrib.staticfiles import finders
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.templatetags.static import static
@@ -266,7 +267,9 @@ class WikiPageOpenGraphImageTests(TestCase):
                 self.assertEqual(url.count("://"), 1)
 
 
-@override_settings(ALLOWED_HOSTS=["phasesix.org", "tr.test", "nx.test", "other.test"])
+@override_settings(
+    ALLOWED_HOSTS=["phasesix.org", "tr.test", "nx.test", "sl.test", "other.test"]
+)
 class BrandOpenGraphImageTests(TestCase):
     """Pages without an image of their own get the default og:image of the brand."""
 
@@ -275,6 +278,7 @@ class BrandOpenGraphImageTests(TestCase):
         for slug, host in (
             ("tirakans-reiche", "tr.test"),
             ("nexus", "nx.test"),
+            ("projekt-2070", "sl.test"),
             ("other", "other.test"),
         ):
             World.objects.create(
@@ -290,6 +294,7 @@ class BrandOpenGraphImageTests(TestCase):
             ("phasesix.org", "phasesix.jpg"),
             ("tr.test", "tirakans-reiche.jpg"),
             ("nx.test", "nexus.jpg"),
+            ("sl.test", "sternlos.jpg"),
             ("other.test", "phasesix.jpg"),
         ):
             with self.subTest(host=host):
@@ -308,6 +313,10 @@ class BrandOpenGraphImageTests(TestCase):
                     match.group(1),
                     absolute_url(static(f"img/og/{image}"), host),
                 )
+                with Image.open(finders.find(f"img/og/{image}")) as og_image:
+                    self.assertEqual(
+                        (og_image.format, og_image.size), ("JPEG", (1200, 630))
+                    )
 
 
 class OpenGraphPreviewTests(TestCase):

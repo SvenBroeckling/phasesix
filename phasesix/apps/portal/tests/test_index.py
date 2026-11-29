@@ -5,6 +5,7 @@ from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
+from django.templatetags.static import static
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
@@ -13,6 +14,7 @@ from apps.armory.models import CurrencyMap
 from apps.campaigns.models import Campaign
 from apps.characters.models import Character, Pronoun
 from apps.plots.models import Location, Plot, PlotElement
+from apps.portal.templatetags.portal_extras import absolute_url
 from apps.portal.views import IndexView
 from apps.rules.models import Extension, Lineage
 from apps.table.models import Table
@@ -256,6 +258,8 @@ class AnonymousIndexTests(IndexTestData):
         self.assertEqual(response.context["lead_image"], lead_image)
         self.assertIsNone(response.context["hero_fallback_image"])
         self.assertContains(response, lead_image.image.url)
+        # The link preview keeps the brand's default image, not the cut-out.
+        self.assertEqual(self.og_image(response), self.default_og_image(BRAND_HOST))
         self.assertEqual(response.context["showcase_character"], self.brand_character)
         self.assertEqual(response.context["showcase_campaign"], self.brand_campaign)
         self.assertEqual(response.context["tour_world"], self.brand)
@@ -276,6 +280,20 @@ class AnonymousIndexTests(IndexTestData):
         self.assertEqual(
             {self.get_index().context["lead_image"] for _ in range(30)}, {own, other}
         )
+        self.assertEqual(
+            self.og_image(self.get_index()), self.default_og_image("phasesix.org")
+        )
+
+    @staticmethod
+    def og_image(response):
+        return re.search(
+            r'<meta property="og:image" content="([^"]+)"', response.text
+        ).group(1)
+
+    @staticmethod
+    def default_og_image(host):
+        image = "phasesix.jpg"  # The test brand has no image of its own.
+        return absolute_url(static(f"img/og/{image}"), host)
 
 
 class LoggedInIndexTests(IndexTestData):

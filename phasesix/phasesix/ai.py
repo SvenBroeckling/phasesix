@@ -7,10 +7,11 @@ from django.conf import settings
 from openai import OpenAI
 
 
-def get_client():
+def get_client(**options):
+    """An OpenAI client; ``options`` (``timeout``, ``max_retries``, ...) go to it."""
     if not settings.OPENAI_API_KEY:
         raise ValueError("OpenAI API key is not configured.")
-    return OpenAI(api_key=settings.OPENAI_API_KEY)
+    return OpenAI(api_key=settings.OPENAI_API_KEY, **options)
 
 
 def response_text(response):

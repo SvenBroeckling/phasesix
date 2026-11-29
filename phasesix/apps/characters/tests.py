@@ -589,6 +589,10 @@ class CharacterLeadImageServiceTests(StartPageTestCase):
         self.assertEqual(kwargs["model"], "gpt-image-2.5-flare")
         self.assertEqual(kwargs["background"], "transparent")
         self.assertEqual(kwargs["output_format"], "png")
+        self.assertEqual(
+            self.openai.call_args.kwargs,
+            {"api_key": "test-key", "timeout": 90, "max_retries": 0},
+        )
 
     def test_a_portrait_in_a_format_openai_does_not_take_is_sent_as_png(self):
         self.edit.return_value = images_response(transparent_png())
