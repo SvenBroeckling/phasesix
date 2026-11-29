@@ -38,10 +38,13 @@ class WeaponAdmin(ModelAdmin):
     list_display = (
         "name_de",
         "name_en",
+        "rarity",
         "price",
     )
+    list_editable = ("rarity",)
     list_filter = (
         ShortDescriptionListFilter,
+        "rarity",
         "is_hand_to_hand_weapon",
         "is_homebrew",
         "type",
@@ -63,7 +66,7 @@ class WeaponAdmin(ModelAdmin):
                     ),
                     ("extensions",),
                     ("attack_modes",),
-                    ("type", "weight", "price"),
+                    ("type", "rarity", "weight", "price"),
                     (
                         "description_de",
                         "description_en",

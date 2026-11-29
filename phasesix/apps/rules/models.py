@@ -108,7 +108,12 @@ class ModifierBaseQuerySet(models.QuerySet):
         )
 
 
-MODIFIER_RELATIONS = ("attribute", "skill", "knowledge", "unlocks_spell_origin")
+MODIFIER_RELATIONS = (
+    "attribute",
+    "skill",
+    "knowledge__skill",
+    "unlocks_spell_origin",
+)
 
 
 def modifiers_for_qs(qs):
@@ -123,6 +128,7 @@ def modifiers_for_qs(qs):
     attribute_totals = {}
     skill_totals = {}
     knowledge_totals = {}
+    knowledge_skill_names = {}
     spell_origin_names = set()
 
     aspect_label_map = dict(CHARACTER_ASPECT_CHOICES)
@@ -150,6 +156,8 @@ def modifiers_for_qs(qs):
             knowledge_totals[name] = (
                 knowledge_totals.get(name, 0) + row.knowledge_modifier
             )
+            if row.knowledge.skill_id is not None:
+                knowledge_skill_names[str(name)] = row.knowledge.skill.name
         if row.unlocks_spell_origin_id is not None:
             spell_origin_names.add(row.unlocks_spell_origin.name)
 
@@ -185,6 +193,14 @@ def modifiers_for_qs(qs):
         }
         if knowledge:
             mods["knowledge"] = knowledge
+            # The skill a knowledge is rolled with ("Hacken (Mechanik) +1").
+            knowledge_skills = {
+                name: str(knowledge_skill_names[name])
+                for name in knowledge
+                if name in knowledge_skill_names
+            }
+            if knowledge_skills:
+                mods["knowledge_skills"] = knowledge_skills
     if spell_origin_names:
         mods["spell_origins"] = {str(name): True for name in sorted(spell_origin_names)}
 
@@ -510,6 +526,39 @@ class Lineage(HomebrewModel, PhaseSixModel, metaclass=TransMeta):
     def __str__(self):
         return self.name
 
+    def as_dict(self):
+        """The lineage's base values, as the rulebook prints them with its
+        template (``Template.as_dict``)."""
+        return {
+            "name": self.name,
+            "npc_only": self.npc_only,
+            "max_health": self.base_max_health,
+            "max_stress": self.base_max_stress,
+            "base_stress": self.base_base_stress,
+            "max_arcana": self.base_max_arcana,
+            "spell_points": self.base_spell_points,
+            "actions": self.base_actions,
+            "minimum_roll": self.base_minimum_roll,
+            "bonus_dice": self.base_bonus_dice,
+            "destiny_dice": self.base_destiny_dice,
+            "rerolls": self.base_rerolls,
+            "evasion": self.base_evasion,
+            "protection": self.base_protection,
+            "languages": self.base_languages,
+            "contacts": self.base_contacts,
+            "template_points": self.template_points,
+            "bio_strain": self.base_bio_strain,
+            "energy": self.base_energy,
+            "sockets": {
+                "head": self.base_sockets_head,
+                "torso": self.base_sockets_torso,
+                "left_arm": self.base_sockets_left_arm,
+                "right_arm": self.base_sockets_right_arm,
+                "left_leg": self.base_sockets_left_leg,
+                "right_leg": self.base_sockets_right_leg,
+            },
+        }
+
 
 class Attribute(models.Model, metaclass=TransMeta):
     KIND_CHOICES = (
@@ -642,7 +691,7 @@ class TemplateCategory(SearchableCardListMixin, models.Model, metaclass=TransMet
                 obj.as_dict()
                 for obj in exclude_homebrew(
                     self.child_item_qs(extension_qs=extension_qs)
-                )
+                ).prefetch_related("lineage_set")
             ],
         }
 
@@ -794,7 +843,19 @@ class Template(MaterialDetailMixin, HomebrewModel, PhaseSixModel, metaclass=Tran
             "is_mastery": self.is_mastery,
             "npc_only": self.npc_only,
             "modifiers": modifiers_for_qs(self.templatemodifier_set.all()),
+            # The base values of the lineage this template stands for (a template
+            # of the "lineage" category); None for every other template.
+            "lineage": self.lineage_dict(),
         }
+
+    def lineage_dict(self):
+        """The base values of the canon lineage whose template this is, or None.
+        Uses a prefetch of ``lineage_set`` when the caller made one."""
+        lineages = sorted(
+            (lineage for lineage in self.lineage_set.all() if not lineage.is_homebrew),
+            key=lambda lineage: lineage.pk,
+        )
+        return lineages[0].as_dict() if lineages else None
 
 
 class TemplateModifier(ModifierBase):
@@ -1154,6 +1215,8 @@ class Foe(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
             "group_size": self.group_size,
             "features": [feature.as_dict() for feature in self.foefeature_set.all()],
             "protections": [p.as_dict() for p in self.foeprotection_set.all()],
+            # "actions" is the list above; this is the actions per round.
+            "action_count": self.actions,
         }
 
 

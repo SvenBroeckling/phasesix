@@ -285,6 +285,9 @@ class Weapon(
 
     weight = models.DecimalField(_("weight"), decimal_places=2, max_digits=6)
     price = models.DecimalField(_("price"), decimal_places=2, max_digits=8)
+    rarity = models.CharField(
+        _("rarity"), max_length=1, default="c", choices=RARITY_CHOICES
+    )
 
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -317,6 +320,9 @@ class Weapon(
             "weight": self.weight,
             "price": int(self.price),
             "keywords": [kw.as_dict() for kw in self.weaponkeyword_set.all()],
+            # As Item's: the label; the code beside it.
+            "rarity": self.get_rarity_display(),
+            "rarity_code": self.rarity,
         }
 
 
