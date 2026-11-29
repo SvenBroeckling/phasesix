@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 11:12+0000\n"
+"POT-Creation-Date: 2026-11-29 11:58+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -4571,7 +4571,7 @@ msgstr "Basiswert"
 #: apps/characters/models/traits.py:125
 #: apps/characters/templates/characters/sidebar/attribute.html:17
 #: apps/characters/templatetags/characters_extras.py:444
-#: apps/characters/tests.py:2853
+#: apps/characters/tests.py:2861
 msgid "Manual adjustment"
 msgstr "Manuelle Anpassung"
 
@@ -4699,30 +4699,30 @@ msgstr "Ist betriebsbereit"
 msgid "installed machinery"
 msgstr "Eingebaute Aufbauten"
 
-#: apps/characters/openai.py:57
+#: apps/characters/openai.py:60
 msgid "This character does not have an image."
 msgstr "Dieser Charakter hat kein Bild."
 
-#: apps/characters/openai.py:63
+#: apps/characters/openai.py:66
 msgid "The OpenAI API key is not configured."
 msgstr "Es ist kein OpenAI-API-Schlüssel eingerichtet."
 
-#: apps/characters/openai.py:80
+#: apps/characters/openai.py:83
 #, python-format
 msgid "OpenAI refused the image (%(model)s): %(error)s"
 msgstr "OpenAI hat das Bild abgelehnt (%(model)s): %(error)s"
 
-#: apps/characters/openai.py:90
+#: apps/characters/openai.py:93
 msgid "OpenAI could not be reached. Please try again later."
 msgstr "OpenAI ist nicht erreichbar. Bitte versuche es später erneut."
 
-#: apps/characters/openai.py:104
+#: apps/characters/openai.py:107
 #, python-format
 msgid "OpenAI returned no image with a transparent background (%(model)s)."
 msgstr ""
 "OpenAI hat kein Bild mit transparentem Hintergrund geliefert (%(model)s)."
 
-#: apps/characters/openai.py:137
+#: apps/characters/openai.py:140
 msgid "The character image could not be read."
 msgstr "Das Charakterbild ließ sich nicht lesen."
 
@@ -6671,7 +6671,7 @@ msgstr ""
 "<strong>%(template)s</strong> gehört zur Entwicklung dieses Charakters."
 
 #: apps/characters/templates/characters/modals/remove_template.html:13
-#: apps/characters/tests.py:3755
+#: apps/characters/tests.py:3763
 msgid ""
 "Characters keep their templates as they develop. Removing one is an "
 "exception, for example to correct a mistake or because the group agreed on "
@@ -7016,7 +7016,7 @@ msgstr "Bildung"
 
 #: apps/characters/templates/characters/sidebar/_breakdown_compact_row.html:19
 #: apps/characters/templates/characters/sidebar/_breakdown_fold.html:18
-#: apps/characters/tests.py:2941
+#: apps/characters/tests.py:2949
 msgid "Nothing changes this value."
 msgstr "Nichts verändert diesen Wert."
 
@@ -7034,7 +7034,7 @@ msgstr[1] "%(counter)s Quellen"
 
 #: apps/characters/templates/characters/sidebar/_breakdown_fold.html:41
 #: apps/characters/templates/characters/sidebar/_breakdown_fold.html:60
-#: apps/characters/tests.py:2852
+#: apps/characters/tests.py:2860
 msgid "Total"
 msgstr "Gesamt"
 
@@ -13580,6 +13580,33 @@ msgstr "Charakterschablonen"
 msgid "Spell Templates"
 msgstr "Zauberschablonen"
 
+#: apps/rulebook/templates/rulebook/_worldbook.html:13
+#, python-format
+msgid "Title page of %(title)s"
+msgstr "Titelseite von %(title)s"
+
+#: apps/rulebook/templates/rulebook/_worldbook.html:40
+#, python-format
+msgid "Downloads for %(title)s"
+msgstr "Downloads für %(title)s"
+
+#: apps/rulebook/templates/rulebook/_worldbook.html:63
+#: apps/rulebook/templates/rulebook/_worldbook.html:65
+msgid "Not available yet"
+msgstr "Noch nicht verfügbar"
+
+#: apps/rulebook/templates/rulebook/_worldbook.html:76
+msgid "No PDF yet"
+msgstr "Noch kein PDF"
+
+#: apps/rulebook/templates/rulebook/_worldbook.html:77
+msgid ""
+"This book is still in the works. The rulebook and the character sheet will "
+"be here once it is out."
+msgstr ""
+"Das Buch entsteht noch. Regelwerk und Charakterbogen stehen hier, sobald es "
+"erschienen ist."
+
 #: apps/rulebook/templates/rulebook/chapter_detail.html:5
 #: apps/search/providers/rulebook.py:15 apps/search/providers/rulebook.py:16
 #: phasesix/settings.py:548
@@ -13592,21 +13619,17 @@ msgstr "Regelbuch"
 msgid "Chapters"
 msgstr "Kapitel"
 
+#: apps/rulebook/templates/rulebook/download.html:4
 #: apps/rulebook/templates/rulebook/download.html:5
-#: apps/rulebook/templates/rulebook/download.html:6
-#: apps/rulebook/templates/rulebook/download.html:9
+#: apps/rulebook/templates/rulebook/download.html:8
 msgid "Download rulebook"
 msgstr "Regelbuch herunterladen"
 
-#: apps/rulebook/templates/rulebook/download.html:61
-msgid "Download german"
-msgstr "Herunterladen (deutsch)"
+#: apps/rulebook/templates/rulebook/download.html:32
+msgid "Each book is a complete game, free to download."
+msgstr "Jedes Buch ist ein vollständiges Spiel und kostenlos herunterzuladen."
 
-#: apps/rulebook/templates/rulebook/download.html:68
-msgid "Download english"
-msgstr "Herunterladen (englisch)"
-
-#: apps/rulebook/templates/rulebook/download.html:78
+#: apps/rulebook/templates/rulebook/download.html:41
 msgid "No rulebook downloads are available."
 msgstr "Keine Regelbuchdownloads verfügbar."
 
@@ -13669,6 +13692,18 @@ msgstr "Schwächen"
 #: apps/rulebook/templates/rulebook/pdf/toc.html:55
 msgid "Table of contents"
 msgstr "Inhaltsverzeichnis"
+
+#: apps/rulebook/views.py:15
+msgid "Rulebook for screens"
+msgstr "Regelwerk für den Bildschirm"
+
+#: apps/rulebook/views.py:16
+msgid "Rulebook for printing"
+msgstr "Regelwerk zum Drucken"
+
+#: apps/rulebook/views.py:17
+msgid "Character sheet"
+msgstr "Charakterbogen"
 
 #: apps/rules/admin.py:62
 msgid "World configuration"
@@ -22047,7 +22082,7 @@ msgstr "KI-Bilder"
 msgid "Domains and units"
 msgstr "Domains und Einheiten"
 
-#: apps/worlds/context_processors.py:35
+#: apps/worlds/context_processors.py:36
 msgid ""
 "Phase Six is a simple, adaptable set of rules for roleplaying adventures, "
 "designed to suit a wide variety of settings and themes. The system requires "
@@ -23493,6 +23528,12 @@ msgstr "Bereiche"
 #: templates/shared/page_toolbar.html:41
 msgid "Page actions"
 msgstr "Seitenaktionen"
+
+#~ msgid "Download german"
+#~ msgstr "Herunterladen (deutsch)"
+
+#~ msgid "Download english"
+#~ msgstr "Herunterladen (englisch)"
 
 #~ msgid "Name and removal"
 #~ msgstr "Name und Entfernen"

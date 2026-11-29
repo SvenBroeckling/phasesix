@@ -277,13 +277,10 @@ class DownloadViewTests(TestCase):
             response.context["book_font_stylesheets"],
         )
 
-    def test_a_brand_domain_shows_every_book_its_own_first(self):
+    def test_a_brand_domain_shows_only_its_own_book(self):
         response = self.get_books("de", HTTP_HOST=STERNLOS_HOST)
 
         books = response.context["books"]
-        self.assertEqual(
-            [entry.brand for entry in books],
-            ["sternlos", "phasesix", "tirakan", "nexus"],
-        )
+        self.assertEqual([entry.brand for entry in books], ["sternlos"])
         # The book's website is this site: no link to it.
         self.assertEqual(books[0].website_host, "")

@@ -111,21 +111,20 @@ def book_downloads(book, languages, host):
 
 
 class DownloadView(ListView):
-    """Every world book with its downloads; on a world's own domain its book comes first."""
+    """Every world book with its downloads; a world's own domain shows only its book."""
 
     template_name = "rulebook/download.html"
     model = WorldBook
 
     def get_queryset(self):
-        return WorldBook.objects.select_related("world")
+        books = WorldBook.objects.select_related("world")
+        if self.request.world:
+            books = books.filter(world=self.request.world)
+        return books
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        world = self.request.world
-        books = sorted(
-            context["object_list"],
-            key=lambda book: (not world or book.world_id != world.pk, book.ordering),
-        )
+        books = sorted(context["object_list"], key=lambda book: book.ordering)
         languages = visitor_languages()
         host = self.request.get_host().partition(":")[0]
         context["books"] = [book_downloads(book, languages, host) for book in books]
