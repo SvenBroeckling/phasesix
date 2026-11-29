@@ -16,6 +16,25 @@ from phasesix.models import PhaseSixModel
 #: by English name, the first one that exists.
 DEFAULT_BREWING_KNOWLEDGE = ("Alchemy", "Chemistry")
 
+#: ``Recipe.as_dict``'s default: look the default knowledge up itself.
+_LOOK_UP = object()
+
+
+def default_brewing_knowledge():
+    """The first of ``DEFAULT_BREWING_KNOWLEDGE`` that exists (with its
+    skill), or None; one query."""
+    from apps.rules.models import Knowledge
+
+    found = {
+        knowledge.name_en: knowledge
+        for knowledge in Knowledge.objects.select_related("skill").filter(
+            name_en__in=DEFAULT_BREWING_KNOWLEDGE
+        )
+    }
+    return next(
+        (found[name] for name in DEFAULT_BREWING_KNOWLEDGE if name in found), None
+    )
+
 
 class RecipeDifficulty(models.Model, metaclass=TransMeta):
     """How hard a recipe is to brew: the brewing roll's minimum roll rises by
@@ -71,16 +90,25 @@ class RecipeCategory(SearchableCardListMixin, PhaseSixModel, metaclass=TransMeta
         return self.name
 
     def child_item_qs(self, extension_qs=None):
+        recipes = self.recipe_set.select_related(
+            "category", "difficulty", "knowledge__skill", "result_item"
+        ).prefetch_related(
+            "extensions",
+            "recipeingredient_set__ingredient__type",
+            "recipeingredient_set__unit",
+        )
         if extension_qs is not None:
-            return self.recipe_set.for_extensions(extension_qs).distinct()
-        return self.recipe_set.distinct()
+            return recipes.for_extensions(extension_qs).distinct()
+        return recipes.distinct()
 
     def as_dict(self, extension_qs=None):
+        # The default brewing knowledge, looked up once for the category.
+        default_knowledge = default_brewing_knowledge()
         return {
             "name": self.name,
             "description": self.description,
             "objects": [
-                obj.as_dict()
+                obj.as_dict(default_knowledge=default_knowledge)
                 for obj in exclude_homebrew(
                     self.child_item_qs(extension_qs=extension_qs)
                 )
@@ -144,21 +172,20 @@ class Recipe(HomebrewModel, PhaseSixModel, metaclass=TransMeta):
     @property
     def brewing_knowledge(self):
         """The knowledge the brewing roll uses: the recipe's, or the default
-        (``DEFAULT_BREWING_KNOWLEDGE``); None where neither exists."""
+        (``default_brewing_knowledge``); None where neither exists."""
         if self.knowledge_id:
             return self.knowledge
-        from apps.rules.models import Knowledge
+        return default_brewing_knowledge()
 
-        for name in DEFAULT_BREWING_KNOWLEDGE:
-            knowledge = (
-                Knowledge.objects.select_related("skill").filter(name_en=name).first()
-            )
-            if knowledge is not None:
-                return knowledge
-        return None
-
-    def as_dict(self):
-        knowledge = self.brewing_knowledge
+    def as_dict(self, default_knowledge=_LOOK_UP):
+        """``default_knowledge``: the default brewing knowledge, when the
+        caller looked it up once for many recipes."""
+        if self.knowledge_id:
+            knowledge = self.knowledge
+        elif default_knowledge is _LOOK_UP:
+            knowledge = default_brewing_knowledge()
+        else:
+            knowledge = default_knowledge
         return {
             "extensions": [
                 {"name": e.name, "identifier": e.identifier, "icon": e.fa_icon_latex}

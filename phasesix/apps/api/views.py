@@ -61,6 +61,22 @@ def _strip_wiki_tags_recursive(value):
     return strip_wiki_tags(value)
 
 
+def generic_book_extensions():
+    """The extensions of the generic PhaseSix book (decision 22, RB9): every
+    active one except the world extensions of worlds without a rulebook (no
+    ``WorldBook``, e.g. Froeleikrfold, Valken). The dump keeps an object when
+    one of its extensions is among them (``extension_q``, the rule of every
+    world's dump), so an object that only belongs to such worlds drops out,
+    while one that also has a book world, the core, a genre extension or an
+    epoch stays."""
+    # A world without an extension has no content to keep; NULLs would empty a NOT IN.
+    books = WorldBook.objects.filter(world__extension__isnull=False).values(
+        "world__extension"
+    )
+    bookless = Extension.objects.filter(type=Extension.TYPE_WORLD).exclude(pk__in=books)
+    return Extension.objects.active().exclude(pk__in=bookless)
+
+
 class DumpApiView(ApiKeyView):
     def get(self, request, *args, **kwargs):
         model_map = {
@@ -91,10 +107,11 @@ class DumpApiView(ApiKeyView):
         if kwargs["model"] == "vehicles":
             qs = exclude_homebrew(qs)
 
-        # The PhaseSix rulebook is the generic book and contains everything.
+        # The PhaseSix rulebook is the generic book: everything but what only
+        # worlds without a rulebook of their own have (RB9).
         world_identifier = request.GET.get("world") or "phasesix"
         if world_identifier == "phasesix":
-            extensions = Extension.objects.active()
+            extensions = generic_book_extensions()
         else:
             try:
                 world = World.objects.get(extension__identifier=world_identifier)
