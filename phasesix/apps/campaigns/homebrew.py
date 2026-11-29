@@ -320,7 +320,7 @@ def characters_using(obj):
 #: Rows outside the characters app that deleting a homebrew object deletes or
 #: empties, by ``(model label, field pointing at it)``, with what the delete
 #: modal says about them. The object's own parts (a foe's actions, a weapon's
-#: keywords, a template's own requirements, ...) go with it unmentioned.
+#: keywords, a template's modifiers, ...) go with it unmentioned.
 DELETE_EFFECTS = {
     ("plots.PlotElementFoe", "foe"): ngettext_lazy(
         "It is taken out of %(count)s plot part.",
@@ -350,11 +350,6 @@ DELETE_EFFECTS = {
     ("vehicles.VehicleMachinery", "weapon"): ngettext_lazy(
         "%(count)s piece of vehicle machinery loses it as its weapon.",
         "%(count)s pieces of vehicle machinery lose it as their weapon.",
-        "count",
-    ),
-    ("rules.TemplateRequirement", "required_template"): ngettext_lazy(
-        "%(count)s other template no longer requires it.",
-        "%(count)s other templates no longer require it.",
         "count",
     ),
     ("rules.Lineage", "template"): ngettext_lazy(

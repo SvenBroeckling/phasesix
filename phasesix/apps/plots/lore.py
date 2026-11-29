@@ -43,7 +43,7 @@ CHILD_ROWS = {
     "potions.recipe": ("recipeingredient_set",),
     "rulebook.book": ("chapter_set",),
     "rules.foe": ("foeaction_set", "foefeature_set", "foeprotection_set"),
-    "rules.template": ("templatemodifier_set", "templaterequirement_set"),
+    "rules.template": ("templatemodifier_set",),
     "vehicles.vehicle": (
         "vehicleprotection_set",
         "vehiclemount_set",

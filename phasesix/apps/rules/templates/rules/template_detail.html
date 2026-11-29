@@ -57,28 +57,6 @@
 {% endblock %}
 
 {% block material_cards %}
-  {% if required_templates %}
-    <section class="material-detail-card">
-      {% trans "Requirements" as title %}{% include "shared/_material_card_title.html" with title=title icon="fas fa-link" %}
-      <ul class="material-detail-link-chips">
-        {% for required in required_templates %}
-          <li><a href="{{ required.get_absolute_url }}">{{ required }}</a></li>
-        {% endfor %}
-      </ul>
-    </section>
-  {% endif %}
-
-  {% if unlocked_templates %}
-    <section class="material-detail-card">
-      {% trans "Unlocks" as title %}{% include "shared/_material_card_title.html" with title=title icon="fas fa-unlock" %}
-      <ul class="material-detail-link-chips">
-        {% for unlocked in unlocked_templates %}
-          <li><a href="{{ unlocked.get_absolute_url }}">{{ unlocked }}</a></li>
-        {% endfor %}
-      </ul>
-    </section>
-  {% endif %}
-
   {% if modifiers.spell_origins %}
     <section class="material-detail-card">
       {% trans "Magic Origin" as title %}{% include "shared/_material_card_title.html" with title=title icon="gi gi-lorc-fairy-wand" %}

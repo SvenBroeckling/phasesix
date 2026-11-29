@@ -547,7 +547,6 @@ class DumpApiViewRulesExportTests(TestCase):
             name_en="Mechanics",
             kind="p",
             reference_attribute_1=logic,
-            reference_attribute_2=logic,
         )
         self.hacking = Knowledge.objects.create(name_en="Hacking", skill=mechanics)
         self.cooking = Knowledge.objects.create(name_en="Cooking")

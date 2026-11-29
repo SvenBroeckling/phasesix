@@ -94,7 +94,6 @@ class CharacterTest(DataTestCase):
             name_de="Klettern",
             kind="p",
             reference_attribute_1=strength,
-            reference_attribute_2=strength,
         )
         core = Extension.objects.create(
             name_de="Core", identifier="core", type="x", is_mandatory=True
@@ -118,7 +117,6 @@ class CharacterTest(DataTestCase):
                 name_de=name,
                 kind="p",
                 reference_attribute_1=strength,
-                reference_attribute_2=strength,
             )
             skill.extensions.add(core)
             self.pc.characterskill_set.create(skill=skill)

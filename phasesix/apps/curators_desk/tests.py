@@ -110,7 +110,6 @@ class RollStatisticsViewTests(TestCase):
             name_en="Climbing",
             kind="p",
             reference_attribute_1=cls.strength,
-            reference_attribute_2=cls.mind,
         )
         cls.weapon_type = WeaponType.objects.create(name_de="Klingen")
         # Same name in both languages: its rolls count once.

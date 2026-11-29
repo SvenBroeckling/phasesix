@@ -597,12 +597,6 @@ class Skill(models.Model, metaclass=TransMeta):
         related_name="reference_attribute_1_set",
         on_delete=models.CASCADE,
     )
-    reference_attribute_2 = models.ForeignKey(
-        "rules.Attribute",
-        verbose_name=_("reference attribute 2"),
-        related_name="reference_attribute_2_set",
-        on_delete=models.CASCADE,
-    )
 
     class Meta:
         translate = ("name", "description")
@@ -865,19 +859,6 @@ class TemplateModifier(ModifierBase):
 
     def __str__(self):
         return self.template.name
-
-
-class TemplateRequirement(models.Model, metaclass=TransMeta):
-    template = models.ForeignKey(
-        Template, verbose_name=_("template"), on_delete=models.CASCADE
-    )
-    required_template = models.ForeignKey(
-        Template,
-        on_delete=models.CASCADE,
-        related_name="required_template_requirement_set",
-        blank=True,
-        null=True,
-    )
 
 
 class StatusEffect(PhaseSixModel, metaclass=TransMeta):
