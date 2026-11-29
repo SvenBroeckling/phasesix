@@ -1,4 +1,4 @@
-// Theme build marker: 2026-11-29 ST4: a calmer Sternlos
+// Theme build marker: 2026-11-29 ST5: no Sternlos scanlines
 
 @import "palette_sternlos";
 
@@ -12,7 +12,7 @@
  *   other headings slanted condensed sign lettering in upper case.
  * - Ratings: every page header carries the rating nobody wants, five empty stars and "0,0".
  * - Augmented reality: panels and cards wear teal HUD corner brackets instead of rounded frames.
- * - The street: scanlines over wet asphalt; on the start and world pages the epoch image fills the
+ * - The street: wet asphalt (no scanlines: they showed through inputs and text); on the start and world pages the epoch image fills the
  *   header, with still rain streaks over it.
  *
  * Kept quiet on purpose (ST4): dusty neon colours, hardly any glow, thin lines as separators and no
@@ -71,27 +71,13 @@ $sternlos-tube: $body-emphasis-color-dark;
 
 }
 
-/* ---- The street: asphalt and scanlines ---------------------------------------------------- */
+/* ---- The street: asphalt ---------------------------------------------------------------- */
 
 body {
     background:
         radial-gradient(ellipse 55% 40% at 95% -5%, rgba($sternlos-magenta, 0.05), transparent 70%),
         radial-gradient(ellipse 45% 35% at 0% 20%, rgba($sternlos-teal, 0.03), transparent 70%),
         var(--bs-body-bg);
-}
-
-// Scanlines on a fixed layer behind the content (the panels cover it), so scrolling repaints nothing.
-body::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background: repeating-linear-gradient(
-        0deg,
-        rgba(var(--bs-white-rgb), 0.022) 0 1px,
-        transparent 1px 3px
-    );
 }
 
 a {

@@ -157,8 +157,8 @@ restrained brand-specific overrides.
   a dusty magenta as primary and a muted teal as its partner neon, neon-tube
   titles (Tilt Neon) with only a faint glow, slanted condensed upper-case
   headings (Barlow Condensed italic), a "five empty stars, 0,0" rating chip on
-  every page header, teal HUD corner brackets on cards and tiles, faint
-  scanlines on the page, and the world image with still rain streaks behind the
+  every page header, teal HUD corner brackets on cards and tiles, no
+  scanlines (they showed through inputs and text), and the world image with still rain streaks behind the
   start page. The user found the brighter version sensory overloading: no
   striped caution bands, no glowing buttons, cards or tabs, thin lines as
   separators. Nothing moves or flickers: the user found an animated rain
