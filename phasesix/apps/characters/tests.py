@@ -197,27 +197,56 @@ class CharacterRecipeMechanicTests(TestCase):
         )
         self.client.force_login(self.user)
 
-    def test_brew_consumes_ingredients_and_tracks_prepared_amount(self):
-        CharacterItem.objects.create(
-            character=self.character,
-            item=self.herb,
-            quantity=4,
+    @patch("apps.campaigns.consumers.roll_and_send")
+    def test_brew_rolls_and_uses_up_the_ingredients_either_way(self, roll_and_send):
+        """RB5: the brewing roll needs the difficulty's successes against the
+        minimum roll plus its modifier (an 11 counts twice); a failure uses up
+        the ingredients and brews nothing; real dice count as brewed."""
+        self.difficulty.minimum_roll_modifier = 1
+        self.difficulty.successes_needed = 2
+        self.difficulty.save()
+        minimum = self.lineage.base_minimum_roll + 1
+        herbs = CharacterItem.objects.create(
+            character=self.character, item=self.herb, quantity=9
         )
+        url = reverse(
+            "characters:recipe_action",
+            kwargs={"pk": self.character_recipe.id, "mode": "brew"},
+        )
+        for dice, brewed, prepared, left in (
+            ([11, 3], True, 2, 6),
+            ([6, 5, 1], False, 2, 3),
+            (None, True, 4, 0),
+        ):
+            with self.subTest(dice=dice):
+                roll_and_send.return_value = dice
+                response = self.client.post(url)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["brewed"], brewed)
+                self.assertEqual(
+                    roll_and_send.call_args.kwargs["minimum_roll"], minimum
+                )
+                self.character_recipe.refresh_from_db()
+                self.assertEqual(self.character_recipe.prepared_amount, prepared)
+                self.assertEqual(
+                    CharacterItem.objects.filter(pk=herbs.pk)
+                    .values_list("quantity", flat=True)
+                    .first()
+                    or 0,
+                    left,
+                )
 
-        response = self.client.post(
-            reverse(
-                "characters:recipe_action",
-                kwargs={"pk": self.character_recipe.id, "mode": "brew"},
-            )
-        )
+    def test_the_brewing_knowledge_defaults_to_alchemy_then_chemistry(self):
+        from apps.rules.models import Knowledge
 
-        self.assertEqual(response.status_code, 200)
-        self.character_recipe.refresh_from_db()
-        self.assertEqual(self.character_recipe.prepared_amount, 2)
-        self.assertEqual(
-            self.character.characteritem_set.get(item=self.herb).quantity,
-            1,
-        )
+        self.assertIsNone(self.recipe.brewing_knowledge)
+        chemistry = Knowledge.objects.create(name_de="Chemie", name_en="Chemistry")
+        self.assertEqual(self.recipe.brewing_knowledge, chemistry)
+        alchemy = Knowledge.objects.create(name_de="Alchemie", name_en="Alchemy")
+        self.assertEqual(self.recipe.brewing_knowledge, alchemy)
+        herbalism = Knowledge.objects.create(name_de="Kräuter", name_en="Herbalism")
+        self.recipe.knowledge = herbalism
+        self.assertEqual(self.recipe.brewing_knowledge, herbalism)
 
     def test_brew_fails_when_ingredients_are_missing(self):
         CharacterItem.objects.create(
@@ -992,6 +1021,11 @@ class CharacterSheetEndpointTests(TestCase):
         self.post("modify_grace", self.owner, pk=pk, mode="restore")
         self.post("modify_attitude", pk=pk, mode="use")
         self.assertCharacter(grace=1, attitude=45)
+        # 0 to 100 (RB5).
+        for start, mode, expected in ((2, "use", 0), (98, "restore", 100)):
+            Character.objects.filter(pk=pk).update(attitude=start)
+            self.post("modify_attitude", pk=pk, mode=mode)
+            self.assertCharacter(attitude=expected)
 
         self.post("modify_grace", self.stranger, pk=pk, mode="restore")
         self.assertCharacter(grace=1)

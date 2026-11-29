@@ -173,6 +173,10 @@ class DumpApiViewRecipeTests(TestCase):
                             "description": "Restores health",
                             "category": "Potions",
                             "difficulty": "Simple",
+                            "knowledge": None,
+                            "knowledge_skill": None,
+                            "minimum_roll_modifier": 0,
+                            "successes_needed": 1,
                             "expected_amount": 2,
                             "result_item": "Healing draught",
                             "ingredients": [
@@ -248,8 +252,15 @@ class DumpApiViewWorldScopingTests(TestCase):
         self.disabled = Extension.objects.create(
             name_en="Disabled", identifier="disabled", is_active=False
         )
-        World.objects.create(name_en="Tirakan", slug="tirakan", extension=self.tirakan)
-        World.objects.create(name_en="Nexus", slug="nexus", extension=self.nexus)
+        book = Book.objects.create(name_en="Rules")
+        for name, extension in (("Tirakan", self.tirakan), ("Nexus", self.nexus)):
+            world = World.objects.create(
+                name_en=name, slug=name.lower(), extension=extension
+            )
+            # Both have a rulebook, so the generic book keeps their content (RB9).
+            WorldBook.objects.create(
+                world=world, book=book, book_title_en=name, book_claim_en="Claim"
+            )
 
         self.beasts = FoeType.objects.create(name_en="Beasts")
         self.robots = FoeType.objects.create(name_en="Robots")
@@ -294,6 +305,108 @@ class DumpApiViewWorldScopingTests(TestCase):
         ):
             with self.subTest(world=world):
                 self.assertEqual(self.foe_names(self.dump(world)), expected)
+
+    def test_the_generic_book_leaves_out_what_only_bookless_worlds_have(self):
+        """RB9: in the phasesix dump an object only of worlds without a rulebook
+        drops out, in every dumped kind; one that also has a book world or a
+        genre extension stays; the bookless world's own dump keeps it."""
+        from apps.armory.models import WeaponModification, WeaponModificationType
+        from apps.pantheon.models import Entity, EntityCategory
+        from apps.vehicles.models import Vehicle, VehicleMachinery, VehicleType
+
+        valken = Extension.objects.create(
+            name_en="Valken", identifier="valken", type="w"
+        )
+        World.objects.create(name_en="Valken", slug="valken", extension=valken)
+        mind = Attribute.objects.create(name_en="Mind", identifier="mind", kind="per")
+        spell_fields = {
+            "origin": SpellOrigin.objects.create(name_en="Arcane"),
+            "type": SpellType.objects.create(name_en="Hex", reference_attribute=mind),
+            "variant": SpellVariant.objects.create(name_en="Attack"),
+            "spell_point_cost": 1,
+            "rules_en": "-",
+        }
+        kinds = {
+            "templates": lambda n: Template.objects.create(
+                name_en=n,
+                category=TemplateCategory.objects.get_or_create(name_en="T")[0],
+            ),
+            "weapons": lambda n: Weapon.objects.create(
+                name_en=n,
+                type=WeaponType.objects.get_or_create(name_en="W")[0],
+                weight=1,
+                price=1,
+            ),
+            "weapon_modifications": lambda n: WeaponModification.objects.create(
+                name_en=n,
+                type=WeaponModificationType.objects.get_or_create(name_en="M")[0],
+                price=1,
+            ),
+            "riot_gear": lambda n: RiotGear.objects.create(
+                name_en=n,
+                type=RiotGearType.objects.get_or_create(name_en="R")[0],
+                weight=1,
+                price=1,
+            ),
+            "items": lambda n: Item.objects.create(
+                name_en=n,
+                type=ItemType.objects.get_or_create(name_en="I")[0],
+                weight=1,
+                price=1,
+            ),
+            "spells": lambda n: BaseSpell.objects.create(name_en=n, **spell_fields),
+            "spell_templates": lambda n: SpellTemplate.objects.create(
+                name_en=n,
+                category=SpellTemplateCategory.objects.get_or_create(name_en="S")[0],
+            ),
+            "body_modifications": lambda n: BodyModification.objects.create(
+                name_en=n,
+                description_en="-",
+                type=BodyModificationType.objects.get_or_create(name_en="B")[0],
+                price=1,
+            ),
+            "foes": lambda n: Foe.objects.create(name_en=n, type=self.beasts),
+            "recipes": lambda n: Recipe.objects.create(
+                name_en=n,
+                category=RecipeCategory.objects.get_or_create(name_en="P")[0],
+                difficulty=RecipeDifficulty.objects.get_or_create(name_en="D")[0],
+            ),
+            "vehicles": lambda n: Vehicle.objects.create(
+                name_en=n, type=VehicleType.objects.get_or_create(name_en="V")[0]
+            ),
+            "vehicle_machinery": lambda n: VehicleMachinery.objects.create(name_en=n),
+            "entities": lambda n: Entity.objects.create(
+                name_en=n, category=EntityCategory.objects.get_or_create(name_en="E")[0]
+            ),
+        }
+        variants = {
+            "only Valken": [valken],
+            "Valken and Tirakan": [valken, self.tirakan],
+            "Valken and Horror": [valken, self.horror],
+        }
+        for kind, make in kinds.items():
+            for variant, extensions in variants.items():
+                make(f"{kind}: {variant}").extensions.add(*extensions)
+
+        def names(world, kind):
+            response = self.dump(world, model=kind)
+            self.assertEqual(response.status_code, 200)
+            return {
+                obj["name"]
+                for category in response.json()
+                for obj in category["objects"]
+                if obj["name"].startswith(f"{kind}: ")
+            }
+
+        for kind in kinds:
+            with self.subTest(kind=kind):
+                self.assertEqual(
+                    names("phasesix", kind),
+                    {f"{kind}: Valken and Tirakan", f"{kind}: Valken and Horror"},
+                )
+                self.assertEqual(
+                    names("valken", kind), {f"{kind}: {v}" for v in variants}
+                )
 
     def test_spell_and_spell_template_dumps_follow_the_world(self):
         origin = SpellOrigin.objects.create(name_en="Arcane")
@@ -542,7 +655,8 @@ class DumpApiViewWorldScopingTests(TestCase):
 
 class DumpApiViewRulesExportTests(TestCase):
     """Keys the LaTeX rulebook prints: lineage base values on lineage templates,
-    the skill of a knowledge modifier and a weapon's rarity."""
+    the skill of a knowledge modifier, a weapon's rarity, a recipe's brewing
+    roll and the entities' alignment."""
 
     def setUp(self):
         user = User.objects.create_user(username="dump-user")
@@ -821,6 +935,83 @@ class DumpApiViewRulesExportTests(TestCase):
             ],
         )
 
+    def test_a_recipe_exports_its_brewing_roll(self):
+        from apps.potions.models import Recipe, RecipeCategory, RecipeDifficulty
+
+        self.cooking.name_en = "Alchemy"
+        self.cooking.save()
+        hard = RecipeDifficulty.objects.create(
+            name_en="Hard", minimum_roll_modifier=2, successes_needed=3
+        )
+        category = RecipeCategory.objects.create(name_en="Poisons")
+        for name, knowledge in (("Venom", self.hacking), ("Tonic", None)):
+            recipe = Recipe.objects.create(
+                name_en=name, category=category, difficulty=hard, knowledge=knowledge
+            )
+            recipe.extensions.add(self.core)
+
+        recipes = self.dump("recipes")
+
+        self.assertEqual(
+            {
+                name: (
+                    r["knowledge"],
+                    r["knowledge_skill"],
+                    r["minimum_roll_modifier"],
+                    r["successes_needed"],
+                )
+                for name, r in recipes.items()
+                if name in ("Venom", "Tonic")
+            },
+            # Without a knowledge of its own: the default, Alchemy.
+            {"Venom": ("Hacking", "Mechanics", 2, 3), "Tonic": ("Alchemy", None, 2, 3)},
+        )
+
+        # The default knowledge is looked up once, not per recipe.
+        def queries():
+            with CaptureQueriesContext(connection) as context:
+                self.dump("recipes")
+            return len(context.captured_queries)
+
+        before = queries()
+        for n in range(3):
+            Recipe.objects.create(
+                name_en=f"Tonic {n}", category=category, difficulty=hard
+            ).extensions.add(self.core)
+        self.assertEqual(queries(), before)
+
+    def test_entities_export_their_alignment(self):
+        from apps.pantheon.models import Entity, EntityCategory
+
+        gods = EntityCategory.objects.create(name_en="Gods")
+        for name, alignment in (("Algor", "good"), ("Morrak", "evil"), ("Wind", None)):
+            entity = Entity.objects.create(
+                name_en=name,
+                category=gods,
+                **({"alignment": alignment} if alignment else {}),
+            )
+            entity.extensions.add(self.core)
+
+        entities = self.dump("entities")
+
+        self.assertEqual(
+            {
+                name: (e["alignment"], e["alignment_code"])
+                for name, e in entities.items()
+            },
+            {
+                "Algor": ("good", "good"),
+                "Morrak": ("evil", "evil"),
+                "Wind": ("neutral", "neutral"),
+            },
+        )
+        self.assertTrue(
+            Entity.objects.get(name_en="Algor").is_opposed_to(
+                Entity.objects.get(name_en="Morrak")
+            )
+        )
+        self.assertFalse(Entity.objects.get(name_en="Wind").is_opposed_to("evil"))
+
 
 class DumpApiViewVehicleTests(TestCase):
     """VH7: vehicles by type and machinery by mount kind, canon of the world's extensions."""
@@ -844,8 +1035,15 @@ class DumpApiViewVehicleTests(TestCase):
         self.stars = Extension.objects.create(
             name_en="Stars", identifier="stars", type="w"
         )
-        World.objects.create(name_en="Sea", slug="sea", extension=self.sea)
-        World.objects.create(name_en="Stars", slug="stars", extension=self.stars)
+        book = Book.objects.create(name_en="Rules")
+        for name, extension in (("Sea", self.sea), ("Stars", self.stars)):
+            world = World.objects.create(
+                name_en=name, slug=name.lower(), extension=extension
+            )
+            # With a rulebook each, so the generic book keeps their vehicles (RB9).
+            WorldBook.objects.create(
+                world=world, book=book, book_title_en=name, book_claim_en="Claim"
+            )
         self.ships = VehicleType.objects.create(
             name_en="Ships", description_en="On water.", kind="water"
         )

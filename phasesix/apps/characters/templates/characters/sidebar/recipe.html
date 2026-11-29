@@ -15,8 +15,8 @@
               data-action-trigger-url="{% url 'characters:recipe_action' pk=object.id mode='brew' %}"
               class="btn btn-primary sidebar-roll"{% if not object.can_brew %} disabled{% endif %}>
         <i class="gi gi-lorc-cauldron" aria-hidden="true"></i>
-        <span class="sidebar-roll-label">{% trans 'Brew' %}</span>
-        {% if object.expected_amount > 1 %}<span class="sidebar-roll-dice">&times;{{ object.expected_amount }}</span>{% endif %}
+        <span class="sidebar-roll-label">{% trans 'Brew' %}{% if object.expected_amount > 1 %}<small>&times;{{ object.expected_amount }}</small>{% endif %}</span>
+        <span class="sidebar-roll-dice">{{ object.brewing_dice }}{% trans "d6" %}</span>
       </button>
       <button type="button"
               data-action-trigger-event-after="refresh-character-recipes,sidebar-right-refresh"
@@ -65,14 +65,32 @@
     </section>
   {% endif %}
 
-  {% if object.recipe.difficulty %}
+  {% with knowledge=object.brewing_knowledge %}
     <dl class="sidebar-facts">
       <div class="sidebar-fact">
         <dt><i class="gi gi-lorc-cauldron fa-fw" aria-hidden="true"></i> {% trans "Difficulty" %}</dt>
         <dd>{{ object.recipe.difficulty }}</dd>
       </div>
+      <div class="sidebar-fact">
+        <dt><i class="fas fa-dice-five fa-fw" aria-hidden="true"></i> {% trans "Brewing roll" %}</dt>
+        <dd>{% if knowledge %}{{ knowledge }}{% if knowledge.skill %} ({{ knowledge.skill }}){% endif %}, {% endif %}{{ object.brewing_dice }}{% trans "d6" %}</dd>
+      </div>
+      <div class="sidebar-fact">
+        <dt><i class="fas fa-bullseye fa-fw" aria-hidden="true"></i> {% trans "Minimum roll" %}</dt>
+        <dd>{{ object.brewing_minimum_roll }}+</dd>
+      </div>
+      <div class="sidebar-fact">
+        <dt><i class="fas fa-check fa-fw" aria-hidden="true"></i> {% trans "Successes needed" %}</dt>
+        <dd>{{ object.successes_needed }}</dd>
+      </div>
     </dl>
-  {% endif %}
+    <p class="sidebar-hero-note">
+      {% blocktrans trimmed %}
+        Brewing uses up the ingredients and rolls the knowledge with its skill against the minimum roll, raised by the
+        difficulty. With enough successes the brew succeeds; otherwise the ingredients are gone and nothing is brewed.
+      {% endblocktrans %}
+    </p>
+  {% endwith %}
 
   <div class="sidebar-prose">
     {{ object.recipe.description|phasesix_markup }}

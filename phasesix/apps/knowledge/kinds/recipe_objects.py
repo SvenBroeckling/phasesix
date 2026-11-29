@@ -43,7 +43,7 @@ from apps.potions.models import (
     RecipeIngredient,
     RecipeIngredientUnit,
 )
-from apps.rules.models import Extension
+from apps.rules.models import Extension, Knowledge
 
 
 def ingredient_items(user, recipe):
@@ -92,6 +92,23 @@ def item_link(item):
     return f"[{item.name}]({target})" if target else item.name
 
 
+def brewing_roll_text(recipe):
+    """``Alchemy (Nature), minimum roll +1, 2 successes`` (``(default)`` when
+    the recipe names no knowledge)."""
+    knowledge = recipe.brewing_knowledge
+    if knowledge is None:
+        name = "no brewing knowledge"
+    else:
+        name = knowledge.name + (f" ({knowledge.skill})" if knowledge.skill_id else "")
+        if not recipe.knowledge_id:
+            name += " (default)"
+    difficulty = recipe.difficulty
+    return (
+        f"{name}, minimum roll +{difficulty.minimum_roll_modifier}, "
+        f"{difficulty.successes_needed} successes"
+    )
+
+
 def ingredient_line(row):
     unit = f" {row.unit}" if row.unit else ""
     return f"{row.quantity}{unit} {item_link(row.ingredient)}"
@@ -106,7 +123,14 @@ RECIPE = ObjectSpec(
         "name": "The recipe's name.",
         "description": "What it makes and how, as Markdown.",
         "category": "The recipe category, by name or id.",
-        "difficulty": "How hard it is to brew, by name or id.",
+        "difficulty": (
+            "How hard it is to brew, by name or id: it raises the brewing roll's "
+            "minimum roll and sets the successes it needs."
+        ),
+        "knowledge": (
+            "The knowledge the brewing roll uses (with its skill), by name or id, "
+            "or null for the default (Alchemy, else Chemistry)."
+        ),
         "expected_amount": "How many portions one brew yields, 1 to 1000, or null.",
         "result_item": (
             "The item one brew yields, by id or exact name (search finds items), or null."
@@ -117,6 +141,7 @@ RECIPE = ObjectSpec(
     choices={
         "category": everything(RecipeCategory),
         "difficulty": everything(RecipeDifficulty),
+        "knowledge": everything(Knowledge),
         "result_item": Choice(lambda user, obj: ingredient_items(user, obj), False),
     },
     ranges={"expected_amount": (1, 1000)},
@@ -127,6 +152,7 @@ RECIPE = ObjectSpec(
     relation="recipes",
     values=lambda recipe: {
         "difficulty": str(recipe.difficulty),
+        "brewing roll": brewing_roll_text(recipe),
         "expected amount": recipe.expected_amount,
         "result item": item_link(recipe.result_item) if recipe.result_item_id else None,
         "ingredients": ", ".join(
@@ -134,7 +160,7 @@ RECIPE = ObjectSpec(
         )
         or None,
     },
-    related=("category", "difficulty", "result_item"),
+    related=("category", "difficulty", "result_item", "knowledge"),
 )
 
 
