@@ -213,6 +213,7 @@
  * @property {string} roll_string
  * @property {number} modifier
  * @property {number} minimum_roll
+ * @property {boolean} [can_crit]  false for an attack mode without crits (burst fire)
  * @property {number} total
  * @property {RolledDie[]} dice
  */
@@ -236,6 +237,7 @@
  * @property {string} roll_string
  * @property {number} modifier
  * @property {number} minimum_roll
+ * @property {boolean} [can_crit]  false for an attack mode without crits (burst fire)
  * @property {number} total
  * @property {RolledDie[]} dice
  * @property {string} skin

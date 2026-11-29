@@ -669,6 +669,39 @@ class DumpApiViewRulesExportTests(TestCase):
             {"Sabre": ("Rare", "r"), "Club": ("Common", "c")},
         )
 
+    def test_a_weapon_exports_its_attack_modes_with_their_rules(self):
+        from apps.armory.models import AttackMode
+
+        rifles = WeaponType.objects.create(name_en="Rifles")
+        rifle = Weapon.objects.create(name_en="Rifle", type=rifles, weight=4, price=5)
+        rifle.extensions.add(self.core)
+        rifle.attack_modes.add(
+            AttackMode.objects.create(
+                name_en="Burst mode", dice_bonus=2, capacity_consumed=3, can_crit=False
+            ),
+            AttackMode.objects.create(name_en="Single shot", dice_bonus=0),
+        )
+
+        details = self.dump("weapons")["Rifle"]["attack_mode_details"]
+
+        self.assertEqual(
+            sorted(details, key=lambda mode: mode["name"]),
+            [
+                {
+                    "name": "Burst mode",
+                    "dice_bonus": 2,
+                    "capacity_consumed": 3,
+                    "can_crit": False,
+                },
+                {
+                    "name": "Single shot",
+                    "dice_bonus": 0,
+                    "capacity_consumed": 1,
+                    "can_crit": True,
+                },
+            ],
+        )
+
 
 class DumpApiViewVehicleTests(TestCase):
     """VH7: vehicles by type and machinery by mount kind, canon of the world's extensions."""

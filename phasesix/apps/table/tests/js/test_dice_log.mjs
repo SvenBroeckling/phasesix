@@ -27,6 +27,13 @@ test("a die that exploded twice is its sum too", () => {
   assert.deepEqual(shown(entry([die(6, 6, 1)])), [["13", "crit", "6 + 6 + 1"]]);
 });
 
+test("an attack mode without crits (burst fire) shows 11+ as plain successes", () => {
+  const burst = entry([die(6, 6, 5), die(6, 5), die(3)], { can_crit: false });
+  assert.deepEqual(logDice(burst).map((one) => one.kind), ["success", "success", "fail"]);
+  // Older entries without the field still crit.
+  assert.deepEqual(logDice(entry([die(6, 5)])).map((one) => one.kind), ["crit"]);
+});
+
 test("mixed rolls keep the dice in the server's order, a modifier stays out of the dice", () => {
   const roll = entry([die(6, 6, 5), die(6, 2), die(5), die(3), die(1)], { roll_string: "5d6+2", modifier: 2 });
   assert.deepEqual(logDice(roll).map((one) => one.text), ["17", "8", "5", "3", "1"]);

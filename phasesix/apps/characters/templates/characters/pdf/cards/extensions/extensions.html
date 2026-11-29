@@ -10,7 +10,7 @@
         {% if object.bio_strain_minimum_roll %}
           <div class="col-12 text-muted">
             {% blocktrans trimmed with amount=object.bio_strain_minimum_roll %}Rest rolls and spells: minimum roll +{{ amount }}{% endblocktrans %}{% if object.bio_strain_tier %};
-              {% blocktrans trimmed count tier=object.bio_strain_tier %}Endurance −{{ tier }}, {{ tier }} rest die fewer{% plural %}Endurance −{{ tier }}, {{ tier }} rest dice fewer{% endblocktrans %}{% endif %}
+              {% blocktrans trimmed with tier=object.bio_strain_tier %}Endurance −{{ tier }}{% endblocktrans %}{% endif %}
           </div>
         {% endif %}
       </div>

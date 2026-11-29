@@ -1,5 +1,5 @@
 {% load i18n characters_extras %}
-{% trans "Base protection" as base_protection_title %}
+{% trans "Innate protection" as base_protection_title %}{% innate_protection_letter as innate_letter %}
 
 <div class="sidebar-stack">
   {% with protections=object.total_protection_available|dictsort:"riot_gear_protection.riot_gear.name" base_protection=base_protection_breakdown.total %}
@@ -10,11 +10,11 @@
             <li class="sidebar-shield-row">
               <span class="sidebar-shield-source">
                 <span class="sidebar-shield-name">{% trans "Innate shields" %}</span>
-                <span class="sidebar-shield-note">{% blocktrans count counter=base_protection %}Your base protection of {{ counter }} gives one shield; it refreshes at the start of each of your combat rounds.{% plural %}Your base protection of {{ counter }} gives {{ counter }} shields; they refresh at the start of each of your combat rounds.{% endblocktrans %}</span>
+                <span class="sidebar-shield-note">{% blocktrans count counter=base_protection %}Your innate protection of {{ counter }} gives one shield; it refreshes at the start of each of your turns.{% plural %}Your innate protection of {{ counter }} gives {{ counter }} shields; they refresh at the start of each of your turns.{% endblocktrans %}</span>
               </span>
               <span class="sidebar-shield-tokens">
                 {% for i in base_protection|to_range %}
-                  {% protection_symbol icon_class="gi-delapouite-roman-shield" color_class="text-info" letter="B" title=base_protection_title size_class="" %}
+                  {% protection_symbol icon_class="gi-delapouite-roman-shield" color_class="text-info" letter=innate_letter title=base_protection_title size_class="" %}
                 {% endfor %}
               </span>
             </li>
@@ -81,7 +81,7 @@
     {% endif %}
   {% endwith %}
 
-  {% trans "Where the base protection comes from" as breakdown_title %}
+  {% trans "Where the innate protection comes from" as breakdown_title %}
   {% include "characters/sidebar/_breakdown.html" with breakdown=base_protection_breakdown title=breakdown_title key="base_protection" %}
 
   <section class="sidebar-section">
@@ -89,12 +89,12 @@
     <dl class="sidebar-legend">
       {% if base_protection_breakdown.total > 0 %}
         <div class="sidebar-legend-item">
-          <dt>{% protection_symbol icon_class="gi-delapouite-roman-shield" color_class="text-info" letter="B" title=base_protection_title size_class="" %}</dt>
+          <dt>{% protection_symbol icon_class="gi-delapouite-roman-shield" color_class="text-info" letter=innate_letter title=base_protection_title size_class="" %}</dt>
           <dd>
             <span class="sidebar-legend-name">{{ base_protection_title }}</span>
             {% blocktrans %}
-              This is an innate protection that comes from your character's lineage. Unlike the other protection types, this
-              protection does not deplete until the end of combat; it refreshes at the start of the player's combat round.
+              Comes from your character's lineage and works like normal protection (N), but it cannot stop critical hits.
+              Spent shields refresh at the start of each of your turns.
             {% endblocktrans %}
           </dd>
         </div>

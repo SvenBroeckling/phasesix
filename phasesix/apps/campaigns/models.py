@@ -720,6 +720,9 @@ class Roll(models.Model):
 
     modifier = models.IntegerField(_("modifier"), default=0)
     minimum_roll = models.IntegerField(_("minimum roll"), default=5)
+    # False for an attack in a mode that cannot crit (burst fire): its 11+ dice
+    # are plain successes, in the statistics and wherever the roll is shown.
+    can_crit = models.BooleanField(_("can crit"), default=True)
 
     # statistics
     crit_count = models.IntegerField(_("crit count"), default=0)
@@ -742,7 +745,7 @@ class Roll(models.Model):
         successes = [v for v in dice_list if v >= self.minimum_roll]
         fails = [v for v in dice_list if v < self.minimum_roll]
         exploded = [v for v in dice_list if v >= 6]
-        crits = [v for v in dice_list if v >= 11]
+        crits = [v for v in dice_list if v >= 11] if self.can_crit else []
 
         self.crit_count = len(crits)
         self.crit_sum = sum(crits)

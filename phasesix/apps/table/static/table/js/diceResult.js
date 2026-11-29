@@ -67,12 +67,22 @@ export function rolledDice(roll) {
 /**
  * @param {number} value
  * @param {number} minimum  the roll's minimum_roll
+ * @param {boolean} [canCrit]  false for an attack mode without crits (burst fire): 11+ is a success
  * @returns {DieClass}
  */
-export function dieClass(value, minimum) {
-  if (value >= MEGACRIT) return "megacrit";
-  if (value >= CRIT) return "crit";
+export function dieClass(value, minimum, canCrit = true) {
+  if (canCrit && value >= MEGACRIT) return "megacrit";
+  if (canCrit && value >= CRIT) return "crit";
   return value >= minimum ? "success" : "fail";
+}
+
+/**
+ * Whether a roll's dice can crit: only an explicit `can_crit: false` (an attack mode without
+ * crits, `campaigns.Roll.can_crit`) turns them off; older payloads lack the field.
+ * @param {{can_crit?: boolean}} roll
+ */
+export function canCrit(roll) {
+  return roll.can_crit !== false;
 }
 
 /**
@@ -89,14 +99,15 @@ export function successCount(dice, minimum) {
  * pages (`campaigns/_dice_socket_results.html`): one number per die, an exploded die as its sum
  * ("8", not "6 + 2"), classed like the result card's chips. `chain` keeps the single throws of an
  * exploded die ("6 + 2") for its tooltip, empty for a die that did not explode.
- * @param {Pick<DiceRoll, "dice" | "minimum_roll">} roll  a `dice.rolled` or a dice log entry
+ * @param {Pick<DiceRoll, "dice" | "minimum_roll" | "can_crit">} roll  a `dice.rolled` or a dice log entry
  * @returns {{text: string, kind: DieClass, chain: string}[]}
  */
 export function logDice(roll) {
   const minimum = Number(roll.minimum_roll) || 0;
+  const crits = canCrit(roll);
   return rolledDice(roll).map((die) => ({
     text: String(die.value),
-    kind: dieClass(die.value, minimum),
+    kind: dieClass(die.value, minimum, crits),
     chain: die.chain.length > 1 ? die.chain.join(" + ") : "",
   }));
 }

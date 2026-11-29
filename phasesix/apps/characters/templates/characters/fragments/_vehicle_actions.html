@@ -46,9 +46,11 @@
                 data-dice-roll="{{ roll.dice }}d6"
                 data-dice-header="{{ roll.header }}"
                 data-dice-description="{{ roll.description }}"
-                data-dice-character="{{ object.id }}">
+                data-dice-character="{{ object.id }}"{% if not roll.can_crit %}
+                data-dice-can-crit="false"
+                title="{% trans 'No critical hits in this mode' %}"{% endif %}>
           <i class="{{ roll.icon }} fa-fw" aria-hidden="true"></i>
-          <span class="sidebar-roll-label">{{ roll.label }}</span>
+          <span class="sidebar-roll-label">{{ roll.label }}{% if not roll.can_crit %}<small>{% trans "no crits" %}</small>{% endif %}</span>
           <span class="sidebar-roll-dice">{{ roll.dice }}{% trans "d6" %}</span>
         </button>
       {% endfor %}

@@ -225,6 +225,13 @@
   overflow-wrap: anywhere;
 }
 
+// An attack mode without crits (burst fire): a quiet note beside its name.
+.combat-attack-note {
+  color: var(--bs-secondary-color);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
 .combat-dice {
   flex: none;
   min-width: 2.1rem;

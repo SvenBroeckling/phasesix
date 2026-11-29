@@ -1,5 +1,5 @@
 // @ts-check
-import { chainText, dieClass, rolledDice, successCount } from "./diceResult.js";
+import { canCrit, chainText, dieClass, rolledDice, successCount } from "./diceResult.js";
 import { playDiceEffect, tintColor } from "./DiceEffects.js";
 import { motionReduced } from "./effectSettings.js";
 import { BOX_FACE_AXES as FACE_AXES, D6_RADIUS, faceValues, roundedBox, skinMaterial, skinTexture } from "./diceModels.js";
@@ -698,8 +698,9 @@ export class DiceTray {
     }
     // Faces above 6 (other dice than d6) show blank on the d6 mesh, so the badge names them.
     if (chain.length > 1 || chain.some((one) => one > 6)) this._badge(roll, die, chainText(chain.slice(0, stage + 1), done));
-    if (done && value >= 17) this._effect(roll, die, stage, "megacrit");
-    else if (done && value >= 11) this._effect(roll, die, stage, "crit");
+    const crits = canCrit(roll.payload);
+    if (crits && done && value >= 17) this._effect(roll, die, stage, "megacrit");
+    else if (crits && done && value >= 11) this._effect(roll, die, stage, "crit");
   }
 
   /**
@@ -1021,7 +1022,7 @@ export class DiceTray {
   _showCard(roll, dice) {
     const { payload } = roll;
     const minimum = Number(payload.minimum_roll) || 0;
-    const classes = dice.map((die) => dieClass(die.value, minimum));
+    const classes = dice.map((die) => dieClass(die.value, minimum, canCrit(payload)));
     const successes = successCount(dice, minimum);
     const card = document.createElement("div");
     card.className = "dice-card";
@@ -1081,7 +1082,7 @@ export class DiceTray {
   _addToBatch(batch, payload, dice) {
     batch.pending -= 1;
     const minimum = Number(payload.minimum_roll) || 0;
-    const classes = dice.map((die) => dieClass(die.value, minimum));
+    const classes = dice.map((die) => dieClass(die.value, minimum, canCrit(payload)));
     /** @type {import("./diceResult.js").DieClass[]} */
     const ranks = ["megacrit", "crit", "success"];
     const rank = ranks.find((name) => classes.includes(name)) || "fail";

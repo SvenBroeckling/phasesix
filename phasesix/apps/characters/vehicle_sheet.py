@@ -121,6 +121,8 @@ class Roll:
     header: str
     description: str = ""
     icon: str = "fas fa-dice-five"
+    #: False for a weapon's attack mode without crits (burst fire).
+    can_crit: bool = True
 
 
 @dataclass
@@ -257,6 +259,7 @@ def vehicle_rolls(row, values, driving, shooting, jacked_in=False):
                     f"{name}: {installed.machinery} ({mode})",
                     str(from_vehicle) + wired,
                     "gi gi-delapouite-crosshair",
+                    can_crit=mode.can_crit,
                 )
             )
     return rolls

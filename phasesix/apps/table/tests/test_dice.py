@@ -143,6 +143,7 @@ class RollBridgeTests(TestCase):
                 "roll_string": "3d6",
                 "modifier": 2,
                 "minimum_roll": 5,
+                "can_crit": True,
                 "total": 33,
                 "dice": [
                     {"value": 17, "chain": [6, 6, 5]},
