@@ -3,7 +3,7 @@
 <div class="sidebar-stack">
   <div class="sidebar-hero">
     <div class="sidebar-tokens">
-      {% for i in object.arcana|to_range %}
+      {% for i in object.current_arcana|to_range %}
         <i class="gi gi-lorc-fairy-wand text-warning" title="{% trans 'Arcana' %}"></i>
       {% endfor %}
       {% for i in object.arcana_used|to_range %}
@@ -11,7 +11,7 @@
       {% endfor %}
     </div>
     <div class="sidebar-figure">
-      <span class="sidebar-figure-value">{{ object.arcana }}<span class="sidebar-figure-of">/ {{ object.max_arcana }}</span></span>
+      <span class="sidebar-figure-value">{{ object.current_arcana }}<span class="sidebar-figure-of">/ {{ object.max_arcana }}</span></span>
       <span class="sidebar-figure-label">{% trans "Arcana" %}</span>
     </div>
     <div class="sidebar-figure">

@@ -272,7 +272,7 @@ SIDEBAR_BREAKDOWNS = {
         "rest_minimum_roll",
     ),
     "horror": ("base_stress", "max_stress"),
-    "magic": ("max_arcana", "spell_points"),
+    "magic": ("max_arcana", "spell_points", "spell_minimum_roll"),
     "biostrain": ("bio_strain", "energy_produced", "energy_consumed"),
     "languages": ("languages",),
     "contacts": ("contacts",),
@@ -295,6 +295,10 @@ BREAKDOWN_TITLES = {
     "max_stress": (_("Stress maximum"), _("Where the maximum comes from")),
     "max_arcana": (_("Arcana"), _("Where the arcana come from")),
     "spell_points": (_("Spell points"), _("Where the spell points come from")),
+    "spell_minimum_roll": (
+        _("Spell minimum roll"),
+        _("Where the spell minimum roll comes from"),
+    ),
     "bio_strain": (_("Biostrain"), _("Where the biostrain comes from")),
     "energy_produced": (_("Energy produced"), _("Where the energy comes from")),
     "energy_consumed": (_("Energy consumed"), _("What uses the energy")),
@@ -424,7 +428,7 @@ class XhrSidebarView(CharacterSheetAccessMixin, DetailView):
         elif sidebar_template == "spell":
             # Cast is off without enough arcana (CharacterCastSpellView refuses it).
             context["can_cast"] = (
-                self.object.arcana_cost <= self.object.character.arcana
+                self.object.arcana_cost <= self.object.character.current_arcana
             )
         elif sidebar_template == "skill":
             context["skill_breakdown"] = breakdown_or_none(self.object.breakdown)

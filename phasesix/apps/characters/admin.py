@@ -161,7 +161,7 @@ class CharacterAdmin(ModelAdmin):
         ]
         if formset.model is CharacterTemplate:
             # Added templates arrive healed, removed ones clamp (TW1).
-            with form.instance.health_following_max():
+            with form.instance.counters_following_max():
                 super().save_formset(request, form, formset, change)
             return
         super().save_formset(request, form, formset, change)

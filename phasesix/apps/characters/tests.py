@@ -2147,6 +2147,40 @@ class TemplateHealthTests(TestCase):
         character.add_template(self.tough)
         self.assertEqual(self.health(), (4, 8))
 
+    def test_arcana_follow_their_max_and_never_count_above_it(self):
+        """Arcana follow the max like health (RB3); a max that falls without a
+        template (riot gear, a body modification) still caps what counts."""
+        from apps.rules.models import TemplateModifier
+
+        magic = Template.objects.create(
+            name_de="Magisch", category=self.tough.category, cost=1
+        )
+        TemplateModifier.objects.create(
+            template=magic, aspect="base_max_arcana", aspect_modifier=2
+        )
+
+        def arcana():
+            character = Character.objects.get(pk=self.character.pk)
+            return character.current_arcana, character.max_arcana
+
+        # A new character holds none; the lineage's base is 4.
+        self.assertEqual(make_character(self.owner, name="Neu").arcana, 0)
+        character = self.character
+        Character.objects.filter(pk=character.pk).update(arcana=1)
+        character.add_template(magic)
+        self.assertEqual(arcana(), (3, 6))
+        Character.objects.filter(pk=character.pk).update(arcana=6)
+        character.remove_template(magic)
+        self.assertEqual(arcana(), (4, 4))
+
+        # Stored above the max (a source gone since): only the max counts,
+        # and spending starts from there.
+        Character.objects.filter(pk=character.pk).update(arcana=9)
+        character = Character.objects.get(pk=character.pk)
+        self.assertEqual((character.current_arcana, character.arcana_used), (4, 0))
+        character.modify_arcana("use")
+        self.assertEqual(arcana(), (3, 4))
+
     def test_the_sheet_and_the_creation_step_heal_the_rise(self):
         url = reverse(
             "characters:xhr_character_objects",
@@ -2493,6 +2527,7 @@ class CharacterValueBreakdownTests(TestCase):
         ("actions", "actions"),
         ("minimum_roll", "minimum_roll"),
         ("rest_minimum_roll", "rest_minimum_roll"),
+        ("spell_minimum_roll", "spell_minimum_roll"),
         ("bonus_dice", "bonus_dice"),
         ("destiny_dice", "destiny_dice"),
         ("rerolls", "rerolls"),
@@ -2517,7 +2552,9 @@ class CharacterValueBreakdownTests(TestCase):
         "evasion": 7,
         "actions": 20,
         "minimum_roll": 9,
-        "rest_minimum_roll": 20,
+        # Both add half the biostrain of 10 (RB3).
+        "rest_minimum_roll": 20 + 5,
+        "spell_minimum_roll": 9 + 5,
         "bonus_dice": 11,
         "destiny_dice": 18,
         "rerolls": 4,
@@ -6621,6 +6658,76 @@ class BodyModificationPowerTests(TestCase):
                 strain = Strain(value, magic=False)
                 self.assertEqual((strain.tier, strain.minimum_roll), (tier, minimum))
                 self.assertEqual(len(strain.effects), bool(minimum) + bool(tier))
+
+    def test_biostrain_overload_tiers_and_minimum_rolls(self):
+        """RB3: a socket location with more sockets taken than it has counts
+        its biostrain double; above 5 Endurance and every rest roll lose a die;
+        half the biostrain raises the minimum roll of rest rolls and spells."""
+        from apps.characters.models import CharacterAttribute
+
+        for identifier in (
+            "resistance",
+            "endurance",
+            "willpower",
+            "charm",
+            "conscientiousness",
+            "logic",
+        ):
+            attribute, _created = Attribute.objects.get_or_create(
+                identifier=identifier, defaults={"name_de": identifier, "kind": "phy"}
+            )
+            CharacterAttribute.objects.create(
+                character=self.character, attribute=attribute, modifier=2
+            )
+        lineage = self.character.lineage
+        base_roll = lineage.base_minimum_roll
+        # Three modifications of 1 biostrain each on the torso.
+        self.install(self.generator, self.arm, self.eye)
+
+        for sockets, strain, overloaded, tier, half in (
+            (4, 3, 0, 0, 2),
+            (2, 6, 3, 1, 3),
+        ):
+            with self.subTest(sockets=sockets):
+                lineage.base_sockets_torso = sockets
+                lineage.save()
+                character = Character.objects.get(pk=self.character.pk)
+                breakdown = character.bio_strain_breakdown()
+                self.assertEqual(breakdown.total, strain)
+                self.assertEqual(
+                    len([e for e in breakdown.entries if e.note]), overloaded
+                )
+                self.assertEqual(character.bio_strain_tier, tier)
+                endurance = character.characterattribute_set.get(
+                    attribute__identifier="endurance"
+                )
+                self.assertEqual(endurance.value, 3 - tier)
+                self.assertEqual(endurance.breakdown().total, 3 - tier)
+                self.assertEqual(
+                    (
+                        character.rest_wound_dice,
+                        character.rest_arcana_dice,
+                        character.rest_stress_dice,
+                    ),
+                    (9 - 2 * tier, 9 - tier, 6 - tier),
+                )
+                self.assertEqual(
+                    (character.rest_minimum_roll, character.spell_minimum_roll),
+                    (base_roll + half, base_roll + half),
+                )
+
+    def test_an_energy_surplus_raises_the_discharge_roll(self):
+        from apps.characters.body_mod_sheet import Energy
+        from apps.characters.body_rules import discharge_minimum_roll_bonus
+        from apps.characters.energy import Power
+
+        # RB3: from 10 mA on, +1 per mA above 9.
+        for surplus, bonus in ((9, 0), (10, 1), (12, 3)):
+            with self.subTest(surplus=surplus):
+                self.assertEqual(discharge_minimum_roll_bonus(surplus), bonus)
+                energy = Energy(Power(supply=surplus), minimum_roll=5)
+                self.assertEqual(energy.surplus_risk, bool(bonus))
+                self.assertEqual(energy.discharge_minimum_roll, 5 + bonus)
 
     def test_the_sheet_and_the_sidebars_say_what_is_offline(self):
         _generator, arm, eye = self.install(self.generator, self.arm, self.eye)

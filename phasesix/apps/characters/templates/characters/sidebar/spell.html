@@ -12,7 +12,7 @@
       <span class="sidebar-figure-label">{% trans "Spell cost" %}</span>
     </div>
     <div class="sidebar-figure">
-      <span class="sidebar-figure-value">{{ object.character.arcana }}<span class="sidebar-figure-of">/ {{ object.character.max_arcana }}</span></span>
+      <span class="sidebar-figure-value">{{ object.character.current_arcana }}<span class="sidebar-figure-of">/ {{ object.character.max_arcana }}</span></span>
       <span class="sidebar-figure-label">{% trans "Arcana" %}</span>
     </div>
     {% if may_edit and not can_cast %}

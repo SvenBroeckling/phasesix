@@ -108,6 +108,7 @@ def create_quick_npc(
         description=quick_npc_description(role, note),
         lineage=lineage,
         health=lineage.base_max_health,
+        arcana=lineage.base_max_arcana,
         pronoun=pronoun or default_pronoun(),
         size=size,
         weight=weight,

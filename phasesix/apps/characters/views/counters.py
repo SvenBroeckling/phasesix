@@ -67,6 +67,7 @@ class XhrCharacterRestView(CharacterEditView, TemplateView):
                 user=request.user,
             )
 
+            character.arcana = character.current_arcana
             for d in filter(lambda x: x >= minimum_roll, rest_arcana_roll):
                 for _extra in range(crit_successes(d) + 1):
                     if character.arcana < character.max_arcana:

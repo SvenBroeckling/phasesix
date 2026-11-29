@@ -113,18 +113,27 @@ class CharacterAttribute(models.Model):
         return 1 + self.character.modifier_ledger().attribute_total(self.attribute_id)
 
     @property
+    def strain_penalty(self):
+        """Endurance drops by the biostrain tier (``Character.bio_strain_tier``)."""
+        if self.attribute.identifier != "endurance":
+            return 0
+        return -self.character.bio_strain_tier
+
+    @property
     def value(self):
-        return self.base_value + self.modifier
+        return self.base_value + self.modifier + self.strain_penalty
 
     def breakdown(self):
-        """The base 1, the modifiers and the manual adjustment on the sheet."""
-        return Breakdown.from_entries(
-            [
-                BreakdownEntry(BASE, gettext("Base value"), 1),
-                *self.character.modifier_ledger().attribute_entries(self.attribute_id),
-                BreakdownEntry(MANUAL, gettext("Manual adjustment"), self.modifier),
-            ]
-        )
+        """The base 1, the modifiers, the manual adjustment on the sheet and, for
+        Endurance, the biostrain."""
+        entries = [
+            BreakdownEntry(BASE, gettext("Base value"), 1),
+            *self.character.modifier_ledger().attribute_entries(self.attribute_id),
+            BreakdownEntry(MANUAL, gettext("Manual adjustment"), self.modifier),
+        ]
+        if self.attribute.identifier == "endurance":
+            entries.append(self.character.bio_strain_endurance_entry())
+        return Breakdown.from_entries(entries)
 
 
 class CharacterSkill(models.Model):

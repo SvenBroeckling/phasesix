@@ -48,5 +48,15 @@
       <td>{% trans 'Refresh' %}</td>
     </tr>
   </table>
+  <p class="small text-body-secondary">
+    {% blocktrans trimmed with roll=object.rest_minimum_roll %}The rest rolls succeed from {{ roll }}.{% endblocktrans %}
+    {% if object.bio_strain_tier %}
+      {% blocktrans trimmed count tier=object.bio_strain_tier %}
+        Biostrain: every rest roll has {{ tier }} die fewer.
+      {% plural %}
+        Biostrain: every rest roll has {{ tier }} dice fewer.
+      {% endblocktrans %}
+    {% endif %}
+  </p>
   <button class="btn btn-primary btn-lg w-100 mb-2">{% trans 'Rest' %}</button>
 </form>
