@@ -123,6 +123,34 @@
         {% endif %}
       </section>
 
+      <section class="vehicle-gauge vehicle-tempo" aria-labelledby="vehicle-tempo-{{ row.pk }}">
+        <div class="vehicle-gauge-head">
+          <h4 class="vehicle-gauge-label" id="vehicle-tempo-{{ row.pk }}">{% trans "Tempo" %}</h4>
+          {% trans "Tempo" as label %}{% include "characters/fragments/_vehicle_rule_help.html" with topic="speed" %}
+          <span class="vehicle-gauge-value"><strong>{{ values.current_speed }}</strong><span class="vehicle-gauge-of">/{{ values.speed }}</span></span>
+        </div>
+        {% if values.speed %}
+          <ol class="vehicle-tempo-steps" aria-hidden="true">
+            {% for step, reached in panel.tempo_steps %}<li class="{% if reached %}is-reached{% endif %}">{{ step }}</li>{% endfor %}
+          </ol>
+        {% endif %}
+        <p class="visually-hidden">{% blocktrans with current=values.current_speed top=values.speed %}Tempo {{ current }} of {{ top }}{% endblocktrans %}</p>
+        {% if may_edit %}
+          <div class="vehicle-steppers">
+            <button type="button" class="btn btn-sm vehicle-step"{% if not values.current_speed %} disabled{% endif %}
+                    data-action-trigger-event-after="refresh-character-vehicles"
+                    data-action-trigger-url="{% url 'characters:xhr_character_vehicle' pk=object.id vehicle_pk=row.pk mode='brake' %}">
+              <i class="fas fa-minus fa-fw" aria-hidden="true"></i> {% trans "Slow down" %}
+            </button>
+            <button type="button" class="btn btn-sm vehicle-step"{% if values.current_speed >= values.speed %} disabled{% endif %}
+                    data-action-trigger-event-after="refresh-character-vehicles"
+                    data-action-trigger-url="{% url 'characters:xhr_character_vehicle' pk=object.id vehicle_pk=row.pk mode='accelerate' %}">
+              <i class="fas fa-plus fa-fw" aria-hidden="true"></i> {% trans "Speed up" %}
+            </button>
+          </div>
+        {% endif %}
+      </section>
+
       {% if panel.protection or values.shields_max %}
         <section class="vehicle-gauge vehicle-pools" aria-labelledby="vehicle-pools-{{ row.pk }}">
           <div class="vehicle-gauge-head">
@@ -189,7 +217,7 @@
       </div>
       <dl class="vehicle-values">
         <div class="vehicle-value"><dt>{% trans "Handling" %}</dt><dd class="{% if values.handling < vehicle.handling %}is-down{% endif %}">{{ values.handling|stringformat:"+d" }}</dd></div>
-        <div class="vehicle-value"><dt>{% trans "Tempo" %}</dt><dd class="{% if values.speed < vehicle.speed %}is-down{% endif %}">{{ values.speed }}</dd></div>
+        <div class="vehicle-value"><dt>{% trans "Top speed" %}</dt><dd class="{% if values.speed < vehicle.speed %}is-down{% endif %}">{{ values.speed }}</dd></div>
         <div class="vehicle-value"><dt>{% trans "Size" %}</dt><dd>{{ values.size }}</dd></div>
         <div class="vehicle-value"><dt>{% trans "Sensors" %}</dt><dd>{{ values.sensors }}</dd></div>
         <div class="vehicle-value"><dt>{% trans "Autopilot" %}</dt><dd>{% if vehicle.autopilot %}{{ vehicle.autopilot }}{% else %}<span title="{% trans 'It needs a driver.' %}">–</span>{% endif %}</dd></div>

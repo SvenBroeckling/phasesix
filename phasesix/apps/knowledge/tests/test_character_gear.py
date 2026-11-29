@@ -524,6 +524,8 @@ class VehiclesTest(GearTestCase):
             ({"fuel": 4}, "fuel: must be one of 3, 2, 1, or 0"),
             ({"structure_damage": 13}, "structure_damage: must be from 0 to 12"),
             ({"shields_used": 3}, "shields_used: must be from 0 to 2"),
+            # The current tempo goes up to the top speed, 3.
+            ({"current_speed": 4}, "current_speed: must be from 0 to 3"),
             (
                 {"protection_used": [{"protection_type": "Normal", "value": 3}]},
                 "protection_used[1].value: must be from 0 to 2",
@@ -541,6 +543,8 @@ class VehiclesTest(GearTestCase):
             fields={
                 "structure_damage": 6,
                 "fuel": 1,
+                # Checked against the top speed after this write's engine hit.
+                "current_speed": 2,
                 "engine_hits": 1,
                 "is_burning": True,
                 "protection_used": [{"protection_type": "Normal", "value": 2}],
@@ -554,7 +558,9 @@ class VehiclesTest(GearTestCase):
         installed = row.charactervehiclemachinery_set.get()
         self.assertEqual((installed.mount, installed.machinery), (self.roof, self.gun))
         text = self.call("read", path=path)
+        self.assertEqual((row.current_speed, row.current_tempo), (2, 2))
         for line in (
+            "speed: 2\ncurrent_speed: 2",
             "is_badly_damaged: true",
             'fuel_gauge: "Reserve"',
             '"machinery": "MG mount", "is_operational": true',

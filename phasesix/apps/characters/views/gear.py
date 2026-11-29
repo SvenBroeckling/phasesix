@@ -353,8 +353,8 @@ class XhrCharacterObjectsView(CardListMixin, TemplateView):
 
 class XhrCharacterVehicleView(CharacterEditView):
     """Change a character's vehicle in play (the sheet's vehicle tab): its
-    structure, fuel gauge, the damage table's results, shields and protection
-    pool (its name: ``XhrVehicleNameView``). ``mode`` names the change;
+    structure, current tempo, fuel gauge, the damage table's results, shields
+    and protection pool (its name: ``XhrVehicleNameView``). ``mode`` names the change;
     ``value`` (POST, or the query string of an action trigger) carries the fuel
     level or the protection type. Every limit comes from the vehicle's
     effective values (``CharacterVehicle.values()``)."""
@@ -371,10 +371,17 @@ class XhrCharacterVehicleView(CharacterEditView):
         mode = kwargs["mode"]
         # A form's field, or the action trigger's query string (it posts no body).
         value = request.POST.get("value", request.GET.get("value", ""))
+        # Each change writes only its own field, so it never overwrites another
+        # one changed meanwhile (the tempo's steps are atomic UPDATEs).
+        if mode in ("accelerate", "brake"):
+            row.change_tempo(1 if mode == "accelerate" else -1)
+            return JsonResponse(OK)
         if mode == "damage":
             row.structure_damage = min(row.structure_damage + 1, values.structure_max)
+            changed = "structure_damage"
         elif mode == "repair":
             row.structure_damage = max(row.structure_damage - 1, 0)
+            changed = "structure_damage"
         elif mode == "fuel":
             # Only a vehicle with an engine keeps a fuel gauge.
             if not uses_fuel(row.vehicle):
@@ -383,19 +390,24 @@ class XhrCharacterVehicleView(CharacterEditView):
             if level not in dict(row.FUEL_CHOICES):
                 raise Http404("No such fuel level.")
             row.fuel = level
+            changed = "fuel"
         elif mode in ("engine_hit", "steering_hit"):
             field = mode.replace("_hit", "_hits")
             setattr(row, field, min(getattr(row, field) + 1, self.MAX_HITS))
+            changed = field
         elif mode in ("engine_repair", "steering_repair"):
             field = mode.replace("_repair", "_hits")
             setattr(row, field, max(getattr(row, field) - 1, 0))
+            changed = field
         elif mode == "burning":
             row.is_burning = not row.is_burning
+            changed = "is_burning"
         elif mode == "jacked_in":
             # Kabelpilot: jack in (and out of any other vehicle), or out again.
             # Jacking in needs a working data jack (apps.characters.wire_pilot).
             if is_jacked_in(row):
                 row.jacked_in = False
+                changed = "jacked_in"
             elif can_wire_pilot(character):
                 jack_in(row)
                 return JsonResponse(OK)
@@ -403,8 +415,10 @@ class XhrCharacterVehicleView(CharacterEditView):
                 raise Http404("No working data jack.")
         elif mode == "spend_shield":
             row.shields_used = min(row.shields_used + 1, values.shields_max)
+            changed = "shields_used"
         elif mode == "restore_shield":
             row.shields_used = max(row.shields_used - 1, 0)
+            changed = "shields_used"
         elif mode in ("spend_protection", "restore_protection"):
             pool = {ptype.pk: total for ptype, total in values.protection.items()}
             protection_type = id_or_404(value)
@@ -422,7 +436,7 @@ class XhrCharacterVehicleView(CharacterEditView):
             return JsonResponse(OK)
         else:
             raise Http404("No such change.")
-        row.save()
+        row.save(update_fields=[changed])
         return JsonResponse(OK)
 
 

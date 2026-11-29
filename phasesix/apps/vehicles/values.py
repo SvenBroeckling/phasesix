@@ -19,7 +19,8 @@ MODIFIED = ("handling", "speed", "size", "structure", "sensors", "shields")
 class VehicleValues:
     """The effective values of a ``CharacterVehicle``.
 
-    ``speed`` and ``handling`` are after engine and steering hits; ``structure_max``, ``shields_max`` and
+    ``speed`` (the top speed) and ``handling`` are after engine and steering hits; ``current_speed`` is the
+    tracked tempo the vehicle goes at now, at most ``speed``; ``structure_max``, ``shields_max`` and
     ``protection`` (``{ProtectionType: value}`` by type order) are the pool with the machinery; ``structure`` and
     ``shields`` are what is left of them. ``sources`` lists ``(machinery name, {value: amount})`` of the
     machinery that counts.
@@ -33,6 +34,7 @@ class VehicleValues:
     sensors: int
     shields: int
     shields_max: int
+    current_speed: int = 0
     protection: dict = field(default_factory=dict)
     sources: tuple = ()
 
@@ -87,9 +89,11 @@ def vehicle_values(character_vehicle, installed=None, base_protection=None):
 
     structure_max = _clamp(totals["structure"], 0)
     shields_max = _clamp(totals["shields"], 0)
+    speed = _clamp(_clamp(totals["speed"], 0, 6) - character_vehicle.engine_hits, 0)
     return VehicleValues(
         handling=totals["handling"] - character_vehicle.steering_hits,
-        speed=_clamp(_clamp(totals["speed"], 0, 6) - character_vehicle.engine_hits, 0),
+        speed=speed,
+        current_speed=_clamp(character_vehicle.current_speed, 0, speed),
         size=_clamp(totals["size"], 1, 5),
         structure=_clamp(structure_max - character_vehicle.structure_damage, 0),
         structure_max=structure_max,

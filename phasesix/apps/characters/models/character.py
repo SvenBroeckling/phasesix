@@ -577,6 +577,7 @@ class Character(
                     structure_damage=vehicle.structure_damage,
                     shields_used=vehicle.shields_used,
                     fuel=vehicle.fuel,
+                    current_speed=vehicle.current_speed,
                     engine_hits=vehicle.engine_hits,
                     steering_hits=vehicle.steering_hits,
                     is_burning=vehicle.is_burning,

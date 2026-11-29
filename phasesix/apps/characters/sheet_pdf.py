@@ -84,6 +84,17 @@ def _join(values, separator=", "):
     return separator.join(str(v) for v in values if v not in (None, ""))
 
 
+def _condition_values(character):
+    """The ticked condition boxes, ``condition-<field_key(name_en)>``
+    (condition-dying, condition-exhausted, ...)."""
+    return {
+        f"condition-{field_key(status.status_effect.name_en)}": True
+        for status in character.characterstatuseffect_set.select_related(
+            "status_effect"
+        )
+    }
+
+
 def _character_values(character, user):
     values = {
         "name": character.name,
@@ -118,8 +129,7 @@ def _character_values(character, user):
     ]
     values.update(_lines("protection", protection))
 
-    for status in character.characterstatuseffect_set.select_related("status_effect"):
-        values[f"condition-{field_key(status.status_effect.name_en)}"] = True
+    values.update(_condition_values(character))
 
     for character_attribute in character.characterattribute_set.select_related(
         "attribute"
@@ -379,7 +389,9 @@ def _vehicle_values(character):
                 f"{prefix}-type": vehicle.type,
                 f"{prefix}-drive": vehicle.get_drive_display(),
                 f"{prefix}-handling": f"{effective.handling:+d}",
+                # The top speed ("Höchsttempo") and the tempo it goes at now.
                 f"{prefix}-speed": effective.speed,
+                f"{prefix}-current-speed": effective.current_speed,
                 f"{prefix}-size": effective.size,
                 f"{prefix}-sensors": effective.sensors,
                 f"{prefix}-autopilot": vehicle.autopilot or "",
@@ -419,6 +431,8 @@ def _vehicle_values(character):
                     panel.values.sensors,
                     panel.vehicle.autopilot or "",
                     _join([panel.vehicle.type, _damage_text(panel.row)]),
+                    # Column 10: the current tempo (column 3 is the top speed).
+                    panel.values.current_speed,
                 ]
                 for panel in table
             ],

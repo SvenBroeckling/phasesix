@@ -601,6 +601,7 @@ class VehiclesRelation(GearRelation):
             "structure_damage": (0, values.structure_max),
             "shields_used": (0, values.shields_max),
             "fuel": (0, 3),
+            "current_speed": (0, values.speed),
             "engine_hits": (0, 6),
             "steering_hits": (0, 6),
         }
@@ -614,6 +615,11 @@ class VehiclesRelation(GearRelation):
                 "game master rolls on the damage table, at all of it it is a wreck."
             ),
             "shields_used": f"Shields spent this round, 0 to {values.shields_max}.",
+            "current_speed": (
+                f"How fast it goes now, 0 (standing) to its top speed {values.speed}; "
+                "shooting from it counts this tempo (+1 minimum roll while it moves, "
+                "+2 from tempo 4)."
+            ),
             # Only a vehicle with an engine keeps a fuel gauge (``apps.vehicles.rules``).
             **(
                 {"fuel": "The fuel gauge: 3 full, 2 half, 1 reserve, 0 empty."}
@@ -685,6 +691,8 @@ class VehiclesRelation(GearRelation):
             # As the rulebook's vehicle sheet names them (speed, structure, structure-max, ...);
             # with the working machinery's modifiers (``apps.vehicles.values``).
             "speed": values.speed,
+            # The tempo it goes at now, 0 to ``speed`` (its top speed).
+            "current_speed": values.current_speed,
             "handling": values.handling,
             "size": values.size,
             "sensors": values.sensors,

@@ -7279,6 +7279,78 @@ class VehicleTabTests(TestCase):
             (response.json()["status"], row.structure_damage), ("forbidden", 0)
         )
 
+    def test_the_current_tempo_goes_from_0_to_the_top_speed(self):
+        row = self.own()
+        self.assertEqual((row.current_speed, row.current_tempo), (0, 0))
+        for mode, expected in (
+            ("brake", 0),  # not below 0
+            ("accelerate", 1),
+            ("accelerate", 2),
+            ("accelerate", 3),
+            ("accelerate", 4),
+            ("accelerate", 4),  # not above the top speed 4
+            ("brake", 3),
+        ):
+            with self.subTest(mode=mode, expected=expected):
+                self.assertEqual(self.change(row, mode).status_code, 200)
+                row.refresh_from_db()
+                self.assertEqual(row.current_speed, expected)
+        # An engine hit lowers the top speed; the tempo follows it down and
+        # brakes from there.
+        self.change(row, "engine_hit")
+        row.refresh_from_db()
+        self.assertEqual((row.speed, row.current_speed, row.current_tempo), (3, 3, 3))
+        self.change(row, "engine_hit")
+        row.refresh_from_db()
+        self.assertEqual((row.speed, row.current_tempo), (2, 2))
+        self.change(row, "brake")
+        row.refresh_from_db()
+        self.assertEqual(row.current_speed, 1)
+        # A stale copy that changes another value leaves the tempo alone.
+        stale = type(row).objects.get(pk=row.pk)
+        self.change(row, "accelerate")
+        stale.is_burning = True
+        stale.save(update_fields=["is_burning"])
+        self.change(row, "damage")
+        row.refresh_from_db()
+        self.assertEqual((row.current_speed, row.structure_damage), (2, 1))
+        # Two steps from two requests both count: the UPDATE adds in the database.
+        CharacterVehicle = type(row)
+        CharacterVehicle.objects.filter(pk=row.pk).update(
+            current_speed=0, engine_hits=0
+        )
+        first, second = (
+            CharacterVehicle.objects.get(pk=row.pk),
+            CharacterVehicle.objects.get(pk=row.pk),
+        )
+        first.change_tempo(1)
+        second.change_tempo(1)
+        self.assertEqual(second.current_speed, 2)
+        # Viewers change nothing.
+        response = self.change(row, "accelerate", user=self.viewer)
+        self.assertEqual(response.json()["status"], "forbidden")
+        self.assertEqual(CharacterVehicle.objects.get(pk=row.pk).current_speed, 2)
+
+    def test_the_tab_shows_the_tempo_gauge(self):
+        row = self.own()
+        row.current_speed = 3
+        row.save(update_fields=["current_speed"])
+
+        response = self.client.get(self.fragment)
+
+        self.assertContains(response, "vehicle-tempo-steps")
+        self.assertContains(response, "<strong>3</strong>", html=True)
+        accelerate = reverse(
+            "characters:xhr_character_vehicle",
+            kwargs={
+                "pk": self.character.pk,
+                "vehicle_pk": row.pk,
+                "mode": "accelerate",
+            },
+        )
+        self.assertContains(response, accelerate)
+        self.assertContains(response, 'class="is-reached"', count=3)
+
     def test_the_rolls_follow_the_values_and_the_weapons(self):
         from apps.characters.vehicle_sheet import vehicle_rolls
 
@@ -7292,9 +7364,15 @@ class VehicleTabTests(TestCase):
         self.assertEqual(rolls["sensors"].dice, 2)
         self.assertNotIn("autopilot", rolls)  # 0: it needs a driver
         attack = next(roll for key, roll in rolls.items() if key.startswith("attack-"))
-        # Schießen 4 + Salve 2 + damage potential 3; tempo 4 from the vehicle: +2.
+        # Schießen 4 + Salve 2 + damage potential 3.
         self.assertEqual(attack.dice, 9)
-        self.assertIn("+2", attack.description)
+        # Shooting from the vehicle counts its current tempo, not the top speed 4.
+        for current, penalty in ((0, "no penalty"), (2, "+1"), (4, "+2")):
+            with self.subTest(current_tempo=current):
+                row.current_speed = current
+                rolls = vehicle_rolls(row, row.values(), 5, 4)
+                attack = next(roll for roll in rolls if roll.key.startswith("attack-"))
+                self.assertIn(penalty, attack.description)
         # A failed weapon has no attack.
         row.charactervehiclemachinery_set.update(is_operational=False)
         row.forget_values()
@@ -7500,12 +7578,14 @@ class VehicleTabTests(TestCase):
         row.structure_damage = 3
         row.fuel = 1
         row.engine_hits = 1
+        # Above the top speed after the engine hit (3): the sheet prints 3.
+        row.current_speed = 4
         row.save()
         drones = VehicleType.objects.create(name_de="Drohnen", kind="drone")
         drone = Vehicle.objects.create(
             name_de="Wespe", type=drones, autopilot=3, structure=4
         )
-        self.character.charactervehicle_set.create(vehicle=drone)
+        self.character.charactervehicle_set.create(vehicle=drone, current_speed=2)
         values = _vehicle_values(self.character)
         self.assertEqual(
             {
@@ -7514,6 +7594,7 @@ class VehicleTabTests(TestCase):
                     "name",
                     "handling",
                     "speed",
+                    "current-speed",
                     "structure",
                     "structure-max",
                     "fuel-reserve",
@@ -7524,6 +7605,7 @@ class VehicleTabTests(TestCase):
                 "name": "Libelle",
                 "handling": "+2",
                 "speed": 3,
+                "current-speed": 3,
                 "structure": 7,
                 "structure-max": 10,
                 "fuel-reserve": True,
@@ -7538,7 +7620,33 @@ class VehicleTabTests(TestCase):
         self.assertIn("Antrieb -1", values["vehicle-1-damage"])
         # Drones go to the drones table.
         self.assertEqual((values["drones-1-1"], values["drones-1-8"]), ("Wespe", 3))
+        # Column 3 is the top speed, column 10 the current tempo.
+        self.assertEqual((values["drones-1-3"], values["drones-1-10"]), (3, 2))
         self.assertNotIn("vehicle-2-name", values)
+
+    def test_the_pdf_ticks_the_new_conditions_by_their_english_name(self):
+        """The sheet's condition fields are ``condition-<field_key(name_en)>``:
+        the conditions the rulebook added match their fields."""
+        from apps.characters.sheet_pdf import _condition_values
+        from apps.rules.models import StatusEffect
+
+        names = ("Disoriented", "Paralysed", "Prone", "Grappled", "Blind", "Exhausted")
+        for name in names:
+            effect = StatusEffect.objects.create(name_de=name, name_en=name)
+            self.character.characterstatuseffect_set.create(status_effect=effect)
+
+        values = _condition_values(self.character)
+
+        for field in (
+            "disoriented",
+            "paralysed",
+            "prone",
+            "grappled",
+            "blind",
+            "exhausted",
+        ):
+            with self.subTest(field=field):
+                self.assertIs(values[f"condition-{field}"], True)
 
 
 class FavoriteButtonTests(TestCase):

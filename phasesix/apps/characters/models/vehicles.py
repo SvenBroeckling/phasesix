@@ -11,6 +11,8 @@ the vehicle is a wreck. The fuel gauge has four steps: full, half, reserve, empt
 
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models import F, Value
+from django.db.models.functions import Greatest, Least
 from django.utils.translation import gettext_lazy as _
 
 from apps.characters.models.character import Character
@@ -61,6 +63,17 @@ class CharacterVehicle(models.Model):
         _("steering hits"),
         default=0,
         help_text=_("Damage results on the steering: Handling -1 each."),
+    )
+    current_speed = models.PositiveSmallIntegerField(
+        _("current tempo"),
+        default=0,
+        # Containers still running the code without the field insert rows
+        # during a deploy; the database fills it in for them.
+        db_default=0,
+        help_text=_(
+            "How fast it goes now, 0 (standing) up to its tempo, the top speed. "
+            "Shooting from it counts this tempo."
+        ),
     )
     is_burning = models.BooleanField(
         _("is burning"),
@@ -136,6 +149,27 @@ class CharacterVehicle(models.Model):
     def speed(self):
         """The tempo after machinery and engine hits."""
         return self.values().speed
+
+    @property
+    def current_tempo(self):
+        """How fast it goes now: the tracked tempo, at most the top speed
+        (``speed``), which engine hits may have lowered below it."""
+        return self.values().current_speed
+
+    def change_tempo(self, step):
+        """Speed up (``step`` 1) or slow down (-1) by one tempo step, from 0 up
+        to the top speed, in one UPDATE: two clicks at once both count, and
+        nothing else on the row is written. Refreshes ``current_speed``."""
+        top = self.values().speed
+        current = Least(F("current_speed"), Value(top))
+        if step > 0:
+            changed = Least(current + 1, Value(top))
+        else:
+            changed = Greatest(current - 1, Value(0))
+        type(self).objects.filter(pk=self.pk).update(current_speed=changed)
+        self.current_speed = (
+            type(self).objects.values_list("current_speed", flat=True).get(pk=self.pk)
+        )
 
     @property
     def handling(self):
