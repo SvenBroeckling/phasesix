@@ -32,7 +32,6 @@ from apps.rules.models import (
     Template,
     TemplateCategory,
     TemplateModifier,
-    TemplateRequirement,
     modifiers_for_qs,
 )
 from apps.rules.templatetags.rules_extras import object_modifiers, replace_wiki_tags
@@ -837,13 +836,6 @@ class RulesDetailViewTests(TestCase):
             cost=2,
         )
         cls.template.extensions.add(tirakan)
-        cls.requirement = Template.objects.create(
-            name_de="Grundlagen", category=category
-        )
-        cls.requirement.extensions.add(core)
-        TemplateRequirement.objects.create(
-            template=cls.template, required_template=cls.requirement
-        )
 
     def get(self, obj, host="tirakan.test"):
         return self.client.get(obj.get_absolute_url(), headers={"host": host})
@@ -859,15 +851,14 @@ class RulesDetailViewTests(TestCase):
         self.assertEqual(self.get(self.foe, host="nexus.test").status_code, 404)
         self.assertEqual(self.get(self.homebrew_foe).status_code, 404)
 
-    def test_required_template_lists_the_templates_it_unlocks(self):
-        response = self.get(self.requirement)
-
-        self.assertEqual(list(response.context["unlocked_templates"]), [self.template])
-        self.assertContains(response, self.template.get_absolute_url())
+    def test_template_detail_shows_no_requirements(self):
+        """Template prerequisites are abolished: no Requirements or Unlocks card."""
         response = self.get(self.template)
-        self.assertEqual(
-            list(response.context["required_templates"]), [self.requirement]
-        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("required_templates", response.context)
+        self.assertNotIn("unlocked_templates", response.context)
+        self.assertNotContains(response, "fa-unlock")
 
     def test_foe_list_links_to_foe_detail(self):
         response = self.client.get(
@@ -982,7 +973,6 @@ class TemplateListQueryTests(TestCase):
             kind="p",
             is_magical=True,
             reference_attribute_1=cls.strength,
-            reference_attribute_2=cls.strength,
         )
         cls.origin = SpellOrigin.objects.create(name_de="Quelle")
         cls.combat = TemplateCategory.objects.create(name_de="Kampf", sort_order=1)

@@ -769,7 +769,6 @@ def make_modified_character(user):
         name_en="Climbing",
         kind="p",
         reference_attribute_1=attributes["strength"],
-        reference_attribute_2=attributes["deftness"],
     )
     knowledge = Knowledge.objects.create(
         name_de="Seilkunde", name_en="Ropes", skill=skill
@@ -2250,7 +2249,6 @@ class CharacterTemplateStepTests(TestCase):
         skill = Skill.objects.create(
             name_de="Schleichen",
             reference_attribute_1=attribute,
-            reference_attribute_2=attribute,
         )
         TemplateModifier.objects.create(
             template=cls.sneak, skill=skill, skill_modifier=1
@@ -3226,7 +3224,6 @@ class CharacterValueBreakdownTests(TestCase):
             name_de="Schmieden",
             kind="p",
             reference_attribute_1=self.data.attributes["strength"],
-            reference_attribute_2=self.data.attributes["strength"],
         )
         smithing = Knowledge.objects.create(name_de="Runen", skill=rare_skill)
         for knowledge in (lore, smithing):
@@ -3565,7 +3562,7 @@ class TemplateRemovalTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         from apps.magic.models import BaseSpell, SpellOrigin, SpellType, SpellVariant
-        from apps.rules.models import TemplateModifier, TemplateRequirement
+        from apps.rules.models import TemplateModifier
 
         cls.owner = User.objects.create_user("removal-owner")
         cls.viewer = User.objects.create_user("removal-viewer")
@@ -3599,9 +3596,6 @@ class TemplateRemovalTests(TestCase):
         lineage.save()
         curse = template("Fluch", -2)
         master = template("Meister der Runen", 1)
-        TemplateRequirement.objects.create(
-            template=master, required_template=cls.initiation
-        )
         cls.rows = {
             name: cls.character.charactertemplate_set.create(template=obj)
             for name, obj in (
@@ -3659,7 +3653,6 @@ class TemplateRemovalTests(TestCase):
                 "reputation_after": 9,
                 "stops_being_priest": True,
                 "spell_points_short": True,
-                "required_by": ["Meister der Runen"],
                 "lost": [(self.origin, ["Feuerball"])],
             },
             "sailor": {"reputation_after": 6, "copies": 2},
@@ -3674,7 +3667,6 @@ class TemplateRemovalTests(TestCase):
             "copies": 1,
             "stops_being_priest": False,
             "spell_points_short": False,
-            "required_by": [],
             "lost": [],
         }
         for name, values in expected.items():
@@ -3691,7 +3683,6 @@ class TemplateRemovalTests(TestCase):
                         "copies": removal.copies,
                         "stops_being_priest": removal.stops_being_priest,
                         "spell_points_short": removal.spell_points_short,
-                        "required_by": [str(t) for t in removal.required_by],
                         "lost": [
                             (lost.origin, lost.spell_names)
                             for lost in removal.lost_spell_origins
@@ -5645,7 +5636,6 @@ class CharacterObjectModifierSearchTests(TestCase):
             name_en="Quick draw",
             kind="p",
             reference_attribute_1=cls.quickness,
-            reference_attribute_2=cls.toughness,
         )
         cls.herbs = Knowledge.objects.create(
             name_de="Kräuterkunde", name_en="Herbalism", skill=cls.quick_draw
@@ -6174,7 +6164,6 @@ class CharacterCombatKeywordTests(TestCase):
                     name_de=f"Kunde {name}",
                     kind="m",
                     reference_attribute_1=mind,
-                    reference_attribute_2=mind,
                 )
                 skill.extensions.add(core)
                 self.character.characterskill_set.create(skill=skill)

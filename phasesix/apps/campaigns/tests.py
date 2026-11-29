@@ -4670,20 +4670,10 @@ class CampaignHomebrewTabTests(TestCase):
 
     def test_delete_names_what_else_it_changes(self):
         from apps.armory.models import Item
-        from apps.rules.models import Lineage, Template, TemplateRequirement
+        from apps.rules.models import Lineage, Template
 
         self.brew(1)
         template = Template.objects.get(homebrew_campaign=self.campaign)
-        advanced = Template.objects.create(
-            name_de="Advanced", category=self.types["template"]
-        )
-        TemplateRequirement.objects.create(
-            template=advanced, required_template=template
-        )
-        # Its own requirements go with it unmentioned.
-        TemplateRequirement.objects.create(
-            template=template, required_template=advanced
-        )
         Lineage.objects.create(name_de="Brewed folk", template=template)
         Lineage.objects.create(name_de="Brewed kin", template=template)
         item = Item.objects.get(homebrew_campaign=self.campaign)
@@ -4695,10 +4685,7 @@ class CampaignHomebrewTabTests(TestCase):
         )
         self.assertEqual(
             response.context["effects"],
-            [
-                "2 lineages lose it as their template.",
-                "1 other template no longer requires it.",
-            ],
+            ["2 lineages lose it as their template."],
         )
         response = self.client.get(
             self.homebrew_url("xhr_delete_homebrew", item, "item")

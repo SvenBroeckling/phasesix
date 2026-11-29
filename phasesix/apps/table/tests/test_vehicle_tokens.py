@@ -251,7 +251,6 @@ class VehiclePanelTests(TestCase):
             name_de="Fahren",
             name_en="Driving",
             reference_attribute_1=deftness,
-            reference_attribute_2=deftness,
         )
         cls.other_character = Character.objects.get(name="Other character")
         for character, modifier in ((cls.character, 2), (cls.other_character, 0)):

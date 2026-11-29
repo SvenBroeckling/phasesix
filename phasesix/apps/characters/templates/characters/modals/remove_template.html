@@ -75,9 +75,6 @@
           {% if removal.spell_points_short %}
             <li>{% blocktrans with spent=removal.spell_points_spent after=removal.spell_points_after %}The character's spells cost {{ spent }} spell points. Without this template it has only {{ after }}.{% endblocktrans %}</li>
           {% endif %}
-          {% if removal.required_by %}
-            <li>{% blocktrans with templates=removal.required_by|join:", " %}Other templates of the character require it: {{ templates }}. They stay on the character.{% endblocktrans %}</li>
-          {% endif %}
         </ul>
       </div>
     {% endif %}

@@ -101,7 +101,7 @@ modifications (/body-modifications/<id>.md), potion recipes \
 (/recipes/<id>.md), vehicles and drones (/vehicles/<id>.md, extension \
 vehicles) with their types (/vehicle-types/<id>.md) and the machinery for \
 their mounts (/vehicle-machinery/<id>.md) have documents like items: values, \
-child rows (a weapon's keywords, a template's modifiers and requirements, \
+child rows (a weapon's keywords, a template's modifiers, \
 riot gear's protection, a body modification's socket locations, a recipe's \
 ingredients, a vehicle's protection, mounts and stations) as lists in the frontmatter, and `fields` when you may change \
 them. A recipe also says in which worlds it can be brewed and which \

@@ -83,7 +83,6 @@ class SkillsTest(CharacterTestCase):
             name_en="Climbing",
             kind="p",
             reference_attribute_1=strength.attribute,
-            reference_attribute_2=strength.attribute,
         )
         row = self.pc.characterskill_set.create(skill=skill)
         path = self.path("skills", f"{row.pk}.md")

@@ -23,7 +23,6 @@ from apps.rules.models import (
     Template,
     TemplateCategory,
     TemplateModifier,
-    TemplateRequirement,
 )
 from phasesix.admin_filters import ShortShortDescriptionListFilter
 
@@ -90,11 +89,6 @@ class TemplateModifierInline(TabularInline):
     model = TemplateModifier
 
 
-class TemplateRequirementInline(TabularInline):
-    model = TemplateRequirement
-    fk_name = "template"
-
-
 @admin.register(TemplateCategory)
 class TemplateCategoryAdmin(ModelAdmin):
     list_display = (
@@ -125,7 +119,7 @@ class TemplateCategoryAdmin(ModelAdmin):
 
 @admin.register(Template)
 class TemplateAdmin(ModelAdmin):
-    inlines = [TemplateModifierInline, TemplateRequirementInline]
+    inlines = [TemplateModifierInline]
     search_fields = ("name_de", "name_en", "rules_de", "rules_en")
     filter_horizontal = ("extensions",)
     list_display = (
@@ -211,9 +205,8 @@ class SkillAdmin(ModelAdmin):
         "name_en",
         "kind",
         "reference_attribute_1",
-        "reference_attribute_2",
     )
-    list_editable = ("kind", "reference_attribute_1", "reference_attribute_2")
+    list_editable = ("kind", "reference_attribute_1")
     search_fields = ("name_de", "name_en", "description_de", "description_en")
     list_filter = ("kind", "is_magical", "extensions")
     filter_horizontal = ("extensions",)
@@ -225,7 +218,7 @@ class SkillAdmin(ModelAdmin):
                     ("name_de", "name_en"),
                     ("description_de", "description_en"),
                     ("kind", "is_magical"),
-                    ("reference_attribute_1", "reference_attribute_2"),
+                    "reference_attribute_1",
                     "extensions",
                 )
             },

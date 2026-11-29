@@ -10,7 +10,6 @@ Nothing else is deleted: spells, grace and the reputation chronicle stay.
 from dataclasses import dataclass, field
 
 from apps.characters.character_objects import TemplateObject
-from apps.rules.models import Template
 
 
 @dataclass
@@ -31,7 +30,6 @@ class TemplateRemoval:
     lost_spell_origins: list
     spell_points_spent: int
     spell_points_after: int | None
-    required_by: list
 
     @property
     def template(self):
@@ -74,7 +72,6 @@ class TemplateRemoval:
             or self.stops_being_priest
             or self.lost_spell_origins
             or self.spell_points_short
-            or self.required_by
             or self.reputation_crosses_zero
             or self.reputation_sinks_further
         )
@@ -120,15 +117,6 @@ class TemplateRemoval:
             spell_points_spent = character.spell_points_spent
             spell_points_after = spell_points.total - given
 
-        required_by = list(
-            Template.objects.filter(
-                templaterequirement__required_template=template,
-                charactertemplate__character=character,
-            )
-            .exclude(pk=template.pk)
-            .distinct()
-        )
-
         reputation_before = character.reputation_available
         return cls(
             character_template=row,
@@ -144,5 +132,4 @@ class TemplateRemoval:
             lost_spell_origins=lost_spell_origins,
             spell_points_spent=spell_points_spent,
             spell_points_after=spell_points_after,
-            required_by=required_by,
         )

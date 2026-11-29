@@ -225,7 +225,6 @@ class RulesObjectWriteTest(RulesObjectTestCase):
     def test_values_and_rows_read_back_in_both_languages(self):
         """What a superuser writes in German and English, child rows included,
         reads back in each language."""
-        basics = Template.objects.create(name_de="Grundlagen", category=self.talents)
         samples = {
             "weapons": (
                 {"name": "Säbel", "description": "Krumm.", "type": "Schwerter"},
@@ -272,14 +271,12 @@ class RulesObjectWriteTest(RulesObjectTestCase):
                         {"attribute": "Schnelligkeit", "attribute_modifier": 1},
                         {"aspect": "max health", "aspect_modifier": 2},
                     ],
-                    "requirements": [{"required_template": basics.pk}],
                 },
                 {
                     "modifiers": [
                         {"attribute": "Quickness", "attribute_modifier": 1},
                         {"aspect": "base_max_health", "aspect_modifier": 2},
                     ],
-                    "requirements": [{"required_template": "Grundlagen"}],
                     "template_category": "Talents",
                 },
             ),
@@ -898,98 +895,18 @@ class RulesObjectCanonTest(RulesObjectCreateTestCase):
             self.read(self.path("weapons"), token=self.admin_token)["fields"],
         )
 
-    def test_a_template_requires_only_canon_and_its_own_homebrew(self):
-        """No requirement on another campaign's or master's homebrew, nor on
-        itself; a lore template's requirement on its master's lore follows
-        the copies into an adopting campaign."""
-        from apps.plots.lore import copy_homebrew
-
-        core = self.objects["templates"][0]
-        brewed = self.objects["templates"][1]
-        sibling = Template.objects.create(
-            name_de="Geschwister",
-            category=self.talents,
-            is_homebrew=True,
-            homebrew_campaign=self.campaign,
-            created_by=self.gm,
-        )
-        foreign = Template.objects.create(
-            name_de="Fremd",
-            category=self.talents,
-            is_homebrew=True,
-            homebrew_campaign=self.other_campaign,
-            created_by=self.outsider,
-        )
+    def test_a_template_has_no_requirements(self):
+        """Template prerequisites are abolished: the field is gone from the
+        document and a write naming it is refused."""
         path = self.path("templates")
-        # Staff read everything, so only the rule keeps the foreign one out.
-        self.write(
+        self.assertNotIn("requirements", self.read(path)["fields"])
+        text = self.write(
             path,
-            {
-                "requirements": [
-                    {"required_template": core.pk},
-                    {"required_template": sibling.pk},
-                ]
-            },
+            {"requirements": [{"required_template": self.objects["templates"][0].pk}]},
             token=self.staff_token,
-        )
-        self.assertEqual(
-            {row.required_template for row in brewed.templaterequirement_set.all()},
-            {core, sibling},
-        )
-        for target in (foreign.pk, brewed.pk, "Fremd"):
-            with self.subTest(target=target):
-                text = self.write(
-                    path,
-                    {"requirements": [{"required_template": target}]},
-                    token=self.staff_token,
-                    expect_error=True,
-                )
-                self.assertIn("required_template: no choice", text)
-        # Creating: the game master's campaign template, the same rule.
-        where = f"/campaigns/{self.campaign.slug}/templates/"
-        fields = {"name": "Neu", "category": "Talente"}
-        self.write(
-            where,
-            fields | {"requirements": [{"required_template": foreign.pk}]},
-            token=self.gm_token,
             expect_error=True,
         )
-        self.write(
-            where,
-            fields | {"requirements": [{"required_template": sibling.pk}]},
-            token=self.gm_token,
-        )
-        # Canon requires canon only.
-        self.write(
-            self.path("templates", "core"),
-            {"requirements": [{"required_template": sibling.pk}]},
-            token=self.admin_token,
-            expect_error=True,
-        )
-
-        # Lore requires the master's lore, and its copies each other's.
-        lore = f"/plots/{self.master.pk}/templates/"
-        first = self.created(
-            "templates",
-            self.write(
-                lore, {"name": "Erste", "category": "Talente"}, token=self.staff_token
-            ),
-        )
-        second = self.created(
-            "templates",
-            self.write(
-                lore,
-                {
-                    "name": "Zweite",
-                    "category": "Talente",
-                    "requirements": [{"required_template": first.pk}],
-                },
-                token=self.staff_token,
-            ),
-        )
-        copies = copy_homebrew([first, second], campaign=self.campaign)
-        required = copies[second].templaterequirement_set.get().required_template
-        self.assertEqual(required, copies[first])
+        self.assertIn("unknown field 'requirements'", text)
 
 
 class VehicleDocumentsTest(RulesObjectCreateTestCase):

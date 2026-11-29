@@ -58,11 +58,5 @@ class TemplateDetailView(MaterialDetailView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["required_templates"] = self.get_queryset().filter(
-            required_template_requirement_set__template=self.object
-        )
-        context["unlocked_templates"] = self.get_queryset().filter(
-            templaterequirement__required_template=self.object
-        )
         context["modifiers"] = modifiers_for_qs(self.object.templatemodifier_set.all())
         return context
