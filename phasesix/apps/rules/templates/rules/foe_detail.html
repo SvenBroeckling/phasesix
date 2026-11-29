@@ -62,7 +62,7 @@
           {% for action in actions %}
             <div class="material-detail-list-item">
               <dt>{{ action.name }} <span class="foe-statblock-skill" title="{% trans "Skill" %}">{{ action.skill }}</span></dt>
-              <dd>{{ action.effect|phasesix_markup }}</dd>
+              <dd>{% if action.effect %}{{ action.effect|phasesix_markup }}{% else %}&ndash;{% endif %}</dd>
             </div>
           {% endfor %}
         </dl>

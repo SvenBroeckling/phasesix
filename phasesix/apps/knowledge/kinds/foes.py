@@ -175,7 +175,7 @@ VALUE_FIELDS = (
 ACTION_FIELDS = {
     "name": "The action's name, e.g. Bite.",
     "skill": "The number of d6 rolled for the action, 0 to 100.",
-    "effect": "What the action does on a hit, as Markdown.",
+    "effect": "What the action does on a hit, as Markdown; may be empty.",
 }
 ACTION_TRANSLATED = ("name", "effect")
 ACTION_RANGES = {"skill": (0, 100)}
@@ -246,18 +246,19 @@ def _choices(queryset, values, name):
 
 
 def _fill_fallback(obj, translated):
-    """Copy required fallback-language text from the active language.
+    """Copy fallback-language text from the active language.
 
-    A foe or action created in English needs its German name (and effect) too,
-    as the site's forms always fill them.
+    A foe or action created in English needs its German name too, as the
+    site's forms always fill it. Optional text (an action's effect) is copied
+    when there is some, and may stay empty.
     """
     fallback = fallback_language()
     for name in translated:
         attname = f"{name}_{fallback}"
-        if obj._meta.get_field(attname).blank or getattr(obj, attname):
+        if getattr(obj, attname):
             continue
-        setattr(obj, attname, getattr(obj, f"{name}_{get_language()}"))
-        if not getattr(obj, attname):
+        setattr(obj, attname, getattr(obj, f"{name}_{get_language()}") or "")
+        if not getattr(obj, attname) and not obj._meta.get_field(attname).blank:
             raise ValidationError(f"{name}: required")
 
 
@@ -408,7 +409,8 @@ def action_line(foe, action, editable):
     name = f"**{action.name}**"
     if editable:
         name = f"[{name}]({link('foe-action', foe=foe.slug, id=action.pk)})"
-    return f"* {name} (skill {action.skill}): {action.effect}"
+    line = f"* {name} (skill {action.skill})"
+    return f"{line}: {action.effect}" if action.effect else line
 
 
 def feature_line(foe, feature, editable):
@@ -613,7 +615,7 @@ class FoeActionsIndex(Doc):
             intro += (
                 " Write here to add one: "
                 + ", ".join(f"`{name}`" for name in ACTION_FIELDS)
-                + " (name and effect required)."
+                + " (name required)."
             )
         return index(f"Actions: {foe.name}", {"Actions": entries}, intro=intro)
 

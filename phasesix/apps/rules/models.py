@@ -1205,7 +1205,8 @@ class FoeAction(HomebrewModel, metaclass=TransMeta):
     foe = models.ForeignKey(Foe, verbose_name=_("foe"), on_delete=models.CASCADE)
     name = models.CharField(_("name"), max_length=256)
     skill = models.IntegerField(_("skill"), default=6)
-    effect = models.TextField(_("effect"))
+    # Optional: some actions are only their roll (e.g. a plain attack).
+    effect = models.TextField(_("effect"), blank=True)
 
     class Meta:
         translate = ("name", "effect")

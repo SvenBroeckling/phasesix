@@ -99,7 +99,7 @@
         <div class="foe-statblock-action">
           <span class="foe-statblock-action-name">{{ action.name }}</span>
           <span class="foe-statblock-skill" title="{% trans "Skill" %}">{{ action.skill }}</span>
-          <div class="foe-statblock-action-effect">{{ action.effect|phasesix_markup }}</div>
+          {% if action.effect %}<div class="foe-statblock-action-effect">{{ action.effect|phasesix_markup }}</div>{% endif %}
         </div>
       {% endfor %}
     {% endif %}

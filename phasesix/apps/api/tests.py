@@ -7,12 +7,21 @@ from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
-from apps.armory.models import Item, ItemType, ProtectionType, Weapon, WeaponType
+from apps.armory.models import (
+    Item,
+    ItemType,
+    ProtectionType,
+    RiotGear,
+    RiotGearType,
+    Weapon,
+    WeaponType,
+)
 from apps.body_modifications.models import (
     BodyModification,
     BodyModificationModifier,
     BodyModificationType,
 )
+from apps.horror.models import Quirk, QuirkCategory
 from apps.magic.models import (
     BaseSpell,
     SpellOrigin,
@@ -648,6 +657,52 @@ class DumpApiViewRulesExportTests(TestCase):
         self.assertEqual(hacker_mods["knowledge_skills"], {"Hacking": "Mechanics"})
         self.assertEqual(jack_mods["knowledge"], {"Hacking": "+2"})
         self.assertEqual(jack_mods["knowledge_skills"], {"Hacking": "Mechanics"})
+
+    def test_no_homebrew_in_any_kind(self):
+        """Homebrew never reaches the rulebook. Foes, spells, vehicles and
+        vehicle machinery are checked in their own tests; weapon modifications
+        and spell templates can't be homebrew."""
+        talents = TemplateCategory.objects.create(name_en="Talents")
+        swords = WeaponType.objects.create(name_en="Swords")
+        vests = RiotGearType.objects.create(name_en="Vests")
+        tools = ItemType.objects.create(name_en="Tools")
+        fears = QuirkCategory.objects.create(name_en="Fears")
+        implants = BodyModificationType.objects.create(name_en="Implants")
+        category, _ = RecipeCategory.objects.get_or_create(name_en="Potions")
+        difficulty = RecipeDifficulty.objects.create(name_en="Simple")
+        kinds = {
+            "templates": lambda **kw: Template.objects.create(category=talents, **kw),
+            "weapons": lambda **kw: Weapon.objects.create(
+                type=swords, weight=1, price=1, **kw
+            ),
+            "riot_gear": lambda **kw: RiotGear.objects.create(
+                type=vests, weight=1, price=1, **kw
+            ),
+            "items": lambda **kw: Item.objects.create(
+                type=tools, weight=1, price=1, **kw
+            ),
+            "quirks": lambda **kw: Quirk.objects.create(category=fears, **kw),
+            "body_modifications": lambda **kw: BodyModification.objects.create(
+                type=implants, description_en="-", price=1, **kw
+            ),
+            "recipes": lambda **kw: Recipe.objects.create(
+                category=category,
+                difficulty=difficulty,
+                result_item=Item.objects.create(
+                    name_en=f"{kw['name_en']} result", type=tools, weight=1, price=1
+                ),
+                **kw,
+            ),
+        }
+        for model, create in kinds.items():
+            for name, is_homebrew in (("Canon", False), ("Brewed", True)):
+                obj = create(name_en=f"{name} {model}", is_homebrew=is_homebrew)
+                if hasattr(obj, "extensions"):
+                    obj.extensions.add(self.core)
+
+        for model in kinds:
+            with self.subTest(model=model):
+                self.assertEqual(sorted(self.dump(model)), [f"Canon {model}"])
 
     def test_a_weapon_has_its_rarity(self):
         swords = WeaponType.objects.create(name_en="Swords")

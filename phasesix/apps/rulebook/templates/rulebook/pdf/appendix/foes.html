@@ -98,7 +98,7 @@
             {% for action in actions %}
               <div class="foe-entry-line page-break-allow">
                 <b>{{ action.name }}</b>{% if action.skill %} <span class="foe-entry-skill">{{ action.skill }}{% trans "d6" %}</span>{% endif %}
-                {{ action.effect|phasesix_markup }}
+                {% if action.effect %}{{ action.effect|phasesix_markup }}{% endif %}
               </div>
             {% endfor %}
           {% endif %}

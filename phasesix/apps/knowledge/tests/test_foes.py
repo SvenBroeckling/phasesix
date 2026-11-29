@@ -446,7 +446,6 @@ class FoeActionTest(FoeEditTestCase):
     def test_create_update_and_delete(self):
         for fields, message in (
             ({"skill": 3}, "name: required"),
-            ({"name": "Claw"}, "effect: required"),
             ({"name": "Claw", "effect": "x", "skill": 101}, "skill: must be from 0"),
         ):
             with self.subTest(fields=fields):
@@ -473,6 +472,18 @@ class FoeActionTest(FoeEditTestCase):
         self.assertEqual(action.effect_de, "1 damage")
         text = self.write(path, {"skill": 1000}, expect_error=True)
         self.assertIn("skill: must be from 0 to 100", text)
+
+        # The effect is optional: an action that is only its roll.
+        bare = self.write(self.actions, {"name": "Rush", "skill": 3}).removeprefix(
+            "Saved "
+        )
+        rush = self.foe.foeaction_set.get(name_en="Rush")
+        self.assertEqual((rush.effect_de, rush.effect_en), ("", None))
+        self.assertIn("(skill 3)\n", self.call("read", path="/foes/ash-hound.md"))
+        self.write(bare, {"effect": ""})
+        self.write(path, {"effect": ""})
+        action.refresh_from_db()
+        self.assertEqual(action.effect_en, "")
         howl = self.core.foeaction_set.create(name_de="Heulen", effect_de="Angst")
         self.call("read", expect_error=True, path=f"{self.actions}{howl.pk}.md")
 
