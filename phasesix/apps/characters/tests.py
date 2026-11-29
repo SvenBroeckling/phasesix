@@ -559,7 +559,11 @@ class CharacterLeadImageServiceTests(StartPageTestCase):
             "characters:add_to_start_page",
             kwargs={"slug": (character or self.character).slug},
         )
-        return self.client.post(url, {"world": (world or self.sternlos).pk})
+        return self.client.post(
+            url,
+            {"world": (world or self.sternlos).pk},
+            headers={"accept-language": "en"},
+        )
 
     def assert_error_in_modal(self, response, text):
         self.assertEqual(response.status_code, 200)
