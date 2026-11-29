@@ -149,13 +149,51 @@ class CombatTests(TestCase):
 
     # Order
 
+    def test_a_tie_goes_to_quickness_then_deftness_then_chance(self, *_):
+        def values(quickness, deftness):
+            attributes = {"quickness": quickness, "deftness": deftness}
+            return patch.object(
+                Character,
+                "get_attribute_value",
+                side_effect=lambda identifier: attributes[identifier],
+            )
+
+        # The random part is the largest possible for the slower one and the
+        # smallest for the faster one: the attributes still decide.
+        with patch("apps.table.combat.random.randrange", return_value=999):
+            with values(2, 9):
+                slow = combat.tiebreak(self.pc)
+            with values(3, 1):
+                quick = combat.tiebreak(self.other_pc)
+            with values(3, 0):
+                clumsy = combat.tiebreak(self.other_pc)
+            # The wolf's dexterity is 3, for both parts.
+            wolf = combat.tiebreak(self.wolf_token)
+        with patch("apps.table.combat.random.randrange", return_value=0):
+            with values(3, 3):
+                level_with_the_wolf = combat.tiebreak(self.pc)
+        self.assertGreater(quick, slow)
+        self.assertGreater(quick, clumsy)
+        self.assertGreater(wolf, quick)
+        self.assertLess(level_with_the_wolf, wolf)
+        self.assertEqual(combat.tiebreak_attributes(self.wolf_token), (3, 3))
+        # Equal attributes: chance decides.
+        with patch("apps.table.combat.random.randrange", side_effect=[5, 7]):
+            with values(3, 3):
+                first, second = combat.tiebreak(self.pc), combat.tiebreak(self.pc)
+        self.assertEqual(second - first, 2)
+
     def test_the_order_is_initiative_then_tiebreak_unrolled_last(self, *_):
-        # The tiebreak follows quickness (characters) and dexterity (foes).
+        # The tiebreak follows quickness, then deftness (characters), and
+        # dexterity (foes), then chance.
+        spread = combat.TIEBREAK_SPREAD
         with patch.object(Character, "get_attribute_value", return_value=4):
-            self.assertGreaterEqual(combat.tiebreak(self.pc), 4000)
-        self.assertGreaterEqual(combat.tiebreak(self.wolf_token), 3000)
-        self.assertLess(combat.tiebreak(self.wolf_token), 4000)
-        self.assertLess(combat.tiebreak(self.plain), 1000)
+            self.assertGreaterEqual(combat.tiebreak(self.pc), (4 * spread + 4) * spread)
+        self.assertGreaterEqual(
+            combat.tiebreak(self.wolf_token), (3 * spread + 3) * spread
+        )
+        self.assertLess(combat.tiebreak(self.wolf_token), (3 * spread + 4) * spread)
+        self.assertLess(combat.tiebreak(self.plain), spread)
 
         self.add(self.pc, self.other_pc, self.wolf_token, self.plain)
         Combatant.objects.filter(token=self.pc).update(tiebreak=1000)

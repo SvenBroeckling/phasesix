@@ -239,7 +239,7 @@ def roll_entry(roll_obj):
     ``roller`` is the rolling character's name, None for a roll of the
     campaign (the GM, its foes); ``pet`` the name of the pet a roll is for.
     """
-    sides = _sides(roll_obj.roll_string)
+    sides = roll_obj.die_sides
     return {
         "roll_id": roll_obj.pk,
         "at": int(roll_obj.created_at.timestamp() * 1000),
@@ -256,22 +256,15 @@ def roll_entry(roll_obj):
         "roll_string": roll_obj.roll_string or "",
         "modifier": roll_obj.modifier,
         "minimum_roll": roll_obj.minimum_roll,
-        # False for an attack mode without crits (burst fire): no crit shown.
-        "can_crit": roll_obj.can_crit,
+        # False for an attack mode without crits (burst fire) and for dice
+        # other than the W6, which never explode: no crit shown.
+        "can_crit": roll_obj.shows_crits,
         "total": roll_obj.get_sum(),
         "dice": [
             {"value": value, "chain": die_chain(value, sides)}
             for value in roll_obj.get_dice_list()
         ],
     }
-
-
-def _sides(roll_string):
-    try:
-        kind = (roll_string or "").split("d", 1)[1]
-        return int(kind.replace("-", "+").split("+", 1)[0])
-    except (IndexError, ValueError):
-        return None
 
 
 def roll_message(roll_obj, user=None, foe_token_id=None):

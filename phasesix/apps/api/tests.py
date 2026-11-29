@@ -9,6 +9,7 @@ from django.urls import reverse
 
 from apps.armory.models import (
     Item,
+    ItemBrewingEffect,
     ItemType,
     ProtectionType,
     RiotGear,
@@ -549,10 +550,10 @@ class DumpApiViewRulesExportTests(TestCase):
         self.core = Extension.objects.create(
             name_en="Core", identifier="core", is_mandatory=True
         )
-        logic = Attribute.objects.create(
+        self.logic = logic = Attribute.objects.create(
             name_en="Logic", identifier="logic", kind="per"
         )
-        mechanics = Skill.objects.create(
+        self.mechanics = mechanics = Skill.objects.create(
             name_en="Mechanics",
             kind="p",
             reference_attribute_1=logic,
@@ -703,6 +704,70 @@ class DumpApiViewRulesExportTests(TestCase):
         for model in kinds:
             with self.subTest(model=model):
                 self.assertEqual(sorted(self.dump(model)), [f"Canon {model}"])
+
+    def test_an_item_has_what_the_rulebook_prints(self):
+        tools = ItemType.objects.create(name_en="Tools")
+        deck = Item.objects.create(
+            name_en="Cyberdeck",
+            type=tools,
+            weight=1,
+            price=500,
+            rarity="u",
+            attribute=self.logic,
+            skill=self.mechanics,
+            knowledge=self.hacking,
+            usable_in_combat=True,
+            dice_roll_string="2d6+1",
+        )
+        herb = Item.objects.create(name_en="Moon herb", type=tools, weight=0, price=3)
+        herb.brewing_effects.add(
+            ItemBrewingEffect.objects.create(name_en="Soothing"),
+            ItemBrewingEffect.objects.create(name_en="Bitter"),
+        )
+        for item in (deck, herb):
+            item.extensions.add(self.core)
+
+        items = self.dump("items")
+
+        keys = (
+            "rarity",
+            "rarity_code",
+            "usable_in_combat",
+            "attribute",
+            "skill",
+            "knowledge",
+            "knowledge_skill",
+            "dice_roll_string",
+            "brewing_effects",
+        )
+        self.assertEqual(
+            {key: items["Cyberdeck"][key] for key in keys},
+            {
+                "rarity": "Uncommon",
+                "rarity_code": "u",
+                "usable_in_combat": True,
+                "attribute": "Logic",
+                "skill": "Mechanics",
+                "knowledge": "Hacking",
+                "knowledge_skill": "Mechanics",
+                "dice_roll_string": "2d6+1",
+                "brewing_effects": [],
+            },
+        )
+        self.assertEqual(
+            {key: items["Moon herb"][key] for key in keys},
+            {
+                "rarity": "Common",
+                "rarity_code": "c",
+                "usable_in_combat": False,
+                "attribute": None,
+                "skill": None,
+                "knowledge": None,
+                "knowledge_skill": None,
+                "dice_roll_string": None,
+                "brewing_effects": ["Bitter", "Soothing"],
+            },
+        )
 
     def test_a_weapon_has_its_rarity(self):
         swords = WeaponType.objects.create(name_en="Swords")

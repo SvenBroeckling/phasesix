@@ -12,6 +12,7 @@ from django.utils import translation
 from apps.armory.models import CurrencyMap
 from apps.campaigns.consumers import DiceConsumer, roll_and_send, send_roll
 from apps.campaigns.models import Campaign, Roll
+from apps.characters import dice as roller
 from apps.characters.models import Character, CharacterFoe, Pronoun
 from apps.rules.models import Extension, Foe, FoeType, Lineage
 from apps.table import dice
@@ -40,6 +41,80 @@ class DieChainTests(TestCase):
                 self.assertEqual(dice.die_chain(value), chain)
         self.assertEqual(dice.die_chain(12, sides=20), [12])
         self.assertEqual(dice.die_chain(12), [12])
+
+
+class ExplodingDiceTests(TestCase):
+    """Only a W6 showing a 6 explodes; other dice are one throw (decision 19)."""
+
+    def throws(self, *values):
+        return patch("apps.characters.dice.random.randint", side_effect=values)
+
+    def test_a_w6_showing_six_explodes_until_it_does_not(self):
+        for throws, value in (((5,), 5), ((6, 3), 9), ((6, 6, 1), 13)):
+            with self.subTest(throws=throws), self.throws(*throws) as randint:
+                self.assertEqual(roller.roll_single(6), value)
+                self.assertEqual(randint.call_count, len(throws))
+
+    def test_other_dice_never_explode(self):
+        # The old rule exploded on a multiple of 6: a d12's 12, a d20's 18.
+        for sides, throw in ((12, 12), (12, 6), (20, 18), (10, 6), (4, 4)):
+            with self.subTest(sides=sides, throw=throw):
+                with self.throws(throw, 5) as randint:
+                    self.assertEqual(roller.roll_single(sides), throw)
+                self.assertEqual(randint.call_count, 1)
+
+    def test_seeded_rolls(self):
+        import random
+
+        random.seed(19)
+        d12 = roller.roll("500d12")["list"]
+        d20 = roller.roll("500d20")["list"]
+        d6 = roller.roll("500d6")["list"]
+        self.assertLessEqual(max(d12), 12)
+        self.assertLessEqual(max(d20), 20)
+        # Exploded W6 are above 6 and never a multiple of 6.
+        self.assertGreater(max(d6), 6)
+        self.assertFalse([v for v in d6 if v > 6 and v % 6 == 0])
+
+    def test_only_w6_rolls_count_explosions_and_crits(self):
+        d6 = Roll.objects.create(header="d6", roll_string="3d6", results_csv="11,6,4")
+        d12 = Roll.objects.create(
+            header="d12", roll_string="3d12+1", results_csv="12,11,6"
+        )
+        # Rolls without a roll string are the sheet's W6 rolls.
+        bare = Roll.objects.create(header="bare", results_csv="11,7")
+
+        self.assertEqual((d6.exploded_dice_count, d6.crit_count), (2, 1))
+        self.assertEqual((d12.exploded_dice_count, d12.crit_count), (0, 0))
+        self.assertEqual((bare.exploded_dice_count, bare.crit_count), (2, 1))
+        self.assertEqual((d12.die_sides, bare.die_sides), (12, None))
+        # The table shows no crit and no chain for the d12.
+        self.assertFalse(dice.roll_entry(d12)["can_crit"])
+        self.assertEqual(dice.roll_entry(d12)["dice"][0]["chain"], [12])
+        self.assertTrue(dice.roll_entry(d6)["can_crit"])
+        self.assertEqual(dice.roll_entry(d6)["dice"][0]["chain"], [6, 5])
+        self.assertEqual(
+            (d6.shows_crits, d12.shows_crits, bare.shows_crits), (True, False, True)
+        )
+        burst = Roll.objects.create(
+            header="burst", roll_string="3d6", results_csv="11", can_crit=False
+        )
+        self.assertFalse(burst.shows_crits)
+
+    def test_the_roll_list_colours_crits_only_on_w6(self):
+        from django.template.loader import render_to_string
+
+        def classes(roll):
+            html = render_to_string(
+                "campaigns/_dice_socket_results.html", {"roll": roll}
+            )
+            return re.findall(r'justify-content-center (\w+)">(\d+)<', html)
+
+        d12 = Roll.objects.create(header="d12", roll_string="2d12", results_csv="11,3")
+        d6 = Roll.objects.create(header="d6", roll_string="2d6", results_csv="11,3")
+
+        self.assertEqual(classes(d12), [("success", "11"), ("fail", "3")])
+        self.assertEqual(classes(d6), [("crit", "11"), ("fail", "3")])
 
 
 @patch("apps.campaigns.consumers._send_to_channel")

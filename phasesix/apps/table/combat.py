@@ -24,8 +24,10 @@ MIN_INITIATIVE = -99
 MAX_INITIATIVE = 999
 # Bound for the token ids of one message.
 MAX_TOKENS = 200
-# The random part of the tiebreak, below the attribute.
+# Each part of the tiebreak (Schnelligkeit, Geschick, random) gets this many
+# steps; the random part ranks below both attributes.
 TIEBREAK_SPREAD = 1000
+TIEBREAK_LIMIT = 2000
 # The error code that asks the client for a manual initiative.
 MANUAL = "combat.manual"
 
@@ -175,9 +177,33 @@ def initiative_dice(token):
     return None
 
 
+def tiebreak_attributes(token):
+    """What breaks a tie in initiative, highest first: a character's
+    Schnelligkeit, then its Geschick (as the initiative sidebar says); a foe
+    or pet has only Gewandtheit (dexterity), which stands for both."""
+    if token.character_id:
+        values = []
+        for identifier in ("quickness", "deftness"):
+            try:
+                values.append(token.character.get_attribute_value(identifier))
+            except token.character.characterattribute_set.model.DoesNotExist:
+                values.append(0)
+        return tuple(values)
+    dexterity = initiative_dice(token) or 0
+    return dexterity, dexterity
+
+
 def tiebreak(token):
-    dice = initiative_dice(token) or 0
-    return dice * TIEBREAK_SPREAD + random.randrange(TIEBREAK_SPREAD)
+    """Schnelligkeit, then Geschick, then chance, as one number: higher goes
+    first among combatants with the same initiative."""
+    first, second = tiebreak_attributes(token)
+    # The second part stays inside its steps, so it never outweighs the first;
+    # the first keeps the number inside the integer column.
+    first = min(max(first, -TIEBREAK_LIMIT), TIEBREAK_LIMIT)
+    second = min(max(second, 0), TIEBREAK_SPREAD - 1)
+    return (first * TIEBREAK_SPREAD + second) * TIEBREAK_SPREAD + random.randrange(
+        TIEBREAK_SPREAD
+    )
 
 
 def is_pc_token(token):

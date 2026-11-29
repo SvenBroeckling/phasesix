@@ -744,8 +744,11 @@ class Roll(models.Model):
         dice_list = [int(v) for v in self.results_csv.strip().split(",") if v]
         successes = [v for v in dice_list if v >= self.minimum_roll]
         fails = [v for v in dice_list if v < self.minimum_roll]
-        exploded = [v for v in dice_list if v >= 6]
-        crits = [v for v in dice_list if v >= 11] if self.can_crit else []
+        # Only a W6 explodes, and a crit is an exploded W6 (11+); a d12's 11
+        # is neither.
+        d6 = self.die_sides in (6, None)
+        exploded = [v for v in dice_list if v >= 6] if d6 else []
+        crits = [v for v in dice_list if v >= 11] if self.shows_crits else []
 
         self.crit_count = len(crits)
         self.crit_sum = sum(crits)
@@ -764,6 +767,22 @@ class Roll(models.Model):
 
     def get_sum(self):
         return sum(self.get_dice_list()) + self.modifier
+
+    @property
+    def shows_crits(self):
+        """Whether a die of 11+ is a crit: a W6 roll in a mode that can crit.
+        Other dice never explode, so their 11 is a plain success."""
+        return self.can_crit and self.die_sides in (6, None)
+
+    @property
+    def die_sides(self):
+        """The sides of the rolled dice from ``roll_string`` ("3d6+1": 6), None
+        without one (then it was a W6 roll)."""
+        try:
+            kind = (self.roll_string or "").split("d", 1)[1]
+            return int(kind.replace("-", "+").split("+", 1)[0])
+        except (IndexError, ValueError):
+            return None
 
     def get_dice_list(self):
         return [int(v) for v in self.results_csv.strip().split(",") if v]
