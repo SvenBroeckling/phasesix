@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 11:58+0000\n"
+"POT-Creation-Date: 2026-11-29 15:55+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -16,32 +16,32 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "X-Generator: Gtranslator 50.0\n"
 
-#: apps/armory/admin.py:76 apps/armory/admin.py:177 apps/armory/admin.py:336
+#: apps/armory/admin.py:79 apps/armory/admin.py:180 apps/armory/admin.py:339
 #: apps/body_modifications/admin.py:121
 #: apps/campaigns/templates/campaigns/_tabs.html:14
 #: apps/campaigns/templates/campaigns/fragments/homebrew.html:18
 #: apps/characters/character_objects.py:525
 #: apps/curators_desk/templates/curators_desk/fragments/_template_list.html:17
-#: apps/horror/admin.py:45 apps/magic/admin.py:83 apps/pantheon/admin.py:47
-#: apps/pantheon/admin.py:84 apps/plots/admin.py:153
+#: apps/horror/admin.py:45 apps/magic/admin.py:83 apps/pantheon/admin.py:48
+#: apps/pantheon/admin.py:85 apps/plots/admin.py:153
 #: apps/plots/templates/plots/sidebar/_foe_picker_row.html:8
 #: apps/portal/templates/portal/index/_tour.html:145
-#: apps/portal/templates/portal/index/_tour.html:158 apps/potions/admin.py:76
-#: apps/rulebook/admin.py:45 apps/rules/admin.py:167 apps/rules/admin.py:315
-#: apps/rules/admin.py:554 apps/vehicles/admin.py:17 apps/vehicles/admin.py:55
+#: apps/portal/templates/portal/index/_tour.html:158 apps/potions/admin.py:87
+#: apps/rulebook/admin.py:45 apps/rules/admin.py:161 apps/rules/admin.py:308
+#: apps/rules/admin.py:547 apps/vehicles/admin.py:17 apps/vehicles/admin.py:55
 #: apps/worlds/admin.py:302
 msgid "Homebrew"
 msgstr "Homebrew"
 
-#: apps/armory/admin.py:113 apps/armory/admin.py:515
+#: apps/armory/admin.py:116 apps/armory/admin.py:524
 msgid "Display"
 msgstr "Anzeige"
 
-#: apps/armory/admin.py:223 apps/rules/admin.py:410
+#: apps/armory/admin.py:226 apps/rules/admin.py:403
 msgid "Merge into"
 msgstr "Zusammenführen mit"
 
-#: apps/armory/admin.py:225
+#: apps/armory/admin.py:228
 msgid ""
 "The item that stays. Every reference to the selected item moves to it, then "
 "the selected item is deleted."
@@ -49,20 +49,20 @@ msgstr ""
 "Der Gegenstand, der bleibt. Alle Verweise auf den ausgewählten Gegenstand "
 "gehen auf ihn über, danach wird der ausgewählte Gegenstand gelöscht."
 
-#: apps/armory/admin.py:243
+#: apps/armory/admin.py:246
 msgid "Merge into another item"
 msgstr "Mit einem anderen Gegenstand zusammenführen"
 
-#: apps/armory/admin.py:251
+#: apps/armory/admin.py:254
 msgid "Select exactly one item to merge."
 msgstr "Wähle genau einen Gegenstand zum Zusammenführen aus."
 
-#: apps/armory/admin.py:273
+#: apps/armory/admin.py:276
 #, python-format
 msgid "Merge %(item)s into another item"
 msgstr "%(item)s mit einem anderen Gegenstand zusammenführen"
 
-#: apps/armory/admin.py:275
+#: apps/armory/admin.py:278
 #, python-format
 msgid ""
 "%(item)s is merged into the item you pick: the characters' items, recipe "
@@ -223,65 +223,65 @@ msgstr "Einmalig"
 msgid "Legendary"
 msgstr "Legendär"
 
-#: apps/armory/models.py:43 apps/armory/models.py:79 apps/armory/models.py:101
-#: apps/armory/models.py:198 apps/armory/models.py:243
-#: apps/armory/models.py:277 apps/armory/models.py:325
-#: apps/armory/models.py:376 apps/armory/models.py:418
-#: apps/armory/models.py:479 apps/armory/models.py:511
-#: apps/armory/models.py:568 apps/armory/models.py:652
-#: apps/armory/models.py:660 apps/body_modifications/models.py:17
+#: apps/armory/models.py:43 apps/armory/models.py:81 apps/armory/models.py:103
+#: apps/armory/models.py:212 apps/armory/models.py:257
+#: apps/armory/models.py:300 apps/armory/models.py:364
+#: apps/armory/models.py:415 apps/armory/models.py:457
+#: apps/armory/models.py:518 apps/armory/models.py:550
+#: apps/armory/models.py:607 apps/armory/models.py:691
+#: apps/armory/models.py:699 apps/body_modifications/models.py:17
 #: apps/body_modifications/models.py:32 apps/body_modifications/models.py:133
-#: apps/campaigns/models.py:126 apps/characters/models/character.py:75
-#: apps/characters/models/character.py:207 apps/characters/models/foes.py:19
-#: apps/characters/models/vehicles.py:44 apps/content_warnings/models.py:52
+#: apps/campaigns/models.py:126 apps/characters/models/character.py:76
+#: apps/characters/models/character.py:208 apps/characters/models/foes.py:19
+#: apps/characters/models/vehicles.py:46 apps/content_warnings/models.py:52
 #: apps/content_warnings/models.py:99 apps/content_warnings/models.py:177
 #: apps/forum/models.py:40 apps/forum/models.py:62 apps/horror/models.py:16
 #: apps/horror/models.py:46 apps/knowledge/models.py:38 apps/magic/models.py:25
 #: apps/magic/models.py:38 apps/magic/models.py:51 apps/magic/models.py:74
 #: apps/magic/models.py:190 apps/magic/models.py:250 apps/magic/models.py:302
-#: apps/pantheon/models.py:12 apps/pantheon/models.py:45
-#: apps/pantheon/models.py:84 apps/plots/models.py:176 apps/plots/models.py:886
-#: apps/plots/models.py:905 apps/plots/models.py:943 apps/potions/models.py:17
-#: apps/potions/models.py:38 apps/potions/models.py:79
-#: apps/potions/models.py:129 apps/rules/models.py:338 apps/rules/models.py:431
-#: apps/rules/models.py:519 apps/rules/models.py:539 apps/rules/models.py:570
-#: apps/rules/models.py:600 apps/rules/models.py:688 apps/rules/models.py:836
-#: apps/rules/models.py:851 apps/rules/models.py:877 apps/rules/models.py:1007
-#: apps/rules/models.py:1162 apps/rules/models.py:1191 apps/table/models.py:72
-#: apps/table/models.py:316 apps/table/models.py:655 apps/table/models.py:810
-#: apps/vehicles/models.py:70 apps/vehicles/models.py:148
-#: apps/vehicles/models.py:412 apps/vehicles/models.py:522
-#: apps/worlds/models.py:185 apps/worlds/models.py:453
-#: apps/worlds/models.py:687 apps/worlds/models.py:699
-#: apps/worlds/models.py:782 apps/worlds/models.py:841
-#: apps/worlds/models.py:864
+#: apps/pantheon/models.py:12 apps/pantheon/models.py:72
+#: apps/pantheon/models.py:139 apps/plots/models.py:176
+#: apps/plots/models.py:886 apps/plots/models.py:905 apps/plots/models.py:943
+#: apps/potions/models.py:44 apps/potions/models.py:79
+#: apps/potions/models.py:141 apps/potions/models.py:215
+#: apps/rules/models.py:354 apps/rules/models.py:447 apps/rules/models.py:568
+#: apps/rules/models.py:588 apps/rules/models.py:613 apps/rules/models.py:643
+#: apps/rules/models.py:731 apps/rules/models.py:878 apps/rules/models.py:893
+#: apps/rules/models.py:919 apps/rules/models.py:1049 apps/rules/models.py:1206
+#: apps/rules/models.py:1236 apps/table/models.py:72 apps/table/models.py:316
+#: apps/table/models.py:655 apps/table/models.py:810 apps/vehicles/models.py:70
+#: apps/vehicles/models.py:148 apps/vehicles/models.py:412
+#: apps/vehicles/models.py:522 apps/worlds/models.py:185
+#: apps/worlds/models.py:453 apps/worlds/models.py:687
+#: apps/worlds/models.py:699 apps/worlds/models.py:782
+#: apps/worlds/models.py:841 apps/worlds/models.py:864
 msgid "name"
 msgstr "Name"
 
-#: apps/armory/models.py:44 apps/armory/models.py:102 apps/armory/models.py:199
-#: apps/armory/models.py:278 apps/armory/models.py:326
-#: apps/armory/models.py:377 apps/armory/models.py:419
-#: apps/armory/models.py:480 apps/armory/models.py:513
-#: apps/armory/models.py:569 apps/body_modifications/models.py:134
-#: apps/campaigns/models.py:715 apps/characters/models/character.py:83
-#: apps/characters/models/character.py:208 apps/content_warnings/models.py:101
+#: apps/armory/models.py:44 apps/armory/models.py:104 apps/armory/models.py:213
+#: apps/armory/models.py:301 apps/armory/models.py:365
+#: apps/armory/models.py:416 apps/armory/models.py:458
+#: apps/armory/models.py:519 apps/armory/models.py:552
+#: apps/armory/models.py:608 apps/body_modifications/models.py:134
+#: apps/campaigns/models.py:715 apps/characters/models/character.py:84
+#: apps/characters/models/character.py:209 apps/content_warnings/models.py:101
 #: apps/horror/models.py:52 apps/pantheon/models.py:13
-#: apps/pantheon/models.py:53 apps/plots/models.py:887 apps/plots/models.py:906
-#: apps/potions/models.py:39 apps/potions/models.py:80 apps/rules/models.py:340
-#: apps/rules/models.py:447 apps/rules/models.py:521 apps/rules/models.py:540
-#: apps/rules/models.py:572 apps/rules/models.py:615 apps/rules/models.py:1192
-#: apps/vehicles/models.py:71 apps/vehicles/models.py:149
-#: apps/vehicles/models.py:523
+#: apps/pantheon/models.py:80 apps/plots/models.py:887 apps/plots/models.py:906
+#: apps/potions/models.py:80 apps/potions/models.py:142
+#: apps/rules/models.py:356 apps/rules/models.py:463 apps/rules/models.py:570
+#: apps/rules/models.py:589 apps/rules/models.py:615 apps/rules/models.py:658
+#: apps/rules/models.py:1237 apps/vehicles/models.py:71
+#: apps/vehicles/models.py:149 apps/vehicles/models.py:523
 msgid "description"
 msgstr "Beschreibung"
 
-#: apps/armory/models.py:45 apps/armory/models.py:200 apps/armory/models.py:335
-#: apps/armory/models.py:481 apps/armory/models.py:514
-#: apps/armory/models.py:684 apps/characters/models/notes.py:18
+#: apps/armory/models.py:45 apps/armory/models.py:214 apps/armory/models.py:374
+#: apps/armory/models.py:520 apps/armory/models.py:553
+#: apps/armory/models.py:723 apps/characters/models/notes.py:18
 #: apps/content_warnings/models.py:53 apps/content_warnings/models.py:112
-#: apps/pantheon/models.py:14 apps/pantheon/models.py:55
-#: apps/plots/models.py:959 apps/potions/models.py:40 apps/rules/models.py:367
-#: apps/rules/models.py:838 apps/rules/models.py:1203 apps/table/models.py:852
+#: apps/pantheon/models.py:14 apps/pantheon/models.py:90
+#: apps/plots/models.py:959 apps/potions/models.py:81 apps/rules/models.py:383
+#: apps/rules/models.py:880 apps/rules/models.py:1248 apps/table/models.py:852
 #: apps/vehicles/models.py:75 apps/vehicles/models.py:435
 #: apps/worlds/models.py:266 apps/worlds/models.py:486
 msgid "ordering"
@@ -295,240 +295,254 @@ msgstr "Gegenstandstyp"
 msgid "item types"
 msgstr "Gegenstandstypen"
 
-#: apps/armory/models.py:83
+#: apps/armory/models.py:85
 msgid "item brewing effect"
 msgstr "Braueffekt des Gegenstands"
 
-#: apps/armory/models.py:84
+#: apps/armory/models.py:86
 msgid "item brewing effects"
 msgstr "Gegenstandsbraueffekte"
 
-#: apps/armory/models.py:104 apps/armory/models.py:283
-#: apps/armory/models.py:572 apps/body_modifications/models.py:80
-#: apps/magic/models.py:170 apps/rules/models.py:335 apps/rules/models.py:1011
+#: apps/armory/models.py:106 apps/armory/models.py:306
+#: apps/armory/models.py:611 apps/body_modifications/models.py:80
+#: apps/magic/models.py:170 apps/rules/models.py:351 apps/rules/models.py:1053
 #: apps/worlds/models.py:720
 msgid "type"
 msgstr "Typ"
 
-#: apps/armory/models.py:105
+#: apps/armory/models.py:107
 msgid "is container"
 msgstr "Ist Container"
 
-#: apps/armory/models.py:107 apps/armory/models.py:286
-#: apps/armory/models.py:579 apps/characters/models/character.py:219
+#: apps/armory/models.py:109 apps/armory/models.py:309
+#: apps/armory/models.py:618 apps/characters/models/character.py:220
 msgid "weight"
 msgstr "Gewicht"
 
-#: apps/armory/models.py:108 apps/armory/models.py:287
-#: apps/armory/models.py:429 apps/armory/models.py:580
+#: apps/armory/models.py:110 apps/armory/models.py:310
+#: apps/armory/models.py:468 apps/armory/models.py:619
 #: apps/body_modifications/models.py:87 apps/vehicles/models.py:197
 #: apps/vehicles/models.py:548
 msgid "price"
 msgstr "Preis"
 
-#: apps/armory/models.py:110 apps/body_modifications/models.py:89
-#: apps/vehicles/models.py:199 apps/vehicles/models.py:550
+#: apps/armory/models.py:112 apps/armory/models.py:312
+#: apps/body_modifications/models.py:89 apps/vehicles/models.py:199
+#: apps/vehicles/models.py:550
 msgid "rarity"
 msgstr "Seltenheit"
 
-#: apps/armory/models.py:112 apps/armory/models.py:578
+#: apps/armory/models.py:114 apps/armory/models.py:617
 #: apps/vehicles/models.py:196
 msgid "concealment"
 msgstr "Verborgenheit"
 
-#: apps/armory/models.py:116 apps/armory/models.py:291
-#: apps/armory/models.py:563 apps/body_modifications/models.py:143
-#: apps/campaigns/models.py:157 apps/characters/models/character.py:257
-#: apps/magic/models.py:147 apps/pantheon/models.py:34
-#: apps/pantheon/models.py:77 apps/plots/models.py:296
-#: apps/potions/models.py:96 apps/rules/models.py:443 apps/rules/models.py:694
-#: apps/rules/models.py:1002 apps/table/models.py:406
+#: apps/armory/models.py:118 apps/armory/models.py:317
+#: apps/armory/models.py:602 apps/body_modifications/models.py:143
+#: apps/campaigns/models.py:157 apps/characters/models/character.py:263
+#: apps/magic/models.py:147 apps/pantheon/models.py:61
+#: apps/pantheon/models.py:132 apps/plots/models.py:296
+#: apps/potions/models.py:158 apps/rules/models.py:459 apps/rules/models.py:737
+#: apps/rules/models.py:1044 apps/table/models.py:406
 #: apps/vehicles/models.py:209 apps/vehicles/models.py:588
 #: apps/worlds/models.py:144 apps/worlds/models.py:450
 #: apps/worlds/models.py:655
 msgid "created by"
 msgstr "Erzeugt von"
 
-#: apps/armory/models.py:123
+#: apps/armory/models.py:125
 msgid "brewing effects"
 msgstr "Braueffekte"
 
-#: apps/armory/models.py:126 apps/body_modifications/models.py:93
+#: apps/armory/models.py:128 apps/body_modifications/models.py:93
 #: apps/rulebook/templates/rulebook/pdf/appendix/body_modifications.html:46
 msgid "charges"
 msgstr "Ladungen"
 
-#: apps/armory/models.py:128 apps/body_modifications/models.py:94
+#: apps/armory/models.py:130 apps/body_modifications/models.py:94
 msgid "usable in combat"
 msgstr "Benutzbar im Kampf"
 
-#: apps/armory/models.py:131 apps/body_modifications/models.py:105
-#: apps/pantheon/models.py:107
+#: apps/armory/models.py:133 apps/body_modifications/models.py:105
+#: apps/pantheon/models.py:162
 msgid "attribute for usage"
 msgstr "Attribut"
 
-#: apps/armory/models.py:138 apps/body_modifications/models.py:112
+#: apps/armory/models.py:140 apps/body_modifications/models.py:112
 msgid "skill for usage"
 msgstr "Fertigkeit zur Benutzung"
 
-#: apps/armory/models.py:145 apps/body_modifications/models.py:119
+#: apps/armory/models.py:147 apps/body_modifications/models.py:119
 msgid "knowledge for usage"
 msgstr "Wissen"
 
-#: apps/armory/models.py:152 apps/body_modifications/models.py:126
+#: apps/armory/models.py:154 apps/body_modifications/models.py:126
 msgid "dice role string"
 msgstr "Würfelstring"
 
-#: apps/armory/models.py:156 apps/body_modifications/models.py:130
+#: apps/armory/models.py:158 apps/body_modifications/models.py:130
 msgid "Shows a roll button at the item if not empty."
 msgstr "Zeigt einen Button an wenn der Wert gefüllt ist."
 
-#: apps/armory/models.py:161 apps/vehicles/models.py:544
+#: apps/armory/models.py:163 apps/vehicles/models.py:544
 msgid "item"
 msgstr "Gegenstand"
 
-#: apps/armory/models.py:162
+#: apps/armory/models.py:164
 msgid "items"
 msgstr "Gegenstände"
 
-#: apps/armory/models.py:205
+#: apps/armory/models.py:219
 msgid "weapon type"
 msgstr "Waffentyp"
 
-#: apps/armory/models.py:206
+#: apps/armory/models.py:220
 msgid "weapon types"
 msgstr "Waffentypen"
 
-#: apps/armory/models.py:233
+#: apps/armory/models.py:247
 msgid "hand to hand 1m"
 msgstr "Nahkampf 1m"
 
-#: apps/armory/models.py:234
+#: apps/armory/models.py:248
 msgid "hand to hand 2m"
 msgstr "Nahkampf 2m"
 
-#: apps/armory/models.py:235
+#: apps/armory/models.py:249
 msgid "short"
 msgstr "kurz"
 
-#: apps/armory/models.py:236
+#: apps/armory/models.py:250
 msgid "mid"
 msgstr "mittel"
 
-#: apps/armory/models.py:237
+#: apps/armory/models.py:251
 msgid "long"
 msgstr "lang"
 
-#: apps/armory/models.py:238
+#: apps/armory/models.py:252
 msgid "extreme"
 msgstr "extrem"
 
-#: apps/armory/models.py:244
+#: apps/armory/models.py:258
 msgid "dice bonus"
 msgstr "Würfelbonus"
 
-#: apps/armory/models.py:245
+#: apps/armory/models.py:259
 msgid "capacity consumed"
 msgstr "Benutzte Kapazität"
 
-#: apps/armory/models.py:249
+#: apps/armory/models.py:261 apps/campaigns/models.py:725
+msgid "can crit"
+msgstr "kann kritisch treffen"
+
+#: apps/armory/models.py:265
+msgid ""
+"Attacks in this mode can score critical hits. Off for burst fire "
+"(Feuerstoß): its rolls count no crits."
+msgstr ""
+"Angriffe in diesem Modus können kritische Treffer erzielen. Beim Feuerstoß "
+"aus, seine Würfe zählen keine kritischen Treffer."
+
+#: apps/armory/models.py:272
 msgid "attack mode"
 msgstr "Angriffsmodus"
 
-#: apps/armory/models.py:250 apps/armory/models.py:280
+#: apps/armory/models.py:273 apps/armory/models.py:303
 msgid "attack modes"
 msgstr "Angriffsmodi"
 
-#: apps/armory/models.py:273
+#: apps/armory/models.py:296
 msgid "is hand to hand weapon"
 msgstr "Ist Nahkampfwaffe"
 
-#: apps/armory/models.py:275
+#: apps/armory/models.py:298
 msgid "is throwing weapon"
 msgstr "Ist Wurfwaffe"
 
-#: apps/armory/models.py:299 apps/vehicles/models.py:535
+#: apps/armory/models.py:325 apps/vehicles/models.py:535
 msgid "weapon"
 msgstr "Waffe"
 
-#: apps/armory/models.py:300
+#: apps/armory/models.py:326
 msgid "weapons"
 msgstr "Waffen"
 
-#: apps/armory/models.py:324 apps/body_modifications/models.py:18
+#: apps/armory/models.py:363 apps/body_modifications/models.py:18
 #: apps/content_warnings/models.py:51 apps/content_warnings/models.py:92
-#: apps/rules/models.py:339 apps/rules/models.py:520 apps/table/models.py:811
+#: apps/rules/models.py:355 apps/rules/models.py:569 apps/table/models.py:811
 msgid "identifier"
 msgstr "Identifier"
 
-#: apps/armory/models.py:327
+#: apps/armory/models.py:366
 msgid "is rare"
 msgstr "Ist selten"
 
-#: apps/armory/models.py:329
+#: apps/armory/models.py:368
 msgid "is evergreen"
 msgstr "Ist Evergreen"
 
-#: apps/armory/models.py:331
+#: apps/armory/models.py:370
 msgid "Evergreen keywords are the base of the combat mechanics."
 msgstr "Evergreen Schlüsselworte stellen die Basis der Kampfmechanik dar."
 
-#: apps/armory/models.py:333
+#: apps/armory/models.py:372
 msgid "show in dice rolls"
 msgstr "In Angriffswürfen anzeigen"
 
-#: apps/armory/models.py:334
+#: apps/armory/models.py:373
 msgid "show in summary"
 msgstr "In Zusammenfassung anzeigen"
 
-#: apps/armory/models.py:339
+#: apps/armory/models.py:378
 msgid "keyword"
 msgstr "Schlüsselwort"
 
-#: apps/armory/models.py:340
+#: apps/armory/models.py:379
 msgid "keywords"
 msgstr "Schlüsselworte"
 
-#: apps/armory/models.py:350 apps/armory/models.py:467
-#: apps/armory/models.py:641 apps/armory/models.py:663
-#: apps/characters/models/gear.py:281 apps/characters/models/vehicles.py:212
-#: apps/rules/models.py:1244 apps/vehicles/models.py:327
+#: apps/armory/models.py:389 apps/armory/models.py:506
+#: apps/armory/models.py:680 apps/armory/models.py:702
+#: apps/characters/models/gear.py:281 apps/characters/models/vehicles.py:246
+#: apps/rules/models.py:1289 apps/vehicles/models.py:327
 #: apps/vehicles/models.py:674
 msgid "value"
 msgstr "Wert"
 
-#: apps/armory/models.py:354
+#: apps/armory/models.py:393
 msgid "weapon keyword"
 msgstr "Waffenschlüsselwort"
 
-#: apps/armory/models.py:355
+#: apps/armory/models.py:394
 msgid "weapon keywords"
 msgstr "Waffenschlüsselworte"
 
-#: apps/armory/models.py:379
+#: apps/armory/models.py:418
 msgid "unique equip"
 msgstr "Einmalig ausrüsten"
 
-#: apps/armory/models.py:382
+#: apps/armory/models.py:421
 msgid "A weapon may only have one modification of this type (i.E. sights)"
 msgstr ""
 "Eine Waffe darf nur eine Modifikation von diesem Typ haben (z.B. Visiere)"
 
-#: apps/armory/models.py:388
+#: apps/armory/models.py:427
 msgid "weapon modification type"
 msgstr "Waffenmodifikationstyp"
 
-#: apps/armory/models.py:389
+#: apps/armory/models.py:428
 msgid "weapon modification types"
 msgstr "Waffenmodifikationstypen"
 
-#: apps/armory/models.py:421 apps/body_modifications/models.py:135
-#: apps/magic/models.py:191 apps/magic/models.py:310 apps/pantheon/models.py:85
-#: apps/rules/models.py:702 apps/rules/models.py:837
+#: apps/armory/models.py:460 apps/body_modifications/models.py:135
+#: apps/magic/models.py:191 apps/magic/models.py:310
+#: apps/pantheon/models.py:140 apps/rules/models.py:745
+#: apps/rules/models.py:879
 msgid "rules"
 msgstr "Regeln"
 
-#: apps/armory/models.py:423
+#: apps/armory/models.py:462
 msgid ""
 "Rules for this weapon modification. May be blank if only attribute changes "
 "apply."
@@ -536,68 +550,68 @@ msgstr ""
 "Regeln für diese Waffenmodifikation. Kann leer bleiben wenn nur "
 "Attributänderungen zutreffen sollen."
 
-#: apps/armory/models.py:433
+#: apps/armory/models.py:472
 msgid "weapon modification"
 msgstr "Waffenmodifikation"
 
-#: apps/armory/models.py:434
+#: apps/armory/models.py:473
 msgid "weapon modifications"
 msgstr "Waffenmodifikationen"
 
-#: apps/armory/models.py:485
+#: apps/armory/models.py:524
 msgid "letter"
 msgstr "Buchstabe"
 
-#: apps/armory/models.py:487 apps/armory/models.py:674 apps/magic/models.py:53
-#: apps/magic/models.py:77 apps/rules/models.py:344 apps/rules/models.py:828
+#: apps/armory/models.py:526 apps/armory/models.py:713 apps/magic/models.py:53
+#: apps/magic/models.py:77 apps/rules/models.py:360 apps/rules/models.py:870
 msgid "FA Icon Class"
 msgstr "FA Icon Klasse"
 
-#: apps/armory/models.py:495 apps/rules/models.py:1240
+#: apps/armory/models.py:534 apps/rules/models.py:1285
 msgid "protection type"
 msgstr "Schutztyp"
 
-#: apps/armory/models.py:496
+#: apps/armory/models.py:535
 msgid "protection types"
 msgstr "Schutztypen"
 
-#: apps/armory/models.py:512
+#: apps/armory/models.py:551
 msgid "is shield"
 msgstr "Ist Schild"
 
-#: apps/armory/models.py:575
+#: apps/armory/models.py:614
 msgid "shield cover"
 msgstr "Schilddeckung"
 
-#: apps/armory/models.py:576
+#: apps/armory/models.py:615
 msgid "encumbrance"
 msgstr "Belastung"
 
-#: apps/armory/models.py:584 apps/armory/models.py:585
+#: apps/armory/models.py:623 apps/armory/models.py:624
 msgid "riot gear"
 msgstr "Rüstung"
 
-#: apps/armory/models.py:634
+#: apps/armory/models.py:673
 msgid "riot_gear"
 msgstr "Rüstung"
 
-#: apps/armory/models.py:644
+#: apps/armory/models.py:683
 msgid "riot gear protection"
 msgstr "Rüstungsschutz"
 
-#: apps/armory/models.py:645
+#: apps/armory/models.py:684
 msgid "riot gear protections"
 msgstr "Rüstungsschutz"
 
-#: apps/armory/models.py:667
+#: apps/armory/models.py:706
 msgid "Value in relation to the common unit."
 msgstr "Wert in Relation zur üblichen Einheit."
 
-#: apps/armory/models.py:680 apps/content_warnings/models.py:107
+#: apps/armory/models.py:719 apps/content_warnings/models.py:107
 msgid "is common"
 msgstr "Ist die übliche Einheit"
 
-#: apps/armory/models.py:681
+#: apps/armory/models.py:720
 msgid "Is this the common unit people pay with?"
 msgstr "Ist dies die übliche Einheit, mit der Menschen bezahlen?"
 
@@ -623,7 +637,7 @@ msgstr "Seltenheit"
 #: apps/characters/templates/characters/pdf/cards/story/story.html:19
 #: apps/characters/templates/characters/sidebar/item.html:123
 #: apps/characters/templates/characters/sidebar/riot_gear.html:95
-#: apps/characters/views/creation.py:381
+#: apps/characters/views/creation.py:382
 #: apps/rulebook/templates/rulebook/pdf/appendix/items.html:17
 #: apps/rulebook/templates/rulebook/pdf/appendix/riot_gear.html:17
 msgid "Weight"
@@ -745,7 +759,7 @@ msgstr "Kaufen"
 #: apps/characters/templates/characters/includes/character_riot_gear_cards.html:35
 #: apps/characters/templates/characters/pdf/cards/gear/armour.html:9
 #: apps/characters/templates/characters/sidebar/riot_gear.html:91
-#: apps/characters/templatetags/characters_extras.py:445
+#: apps/characters/templatetags/characters_extras.py:452
 #: apps/rulebook/templates/rulebook/pdf/appendix/riot_gear.html:16
 msgid "Encumbrance"
 msgstr "Belastung"
@@ -855,7 +869,7 @@ msgstr "Verwendung"
 #: apps/armory/templates/armory/_usage_card.html:7
 #: apps/characters/templates/characters/pdf/cards/background/background.html:24
 #: apps/characters/templates/characters/sidebar/attribute.html:7
-#: apps/characters/templatetags/characters_extras.py:442
+#: apps/characters/templatetags/characters_extras.py:449
 #: apps/rulebook/templates/rulebook/pdf/appendix/spell_templates.html:23
 #: apps/rules/templates/rules/_modifier_widget.html:19
 msgid "Attribute"
@@ -864,8 +878,8 @@ msgstr "Attribut"
 #: apps/armory/templates/armory/_usage_card.html:11
 #: apps/characters/templates/characters/pdf/cards/background/background.html:30
 #: apps/characters/templates/characters/sidebar/skill.html:7
-#: apps/characters/templatetags/characters_extras.py:443
-#: apps/rules/models.py:574
+#: apps/characters/templatetags/characters_extras.py:450
+#: apps/rules/models.py:617
 #: apps/rules/templates/rules/_foe_card_stat_block.html:101
 #: apps/rules/templates/rules/_modifier_widget.html:26
 #: apps/rules/templates/rules/foe_detail.html:64
@@ -882,7 +896,7 @@ msgid "Knowledge"
 msgstr "Wissen"
 
 #: apps/armory/templates/armory/_usage_card.html:19
-#: apps/characters/body_mod_sheet.py:189
+#: apps/characters/body_mod_sheet.py:198
 #: apps/characters/templates/characters/sidebar/_custom_roll.html:25
 #: apps/characters/templates/characters/sidebar/_roll_button.html:20
 #: apps/characters/templates/characters/sidebar/body_modification.html:51
@@ -1002,8 +1016,8 @@ msgstr "Alle möglichen nützlichen Dinge"
 #: apps/body_modifications/admin.py:31 apps/body_modifications/admin.py:107
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_details.html:69
 #: apps/forum/views.py:115 apps/magic/admin.py:140 apps/magic/admin.py:166
-#: apps/pantheon/admin.py:36 apps/plots/admin.py:140 apps/rulebook/admin.py:34
-#: apps/rules/admin.py:543 apps/vehicles/admin.py:142
+#: apps/pantheon/admin.py:37 apps/plots/admin.py:140 apps/rulebook/admin.py:34
+#: apps/rules/admin.py:536 apps/vehicles/admin.py:142
 #: apps/vehicles/admin.py:188 apps/worlds/admin.py:92 apps/worlds/admin.py:182
 #: apps/worlds/forms.py:25
 msgid "Image"
@@ -1042,7 +1056,7 @@ msgstr "Passiv"
 msgid "activation"
 msgstr "Aktivierung"
 
-#: apps/body_modifications/models.py:91 apps/rules/models.py:493
+#: apps/body_modifications/models.py:91 apps/rules/models.py:509
 msgid "bio strain"
 msgstr "Biolast"
 
@@ -1064,12 +1078,14 @@ msgstr ""
 "wie mit einer Datenbuchse."
 
 #: apps/body_modifications/models.py:136 apps/magic/models.py:192
-#: apps/magic/models.py:312 apps/pantheon/models.py:86 apps/rules/models.py:713
+#: apps/magic/models.py:312 apps/pantheon/models.py:141
+#: apps/rules/models.py:756
 msgid "quote"
 msgstr "Zitat"
 
 #: apps/body_modifications/models.py:138 apps/magic/models.py:194
-#: apps/magic/models.py:314 apps/pantheon/models.py:88 apps/rules/models.py:715
+#: apps/magic/models.py:314 apps/pantheon/models.py:143
+#: apps/rules/models.py:758
 msgid "quote author"
 msgstr "Zitatautor"
 
@@ -1111,12 +1127,13 @@ msgstr "Energie"
 
 #: apps/body_modifications/templates/body_modifications/_body_modification_widget.html:50
 #: apps/body_modifications/templates/body_modifications/bodymodification_detail.html:28
-#: apps/characters/templates/characters/fragments/body_modifications.html:64
+#: apps/characters/breakdown.py:542 apps/characters/breakdown.py:549
+#: apps/characters/templates/characters/fragments/body_modifications.html:65
 #: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:8
 #: apps/characters/templates/characters/sidebar/biostrain.html:7
-#: apps/characters/templates/characters/sidebar/biostrain.html:67
+#: apps/characters/templates/characters/sidebar/biostrain.html:71
 #: apps/characters/templates/characters/sidebar/body_modification.html:12
-#: apps/characters/views/sheet.py:298
+#: apps/characters/views/sheet.py:302
 msgid "Biostrain"
 msgstr "Biolast"
 
@@ -1145,7 +1162,7 @@ msgstr "Weitere Einbauorte und Kauf"
 
 #: apps/body_modifications/templates/body_modifications/bodymodification_detail.html:12
 #: apps/characters/templates/characters/sidebar/template_shadow.html:9
-#: apps/rules/models.py:1186
+#: apps/rules/models.py:1231
 msgid "Passive"
 msgstr "Passiv"
 
@@ -1162,7 +1179,7 @@ msgstr "Energieverbrauch"
 #: apps/characters/templates/base.html:170
 #: apps/characters/templates/characters/fragments/_vehicle_rule_help.html:10
 #: apps/characters/templates/characters/sidebar/wounds.html:83
-#: apps/magic/admin.py:81 apps/magic/admin.py:119 apps/rules/admin.py:157
+#: apps/magic/admin.py:81 apps/magic/admin.py:119 apps/rules/admin.py:151
 #: apps/search/templates/search/_palette_empty.html:15 phasesix/settings.py:496
 msgid "Rules"
 msgstr "Regeln"
@@ -1225,25 +1242,25 @@ msgstr "Kampagneneinstellungen"
 msgid "Integrations"
 msgstr "Integrationen"
 
-#: apps/campaigns/admin.py:114 apps/rulebook/admin.py:98 apps/rules/admin.py:74
-#: apps/rules/admin.py:116
+#: apps/campaigns/admin.py:114 apps/rulebook/admin.py:98 apps/rules/admin.py:73
+#: apps/rules/admin.py:110
 msgid "Presentation"
 msgstr "Darstellung"
 
-#: apps/campaigns/admin.py:129 apps/characters/admin.py:145
+#: apps/campaigns/admin.py:129 apps/characters/admin.py:146
 #: apps/worlds/admin.py:103 apps/worlds/admin.py:203
 msgid "Ownership"
 msgstr "Besitz"
 
-#: apps/campaigns/consumers.py:291
+#: apps/campaigns/consumers.py:296
 msgid "You may not roll for this character."
 msgstr "Du darfst für diesen Charakter nicht würfeln."
 
-#: apps/campaigns/consumers.py:293
+#: apps/campaigns/consumers.py:298
 msgid "Only the game master may roll for the campaign."
 msgstr "Nur die Spielleitung darf für die Kampagne würfeln."
 
-#: apps/campaigns/consumers.py:361
+#: apps/campaigns/consumers.py:368
 msgid "Only the game master may show this to the players."
 msgstr "Nur die Spielleitung darf das den Spielern zeigen."
 
@@ -1384,7 +1401,7 @@ msgstr "Eigenarten"
 
 #: apps/campaigns/homebrew.py:47
 #: apps/characters/templates/characters/includes/sheet_shadow.html:39
-#: apps/characters/templatetags/characters_extras.py:440
+#: apps/characters/templatetags/characters_extras.py:447
 msgid "Quirk"
 msgstr "Eigenart"
 
@@ -1476,20 +1493,12 @@ msgstr[1] "%(count)s Fahrzeugmechaniken verlieren diese Waffe."
 
 #: apps/campaigns/homebrew.py:356
 #, python-format
-msgid "%(count)s other template no longer requires it."
-msgid_plural "%(count)s other templates no longer require it."
-msgstr[0] "%(count)s andere Schablone setzt diese Schablone nicht mehr voraus."
-msgstr[1] ""
-"%(count)s andere Schablonen setzen diese Schablone nicht mehr voraus."
-
-#: apps/campaigns/homebrew.py:361
-#, python-format
 msgid "%(count)s lineage loses it as its template."
 msgid_plural "%(count)s lineages lose it as their template."
 msgstr[0] "%(count)s Abstammung verliert diese Schablone."
 msgstr[1] "%(count)s Abstammungen verlieren diese Schablone."
 
-#: apps/campaigns/homebrew.py:366
+#: apps/campaigns/homebrew.py:361
 #, python-format
 msgid "It leaves the forbidden templates of %(count)s campaign."
 msgid_plural "It leaves the forbidden templates of %(count)s campaigns."
@@ -1511,8 +1520,8 @@ msgstr "Nur Beteiligte"
 msgid "image"
 msgstr "Bild"
 
-#: apps/campaigns/models.py:125 apps/characters/models/character.py:206
-#: apps/portal/models.py:21 apps/rules/models.py:1009 apps/worlds/models.py:186
+#: apps/campaigns/models.py:125 apps/characters/models/character.py:207
+#: apps/portal/models.py:21 apps/rules/models.py:1051 apps/worlds/models.py:186
 #: apps/worlds/models.py:461 apps/worlds/models.py:659
 msgid "slug"
 msgstr "Slug"
@@ -1521,7 +1530,7 @@ msgstr "Slug"
 msgid "in game act date"
 msgstr "Spieldatum"
 
-#: apps/campaigns/models.py:132 apps/characters/models/character.py:211
+#: apps/campaigns/models.py:132 apps/characters/models/character.py:212
 msgid "may appear on start page"
 msgstr "Darf auf der Startseite erscheinen"
 
@@ -1533,17 +1542,17 @@ msgstr ""
 "Diese Kampagne darf auf der Startseite für anonyme Besucher erscheinen (hat "
 "z.B. nur freie Bilder)"
 
-#: apps/campaigns/models.py:140 apps/characters/models/character.py:234
+#: apps/campaigns/models.py:140 apps/characters/models/character.py:240
 #: apps/plots/models.py:188 apps/portal/models.py:45 apps/worlds/models.py:489
 msgid "backdrop image"
 msgstr "Hintergrundbild"
 
-#: apps/campaigns/models.py:147 apps/characters/models/character.py:241
+#: apps/campaigns/models.py:147 apps/characters/models/character.py:247
 #: apps/portal/models.py:52 apps/worlds/models.py:500 phasesix/models.py:57
 msgid "image copyright"
 msgstr "Bild Copyright"
 
-#: apps/campaigns/models.py:150 apps/characters/models/character.py:244
+#: apps/campaigns/models.py:150 apps/characters/models/character.py:250
 #: apps/portal/models.py:55 apps/worlds/models.py:503 phasesix/models.py:60
 msgid "image copyright url"
 msgstr "Bild Copyright URL"
@@ -1555,18 +1564,18 @@ msgstr "Zusammenfassung"
 #: apps/campaigns/models.py:159 apps/campaigns/models.py:713
 #: apps/characters/models/gear.py:79 apps/characters/models/notes.py:14
 #: apps/characters/models/reputation.py:22 apps/characters/models/traits.py:66
-#: apps/characters/models/traits.py:199 apps/forum/models.py:23
+#: apps/characters/models/traits.py:208 apps/forum/models.py:23
 #: apps/forum/models.py:29 apps/forum/models.py:33 apps/forum/models.py:39
 #: apps/forum/models.py:57 apps/forum/models.py:139 apps/knowledge/models.py:45
 #: apps/portal/models.py:23 phasesix/models.py:32
 msgid "created at"
 msgstr "Erzeugt am"
 
-#: apps/campaigns/models.py:160 apps/characters/models/character.py:264
+#: apps/campaigns/models.py:160 apps/characters/models/character.py:270
 msgid "is favorite"
 msgstr "Ist Favorit"
 
-#: apps/campaigns/models.py:164 apps/characters/models/character.py:273
+#: apps/campaigns/models.py:164 apps/characters/models/character.py:279
 #: apps/plots/models.py:232
 msgid "cloned from"
 msgstr "Geklont von"
@@ -1578,7 +1587,7 @@ msgstr "Geklont von"
 #: apps/characters/forms.py:132 apps/characters/forms.py:137
 #: apps/characters/templates/characters/create_character_epoch.html:31
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_header.html:39
-#: apps/plots/models.py:201 apps/rules/models.py:326
+#: apps/plots/models.py:201 apps/rules/models.py:342
 #: templates/shared/creation_summary.html:9
 msgid "Epoch"
 msgstr "Epoche"
@@ -1593,7 +1602,7 @@ msgstr "Epoche"
 #: apps/characters/templates/characters/create_character.html:39
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_header.html:38
 #: apps/curators_desk/templates/curators_desk/fragments/master_plots.html:20
-#: apps/plots/models.py:208 apps/plots/views.py:1806 apps/rules/models.py:327
+#: apps/plots/models.py:208 apps/plots/views.py:1806 apps/rules/models.py:343
 #: apps/search/providers/content.py:86
 #: apps/search/templates/search/results.html:57
 #: apps/worlds/templates/worlds/_tabs.html:7
@@ -1696,7 +1705,7 @@ msgstr "erledigte Punkte der Session Zero"
 
 #: apps/campaigns/models.py:268
 #: apps/campaigns/templates/campaigns/campaign_form.html:24
-#: apps/characters/models/character.py:294
+#: apps/characters/models/character.py:300
 #: apps/curators_desk/templates/curators_desk/fragments/_homebrew_entry_summary.html:27
 #: apps/curators_desk/templates/curators_desk/fragments/_homebrew_entry_summary.html:28
 #: apps/portal/templates/portal/index/_own_campaigns.html:47
@@ -1716,11 +1725,11 @@ msgstr "Kampagne"
 msgid "Campaigns"
 msgstr "Kampagnen"
 
-#: apps/campaigns/models.py:584 apps/campaigns/tests.py:3907
+#: apps/campaigns/models.py:584 apps/campaigns/tests.py:3919
 msgid "(copy)"
 msgstr "(Kopie)"
 
-#: apps/campaigns/models.py:675 apps/characters/models/character.py:269
+#: apps/campaigns/models.py:675 apps/characters/models/character.py:275
 msgid "archived at"
 msgstr "Archiviert am"
 
@@ -1757,43 +1766,43 @@ msgstr "Modifikator"
 msgid "minimum roll"
 msgstr "Mindestwurf"
 
-#: apps/campaigns/models.py:725
+#: apps/campaigns/models.py:728
 msgid "crit count"
 msgstr "Anzahl kritischer Erfolge"
 
-#: apps/campaigns/models.py:726
+#: apps/campaigns/models.py:729
 msgid "crit sum"
 msgstr "Summe kritischer Erfolge"
 
-#: apps/campaigns/models.py:727
+#: apps/campaigns/models.py:730
 msgid "exploded dice count"
 msgstr "Anzahl Exploding Dice"
 
-#: apps/campaigns/models.py:728
+#: apps/campaigns/models.py:731
 msgid "exploded dice sum"
 msgstr "Summe Exploding Dice"
 
-#: apps/campaigns/models.py:729
+#: apps/campaigns/models.py:732
 msgid "highest single roll"
 msgstr "Höchster einzelner Wurf"
 
-#: apps/campaigns/models.py:730
+#: apps/campaigns/models.py:733
 msgid "successes count"
 msgstr "Anzahl Erfolge"
 
-#: apps/campaigns/models.py:731
+#: apps/campaigns/models.py:734
 msgid "successes sum"
 msgstr "Summe Erfolge"
 
-#: apps/campaigns/models.py:732
+#: apps/campaigns/models.py:735
 msgid "fails count"
 msgstr "Anzahl Misserfolge"
 
-#: apps/campaigns/models.py:733
+#: apps/campaigns/models.py:736
 msgid "fails sum"
 msgstr "Anzahl Misserfolge"
 
-#: apps/campaigns/models.py:734
+#: apps/campaigns/models.py:737
 msgid "total sum"
 msgstr "Gesamtsumme"
 
@@ -2148,7 +2157,7 @@ msgid "Choose a world to play in."
 msgstr "Wähle eine Welt, um darin zu spielen."
 
 #: apps/campaigns/templates/campaigns/create_campaign.html:42
-#: apps/campaigns/tests.py:3028 apps/campaigns/views.py:333
+#: apps/campaigns/tests.py:3040 apps/campaigns/views.py:333
 msgid "Your own world"
 msgstr "Deine eigene Welt"
 
@@ -2665,7 +2674,7 @@ msgstr "Zusätzliche aktivierte Regelerweiterungen"
 #: apps/campaigns/templates/campaigns/fragments/settings.html:95
 #: apps/characters/forms.py:152
 #: apps/curators_desk/templates/curators_desk/fragments/_master_plot_list_card.html:51
-#: apps/rules/models.py:588
+#: apps/rules/models.py:631
 msgid "None"
 msgstr "Keine"
 
@@ -2799,7 +2808,7 @@ msgstr "Glück"
 #: apps/campaigns/templates/campaigns/fragments/statistics.html:88
 #: apps/campaigns/templates/campaigns/fragments/statistics.html:101
 #: apps/characters/templates/characters/fragments/_vehicle_actions.html:14
-#: apps/vehicles/rules.py:180
+#: apps/vehicles/rules.py:181
 msgid "Rolls"
 msgstr "Würfe"
 
@@ -2935,7 +2944,7 @@ msgid "Forbidden templates"
 msgstr "Verbotene Schablonen"
 
 #: apps/campaigns/templates/campaigns/modals/apply_settings.html:45
-#: apps/campaigns/tests.py:3716
+#: apps/campaigns/tests.py:3728
 #, python-format
 msgid "Also apply to the player character?"
 msgid_plural "Also apply to all %(counter)s player characters?"
@@ -2943,13 +2952,13 @@ msgstr[0] "Auch auf den Spielercharakter anwenden?"
 msgstr[1] "Auch auf alle %(counter)s Spielercharaktere anwenden?"
 
 #: apps/campaigns/templates/campaigns/modals/apply_settings.html:49
-#: apps/campaigns/tests.py:3762
+#: apps/campaigns/tests.py:3774
 #, python-format
 msgid "Sets their %(fields)s to the campaign's."
 msgstr "Setzt ihre %(fields)s auf die der Kampagne."
 
 #: apps/campaigns/templates/campaigns/modals/apply_settings.html:50
-#: apps/campaigns/tests.py:3758
+#: apps/campaigns/tests.py:3770
 msgid "Money is converted into the new currency."
 msgstr "Geld wird in die neue Währung umgerechnet."
 
@@ -2998,7 +3007,7 @@ msgstr ""
 #: apps/characters/templates/base.html:97
 #: apps/characters/templates/characters/modals/add_to_start_page.html:16
 #: apps/characters/templates/characters/modals/remove_from_start_page.html:25
-#: apps/characters/templates/characters/modals/remove_template.html:86
+#: apps/characters/templates/characters/modals/remove_template.html:83
 #: apps/curators_desk/templates/curators_desk/fragments/create_master_plot.html:30
 #: apps/curators_desk/templates/curators_desk/fragments/delete_master_plot.html:22
 #: apps/curators_desk/templates/curators_desk/fragments/delete_master_plot_lore.html:16
@@ -3241,8 +3250,8 @@ msgid "Add feature"
 msgstr "Merkmal hinzufügen"
 
 #: apps/campaigns/templates/campaigns/modals/homebrew_form.html:27
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:129
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:130
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:157
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:158
 #: apps/characters/templates/characters/fragments/status.html:56
 #: apps/characters/templates/characters/fragments/status.html:59
 #: apps/characters/templates/characters/pdf/cards/gear/armour.html:8
@@ -3385,7 +3394,7 @@ msgstr ""
 "Abenteuer, kommen sie nicht zurück. Das lässt sich nicht rückgängig machen."
 
 #: apps/campaigns/templates/campaigns/modals/remove_plot.html:23
-#: apps/campaigns/tests.py:2657
+#: apps/campaigns/tests.py:2669
 msgid "Delete plot and its NPCs"
 msgstr "Abenteuer und seine NSCs löschen"
 
@@ -3968,14 +3977,14 @@ msgstr "Keine NSCs in diesem Abenteuer gefunden."
 #: apps/characters/templates/characters/sidebar/foe.html:13
 #: apps/characters/templates/characters/sidebar/initiative.html:13
 #: apps/characters/templates/characters/sidebar/initiative.html:24
-#: apps/table/dice.py:458 apps/table/dice.py:470 apps/table/dice.py:480
+#: apps/table/dice.py:453 apps/table/dice.py:465 apps/table/dice.py:475
 #: apps/table/templates/table/foe_panel.html:51
 msgid "Initiative"
 msgstr "Initiative"
 
 #: apps/campaigns/templates/campaigns/sidebar/plot_foe.html:22
 #: apps/characters/templates/characters/sidebar/foe.html:13
-#: apps/table/dice.py:471 apps/table/dice.py:481
+#: apps/table/dice.py:466 apps/table/dice.py:476
 #: apps/table/templates/table/foe_panel.html:51
 msgid "Initiative (*Dexterity*d6)"
 msgstr "Initiative (*Gewandtheit*W6)"
@@ -4006,7 +4015,7 @@ msgstr "W6"
 msgid "Custom Roll"
 msgstr "Individueller Wurf"
 
-#: apps/campaigns/tests.py:3763 apps/campaigns/views.py:1016
+#: apps/campaigns/tests.py:3775 apps/campaigns/views.py:1016
 msgid "currency"
 msgstr "Währung"
 
@@ -4043,7 +4052,7 @@ msgstr ""
 msgid "epoch"
 msgstr "Epoche"
 
-#: apps/campaigns/views.py:1015 apps/rules/models.py:396
+#: apps/campaigns/views.py:1015 apps/rules/models.py:412
 #: apps/table/models.py:813 apps/vehicles/models.py:80
 #: apps/vehicles/models.py:205 apps/vehicles/models.py:584
 #: apps/worlds/models.py:878
@@ -4068,7 +4077,7 @@ msgstr ""
 "auf der Startseite. Dein Profil zeigt sie unter \"Archiviert\". Für die "
 "anderen Beteiligten ändert sich nichts."
 
-#: apps/campaigns/views.py:1387 apps/characters/views/sheet.py:707
+#: apps/campaigns/views.py:1387 apps/characters/views/sheet.py:711
 msgid "No longer archived."
 msgstr "Nicht mehr archiviert."
 
@@ -4077,58 +4086,66 @@ msgstr "Nicht mehr archiviert."
 msgid "The campaign “%(name)s” was deleted."
 msgstr "Die Kampagne „%(name)s“ wurde gelöscht."
 
-#: apps/characters/admin.py:114
+#: apps/characters/admin.py:115
 msgid "Character values"
 msgstr "Charakterwerte"
 
-#: apps/characters/admin.py:127
+#: apps/characters/admin.py:128
 #: apps/characters/templates/characters/_tabs.html:58
-#: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:30
+#: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:36
 #: apps/characters/templatetags/characters_extras.py:33
 msgid "Horror"
 msgstr "Horror"
 
-#: apps/characters/admin.py:131
+#: apps/characters/admin.py:132
 #: apps/worlds/templates/worlds/_edit_actions.html:22
 msgid "Images"
 msgstr "Bilder"
 
-#: apps/characters/admin.py:172
+#: apps/characters/admin.py:173
 msgid "NPC of campaign"
 msgstr "NSC der Kampagne"
 
-#: apps/characters/body_mod_sheet.py:116
-msgid "Healing and spells"
-msgstr "Heilung und Zauber"
+#: apps/characters/body_mod_sheet.py:120
+msgid "Rest rolls and spells"
+msgstr "Rastwürfe und Zauber"
 
-#: apps/characters/body_mod_sheet.py:116
-msgid "Healing"
-msgstr "Heilung"
+#: apps/characters/body_mod_sheet.py:120
+msgid "Rest rolls"
+msgstr "Rastwürfe"
 
-#: apps/characters/body_mod_sheet.py:118
+#: apps/characters/body_mod_sheet.py:122
 #, python-format
 msgid "minimum roll +%(amount)s"
 msgstr "Mindestwurf +%(amount)s"
 
-#: apps/characters/body_mod_sheet.py:123
+#: apps/characters/body_mod_sheet.py:125
+#: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:13
 #, python-format
-msgid "Endurance −%(tier)s, %(tier)s rest die fewer"
-msgid_plural "Endurance −%(tier)s, %(tier)s rest dice fewer"
-msgstr[0] "Ausdauer −%(tier)s, %(tier)s Rastwürfel weniger"
-msgstr[1] "Ausdauer −%(tier)s, %(tier)s Rastwürfel weniger"
+msgid "Endurance −%(tier)s"
+msgstr "Ausdauer −%(tier)s"
 
-#: apps/characters/breakdown.py:431
+#: apps/characters/breakdown.py:441
 msgid "Gained in play"
 msgstr "Im Spiel erlitten"
 
-#: apps/characters/breakdown.py:457
+#: apps/characters/breakdown.py:467
 msgid "Deftness and quickness"
 msgstr "Geschick und Schnelligkeit"
 
-#: apps/characters/breakdown.py:459
+#: apps/characters/breakdown.py:469
 msgctxt "evasion"
 msgid "half, rounded up"
 msgstr "halbiert, aufgerundet"
+
+#: apps/characters/breakdown.py:519
+msgid "socket overload, counts double"
+msgstr "Einbauplätze überbelegt, zählt doppelt"
+
+#: apps/characters/breakdown.py:544
+msgctxt "biostrain"
+msgid "half, rounded up"
+msgstr "die Hälfte, aufgerundet"
 
 #: apps/characters/character_objects.py:785
 msgid "Money"
@@ -4199,7 +4216,7 @@ msgstr "Neue Gegenstände, Schablonen und andere Dinge in Phase Six"
 msgid "Phase Six latest updates"
 msgstr "Phase Six letzte Aktualisierungen"
 
-#: apps/characters/forms.py:114 apps/characters/views/creation.py:366
+#: apps/characters/forms.py:114 apps/characters/views/creation.py:367
 #: apps/curators_desk/templates/curators_desk/fragments/extension_grid.html:49
 #: apps/curators_desk/views.py:335 apps/forum/forms.py:6
 #: apps/plots/forms.py:299 apps/plots/forms.py:401 apps/plots/kickoff.py:210
@@ -4210,78 +4227,78 @@ msgstr "Name"
 
 #: apps/characters/forms.py:116
 #: apps/characters/templates/characters/fragments/description.html:60
-#: apps/characters/views/creation.py:388
+#: apps/characters/views/creation.py:389
 msgid "Pronouns"
 msgstr "Pronomen"
 
 #: apps/characters/forms.py:119
 #: apps/characters/templates/characters/pdf/character_pdf.html:155
-#: apps/characters/templatetags/characters_extras.py:436
+#: apps/characters/templatetags/characters_extras.py:443
 #: apps/plots/forms.py:308
 msgid "Lineage"
 msgstr "Abstammung"
 
-#: apps/characters/forms.py:125 apps/characters/views/creation.py:437
+#: apps/characters/forms.py:125 apps/characters/views/creation.py:438
 msgid "Currency Map"
 msgstr "Währungstabelle"
 
-#: apps/characters/forms.py:128 apps/characters/views/creation.py:403
+#: apps/characters/forms.py:128 apps/characters/views/creation.py:404
 msgid "Seed Money"
 msgstr "Startkapital"
 
 #: apps/characters/forms.py:146
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:193
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:221
 #: apps/characters/templates/characters/fragments/_vehicle_slot.html:19
 #: apps/characters/templates/characters/fragments/description.html:39
 #: apps/characters/templates/characters/modals/vehicle_slot.html:10
-#: apps/characters/vehicle_sheet.py:307 apps/characters/views/creation.py:373
-#: apps/vehicles/rules.py:94
+#: apps/characters/vehicle_sheet.py:321 apps/characters/views/creation.py:374
+#: apps/vehicles/rules.py:95
 #: apps/vehicles/templates/vehicles/_vehicle_widget.html:39
 #: apps/vehicles/templates/vehicles/vehicle_detail.html:23
 #: apps/vehicles/templatetags/vehicle_extras.py:11
 msgid "Size"
 msgstr "Größe"
 
-#: apps/characters/forms.py:148 apps/characters/views/creation.py:397
+#: apps/characters/forms.py:148 apps/characters/views/creation.py:398
 msgid "Date of birth"
 msgstr "Geburtsdatum"
 
-#: apps/characters/forms.py:153 apps/characters/views/creation.py:347
+#: apps/characters/forms.py:153 apps/characters/views/creation.py:348
 msgid "Entity"
 msgstr "Gottheit"
 
-#: apps/characters/forms.py:155
+#: apps/characters/forms.py:156
 #: apps/characters/templates/characters/fragments/pantheon.html:11
-#: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:55
+#: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:61
 #: apps/characters/templates/characters/sidebar/grace.html:13
 #: apps/characters/templates/characters/sidebar/grace.html:34
 #: apps/characters/templates/characters/sidebar/grace.html:50
-#: apps/characters/views/creation.py:426
+#: apps/characters/views/creation.py:427
 msgid "Attitude"
 msgstr "Gesinnung"
 
-#: apps/characters/models/character.py:61
+#: apps/characters/models/character.py:62
 msgid "nominative"
 msgstr "Nominativ"
 
-#: apps/characters/models/character.py:62
+#: apps/characters/models/character.py:63
 msgid "dative"
 msgstr "Dativ"
 
-#: apps/characters/models/character.py:63
+#: apps/characters/models/character.py:64
 msgid "possessive"
 msgstr "Possessiv"
 
-#: apps/characters/models/character.py:64
+#: apps/characters/models/character.py:65
 msgid "copula verb"
 msgstr "Copulaverb"
 
-#: apps/characters/models/character.py:87
+#: apps/characters/models/character.py:88
 #: apps/characters/templates/contact.html:4
 msgid "Contact"
 msgstr "Kontakt"
 
-#: apps/characters/models/character.py:88
+#: apps/characters/models/character.py:89
 #: apps/characters/templates/characters/fragments/description.html:176
 #: apps/characters/templates/characters/fragments/description.html:181
 #: apps/characters/templates/characters/pdf/cards/story/story.html:36
@@ -4289,7 +4306,7 @@ msgstr "Kontakt"
 msgid "Contacts"
 msgstr "Kontakte"
 
-#: apps/characters/models/character.py:213
+#: apps/characters/models/character.py:214
 msgid ""
 "This character may appear on the anonymous start page (i.E. if it has only "
 "free images"
@@ -4297,44 +4314,44 @@ msgstr ""
 "Dieser Charakter darf auf der Startseite für anonyme Besucher erscheinen "
 "(hat z.B. nur freie Bilder)"
 
-#: apps/characters/models/character.py:218 apps/vehicles/models.py:166
+#: apps/characters/models/character.py:219 apps/vehicles/models.py:166
 #: apps/vehicles/models.py:422 apps/vehicles/models.py:528
 msgid "size"
 msgstr "Größe"
 
-#: apps/characters/models/character.py:221
+#: apps/characters/models/character.py:222
 msgid "date of birth"
 msgstr "Geburtsdatum"
 
-#: apps/characters/models/character.py:225 apps/pantheon/models.py:59
+#: apps/characters/models/character.py:226 apps/pantheon/models.py:94
 msgid "entity"
 msgstr "Gottheit"
 
-#: apps/characters/models/character.py:230
+#: apps/characters/models/character.py:233
 msgid "attitude"
 msgstr "Gesinnung"
 
-#: apps/characters/models/character.py:231
+#: apps/characters/models/character.py:237
 msgid "grace"
 msgstr "Gunst"
 
-#: apps/characters/models/character.py:251
+#: apps/characters/models/character.py:257
 msgid "pronoun"
 msgstr "Pronomen"
 
-#: apps/characters/models/character.py:261
+#: apps/characters/models/character.py:267
 msgid "Characters without user will be cleaned daily."
 msgstr "Charaktere ohne Benutzer werden täglich gelöscht."
 
-#: apps/characters/models/character.py:285 apps/rules/models.py:507
+#: apps/characters/models/character.py:291 apps/rules/models.py:523
 msgid "lineage"
 msgstr "Abstammung"
 
-#: apps/characters/models/character.py:289
+#: apps/characters/models/character.py:295
 msgid "currency map"
 msgstr "Währungstabelle"
 
-#: apps/characters/models/character.py:301
+#: apps/characters/models/character.py:307
 #: apps/curators_desk/templates/curators_desk/_master_plot_tabs.html:8
 #: apps/plots/models.py:938
 #: apps/plots/templates/plots/sidebar/create_material.html:21
@@ -4346,70 +4363,70 @@ msgstr "Währungstabelle"
 msgid "Plot"
 msgstr "Abenteuer"
 
-#: apps/characters/models/character.py:311
+#: apps/characters/models/character.py:317
 msgid "predefined character"
 msgstr "vorgefertigter Charakter"
 
-#: apps/characters/models/character.py:313
+#: apps/characters/models/character.py:319
 msgid "reputation"
 msgstr "Reputation"
 
-#: apps/characters/models/character.py:315 apps/characters/models/foes.py:16
-#: apps/rules/models.py:1017 apps/worlds/models.py:723
+#: apps/characters/models/character.py:321 apps/characters/models/foes.py:16
+#: apps/rules/models.py:1059 apps/worlds/models.py:723
 msgid "health"
 msgstr "Lebenspunkte"
 
-#: apps/characters/models/character.py:316 apps/characters/models/foes.py:18
+#: apps/characters/models/character.py:322 apps/characters/models/foes.py:18
 msgid "boost"
 msgstr "Boost"
 
-#: apps/characters/models/character.py:317 apps/worlds/models.py:724
+#: apps/characters/models/character.py:324 apps/worlds/models.py:724
 msgid "arcana"
 msgstr "Arkana"
 
-#: apps/characters/models/character.py:318 apps/rules/models.py:42
-#: apps/rules/models.py:475
+#: apps/characters/models/character.py:325 apps/rules/models.py:42
+#: apps/rules/models.py:491
 msgid "base stress"
 msgstr "Basisstress"
 
-#: apps/characters/models/character.py:319
+#: apps/characters/models/character.py:326
 msgid "stress"
 msgstr "Stress"
 
-#: apps/characters/models/character.py:321
+#: apps/characters/models/character.py:328
 msgid "Bonus dice used"
 msgstr "Benutzte Bonuswürfel"
 
-#: apps/characters/models/character.py:322
+#: apps/characters/models/character.py:329
 msgid "Destiny dice used"
 msgstr "Benutzte Schicksalswürfel"
 
-#: apps/characters/models/character.py:323
+#: apps/characters/models/character.py:330
 msgid "Rerolls used"
 msgstr "Benutzte Wiederholungswürfe"
 
-#: apps/characters/models/character.py:325
+#: apps/characters/models/character.py:332
 msgid "latest initiative"
 msgstr "Letzte Initiative"
 
-#: apps/characters/models/character.py:329
+#: apps/characters/models/character.py:336
 msgid "quirks gained"
 msgstr "Erhaltene Eigenarten"
 
-#: apps/characters/models/character.py:331
+#: apps/characters/models/character.py:338
 msgid "The amount of quirks gained by excess stress"
 msgstr ""
 "Die Anzahl an Eigenarten, die durch überschüssigen Stress verursacht wurden"
 
-#: apps/characters/models/character.py:334
+#: apps/characters/models/character.py:341
 msgid "quirks healed"
 msgstr "Kurierte Eigenarten"
 
-#: apps/characters/models/character.py:336
+#: apps/characters/models/character.py:343
 msgid "The amount of quirks healed by treatment."
 msgstr "Die Anzahl an Eigenarten, die durch Behandlung geheilt wurden."
 
-#: apps/characters/models/character.py:684
+#: apps/characters/models/character.py:692
 msgid ""
 "Your character has arcana or spell points, but you don't have any spell "
 "origins unlocked. You will not be able to add spells. Choose an occupation "
@@ -4420,7 +4437,7 @@ msgstr ""
 "Wähle einen Beruf mit einem magischen Ursprung."
 
 #: apps/characters/models/foes.py:17 apps/rules/models.py:31
-#: apps/rules/models.py:457
+#: apps/rules/models.py:473
 msgid "max health"
 msgstr "Maximale Lebenspunkte"
 
@@ -4452,8 +4469,8 @@ msgstr "normal"
 msgid "first to go offline"
 msgstr "zuerst offline"
 
-#: apps/characters/models/gear.py:66 apps/rules/models.py:333
-#: apps/rules/models.py:826 apps/table/models.py:853 apps/worlds/models.py:210
+#: apps/characters/models/gear.py:66 apps/rules/models.py:349
+#: apps/rules/models.py:868 apps/table/models.py:853 apps/worlds/models.py:210
 #: apps/worlds/models.py:485
 msgid "is active"
 msgstr "Ist aktiv"
@@ -4501,7 +4518,7 @@ msgstr "Ladungen benutzt"
 msgid "Ordering"
 msgstr "Sortierung"
 
-#: apps/characters/models/gear.py:342 apps/potions/models.py:148
+#: apps/characters/models/gear.py:342 apps/potions/models.py:234
 msgid "quantity"
 msgstr "Menge"
 
@@ -4522,22 +4539,32 @@ msgstr "Thema"
 msgid "text"
 msgstr "Text"
 
-#: apps/characters/models/recipes.py:37
+#: apps/characters/models/recipes.py:51
 msgid "prepared amount"
 msgstr "Vorbereitete Menge"
 
-#: apps/characters/models/recipes.py:41
+#: apps/characters/models/recipes.py:55
 msgid "Recipe"
 msgstr "Rezept"
 
-#: apps/characters/models/recipes.py:42
+#: apps/characters/models/recipes.py:56
 #: apps/characters/templates/characters/_tabs.html:82
 #: apps/characters/templates/characters/fragments/recipes.html:12
-#: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:64
+#: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:70
 #: apps/characters/templatetags/characters_extras.py:41
 #: phasesix/settings.py:528
 msgid "Recipes"
 msgstr "Rezepte"
+
+#: apps/characters/models/recipes.py:218
+#, python-format
+msgid "Brew: %(recipe)s"
+msgstr "Brauen: %(recipe)s"
+
+#: apps/characters/models/recipes.py:220
+#, python-format
+msgid "%(knowledge)s, %(successes)s successes needed"
+msgstr "%(knowledge)s, %(successes)s Erfolge nötig"
 
 #: apps/characters/models/reputation.py:13
 msgid "amount"
@@ -4563,92 +4590,104 @@ msgstr "Reputationsvergaben"
 msgid "Modifier"
 msgstr "Modifikator"
 
-#: apps/characters/models/traits.py:123
-#: apps/characters/templatetags/characters_extras.py:435
+#: apps/characters/models/traits.py:130
+#: apps/characters/templatetags/characters_extras.py:442
 msgid "Base value"
 msgstr "Basiswert"
 
-#: apps/characters/models/traits.py:125
+#: apps/characters/models/traits.py:132
 #: apps/characters/templates/characters/sidebar/attribute.html:17
-#: apps/characters/templatetags/characters_extras.py:444
-#: apps/characters/tests.py:2861
+#: apps/characters/templatetags/characters_extras.py:451
+#: apps/characters/tests.py:2930
 msgid "Manual adjustment"
 msgstr "Manuelle Anpassung"
 
-#: apps/characters/models/traits.py:183
+#: apps/characters/models/traits.py:192
 msgid "base value"
 msgstr "Basiswert"
 
-#: apps/characters/models/vehicles.py:31
+#: apps/characters/models/vehicles.py:33
 msgid "Full"
 msgstr "Voll"
 
-#: apps/characters/models/vehicles.py:32
+#: apps/characters/models/vehicles.py:34
 msgid "Half"
 msgstr "Halb"
 
-#: apps/characters/models/vehicles.py:33
+#: apps/characters/models/vehicles.py:35
 msgid "Reserve"
 msgstr "Reserve"
 
-#: apps/characters/models/vehicles.py:34
+#: apps/characters/models/vehicles.py:36
 #: apps/characters/templates/characters/fragments/_vehicle_slot.html:29
 #: apps/vehicles/templates/vehicles/vehicle_detail.html:85
 msgid "Empty"
 msgstr "Leer"
 
-#: apps/characters/models/vehicles.py:41 apps/table/models.py:367
+#: apps/characters/models/vehicles.py:43 apps/table/models.py:367
 #: apps/vehicles/models.py:217
 msgid "vehicle"
 msgstr "Fahrzeug"
 
-#: apps/characters/models/vehicles.py:48
+#: apps/characters/models/vehicles.py:50
 msgid "The character's own name for it; empty: the vehicle's name."
 msgstr "Wie der Charakter es nennt. Leer lassen für den Namen des Fahrzeugs."
 
-#: apps/characters/models/vehicles.py:50
+#: apps/characters/models/vehicles.py:52
 msgid "structure damage"
 msgstr "Strukturschaden"
 
-#: apps/characters/models/vehicles.py:51
+#: apps/characters/models/vehicles.py:53
 msgid "shields used"
 msgstr "Verbrauchte Schilde"
 
-#: apps/characters/models/vehicles.py:53
+#: apps/characters/models/vehicles.py:55
 msgid "fuel"
 msgstr "Treibstoff"
 
-#: apps/characters/models/vehicles.py:56
+#: apps/characters/models/vehicles.py:58
 msgid "engine hits"
 msgstr "Treffer am Motor"
 
-#: apps/characters/models/vehicles.py:58
+#: apps/characters/models/vehicles.py:60
 msgid "Damage results on the engine: Tempo -1 each."
 msgstr "Ergebnisse der Schadenstabelle am Motor, jedes senkt das Tempo um 1."
 
-#: apps/characters/models/vehicles.py:61
+#: apps/characters/models/vehicles.py:63
 msgid "steering hits"
 msgstr "Treffer an der Lenkung"
 
-#: apps/characters/models/vehicles.py:63
+#: apps/characters/models/vehicles.py:65
 msgid "Damage results on the steering: Handling -1 each."
 msgstr ""
 "Ergebnisse der Schadenstabelle an der Lenkung, jedes senkt das Handling um 1."
 
-#: apps/characters/models/vehicles.py:66
+#: apps/characters/models/vehicles.py:68
+msgid "current tempo"
+msgstr "aktuelles Tempo"
+
+#: apps/characters/models/vehicles.py:74
+msgid ""
+"How fast it goes now, 0 (standing) up to its tempo, the top speed. Shooting "
+"from it counts this tempo."
+msgstr ""
+"Wie schnell es gerade fährt, von 0 (steht) bis zu seinem Tempo, dem "
+"Höchsttempo. Wer daraus schießt, rechnet mit diesem Tempo."
+
+#: apps/characters/models/vehicles.py:79
 msgid "is burning"
 msgstr "Brennt"
 
-#: apps/characters/models/vehicles.py:68
+#: apps/characters/models/vehicles.py:81
 msgid "Loses 1 structure each round until someone puts the fire out."
 msgstr "Verliert jede Runde 1 Struktur, bis jemand löscht."
 
-#: apps/characters/models/vehicles.py:71
+#: apps/characters/models/vehicles.py:84
 #: apps/characters/templates/characters/fragments/_vehicle_actions.html:23
 msgid "jacked in"
 msgstr "eingeklinkt"
 
-#: apps/characters/models/vehicles.py:74
+#: apps/characters/models/vehicles.py:87
 msgid ""
 "Its character steers it as a wire pilot, jacked in through a working data "
 "jack. Only counts while the jack works."
@@ -4656,46 +4695,46 @@ msgstr ""
 "Der Charakter steuert es als Kabelpilot, eingeklinkt über eine "
 "funktionierende Datenbuchse. Zählt nur, solange die Buchse arbeitet."
 
-#: apps/characters/models/vehicles.py:81
+#: apps/characters/models/vehicles.py:94
 msgid "character vehicle"
 msgstr "Fahrzeug eines Charakters"
 
-#: apps/characters/models/vehicles.py:82
+#: apps/characters/models/vehicles.py:95
 msgid "character vehicles"
 msgstr "Fahrzeuge von Charakteren"
 
-#: apps/characters/models/vehicles.py:156
+#: apps/characters/models/vehicles.py:190
 msgid "More than the vehicle's structure."
 msgstr "Mehr als die Struktur des Fahrzeugs."
 
-#: apps/characters/models/vehicles.py:160
+#: apps/characters/models/vehicles.py:194
 msgid "More than the vehicle's shields."
 msgstr "Mehr als die Schilde des Fahrzeugs."
 
-#: apps/characters/models/vehicles.py:195
-#: apps/characters/models/vehicles.py:257
+#: apps/characters/models/vehicles.py:229
+#: apps/characters/models/vehicles.py:291
 msgid "This mount is not on this vehicle."
 msgstr "Diese Halterung gehört nicht zu diesem Fahrzeug."
 
-#: apps/characters/models/vehicles.py:197
-#: apps/characters/models/vehicles.py:261 apps/vehicles/models.py:472
+#: apps/characters/models/vehicles.py:231
+#: apps/characters/models/vehicles.py:295 apps/vehicles/models.py:472
 msgid "This machinery does not fit this mount."
 msgstr "Dieser Aufbau passt nicht auf diese Halterung."
 
-#: apps/characters/models/vehicles.py:230
+#: apps/characters/models/vehicles.py:264
 msgid "mount"
 msgstr "Halterung"
 
-#: apps/characters/models/vehicles.py:235
+#: apps/characters/models/vehicles.py:269
 msgid "machinery"
 msgstr "Aufbau"
 
-#: apps/characters/models/vehicles.py:237
+#: apps/characters/models/vehicles.py:271
 msgid "is operational"
 msgstr "Ist betriebsbereit"
 
-#: apps/characters/models/vehicles.py:241
-#: apps/characters/models/vehicles.py:242
+#: apps/characters/models/vehicles.py:275
+#: apps/characters/models/vehicles.py:276
 msgid "installed machinery"
 msgstr "Eingebaute Aufbauten"
 
@@ -4727,38 +4766,38 @@ msgid "The character image could not be read."
 msgstr "Das Charakterbild ließ sich nicht lesen."
 
 #: apps/characters/sheet_pdf.py:61
-#: apps/characters/templates/characters/fragments/_body_socket.html:44
+#: apps/characters/templates/characters/fragments/_body_socket.html:47
 msgctxt "body modification"
 msgid "offline"
 msgstr "offline"
 
 #: apps/characters/sheet_pdf.py:63
-#: apps/characters/templates/characters/fragments/_body_socket.html:44
+#: apps/characters/templates/characters/fragments/_body_socket.html:47
 msgctxt "body modification"
 msgid "off"
 msgstr "aus"
 
-#: apps/characters/sheet_pdf.py:312
-#: apps/characters/templates/characters/fragments/_vehicle_actions.html:56
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:239
+#: apps/characters/sheet_pdf.py:322
+#: apps/characters/templates/characters/fragments/_vehicle_actions.html:58
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:267
 msgctxt "vehicle damage"
 msgid "Drive"
 msgstr "Antrieb"
 
-#: apps/characters/sheet_pdf.py:314
-#: apps/characters/templates/characters/fragments/_vehicle_actions.html:56
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:239
+#: apps/characters/sheet_pdf.py:324
+#: apps/characters/templates/characters/fragments/_vehicle_actions.html:58
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:267
 msgctxt "vehicle damage"
 msgid "Steering"
 msgstr "Lenkung"
 
-#: apps/characters/sheet_pdf.py:316
+#: apps/characters/sheet_pdf.py:326
 #: apps/characters/templates/characters/fragments/_vehicle_panel.html:73
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:252
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:280
 msgid "Burning"
 msgstr "Brennt"
 
-#: apps/characters/sheet_pdf.py:351
+#: apps/characters/sheet_pdf.py:361
 #: apps/characters/templates/characters/fragments/_vehicle_slot.html:27
 #: apps/characters/templates/characters/modals/vehicle_slot.html:25
 msgid "Failed"
@@ -4998,8 +5037,8 @@ msgstr "- keine Bonuswürfel -"
 
 #: apps/characters/templates/characters/_protection_display.html:3
 #: apps/characters/templates/characters/sidebar/protection.html:2
-msgid "Base protection"
-msgstr "Basisschutz"
+msgid "Innate protection"
+msgstr "Angeborener Schutz"
 
 #: apps/characters/templates/characters/_protection_display.html:33
 msgid "- no available protection -"
@@ -5039,7 +5078,7 @@ msgstr "Magie"
 #: apps/characters/templates/characters/_tabs.html:36
 #: apps/characters/templates/characters/fragments/pantheon.html:8
 #: apps/characters/templates/characters/fragments/pantheon.html:27
-#: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:53
+#: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:59
 #: apps/characters/templatetags/characters_extras.py:25
 msgid "Belief"
 msgstr "Glaube"
@@ -5047,7 +5086,7 @@ msgstr "Glaube"
 #: apps/characters/templates/characters/_tabs.html:42
 #: apps/characters/templates/characters/fragments/pantheon.html:30
 #: apps/characters/templates/characters/includes/priest_action_cards.html:12
-#: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:56
+#: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:62
 #: apps/characters/templates/characters/sidebar/grace.html:8
 #: apps/characters/templates/characters/sidebar/grace.html:29
 #: apps/characters/templates/characters/sidebar/grace.html:45
@@ -5065,14 +5104,14 @@ msgstr "Körper & Geist"
 #: apps/characters/templates/characters/fragments/horror.html:23
 #: apps/characters/templates/characters/fragments/horror.html:35
 #: apps/characters/templates/characters/modals/rest.html:17
-#: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:32
+#: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:38
 #: apps/characters/templates/characters/pdf/cards/overview/horror.html:4
 #: apps/characters/templates/characters/pdf/cards/overview/horror.html:8
 #: apps/characters/templates/characters/sidebar/horror.html:11
 #: apps/characters/templates/characters/sidebar/horror.html:19
 #: apps/characters/templates/characters/sidebar/horror.html:38
 #: apps/characters/templates/characters/sidebar/horror.html:68
-#: apps/rules/admin.py:297
+#: apps/rules/admin.py:290
 #: apps/rules/templates/rules/_foe_card_stat_block.html:31
 #: apps/rules/templates/rules/foe_detail.html:27
 msgid "Stress"
@@ -5278,33 +5317,41 @@ msgstr "%(location)s: Modifikation einbauen"
 msgid "Add Body Modification"
 msgstr "Körpermodifikationen hinzufügen"
 
-#: apps/characters/templates/characters/fragments/_body_socket.html:44
+#: apps/characters/templates/characters/fragments/_body_socket.html:33
+msgid ""
+"Overloaded: more sockets taken than there are, so the biostrain here counts "
+"double."
+msgstr ""
+"Überbelegt: Hier sind mehr Einbauplätze belegt als vorhanden, deshalb zählt "
+"die Biolast doppelt."
+
+#: apps/characters/templates/characters/fragments/_body_socket.html:47
 msgctxt "body modification"
 msgid "On"
 msgstr "An"
 
-#: apps/characters/templates/characters/fragments/_body_socket.html:54
-#: apps/characters/templates/characters/fragments/_body_socket.html:56
+#: apps/characters/templates/characters/fragments/_body_socket.html:57
+#: apps/characters/templates/characters/fragments/_body_socket.html:59
 #: apps/characters/templates/characters/sidebar/body_modification.html:38
 msgid "Turn off"
 msgstr "Ausschalten"
 
-#: apps/characters/templates/characters/fragments/_body_socket.html:54
-#: apps/characters/templates/characters/fragments/_body_socket.html:56
+#: apps/characters/templates/characters/fragments/_body_socket.html:57
+#: apps/characters/templates/characters/fragments/_body_socket.html:59
 #: apps/characters/templates/characters/sidebar/body_modification.html:40
 msgid "Turn on"
 msgstr "Einschalten"
 
-#: apps/characters/templates/characters/fragments/_body_socket.html:62
+#: apps/characters/templates/characters/fragments/_body_socket.html:65
 #: apps/characters/templates/characters/fragments/combat.html:284
-#: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:15
+#: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:21
 msgid "offline, not enough energy"
 msgstr "offline, zu wenig Energie"
 
-#: apps/characters/templates/characters/fragments/_body_socket.html:72
-#: apps/characters/templates/characters/fragments/_body_socket.html:76
-#: apps/characters/templates/characters/fragments/_vehicle_actions.html:52
-#: apps/characters/templates/characters/fragments/_vehicle_actions.html:68
+#: apps/characters/templates/characters/fragments/_body_socket.html:75
+#: apps/characters/templates/characters/fragments/_body_socket.html:79
+#: apps/characters/templates/characters/fragments/_vehicle_actions.html:54
+#: apps/characters/templates/characters/fragments/_vehicle_actions.html:70
 #: apps/characters/templates/characters/fragments/combat.html:32
 #: apps/characters/templates/characters/sidebar/_custom_roll.html:26
 #: apps/characters/templates/characters/sidebar/_roll_button.html:21
@@ -5316,6 +5363,8 @@ msgstr "offline, zu wenig Energie"
 #: apps/characters/templates/characters/sidebar/item.html:25
 #: apps/characters/templates/characters/sidebar/item.html:33
 #: apps/characters/templates/characters/sidebar/item.html:41
+#: apps/characters/templates/characters/sidebar/recipe.html:19
+#: apps/characters/templates/characters/sidebar/recipe.html:76
 #: apps/characters/templates/characters/sidebar/spell.html:32
 #: apps/characters/templates/characters/sidebar/weapon.html:25
 #: apps/rulebook/templates/rulebook/pdf/appendix/foes.html:100
@@ -5329,7 +5378,7 @@ msgstr "offline, zu wenig Energie"
 msgid "d6"
 msgstr "W6"
 
-#: apps/characters/templates/characters/fragments/_body_socket.html:84
+#: apps/characters/templates/characters/fragments/_body_socket.html:87
 msgid "No modification yet"
 msgstr "Noch keine Modifikation"
 
@@ -5357,7 +5406,7 @@ msgid "Set %(fact_label)s"
 msgstr "%(fact_label)s festlegen"
 
 #: apps/characters/templates/characters/fragments/_vehicle_actions.html:22
-#: apps/vehicles/rules.py:193
+#: apps/vehicles/rules.py:194
 msgid "Wire pilot"
 msgstr "Kabelpilot"
 
@@ -5389,7 +5438,18 @@ msgstr "Das Fahrzeug bekommt eine zusätzliche Aktion."
 msgid "If it crashes: Geschockt 2 for the wire pilot."
 msgstr "Crasht es, erhält der Kabelpilot Geschockt 2."
 
-#: apps/characters/templates/characters/fragments/_vehicle_actions.html:57
+#: apps/characters/templates/characters/fragments/_vehicle_actions.html:51
+msgid "No critical hits in this mode"
+msgstr "Keine kritischen Treffer in diesem Modus"
+
+#: apps/characters/templates/characters/fragments/_vehicle_actions.html:53
+#: apps/characters/templates/characters/fragments/combat.html:126
+#: apps/characters/templates/characters/pdf/cards/combat/combat.html:34
+#: apps/characters/templates/characters/sidebar/weapon.html:24
+msgid "no crits"
+msgstr "keine Krits"
+
+#: apps/characters/templates/characters/fragments/_vehicle_actions.html:59
 #, python-format
 msgid ""
 "1–2: %(drive)s, tempo −1. 3–4: %(steering)s, handling −1. 5: a machinery "
@@ -5398,18 +5458,18 @@ msgstr ""
 "1–2: %(drive)s, Tempo −1. 3–4: %(steering)s, Handling −1. 5: Ein Aufbau "
 "fällt aus. 6: Brand, jede Runde 1 Struktur, bis jemand löscht."
 
-#: apps/characters/templates/characters/fragments/_vehicle_actions.html:62
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:234
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:235
-#: apps/vehicles/rules.py:160
+#: apps/characters/templates/characters/fragments/_vehicle_actions.html:64
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:262
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:263
+#: apps/vehicles/rules.py:161
 msgid "Damage table"
 msgstr "Schadenstabelle"
 
-#: apps/characters/templates/characters/fragments/_vehicle_actions.html:67
+#: apps/characters/templates/characters/fragments/_vehicle_actions.html:69
 msgid "Damage roll"
 msgstr "Schadenswurf"
 
-#: apps/characters/templates/characters/fragments/_vehicle_actions.html:67
+#: apps/characters/templates/characters/fragments/_vehicle_actions.html:69
 msgid "due: at half structure or below"
 msgstr "fällig: Struktur auf der Hälfte oder darunter"
 
@@ -5475,7 +5535,7 @@ msgstr "Dieses Fahrzeug hat keine Halterungen für Aufbauten."
 #: apps/characters/templates/characters/fragments/_vehicle_panel.html:101
 #: apps/characters/templates/characters/fragments/_vehicle_panel.html:102
 #: apps/characters/templates/characters/fragments/_vehicle_panel.html:106
-#: apps/characters/vehicle_sheet.py:308 apps/vehicles/rules.py:43
+#: apps/characters/vehicle_sheet.py:322 apps/vehicles/rules.py:43
 #: apps/vehicles/templates/vehicles/_vehicle_widget.html:40
 #: apps/vehicles/templates/vehicles/vehicle_detail.html:24
 #: apps/vehicles/templatetags/vehicle_extras.py:12
@@ -5492,142 +5552,160 @@ msgstr "Struktur"
 msgid "Damage"
 msgstr "Schaden"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:133
-msgid ""
-"Protection and shields are full again after the fight; the structure is not."
-msgstr ""
-"Schutz und Schilde sind nach dem Kampf wieder voll, die Struktur nicht."
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:136
-msgid "After the fight"
-msgstr "Nach dem Kampf"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:142
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:148
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:155
-#: apps/characters/vehicle_sheet.py:310 apps/vehicles/rules.py:66
-#: apps/vehicles/templates/vehicles/_vehicle_widget.html:44
-#: apps/vehicles/templates/vehicles/vehicle_detail.html:31
-#: apps/vehicles/templatetags/vehicle_extras.py:14
-msgid "Shields"
-msgstr "Schilde"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:145
-msgid "Spend a shield"
-msgstr "Schild verbrauchen"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:152
-msgid "Restore a shield"
-msgstr "Schild zurückholen"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:167
-#: apps/characters/templates/characters/sidebar/protection.html:34
-#: apps/rules/templates/rules/_foe_protection_tokens.html:15
-msgid "Spend protection"
-msgstr "Schutz ausgeben"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:175
-#: apps/characters/templates/characters/sidebar/protection.html:46
-#: apps/rules/templates/rules/_foe_protection_tokens.html:18
-msgid "Restore protection"
-msgstr "Schutz wiederherstellen"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:188
-#: apps/vehicles/admin.py:130
-msgid "Values"
-msgstr "Werte"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:191
-#: apps/characters/vehicle_sheet.py:305 apps/vehicles/rules.py:77
-#: apps/vehicles/templates/vehicles/_vehicle_widget.html:37
-#: apps/vehicles/templates/vehicles/vehicle_detail.html:21
-#: apps/vehicles/templatetags/vehicle_extras.py:9
-msgid "Handling"
-msgstr "Handling"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:192
-#: apps/characters/vehicle_sheet.py:306 apps/vehicles/rules.py:85
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:128
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:129
+#: apps/characters/vehicle_sheet.py:320 apps/vehicles/rules.py:85
 #: apps/vehicles/templates/vehicles/_vehicle_widget.html:38
 #: apps/vehicles/templates/vehicles/vehicle_detail.html:22
 #: apps/vehicles/templatetags/vehicle_extras.py:10
 msgid "Tempo"
 msgstr "Tempo"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:194
-#: apps/characters/vehicle_sheet.py:224 apps/characters/vehicle_sheet.py:226
-#: apps/characters/vehicle_sheet.py:309 apps/vehicles/models.py:483
-#: apps/vehicles/rules.py:103
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:137
+#, python-format
+msgid "Tempo %(current)s of %(top)s"
+msgstr "Tempo %(current)s von %(top)s"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:143
+msgid "Slow down"
+msgstr "Langsamer"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:148
+msgid "Speed up"
+msgstr "Schneller"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:161
+msgid ""
+"Protection and shields are full again after the fight; the structure is not."
+msgstr ""
+"Schutz und Schilde sind nach dem Kampf wieder voll, die Struktur nicht."
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:164
+msgid "After the fight"
+msgstr "Nach dem Kampf"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:170
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:176
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:183
+#: apps/characters/vehicle_sheet.py:324 apps/vehicles/rules.py:66
+#: apps/vehicles/templates/vehicles/_vehicle_widget.html:44
+#: apps/vehicles/templates/vehicles/vehicle_detail.html:31
+#: apps/vehicles/templatetags/vehicle_extras.py:14
+msgid "Shields"
+msgstr "Schilde"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:173
+msgid "Spend a shield"
+msgstr "Schild verbrauchen"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:180
+msgid "Restore a shield"
+msgstr "Schild zurückholen"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:195
+#: apps/characters/templates/characters/sidebar/protection.html:34
+#: apps/rules/templates/rules/_foe_protection_tokens.html:15
+msgid "Spend protection"
+msgstr "Schutz ausgeben"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:203
+#: apps/characters/templates/characters/sidebar/protection.html:46
+#: apps/rules/templates/rules/_foe_protection_tokens.html:18
+msgid "Restore protection"
+msgstr "Schutz wiederherstellen"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:216
+#: apps/vehicles/admin.py:130
+msgid "Values"
+msgstr "Werte"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:219
+#: apps/characters/vehicle_sheet.py:319 apps/vehicles/rules.py:77
+#: apps/vehicles/templates/vehicles/_vehicle_widget.html:37
+#: apps/vehicles/templates/vehicles/vehicle_detail.html:21
+#: apps/vehicles/templatetags/vehicle_extras.py:9
+msgid "Handling"
+msgstr "Handling"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:220
+msgid "Top speed"
+msgstr "Höchsttempo"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:222
+#: apps/characters/vehicle_sheet.py:233 apps/characters/vehicle_sheet.py:235
+#: apps/characters/vehicle_sheet.py:323 apps/vehicles/models.py:483
+#: apps/vehicles/rules.py:104
 #: apps/vehicles/templates/vehicles/_vehicle_widget.html:41
 #: apps/vehicles/templates/vehicles/vehicle_detail.html:25
 #: apps/vehicles/templatetags/vehicle_extras.py:13
 msgid "Sensors"
 msgstr "Sensoren"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:195
-#: apps/characters/vehicle_sheet.py:235 apps/characters/vehicle_sheet.py:237
-#: apps/vehicles/rules.py:112
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:223
+#: apps/characters/vehicle_sheet.py:244 apps/characters/vehicle_sheet.py:246
+#: apps/vehicles/rules.py:113
 #: apps/vehicles/templates/vehicles/_vehicle_widget.html:42
 #: apps/vehicles/templates/vehicles/vehicle_detail.html:26
 msgid "Autopilot"
 msgstr "Autopilot"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:195
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:223
 msgid "It needs a driver."
 msgstr "Es braucht einen Fahrer."
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:196
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:224
 #: apps/vehicles/templates/vehicles/_vehicle_widget.html:43
 #: apps/vehicles/templates/vehicles/vehicle_detail.html:27
 msgid "Seats"
 msgstr "Sitze"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:197
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:225
 #: apps/vehicles/templates/vehicles/vehicle_detail.html:29
 msgid "Cargo"
 msgstr "Fracht"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:198
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:226
 #: apps/vehicles/templates/vehicles/_vehicle_widget.html:48
 #: apps/vehicles/templates/vehicles/vehicle_detail.html:14
 msgid "Drive"
 msgstr "Antrieb"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:212
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:213
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:216
-#: apps/vehicles/rules.py:124
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:240
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:241
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:244
+#: apps/vehicles/rules.py:125
 msgid "Fuel"
 msgstr "Treibstoff"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:228
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:256
 msgid "On reserve: minimum roll +1 on manoeuvres."
 msgstr "Auf Reserve gilt Mindestwurf +1 auf Manöver."
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:228
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:256
 msgid "Empty: it stops at the end of the scene."
 msgstr "Leer bleibt das Fahrzeug am Ende der Szene stehen."
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:240
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:268
 msgid "Tempo -1 each"
 msgstr "Je Treffer Tempo -1"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:241
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:269
 msgid "Handling -1 each"
 msgstr "Je Treffer Handling -1"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:244
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:272
 msgid "Fire"
 msgstr "Brand"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:244
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:272
 msgid "1 structure each round until put out"
 msgstr "Jede Runde 1 Struktur, bis jemand löscht"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:249
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:277
 msgid "Put out"
 msgstr "Löschen"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:249
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:277
 msgid "Set on fire"
 msgstr "In Brand setzen"
 
@@ -5660,13 +5738,13 @@ msgid "Biostrain and Energy"
 msgstr "Biolast und Energie"
 
 #: apps/characters/templates/characters/fragments/body_modifications.html:18
-#: apps/characters/views/sheet.py:298
+#: apps/characters/views/sheet.py:302
 msgid "Where the biostrain comes from"
 msgstr "Woher die Biolast kommt"
 
 #: apps/characters/templates/characters/fragments/body_modifications.html:42
 #: apps/characters/templates/characters/sidebar/biostrain.html:15
-#: apps/characters/views/sheet.py:300
+#: apps/characters/views/sheet.py:304
 msgid "Energy consumed"
 msgstr "Verbrauchte Energie"
 
@@ -5679,29 +5757,31 @@ msgstr "Wegen Energiemangel offline (es fehlen %(shortfall)s mA):"
 #, python-format
 msgid ""
 "%(free)s mA surplus: switching on an active modification takes a Resistance "
-"roll against a discharge."
+"roll against a discharge, minimum roll %(roll)s+ (+%(bonus)s for the "
+"surplus)."
 msgstr ""
 "%(free)s mA Überschuss: Wer eine aktive Modifikation einschaltet, würfelt "
-"auf Resistenz gegen einen Stromschlag."
+"Resistenz gegen eine Entladung, Mindestwurf %(roll)s+ (+%(bonus)s durch den "
+"Überschuss)."
 
-#: apps/characters/templates/characters/fragments/body_modifications.html:56
+#: apps/characters/templates/characters/fragments/body_modifications.html:57
 #, python-format
 msgid "%(free)s mA free"
 msgstr "%(free)s mA frei"
 
-#: apps/characters/templates/characters/fragments/body_modifications.html:69
+#: apps/characters/templates/characters/fragments/body_modifications.html:70
 #, python-format
 msgid "Biostrain %(value)s, effects above 5, 10 and 15"
 msgstr "Biolast %(value)s, Auswirkungen ab 6, 11 und 16"
 
-#: apps/characters/templates/characters/fragments/body_modifications.html:78
+#: apps/characters/templates/characters/fragments/body_modifications.html:79
 msgid "No effects yet."
 msgstr "Noch ohne Auswirkungen."
 
-#: apps/characters/templates/characters/fragments/body_modifications.html:82
+#: apps/characters/templates/characters/fragments/body_modifications.html:83
 #, python-format
-msgid "From %(limit)s: Endurance and rest dice drop."
-msgstr "Ab %(limit)s sinken Ausdauer und Rastwürfel."
+msgid "From %(limit)s: Endurance drops one more."
+msgstr "Ab %(limit)s sinkt die Ausdauer um einen weiteren Punkt."
 
 #: apps/characters/templates/characters/fragments/character.html:15
 #: apps/curators_desk/views.py:260 apps/curators_desk/views.py:330
@@ -5721,7 +5801,7 @@ msgid "Physis"
 msgstr "Physis"
 
 #: apps/characters/templates/characters/fragments/character.html:25
-#: apps/characters/templates/characters/fragments/combat.html:350
+#: apps/characters/templates/characters/fragments/combat.html:360
 #: apps/characters/templates/characters/pdf/cards/overview/shadows.html:4
 #: apps/characters/templates/characters/pdf/cards/overview/shadows_short.html:4
 msgid "Shadows"
@@ -5750,12 +5830,12 @@ msgid "Dice"
 msgstr "Würfel"
 
 #: apps/characters/templates/characters/fragments/character.html:43
-#: apps/rules/models.py:537
+#: apps/rules/models.py:586
 msgid "mind"
 msgstr "geistig"
 
 #: apps/characters/templates/characters/fragments/character.html:43
-#: apps/rules/models.py:536
+#: apps/rules/models.py:585
 msgid "practical"
 msgstr "praktisch"
 
@@ -5857,6 +5937,12 @@ msgstr "Waffenloser Angriff"
 msgid "Piercing"
 msgstr "Durchschlag"
 
+#: apps/characters/templates/characters/fragments/combat.html:126
+msgid "This mode cannot score critical hits, and you cannot aim with it."
+msgstr ""
+"In diesem Modus gibt es keine kritischen Treffer, und man kann damit nicht "
+"zielen."
+
 #: apps/characters/templates/characters/fragments/combat.html:140
 msgid "Mods with rules"
 msgstr "Mods mit Regeln"
@@ -5906,7 +5992,7 @@ msgid "Arcana"
 msgstr "Arkana"
 
 #: apps/characters/templates/characters/fragments/combat.html:284
-#: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:15
+#: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:21
 msgid "switched off"
 msgstr "ausgeschaltet"
 
@@ -5964,25 +6050,51 @@ msgstr ""
 "Angriffe und Fertigkeiten.\n"
 "       "
 
-#: apps/characters/templates/characters/fragments/combat.html:337
+#: apps/characters/templates/characters/fragments/combat.html:338
 #: apps/characters/templates/characters/pdf/cards/combat/combat.html:190
 msgid "Aim"
 msgstr "Zielen"
 
 #: apps/characters/templates/characters/fragments/combat.html:338
+#: apps/characters/templates/characters/fragments/combat.html:346
+#, python-format
+msgid "up to %(n)s actions"
+msgstr "bis zu %(n)s Aktionen"
+
+#: apps/characters/templates/characters/fragments/combat.html:339
 msgid ""
 "\n"
-"                  Reduces the minimum roll for critical hits by 1 per "
-"action. This is not possible when\n"
-"                  using burst mode. The aim bonus is lost when the character "
-"is hit.\n"
-"                "
+"                    Each action spent aiming lowers the roll needed for a "
+"critical hit by 2, for at most as many\n"
+"                    actions as your Perception. Not with an attack mode that "
+"can't crit (burst fire). The aim is lost\n"
+"                    when the character is hit.\n"
+"                  "
 msgstr ""
 "\n"
-"                                    Reduziert den Mindestwurf für kritische "
-"Treffer um 1 pro Aktion. Dies ist im Burst Modus nicht möglich. Der Zielen "
-"Bonus verfällt wenn der Charakter getroffen wird.\n"
-"                                "
+"Jede Aktion, die du zielst, senkt den Wurf für einen kritischen Treffer um "
+"2, für höchstens so viele Aktionen, wie deine Wahrnehmung beträgt. Nicht mit "
+"einem Angriffsmodus ohne kritische Treffer (Feuerstoß). Wird der Charakter "
+"getroffen, ist das Zielen verloren."
+
+#: apps/characters/templates/characters/fragments/combat.html:346
+#: apps/characters/templates/characters/pdf/cards/combat/combat.html:204
+msgid "Precise attack"
+msgstr "Genauer Angriff"
+
+#: apps/characters/templates/characters/fragments/combat.html:347
+msgid ""
+"\n"
+"                    Each action spent lowers the attack's minimum roll by 1, "
+"for at most as many actions as your\n"
+"                    Perception, never below 2. An attack is either aimed or "
+"precise, not both.\n"
+"                  "
+msgstr ""
+"\n"
+"Jede aufgewendete Aktion senkt den Mindestwurf des Angriffs um 1, für "
+"höchstens so viele Aktionen, wie deine Wahrnehmung beträgt, aber nie unter "
+"2. Ein Angriff ist entweder gezielt oder genau, nicht beides."
 
 #: apps/characters/templates/characters/fragments/description.html:7
 msgid "Edit backstory"
@@ -6272,15 +6384,14 @@ msgstr "Notiz"
 msgid ""
 "\n"
 "            Your attitude describes the basic orientation of your character. "
-"The value ranges from 1 to 100, where 1\n"
+"The value ranges from 0 to 100, where 0\n"
 "            stands for abysmally evil, 100 for exceptionally good-natured.\n"
 "          "
 msgstr ""
 "\n"
-"Deine Gesinnung beschreibt die Grundausrichtung deines Charakters. Der Wert "
-"geht von 1 bis 100, wobei 1\n"
-"für abgrundtief böse steht und 100 für außergewöhnlich gut.\n"
-"   "
+"Die Gesinnung beschreibt die Grundhaltung deines Charakters. Der Wert reicht "
+"von 0 bis 100, 0 steht für abgrundtief böse, 100 für außergewöhnlich "
+"gutherzig."
 
 #: apps/characters/templates/characters/fragments/pantheon.html:19
 msgid "Your attitude is"
@@ -6549,7 +6660,7 @@ msgid "Special"
 msgstr "Speziell"
 
 #: apps/characters/templates/characters/includes/sheet_shadow.html:25
-#: apps/rules/models.py:1188
+#: apps/rules/models.py:1233
 msgid "Reaction"
 msgstr "Reaktion"
 
@@ -6671,7 +6782,7 @@ msgstr ""
 "<strong>%(template)s</strong> gehört zur Entwicklung dieses Charakters."
 
 #: apps/characters/templates/characters/modals/remove_template.html:13
-#: apps/characters/tests.py:3763
+#: apps/characters/tests.py:3825
 msgid ""
 "Characters keep their templates as they develop. Removing one is an "
 "exception, for example to correct a mistake or because the group agreed on "
@@ -6774,16 +6885,7 @@ msgstr ""
 "Die Zauber des Charakters kosten %(spent)s Zauberpunkte. Ohne diese "
 "Schablone hat er nur noch %(after)s."
 
-#: apps/characters/templates/characters/modals/remove_template.html:79
-#, python-format
-msgid ""
-"Other templates of the character require it: %(templates)s. They stay on the "
-"character."
-msgstr ""
-"Andere Schablonen des Charakters setzen diese Schablone voraus: "
-"%(templates)s. Sie bleiben dem Charakter erhalten."
-
-#: apps/characters/templates/characters/modals/remove_template.html:94
+#: apps/characters/templates/characters/modals/remove_template.html:91
 #: apps/characters/templates/characters/sidebar/template.html:34
 msgid "Remove template"
 msgstr "Schablone entfernen"
@@ -6824,7 +6926,17 @@ msgstr "Schicksalswürfel"
 msgid "Rerolls"
 msgstr "Wiederholungswürfe"
 
-#: apps/characters/templates/characters/modals/rest.html:51
+#: apps/characters/templates/characters/modals/rest.html:52
+#, python-format
+msgid "The rest rolls succeed from %(roll)s."
+msgstr "Die Rastwürfe gelingen ab %(roll)s."
+
+#: apps/characters/templates/characters/modals/rest.html:54
+#, python-format
+msgid "Biostrain raises it by %(amount)s."
+msgstr "Die Biolast erhöht ihn um %(amount)s."
+
+#: apps/characters/templates/characters/modals/rest.html:57
 #: apps/characters/templates/characters/sidebar/wounds.html:45
 #: apps/characters/templates/characters/sidebar/wounds.html:46
 msgid "Rest"
@@ -6874,7 +6986,7 @@ msgstr "Aspekt"
 #: apps/characters/templates/characters/pdf/cards/background/background.html:42
 #: apps/rules/templates/rules/_modifier_widget.html:40
 #: apps/rules/templates/rules/_modifier_widget.html:41
-#: apps/rules/templates/rules/template_detail.html:84
+#: apps/rules/templates/rules/template_detail.html:62
 msgid "Magic Origin"
 msgstr "Magieursprung"
 
@@ -6933,32 +7045,53 @@ msgstr ""
 #: apps/characters/templates/characters/pdf/cards/combat/combat.html:194
 msgid ""
 "\n"
-"            Reduces the minimum roll for critical hits by 1 per action. This "
-"is not possible when using burst\n"
-"            mode. The aim bonus is lost when the character is hit.\n"
+"            Each action spent aiming lowers the roll needed for a critical "
+"hit by 2, for at most as many\n"
+"            actions as your Perception. Not with an attack mode that can't "
+"crit (burst fire). The aim is lost\n"
+"            when the character is hit.\n"
 "          "
 msgstr ""
 "\n"
-"                                    Reduziert den Mindestwurf für kritische "
-"Treffer um 1 pro Aktion. Dies ist im Burst Modus nicht möglich. Der Zielen "
-"Bonus verfällt wenn der Charakter getroffen wird.\n"
-"                                "
+"Jede Aktion, die du zielst, senkt den Wurf für einen kritischen Treffer um "
+"2, für höchstens so viele Aktionen, wie deine Wahrnehmung beträgt. Nicht mit "
+"einem Angriffsmodus ohne kritische Treffer (Feuerstoß). Wird der Charakter "
+"getroffen, ist das Zielen verloren."
+
+#: apps/characters/templates/characters/pdf/cards/combat/combat.html:208
+msgid ""
+"\n"
+"            Each action spent lowers the attack's minimum roll by 1, for at "
+"most as many actions as your\n"
+"            Perception, never below 2. An attack is either aimed or precise, "
+"not both.\n"
+"          "
+msgstr ""
+"\n"
+"Jede aufgewendete Aktion senkt den Mindestwurf des Angriffs um 1, für "
+"höchstens so viele Aktionen, wie deine Wahrnehmung beträgt, aber nie unter "
+"2. Ein Angriff ist entweder gezielt oder genau, nicht beides."
 
 #: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:5
-#: apps/rules/admin.py:303 apps/search/providers/content.py:183
+#: apps/rules/admin.py:296 apps/search/providers/content.py:183
 #: phasesix/settings.py:523
 msgid "Body modifications"
 msgstr "Körpermodifikationen"
 
-#: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:22
+#: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:12
+#, python-format
+msgid "Rest rolls and spells: minimum roll +%(amount)s"
+msgstr "Rastwürfe und Zauber: Mindestwurf +%(amount)s"
+
+#: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:28
 msgid "No body modifications."
 msgstr "Keine Körpermodifikationen."
 
-#: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:45
+#: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:51
 msgid "No quirks."
 msgstr "Keine Eigenarten."
 
-#: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:69
+#: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:75
 msgid "No recipes."
 msgstr "Keine Rezepte."
 
@@ -7016,7 +7149,7 @@ msgstr "Bildung"
 
 #: apps/characters/templates/characters/sidebar/_breakdown_compact_row.html:19
 #: apps/characters/templates/characters/sidebar/_breakdown_fold.html:18
-#: apps/characters/tests.py:2949
+#: apps/characters/tests.py:3018
 msgid "Nothing changes this value."
 msgstr "Nichts verändert diesen Wert."
 
@@ -7034,7 +7167,7 @@ msgstr[1] "%(counter)s Quellen"
 
 #: apps/characters/templates/characters/sidebar/_breakdown_fold.html:41
 #: apps/characters/templates/characters/sidebar/_breakdown_fold.html:60
-#: apps/characters/tests.py:2860
+#: apps/characters/tests.py:2929
 msgid "Total"
 msgstr "Gesamt"
 
@@ -7096,7 +7229,7 @@ msgid "Where the value comes from"
 msgstr "Woher der Wert kommt"
 
 #: apps/characters/templates/characters/sidebar/biostrain.html:11
-#: apps/characters/views/sheet.py:299
+#: apps/characters/views/sheet.py:303
 msgid "Energy produced"
 msgstr "Erzeugte Energie"
 
@@ -7132,44 +7265,48 @@ msgid ""
 "          The body modification's sidebar says which keep power first.\n"
 "          <br>\n"
 "          <br>\n"
+"          A surplus of 10 mA or more is a risk: switching on an active "
+"modification then takes a Resistance roll against\n"
+"          a discharge, its minimum roll raised by the surplus minus 9 (10 "
+"mA: +1, 12 mA: +3).\n"
+"          <br>\n"
+"          <br>\n"
 "          Energy is measured in milliamperes (mA).\n"
 "        "
 msgstr ""
 "\n"
 "Körpermodifikationen brauchen Energie, um zu funktionieren. Einige speisen "
-"Energie in das lokale Stromnetz ein, die meisten funktionalen "
-"Körpermodifikationen verbrauchen aber Energie.\n"
-"<br>\n"
-"<br>\n"
-"Brauchen sie mehr Energie, als sie bekommen, gehen einige offline, bis "
-"wieder genug da ist. Ihre Effekte zählen dann nicht. In der Seitenleiste "
-"einer Körpermodifikation legst du fest, welche zuletzt offline gehen.\n"
-"<br>\n"
-"<br>\n"
-"Energie wird in Milliampere (mA) gemessen.\n"
-"        "
+"Energie in das lokale Netz ein, die meisten verbrauchen jedoch welche."
+"<br><br>Wollen sie mehr Energie, als sie bekommen, fallen einige aus, bis "
+"wieder genug da ist, und ihre Effekte zählen nicht. In der Seitenleiste der "
+"Körpermodifikation steht, welche zuerst Strom behalten.<br><br>Ein "
+"Überschuss ab 10 mA ist ein Risiko: Wer dann eine aktive Modifikation "
+"einschaltet, würfelt Resistenz gegen eine Entladung, der Mindestwurf steigt "
+"um den Überschuss minus 9 (10 mA: +1, 12 mA: +3).<br><br>Energie misst man "
+"in Milliampere (mA)."
 
-#: apps/characters/templates/characters/sidebar/biostrain.html:69
+#: apps/characters/templates/characters/sidebar/biostrain.html:73
 msgid ""
 "\n"
-"          Each body modification affects the character's biological load. As "
-"a character integrates body modifications,\n"
-"          their biostrain increases.\n"
-"\n"
-"          Biostrain starts at 0; each character is initially unburdened by "
-"body modifications. Each body modification has a\n"
-"          biostrain value. This is added to the character's value.\n"
+"          Each body modification has a biostrain value, added to the "
+"character's biostrain, switched on or not.\n"
+"          A body region with more sockets taken than it has counts the "
+"biostrain of its modifications double.\n"
+"          <br>\n"
+"          <br>\n"
+"          Half the biostrain, rounded up, is added to the minimum roll of "
+"rest rolls and of spells.\n"
+"          Above 5, 10 and 15 Endurance drops by 1, 2 or 3, and with it the "
+"wound roll of a rest.\n"
 "        "
 msgstr ""
 "\n"
-"Jede Körpermodifikation wirkt sich auf die biologische Belastung des "
-"Charakters aus. Je mehr Körpermodifikationen ein Charakter in sich trägt, "
-"desto höher ist seine Biolast.\n"
-"\n"
-"Die Biolast beginnt bei 0, zu Beginn belastet keine Körpermodifikation den "
-"Charakter. Jede Körpermodifikation hat einen Biolastwert, der zum Wert des "
-"Charakters addiert wird.\n"
-"        "
+"Jede Körpermodifikation hat einen Biolastwert, der zur Biolast des "
+"Charakters zählt, ob sie eingeschaltet ist oder nicht. Sind an einem "
+"Einbauort mehr Einbauplätze belegt als vorhanden, zählt die Biolast seiner "
+"Modifikationen doppelt.<br><br>Die Hälfte der Biolast, aufgerundet, kommt "
+"auf den Mindestwurf von Rastwürfen und Zaubern. Über 5, 10 und 15 sinkt die "
+"Ausdauer um 1, 2 oder 3 und mit ihr der Wundwurf einer Rast."
 
 #: apps/characters/templates/characters/sidebar/body_modification.html:22
 #, python-format
@@ -7270,7 +7407,7 @@ msgstr "Gesamte Belastung"
 
 #: apps/characters/templates/characters/sidebar/combat.html:28
 #: apps/characters/templates/characters/sidebar/initiative.html:24
-#: apps/table/dice.py:459
+#: apps/table/dice.py:454
 msgid "Initiative (*Quickness*d6)"
 msgstr "Initiative (*Schnelligkeit*W6)"
 
@@ -7648,17 +7785,17 @@ msgstr "Angeborene Schilde"
 #: apps/characters/templates/characters/sidebar/protection.html:13
 #, python-format
 msgid ""
-"Your base protection of %(counter)s gives one shield; it refreshes at the "
-"start of each of your combat rounds."
+"Your innate protection of %(counter)s gives one shield; it refreshes at the "
+"start of each of your turns."
 msgid_plural ""
-"Your base protection of %(counter)s gives %(counter)s shields; they refresh "
-"at the start of each of your combat rounds."
+"Your innate protection of %(counter)s gives %(counter)s shields; they "
+"refresh at the start of each of your turns."
 msgstr[0] ""
-"Dein Basisschutz von %(counter)s gibt dir einen Schild. Er erneuert sich zu "
-"Beginn jeder deiner Kampfrunden."
+"Dein angeborener Schutz von %(counter)s gibt einen Schild, er frischt sich "
+"zu Beginn jedes deiner Züge wieder auf."
 msgstr[1] ""
-"Dein Basisschutz von %(counter)s gibt dir %(counter)s Schilde. Sie erneuern "
-"sich zu Beginn jeder deiner Kampfrunden."
+"Dein angeborener Schutz von %(counter)s gibt %(counter)s Schilde, sie "
+"frischen sich zu Beginn jedes deiner Züge wieder auf."
 
 #: apps/characters/templates/characters/sidebar/protection.html:63
 msgid ""
@@ -7685,8 +7822,8 @@ msgid "Restore all"
 msgstr "Alle wiederherstellen"
 
 #: apps/characters/templates/characters/sidebar/protection.html:84
-msgid "Where the base protection comes from"
-msgstr "Woher der Basisschutz kommt"
+msgid "Where the innate protection comes from"
+msgstr "Woher der angeborene Schutz kommt"
 
 #: apps/characters/templates/characters/sidebar/protection.html:88
 msgid "Protection Types"
@@ -7695,17 +7832,15 @@ msgstr "Schutztypen"
 #: apps/characters/templates/characters/sidebar/protection.html:95
 msgid ""
 "\n"
-"              This is an innate protection that comes from your character's "
-"lineage. Unlike the other protection types, this\n"
-"              protection does not deplete until the end of combat; it "
-"refreshes at the start of the player's combat round.\n"
+"              Comes from your character's lineage and works like normal "
+"protection (N), but it cannot stop critical hits.\n"
+"              Spent shields refresh at the start of each of your turns.\n"
 "            "
 msgstr ""
 "\n"
-"Dieser angeborene Schutz stammt aus der Abstammung deines Charakters. Anders "
-"als die übrigen Schutzarten ist er nicht bis zum Ende des Kampfes "
-"verbraucht, er erneuert sich zu Beginn jeder Kampfrunde des Spielers.\n"
-"            "
+"Kommt aus der Abstammung deines Charakters und wirkt wie normaler Schutz "
+"(N), kann aber keine kritischen Treffer aufhalten. Verbrauchte Schilde "
+"frischen sich zu Beginn jedes deiner Züge wieder auf."
 
 #: apps/characters/templates/characters/sidebar/recipe.html:49
 msgid "To min"
@@ -7727,7 +7862,29 @@ msgstr "Auf Maximum"
 msgid "Difficulty"
 msgstr "Schwierigkeit"
 
+#: apps/characters/templates/characters/sidebar/recipe.html:75
+msgid "Brewing roll"
+msgstr "Brauwurf"
+
+#: apps/characters/templates/characters/sidebar/recipe.html:79
+msgid "Minimum roll"
+msgstr "Mindestwurf"
+
+#: apps/characters/templates/characters/sidebar/recipe.html:83
+msgid "Successes needed"
+msgstr "Nötige Erfolge"
+
 #: apps/characters/templates/characters/sidebar/recipe.html:88
+msgid ""
+"Brewing uses up the ingredients and rolls the knowledge with its skill "
+"against the minimum roll, raised by the difficulty. With enough successes "
+"the brew succeeds; otherwise the ingredients are gone and nothing is brewed."
+msgstr ""
+"Brauen verbraucht die Zutaten und würfelt das Wissen mit seiner Fertigkeit "
+"gegen den Mindestwurf, erhöht um die Schwierigkeit. Mit genug Erfolgen "
+"gelingt das Gebräu, sonst sind die Zutaten weg und es entsteht nichts."
+
+#: apps/characters/templates/characters/sidebar/recipe.html:106
 #: apps/characters/templates/characters/sidebar/spell.html:99
 msgid "Forget"
 msgstr "Vergessen"
@@ -8065,30 +8222,35 @@ msgstr ""
 "werden.\n"
 "          "
 
-#: apps/characters/templatetags/characters_extras.py:437
+#: apps/characters/templatetags/characters_extras.py:138
+msgctxt "innate protection letter"
+msgid "I"
+msgstr "A"
+
+#: apps/characters/templatetags/characters_extras.py:444
 msgid "Lineage template"
 msgstr "Abstammungsschablone"
 
-#: apps/characters/templatetags/characters_extras.py:438
+#: apps/characters/templatetags/characters_extras.py:445
 #: apps/search/providers/content.py:236
 msgid "Character template"
 msgstr "Charakterschablone"
 
-#: apps/characters/templatetags/characters_extras.py:439
+#: apps/characters/templatetags/characters_extras.py:446
 #: apps/curators_desk/views.py:522 phasesix/settings.py:521
 msgid "Riot gear"
 msgstr "Rüstung"
 
-#: apps/characters/templatetags/characters_extras.py:441
+#: apps/characters/templatetags/characters_extras.py:448
 #: apps/search/providers/content.py:182
 msgid "Body modification"
 msgstr "Körpermodifikation"
 
-#: apps/characters/templatetags/characters_extras.py:466
+#: apps/characters/templatetags/characters_extras.py:473
 msgid "Other"
 msgstr "Sonstiges"
 
-#: apps/characters/templatetags/characters_extras.py:542
+#: apps/characters/templatetags/characters_extras.py:549
 msgctxt "dice notation, the d of 2d6"
 msgid "d"
 msgstr "W"
@@ -8105,39 +8267,43 @@ msgstr "Seefahrt"
 msgid "Astronomy"
 msgstr "Astronomie"
 
-#: apps/characters/vehicle_sheet.py:200
+#: apps/characters/vehicle_sheet.py:209
 msgid "Wire pilot: +1 die"
 msgstr "Kabelpilot: +1 Würfel"
 
-#: apps/characters/vehicle_sheet.py:202
+#: apps/characters/vehicle_sheet.py:211
 #, python-format
 msgid "Driving with handling %(handling)+d"
 msgstr "Fahren mit Handling %(handling)+d"
 
-#: apps/characters/vehicle_sheet.py:208
+#: apps/characters/vehicle_sheet.py:217
 #, python-format
 msgid "Without the knowledge %(knowledge)s: minimum roll +2"
 msgstr "Ohne das Wissen %(knowledge)s gilt Mindestwurf +2"
 
-#: apps/characters/vehicle_sheet.py:213 apps/characters/vehicle_sheet.py:215
+#: apps/characters/vehicle_sheet.py:222 apps/characters/vehicle_sheet.py:224
 msgid "Driving"
 msgstr "Fahren"
 
-#: apps/characters/vehicle_sheet.py:227
+#: apps/characters/vehicle_sheet.py:236
 msgid "The vehicle's own perception"
 msgstr "Die Wahrnehmung des Fahrzeugs selbst"
 
-#: apps/characters/vehicle_sheet.py:238
+#: apps/characters/vehicle_sheet.py:247
 msgid "Without a driver, one action per round"
 msgstr "Ohne Fahrer, eine Aktion pro Runde"
 
-#: apps/characters/vehicle_sheet.py:243
+#: apps/characters/vehicle_sheet.py:254
 msgid "Shooting from the vehicle: minimum roll +2 (tempo 4 or more)"
 msgstr "Schuss aus dem Fahrzeug, Mindestwurf +2 (ab Tempo 4)"
 
-#: apps/characters/vehicle_sheet.py:245
+#: apps/characters/vehicle_sheet.py:256
 msgid "Shooting from the vehicle: minimum roll +1"
 msgstr "Schuss aus dem Fahrzeug, Mindestwurf +1"
+
+#: apps/characters/vehicle_sheet.py:258
+msgid "Shooting from the standing vehicle: no penalty"
+msgstr "Schuss aus dem stehenden Fahrzeug: kein Aufschlag"
 
 #: apps/characters/views/counters.py:47
 msgid "Rest wound roll"
@@ -8155,20 +8321,20 @@ msgstr "Rastarkanawurf"
 msgid "Arcana roll"
 msgstr "Arkanawurf"
 
-#: apps/characters/views/counters.py:80
+#: apps/characters/views/counters.py:81
 msgid "Rest resolve dread"
 msgstr "Grauen auflösen"
 
-#: apps/characters/views/counters.py:81
+#: apps/characters/views/counters.py:82
 msgid "Resolve dread roll"
 msgstr "Grauen auflösen Wurf"
 
-#: apps/characters/views/counters.py:268
+#: apps/characters/views/counters.py:269
 #, python-format
 msgid "%(unit)s: enter a whole number from 0 to %(max)s."
 msgstr "%(unit)s: Gib eine ganze Zahl von 0 bis %(max)s ein."
 
-#: apps/characters/views/creation.py:349
+#: apps/characters/views/creation.py:350
 msgid ""
 "Choose an entity if your character follows one. Leave this empty if they do "
 "not."
@@ -8176,21 +8342,21 @@ msgstr ""
 "Wähle eine Gottheit, wenn dein Charakter einer folgt. Lass das Feld leer, "
 "wenn nicht."
 
-#: apps/characters/views/creation.py:367
+#: apps/characters/views/creation.py:368
 msgid "Choose a suitable name for your character."
 msgstr "Wähle einen passenden Namen für deinen Charakter."
 
-#: apps/characters/views/creation.py:374
+#: apps/characters/views/creation.py:375
 #, python-format
 msgid "Enter the size of your character in %(unit)s."
 msgstr "Gib die Größe deines Charakters in %(unit)s an."
 
-#: apps/characters/views/creation.py:382
+#: apps/characters/views/creation.py:383
 #, python-format
 msgid "Enter the weight of your character in %(unit)s."
 msgstr "Gib das Gewicht deines Charakters in %(unit)s an."
 
-#: apps/characters/views/creation.py:390
+#: apps/characters/views/creation.py:391
 msgid ""
 "At several places in the interface, your character will be referred to using "
 "their pronouns. Choose the pronouns that best describe your character."
@@ -8198,11 +8364,11 @@ msgstr ""
 "An verschiedenen Stellen wird dein Charakter mit Pronomen angesprochen. "
 "Wähle die Pronomen, die am besten passen."
 
-#: apps/characters/views/creation.py:398
+#: apps/characters/views/creation.py:399
 msgid "Enter the birthdate of your character."
 msgstr "Gib das Geburtsdatum deines Charakters ein."
 
-#: apps/characters/views/creation.py:405
+#: apps/characters/views/creation.py:406
 msgid ""
 "Specify a starting capital for your character. The seed money is usually\n"
 "            defined by the game master and determines how much equipment the "
@@ -8215,7 +8381,7 @@ msgstr ""
 "Charakter zu\n"
 "      Beginn des Spiels haben kann."
 
-#: apps/characters/views/creation.py:428
+#: apps/characters/views/creation.py:429
 msgid ""
 "The attitude indicates the morality of the character. The value ranges\n"
 "            from 0 to 100, with an attitude of 0 corresponding to a deeply "
@@ -8232,7 +8398,7 @@ msgstr ""
 "Aktionen im Spiel verändert werden.\n"
 "     "
 
-#: apps/characters/views/creation.py:439
+#: apps/characters/views/creation.py:440
 msgid ""
 "The currency map specifies which currency units are available to the "
 "character.\n"
@@ -8242,29 +8408,29 @@ msgstr ""
 "Verfügung stehen. \n"
 "     Sie wird normalerweise von der Kampagne oder der Welt vorgegeben."
 
-#: apps/characters/views/gear.py:179
+#: apps/characters/views/gear.py:180
 msgid "A passive body modification is always on."
 msgstr "Eine passive Körpermodifikation ist immer an."
 
-#: apps/characters/views/gear.py:303
+#: apps/characters/views/gear.py:304
 msgid "Already added."
 msgstr "Bereits vorhanden."
 
-#: apps/characters/views/gear.py:315 apps/characters/views/gear.py:541
+#: apps/characters/views/gear.py:316 apps/characters/views/gear.py:556
 msgid "Not enough money."
 msgstr "Nicht genug Geld."
 
-#: apps/characters/views/gear.py:318 apps/characters/views/gear.py:326
+#: apps/characters/views/gear.py:319 apps/characters/views/gear.py:327
 msgid "Not possible."
 msgstr "Nicht möglich."
 
-#: apps/characters/views/gear.py:443 apps/table/dice.py:164
+#: apps/characters/views/gear.py:458 apps/table/dice.py:164
 #: apps/table/preferences.py:184
 #, python-format
 msgid "Unknown field: %(field)s"
 msgstr "Unbekanntes Feld: %(field)s"
 
-#: apps/characters/views/magic.py:47
+#: apps/characters/views/magic.py:48
 #, python-format
 msgid ""
 "Not enough arcana: %(spell)s costs %(cost)s, %(character)s has %(arcana)s."
@@ -8354,19 +8520,27 @@ msgid "Where the spell points come from"
 msgstr "Woher die Zauberpunkte kommen"
 
 #: apps/characters/views/sheet.py:299
+msgid "Spell minimum roll"
+msgstr "Zauber-Mindestwurf"
+
+#: apps/characters/views/sheet.py:300
+msgid "Where the spell minimum roll comes from"
+msgstr "Woher der Zauber-Mindestwurf kommt"
+
+#: apps/characters/views/sheet.py:303
 msgid "Where the energy comes from"
 msgstr "Woher die Energie kommt"
 
-#: apps/characters/views/sheet.py:300
+#: apps/characters/views/sheet.py:304
 msgid "What uses the energy"
 msgstr "Was die Energie verbraucht"
 
-#: apps/characters/views/sheet.py:473
+#: apps/characters/views/sheet.py:477
 #, python-brace-format
 msgid "Free sockets: {location}"
 msgstr "Freie Fassungen: {location}"
 
-#: apps/characters/views/sheet.py:703
+#: apps/characters/views/sheet.py:707
 msgid ""
 "Archived. It no longer shows in your menu and on the start page. Your "
 "profile lists it under Archived."
@@ -8422,7 +8596,7 @@ msgid "content warning categories"
 msgstr "Kategorien der Inhaltshinweise"
 
 #: apps/content_warnings/models.py:95 apps/horror/models.py:48
-#: apps/rules/models.py:699
+#: apps/rules/models.py:742
 msgid "category"
 msgstr "Kategorie"
 
@@ -9140,7 +9314,7 @@ msgstr[1] "%(counter)s Vorlagen"
 
 #: apps/curators_desk/templates/curators_desk/fragments/_template_list.html:20
 #: apps/curators_desk/templates/curators_desk/fragments/_template_list.html:22
-#: apps/rules/models.py:718 apps/rules/templates/rules/_template_widget.html:45
+#: apps/rules/models.py:761 apps/rules/templates/rules/_template_widget.html:45
 msgid "cost"
 msgstr "Kosten"
 
@@ -9360,7 +9534,7 @@ msgstr "Bild hinzufügen"
 
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_header.html:42
 #: apps/curators_desk/templates/curators_desk/fragments/template_statistics.html:30
-#: apps/rules/models.py:325 templates/shared/material_detail.html:35
+#: apps/rules/models.py:341 templates/shared/material_detail.html:35
 msgid "Extension"
 msgstr "Erweiterung"
 
@@ -10423,7 +10597,7 @@ msgid "spell origins"
 msgstr "Zauberursprünge"
 
 #: apps/magic/models.py:130 apps/magic/models.py:155 apps/rules/models.py:34
-#: apps/rules/models.py:1027 apps/worlds/models.py:729
+#: apps/rules/models.py:1069 apps/worlds/models.py:729
 msgid "actions"
 msgstr "Aktionen"
 
@@ -10531,11 +10705,11 @@ msgstr "Zauberschablone"
 msgid "spell templates"
 msgstr "Zauberschablonen"
 
-#: apps/magic/models.py:346 apps/rules/models.py:210 apps/rules/models.py:526
+#: apps/magic/models.py:346 apps/rules/models.py:226 apps/rules/models.py:575
 msgid "attribute"
 msgstr "Attribut"
 
-#: apps/magic/models.py:353 apps/rules/models.py:215
+#: apps/magic/models.py:353 apps/rules/models.py:231
 msgid "attribute modifier"
 msgstr "Attributsmodifikator"
 
@@ -10613,60 +10787,80 @@ msgstr "Götterkategorie"
 msgid "entity categories"
 msgstr "Götterkategorie"
 
-#: apps/pantheon/models.py:47 apps/worlds/models.py:455
+#: apps/pantheon/models.py:46
+msgid "good"
+msgstr "gut"
+
+#: apps/pantheon/models.py:47
+msgid "neutral"
+msgstr "neutral"
+
+#: apps/pantheon/models.py:48
+msgid "evil"
+msgstr "böse"
+
+#: apps/pantheon/models.py:74 apps/worlds/models.py:455
 msgid "short name"
 msgstr "Kurzname"
 
-#: apps/pantheon/models.py:48
+#: apps/pantheon/models.py:75
 msgid "An optional short name for selections."
 msgstr "Ein optionaler Kurzname für den Standard Linktext."
 
-#: apps/pantheon/models.py:60
+#: apps/pantheon/models.py:82
+msgid "alignment"
+msgstr "Gesinnung"
+
+#: apps/pantheon/models.py:87
+msgid "Good and evil are opposed; neutral opposes neither."
+msgstr "Gut und böse stehen sich gegenüber, neutral steht keinem gegenüber."
+
+#: apps/pantheon/models.py:95
 msgid "entities"
 msgstr "Gottheiten"
 
-#: apps/pantheon/models.py:68 apps/worlds/models.py:771
+#: apps/pantheon/models.py:123 apps/worlds/models.py:771
 msgid "Lesser"
 msgstr "Nieder"
 
-#: apps/pantheon/models.py:69 apps/worlds/models.py:772
+#: apps/pantheon/models.py:124 apps/worlds/models.py:772
 msgid "Higher"
 msgstr "Höher"
 
-#: apps/pantheon/models.py:79
+#: apps/pantheon/models.py:134
 msgid "grace cost"
 msgstr "Gunstkosten"
 
-#: apps/pantheon/models.py:81
+#: apps/pantheon/models.py:136
 msgid "work type"
 msgstr "Wirkenstyp"
 
-#: apps/pantheon/models.py:97 apps/pantheon/models.py:103
+#: apps/pantheon/models.py:152 apps/pantheon/models.py:158
 msgid "priest action"
 msgstr "Priesteraktion"
 
-#: apps/pantheon/models.py:98
+#: apps/pantheon/models.py:153
 msgid "priest actions"
 msgstr "Priesteraktionen"
 
-#: apps/pantheon/models.py:113
+#: apps/pantheon/models.py:168
 msgid "custom roll name"
 msgstr "Benutzerdefinierter Wurf Name"
 
-#: apps/pantheon/models.py:116
+#: apps/pantheon/models.py:171
 msgid "custom roll dice"
 msgstr "Individueller Wurf Würfel"
 
-#: apps/pantheon/models.py:121
+#: apps/pantheon/models.py:176
 msgid "priest action roll"
 msgstr "Priesteraktion Wurf"
 
-#: apps/pantheon/models.py:122
+#: apps/pantheon/models.py:177
 msgid "priest action rolls"
 msgstr "Priesteraktion Würfe"
 
-#: apps/plots/admin.py:65 apps/plots/admin.py:164 apps/rules/models.py:522
-#: apps/rules/models.py:541 apps/rules/models.py:1194 apps/table/models.py:315
+#: apps/plots/admin.py:65 apps/plots/admin.py:164 apps/rules/models.py:571
+#: apps/rules/models.py:590 apps/rules/models.py:1239 apps/table/models.py:315
 #: apps/vehicles/models.py:73 apps/vehicles/models.py:419
 #: apps/vehicles/models.py:487 apps/vehicles/models.py:525
 msgid "kind"
@@ -11117,7 +11311,7 @@ msgstr "Höchstens. Bei einer festen Zahl leer lassen."
 msgid "play order"
 msgstr "Spielreihenfolge"
 
-#: apps/plots/models.py:290 apps/rules/models.py:1090
+#: apps/plots/models.py:290 apps/rules/models.py:1132
 msgid "foes"
 msgstr "Gegner"
 
@@ -13509,55 +13703,84 @@ msgstr "Die meisten explodierten Würfel"
 msgid "Most fails"
 msgstr "Die meisten Misserfolge"
 
-#: apps/potions/models.py:21
+#: apps/potions/models.py:46
+msgid "minimum roll modifier"
+msgstr "Mindestwurf-Modifikator"
+
+#: apps/potions/models.py:49
+msgid "Added to the character's minimum roll for the brewing roll."
+msgstr "Kommt beim Brauwurf auf den Mindestwurf des Charakters."
+
+#: apps/potions/models.py:52
+msgid "successes needed"
+msgstr "nötige Erfolge"
+
+#: apps/potions/models.py:55
+msgid "How many successes the brewing roll needs."
+msgstr "Wie viele Erfolge der Brauwurf braucht."
+
+#: apps/potions/models.py:60
 msgid "recipe difficulty"
 msgstr "Rezeptschwierigkeit"
 
-#: apps/potions/models.py:22
+#: apps/potions/models.py:61
 msgid "recipe difficulties"
 msgstr "Rezeptschwierigkeiten"
 
-#: apps/potions/models.py:45
+#: apps/potions/models.py:86
 msgid "recipe category"
 msgstr "Rezeptkategorie"
 
-#: apps/potions/models.py:46
+#: apps/potions/models.py:87
 msgid "recipe categories"
 msgstr "Rezeptkategorien"
 
-#: apps/potions/models.py:76
+#: apps/potions/models.py:126
 msgid "difficulty"
 msgstr "Schwierigkeit"
 
-#: apps/potions/models.py:82
+#: apps/potions/models.py:130 apps/rules/models.py:246 apps/rules/models.py:622
+#: apps/rules/models.py:623
+msgid "knowledge"
+msgstr "Wissen"
+
+#: apps/potions/models.py:132
+msgid ""
+"The knowledge the brewing roll uses (with its skill). Empty: Alchemy, or "
+"Chemistry where there is no Alchemy."
+msgstr ""
+"Das Wissen, mit dem der Brauwurf gewürfelt wird (mit seiner Fertigkeit). "
+"Leer: Alchemie, oder Chemie, wo es keine Alchemie gibt."
+
+#: apps/potions/models.py:144
 msgid "expected amount"
 msgstr "Erwartete Menge"
 
-#: apps/potions/models.py:86
+#: apps/potions/models.py:148
 msgid "result item"
 msgstr "Ergebnis"
 
-#: apps/potions/models.py:87
+#: apps/potions/models.py:149
 msgid "The item one brew yields, as many as the expected amount."
 msgstr "Der Gegenstand, den ein Brauvorgang ergibt, in der erwarteten Menge."
 
-#: apps/potions/models.py:104
+#: apps/potions/models.py:166
 msgid "recipe"
 msgstr "Rezept"
 
-#: apps/potions/models.py:105
+#: apps/potions/models.py:167
 msgid "recipes"
 msgstr "Rezepte"
 
-#: apps/potions/models.py:133
+#: apps/potions/models.py:219
 msgid "recipe ingredient unit"
 msgstr "Rezeptzutateneinheit"
 
-#: apps/potions/models.py:134
+#: apps/potions/models.py:220
 msgid "recipe ingredient units"
 msgstr "Rezeptzutateneinheiten"
 
-#: apps/potions/models.py:151
+#: apps/potions/models.py:237
 msgid "unit"
 msgstr "Einheit"
 
@@ -13705,23 +13928,23 @@ msgstr "Regelwerk zum Drucken"
 msgid "Character sheet"
 msgstr "Charakterbogen"
 
-#: apps/rules/admin.py:62
+#: apps/rules/admin.py:61
 msgid "World configuration"
 msgstr "Weltkonfiguration"
 
-#: apps/rules/admin.py:120
+#: apps/rules/admin.py:114
 msgid "Availability"
 msgstr "Verfügbarkeit"
 
-#: apps/rules/admin.py:285
+#: apps/rules/admin.py:278
 msgid "Character fundamentals"
 msgstr "Charaktergrundlagen"
 
-#: apps/rules/admin.py:402
+#: apps/rules/admin.py:395
 msgid "Only a minion or a horde has a group size."
 msgstr "Eine Gruppengröße haben nur Schergen und Schwärme."
 
-#: apps/rules/admin.py:412
+#: apps/rules/admin.py:405
 msgid ""
 "The foe that stays. Every reference to the selected foe moves to it, then "
 "the selected foe is deleted."
@@ -13729,24 +13952,24 @@ msgstr ""
 "Der Gegner, der bleibt. Alle Verweise auf den ausgewählten Gegner gehen auf "
 "ihn über, danach wird der ausgewählte Gegner gelöscht."
 
-#: apps/rules/admin.py:432
+#: apps/rules/admin.py:425
 msgid "Merge into another foe"
 msgstr "Mit einem anderen Gegner zusammenführen"
 
-#: apps/rules/admin.py:439
+#: apps/rules/admin.py:432
 msgid "Select exactly one foe to merge."
 msgstr "Wähle genau einen Gegner zum Zusammenführen aus."
 
-#: apps/rules/admin.py:461
+#: apps/rules/admin.py:454
 #, python-format
 msgid "Merge %(foe)s into another foe"
 msgstr "%(foe)s mit einem anderen Gegner zusammenführen"
 
-#: apps/rules/admin.py:523
+#: apps/rules/admin.py:516
 msgid "Stats"
 msgstr "Werte"
 
-#: apps/rules/admin.py:533
+#: apps/rules/admin.py:526
 msgid "Encounter"
 msgstr "Begegnung"
 
@@ -13758,25 +13981,25 @@ msgstr "Optionaler Prompt-Text, der der KI-Bildgenerierung vorangestellt wird."
 msgid "image prompt prefix"
 msgstr "Bild-Prompt-Präfix"
 
-#: apps/rules/models.py:29 apps/rules/models.py:454 apps/worlds/models.py:885
+#: apps/rules/models.py:29 apps/rules/models.py:470 apps/worlds/models.py:885
 msgid "languages"
 msgstr "Sprachen"
 
-#: apps/rules/models.py:30 apps/rules/models.py:455
+#: apps/rules/models.py:30 apps/rules/models.py:471
 msgid "contacts"
 msgstr "Kontakte"
 
-#: apps/rules/models.py:32 apps/rules/models.py:459
+#: apps/rules/models.py:32 apps/rules/models.py:475
 msgid "max arcana"
 msgstr "Max Arkana"
 
-#: apps/rules/models.py:33 apps/rules/models.py:460
+#: apps/rules/models.py:33 apps/rules/models.py:476
 msgid "spell points"
 msgstr "Zauberpunkte"
 
 #: apps/rules/models.py:36
 msgid "rest minimum roll"
-msgstr "Rast Mindestwurf"
+msgstr "Rast-Mindestwurf"
 
 #: apps/rules/models.py:37 apps/worlds/models.py:725
 msgid "protection"
@@ -13798,60 +14021,56 @@ msgstr "Schicksalswürfel"
 msgid "rerolls"
 msgstr "Wiederholungswürfe"
 
-#: apps/rules/models.py:43 apps/rules/models.py:483
+#: apps/rules/models.py:43 apps/rules/models.py:499
 msgid "max stress"
 msgstr "Maximaler Stress"
 
-#: apps/rules/models.py:198
+#: apps/rules/models.py:214
 msgid "aspect"
 msgstr "Aspekt"
 
-#: apps/rules/models.py:205
+#: apps/rules/models.py:221
 msgid "aspect modifier"
 msgstr "Aspekt Modifikator"
 
-#: apps/rules/models.py:220 apps/rules/models.py:560 apps/rules/models.py:1163
+#: apps/rules/models.py:236 apps/rules/models.py:603 apps/rules/models.py:1207
 #: apps/worlds/models.py:783
 msgid "skill"
 msgstr "Fertigkeit"
 
-#: apps/rules/models.py:225
+#: apps/rules/models.py:241
 msgid "skill modifier"
 msgstr "Fertigkeitsmodifikator"
 
-#: apps/rules/models.py:230 apps/rules/models.py:579 apps/rules/models.py:580
-msgid "knowledge"
-msgstr "Wissen"
-
-#: apps/rules/models.py:235
+#: apps/rules/models.py:251
 msgid "knowledge modifier"
 msgstr "Wissensmodifikator"
 
-#: apps/rules/models.py:239
+#: apps/rules/models.py:255
 msgid "unlocks spell origin"
 msgstr "Ermöglicht Zauberursprung"
 
-#: apps/rules/models.py:245
+#: apps/rules/models.py:261
 msgid "allows priest actions"
 msgstr "Erlaubt Priesteraktionen"
 
-#: apps/rules/models.py:332
+#: apps/rules/models.py:348
 msgid "is mandatory"
 msgstr "Ist Pflicht"
 
-#: apps/rules/models.py:342
+#: apps/rules/models.py:358
 msgid "year range"
 msgstr "Jahr Bereich"
 
-#: apps/rules/models.py:346
+#: apps/rules/models.py:362
 msgid "FA Icon LaTeX"
 msgstr "FA Icon Klasse LaTeX"
 
-#: apps/rules/models.py:348
+#: apps/rules/models.py:364
 msgid "vehicle icon"
 msgstr "Fahrzeug-Icon"
 
-#: apps/rules/models.py:357
+#: apps/rules/models.py:373
 msgid ""
 "A Font Awesome class such as 'fas fa-ship' or a Game Icon such as 'gi gi-"
 "delapouite-sailboat'."
@@ -13859,7 +14078,7 @@ msgstr ""
 "Eine Font-Awesome-Klasse wie 'fas fa-ship' oder ein Game Icon wie 'gi gi-"
 "delapouite-sailboat'."
 
-#: apps/rules/models.py:362
+#: apps/rules/models.py:378
 msgid ""
 "The icon of the character sheet's vehicle tab for characters of this world "
 "or epoch; empty: no opinion (the world's, else the epoch's, else a car)."
@@ -13868,28 +14087,28 @@ msgstr ""
 "oder Epoche. Leer: keine Vorgabe (dann gilt das der Welt, sonst das der "
 "Epoche, sonst ein Auto)."
 
-#: apps/rules/models.py:378
+#: apps/rules/models.py:394
 msgid ""
 "Mandatory extensions for a world. Only applies if this object is a world"
 msgstr ""
 "Verpflichtende Erweiterung für diese Welt. Trifft nur zu, wenn das Objekt "
 "eine Welt ist"
 
-#: apps/rules/models.py:389
+#: apps/rules/models.py:405
 msgid "Don't allow epoch languages if this is set."
 msgstr "Epochensprachen nicht erlauben, wenn dies gesetzt ist."
 
-#: apps/rules/models.py:395 apps/worlds/models.py:222
+#: apps/rules/models.py:411 apps/worlds/models.py:222
 msgid "extension"
 msgstr "Erweiterung"
 
-#: apps/rules/models.py:433 apps/rules/models.py:721
+#: apps/rules/models.py:449 apps/rules/models.py:764
 #: apps/rules/templates/rules/_template_widget.html:48
 #: apps/rules/templates/rules/template_detail.html:25
 msgid "NPC only"
 msgstr "Nur NSC"
 
-#: apps/rules/models.py:436
+#: apps/rules/models.py:452
 msgid ""
 "Players cannot choose this lineage for their characters; only NPCs can have "
 "it."
@@ -13897,35 +14116,35 @@ msgstr ""
 "Spieler können diese Abstammung nicht für ihre Charaktere wählen; nur NSCs "
 "können sie haben."
 
-#: apps/rules/models.py:462
+#: apps/rules/models.py:478
 msgid "base actions"
 msgstr "Basisaktionen"
 
-#: apps/rules/models.py:463
+#: apps/rules/models.py:479
 msgid "base minimum roll"
 msgstr "Basis Mindestwurf"
 
-#: apps/rules/models.py:465
+#: apps/rules/models.py:481
 msgid "base bonus dice"
 msgstr "Bonuswürfel Basis"
 
-#: apps/rules/models.py:466
+#: apps/rules/models.py:482
 msgid "base destiny dice"
 msgstr "Schicksalswürfel Basis"
 
-#: apps/rules/models.py:467
+#: apps/rules/models.py:483
 msgid "base rerolls"
 msgstr "Wiederholungswürfe Basis"
 
-#: apps/rules/models.py:470
+#: apps/rules/models.py:486
 msgid "base evasion"
 msgstr "Basisausweichen"
 
-#: apps/rules/models.py:471
+#: apps/rules/models.py:487
 msgid "base protection"
 msgstr "Basisschutz"
 
-#: apps/rules/models.py:478
+#: apps/rules/models.py:494
 msgid ""
 "Stress every character of this lineage starts with; it adds to the stress "
 "gained in play."
@@ -13933,7 +14152,7 @@ msgstr ""
 "Stress, mit dem jeder Charakter dieser Abstammung beginnt. Er kommt zum "
 "Stress hinzu, den der Charakter im Spiel erleidet."
 
-#: apps/rules/models.py:486
+#: apps/rules/models.py:502
 msgid ""
 "Most stress a character of this lineage can take; the base stress counts "
 "towards it."
@@ -13941,263 +14160,259 @@ msgstr ""
 "So viel Stress hält ein Charakter dieser Abstammung höchstens aus. Der "
 "Basisstress zählt mit."
 
-#: apps/rules/models.py:490
+#: apps/rules/models.py:506
 msgid "template points"
 msgstr "Schablonenpunkte"
 
-#: apps/rules/models.py:494
+#: apps/rules/models.py:510
 msgid "energy"
 msgstr "Energie"
 
-#: apps/rules/models.py:495
+#: apps/rules/models.py:511
 msgid "sockets head"
 msgstr "Fassungen Kopf"
 
-#: apps/rules/models.py:496
+#: apps/rules/models.py:512
 msgid "sockets torso"
 msgstr "Fassungen Torso"
 
-#: apps/rules/models.py:497
+#: apps/rules/models.py:513
 msgid "sockets left arm"
 msgstr "Fassungen linker Arm"
 
-#: apps/rules/models.py:498
+#: apps/rules/models.py:514
 msgid "sockets right arm"
 msgstr "Fassungen rechter Arm"
 
-#: apps/rules/models.py:499
+#: apps/rules/models.py:515
 msgid "sockets left leg"
 msgstr "Fassungen linkes Bein"
 
-#: apps/rules/models.py:500
+#: apps/rules/models.py:516
 msgid "sockets right leg"
 msgstr "Fassungen rechtes Bein"
 
-#: apps/rules/models.py:508
+#: apps/rules/models.py:524
 msgid "lineages"
 msgstr "Abstammungen"
 
-#: apps/rules/models.py:516
+#: apps/rules/models.py:565
 msgid "persona"
 msgstr "Persona"
 
-#: apps/rules/models.py:517
+#: apps/rules/models.py:566
 msgid "physis"
 msgstr "Physis"
 
-#: apps/rules/models.py:527
+#: apps/rules/models.py:576
 msgid "attributes"
 msgstr "Attribute"
 
-#: apps/rules/models.py:543
+#: apps/rules/models.py:592
 msgid "is magical"
 msgstr "Ist Magisch"
 
-#: apps/rules/models.py:547
+#: apps/rules/models.py:596
 msgid "reference attribute 1"
 msgstr "Referenzattribut 1"
 
-#: apps/rules/models.py:553
-msgid "reference attribute 2"
-msgstr "Referenzattribut 2"
-
-#: apps/rules/models.py:561
+#: apps/rules/models.py:604
 msgid "skills"
 msgstr "Fertigkeiten"
 
-#: apps/rules/models.py:602 apps/rules/models.py:609
+#: apps/rules/models.py:645 apps/rules/models.py:652
 msgid "bootstrap color class"
 msgstr "Bootstrap Farbklasse"
 
-#: apps/rules/models.py:616
+#: apps/rules/models.py:659
 msgid "sort order"
 msgstr "Sortierreihenfolge"
 
-#: apps/rules/models.py:617
+#: apps/rules/models.py:660
 msgid "Allow for reputation"
 msgstr "Für Reputation erlaubt"
 
-#: apps/rules/models.py:619
+#: apps/rules/models.py:662
 msgid "Allow at character creation"
 msgstr "Bei Charaktererstellung erlaubt"
 
-#: apps/rules/models.py:624
+#: apps/rules/models.py:667
 msgid "template category"
 msgstr "Schablonenkategorie"
 
-#: apps/rules/models.py:625
+#: apps/rules/models.py:668
 msgid "template categories"
 msgstr "Schablonenkategorien"
 
-#: apps/rules/models.py:704
+#: apps/rules/models.py:747
 msgid "Show rules in combat"
 msgstr "Zeige Regeln im Kampf"
 
-#: apps/rules/models.py:706
+#: apps/rules/models.py:749
 msgid "Show the rule as combat action on the combat tab."
 msgstr "Zeige die Regeln als Kampfaktionen im Kampftab."
 
-#: apps/rules/models.py:709
+#: apps/rules/models.py:752
 msgid "Show in attack dice rolls"
 msgstr "In Angriffswürfen anzeigen"
 
-#: apps/rules/models.py:711
+#: apps/rules/models.py:754
 msgid "Show the name in attack dice rolls."
 msgstr "Namen in Angriffswürfen anzeigen."
 
-#: apps/rules/models.py:719 apps/rules/templates/rules/_template_widget.html:46
+#: apps/rules/models.py:762 apps/rules/templates/rules/_template_widget.html:46
 #: apps/rules/templates/rules/template_detail.html:21
 msgid "is mastery"
 msgstr "Ist Meisterschaft"
 
-#: apps/rules/models.py:724
+#: apps/rules/models.py:767
 msgid ""
 "Players cannot add this template to their characters; only NPCs can have it."
 msgstr ""
 "Spieler können diese Schablone nicht zu ihren Charakteren hinzufügen; nur "
 "NSCs können sie haben."
 
-#: apps/rules/models.py:734
+#: apps/rules/models.py:777
 msgid "character template"
 msgstr "Charakterschablone"
 
-#: apps/rules/models.py:735
+#: apps/rules/models.py:778
 msgid "character templates"
 msgstr "Charakterschablonen"
 
-#: apps/rules/models.py:802 apps/rules/models.py:811
+#: apps/rules/models.py:857
 msgid "template"
 msgstr "Vorlage"
 
-#: apps/rules/models.py:831
+#: apps/rules/models.py:873
 msgid "color class"
 msgstr "Farbklasse"
 
-#: apps/rules/models.py:843
+#: apps/rules/models.py:885
 msgid "status effect"
 msgstr "Statuseffekt"
 
-#: apps/rules/models.py:844
+#: apps/rules/models.py:886
 msgid "status effects"
 msgstr "Statuseffekte"
 
-#: apps/rules/models.py:855
+#: apps/rules/models.py:897
 msgid "foe type"
 msgstr "Gegnertyp"
 
-#: apps/rules/models.py:856
+#: apps/rules/models.py:898
 msgid "foe types"
 msgstr "Gegnertypen"
 
-#: apps/rules/models.py:881
+#: apps/rules/models.py:923
 msgid "foe resistance or weakness"
 msgstr "Gegner Widerstand oder Schwäche"
 
-#: apps/rules/models.py:882
+#: apps/rules/models.py:924
 msgid "foe resistances or weaknesses"
 msgstr "Gegner Widerstände oder Schwächen"
 
-#: apps/rules/models.py:968
+#: apps/rules/models.py:1010
 msgid "Minion"
 msgstr "Scherge"
 
-#: apps/rules/models.py:969
+#: apps/rules/models.py:1011
 msgid "Horde"
 msgstr "Schwarm"
 
-#: apps/rules/models.py:970
+#: apps/rules/models.py:1012
 msgid "Standard"
 msgstr "Standard"
 
-#: apps/rules/models.py:971
+#: apps/rules/models.py:1013
 msgid "Bruiser"
 msgstr "Brecher"
 
-#: apps/rules/models.py:972
+#: apps/rules/models.py:1014
 msgid "Ranged"
 msgstr "Schütze"
 
-#: apps/rules/models.py:973
+#: apps/rules/models.py:1015
 msgid "Skulk"
 msgstr "Lauerer"
 
-#: apps/rules/models.py:974
+#: apps/rules/models.py:1016
 msgid "Support"
 msgstr "Unterstützer"
 
-#: apps/rules/models.py:975
+#: apps/rules/models.py:1017
 msgid "Leader"
 msgstr "Anführer"
 
-#: apps/rules/models.py:976
+#: apps/rules/models.py:1018
 msgid "Solo"
 msgstr "Solo"
 
-#: apps/rules/models.py:977
+#: apps/rules/models.py:1019
 msgid "Social"
 msgstr "Sozial"
 
-#: apps/rules/models.py:1008
+#: apps/rules/models.py:1050
 msgid "short description"
 msgstr "Kurzbeschreibung"
 
-#: apps/rules/models.py:1018
+#: apps/rules/models.py:1060
 msgid "movement"
 msgstr "Bewegung"
 
-#: apps/rules/models.py:1020
+#: apps/rules/models.py:1062
 msgid "strength"
 msgstr "Stärke"
 
-#: apps/rules/models.py:1021
+#: apps/rules/models.py:1063
 msgid "dexterity"
 msgstr "Gewandtheit"
 
-#: apps/rules/models.py:1023
+#: apps/rules/models.py:1065
 msgctxt "foe"
 msgid "mind"
 msgstr "Geist"
 
-#: apps/rules/models.py:1030 apps/worlds/models.py:735
+#: apps/rules/models.py:1072 apps/worlds/models.py:735
 msgid "stress test succeeded stress"
 msgstr "Stresstest erfolgreich Stress"
 
-#: apps/rules/models.py:1033 apps/worlds/models.py:738
+#: apps/rules/models.py:1075 apps/worlds/models.py:738
 msgid "stress test failed stress"
 msgstr "Stresstest fehlgeschlagen Stress"
 
-#: apps/rules/models.py:1040 apps/worlds/models.py:745
+#: apps/rules/models.py:1082 apps/worlds/models.py:745
 msgid "resistances"
 msgstr "Widerstände"
 
-#: apps/rules/models.py:1046 apps/worlds/models.py:751
+#: apps/rules/models.py:1088 apps/worlds/models.py:751
 msgid "weaknesses"
 msgstr "Schwächen"
 
-#: apps/rules/models.py:1051
+#: apps/rules/models.py:1093
 msgid "role"
 msgstr "Rolle"
 
-#: apps/rules/models.py:1059
+#: apps/rules/models.py:1101
 msgid "How the foe fights and what it does in an encounter."
 msgstr "Wie der Gegner kämpft und welche Aufgabe er in einer Begegnung hat."
 
-#: apps/rules/models.py:1062
+#: apps/rules/models.py:1104
 msgid "tier"
 msgstr "Stufe"
 
-#: apps/rules/models.py:1067
+#: apps/rules/models.py:1109
 msgid ""
 "How dangerous the foe is, from 1 to 4, to match encounters to the group."
 msgstr ""
 "Wie gefährlich der Gegner ist, von 1 bis 4, damit sich Begegnungen auf die "
 "Gruppe abstimmen lassen."
 
-#: apps/rules/models.py:1071
+#: apps/rules/models.py:1113
 msgid "motives and tactics"
 msgstr "Motive und Taktik"
 
-#: apps/rules/models.py:1075
+#: apps/rules/models.py:1117
 msgid ""
 "One sentence on what the foe wants and how it fights, such as \"guards the "
 "nest, flees from fire\"."
@@ -14205,36 +14420,36 @@ msgstr ""
 "Ein Satz dazu, was der Gegner will und wie er kämpft, etwa \"schützt das "
 "Nest, flieht vor Feuer\"."
 
-#: apps/rules/models.py:1080
+#: apps/rules/models.py:1122
 msgid "group size"
 msgstr "Gruppengröße"
 
-#: apps/rules/models.py:1084
+#: apps/rules/models.py:1126
 msgid "For minions and hordes: how many creatures one entry stands for."
 msgstr "Für Schergen und Schwärme: wie viele Wesen ein Eintrag darstellt."
 
-#: apps/rules/models.py:1089 apps/rules/models.py:1161
-#: apps/rules/models.py:1190 apps/rules/models.py:1237 apps/table/models.py:350
+#: apps/rules/models.py:1131 apps/rules/models.py:1205
+#: apps/rules/models.py:1235 apps/rules/models.py:1282 apps/table/models.py:350
 msgid "foe"
 msgstr "Gegner"
 
-#: apps/rules/models.py:1164 apps/worlds/models.py:784
+#: apps/rules/models.py:1209 apps/worlds/models.py:784
 msgid "effect"
 msgstr "Effekt"
 
-#: apps/rules/models.py:1168
+#: apps/rules/models.py:1213
 msgid "foe action"
 msgstr "Gegneraktion"
 
-#: apps/rules/models.py:1169
+#: apps/rules/models.py:1214
 msgid "foe actions"
 msgstr "Gegneraktionen"
 
-#: apps/rules/models.py:1187
+#: apps/rules/models.py:1232
 msgid "Action"
 msgstr "Aktion"
 
-#: apps/rules/models.py:1199
+#: apps/rules/models.py:1244
 msgid ""
 "Passive: always in effect. Action: the foe uses it on its turn. Reaction: "
 "the foe uses it in answer to something."
@@ -14242,15 +14457,15 @@ msgstr ""
 "Passiv: gilt immer. Aktion: Der Gegner setzt es in seiner Kampfrunde ein. "
 "Reaktion: Der Gegner setzt es ein, um auf etwas zu reagieren."
 
-#: apps/rules/models.py:1208
+#: apps/rules/models.py:1253
 msgid "foe feature"
 msgstr "Gegnermerkmal"
 
-#: apps/rules/models.py:1209
+#: apps/rules/models.py:1254
 msgid "foe features"
 msgstr "Gegnermerkmale"
 
-#: apps/rules/models.py:1248
+#: apps/rules/models.py:1293
 msgid ""
 "Protection is the exception: a leader, a dragon or a solo in heavy armour. "
 "Minions, hordes and most standard foes have none."
@@ -14259,11 +14474,11 @@ msgstr ""
 "Solo in schwerer Rüstung. Schergen, Schwärme und die meisten Standardgegner "
 "haben keinen."
 
-#: apps/rules/models.py:1256
+#: apps/rules/models.py:1301
 msgid "foe protection"
 msgstr "Gegnerschutz"
 
-#: apps/rules/models.py:1257
+#: apps/rules/models.py:1302
 msgid "foe protections"
 msgstr "Gegnerschutz"
 
@@ -14310,7 +14525,7 @@ msgstr "%(action)s würfeln, %(dice)sW6"
 msgid "Roll %(attribute)s, %(dice)sd6"
 msgstr "%(attribute)s würfeln, %(dice)sW6"
 
-#: apps/rules/templates/rules/_foe_attributes.html:26 apps/table/dice.py:436
+#: apps/rules/templates/rules/_foe_attributes.html:26 apps/table/dice.py:431
 #: apps/table/tests/test_pet_panel.py:289
 #, python-format
 msgid "Attribute test (*%(attribute)s*d6)"
@@ -14388,14 +14603,6 @@ msgstr "Kampfaktion"
 #: apps/rules/templates/rules/template_detail.html:29
 msgid "Reputation cost"
 msgstr "Reputationskosten"
-
-#: apps/rules/templates/rules/template_detail.html:62
-msgid "Requirements"
-msgstr "Voraussetzungen"
-
-#: apps/rules/templates/rules/template_detail.html:73
-msgid "Unlocks"
-msgstr "Schaltet frei"
 
 #: apps/rules/templates/rules/templatecategory_list.html:13
 msgid "Browse character templates and starting archetypes."
@@ -14629,17 +14836,17 @@ msgstr "%(count)d Objekte deaktiviert."
 msgid "Import"
 msgstr "Importieren"
 
-#: apps/table/combat.py:108 apps/table/combat.py:302
+#: apps/table/combat.py:110 apps/table/combat.py:328
 msgid "no combat is running"
 msgstr "Es läuft kein Kampf"
 
-#: apps/table/combat.py:114 apps/table/combat.py:392
+#: apps/table/combat.py:116 apps/table/combat.py:418
 #: apps/table/consumers.py:378 apps/table/permissions.py:316
 #: apps/table/permissions.py:330
 msgid "only the game master may do this"
 msgstr "Das darf nur die Spielleitung."
 
-#: apps/table/combat.py:121 apps/table/combat.py:154
+#: apps/table/combat.py:123 apps/table/combat.py:156
 #: apps/table/consumers.py:497 apps/table/consumers.py:668
 #: apps/table/convert.py:132 apps/table/operations.py:148
 #: apps/table/operations.py:164 apps/table/protocol.py:342
@@ -14647,31 +14854,31 @@ msgstr "Das darf nur die Spielleitung."
 msgid "unknown object"
 msgstr "Unbekanntes Objekt."
 
-#: apps/table/combat.py:126
+#: apps/table/combat.py:128
 msgid "token_ids must be a list of token ids"
 msgstr "token_ids muss eine Liste von Token-IDs sein"
 
-#: apps/table/combat.py:156
+#: apps/table/combat.py:158
 msgid "not allowed to act for this token"
 msgstr "Du darfst für dieses Token nicht handeln"
 
-#: apps/table/combat.py:319
+#: apps/table/combat.py:345
 msgid "who must be npcs"
 msgstr "who muss npcs sein"
 
-#: apps/table/combat.py:326 apps/table/combat.py:342 apps/table/combat.py:412
+#: apps/table/combat.py:352 apps/table/combat.py:368 apps/table/combat.py:438
 msgid "this token is not in the combat"
 msgstr "Dieses Token ist nicht im Kampf"
 
-#: apps/table/combat.py:355
+#: apps/table/combat.py:381
 msgid "value must be a whole number"
 msgstr "value muss eine ganze Zahl sein"
 
-#: apps/table/combat.py:357
+#: apps/table/combat.py:383
 msgid "value is out of range"
 msgstr "value liegt außerhalb des erlaubten Bereichs"
 
-#: apps/table/combat.py:386 apps/table/combat.py:409
+#: apps/table/combat.py:412 apps/table/combat.py:435
 msgid "the combat has not started yet"
 msgstr "Der Kampf hat noch nicht begonnen"
 
@@ -21885,14 +22092,17 @@ msgstr ""
 
 #: apps/vehicles/rules.py:88
 msgid ""
-"How fast it is, 1 to 6, not in kilometres per hour. In a chase the faster "
-"vehicle rolls one die more per tempo step it has more."
+"Its top speed, 1 to 6, not in kilometres per hour. The sheet tracks how fast "
+"it goes now, from 0 (standing) up to the top speed; shooting from the "
+"vehicle counts that tempo. In a chase the faster vehicle rolls one die more "
+"per tempo step it has more."
 msgstr ""
-"Wie schnell das Fahrzeug ist, als Stufe von 1 bis 6 und nicht in Kilometern "
-"pro Stunde. In einer Verfolgungsjagd erhält das schnellere Fahrzeug so viele "
-"Würfel mehr, wie es Tempostufen mehr hat."
+"Sein Höchsttempo, 1 bis 6, nicht in Kilometern pro Stunde. Der Bogen führt, "
+"wie schnell es gerade fährt, von 0 (steht) bis zum Höchsttempo, und ein "
+"Schuss aus dem Fahrzeug rechnet mit diesem Tempo. Bei einer Verfolgung "
+"würfelt das schnellere Fahrzeug pro Tempostufe Vorsprung einen Würfel mehr."
 
-#: apps/vehicles/rules.py:97
+#: apps/vehicles/rules.py:98
 msgid ""
 "1 to 5 (motorbike 1, car 2, van 3, lorry 4, tank or ship 5). It counts for "
 "ramming, where the impact is the difference of the sizes, and for cover."
@@ -21901,13 +22111,13 @@ msgstr ""
 "5). Die Größe zählt beim Rammen, wo die Wucht der Unterschied der Größen "
 "ist, und für die Deckung."
 
-#: apps/vehicles/rules.py:105
+#: apps/vehicles/rules.py:106
 msgid "The dice the vehicle perceives with itself, through cameras or radar."
 msgstr ""
 "Die Würfel, mit denen das Fahrzeug selbst wahrnimmt, etwa über Kameras oder "
 "Radar."
 
-#: apps/vehicles/rules.py:115
+#: apps/vehicles/rules.py:116
 msgid ""
 "The dice it acts with when nobody steers, with one action per round. It "
 "follows only simple orders, such as “drive there” or “follow that car”."
@@ -21916,7 +22126,7 @@ msgstr ""
 "Runde. Ein Autopilot folgt nur einfachen Befehlen wie \"fahre dorthin\" oder "
 "\"folge dem Wagen\"."
 
-#: apps/vehicles/rules.py:127
+#: apps/vehicles/rules.py:128
 msgid ""
 "Kept on a gauge of four steps: full, half, reserve and empty. After a long "
 "drive or a chase it drops one step. On reserve the minimum roll for "
@@ -21928,7 +22138,7 @@ msgstr ""
 "Mindestwurf für Manöver um 1 erhöht, und ein leeres Fahrzeug bleibt am Ende "
 "der Szene stehen."
 
-#: apps/vehicles/rules.py:140
+#: apps/vehicles/rules.py:141
 msgid ""
 "No fuel gauge: draught animals need feed. They scare easily: after a shot, "
 "an explosion or a fire nearby the driver rolls Driving; if it fails, they "
@@ -21940,7 +22150,7 @@ msgstr ""
 "durch, das Tempo steigt um 1 und das Handling sinkt um 2, bis jemand sie mit "
 "einer weiteren Probe beruhigt."
 
-#: apps/vehicles/rules.py:153
+#: apps/vehicles/rules.py:154
 msgid ""
 "No fuel gauge: sails need wind. The game master sets its tempo to 1 to 3 by "
 "the weather."
@@ -21948,7 +22158,7 @@ msgstr ""
 "Keine Treibstoffanzeige: Segel brauchen Wind. Die Spielleitung legt das "
 "Tempo je nach Wetter auf 1 bis 3 fest."
 
-#: apps/vehicles/rules.py:163
+#: apps/vehicles/rules.py:164
 msgid ""
 "Rolled with one d6 when the structure falls to half or below: 1–2 drive, "
 "tempo −1 (the engine, the team, the rowers or the rigging); 3–4 steering, "
@@ -21964,13 +22174,13 @@ msgstr ""
 "zählen zusammen. Eine Probe auf Mechanik mit Mindestwurf +1 behebt eine "
 "davon."
 
-#: apps/vehicles/rules.py:171
+#: apps/vehicles/rules.py:172
 #: apps/vehicles/templates/vehicles/vehicle_list.html:33
 msgctxt "vehicle"
 msgid "Machinery"
 msgstr "Aufbauten"
 
-#: apps/vehicles/rules.py:174
+#: apps/vehicles/rules.py:175
 msgid ""
 "Mounts hold weapons or equipment, such as a gun on the roof. Machinery adds "
 "to the vehicle's values while it works; a failed one counts for nothing "
@@ -21980,21 +22190,21 @@ msgstr ""
 "Ein Aufbau verändert die Werte des Fahrzeugs, solange er funktioniert. Ein "
 "ausgefallener zählt nicht, bis er repariert ist."
 
-#: apps/vehicles/rules.py:183
+#: apps/vehicles/rules.py:184
 msgid ""
 "Driving: the skill plus the handling. Aircraft, ships and spaceships also "
 "need the knowledge Aviation, Seafaring or Astronomy, else minimum roll +2. "
-"Shooting from a moving vehicle: minimum roll +1, from tempo 4 +2; the driver "
-"who shoots has +2 on the shot and on the next Driving roll."
+"Shooting from a moving vehicle: minimum roll +1, from current tempo 4 +2, "
+"nothing while it stands; the driver who shoots has +2 on the shot and on the "
+"next Driving roll."
 msgstr ""
-"Fahren: die Fertigkeit plus das Handling. Für Flugzeuge braucht man "
-"zusätzlich das Wissen Luftfahrt, für Schiffe Seefahrt und für Raumschiffe "
-"Astronomie, sonst ist der Mindestwurf um 2 erhöht. Aus einem fahrenden "
-"Fahrzeug schießen Insassen mit Mindestwurf +1, ab Tempo 4 mit +2. Schießt "
-"der Fahrer selbst, so ist der Mindestwurf für den Schuss und für seine "
-"nächste Probe auf Fahren um 2 erhöht."
+"Fahren: die Fertigkeit plus das Handling. Flugzeuge, Schiffe und Raumschiffe "
+"brauchen dazu das Wissen Luftfahrt, Seefahrt oder Astronomie, sonst gilt "
+"Mindestwurf +2. Schuss aus einem fahrenden Fahrzeug: Mindestwurf +1, ab "
+"aktuellem Tempo 4 +2, im Stand nichts. Schießt der Fahrer selbst, gilt +2 "
+"auf den Schuss und auf den nächsten Fahrwurf."
 
-#: apps/vehicles/rules.py:196
+#: apps/vehicles/rules.py:197
 msgid ""
 "With a data jack the character jacks into the vehicle; jacking in costs an "
 "action, and so does jacking out. Jacked in, they steer without the remote-"
@@ -23529,6 +23739,68 @@ msgstr "Bereiche"
 msgid "Page actions"
 msgstr "Seitenaktionen"
 
+#, python-format
+#~ msgid "%(count)s other template no longer requires it."
+#~ msgid_plural "%(count)s other templates no longer require it."
+#~ msgstr[0] ""
+#~ "%(count)s andere Schablone setzt diese Schablone nicht mehr voraus."
+#~ msgstr[1] ""
+#~ "%(count)s andere Schablonen setzen diese Schablone nicht mehr voraus."
+
+#~ msgid "Healing"
+#~ msgstr "Heilung"
+
+#, python-format
+#~ msgid ""
+#~ "Other templates of the character require it: %(templates)s. They stay on "
+#~ "the character."
+#~ msgstr ""
+#~ "Andere Schablonen des Charakters setzen diese Schablone voraus: "
+#~ "%(templates)s. Sie bleiben dem Charakter erhalten."
+
+#~ msgid ""
+#~ "\n"
+#~ "            Reduces the minimum roll for critical hits by 1 per action. "
+#~ "This is not possible when using burst\n"
+#~ "            mode. The aim bonus is lost when the character is hit.\n"
+#~ "          "
+#~ msgstr ""
+#~ "\n"
+#~ "                                    Reduziert den Mindestwurf für "
+#~ "kritische Treffer um 1 pro Aktion. Dies ist im Burst Modus nicht möglich. "
+#~ "Der Zielen Bonus verfällt wenn der Charakter getroffen wird.\n"
+#~ "                                "
+
+#~ msgid ""
+#~ "\n"
+#~ "          Each body modification affects the character's biological load. "
+#~ "As a character integrates body modifications,\n"
+#~ "          their biostrain increases.\n"
+#~ "\n"
+#~ "          Biostrain starts at 0; each character is initially unburdened "
+#~ "by body modifications. Each body modification has a\n"
+#~ "          biostrain value. This is added to the character's value.\n"
+#~ "        "
+#~ msgstr ""
+#~ "\n"
+#~ "Jede Körpermodifikation wirkt sich auf die biologische Belastung des "
+#~ "Charakters aus. Je mehr Körpermodifikationen ein Charakter in sich trägt, "
+#~ "desto höher ist seine Biolast.\n"
+#~ "\n"
+#~ "Die Biolast beginnt bei 0, zu Beginn belastet keine Körpermodifikation "
+#~ "den Charakter. Jede Körpermodifikation hat einen Biolastwert, der zum "
+#~ "Wert des Charakters addiert wird.\n"
+#~ "        "
+
+#~ msgid "reference attribute 2"
+#~ msgstr "Referenzattribut 2"
+
+#~ msgid "Requirements"
+#~ msgstr "Voraussetzungen"
+
+#~ msgid "Unlocks"
+#~ msgstr "Schaltet frei"
+
 #~ msgid "Download german"
 #~ msgstr "Herunterladen (deutsch)"
 
@@ -23856,10 +24128,6 @@ msgstr "Seitenaktionen"
 #, python-format
 #~ msgid "How the dice of %(name)s fell"
 #~ msgstr "Wie die Würfel von %(name)s fielen"
-
-#, python-format
-#~ msgid "The best rolls of %(name)s"
-#~ msgstr "Die besten Würfe von %(name)s"
 
 #, python-format
 #~ msgid "The latest roll of %(name)s happened on a %(weekday)s."
@@ -24794,20 +25062,6 @@ msgstr "Seitenaktionen"
 #~ "Angriffe und Fertigkeiten.\n"
 #~ "       "
 
-#~ msgid ""
-#~ "\n"
-#~ "                                  Reduces the minimum roll for critical "
-#~ "hits by 1 per action. This is not possible when\n"
-#~ "                                  using burst mode. The aim bonus is lost "
-#~ "when the character is hit.\n"
-#~ "                                "
-#~ msgstr ""
-#~ "\n"
-#~ "                                    Reduziert den Mindestwurf für "
-#~ "kritische Treffer um 1 pro Aktion. Dies ist im Burst Modus nicht möglich. "
-#~ "Der Zielen Bonus verfällt wenn der Charakter getroffen wird.\n"
-#~ "                                "
-
 #~ msgid "Add Item"
 #~ msgstr "Gegenstand hinzufügen"
 
@@ -24834,9 +25088,6 @@ msgstr "Seitenaktionen"
 
 #~ msgid "Walking range"
 #~ msgstr "Bewegungsreichweite"
-
-#~ msgid "Minimum roll"
-#~ msgstr "Mindestwurf"
 
 #~ msgid "excelude from foe search"
 #~ msgstr "Von der Gegnersuche ausnehmen"
@@ -25645,9 +25896,6 @@ msgstr "Seitenaktionen"
 
 #~ msgid "Neuroticism"
 #~ msgstr "Neurotizismus"
-
-#~ msgid "IQ"
-#~ msgstr "IQ"
 
 #~ msgid "base openness"
 #~ msgstr "Offenheit Basis"
