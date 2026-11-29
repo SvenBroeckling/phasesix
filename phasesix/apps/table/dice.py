@@ -258,7 +258,7 @@ def roll_entry(roll_obj):
         "minimum_roll": roll_obj.minimum_roll,
         # False for an attack mode without crits (burst fire) and for dice
         # other than the W6, which never explode: no crit shown.
-        "can_crit": roll_obj.can_crit and sides in (6, None),
+        "can_crit": roll_obj.shows_crits,
         "total": roll_obj.get_sum(),
         "dice": [
             {"value": value, "chain": die_chain(value, sides)}

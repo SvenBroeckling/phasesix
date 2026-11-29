@@ -93,6 +93,28 @@ class ExplodingDiceTests(TestCase):
         self.assertEqual(dice.roll_entry(d12)["dice"][0]["chain"], [12])
         self.assertTrue(dice.roll_entry(d6)["can_crit"])
         self.assertEqual(dice.roll_entry(d6)["dice"][0]["chain"], [6, 5])
+        self.assertEqual(
+            (d6.shows_crits, d12.shows_crits, bare.shows_crits), (True, False, True)
+        )
+        burst = Roll.objects.create(
+            header="burst", roll_string="3d6", results_csv="11", can_crit=False
+        )
+        self.assertFalse(burst.shows_crits)
+
+    def test_the_roll_list_colours_crits_only_on_w6(self):
+        from django.template.loader import render_to_string
+
+        def classes(roll):
+            html = render_to_string(
+                "campaigns/_dice_socket_results.html", {"roll": roll}
+            )
+            return re.findall(r'justify-content-center (\w+)">(\d+)<', html)
+
+        d12 = Roll.objects.create(header="d12", roll_string="2d12", results_csv="11,3")
+        d6 = Roll.objects.create(header="d6", roll_string="2d6", results_csv="11,3")
+
+        self.assertEqual(classes(d12), [("success", "11"), ("fail", "3")])
+        self.assertEqual(classes(d6), [("crit", "11"), ("fail", "3")])
 
 
 @patch("apps.campaigns.consumers._send_to_channel")
