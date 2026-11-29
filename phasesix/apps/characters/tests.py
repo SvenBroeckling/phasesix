@@ -7868,3 +7868,99 @@ class WeaponModificationModalTests(TestCase):
         )
         staff = User.objects.get(pk=staff.pk)
         self.assertTrue(self.context(staff)["show_admin_links"])
+
+    # WM2: the modal stays open; every action leads back to it.
+
+    def post_add(self, user, modification, row=None):
+        self.client.force_login(user)
+        return self.client.post(
+            reverse(
+                "characters:xhr_add_weapon_modification",
+                kwargs={"pk": self.character.pk},
+            ),
+            {
+                "weapon_modification_pk": modification.pk,
+                "character_weapon_pk": (row or self.row).pk,
+            },
+        )
+
+    def post_remove(self, user, modification, row=None, **data):
+        self.client.force_login(user)
+        return self.client.post(
+            reverse(
+                "characters:xhr_remove_weapon_modification",
+                kwargs={
+                    "pk": self.character.pk,
+                    "weapon_pk": (row or self.row).pk,
+                    "weapon_modification_pk": modification.pk,
+                },
+            ),
+            data,
+        )
+
+    def test_add_replace_and_remove_lead_back_to_the_modal(self):
+        for action, post, done, message, installed in (
+            (
+                "add",
+                lambda: self.post_add(self.owner, self.silencer),
+                "added",
+                "Schalldämpfer installed.",
+                ["Rotpunkt", "Schalldämpfer"],
+            ),
+            (
+                "replace",
+                lambda: self.post_add(self.owner, self.holo),
+                "replaced",
+                "Holo installed, replacing Rotpunkt.",
+                ["Holo", "Schalldämpfer"],
+            ),
+            (
+                "remove",
+                lambda: self.post_remove(self.owner, self.holo, return_to="modal"),
+                "removed",
+                "Holo removed.",
+                ["Schalldämpfer"],
+            ),
+        ):
+            with self.subTest(action=action), translation.override("en"):
+                response = post()
+                self.assertEqual(response.status_code, 302)
+                self.assertIn(f"done={done}", response.url)
+                followed = self.client.get(response.url)
+                self.assertEqual(followed.context["done"], done)
+                self.assertEqual(str(followed.context["done_message"]), message)
+                self.assertTrue(followed.context["may_edit"])
+                self.assertEqual(
+                    sorted(str(m) for m in self.row.modifications.all()), installed
+                )
+
+    def test_adding_twice_installs_once_and_a_misfit_is_refused_in_the_modal(self):
+        from apps.armory.models import WeaponModification
+
+        self.post_add(self.owner, self.silencer)
+        self.post_add(self.owner, self.silencer)
+        self.assertEqual(self.row.modifications.filter(pk=self.silencer.pk).count(), 1)
+
+        stock = WeaponModification.objects.get(name_de="Kolben")
+        response = self.post_add(self.owner, stock)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("error_message", response.context)
+        self.assertFalse(self.row.modifications.filter(pk=stock.pk).exists())
+
+    def test_remove_takes_it_off_that_weapon_only(self):
+        other = self.character.characterweapon_set.create(weapon=self.row.weapon)
+        other.modifications.add(self.red_dot)
+
+        # The weapon sidebar's remove keeps its JSON answer.
+        response = self.post_remove(self.owner, self.red_dot)
+        self.assertJSONEqual(response.content, {"status": "ok"})
+        self.assertFalse(self.row.modifications.exists())
+        self.assertEqual(list(other.modifications.all()), [self.red_dot])
+
+    def test_only_editors_change_modifications(self):
+        stranger = User.objects.create_user("wm-stranger")
+        self.assertFalse(self.context(stranger)["may_edit"])
+        self.assertEqual(self.post_add(stranger, self.silencer).status_code, 403)
+        response = self.post_remove(stranger, self.red_dot, return_to="modal")
+        self.assertJSONEqual(response.content, {"status": "forbidden"})
+        self.assertEqual(list(self.row.modifications.all()), [self.red_dot])

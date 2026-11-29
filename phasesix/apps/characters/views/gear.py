@@ -6,7 +6,9 @@ from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.http import Http404, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404
+from django.urls import reverse
 from django.utils.html import escape
+from django.utils.http import urlencode
 from django.utils.translation import gettext_lazy as _
 from django.views import View
 from django.views.generic import TemplateView
@@ -63,14 +65,26 @@ class CharacterReloadView(View):
 
 
 class XhrRemoveWeaponModificationView(CharacterEditView):
+    """Take a modification off one of the character's weapons. The weapon
+    sidebar's remove gets ``{"status": "ok"}``; the modifications modal posts
+    ``return_to=modal`` and follows the redirect back to itself (WM2)."""
+
     forbidden_response = FORBIDDEN
 
     def edit(self, request, character, **kwargs):
         weapon = get_object_or_404(
             character.characterweapon_set, id=kwargs["weapon_pk"]
         )
-        weapon_mod = WeaponModification.objects.get(id=kwargs["weapon_modification_pk"])
+        weapon_mod = get_object_or_404(
+            WeaponModification, id=kwargs["weapon_modification_pk"]
+        )
         weapon.modifications.remove(weapon_mod)
+        if request.POST.get("return_to") == "modal":
+            return HttpResponseRedirect(
+                weapon_modification_modal_url(
+                    character, weapon, changed=weapon_mod.pk, done="removed"
+                )
+            )
         return JsonResponse(OK)
 
 
@@ -243,22 +257,63 @@ def weapon_modification_groups(character, character_weapon):
     return list(groups.values())
 
 
+def weapon_modification_modal_url(character, character_weapon, **params):
+    """The modifications modal of ``character_weapon``; ``changed`` (a
+    modification id) and ``done`` (added, replaced, removed) say what the
+    last action did."""
+    url = reverse("characters:xhr_add_weapon_modification", kwargs={"pk": character.pk})
+    return f"{url}?{urlencode({'character_weapon_id': character_weapon.pk, **params})}"
+
+
+def modifications_by_ids(value):
+    """The modifications of a comma separated id list (``?changed=``,
+    ``?replaced=``); what is no id is ignored."""
+    ids = [part for part in (value or "").split(",") if part.isdigit()]
+    return list(WeaponModification.objects.filter(pk__in=ids)) if ids else []
+
+
+#: What the modal says after an action (``?done=``).
+DONE_MESSAGES = {
+    "added": _("%(modification)s installed."),
+    "replaced": _("%(modification)s installed, replacing %(replaced)s."),
+    "removed": _("%(modification)s removed."),
+}
+
+
 class XhrAddWeaponModificationView(CharacterEditView, TemplateView):
     """The weapon's "Modifications" modal (GET) and adding one (POST): the
     weapon with what is installed, then every modification that fits it, by
-    type. Adding is free; the price is shown for the group to settle."""
+    type. Adding is free; the price is shown for the group to settle.
+
+    Adding, replacing and removing (``XhrRemoveWeaponModificationView``) lead
+    back here (WM2): the modal's fetch forms follow the redirect, so it stays
+    open with the new state, the last change named and focused, and the sheet
+    behind it reloads (``data-fetch-form-event-after``)."""
 
     template_name = "characters/modals/add_weapon_modification.html"
 
     def get_context_data(self, **kwargs):
-        character = Character.objects.get(id=kwargs["pk"])
+        character = get_object_or_404(Character, id=kwargs["pk"])
         character_weapon = get_object_or_404(
             character.characterweapon_set.select_related("weapon__type"),
             id=id_or_404(self.request.GET.get("character_weapon_id")),
         )
-
         context = super().get_context_data(**kwargs)
-        context["character"] = character
+        context.update(self.modal_context(character, character_weapon))
+        done = self.request.GET.get("done")
+        changed = modifications_by_ids(self.request.GET.get("changed"))
+        if changed and done in DONE_MESSAGES:
+            replaced = modifications_by_ids(self.request.GET.get("replaced"))
+            context["changed"] = changed[0]
+            context["done"] = done
+            context["done_message"] = DONE_MESSAGES[done] % {
+                "modification": changed[0],
+                "replaced": ", ".join(str(m) for m in replaced),
+            }
+        return context
+
+    def modal_context(self, character, character_weapon):
+        context = {"character": character}
         context["character_weapon"] = character_weapon
         context["installed"] = list(
             character_weapon.modifications.select_related("type").order_by(
@@ -278,6 +333,7 @@ class XhrAddWeaponModificationView(CharacterEditView, TemplateView):
         context["show_admin_links"] = user.is_staff and user.has_perm(
             "armory.change_weaponmodification"
         )
+        context["may_edit"] = character.may_edit(user)
         return context
 
     def edit(self, request, character, **kwargs):
@@ -285,21 +341,40 @@ class XhrAddWeaponModificationView(CharacterEditView, TemplateView):
             WeaponModification, id=id_or_404(request.POST.get("weapon_modification_pk"))
         )
         character_weapon = get_object_or_404(
-            character.characterweapon_set,
+            character.characterweapon_set.select_related("weapon__type"),
             id=id_or_404(request.POST.get("character_weapon_pk")),
         )
 
         if (
             character_weapon.weapon.type
-            in weapon_modification.available_for_weapon_types.all()
+            not in weapon_modification.available_for_weapon_types.all()
         ):
+            # Shown in the modal, which stays open (the fetch form's error path).
+            context = self.modal_context(character, character_weapon)
+            context["error_message"] = _(
+                "%(modification)s does not fit %(weapon)s."
+            ) % {"modification": weapon_modification, "weapon": character_weapon.weapon}
+            return self.render_to_response(context, status=400)
+
+        replaced = []
+        with transaction.atomic():
             if weapon_modification.type.unique_equip:
-                for active_weapon_mod in character_weapon.modifications.filter(
-                    type=weapon_modification.type
-                ):
-                    character_weapon.modifications.remove(active_weapon_mod)
+                replaced = list(
+                    character_weapon.modifications.filter(
+                        type=weapon_modification.type
+                    ).exclude(pk=weapon_modification.pk)
+                )
+                character_weapon.modifications.remove(*replaced)
+            # add() is idempotent: a second click adds nothing.
             character_weapon.modifications.add(weapon_modification)
-        return HttpResponseRedirect(character.get_absolute_url())
+        params = {"changed": weapon_modification.pk, "done": "added"}
+        if replaced:
+            params.update(
+                done="replaced", replaced=",".join(str(m.pk) for m in replaced)
+            )
+        return HttpResponseRedirect(
+            weapon_modification_modal_url(character, character_weapon, **params)
+        )
 
 
 class XhrCharacterObjectsView(CardListMixin, TemplateView):
