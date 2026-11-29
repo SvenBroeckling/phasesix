@@ -1,146 +1,392 @@
-/* Rulebook downloads */
+/* Rulebook downloads: every world book in its own look, side by side on a shelf */
 
-.rulebook-download {
-  --rulebook-border: rgba(var(--bs-primary-rgb), 0.3);
-  --rulebook-border-strong: rgba(var(--bs-primary-rgb), 0.65);
+// Each book keeps its world's look on every brand domain, so these tokens are the brands' own
+// colours (from _palette_<brand>.scss), not the page theme's Bootstrap variables. A book whose world
+// has no entry here (a new theme) gets the neutral PhaseSix look.
+$worldbook-looks: (
+  phasesix: (
+    bg: #0e131a,
+    bg-top: #141b25,
+    ink: #d8e1eb,
+    title: #edf5fc,
+    muted: #a9b8c9,
+    accent: #82a4ce,
+    link: #82a4ce,
+    rule: #2c343f,
+    radius: 0.65rem,
+    title-weight: 650,
+  ),
+  tirakan: (
+    bg: #0e0d0c,
+    bg-top: #0e0d0c,
+    ink: #d2ccc3,
+    title: #e2d8c9,
+    muted: #b7afa5,
+    accent: #bea078,
+    link: #bea078,
+    rule: #383633,
+    radius: 0,
+    title-weight: 900,
+  ),
+  nexus: (
+    bg: #0e1419,
+    bg-top: #0f1b21,
+    ink: #dee6ea,
+    title: #eef6f8,
+    muted: #a7c4c7,
+    accent: #3db7e8,
+    link: #3db7e8,
+    rule: #23343d,
+    radius: 0.2rem,
+    title-weight: 600,
+  ),
+  sternlos: (
+    bg: #110e17,
+    bg-top: #110e17,
+    ink: #e2dfea,
+    title: #fff5fb,
+    muted: #aaa4b8,
+    accent: #c577a2,
+    link: #56bfc6,
+    rule: #332c3f,
+    radius: 0,
+    title-weight: 700,
+  ),
+);
+
+@mixin worldbook-look($look) {
+  $accent: map-get($look, accent);
+
+  --worldbook-bg: #{map-get($look, bg)};
+  --worldbook-bg-top: #{map-get($look, bg-top)};
+  --worldbook-ink: #{map-get($look, ink)};
+  --worldbook-title: #{map-get($look, title)};
+  --worldbook-muted: #{map-get($look, muted)};
+  --worldbook-accent: #{$accent};
+  --worldbook-accent-rgb: #{red($accent)}, #{green($accent)}, #{blue($accent)};
+  --worldbook-link: #{map-get($look, link)};
+  --worldbook-rule: #{map-get($look, rule)};
+  --worldbook-radius: #{map-get($look, radius)};
+  --worldbook-title-weight: #{map-get($look, title-weight)};
 }
 
-.rulebook-volume {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid var(--rulebook-border);
-  border-radius: 0;
-  background:
-    linear-gradient(145deg, rgba(var(--bs-primary-rgb), 0.06), transparent 48%),
-    var(--bs-tertiary-bg);
-  box-shadow: inset 0 0 0 1px rgba(var(--bs-white-rgb), 0.025), 0 0.8rem 2.25rem rgba(var(--bs-black-rgb), 0.26);
-  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+.worldbook-intro {
+  max-width: 60ch;
+  margin-bottom: 1.5rem;
+  color: var(--bs-secondary-color);
+}
 
-  &::before,
+.worldbook-shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(#{"min(100%, 34rem)"}, 1fr));
+  gap: 1.5rem;
+}
+
+.worldbook {
+  @include worldbook-look(map-get($worldbook-looks, phasesix));
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding: clamp(1rem, 3vw, 1.75rem);
+  border: 1px solid var(--worldbook-rule);
+  border-radius: var(--worldbook-radius);
+  background: linear-gradient(180deg, var(--worldbook-bg-top), var(--worldbook-bg) 14rem);
+  color: var(--worldbook-ink);
+  scroll-margin-top: 5rem;
+}
+
+@each $brand, $look in $worldbook-looks {
+  .worldbook--#{$brand} {
+    @include worldbook-look($look);
+  }
+}
+
+/* The cover beside the title; the description runs beside it, below it on phones. */
+.worldbook-head {
+  display: grid;
+  grid-template-areas:
+    "cover heading"
+    "description description";
+  grid-template-columns: 7rem 1fr;
+  gap: 1rem 1.25rem;
+  align-items: start;
+
+  @include media-breakpoint-up(sm) {
+    grid-template-areas:
+      "cover heading"
+      "cover description";
+    grid-template-rows: auto 1fr;
+    grid-template-columns: 11.5rem 1fr;
+  }
+}
+
+.worldbook-cover {
+  position: relative;
+  grid-area: cover;
+  overflow: hidden;
+  border-radius: #{"min(var(--worldbook-radius), 0.3rem)"};
+  background: var(--worldbook-rule);
+  box-shadow: 0 0.75rem 1.75rem rgba(var(--bs-black-rgb), 0.5);
+
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  // The spine: a thin light edge where the cover folds.
   &::after {
     content: "";
     position: absolute;
-    z-index: 3;
-    width: 2.2rem;
-    height: 2.2rem;
+    inset: 0 auto 0 0;
+    width: 0.4rem;
+    background: linear-gradient(90deg, rgba(var(--bs-white-rgb), 0.18), transparent);
     pointer-events: none;
   }
-
-  &::before {
-    top: 0.4rem;
-    left: 0.4rem;
-    border-top: 1px solid var(--rulebook-border-strong);
-    border-left: 1px solid var(--rulebook-border-strong);
-  }
-
-  &::after {
-    right: 0.4rem;
-    bottom: 0.4rem;
-    border-right: 1px solid var(--rulebook-border-strong);
-    border-bottom: 1px solid var(--rulebook-border-strong);
-  }
-
-  &:hover {
-    border-color: rgba(var(--bs-primary-rgb), 0.75);
-    box-shadow: inset 0 0 0 1px rgba(var(--bs-white-rgb), 0.04), 0 1rem 2.75rem rgba(var(--bs-black-rgb), 0.42);
-    transform: translateY(-0.18rem);
-  }
 }
 
-.rulebook-volume-visual {
-  position: relative;
-  display: flex;
-  aspect-ratio: 210 / 297;
-  align-items: end;
-  overflow: hidden;
-  border-bottom: 1px solid var(--rulebook-border);
-
-  > img {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    filter: saturate(0.72) contrast(1.08);
-    transition: filter 240ms ease, transform 350ms ease;
-  }
-
-  .rulebook-volume:hover & > img {
-    filter: saturate(0.92) contrast(1.12);
-    transform: scale(1.025);
-  }
-}
-
-.rulebook-volume-sigil {
+.worldbook-cover-title {
   position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  color: rgba(var(--bs-primary-rgb), 0.42);
-  font-size: 8rem;
-  background:
-    radial-gradient(circle, rgba(var(--bs-primary-rgb), 0.15), transparent 52%),
-    linear-gradient(135deg, var(--bs-tertiary-bg), var(--bs-body-bg));
-}
+  inset: 16% 0.5rem auto;
+  color: #fff;
+  font-family: var(--worldbook-heading-font), system-ui, sans-serif;
+  font-size: 1.05rem;
+  font-weight: var(--worldbook-title-weight);
+  line-height: 1.15;
+  text-align: center;
+  text-shadow: 0 1px 0.4rem rgba(var(--bs-black-rgb), 0.9);
+  overflow-wrap: anywhere;
 
-.rulebook-volume-shade {
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(180deg, rgba(var(--bs-black-rgb), 0.04) 28%, rgba(var(--bs-black-rgb), 0.96) 100%),
-    linear-gradient(90deg, rgba(var(--bs-primary-rgb), 0.12), transparent 62%);
-}
-
-.rulebook-volume-heading {
-  position: relative;
-  z-index: 1;
-  width: 100%;
-  padding: 5rem 1.3rem 1.25rem;
-
-  h2 {
-    margin: 0.25rem 0;
-    color: var(--bs-white);
-    font-size: 1.75rem;
-    text-shadow: 0 2px 8px rgba(var(--bs-black-rgb), 1);
+  @include media-breakpoint-up(sm) {
+    font-size: 1.45rem;
   }
 }
 
-.rulebook-volume-world {
-  color: rgba(var(--bs-primary-rgb), 0.9);
-  font-size: 0.72rem;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
+.worldbook-heading {
+  grid-area: heading;
+  align-self: end;
+
+  @include media-breakpoint-up(sm) {
+    align-self: start;
+  }
 }
 
-.rulebook-volume-claim {
-  color: rgba(var(--bs-white-rgb), 0.68);
-  font-size: 0.88rem;
+.worldbook-title {
+  margin: 0 0 0.35rem;
+  color: var(--worldbook-title);
+  font-family: var(--worldbook-heading-font), system-ui, sans-serif;
+  font-size: #{"clamp(1.55rem, 1.15rem + 1.3vw, 2.25rem)"};
+  font-style: normal;
+  font-weight: var(--worldbook-title-weight);
+  letter-spacing: normal;
+  line-height: 1.08;
+  text-shadow: none;
+  text-transform: none;
+  overflow-wrap: anywhere;
+
+  // The Tirakan site theme colours every heading's first letter; only the Tirakan book keeps that.
+  &::first-letter {
+    color: inherit;
+  }
 }
 
-.rulebook-volume-body {
-  flex-grow: 1;
-  padding: 1.25rem;
+.worldbook-claim {
+  margin: 0;
+  color: var(--worldbook-accent);
+  font-family: var(--worldbook-heading-font), system-ui, sans-serif;
+  font-size: 1.05rem;
+  line-height: 1.35;
 }
 
-.rulebook-volume-description {
-  color: var(--bs-secondary-color);
+.worldbook-description {
+  grid-area: description;
+  max-width: 62ch;
+  font-family: var(--worldbook-body-font), Georgia, serif;
+  font-size: 1rem;
+  line-height: 1.65;
 
   > :last-child {
     margin-bottom: 0;
   }
 }
 
-.rulebook-volume-actions {
-  position: relative;
-  z-index: 2;
-  display: grid;
-  gap: 0.55rem;
-  padding: 1rem 1.25rem 1.25rem;
-  border-top: 1px solid rgba(var(--bs-primary-rgb), 0.18);
-  background: rgba(var(--bs-black-rgb), 0.08);
+/* Downloads: one row per edition, one column per language (the visitor's first). */
+.worldbook-downloads {
+  width: 100%;
+  margin-top: auto;
+  border-collapse: collapse;
+  color: var(--worldbook-ink);
 
-  .btn {
-    border-radius: 0;
+  thead th {
+    padding: 0 0.5rem 0.45rem;
+    border-bottom: 1px solid var(--worldbook-rule);
+    color: var(--worldbook-muted);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-align: left;
+  }
+
+  thead td {
+    border-bottom: 1px solid var(--worldbook-rule);
+  }
+
+  tbody th {
+    padding: 0.6rem 0.75rem 0.6rem 0;
+    font-weight: 500;
+    line-height: 1.3;
+  }
+
+  td {
+    padding: 0.45rem 0.5rem;
+    white-space: nowrap;
+  }
+
+  tbody tr + tr {
+    border-top: 1px solid rgba(var(--worldbook-accent-rgb), 0.12);
+  }
+}
+
+.worldbook-file {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding: 0.3rem 0.65rem;
+  border: 1px solid rgba(var(--worldbook-accent-rgb), 0.55);
+  border-radius: #{"min(var(--worldbook-radius), 0.35rem)"};
+  color: var(--worldbook-accent);
+  font-weight: 600;
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    border-color: var(--worldbook-accent);
+    background: var(--worldbook-accent);
+    color: var(--worldbook-bg);
+
+    .worldbook-file-size {
+      color: inherit;
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--worldbook-title);
+    outline-offset: 2px;
+  }
+}
+
+.worldbook-file-size {
+  color: var(--worldbook-muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+// Phones: two languages beside the row label only fit without the word "PDF" (screen readers keep it).
+@include media-breakpoint-down(sm) {
+  .worldbook-downloads td {
+    padding: 0.35rem 0 0.35rem 0.4rem;
+  }
+
+  .worldbook-file {
+    padding: 0.3rem 0.5rem;
+  }
+
+  .worldbook-file-type {
+    @include visually-hidden;
+  }
+}
+
+.worldbook-file-missing {
+  padding-left: 0.7rem;
+  color: var(--worldbook-muted);
+}
+
+/* A book without files yet. */
+.worldbook-soon {
+  margin-top: auto;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(var(--worldbook-accent-rgb), 0.45);
+  color: var(--worldbook-muted);
+}
+
+.worldbook-soon-title {
+  margin-bottom: 0.25rem;
+  color: var(--worldbook-title);
+  font-family: var(--worldbook-heading-font), system-ui, sans-serif;
+  font-size: 1.2rem;
+  font-weight: var(--worldbook-title-weight);
+}
+
+.worldbook-website {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 0.45rem;
+  color: var(--worldbook-link);
+  font-size: 0.9rem;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--worldbook-link);
+    outline-offset: 2px;
+  }
+}
+
+/* Each book's signature, after its world's site theme. */
+
+// Tirakan: a slim double frame in ember gold, the drop capital in the accent.
+.worldbook--tirakan {
+  box-shadow:
+    inset 0 0 0 0.3rem var(--worldbook-bg),
+    inset 0 0 0 calc(0.3rem + 1px) rgba(var(--worldbook-accent-rgb), 0.35);
+
+  .worldbook-title::first-letter {
+    color: var(--worldbook-accent);
+  }
+}
+
+// NEXUS: a lit top edge.
+.worldbook--nexus {
+  border-top: 2px solid var(--worldbook-accent);
+  box-shadow: 0 -0.5rem 1.5rem -0.75rem rgba(var(--worldbook-accent-rgb), 0.6);
+}
+
+// Sternlos: slanted upper-case sign lettering and teal HUD corner brackets.
+.worldbook--sternlos {
+  .worldbook-title,
+  .worldbook-cover-title,
+  .worldbook-soon-title {
+    font-style: italic;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    width: 1.5rem;
+    height: 1.5rem;
+    pointer-events: none;
+  }
+
+  &::before {
+    top: -1px;
+    left: -1px;
+    border-top: 1px solid var(--worldbook-link);
+    border-left: 1px solid var(--worldbook-link);
+  }
+
+  &::after {
+    right: -1px;
+    bottom: -1px;
+    border-right: 1px solid var(--worldbook-link);
+    border-bottom: 1px solid var(--worldbook-link);
   }
 }
 

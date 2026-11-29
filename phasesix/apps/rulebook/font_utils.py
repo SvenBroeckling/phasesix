@@ -1,6 +1,7 @@
 import glob
 import os
 import re
+from functools import lru_cache
 
 from django.contrib.staticfiles import finders
 from django.utils.safestring import mark_safe
@@ -49,3 +50,25 @@ def get_accumulated_fonts_css():
     return mark_safe(
         "\n".join(load_stylesheet(font_dir) for font_dir in get_font_dirs())
     )
+
+
+@lru_cache(maxsize=1)
+def _font_stylesheets_by_family():
+    """``{family: static path of its stylesheet}`` for the fonts in ``theme/fonts``."""
+    stylesheets = {}
+    for font_dir in get_font_dirs():
+        css_path = os.path.join(font_dir, "stylesheet.css")
+        if os.path.exists(css_path):
+            with open(css_path) as f:
+                for family in re.findall(r"font-family:\s*'([^']+)'", f.read()):
+                    stylesheets.setdefault(
+                        family,
+                        f"theme/fonts/{os.path.basename(font_dir)}/stylesheet.css",
+                    )
+    return stylesheets
+
+
+def font_stylesheets(families):
+    """The static paths of the stylesheets that declare ``families``, each once."""
+    by_family = _font_stylesheets_by_family()
+    return list(dict.fromkeys(by_family[f] for f in families if f in by_family))
