@@ -23058,10 +23058,6 @@ msgstr "Welt oder Epoche"
 msgid "%(name)s in the material"
 msgstr "%(name)s im Material"
 
-#: apps/characters/templates/characters/fragments/vehicles.html:19
-msgid "Vehicles in the material"
-msgstr "Fahrzeuge im Material"
-
 #: apps/characters/templates/characters/modals/vehicle_slot.html:22
 msgid "In the material"
 msgstr "Im Material"

@@ -1,10 +1,9 @@
-{% load i18n characters_extras world_extras %}
+{% load i18n characters_extras %}
 {% comment %}
   The sheet's vehicle tab (extension vehicles; also in the table panel and the campaign sidebar): each of the
   character's vehicles on a plate with its mounts around it, its values, pools, fuel, damage and rolls
   (apps.characters.vehicle_sheet.vehicle_panels gives `vehicles`). Editors change the state in play; adding a
-  vehicle needs the extension (`vehicles_addable`), held ones stay visible without it. A link opens the vehicles'
-  Material page (vehicles:vehicle_list) in a new tab, on brands that list vehicles.
+  vehicle needs the extension (`vehicles_addable`), held ones stay visible without it.
 {% endcomment %}
 <section class="vehicle-bay" data-vehicle-bay="{{ object.id }}">
   <header class="vehicle-bay-head">
@@ -13,12 +12,6 @@
       <span>{% trans "Vehicles" %}</span>
       {% if vehicles %}<span class="sheet-count">{{ vehicles|length }}</span>{% endif %}
     </h3>
-    {% if request.world|world_has_extension:"vehicles" %}
-      {# The rules material: every vehicle and machinery with its values (VM1), in a tab of its own. #}
-      <a class="btn btn-sm btn-link vehicle-bay-material" href="{% url 'vehicles:vehicle_list' %}" target="_blank" rel="noopener">
-        <i class="fas fa-book-open fa-fw" aria-hidden="true"></i> {% trans "Vehicles in the material" %}
-      </a>
-    {% endif %}
     {% if may_edit and vehicles_addable %}
       <button type="button" class="btn btn-sm btn-outline-primary vehicle-bay-add"
               data-modal-url="{% url 'characters:xhr_character_objects' pk=object.id object_type="vehicle" %}"

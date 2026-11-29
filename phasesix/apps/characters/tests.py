@@ -6727,12 +6727,13 @@ class VehicleTabTests(TestCase):
         return self.client.post(url + (f"?value={value}" if value is not None else ""))
 
     def test_the_tab_links_the_vehicles_material(self):
-        """VM1: the tab links the Material page, a canon vehicle's type its
-        page and an installed machinery its page from the slot's dialog."""
+        """VM1: a canon vehicle's type links its page and an installed
+        machinery its page from the slot's dialog. The tab itself has no link
+        to the Material list (the user didn't want it)."""
         row = self.own()
         row.install(self.mount, self.gun)
         html = self.client.get(self.fragment).content.decode()
-        self.assertIn(f'href="{reverse("vehicles:vehicle_list")}"', html)
+        self.assertNotIn(f'href="{reverse("vehicles:vehicle_list")}"', html)
         self.assertIn(f'href="{self.vehicle.get_absolute_url()}"', html)
         dialog = self.client.get(
             reverse(
