@@ -131,6 +131,13 @@ def protection_type_symbol(
     )
 
 
+@register.simple_tag
+def innate_protection_letter():
+    """The letter of the innate (base) protection's shields: one no protection
+    type uses (B is Blutungsschutz, bleeding protection; RB4)."""
+    return pgettext("innate protection letter", "I")
+
+
 @register.simple_tag(takes_context=True)
 def protection_symbol(
     context, icon_class, color_class, letter="P", title="", size_class="fs-2"

@@ -256,6 +256,8 @@ def roll_entry(roll_obj):
         "roll_string": roll_obj.roll_string or "",
         "modifier": roll_obj.modifier,
         "minimum_roll": roll_obj.minimum_roll,
+        # False for an attack mode without crits (burst fire): no crit shown.
+        "can_crit": roll_obj.can_crit,
         "total": roll_obj.get_sum(),
         "dice": [
             {"value": value, "chain": die_chain(value, sides)}

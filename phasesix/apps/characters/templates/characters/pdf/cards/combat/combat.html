@@ -31,7 +31,7 @@
             </td>
             <td class="text-end">
               {% for am in w.weapon.attack_modes.all %}
-                {{ am.name }} <span class="text-muted">{{ w|value_for_attack_mode:am }}</span>
+                {{ am.name }}{% if not am.can_crit %} <span class="text-muted">({% trans "no crits" %})</span>{% endif %} <span class="text-muted">{{ w|value_for_attack_mode:am }}</span>
                 <i class="fas text-muted fa-dice-five"></i><br>
               {% endfor %}
             </td>
@@ -192,8 +192,22 @@
         <td colspan="4">
         <span class="text-muted">
           {% blocktrans %}
-            Reduces the minimum roll for critical hits by 1 per action. This is not possible when using burst
-            mode. The aim bonus is lost when the character is hit.
+            Each action spent aiming lowers the roll needed for a critical hit by 2, for at most as many
+            actions as your Perception. Not with an attack mode that can't crit (burst fire). The aim is lost
+            when the character is hit.
+          {% endblocktrans %}
+        </span>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <i class="fas fa-crosshairs text-warning"></i> {% trans "Precise attack" %}
+        </td>
+        <td colspan="4">
+        <span class="text-muted">
+          {% blocktrans %}
+            Each action spent lowers the attack's minimum roll by 1, for at most as many actions as your
+            Perception, never below 2. An attack is either aimed or precise, not both.
           {% endblocktrans %}
         </span>
         </td>

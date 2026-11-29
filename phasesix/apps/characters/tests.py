@@ -6650,8 +6650,10 @@ class BodyModificationPowerTests(TestCase):
 
     def test_biostrain_overload_tiers_and_minimum_rolls(self):
         """RB3: a socket location with more sockets taken than it has counts
-        its biostrain double; above 5 Endurance and every rest roll lose a die;
-        half the biostrain raises the minimum roll of rest rolls and spells."""
+        its biostrain double; above 5 Endurance loses a die (and with it the wound roll);
+        half the biostrain raises the minimum roll of rest rolls and spells.
+        Biostrain counts once, through Endurance: no rest roll loses dice
+        beyond that (decision 5 as changed on 2026-11-29)."""
         from apps.characters.models import CharacterAttribute
 
         for identifier in (
@@ -6698,7 +6700,7 @@ class BodyModificationPowerTests(TestCase):
                         character.rest_arcana_dice,
                         character.rest_stress_dice,
                     ),
-                    (9 - 2 * tier, 9 - tier, 6 - tier),
+                    (9 - tier, 9, 6),
                 )
                 self.assertEqual(
                     (character.rest_minimum_roll, character.spell_minimum_roll),
@@ -7561,3 +7563,60 @@ class FavoriteButtonTests(TestCase):
                 self.assertIn(f'aria-pressed="{pressed}"', text)
                 self.assertIn('aria-label="Favorit"', text)
                 self.assertNotIn("favorites", text)
+
+
+class AttackModeCritTests(TestCase):
+    """RB4: burst fire (an attack mode with ``can_crit`` off) cannot crit; its
+    attack rolls say so, and the saved roll counts no crits."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.armory.models import AttackMode
+
+        cls.owner = User.objects.create_user("crit-owner")
+        cls.character = make_character(cls.owner)
+        weapon = Weapon.objects.create(
+            name_de="Sturmgewehr",
+            type=WeaponType.objects.create(name_de="Gewehre"),
+            weight=4,
+            price=10,
+        )
+        cls.burst = AttackMode.objects.create(name_de="Feuerstoß", can_crit=False)
+        cls.single = AttackMode.objects.create(name_de="Einzelschuss")
+        weapon.attack_modes.add(cls.burst, cls.single)
+        cls.row = cls.character.characterweapon_set.create(weapon=weapon)
+
+    @patch(
+        "apps.characters.models.CharacterWeapon.value_for_attack_mode",
+        return_value=3,
+    )
+    @patch("apps.characters.views.gear.roll_and_send")
+    def test_the_attack_roll_carries_the_mode_and_counts_no_crits(
+        self, roll_and_send, _value
+    ):
+        from apps.campaigns.models import Roll
+
+        self.client.force_login(self.owner)
+        for mode, can_crit in ((self.burst, False), (self.single, True)):
+            with self.subTest(mode=mode.name):
+                self.client.post(
+                    reverse(
+                        "characters:attack",
+                        kwargs={
+                            "characterweapon_pk": self.row.pk,
+                            "attack_mode_pk": mode.pk,
+                        },
+                    )
+                )
+                self.assertEqual(roll_and_send.call_args.kwargs["can_crit"], can_crit)
+
+                roll = Roll.objects.create(
+                    character=self.character,
+                    results_csv="17,11,3",
+                    minimum_roll=5,
+                    can_crit=can_crit,
+                )
+                self.assertEqual(
+                    (roll.crit_count, roll.successes_count),
+                    (2 if can_crit else 0, 2),
+                )

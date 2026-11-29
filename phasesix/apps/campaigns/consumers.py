@@ -129,11 +129,13 @@ def roll_and_send(
     minimum_roll=None,
     user=None,
     foe_token_id=None,
+    can_crit=True,
 ) -> list[int] | None:
     """Roll, record and announce a roll of a character or a campaign.
 
     ``user`` is who rolled (their dice skin and effects show on the table),
-    ``foe_token_id`` the foe token of a table the roll is for, if any. Returns
+    ``foe_token_id`` the foe token of a table the roll is for, if any;
+    ``can_crit`` False for an attack mode without crits (burst fire). Returns
     the dice, or None when the campaign rolls with real dice; see
     ``send_roll`` for the saved ``Roll``.
     """
@@ -149,6 +151,7 @@ def roll_and_send(
         minimum_roll=minimum_roll,
         user=user,
         foe_token_id=foe_token_id,
+        can_crit=can_crit,
     )
     return roll_obj.get_dice_list() if roll_obj is not None else None
 
@@ -167,6 +170,7 @@ def send_roll(
     character_foe_id=None,
     batch=None,
     initiative=True,
+    can_crit=True,
 ) -> Roll | None:
     """``roll_and_send``, returning the saved ``Roll``.
 
@@ -195,6 +199,7 @@ def send_roll(
             results_csv=",".join(str(i) for i in result["list"]),
             modifier=result["modifier"],
             minimum_roll=ctx["minimum_roll"],
+            can_crit=can_crit,
             character_foe_id=character_foe_id,
         )
 
@@ -305,6 +310,8 @@ class DiceConsumer(WebsocketConsumer):
                 foe_token_id=(
                     data.get("foe_token") if isinstance(target, Campaign) else None
                 ),
+                # Only an explicit false (an attack mode without crits) turns them off.
+                can_crit=data.get("can_crit") is not False,
             )
             return
 

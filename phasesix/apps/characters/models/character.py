@@ -1099,6 +1099,17 @@ class Character(
         ):
             self.__dict__.pop(name, None)
 
+    @property
+    def perception_value(self):
+        """The Perception skill's value (it caps aiming and precise attacks),
+        or None without the skill."""
+        row = (
+            self.characterskill_set.with_skill()
+            .filter(skill__name_en="Perception")
+            .first()
+        )
+        return row.value if row is not None else None
+
     def spell_casting_skill_row(self):
         """The character's Spell Casting row (with its skill), or None; loaded
         once per character object, as every spell's dice need it (reset by
@@ -1564,36 +1575,28 @@ class Character(
     def evasion(self):
         return self.evasion_breakdown().total
 
-    # Every rest roll has one die fewer per biostrain tier (``bio_strain_tier``).
+    # The biostrain reaches the wound roll through Endurance only (``bio_strain_tier``).
 
     @property
     def rest_wound_dice(self):
         return max(
             self.get_attribute_value("resistance")
             + self.get_attribute_value("endurance")
-            + self.get_attribute_value("willpower")
-            - self.bio_strain_tier,
+            + self.get_attribute_value("willpower"),
             0,
         )
 
     @property
     def rest_arcana_dice(self):
-        return max(
+        return (
             self.get_attribute_value("charm")
             + self.get_attribute_value("conscientiousness")
             + self.get_attribute_value("willpower")
-            - self.bio_strain_tier,
-            0,
         )
 
     @property
     def rest_stress_dice(self):
-        return max(
-            self.get_attribute_value("willpower")
-            + self.get_attribute_value("logic")
-            - self.bio_strain_tier,
-            0,
-        )
+        return self.get_attribute_value("willpower") + self.get_attribute_value("logic")
 
     @property
     def weaponless_attack_dice(self):

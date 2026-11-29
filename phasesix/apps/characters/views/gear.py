@@ -42,6 +42,7 @@ class CharacterAttackView(View):
             description=f"{attack_mode.name} {character_weapon.roll_info_display}",
             minimum_roll=character_weapon.character.minimum_roll,
             user=request.user,
+            can_crit=attack_mode.can_crit,
         )
         return HttpResponseRedirect(character_weapon.character.get_absolute_url())
 

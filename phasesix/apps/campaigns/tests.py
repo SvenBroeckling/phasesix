@@ -2041,6 +2041,18 @@ class DiceConsumerAuthorisationTests(TestCase):
                     self.assertEqual(roll_and_send.call_args.kwargs["user"], user)
                     self.assertIsNone(roll_and_send.call_args.kwargs["foe_token_id"])
 
+    def test_only_an_explicit_false_turns_crits_off(self, roll_and_send):
+        """An attack mode without crits (burst fire) sends ``can_crit: false``."""
+        for sent, can_crit in (
+            ({}, True),
+            ({"can_crit": False}, False),
+            ({"can_crit": "x"}, True),
+        ):
+            with self.subTest(sent=sent):
+                consumer = self.consumer(self.player)
+                self.roll(consumer, character=self.player_character.pk, **sent)
+                self.assertEqual(roll_and_send.call_args.kwargs["can_crit"], can_crit)
+
     def test_anyone_may_roll_for_a_character_nobody_owns(self, roll_and_send):
         # Like the sheet: a character without owner may be edited by anyone.
         for user in (None, self.other_player):

@@ -243,6 +243,15 @@ class AttackMode(models.Model, metaclass=TransMeta):
     name = models.CharField(_("name"), max_length=100)
     dice_bonus = models.IntegerField(_("dice bonus"), default=1)
     capacity_consumed = models.IntegerField(_("capacity consumed"), default=1)
+    can_crit = models.BooleanField(
+        _("can crit"),
+        default=True,
+        db_default=True,
+        help_text=_(
+            "Attacks in this mode can score critical hits. Off for burst fire "
+            "(Feuerstoß): its rolls count no crits."
+        ),
+    )
 
     class Meta:
         translate = ("name",)
@@ -316,6 +325,16 @@ class Weapon(
             "name": self.name,
             "description": self.description,
             "attack_modes": [a.name for a in self.attack_modes.all()],
+            # The modes with their rules (RB4): name, extra dice, capacity, crits.
+            "attack_mode_details": [
+                {
+                    "name": a.name,
+                    "dice_bonus": a.dice_bonus,
+                    "capacity_consumed": a.capacity_consumed,
+                    "can_crit": a.can_crit,
+                }
+                for a in self.attack_modes.all()
+            ],
             "type": self.type.name if self.type else None,
             "weight": self.weight,
             "price": int(self.price),

@@ -127,7 +127,9 @@ $(function () {
             character: elem.data('dice-character'),
             campaign: elem.data('dice-campaign'),
             foe_token: elem.data('dice-foe-token'),
-            save_to: elem.data('dice-save-to')
+            save_to: elem.data('dice-save-to'),
+            // data-dice-can-crit="false": an attack mode without crits (burst fire).
+            can_crit: elem.data('dice-can-crit') !== false
         }
         socket.send(JSON.stringify(data))
     })

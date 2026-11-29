@@ -1,7 +1,8 @@
 """The rulebook's rules for body modifications ("Körpermodifikationen", decided 2026-11-29, RB3).
 
 - Biostrain: above 5, 10 and 15 (the tiers) the character's Endurance drops by 1, 2
-  or 3 and every rest roll has as many dice fewer. Half the biostrain, rounded up, is
+  or 3 (and with it the wound rest roll, which rolls Endurance; changed 2026-11-29: no
+  further rest dice are lost). Half the biostrain, rounded up, is
   added to the minimum roll of the rest rolls and of spell casting. A socket location
   with more sockets taken than it has counts the biostrain of its modifications
   double (``Character.bio_strain_breakdown``).
@@ -12,7 +13,7 @@
 
 import math
 
-#: The biostrain tiers: above each limit, Endurance and the rest dice drop by one more.
+#: The biostrain tiers: above each limit, Endurance drops by one more.
 STRAIN_TIERS = (5, 10, 15)
 #: From this surplus on, switching on an activatable modification risks a discharge.
 SURPLUS_RISK_MA = 10

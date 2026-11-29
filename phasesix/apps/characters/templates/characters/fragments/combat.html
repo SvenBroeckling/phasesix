@@ -123,7 +123,7 @@
                   <ul class="combat-attacks">
                     {% for am in w.weapon.attack_modes.all %}
                       <li class="combat-attack">
-                        <span class="combat-attack-name">{{ am.name }}</span>
+                        <span class="combat-attack-name">{{ am.name }}{% if not am.can_crit %} <span class="combat-attack-note" title="{% trans 'This mode cannot score critical hits, and you cannot aim with it.' %}">{% trans "no crits" %}</span>{% endif %}</span>
                         <span class="combat-dice">{% color_value_span w|value_for_attack_mode:am 7 %}</span>
                       </li>
                     {% endfor %}
@@ -333,13 +333,23 @@
               +1 minimum roll for physis, attacks and skills.
             {% endblocktrans %}</dd>
           </div>
-          <div class="combat-rule">
-            <dt>{% trans "Aim" %}</dt>
-            <dd>{% blocktrans %}
-                  Reduces the minimum roll for critical hits by 1 per action. This is not possible when
-                  using burst mode. The aim bonus is lost when the character is hit.
-                {% endblocktrans %}</dd>
-          </div>
+          {% with perception=object.perception_value %}
+            <div class="combat-rule">
+              <dt>{% trans "Aim" %}{% if perception is not None %} <span class="combat-rule-range">{% blocktrans with n=perception %}up to {{ n }} actions{% endblocktrans %}</span>{% endif %}</dt>
+              <dd>{% blocktrans %}
+                    Each action spent aiming lowers the roll needed for a critical hit by 2, for at most as many
+                    actions as your Perception. Not with an attack mode that can't crit (burst fire). The aim is lost
+                    when the character is hit.
+                  {% endblocktrans %}</dd>
+            </div>
+            <div class="combat-rule">
+              <dt>{% trans "Precise attack" %}{% if perception is not None %} <span class="combat-rule-range">{% blocktrans with n=perception %}up to {{ n }} actions{% endblocktrans %}</span>{% endif %}</dt>
+              <dd>{% blocktrans %}
+                    Each action spent lowers the attack's minimum roll by 1, for at most as many actions as your
+                    Perception, never below 2. An attack is either aimed or precise, not both.
+                  {% endblocktrans %}</dd>
+            </div>
+          {% endwith %}
         </dl>
       </section>
 

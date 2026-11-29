@@ -12,7 +12,6 @@ surplus. The values themselves come from the character (``Character.bio_strain_b
 from dataclasses import dataclass, field
 
 from django.utils.translation import gettext_lazy as _
-from django.utils.translation import ngettext
 
 from apps.body_modifications.models import SocketLocation
 from apps.characters.body_rules import (
@@ -123,14 +122,7 @@ class Strain:
                 + str(_("minimum roll +%(amount)s") % {"amount": self.minimum_roll})
             )
         if self.tier:
-            lines.append(
-                ngettext(
-                    "Endurance −%(tier)s, %(tier)s rest die fewer",
-                    "Endurance −%(tier)s, %(tier)s rest dice fewer",
-                    self.tier,
-                )
-                % {"tier": self.tier}
-            )
+            lines.append(_("Endurance −%(tier)s") % {"tier": self.tier})
         return lines
 
     @property

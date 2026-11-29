@@ -173,6 +173,7 @@ class TableDiceLogTests(TestCase):
                 "roll_string": "2d6",
                 "modifier": -1,
                 "minimum_roll": 5,
+                "can_crit": True,
                 "total": 12,
                 "dice": [
                     {"value": 11, "chain": [6, 5]},

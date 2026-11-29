@@ -442,12 +442,18 @@ class WeaponModificationAdmin(ModelAdmin):
 
 @admin.register(AttackMode)
 class AttackModeAdmin(ModelAdmin):
-    list_display = ("name_de", "name_en", "dice_bonus")
-    list_editable = ("dice_bonus",)
+    list_display = ("name_de", "name_en", "dice_bonus", "can_crit")
+    list_editable = ("dice_bonus", "can_crit")
     fieldsets = [
         (
             None,
-            {"fields": (("name_de", "name_en"), ("dice_bonus", "capacity_consumed"))},
+            {
+                "fields": (
+                    ("name_de", "name_en"),
+                    ("dice_bonus", "capacity_consumed"),
+                    "can_crit",
+                )
+            },
         )
     ]
 
