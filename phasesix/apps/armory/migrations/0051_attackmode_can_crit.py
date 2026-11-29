@@ -11,7 +11,6 @@ def burst_fire_cannot_crit(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("armory", "0050_weapon_rarity"),
     ]
@@ -21,6 +20,7 @@ class Migration(migrations.Migration):
             model_name="attackmode",
             name="can_crit",
             field=models.BooleanField(
+                db_default=True,
                 default=True,
                 help_text="Attacks in this mode can score critical hits. Off for burst fire (Feuerstoß): its rolls count no crits.",
                 verbose_name="can crit",

@@ -722,7 +722,7 @@ class Roll(models.Model):
     minimum_roll = models.IntegerField(_("minimum roll"), default=5)
     # False for an attack in a mode that cannot crit (burst fire): its 11+ dice
     # are plain successes, in the statistics and wherever the roll is shown.
-    can_crit = models.BooleanField(_("can crit"), default=True)
+    can_crit = models.BooleanField(_("can crit"), default=True, db_default=True)
 
     # statistics
     crit_count = models.IntegerField(_("crit count"), default=0)

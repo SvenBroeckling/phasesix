@@ -4,7 +4,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("campaigns", "0046_campaign_session_zero_done"),
     ]
@@ -13,6 +12,8 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="roll",
             name="can_crit",
-            field=models.BooleanField(default=True, verbose_name="can crit"),
+            field=models.BooleanField(
+                db_default=True, default=True, verbose_name="can crit"
+            ),
         ),
     ]

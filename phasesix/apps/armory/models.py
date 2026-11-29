@@ -246,6 +246,7 @@ class AttackMode(models.Model, metaclass=TransMeta):
     can_crit = models.BooleanField(
         _("can crit"),
         default=True,
+        db_default=True,
         help_text=_(
             "Attacks in this mode can score critical hits. Off for burst fire "
             "(Feuerstoß): its rolls count no crits."
