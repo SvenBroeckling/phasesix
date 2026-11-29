@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 17:23+0000\n"
+"POT-Creation-Date: 2026-11-29 17:43+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -748,7 +748,7 @@ msgstr "Hinzufügen"
 #: apps/armory/templates/armory/_riot_gear_widget.html:103
 #: apps/armory/templates/armory/_weapon_widget.html:78
 #: apps/body_modifications/templates/body_modifications/_body_modification_widget.html:157
-#: apps/characters/templates/characters/modals/vehicle_slot.html:67
+#: apps/characters/templates/characters/modals/vehicle_slot.html:57
 #: apps/vehicles/templates/vehicles/_vehicle_widget.html:82
 msgid "Buy"
 msgstr "Kaufen"
@@ -897,7 +897,7 @@ msgstr "Wissen"
 #: apps/armory/templates/armory/_usage_card.html:19
 #: apps/characters/body_mod_sheet.py:198
 #: apps/characters/templates/characters/sidebar/_custom_roll.html:25
-#: apps/characters/templates/characters/sidebar/_roll_button.html:20
+#: apps/characters/templates/characters/sidebar/_roll_button.html:24
 #: apps/characters/templates/characters/sidebar/body_modification.html:51
 #: apps/characters/templates/characters/sidebar/body_modification.html:59
 #: apps/characters/templates/characters/sidebar/body_modification.html:67
@@ -3249,8 +3249,8 @@ msgid "Add feature"
 msgstr "Merkmal hinzufügen"
 
 #: apps/campaigns/templates/campaigns/modals/homebrew_form.html:27
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:157
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:158
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:184
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:185
 #: apps/characters/templates/characters/fragments/status.html:56
 #: apps/characters/templates/characters/fragments/status.html:59
 #: apps/characters/templates/characters/pdf/cards/gear/armour.html:8
@@ -3441,7 +3441,7 @@ msgstr "%(name)s entfernen"
 #: apps/campaigns/templates/campaigns/plot/_content_link.html:89
 #: apps/characters/templates/characters/modals/add_weapon_modification.html:45
 #: apps/characters/templates/characters/modals/add_weapon_modification.html:47
-#: apps/characters/templates/characters/modals/vehicle_slot.html:37
+#: apps/characters/templates/characters/modals/vehicle_slot.html:31
 #: apps/characters/templates/characters/sidebar/body_modification.html:151
 #: apps/characters/templates/characters/sidebar/item.html:145
 #: apps/characters/templates/characters/sidebar/quirk.html:27
@@ -4248,10 +4248,10 @@ msgid "Seed Money"
 msgstr "Startkapital"
 
 #: apps/characters/forms.py:146
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:221
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:248
 #: apps/characters/templates/characters/fragments/_vehicle_slot.html:19
 #: apps/characters/templates/characters/fragments/description.html:39
-#: apps/characters/templates/characters/modals/vehicle_slot.html:10
+#: apps/characters/templates/characters/modals/vehicle_slot.html:12
 #: apps/characters/vehicle_sheet.py:321 apps/characters/views/creation.py:374
 #: apps/vehicles/rules.py:95
 #: apps/vehicles/templates/vehicles/_vehicle_widget.html:39
@@ -4540,15 +4540,15 @@ msgstr "Thema"
 msgid "text"
 msgstr "Text"
 
-#: apps/characters/models/recipes.py:51
+#: apps/characters/models/recipes.py:64
 msgid "prepared amount"
 msgstr "Vorbereitete Menge"
 
-#: apps/characters/models/recipes.py:55
+#: apps/characters/models/recipes.py:68
 msgid "Recipe"
 msgstr "Rezept"
 
-#: apps/characters/models/recipes.py:56
+#: apps/characters/models/recipes.py:69
 #: apps/characters/templates/characters/_tabs.html:82
 #: apps/characters/templates/characters/fragments/recipes.html:12
 #: apps/characters/templates/characters/pdf/cards/extensions/extensions.html:70
@@ -4557,15 +4557,20 @@ msgstr "Rezept"
 msgid "Recipes"
 msgstr "Rezepte"
 
-#: apps/characters/models/recipes.py:218
+#: apps/characters/models/recipes.py:273
 #, python-format
 msgid "Brew: %(recipe)s"
 msgstr "Brauen: %(recipe)s"
 
-#: apps/characters/models/recipes.py:220
+#: apps/characters/models/recipes.py:275
 #, python-format
 msgid "%(knowledge)s, %(successes)s successes needed"
 msgstr "%(knowledge)s, %(successes)s Erfolge nötig"
+
+#: apps/characters/models/recipes.py:300
+#, python-format
+msgid "%(header)s: destiny dice"
+msgstr "%(header)s: Schicksalswürfel"
 
 #: apps/characters/models/reputation.py:13
 msgid "amount"
@@ -4599,7 +4604,7 @@ msgstr "Basiswert"
 #: apps/characters/models/traits.py:132
 #: apps/characters/templates/characters/sidebar/attribute.html:17
 #: apps/characters/templatetags/characters_extras.py:451
-#: apps/characters/tests.py:2930
+#: apps/characters/tests.py:3024
 msgid "Manual adjustment"
 msgstr "Manuelle Anpassung"
 
@@ -4780,27 +4785,27 @@ msgstr "aus"
 
 #: apps/characters/sheet_pdf.py:322
 #: apps/characters/templates/characters/fragments/_vehicle_actions.html:58
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:267
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:134
 msgctxt "vehicle damage"
 msgid "Drive"
 msgstr "Antrieb"
 
 #: apps/characters/sheet_pdf.py:324
 #: apps/characters/templates/characters/fragments/_vehicle_actions.html:58
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:267
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:134
 msgctxt "vehicle damage"
 msgid "Steering"
 msgstr "Lenkung"
 
 #: apps/characters/sheet_pdf.py:326
 #: apps/characters/templates/characters/fragments/_vehicle_panel.html:73
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:280
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:147
 msgid "Burning"
 msgstr "Brennt"
 
 #: apps/characters/sheet_pdf.py:361
 #: apps/characters/templates/characters/fragments/_vehicle_slot.html:27
-#: apps/characters/templates/characters/modals/vehicle_slot.html:25
+#: apps/characters/templates/characters/modals/_vehicle_slot_machinery.html:13
 msgid "Failed"
 msgstr "Ausgefallen"
 
@@ -5350,12 +5355,13 @@ msgid "offline, not enough energy"
 msgstr "offline, zu wenig Energie"
 
 #: apps/characters/templates/characters/fragments/_body_socket.html:75
-#: apps/characters/templates/characters/fragments/_body_socket.html:79
+#: apps/characters/templates/characters/fragments/_body_socket.html:80
 #: apps/characters/templates/characters/fragments/_vehicle_actions.html:54
 #: apps/characters/templates/characters/fragments/_vehicle_actions.html:70
 #: apps/characters/templates/characters/fragments/combat.html:32
+#: apps/characters/templates/characters/sidebar/_brew_form.html:62
 #: apps/characters/templates/characters/sidebar/_custom_roll.html:26
-#: apps/characters/templates/characters/sidebar/_roll_button.html:21
+#: apps/characters/templates/characters/sidebar/_roll_button.html:25
 #: apps/characters/templates/characters/sidebar/body_modification.html:51
 #: apps/characters/templates/characters/sidebar/body_modification.html:59
 #: apps/characters/templates/characters/sidebar/body_modification.html:67
@@ -5364,8 +5370,7 @@ msgstr "offline, zu wenig Energie"
 #: apps/characters/templates/characters/sidebar/item.html:25
 #: apps/characters/templates/characters/sidebar/item.html:33
 #: apps/characters/templates/characters/sidebar/item.html:41
-#: apps/characters/templates/characters/sidebar/recipe.html:19
-#: apps/characters/templates/characters/sidebar/recipe.html:76
+#: apps/characters/templates/characters/sidebar/recipe.html:69
 #: apps/characters/templates/characters/sidebar/spell.html:32
 #: apps/characters/templates/characters/sidebar/weapon.html:25
 #: apps/rulebook/templates/rulebook/pdf/appendix/foes.html:100
@@ -5379,7 +5384,12 @@ msgstr "offline, zu wenig Energie"
 msgid "d6"
 msgstr "W6"
 
-#: apps/characters/templates/characters/fragments/_body_socket.html:87
+#: apps/characters/templates/characters/fragments/_body_socket.html:77
+#: apps/characters/templates/characters/sidebar/_roll_button.html:12
+msgid "0 dice or fewer: only with bonus or destiny dice"
+msgstr "0 Würfel oder weniger: nur mit Bonus- oder Schicksalswürfeln"
+
+#: apps/characters/templates/characters/fragments/_body_socket.html:88
 msgid "No modification yet"
 msgstr "Noch keine Modifikation"
 
@@ -5460,8 +5470,8 @@ msgstr ""
 "fällt aus. 6: Brand, jede Runde 1 Struktur, bis jemand löscht."
 
 #: apps/characters/templates/characters/fragments/_vehicle_actions.html:64
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:262
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:263
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:129
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:130
 #: apps/vehicles/rules.py:161
 msgid "Damage table"
 msgstr "Schadenstabelle"
@@ -5553,8 +5563,32 @@ msgstr "Struktur"
 msgid "Damage"
 msgstr "Schaden"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:128
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:129
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:135
+msgid "Tempo -1 each"
+msgstr "Je Treffer Tempo -1"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:136
+msgid "Handling -1 each"
+msgstr "Je Treffer Handling -1"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:139
+msgid "Fire"
+msgstr "Brand"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:139
+msgid "1 structure each round until put out"
+msgstr "Jede Runde 1 Struktur, bis jemand löscht"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:144
+msgid "Put out"
+msgstr "Löschen"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:144
+msgid "Set on fire"
+msgstr "In Brand setzen"
+
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:155
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:156
 #: apps/characters/vehicle_sheet.py:320 apps/vehicles/rules.py:85
 #: apps/vehicles/templates/vehicles/_vehicle_widget.html:38
 #: apps/vehicles/templates/vehicles/vehicle_detail.html:22
@@ -5562,32 +5596,32 @@ msgstr "Schaden"
 msgid "Tempo"
 msgstr "Tempo"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:137
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:164
 #, python-format
 msgid "Tempo %(current)s of %(top)s"
 msgstr "Tempo %(current)s von %(top)s"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:143
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:170
 msgid "Slow down"
 msgstr "Langsamer"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:148
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:175
 msgid "Speed up"
 msgstr "Schneller"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:161
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:188
 msgid ""
 "Protection and shields are full again after the fight; the structure is not."
 msgstr ""
 "Schutz und Schilde sind nach dem Kampf wieder voll, die Struktur nicht."
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:164
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:191
 msgid "After the fight"
 msgstr "Nach dem Kampf"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:170
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:176
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:183
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:197
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:203
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:210
 #: apps/characters/vehicle_sheet.py:324 apps/vehicles/rules.py:66
 #: apps/vehicles/templates/vehicles/_vehicle_widget.html:44
 #: apps/vehicles/templates/vehicles/vehicle_detail.html:31
@@ -5595,32 +5629,32 @@ msgstr "Nach dem Kampf"
 msgid "Shields"
 msgstr "Schilde"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:173
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:200
 msgid "Spend a shield"
 msgstr "Schild verbrauchen"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:180
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:207
 msgid "Restore a shield"
 msgstr "Schild zurückholen"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:195
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:222
 #: apps/characters/templates/characters/sidebar/protection.html:34
 #: apps/rules/templates/rules/_foe_protection_tokens.html:15
 msgid "Spend protection"
 msgstr "Schutz ausgeben"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:203
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:230
 #: apps/characters/templates/characters/sidebar/protection.html:46
 #: apps/rules/templates/rules/_foe_protection_tokens.html:18
 msgid "Restore protection"
 msgstr "Schutz wiederherstellen"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:216
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:243
 #: apps/vehicles/admin.py:130
 msgid "Values"
 msgstr "Werte"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:219
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:246
 #: apps/characters/vehicle_sheet.py:319 apps/vehicles/rules.py:77
 #: apps/vehicles/templates/vehicles/_vehicle_widget.html:37
 #: apps/vehicles/templates/vehicles/vehicle_detail.html:21
@@ -5628,11 +5662,11 @@ msgstr "Werte"
 msgid "Handling"
 msgstr "Handling"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:220
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:247
 msgid "Top speed"
 msgstr "Höchsttempo"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:222
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:249
 #: apps/characters/vehicle_sheet.py:233 apps/characters/vehicle_sheet.py:235
 #: apps/characters/vehicle_sheet.py:323 apps/vehicles/models.py:483
 #: apps/vehicles/rules.py:104
@@ -5642,7 +5676,7 @@ msgstr "Höchsttempo"
 msgid "Sensors"
 msgstr "Sensoren"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:223
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:250
 #: apps/characters/vehicle_sheet.py:244 apps/characters/vehicle_sheet.py:246
 #: apps/vehicles/rules.py:113
 #: apps/vehicles/templates/vehicles/_vehicle_widget.html:42
@@ -5650,65 +5684,41 @@ msgstr "Sensoren"
 msgid "Autopilot"
 msgstr "Autopilot"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:223
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:250
 msgid "It needs a driver."
 msgstr "Es braucht einen Fahrer."
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:224
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:251
 #: apps/vehicles/templates/vehicles/_vehicle_widget.html:43
 #: apps/vehicles/templates/vehicles/vehicle_detail.html:27
 msgid "Seats"
 msgstr "Sitze"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:225
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:252
 #: apps/vehicles/templates/vehicles/vehicle_detail.html:29
 msgid "Cargo"
 msgstr "Fracht"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:226
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:253
 #: apps/vehicles/templates/vehicles/_vehicle_widget.html:48
 #: apps/vehicles/templates/vehicles/vehicle_detail.html:14
 msgid "Drive"
 msgstr "Antrieb"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:240
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:241
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:244
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:267
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:268
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:271
 #: apps/vehicles/rules.py:125
 msgid "Fuel"
 msgstr "Treibstoff"
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:256
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:283
 msgid "On reserve: minimum roll +1 on manoeuvres."
 msgstr "Auf Reserve gilt Mindestwurf +1 auf Manöver."
 
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:256
+#: apps/characters/templates/characters/fragments/_vehicle_panel.html:283
 msgid "Empty: it stops at the end of the scene."
 msgstr "Leer bleibt das Fahrzeug am Ende der Szene stehen."
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:268
-msgid "Tempo -1 each"
-msgstr "Je Treffer Tempo -1"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:269
-msgid "Handling -1 each"
-msgstr "Je Treffer Handling -1"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:272
-msgid "Fire"
-msgstr "Brand"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:272
-msgid "1 structure each round until put out"
-msgstr "Jede Runde 1 Struktur, bis jemand löscht"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:277
-msgid "Put out"
-msgstr "Löschen"
-
-#: apps/characters/templates/characters/fragments/_vehicle_panel.html:277
-msgid "Set on fire"
-msgstr "In Brand setzen"
 
 #: apps/characters/templates/characters/fragments/_vehicle_rule_help.html:7
 #, python-format
@@ -6205,6 +6215,7 @@ msgid "Where the contacts come from"
 msgstr "Woher die Kontakte kommen"
 
 #: apps/characters/templates/characters/fragments/description.html:222
+#: apps/characters/templates/characters/modals/_vehicle_slot_machinery.html:27
 #: apps/characters/templates/characters/sidebar/item.html:58
 #: apps/portal/templates/portal/_tabs.html:43
 #: templates/shared/page_toolbar.html:34
@@ -6212,6 +6223,7 @@ msgid "More"
 msgstr "Mehr"
 
 #: apps/characters/templates/characters/fragments/description.html:223
+#: apps/characters/templates/characters/modals/_vehicle_slot_machinery.html:27
 #: apps/characters/templates/characters/sidebar/item.html:53
 msgid "Less"
 msgstr "Weniger"
@@ -6534,30 +6546,30 @@ msgid "prepared"
 msgstr "vorbereitet"
 
 #: apps/characters/templates/characters/includes/character_recipe_cards.html:29
-#: apps/characters/templates/characters/sidebar/recipe.html:34
+#: apps/characters/templates/characters/sidebar/recipe.html:27
 #: apps/potions/templates/potions/_recipe_widget.html:19
 msgid "Ingredients"
 msgstr "Zutaten"
 
-#: apps/characters/templates/characters/includes/character_recipe_cards.html:49
-#: apps/characters/templates/characters/sidebar/recipe.html:18
+#: apps/characters/templates/characters/includes/character_recipe_cards.html:55
+#: apps/characters/templates/characters/sidebar/_brew_form.html:61
 msgid "Brew"
 msgstr "Brauen"
 
-#: apps/characters/templates/characters/includes/character_recipe_cards.html:55
-#: apps/characters/templates/characters/sidebar/recipe.html:25
+#: apps/characters/templates/characters/includes/character_recipe_cards.html:61
+#: apps/characters/templates/characters/sidebar/recipe.html:18
 msgid "Use"
 msgstr "Benutzen"
 
-#: apps/characters/templates/characters/includes/character_recipe_cards.html:66
+#: apps/characters/templates/characters/includes/character_recipe_cards.html:72
 msgid "Learn Recipe"
 msgstr "Rezept lernen"
 
-#: apps/characters/templates/characters/includes/character_recipe_cards.html:72
+#: apps/characters/templates/characters/includes/character_recipe_cards.html:78
 msgid "No brewing recipes."
 msgstr "Keine Braurezepte."
 
-#: apps/characters/templates/characters/includes/character_recipe_cards.html:74
+#: apps/characters/templates/characters/includes/character_recipe_cards.html:80
 msgid "Click to add a recipe"
 msgstr "Klicke, um ein Rezept hinzuzufügen"
 
@@ -6689,6 +6701,10 @@ msgstr ""
 "Diesen Zauber oder diese Modifikation gibt es nicht mehr. Schließ das "
 "Fenster und öffne den Zauber noch einmal."
 
+#: apps/characters/templates/characters/modals/_vehicle_slot_machinery.html:16
+msgid "In the material"
+msgstr "Im Material"
+
 #: apps/characters/templates/characters/modals/add_spell_template.html:33
 #: apps/characters/templates/characters/pdf/cards/magic/spells.html:40
 #: apps/characters/templates/characters/sidebar/spell.html:82
@@ -6752,7 +6768,7 @@ msgstr ""
 
 #: apps/characters/templates/characters/modals/add_weapon_modification.html:28
 #: apps/characters/templates/characters/modals/add_weapon_modification.html:101
-#: apps/characters/templates/characters/modals/vehicle_slot.html:15
+#: apps/characters/templates/characters/modals/vehicle_slot.html:17
 msgid "Installed"
 msgstr "Eingebaut"
 
@@ -6774,7 +6790,7 @@ msgid "Replaces %(names)s"
 msgstr "Ersetzt %(names)s"
 
 #: apps/characters/templates/characters/modals/add_weapon_modification.html:113
-#: apps/characters/templates/characters/modals/vehicle_slot.html:61
+#: apps/characters/templates/characters/modals/vehicle_slot.html:51
 msgid "Replace"
 msgstr "Austauschen"
 
@@ -6811,7 +6827,7 @@ msgstr ""
 "<strong>%(template)s</strong> gehört zur Entwicklung dieses Charakters."
 
 #: apps/characters/templates/characters/modals/remove_template.html:13
-#: apps/characters/tests.py:3825
+#: apps/characters/tests.py:3919
 msgid ""
 "Characters keep their templates as they develop. Removing one is an "
 "exception, for example to correct a mistake or because the group agreed on "
@@ -6971,31 +6987,27 @@ msgstr "Die Biolast erhöht ihn um %(amount)s."
 msgid "Rest"
 msgstr "Rast"
 
-#: apps/characters/templates/characters/modals/vehicle_slot.html:22
-msgid "In the material"
-msgstr "Im Material"
-
-#: apps/characters/templates/characters/modals/vehicle_slot.html:31
+#: apps/characters/templates/characters/modals/vehicle_slot.html:25
 msgid "Mark as failed"
 msgstr "Als ausgefallen markieren"
 
-#: apps/characters/templates/characters/modals/vehicle_slot.html:31
+#: apps/characters/templates/characters/modals/vehicle_slot.html:25
 msgid "Working again"
 msgstr "Läuft wieder"
 
-#: apps/characters/templates/characters/modals/vehicle_slot.html:43
+#: apps/characters/templates/characters/modals/vehicle_slot.html:37
 msgid "Nothing is installed on this mount."
 msgstr "Auf dieser Halterung ist nichts eingebaut."
 
-#: apps/characters/templates/characters/modals/vehicle_slot.html:49
+#: apps/characters/templates/characters/modals/vehicle_slot.html:43
 msgid "Machinery that fits"
 msgstr "Passende Aufbauten"
 
-#: apps/characters/templates/characters/modals/vehicle_slot.html:61
+#: apps/characters/templates/characters/modals/vehicle_slot.html:51
 msgid "Install"
 msgstr "Einbauen"
 
-#: apps/characters/templates/characters/modals/vehicle_slot.html:73
+#: apps/characters/templates/characters/modals/vehicle_slot.html:63
 msgid "No machinery of this kind and size is available to this character."
 msgstr "Für diesen Charakter gibt es keinen Aufbau dieser Art und Größe."
 
@@ -7170,7 +7182,7 @@ msgstr "Bildung"
 
 #: apps/characters/templates/characters/sidebar/_breakdown_compact_row.html:19
 #: apps/characters/templates/characters/sidebar/_breakdown_fold.html:18
-#: apps/characters/tests.py:3018
+#: apps/characters/tests.py:3112
 msgid "Nothing changes this value."
 msgstr "Nichts verändert diesen Wert."
 
@@ -7188,7 +7200,7 @@ msgstr[1] "%(counter)s Quellen"
 
 #: apps/characters/templates/characters/sidebar/_breakdown_fold.html:41
 #: apps/characters/templates/characters/sidebar/_breakdown_fold.html:60
-#: apps/characters/tests.py:2929
+#: apps/characters/tests.py:3023
 msgid "Total"
 msgstr "Gesamt"
 
@@ -7206,6 +7218,51 @@ msgid "%(counter)s value"
 msgid_plural "%(counter)s values"
 msgstr[0] "%(counter)s Wert"
 msgstr[1] "%(counter)s Werte"
+
+#: apps/characters/templates/characters/sidebar/_brew_form.html:21
+msgid "Knowledge to roll"
+msgstr "Gewürfeltes Wissen"
+
+#: apps/characters/templates/characters/sidebar/_brew_form.html:27
+#, python-format
+msgid "%(dice)s die"
+msgid_plural "%(dice)s dice"
+msgstr[0] "%(dice)s Würfel"
+msgstr[1] "%(dice)s Würfel"
+
+#: apps/characters/templates/characters/sidebar/_brew_form.html:27
+msgid "the recipe's"
+msgstr "laut Rezept"
+
+#: apps/characters/templates/characters/sidebar/_brew_form.html:27
+msgid "needs bonus or destiny dice"
+msgstr "braucht Bonus- oder Schicksalswürfel"
+
+#: apps/characters/templates/characters/sidebar/_brew_form.html:32
+msgid "Another related knowledge counts if the game master allows it."
+msgstr "Ein verwandtes Wissen zählt auch, wenn die Spielleitung es zulässt."
+
+#: apps/characters/templates/characters/sidebar/_brew_form.html:40
+msgid "Bonus dice"
+msgstr "Bonuswürfel"
+
+#: apps/characters/templates/characters/sidebar/_brew_form.html:40
+#: apps/characters/templates/characters/sidebar/_brew_form.html:46
+#, python-format
+msgid "%(free)s left"
+msgstr "noch %(free)s"
+
+#: apps/characters/templates/characters/sidebar/_brew_form.html:46
+msgid "Destiny dice"
+msgstr "Schicksalswürfel"
+
+#: apps/characters/templates/characters/sidebar/_brew_form.html:55
+msgid ""
+"With 0 dice or fewer the brew can't be rolled on its own: spend bonus or "
+"destiny dice, and only those are rolled."
+msgstr ""
+"Mit 0 Würfeln oder weniger lässt sich der Brauwurf nicht allein würfeln. "
+"Setze Bonus- oder Schicksalswürfel ein, dann werden nur diese gewürfelt."
 
 #: apps/characters/templates/characters/sidebar/_custom_roll.html:12
 msgid "One die less"
@@ -7863,39 +7920,39 @@ msgstr ""
 "(N), kann aber keine kritischen Treffer aufhalten. Verbrauchte Schilde "
 "frischen sich zu Beginn jedes deiner Züge wieder auf."
 
-#: apps/characters/templates/characters/sidebar/recipe.html:49
+#: apps/characters/templates/characters/sidebar/recipe.html:42
 msgid "To min"
 msgstr "Auf Minimum"
 
-#: apps/characters/templates/characters/sidebar/recipe.html:52
+#: apps/characters/templates/characters/sidebar/recipe.html:45
 msgid "Spend"
 msgstr "Verbrauchen"
 
-#: apps/characters/templates/characters/sidebar/recipe.html:55
+#: apps/characters/templates/characters/sidebar/recipe.html:48
 msgid "Gather"
 msgstr "Sammeln"
 
-#: apps/characters/templates/characters/sidebar/recipe.html:58
+#: apps/characters/templates/characters/sidebar/recipe.html:51
 msgid "To max"
 msgstr "Auf Maximum"
 
-#: apps/characters/templates/characters/sidebar/recipe.html:71
+#: apps/characters/templates/characters/sidebar/recipe.html:64
 msgid "Difficulty"
 msgstr "Schwierigkeit"
 
-#: apps/characters/templates/characters/sidebar/recipe.html:75
+#: apps/characters/templates/characters/sidebar/recipe.html:68
 msgid "Brewing roll"
 msgstr "Brauwurf"
 
-#: apps/characters/templates/characters/sidebar/recipe.html:79
+#: apps/characters/templates/characters/sidebar/recipe.html:72
 msgid "Minimum roll"
 msgstr "Mindestwurf"
 
-#: apps/characters/templates/characters/sidebar/recipe.html:83
+#: apps/characters/templates/characters/sidebar/recipe.html:76
 msgid "Successes needed"
 msgstr "Nötige Erfolge"
 
-#: apps/characters/templates/characters/sidebar/recipe.html:88
+#: apps/characters/templates/characters/sidebar/recipe.html:81
 msgid ""
 "Brewing uses up the ingredients and rolls the knowledge with its skill "
 "against the minimum roll, raised by the difficulty. With enough successes "
@@ -7905,7 +7962,7 @@ msgstr ""
 "gegen den Mindestwurf, erhöht um die Schwierigkeit. Mit genug Erfolgen "
 "gelingt das Gebräu, sonst sind die Zutaten weg und es entsteht nichts."
 
-#: apps/characters/templates/characters/sidebar/recipe.html:106
+#: apps/characters/templates/characters/sidebar/recipe.html:99
 #: apps/characters/templates/characters/sidebar/spell.html:99
 msgid "Forget"
 msgstr "Vergessen"
@@ -8475,12 +8532,24 @@ msgstr "Nicht möglich."
 msgid "Unknown field: %(field)s"
 msgstr "Unbekanntes Feld: %(field)s"
 
-#: apps/characters/views/magic.py:48
+#: apps/characters/views/magic.py:49
 #, python-format
 msgid ""
 "Not enough arcana: %(spell)s costs %(cost)s, %(character)s has %(arcana)s."
 msgstr ""
 "Nicht genug Arkana: %(spell)s kostet %(cost)s, %(character)s hat %(arcana)s."
+
+#: apps/characters/views/magic.py:234
+msgid ""
+"No dice to roll: the pool is 0 or less. Spend bonus or destiny dice to brew; "
+"only those are rolled."
+msgstr ""
+"Keine Würfel: Der Wert ist 0 oder weniger. Setze zum Brauen Bonus- oder "
+"Schicksalswürfel ein, dann werden nur diese gewürfelt."
+
+#: apps/characters/views/magic.py:240
+msgid "Ingredients are missing."
+msgstr "Es fehlen Zutaten."
 
 #: apps/characters/views/sheet.py:161
 msgid "The character was added to the start page."
@@ -25673,9 +25742,6 @@ msgstr "Seitenaktionen"
 
 #~ msgid "Bonus wounds"
 #~ msgstr "Bonuswunden"
-
-#~ msgid "Bonus dice"
-#~ msgstr "Bonuswürfel"
 
 #~ msgid "Bonus Wounds"
 #~ msgstr "Bonuswunden"
