@@ -16,6 +16,8 @@ from unittest.mock import Mock, PropertyMock, call, patch
 from urllib.parse import urlencode
 from uuid import uuid4
 
+import httpx2
+import openai
 from django.contrib.auth.models import User
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -26,6 +28,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import translation
 from django.utils.text import slugify
+from PIL import Image
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import (
     ArrayObject,
@@ -333,7 +336,7 @@ class CharacterRecipeMechanicTests(TestCase):
         self.assertEqual(self.character_recipe.prepared_amount, 1)
 
 
-class CharacterStartPageImageTests(TestCase):
+class StartPageTestCase(TestCase):
     def setUp(self):
         self.admin = User.objects.create_superuser("admin", "admin@example.com", "test")
         self.user = User.objects.create_user("user")
@@ -382,6 +385,8 @@ class CharacterStartPageImageTests(TestCase):
             image=SimpleUploadedFile("lead.gif", b"GIF89a", content_type="image/gif"),
         )
 
+
+class CharacterStartPageImageTests(StartPageTestCase):
     def test_only_superusers_can_open_start_page_action(self):
         self.client.force_login(self.user)
 
@@ -460,28 +465,232 @@ class CharacterStartPageImageTests(TestCase):
 
         self.assertIn(default_world, form.fields["world"].queryset)
 
-    @override_settings(OPENAI_API_KEY="test-key")
-    def test_service_saves_transparent_openai_image_as_world_lead_image(self):
-        png = b"\x89PNG\r\n\x1a\ntransparent-image"
-        response = SimpleNamespace(
-            data=[SimpleNamespace(b64_json=b64encode(png).decode())]
+    def test_every_active_world_is_offered_core_ones_first(self):
+        community_world = World.objects.create(
+            name_de="Sternlos", brand_name_de="Sternlos"
+        )
+        inactive_world = World.objects.create(
+            name_de="Retired", brand_name_de="Retired", is_active=False
         )
 
-        with patch("phasesix.ai.OpenAI") as openai:
-            openai.return_value.images.edit.return_value = response
-            lead_image = CharacterLeadImageService(self.character, self.world).create()
+        worlds = list(AddCharacterToStartPageForm().fields["world"].queryset)
 
-        self.assertEqual(lead_image.world, self.world)
+        self.assertEqual(worlds[0], self.world)
+        self.assertIn(community_world, worlds)
+        self.assertNotIn(inactive_world, worlds)
+
+    def test_the_world_of_the_character_is_preselected_else_the_brand(self):
+        world_extension = Extension.objects.create(
+            name_de="Sternlos", identifier="start-page-sternlos", type="w"
+        )
+        sternlos = World.objects.create(
+            name_de="Sternlos", brand_name_de="Sternlos", extension=world_extension
+        )
+
+        form = AddCharacterToStartPageForm(
+            character=self.character, brand_world=self.world
+        )
+        self.assertEqual(form.fields["world"].initial, self.world)
+
+        self.character.extensions.add(world_extension)
+        self.character = Character.objects.get(pk=self.character.pk)
+        form = AddCharacterToStartPageForm(
+            character=self.character, brand_world=self.world
+        )
+        self.assertEqual(form.fields["world"].initial, sternlos)
+
+    def test_only_superusers_can_add_a_character(self):
+        self.client.force_login(self.user)
+
+        with patch("apps.characters.views.sheet.CharacterLeadImageService") as service:
+            response = self.client.post(self.url, {"world": self.world.pk})
+
+        self.assertEqual(response.status_code, 403)
+        service.assert_not_called()
+
+
+def transparent_png():
+    buffer = BytesIO()
+    image = Image.new("RGBA", (4, 4), (0, 0, 0, 0))
+    image.putpixel((1, 1), (200, 30, 30, 255))
+    image.save(buffer, "PNG")
+    return buffer.getvalue()
+
+
+def opaque_png():
+    buffer = BytesIO()
+    Image.new("RGB", (4, 4), (40, 90, 160)).save(buffer, "PNG")
+    return buffer.getvalue()
+
+
+def images_response(png):
+    return SimpleNamespace(data=[SimpleNamespace(b64_json=b64encode(png).decode())])
+
+
+def openai_status_error(message, status=400):
+    request = httpx2.Request("POST", "https://api.openai.com/v1/images/edits")
+    return openai.BadRequestError(
+        f"Error code: {status} - {message}",
+        response=httpx2.Response(status, request=request),
+        body={"message": message, "type": "invalid_request_error"},
+    )
+
+
+@override_settings(
+    OPENAI_API_KEY="test-key", OPENAI_LEAD_IMAGE_MODEL="gpt-image-2.5-flare"
+)
+class CharacterLeadImageServiceTests(StartPageTestCase):
+    """The add action with OpenAI mocked at its client: what is sent, what
+    is saved and what the modal says when OpenAI fails."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.admin)
+        self.sternlos = World.objects.create(
+            name_de="Sternlos", brand_name_de="Sternlos"
+        )
+        patcher = patch("phasesix.ai.OpenAI")
+        self.openai = patcher.start()
+        self.addCleanup(patcher.stop)
+        self.edit = self.openai.return_value.images.edit
+
+    def post(self, character=None, world=None):
+        url = reverse(
+            "characters:add_to_start_page",
+            kwargs={"slug": (character or self.character).slug},
+        )
+        return self.client.post(url, {"world": (world or self.sternlos).pk})
+
+    def assert_error_in_modal(self, response, text):
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "characters/modals/add_to_start_page.html")
+        self.assertIn(text, " ".join(response.context["form"].non_field_errors()))
+        self.assertContains(response, "data-fetch-form")
+        self.assertFalse(WorldLeadImage.objects.exists())
+
+    def test_saves_the_transparent_image_for_the_chosen_world(self):
+        png = transparent_png()
+        self.edit.return_value = images_response(png)
+
+        response = self.post()
+
+        self.assertRedirects(
+            response, self.character.get_absolute_url(), fetch_redirect_response=False
+        )
+        lead_image = WorldLeadImage.objects.get()
+        self.assertEqual(lead_image.world, self.sternlos)
         self.assertEqual(lead_image.character, self.character)
         self.assertEqual(lead_image.image.read(), png)
-        self.assertEqual(
-            openai.return_value.images.edit.call_args.kwargs["background"],
-            "transparent",
-        )
-        image_upload = openai.return_value.images.edit.call_args.kwargs["image"]
-        self.assertEqual(image_upload[0], os.path.basename(self.character.image.name))
+        kwargs = self.edit.call_args.kwargs
+        self.assertEqual(kwargs["model"], "gpt-image-2.5-flare")
+        self.assertEqual(kwargs["background"], "transparent")
+        self.assertEqual(kwargs["output_format"], "png")
+
+    def test_a_portrait_in_a_format_openai_does_not_take_is_sent_as_png(self):
+        self.edit.return_value = images_response(transparent_png())
+
+        CharacterLeadImageService(self.character, self.world).create()
+
+        name, data, content_type = self.edit.call_args.kwargs["image"]
+        stem = os.path.splitext(os.path.basename(self.character.image.name))[0]
+        self.assertEqual((name, content_type), (f"{stem}.png", "image/png"))
+        self.assertEqual(Image.open(BytesIO(data)).format, "PNG")
+
+    def test_a_png_portrait_is_sent_as_it_is(self):
+        self.character.image = ContentFile(opaque_png(), "portrait.png")
+        self.character.save()
+        self.edit.return_value = images_response(transparent_png())
+
+        CharacterLeadImageService(self.character, self.world).create()
+
+        name, data, content_type = self.edit.call_args.kwargs["image"]
+        self.assertEqual(content_type, "image/png")
+        self.assertEqual(name, os.path.basename(self.character.image.name))
         with self.character.image.open("rb") as image:
-            self.assertEqual(image_upload[1], image.read())
+            self.assertEqual(data, image.read())
+
+    def test_a_plot_npc_can_be_added(self):
+        from apps.plots.models import Plot
+
+        world_extension = Extension.objects.create(
+            name_de="Sternlos", identifier="lead-sternlos", type="w"
+        )
+        plot = Plot.objects.create(
+            name="Sternlos plot",
+            player_abstract="",
+            gm_description="",
+            world_extension=world_extension,
+            epoch_extension=self.character.extensions.get(),
+            created_by=self.user,
+        )
+        npc = make_character(
+            None,
+            name="Screech",
+            plot=plot,
+            image=ContentFile(opaque_png(), "screech.png"),
+        )
+        self.edit.return_value = images_response(transparent_png())
+
+        response = self.post(character=npc)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(
+            WorldLeadImage.objects.filter(character=npc, world=self.sternlos).exists()
+        )
+
+    def test_a_character_without_image_gets_a_form_error(self):
+        self.character.image = None
+        self.character.save()
+
+        response = self.post()
+
+        self.assert_error_in_modal(response, "This character does not have an image.")
+        self.edit.assert_not_called()
+
+    def test_an_unreadable_portrait_gets_a_form_error(self):
+        self.character.image.storage.delete(self.character.image.name)
+
+        with self.assertLogs("apps.characters.openai", "ERROR"):
+            response = self.post()
+
+        self.assert_error_in_modal(response, "The character image could not be read.")
+        self.edit.assert_not_called()
+
+    def test_an_openai_refusal_is_shown_in_the_modal_and_logged(self):
+        self.edit.side_effect = openai_status_error(
+            "Transparent background is not supported for this model."
+        )
+
+        with self.assertLogs("apps.characters.openai", "ERROR") as logs:
+            response = self.post()
+
+        self.assert_error_in_modal(
+            response, "Transparent background is not supported for this model."
+        )
+        self.assertIn("gpt-image-2.5-flare", logs.output[0])
+
+    def test_an_unreachable_openai_is_shown_in_the_modal(self):
+        request = httpx2.Request("POST", "https://api.openai.com/v1/images/edits")
+        self.edit.side_effect = openai.APIConnectionError(request=request)
+
+        with self.assertLogs("apps.characters.openai", "ERROR"):
+            response = self.post()
+
+        self.assert_error_in_modal(response, "OpenAI could not be reached.")
+
+    def test_an_opaque_answer_is_refused_not_saved(self):
+        self.edit.return_value = images_response(opaque_png())
+
+        with self.assertLogs("apps.characters.openai", "ERROR"):
+            response = self.post()
+
+        self.assert_error_in_modal(response, "no image with a transparent background")
+
+    @override_settings(OPENAI_API_KEY="")
+    def test_a_missing_api_key_is_shown_in_the_modal(self):
+        response = self.post()
+
+        self.assert_error_in_modal(response, "The OpenAI API key is not configured.")
 
 
 def make_character(user, name="Test Character", **kwargs):

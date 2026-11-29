@@ -1,13 +1,17 @@
 import json
 import logging
 from base64 import b64decode
+from io import BytesIO
 from mimetypes import guess_type
 from pathlib import Path
 
+import openai
 from django.conf import settings
 from django.core.files.base import ContentFile
 from django.db import transaction
 from django.db.models import Q
+from django.utils.translation import gettext
+from PIL import Image
 
 from apps.armory.models import Item, RiotGear, Weapon
 from apps.body_modifications.models import BodyModification
@@ -24,8 +28,25 @@ from phasesix.ai import get_client, parse_json_object, response_text
 logger = logging.getLogger(__name__)
 
 
+class LeadImageError(Exception):
+    """Why no start page image was made, as a message for the superuser."""
+
+
 class CharacterLeadImageService:
-    """Create a transparent start-page image from a character portrait."""
+    """Create a transparent start-page image from a character portrait.
+
+    The model is ``OPENAI_LEAD_IMAGE_MODEL``: it must support transparent
+    backgrounds (``gpt-image-2`` refuses them with a 400). An answer without
+    transparent pixels is refused rather than saved as an opaque picture.
+    """
+
+    # The input formats images.edit takes; others are sent as PNG.
+    API_IMAGE_TYPES = {"image/png", "image/jpeg", "image/webp"}
+    PROMPT = (
+        "Remove the entire background from this character portrait. "
+        "Keep the character unchanged and return only the character "
+        "on a transparent background."
+    )
 
     def __init__(self, character, world):
         self.character = character
@@ -33,43 +54,111 @@ class CharacterLeadImageService:
 
     def create(self):
         if not self.character.image:
-            raise ValueError("This character does not have an image.")
-        client = get_client()
+            raise LeadImageError(gettext("This character does not have an image."))
+        model = settings.OPENAI_LEAD_IMAGE_MODEL
         try:
-            self.character.image.open("rb")
+            client = get_client()
+        except ValueError as exc:
+            raise LeadImageError(
+                gettext("The OpenAI API key is not configured.")
+            ) from exc
+        try:
             response = client.images.edit(
-                model=settings.OPENAI_IMAGE_MODEL,
-                image=(
-                    Path(self.character.image.name).name,
-                    self.character.image.read(),
-                    guess_type(self.character.image.name)[0]
-                    or "application/octet-stream",
-                ),
-                prompt=(
-                    "Remove the entire background from this character portrait. "
-                    "Keep the character unchanged and return only the character "
-                    "on a transparent background."
-                ),
+                model=model,
+                image=self._source_image(),
+                prompt=self.PROMPT,
                 background="transparent",
                 output_format="png",
             )
-            image_data = response.data[0].b64_json
-            if not image_data:
-                raise ValueError("OpenAI did not return an image.")
-        except Exception:
+        except openai.APIStatusError as exc:
             logger.exception(
-                "OpenAI background removal failed for character=%s",
+                "OpenAI background removal refused for character=%s model=%s",
                 self.character.pk,
+                model,
             )
-            raise
-        finally:
-            self.character.image.close()
+            raise LeadImageError(
+                gettext("OpenAI refused the image (%(model)s): %(error)s")
+                % {"model": model, "error": api_error_message(exc)}
+            ) from exc
+        except openai.OpenAIError as exc:
+            logger.exception(
+                "OpenAI background removal failed for character=%s model=%s",
+                self.character.pk,
+                model,
+            )
+            raise LeadImageError(
+                gettext("OpenAI could not be reached. Please try again later.")
+            ) from exc
+
+        image_data = response.data[0].b64_json if response.data else None
+        png = b64decode(image_data) if image_data else b""
+        if not has_transparency(png):
+            logger.error(
+                "OpenAI background removal returned no transparent image "
+                "for character=%s model=%s",
+                self.character.pk,
+                model,
+            )
+            raise LeadImageError(
+                gettext(
+                    "OpenAI returned no image with a transparent background "
+                    "(%(model)s)."
+                )
+                % {"model": model}
+            )
 
         filename = f"{Path(self.character.image.name).stem}-lead.png"
         lead_image = WorldLeadImage(world=self.world, character=self.character)
-        lead_image.image.save(filename, ContentFile(b64decode(image_data)), save=False)
-        lead_image.save()
+        lead_image.image.save(filename, ContentFile(png), save=False)
+        try:
+            lead_image.save()
+        except Exception:
+            lead_image.image.delete(save=False)
+            raise
         return lead_image
+
+    def _source_image(self):
+        """The portrait as an upload tuple, converted to PNG if images.edit
+        does not take its format."""
+        name = Path(self.character.image.name).name
+        try:
+            with self.character.image.open("rb") as image_file:
+                data = image_file.read()
+            content_type = guess_type(name)[0]
+            if content_type in self.API_IMAGE_TYPES:
+                return name, data, content_type
+            buffer = BytesIO()
+            Image.open(BytesIO(data)).convert("RGBA").save(buffer, "PNG")
+        except (OSError, ValueError) as exc:
+            logger.exception(
+                "Character image unreadable for character=%s", self.character.pk
+            )
+            raise LeadImageError(
+                gettext("The character image could not be read.")
+            ) from exc
+        return f"{Path(name).stem}.png", buffer.getvalue(), "image/png"
+
+
+def api_error_message(exc):
+    """The message of an OpenAI error answer, without the status code prefix."""
+    body = exc.body
+    if isinstance(body, dict):
+        message = body.get("message") or (body.get("error") or {}).get("message")
+        if message:
+            return message
+    return exc.message
+
+
+def has_transparency(data):
+    """Whether ``data`` is an image with at least one transparent pixel."""
+    try:
+        image = Image.open(BytesIO(data))
+        image.load()
+    except Exception:
+        return False
+    if image.mode not in ("RGBA", "LA", "PA") and "transparency" not in image.info:
+        return False
+    return image.convert("RGBA").getchannel("A").getextrema()[0] < 255
 
 
 class CharacterRandomFillService:

@@ -16,6 +16,10 @@ OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
 OPENAI_TRANSLATION_MODEL = os.environ.get("OPENAI_TRANSLATION_MODEL", "gpt-5.4-mini")
 OPENAI_PLOT_MODEL = os.environ.get("OPENAI_PLOT_MODEL", OPENAI_TRANSLATION_MODEL)
 OPENAI_IMAGE_MODEL = os.environ.get("OPENAI_IMAGE_MODEL", "gpt-image-2")
+# Start page images need transparent backgrounds, which gpt-image-2 refuses.
+OPENAI_LEAD_IMAGE_MODEL = os.environ.get(
+    "OPENAI_LEAD_IMAGE_MODEL", "gpt-image-2.5-flare"
+)
 
 ADMINS = ["sven@broeckling.de"]
 

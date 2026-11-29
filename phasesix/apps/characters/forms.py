@@ -12,11 +12,30 @@ from apps.worlds.models import World
 
 
 class AddCharacterToStartPageForm(forms.Form):
+    """The world whose start page shows the character: every active world,
+    and the default and core worlds even while inactive. Preselected is the
+    world of the character's world extension, else the brand's world."""
+
     world = forms.ModelChoiceField(
-        queryset=World.objects.filter(Q(is_core=True) | Q(is_default=True)),
+        queryset=World.objects.none(),
         empty_label=None,
         label=_("World"),
     )
+
+    def __init__(self, *args, character=None, brand_world=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        worlds = World.objects.filter(
+            Q(is_active=True) | Q(is_core=True) | Q(is_default=True)
+        ).order_by("-is_core", "-is_default", "ordering", "pk")
+        self.fields["world"].queryset = worlds
+        initial = None
+        world_extension = character.world if character is not None else None
+        if world_extension is not None:
+            initial = worlds.filter(extension=world_extension).first()
+        if initial is None and brand_world is not None:
+            initial = worlds.filter(pk=brand_world.pk).first()
+        if initial is not None:
+            self.fields["world"].initial = initial
 
 
 class CharacterFoeForm(forms.ModelForm):
