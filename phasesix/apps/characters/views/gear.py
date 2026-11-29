@@ -1,5 +1,7 @@
 """Weapons, riot gear, items, body modifications and the object shop."""
 
+from dataclasses import dataclass, field
+
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.http import Http404, HttpResponseRedirect, JsonResponse
@@ -9,7 +11,7 @@ from django.utils.translation import gettext_lazy as _
 from django.views import View
 from django.views.generic import TemplateView
 
-from apps.armory.models import AttackMode, WeaponModification, WeaponModificationType
+from apps.armory.models import AttackMode, WeaponModification
 from apps.campaigns.consumers import roll_and_send
 from apps.campaigns.models import Campaign
 from apps.characters.card_list import CardListMixin
@@ -193,25 +195,88 @@ class XhrModifyBodyModificationView(CharacterEditView):
         return JsonResponse(OK)
 
 
+@dataclass
+class ModificationOption:
+    """A modification the weapon can take: ``installed`` on it already, or
+    ``replaces`` the installed ones of its type (a type with ``unique_equip``)."""
+
+    modification: object
+    installed: bool = False
+    replaces: list = field(default_factory=list)
+
+    @property
+    def keywords(self):
+        return list(self.modification.weaponmodificationkeyword_set.all())
+
+
+@dataclass
+class ModificationGroup:
+    type: object
+    options: list
+
+
+def weapon_modification_groups(character, character_weapon):
+    """The modifications of the character's extensions that fit the weapon's
+    type, by modification type (types without one left out), each with its
+    state on this weapon."""
+    installed = list(character_weapon.modifications.all())
+    modifications = (
+        WeaponModification.objects.for_extensions(character.extensions)
+        .filter(available_for_weapon_types=character_weapon.weapon.type_id)
+        .select_related("type")
+        .prefetch_related("weaponmodificationkeyword_set__keyword")
+        .distinct()
+    )
+    groups = {}
+    for modification in sorted(
+        modifications, key=lambda m: (str(m.type).casefold(), str(m).casefold())
+    ):
+        option = ModificationOption(modification)
+        option.installed = any(m.pk == modification.pk for m in installed)
+        if modification.type.unique_equip and not option.installed:
+            option.replaces = [
+                m for m in installed if m.type_id == modification.type_id
+            ]
+        groups.setdefault(
+            modification.type_id, ModificationGroup(modification.type, [])
+        ).options.append(option)
+    return list(groups.values())
+
+
 class XhrAddWeaponModificationView(CharacterEditView, TemplateView):
+    """The weapon's "Modifications" modal (GET) and adding one (POST): the
+    weapon with what is installed, then every modification that fits it, by
+    type. Adding is free; the price is shown for the group to settle."""
+
     template_name = "characters/modals/add_weapon_modification.html"
 
     def get_context_data(self, **kwargs):
         character = Character.objects.get(id=kwargs["pk"])
         character_weapon = get_object_or_404(
-            character.characterweapon_set,
+            character.characterweapon_set.select_related("weapon__type"),
             id=id_or_404(self.request.GET.get("character_weapon_id")),
         )
 
         context = super().get_context_data(**kwargs)
         context["character"] = character
         context["character_weapon"] = character_weapon
-        context["weapon_modification_types"] = (
-            WeaponModificationType.objects.for_extensions(character.extensions).filter(
-                weaponmodification__in=WeaponModification.objects.for_extensions(
-                    character.extensions
-                )
+        context["installed"] = list(
+            character_weapon.modifications.select_related("type").order_by(
+                "type__id", "pk"
             )
+        )
+        context["groups"] = weapon_modification_groups(character, character_weapon)
+        units = (
+            character.currency_map.currencymapunit_set
+            if character.currency_map_id
+            else None
+        )
+        context["currency_unit"] = (
+            (units.filter(is_common=True).first() or units.first()) if units else None
+        )
+        user = self.request.user
+        context["show_admin_links"] = user.is_staff and user.has_perm(
+            "armory.change_weaponmodification"
         )
         return context
 

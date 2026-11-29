@@ -1,78 +1,106 @@
-{% load rules_extras %}
-{% load i18n characters_extras %}
-
-<ul class="nav nav-tabs atmospheric-tabs justify-content-center" role="tablist">
-  {% for t in weapon_modification_types %}
-    {% weaponmodification_type_valid_for_weapon t character_weapon.weapon as wmt %}
-    {% if wmt %}
-      <li class="{% if forloop.first %}active{% endif %} nav-item">
-        <a class="nav-link" href="#i{{ t.id }}" aria-controls="home" role="tab"
-           data-bs-toggle="tab">{{ t }}</a>
-      </li>
-    {% endif %}
-  {% endfor %}
-</ul>
-
-<div class="tab-content">
-  {% for t in weapon_modification_types.distinct %}
-    {% weaponmodification_type_valid_for_weapon t character_weapon.weapon as wmt %}
-    {% if wmt %}
-      <div role="tabpanel" class="tab-pane {% if forloop.first %} active {% endif %}" id="i{{ t.id }}">
-        <div class="column-container column-layout-2">
-          {% for wm in t.weaponmodification_set.all|for_extensions:character.extensions %}
-            {% if character_weapon.weapon.type in wm.available_for_weapon_types.all %}
-              <div class="card mb-3">
-                <div class="card-header">
-                  {{ wm }} {% if wm in character_weapon.modifications.all %}
-                  <span class="small text-muted">{% trans '(equipped)' %}</span>{% endif %}
-                </div>
-                <div class="card-body">
-                  {{ wm.description|phasesix_markup }}
-                  {{ wm.rules|phasesix_markup }}
-
-                  {% for wma in wm.weaponmodificationattributechange_set.all %}
-                    {{ wma.get_attribute_display|capfirst }}: {{ wma.get_modifier_display }}
-                    <br>
-                  {% endfor %}
-                  {% for wma in wm.weaponmodificationattributechange_set.all %}
-                    {% if wma.status_effect %}
-                      {{ wma.status_effect|capfirst }}
-                      <i class="{{ wma.status_effect.fa_icon_class }}"></i>
-                      {% color_value_span wma.status_effect_value 4 %}<br>
-                    {% endif %}
-                  {% endfor %}
-
-                  {% if character.currency_map %}
-                    {% with cmu=character.currency_map.currencymapunit_set.earliest %}
-                      <br>
-                      <i class="{{ cmu.fa_icon_class }} {{ cmu.color_class }} fa-fw" aria-hidden="true"></i>
-                      {% trans 'Price' %}:
-                      {% color_value_span wm.price 1000 invert=True %}
-                    {% endwith %}
-                  {% endif %}
-
-                  <form data-fetch-form="true"
-                        data-fetch-form-close="modal"
-                        action="{% url 'characters:xhr_add_weapon_modification' pk=character.id %}"
-                        class="float-end"
-                        method="post">
-                    {% csrf_token %}
-                    <input type="hidden" name="weapon_modification_pk" value="{{ wm.id }}">
-                    <input type="hidden" name="character_weapon_pk" value="{{ character_weapon.id }}">
-                    <button class="btn btn-sm btn-primary float-end"
-                            data-danger="{% trans 'Not possible' %}"
-                            data-success="{% trans 'Added' %}">{% trans 'Add modification' %}</button>
-                  </form>
-                  {% if user.is_superuser %}
-                    <a href="{% url 'admin:armory_weaponmodification_change' wm.id %}"
-                       style="position: absolute; bottom: 2px; left: 2px; font-size: xx-small">admin</a>
-                  {% endif %}
-                </div>
-              </div>
-            {% endif %}
-          {% endfor %}
+{% load i18n rules_extras armory_extras characters_extras %}
+{% comment %}
+  The weapon's "Modifications" modal (XhrAddWeaponModificationView): the weapon with what is installed on it, then
+  every modification that fits it, grouped by type (types without one left out). Each shows what it changes (its
+  keywords), its rules and description and its price; one click adds it (a fetch form that closes the modal). A type
+  with one modification per weapon (unique_equip) swaps the installed one out, and its button says so.
+{% endcomment %}
+{% with weapon=character_weapon.weapon %}
+  <div class="wm-bench">
+    <header class="wm-weapon" aria-labelledby="wm-weapon-{{ character_weapon.id }}">
+      <div class="wm-weapon-id">
+        <i class="gi gi-delapouite-crosshair wm-weapon-icon" aria-hidden="true"></i>
+        <div>
+          <h3 class="wm-weapon-name" id="wm-weapon-{{ character_weapon.id }}">{{ weapon }}</h3>
+          <span class="wm-weapon-type">{{ weapon.type }}</span>
         </div>
       </div>
-    {% endif %}
-  {% endfor %}
-</div>
+      <div class="wm-installed">
+        <h4 class="wm-installed-title">{% trans "Installed" %}</h4>
+        {% if installed %}
+          <ul class="wm-plates">
+            {% for modification in installed %}
+              <li class="wm-plate">
+                <span class="wm-plate-type">{{ modification.type }}</span>
+                <span class="wm-plate-name">{{ modification }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="wm-installed-empty">{% trans "Nothing yet. Pick a modification below." %}</p>
+        {% endif %}
+      </div>
+    </header>
+
+    {% for group in groups %}
+      <section class="wm-group" aria-labelledby="wm-group-{{ group.type.pk }}">
+        <h3 class="wm-group-title" id="wm-group-{{ group.type.pk }}">
+          <span>{{ group.type }}</span>
+          {% if group.type.unique_equip %}<span class="wm-group-rule">{% trans "one per weapon" %}</span>{% endif %}
+        </h3>
+        <ul class="wm-options">
+          {% for option in group.options %}
+            {% with modification=option.modification %}
+              <li class="wm-option{% if option.installed %} is-installed{% endif %}" aria-labelledby="wm-option-{{ modification.pk }}">
+                <div class="wm-option-main">
+                  <h4 class="wm-option-name" id="wm-option-{{ modification.pk }}">{{ modification }}</h4>
+                  {% if option.keywords %}
+                    <ul class="wm-effects" aria-label="{% trans 'Changes' %}">
+                      {% for row in option.keywords %}
+                        <li class="wm-effect"{% if row.keyword.description %} title="{{ row.keyword.description|replace_keyword_value:row.value|striptags }}"{% endif %}>
+                          {{ row.keyword.name }}{% if row.value %} <strong>{{ row.value|signed_amount }}</strong>{% endif %}
+                        </li>
+                      {% endfor %}
+                    </ul>
+                  {% endif %}
+                  {% if modification.rules %}
+                    <div class="wm-option-rules">{{ modification.rules|phasesix_markup }}</div>
+                  {% endif %}
+                  {% if modification.description %}
+                    <div class="wm-option-description">{{ modification.description|phasesix_markup }}</div>
+                  {% endif %}
+                  {% if option.replaces %}
+                    <p class="wm-option-replaces">
+                      {% blocktrans trimmed with names=option.replaces|join:", " %}Replaces {{ names }}{% endblocktrans %}
+                    </p>
+                  {% endif %}
+                </div>
+
+                <div class="wm-option-side">
+                  <span class="wm-price">
+                    {% if currency_unit %}<i class="{{ currency_unit.fa_icon_class }} {{ currency_unit.color_class }} fa-fw" aria-hidden="true"></i>{% endif %}
+                    <span class="visually-hidden">{% trans "Price" %}:</span>
+                    {{ modification.price|floatformat:"-2" }}{% if currency_unit %}<span class="visually-hidden"> {{ currency_unit }}</span>{% endif %}
+                  </span>
+                  {% if option.installed %}
+                    <span class="wm-installed-tag"><i class="fas fa-check" aria-hidden="true"></i> {% trans "Installed" %}</span>
+                  {% else %}
+                    <form data-fetch-form="true"
+                          data-fetch-form-close="modal"
+                          action="{% url 'characters:xhr_add_weapon_modification' pk=character.id %}"
+                          method="post">
+                      {% csrf_token %}
+                      <input type="hidden" name="weapon_modification_pk" value="{{ modification.id }}">
+                      <input type="hidden" name="character_weapon_pk" value="{{ character_weapon.id }}">
+                      <button class="btn btn-sm {% if option.replaces %}btn-outline-primary{% else %}btn-primary{% endif %} wm-add">
+                        {% if option.replaces %}{% trans "Replace" %}{% else %}{% trans "Add" %}{% endif %}<span class="visually-hidden">: {{ modification }}</span>
+                      </button>
+                    </form>
+                  {% endif %}
+                  {% if show_admin_links %}
+                    <a class="wm-admin" href="{% url 'admin:armory_weaponmodification_change' modification.id %}"
+                       title="{% trans 'Edit in admin' %}">
+                      <i class="fas fa-cog" aria-hidden="true"></i><span class="visually-hidden">{% trans "Edit in admin" %}: {{ modification }}</span>
+                    </a>
+                  {% endif %}
+                </div>
+              </li>
+            {% endwith %}
+          {% endfor %}
+        </ul>
+      </section>
+    {% empty %}
+      <p class="wm-none">{% trans "No modification fits this weapon in this character's extensions." %}</p>
+    {% endfor %}
+  </div>
+{% endwith %}

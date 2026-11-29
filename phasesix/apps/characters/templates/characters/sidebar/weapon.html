@@ -50,8 +50,9 @@
            data-modal-url="{% url 'characters:xhr_add_weapon_modification' pk=object.character.id %}?character_weapon_id={{ object.id }}"
            data-modal-event-show="sidebar-right-hide"
            data-modal-size-class="modal-xl"
+           data-modal-class-name=" modal-fullscreen-md-down"
            data-modal-event-after="refresh-character-gear,refresh-character-combat"
-           data-modal-title="{% trans 'Add Modification' %}"
+           data-modal-title="{% trans 'Weapon modifications' %}"
            href=""><i class="fas fa-puzzle-piece fa-fw" aria-hidden="true"></i> {% trans 'Modifications' %}</a>
       {% endif %}
     </div>
