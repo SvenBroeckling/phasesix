@@ -85,8 +85,9 @@ def vehicle_rules(vehicle, values, wire_pilot=False):
             _("Tempo"),
             "gi gi-delapouite-speedometer",
             _(
-                "How fast it is, 1 to 6, not in kilometres per hour. In a chase the faster vehicle rolls one die "
-                "more per tempo step it has more."
+                "Its top speed, 1 to 6, not in kilometres per hour. The sheet tracks how fast it goes now, from "
+                "0 (standing) up to the top speed; shooting from the vehicle counts that tempo. In a chase the "
+                "faster vehicle rolls one die more per tempo step it has more."
             ),
         ),
         Rule(
@@ -182,7 +183,7 @@ def vehicle_rules(vehicle, values, wire_pilot=False):
             _(
                 "Driving: the skill plus the handling. Aircraft, ships and spaceships also need the knowledge "
                 "Aviation, Seafaring or Astronomy, else minimum roll +2. Shooting from a moving vehicle: minimum roll "
-                "+1, from tempo 4 +2; the driver who shoots has +2 on the shot and on the next Driving roll."
+                "+1, from current tempo 4 +2, nothing while it stands; the driver who shoots has +2 on the shot and on the next Driving roll."
             ),
         ),
     ]

@@ -551,6 +551,35 @@ button.vehicle-slot {
   border-left: 1px dashed rgba(var(--bs-white-rgb), .5);
 }
 
+// The tempo: one step per tempo up to the top speed, filled up to the current tempo.
+.vehicle-tempo-steps {
+  display: flex;
+  gap: .25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    flex: 1;
+    padding: .1rem 0;
+    border-radius: var(--bs-border-radius-sm);
+    background: rgba(var(--bs-black-rgb), .35);
+    color: var(--bs-secondary-color);
+    font-size: .7rem;
+    text-align: center;
+    transition: background-color .2s ease;
+
+    &.is-reached {
+      background: var(--bs-info);
+      color: var(--bs-dark);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+}
+
 .vehicle-steppers {
   display: flex;
   gap: .4rem;

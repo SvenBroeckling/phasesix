@@ -168,6 +168,13 @@ class VehiclePanel:
         return catalog
 
     @property
+    def tempo_steps(self):
+        """The tempo gauge: ``(step, reached)`` for each step 1 to the top
+        speed; the current tempo fills them from the left."""
+        values = self.values
+        return [(n, n <= values.current_speed) for n in range(1, values.speed + 1)]
+
+    @property
     def structure_percent(self):
         values = self.values
         if not values.structure_max:
@@ -241,10 +248,14 @@ def vehicle_rolls(row, values, driving, shooting, jacked_in=False):
                 "gi gi-delapouite-mono-wheel-robot",
             )
         )
-    if values.speed >= 4:
+    # Shooting from a moving vehicle counts the tempo it goes at now, not its
+    # top speed (rulebook decision 12); standing, it costs nothing.
+    if values.current_speed >= 4:
         from_vehicle = _("Shooting from the vehicle: minimum roll +2 (tempo 4 or more)")
-    else:
+    elif values.current_speed:
         from_vehicle = _("Shooting from the vehicle: minimum roll +1")
+    else:
+        from_vehicle = _("Shooting from the standing vehicle: no penalty")
     for installed in row.charactervehiclemachinery_set.all():
         weapon = installed.machinery.weapon
         if weapon is None or not installed.is_operational:

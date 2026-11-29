@@ -40,6 +40,7 @@ class CharacterVehicleInline(TabularInline):
         "structure_damage",
         "shields_used",
         "fuel",
+        "current_speed",
         "engine_hits",
         "steering_hits",
         "is_burning",
@@ -214,5 +215,5 @@ class CharacterVehicleAdmin(ModelAdmin):
     fields = (
         ("character", "vehicle", "name"),
         ("structure_damage", "shields_used", "fuel"),
-        ("engine_hits", "steering_hits", "is_burning"),
+        ("current_speed", "engine_hits", "steering_hits", "is_burning"),
     )

@@ -478,6 +478,7 @@ class CharacterVehicleAdminTests(VehicleTestCase):
                 f"{prefix}-0-structure_damage": "2",
                 f"{prefix}-0-shields_used": "0",
                 f"{prefix}-0-fuel": "3",
+                f"{prefix}-0-current_speed": "1",
                 f"{prefix}-0-engine_hits": "0",
                 f"{prefix}-0-steering_hits": "0",
             }
@@ -485,7 +486,10 @@ class CharacterVehicleAdminTests(VehicleTestCase):
         response = self.client.post(url, data)
         self.assertEqual(response.status_code, 302, response.content[:2000])
         owned = self.character.charactervehicle_set.get()
-        self.assertEqual((owned.name, owned.structure_damage), ("Rostlaube", 2))
+        self.assertEqual(
+            (owned.name, owned.structure_damage, owned.current_speed),
+            ("Rostlaube", 2, 1),
+        )
         self.assertEqual(
             list(
                 owned.charactervehiclemachinery_set.values_list("machinery", flat=True)
