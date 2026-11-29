@@ -1,30 +1,34 @@
 /* Rulebook downloads: every world book in its own look, side by side on a shelf */
 
+@import "brand_colors";
+
 // Each book keeps its world's look on every brand domain, so these tokens are the brands' own
-// colours (from _palette_<brand>.scss), not the page theme's Bootstrap variables. A book whose world
-// has no entry here (a new theme) gets the neutral PhaseSix look.
+// colours, not the page theme's Bootstrap variables: those shared with a palette come from
+// _brand_colors.scss (the palettes read the same variables, so they can't drift); the rest
+// (backgrounds, muted text) are the books' own. A book whose world has no entry here (a new theme)
+// gets the neutral PhaseSix look.
 $worldbook-looks: (
   phasesix: (
     bg: #0e131a,
     bg-top: #141b25,
-    ink: #d8e1eb,
-    title: #edf5fc,
+    ink: $phasesix-body-color,
+    title: $phasesix-headings-color,
     muted: #a9b8c9,
-    accent: #82a4ce,
-    link: #82a4ce,
-    rule: #2c343f,
+    accent: $phasesix-link-color,
+    link: $phasesix-link-color,
+    rule: $phasesix-border-color,
     radius: 0.65rem,
     title-weight: 650,
   ),
   tirakan: (
     bg: #0e0d0c,
     bg-top: #0e0d0c,
-    ink: #d2ccc3,
-    title: #e2d8c9,
+    ink: $tirakan-body-color,
+    title: $tirakan-headings-color,
     muted: #b7afa5,
-    accent: #bea078,
-    link: #bea078,
-    rule: #383633,
+    accent: $tirakan-link-color,
+    link: $tirakan-link-color,
+    rule: $tirakan-border-color,
     radius: 0,
     title-weight: 900,
   ),
@@ -34,8 +38,8 @@ $worldbook-looks: (
     ink: #dee6ea,
     title: #eef6f8,
     muted: #a7c4c7,
-    accent: #3db7e8,
-    link: #3db7e8,
+    accent: $nexus-cyan,
+    link: $nexus-cyan,
     rule: #23343d,
     radius: 0.2rem,
     title-weight: 600,
@@ -43,12 +47,12 @@ $worldbook-looks: (
   sternlos: (
     bg: #110e17,
     bg-top: #110e17,
-    ink: #e2dfea,
-    title: #fff5fb,
-    muted: #aaa4b8,
-    accent: #c577a2,
-    link: #56bfc6,
-    rule: #332c3f,
+    ink: $sternlos-body-color,
+    title: $sternlos-headings-color,
+    muted: $sternlos-secondary-color,
+    accent: $sternlos-pink,
+    link: $sternlos-cyan,
+    rule: $sternlos-border-color,
     radius: 0,
     title-weight: 700,
   ),

@@ -1,4 +1,4 @@
-// Theme build marker: 2026-11-29 RB6 + WM1: vehicle tempo gauge, weapon modification modal
+// Theme build marker: 2026-11-29 RB10: brand colours shared with the world books, dead .rulebook-volume selectors gone
 
 @import "palette_tirakan";
 
@@ -68,7 +68,7 @@
 
 $tirakan-ornament-cards:
     ".catalog-card", ".item-card", ".foe-card", ".wiki-page-index-card",
-    ".world-card", ".rulebook-volume", ".body-modification-card",
+    ".world-card", ".body-modification-card",
     ".index-step", ".index-create-card",
     ".index-lore-card",
     ".profile-sheet-content .character-list-widget-container",
@@ -246,7 +246,6 @@ $tirakan-ornament-cards:
 .foe-card-heading h3,
 .wiki-page-index-visual h3,
 .world-card-visual h2,
-.rulebook-volume-heading h2,
 .body-modification-card-heading h3 {
     text-shadow:
         0 2px 8px rgba(var(--bs-black-rgb), 1),

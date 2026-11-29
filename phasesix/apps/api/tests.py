@@ -883,6 +883,61 @@ class DumpApiViewRulesExportTests(TestCase):
             },
         )
 
+    def test_a_body_modification_has_wire_piloting_and_its_extensions(self):
+        from apps.body_modifications.models import (
+            BodyModificationSocketLocation,
+            SocketLocation,
+        )
+
+        self.core.fa_icon_latex = "core-icon"
+        self.core.save()
+        cyber = Extension.objects.create(
+            name_en="Cyberware", identifier="cyberware", fa_icon_latex="chip-icon"
+        )
+        implants = BodyModificationType.objects.create(name_en="Implants")
+        head = SocketLocation.objects.create(name_en="Head", identifier="head")
+
+        def modification(name, **fields):
+            mod = BodyModification.objects.create(
+                name_en=name, description_en="-", type=implants, price=1, **fields
+            )
+            mod.extensions.add(self.core, cyber)
+            BodyModificationSocketLocation.objects.create(
+                body_modification=mod, socket_location=head
+            )
+            BodyModificationModifier.objects.create(
+                body_modification=mod, knowledge=self.hacking, knowledge_modifier=1
+            )
+            return mod
+
+        modification("Data jack", allows_wire_piloting=True)
+        modification("Night eye")
+
+        mods = self.dump("body_modifications")
+
+        self.assertEqual(
+            {name: mod["allows_wire_piloting"] for name, mod in mods.items()},
+            {"Data jack": True, "Night eye": False},
+        )
+        self.assertEqual(
+            sorted(mods["Data jack"]["extensions"], key=lambda e: e["identifier"]),
+            [
+                {"name": "Core", "identifier": "core", "icon": "core-icon"},
+                {"name": "Cyberware", "identifier": "cyberware", "icon": "chip-icon"},
+            ],
+        )
+
+        # The dump's queries don't grow with the body modifications.
+        def queries():
+            with CaptureQueriesContext(connection) as context:
+                self.dump("body_modifications")
+            return len(context.captured_queries)
+
+        before = queries()
+        for n in range(3):
+            modification(f"Implant {n}", allows_wire_piloting=bool(n % 2))
+        self.assertEqual(queries(), before)
+
     def test_a_weapon_has_its_rarity(self):
         swords = WeaponType.objects.create(name_en="Swords")
         for name, rarity in (("Sabre", "r"), ("Club", None)):

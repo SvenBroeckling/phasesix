@@ -1,0 +1,22 @@
+// The brand colours that more than one place needs: each brand's palette (_palette_*.scss) and the world books of
+// the download page (_rulebook.scss $worldbook-looks), which show every brand's book on any brand's domain, where
+// only that domain's palette is loaded. Variables only: importing it adds no CSS.
+
+$phasesix-body-color: #d8e1eb;
+$phasesix-headings-color: #edf5fc;
+$phasesix-link-color: #82a4ce;
+$phasesix-border-color: #2c343f;
+
+$tirakan-body-color: #d2ccc3;
+$tirakan-headings-color: #e2d8c9;
+$tirakan-link-color: #bea078;
+$tirakan-border-color: #383633;
+
+$nexus-cyan: #3db7e8;
+
+$sternlos-body-color: #e2dfea;
+$sternlos-headings-color: #fff5fb;
+$sternlos-secondary-color: #aaa4b8;
+$sternlos-pink: #c577a2;
+$sternlos-cyan: #56bfc6;
+$sternlos-border-color: #332c3f;

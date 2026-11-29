@@ -1,5 +1,7 @@
 // The PhaseSix palette and fonts: Bootstrap variables shared by phasesix.scss (the site) and
 // table_phasesix.scss (the virtual table's brand layer).
+@import "brand_colors";
+
 
 $font-size-base: 1.05rem;
 $font-family-sans-serif:
@@ -31,15 +33,15 @@ $yellow: #d0a94b;
 $cyan: #55a9c6;
 $green: #62a978;
 
-$body-color-dark: #d8e1eb;
+$body-color-dark: $phasesix-body-color;
 $body-bg-dark: #0a0d12;
 $body-secondary-bg-dark: #151a21;
 $body-tertiary-bg-dark: #10151b;
 $body-emphasis-color-dark: #f2f7fc;
-$border-color-dark: #2c343f;
+$border-color-dark: $phasesix-border-color;
 $border-color-translucent-dark: rgba(#c3d2e4, 0.13);
-$headings-color-dark: #edf5fc;
-$link-color-dark: #82a4ce;
+$headings-color-dark: $phasesix-headings-color;
+$link-color-dark: $phasesix-link-color;
 $link-hover-color-dark: #b1c9e7;
 
 $border-radius: 0.45rem;

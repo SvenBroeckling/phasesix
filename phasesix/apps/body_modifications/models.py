@@ -9,7 +9,13 @@ from apps.homebrew.models import (
     HomebrewQuerySet,
     exclude_homebrew,
 )
-from apps.rules.models import ExtensionSelectQuerySet, ModifierBase, modifiers_for_qs
+from apps.magic.models import extension_dicts
+from apps.rules.models import (
+    MODIFIER_RELATIONS,
+    ExtensionSelectQuerySet,
+    ModifierBase,
+    modifiers_for_qs,
+)
 from phasesix.models import MaterialDetailMixin, ModelWithImage, PhaseSixModel
 
 
@@ -53,6 +59,18 @@ class BodyModificationType(ModelWithImage, metaclass=TransMeta):
                 obj.as_dict()
                 for obj in exclude_homebrew(
                     self.child_item_qs(extension_qs=extension_qs)
+                )
+                # What the dicts show, in a few queries for all of them.
+                .select_related("type", "attribute", "skill", "knowledge")
+                .prefetch_related(
+                    "extensions",
+                    "bodymodificationsocketlocation_set__socket_location",
+                    models.Prefetch(
+                        "bodymodificationmodifier_set",
+                        queryset=BodyModificationModifier.objects.select_related(
+                            *MODIFIER_RELATIONS
+                        ),
+                    ),
                 )
             ],
         }
@@ -187,6 +205,10 @@ class BodyModification(
                 for sl in self.bodymodificationsocketlocation_set.all()
             ],
             "modifiers": modifiers_for_qs(self.bodymodificationmodifier_set.all()),
+            # Keys the rulebook prints since RB10; the ones above stay as they are.
+            "allows_wire_piloting": self.allows_wire_piloting,
+            # As spells, items and weapons list them (the book's extension icons).
+            "extensions": extension_dicts(self),
         }
 
 

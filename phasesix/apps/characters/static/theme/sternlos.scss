@@ -1,4 +1,4 @@
-// Theme build marker: 2026-11-29 RB6 + WM1: vehicle tempo gauge, weapon modification modal
+// Theme build marker: 2026-11-29 RB10: brand colours shared with the world books, dead .rulebook-volume selectors gone
 
 @import "palette_sternlos";
 
@@ -300,7 +300,7 @@ h4,
 
 $sternlos-panel-cards:
     ".catalog-card", ".item-card", ".foe-card", ".wiki-page-index-card",
-    ".world-card", ".rulebook-volume", ".body-modification-card",
+    ".world-card", ".body-modification-card",
     ".index-step", ".index-create-card",
     ".index-lore-card",
     ".profile-sheet-content .character-list-widget-container",
@@ -342,7 +342,6 @@ $sternlos-panel-cards:
 .foe-card-visual,
 .wiki-page-index-visual,
 .world-card-visual,
-.rulebook-volume-visual,
 .body-modification-card-visual,
 .index-lore-card > .card-img-top,
 .index-lore-card > .index-lore-sigil {
