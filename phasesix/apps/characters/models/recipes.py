@@ -32,6 +32,19 @@ class CharacterRecipeQuerySet(models.QuerySet):
         )
 
 
+#: Destiny dice succeed from 4, whatever the roll's minimum roll.
+DESTINY_MINIMUM_ROLL = 4
+
+
+class BrewNeedsDice(Exception):
+    """A brewing pool of 0 or less without bonus or destiny dice: it can't be
+    rolled (the rulebook: no floor of one die)."""
+
+    def __init__(self, pool):
+        super().__init__(pool)
+        self.pool = pool
+
+
 @dataclass(frozen=True)
 class BrewResult:
     """What a brew came to: the dice (None when the campaign rolls with real
@@ -158,14 +171,36 @@ class CharacterRecipe(models.Model):
         reads it for the dice, the facts and the roll)."""
         return self.recipe.brewing_knowledge
 
-    @property
-    def brewing_dice(self):
-        """The brewing roll's dice: the knowledge with its skill
-        (``Character.knowledge_breakdown``); 0 without a brewing knowledge."""
-        knowledge = self.brewing_knowledge
+    def brewing_pool(self, knowledge=None):
+        """The pool of the brewing roll with ``knowledge`` (default: the
+        recipe's): the knowledge with its skill (``Character.knowledge_breakdown``),
+        the skill alone where the character has no such knowledge. It may be 0
+        or less: then only bonus and destiny dice can be rolled (BR2)."""
+        knowledge = knowledge or self.brewing_knowledge
         if knowledge is None:
             return 0
-        return max(self.character.knowledge_breakdown(knowledge).total, 0)
+        return self.character.knowledge_breakdown(knowledge).total
+
+    @property
+    def brewing_dice(self):
+        """The dice the recipe's knowledge alone rolls: its pool, nothing when
+        the pool is 0 or less (no floor of one die)."""
+        return max(self.brewing_pool(), 0)
+
+    @cached_property
+    def brewing_options(self):
+        """``[(knowledge, pool)]`` the brewer may roll: the recipe's knowledge
+        first, then the character's other knowledge by name (a related one,
+        if the game master allows it, with no penalty)."""
+        default = self.brewing_knowledge
+        others = sorted(
+            (k for k in self.character.knowledge_dict() if k != default),
+            key=lambda k: str(k).casefold(),
+        )
+        return [
+            (knowledge, self.brewing_pool(knowledge))
+            for knowledge in ([default] if default else []) + others
+        ]
 
     @property
     def brewing_minimum_roll(self):
@@ -178,22 +213,37 @@ class CharacterRecipe(models.Model):
     def successes_needed(self):
         return self.recipe.difficulty.successes_needed
 
-    def brew(self, user=None):
-        """Brew once (RB5): use up the ingredients and roll the brewing roll
-        (``brewing_dice`` against ``brewing_minimum_roll``, a die of 11 or more
-        counting extra successes as everywhere). With ``successes_needed`` it
-        yields the expected amount; otherwise nothing, the ingredients are
-        gone. In a campaign that rolls with real dice the site can't judge the
-        roll: the brew counts as made, and the group takes it back on a
-        failure ("Use"). Returns a :class:`BrewResult`, or None when
-        ingredients are missing."""
+    def brew(self, user=None, knowledge=None, bonus_dice=0, destiny_dice=0):
+        """Brew once (RB5, BR2): use up the ingredients and roll the brewing
+        roll with ``knowledge`` (default: the recipe's) against
+        ``brewing_minimum_roll``, a die of 11 or more counting extra successes
+        as everywhere. ``bonus_dice`` and ``destiny_dice`` (at most what the
+        character has left, spent here) add dice: bonus dice roll with the
+        pool, destiny dice on their own and succeed from 4. A pool of 0 or
+        less rolls nothing; without bonus or destiny dice it can't be brewed
+        (:class:`BrewNeedsDice`, nothing used up).
+
+        With ``successes_needed`` it yields the expected amount; otherwise
+        nothing, the ingredients are gone. In a campaign that rolls with real
+        dice the site can't judge the roll: the brew counts as made, and the
+        group takes it back on a failure ("Use"). Returns a
+        :class:`BrewResult`, or None when ingredients are missing."""
         from apps.campaigns.consumers import roll_and_send
         from apps.characters.utils import crit_successes
 
         if not self.can_brew:
             return None
-        knowledge = self.brewing_knowledge
-        dice = self.brewing_dice
+        knowledge = knowledge or self.brewing_knowledge
+        pool = self.brewing_pool(knowledge)
+        character = self.character
+        bonus_dice = min(
+            max(int(bonus_dice or 0), 0), max(character.bonus_dice_free, 0)
+        )
+        destiny_dice = min(
+            max(int(destiny_dice or 0), 0), max(character.destiny_dice_free, 0)
+        )
+        if pool <= 0 and not bonus_dice and not destiny_dice:
+            raise BrewNeedsDice(pool)
         minimum = self.brewing_minimum_roll
         needed = self.successes_needed
 
@@ -211,25 +261,56 @@ class CharacterRecipe(models.Model):
                     obj.delete()
                 else:
                     obj.save()
+        if bonus_dice or destiny_dice:
+            character.bonus_dice_used += bonus_dice
+            character.destiny_dice_used += destiny_dice
+            character.save(update_fields=["bonus_dice_used", "destiny_dice_used"])
 
-        rolled = roll_and_send(
-            self.character_id,
-            f"{dice}d6",
-            header=str(_("Brew: %(recipe)s") % {"recipe": self.recipe.name}),
-            description=str(
-                _("%(knowledge)s, %(successes)s successes needed")
-                % {
-                    "knowledge": knowledge.name if knowledge else "-",
-                    "successes": needed,
-                }
-            ),
-            minimum_roll=minimum,
-            user=user,
+        header = str(_("Brew: %(recipe)s") % {"recipe": self.recipe.name})
+        description = str(
+            _("%(knowledge)s, %(successes)s successes needed")
+            % {"knowledge": knowledge.name if knowledge else "-", "successes": needed}
         )
-        if rolled is None:
-            successes, brewed = None, True
+        rolls = []
+        dice = max(pool, 0) + bonus_dice
+        if dice:
+            rolls.append(
+                (
+                    roll_and_send(
+                        self.character_id,
+                        f"{dice}d6",
+                        header=header,
+                        description=description,
+                        minimum_roll=minimum,
+                        user=user,
+                    ),
+                    minimum,
+                )
+            )
+        if destiny_dice:
+            rolls.append(
+                (
+                    roll_and_send(
+                        self.character_id,
+                        f"{destiny_dice}d6",
+                        header=str(_("%(header)s: destiny dice") % {"header": header}),
+                        description=description,
+                        minimum_roll=DESTINY_MINIMUM_ROLL,
+                        user=user,
+                    ),
+                    DESTINY_MINIMUM_ROLL,
+                )
+            )
+        if any(rolled is None for rolled, _minimum in rolls):
+            rolled, successes, brewed = None, None, True
         else:
-            successes = sum(1 + crit_successes(d) for d in rolled if d >= minimum)
+            rolled = [d for dice_list, _minimum in rolls for d in dice_list]
+            successes = sum(
+                1 + crit_successes(d)
+                for dice_list, least in rolls
+                for d in dice_list
+                if d >= least
+            )
             brewed = successes >= needed
         if brewed:
             self.prepared_amount += self.expected_amount

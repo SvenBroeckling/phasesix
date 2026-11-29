@@ -3,7 +3,7 @@
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.http import Http404, HttpResponseRedirect, JsonResponse
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, render
 from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.utils.translation import gettext as _
@@ -12,6 +12,7 @@ from django.views.generic import TemplateView
 
 from apps.campaigns.consumers import roll_and_send
 from apps.characters.models import CharacterRecipe, CharacterSpell
+from apps.characters.models.recipes import BrewNeedsDice
 from apps.characters.spell_modifications import spell_modification_menu
 from apps.characters.views.base import OK, CharacterEditView
 from apps.magic.models import SpellTemplate
@@ -145,7 +146,20 @@ class XhrAddSpellTemplateView(CharacterEditView, TemplateView):
         return HttpResponseRedirect(f"{url}?added={spell_template.pk}")
 
 
+def _dice_count(value):
+    """A non-negative count from a form field; anything else is 0."""
+    try:
+        return max(int(value or 0), 0)
+    except (TypeError, ValueError):
+        return 0
+
+
 class CharacterRecipeActionView(View):
+    """The recipe actions. ``brew`` comes from the recipe card's quick button
+    (JSON) or the recipe sidebar's brew form (``brew_form``, BR2: the knowledge
+    to roll and the bonus and destiny dice to spend); the form gets a redirect
+    on success and itself again with the reason when it can't brew."""
+
     def post(self, request, *args, **kwargs):
         character_recipe = get_object_or_404(CharacterRecipe, id=kwargs["pk"])
         if not character_recipe.may_edit(request.user):
@@ -153,21 +167,7 @@ class CharacterRecipeActionView(View):
 
         mode = kwargs["mode"]
         if mode == "brew":
-            with transaction.atomic():
-                character_recipe = CharacterRecipe.objects.select_for_update().get(
-                    id=character_recipe.id
-                )
-                result = character_recipe.brew(user=request.user)
-                if result is None:
-                    return JsonResponse({"status": "not_possible"}, status=400)
-            return JsonResponse(
-                {
-                    "status": "ok",
-                    "brewed": result.brewed,
-                    "successes": result.successes,
-                    "successes_needed": result.needed,
-                }
-            )
+            return self.brew(request, character_recipe)
         elif mode == "use":
             if not character_recipe.use_prepared():
                 return JsonResponse({"status": "not_possible"}, status=400)
@@ -189,3 +189,56 @@ class CharacterRecipeActionView(View):
                 raise Http404("Invalid recipe action")
 
         return JsonResponse({"status": "ok"})
+
+    def brew(self, request, character_recipe):
+        form = "brew_form" in request.POST
+        knowledge = None
+        if request.POST.get("knowledge"):
+            options = {str(k.pk): k for k, _pool in character_recipe.brewing_options}
+            knowledge = options.get(request.POST["knowledge"])
+            if knowledge is None:
+                raise Http404("No such knowledge for this brew.")
+
+        def refuse(message, status):
+            if not form:
+                return JsonResponse(
+                    {"status": status, "message": str(message)}, status=400
+                )
+            return render(
+                request,
+                "characters/sidebar/_brew_form.html",
+                {"object": character_recipe, "may_edit": True, "error": message},
+                status=400,
+            )
+
+        with transaction.atomic():
+            locked = CharacterRecipe.objects.select_for_update().get(
+                id=character_recipe.id
+            )
+            try:
+                result = locked.brew(
+                    user=request.user,
+                    knowledge=knowledge,
+                    bonus_dice=_dice_count(request.POST.get("bonus_dice")),
+                    destiny_dice=_dice_count(request.POST.get("destiny_dice")),
+                )
+            except BrewNeedsDice:
+                return refuse(
+                    _(
+                        "No dice to roll: the pool is 0 or less. Spend bonus or "
+                        "destiny dice to brew; only those are rolled."
+                    ),
+                    "needs_dice",
+                )
+        if result is None:
+            return refuse(_("Ingredients are missing."), "not_possible")
+        if form:
+            return HttpResponseRedirect(character_recipe.character.get_absolute_url())
+        return JsonResponse(
+            {
+                "status": "ok",
+                "brewed": result.brewed,
+                "successes": result.successes,
+                "successes_needed": result.needed,
+            }
+        )
