@@ -7623,6 +7623,56 @@ class VehicleTabTests(TestCase):
             "?" + "&".join(f"{k}={v}" for k, v in params.items()) if params else ""
         )
 
+    def test_the_slot_dialog_shows_each_machinery_with_its_description(self):
+        """VH9: name, kind and size, the description (a long one opens in place)
+        and the actions in their own column, for the installed and the fitting."""
+        from apps.vehicles.models import VehicleMachinery
+
+        self.character.extensions.add(self.vehicles)
+        self.gun.extensions.add(self.epoch)
+        self.gun.description_de = "Ein MG auf einem [[drehkranz|Drehkranz]]."
+        self.gun.save()
+        long_text = "Zwei Läufe und ein Zielcomputer. " * 10
+        cannon = VehicleMachinery.objects.create(
+            name_de="Doppelläufige Hochgeschwindigkeits-Gaußkanone mit Zielerfassungsmodul",
+            kind="weapon",
+            size=2,
+            description_de=long_text,
+        )
+        cannon.extensions.add(self.epoch)
+        row = self.own()
+        row.install(self.mount, self.gun)
+
+        response = self.client.get(self.slot(row))
+
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        # The installed one and the choice (the installed one is no choice) each
+        # have a text and an action column.
+        self.assertEqual(list(response.context["choices"]), [cannon])
+        self.assertEqual(html.count('class="vehicle-slot-choice-text"'), 2)
+        self.assertEqual(html.count('class="vehicle-slot-choice-actions"'), 2)
+        # A short description in full, wiki links as plain text.
+        self.assertContains(response, "Ein MG auf einem Drehkranz.", count=1)
+        # A long one: its start, the whole text behind "More".
+        self.assertContains(
+            response, '<details class="vehicle-slot-description">', count=1
+        )
+        self.assertContains(response, "Zwei Läufe und ein Zielcomputer. Zwei")
+        self.assertContains(response, cannon.name_de)
+
+    def test_the_damage_table_sits_right_under_the_structure(self):
+        self.own()
+
+        html = self.client.get(self.fragment).content.decode()
+
+        structure = html.index("vehicle-gauge vehicle-structure")
+        damage = html.index("vehicle-gauge vehicle-damage")
+        tempo = html.index("vehicle-gauge vehicle-tempo")
+        self.assertLess(structure, damage)
+        self.assertLess(damage, tempo)
+        self.assertEqual(html.count("vehicle-gauge vehicle-damage"), 1)
+
     def test_a_slot_installs_buys_and_removes_fitting_machinery(self):
         from apps.armory.models import CurrencyMapUnit
         from apps.vehicles.models import VehicleMachinery

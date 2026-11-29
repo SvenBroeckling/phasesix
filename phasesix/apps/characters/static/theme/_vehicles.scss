@@ -356,13 +356,16 @@ button.vehicle-slot {
   gap: .5rem;
 }
 
+// A machinery in the slot dialog: the text column (name, kind and size, effects, description) and a fixed action
+// column beside it. Long names and descriptions wrap in the text column; the buttons keep their column and their
+// width, one under the other, so every choice's actions line up. In a narrow dialog (a phone) the actions go below
+// the text as a row of equal buttons.
 .vehicle-slot-choice {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 10rem;
+  align-items: start;
   gap: .5rem 1rem;
-  padding: .6rem .75rem;
+  padding: .65rem .75rem;
   border: 1px solid rgba(var(--bs-primary-rgb), .22);
   border-radius: var(--bs-border-radius);
   background: var(--bs-tertiary-bg);
@@ -380,22 +383,100 @@ button.vehicle-slot {
 .vehicle-slot-choice-text {
   display: flex;
   flex-direction: column;
+  gap: .1rem;
   min-width: 0;
+  overflow-wrap: anywhere;
+}
 
-  span {
-    color: var(--bs-secondary-color);
-    font-size: .85rem;
-  }
+.vehicle-slot-choice-name {
+  line-height: 1.25;
+}
+
+.vehicle-slot-choice-meta {
+  color: var(--bs-secondary-color);
+  font-size: .85rem;
 }
 
 .vehicle-slot-effects {
-  color: var(--bs-info-text-emphasis) !important;
+  color: var(--bs-info-text-emphasis);
+  font-size: .85rem;
+}
+
+.vehicle-slot-description,
+.vehicle-slot-choice-text > .vehicle-slot-description-text {
+  margin-top: .3rem;
+  font-size: .85rem;
+}
+
+.vehicle-slot-description-text {
+  color: var(--bs-body-color);
+
+  p:last-child {
+    margin-bottom: 0;
+  }
+}
+
+// A long description: its start with "More"; open, the whole text with "Less".
+.vehicle-slot-description {
+  summary {
+    cursor: pointer;
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &:focus-visible {
+      outline: 2px solid rgba(var(--bs-primary-rgb), .7);
+      outline-offset: 2px;
+    }
+  }
+
+  .is-less {
+    display: none;
+  }
+
+  &[open] {
+    .vehicle-slot-description-start,
+    .is-more {
+      display: none;
+    }
+
+    .is-less {
+      display: inline;
+    }
+  }
+}
+
+.vehicle-slot-description-toggle {
+  margin-left: .25rem;
+  color: var(--bs-link-color);
+  white-space: nowrap;
 }
 
 .vehicle-slot-choice-actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: .35rem;
+
+  .btn {
+    width: 100%;
+    white-space: normal;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .vehicle-slot-choice {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .vehicle-slot-choice-actions {
+    flex-direction: row;
+
+    .btn {
+      flex: 1 1 0;
+    }
+  }
 }
 
 .vehicle-extra-slots {

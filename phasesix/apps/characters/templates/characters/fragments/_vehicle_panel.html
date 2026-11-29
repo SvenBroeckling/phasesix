@@ -123,6 +123,33 @@
         {% endif %}
       </section>
 
+      {# The damage table right under the structure: rolled when the structure falls to half or below (VH9). #}
+      <section class="vehicle-gauge vehicle-damage" aria-labelledby="vehicle-damage-{{ row.pk }}">
+        <div class="vehicle-gauge-head">
+          <h4 class="vehicle-gauge-label" id="vehicle-damage-{{ row.pk }}">{% trans "Damage table" %}</h4>
+          {% trans "Damage table" as label %}{% include "characters/fragments/_vehicle_rule_help.html" with topic="damage" %}
+        </div>
+        <ul class="vehicle-damage-results">
+          {# The first result is the drive's for every vehicle: engine, team, rowers or rigging (rulebook 2026-11-29). #}
+          {% translate "Drive" context "vehicle damage" as engine_label %}{% translate "Steering" context "vehicle damage" as steering_label %}
+          {% include "characters/fragments/_vehicle_damage_result.html" with name=engine_label effect=_("Tempo -1 each") count=row.engine_hits hit="engine_hit" repair="engine_repair" icon="gi-lorc-cog" %}
+          {% include "characters/fragments/_vehicle_damage_result.html" with name=steering_label effect=_("Handling -1 each") count=row.steering_hits hit="steering_hit" repair="steering_repair" icon="gi-delapouite-steering-wheel" %}
+          <li class="vehicle-damage-result{% if row.is_burning %} is-active{% endif %}">
+            <i class="gi gi-carl-olsen-flame" aria-hidden="true"></i>
+            <span class="vehicle-damage-name">{% trans "Fire" %}<small>{% trans "1 structure each round until put out" %}</small></span>
+            {% if may_edit %}
+              <button type="button" class="btn btn-sm vehicle-toggle" aria-pressed="{{ row.is_burning|yesno:'true,false' }}"
+                      data-action-trigger-event-after="refresh-character-vehicles"
+                      data-action-trigger-url="{% url 'characters:xhr_character_vehicle' pk=object.id vehicle_pk=row.pk mode='burning' %}">
+                {% if row.is_burning %}{% trans "Put out" %}{% else %}{% trans "Set on fire" %}{% endif %}
+              </button>
+            {% else %}
+              <span class="vehicle-damage-count">{% if row.is_burning %}{% trans "Burning" %}{% else %}–{% endif %}</span>
+            {% endif %}
+          </li>
+        </ul>
+      </section>
+
       <section class="vehicle-gauge vehicle-tempo" aria-labelledby="vehicle-tempo-{{ row.pk }}">
         <div class="vehicle-gauge-head">
           <h4 class="vehicle-gauge-label" id="vehicle-tempo-{{ row.pk }}">{% trans "Tempo" %}</h4>
@@ -256,32 +283,6 @@
         {% if row.fuel == 1 %}<p class="vehicle-gauge-note">{% trans "On reserve: minimum roll +1 on manoeuvres." %}</p>{% elif row.fuel == 0 %}<p class="vehicle-gauge-note">{% trans "Empty: it stops at the end of the scene." %}</p>{% endif %}
       </section>
       {% endif %}
-
-      <section class="vehicle-gauge vehicle-damage" aria-labelledby="vehicle-damage-{{ row.pk }}">
-        <div class="vehicle-gauge-head">
-          <h4 class="vehicle-gauge-label" id="vehicle-damage-{{ row.pk }}">{% trans "Damage table" %}</h4>
-          {% trans "Damage table" as label %}{% include "characters/fragments/_vehicle_rule_help.html" with topic="damage" %}
-        </div>
-        <ul class="vehicle-damage-results">
-          {# The first result is the drive's for every vehicle: engine, team, rowers or rigging (rulebook 2026-11-29). #}
-          {% translate "Drive" context "vehicle damage" as engine_label %}{% translate "Steering" context "vehicle damage" as steering_label %}
-          {% include "characters/fragments/_vehicle_damage_result.html" with name=engine_label effect=_("Tempo -1 each") count=row.engine_hits hit="engine_hit" repair="engine_repair" icon="gi-lorc-cog" %}
-          {% include "characters/fragments/_vehicle_damage_result.html" with name=steering_label effect=_("Handling -1 each") count=row.steering_hits hit="steering_hit" repair="steering_repair" icon="gi-delapouite-steering-wheel" %}
-          <li class="vehicle-damage-result{% if row.is_burning %} is-active{% endif %}">
-            <i class="gi gi-carl-olsen-flame" aria-hidden="true"></i>
-            <span class="vehicle-damage-name">{% trans "Fire" %}<small>{% trans "1 structure each round until put out" %}</small></span>
-            {% if may_edit %}
-              <button type="button" class="btn btn-sm vehicle-toggle" aria-pressed="{{ row.is_burning|yesno:'true,false' }}"
-                      data-action-trigger-event-after="refresh-character-vehicles"
-                      data-action-trigger-url="{% url 'characters:xhr_character_vehicle' pk=object.id vehicle_pk=row.pk mode='burning' %}">
-                {% if row.is_burning %}{% trans "Put out" %}{% else %}{% trans "Set on fire" %}{% endif %}
-              </button>
-            {% else %}
-              <span class="vehicle-damage-count">{% if row.is_burning %}{% trans "Burning" %}{% else %}–{% endif %}</span>
-            {% endif %}
-          </li>
-        </ul>
-      </section>
 
     </div>
   </article>
