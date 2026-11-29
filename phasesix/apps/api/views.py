@@ -20,6 +20,7 @@ from apps.body_modifications.models import BodyModificationType
 from apps.homebrew.models import exclude_homebrew
 from apps.horror.models import QuirkCategory
 from apps.magic.models import SpellOrigin, SpellTemplateCategory
+from apps.pantheon.models import EntityCategory
 from apps.portal.models import Profile
 from apps.potions.models import RecipeCategory
 from apps.rulebook.models import BOOK_VARIANTS, WorldBook
@@ -74,6 +75,8 @@ class DumpApiView(ApiKeyView):
             "body_modifications": BodyModificationType,
             "foes": FoeType,
             "recipes": RecipeCategory,
+            # The gods and other entities by category, with their alignment (RB5).
+            "entities": EntityCategory,
             # The vehicle types, each with its vehicles.
             "vehicles": VehicleType,
             # Machinery by mount kind (weapon, equipment, armour); it has no category model.

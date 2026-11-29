@@ -3,7 +3,7 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 from transmeta import TransMeta
 
-from apps.homebrew.models import HomebrewModel
+from apps.homebrew.models import HomebrewModel, HomebrewQuerySet, exclude_homebrew
 from apps.rules.models import ExtensionSelectQuerySet
 from phasesix.models import ModelWithImage, PhaseSixModel
 
@@ -22,9 +22,36 @@ class EntityCategory(PhaseSixModel, metaclass=TransMeta):
     def __str__(self):
         return self.name
 
+    def as_dict(self, extension_qs=None):
+        """The category with its canon entities, for the dump."""
+        entities = self.entity_set.all()
+        if extension_qs is not None:
+            entities = entities.for_extensions(extension_qs).distinct()
+        return {
+            "name": self.name,
+            "description": self.description,
+            "objects": [
+                entity.as_dict()
+                for entity in exclude_homebrew(entities).order_by("ordering", "pk")
+            ],
+        }
+
+
+class EntityQuerySet(ExtensionSelectQuerySet, HomebrewQuerySet):
+    pass
+
+
+#: An entity's alignment (RB5); good and evil are opposed.
+ALIGNMENT_CHOICES = (
+    ("good", _("good")),
+    ("neutral", _("neutral")),
+    ("evil", _("evil")),
+)
+OPPOSED_ALIGNMENTS = {"good": "evil", "evil": "good"}
+
 
 class Entity(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
-    objects = ExtensionSelectQuerySet.as_manager()
+    objects = EntityQuerySet.as_manager()
     image_upload_to = "entity_images/"
 
     category = models.ForeignKey(EntityCategory, on_delete=models.CASCADE)
@@ -51,6 +78,14 @@ class Entity(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         max_length=90,
     )
     description = models.TextField(_("description"), blank=True, null=True)
+    alignment = models.CharField(
+        _("alignment"),
+        max_length=10,
+        choices=ALIGNMENT_CHOICES,
+        default="neutral",
+        db_default="neutral",
+        help_text=_("Good and evil are opposed; neutral opposes neither."),
+    )
 
     ordering = models.IntegerField(_("ordering"), default=100)
 
@@ -61,6 +96,26 @@ class Entity(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
 
     def __str__(self):
         return self.name
+
+    def is_opposed_to(self, other):
+        """Whether ``other`` (an entity or an alignment code) is of the
+        opposed alignment: good against evil."""
+        alignment = getattr(other, "alignment", other)
+        return OPPOSED_ALIGNMENTS.get(self.alignment) == alignment
+
+    def as_dict(self):
+        return {
+            "name": self.name,
+            "short_name": self.short_name,
+            "description": self.description,
+            "category": self.category.name,
+            "alignment": self.get_alignment_display(),
+            "alignment_code": self.alignment,
+            "extensions": [
+                {"name": e.name, "identifier": e.identifier, "icon": e.fa_icon_latex}
+                for e in self.extensions.all()
+            ],
+        }
 
 
 class PriestAction(HomebrewModel, PhaseSixModel, metaclass=TransMeta):

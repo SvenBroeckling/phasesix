@@ -7,9 +7,9 @@ from apps.pantheon.models import Entity, EntityCategory, PriestAction, PriestAct
 
 @admin.register(Entity)
 class EntityAdmin(ModelAdmin):
-    list_display = "name_de", "name_en", "wiki_page"
-    list_editable = ("wiki_page",)
-    list_filter = ("category", "extensions", "is_homebrew")
+    list_display = "name_de", "name_en", "alignment", "wiki_page"
+    list_editable = ("alignment", "wiki_page")
+    list_filter = ("category", "alignment", "extensions", "is_homebrew")
     search_fields = (
         "name_de",
         "name_en",
@@ -27,7 +27,8 @@ class EntityAdmin(ModelAdmin):
                     ("name_de", "name_en"),
                     ("short_name_de", "short_name_en"),
                     ("description_de", "description_en"),
-                    ("category", "wiki_page", "ordering"),
+                    ("category", "alignment"),
+                    ("wiki_page", "ordering"),
                     "extensions",
                 )
             },

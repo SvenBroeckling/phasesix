@@ -13,9 +13,20 @@ from apps.potions.models import (
 
 @admin.register(RecipeDifficulty)
 class RecipeDifficultyAdmin(ModelAdmin):
-    list_display = ("name_de", "name_en")
+    list_display = ("name_de", "name_en", "minimum_roll_modifier", "successes_needed")
+    list_editable = ("minimum_roll_modifier", "successes_needed")
     search_fields = ("name_de", "name_en")
-    fieldsets = [(None, {"fields": (("name_de", "name_en"),)})]
+    fieldsets = [
+        (
+            None,
+            {
+                "fields": (
+                    ("name_de", "name_en"),
+                    ("minimum_roll_modifier", "successes_needed"),
+                )
+            },
+        )
+    ]
 
 
 @admin.register(RecipeIngredientUnit)
@@ -58,7 +69,7 @@ class RecipeAdmin(ModelAdmin):
     list_editable = ("category", "difficulty", "expected_amount")
     list_filter = ("category", "difficulty", "extensions", "is_homebrew")
     inlines = [RecipeIngredientInline]
-    autocomplete_fields = ("result_item",)
+    autocomplete_fields = ("result_item", "knowledge")
     fieldsets = [
         (
             None,
@@ -67,7 +78,7 @@ class RecipeAdmin(ModelAdmin):
                     ("name_de", "name_en"),
                     ("description_de", "description_en"),
                     ("category", "difficulty", "expected_amount"),
-                    "result_item",
+                    ("knowledge", "result_item"),
                     "extensions",
                 )
             },

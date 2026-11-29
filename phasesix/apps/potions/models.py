@@ -12,9 +12,29 @@ from apps.homebrew.models import (
 from apps.rules.models import ExtensionSelectQuerySet
 from phasesix.models import PhaseSixModel
 
+#: The knowledge a recipe is brewed with when it names none (``Recipe.brewing_knowledge``),
+#: by English name, the first one that exists.
+DEFAULT_BREWING_KNOWLEDGE = ("Alchemy", "Chemistry")
+
 
 class RecipeDifficulty(models.Model, metaclass=TransMeta):
+    """How hard a recipe is to brew: the brewing roll's minimum roll rises by
+    ``minimum_roll_modifier`` and needs ``successes_needed`` successes (RB5:
+    Einfach +0/1, Mittel +1/2, Schwer +2/3)."""
+
     name = models.CharField(_("name"), max_length=256)
+    minimum_roll_modifier = models.IntegerField(
+        _("minimum roll modifier"),
+        default=0,
+        db_default=0,
+        help_text=_("Added to the character's minimum roll for the brewing roll."),
+    )
+    successes_needed = models.PositiveIntegerField(
+        _("successes needed"),
+        default=1,
+        db_default=1,
+        help_text=_("How many successes the brewing roll needs."),
+    )
 
     class Meta:
         translate = ("name",)
@@ -27,6 +47,8 @@ class RecipeDifficulty(models.Model, metaclass=TransMeta):
     def as_dict(self):
         return {
             "name": self.name,
+            "minimum_roll_modifier": self.minimum_roll_modifier,
+            "successes_needed": self.successes_needed,
         }
 
 
@@ -75,6 +97,18 @@ class Recipe(HomebrewModel, PhaseSixModel, metaclass=TransMeta):
     difficulty = models.ForeignKey(
         RecipeDifficulty, verbose_name=_("difficulty"), on_delete=models.CASCADE
     )
+    knowledge = models.ForeignKey(
+        "rules.Knowledge",
+        verbose_name=_("knowledge"),
+        help_text=_(
+            "The knowledge the brewing roll uses (with its skill). Empty: "
+            "Alchemy, or Chemistry where there is no Alchemy."
+        ),
+        blank=True,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
 
     name = models.CharField(_("name"), max_length=256)
     description = models.TextField(_("description"), blank=True, null=True)
@@ -107,7 +141,24 @@ class Recipe(HomebrewModel, PhaseSixModel, metaclass=TransMeta):
     def __str__(self):
         return self.name
 
+    @property
+    def brewing_knowledge(self):
+        """The knowledge the brewing roll uses: the recipe's, or the default
+        (``DEFAULT_BREWING_KNOWLEDGE``); None where neither exists."""
+        if self.knowledge_id:
+            return self.knowledge
+        from apps.rules.models import Knowledge
+
+        for name in DEFAULT_BREWING_KNOWLEDGE:
+            knowledge = (
+                Knowledge.objects.select_related("skill").filter(name_en=name).first()
+            )
+            if knowledge is not None:
+                return knowledge
+        return None
+
     def as_dict(self):
+        knowledge = self.brewing_knowledge
         return {
             "extensions": [
                 {"name": e.name, "identifier": e.identifier, "icon": e.fa_icon_latex}
@@ -117,6 +168,14 @@ class Recipe(HomebrewModel, PhaseSixModel, metaclass=TransMeta):
             "description": self.description,
             "category": self.category.name,
             "difficulty": self.difficulty.name,
+            # The brewing roll (RB5): knowledge plus its skill, the difficulty's
+            # minimum roll modifier (on top of the character's) and successes.
+            "knowledge": knowledge.name if knowledge else None,
+            "knowledge_skill": knowledge.skill.name
+            if knowledge and knowledge.skill_id
+            else None,
+            "minimum_roll_modifier": self.difficulty.minimum_roll_modifier,
+            "successes_needed": self.difficulty.successes_needed,
             "expected_amount": self.expected_amount,
             "result_item": self.result_item.name if self.result_item_id else None,
             "ingredients": [
