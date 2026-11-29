@@ -153,14 +153,16 @@ restrained brand-specific overrides.
   charcoal foreground panels, muted ember-gold primary accents, and restrained
   secondary colors. Avoid saturated orange embers and broadly brown-tinted
   panels.
-- Make Sternlos unmistakably its own world, the advert city of 2070:
-  magenta as primary and teal as its partner neon, sodium-orange hazard bands
-  under the navigation and page headers, neon-tube titles (Tilt Neon) and
-  slanted condensed upper-case headings (Barlow Condensed italic), a
-  "five empty stars, 0,0" rating chip on every page header, teal HUD corner
-  brackets on cards and tiles, scanlines and a sodium haze on the page, and the
-  world image with still rain streaks behind the start page. Nothing moves or
-  flickers: the user found an animated rain annoying and slow. Its table chrome lives in
+- Make Sternlos its own world, the advert city of 2070, but keep it calm:
+  a dusty magenta as primary and a muted teal as its partner neon, neon-tube
+  titles (Tilt Neon) with only a faint glow, slanted condensed upper-case
+  headings (Barlow Condensed italic), a "five empty stars, 0,0" rating chip on
+  every page header, teal HUD corner brackets on cards and tiles, faint
+  scanlines on the page, and the world image with still rain streaks behind the
+  start page. The user found the brighter version sensory overloading: no
+  striped caution bands, no glowing buttons, cards or tabs, thin lines as
+  separators. Nothing moves or flickers: the user found an animated rain
+  annoying and slow. Its table chrome lives in
   `apps/table/static/table/css/brand.css`. It is dark only, like every brand.
 - A new brand also needs: its choice in `World.SCSS_FILE_CHOICES`,
   `table_<brand>.scss` plus

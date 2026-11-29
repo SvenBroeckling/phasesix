@@ -27,7 +27,7 @@ EMAIL_THEMES = {
     "project2070": {
         "background": "#0b0a10",
         "surface": "#15121c",
-        "primary": "#ff4fae",
+        "primary": "#c577a2",
         "text": "#fff5fb",
         "muted": "#aaa4b8",
     },

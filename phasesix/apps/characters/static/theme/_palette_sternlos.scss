@@ -1,13 +1,13 @@
 // The Sternlos palette and fonts: Bootstrap variables shared by sternlos.scss (the site) and
 // table_sternlos.scss (the virtual table's brand layer).
 //
-// Europe 2070 at night in the rain, seen through its adverts: wet asphalt with a violet cast, magenta
-// advertising neon as the lead (buttons, active states, glows), teal guidance-system neon as its
-// partner (links, info, the HUD brackets), sodium-orange street light for cautions and the hazard
-// bands, the gold of the propaganda star circle for the ratings. The site is dark only (base.html sets
-// data-bs-theme="dark"). Every colour keeps WCAG AA (4.5:1, here at least 5.7:1) as text on body,
-// secondary and tertiary backgrounds; filled buttons and badges get black text (Bootstrap's
-// color-contrast), at least 7:1.
+// Europe 2070 at night in the rain, seen through its adverts: wet asphalt with a violet cast, a dusty
+// magenta neon as the lead (buttons, active states), a muted teal guidance-system neon as its partner
+// (links, info, the HUD brackets), the faded gold of the propaganda star circle for the ratings. The
+// neons are toned down on purpose (ST4: the bright magenta and the caution bands overloaded the eye).
+// The site is dark only (base.html sets data-bs-theme="dark"). Every colour keeps WCAG AA (4.5:1, here
+// at least 5.4:1) as text on body, secondary and tertiary backgrounds; filled buttons and badges get
+// black text (Bootstrap's color-contrast), at least 6.5:1.
 
 $font-size-base: 1.05rem;
 $font-family-sans-serif:
@@ -26,15 +26,15 @@ $headings-font-family: "Barlow Condensed", "Noto Sans", system-ui, sans-serif;
 $headings-font-weight: 600;
 $sternlos-neon-font: "Tilt Neon", "Barlow Condensed", system-ui, sans-serif;
 
-$primary: #ff4fae;
+$primary: #c577a2;
 $secondary: #8796b0;
 
-$blue: #3fe0e8;
-$pink: #ff4fae;
+$blue: #56bfc6;
+$pink: #c577a2;
 $red: #ff6a4d;
-$orange: #ffa53d;
-$yellow: #f2c94c;
-$cyan: #3fe0e8;
+$orange: #e0a35a;
+$yellow: #d7b75f;
+$cyan: #56bfc6;
 $green: #4fd18b;
 
 $body-color-dark: #e2dfea;
@@ -46,8 +46,8 @@ $body-emphasis-color-dark: #fff5fb;
 $border-color-dark: #332c3f;
 $border-color-translucent-dark: rgba(#e6d3f0, 0.13);
 $headings-color-dark: #fff5fb;
-$link-color-dark: #3fe0e8;
-$link-hover-color-dark: #9ff1f4;
+$link-color-dark: #56bfc6;
+$link-hover-color-dark: #a6dde1;
 
 $border-radius: 0;
 $border-radius-sm: 0;

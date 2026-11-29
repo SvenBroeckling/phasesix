@@ -80,8 +80,8 @@ OG_STYLES = {
     ),
     "theme/sternlos.scss": OgStyle(
         heading_font="theme/fonts/BarlowCondensed/barlow-condensed-v13-latin-700italic.ttf",
-        primary="#ff4fae",
-        accent="#3fe0e8",
+        primary="#c577a2",
+        accent="#56bfc6",
         text="#fff5fb",
         muted="#e2dfea",
     ),

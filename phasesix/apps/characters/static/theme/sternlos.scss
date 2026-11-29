@@ -1,4 +1,4 @@
-// Theme build marker: 2026-11-29 WP1: Kabelpilot
+// Theme build marker: 2026-11-29 ST4: a calmer Sternlos
 
 @import "palette_sternlos";
 
@@ -8,33 +8,30 @@
 /*
  * Sternlos (sternlos.de): a rating society in a rainy Europe of 2070, seen through its adverts.
  *
- * - Neon signs: page and section titles are glowing tubes (Tilt Neon, magenta), the other headings
- *   slanted condensed sign lettering in upper case.
+ * - Neon signs: page and section titles are neon tubes (Tilt Neon) with a faint magenta glow, the
+ *   other headings slanted condensed sign lettering in upper case.
  * - Ratings: every page header carries the rating nobody wants, five empty stars and "0,0".
- * - Caution: a sodium-orange hazard band runs under the navigation and above the footer.
  * - Augmented reality: panels and cards wear teal HUD corner brackets instead of rounded frames.
- * - The street: scanlines over wet asphalt with a sodium haze; on the start and world pages the epoch
- *   image fills the header, with still rain streaks over it.
+ * - The street: scanlines over wet asphalt; on the start and world pages the epoch image fills the
+ *   header, with still rain streaks over it.
  *
- * Nothing moves or flickers. No image is
- * loaded on ordinary pages (the textures are gradients); the start page shows the world image.
+ * Kept quiet on purpose (ST4): dusty neon colours, hardly any glow, thin lines as separators and no
+ * striped caution bands (the user found the brighter version overloading). Nothing moves or flickers.
+ * No image is loaded on ordinary pages (the textures are gradients); the start page shows the world
+ * image.
  */
 
 $sternlos-magenta: $primary;
 $sternlos-teal: $cyan;
-$sternlos-sodium: $orange;
 $sternlos-gold: $yellow;
-$sternlos-ink: #050407;
 $sternlos-tube: $body-emphasis-color-dark;
 
-// A neon tube: a near-white core with a coloured glow, steady (no flicker).
+// A neon tube: a pale core with a faint coloured glow, steady (no flicker).
 @mixin sternlos-neon($color, $strength: 1) {
-    color: $sternlos-tube;
+    color: mix($sternlos-tube, $color, 85%);
     text-shadow:
-        0 0 0.04em rgba($sternlos-tube, 0.9),
-        0 0 0.14em rgba($color, 0.95 * $strength),
-        0 0 0.45em rgba($color, 0.6 * $strength),
-        0 0 1.1em rgba($color, 0.35 * $strength);
+        0 0 0.12em rgba($color, 0.45 * $strength),
+        0 0 0.5em rgba($color, 0.15 * $strength);
 }
 
 // Four HUD corner brackets drawn as gradients on one element (usually a ::before covering its box).
@@ -48,15 +45,6 @@ $sternlos-tube: $body-emphasis-color-dark;
         linear-gradient($color, $color) bottom left / #{$line} #{$size} no-repeat,
         linear-gradient($color, $color) bottom right / #{$size} #{$line} no-repeat,
         linear-gradient($color, $color) bottom right / #{$line} #{$size} no-repeat;
-}
-
-// Diagonal sodium/black caution stripes.
-@mixin sternlos-hazard($stripe: 0.6rem) {
-    background: repeating-linear-gradient(
-        -45deg,
-        $sternlos-sodium 0 $stripe,
-        $sternlos-ink $stripe calc(#{$stripe} * 2)
-    );
 }
 
 // Rain over a picture: thin slanted streaks on a still layer (no animation: it distracted and cost
@@ -83,13 +71,12 @@ $sternlos-tube: $body-emphasis-color-dark;
 
 }
 
-/* ---- The street: asphalt, sodium haze, scanlines ------------------------------------------- */
+/* ---- The street: asphalt and scanlines ---------------------------------------------------- */
 
 body {
     background:
-        radial-gradient(ellipse 80% 50% at 50% 110%, rgba($sternlos-sodium, 0.1), transparent 70%),
-        radial-gradient(ellipse 55% 40% at 95% -5%, rgba($sternlos-magenta, 0.09), transparent 70%),
-        radial-gradient(ellipse 45% 35% at 0% 20%, rgba($sternlos-teal, 0.05), transparent 70%),
+        radial-gradient(ellipse 55% 40% at 95% -5%, rgba($sternlos-magenta, 0.05), transparent 70%),
+        radial-gradient(ellipse 45% 35% at 0% 20%, rgba($sternlos-teal, 0.03), transparent 70%),
         var(--bs-body-bg);
 }
 
@@ -145,67 +132,26 @@ h4,
     color: $sternlos-teal;
 }
 
-/* ---- Navigation and footer: caution bands ------------------------------------------------------ */
+/* ---- Navigation ------------------------------------------------------------------------------- */
 
 .atmospheric-main-navigation {
-    border-color: rgba($sternlos-magenta, 0.35);
+    border-color: rgba($sternlos-magenta, 0.3);
     background:
-        linear-gradient(90deg, rgba($sternlos-teal, 0.06), transparent 30%, transparent 70%, rgba($sternlos-magenta, 0.08)),
+        linear-gradient(90deg, rgba($sternlos-teal, 0.03), transparent 30%, transparent 70%, rgba($sternlos-magenta, 0.04)),
         rgba(var(--bs-body-bg-rgb), 0.97);
-
-    &::after {
-        @include sternlos-hazard(0.45rem);
-
-        content: "";
-        position: absolute;
-        right: -1px;
-        bottom: -6px;
-        left: -1px;
-        height: 5px;
-        pointer-events: none;
-    }
 
     .nav-link {
         &.active,
         &.show {
-            border-color: rgba($sternlos-magenta, 0.65);
-            box-shadow: 0 0 0.8rem rgba($sternlos-magenta, 0.3), inset 0 0 0.6rem rgba($sternlos-magenta, 0.15);
+            border-color: rgba($sternlos-magenta, 0.5);
         }
     }
 }
 
-footer,
-.atmospheric-footer {
-    position: relative;
-}
-
-footer::before {
-    @include sternlos-hazard(0.45rem);
-
-    content: "";
-    position: absolute;
-    top: 0;
-    right: 0;
-    left: 0;
-    height: 4px;
-    opacity: 0.85;
-    pointer-events: none;
-}
-
-/* ---- Buttons and badges: lit signs ------------------------------------------------------------- */
+/* ---- Buttons ----------------------------------------------------------------------------------- */
 
 .btn-primary {
     font-weight: 600;
-    box-shadow: 0 0 0.9rem rgba($sternlos-magenta, 0.45);
-
-    &:hover,
-    &:focus-visible {
-        box-shadow: 0 0 1.3rem rgba($sternlos-magenta, 0.7);
-    }
-}
-
-.btn-outline-primary {
-    box-shadow: inset 0 0 0.5rem rgba($sternlos-magenta, 0.12);
 }
 
 /* ---- The page header: a sign with its rating ---------------------------------------------------- */
@@ -213,38 +159,22 @@ footer::before {
 .in-page-header {
     --in-page-header-image-radius: 0;
 
-    border-bottom: 0;
+    border-bottom: 1px solid rgba($sternlos-magenta, 0.25);
     background:
-        linear-gradient(115deg, rgba($sternlos-magenta, 0.12), transparent 45%),
-        linear-gradient(295deg, rgba($sternlos-teal, 0.08), transparent 40%),
+        linear-gradient(115deg, rgba($sternlos-magenta, 0.06), transparent 45%),
+        linear-gradient(295deg, rgba($sternlos-teal, 0.04), transparent 40%),
         var(--bs-tertiary-bg);
 
-    // The caution band closes every page header.
-    &::before {
-        @include sternlos-hazard(0.5rem);
-
-        content: "";
-        position: absolute;
-        right: 0;
-        bottom: 0;
-        left: 0;
-        z-index: 2;
-        height: 6px;
-        pointer-events: none;
-    }
-
     .in-page-header-content {
-        border-left: 3px solid $sternlos-magenta;
-        box-shadow: -0.5rem 0 1.1rem -0.6rem rgba($sternlos-magenta, 0.95);
+        border-left: 2px solid rgba($sternlos-magenta, 0.7);
     }
 
     // The picture sits in a HUD frame, like a target in augmented reality.
     .in-page-header-image {
-        border-color: rgba($sternlos-teal, 0.55);
+        border-color: rgba($sternlos-teal, 0.4);
         box-shadow:
             0 0 0 0.3rem rgba(var(--bs-body-bg-rgb), 0.8),
-            0 0 0 calc(0.3rem + 1px) rgba($sternlos-teal, 0.35),
-            0 0 1.4rem rgba($sternlos-teal, 0.3);
+            0 0 0 calc(0.3rem + 1px) rgba($sternlos-teal, 0.25);
     }
 }
 
@@ -254,14 +184,14 @@ footer::before {
     --in-page-header-min-height: 13rem;
 
     .in-page-header-backdrop {
-        filter: saturate(1.15) contrast(1.05);
-        opacity: 0.75;
+        filter: saturate(0.85);
+        opacity: 0.65;
     }
 
     .in-page-header-shade {
         background:
             linear-gradient(90deg, rgba(var(--bs-body-bg-rgb), 0.94) 0%, rgba(var(--bs-body-bg-rgb), 0.7) 45%, rgba(var(--bs-body-bg-rgb), 0.2) 100%),
-            linear-gradient(180deg, rgba($sternlos-magenta, 0.08), rgba(var(--bs-black-rgb), 0.25));
+            linear-gradient(180deg, rgba(var(--bs-black-rgb), 0.1), rgba(var(--bs-black-rgb), 0.25));
     }
 
     &::after {
@@ -282,9 +212,8 @@ footer::before {
     font-weight: 400;
     letter-spacing: 0.22em;
     line-height: 1;
-    border: 1px solid rgba($sternlos-gold, 0.55);
-    background: rgba($sternlos-gold, 0.07);
-    box-shadow: 0 0 0.7rem rgba($sternlos-gold, 0.15);
+    border: 1px solid rgba($sternlos-gold, 0.4);
+    background: rgba($sternlos-gold, 0.04);
 }
 
 :lang(en) .in-page-header-content::after {
@@ -299,7 +228,7 @@ footer::before {
     position: relative;
     overflow: hidden;
     isolation: isolate;
-    border-bottom: 0;
+    border-bottom: 1px solid rgba($sternlos-magenta, 0.25);
     background:
         // At least .72 darkening anywhere: body text keeps 6:1 even over a white pixel of the picture.
         linear-gradient(90deg, rgba(var(--bs-body-bg-rgb), 0.96) 0%, rgba(var(--bs-body-bg-rgb), 0.8) 42%, rgba(var(--bs-body-bg-rgb), 0.72) 100%),
@@ -313,22 +242,6 @@ footer::before {
         width: auto;
         height: auto;
         border: 0;
-    }
-
-    &::after {
-        @include sternlos-hazard(0.5rem);
-
-        content: "";
-        position: absolute;
-        top: auto;
-        right: 0;
-        bottom: 0;
-        left: 0;
-        z-index: 1;
-        width: auto;
-        height: 6px;
-        border: 0;
-        pointer-events: none;
     }
 
     > .container {
@@ -372,7 +285,7 @@ footer::before {
 .index-welcome-logo {
     width: 5.5rem;
     height: 5.5rem;
-    filter: drop-shadow(0 0 1rem rgba($sternlos-teal, 0.55));
+    filter: drop-shadow(0 0 0.6rem rgba($sternlos-teal, 0.2));
 }
 
 @include media-breakpoint-down(md) {
@@ -389,13 +302,11 @@ footer::before {
 .atmospheric-index-section-title {
     font-size: clamp(1.9rem, 4vw, 2.6rem);
 
-    // A short caution band instead of the hairline.
+    // A short magenta line on the hairline.
     &::after {
-        @include sternlos-hazard(0.35rem);
-
         width: 5rem;
-        height: 4px;
-        bottom: -2px;
+        height: 2px;
+        background: rgba($sternlos-magenta, 0.7);
     }
 }
 
@@ -413,15 +324,15 @@ $sternlos-panel-cards:
     ".profile-sheet-content .profile-settings-card";
 
 #{join($sternlos-panel-cards, (), comma)} {
-    border-color: rgba($sternlos-magenta, 0.22);
+    border-color: rgba($sternlos-magenta, 0.18);
     border-radius: $border-radius-lg;
     background:
-        linear-gradient(160deg, rgba($sternlos-magenta, 0.06), transparent 40%),
+        linear-gradient(160deg, rgba($sternlos-magenta, 0.03), transparent 40%),
         var(--bs-tertiary-bg);
     box-shadow: 0 0.75rem 2rem rgba(var(--bs-black-rgb), 0.35);
 
     &::before {
-        @include sternlos-hud(rgba($sternlos-teal, 0.85));
+        @include sternlos-hud(rgba($sternlos-teal, 0.5));
 
         inset: 0.3rem;
         top: 0.3rem;
@@ -436,10 +347,7 @@ $sternlos-panel-cards:
     }
 
     &:hover {
-        border-color: rgba($sternlos-magenta, 0.6);
-        box-shadow:
-            0 0 1.2rem rgba($sternlos-magenta, 0.22),
-            0 0.75rem 2rem rgba(var(--bs-black-rgb), 0.35);
+        border-color: rgba($sternlos-magenta, 0.45);
     }
 }
 
@@ -458,10 +366,10 @@ $sternlos-panel-cards:
 // The sheet's tiles (wounds, dice, protection, ...) take the brackets too.
 .character-vital {
     position: relative;
-    border-color: rgba($sternlos-magenta, 0.22);
+    border-color: rgba($sternlos-magenta, 0.18);
 
     &::before {
-        @include sternlos-hud(rgba($sternlos-teal, 0.75), 0.6rem, 1px);
+        @include sternlos-hud(rgba($sternlos-teal, 0.45), 0.6rem, 1px);
 
         content: "";
         position: absolute;
@@ -479,12 +387,11 @@ $sternlos-panel-cards:
     .nav-link.active::after,
     > .list-group-item.active::after {
         background: $sternlos-magenta;
-        box-shadow: 0 0 0.7rem rgba($sternlos-magenta, 0.8);
     }
 }
 
 .page-toolbar {
-    border-bottom-color: rgba($sternlos-magenta, 0.3);
+    border-bottom-color: rgba($sternlos-magenta, 0.25);
 }
 
 .lightbox {
@@ -493,18 +400,15 @@ $sternlos-panel-cards:
 
     .modal-content {
         box-shadow:
-            0 0 0 1px rgba($sternlos-teal, 0.4),
-            0 0 3rem rgba($sternlos-magenta, 0.2),
+            0 0 0 1px rgba($sternlos-teal, 0.3),
             0 1.5rem 5rem rgba(var(--bs-black-rgb), 0.8);
     }
 }
 
 .modal-content.atmospheric-modal,
 .offcanvas.atmospheric-modal {
-    border-color: rgba($sternlos-magenta, 0.4);
-    box-shadow:
-        0 0 2rem rgba($sternlos-magenta, 0.15),
-        0 1.25rem 4rem rgba(var(--bs-black-rgb), 0.6);
+    border-color: rgba($sternlos-magenta, 0.3);
+    box-shadow: 0 1.25rem 4rem rgba(var(--bs-black-rgb), 0.6);
 }
 
 // Sidebar building blocks (_sidebar.scss) take the sharp corners.
