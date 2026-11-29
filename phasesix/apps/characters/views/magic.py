@@ -11,7 +11,7 @@ from django.views import View
 from django.views.generic import TemplateView
 
 from apps.campaigns.consumers import roll_and_send
-from apps.characters.models import CharacterRecipe, CharacterSpell
+from apps.characters.models import Character, CharacterRecipe, CharacterSpell
 from apps.characters.models.recipes import BrewNeedsDice
 from apps.characters.spell_modifications import spell_modification_menu
 from apps.characters.views.base import OK, CharacterEditView
@@ -214,6 +214,12 @@ class CharacterRecipeActionView(View):
         with transaction.atomic():
             locked = CharacterRecipe.objects.select_for_update().get(
                 id=character_recipe.id
+            )
+            # The character's row too: what is left of the bonus and destiny
+            # dice is read and spent under the lock (two brews, the sheet's
+            # dice counter).
+            locked.character = Character.objects.select_for_update().get(
+                pk=locked.character_id
             )
             try:
                 result = locked.brew(

@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from django.db import models
-from django.db.models import Sum, Value
+from django.db.models import F, Sum, Value
 from django.db.models.functions import Coalesce
 from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
@@ -262,9 +262,13 @@ class CharacterRecipe(models.Model):
                 else:
                     obj.save()
         if bonus_dice or destiny_dice:
-            character.bonus_dice_used += bonus_dice
-            character.destiny_dice_used += destiny_dice
-            character.save(update_fields=["bonus_dice_used", "destiny_dice_used"])
+            # On the database's values (the caller locks the row, CharacterRecipeActionView.brew): a
+            # second brew or the sheet's counter can't make it overspend.
+            type(character).objects.filter(pk=character.pk).update(
+                bonus_dice_used=F("bonus_dice_used") + bonus_dice,
+                destiny_dice_used=F("destiny_dice_used") + destiny_dice,
+            )
+            character.refresh_from_db(fields=["bonus_dice_used", "destiny_dice_used"])
 
         header = str(_("Brew: %(recipe)s") % {"recipe": self.recipe.name})
         description = str(
