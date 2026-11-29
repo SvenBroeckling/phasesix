@@ -66,11 +66,46 @@
 }
 
 .wm-plate {
-  display: grid;
-  padding: 0.2rem 0.6rem 0.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.25rem 0.25rem 0.6rem;
   border-left: 2px solid var(--bs-primary);
   background: rgba(var(--bs-primary-rgb), 0.08);
   line-height: 1.2;
+
+  &.is-changed {
+    background: rgba(var(--bs-primary-rgb), 0.18);
+  }
+}
+
+.wm-plate-text {
+  display: grid;
+}
+
+// Remove: a small cross beside the plate's name, red only when pointed at.
+.wm-remove {
+  --bs-btn-padding-x: 0.35rem;
+  --bs-btn-padding-y: 0.1rem;
+  --bs-btn-color: var(--bs-secondary-color);
+  --bs-btn-hover-color: var(--bs-danger-text-emphasis);
+  --bs-btn-hover-bg: rgba(var(--bs-danger-rgb), 0.12);
+  --bs-btn-active-color: var(--bs-danger-text-emphasis);
+  --bs-btn-border-color: transparent;
+  --bs-btn-hover-border-color: rgba(var(--bs-danger-rgb), 0.4);
+}
+
+// What the last action did (or why it failed), above the weapon.
+.wm-message {
+  margin: 0;
+  padding: 0.45rem 0.75rem;
+  border-left: 2px solid var(--bs-success);
+  background: rgba(var(--bs-success-rgb), 0.08);
+
+  &.is-error {
+    border-left-color: var(--bs-danger);
+    background: rgba(var(--bs-danger-rgb), 0.08);
+  }
 }
 
 .wm-plate-type {
@@ -138,6 +173,10 @@
   &.is-installed {
     border-left-color: var(--bs-success);
     background: rgba(var(--bs-success-rgb), 0.05);
+  }
+
+  &.is-changed:not(.is-installed) {
+    border-left-color: rgba(var(--bs-primary-rgb), 0.6);
   }
 
   @include media-breakpoint-down(sm) {

@@ -2,11 +2,20 @@
 {% comment %}
   The weapon's "Modifications" modal (XhrAddWeaponModificationView): the weapon with what is installed on it, then
   every modification that fits it, grouped by type (types without one left out). Each shows what it changes (its
-  keywords), its rules and description and its price; one click adds it (a fetch form that closes the modal). A type
-  with one modification per weapon (unique_equip) swaps the installed one out, and its button says so.
+  keywords), its rules and description and its price. A type with one modification per weapon (unique_equip) swaps the
+  installed one out, and its button says so.
+  Add, Replace and Remove (on the installed plates) are fetch forms that follow the redirect back to this modal (WM2):
+  it stays open with the new state, says what changed (role=status) and focuses the changed plate's Remove or the
+  removed part's Add (autofocus, fetch_form.js); the sheet behind reloads (refresh-character-gear, -combat). Only
+  for users who may edit the character.
 {% endcomment %}
 {% with weapon=character_weapon.weapon %}
   <div class="wm-bench">
+    {% if error_message %}
+      <p class="wm-message is-error" role="alert">{{ error_message }}</p>
+    {% elif done_message %}
+      <p class="wm-message" role="status">{{ done_message }}</p>
+    {% endif %}
     <header class="wm-weapon" aria-labelledby="wm-weapon-{{ character_weapon.id }}">
       <div class="wm-weapon-id">
         <i class="gi gi-delapouite-crosshair wm-weapon-icon" aria-hidden="true"></i>
@@ -20,9 +29,25 @@
         {% if installed %}
           <ul class="wm-plates">
             {% for modification in installed %}
-              <li class="wm-plate">
-                <span class="wm-plate-type">{{ modification.type }}</span>
-                <span class="wm-plate-name">{{ modification }}</span>
+              <li class="wm-plate{% if modification == changed %} is-changed{% endif %}">
+                <span class="wm-plate-text">
+                  <span class="wm-plate-type">{{ modification.type }}</span>
+                  <span class="wm-plate-name">{{ modification }}</span>
+                </span>
+                {% if may_edit %}
+                  <form data-fetch-form="true"
+                        data-fetch-form-follow-redirect="true"
+                        data-fetch-form-event-after="refresh-character-gear,refresh-character-combat"
+                        action="{% url 'characters:xhr_remove_weapon_modification' pk=character.id weapon_pk=character_weapon.id weapon_modification_pk=modification.id %}"
+                        method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="return_to" value="modal">
+                    <button type="submit" class="btn btn-sm wm-remove" title="{% trans 'Remove' %}"{% if modification == changed and done != "removed" %} autofocus{% endif %}>
+                      <span class="form-submit-spinner spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+                      <i class="fas fa-times" aria-hidden="true"></i><span class="visually-hidden">{% trans "Remove" %}: {{ modification }}</span>
+                    </button>
+                  </form>
+                {% endif %}
               </li>
             {% endfor %}
           </ul>
@@ -41,7 +66,7 @@
         <ul class="wm-options">
           {% for option in group.options %}
             {% with modification=option.modification %}
-              <li class="wm-option{% if option.installed %} is-installed{% endif %}" aria-labelledby="wm-option-{{ modification.pk }}">
+              <li class="wm-option{% if option.installed %} is-installed{% endif %}{% if modification == changed %} is-changed{% endif %}" aria-labelledby="wm-option-{{ modification.pk }}">
                 <div class="wm-option-main">
                   <h4 class="wm-option-name" id="wm-option-{{ modification.pk }}">{{ modification }}</h4>
                   {% if option.keywords %}
@@ -74,15 +99,17 @@
                   </span>
                   {% if option.installed %}
                     <span class="wm-installed-tag"><i class="fas fa-check" aria-hidden="true"></i> {% trans "Installed" %}</span>
-                  {% else %}
+                  {% elif may_edit %}
                     <form data-fetch-form="true"
-                          data-fetch-form-close="modal"
+                          data-fetch-form-follow-redirect="true"
+                          data-fetch-form-event-after="refresh-character-gear,refresh-character-combat"
                           action="{% url 'characters:xhr_add_weapon_modification' pk=character.id %}"
                           method="post">
                       {% csrf_token %}
                       <input type="hidden" name="weapon_modification_pk" value="{{ modification.id }}">
                       <input type="hidden" name="character_weapon_pk" value="{{ character_weapon.id }}">
-                      <button class="btn btn-sm {% if option.replaces %}btn-outline-primary{% else %}btn-primary{% endif %} wm-add">
+                      <button type="submit" class="btn btn-sm {% if option.replaces %}btn-outline-primary{% else %}btn-primary{% endif %} wm-add"{% if modification == changed and done == "removed" %} autofocus{% endif %}>
+                        <span class="form-submit-spinner spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
                         {% if option.replaces %}{% trans "Replace" %}{% else %}{% trans "Add" %}{% endif %}<span class="visually-hidden">: {{ modification }}</span>
                       </button>
                     </form>
