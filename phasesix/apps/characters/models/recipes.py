@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from django.db import models
 from django.db.models import Sum, Value
 from django.db.models.functions import Coalesce
+from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
 
 from apps.characters.models.character import Character
@@ -151,8 +152,10 @@ class CharacterRecipe(models.Model):
         self.remove_ingredient_quantity(ingredient, quantity)
         return quantity
 
-    @property
+    @cached_property
     def brewing_knowledge(self):
+        """The recipe's brewing knowledge, looked up once per row (the sidebar
+        reads it for the dice, the facts and the roll)."""
         return self.recipe.brewing_knowledge
 
     @property
