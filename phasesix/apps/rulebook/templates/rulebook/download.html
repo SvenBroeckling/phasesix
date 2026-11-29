@@ -1,83 +1,44 @@
 {% extends 'base.html' %}
-{% load rules_extras %}
-{% load i18n thumbnail %}
+{% load i18n static thumbnail %}
 
 {% block title %}{% trans 'Download rulebook' %} - {{ block.super }}{% endblock %}
 {% block in_page_subtitle %}{% trans "Download rulebook" %}{% endblock %}
 
 {% block opengraph %}
   {% trans "Download rulebook" as og_title %}
-  {% if object_list %}
-    {% with book=object_list.0 %}
-      {% if book.preview_image_de %}
-        {% thumbnail book.preview_image_de "1200x630" crop="center" as image %}
-          {% include "shared/opengraph.html" with og_title=og_title og_description=book.description|default:brand_description|striptags|truncatechars:200 og_image_path=image.url %}
-        {% endthumbnail %}
-      {% else %}
-        {% include "shared/opengraph.html" with og_title=og_title og_description=book.description|default:brand_description|striptags|truncatechars:200 %}
-      {% endif %}
+  {% if books %}
+    {% with first=books.0 %}
+      {% firstof first.preview_image first.book.book_title_image as og_source %}
+      {% thumbnail og_source "1200x630" crop="center" as image %}
+        {% include "shared/opengraph.html" with og_title=og_title og_description=first.book.description|default:brand_description|striptags|truncatechars:200 og_image_path=image.url %}
+      {% empty %}
+        {% include "shared/opengraph.html" with og_title=og_title og_description=first.book.description|default:brand_description|striptags|truncatechars:200 %}
+      {% endthumbnail %}
     {% endwith %}
   {% else %}
     {% include "shared/opengraph.html" with og_title=og_title og_description=brand_description %}
   {% endif %}
 {% endblock %}
 
+{% block extraheader %}
+  {# Each book is set in its own fonts; base.html loads only the brands' heading fonts. #}
+  {% for stylesheet in book_font_stylesheets %}
+    <link href="{% static stylesheet %}" type="text/css" rel="stylesheet"/>
+  {% endfor %}
+{% endblock %}
+
 {% block content %}
-  <div class="row g-4 justify-content-center rulebook-download">
-    {% for object in object_list %}
-      <div class="col-12 col-md-6 col-xl-4">
-        <article class="card h-100 rulebook-volume">
-          <div class="rulebook-volume-visual">
-            {% if object.preview_image_de %}
-              <img src="{{ object.preview_image_de.url }}" alt="{{ object.book_title }}">
-            {% else %}
-              <div class="rulebook-volume-sigil" aria-hidden="true">
-                <i class="gi gi-delapouite-rule-book"></i>
-              </div>
-            {% endif %}
-            <div class="rulebook-volume-shade"></div>
-            <div class="rulebook-volume-heading">
-              <div class="rulebook-volume-world">{{ object.world }}</div>
-              <h2>{{ object.book_title }}</h2>
-              {% if object.book_claim %}
-                <div class="rulebook-volume-claim">{{ object.book_claim }}</div>
-              {% endif %}
-            </div>
-          </div>
-
-          <div class="card-body rulebook-volume-body">
-            {% if object.description %}
-              <div class="rulebook-volume-description">
-                {{ object.description|phasesix_markup }}
-              </div>
-            {% endif %}
-          </div>
-
-          <div class="rulebook-volume-actions">
-            {% if object.pdf_online_de %}
-              <a download href="{{ object.pdf_online_de.url }}"
-                 class="btn btn-primary">
-                <i class="fas fa-file-download me-2" aria-hidden="true"></i>
-                {% trans 'Download german' %}
-              </a>
-            {% endif %}
-            {% if object.pdf_online_en %}
-              <a download href="{{ object.pdf_online_en.url }}"
-                 class="btn btn-outline-primary">
-                <i class="fas fa-file-download me-2" aria-hidden="true"></i>
-                {% trans 'Download english' %}
-              </a>
-            {% endif %}
-          </div>
-        </article>
-      </div>
-    {% empty %}
-      <div class="col-12 col-lg-8">
-        <div class="rulebook-download-empty text-center">
-          <i class="gi gi-delapouite-rule-book" aria-hidden="true"></i>
-          <p class="mb-0">{% trans "No rulebook downloads are available." %}</p>
-        </div>
-      </div>
-    {% endfor %}
-  </div>
+  {% if books %}
+    <p class="worldbook-intro">{% trans "Each book is a complete game, free to download." %}</p>
+    <div class="worldbook-shelf">
+      {% for entry in books %}
+        {% include "rulebook/_worldbook.html" %}
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="rulebook-download-empty text-center">
+      <i class="gi gi-delapouite-rule-book" aria-hidden="true"></i>
+      <p class="mb-0">{% trans "No rulebook downloads are available." %}</p>
+    </div>
+  {% endif %}
 {% endblock %}

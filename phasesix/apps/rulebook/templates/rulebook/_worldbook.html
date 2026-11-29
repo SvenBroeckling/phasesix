@@ -1,0 +1,87 @@
+{% load i18n rules_extras thumbnail %}
+{% with book=entry.book %}
+  <article class="worldbook worldbook--{{ entry.brand }}"
+           id="book-{{ book.pk }}"
+           aria-labelledby="book-{{ book.pk }}-title"
+           style="--worldbook-heading-font: '{{ book.book_heading_font }}'; --worldbook-body-font: '{{ book.book_body_font }}'">
+    <div class="worldbook-head">
+      <div class="worldbook-cover">
+        {% if entry.preview_image %}
+          {% thumbnail entry.preview_image "400x566" crop="center" as cover %}
+            <img src="{{ cover.url }}" width="{{ cover.width }}" height="{{ cover.height }}"
+                 {% if forloop.counter > 2 %}loading="lazy"{% endif %}
+                 alt="{% blocktrans with title=book.book_title %}Title page of {{ title }}{% endblocktrans %}">
+          {% endthumbnail %}
+        {% else %}
+          {# No rendered title page yet: the book's title image with its title, like the PDF's first page. #}
+          {% thumbnail book.book_title_image "400x566" crop="center" as cover %}
+            <img src="{{ cover.url }}" width="{{ cover.width }}" height="{{ cover.height }}"
+                 {% if forloop.counter > 2 %}loading="lazy"{% endif %} alt="">
+          {% endthumbnail %}
+          <span class="worldbook-cover-title" aria-hidden="true">{{ book.book_title }}</span>
+        {% endif %}
+      </div>
+
+      <div class="worldbook-heading">
+        <h2 class="worldbook-title" id="book-{{ book.pk }}-title">{{ book.book_title }}</h2>
+        {% if book.book_claim %}
+          <p class="worldbook-claim">{{ book.book_claim }}</p>
+        {% endif %}
+      </div>
+
+      {% if book.description %}
+        <div class="worldbook-description">{{ book.description|phasesix_markup }}</div>
+      {% endif %}
+    </div>
+
+    {% if entry.rows %}
+      <table class="worldbook-downloads">
+        <caption class="visually-hidden">
+          {% blocktrans with title=book.book_title %}Downloads for {{ title }}{% endblocktrans %}
+        </caption>
+        <thead>
+          <tr>
+            <td></td>
+            {% for code, name in entry.languages %}
+              <th scope="col" lang="{{ code }}">{{ name }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in entry.rows %}
+            <tr>
+              <th scope="row">{{ row.label }}</th>
+              {% for file in row.cells %}
+                <td>
+                  {% if file %}
+                    <a class="worldbook-file" href="{{ file.url }}" download>
+                      <i class="fas fa-file-download" aria-hidden="true"></i>
+                      <span class="worldbook-file-type">PDF</span>{% if file.size %} <span class="worldbook-file-size">{{ file.size|filesizeformat }}</span>{% endif %}
+                      <span class="visually-hidden">: {{ row.label }}, <span lang="{{ file.language }}">{{ file.language_name }}</span></span>
+                    </a>
+                  {% else %}
+                    <span class="worldbook-file-missing" title="{% trans 'Not available yet' %}">
+                      <span aria-hidden="true">&ndash;</span>
+                      <span class="visually-hidden">{% trans "Not available yet" %}</span>
+                    </span>
+                  {% endif %}
+                </td>
+              {% endfor %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <div class="worldbook-soon">
+        <p class="worldbook-soon-title">{% trans "No PDF yet" %}</p>
+        <p class="mb-0">{% trans "This book is still in the works. The rulebook and the character sheet will be here once it is out." %}</p>
+      </div>
+    {% endif %}
+
+    {% if entry.website_host %}
+      <a class="worldbook-website" href="{{ book.book_website }}">
+        <i class="fas fa-globe" aria-hidden="true"></i>{{ entry.website_host }}
+      </a>
+    {% endif %}
+  </article>
+{% endwith %}
