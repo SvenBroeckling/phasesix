@@ -157,8 +157,17 @@ class CharacterRecipeActionView(View):
                 character_recipe = CharacterRecipe.objects.select_for_update().get(
                     id=character_recipe.id
                 )
-                if not character_recipe.brew():
+                result = character_recipe.brew(user=request.user)
+                if result is None:
                     return JsonResponse({"status": "not_possible"}, status=400)
+            return JsonResponse(
+                {
+                    "status": "ok",
+                    "brewed": result.brewed,
+                    "successes": result.successes,
+                    "successes_needed": result.needed,
+                }
+            )
         elif mode == "use":
             if not character_recipe.use_prepared():
                 return JsonResponse({"status": "not_possible"}, status=400)

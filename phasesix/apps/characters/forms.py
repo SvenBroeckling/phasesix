@@ -152,4 +152,6 @@ class CreateCharacterDataForm(forms.Form):
         empty_label=_("None"),
         label=_("Entity"),
     )
-    attitude = forms.IntegerField(label=_("Attitude"), required=True, initial=50)
+    attitude = forms.IntegerField(
+        label=_("Attitude"), required=True, initial=50, min_value=0, max_value=100
+    )

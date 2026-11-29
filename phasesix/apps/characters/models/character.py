@@ -10,6 +10,7 @@ from decimal import ROUND_FLOOR, Decimal
 
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
 from django.db.models import F, Max, Sum, Value
 from django.db.models.functions import Coalesce, Greatest, Least
@@ -227,7 +228,12 @@ class Character(
         null=True,
         on_delete=models.SET_NULL,
     )
-    attitude = models.IntegerField(_("attitude"), default=50)
+    # 0 (evil) to 100 (good), RB5.
+    attitude = models.IntegerField(
+        _("attitude"),
+        default=50,
+        validators=[MinValueValidator(0), MaxValueValidator(100)],
+    )
     grace = models.IntegerField(_("grace"), default=0)
 
     backdrop_image = models.ImageField(
@@ -1140,10 +1146,11 @@ class Character(
         self.save()
 
     def modify_attitude(self, mode):
+        """Raise or lower the attitude by 5, within 0 to 100."""
         if mode == "restore":
-            self.attitude += 5
+            self.attitude = min(self.attitude + 5, 100)
         elif mode == "use":
-            self.attitude -= 5
+            self.attitude = max(self.attitude - 5, 0)
         self.save()
 
     def modify_dice(self, mode):

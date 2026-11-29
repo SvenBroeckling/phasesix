@@ -1,5 +1,7 @@
 """Recipes a character knows and brews."""
 
+from dataclasses import dataclass
+
 from django.db import models
 from django.db.models import Sum, Value
 from django.db.models.functions import Coalesce
@@ -27,6 +29,17 @@ class CharacterRecipeQuerySet(models.QuerySet):
             for character_recipe in self.with_recipe_details()
             if character_recipe.can_brew
         )
+
+
+@dataclass(frozen=True)
+class BrewResult:
+    """What a brew came to: the dice (None when the campaign rolls with real
+    dice), the successes they gave and needed, and whether it was brewed."""
+
+    dice: list | None
+    successes: int | None
+    needed: int
+    brewed: bool
 
 
 class CharacterRecipe(models.Model):
@@ -138,9 +151,48 @@ class CharacterRecipe(models.Model):
         self.remove_ingredient_quantity(ingredient, quantity)
         return quantity
 
-    def brew(self):
+    @property
+    def brewing_knowledge(self):
+        return self.recipe.brewing_knowledge
+
+    @property
+    def brewing_dice(self):
+        """The brewing roll's dice: the knowledge with its skill
+        (``Character.knowledge_breakdown``); 0 without a brewing knowledge."""
+        knowledge = self.brewing_knowledge
+        if knowledge is None:
+            return 0
+        return max(self.character.knowledge_breakdown(knowledge).total, 0)
+
+    @property
+    def brewing_minimum_roll(self):
+        """The character's minimum roll plus the difficulty's modifier."""
+        return (
+            self.character.minimum_roll + self.recipe.difficulty.minimum_roll_modifier
+        )
+
+    @property
+    def successes_needed(self):
+        return self.recipe.difficulty.successes_needed
+
+    def brew(self, user=None):
+        """Brew once (RB5): use up the ingredients and roll the brewing roll
+        (``brewing_dice`` against ``brewing_minimum_roll``, a die of 11 or more
+        counting extra successes as everywhere). With ``successes_needed`` it
+        yields the expected amount; otherwise nothing, the ingredients are
+        gone. In a campaign that rolls with real dice the site can't judge the
+        roll: the brew counts as made, and the group takes it back on a
+        failure ("Use"). Returns a :class:`BrewResult`, or None when
+        ingredients are missing."""
+        from apps.campaigns.consumers import roll_and_send
+        from apps.characters.utils import crit_successes
+
         if not self.can_brew:
-            return False
+            return None
+        knowledge = self.brewing_knowledge
+        dice = self.brewing_dice
+        minimum = self.brewing_minimum_roll
+        needed = self.successes_needed
 
         for ingredient in self.recipe.recipeingredient_set.select_related("ingredient"):
             remaining = ingredient.quantity
@@ -157,9 +209,29 @@ class CharacterRecipe(models.Model):
                 else:
                     obj.save()
 
-        self.prepared_amount += self.expected_amount
-        self.save(update_fields=["prepared_amount"])
-        return True
+        rolled = roll_and_send(
+            self.character_id,
+            f"{dice}d6",
+            header=str(_("Brew: %(recipe)s") % {"recipe": self.recipe.name}),
+            description=str(
+                _("%(knowledge)s, %(successes)s successes needed")
+                % {
+                    "knowledge": knowledge.name if knowledge else "-",
+                    "successes": needed,
+                }
+            ),
+            minimum_roll=minimum,
+            user=user,
+        )
+        if rolled is None:
+            successes, brewed = None, True
+        else:
+            successes = sum(1 + crit_successes(d) for d in rolled if d >= minimum)
+            brewed = successes >= needed
+        if brewed:
+            self.prepared_amount += self.expected_amount
+            self.save(update_fields=["prepared_amount"])
+        return BrewResult(rolled, successes, needed, brewed)
 
     def use_prepared(self):
         if self.prepared_amount <= 0:

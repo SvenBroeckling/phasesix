@@ -173,6 +173,10 @@ class DumpApiViewRecipeTests(TestCase):
                             "description": "Restores health",
                             "category": "Potions",
                             "difficulty": "Simple",
+                            "knowledge": None,
+                            "knowledge_skill": None,
+                            "minimum_roll_modifier": 0,
+                            "successes_needed": 1,
                             "expected_amount": 2,
                             "result_item": "Healing draught",
                             "ingredients": [
@@ -542,7 +546,8 @@ class DumpApiViewWorldScopingTests(TestCase):
 
 class DumpApiViewRulesExportTests(TestCase):
     """Keys the LaTeX rulebook prints: lineage base values on lineage templates,
-    the skill of a knowledge modifier and a weapon's rarity."""
+    the skill of a knowledge modifier, a weapon's rarity, a recipe's brewing
+    roll and the entities' alignment."""
 
     def setUp(self):
         user = User.objects.create_user(username="dump-user")
@@ -820,6 +825,70 @@ class DumpApiViewRulesExportTests(TestCase):
                 },
             ],
         )
+
+    def test_a_recipe_exports_its_brewing_roll(self):
+        from apps.potions.models import Recipe, RecipeCategory, RecipeDifficulty
+
+        self.cooking.name_en = "Alchemy"
+        self.cooking.save()
+        hard = RecipeDifficulty.objects.create(
+            name_en="Hard", minimum_roll_modifier=2, successes_needed=3
+        )
+        category = RecipeCategory.objects.create(name_en="Poisons")
+        for name, knowledge in (("Venom", self.hacking), ("Tonic", None)):
+            recipe = Recipe.objects.create(
+                name_en=name, category=category, difficulty=hard, knowledge=knowledge
+            )
+            recipe.extensions.add(self.core)
+
+        recipes = self.dump("recipes")
+
+        self.assertEqual(
+            {
+                name: (
+                    r["knowledge"],
+                    r["knowledge_skill"],
+                    r["minimum_roll_modifier"],
+                    r["successes_needed"],
+                )
+                for name, r in recipes.items()
+                if name in ("Venom", "Tonic")
+            },
+            # Without a knowledge of its own: the default, Alchemy.
+            {"Venom": ("Hacking", "Mechanics", 2, 3), "Tonic": ("Alchemy", None, 2, 3)},
+        )
+
+    def test_entities_export_their_alignment(self):
+        from apps.pantheon.models import Entity, EntityCategory
+
+        gods = EntityCategory.objects.create(name_en="Gods")
+        for name, alignment in (("Algor", "good"), ("Morrak", "evil"), ("Wind", None)):
+            entity = Entity.objects.create(
+                name_en=name,
+                category=gods,
+                **({"alignment": alignment} if alignment else {}),
+            )
+            entity.extensions.add(self.core)
+
+        entities = self.dump("entities")
+
+        self.assertEqual(
+            {
+                name: (e["alignment"], e["alignment_code"])
+                for name, e in entities.items()
+            },
+            {
+                "Algor": ("good", "good"),
+                "Morrak": ("evil", "evil"),
+                "Wind": ("neutral", "neutral"),
+            },
+        )
+        self.assertTrue(
+            Entity.objects.get(name_en="Algor").is_opposed_to(
+                Entity.objects.get(name_en="Morrak")
+            )
+        )
+        self.assertFalse(Entity.objects.get(name_en="Wind").is_opposed_to("evil"))
 
 
 class DumpApiViewVehicleTests(TestCase):

@@ -326,6 +326,35 @@ class RulesObjectWriteTest(RulesObjectTestCase):
         mod = BodyModification.objects.get(pk=self.objects["body-modifications"][0].pk)
         self.assertEqual((mod.rarity, mod.activation), ("r", "a"))
 
+    def test_brewing_knowledge_and_entity_alignment_are_writable(self):
+        """RB5: projekt-2070 fills a recipe's knowledge and an entity's alignment."""
+        from apps.pantheon.models import Entity, EntityCategory
+        from apps.rules.models import Knowledge
+
+        Knowledge.objects.create(name_de="Alchemie", name_en="Alchemy")
+        path = self.path("recipes", "core")
+        self.write(path, {"knowledge": "Alchemy"}, token=self.admin_token)
+        recipe = Recipe.objects.get(pk=self.objects["recipes"][0].pk)
+        self.assertEqual(recipe.knowledge.name_en, "Alchemy")
+        self.assertIn(
+            "brewing roll: Alchemy, minimum roll +0, 1 successes",
+            self.read(path, token=self.admin_token)["text"],
+        )
+
+        gods = EntityCategory.objects.create(name_de="Götter", name_en="Gods")
+        entity = Entity.objects.create(name_de="Algor", category=gods)
+        entity.extensions.add(self.core)
+        path = f"/entities/{entity.pk}.md"
+        self.write(path, {"alignment": "evil"}, token=self.admin_token)
+        entity.refresh_from_db()
+        self.assertEqual(entity.alignment, "evil")
+        self.assertIn(
+            "alignment: evil (evil)", self.read(path, token=self.admin_token)["text"]
+        )
+        self.write(
+            path, {"alignment": "chaotic"}, token=self.admin_token, expect_error=True
+        )
+
     def test_lists_replace_and_invalid_values_are_refused(self):
         path = self.path("templates")
         self.write(
