@@ -6,9 +6,13 @@
   `character` (id), or `campaign` (id) with optional `foe_token` (a table token's uuid, the dice
   land on it; the table's foe panel).
   `compact` shows only the dice (an entry's head); `aria_label` then names the roll.
+  A pool (`dice`) of 0 or less can't be rolled on its own (the rulebook, BR2: only with bonus or destiny dice, no
+  floor of one die): the button is disabled and says so.
 {% endcomment %}
+{% trans "0 dice or fewer: only with bonus or destiny dice" as no_dice_note %}
 <button type="button" class="btn btn-primary sidebar-roll dice-roll{% if compact %} is-compact{% endif %}"{% if aria_label %}
-        aria-label="{{ aria_label }}"{% endif %}
+        aria-label="{{ aria_label }}"{% endif %}{% if not dice_roll and dice <= 0 %}
+        disabled title="{{ no_dice_note }}"{% endif %}
         data-dice-roll="{% if dice_roll %}{{ dice_roll }}{% else %}{{ dice }}d6{% endif %}"
         data-dice-header="{{ header }}"
         data-dice-description="{{ description|default:'' }}"{% if character %}
@@ -17,6 +21,6 @@
         data-dice-foe-token="{{ foe_token }}"{% endif %}{% if save_to %}
         data-dice-save-to="{{ save_to }}"{% endif %}>
   <i class="fas fa-dice-five fa-fw" aria-hidden="true"></i>
-  {% if not compact %}<span class="sidebar-roll-label">{% if label %}{{ label }}{% else %}{% trans "Roll" %}{% endif %}</span>{% endif %}
+  {% if not compact %}<span class="sidebar-roll-label">{% if label %}{{ label }}{% else %}{% trans "Roll" %}{% endif %}{% if not dice_roll and dice <= 0 %}<small>{{ no_dice_note }}</small>{% endif %}</span>{% endif %}
   <span class="sidebar-roll-dice">{% if dice_roll %}{{ dice_roll|dice_label }}{% else %}{{ dice }}{% trans "d6" %}{% endif %}</span>
 </button>

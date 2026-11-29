@@ -197,8 +197,14 @@ class CharacterRecipeMechanicTests(TestCase):
         )
         self.client.force_login(self.user)
 
+    @patch(
+        "apps.characters.models.recipes.CharacterRecipe.brewing_pool",
+        return_value=3,
+    )
     @patch("apps.campaigns.consumers.roll_and_send")
-    def test_brew_rolls_and_uses_up_the_ingredients_either_way(self, roll_and_send):
+    def test_brew_rolls_and_uses_up_the_ingredients_either_way(
+        self, roll_and_send, _pool
+    ):
         """RB5: the brewing roll needs the difficulty's successes against the
         minimum roll plus its modifier (an 11 counts twice); a failure uses up
         the ingredients and brews nothing; real dice count as brewed."""
@@ -235,6 +241,94 @@ class CharacterRecipeMechanicTests(TestCase):
                     or 0,
                     left,
                 )
+
+    def brew(self, **data):
+        return self.client.post(
+            reverse(
+                "characters:recipe_action",
+                kwargs={"pk": self.character_recipe.id, "mode": "brew"},
+            ),
+            data,
+        )
+
+    @patch("apps.campaigns.consumers.roll_and_send")
+    def test_a_pool_of_zero_or_less_rolls_only_bonus_and_destiny_dice(
+        self, roll_and_send
+    ):
+        """BR2: without dice the brew is refused (nothing used up, for the form
+        with its reason); spent bonus dice roll alone against the minimum roll,
+        destiny dice on their own from 4; both are spent."""
+        from apps.rules.models import TemplateModifier
+
+        herbs = CharacterItem.objects.create(
+            character=self.character, item=self.herb, quantity=3
+        )
+        self.assertEqual(self.character_recipe.brewing_pool(), 0)
+
+        response = self.brew()
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["status"], "needs_dice")
+        response = self.brew(brew_form="1")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("error", response.context)
+        roll_and_send.assert_not_called()
+        herbs.refresh_from_db()
+        self.assertEqual(herbs.quantity, 3)
+
+        lucky = Template.objects.create(
+            name_de="Glück",
+            category=TemplateCategory.objects.create(name_de="Talente"),
+        )
+        for aspect in ("base_bonus_dice", "base_destiny_dice"):
+            TemplateModifier.objects.create(
+                template=lucky, aspect=aspect, aspect_modifier=3
+            )
+        self.character.add_template(lucky)
+        roll_and_send.side_effect = [[6, 2], [4]]
+        response = self.brew(brew_form="1", bonus_dice="2", destiny_dice="1")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            [
+                (call.args[1], call.kwargs["minimum_roll"])
+                for call in roll_and_send.call_args_list
+            ],
+            [("2d6", self.lineage.base_minimum_roll), ("1d6", 4)],
+        )
+        self.character.refresh_from_db()
+        self.assertEqual(
+            (self.character.bonus_dice_used, self.character.destiny_dice_used), (2, 1)
+        )
+        # 6 and the destiny 4 succeed: 2 successes, 1 needed.
+        self.character_recipe.refresh_from_db()
+        self.assertEqual(self.character_recipe.prepared_amount, 2)
+
+    @patch("apps.campaigns.consumers.roll_and_send", return_value=[5])
+    def test_the_brewer_picks_the_knowledge_to_roll(self, roll_and_send):
+        """BR2: the recipe's knowledge first, then the character's others; the
+        chosen one sets the pool; an unknown one is refused."""
+        from apps.rules.models import Knowledge, TemplateModifier
+
+        alchemy = Knowledge.objects.create(name_de="Alchemie", name_en="Alchemy")
+        herbs_lore = Knowledge.objects.create(name_de="Kräuterkunde")
+        trained = Template.objects.create(
+            name_de="Kräuterweib",
+            category=TemplateCategory.objects.create(name_de="Berufe"),
+        )
+        TemplateModifier.objects.create(
+            template=trained, knowledge=herbs_lore, knowledge_modifier=2
+        )
+        self.character.add_template(trained)
+        CharacterItem.objects.create(
+            character=self.character, item=self.herb, quantity=3
+        )
+
+        row = CharacterRecipe.objects.get(pk=self.character_recipe.pk)
+        self.assertEqual(row.brewing_options, [(alchemy, 0), (herbs_lore, 2)])
+
+        self.assertEqual(self.brew(brew_form="1", knowledge="999999").status_code, 404)
+        response = self.brew(brew_form="1", knowledge=str(herbs_lore.pk))
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(roll_and_send.call_args.args[1], "2d6")
 
     def test_the_brewing_knowledge_defaults_to_alchemy_then_chemistry(self):
         from apps.rules.models import Knowledge

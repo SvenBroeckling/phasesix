@@ -73,7 +73,8 @@
                           data-dice-roll="{% if roll.dice_roll %}{{ roll.dice_roll }}{% else %}{{ roll.dice }}d6{% endif %}"
                           data-dice-header="{{ roll.header }}"
                           data-dice-description="{% if roll.dice_roll %}{{ roll.dice_roll }}{% else %}{{ roll.dice }}{% trans 'd6' %}{% endif %}"
-                          data-dice-character="{{ object.id }}">
+                          data-dice-character="{{ object.id }}"{% if not roll.dice_roll and roll.dice <= 0 %}
+                          disabled title="{% trans '0 dice or fewer: only with bonus or destiny dice' %}"{% endif %}>
                     <i class="fas fa-dice-five" aria-hidden="true"></i>
                     <span>{{ roll.label }}</span>
                     <span class="body-mod-roll-dice">{% if roll.dice_roll %}{{ roll.dice_roll }}{% else %}{{ roll.dice }}{% trans "d6" %}{% endif %}</span>

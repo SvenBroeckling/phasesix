@@ -2190,3 +2190,51 @@
     animation: none;
   }
 }
+
+/* The recipe sidebar's brew form (characters/sidebar/_brew_form.html): the knowledge with its pool,
+   the bonus and destiny dice to spend, the hint for a pool of 0 or less. */
+.brew-form {
+  display: grid;
+  gap: 0.45rem;
+  width: 100%;
+
+  .form-label {
+    margin-bottom: 0;
+    color: var(--bs-secondary-color);
+    font-size: 0.85rem;
+  }
+}
+
+.brew-form-hint {
+  margin: 0;
+  color: var(--bs-secondary-color);
+  font-size: 0.8rem;
+
+  &.is-zero {
+    color: var(--bs-warning-text-emphasis);
+  }
+}
+
+.brew-form-error {
+  margin: 0;
+  padding: 0.35rem 0.6rem;
+  border-left: 2px solid var(--bs-danger);
+  background: rgba(var(--bs-danger-rgb), 0.08);
+  font-size: 0.88rem;
+}
+
+.brew-form-dice {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 0.5rem;
+}
+
+.brew-form-die {
+  display: grid;
+  gap: 0.2rem;
+  font-size: 0.85rem;
+
+  small {
+    color: var(--bs-secondary-color);
+  }
+}

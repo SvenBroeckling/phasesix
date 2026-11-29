@@ -43,9 +43,15 @@
 
       {% if may_edit %}
         <div class="btn-group w-100">
+          {# A pool of 0 or less needs bonus or destiny dice: the recipe's sidebar has the brew form for them. #}
           <button class="btn btn-sm btn-primary {% if not character_recipe.can_brew %}disabled{% endif %}"
-                  data-action-trigger-event-after="refresh-character-recipes,refresh-character-gear,sidebar-right-refresh"
-                  data-action-trigger-url="{% url 'characters:recipe_action' pk=character_recipe.id mode='brew' %}">
+                  {% if character_recipe.brewing_dice > 0 %}
+                    data-action-trigger-event-after="refresh-character-recipes,refresh-character-gear,sidebar-right-refresh"
+                    data-action-trigger-url="{% url 'characters:recipe_action' pk=character_recipe.id mode='brew' %}"
+                  {% else %}
+                    data-sidebar-right-title="{{ character_recipe.recipe.name }}"
+                    data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=character_recipe.id sidebar_template="recipe" %}"
+                  {% endif %}>
             <i class="gi gi-lorc-cauldron"></i> {% trans "Brew" %}
             {% if character_recipe.expected_amount > 1 %}({{ character_recipe.expected_amount }}){% endif %}
           </button>

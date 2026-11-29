@@ -1,0 +1,66 @@
+{% load i18n %}
+{% comment %}
+  The recipe sidebar's brew form (BR2): the knowledge to roll (the recipe's first; another one if the game master
+  allows it, with no penalty) with its pool, and the bonus and destiny dice to spend. A pool of 0 or less rolls
+  nothing: only spent bonus and destiny dice are rolled, there is no floor of one die. A fetch form: on success the
+  recipe, the gear and the sidebar reload; when it can't brew, the server sends this form again with the reason
+  (into its own .fetch-form-container). Needs `object` (the CharacterRecipe) and `error` if any.
+{% endcomment %}
+{% with character=object.character options=object.brewing_options %}
+  <div class="fetch-form-container">
+    <form class="brew-form"
+          data-fetch-form="true"
+          data-fetch-form-event-after="refresh-character-recipes,refresh-character-gear,sidebar-right-refresh"
+          action="{% url 'characters:recipe_action' pk=object.id mode='brew' %}"
+          method="post">
+      {% csrf_token %}
+      <input type="hidden" name="brew_form" value="1">
+      {% if error %}<p class="brew-form-error" role="alert">{{ error }}</p>{% endif %}
+
+      {% if options %}
+        <label class="form-label" for="brew-knowledge-{{ object.id }}">{% trans "Knowledge to roll" %}</label>
+        <select class="form-select form-select-sm" name="knowledge" id="brew-knowledge-{{ object.id }}"
+                data-brew-knowledge aria-describedby="brew-knowledge-hint-{{ object.id }}">
+          {% for knowledge, pool in options %}
+            <option value="{{ knowledge.pk }}" data-brew-pool="{{ pool }}">
+              {{ knowledge }}{% if knowledge.skill %} ({{ knowledge.skill }}){% endif %}:
+              {% blocktrans count dice=pool %}{{ dice }} die{% plural %}{{ dice }} dice{% endblocktrans %}{% if forloop.first %}, {% trans "the recipe's" %}{% endif %}{% if pool <= 0 %}, {% trans "needs bonus or destiny dice" %}{% endif %}
+            </option>
+          {% endfor %}
+        </select>
+        <p class="brew-form-hint" id="brew-knowledge-hint-{{ object.id }}">
+          {% trans "Another related knowledge counts if the game master allows it." %}
+        </p>
+      {% endif %}
+
+      {% if character.bonus_dice_free > 0 or character.destiny_dice_free > 0 %}
+        <div class="brew-form-dice">
+          {% if character.bonus_dice_free > 0 %}
+            <label class="brew-form-die">
+              <span>{% trans "Bonus dice" %} <small>({% blocktrans with free=character.bonus_dice_free %}{{ free }} left{% endblocktrans %})</small></span>
+              <input class="form-control form-control-sm" type="number" name="bonus_dice" value="0" min="0" max="{{ character.bonus_dice_free }}">
+            </label>
+          {% endif %}
+          {% if character.destiny_dice_free > 0 %}
+            <label class="brew-form-die">
+              <span>{% trans "Destiny dice" %} <small>({% blocktrans with free=character.destiny_dice_free %}{{ free }} left{% endblocktrans %})</small></span>
+              <input class="form-control form-control-sm" type="number" name="destiny_dice" value="0" min="0" max="{{ character.destiny_dice_free }}">
+            </label>
+          {% endif %}
+        </div>
+      {% endif %}
+
+      {# Shown while the chosen knowledge has a pool of 0 or less (js/brew_form.js keeps it in step). #}
+      <p class="brew-form-hint is-zero" data-brew-zero-hint{% if object.brewing_dice > 0 %} hidden{% endif %}>
+        {% trans "With 0 dice or fewer the brew can't be rolled on its own: spend bonus or destiny dice, and only those are rolled." %}
+      </p>
+
+      <button type="submit" class="btn btn-primary sidebar-roll w-100"{% if not object.can_brew %} disabled{% endif %}>
+        <span class="form-submit-spinner spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+        <i class="gi gi-lorc-cauldron" aria-hidden="true"></i>
+        <span class="sidebar-roll-label">{% trans 'Brew' %}{% if object.expected_amount > 1 %}<small>&times;{{ object.expected_amount }}</small>{% endif %}</span>
+        <span class="sidebar-roll-dice"><span data-brew-dice>{{ object.brewing_dice }}</span>{% trans "d6" %}</span>
+      </button>
+    </form>
+  </div>
+{% endwith %}
