@@ -196,7 +196,7 @@
 [data-table-brand="sternlos"] .table-toast,
 [data-table-brand="sternlos"] .table-panel,
 [data-table-brand="sternlos"] .table-gminfo-card {
-  --sternlos-hud: rgba(63, 224, 232, 0.8);
+  --sternlos-hud: rgba(86, 191, 198, 0.5);
 
   border-radius: 0;
   background-image:
@@ -217,16 +217,11 @@
     10px 2px, 2px 10px, 10px 2px, 2px 10px;
 }
 
-/* The tool bar is a lit sign over a caution band. */
+/* The tool bar is a quiet sign: a thin magenta frame, no glow (ST4: the brighter version overloaded the eye). */
 [data-table-brand="sternlos"] .table-hud__bar {
-  border-color: rgba(var(--table-accent-rgb), 0.55);
-  box-shadow:
-    0 0 1rem rgba(var(--table-accent-rgb), 0.3),
-    0 3px 0 -1px #ffa53d;
+  border-color: rgba(var(--table-accent-rgb), 0.4);
 }
 
 [data-table-brand="sternlos"] .table-gminfo-card {
-  box-shadow:
-    0 0 1.6rem rgba(var(--table-accent-rgb), 0.25),
-    0 18px 50px rgba(var(--table-black-rgb), 0.6);
+  box-shadow: 0 18px 50px rgba(var(--table-black-rgb), 0.6);
 }
