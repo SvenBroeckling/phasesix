@@ -357,8 +357,7 @@ class CreateTemplateForm(CreateHomebrewForm):
     def save(self, commit=True):
         template = super().save(commit=commit)
         if self.character is not None and self.cleaned_data["add_to_character"]:
-            self.character.charactertemplate_set.create(template=template)
-            self.character.clear_aspect_modifiers_cache()
+            self.character.add_template(template)
         return template
 
 

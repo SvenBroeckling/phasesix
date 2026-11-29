@@ -219,6 +219,7 @@ class CreateCharacterDataView(CreationScopeMixin, FormView):
             currency_map=form.cleaned_data["currency_map"],
             date_of_birth=form.cleaned_data["date_of_birth"],
             lineage=form.cleaned_data["lineage"],
+            health=form.cleaned_data["lineage"].base_max_health,
             size=form.cleaned_data["size"],
             weight=form.cleaned_data["weight"],
             entity=form.cleaned_data["entity"],

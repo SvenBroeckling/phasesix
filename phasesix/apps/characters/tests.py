@@ -8,7 +8,7 @@ import subprocess
 import textwrap
 from base64 import b64encode
 from decimal import Decimal
-from io import BytesIO
+from io import BytesIO, StringIO
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import skipUnless
@@ -1869,6 +1869,129 @@ class NpcOnlyTemplateTests(TestCase):
         )
         self.assertEqual(response.status_code, 404)
         self.assertFalse(self.pc.charactertemplate_set.exists())
+
+
+class TemplateHealthTests(TestCase):
+    """A template's health bonus arrives healed, the damage taken stays taken,
+    and a lower max clamps the health (TW1)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.rules.models import TemplateModifier
+
+        cls.owner = User.objects.create_user("template-health-owner")
+        world = Extension.objects.create(
+            name_de="World", identifier="tw1-world", type="w"
+        )
+        category = TemplateCategory.objects.create(
+            name_de="Talent", allow_at_character_creation=True
+        )
+
+        def template(name, max_health):
+            obj = Template.objects.create(name_de=name, category=category, cost=1)
+            obj.extensions.add(world)
+            TemplateModifier.objects.create(
+                template=obj, aspect="base_max_health", aspect_modifier=max_health
+            )
+            return obj
+
+        cls.tough = template("Zäh", 2)
+        cls.frail = template("Gebrechlich", -3)
+        # The lineage's base is 6.
+        cls.character = make_character(cls.owner, reputation=10, health=3)
+        cls.character.extensions.add(world)
+
+    def setUp(self):
+        self.client.force_login(self.owner)
+
+    def health(self):
+        character = Character.objects.get(pk=self.character.pk)
+        return character.health, character.max_health
+
+    def test_the_model_heals_the_rise_and_clamps_the_fall(self):
+        character = self.character
+        character.add_template(self.tough)
+        self.assertEqual((character.health, character.max_health), (5, 8))
+        self.assertEqual(self.health(), (5, 8))
+        # Adding it again changes nothing.
+        character.add_template(self.tough)
+        self.assertEqual(self.health(), (5, 8))
+        # A lower max clamps the health, removing that template heals the rise.
+        character.add_template(self.frail)
+        self.assertEqual(self.health(), (5, 5))
+        character.remove_template(self.frail)
+        self.assertEqual(self.health(), (8, 8))
+        # Removing a bonus never leaves the health above the max.
+        character.remove_template(self.tough)
+        self.assertEqual(self.health(), (6, 6))
+        # An object that read its health before another one changed it keeps
+        # the change: the update runs on the database's value.
+        Character.objects.filter(pk=character.pk).update(health=2)
+        character.add_template(self.tough)
+        self.assertEqual(self.health(), (4, 8))
+
+    def test_the_sheet_and_the_creation_step_heal_the_rise(self):
+        url = reverse(
+            "characters:xhr_character_objects",
+            kwargs={"pk": self.character.pk, "object_type": "template"},
+        )
+        self.client.post(url, {"action": "add", "object_id": self.tough.pk})
+        self.assertEqual(self.health(), (5, 8))
+        row = self.character.charactertemplate_set.get()
+        self.client.delete(f"{url}?object_id={row.pk}")
+        self.assertEqual(self.health(), (5, 6))
+
+        pk = {"pk": self.character.pk}
+        self.client.post(
+            reverse("characters:xhr_constructed_add_template", kwargs=pk),
+            {"template_id": self.tough.pk},
+        )
+        self.assertEqual(self.health(), (7, 8))
+        self.client.post(
+            reverse("characters:xhr_constructed_remove_template", kwargs=pk),
+            {"template_id": self.tough.pk},
+        )
+        self.assertEqual(self.health(), (6, 6))
+
+    def test_the_admin_inline_heals_the_rise(self):
+        from phasesix.test_utils import admin_change_form_data
+
+        self.client.force_login(User.objects.create_superuser("tw1-admin"))
+        url = reverse("admin:characters_character_change", args=[self.character.pk])
+        data = admin_change_form_data(self.client.get(url))
+        data.update(
+            {
+                "charactertemplate_set-TOTAL_FORMS": "1",
+                "charactertemplate_set-0-template": str(self.tough.pk),
+            }
+        )
+        response = self.client.post(url, data)
+        self.assertEqual(response.status_code, 302, response.content[:2000])
+        self.assertEqual(self.health(), (5, 8))
+
+    def test_the_command_lists_and_fills_the_characters_below_their_max(self):
+        from django.core.management import call_command
+
+        full = make_character(self.owner, name="Full")
+        out = StringIO()
+        call_command("fill_template_wounds", "--dry-run", stdout=out)
+        self.assertIn(f"{self.character.slug}\t", out.getvalue())
+        self.assertIn("health 3/6", out.getvalue())
+        self.assertNotIn(full.slug, out.getvalue())
+        self.assertIn("1 characters below their max health.", out.getvalue())
+        self.assertEqual(self.health(), (3, 6))
+
+        # Only plot characters: this one is a PC.
+        out = StringIO()
+        call_command("fill_template_wounds", "--npcs", stdout=out)
+        self.assertIn("0 characters set to full health.", out.getvalue())
+
+        out = StringIO()
+        call_command(
+            "fill_template_wounds", "--character", self.character.slug, stdout=out
+        )
+        self.assertIn("1 characters set to full health.", out.getvalue())
+        self.assertEqual(self.health(), (6, 6))
 
 
 class CharacterTemplateStepTests(TestCase):

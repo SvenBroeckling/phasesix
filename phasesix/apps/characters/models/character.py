@@ -5,13 +5,14 @@ import os
 import random
 import uuid
 from collections import defaultdict
+from contextlib import contextmanager
 from decimal import ROUND_FLOOR, Decimal
 
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.db import models, transaction
-from django.db.models import Max, Sum, Value
-from django.db.models.functions import Coalesce
+from django.db.models import F, Max, Sum, Value
+from django.db.models.functions import Coalesce, Greatest, Least
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.functional import cached_property
@@ -1022,14 +1023,45 @@ class Character(
     def templates_with_combat_rules(self):
         return self.charactertemplate_set.filter(template__show_rules_in_combat=True)
 
+    @contextmanager
+    def health_following_max(self):
+        """Change the character's templates (or whatever else moves its max
+        health) inside this block, and its health follows the max (TW1).
+
+        When the max rises, the health rises by the same amount, so a new
+        template's health bonus arrives healed while the damage taken stays
+        taken (6/11 with +2 is 8/13). When it falls, the health is clamped to
+        the new max. It never goes below 0. The aspect modifier cache is
+        cleared before and after, so both maxima are read fresh.
+        """
+        self.clear_aspect_modifiers_cache()
+        before = self.max_health
+        yield
+        self.clear_aspect_modifiers_cache()
+        after = self.max_health
+        if after == before:
+            return
+        health = F("health") + (after - before) if after > before else F("health")
+        type(self).objects.filter(pk=self.pk).update(
+            health=Greatest(Least(health, Value(after)), Value(0))
+        )
+        self.refresh_from_db(fields=["health"])
+
     def add_template(self, template):
+        """Give the character ``template`` once; its health follows the max."""
         if not self.charactertemplate_set.filter(template=template).exists():
-            self.charactertemplate_set.create(template=template)
-            self.clear_aspect_modifiers_cache()
+            with self.health_following_max():
+                self.charactertemplate_set.create(template=template)
 
     def remove_template(self, template):
-        self.charactertemplate_set.filter(template=template).delete()
-        self.clear_aspect_modifiers_cache()
+        """Take every copy of ``template``; the health is clamped to the max."""
+        with self.health_following_max():
+            self.charactertemplate_set.filter(template=template).delete()
+
+    def remove_template_row(self, row_pk):
+        """Take one ``CharacterTemplate`` row (the sheet's remove)."""
+        with self.health_following_max():
+            self.charactertemplate_set.filter(pk=row_pk).delete()
 
     def refresh_from_db(self, using=None, fields=None, from_queryset=None):
         """A full reload also forgets the rows loaded once per object
@@ -1566,15 +1598,16 @@ class Character(
         return max(ic, rc, wc)
 
     def randomize(self, reputation):
-        while reputation > 0:
-            template = (
-                Template.objects.choosable_for(self)
-                .for_extensions(self.extensions)
-                .order_by("?")
-                .first()
-            )
-            self.charactertemplate_set.create(template=template)
-            reputation -= template.cost
+        with self.health_following_max():
+            while reputation > 0:
+                template = (
+                    Template.objects.choosable_for(self)
+                    .for_extensions(self.extensions)
+                    .order_by("?")
+                    .first()
+                )
+                self.charactertemplate_set.create(template=template)
+                reputation -= template.cost
         for _n in range(2):
             self.characterriotgear_set.create(
                 riot_gear=RiotGear.objects.for_extensions(self.extensions)

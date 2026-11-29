@@ -159,6 +159,11 @@ class CharacterAdmin(ModelAdmin):
             for inline in formset.forms
             if formset.model is CharacterVehicle and inline.instance.pk is None
         ]
+        if formset.model is CharacterTemplate:
+            # Added templates arrive healed, removed ones clamp (TW1).
+            with form.instance.health_following_max():
+                super().save_formset(request, form, formset, change)
+            return
         super().save_formset(request, form, formset, change)
         for vehicle in new:
             if vehicle.pk is not None:
