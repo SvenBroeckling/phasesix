@@ -68,6 +68,25 @@
   }
 }
 
+/* Phones: the budget stays stuck with the card list's search, so it takes one line there, the
+   label beside the value. */
+@media (max-width: 767.98px) {
+  .object-budget {
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    column-gap: 0.75rem;
+    padding: 0.35rem 0.7rem;
+  }
+
+  .object-budget-available {
+    font-size: 1.25rem;
+  }
+
+  .object-budget-message {
+    grid-column: 1 / -1;
+  }
+}
+
 /* Cards */
 
 .searchable-object-card[data-budget-cost] {

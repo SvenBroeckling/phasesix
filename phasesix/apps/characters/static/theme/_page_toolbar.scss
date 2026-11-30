@@ -279,6 +279,11 @@
 /* Sticky elements inside the page keep clear of the stuck toolbar */
 .page-toolbar ~ main .searchable-object-card-list-filters {
   top: calc(var(--page-toolbar-height, 0px) + 1rem);
+
+  // Phones: flush below the toolbar, so no card shows in a gap between them.
+  @media (max-width: 767.98px) {
+    top: var(--page-toolbar-height, 0px);
+  }
 }
 
 /* Phones and small tablets: the actions get a row of their own below the section tabs, as equal
