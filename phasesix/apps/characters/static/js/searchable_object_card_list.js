@@ -142,6 +142,16 @@ if (typeof document !== "undefined") {
             return form ? [...new FormData(form).entries()] : [];
         }
 
+        /** Shows on the phone's filter toggle how many filters are chosen, as they fold away there. */
+        function setFilterCount(list, filters) {
+            const count = list.querySelector("[data-card-filters-count]");
+            if (count) {
+                const chosen = filters.filter(([, value]) => value !== "").length;
+                count.textContent = chosen ? String(chosen) : "";
+                count.hidden = !chosen;
+            }
+        }
+
         function setMobileToggle(list, link) {
             const toggle = list.querySelector(".btn-searchable-object-card-list-mobile-nav-toggle");
             if (toggle && link) {
@@ -347,7 +357,9 @@ if (typeof document !== "undefined") {
             const controller = new AbortController();
             state.search = controller;
             const input = list.querySelector(".search-objects-input");
-            const params = searchParams(input ? input.value : "", filterEntries(list), openKey(list));
+            const filters = filterEntries(list);
+            setFilterCount(list, filters);
+            const params = searchParams(input ? input.value : "", filters, openKey(list));
             const content = list.querySelector(".tab-content");
             setBusy(content, true);
             list.classList.add("is-searching");

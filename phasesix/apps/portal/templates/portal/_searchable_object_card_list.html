@@ -39,7 +39,7 @@
     <div class="searchable-object-card-list-filters col-12 col-md-4 col-lg-3 sticky-top align-self-start py-2 py-md-0 navbar-nav-scroll">
 
       {% if budget %}
-        <div class="object-budget mb-3">
+        <div class="object-budget mb-2 mb-md-3">
           <span class="object-budget-label">{{ budget.label }}</span>
           <span class="object-budget-value">
             <i class="{{ budget.icon }}" aria-hidden="true"></i>
@@ -52,28 +52,47 @@
       {% endif %}
 
       {% if category_panes %}
-        <div class="input-group input-group-sm searchable-object-card-list-search mb-3">
+        <div class="input-group input-group-sm searchable-object-card-list-search mb-2 mb-md-3">
           <span class="input-group-text" aria-hidden="true"><i class="fas fa-search" aria-hidden="true"></i></span>
           {# Shown while the server answers a search (.is-searching on the list); before the input, which keeps the group's rounded end. #}
           <span class="spinner-border spinner-border-sm searchable-object-card-list-spinner" aria-hidden="true"></span>
           <input type="text" class="form-control search-objects-input" placeholder="{% trans 'Search' %}" aria-label="{% trans 'Search' %}" autocomplete="off"{% if search_q %} value="{{ search_q }}"{% endif %}>
         </div>
 
-        {% if card_filters %}
-          {# Narrow the cards with the search, on the server (?search=1). #}
-          <form class="card-filters mb-3" data-card-filters role="search" aria-label="{% trans 'Filters' %}">
-            {% include "portal/_card_filters.html" with filters=card_filters id_prefix="card-filter" %}
-          </form>
-        {% endif %}
+        {# Phones: the filters and the categories fold away behind a row of two toggles, so only the search and that row stay stuck over the cards; md+ shows both in the sidebar column. #}
+        <div class="searchable-object-card-list-mobile-toggles d-flex d-md-none gap-2">
+          {% if card_filters %}
+            <button type="button"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#searchable-object-card-list-mobile-filters"
+                    aria-controls="searchable-object-card-list-mobile-filters"
+                    aria-expanded="false"
+                    class="btn btn-secondary btn-searchable-object-card-list-mobile-filters-toggle collapsed">
+              <i class="fas fa-sliders-h" aria-hidden="true"></i> {% trans "Filters" %}
+              {# How many filters are chosen (searchable_object_card_list.js), so folded filters still show they narrow the list. #}
+              <span class="badge rounded-pill text-bg-primary" data-card-filters-count hidden></span>
+            </button>
+          {% endif %}
+          <button type="button"
+                  data-bs-toggle="collapse"
+                  data-bs-target="#searchable-object-card-list-mobile-nav"
+                  aria-controls="searchable-object-card-list-mobile-nav"
+                  aria-expanded="false"
+                  class="btn btn-secondary btn-searchable-object-card-list-mobile-nav-toggle collapsed">{% trans 'Categories' %}</button>
+        </div>
 
-        <button type="button"
-                data-bs-toggle="collapse"
-                data-bs-target="#searchable-object-card-list-mobile-nav"
-                class="btn btn-secondary btn-searchable-object-card-list-mobile-nav-toggle mb-1 w-100 d-block d-md-none">{% trans 'Categories' %}</button>
+        {% if card_filters %}
+          <div class="collapse dont-collapse-md" id="searchable-object-card-list-mobile-filters">
+            {# Narrow the cards with the search, on the server (?search=1). #}
+            <form class="card-filters mt-2 mb-1 mt-md-0 mb-md-3" data-card-filters role="search" aria-label="{% trans 'Filters' %}">
+              {% include "portal/_card_filters.html" with filters=card_filters id_prefix="card-filter" %}
+            </form>
+          </div>
+        {% endif %}
       {% endif %}
 
       <div class="collapse dont-collapse-md" id="searchable-object-card-list-mobile-nav">
-        <ul class="nav nav-pills atmospheric-tabs flex-column" role="tablist">
+        <ul class="nav nav-pills atmospheric-tabs flex-column mt-2 mt-md-0" role="tablist">
 
           {% if user.is_authenticated and character_object.homebrew_form %}
             <li class="nav-item searchable-object-card-list-nav-item" id="nav-item-create">

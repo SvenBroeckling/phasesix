@@ -60,6 +60,35 @@
     }
 }
 
+/* Phones: the filter block stays stuck above the cards (below the page toolbar, at the top of a
+   modal's body) on the toolbar's opaque surface with a thin primary edge, so no card shows
+   through it. Only the search and a row of two toggles stay up there: the filters and the
+   categories fold away behind them (portal/_searchable_object_card_list.html), and an open one
+   scrolls inside the block (.navbar-nav-scroll). */
+@media (max-width: 767.98px) {
+    .searchable-object-card-list-filters {
+        margin-bottom: 1rem;
+        border-bottom: 1px solid rgba(var(--bs-primary-rgb), 0.35);
+        background:
+            linear-gradient(90deg, rgba(var(--bs-primary-rgb), 0.08), transparent 38%),
+            var(--bs-tertiary-bg);
+        box-shadow: 0 0.75rem 1rem -0.75rem rgba(var(--bs-black-rgb), 0.6);
+    }
+
+    .searchable-object-card-list-mobile-toggles > .btn {
+        display: inline-flex;
+        flex: 1 1 0;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+        min-width: 0;
+        min-height: 2.75rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}
+
 /* The card list asks the server (searchable_object_card_list.js): a spinner in the search field
    while it answers, dimmed cards while they are replaced, a spinner in a tab that loads its
    first cards, and "Show more" below the cards of both columns. */
