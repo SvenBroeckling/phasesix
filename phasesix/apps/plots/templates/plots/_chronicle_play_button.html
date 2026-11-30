@@ -15,7 +15,7 @@
       <span class="page-action-label">{% trans "Play this story" %}</span>
     </button>
     {% master_plot_world plot as master_world %}
-    <span id="{{ adopt_notice_id }}" class="small text-body-secondary">
+    <span id="{{ adopt_notice_id }}" class="small text-body-secondary page-action-note">
       {% if master_world.is_active %}
         {% trans "Its world is private: only its authors can start a campaign from this story." %}
       {% else %}
