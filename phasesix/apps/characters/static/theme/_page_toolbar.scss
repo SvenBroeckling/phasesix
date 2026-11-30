@@ -300,6 +300,7 @@
   .page-toolbar .page-actions-nav {
     display: flex;
     flex: 1 1 100%;
+    flex-wrap: wrap;
     align-items: stretch;
     gap: 0.5rem;
     margin-left: 0;
@@ -313,7 +314,14 @@
     }
 
     > .btn-group:has(> .dropdown-toggle-split) {
-      flex-basis: 2.25rem;
+      flex-basis: 2.75rem;
+    }
+
+    // A note on the actions (why "Play this story" is disabled) gets a line of its own below
+    // them, so the actions keep one height.
+    > .page-action-note {
+      flex-basis: 100%;
+      order: 1;
     }
 
     > .dropdown > .btn {
@@ -341,12 +349,15 @@
       min-width: 0;
     }
 
+    // The switch's label is its touch target: as tall as the other actions.
     > .form-check .form-check-label {
+      align-self: stretch;
       min-width: 0;
+      min-height: 2.75rem;
     }
 
-    // The split toggle keeps a fixed width; the main button fills the rest of its cell, even a
-    // narrow one (four actions at 360 px).
+    // The split toggle keeps a fixed width, a 44 px touch target; the main button fills the rest
+    // of its cell.
     > .btn-group > .btn:first-child {
       flex: 1 1 auto;
       min-width: 0;
@@ -354,7 +365,7 @@
 
     > .btn-group > .dropdown-toggle-split {
       flex: none;
-      width: 2.25rem;
+      width: 2.75rem;
     }
 
     :is(.btn, .form-check-label) > :is(i, .gi) {
@@ -378,16 +389,35 @@
   }
 
   // Three or more actions: the icon (with a dropdown's caret beside it) above a small label.
+  // Icons sit on one line box at the top of every cell, so they and the labels' first lines line
+  // up across the row, whatever the glyph's height and however many lines a label takes.
   .page-toolbar .page-actions-nav:has(> :nth-child(3 of .btn, .btn-group, .dropdown, .form-check)) {
     gap: 0.4rem;
+
+    // A narrower split toggle: at 360 px a 44 px one leaves "Spieltisch öffnen" too little room
+    // and breaks the word.
+    > .btn-group:has(> .dropdown-toggle-split) {
+      flex-basis: 2.25rem;
+    }
+
+    > .btn-group > .dropdown-toggle-split {
+      width: 2.25rem;
+    }
 
     > .btn,
     > .btn-group > .btn:first-child,
     > .dropdown > .btn {
       flex-wrap: wrap;
-      align-content: center;
+      align-content: flex-start;
       gap: 0.15rem 0.3rem;
-      padding: 0.25rem;
+      padding: 0.35rem 0.25rem 0.25rem;
+    }
+
+    > .btn > :is(i, .gi),
+    > .btn-group > .btn:first-child > :is(i, .gi),
+    > .dropdown > .btn > :is(i, .gi) {
+      height: 1.25rem;
+      line-height: 1.25rem;
     }
 
     :is(.page-action-label, .page-action-primary-label) {
