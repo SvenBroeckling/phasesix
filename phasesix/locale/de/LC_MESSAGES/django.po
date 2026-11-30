@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 17:43+0000\n"
+"POT-Creation-Date: 2026-11-30 05:56+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -3228,7 +3228,7 @@ msgstr "Aktionen"
 
 #: apps/campaigns/templates/campaigns/modals/homebrew_form.html:19
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_lore_form.html:35
-#: apps/portal/templates/portal/_searchable_object_card_list.html:138
+#: apps/portal/templates/portal/_searchable_object_card_list.html:157
 msgid "Add action"
 msgstr "Aktion hinzufügen"
 
@@ -3244,7 +3244,7 @@ msgstr "Merkmale"
 
 #: apps/campaigns/templates/campaigns/modals/homebrew_form.html:23
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_lore_form.html:39
-#: apps/portal/templates/portal/_searchable_object_card_list.html:138
+#: apps/portal/templates/portal/_searchable_object_card_list.html:157
 msgid "Add feature"
 msgstr "Merkmal hinzufügen"
 
@@ -3271,7 +3271,7 @@ msgstr "Schutz"
 
 #: apps/campaigns/templates/campaigns/modals/homebrew_form.html:27
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_lore_form.html:43
-#: apps/portal/templates/portal/_searchable_object_card_list.html:138
+#: apps/portal/templates/portal/_searchable_object_card_list.html:157
 msgid "Add protection"
 msgstr "Schutz hinzufügen"
 
@@ -6804,7 +6804,7 @@ msgstr ""
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_lore_form.html:49
 #: apps/plots/templates/plots/sidebar/create_material.html:39
 #: apps/plots/templates/plots/sidebar/create_pregen.html:45
-#: apps/portal/templates/portal/_searchable_object_card_list.html:179
+#: apps/portal/templates/portal/_searchable_object_card_list.html:198
 msgid "Create"
 msgstr "Erstellen"
 
@@ -12536,55 +12536,61 @@ msgstr "Stufe %(tier)s"
 msgid "Bought"
 msgstr "Gekauft"
 
-#: apps/portal/templates/portal/_searchable_object_card_list.html:64
+#: apps/portal/templates/portal/_searchable_object_card_list.html:71
+#: apps/portal/templates/portal/_searchable_object_card_list.html:87
 msgid "Filters"
 msgstr "Filter"
 
-#: apps/portal/templates/portal/_searchable_object_card_list.html:72
+#: apps/portal/templates/portal/_searchable_object_card_list.html:73
+msgctxt "card filter count"
+msgid "active"
+msgstr "aktiv"
+
+#: apps/portal/templates/portal/_searchable_object_card_list.html:81
 msgid "Categories"
 msgstr "Kategorien"
 
-#: apps/portal/templates/portal/_searchable_object_card_list.html:82
+#: apps/portal/templates/portal/_searchable_object_card_list.html:101
 msgid "Create Homebrew"
 msgstr "Homebrew erstellen"
 
-#: apps/portal/templates/portal/_searchable_object_card_list.html:100
+#: apps/portal/templates/portal/_searchable_object_card_list.html:119
 msgid "Nothing matches the search and the filters."
 msgstr "Zur Suche und zu den Filtern passt nichts."
 
-#: apps/portal/templates/portal/_searchable_object_card_list.html:102
+#: apps/portal/templates/portal/_searchable_object_card_list.html:121
 msgid "Clear search and filters"
 msgstr "Suche und Filter zurücksetzen"
 
-#: apps/portal/templates/portal/_searchable_object_card_list.html:138
+#: apps/portal/templates/portal/_searchable_object_card_list.html:157
 msgid "Add row"
 msgstr "Zeile hinzufügen"
 
-#: apps/portal/templates/portal/_searchable_object_card_list.html:149
+#: apps/portal/templates/portal/_searchable_object_card_list.html:168
 msgid "Who sees it"
 msgstr "Wer es sieht"
 
-#: apps/portal/templates/portal/_searchable_object_card_list.html:162
+#: apps/portal/templates/portal/_searchable_object_card_list.html:181
 msgid "Your players see it as soon as you create it."
 msgstr "Deine Spieler sehen es, sobald du es erstellst."
 
-#: apps/portal/templates/portal/_searchable_object_card_list.html:163
+#: apps/portal/templates/portal/_searchable_object_card_list.html:182
 msgid "Only you see it until you show it with its eye on the Homebrew tab."
 msgstr "Nur du siehst es, bis du es unter Homebrew mit seinem Auge zeigst."
 
-#: apps/portal/templates/portal/_searchable_object_card_list.html:167
+#: apps/portal/templates/portal/_searchable_object_card_list.html:186
 msgid "It starts hidden because you make it for a character of your plot."
 msgstr ""
 "Es ist zunächst verborgen, weil du es für einen Charakter deines Abenteuers "
 "erstellst."
 
-#: apps/portal/templates/portal/_searchable_object_card_list.html:169
+#: apps/portal/templates/portal/_searchable_object_card_list.html:188
 msgid "It starts visible because you make it on the campaign's Homebrew tab."
 msgstr ""
 "Es ist zunächst sichtbar, weil du es unter Homebrew in der Kampagne "
 "erstellst."
 
-#: apps/portal/templates/portal/_searchable_object_card_list.html:171
+#: apps/portal/templates/portal/_searchable_object_card_list.html:190
 msgid "It starts hidden because you make it from your plot."
 msgstr ""
 "Es ist zunächst verborgen, weil du es aus deinem Abenteuer heraus erstellst."
