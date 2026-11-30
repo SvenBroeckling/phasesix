@@ -5,14 +5,14 @@
   {% if may_adopt %}
     <a class="btn btn-primary btn-sm" href="{{ plot.get_adopt_url }}">
       <i class="gi gi-delapouite-scroll-quill" aria-hidden="true"></i>
-      {% trans "Play this story" %}
+      <span class="page-action-label">{% trans "Play this story" %}</span>
     </a>
   {% else %}
     {# Set in another user's private or inactive master world (own_worlds). #}
     {% firstof notice_id "plot-adopt-notice" as adopt_notice_id %}
     <button type="button" class="btn btn-primary btn-sm" disabled aria-describedby="{{ adopt_notice_id }}">
       <i class="gi gi-delapouite-scroll-quill" aria-hidden="true"></i>
-      {% trans "Play this story" %}
+      <span class="page-action-label">{% trans "Play this story" %}</span>
     </button>
     {% master_plot_world plot as master_world %}
     <span id="{{ adopt_notice_id }}" class="small text-body-secondary">
@@ -26,6 +26,6 @@
 {% else %}
   <a class="btn btn-primary btn-sm" href="{% url 'login' %}?next={{ request.get_full_path|urlencode }}">
     <i class="fas fa-sign-in-alt" aria-hidden="true"></i>
-    {% trans "Log in to play this story" %}
+    <span class="page-action-label">{% trans "Log in to play this story" %}</span>
   </a>
 {% endif %}

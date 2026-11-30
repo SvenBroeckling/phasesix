@@ -287,9 +287,10 @@
 }
 
 /* Phones and small tablets: the actions get a row of their own below the section tabs, as equal
-   cells of one height, so the tabs keep their room. With several actions they show icons only
-   (the main one stands out by its fill and glow); a single action, like "Watch table" or
-   "Download PDF", keeps its label. */
+   cells of one height, so the tabs keep their room. Every action keeps its label (the main one
+   also stands out by its fill and glow): one or two actions show icon and label side by side,
+   three or more an icon above a small label. A label that does not fit wraps to a second line
+   and ends in an ellipsis after that. */
 @media (max-width: 767.98px) {
   .page-toolbar-inner {
     flex-wrap: wrap;
@@ -302,28 +303,51 @@
   }
 
   .page-toolbar .page-actions-nav {
-    display: grid;
+    display: flex;
     flex: 1 1 100%;
-    grid-auto-columns: minmax(0, 1fr);
-    grid-auto-flow: column;
+    align-items: stretch;
     gap: 0.5rem;
     margin-left: 0;
     padding-block: 0 0.6rem;
 
-    > .btn,
-    > .btn-group,
-    > .dropdown,
+    // Equal cells; a split button's cell is wider by its toggle, so its label gets as much room
+    // as the others.
+    > * {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+
+    > .btn-group:has(> .dropdown-toggle-split) {
+      flex-basis: 2.25rem;
+    }
+
     > .dropdown > .btn {
       width: 100%;
     }
 
-    // One height for every action, whatever its icon (Font Awesome or Game Icon glyph) and
-    // whether it is a link, a button, a split button or a dropdown: a 44 px touch target.
+    // One height for every action, whatever its icon (Font Awesome or Game Icon glyph), its
+    // label's lines and whether it is a link, a button, a split button or a dropdown: at least
+    // a 44 px touch target, and as tall as the tallest action in the row.
     > .btn,
     > .btn-group > .btn,
     > .dropdown > .btn {
       justify-content: center;
+      min-width: 0;
       min-height: 2.75rem;
+      padding-inline: 0.4rem;
+    }
+
+    > .dropdown > .btn {
+      height: 100%;
+    }
+
+    > .form-check {
+      justify-content: center;
+      min-width: 0;
+    }
+
+    > .form-check .form-check-label {
+      min-width: 0;
     }
 
     // The split toggle keeps a fixed width; the main button fills the rest of its cell, even a
@@ -337,16 +361,50 @@
       flex: none;
       width: 2.25rem;
     }
+
+    :is(.btn, .form-check-label) > :is(i, .gi) {
+      flex: none;
+    }
+
+    // Labels take at most two lines and end in an ellipsis when they need more.
+    :is(.page-action-label, .page-action-primary-label) {
+      display: -webkit-box;
+      min-width: 0;
+      overflow: hidden;
+      font-size: 0.8125rem;
+      line-height: 1.15;
+      text-align: start;
+      overflow-wrap: break-word;
+      hyphens: auto;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+    }
+  }
+
+  // Three or more actions: the icon (with a dropdown's caret beside it) above a small label.
+  .page-toolbar .page-actions-nav:has(> :nth-child(3 of .btn, .btn-group, .dropdown, .form-check)) {
+    gap: 0.4rem;
+
+    > .btn,
+    > .btn-group > .btn:first-child,
+    > .dropdown > .btn {
+      flex-wrap: wrap;
+      align-content: center;
+      gap: 0.15rem 0.3rem;
+      padding: 0.25rem;
+    }
+
+    :is(.page-action-label, .page-action-primary-label) {
+      flex: 1 1 100%;
+      order: 1;
+      font-size: 0.7rem;
+      text-align: center;
+    }
   }
 
   // Without section tabs the actions row is the first one and needs room above it.
   .page-toolbar-inner > .page-actions-nav:first-child {
     padding-top: 0.6rem;
-  }
-
-  // Two or more actions (the forum's subscribe switch counts): icons only.
-  .page-toolbar .page-actions-nav:has(> :nth-child(2 of .btn, .btn-group, .dropdown, .form-check))
-    :is(.page-action-label, .page-action-primary-label) {
-    @include visually-hidden;
   }
 }
