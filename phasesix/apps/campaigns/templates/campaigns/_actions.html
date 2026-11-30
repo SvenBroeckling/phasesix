@@ -5,7 +5,7 @@
           data-modal-title="{% trans 'Join campaign' %}"
           data-modal-url="{% url 'campaigns:xhr_sidebar' pk=object.id sidebar_template="join" %}">
     <i class="fas fa-dice-five" aria-hidden="true"></i>
-    {% trans 'Join campaign' %}
+    <span class="page-action-label">{% trans 'Join campaign' %}</span>
   </button>
 
   <span class="d-none"

@@ -1,7 +1,8 @@
 // Campaign page actions (campaigns/_actions.html) and the dice log panel they open.
 
 // Secondary actions show their label only where the row has room, so the section tabs keep theirs.
-@media (max-width: 1199.98px) {
+// Phones show it again: there the actions have a row of their own (_page_toolbar.scss).
+@media (min-width: 768px) and (max-width: 1199.98px) {
   .page-toolbar .page-action-label-wide {
     @include visually-hidden;
   }
