@@ -3,6 +3,6 @@
 {% if may_edit_plot %}
   <a class="btn btn-outline-primary btn-sm" href="{{ plot.get_editor_url }}">
     <i class="fas fa-pen" aria-hidden="true"></i>
-    {% trans "Edit master" %}
+    <span class="page-action-label">{% trans "Edit master" %}</span>
   </a>
 {% endif %}

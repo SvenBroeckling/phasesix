@@ -28,6 +28,6 @@
           aria-controls="new-thread-collapse"
           aria-expanded="false">
     <i class="fas {% if thread %}fa-reply{% else %}fa-plus{% endif %}" aria-hidden="true"></i>
-    {% if thread %}{% trans 'Answer Thread' %}{% else %}{% trans 'Create Thread' %}{% endif %}
+    <span class="page-action-label">{% if thread %}{% trans 'Answer Thread' %}{% else %}{% trans 'Create Thread' %}{% endif %}</span>
   </button>
 {% endif %}

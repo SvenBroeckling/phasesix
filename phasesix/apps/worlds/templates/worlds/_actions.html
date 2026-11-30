@@ -9,13 +9,13 @@
        data-modal-title="{% trans 'Create Wiki Page' %}"
        href="">
       <i class="fas fa-plus" aria-hidden="true"></i>
-      {% trans 'Create Page' %}
+      <span class="page-action-label">{% trans 'Create Page' %}</span>
     </a>
   {% else %}
     <a class="btn btn-primary btn-sm"
        href="{% url 'world:edit_text' world_slug=object.world.slug slug=object.slug %}">
       <i class="fas fa-pen" aria-hidden="true"></i>
-      {% trans 'Edit' %}
+      <span class="page-action-label">{% trans 'Edit' %}</span>
     </a>
   {% endif %}
 {% endif %}
