@@ -68,9 +68,9 @@
                     aria-controls="searchable-object-card-list-mobile-filters"
                     aria-expanded="false"
                     class="btn btn-secondary btn-searchable-object-card-list-mobile-filters-toggle collapsed">
-              <i class="fas fa-sliders-h" aria-hidden="true"></i> {% trans "Filters" %}
-              {# How many filters are chosen (searchable_object_card_list.js), so folded filters still show they narrow the list. #}
-              <span class="badge rounded-pill text-bg-primary" data-card-filters-count hidden></span>
+              <i class="fas fa-sliders-h" aria-hidden="true"></i> <span class="text-truncate">{% trans "Filters" %}</span>
+              {# How many filters are chosen (searchable_object_card_list.js), so folded filters still show they narrow the list; read as "Filters, 2 active". #}
+              <span class="badge rounded-pill text-bg-primary" data-card-filters-count hidden><span class="visually-hidden">, </span><span data-card-filters-count-number></span><span class="visually-hidden"> {% trans "active" context "card filter count" %}</span></span>
             </button>
           {% endif %}
           <button type="button"

@@ -145,9 +145,10 @@ if (typeof document !== "undefined") {
         /** Shows on the phone's filter toggle how many filters are chosen, as they fold away there. */
         function setFilterCount(list, filters) {
             const count = list.querySelector("[data-card-filters-count]");
-            if (count) {
+            const number = count?.querySelector("[data-card-filters-count-number]");
+            if (number) {
                 const chosen = filters.filter(([, value]) => value !== "").length;
-                count.textContent = chosen ? String(chosen) : "";
+                number.textContent = chosen ? String(chosen) : "";
                 count.hidden = !chosen;
             }
         }
