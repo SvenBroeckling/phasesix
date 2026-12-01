@@ -12,6 +12,7 @@ from apps.characters.models.character import (  # noqa: F401
     HealthTrackMixin,
     Pronoun,
     _copy_field_file,
+    civic_stars_for,
 )
 from apps.characters.models.foes import CharacterFoe  # noqa: F401
 from apps.characters.models.gear import (  # noqa: F401

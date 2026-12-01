@@ -18,6 +18,7 @@ from django.utils.translation import override, pgettext
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import NameObject
 
+from apps.characters.models import civic_stars_for
 from apps.rulebook.models import WorldBook
 from apps.rules.models import Extension
 from phasesix.utils import strip_wiki_tags
@@ -314,9 +315,11 @@ CIVIC_STAR_FIELDS = 5
 def _civic_values(character):
     """The civic score (``civic-score``, 0..100) and its stars: the first
     ``civic_stars`` of ``civic-star-1`` ... ``civic-star-5`` ticked."""
-    stars = character.civic_stars
+    # The score once: each read of civic_score computes its breakdown.
+    score = character.civic_score
+    stars = civic_stars_for(score)
     return {
-        "civic-score": character.civic_score,
+        "civic-score": score,
         **{
             f"civic-star-{star}": star <= stars
             for star in range(1, CIVIC_STAR_FIELDS + 1)
