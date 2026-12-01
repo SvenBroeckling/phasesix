@@ -13,6 +13,7 @@ from apps.armory.models import ProtectionType
 from apps.campaigns.consumers import roll_and_send
 from apps.characters.forms import CharacterFoeForm
 from apps.characters.models import (
+    CIVIC_SCORE_STEPS,
     Character,
     CharacterAttribute,
     CharacterFoe,
@@ -141,13 +142,12 @@ class CharacterModifyStressView(CharacterEditView):
 
 
 class CharacterModifyCivicScoreView(CharacterEditView):
-    """Raise or lower the civic score (Sternlos) by one of ``STEPS``; the shown
-    value stays in 0..100. Only for characters with the extension project2070."""
-
-    STEPS = {"minus5": -5, "minus1": -1, "plus1": 1, "plus5": 5}
+    """Raise or lower the civic score (Sternlos) by one of ``CIVIC_SCORE_STEPS``;
+    the shown value stays in 0..100. Only for characters with the extension
+    project2070."""
 
     def edit(self, request, character, **kwargs):
-        step = self.STEPS.get(kwargs["step"])
+        step = CIVIC_SCORE_STEPS.get(kwargs["step"])
         if step is None or not character.extension_enabled.get("project2070"):
             raise Http404()
         character.modify_civic_score(step)

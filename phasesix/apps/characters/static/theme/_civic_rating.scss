@@ -35,14 +35,12 @@
   gap: calc(var(--civic-star-size) * 0.28);
   min-width: 0;
 
-  > i,
-  > svg {
+  > i {
     color: rgba(var(--civic-gold-rgb), 0.32);
     font-size: var(--civic-star-size);
   }
 
-  &.is-lit > i,
-  &.is-lit > svg {
+  &.is-lit > i {
     color: rgba(var(--civic-gold-rgb), 1);
     filter: drop-shadow(0 0 0.18em rgba(var(--civic-gold-rgb), 0.45));
   }
@@ -65,8 +63,7 @@
   }
 }
 
-.civic-rating.is-unrated .civic-rating-star > i,
-.civic-rating.is-unrated .civic-rating-star > svg {
+.civic-rating.is-unrated .civic-rating-star > i {
   color: rgba(var(--bs-secondary-color-rgb), 0.4);
 }
 

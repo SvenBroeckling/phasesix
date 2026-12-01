@@ -14,7 +14,7 @@ class Migration(migrations.Migration):
             model_name="character",
             name="civic_score_gained",
             field=models.IntegerField(
-                default=0, verbose_name="civic score changed in play"
+                db_default=0, default=0, verbose_name="civic score changed in play"
             ),
         ),
     ]

@@ -44,6 +44,8 @@ CIVIC_SCORE_MIN = 0
 CIVIC_SCORE_MAX = 100
 CIVIC_SCORE_PER_STAR = 20
 CIVIC_STARS = CIVIC_SCORE_MAX // CIVIC_SCORE_PER_STAR
+# The steps of the sheet's civic score buttons, by the name in their URL.
+CIVIC_SCORE_STEPS = {"minus5": -5, "minus1": -1, "plus1": 1, "plus5": 5}
 
 
 def _copy_field_file(field_file):
@@ -334,7 +336,7 @@ class Character(
     # Sternlos: the civic score changed in play, on top of the templates'
     # base_civic_score modifiers (``civic_score`` clamps the sum to 0..100).
     civic_score_gained = models.IntegerField(
-        _("civic score changed in play"), default=0
+        _("civic score changed in play"), default=0, db_default=0
     )
 
     bonus_dice_used = models.IntegerField(_("Bonus dice used"), default=0)

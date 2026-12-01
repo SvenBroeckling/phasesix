@@ -32,6 +32,7 @@ from apps.characters.forms import (
 from apps.characters.models import (
     CIVIC_SCORE_MAX,
     CIVIC_SCORE_MIN,
+    CIVIC_SCORE_STEPS,
     Character,
     CharacterAttribute,
     CharacterBodyModification,
@@ -56,7 +57,6 @@ from apps.characters.openai import (
 from apps.characters.sheet_pdf import render_character_sheet
 from apps.characters.template_removal import TemplateRemoval
 from apps.characters.views.base import CharacterEditView
-from apps.characters.views.counters import CharacterModifyCivicScoreView
 from apps.magic.models import SpellTemplateModifier
 from apps.portal.models import user_may_use_ai
 from apps.portal.profile import render_own_profile_lists
@@ -352,7 +352,7 @@ def civic_steps(score):
             "label": label,
             "title": title,
             "disabled": score <= CIVIC_SCORE_MIN
-            if CharacterModifyCivicScoreView.STEPS[key] < 0
+            if CIVIC_SCORE_STEPS[key] < 0
             else score >= CIVIC_SCORE_MAX,
         }
         for key, label, title in (
