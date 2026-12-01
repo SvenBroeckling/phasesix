@@ -1,6 +1,10 @@
 """Character models, split by topic and re-exported here."""
 
 from apps.characters.models.character import (  # noqa: F401
+    CIVIC_SCORE_MAX,
+    CIVIC_SCORE_MIN,
+    CIVIC_SCORE_PER_STAR,
+    CIVIC_STARS,
     Character,
     CharacterQuerySet,
     Contact,

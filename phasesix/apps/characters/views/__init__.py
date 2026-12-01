@@ -6,6 +6,7 @@ from apps.characters.views.counters import (  # noqa: F401
     CharacterFoeProtectionView,
     CharacterModifyAttitudeView,
     CharacterModifyAttributeView,
+    CharacterModifyCivicScoreView,
     CharacterModifyDiceView,
     CharacterModifyGraceView,
     CharacterModifyHealthView,

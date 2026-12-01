@@ -2666,6 +2666,7 @@ class CharacterValueBreakdownTests(TestCase):
         ("bio_strain", "bio_strain"),
         ("energy_produced", "energy_produced"),
         ("energy_consumed", "energy_consumed"),
+        ("civic_score", "civic_score"),
     )
     # The sheet's numbers for make_modified_character. Each aspect gets
     # step + (its index % 3) from every counted source: the lineage template
@@ -2693,6 +2694,8 @@ class CharacterValueBreakdownTests(TestCase):
         "bio_strain": 10,
         "energy_produced": 11,
         "energy_consumed": 2,
+        # No lineage field: the seven counted sources' steps, 1 + 2 - 1 + ...
+        "civic_score": 4,
         "sockets_torso": 0,
         "deftness": 5,
         "strength": 6,
@@ -2705,6 +2708,12 @@ class CharacterValueBreakdownTests(TestCase):
     def setUpTestData(cls):
         cls.owner = User.objects.create_user("breakdown-owner")
         cls.data = make_modified_character(cls.owner)
+        # Sternlos, so the civic score's sidebar opens.
+        cls.data.character.extensions.add(
+            Extension.objects.create(
+                name_de="Sternlos", identifier="project2070", type="w"
+            )
+        )
 
     def fresh(self):
         return Character.objects.get(pk=self.data.character.pk)
@@ -3437,7 +3446,8 @@ class CharacterValueQueryTests(TestCase):
     # helmet, as a logged-in owner (session and user included). With modifiers
     # of body modifications, the ledger reads every body modification row once
     # for their power (BM2).
-    STATUS_FRAGMENT_QUERIES = 15
+    # One of them reads the extensions (the civic score tile for Sternlos).
+    STATUS_FRAGMENT_QUERIES = 16
     COMBAT_SIDEBAR_QUERIES = 14
 
     @classmethod
@@ -8110,3 +8120,218 @@ class WeaponModificationModalTests(TestCase):
         response = self.post_remove(stranger, self.red_dot, return_to="modal")
         self.assertJSONEqual(response.content, {"status": "forbidden"})
         self.assertEqual(list(self.row.modifications.all()), [self.red_dot])
+
+
+class CivicScoreTests(TestCase):
+    """The civic score of Sternlos characters (extension project2070): the
+    templates' base_civic_score plus the change in play, shown in 0..100,
+    with one star per 20 points begun."""
+
+    def setUp(self):
+        from apps.rules.models import TemplateModifier
+
+        self.owner = User.objects.create_user("civic-owner")
+        self.stranger = User.objects.create_user("civic-stranger")
+        self.character = make_character(self.owner)
+        self.character.extensions.add(
+            Extension.objects.create(
+                name_de="Epoch", identifier="civic-epoch", type="e"
+            )
+        )
+        self.sternlos = Extension.objects.create(
+            name_de="Sternlos", identifier="project2070", type="w"
+        )
+        self.character.extensions.add(self.sternlos)
+        category = TemplateCategory.objects.create(
+            name_de="Lebensumstände", sort_order=1
+        )
+        self.template = Template.objects.create(
+            name_de="Bürger Basis", name_en="Citizen Basic", category=category
+        )
+        TemplateModifier.objects.create(
+            template=self.template, aspect="base_civic_score", aspect_modifier=40
+        )
+        self.character.charactertemplate_set.create(template=self.template)
+
+    def fresh(self):
+        return Character.objects.get(pk=self.character.pk)
+
+    def set_gained(self, value):
+        Character.objects.filter(pk=self.character.pk).update(civic_score_gained=value)
+
+    def step(self, step, user=None):
+        self.client.force_login(user or self.owner)
+        return self.client.post(
+            reverse(
+                "characters:modify_civic_score",
+                kwargs={"pk": self.character.pk, "step": step},
+            )
+        )
+
+    def sidebar(self):
+        return self.client.get(
+            reverse(
+                "characters:xhr_sidebar",
+                kwargs={"pk": self.character.pk, "sidebar_template": "civic_score"},
+            )
+        )
+
+    def test_breakdown_has_the_templates_and_the_change_in_play_but_no_lineage(self):
+        from apps.characters.breakdown import MANUAL, TEMPLATE
+
+        self.set_gained(-5)
+        with translation.override("en"):
+            breakdown = self.fresh().civic_score_breakdown()
+
+        self.assertEqual(breakdown.total, 35)
+        self.assertEqual(
+            [(e.kind, str(e.label), e.amount) for e in breakdown.entries],
+            [(TEMPLATE, "Citizen Basic", 40), (MANUAL, "Changed in play", -5)],
+        )
+
+    def test_without_sources_the_change_in_play_is_the_one_line(self):
+        from apps.characters.breakdown import MANUAL
+
+        self.character.charactertemplate_set.all().delete()
+        breakdown = self.fresh().civic_score_breakdown()
+
+        self.assertEqual(breakdown.total, 0)
+        self.assertEqual([e.kind for e in breakdown.entries], [MANUAL])
+
+    def test_score_is_clamped_and_stars_round_up(self):
+        self.character.charactertemplate_set.all().delete()
+        for total, score, stars in (
+            (0, 0, 0),
+            (1, 1, 1),
+            (20, 20, 1),
+            (21, 21, 2),
+            (40, 40, 2),
+            (41, 41, 3),
+            (80, 80, 4),
+            (81, 81, 5),
+            (100, 100, 5),
+            (130, 100, 5),
+            (-10, 0, 0),
+        ):
+            with self.subTest(total=total):
+                self.set_gained(total)
+                character = self.fresh()
+                self.assertEqual(character.civic_score, score)
+                self.assertEqual(character.civic_stars, stars)
+
+    def test_stepper_changes_the_part_gained_in_play_within_0_to_100(self):
+        for step, score, gained in (
+            ("plus5", 45, 5),
+            ("minus1", 44, 4),
+            ("plus1", 45, 5),
+            ("minus5", 40, 0),
+        ):
+            with self.subTest(step=step):
+                response = self.step(step)
+                self.assertJSONEqual(response.content, {"status": "ok", "value": score})
+                self.assertEqual(self.fresh().civic_score_gained, gained)
+
+        # A step past an end stops there.
+        self.set_gained(58)
+        self.step("plus5")
+        self.assertEqual(
+            (self.fresh().civic_score, self.fresh().civic_score_gained), (100, 60)
+        )
+        self.step("plus1")
+        self.assertEqual(self.fresh().civic_score_gained, 60)
+        self.set_gained(-38)
+        self.step("minus5")
+        self.assertEqual(
+            (self.fresh().civic_score, self.fresh().civic_score_gained), (0, -40)
+        )
+
+        # Out of range (a template changed): the step starts from the shown value.
+        self.set_gained(90)
+        self.step("minus1")
+        self.assertEqual(
+            (self.fresh().civic_score, self.fresh().civic_score_gained), (99, 59)
+        )
+
+    def test_stepper_needs_edit_rights_sternlos_and_a_known_step(self):
+        self.assertEqual(self.step("plus5", self.stranger).status_code, 403)
+        self.client.logout()
+        response = self.client.post(
+            reverse(
+                "characters:modify_civic_score",
+                kwargs={"pk": self.character.pk, "step": "plus5"},
+            )
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(self.step("plus7").status_code, 404)
+        self.character.extensions.remove(self.sternlos)
+        self.assertEqual(self.step("plus5").status_code, 404)
+        self.assertEqual(self.fresh().civic_score_gained, 0)
+
+    def test_sidebar_shows_the_stepper_to_editors_and_the_breakdown(self):
+        self.client.force_login(self.owner)
+        response = self.client.get(
+            reverse(
+                "characters:xhr_sidebar",
+                kwargs={"pk": self.character.pk, "sidebar_template": "civic_score"},
+            ),
+            headers={"accept-language": "en"},
+        )
+
+        self.assertContains(response, "Where the civic score comes from")
+        self.assertContains(response, "Citizen Basic")
+        self.assertContains(
+            response,
+            reverse(
+                "characters:modify_civic_score",
+                kwargs={"pk": self.character.pk, "step": "minus5"},
+            ),
+        )
+        self.assertContains(response, "2 of 5 stars")
+
+        self.client.force_login(self.stranger)
+        response = self.sidebar()
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "sidebar-step-text")
+
+    def test_sidebar_turns_off_the_buttons_at_the_ends(self):
+        self.client.force_login(self.owner)
+        self.set_gained(-40)
+        response = self.sidebar()
+        self.assertEqual(response.content.decode().count(" disabled"), 2)
+        self.assertContains(response, "is-unrated")
+
+    def test_sidebar_and_tile_only_for_sternlos(self):
+        from apps.characters.views.sheet import sheet_section_context
+
+        self.client.force_login(self.owner)
+        status = reverse(
+            "characters:xhr_detail_fragment",
+            kwargs={"pk": self.character.pk, "fragment_template": "status"},
+        )
+        self.assertContains(self.client.get(status), "character-vital-civic")
+        self.assertTrue(sheet_section_context(self.fresh())["show_civic"])
+
+        self.character.extensions.remove(self.sternlos)
+        self.assertNotContains(self.client.get(status), "character-vital-civic")
+        self.assertEqual(self.sidebar().status_code, 404)
+        self.assertFalse(sheet_section_context(self.fresh())["show_civic"])
+
+    def test_unrated_reads_as_unrated(self):
+        self.client.force_login(self.owner)
+        self.set_gained(-40)
+        with translation.override("de"):
+            response = self.client.get(
+                reverse(
+                    "characters:xhr_detail_fragment",
+                    kwargs={"pk": self.character.pk, "fragment_template": "status"},
+                )
+            )
+        self.assertContains(response, "unbewertet")
+        self.assertContains(response, "Bürgerwert")
+
+    def test_clone_copies_the_change_in_play(self):
+        self.set_gained(12)
+
+        clone = self.fresh().clone()
+
+        self.assertEqual(clone.civic_score_gained, 12)

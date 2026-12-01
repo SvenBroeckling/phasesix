@@ -41,6 +41,7 @@ CHARACTER_ASPECT_CHOICES = (
     ("base_rerolls", _("rerolls")),
     ("base_base_stress", _("base stress")),
     ("base_max_stress", _("max stress")),
+    ("base_civic_score", _("Civic Score (Sternlos)")),
 )
 
 

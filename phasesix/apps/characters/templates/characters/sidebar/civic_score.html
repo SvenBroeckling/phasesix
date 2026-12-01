@@ -1,0 +1,52 @@
+{% load i18n characters_extras %}
+{% comment %}
+  The civic score (Sternlos): the stars, the score, the -5/-1/+1/+5 stepper (it changes the part
+  gained in play, see Character.modify_civic_score) and where the score comes from.
+{% endcomment %}
+<div class="sidebar-stack">
+  {% with civic_score=object.civic_score %}
+  <div class="sidebar-hero sidebar-hero-civic">
+    <div class="sidebar-tokens">{% civic_display object large=True %}</div>
+    <div class="sidebar-figure">
+      <span class="sidebar-figure-value">{{ civic_score }}<span class="sidebar-figure-of">/ 100</span></span>
+      <span class="sidebar-figure-label">{% trans "Civic score" %}</span>
+    </div>
+    <div class="sidebar-figure">
+      <span class="sidebar-figure-value">{% if civic_score %}{{ object.civic_stars }}<span class="sidebar-figure-of">/ 5</span>{% else %}–{% endif %}</span>
+      <span class="sidebar-figure-label">{% if civic_score %}{% trans "Stars" %}{% else %}{% trans "unrated" %}{% endif %}</span>
+    </div>
+  </div>
+
+  {% if may_edit %}
+    <div class="sidebar-actions">
+      <div class="sidebar-stepper">
+        <div class="sidebar-stepper-text">
+          <span class="sidebar-stepper-label"><i class="fas fa-star fa-fw" aria-hidden="true"></i>{% trans "Change in play" %}</span>
+          <span class="sidebar-stepper-value">{{ object.civic_score_gained|stringformat:"+d" }}</span>
+        </div>
+        <div class="sidebar-stepper-buttons">
+          {% for step in civic_steps %}
+            <button type="button" class="btn sidebar-step sidebar-step-text"
+                    title="{{ step.title }}" aria-label="{{ step.title }}"{% if step.disabled %} disabled{% endif %}
+                    data-action-trigger-event-after="refresh-character-status,sidebar-right-refresh"
+                    data-action-trigger-url="{% url 'characters:modify_civic_score' pk=object.id step=step.key %}">{{ step.label }}</button>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  {% endif %}
+
+  {% trans "Where the civic score comes from" as breakdown_title %}
+  {% include "characters/sidebar/_breakdown.html" with breakdown=civic_score_breakdown title=breakdown_title key="civic_score" %}
+  {% if civic_score_breakdown and civic_score_breakdown.total != civic_score %}
+    <p class="sidebar-section-intro">{% blocktrans with total=civic_score_breakdown.total %}The sources add up to {{ total }}, but the civic score stays between 0 and 100.{% endblocktrans %}</p>
+  {% endif %}
+  {% endwith %}
+
+  <dl class="sidebar-legend">
+    <div class="sidebar-legend-item">
+      <dt><i class="fas fa-star civic-legend-star" aria-hidden="true"></i><span class="visually-hidden">{% trans "Stars" %}</span></dt>
+      <dd>{% blocktrans %}One star for every 20 points begun: 1 to 20 is one star, 81 to 100 five. A score of 0 is unrated.{% endblocktrans %}</dd>
+    </div>
+  </dl>
+</div>

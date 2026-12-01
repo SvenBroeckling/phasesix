@@ -3,11 +3,12 @@
 {% comment %}
   The vitals above the sheet tabs (character page, table panel, campaign character sidebar): tiles in
   the sheet tab's language. Wounds and dice are the counters a player changes in play and lead; combat,
-  protection and reputation follow. The layout follows the width the band gets (container queries in
+  protection and reputation follow; a Sternlos character (extension project2070) adds its civic score. The layout follows the width the band gets (container queries in
   _character_vitals.scss). Every tile opens its sidebar, where the counters are changed.
 {% endcomment %}
+{% with show_civic_tile=object.extension_enabled.project2070 %}
 <div class="character-vitals-frame">
-  <div class="character-vitals">
+  <div class="character-vitals{% if show_civic_tile %} has-civic{% endif %}">
     <button type="button" class="character-vital character-vital-wounds is-counter"
             data-sidebar-right-title="{% trans 'Wounds' %}"
             data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=object.id sidebar_template="wounds" %}">
@@ -76,5 +77,23 @@
         {% endif %}
       </span>
     </button>
+
+    {% if show_civic_tile %}
+      {% with civic_score=object.civic_score %}
+        <button type="button" class="character-vital character-vital-civic{% if not civic_score %} is-unrated{% endif %}"
+                data-sidebar-right-title="{% trans 'Civic score' %}"
+                data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=object.id sidebar_template="civic_score" %}">
+          <span class="character-vital-head">
+            <span class="character-vital-label">{% trans "Civic score" %}</span>
+            <span class="character-vital-count" title="{% trans 'Civic score' %}">{{ civic_score }}<span class="character-vital-of">/100</span></span>
+          </span>
+          <span class="character-vital-value">
+            {% civic_display object %}
+            {% if not civic_score %}<span class="civic-unrated" aria-hidden="true">{% trans "unrated" %}</span>{% endif %}
+          </span>
+        </button>
+      {% endwith %}
+    {% endif %}
   </div>
 </div>
+{% endwith %}

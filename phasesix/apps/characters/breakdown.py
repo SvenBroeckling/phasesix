@@ -335,9 +335,12 @@ class CharacterBreakdownMixin:
         return BreakdownEntry(LINEAGE, self.lineage.name, getattr(self.lineage, field))
 
     def _aspect_breakdown(self, aspect, *extra):
-        """The lineage's ``base_*`` field of the same name, the modifiers of
-        ``aspect`` and the ``extra`` entries."""
-        entries = [self._lineage_entry(aspect)]
+        """The lineage's ``base_*`` field of the same name (if ``Lineage`` has
+        one: the civic score has none), the modifiers of ``aspect`` and the
+        ``extra`` entries."""
+        entries = []
+        if hasattr(self.lineage, aspect):
+            entries.append(self._lineage_entry(aspect))
         entries += self.modifier_ledger().aspect_entries(aspect)
         entries += extra
         return Breakdown.from_entries(entries)
@@ -439,6 +442,15 @@ class CharacterBreakdownMixin:
         return self._aspect_breakdown(
             "base_base_stress",
             BreakdownEntry(MANUAL, gettext("Gained in play"), self.base_stress),
+        )
+
+    def civic_score_breakdown(self):
+        """The civic score (Sternlos) from templates and other modifiers, and
+        the change in play (stored on the sheet). The sheet shows the total
+        clamped to 0..100 (``civic_score``)."""
+        return self._aspect_breakdown(
+            "base_civic_score",
+            BreakdownEntry(MANUAL, gettext("Changed in play"), self.civic_score_gained),
         )
 
     def _equipped_riot_gear(self):
