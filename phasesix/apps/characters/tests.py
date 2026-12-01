@@ -8335,3 +8335,37 @@ class CivicScoreTests(TestCase):
         clone = self.fresh().clone()
 
         self.assertEqual(clone.civic_score_gained, 12)
+
+    def test_the_pdf_fills_the_score_and_ticks_one_star_per_20_points_begun(self):
+        from apps.characters.sheet_pdf import _extension_values
+
+        sheet = make_form_pdf(
+            [("civic-score", "/Tx", 30)]
+            + [(f"civic-star-{star}", "/Btn", 10) for star in range(1, 6)]
+        )
+        for gained, score, stars in ((-40, 0, 0), (15, 55, 3), (60, 100, 5)):
+            with self.subTest(score=score):
+                self.set_gained(gained)
+                values = _extension_values(self.fresh())
+                sheet.seek(0)
+                fields = PdfReader(
+                    BytesIO(fill_character_sheet(sheet, values))
+                ).get_fields()
+
+                self.assertEqual(fields["civic-score"]["/V"], str(score))
+                self.assertEqual(
+                    [
+                        fields[f"civic-star-{star}"].get("/V") == "/Yes"
+                        for star in range(1, 6)
+                    ],
+                    [star <= stars for star in range(1, 6)],
+                )
+
+        # Sheets of other worlds have no civic fields: the values are dropped.
+        fields = PdfReader(
+            BytesIO(fill_character_sheet(make_form_pdf([("name", "/Tx", 200)]), values))
+        ).get_fields()
+        self.assertEqual(list(fields), ["name"])
+        # Characters without Sternlos get no civic values.
+        self.character.extensions.remove(self.sternlos)
+        self.assertNotIn("civic-score", _extension_values(self.fresh()))
