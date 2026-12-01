@@ -194,10 +194,41 @@ class CharacterQuerySet(models.QuerySet):
         return self.exclude(campaign__isnull=True, plot__isnull=False)
 
 
-class HealthTrackMixin:
+class CounterMixin:
+    """Counter changes that cannot overwrite each other.
+
+    A counter click starts from an instance loaded at the start of a request,
+    and other writes may have changed the row since: another tab, the table,
+    an MCP write, a brew spending dice. ``change_counters`` therefore locks the
+    row, reads it again, applies the change to that fresh copy and saves only
+    the counter's own fields. Clamps (a maximum, 0..100) are checked against
+    the current values, and ``post_save`` sees a correct before and after, so
+    the table tokens follow (``table.signals.health_saved``)."""
+
+    def change_counters(self, fields, change):
+        """Lock this row, call ``change(current)`` with a fresh copy of it and
+        save ``fields`` of the copy (and ``modified_at``). The saved values are
+        copied to this instance; returns ``change``'s result."""
+        fields = list(fields)
+        with transaction.atomic():
+            current = type(self).objects.select_for_update(of=("self",)).get(pk=self.pk)
+            result = change(current)
+            update_fields = [*fields]
+            if any(f.name == "modified_at" for f in self._meta.concrete_fields):
+                update_fields.append("modified_at")
+            current.save(update_fields=update_fields)
+        for field in update_fields:
+            setattr(self, field, getattr(current, field))
+        return result
+
+
+class HealthTrackMixin(CounterMixin):
     """Health and boost clicks shared by characters and their foes."""
 
     def modify_health(self, mode):
+        self.change_counters(["health", "boost"], lambda c: c._modify_health(mode))
+
+    def _modify_health(self, mode):
         if mode == "heal":
             if self.health < self.max_health:
                 self.health += 1
@@ -208,12 +239,6 @@ class HealthTrackMixin:
                 self.health -= 1
         elif mode == "boost":
             self.boost += 1
-        # Only what changed: a full save would write back other fields as this
-        # instance loaded them (a companion's spent protection, say).
-        fields = ["health", "boost"]
-        if any(field.name == "modified_at" for field in self._meta.concrete_fields):
-            fields.append("modified_at")
-        self.save(update_fields=fields)
 
 
 class Character(
@@ -1153,30 +1178,50 @@ class Character(
             )
         return self._spell_casting_skill_row
 
-    # Character sheet counters. Each method applies one click and saves.
+    # Character sheet counters. Each method applies one click to the locked,
+    # freshly read row and saves only its own fields (``change_counters``).
 
     def modify_arcana(self, mode):
-        arcana = self.current_arcana
-        if mode == "restore":
-            self.arcana = min(arcana + 1, self.max_arcana)
-        elif mode == "use":
-            self.arcana = max(arcana - 1, 0)
-        self.save()
+        def change(character):
+            arcana = character.current_arcana
+            if mode == "restore":
+                character.arcana = min(arcana + 1, character.max_arcana)
+            elif mode == "use":
+                character.arcana = max(arcana - 1, 0)
+
+        self.change_counters(["arcana"], change)
+
+    def spend_arcana(self, cost):
+        """Spend ``cost`` arcana if the character has that much; returns whether
+        it did (the arcana it has is read under the lock)."""
+
+        def change(character):
+            arcana = character.current_arcana
+            if cost > arcana:
+                return False
+            character.arcana = arcana - cost
+            return True
+
+        return self.change_counters(["arcana"], change)
 
     def modify_grace(self, mode):
-        if mode == "restore":
-            self.grace += 1
-        elif mode == "use":
-            self.grace -= 1
-        self.save()
+        step = {"restore": 1, "use": -1}.get(mode, 0)
+
+        def change(character):
+            character.grace += step
+
+        self.change_counters(["grace"], change)
 
     def modify_attitude(self, mode):
         """Raise or lower the attitude by 5, within 0 to 100."""
-        if mode == "restore":
-            self.attitude = min(self.attitude + 5, 100)
-        elif mode == "use":
-            self.attitude = max(self.attitude - 5, 0)
-        self.save()
+
+        def change(character):
+            if mode == "restore":
+                character.attitude = min(character.attitude + 5, 100)
+            elif mode == "use":
+                character.attitude = max(character.attitude - 5, 0)
+
+        self.change_counters(["attitude"], change)
 
     def modify_dice(self, mode):
         """Handle ``add_<kind>``/``remove_<kind>`` for bonus, destiny and reroll."""
@@ -1187,21 +1232,25 @@ class Character(
             "reroll": "rerolls_used",
         }.get(kind)
         step = {"add": -1, "remove": 1}.get(action)
-        if field and step:
-            setattr(self, field, getattr(self, field) + step)
-        self.save()
+        if not (field and step):
+            return
+
+        def change(character):
+            setattr(character, field, getattr(character, field) + step)
+
+        self.change_counters([field], change)
+
+    #: The horror tracks ``modify_stress`` changes (a handler may change two).
+    STRESS_FIELDS = ("stress", "base_stress", "quirks_gained", "quirks_healed")
 
     def modify_stress(self, kind, mode):
         """Change one of the horror tracks; unknown kinds are ignored."""
-        handler = {
-            "stress": self._modify_stress,
-            "base_stress": self._modify_base_stress,
-            "quirks_gained": self._modify_quirks_gained,
-            "quirks_healed": self._modify_quirks_healed,
-        }.get(kind)
-        if handler is not None:
-            handler(mode)
-            self.save()
+        if kind not in self.STRESS_FIELDS:
+            return
+        self.change_counters(
+            self.STRESS_FIELDS,
+            lambda character: getattr(character, f"_modify_{kind}")(mode),
+        )
 
     def _modify_stress(self, mode):
         if mode == "gain":
@@ -1308,11 +1357,15 @@ class Character(
 
     def award_reputation(self, amount, reason="", awarded_by=None):
         """Add (or, with a negative amount, correct) reputation and log the award."""
-        self.reputation += amount
-        self.save(update_fields=["reputation"])
-        return self.reputation_awards.create(
-            amount=amount, reason=reason, awarded_by=awarded_by
-        )
+
+        def change(character):
+            character.reputation += amount
+
+        with transaction.atomic():
+            self.change_counters(["reputation"], change)
+            return self.reputation_awards.create(
+                amount=amount, reason=reason, awarded_by=awarded_by
+            )
 
     def set_initial_reputation(self, initial_reputation=None):
         self.reputation = (
@@ -1364,8 +1417,17 @@ class Character(
     def modify_civic_score(self, step):
         """Change the shown civic score by ``step`` and save; the result stays
         in the range, a step past its end stops there."""
-        self.set_civic_score(self.civic_score + step)
-        self.save(update_fields=["civic_score_gained"])
+        self.change_counters(
+            ["civic_score_gained"],
+            lambda character: character.set_civic_score(character.civic_score + step),
+        )
+
+    def save_civic_score(self, value):
+        """``set_civic_score`` on the current row, saved."""
+        self.change_counters(
+            ["civic_score_gained"],
+            lambda character: character.set_civic_score(value),
+        )
 
     # Horror
     @property

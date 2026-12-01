@@ -2859,6 +2859,7 @@ class CharacterValueBreakdownTests(TestCase):
         self.assertEqual(character.calculated_base_stress, 3 + 2 + 11)
         # Stress never drops below the whole base stress.
         character.stress = character.calculated_base_stress
+        character.save(update_fields=["stress"])
         character.modify_stress("stress", "remove")
         self.assertEqual(character.stress, 3 + 2 + 11)
 
@@ -3599,6 +3600,7 @@ class CharacterValueQueryTests(TestCase):
 
         # Damage and healing change the wounds against the cached maximum.
         character.health = character.max_health
+        character.save(update_fields=["health"])
         character.modify_health("wound")
         self.assertEqual(character.wounds_taken, 1)
         character.modify_health("heal")
@@ -8415,3 +8417,187 @@ class CivicScoreTests(TestCase):
         self.assertEqual(values["civic-score"], 40)
         self.assertTrue(values["civic-star-2"])
         self.assertFalse(values["civic-star-3"])
+
+
+class StaleCounterTests(TestCase):
+    """A counter click starts from a character loaded before another write
+    (another tab, the table, MCP, a brew): it changes only its own fields, from
+    their current values, and its clamps hold against those
+    (``Character.change_counters``)."""
+
+    def setUp(self):
+        patcher = patch.object(Character, "get_attribute_value", return_value=0)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.owner = User.objects.create_user("stale-owner")
+        self.character = make_character(self.owner, health=6, arcana=4)
+
+    def stale(self):
+        return Character.objects.get(pk=self.character.pk)
+
+    def elsewhere(self, **values):
+        """Another write, after the stale copy was loaded."""
+        Character.objects.filter(pk=self.character.pk).update(**values)
+
+    def stored(self, *fields):
+        return tuple(
+            Character.objects.filter(pk=self.character.pk).values_list(*fields).get()
+        )
+
+    def test_each_counter_keeps_the_other_writes_and_its_clamps(self):
+        max_health = self.stale().max_health
+        cases = [
+            # (name, values written elsewhere, click, fields, expected)
+            (
+                "health",
+                {"health": 3, "bonus_dice_used": 2},
+                lambda c: c.modify_health("heal"),
+                ("health", "bonus_dice_used"),
+                (4, 2),
+            ),
+            (
+                "health at its maximum",
+                {"health": max_health, "grace": 2},
+                lambda c: c.modify_health("heal"),
+                ("health", "grace"),
+                (max_health, 2),
+            ),
+            (
+                "boost",
+                {"boost": 1, "health": 2},
+                lambda c: c.modify_health("wound"),
+                ("boost", "health"),
+                (0, 2),
+            ),
+            (
+                "dice",
+                {"bonus_dice_used": 3, "health": 2},
+                lambda c: c.modify_dice("remove_bonus"),
+                ("bonus_dice_used", "health"),
+                (4, 2),
+            ),
+            (
+                "arcana",
+                {"arcana": 1, "attitude": 70},
+                lambda c: c.modify_arcana("use"),
+                ("arcana", "attitude"),
+                (0, 70),
+            ),
+            (
+                "arcana at 0",
+                {"arcana": 0, "attitude": 60},
+                lambda c: c.modify_arcana("use"),
+                ("arcana", "attitude"),
+                (0, 60),
+            ),
+            (
+                "grace",
+                {"grace": 5, "health": 1},
+                lambda c: c.modify_grace("restore"),
+                ("grace", "health"),
+                (6, 1),
+            ),
+            (
+                "attitude up to 100",
+                {"attitude": 98, "grace": 3},
+                lambda c: c.modify_attitude("restore"),
+                ("attitude", "grace"),
+                (100, 3),
+            ),
+            (
+                "quirks healed follow the gained",
+                {"quirks_gained": 2, "quirks_healed": 2, "arcana": 1},
+                lambda c: c.modify_stress("quirks_gained", "remove"),
+                ("quirks_gained", "quirks_healed", "arcana"),
+                (1, 1, 1),
+            ),
+            (
+                "stress at its maximum",
+                {"stress": 10, "health": 2},
+                lambda c: c.modify_stress("stress", "gain"),
+                ("stress", "health"),
+                (10, 2),
+            ),
+            (
+                "civic score up to 100",
+                {"civic_score_gained": 90, "health": 2},
+                lambda c: c.modify_civic_score(20),
+                ("civic_score_gained", "health"),
+                (100, 2),
+            ),
+            (
+                "reputation",
+                {"reputation": 10, "health": 1},
+                lambda c: c.award_reputation(2, "Found it"),
+                ("reputation", "health"),
+                (12, 1),
+            ),
+        ]
+        for name, values, click, fields, expected in cases:
+            with self.subTest(name):
+                self.elsewhere(
+                    health=6,
+                    boost=0,
+                    arcana=4,
+                    grace=0,
+                    attitude=50,
+                    bonus_dice_used=0,
+                    stress=0,
+                    quirks_gained=0,
+                    quirks_healed=0,
+                    civic_score_gained=0,
+                    reputation=0,
+                )
+                stale = self.stale()
+                self.elsewhere(**values)
+
+                click(stale)
+
+                self.assertEqual(self.stored(*fields), expected)
+                # The instance holds what was saved.
+                self.assertEqual(
+                    tuple(getattr(stale, f) for f in fields[:1]), expected[:1]
+                )
+
+    def test_a_spell_spends_the_arcana_the_character_has_now(self):
+        stale = self.stale()
+        self.elsewhere(arcana=1)
+
+        self.assertFalse(stale.spend_arcana(2))
+        self.assertEqual(self.stored("arcana"), (1,))
+        self.assertTrue(stale.spend_arcana(1))
+        self.assertEqual(self.stored("arcana"), (0,))
+
+    def test_a_rest_writes_only_what_it_restores(self):
+        from apps.characters.views.counters import XhrCharacterRestView
+
+        stale = self.stale()
+        self.elsewhere(
+            health=2, bonus_dice_used=3, civic_score_gained=40, description="Scarred"
+        )
+        request = RequestFactory().post("/")
+        request.user = self.owner
+        with patch("apps.characters.views.counters.roll_and_send", return_value=[1, 1]):
+            XhrCharacterRestView().edit(request, stale)
+
+        # No success: the health stays as the other write left it.
+        self.assertEqual(
+            self.stored(
+                "health", "bonus_dice_used", "civic_score_gained", "description"
+            ),
+            (2, 0, 40, "Scarred"),
+        )
+
+    def test_an_mcp_write_saves_only_its_fields(self):
+        from apps.knowledge.docs import Context
+        from apps.knowledge.kinds.data import CharacterDoc
+
+        stale = self.stale()
+        self.elsewhere(health=2, bonus_dice_used=3)
+        doc = CharacterDoc(Context(self.owner, "en"), slug=stale.slug)
+        with patch("apps.knowledge.kinds.data.readable_character", return_value=stale):
+            doc.write({"name": "Renamed"})
+
+        self.assertEqual(
+            self.stored("name", "health", "bonus_dice_used"), ("Renamed", 2, 3)
+        )
