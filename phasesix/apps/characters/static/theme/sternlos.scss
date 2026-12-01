@@ -1,4 +1,4 @@
-// Theme build marker: 2026-12-01 CV1 rework: civic score without svg selectors
+// Theme build marker: 2026-12-01 CV5: civic score chip in the character page header
 
 @import "palette_sternlos";
 
@@ -204,6 +204,12 @@ h4,
 
 :lang(en) .in-page-header-content::after {
     content: "\f005\f005\f005\f005\f005\2002" "0.0" / "";
+}
+
+// A character's page shows its own civic score there instead (characters/fragments/header_civic.html),
+// or nothing for a character without one.
+.in-page-header-character .in-page-header-content::after {
+    display: none;
 }
 
 /* ---- Start page: the epoch image as a rainy street ----------------------------------------------- */

@@ -90,10 +90,11 @@ def wound_display(character):
 
 
 @register.inclusion_tag("characters/_civic_display.html")
-def civic_display(character, large=False):
+def civic_display(character, large=False, compact=False):
     """The civic score's stars over a meter of five segments, one per star: a
     segment fills with its 20 points, and a star lights as soon as its
-    segment holds any (``Character.civic_stars`` rounds up)."""
+    segment holds any (``Character.civic_stars`` rounds up). ``compact``
+    leaves the meter out (the page header's chip)."""
     score = character.civic_score
     per_star = CIVIC_SCORE_PER_STAR
     segments = [
@@ -109,6 +110,7 @@ def civic_display(character, large=False):
         "max_stars": CIVIC_STARS,
         "segments": segments,
         "large": large,
+        "compact": compact,
     }
 
 

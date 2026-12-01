@@ -105,22 +105,22 @@
 {% block header %}
   {% backdrop_image_url object "1900x600" as backdrop_image %}
   {% image_url object "600x600" as image %}
-  {% if backdrop_image %}
-    <header class="in-page-header has-backdrop">
+  {# in_page_header_class: modifier classes for the header (" in-page-header-character" ...) #}
+  <header class="in-page-header{% if backdrop_image %} has-backdrop{% endif %}{% block in_page_header_class %}{% endblock %}">
+    {% if backdrop_image %}
       {# The focal point editor only for the object's own picture, not for a fallback (an epoch's image) #}
       {% backdrop_image_source object as backdrop_source %}
       <div class="in-page-header-backdrop"
            style="background-image: url('{{ backdrop_image }}'); background-position: {% if backdrop_source %}{% focal_position backdrop_source.0 backdrop_source.1 %}{% else %}50% 50%{% endif %}"
            {% if backdrop_source.0 == object %}{% focal_image_attrs object backdrop_source.1 backdrop_image_url="1900x600" %}{% endif %}
            aria-hidden="true"></div>
-  {% else %}
-    <header class="in-page-header">
-  {% endif %}
+    {% endif %}
       <div class="in-page-header-shade" aria-hidden="true"></div>
       <div class="container in-page-header-container">
         <div class="in-page-header-content">
           <h1>{% block in_page_title %}{{ brand_name }}{% endblock %}</h1>
           <div class="in-page-header-subtitle">{% block in_page_subtitle %}{% trans "Free online pen and paper rpg" %}{% endblock %}</div>
+          {% block in_page_header_extra %}{% endblock %}
         </div>
 
         {% if image %}
