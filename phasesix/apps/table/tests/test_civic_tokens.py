@@ -24,12 +24,21 @@ from apps.table.sources import KIND_CHARACTER, KIND_NPC, token_defaults
 from apps.table.tests.utils import create_table_world
 
 
-def make_sternlos(character, civic_modifier=40):
-    """Give ``character`` Sternlos and a template with ``civic_modifier``."""
+def sternlos_extension():
     extension, _created = Extension.objects.get_or_create(
         identifier="project2070", defaults={"name_de": "Sternlos", "type": "w"}
     )
+    return extension
+
+
+def make_sternlos(character, civic_modifier=40):
+    """Give ``character`` Sternlos and a template with ``civic_modifier``; its
+    campaign plays Sternlos (civic stars only show there)."""
+    extension = sternlos_extension()
     character.extensions.add(extension)
+    if character.campaign_id:
+        character.campaign.world_extension = extension
+        character.campaign.save()
     template = Template.objects.create(
         name_de="Bürger Basis",
         category=TemplateCategory.objects.create(name_de="Leben", sort_order=1),

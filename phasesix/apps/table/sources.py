@@ -21,6 +21,7 @@ and extensions, and neither player characters nor pets.
 
 import uuid
 
+from django.conf import settings
 from django.db.models import F, Q
 from sorl.thumbnail import get_thumbnail
 from transmeta import get_real_fieldname, get_real_fieldname_in_each_language
@@ -334,15 +335,65 @@ def character_health(character):
     return {"value": character.health, "max": character.max_health}
 
 
+# The world extension whose characters and tables have a civic score.
+CIVIC_WORLD = "project2070"
+
+
 def character_civic(character):
     """A Sternlos character's civic score for its tokens' ``data.civic``:
     ``{"score": 0..100, "stars": 0..5}`` (``Character.civic_score``, 0 stars
     is unrated); None for a character without the world extension
     project2070, whose tokens show no stars."""
-    if not character.extension_enabled.get("project2070"):
+    if not character.extension_enabled.get(CIVIC_WORLD):
         return None
     score = character.civic_score
     return {"score": score, "stars": civic_stars_for(score)}
+
+
+def table_shows_civic(table):
+    """Whether Sternlos is played at ``table``: its campaign's or master
+    plot's world is project2070. Only there tokens show civic stars."""
+    scope = table.scope
+    extension = scope.world_extension if scope is not None else None
+    return extension is not None and extension.identifier == CIVIC_WORLD
+
+
+# What ``character_status_effects`` reads, to prefetch for many characters.
+STATUS_EFFECT_PREFETCH = ("characterstatuseffect_set__status_effect",)
+
+
+def status_effect_color(color_class):
+    """``StatusEffect.color_class`` (``text-danger``) as the colour name the
+    table client maps (``danger``)."""
+    return color_class.removeprefix("text-") or "white"
+
+
+def character_status_effects(character):
+    """The character's status effects for its tokens' ``data.status_effects``,
+    as the sheet shows them (every ``CharacterStatusEffect`` row, in the
+    effects' order): ``[{"name": {lang: name}, "icon": "fas fa-tint",
+    "color": "danger", "value": 2}, ...]``, the name in every site language
+    (one token serves readers of both); None without any, so tokens of
+    characters in good shape carry no key."""
+    rows = character.characterstatuseffect_set.all()
+    if "characterstatuseffect_set" not in getattr(
+        character, "_prefetched_objects_cache", {}
+    ):
+        rows = rows.select_related("status_effect")
+    effects = [
+        {
+            "name": {
+                code: getattr(row.status_effect, f"name_{code}", "")
+                or row.status_effect.name
+                for code, _name in settings.LANGUAGES
+            },
+            "icon": row.status_effect.fa_icon_class,
+            "color": status_effect_color(row.status_effect.color_class),
+            "value": row.value,
+        }
+        for row in rows
+    ]
+    return effects or None
 
 
 def _vehicle_source(vehicle, footprint):
@@ -511,7 +562,7 @@ def resolve_source(
     raise LookupError("Unknown token source.")
 
 
-def token_defaults(source_kind, obj):
+def token_defaults(source_kind, obj, table=None):
     """Fields of a new token object for a source from ``resolve_source``.
 
     ``url`` is the token image (or None); the consumer may replace
@@ -520,8 +571,11 @@ def token_defaults(source_kind, obj):
     at its full health with nothing of its protection spent (no
     ``protection_used``). A pet token carries its companion's spent
     protection (``pet_protection_used``), which it follows from then on
-    (``signals``). A Sternlos character's token carries its civic score
-    (``character_civic``), followed the same way.
+    (``signals``). A character's token carries its status effects
+    (``character_status_effects``) and, for a Sternlos character on a table
+    where Sternlos is played (``table_shows_civic``; without ``table`` that
+    is not checked), its civic score (``character_civic``), followed the
+    same way.
     """
     no_links = {
         "character_id": None,
@@ -561,8 +615,11 @@ def token_defaults(source_kind, obj):
         health = character_health(obj)
         links = {**no_links, "character_id": obj.id}
         civic = character_civic(obj)
-        if civic is not None:
-            extra_data = {"civic": civic}
+        if civic is not None and (table is None or table_shows_civic(table)):
+            extra_data["civic"] = civic
+        status_effects = character_status_effects(obj)
+        if status_effects is not None:
+            extra_data["status_effects"] = status_effects
     else:
         raise ValueError(f"Unknown token source kind: {source_kind}")
 

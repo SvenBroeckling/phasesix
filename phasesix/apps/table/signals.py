@@ -70,6 +70,7 @@ from apps.characters.models import (
     Character,
     CharacterFoe,
     CharacterQuirk,
+    CharacterStatusEffect,
     CharacterTemplate,
 )
 from apps.plots.models import Handout, Location
@@ -79,8 +80,10 @@ from apps.table.protocol import broadcast_gm_upserted, broadcast_upserted
 from apps.table.sources import (
     character_civic,
     character_health,
+    character_status_effects,
     pet_health,
     pet_protection_used,
+    table_shows_civic,
 )
 
 # The fields each token state depends on: the current health and what
@@ -109,9 +112,13 @@ STATE_UPDATE_FIELDS = {
     "civic_score_gained",
 }
 SNAPSHOT = "_table_health_snapshot"
-# The keys a sync writes into tokens on master plot tables: the civic score,
-# which no one sets by hand. Their health is the plot author's.
-MASTER_TABLE_KEYS = {"civic"}
+# The keys a sync writes into tokens on master plot tables: the civic score
+# and the status effects, which no one sets by hand. Their health is the plot
+# author's.
+MASTER_TABLE_KEYS = {"civic", "status_effects"}
+# Keys a token loses when the source has none (a character without status
+# effects, a token on a table where Sternlos isn't played).
+REMOVED_WHEN_NONE = {"civic", "status_effects"}
 
 
 def _snapshot(instance):
@@ -153,9 +160,36 @@ def health_saved(sender, instance, created, update_fields=None, **kwargs):
     )
 
 
-# Character ids whose template sync is queued, per database alias and
-# transaction (the on-commit list it waits in).
-TEMPLATE_SYNCS = "_table_template_syncs"
+# Per database alias and transaction (the on-commit list they wait in): the
+# character ids with a queued sync, and the ``data`` keys each one syncs.
+CHARACTER_SYNCS = "_table_character_syncs"
+
+
+def queue_character_sync(character_id, keys, using):
+    """Sync the ``keys`` of the character's tokens after the commit, once per
+    character and transaction: a second change in the same transaction only
+    adds its keys to the queued sync (character creation, a template's
+    removal with its shadows, a deleted character)."""
+    connection = transaction.get_connection(using)
+    pending = {}
+    if connection.in_atomic_block:
+        queued = getattr(connection, CHARACTER_SYNCS, None)
+        # A new transaction (or a rolled back savepoint) starts another
+        # on-commit list.
+        if queued is None or queued[0] is not connection.run_on_commit:
+            queued = (connection.run_on_commit, {})
+            setattr(connection, CHARACTER_SYNCS, queued)
+        pending = queued[1]
+        if character_id in pending:
+            pending[character_id] |= set(keys)
+            return
+    pending[character_id] = set(keys)
+
+    def sync():
+        sync_keys = pending.pop(character_id, keys)
+        sync_token_health(Character(pk=character_id), sync_keys)
+
+    transaction.on_commit(sync, using=using, robust=True)
 
 
 @receiver(post_save, sender=CharacterTemplate)
@@ -164,32 +198,20 @@ TEMPLATE_SYNCS = "_table_template_syncs"
 @receiver(post_delete, sender=CharacterQuirk)
 def template_changed(sender, instance, created=True, **kwargs):
     """Sync the tokens of the row's character (health and civic score) after
-    the commit; an edited row (``created`` False) changes neither. Queued
-    once per character while a transaction adds several (character creation,
-    a template's removal with its shadows, a deleted character)."""
+    the commit; an edited row (``created`` False) changes neither."""
     if not created or kwargs.get("raw"):
         return
-    using = kwargs["using"]
-    character_id = instance.character_id
-    connection = transaction.get_connection(using)
-    pending = set()
-    if connection.in_atomic_block:
-        queued = getattr(connection, TEMPLATE_SYNCS, None)
-        # A new transaction (or a rolled back savepoint) starts another
-        # on-commit list.
-        if queued is None or queued[0] is not connection.run_on_commit:
-            queued = (connection.run_on_commit, set())
-            setattr(connection, TEMPLATE_SYNCS, queued)
-        pending = queued[1]
-        if character_id in pending:
-            return
-        pending.add(character_id)
+    queue_character_sync(instance.character_id, {"health", "civic"}, kwargs["using"])
 
-    def sync():
-        pending.discard(character_id)
-        sync_token_health(Character(pk=character_id), {"health", "civic"})
 
-    transaction.on_commit(sync, using=using, robust=True)
+@receiver(post_save, sender=CharacterStatusEffect)
+@receiver(post_delete, sender=CharacterStatusEffect)
+def status_effect_changed(sender, instance, **kwargs):
+    """Sync the status effects of the character's tokens after the commit: a
+    status effect added, removed or stacked higher or lower."""
+    if kwargs.get("raw"):
+        return
+    queue_character_sync(instance.character_id, {"status_effects"}, kwargs["using"])
 
 
 def _tokens_of(instance):
@@ -206,8 +228,9 @@ def _tokens_of(instance):
 def _token_state(instance):
     """What the tokens of ``instance`` carry of it in ``data``, read again
     from the database: ``{"health": ...}``, for a pet also
-    ``{"protection_used": ...}``, for a Sternlos character also
-    ``{"civic": ...}``; None once the source is gone."""
+    ``{"protection_used": ...}``, for a character also ``{"civic": ...,
+    "status_effects": ...}`` (None where it has none: the key goes,
+    ``REMOVED_WHEN_NONE``); None once the source is gone."""
     if isinstance(instance, CharacterFoe):
         source = CharacterFoe.objects.select_related("foe").filter(pk=instance.pk)
         source = source.first()
@@ -220,10 +243,10 @@ def _token_state(instance):
     source = Character.objects.filter(pk=instance.pk).first()
     if source is None:
         return None
-    civic = character_civic(source)
     return {
         "health": character_health(source),
-        **({"civic": civic} if civic is not None else {}),
+        "civic": character_civic(source),
+        "status_effects": character_status_effects(source),
     }
 
 
@@ -256,7 +279,8 @@ def sync_token_health(instance, keys=None, dry_run=False):
         tokens = list(
             tokens.order_by("pk")
             .select_related(
-                "table",
+                "table__campaign__world_extension",
+                "table__plot__world_extension",
                 "character",
                 "foe",
                 "character_foe__foe",
@@ -272,11 +296,15 @@ def sync_token_health(instance, keys=None, dry_run=False):
         for token in tokens:
             data = token.data if isinstance(token.data, dict) else {}
             on_master_table = token.table.campaign_id is None
+            token_state = state
+            if "civic" in state and not table_shows_civic(token.table):
+                # Civic stars only where Sternlos is played.
+                token_state = {**state, "civic": None}
             # A key the token lacks (a pet token placed before tokens carried
             # protection) is no hand-set value, so any sync fills it in.
             wanted = {
                 key: value
-                for key, value in state.items()
+                for key, value in token_state.items()
                 if (keys is None or key in keys or key not in data)
                 and (not on_master_table or key in MASTER_TABLE_KEYS)
             }
@@ -285,7 +313,12 @@ def sync_token_health(instance, keys=None, dry_run=False):
             changed.append(token)
             if dry_run:
                 continue
-            token.data = {**data, **wanted}
+            merged = {**data, **wanted}
+            token.data = {
+                key: value
+                for key, value in merged.items()
+                if not (value is None and key in REMOVED_WHEN_NONE)
+            }
             token.save(update_fields=["data", "modified_at"])
 
     if not dry_run:

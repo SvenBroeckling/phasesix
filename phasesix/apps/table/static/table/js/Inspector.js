@@ -125,6 +125,15 @@ export class Inspector {
     this.hiddenInput.addEventListener("change", () => this.actions.setHidden(this._ids(), this.hiddenInput.checked));
     this.lockedInput = input("checkbox");
     this.lockedInput.addEventListener("change", () => this.actions.setLocked(this._ids(), this.lockedInput.checked));
+    /**
+     * Character tokens: whether players see their status effect icons and civic stars (the GM's
+     * switches `hide_status` / `hide_civic`; checked while players see them).
+     * @type {Record<"hide_status" | "hide_civic", HTMLInputElement>}
+     */
+    this.playerViewInputs = { hide_status: input("checkbox"), hide_civic: input("checkbox") };
+    for (const [key, box] of /** @type {["hide_status" | "hide_civic", HTMLInputElement][]} */ (Object.entries(this.playerViewInputs))) {
+      box.addEventListener("change", () => this.actions.setTokenHide(this._playerViewIds(key), key, !box.checked));
+    }
     /** Markers: listed in the saved views menu (`data.navigation`). */
     this.navigationInput = input("checkbox");
     this.navigationInput.addEventListener("change", () => {
@@ -327,13 +336,21 @@ export class Inspector {
     const hiddenField = field(t("inspector.hidden"), this.hiddenInput, "is-check");
     const lockedField = field(t("inspector.locked"), this.lockedInput, "is-check");
     this.navigationField = field(t("marker.navigation"), this.navigationInput, "is-check");
-    for (const gmOnly of [hiddenField, lockedField, this.layerField]) gmOnly.classList.add("table-inspector__gm");
+    this.playerViewFields = {
+      hide_status: field(t("menu.playersSeeStatus"), this.playerViewInputs.hide_status, "is-check"),
+      hide_civic: field(t("menu.playersSeeCivic"), this.playerViewInputs.hide_civic, "is-check"),
+    };
+    for (const gmOnly of [hiddenField, lockedField, this.layerField, ...Object.values(this.playerViewFields)]) {
+      gmOnly.classList.add("table-inspector__gm");
+    }
     this.element.append(
       head,
       this.nameField,
       hiddenField,
       lockedField,
       this.navigationField,
+      this.playerViewFields.hide_status,
+      this.playerViewFields.hide_civic,
       this.layerField,
       stack,
       this.arrangeGroup,
@@ -673,6 +690,12 @@ export class Inspector {
       setCheck(box, objects.map((object) => object.data.controlled_by.includes(userId)));
     }
 
+    for (const [key, box] of /** @type {["hide_status" | "hide_civic", HTMLInputElement][]} */ (Object.entries(this.playerViewInputs))) {
+      const having = this._playerViewTokens(key);
+      this.playerViewFields[key].hidden = !gm || !having.length;
+      if (having.length) setCheck(box, having.map((object) => object.data.data?.[key] !== true));
+    }
+
     const tokens = objects.filter((object) => object.kind === "token");
     this.borderGroup.hidden = !tokens.length;
     if (!tokens.length) this.framePicker.close();
@@ -798,6 +821,21 @@ export class Inspector {
   _ids() {
     return this.objects.map((object) => object.id);
   }
+
+  /**
+   * The selected character tokens that have what `key` hides from players.
+   * @param {"hide_status" | "hide_civic"} key
+   */
+  _playerViewTokens(key) {
+    const shown = key === "hide_status" ? "status_effects" : "civic";
+    return this.objects.filter((object) => object.kind === "token" && object.data.data?.[shown] != null);
+  }
+
+  /** @param {"hide_status" | "hide_civic"} key */
+  _playerViewIds(key) {
+    return this._playerViewTokens(key).map((object) => object.id);
+  }
+
 
   _markerIds() {
     return this.objects.filter((object) => object.kind === "marker").map((object) => object.id);

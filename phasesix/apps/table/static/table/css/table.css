@@ -2032,6 +2032,89 @@ body.is-transforming .table-step-arrows {
   stroke: rgba(var(--table-white-rgb), 0.45);
 }
 
+/* The GM's view of stars or status badges hidden from players: dimmed, in a dashed outline. */
+.table-token__civic.is-hidden-from-players {
+  opacity: 0.5;
+  border-style: dashed;
+  border-color: rgba(var(--table-white-rgb), 0.55);
+}
+
+/* A character's status effects (TokenObject.renderStatus): small dark discs down the right edge,
+   half over the frame, each with the effect's icon in its colour and how often it stacks in the
+   corner. At most four; a fifth place counts the rest. Clear of the stars (top centre), the
+   health bar (bottom centre) and the name (below). Static. */
+.table-token__status {
+  position: absolute;
+  top: calc(-2px * var(--token-scale, 1));
+  left: calc(100% - 9px * var(--token-scale, 1));
+  display: flex;
+  flex-direction: column;
+  gap: calc(2px * var(--token-scale, 1));
+  pointer-events: none;
+}
+
+.table-token__status[hidden] {
+  display: none;
+}
+
+.table-token__status-badge {
+  --status-color: #e9ecef;
+
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: calc(17px * var(--token-scale, 1));
+  height: calc(17px * var(--token-scale, 1));
+  color: var(--status-color);
+  font-size: calc(9px * var(--token-scale, 1));
+  line-height: 1;
+  background: rgba(var(--table-panel-rgb), 0.92);
+  border: 1px solid color-mix(in srgb, var(--status-color) 55%, transparent);
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(var(--table-black-rgb), 0.6);
+}
+
+.table-token__status-badge[data-color="info"] { --status-color: #4fc3dc; }
+.table-token__status-badge[data-color="success"] { --status-color: #4fd18b; }
+.table-token__status-badge[data-color="primary"] { --status-color: #6ea8fe; }
+.table-token__status-badge[data-color="secondary"] { --status-color: #adb5bd; }
+.table-token__status-badge[data-color="warning"] { --status-color: #ffc95c; }
+.table-token__status-badge[data-color="danger"] { --status-color: #ff6b6b; }
+
+/* How often it stacks: a tiny number on the disc's lower right. */
+.table-token__status-count {
+  position: absolute;
+  right: calc(-4px * var(--token-scale, 1));
+  bottom: calc(-3px * var(--token-scale, 1));
+  min-width: calc(10px * var(--token-scale, 1));
+  padding: 0 calc(2px * var(--token-scale, 1));
+  color: var(--table-text);
+  font-family: var(--bs-body-font-family, system-ui, sans-serif);
+  font-size: calc(8px * var(--token-scale, 1));
+  font-weight: 700;
+  line-height: calc(10px * var(--token-scale, 1));
+  text-align: center;
+  background: rgba(var(--table-black-rgb), 0.85);
+  border-radius: 999px;
+}
+
+.table-token__status-more {
+  color: var(--table-text);
+  font-family: var(--bs-body-font-family, system-ui, sans-serif);
+  font-size: calc(8px * var(--token-scale, 1));
+  font-weight: 700;
+  border-color: rgba(var(--table-white-rgb), 0.35);
+}
+
+.table-token__status.is-hidden-from-players {
+  opacity: 0.5;
+}
+
+.table-token__status.is-hidden-from-players .table-token__status-badge {
+  border-style: dashed;
+  border-color: rgba(var(--table-white-rgb), 0.6);
+}
+
 /* The combat turn marker under the active token (TokenObject.setTurn): a dashed track with
    three arcs, one turn a minute; it stands still with reduced motion. */
 .table-token__turn {

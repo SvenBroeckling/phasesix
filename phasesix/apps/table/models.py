@@ -512,14 +512,29 @@ class TableObject(PhaseSixModel):
     #: Keys of a foe token's ``data`` players never get: how much of its
     #: protection the GM has spent. A pet's is its player's to see.
     GM_FOE_DATA_KEYS = ("protection_used",)
+    #: What the GM's switches in ``data`` (``protocol.GM_DATA_KEYS``) keep
+    #: from players: ``hide_status`` the status effect icons, ``hide_civic``
+    #: the civic stars. The switches themselves are the GM's too.
+    PLAYER_HIDDEN_BY = {"hide_status": "status_effects", "hide_civic": "civic"}
 
     def player_data(self):
-        """``data`` as players get it: a foe token's without ``GM_FOE_DATA_KEYS``."""
+        """``data`` as players get it: a foe token's without
+        ``GM_FOE_DATA_KEYS``, any token's without what the GM hid from them
+        (``PLAYER_HIDDEN_BY``) and without the switches."""
         data = self.data
-        if self.foe_id and isinstance(data, dict):
-            hidden = [key for key in self.GM_FOE_DATA_KEYS if key in data]
-            if hidden:
-                return {key: value for key, value in data.items() if key not in hidden}
+        if not isinstance(data, dict):
+            return data
+        hidden = [key for key in self.PLAYER_HIDDEN_BY if key in data]
+        hidden += [
+            self.PLAYER_HIDDEN_BY[switch]
+            for switch in self.PLAYER_HIDDEN_BY
+            if data.get(switch) is True
+        ]
+        if self.foe_id:
+            hidden += self.GM_FOE_DATA_KEYS
+        hidden = [key for key in hidden if key in data]
+        if hidden:
+            return {key: value for key, value in data.items() if key not in hidden}
         return data
 
     def as_dict(self, for_gm=False):

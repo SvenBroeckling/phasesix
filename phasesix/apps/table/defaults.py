@@ -93,7 +93,7 @@ def _map_object(table, user):
 
 def token_object(table, user, kind, source, x, y, hidden=False):
     """An unsaved token for a campaign source, and its controller ids."""
-    defaults = sources.token_defaults(kind, source)
+    defaults = sources.token_defaults(kind, source, table)
     defaults.pop("kind")
     defaults.pop("url")
     controlled_by = defaults.pop("controlled_by")
@@ -126,7 +126,11 @@ def seed_default_table(table, user):
         left, top, width, height = EMPTY_AREA
     right = left + width
 
-    characters = list(campaign.character_set.select_related("lineage"))
+    characters = list(
+        campaign.character_set.select_related("lineage").prefetch_related(
+            *sources.STATUS_EFFECT_PREFETCH
+        )
+    )
     row_width = len(characters) * step - TOKEN_GAP
     for index, character in enumerate(characters):
         token, controlled_by = token_object(
@@ -186,7 +190,9 @@ def seed_default_table(table, user):
 
     hidden_sources = [
         (sources.KIND_NPC, npc)
-        for npc in Character.objects.npcs_of(campaign).select_related("lineage")
+        for npc in Character.objects.npcs_of(campaign)
+        .select_related("lineage")
+        .prefetch_related(*sources.STATUS_EFFECT_PREFETCH)
     ] + [(sources.KIND_PLOT_FOE, foe) for foe in sources.plot_foes(campaign)]
     for index, (kind, source) in enumerate(hidden_sources):
         row, column = divmod(index, GM_TOKEN_COLUMNS)

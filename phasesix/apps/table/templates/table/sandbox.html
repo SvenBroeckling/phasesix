@@ -11,6 +11,8 @@
   {% include "shared/opengraph.html" with og_title=page_title og_description=og_description %}
   <link rel="icon" type="image/png" sizes="32x32" href="{% static 'favicon/favicon-32x32.png' %}">
   {% include "table/_brand_css.html" %}
+  {# Font Awesome draws the status effect icons on tokens, as on the sheet (a webfont, loaded on first use) #}
+  <link rel="stylesheet" href="{% static 'vendor/fontawesome/css/all.min.css' %}">
   <link rel="stylesheet" href="{% table_asset_url 'table/css/table.css' %}">
   <link rel="stylesheet" href="{% table_asset_url 'table/css/gminfo-search.css' %}">
   <link rel="stylesheet" href="{% table_asset_url 'table/css/markers.css' %}">

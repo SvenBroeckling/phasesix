@@ -22,7 +22,8 @@ class Command(BaseCommand):
     help = (
         "Bring the tokens of characters up to date with them, as the live sync "
         "does (signals.sync_token_health): the civic score of Sternlos "
-        "characters, and keys a token lacks. --health also sets every token's "
+        "characters (on tables where Sternlos is played), the status effects, "
+        "and keys a token lacks. --health also sets every token's "
         "health to its character's (overwriting health set by hand on a "
         "table). Writes and broadcasts only tokens that change; changes no "
         "character. Run it after template modifiers changed."
@@ -44,7 +45,9 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, extension=None, health=False, dry_run=False, **options):
-        keys = {"civic", "health"} if health else {"civic"}
+        keys = {"civic", "status_effects"}
+        if health:
+            keys.add("health")
         characters = 0
         tokens = 0
         changed = 0
