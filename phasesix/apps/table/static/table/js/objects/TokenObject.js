@@ -3,11 +3,11 @@ import { t } from "../i18n.js";
 import { SVG_NS } from "../svg.js";
 import { initials } from "../ui.js";
 import { CIVIC_STARS, readBorder, readCivic, readHealth, readShape, readStatusEffects } from "./token.js";
+import { applyFrame, tokenLooks } from "./tokenFrames.js";
+import { TableObject } from "./TableObject.js";
 
 /** Status effect badges shown at most; with more, the last place counts the rest ("+3"). */
 const MAX_STATUS_BADGES = 4;
-import { applyFrame, tokenLooks } from "./tokenFrames.js";
-import { TableObject } from "./TableObject.js";
 
 /**
  * A campaign character, NPC or foe: round or square image (cropped to fill) in its frame (its

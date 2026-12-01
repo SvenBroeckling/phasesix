@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 21:37+0000\n"
+"POT-Creation-Date: 2026-12-01 22:03+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -236,9 +236,9 @@ msgstr "Legendär"
 #: apps/characters/models/vehicles.py:46 apps/content_warnings/models.py:52
 #: apps/content_warnings/models.py:99 apps/content_warnings/models.py:177
 #: apps/forum/models.py:40 apps/forum/models.py:62 apps/horror/models.py:16
-#: apps/horror/models.py:46 apps/knowledge/models.py:38 apps/magic/models.py:25
-#: apps/magic/models.py:38 apps/magic/models.py:51 apps/magic/models.py:74
-#: apps/magic/models.py:190 apps/magic/models.py:250 apps/magic/models.py:302
+#: apps/horror/models.py:46 apps/knowledge/models.py:38 apps/magic/models.py:26
+#: apps/magic/models.py:39 apps/magic/models.py:52 apps/magic/models.py:75
+#: apps/magic/models.py:183 apps/magic/models.py:243 apps/magic/models.py:295
 #: apps/pantheon/models.py:12 apps/pantheon/models.py:72
 #: apps/pantheon/models.py:139 apps/plots/models.py:176
 #: apps/plots/models.py:886 apps/plots/models.py:905 apps/plots/models.py:943
@@ -305,7 +305,7 @@ msgstr "Gegenstandsbraueffekte"
 
 #: apps/armory/models.py:106 apps/armory/models.py:306
 #: apps/armory/models.py:611 apps/body_modifications/models.py:98
-#: apps/magic/models.py:170 apps/rules/models.py:352 apps/rules/models.py:1054
+#: apps/magic/models.py:163 apps/rules/models.py:352 apps/rules/models.py:1054
 #: apps/worlds/models.py:720
 msgid "type"
 msgstr "Typ"
@@ -340,7 +340,7 @@ msgstr "Verborgenheit"
 #: apps/armory/models.py:118 apps/armory/models.py:317
 #: apps/armory/models.py:602 apps/body_modifications/models.py:161
 #: apps/campaigns/models.py:157 apps/characters/models/character.py:281
-#: apps/magic/models.py:147 apps/pantheon/models.py:61
+#: apps/magic/models.py:140 apps/pantheon/models.py:61
 #: apps/pantheon/models.py:132 apps/plots/models.py:296
 #: apps/potions/models.py:158 apps/rules/models.py:460 apps/rules/models.py:738
 #: apps/rules/models.py:1045 apps/table/models.py:406
@@ -536,7 +536,7 @@ msgid "weapon modification types"
 msgstr "Waffenmodifikationstypen"
 
 #: apps/armory/models.py:460 apps/body_modifications/models.py:153
-#: apps/magic/models.py:191 apps/magic/models.py:310
+#: apps/magic/models.py:184 apps/magic/models.py:303
 #: apps/pantheon/models.py:140 apps/rules/models.py:746
 #: apps/rules/models.py:880
 msgid "rules"
@@ -562,8 +562,8 @@ msgstr "Waffenmodifikationen"
 msgid "letter"
 msgstr "Buchstabe"
 
-#: apps/armory/models.py:526 apps/armory/models.py:713 apps/magic/models.py:53
-#: apps/magic/models.py:77 apps/rules/models.py:361 apps/rules/models.py:871
+#: apps/armory/models.py:526 apps/armory/models.py:713 apps/magic/models.py:54
+#: apps/magic/models.py:78 apps/rules/models.py:361 apps/rules/models.py:871
 msgid "FA Icon Class"
 msgstr "FA Icon Klasse"
 
@@ -1076,14 +1076,14 @@ msgstr ""
 "einklinken, solange sie arbeitet (eingeschaltet und mit Energie versorgt), "
 "wie mit einer Datenbuchse."
 
-#: apps/body_modifications/models.py:154 apps/magic/models.py:192
-#: apps/magic/models.py:312 apps/pantheon/models.py:141
+#: apps/body_modifications/models.py:154 apps/magic/models.py:185
+#: apps/magic/models.py:305 apps/pantheon/models.py:141
 #: apps/rules/models.py:757
 msgid "quote"
 msgstr "Zitat"
 
-#: apps/body_modifications/models.py:156 apps/magic/models.py:194
-#: apps/magic/models.py:314 apps/pantheon/models.py:143
+#: apps/body_modifications/models.py:156 apps/magic/models.py:187
+#: apps/magic/models.py:307 apps/pantheon/models.py:143
 #: apps/rules/models.py:759
 msgid "quote author"
 msgstr "Zitatautor"
@@ -3209,7 +3209,7 @@ msgstr ""
 #: apps/characters/views/sheet.py:290
 #: apps/curators_desk/templates/curators_desk/fragments/_master_plot_menu.html:6
 #: apps/curators_desk/templates/curators_desk/fragments/master_plot_lore_form.html:35
-#: apps/homebrew/forms.py:432 apps/magic/models.py:19
+#: apps/homebrew/forms.py:432 apps/magic/models.py:20
 #: apps/magic/templates/magic/_basespell_widget.html:33
 #: apps/magic/templates/magic/basespell_detail.html:50
 #: apps/rulebook/templates/rulebook/pdf/appendix/foes.html:97
@@ -5041,7 +5041,7 @@ msgstr[0] "%(stars)s von %(max_stars)s Stern"
 msgstr[1] "%(stars)s von %(max_stars)s Sternen"
 
 #: apps/characters/templates/characters/_civic_display.html:13
-#: apps/characters/templates/characters/fragments/header_civic.html:18
+#: apps/characters/templates/characters/fragments/header_civic.html:17
 #: apps/characters/templates/characters/fragments/status.html:92
 #: apps/characters/templates/characters/sidebar/civic_score.html:16
 msgid "unrated"
@@ -5949,7 +5949,7 @@ msgstr "Nahkampf"
 #: apps/characters/templates/characters/includes/character_spell_cards.html:32
 #: apps/characters/templates/characters/pdf/cards/magic/spells.html:27
 #: apps/characters/templates/characters/sidebar/spell.html:59
-#: apps/magic/models.py:18 apps/magic/templates/magic/_basespell_widget.html:32
+#: apps/magic/models.py:19 apps/magic/templates/magic/_basespell_widget.html:32
 #: apps/magic/templates/magic/basespell_detail.html:46
 #: apps/rulebook/templates/rulebook/pdf/appendix/spells.html:23
 msgid "Range"
@@ -6001,7 +6001,7 @@ msgstr "Schildparade - Deckung"
 #: apps/characters/templates/characters/pdf/cards/combat/combat.html:92
 #: apps/characters/templates/characters/pdf/cards/magic/spells.html:23
 #: apps/characters/templates/characters/sidebar/spell.html:55
-#: apps/magic/models.py:17
+#: apps/magic/models.py:18
 msgid "Power"
 msgstr "Stärke"
 
@@ -6017,7 +6017,7 @@ msgstr "Stärke"
 #: apps/characters/templates/characters/sidebar/magic.html:25
 #: apps/characters/templates/characters/sidebar/magic.html:36
 #: apps/characters/templates/characters/sidebar/spell.html:16
-#: apps/characters/views/sheet.py:301 apps/magic/models.py:20
+#: apps/characters/views/sheet.py:301 apps/magic/models.py:21
 #: apps/magic/templates/magic/_basespell_widget.html:31
 #: apps/magic/templates/magic/basespell_detail.html:44
 #: apps/rulebook/templates/rulebook/pdf/appendix/spells.html:22
@@ -6292,8 +6292,7 @@ msgid "Add Weapon"
 msgstr "Waffe hinzufügen"
 
 #: apps/characters/templates/characters/fragments/header_civic.html:10
-#: apps/characters/templates/characters/fragments/header_civic.html:11
-#: apps/characters/templates/characters/fragments/header_civic.html:13
+#: apps/characters/templates/characters/fragments/header_civic.html:12
 #: apps/characters/templates/characters/fragments/status.html:84
 #: apps/characters/templates/characters/fragments/status.html:87
 #: apps/characters/templates/characters/fragments/status.html:88
@@ -10751,176 +10750,176 @@ msgstr "<dein Token>"
 msgid "Casting"
 msgstr "Zauberwirken"
 
-#: apps/magic/models.py:30
+#: apps/magic/models.py:31
 msgid "spell variant"
 msgstr "Zaubervariante"
 
-#: apps/magic/models.py:31
+#: apps/magic/models.py:32
 msgid "spell variants"
 msgstr "Zaubervarianten"
 
-#: apps/magic/models.py:43
+#: apps/magic/models.py:44
 msgid "spell shape"
 msgstr "Zauberform"
 
-#: apps/magic/models.py:44
+#: apps/magic/models.py:45
 msgid "spell shapes"
 msgstr "Zauberformen"
 
-#: apps/magic/models.py:59
+#: apps/magic/models.py:60
 msgid "reference attribute"
 msgstr "Referenzattribut"
 
-#: apps/magic/models.py:66
+#: apps/magic/models.py:67
 msgid "spell type"
 msgstr "Zaubertyp"
 
-#: apps/magic/models.py:67
+#: apps/magic/models.py:68
 msgid "spell types"
 msgstr "Zaubertypen"
 
-#: apps/magic/models.py:84
+#: apps/magic/models.py:85
 msgid "spell origin"
 msgstr "Zauberursprung"
 
-#: apps/magic/models.py:85
+#: apps/magic/models.py:86
 msgid "spell origins"
 msgstr "Zauberursprünge"
 
-#: apps/magic/models.py:130 apps/magic/models.py:155 apps/rules/models.py:34
+#: apps/magic/models.py:123 apps/magic/models.py:148 apps/rules/models.py:34
 #: apps/rules/models.py:1070 apps/worlds/models.py:729
 msgid "actions"
 msgstr "Aktionen"
 
-#: apps/magic/models.py:131
+#: apps/magic/models.py:124
 msgid "rounds"
 msgstr "Runden"
 
-#: apps/magic/models.py:132
+#: apps/magic/models.py:125
 msgid "seconds"
 msgstr "Sekunden"
 
-#: apps/magic/models.py:133
+#: apps/magic/models.py:126
 msgid "minutes"
 msgstr "Minuten"
 
-#: apps/magic/models.py:134
+#: apps/magic/models.py:127
 msgid "hours"
 msgstr "Stunden"
 
-#: apps/magic/models.py:135
+#: apps/magic/models.py:128
 msgid "days"
 msgstr "Tage"
 
-#: apps/magic/models.py:136
+#: apps/magic/models.py:129
 msgid "nights"
 msgstr "Nächte"
 
-#: apps/magic/models.py:137
+#: apps/magic/models.py:130
 msgid "weeks"
 msgstr "Wochen"
 
-#: apps/magic/models.py:138
+#: apps/magic/models.py:131
 msgid "months"
 msgstr "Monate"
 
-#: apps/magic/models.py:139
+#: apps/magic/models.py:132
 msgid "years"
 msgstr "Jahre"
 
-#: apps/magic/models.py:151 apps/magic/models.py:307
+#: apps/magic/models.py:144 apps/magic/models.py:300
 msgid "spell point cost"
 msgstr "Zauberpunkte Kosten"
 
-#: apps/magic/models.py:152
+#: apps/magic/models.py:145
 msgid "arcana cost"
 msgstr "Arkana Kosten"
 
-#: apps/magic/models.py:154
+#: apps/magic/models.py:147
 msgid "range"
 msgstr "Reichweite"
 
-#: apps/magic/models.py:157
+#: apps/magic/models.py:150
 msgid "duration"
 msgstr "Dauer"
 
-#: apps/magic/models.py:161
+#: apps/magic/models.py:154
 msgid "Leave empty for instantaneous spells"
 msgstr "Leer lassen für sofortige Zauber"
 
-#: apps/magic/models.py:164
+#: apps/magic/models.py:157
 msgid "duration unit"
 msgstr "Dauereinheit"
 
-#: apps/magic/models.py:166
+#: apps/magic/models.py:159
 msgid "needs concentration"
 msgstr "Benötigt Konzentration"
 
-#: apps/magic/models.py:167
+#: apps/magic/models.py:160
 msgid "is ritual"
 msgstr "Ist Ritual"
 
-#: apps/magic/models.py:177
+#: apps/magic/models.py:170
 msgid "origin"
 msgstr "Ursprung"
 
-#: apps/magic/models.py:180
+#: apps/magic/models.py:173
 msgid "variant"
 msgstr "Variante"
 
-#: apps/magic/models.py:185
+#: apps/magic/models.py:178
 msgid "shape"
 msgstr "Form"
 
-#: apps/magic/models.py:200
+#: apps/magic/models.py:193
 msgid "base spell"
 msgstr "Basiszauber"
 
-#: apps/magic/models.py:201
+#: apps/magic/models.py:194
 msgid "base spells"
 msgstr "Basiszauber"
 
-#: apps/magic/models.py:254
+#: apps/magic/models.py:247
 msgid "spell template category"
 msgstr "Zauberschablonenkategorie"
 
-#: apps/magic/models.py:255
+#: apps/magic/models.py:248
 msgid "spell template categories"
 msgstr "Zauberschablonenkategorien"
 
-#: apps/magic/models.py:319
+#: apps/magic/models.py:312
 msgid "spell template"
 msgstr "Zauberschablone"
 
-#: apps/magic/models.py:320
+#: apps/magic/models.py:313
 msgid "spell templates"
 msgstr "Zauberschablonen"
 
-#: apps/magic/models.py:346 apps/rules/models.py:227 apps/rules/models.py:576
+#: apps/magic/models.py:339 apps/rules/models.py:227 apps/rules/models.py:576
 msgid "attribute"
 msgstr "Attribut"
 
-#: apps/magic/models.py:353 apps/rules/models.py:232
+#: apps/magic/models.py:346 apps/rules/models.py:232
 msgid "attribute modifier"
 msgstr "Attributsmodifikator"
 
-#: apps/magic/models.py:358
+#: apps/magic/models.py:351
 msgid "variant change"
 msgstr "Variantenänderung"
 
-#: apps/magic/models.py:365
+#: apps/magic/models.py:358
 msgid "type change"
 msgstr "Typänderung"
 
-#: apps/magic/models.py:372
+#: apps/magic/models.py:365
 msgid "shape change"
 msgstr "Formänderung"
 
-#: apps/magic/models.py:378
+#: apps/magic/models.py:371
 msgid "spell template modifier"
 msgstr "Zauberschablonenmodifikation"
 
-#: apps/magic/models.py:379
+#: apps/magic/models.py:372
 msgid "spell template modifiers"
 msgstr "Zauberschablonenmodifikationen"
 
@@ -20573,7 +20572,7 @@ msgstr "%(field)s muss ein Objekt sein"
 
 #: apps/table/permissions.py:186 apps/table/permissions.py:237
 #: apps/table/protocol.py:440 apps/table/protocol.py:527
-#: apps/table/protocol.py:1089 apps/table/table_settings.py:123
+#: apps/table/protocol.py:1091 apps/table/table_settings.py:123
 #: apps/table/table_settings.py:141 apps/table/table_settings.py:233
 #: apps/table/table_settings.py:281
 #, python-format
@@ -20583,7 +20582,7 @@ msgstr "Unbekanntes Feld %(field)s."
 #: apps/table/permissions.py:188 apps/table/permissions.py:234
 #: apps/table/protocol.py:417 apps/table/protocol.py:532
 #: apps/table/protocol.py:735 apps/table/protocol.py:809
-#: apps/table/protocol.py:1041 apps/table/table_settings.py:129
+#: apps/table/protocol.py:1043 apps/table/table_settings.py:129
 #: apps/table/table_settings.py:300
 #, python-format
 msgid "%(field)s must be a boolean"
@@ -21059,7 +21058,7 @@ msgstr "Unbekannte Pfaddaten %(keys)s"
 msgid "a path needs nodes"
 msgstr "Ein Pfad braucht Punkte."
 
-#: apps/table/protocol.py:639
+#: apps/table/protocol.py:639 apps/table/protocol.py:1024
 #, python-format
 msgid "%(field)s must be true or false"
 msgstr "%(field)s muss wahr oder falsch sein."
@@ -21180,58 +21179,53 @@ msgstr "Der Name muss ein Text sein."
 msgid "data is nested too deeply"
 msgstr "data ist zu tief verschachtelt."
 
-#: apps/table/protocol.py:1023
-#, python-brace-format
-msgid "{key} must be true or false"
-msgstr "{key} muss true oder false sein"
-
-#: apps/table/protocol.py:1045
+#: apps/table/protocol.py:1047
 msgid "unknown layer"
 msgstr "Unbekannte Ebene."
 
-#: apps/table/protocol.py:1052
+#: apps/table/protocol.py:1054
 msgid "controlled_by must be a list of user ids"
 msgstr "controlled_by muss eine Liste von Benutzer-IDs sein."
 
-#: apps/table/protocol.py:1054
+#: apps/table/protocol.py:1056
 msgid "controlled_by may only name campaign members"
 msgstr "controlled_by darf nur Mitglieder der Kampagne enthalten."
 
-#: apps/table/protocol.py:1066
+#: apps/table/protocol.py:1068
 msgid "unknown character"
 msgstr "Unbekannter Charakter."
 
-#: apps/table/protocol.py:1073
+#: apps/table/protocol.py:1075
 msgid "unknown pet"
 msgstr "unbekannter Begleiter"
 
-#: apps/table/protocol.py:1080
+#: apps/table/protocol.py:1082
 msgid "unknown vehicle"
 msgstr "Unbekanntes Fahrzeug"
 
-#: apps/table/protocol.py:1087
+#: apps/table/protocol.py:1089
 msgid "unknown foe"
 msgstr "unbekannter Gegner"
 
-#: apps/table/protocol.py:1100
+#: apps/table/protocol.py:1102
 msgid "patch must be an object"
 msgstr "patch muss ein Objekt sein."
 
-#: apps/table/protocol.py:1104
+#: apps/table/protocol.py:1106
 #, python-format
 msgid "not allowed to change %(fields)s"
 msgstr "Du darfst %(fields)s nicht ändern."
 
-#: apps/table/protocol.py:1531
+#: apps/table/protocol.py:1533
 msgid "data is too large"
 msgstr "data ist zu groß."
 
-#: apps/table/protocol.py:1650
+#: apps/table/protocol.py:1652
 msgid "rect must be an object"
 msgstr "rect muss ein Objekt sein."
 
-#: apps/table/protocol.py:1724 apps/table/protocol.py:1753
-#: apps/table/protocol.py:1766
+#: apps/table/protocol.py:1726 apps/table/protocol.py:1755
+#: apps/table/protocol.py:1768
 msgid "formation is too large"
 msgstr "Die Formation ist zu groß."
 

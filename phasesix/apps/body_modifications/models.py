@@ -9,13 +9,13 @@ from apps.homebrew.models import (
     HomebrewQuerySet,
     exclude_homebrew,
 )
-from apps.magic.models import extension_dicts
 from apps.rules.models import (
     MODIFIER_RELATIONS,
     ExtensionSelectQuerySet,
     ModifierBase,
     modifiers_for_qs,
 )
+from apps.rules.utils import extension_dicts
 from phasesix.models import MaterialDetailMixin, ModelWithImage, PhaseSixModel
 
 

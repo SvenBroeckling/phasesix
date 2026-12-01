@@ -1020,7 +1020,9 @@ def _clean_value(table, field, value):
         }
         for key in GM_DATA_KEYS:
             if key in value and not isinstance(value[key], bool):
-                raise ProtocolError(_("{key} must be true or false").format(key=key))
+                raise ProtocolError(
+                    _("%(field)s must be true or false") % {"field": key}
+                )
         if "playback" in value:
             value = {**value, "playback": clean_playback(value["playback"])}
         if isinstance(value.get("grid"), dict):
