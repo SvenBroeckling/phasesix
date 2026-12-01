@@ -10,6 +10,10 @@
  * - narrow (panel, phone): wounds, dice and combat each across, protection and reputation share a row;
  * - from 40rem: wounds and dice share the first row, combat, protection and reputation the second;
  * - from 66rem (a desktop page): one row, every tile only as tall as its content.
+ *
+ * A Sternlos character (has-civic) adds the civic score: below the others when narrow, from 40rem
+ * three rows of two (wounds | dice, combat | civic score, protection | reputation), from 66rem two
+ * rows of three (wounds, combat, dice | protection, reputation, civic score).
  */
 
 .character-vitals-frame {
@@ -57,11 +61,41 @@
   }
 }
 
+.character-vitals.has-civic {
+  grid-template-areas:
+    "wounds wounds"
+    "dice dice"
+    "combat combat"
+    "protection reputation"
+    "civic civic";
+}
+
+@container vitals (min-width: 40rem) {
+  .character-vitals.has-civic {
+    grid-template-areas:
+      "wounds wounds dice dice"
+      "combat combat civic civic"
+      "protection protection reputation reputation";
+  }
+}
+
+// Six tiles in one row squeeze combat and wrap the hearts: two rows of three instead, the counters
+// and combat on top.
+@container vitals (min-width: 66rem) {
+  .character-vitals.has-civic {
+    grid-template-areas:
+      "wounds combat dice"
+      "protection reputation civic";
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(17rem, 1fr);
+  }
+}
+
 .character-vital-wounds { grid-area: wounds; }
 .character-vital-dice { grid-area: dice; }
 .character-vital-combat { grid-area: combat; }
 .character-vital-protection { grid-area: protection; }
 .character-vital-reputation { grid-area: reputation; }
+.character-vital-civic { grid-area: civic; }
 
 /* A tile: quiet label on top, strong value below; the whole tile opens its sidebar. */
 .character-vital {
@@ -283,6 +317,18 @@
   .character-vital-hint {
     color: var(--bs-body-color);
   }
+}
+
+/* Civic score (Sternlos): the stars (_civic_rating.scss) with the score in the corner; unrated says so. */
+.character-vital-civic .character-vital-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+}
+
+.character-vital-civic.is-unrated .character-vital-count {
+  color: var(--bs-secondary-color);
 }
 
 @media (prefers-reduced-motion: reduce) {

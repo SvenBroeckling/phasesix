@@ -8,6 +8,7 @@ from django.utils.translation import gettext_lazy as _
 from django.utils.translation import pgettext
 
 from apps.armory.models import WeaponModificationType
+from apps.characters.models import CIVIC_SCORE_PER_STAR, CIVIC_STARS
 from apps.rules.models import filter_for_extensions
 from apps.worlds.wiki_links import WikiLinks
 
@@ -86,6 +87,29 @@ def dice_display(character):
 @register.inclusion_tag("characters/_wound_display.html")
 def wound_display(character):
     return {"character": character}
+
+
+@register.inclusion_tag("characters/_civic_display.html")
+def civic_display(character, large=False):
+    """The civic score's stars over a meter of five segments, one per star: a
+    segment fills with its 20 points, and a star lights as soon as its
+    segment holds any (``Character.civic_stars`` rounds up)."""
+    score = character.civic_score
+    per_star = CIVIC_SCORE_PER_STAR
+    segments = [
+        {
+            "lit": score > number * per_star,
+            "fill": min(per_star, max(0, score - number * per_star)) * 100 // per_star,
+        }
+        for number in range(CIVIC_STARS)
+    ]
+    return {
+        "score": score,
+        "stars": character.civic_stars,
+        "max_stars": CIVIC_STARS,
+        "segments": segments,
+        "large": large,
+    }
 
 
 def _use_protection_icons(context):

@@ -17,6 +17,8 @@ from django.utils.text import Truncator
 
 from apps.campaigns.models import Campaign
 from apps.characters.models import (
+    CIVIC_SCORE_MAX,
+    CIVIC_SCORE_MIN,
     Character,
     CharacterNote,
     CharacterSkill,
@@ -71,7 +73,9 @@ Attributes and skills are fixed rows that cannot be added or removed. \
 Adding follows the sheet's rules (reputation, costs, free slots). Where \
 "buy" is offered (gear), true pays the price from the character's money; \
 without it the gear is free. Health, arcana, stress and other counters stay \
-on the sheet.
+on the sheet; only a Sternlos character's civic score (frontmatter \
+`civic_score`, with the world extension project2070) can be written in its \
+document.
 
 A plot's predefined characters wait for players to pick one when they \
 join; `is_pregen` in a plot character's document turns a plot NPC into one \
@@ -318,6 +322,32 @@ def body_value(name, value):
     return None if value is None else check_range(name, value, *BODY_RANGES[name])
 
 
+CIVIC_SCORE_HINT = (
+    "The civic score (Sternlos), 0 to 100, as the sheet shows it: the "
+    "templates' civic score plus the change in play. Writing it sets the "
+    "change in play so the score becomes the value written. Stars follow "
+    "from it (civic_stars): 0 is unrated, then one star per 20 points begun."
+)
+
+
+def has_civic_score(character):
+    """Only characters of Sternlos (world extension project2070) have one."""
+    return bool(character.extension_enabled.get("project2070"))
+
+
+def write_civic_score(character, value):
+    """Set the civic score shown on the sheet (``Character.set_civic_score``);
+    refused for characters without it and outside 0..100."""
+    if not has_civic_score(character):
+        raise ValidationError(
+            "civic_score: only characters of Sternlos (world extension "
+            "project2070) have a civic score."
+        )
+    character.set_civic_score(
+        check_range("civic_score", value, CIVIC_SCORE_MIN, CIVIC_SCORE_MAX)
+    )
+
+
 IS_PREGEN_HINT = (
     "true makes this plot NPC a predefined character players pick when they "
     "join (no element links it then); false makes it an NPC again."
@@ -355,7 +385,8 @@ class CharacterDoc(Doc):
     """A character; relation lists (templates, ...) link to their own documents.
 
     Lineage is read-only: the sheet sets it only at creation. ``is_pregen``
-    is writable on a plot character for who may edit the plot.
+    is writable on a plot character for who may edit the plot, ``civic_score``
+    on a Sternlos character (world extension project2070).
     """
 
     fields = {
@@ -378,6 +409,9 @@ class CharacterDoc(Doc):
         character = readable_character(self.user, self.slug)
         editable = character.may_edit(self.user)
         fields = self.field_hints() if editable else {}
+        civic = has_civic_score(character)
+        if editable and civic:
+            fields["civic_score"] = CIVIC_SCORE_HINT
         if may_switch_pregen(character, self.user):
             editable = True
             fields["is_pregen"] = IS_PREGEN_HINT
@@ -395,7 +429,10 @@ class CharacterDoc(Doc):
                 character.description or "",
                 "## Game values\n\n"
                 f"Change the {relations} through their lists linked in the "
-                "frontmatter; the other values are read-only.\n\n" + _values(character),
+                "frontmatter; the other values are read-only"
+                + (" (except civic_score, see fields)" if civic and editable else "")
+                + ".\n\n"
+                + _values(character),
                 "## Notes\n\n" + (notes or "No notes."),
             ]
         )
@@ -422,6 +459,8 @@ class CharacterDoc(Doc):
             date_of_birth=character.date_of_birth,
             is_npc=character.is_plot_npc,
             is_pregen=character.is_pregen,
+            civic_score=character.civic_score if civic else None,
+            civic_stars=character.civic_stars if civic else None,
             notes=link("notes", character=character.slug),
             **relation_links(character),
             **homebrew_list_links("character", character=character.slug),
@@ -439,6 +478,11 @@ class CharacterDoc(Doc):
             raise PermissionDenied("You may not edit this character.")
         if switch:
             switch_pregen(character, is_pregen, self.user)
+        if "civic_score" in fields:
+            # Saved with the other fields below, or alone.
+            write_civic_score(character, fields.pop("civic_score"))
+            if not fields:
+                character.save(update_fields=["civic_score_gained"])
         if fields:
             if "pronoun" in fields:
                 character.pronoun = choose_pronoun(fields.pop("pronoun"))

@@ -38,6 +38,15 @@ from apps.worlds.unique_slugify import unique_slugify
 from phasesix.models import ModelWithImage, PhaseSixModel
 from phasesix.utils import static_thumbnail
 
+# The civic score (Sternlos, extension project2070): the range the sheet shows
+# and the points per star (1-20 one star, ..., 81-100 five; 0 is unrated).
+CIVIC_SCORE_MIN = 0
+CIVIC_SCORE_MAX = 100
+CIVIC_SCORE_PER_STAR = 20
+CIVIC_STARS = CIVIC_SCORE_MAX // CIVIC_SCORE_PER_STAR
+# The steps of the sheet's civic score buttons, by the name in their URL.
+CIVIC_SCORE_STEPS = {"minus5": -5, "minus1": -1, "plus1": 1, "plus5": 5}
+
 
 def _copy_field_file(field_file):
     """Return a saved copy of the given FieldFile (or None if empty)."""
@@ -324,6 +333,11 @@ class Character(
     arcana = models.IntegerField(_("arcana"), default=0)
     base_stress = models.IntegerField(_("base stress"), default=0)
     stress = models.IntegerField(_("stress"), default=0)
+    # Sternlos: the civic score changed in play, on top of the templates'
+    # base_civic_score modifiers (``civic_score`` clamps the sum to 0..100).
+    civic_score_gained = models.IntegerField(
+        _("civic score changed in play"), default=0, db_default=0
+    )
 
     bonus_dice_used = models.IntegerField(_("Bonus dice used"), default=0)
     destiny_dice_used = models.IntegerField(_("Destiny dice used"), default=0)
@@ -520,6 +534,7 @@ class Character(
                 arcana=self.arcana,
                 base_stress=self.base_stress,
                 stress=self.stress,
+                civic_score_gained=self.civic_score_gained,
                 bonus_dice_used=self.bonus_dice_used,
                 destiny_dice_used=self.destiny_dice_used,
                 rerolls_used=self.rerolls_used,
@@ -1314,6 +1329,34 @@ class Character(
     @property
     def max_contacts(self):
         return self.contacts_breakdown().total
+
+    # Civic score (Sternlos)
+    @property
+    def civic_score(self):
+        """The civic score the sheet shows: templates and the change in play,
+        clamped to ``CIVIC_SCORE_MIN``..``CIVIC_SCORE_MAX``."""
+        return min(
+            CIVIC_SCORE_MAX,
+            max(CIVIC_SCORE_MIN, self.civic_score_breakdown().total),
+        )
+
+    @property
+    def civic_stars(self):
+        """0 (unrated) to 5 stars, one per started 20 points."""
+        return math.ceil(self.civic_score / CIVIC_SCORE_PER_STAR)
+
+    def set_civic_score(self, value):
+        """Set ``civic_score_gained`` so that ``civic_score`` is ``value``
+        (clamped to the range); does not save."""
+        value = min(CIVIC_SCORE_MAX, max(CIVIC_SCORE_MIN, value))
+        from_modifiers = self.civic_score_breakdown().total - self.civic_score_gained
+        self.civic_score_gained = value - from_modifiers
+
+    def modify_civic_score(self, step):
+        """Change the shown civic score by ``step`` and save; the result stays
+        in the range, a step past its end stops there."""
+        self.set_civic_score(self.civic_score + step)
+        self.save(update_fields=["civic_score_gained"])
 
     # Horror
     @property

@@ -2,7 +2,7 @@
 
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.http import HttpResponseRedirect, JsonResponse
+from django.http import Http404, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils.translation import gettext
@@ -13,6 +13,7 @@ from apps.armory.models import ProtectionType
 from apps.campaigns.consumers import roll_and_send
 from apps.characters.forms import CharacterFoeForm
 from apps.characters.models import (
+    CIVIC_SCORE_STEPS,
     Character,
     CharacterAttribute,
     CharacterFoe,
@@ -138,6 +139,19 @@ class CharacterModifyStressView(CharacterEditView):
     def edit(self, request, character, **kwargs):
         character.modify_stress(kwargs["kind"], kwargs["mode"])
         return JsonResponse(OK)
+
+
+class CharacterModifyCivicScoreView(CharacterEditView):
+    """Raise or lower the civic score (Sternlos) by one of ``CIVIC_SCORE_STEPS``;
+    the shown value stays in 0..100. Only for characters with the extension
+    project2070."""
+
+    def edit(self, request, character, **kwargs):
+        step = CIVIC_SCORE_STEPS.get(kwargs["step"])
+        if step is None or not character.extension_enabled.get("project2070"):
+            raise Http404()
+        character.modify_civic_score(step)
+        return JsonResponse({**OK, "value": character.civic_score})
 
 
 class CharacterModifyDiceView(CharacterEditView):

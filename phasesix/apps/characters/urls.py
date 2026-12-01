@@ -143,6 +143,12 @@ urlpatterns = [
         views.CharacterModifyStressView.as_view(),
         name="modify_stress",
     ),
+    # civic score (Sternlos)
+    path(
+        "civic_score/<int:pk>/<str:step>/",
+        views.CharacterModifyCivicScoreView.as_view(),
+        name="modify_civic_score",
+    ),
     # recipes
     path(
         "recipe/<int:pk>/<str:mode>/",

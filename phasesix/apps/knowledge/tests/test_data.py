@@ -166,6 +166,99 @@ class CharacterTest(DataTestCase):
         self.assertNotEqual(self.pc.name, "Hijacked")
 
 
+class CivicScoreTest(DataTestCase):
+    """A Sternlos character's civic score (world extension project2070) is
+    read and written in its document, 0 to 100; other characters have none."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.rules.models import Template, TemplateCategory, TemplateModifier
+
+        super().setUpTestData()
+        cls.sternlos = Extension.objects.create(
+            name_de="Sternlos", identifier="project2070", type="w"
+        )
+        template = Template.objects.create(
+            name_de="Bürger Basis",
+            category=TemplateCategory.objects.create(name_de="Leben", sort_order=1),
+        )
+        TemplateModifier.objects.create(
+            template=template, aspect="base_civic_score", aspect_modifier=40
+        )
+        cls.pc.charactertemplate_set.create(template=template)
+
+    def setUp(self):
+        self.path = f"/characters/{self.pc.slug}.md"
+
+    def score(self):
+        return Character.objects.get(pk=self.pc.pk).civic_score
+
+    def test_other_characters_have_no_civic_score(self):
+        text = self.call("read", path=self.path)
+        self.assertNotIn("civic_score", text)
+        text = self.call(
+            "write", expect_error=True, path=self.path, fields={"civic_score": 50}
+        )
+        self.assertIn("only characters of Sternlos", text)
+        self.assertEqual(Character.objects.get(pk=self.pc.pk).civic_score_gained, 0)
+
+    def test_sternlos_character_reads_and_writes_its_civic_score(self):
+        self.pc.extensions.add(self.sternlos)
+        text = self.call("read", path=self.path)
+        self.assertIn("civic_score: 40\n", text)
+        self.assertIn("civic_stars: 2\n", text)
+        self.assertIn('"civic_score": "The civic score (Sternlos), 0 to 100', text)
+
+        self.call("write", path=self.path, fields={"civic_score": 65})
+        self.assertEqual(Character.objects.get(pk=self.pc.pk).civic_score_gained, 25)
+        text = self.call("read", path=self.path)
+        self.assertIn("civic_score: 65\n", text)
+        self.assertIn("civic_stars: 4\n", text)
+
+        # Together with other fields, and to the ends of the range.
+        self.call("write", path=self.path, fields={"civic_score": 0, "size": 170})
+        self.assertEqual(self.score(), 0)
+        self.call("write", path=self.path, fields={"civic_score": 100})
+        self.assertEqual(self.score(), 100)
+
+        for value, message in (
+            (101, "civic_score: must be from 0 to 100"),
+            (-1, "civic_score: must be from 0 to 100"),
+            ("50", "civic_score: expected an integer"),
+            (True, "civic_score: expected an integer"),
+        ):
+            with self.subTest(value=value):
+                text = self.call(
+                    "write",
+                    expect_error=True,
+                    path=self.path,
+                    fields={"civic_score": value},
+                )
+                self.assertIn(message, text)
+        # A refused field leaves the civic score as it was.
+        self.call(
+            "write",
+            expect_error=True,
+            path=self.path,
+            fields={"civic_score": 10, "size": 0},
+        )
+        self.assertEqual(self.score(), 100)
+
+    def test_others_may_neither_write_nor_see_the_field(self):
+        self.pc.extensions.add(self.sternlos)
+        text = self.call("read", token=self.outsider_token, path=self.path)
+        self.assertIn("civic_score: 40\n", text)
+        self.assertNotIn('"civic_score": "The civic score', text)
+        self.call(
+            "write",
+            token=self.outsider_token,
+            expect_error=True,
+            path=self.path,
+            fields={"civic_score": 90},
+        )
+        self.assertEqual(self.score(), 40)
+
+
 class NoteTest(DataTestCase):
     @classmethod
     def setUpTestData(cls):

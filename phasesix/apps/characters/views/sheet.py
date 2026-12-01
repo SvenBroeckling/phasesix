@@ -30,6 +30,9 @@ from apps.characters.forms import (
     ContactForm,
 )
 from apps.characters.models import (
+    CIVIC_SCORE_MAX,
+    CIVIC_SCORE_MIN,
+    CIVIC_SCORE_STEPS,
     Character,
     CharacterAttribute,
     CharacterBodyModification,
@@ -97,6 +100,7 @@ def sheet_section_context(character):
         or character.characterbodymodification_set.exists(),
         "body_modifications_addable": bodymod,
         "show_horror": bool(enabled.get("horror")),
+        "show_civic": bool(enabled.get("project2070")),
         "show_recipes": bool(enabled.get("potions")),
         "show_vehicles": vehicles or character.charactervehicle_set.exists(),
         "vehicles_addable": vehicles,
@@ -276,6 +280,7 @@ SIDEBAR_BREAKDOWNS = {
     "biostrain": ("bio_strain", "energy_produced", "energy_consumed"),
     "languages": ("languages",),
     "contacts": ("contacts",),
+    "civic_score": ("civic_score",),
 }
 
 # Per value of a sidebar with several breakdowns: its name in a compact row and
@@ -338,6 +343,27 @@ def breakdown_or_none(method, *args):
         return None
 
 
+def civic_steps(score):
+    """The civic score sidebar's buttons: key (CharacterModifyCivicScoreView's
+    step), label, accessible name, and off where the score cannot move that way."""
+    return [
+        {
+            "key": key,
+            "label": label,
+            "title": title,
+            "disabled": score <= CIVIC_SCORE_MIN
+            if CIVIC_SCORE_STEPS[key] < 0
+            else score >= CIVIC_SCORE_MAX,
+        }
+        for key, label, title in (
+            ("minus5", "−5", _("Lower the civic score by 5")),
+            ("minus1", "−1", _("Lower the civic score by 1")),
+            ("plus1", "+1", _("Raise the civic score by 1")),
+            ("plus5", "+5", _("Raise the civic score by 5")),
+        )
+    ]
+
+
 class XhrSidebarView(CharacterSheetAccessMixin, DetailView):
     # Mapping from sidebar_template to model
     template_model_map = {
@@ -345,6 +371,7 @@ class XhrSidebarView(CharacterSheetAccessMixin, DetailView):
         "body_modification": CharacterBodyModification,
         "biostrain": Character,
         "character": Character,
+        "civic_score": Character,
         "combat": Character,
         "create_note": Character,
         "contacts": Character,
@@ -409,7 +436,12 @@ class XhrSidebarView(CharacterSheetAccessMixin, DetailView):
             context["may_edit"] = False
 
         # Additional context for specific templates
-        if sidebar_template == "character":
+        if sidebar_template == "civic_score":
+            # Only Sternlos characters have a civic score.
+            if not self.object.extension_enabled.get("project2070"):
+                raise Http404()
+            context["civic_steps"] = civic_steps(self.object.civic_score)
+        elif sidebar_template == "character":
             context["character_form"] = CharacterImageForm(instance=self.object)
         elif sidebar_template == "wounds":
             context["status_effects"] = StatusEffect.objects.filter(

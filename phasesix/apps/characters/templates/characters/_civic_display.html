@@ -1,0 +1,13 @@
+{% load i18n %}
+{% comment %}
+  The civic score (Sternlos) as five stars over a meter (civic_display tag): each star stands on its
+  segment of 20 points, the segment fills with the points it holds, and the star lights as soon as
+  it holds any, so the meter shows how far the next star (or losing this one) is. Unrated (0) shows
+  five unlit stars on an empty meter. `large` is the sidebar's version.
+{% endcomment %}
+<span class="civic-rating{% if large %} civic-rating-large{% endif %}{% if not stars %} is-unrated{% endif %}">
+  <span class="civic-rating-stars" aria-hidden="true">
+    {% for segment in segments %}<span class="civic-rating-star{% if segment.lit %} is-lit{% endif %}"><i class="{% if segment.lit %}fas{% else %}far{% endif %} fa-star"></i><span class="civic-rating-segment"><span style="--fill: {{ segment.fill }}%"></span></span></span>{% endfor %}
+  </span>
+  <span class="visually-hidden">{% if stars %}{% blocktrans count stars=stars with max_stars=max_stars %}{{ stars }} of {{ max_stars }} star{% plural %}{{ stars }} of {{ max_stars }} stars{% endblocktrans %}{% else %}{% trans "unrated" %}{% endif %}</span>
+</span>

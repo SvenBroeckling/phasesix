@@ -1,0 +1,97 @@
+/*
+ * The civic score of a Sternlos character (characters/_civic_display.html): five stars, each
+ * standing on its segment of a meter of 100 points. A segment fills with the 20 points it holds and
+ * its star lights as soon as it holds any (the rating rounds up), so the meter shows how close the
+ * next star, or the loss of this one, is. Unrated (0): five unlit stars on an empty meter and a
+ * chip saying so, the "0,0" chip of the Sternlos page header made real.
+ *
+ * The gold is the theme's warning colour (Sternlos: the propaganda gold of its ratings). Lit stars
+ * glow a little; nothing moves.
+ */
+
+.civic-rating {
+  --civic-gold-rgb: var(--bs-warning-rgb);
+  --civic-star-size: 1.35rem;
+  --civic-meter: 3px;
+
+  display: inline-grid;
+  grid-template-columns: repeat(5, calc(var(--civic-star-size) * 1.45));
+  line-height: 1;
+}
+
+.civic-rating-large {
+  --civic-star-size: 2.1rem;
+  --civic-meter: 4px;
+}
+
+.civic-rating-stars {
+  display: contents;
+}
+
+.civic-rating-star {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--civic-star-size) * 0.28);
+  min-width: 0;
+
+  > i {
+    color: rgba(var(--civic-gold-rgb), 0.32);
+    font-size: var(--civic-star-size);
+  }
+
+  &.is-lit > i {
+    color: rgba(var(--civic-gold-rgb), 1);
+    filter: drop-shadow(0 0 0.18em rgba(var(--civic-gold-rgb), 0.45));
+  }
+}
+
+// One star's 20 points: a track with a gap to its neighbours, filled from the left.
+.civic-rating-segment {
+  position: relative;
+  align-self: stretch;
+  height: var(--civic-meter);
+  margin: 0 1px;
+  overflow: hidden;
+  background: rgba(var(--civic-gold-rgb), 0.14);
+
+  > span {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: var(--fill, 0%);
+    background: rgba(var(--civic-gold-rgb), 1);
+  }
+}
+
+.civic-rating.is-unrated .civic-rating-star > i {
+  color: rgba(var(--bs-secondary-color-rgb), 0.4);
+}
+
+// "unrated" next to the empty stars: a gold-rimmed chip, like the page header's rating.
+.civic-unrated {
+  padding: 0.2rem 0.5rem 0.25rem;
+  color: rgba(var(--bs-warning-rgb), 1);
+  font-family: $headings-font-family;
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  border: 1px solid rgba(var(--bs-warning-rgb), 0.45);
+  background: rgba(var(--bs-warning-rgb), 0.05);
+}
+
+// The sidebar hero: the stars centred over the figures.
+.sidebar-hero-civic .sidebar-tokens {
+  justify-content: center;
+  padding: 1.1rem 1rem 1rem;
+}
+
+.civic-legend-star {
+  color: rgba(var(--bs-warning-rgb), 1);
+}
+
+// Text buttons (-5, -1, +1, +5) in a stepper: the digits line up.
+.atmospheric-sidebar .sidebar-step-text {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
