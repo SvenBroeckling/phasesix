@@ -11,6 +11,7 @@ from apps.homebrew.models import (
     exclude_homebrew,
 )
 from apps.rules.models import ExtensionSelectQuerySet
+from apps.rules.utils import extension_dicts
 from phasesix.models import MaterialDetailMixin, ModelWithImage, PhaseSixModel
 
 SPELL_ATTRIBUTE_CHOICES = (
@@ -109,14 +110,6 @@ class SpellOrigin(SearchableCardListMixin, ModelWithImage, metaclass=TransMeta):
                 .prefetch_related("extensions")
             ],
         }
-
-
-def extension_dicts(obj):
-    """``obj``'s extensions as the book export (``as_dict``) lists them."""
-    return [
-        {"name": e.name, "identifier": e.identifier, "icon": e.fa_icon_latex}
-        for e in obj.extensions.all()
-    ]
 
 
 class BaseSpellQuerySet(ExtensionSelectQuerySet, HomebrewQuerySet):

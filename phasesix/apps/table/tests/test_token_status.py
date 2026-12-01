@@ -262,6 +262,26 @@ class HideFromPlayersTests(TableSocketTestMixin, StatusTestCase):
         self.assertIs(self.hidden.data["hide_status"], True)
         self.assertEqual(self.hidden.data["shape"], "square")
 
+    def test_a_players_new_object_never_carries_the_switches(self):
+        allow(self.table, {"edit_all": True})
+        player = self.join(self.player)
+        player.send_json_to(
+            {
+                "type": "object.create",
+                "kind": "token",
+                "request": "r1",
+                "x": 10.0,
+                "y": 10.0,
+                "data": {"hide_status": True, "hide_civic": True, "shape": "square"},
+            }
+        )
+        messages = receive_until(player, has_message("object.created"))
+        (reply,) = [m for m in messages if m["type"] == "object.created"]
+        new = TableObject.objects.get(pk=reply["id"])
+        self.assertNotIn("hide_status", new.data)
+        self.assertNotIn("hide_civic", new.data)
+        self.assertEqual(new.data["shape"], "square")
+
     def test_switches_are_booleans(self):
         with self.assertRaises(ProtocolError):
             protocol.clean_patch(self.table, {"data": {"hide_civic": "yes"}}, ["data"])

@@ -2058,7 +2058,7 @@ body.is-transforming .table-step-arrows {
 }
 
 .table-token__status-badge {
-  --status-color: #e9ecef;
+  --status-color: var(--table-text);
 
   position: relative;
   display: grid;
@@ -2074,12 +2074,13 @@ body.is-transforming .table-step-arrows {
   box-shadow: 0 1px 3px rgba(var(--table-black-rgb), 0.6);
 }
 
-.table-token__status-badge[data-color="info"] { --status-color: #4fc3dc; }
-.table-token__status-badge[data-color="success"] { --status-color: #4fd18b; }
-.table-token__status-badge[data-color="primary"] { --status-color: #6ea8fe; }
-.table-token__status-badge[data-color="secondary"] { --status-color: #adb5bd; }
-.table-token__status-badge[data-color="warning"] { --status-color: #ffc95c; }
-.table-token__status-badge[data-color="danger"] { --status-color: #ff6b6b; }
+/* The brand's colours in their dark-theme text tint (the table is dark), readable on the disc. */
+.table-token__status-badge[data-color="info"] { --status-color: var(--bs-info-text-emphasis, #6edff6); }
+.table-token__status-badge[data-color="success"] { --status-color: var(--bs-success-text-emphasis, #75b798); }
+.table-token__status-badge[data-color="primary"] { --status-color: var(--bs-primary-text-emphasis, #6ea8fe); }
+.table-token__status-badge[data-color="secondary"] { --status-color: var(--bs-secondary-text-emphasis, #a7acb1); }
+.table-token__status-badge[data-color="warning"] { --status-color: var(--bs-warning-text-emphasis, #ffda6a); }
+.table-token__status-badge[data-color="danger"] { --status-color: var(--bs-danger-text-emphasis, #ea868f); }
 
 /* How often it stacks: a tiny number on the disc's lower right. */
 .table-token__status-count {
