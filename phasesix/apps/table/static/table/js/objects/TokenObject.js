@@ -2,14 +2,15 @@
 import { t } from "../i18n.js";
 import { SVG_NS } from "../svg.js";
 import { initials } from "../ui.js";
-import { readBorder, readHealth, readShape } from "./token.js";
+import { CIVIC_STARS, readBorder, readCivic, readHealth, readShape } from "./token.js";
 import { applyFrame, tokenLooks } from "./tokenFrames.js";
 import { TableObject } from "./TableObject.js";
 
 /**
  * A campaign character, NPC or foe: round or square image (cropped to fill) in its frame (its
  * own, or the one its player or the GM chose, see tokenFrames.js), the name below and an
- * optional health bar.
+ * optional health bar. A Sternlos character wears its civic score above its head: a pill of five
+ * stars, as many lit as it has (all unlit when it is unrated), the same for everyone at the table.
  */
 export class TokenObject extends TableObject {
   renderContent() {
@@ -64,6 +65,8 @@ export class TokenObject extends TableObject {
     /** @type {HTMLElement} */ (this.label).textContent = name || "";
     /** @type {HTMLElement} */ (this.label).hidden = !name;
 
+    this.renderCivic(readCivic(data));
+
     const health = readHealth(data);
     const bar = /** @type {HTMLElement} */ (this.healthBar);
     bar.hidden = !health;
@@ -73,6 +76,36 @@ export class TokenObject extends TableObject {
       bar.dataset.level = ratio > 0.5 ? "high" : ratio > 0.25 ? "mid" : "low";
       /** @type {HTMLElement} */ (this.healthFill).style.width = `${Math.round(ratio * 100)}%`;
     }
+  }
+
+  /**
+   * The civic stars above the head, built the first time a token has a score and kept (hidden)
+   * after: a change only toggles which stars are lit. Static, nothing animates.
+   * @param {{score: number, stars: number} | null} civic
+   */
+  renderCivic(civic) {
+    if (!civic) {
+      if (this.civic) this.civic.hidden = true;
+      return;
+    }
+    if (!this.civic) {
+      this.civic = document.createElement("div");
+      this.civic.className = "table-token__civic";
+      const star = "M10 1.6l2.5 5.4 5.9.7-4.4 4 1.2 5.8L10 14.6 4.8 17.5 6 11.7 1.6 7.7l5.9-.7z";
+      this.civic.innerHTML =
+        `<svg viewBox="0 0 ${CIVIC_STARS * 20} 20" aria-hidden="true">` +
+        Array.from({ length: CIVIC_STARS }, (_, i) => `<path transform="translate(${i * 20} 0)" d="${star}"/>`).join("") +
+        "</svg>";
+      this.content.append(this.civic);
+    }
+    this.civic.hidden = false;
+    this.civic.classList.toggle("is-unrated", civic.stars === 0);
+    this.civic.title = civic.stars
+      ? t("tokens.civic", { score: civic.score, stars: civic.stars })
+      : t("tokens.civicUnrated");
+    this.civic.querySelectorAll("path").forEach((path, index) => {
+      path.classList.toggle("is-lit", index < civic.stars);
+    });
   }
 
   /**

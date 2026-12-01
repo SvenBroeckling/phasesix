@@ -711,6 +711,13 @@ class TableConsumer(WebsocketConsumer):
                     data["protection_used"] = sources.pet_protection_used(
                         source.character_foe
                     )
+                if source.character is not None:
+                    # A character's copy shows its civic score as it is now
+                    # (none without Sternlos).
+                    data.pop("civic", None)
+                    civic = sources.character_civic(source.character)
+                    if civic is not None:
+                        data["civic"] = civic
                 if source.kind == TableObject.KIND_MARKER:
                     # A copy is the copier's marker, in their colour.
                     data = protocol.marker_data(

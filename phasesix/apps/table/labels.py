@@ -664,6 +664,8 @@ def table_labels() -> dict[str, str]:
             "table", "Each one placed is a new foe with its own health"
         ),
         "tokens.health": pgettext("table", "Health {value} / {max}"),
+        "tokens.civic": pgettext("table", "Civic score {score} ({stars} of 5 stars)"),
+        "tokens.civicUnrated": pgettext("table", "Civic score: unrated"),
         "step.title": pgettext("table", "Move token"),
         "step.up": pgettext("table", "Move up one square"),
         "step.down": pgettext("table", "Move down one square"),

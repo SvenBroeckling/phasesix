@@ -83,9 +83,11 @@ PLAYER_DIE_FIELDS = (*TRANSFORM_FIELDS, "name", "data")
 PLAYER_EDIT_FIELDS = UPDATE_FIELDS
 # Keys of ``data`` only the server writes: a foe token's or pet token's spent
 # protection (``rules.protection``), kept by the protection endpoints and,
-# for a pet, mirrored from its companion (``signals``). A client's patch
-# never sets or changes them; ``apply_patch`` keeps the stored values.
-SERVER_DATA_KEYS = ("protection_used",)
+# for a pet, mirrored from its companion (``signals``), and a Sternlos
+# character token's civic score (``sources.character_civic``, mirrored from
+# the character). A client's patch never sets or changes them;
+# ``apply_patch`` keeps the stored values.
+SERVER_DATA_KEYS = ("protection_used", "civic")
 PATH_DATA_KEYS = (
     "nodes",
     "closed",
