@@ -44,6 +44,15 @@ CIVIC_SCORE_MIN = 0
 CIVIC_SCORE_MAX = 100
 CIVIC_SCORE_PER_STAR = 20
 CIVIC_STARS = CIVIC_SCORE_MAX // CIVIC_SCORE_PER_STAR
+
+
+def civic_stars_for(score):
+    """0 (unrated) to 5 stars for a civic score, one per started 20 points;
+    for callers that hold the score already (``Character.civic_stars``
+    computes it again)."""
+    return math.ceil(score / CIVIC_SCORE_PER_STAR)
+
+
 # The steps of the sheet's civic score buttons, by the name in their URL.
 CIVIC_SCORE_STEPS = {"minus5": -5, "minus1": -1, "plus1": 1, "plus5": 5}
 
@@ -1343,7 +1352,7 @@ class Character(
     @property
     def civic_stars(self):
         """0 (unrated) to 5 stars, one per started 20 points."""
-        return math.ceil(self.civic_score / CIVIC_SCORE_PER_STAR)
+        return civic_stars_for(self.civic_score)
 
     def set_civic_score(self, value):
         """Set ``civic_score_gained`` so that ``civic_score`` is ``value``

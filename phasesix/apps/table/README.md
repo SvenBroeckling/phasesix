@@ -733,9 +733,17 @@ civic score in `data.civic`, `{score: 0..100, stars: 0..5}` (`sources.character_
 `Character.civic_score`/`civic_stars`; 0 stars is unrated). `sources.token_defaults` sets it at
 create, a copy (`object.duplicate`) takes it fresh from the character, and `signals.py` follows
 `Character.civic_score_gained` (the sheet's stepper, the MCP) like the health: a change writes it
-into every linked token on the campaign's tables and broadcasts them. A token placed before tokens
-carried it gets it with the character's next synced change. Changes of the templates' civic score
-modifiers send no signal (like aspect modifiers of `max_health`). The server alone writes it
+into every linked token and broadcasts them, also on master plot tables (only `civic` there:
+`signals.MASTER_TABLE_KEYS`; their health stays the author's). A token placed before tokens
+carried it gets it with the character's next synced change. A template or quirk added to or
+removed from a character syncs its tokens' health and civic score (`signals.template_changed`,
+once per character and transaction); changed modifiers of a template, riot gear put on and body
+modifications switched send no signal. For those, and once after template modifiers were
+changed in the data, `manage.py sync_character_tokens [--extension project2070] [--health]
+[--dry-run]` brings the tokens of all characters (with that extension) up to date: the civic
+score and keys a token lacks, with `--health` also each token's health (overwriting health set
+by hand on a table). It writes and broadcasts only changed tokens, changes no character, and a
+second run changes nothing. The server alone writes it
 (`protocol.SERVER_DATA_KEYS`). Everyone at the table gets it, and the client
 (`TokenObject.renderCivic`) draws five stars on a dark pill above the head, as many lit as the
 token has (all unlit when unrated), scaled with `--token-scale`, static. Foes and characters

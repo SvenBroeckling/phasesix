@@ -25,7 +25,12 @@ from django.db.models import F, Q
 from sorl.thumbnail import get_thumbnail
 from transmeta import get_real_fieldname, get_real_fieldname_in_each_language
 
-from apps.characters.models import Character, CharacterFoe, CharacterVehicle
+from apps.characters.models import (
+    Character,
+    CharacterFoe,
+    CharacterVehicle,
+    civic_stars_for,
+)
 from apps.plots.models import Plot
 from apps.rules import protection
 from apps.rules.models import Foe
@@ -336,7 +341,8 @@ def character_civic(character):
     project2070, whose tokens show no stars."""
     if not character.extension_enabled.get("project2070"):
         return None
-    return {"score": character.civic_score, "stars": character.civic_stars}
+    score = character.civic_score
+    return {"score": score, "stars": civic_stars_for(score)}
 
 
 def _vehicle_source(vehicle, footprint):

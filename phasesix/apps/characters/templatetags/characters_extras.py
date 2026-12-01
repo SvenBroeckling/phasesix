@@ -8,7 +8,7 @@ from django.utils.translation import gettext_lazy as _
 from django.utils.translation import pgettext
 
 from apps.armory.models import WeaponModificationType
-from apps.characters.models import CIVIC_SCORE_PER_STAR, CIVIC_STARS
+from apps.characters.models import CIVIC_SCORE_PER_STAR, CIVIC_STARS, civic_stars_for
 from apps.rules.models import filter_for_extensions
 from apps.worlds.wiki_links import WikiLinks
 
@@ -105,7 +105,7 @@ def civic_display(character, large=False):
     ]
     return {
         "score": score,
-        "stars": character.civic_stars,
+        "stars": civic_stars_for(score),
         "max_stars": CIVIC_STARS,
         "segments": segments,
         "large": large,

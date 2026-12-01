@@ -24,9 +24,16 @@ the table; that value stays until the character's health changes again.
 A Sternlos character's tokens (world extension project2070) mirror its civic
 score in ``data.civic`` (``sources.character_civic``): a change of the part
 gained in play (the sheet's stepper, the MCP) writes it into every linked
-token and broadcasts them like a health change. A change of the templates'
-civic score modifiers is not tracked (like a max health from modifiers): the
-tokens follow with the next sync.
+token and broadcasts them like a health change. The civic score is no one's
+to set on a table, so it also reaches the tokens on master plot tables, whose
+health stays their own (``MASTER_TABLE_KEYS``).
+
+A template or quirk added to or removed from a character may change its
+maximum health and civic score (their modifiers): its tokens are synced
+again, once per character and transaction (``template_changed``). Other
+modifier sources (riot gear put on, body modifications switched) and changed
+modifiers of a template are not tracked: their tokens follow with the next
+sync, or ``manage.py sync_character_tokens``.
 
 A sync writes only what changed at the source (``TOKEN_KEYS``): a spent
 point of a pet's protection never rewrites a token's health, and a health
@@ -59,7 +66,12 @@ from django.db.models import Q
 from django.db.models.signals import post_delete, post_init, post_save, pre_delete
 from django.dispatch import receiver
 
-from apps.characters.models import Character, CharacterFoe
+from apps.characters.models import (
+    Character,
+    CharacterFoe,
+    CharacterQuirk,
+    CharacterTemplate,
+)
 from apps.plots.models import Handout, Location
 from apps.table.models import PLOT_ITEM_RELATED, Table, TableObject
 from apps.table.preferences import broadcast_campaign_looks
@@ -97,6 +109,9 @@ STATE_UPDATE_FIELDS = {
     "civic_score_gained",
 }
 SNAPSHOT = "_table_health_snapshot"
+# The keys a sync writes into tokens on master plot tables: the civic score,
+# which no one sets by hand. Their health is the plot author's.
+MASTER_TABLE_KEYS = {"civic"}
 
 
 def _snapshot(instance):
@@ -138,13 +153,53 @@ def health_saved(sender, instance, created, update_fields=None, **kwargs):
     )
 
 
+# Character ids whose template sync is queued, per database alias and
+# transaction (the on-commit list it waits in).
+TEMPLATE_SYNCS = "_table_template_syncs"
+
+
+@receiver(post_save, sender=CharacterTemplate)
+@receiver(post_save, sender=CharacterQuirk)
+@receiver(post_delete, sender=CharacterTemplate)
+@receiver(post_delete, sender=CharacterQuirk)
+def template_changed(sender, instance, created=True, **kwargs):
+    """Sync the tokens of the row's character (health and civic score) after
+    the commit; an edited row (``created`` False) changes neither. Queued
+    once per character while a transaction adds several (character creation,
+    a template's removal with its shadows, a deleted character)."""
+    if not created or kwargs.get("raw"):
+        return
+    using = kwargs["using"]
+    character_id = instance.character_id
+    connection = transaction.get_connection(using)
+    pending = set()
+    if connection.in_atomic_block:
+        queued = getattr(connection, TEMPLATE_SYNCS, None)
+        # A new transaction (or a rolled back savepoint) starts another
+        # on-commit list.
+        if queued is None or queued[0] is not connection.run_on_commit:
+            queued = (connection.run_on_commit, set())
+            setattr(connection, TEMPLATE_SYNCS, queued)
+        pending = queued[1]
+        if character_id in pending:
+            return
+        pending.add(character_id)
+
+    def sync():
+        pending.discard(character_id)
+        sync_token_health(Character(pk=character_id), {"health", "civic"})
+
+    transaction.on_commit(sync, using=using, robust=True)
+
+
 def _tokens_of(instance):
-    # A master plot's table is no one's to play on: its tokens keep their health.
-    tokens = TableObject.objects.filter(
-        kind=TableObject.KIND_TOKEN, table__campaign__isnull=False
-    )
+    tokens = TableObject.objects.filter(kind=TableObject.KIND_TOKEN)
     if isinstance(instance, CharacterFoe):
-        return tokens.filter(character_foe_id=instance.pk)
+        # A master plot's table is no one's to play on: its tokens keep their
+        # health, and a pet has nothing else to sync.
+        return tokens.filter(
+            character_foe_id=instance.pk, table__campaign__isnull=False
+        )
     return tokens.filter(character_id=instance.pk)
 
 
@@ -172,11 +227,14 @@ def _token_state(instance):
     }
 
 
-def sync_token_health(instance, keys=None):
-    """Write the source's health (and a pet's spent protection) into its
-    tokens and broadcast the changed ones; ``keys`` limits it to those keys
-    of ``data`` (``TOKEN_KEYS``), all of them without. A key a token lacks is
-    written whatever ``keys`` says.
+def sync_token_health(instance, keys=None, dry_run=False):
+    """Write the source's health (and a pet's spent protection, a Sternlos
+    character's civic score) into its tokens and broadcast the changed ones;
+    ``keys`` limits it to those keys of ``data`` (``TOKEN_KEYS``), all of
+    them without. A key a token lacks is written whatever ``keys`` says.
+    Tokens on master plot tables only take ``MASTER_TABLE_KEYS``. Returns
+    the changed tokens; ``dry_run`` only finds them (no lock, no write, no
+    broadcast).
 
     The token lookup is the only query when no token links to ``instance``.
     The health is read again from the database under the token locks, so
@@ -185,17 +243,18 @@ def sync_token_health(instance, keys=None):
     """
     token_ids = list(_tokens_of(instance).values_list("pk", flat=True))
     if not token_ids:
-        return
+        return []
 
     changed = []
     with transaction.atomic():
-        # Locked so that two syncs of the same token do not lose each other's
-        # write to ``data``; in pk order, like ``protocol.carry_contents``, so
-        # the two can't deadlock.
+        tokens = TableObject.objects.filter(pk__in=token_ids)
+        if not dry_run:
+            # Locked so that two syncs of the same token do not lose each
+            # other's write to ``data``; in pk order, like
+            # ``protocol.carry_contents``, so the two can't deadlock.
+            tokens = tokens.select_for_update(of=("self",))
         tokens = list(
-            TableObject.objects.select_for_update(of=("self",))
-            .filter(pk__in=token_ids)
-            .order_by("pk")
+            tokens.order_by("pk")
             .select_related(
                 "table",
                 "character",
@@ -209,26 +268,33 @@ def sync_token_health(instance, keys=None):
         )
         state = _token_state(instance)
         if state is None:
-            return
+            return []
         for token in tokens:
             data = token.data if isinstance(token.data, dict) else {}
+            on_master_table = token.table.campaign_id is None
             # A key the token lacks (a pet token placed before tokens carried
             # protection) is no hand-set value, so any sync fills it in.
             wanted = {
                 key: value
                 for key, value in state.items()
-                if keys is None or key in keys or key not in data
+                if (keys is None or key in keys or key not in data)
+                and (not on_master_table or key in MASTER_TABLE_KEYS)
             }
             if all(data.get(key) == value for key, value in wanted.items()):
                 continue
+            changed.append(token)
+            if dry_run:
+                continue
             token.data = {**data, **wanted}
             token.save(update_fields=["data", "modified_at"])
-            changed.append(token)
 
-    for token in changed:
-        # Hidden (or fogged) tokens reach the GM only, and players get no
-        # object.deleted: the token was hidden from them before and still is.
-        broadcast_upserted(token, was_hidden=token.hidden_from_players)
+    if not dry_run:
+        for token in changed:
+            # Hidden (or fogged) tokens reach the GM only, and players get no
+            # object.deleted: the token was hidden from them before and still
+            # is.
+            broadcast_upserted(token, was_hidden=token.hidden_from_players)
+    return changed
 
 
 # What decides whether a character is a campaign's player character, and whose.

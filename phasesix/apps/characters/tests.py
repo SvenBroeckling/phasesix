@@ -8369,3 +8369,19 @@ class CivicScoreTests(TestCase):
         # Characters without Sternlos get no civic values.
         self.character.extensions.remove(self.sternlos)
         self.assertNotIn("civic-score", _extension_values(self.fresh()))
+
+    def test_the_pdf_computes_the_civic_score_once(self):
+        from apps.characters.sheet_pdf import _civic_values
+
+        character = self.fresh()
+        with patch.object(
+            Character,
+            "civic_score_breakdown",
+            autospec=True,
+            side_effect=Character.civic_score_breakdown,
+        ) as breakdown:
+            values = _civic_values(character)
+        self.assertEqual(breakdown.call_count, 1)
+        self.assertEqual(values["civic-score"], 40)
+        self.assertTrue(values["civic-star-2"])
+        self.assertFalse(values["civic-star-3"])
