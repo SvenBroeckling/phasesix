@@ -452,6 +452,8 @@ class TableConsumer(WebsocketConsumer):
                         "only its owner or the game master may change a companion's health"
                     )
                 )
+            if not self.is_gm:
+                protocol.strip_gm_data(patch)
             # A marker's data is checked by ``operations``; its owner may
             # change it whatever the table's permissions.
             if obj.kind == TableObject.KIND_MARKER:
@@ -590,6 +592,7 @@ class TableConsumer(WebsocketConsumer):
                 patch["data"]["color"] = protocol.marker_color(self.user)
             if self.is_gm:
                 return
+            protocol.strip_gm_data(patch)
             if kind == TableObject.KIND_MARKER:
                 # Its creator owns it (``may_edit_marker``), no controllers.
                 return
@@ -712,12 +715,16 @@ class TableConsumer(WebsocketConsumer):
                         source.character_foe
                     )
                 if source.character is not None:
-                    # A character's copy shows its civic score as it is now
-                    # (none without Sternlos).
+                    # A character's copy shows its civic score (only where
+                    # Sternlos is played) and status effects as they are now.
                     data.pop("civic", None)
+                    data.pop("status_effects", None)
                     civic = sources.character_civic(source.character)
-                    if civic is not None:
+                    if civic is not None and sources.table_shows_civic(self.table):
                         data["civic"] = civic
+                    status_effects = sources.character_status_effects(source.character)
+                    if status_effects is not None:
+                        data["status_effects"] = status_effects
                 if source.kind == TableObject.KIND_MARKER:
                     # A copy is the copier's marker, in their colour.
                     data = protocol.marker_data(

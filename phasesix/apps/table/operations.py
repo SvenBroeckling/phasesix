@@ -364,7 +364,7 @@ def token_patch(table, patch):
             )
         except LookupError:
             raise ProtocolError(_("unknown token source")) from None
-        defaults = sources.token_defaults(source_kind, source)
+        defaults = sources.token_defaults(source_kind, source, table)
         defaults.pop("kind")
         defaults.pop("url")
     x, y = patch.get("x", 0.0), patch.get("y", 0.0)

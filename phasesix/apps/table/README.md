@@ -749,6 +749,27 @@ second run changes nothing. The server alone writes it
 token has (all unlit when unrated), scaled with `--token-scale`, static. Foes and characters
 without Sternlos have no `data.civic` and show nothing.
 
+## Token status effects and what the GM hides from players
+
+A character's token carries its status effects in `data.status_effects` (every world, foes never):
+`[{name: {de, en}, icon: "fas fa-tint", color: "danger", value: 2}, ...]`, as the sheet shows them
+(every `CharacterStatusEffect`, in the effects' order; `sources.character_status_effects`), without
+the key when it has none. Like the civic score it is server-only (`protocol.SERVER_DATA_KEYS`), set
+at create, taken fresh on a copy, synced after the commit when a status effect is added, stacked or
+removed (`signals.status_effect_changed`, queued once per character and transaction with the
+template hook: `signals.queue_character_sync`), also on master plot tables, and by
+`sync_character_tokens`. The client (`TokenObject.renderStatus`, Font Awesome on the table pages)
+draws up to four small discs down the token's right edge, a fifth place counting the rest.
+
+Civic stars show only on tables where Sternlos is played (`sources.table_shows_civic`: the
+campaign's or master plot's world is project2070); a sync takes stale stars off other tables.
+
+The GM's switches `data.hide_status` and `data.hide_civic` (booleans, `protocol.GM_DATA_KEYS`, set
+in the token's context menu or the inspector) keep the status effects or the civic stars from
+players: `TableObject.player_data` drops them, and the switches, from everything players get. A
+player's patch or new object never sets them (`protocol.strip_gm_data`), not even while players
+edit everything. The GM sees hidden parts dimmed in a dashed outline. Copies keep the switches.
+
 ## Token protection
 
 A foe token's spent protection is `data.protection_used` (`{"<kind id>": spent}`), bounded by

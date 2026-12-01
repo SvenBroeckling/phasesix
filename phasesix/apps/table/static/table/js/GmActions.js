@@ -120,6 +120,17 @@ export class GmActions {
   }
 
   /**
+   * Whether players see the tokens' status effect icons (`hide_status`) or civic stars
+   * (`hide_civic`); only the GM writes these switches.
+   * @param {Iterable<string>} ids
+   * @param {"hide_status" | "hide_civic"} key
+   * @param {boolean} hide
+   */
+  setTokenHide(ids, key, hide) {
+    this.apply(ids, (object) => ((object.data.data?.[key] === true) === hide ? null : { data: { [key]: hide } }));
+  }
+
+  /**
    * @param {Iterable<string>} ids
    * @param {boolean} locked
    */

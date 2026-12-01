@@ -121,6 +121,7 @@ export class TableMenu {
         separator: !!openCharacter || diceItems.length > 0 || markerItems.length > 0,
       },
       { label: t(allLocked ? "menu.unlock" : "menu.lock"), action: () => actions.setLocked(ids, !allLocked) },
+      ...this.playerViewItems(objects),
       { label: t("menu.front"), action: () => actions.bringToFront(ids), separator: true },
       { label: t("menu.back"), action: () => actions.sendToBack(ids) },
     ];
@@ -169,6 +170,33 @@ export class TableMenu {
       },
     });
     return { items, select: selected ? null : [object.id] };
+  }
+
+  /**
+   * The GM's switches for what players see of character tokens: their status effect icons and
+   * civic stars, each shown only where one of the tokens has it. Checked while players see it on
+   * all of them; a click hides it on all, or shows it again on all.
+   * @param {TableObject[]} objects
+   * @returns {MenuItem[]}
+   */
+  playerViewItems(objects) {
+    const tokens = objects.filter((o) => o.kind === "token" && o.data.character_id != null);
+    /** @type {MenuItem[]} */
+    const items = [];
+    for (const [key, shown, label] of /** @type {const} */ ([
+      ["hide_status", "status_effects", "menu.playersSeeStatus"],
+      ["hide_civic", "civic", "menu.playersSeeCivic"],
+    ])) {
+      const having = tokens.filter((o) => o.data.data?.[shown] != null);
+      if (!having.length) continue;
+      const visible = having.every((o) => o.data.data?.[key] !== true);
+      items.push({
+        label: t(label),
+        checked: visible,
+        action: () => this.table.actions.setTokenHide(having.map((o) => o.id), key, visible),
+      });
+    }
+    return items;
   }
 
   /**

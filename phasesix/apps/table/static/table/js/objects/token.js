@@ -1,7 +1,9 @@
 // @ts-check
 /**
  * Token appearance in `data`: `border {color, width}`, `shape`, `frame` (see tokenFrames.js),
- * `health` and a Sternlos character's `civic {score, stars}` (written by the server only). Values come from other users, so they are validated before they reach CSS. The colour
+ * `health`, a Sternlos character's `civic {score, stars}` and a character's `status_effects` (both
+ * written by the server only), and the GM's switches `hide_status` / `hide_civic` (players never get
+ * them nor what they hide). Values come from other users, so they are validated before they reach CSS. The colour
  * tints every frame; the width is the classic frame's. Older tokens may still carry a border
  * `style` and `glow`: they are ignored.
  */
@@ -67,6 +69,42 @@ export function readCivic(data) {
   const stars = Number(raw.stars);
   if (!Number.isInteger(score) || !Number.isInteger(stars)) return null;
   return { score: Math.min(100, Math.max(0, score)), stars: Math.min(CIVIC_STARS, Math.max(0, stars)) };
+}
+
+/** Colours a status effect may have (`StatusEffect.color_class` without `text-`). */
+export const STATUS_COLORS = ["white", "info", "success", "primary", "secondary", "warning", "danger"];
+const STATUS_ICON = /^(fas|far|fab) fa-[a-z0-9-]+$/;
+
+/**
+ * @typedef {Object} StatusEffect
+ * @property {string} name  in the page's language
+ * @property {string} icon  Font Awesome classes, e.g. "fas fa-tint"
+ * @property {string} color  one of STATUS_COLORS
+ * @property {number} value  how often it stacks, at least 1
+ */
+
+/**
+ * A character token's status effects, checked; [] for none.
+ * @param {Record<string, any>} data
+ * @returns {StatusEffect[]}
+ */
+export function readStatusEffects(data) {
+  const raw = data && data.status_effects;
+  if (!Array.isArray(raw)) return [];
+  const lang = (document.documentElement.lang || "en").slice(0, 2);
+  return raw
+    .filter((effect) => effect && typeof effect === "object" && STATUS_ICON.test(effect.icon))
+    .map((effect) => {
+      const names = effect.name && typeof effect.name === "object" ? effect.name : {};
+      const name = names[lang] || names.en || Object.values(names).find((n) => typeof n === "string" && n) || "";
+      const value = Math.max(1, Math.min(99, Math.trunc(Number(effect.value)) || 1));
+      return {
+        name: String(name),
+        icon: effect.icon,
+        color: STATUS_COLORS.includes(effect.color) ? effect.color : "white",
+        value,
+      };
+    });
 }
 
 /**

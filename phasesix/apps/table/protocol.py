@@ -83,11 +83,27 @@ PLAYER_DIE_FIELDS = (*TRANSFORM_FIELDS, "name", "data")
 PLAYER_EDIT_FIELDS = UPDATE_FIELDS
 # Keys of ``data`` only the server writes: a foe token's or pet token's spent
 # protection (``rules.protection``), kept by the protection endpoints and,
-# for a pet, mirrored from its companion (``signals``), and a Sternlos
-# character token's civic score (``sources.character_civic``, mirrored from
-# the character). A client's patch never sets or changes them;
+# for a pet, mirrored from its companion (``signals``), and a character
+# token's civic score and status effects (``sources.character_civic``,
+# ``sources.character_status_effects``, mirrored from the character). A client's patch never sets or changes them;
 # ``apply_patch`` keeps the stored values.
-SERVER_DATA_KEYS = ("protection_used", "civic")
+SERVER_DATA_KEYS = ("protection_used", "civic", "status_effects")
+# Keys of a token's ``data`` only the game master writes: whether players see
+# its status effect icons and its civic stars (``TableObject.player_data``).
+# A player's patch or new object never sets them (``strip_gm_data``), not even
+# while they edit everything.
+GM_DATA_KEYS = ("hide_status", "hide_civic")
+
+
+def strip_gm_data(patch):
+    """Drop ``GM_DATA_KEYS`` from a player's cleaned patch, in place."""
+    data = patch.get("data")
+    if isinstance(data, dict) and any(key in data for key in GM_DATA_KEYS):
+        patch["data"] = {
+            key: value for key, value in data.items() if key not in GM_DATA_KEYS
+        }
+
+
 PATH_DATA_KEYS = (
     "nodes",
     "closed",
@@ -1002,6 +1018,9 @@ def _clean_value(table, field, value):
         value = {
             key: item for key, item in value.items() if key not in SERVER_DATA_KEYS
         }
+        for key in GM_DATA_KEYS:
+            if key in value and not isinstance(value[key], bool):
+                raise ProtocolError(_("{key} must be true or false").format(key=key))
         if "playback" in value:
             value = {**value, "playback": clean_playback(value["playback"])}
         if isinstance(value.get("grid"), dict):
