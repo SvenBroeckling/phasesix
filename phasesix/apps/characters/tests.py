@@ -8316,6 +8316,36 @@ class CivicScoreTests(TestCase):
         self.assertEqual(self.sidebar().status_code, 404)
         self.assertFalse(sheet_section_context(self.fresh())["show_civic"])
 
+    def test_page_header_shows_the_score_instead_of_the_decoration(self):
+        """The character page's header carries the modifier that hides the
+        Sternlos theme's decorative rating; a Sternlos character shows its
+        own civic score there, reloaded with the status tiles."""
+        self.client.force_login(self.owner)
+        detail = reverse("characters:detail", kwargs={"slug": self.character.slug})
+        header = reverse(
+            "characters:xhr_detail_fragment",
+            kwargs={"pk": self.character.pk, "fragment_template": "header_civic"},
+        )
+        self.set_gained(15)
+        response = self.client.get(detail)
+        self.assertContains(response, "in-page-header-character")
+        self.assertContains(response, "civic-header-chip")
+        self.assertContains(response, header)
+        with translation.override("de"):
+            fragment = self.client.get(header)
+        self.assertContains(fragment, "55<")
+        self.assertNotContains(fragment, "unbewertet")
+
+        self.set_gained(-40)
+        with translation.override("de"):
+            self.assertContains(self.client.get(header), "unbewertet")
+
+        self.character.extensions.remove(self.sternlos)
+        response = self.client.get(detail)
+        self.assertContains(response, "in-page-header-character")
+        self.assertNotContains(response, "civic-header-chip")
+        self.assertNotContains(self.client.get(header), "civic-header-chip")
+
     def test_unrated_reads_as_unrated(self):
         self.client.force_login(self.owner)
         self.set_gained(-40)

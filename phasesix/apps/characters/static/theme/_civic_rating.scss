@@ -95,3 +95,72 @@
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
+
+// The compact stars of the page header's chip: no meter, no glow, set like the text around them.
+.civic-rating-compact {
+  --civic-star-size: 0.85rem;
+
+  display: inline-flex;
+  gap: 0.22em;
+
+  .civic-rating-star.is-lit > i {
+    filter: none;
+  }
+}
+
+// The page header of a Sternlos character (characters/fragments/header_civic.html): the Sternlos
+// theme's decorative "five empty stars, 0,0" chip made real, with the same gold rim and size. Stars,
+// a thin rule, then the score; unlit stars and "unrated" at 0. It opens the civic score sidebar.
+.in-page-header-civic {
+  margin-top: 0.8rem;
+}
+
+.civic-header-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.25rem 0.6rem 0.3rem;
+  color: rgba(var(--bs-warning-rgb), 1);
+  font-family: $headings-font-family;
+  line-height: 1;
+  border: 1px solid rgba(var(--bs-warning-rgb), 0.4);
+  border-radius: 0;
+  background: rgba(var(--bs-warning-rgb), 0.04);
+  cursor: pointer;
+
+  &:hover {
+    border-color: rgba(var(--bs-warning-rgb), 0.7);
+    background: rgba(var(--bs-warning-rgb), 0.08);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(var(--bs-warning-rgb), 0.9);
+    outline-offset: 2px;
+  }
+}
+
+.civic-header-score,
+.civic-header-unrated {
+  padding-left: 0.55rem;
+  border-left: 1px solid rgba(var(--bs-warning-rgb), 0.3);
+}
+
+.civic-header-score {
+  font-size: 1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+.civic-header-of {
+  margin-left: 0.1em;
+  color: var(--bs-secondary-color);
+  font-size: 0.75em;
+  font-weight: 400;
+}
+
+.civic-header-unrated {
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}

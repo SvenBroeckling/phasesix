@@ -1,0 +1,22 @@
+{% load i18n characters_extras %}
+{% comment %}
+  The civic score (Sternlos) under the character's name in the page header: lit stars and the score,
+  or unlit stars and "unrated" at 0. Opens the civic score sidebar. Reloaded with the status tiles
+  (refresh-character-status), so the sidebar's stepper updates it.
+{% endcomment %}
+{% if object.extension_enabled.project2070 %}
+  {% with civic_score=object.civic_score %}
+    <button type="button" class="civic-header-chip{% if not civic_score %} is-unrated{% endif %}"
+            title="{% trans 'Civic score' %}"
+            data-sidebar-right-title="{% trans 'Civic score' %}"
+            data-sidebar-right-url="{% url 'characters:xhr_sidebar' pk=object.id sidebar_template="civic_score" %}">
+      <span class="visually-hidden">{% trans "Civic score" %}:</span>
+      {% civic_display object compact=True %}
+      {% if civic_score %}
+        <span class="civic-header-score">{{ civic_score }}<span class="civic-header-of">/100</span></span>
+      {% else %}
+        <span class="civic-header-unrated" aria-hidden="true">{% trans "unrated" %}</span>
+      {% endif %}
+    </button>
+  {% endwith %}
+{% endif %}

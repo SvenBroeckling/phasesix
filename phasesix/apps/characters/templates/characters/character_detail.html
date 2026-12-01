@@ -15,6 +15,18 @@
   {% endif %}
 {% endblock %}
 
+{# The Sternlos theme's decorative rating chip gives way to the character's own civic score. #}
+{% block in_page_header_class %} in-page-header-character{% endblock %}
+{% block in_page_header_extra %}
+  {% if object.extension_enabled.project2070 %}
+    <div class="in-page-header-civic"
+         hx-trigger="refresh-fragments from:document, refresh-character-status from:document"
+         hx-get="{% url 'characters:xhr_detail_fragment' pk=object.id fragment_template="header_civic" %}">
+      {% include "characters/fragments/header_civic.html" %}
+    </div>
+  {% endif %}
+{% endblock %}
+
 {% block page_actions %}
   {% trans "Character sections" as toolbar_label %}
   {% include "shared/page_toolbar.html" with tabs_template="characters/_tabs.html" actions_template="characters/_actions.html" toolbar_label=toolbar_label hash_tabs=True %}
