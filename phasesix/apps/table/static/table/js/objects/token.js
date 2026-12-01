@@ -1,7 +1,7 @@
 // @ts-check
 /**
- * Token appearance in `data`: `border {color, width}`, `shape`, `frame` (see tokenFrames.js) and
- * `health`. Values come from other users, so they are validated before they reach CSS. The colour
+ * Token appearance in `data`: `border {color, width}`, `shape`, `frame` (see tokenFrames.js),
+ * `health` and a Sternlos character's `civic {score, stars}` (written by the server only). Values come from other users, so they are validated before they reach CSS. The colour
  * tints every frame; the width is the classic frame's. Older tokens may still carry a border
  * `style` and `glow`: they are ignored.
  */
@@ -50,6 +50,23 @@ export function readHealth(data) {
   const value = Number(raw.value);
   if (!Number.isFinite(max) || max <= 0 || !Number.isFinite(value)) return null;
   return { value: Math.max(0, Math.min(value, max)), max };
+}
+
+export const CIVIC_STARS = 5;
+
+/**
+ * A Sternlos character's civic score: 0 to 100, with 0 (unrated) to 5 stars. Null for every other
+ * token (no stars shown).
+ * @param {Record<string, any>} data
+ * @returns {{score: number, stars: number} | null}
+ */
+export function readCivic(data) {
+  const raw = data && data.civic;
+  if (!raw || typeof raw !== "object") return null;
+  const score = Number(raw.score);
+  const stars = Number(raw.stars);
+  if (!Number.isInteger(score) || !Number.isInteger(stars)) return null;
+  return { score: Math.min(100, Math.max(0, score)), stars: Math.min(CIVIC_STARS, Math.max(0, stars)) };
 }
 
 /**

@@ -136,6 +136,22 @@ class DuplicateTests(TableSocketTestMixin, TestCase):
 
         check()
 
+    def test_a_sternlos_token_copy_shows_the_civic_score_as_it_is_now(self):
+        from apps.table.tests.test_civic_tokens import make_sternlos
+
+        make_sternlos(self.character)
+        token = self.make(
+            kind="token",
+            layer="tokens",
+            character=self.character,
+            data={"health": 3, "civic": {"score": 90, "stars": 5}},
+        )
+        gm = self.join(self.gm)
+        reply = self.reply(self.duplicate(gm, [token]))
+
+        copy = TableObject.objects.get(pk=reply["ids"][0])
+        self.assertEqual(copy.data["civic"], {"score": 40, "stars": 2})
+
     def test_a_group_keeps_its_offsets_and_goes_on_top_in_order(self):
         def setup():
             first = self.make(x=0, y=0, width=100, height=100, z=5)

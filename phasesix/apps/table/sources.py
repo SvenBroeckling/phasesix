@@ -329,6 +329,16 @@ def character_health(character):
     return {"value": character.health, "max": character.max_health}
 
 
+def character_civic(character):
+    """A Sternlos character's civic score for its tokens' ``data.civic``:
+    ``{"score": 0..100, "stars": 0..5}`` (``Character.civic_score``, 0 stars
+    is unrated); None for a character without the world extension
+    project2070, whose tokens show no stars."""
+    if not character.extension_enabled.get("project2070"):
+        return None
+    return {"score": character.civic_score, "stars": character.civic_stars}
+
+
 def _vehicle_source(vehicle, footprint):
     """A vehicle as a token source, ``footprint`` cells large: by the
     catalog's size, without a query per vehicle; a placed token takes the
@@ -504,7 +514,8 @@ def token_defaults(source_kind, obj):
     at its full health with nothing of its protection spent (no
     ``protection_used``). A pet token carries its companion's spent
     protection (``pet_protection_used``), which it follows from then on
-    (``signals``).
+    (``signals``). A Sternlos character's token carries its civic score
+    (``character_civic``), followed the same way.
     """
     no_links = {
         "character_id": None,
@@ -543,6 +554,9 @@ def token_defaults(source_kind, obj):
         image_url = token_image_url(obj)
         health = character_health(obj)
         links = {**no_links, "character_id": obj.id}
+        civic = character_civic(obj)
+        if civic is not None:
+            extra_data = {"civic": civic}
     else:
         raise ValueError(f"Unknown token source kind: {source_kind}")
 

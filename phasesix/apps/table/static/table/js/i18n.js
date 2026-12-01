@@ -546,6 +546,8 @@ const ENGLISH = {
   "tokens.plotFoes": "Adventure foes",
   "tokens.plotFoesHint": "Each one placed is a new foe with its own health",
   "tokens.health": "Health {value} / {max}",
+  "tokens.civic": "Civic score {score} ({stars} of 5 stars)",
+  "tokens.civicUnrated": "Civic score: unrated",
   "step.title": "Move token",
   "step.up": "Move up one square",
   "step.down": "Move down one square",

@@ -21,6 +21,13 @@ brings the pet's other tokens to it. A new token or a copy of a pet takes
 the companion's health. A character's token may still be set by hand on
 the table; that value stays until the character's health changes again.
 
+A Sternlos character's tokens (world extension project2070) mirror its civic
+score in ``data.civic`` (``sources.character_civic``): a change of the part
+gained in play (the sheet's stepper, the MCP) writes it into every linked
+token and broadcasts them like a health change. A change of the templates'
+civic score modifiers is not tracked (like a max health from modifiers): the
+tokens follow with the next sync.
+
 A sync writes only what changed at the source (``TOKEN_KEYS``): a spent
 point of a pet's protection never rewrites a token's health, and a health
 change never rewrites its protection. A key a token lacks altogether (a pet
@@ -57,14 +64,20 @@ from apps.plots.models import Handout, Location
 from apps.table.models import PLOT_ITEM_RELATED, Table, TableObject
 from apps.table.preferences import broadcast_campaign_looks
 from apps.table.protocol import broadcast_gm_upserted, broadcast_upserted
-from apps.table.sources import character_health, pet_health, pet_protection_used
+from apps.table.sources import (
+    character_civic,
+    character_health,
+    pet_health,
+    pet_protection_used,
+)
 
 # The fields each token state depends on: the current health and what
 # ``max`` is derived from (the lineage for characters; a pet stores its own
-# maximum), and a pet's spent protection. Aspect modifiers of a character's
-# max health are not tracked here.
+# maximum), a pet's spent protection and a character's civic score gained in
+# play. Aspect modifiers of a character's max health and civic score are not
+# tracked here.
 HEALTH_FIELDS = {
-    Character: ("health", "lineage_id"),
+    Character: ("health", "lineage_id", "civic_score_gained"),
     CharacterFoe: ("health", "max_health", "protection_used"),
 }
 # Which key of a token's ``data`` each of those fields feeds.
@@ -73,9 +86,16 @@ TOKEN_KEYS = {
     "lineage_id": "health",
     "max_health": "health",
     "protection_used": "protection_used",
+    "civic_score_gained": "civic",
 }
 # ``update_fields`` that may change a token's state; other saves leave it.
-STATE_UPDATE_FIELDS = {"health", "lineage", "max_health", "protection_used"}
+STATE_UPDATE_FIELDS = {
+    "health",
+    "lineage",
+    "max_health",
+    "protection_used",
+    "civic_score_gained",
+}
 SNAPSHOT = "_table_health_snapshot"
 
 
@@ -131,7 +151,8 @@ def _tokens_of(instance):
 def _token_state(instance):
     """What the tokens of ``instance`` carry of it in ``data``, read again
     from the database: ``{"health": ...}``, for a pet also
-    ``{"protection_used": ...}``; None once the source is gone."""
+    ``{"protection_used": ...}``, for a Sternlos character also
+    ``{"civic": ...}``; None once the source is gone."""
     if isinstance(instance, CharacterFoe):
         source = CharacterFoe.objects.select_related("foe").filter(pk=instance.pk)
         source = source.first()
@@ -142,7 +163,13 @@ def _token_state(instance):
             "protection_used": pet_protection_used(source),
         }
     source = Character.objects.filter(pk=instance.pk).first()
-    return None if source is None else {"health": character_health(source)}
+    if source is None:
+        return None
+    civic = character_civic(source)
+    return {
+        "health": character_health(source),
+        **({"civic": civic} if civic is not None else {}),
+    }
 
 
 def sync_token_health(instance, keys=None):

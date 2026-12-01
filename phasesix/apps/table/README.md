@@ -726,6 +726,21 @@ date:
   both lock the token row before their read-modify-write of `data`, so neither loses the
   other's write.
 
+## Token civic score (Sternlos)
+
+A token of a character with the world extension project2070 (a PC or a Sternlos NPC) carries its
+civic score in `data.civic`, `{score: 0..100, stars: 0..5}` (`sources.character_civic`, from
+`Character.civic_score`/`civic_stars`; 0 stars is unrated). `sources.token_defaults` sets it at
+create, a copy (`object.duplicate`) takes it fresh from the character, and `signals.py` follows
+`Character.civic_score_gained` (the sheet's stepper, the MCP) like the health: a change writes it
+into every linked token on the campaign's tables and broadcasts them. A token placed before tokens
+carried it gets it with the character's next synced change. Changes of the templates' civic score
+modifiers send no signal (like aspect modifiers of `max_health`). The server alone writes it
+(`protocol.SERVER_DATA_KEYS`). Everyone at the table gets it, and the client
+(`TokenObject.renderCivic`) draws five stars on a dark pill above the head, as many lit as the
+token has (all unlit when unrated), scaled with `--token-scale`, static. Foes and characters
+without Sternlos have no `data.civic` and show nothing.
+
 ## Token protection
 
 A foe token's spent protection is `data.protection_used` (`{"<kind id>": spent}`), bounded by

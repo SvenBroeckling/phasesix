@@ -1982,6 +1982,56 @@ body.is-transforming .table-step-arrows {
   background: var(--bs-danger, #dc3545);
 }
 
+/* A Sternlos character's civic score above its head (TokenObject.renderCivic): five stars on a dark
+   pill, as many lit as it has, the gold of the sheet's civic tile. The pill keeps them readable on
+   any map; it grows with the name (--token-scale). Static: no animation, no filter. Unrated: five
+   unlit stars, greyer, the rating nobody wants. */
+.table-token__civic {
+  --civic-gold: 227, 192, 99;
+
+  position: absolute;
+  bottom: calc(100% + 3px * var(--token-scale, 1));
+  left: 50%;
+  display: flex;
+  padding: calc(2px * var(--token-scale, 1)) calc(5px * var(--token-scale, 1));
+  background: rgba(var(--table-panel-rgb), 0.88);
+  border: 1px solid rgba(var(--civic-gold), 0.4);
+  border-radius: 999px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.table-token__civic[hidden] {
+  display: none;
+}
+
+.table-token__civic svg {
+  display: block;
+  width: calc(55px * var(--token-scale, 1));
+  height: calc(11px * var(--token-scale, 1));
+  overflow: visible;
+}
+
+.table-token__civic path {
+  fill: none;
+  stroke: rgba(var(--civic-gold), 0.55);
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+}
+
+.table-token__civic path.is-lit {
+  fill: rgb(var(--civic-gold));
+  stroke: rgb(var(--civic-gold));
+}
+
+.table-token__civic.is-unrated {
+  border-color: rgba(var(--table-white-rgb), 0.18);
+}
+
+.table-token__civic.is-unrated path {
+  stroke: rgba(var(--table-white-rgb), 0.45);
+}
+
 /* The combat turn marker under the active token (TokenObject.setTurn): a dashed track with
    three arcs, one turn a minute; it stands still with reduced motion. */
 .table-token__turn {
