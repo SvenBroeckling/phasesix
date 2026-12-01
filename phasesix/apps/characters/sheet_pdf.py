@@ -301,7 +301,27 @@ def _extension_values(character):
         values["max-stress"] = character.max_stress
         values["consumed-by-dread"] = character.is_consumed_by_dread
         values.update(_lines("quirks", [q.name for q in character.quirks]))
+
+    if enabled.get("project2070"):
+        values.update(_civic_values(character))
     return values
+
+
+#: The civic score's star checkboxes on the Sternlos sheet (``civic-star-1`` ...).
+CIVIC_STAR_FIELDS = 5
+
+
+def _civic_values(character):
+    """The civic score (``civic-score``, 0..100) and its stars: the first
+    ``civic_stars`` of ``civic-star-1`` ... ``civic-star-5`` ticked."""
+    stars = character.civic_stars
+    return {
+        "civic-score": character.civic_score,
+        **{
+            f"civic-star-{star}": star <= stars
+            for star in range(1, CIVIC_STAR_FIELDS + 1)
+        },
+    }
 
 
 #: The fuel gauge's checkboxes on the sheet (``vehicle-N-fuel-<name>``) by level.
