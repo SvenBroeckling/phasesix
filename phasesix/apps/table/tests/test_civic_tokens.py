@@ -103,6 +103,17 @@ class CivicTokenTests(TestCase):
         self.committed(lambda: self.character.modify_civic_score(-50))
         self.assertEqual(self.civic(), {"score": 0, "stars": 0})
 
+    def test_a_step_on_a_stale_character_syncs_the_saved_score(self):
+        stale = Character.objects.get(pk=self.character.pk)
+        self.committed(lambda: self.character.modify_civic_score(5))
+        self.assertEqual(self.civic(), {"score": 45, "stars": 3})
+
+        self.committed(lambda: stale.modify_civic_score(-5))
+
+        # From the stored 45, not the stale 40.
+        self.assertEqual(self.civic(), {"score": 40, "stars": 2})
+        self.assertEqual(Character.objects.get(pk=stale.pk).civic_score, 40)
+
     def test_a_full_save_updates_the_tokens_too(self):
         # As the MCP writes civic_score together with other fields.
         def change():

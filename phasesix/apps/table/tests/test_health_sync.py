@@ -58,6 +58,21 @@ class TokenHealthSyncTests(TestCase):
             change()
         return [(c.args[0], c.args[1]) for c in group_send.call_args_list]
 
+    def test_a_click_on_a_stale_character_syncs_the_saved_health(self):
+        """A click on a character loaded before another change counts from the
+        stored health, and the tokens get what was saved, even when that is
+        the health the stale copy started from (``Character.change_counters``)."""
+        stale = Character.objects.get(pk=self.character.pk)
+        self.committed(lambda: self.character.modify_health("wound"))
+        self.token.refresh_from_db()
+        self.assertEqual(self.token.data["health"]["value"], 5)
+
+        sent = self.committed(lambda: stale.modify_health("heal"))
+
+        self.token.refresh_from_db()
+        self.assertEqual(self.token.data["health"], {"value": 6, "max": 8})
+        self.assertTrue(sent)
+
     def test_without_tokens_the_sync_is_one_query(self):
         self.token.delete()
         self.character.health = 3
@@ -112,6 +127,7 @@ class TokenHealthSyncTests(TestCase):
 
         # Character damage updates and broadcasts the token.
         self.character.boost = 0
+        self.character.save(update_fields=["boost"])
         sent = self.committed(lambda: self.character.modify_health("wound"))
         self.token.refresh_from_db()
         self.assertEqual(self.token.data["health"], {"value": 5, "max": 8})

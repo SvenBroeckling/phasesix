@@ -36,62 +36,85 @@ class XhrCharacterRestView(CharacterEditView, TemplateView):
         return context
 
     def edit(self, request, character, **kwargs):
+        """Roll the rest, then apply it to the locked row
+        (``Character.change_counters``): only the fields a rest changes are
+        written, from their current values."""
         minimum_roll = character.rest_minimum_roll
 
-        character.bonus_dice_used = 0
-        character.destiny_dice_used = 0
-        character.rerolls_used = 0
+        def regained(roll):
+            """The points a rest roll brings back: one per success, more for
+            critical ones."""
+            return sum(crit_successes(d) + 1 for d in roll if d >= minimum_roll)
 
-        rest_wound_roll = roll_and_send(
-            character.id,
-            f"{character.rest_wound_dice}d6",
-            gettext("Rest wound roll"),
-            gettext("Wound roll"),
-            minimum_roll=minimum_roll,
-            user=request.user,
-        )
-
-        for d in filter(lambda x: x >= minimum_roll, rest_wound_roll):
-            for _extra in range(crit_successes(d) + 1):
-                if character.health < character.max_health:
-                    character.health += 1
-
-        character.boost = 0
-
-        if "magic" in character.extension_enabled:
-            rest_arcana_roll = roll_and_send(
+        health_regained = regained(
+            roll_and_send(
                 character.id,
-                f"{character.rest_arcana_dice}d6",
-                gettext("Rest arcana roll"),
-                gettext("Arcana roll"),
+                f"{character.rest_wound_dice}d6",
+                gettext("Rest wound roll"),
+                gettext("Wound roll"),
                 minimum_roll=minimum_roll,
                 user=request.user,
             )
-
-            character.arcana = character.current_arcana
-            for d in filter(lambda x: x >= minimum_roll, rest_arcana_roll):
-                for _extra in range(crit_successes(d) + 1):
-                    if character.arcana < character.max_arcana:
-                        character.arcana += 1
-
-        if "horror" in character.extension_enabled:
-            if character.is_consumed_by_dread:
-                rest_stress_roll = roll_and_send(
+        )
+        arcana_regained = None
+        if "magic" in character.extension_enabled:
+            arcana_regained = regained(
+                roll_and_send(
                     character.id,
-                    f"{character.rest_stress_dice}d6",
-                    gettext("Rest resolve dread"),
-                    gettext("Resolve dread roll"),
+                    f"{character.rest_arcana_dice}d6",
+                    gettext("Rest arcana roll"),
+                    gettext("Arcana roll"),
                     minimum_roll=minimum_roll,
                     user=request.user,
                 )
+            )
+        horror = "horror" in character.extension_enabled
+        dread_unresolved = False
+        if horror and character.is_consumed_by_dread:
+            rest_stress_roll = roll_and_send(
+                character.id,
+                f"{character.rest_stress_dice}d6",
+                gettext("Rest resolve dread"),
+                gettext("Resolve dread roll"),
+                minimum_roll=minimum_roll,
+                user=request.user,
+            )
+            dread_unresolved = not any(d >= minimum_roll for d in rest_stress_roll)
 
-                if not len(list(filter(lambda x: x >= minimum_roll, rest_stress_roll))):
-                    character.base_stress += 1
-                    character.quirks_gained += 1
+        def rest(current):
+            current.bonus_dice_used = 0
+            current.destiny_dice_used = 0
+            current.rerolls_used = 0
+            if current.health < current.max_health:
+                current.health = min(
+                    current.max_health, current.health + health_regained
+                )
+            current.boost = 0
+            if arcana_regained is not None:
+                arcana = current.current_arcana
+                if arcana < current.max_arcana:
+                    arcana = min(current.max_arcana, arcana + arcana_regained)
+                current.arcana = arcana
+            if horror:
+                if dread_unresolved:
+                    current.base_stress += 1
+                    current.quirks_gained += 1
+                current.stress = current.calculated_base_stress
 
-            character.stress = character.calculated_base_stress
-
-        character.save()
+        character.change_counters(
+            [
+                "bonus_dice_used",
+                "destiny_dice_used",
+                "rerolls_used",
+                "health",
+                "boost",
+                "arcana",
+                "base_stress",
+                "quirks_gained",
+                "stress",
+            ],
+            rest,
+        )
         return HttpResponseRedirect(character.get_absolute_url())
 
 

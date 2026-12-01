@@ -9,6 +9,7 @@ from functools import reduce
 from operator import or_
 
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
 from django.db.models import Case, Q, When
 from django.http import Http404
 from django.shortcuts import get_object_or_404
@@ -335,17 +336,15 @@ def has_civic_score(character):
     return bool(character.extension_enabled.get("project2070"))
 
 
-def write_civic_score(character, value):
-    """Set the civic score shown on the sheet (``Character.set_civic_score``);
-    refused for characters without it and outside 0..100."""
+def checked_civic_score(character, value):
+    """The civic score to set (``Character.save_civic_score``); refused for
+    characters without one and outside 0..100."""
     if not has_civic_score(character):
         raise ValidationError(
             "civic_score: only characters of Sternlos (world extension "
             "project2070) have a civic score."
         )
-    character.set_civic_score(
-        check_range("civic_score", value, CIVIC_SCORE_MIN, CIVIC_SCORE_MAX)
-    )
+    return check_range("civic_score", value, CIVIC_SCORE_MIN, CIVIC_SCORE_MAX)
 
 
 IS_PREGEN_HINT = (
@@ -478,17 +477,24 @@ class CharacterDoc(Doc):
             raise PermissionDenied("You may not edit this character.")
         if switch:
             switch_pregen(character, is_pregen, self.user)
+        civic_score = None
         if "civic_score" in fields:
-            # Saved with the other fields below, or alone.
-            write_civic_score(character, fields.pop("civic_score"))
-            if not fields:
-                character.save(update_fields=["civic_score_gained"])
+            civic_score = checked_civic_score(character, fields.pop("civic_score"))
+        # Only the fields written are saved: the counters (health, dice, ...)
+        # may have changed since the character was read.
+        update_fields = []
+        if "pronoun" in fields:
+            character.pronoun = choose_pronoun(fields.pop("pronoun"))
+            update_fields.append("pronoun")
         if fields:
-            if "pronoun" in fields:
-                character.pronoun = choose_pronoun(fields.pop("pronoun"))
             assign(character, fields, (*self.fields, "is_pregen"))
             check_ranges(character, fields, BODY_RANGES)
-            character.save()
+            update_fields += fields
+        with transaction.atomic():
+            if update_fields:
+                character.save(update_fields=[*update_fields, "modified_at"])
+            if civic_score is not None:
+                character.save_civic_score(civic_score)
         return link("character", slug=character.slug)
 
     def upload_image(

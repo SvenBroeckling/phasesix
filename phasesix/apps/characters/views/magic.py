@@ -41,8 +41,9 @@ class CharacterCastSpellView(View):
         if not character.may_edit(request.user):
             raise PermissionDenied()
         cost = character_spell.arcana_cost
-        arcana = character.current_arcana
-        if cost > arcana:
+        # Spent under the row's lock, from the arcana the character has now.
+        if not character.spend_arcana(cost):
+            arcana = character.current_arcana
             return JsonResponse(
                 {
                     "error": _(
@@ -58,7 +59,6 @@ class CharacterCastSpellView(View):
                 },
                 status=409,
             )
-        character.arcana = arcana - cost
         roll_and_send(
             character.id,
             f"{character_spell.dice_value}d6",
@@ -67,7 +67,6 @@ class CharacterCastSpellView(View):
             minimum_roll=character.spell_minimum_roll,
             user=request.user,
         )
-        character.save()
         return HttpResponseRedirect(character.get_absolute_url())
 
 
