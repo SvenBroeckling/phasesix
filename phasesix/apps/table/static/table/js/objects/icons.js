@@ -93,10 +93,12 @@ const PATHS = {
   marker: "M12 2a7 7 0 0 1 7 7c0 4.8-5 10.2-7 12.6C10 19.2 5 13.8 5 9a7 7 0 0 1 7-7zm0 4.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z",
   // A paper plane: fly the camera there.
   fly: "M21.5 2.5L2.5 10.4l7.7 3.4 3.4 7.7z",
+  /** "Go to my token": a crosshair. */
+  crosshair: "M12 5a7 7 0 1 1 0 14a7 7 0 1 1 0-14zm0 1.6a5.4 5.4 0 1 0 0 10.8a5.4 5.4 0 1 0 0-10.8zM12 10.4a1.6 1.6 0 1 1 0 3.2a1.6 1.6 0 1 1 0-3.2zM11.2 1.5h1.6v3.5h-1.6zM11.2 19h1.6v3.5h-1.6zM1.5 11.2h3.5v1.6H1.5zM19 11.2h3.5v1.6H19z",
 };
 
 /** Icons whose inner shapes are holes. */
-const EVEN_ODD = new Set(["ruler", "dice", "camera", "starOutline", "pencil", "gmInfo", "clue", "secret", "danger", "search", "marker"]);
+const EVEN_ODD = new Set(["ruler", "dice", "camera", "starOutline", "pencil", "gmInfo", "clue", "secret", "danger", "search", "marker", "crosshair"]);
 
 /** The icon of each GM info `data.icon` (protocol.GMINFO_ICONS). */
 const GM_INFO_ICONS = /** @type {const} */ ({

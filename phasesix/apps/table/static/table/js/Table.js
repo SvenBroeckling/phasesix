@@ -45,6 +45,7 @@ import { MARKER_STYLES, objectMarkerColor } from "./objects/markerStyles.js";
 import { COLORS, LINE_HEIGHT, lineBox, MEASURE_KIND, MIN_EXTENT, newMeasureBox } from "./objects/measure.js";
 import { NoteObject } from "./objects/NoteObject.js";
 import { isLabel, LABEL_STYLE, NOTE_SIZES, readNoteLook } from "./objects/noteStyles.js";
+import { nextToken, ownTokens } from "./myTokens.js";
 import { ObjectStore } from "./ObjectStore.js";
 import { OffscreenObjects } from "./OffscreenObjects.js";
 import { PATH_KIND, setPathCameraScale } from "./objects/PathObject.js";
@@ -92,6 +93,8 @@ import { WorldPicker } from "./WorldPicker.js";
 
 /** Layers from bottom to top. */
 const ZOOM_STEP = 1.25;
+/** "Go to my token" zooms in until the token is at least this wide on screen (CSS px). */
+const MY_TOKEN_MIN_PX = 56;
 /** Arrow keys, WASD and hjkl pan this fast (screen px/s), with Shift `KEY_PAN_FAST`. */
 const KEY_PAN_SPEED = 600;
 /**
@@ -317,6 +320,7 @@ export class Table {
         const [character] = this.myCharacters;
         if (character) this.showPrivatePortrait(character.id);
       },
+      onGoToMyToken: () => this.goToMyToken(),
       onToggleRuler: () => this.setRulerMode(!this.rulerTool.active),
       onViews: () => (this.savedViewsMenu.enabled ? this.savedViewsMenu.toggle() : this.goToStartView()),
       onToggleDiceLog: () => this.diceLog?.toggle(),
@@ -550,11 +554,20 @@ export class Table {
     if (myCharacters.length) {
       /** @param {TableObject} object */
       const ownToken = (object) => {
-        if (object.kind === "token" && this.myCharacters.some((own) => own.id === object.data.character_id)) this._syncCharacterLook();
+        if (object.kind === "token" && this.myCharacters.some((own) => own.id === object.data.character_id)) {
+          this._syncCharacterLook();
+          this._syncMyTokens();
+        }
       };
       for (const event of /** @type {const} */ (["added", "changed", "removed"])) this.store.on(event, ownToken);
-      this.store.on("state", () => this._syncCharacterLook());
+      this.store.on("state", () => {
+        this._syncCharacterLook();
+        this._syncMyTokens();
+      });
     }
+    /** @type {string | null} the own token "Go to my token" went to last, see `goToMyToken` */
+    this._myTokenId = null;
+    this._syncMyTokens();
     this.tokenPicker = new TokenPicker({
       root,
       viewport: this.viewport,
@@ -1118,6 +1131,32 @@ export class Table {
       image: token?.data.url || character.image_url || null,
       health: token ? readHealth(token.data.data) : null,
     });
+  }
+
+  /** The user's own character tokens they see on the table (`ownTokens`). */
+  _myTokens() {
+    return ownTokens(this.store.all(), this.myCharacters.map((character) => character.id));
+  }
+
+  _syncMyTokens() {
+    this.hud.setMyTokens(this._myTokens().length);
+  }
+
+  /**
+   * The badge's "Go to my token": glide to the next of the user's own tokens (the first, then
+   * the others in turn), keeping the zoom unless the token would be too small to make out, and
+   * select it when the user may move it. Without a token it says so.
+   */
+  goToMyToken() {
+    const token = nextToken(this._myTokens(), this._myTokenId);
+    if (!token) {
+      this.hud.notify(t("character.goToTokenNone"));
+      return;
+    }
+    this._myTokenId = token.id;
+    const { x, y, width, height } = token.data;
+    this.glideTo({ x, y, width, height }, MY_TOKEN_MIN_PX / Math.max(width, height, 1));
+    if (this.access.mayEdit(token)) this.selection.set([token.id]);
   }
 
   _syncCharacterButton() {
@@ -2192,16 +2231,18 @@ export class Table {
   }
 
   /**
-   * Move the camera smoothly so the box is in view, zooming out only if it doesn't fit.
+   * Move the camera smoothly so the box is in view, zooming out only if it doesn't fit, and in
+   * only up to `minScale` (a box that would be too small to make out).
    * @param {{x: number, y: number, width: number, height: number}} box  world coordinates
+   * @param {number} [minScale]
    */
-  glideTo(box) {
+  glideTo(box, minScale = 0) {
     const camera = this.camera;
     const rect = camera.rect;
     if (!rect.width || !rect.height) return;
     const margin = 80;
     const fit = Math.min((rect.width - margin * 2) / box.width, (rect.height - margin * 2) / box.height);
-    const scale = Math.max(0.05, Math.min(camera.scale, fit));
+    const scale = Math.max(0.05, Math.min(Math.max(camera.scale, minScale), fit));
     const target = {
       scale,
       x: rect.width / 2 - (box.x + box.width / 2) * scale,

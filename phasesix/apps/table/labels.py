@@ -688,6 +688,14 @@ def table_labels() -> dict[str, str]:
         "character.mineTitle": pgettext("table", "Open your character sheet"),
         "character.close": pgettext("table", "Close character sheet"),
         "character.viewPortrait": pgettext("table", "View portrait of {name}"),
+        "character.goToToken": pgettext("table", "Go to my token"),
+        "character.goToTokenNext": pgettext(
+            "table",
+            "Go to my token (you have {count} on the table: each click shows the next)",
+        ),
+        "character.goToTokenNone": pgettext(
+            "table", "Go to my token: none of your tokens is on the table"
+        ),
         "character.frame": pgettext("table", "Character sheet of {name}"),
         "foe.open": pgettext("table", "Open foe panel"),
         "pet.open": pgettext("table", "Open companion"),
