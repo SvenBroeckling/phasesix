@@ -27,6 +27,7 @@ export class Hud {
    * @param {HTMLElement} root
    * @param {{onZoomIn: () => void, onZoomOut: () => void, onFit: () => void,
    *   onEnableSound: () => void, onToggleCharacter: () => void, onPortrait?: () => void,
+   *   onGoToMyToken?: () => void,
    *   onToggleRuler: () => void, onViews: () => void, onToggleDiceLog?: () => void,
    *   onToggleSelectionMode?: () => void, onGmSearch?: () => void}} actions
    */
@@ -117,7 +118,19 @@ export class Hud {
       "table-hud__icon",
     );
     this.characterPortraitButton.classList.add("table-character-badge__view");
-    this.characterFrame.append(this.character, this.characterPortraitButton);
+    /**
+     * "Go to my token": centres the view on the user's own character tokens, one per click
+     * (`setMyTokens`). Without one it stays focusable but says why it does nothing.
+     */
+    this.characterGoTo = iconButton(
+      "crosshair",
+      t("character.goToToken"),
+      () => actions.onGoToMyToken?.(),
+      "table-hud__icon",
+    );
+    this.characterGoTo.classList.add("table-character-badge__view", "table-character-badge__goto");
+    this.characterFrame.append(this.character, this.characterGoTo, this.characterPortraitButton);
+    this.setMyTokens(0);
     this.setCharacterLook({ name: t("character.mine"), image: null, health: null });
     /** Opens and closes the dice log (DiceLog), with a dot for rolls that came in while closed. */
     this.diceLog = iconButton("dice", t("diceLog.title"), () => actions.onToggleDiceLog?.(), "table-hud__icon");
@@ -242,6 +255,20 @@ export class Hud {
     this.character.hidden = !visible;
     this.character.classList.toggle("is-active", active);
     this.character.setAttribute("aria-pressed", String(active));
+  }
+
+  /**
+   * The "Go to my token" button: how many of the user's own tokens they see on the table. With
+   * none it is marked disabled (`aria-disabled`, so its hint stays readable on hover and focus).
+   * @param {number} count
+   */
+  setMyTokens(count) {
+    const label = count === 0 ? t("character.goToTokenNone")
+      : count === 1 ? t("character.goToToken") : t("character.goToTokenNext", { count });
+    this.characterGoTo.title = label;
+    this.characterGoTo.setAttribute("aria-label", label);
+    this.characterGoTo.setAttribute("aria-disabled", String(count === 0));
+    this.characterGoTo.classList.toggle("is-disabled", count === 0);
   }
 
   /** @param {CharacterLook} look */

@@ -75,7 +75,7 @@ export const TABLE_FIELDS = Object.freeze([
   "transformer", "stepArrows", "menu", "tableMenu", "markerTool", "gmInfos", "uploader", "looks", "_labelFits", "_labelsToFit", "actions", "inspector", "measureBar",
   "pathBar", "rulerTool", "pathTool", "dice", "dicePanel", "diceLog", "looksPanel", "settings",
   "combat", "initiativePrompt", "characterPanel", "showcase", "hud", "masterLock", "diceBag", "addMenu", "savedViewsMenu", "gmSearch",
-  "tokenPicker", "propPicker", "markerPicker", "adventurePicker", "worldPicker", "mapPanel",
+  "_myTokenId", "tokenPicker", "propPicker", "markerPicker", "adventurePicker", "worldPicker", "mapPanel",
   "savedViews", "startView", "pingStyle", "cursorSection", "_busyToast",
   "_queuedNotice", "touch", "_spaceHeld", "_panKeysHeld", "_keyPanFast", "taps", "pressGuard", "diceKeys", "dieValuePrompt",
   "uploadDialog", "keepAsPrompt", "_lastPaste", "_throttledAt", "_flingThrottledAt", "_tossed",
@@ -83,7 +83,7 @@ export const TABLE_FIELDS = Object.freeze([
 
 /** Fields that stay null until their feature exists (no URL, no preferences, a viewer, ...). */
 const OPTIONAL = new Set(["accessDialog", "pings", "_glideTarget", "dicePanel", "diceLog", "looksPanel",
-  "characterPanel", "startView", "cursorSection", "_busyToast", "_lastPaste", "_tossed"]);
+  "characterPanel", "startView", "cursorSection", "_busyToast", "_lastPaste", "_tossed", "_myTokenId"]);
 
 /**
  * A `Table` for one test. `overrides` replace fields (getters too: `isMaster: true` shadows the
