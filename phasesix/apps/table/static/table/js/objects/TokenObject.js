@@ -274,4 +274,5 @@ export class TokenObject extends TableObject {
 
 /** World px of a default token (one grid cell), at which name and health bar have their base size. */
 const LABEL_BASE_SIZE = 100;
+// Camera.TOKEN_CAM_MIN relies on it (--token-ui-max / LABEL_MAX_SCALE).
 const LABEL_MAX_SCALE = 2;
