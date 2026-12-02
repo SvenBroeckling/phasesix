@@ -1873,9 +1873,24 @@ body.is-transforming .table-step-arrows {
 
 /* ---- Tokens ----------------------------------------------------------------------------- */
 
+/* The settled camera scale for the token overlays (Camera writes it per settle into a rule for
+   them, TOKEN_CAM_SELECTOR). Not inherited: a settle restyles only the overlay roots below, not
+   their icons and stars. */
+@property --token-cam {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+
 .table-token {
   --token-color: #c9a227;
   --token-width: 4px;
+  /* The overlays (name, health bar, civic stars, status discs) grow with the token and the zoom up
+     to this factor of their size at 100 % on screen, about the size of UI text; zoomed in further
+     they scale themselves back by transform (scale(min(1, max / (token scale × zoom))), inlined in
+     each so that nothing their children inherit changes); zoomed out they shrink as before. One
+     factor for all keeps them in proportion. Only transforms change: no layout, no reflow. */
+  --token-ui-max: 1.5;
 
   overflow: visible;
   background: none;
@@ -1947,7 +1962,8 @@ body.is-transforming .table-step-arrows {
   text-overflow: ellipsis;
   background: rgba(var(--table-panel-rgb), 0.85);
   border-radius: 999px;
-  transform: translateX(-50%);
+  transform: translateX(-50%) scale(min(1, calc(var(--token-ui-max) / (var(--token-scale, 1) * var(--token-cam)))));
+  transform-origin: 50% 0;
   pointer-events: none;
 }
 
@@ -1961,7 +1977,8 @@ body.is-transforming .table-step-arrows {
   background: rgba(var(--table-black-rgb), 0.7);
   border: 1px solid rgba(var(--table-black-rgb), 0.8);
   border-radius: calc(3px * var(--token-scale, 1));
-  transform: translateX(-50%);
+  /* Only its thickness is capped: its length stays a share of the token. */
+  transform: translateX(-50%) scaleY(min(1, calc(var(--token-ui-max) / (var(--token-scale, 1) * var(--token-cam)))));
 }
 
 .table-token__health[hidden],
@@ -1997,7 +2014,8 @@ body.is-transforming .table-step-arrows {
   background: rgba(var(--table-panel-rgb), 0.88);
   border: 1px solid rgba(var(--civic-gold), 0.4);
   border-radius: 999px;
-  transform: translateX(-50%);
+  transform: translateX(-50%) scale(min(1, calc(var(--token-ui-max) / (var(--token-scale, 1) * var(--token-cam)))));
+  transform-origin: 50% 100%;
   pointer-events: none;
 }
 
@@ -2050,6 +2068,9 @@ body.is-transforming .table-step-arrows {
   display: flex;
   flex-direction: column;
   gap: calc(2px * var(--token-scale, 1));
+  /* Shrinks around the discs' centre line on the token's edge. */
+  transform: scale(min(1, calc(var(--token-ui-max) / (var(--token-scale, 1) * var(--token-cam)))));
+  transform-origin: calc(9px * var(--token-scale, 1)) 0;
   pointer-events: none;
 }
 

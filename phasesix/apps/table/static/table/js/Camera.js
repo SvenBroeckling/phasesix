@@ -45,6 +45,25 @@ const CAM_SCALE_SELECTOR = [
   ".table-object.is-label .table-note__text",
 ].join(", ");
 /**
+ * Token overlays (name, health bar, civic stars, status discs) stop growing on screen when zoomed
+ * in: they scale themselves down by `--token-cam` (table.css), the settled camera scale in a second
+ * rule of their own. It is a registered, non-inherited property (`@property` in table.css), so a
+ * settle restyles only these overlay roots, not their icons and stars, and no layout follows (they
+ * only change a transform).
+ */
+/**
+ * Below this zoom the overlays are never capped (`--token-ui-max` 1.5 over the largest
+ * `--token-scale`, 2: TokenObject's LABEL_MAX_SCALE), so `--token-cam` stays at it and zooming out
+ * further restyles nothing.
+ */
+const TOKEN_CAM_MIN = 0.75;
+const TOKEN_CAM_SELECTOR = [
+  ".table-token__name",
+  ".table-token__health",
+  ".table-token__civic",
+  ".table-token__status",
+].join(", ");
+/**
  * Elements whose animations pause while the camera moves (`.is-camera-moving` in table.css): image
  * frames and the moving layers of fog of war styles. The class goes on them rather than on the
  * world, so starting and settling restyle only them, and not on those in skipped objects
@@ -90,8 +109,11 @@ export class Camera extends Emitter {
     this.dots = dots;
     /** The viewport's client rectangle, refreshed on resize (see `rect`). */
     this._rect = viewport.getBoundingClientRect();
+    const [scaleRule, tokenRule] = camScaleRules();
     /** The rule that carries `--cam-scale` (CAM_SCALE_SELECTOR). */
-    this._scaleRule = camScaleRule();
+    this._scaleRule = scaleRule;
+    /** The rule that carries `--token-cam` (TOKEN_CAM_SELECTOR). */
+    this._tokenRule = tokenRule;
     /** Elements paused by PAUSE_WHILE_MOVING while the camera moves. */
     /** @type {Element[]} */
     this._paused = [];
@@ -489,6 +511,9 @@ export class Camera extends Emitter {
     const scale = String(this.scale);
     const style = this._scaleRule?.style;
     if (style && style.getPropertyValue("--cam-scale") !== scale) style.setProperty("--cam-scale", scale);
+    const tokenStyle = this._tokenRule?.style;
+    const tokenCam = String(Math.max(this.scale, TOKEN_CAM_MIN));
+    if (tokenStyle && tokenStyle.getPropertyValue("--token-cam") !== tokenCam) tokenStyle.setProperty("--token-cam", tokenCam);
     this._placeDots(true);
     this.emit("settle", this);
   }
@@ -590,16 +615,21 @@ export class Camera extends Emitter {
 }
 
 /**
- * The style rule that carries `--cam-scale` for CAM_SCALE_SELECTOR, in a style element of its own.
- * @returns {CSSStyleRule | null}
+ * The style rules that carry `--cam-scale` for CAM_SCALE_SELECTOR and `--token-cam` for
+ * TOKEN_CAM_SELECTOR, in a style element of their own.
+ * @returns {[CSSStyleRule | null, CSSStyleRule | null]}
  */
-function camScaleRule() {
+function camScaleRules() {
   const element = document.createElement("style");
   element.dataset.tableCamScale = "";
-  element.textContent = `${CAM_SCALE_SELECTOR} { --cam-scale: 1; }`;
+  element.textContent = `${CAM_SCALE_SELECTOR} { --cam-scale: 1; }\n${TOKEN_CAM_SELECTOR} { --token-cam: 1; }`;
   document.head.append(element);
-  const rule = element.sheet?.cssRules[0];
-  return rule instanceof CSSStyleRule ? rule : null;
+  const rules = element.sheet?.cssRules;
+  const rule = (/** @type {number} */ index) => {
+    const found = rules?.[index];
+    return found instanceof CSSStyleRule ? found : null;
+  };
+  return [rule(0), rule(1)];
 }
 
 /** @param {number} t  0…1 */
