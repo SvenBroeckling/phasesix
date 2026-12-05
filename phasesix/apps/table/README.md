@@ -3076,16 +3076,18 @@ error; previews are not watched); it must stay empty. The demo has one GM info (
 
 ## Testing
 
-- `tests.py`: views (access for anonymous, stranger, player and GM; uploads), consumer basics
-  per message type.
+The Python tests are modules of the `tests/` package; the client's node tests are in `tests/js/`.
+
+- `tests/sockets.py`: `TableSockets` and `TableSocketTestMixin`, socket tests on a plain
+  `TestCase` without an event loop. The consumer runs in the test's own thread and shares its
+  transaction, so the world is built once in `setUpTestData`. Routing, the origin check and real
+  concurrency still need `WebsocketCommunicator` on a `TransactionTestCase`.
+- `test_table.py`: views (access for anonymous, stranger, player and GM; uploads), consumer basics
+  per message type, and the origin check over the real `WebsocketCommunicator`. Django runs async
+  test methods through `async_to_sync` and never calls `asyncTearDown`, so those async tests close
+  their sockets with the `disconnect_sockets` class decorator (`tests/utils.py`).
 - `test_consumer_scenarios.py`: multi-client flows with a GM, two players and a second GM tab
   (hide/unhide, hidden previews, controlled_by, lock, delete, reconnect, malformed messages).
-  Two helpers are worth knowing. Django runs async test methods through `async_to_sync` and
-  never calls `asyncTearDown`, so `@scenario` closes the sockets itself. The same wrapper drops
-  `unittest.expectedFailure`, so `@known_bug` runs a scenario from a sync method as an expected
-  failure (no scenario uses it right now). Once such a bug is fixed, the test reports an
-  unexpected success: remove the marker. `tests.py` closes its sockets the same way with the
-  `disconnect_sockets` class decorator.
 - `test_sources.py`: token sources, defaults, query counts and the sources endpoint.
 - `test_fog.py`: fog of war: the mask's geometry and wire format, `data.fog` validation, what
   reveals (and what doesn't), reset over the socket and copies starting unexplored.
@@ -3124,7 +3126,6 @@ error; previews are not watched); it must stay empty. The demo has one GM info (
   pet token, and the panel's queries (one for protection, also for a foe without any).
 - `tests/js/test_scene_foes.mjs`: place N and the role and tier filters in `OfflineSync`, the
   count field's rule.
-- `test_foe_token_migration.py` (slow): migrations 0012-0014 forwards and backwards.
 - `test_labels.py`: labels ↔ `i18n.js`, see above.
 
 Tests use the in-memory channel layer (`override_settings(CHANNEL_LAYERS=...)`), and the
@@ -3132,7 +3133,7 @@ project test runner keeps them off Redis and the real `MEDIA_ROOT`.
 
 ```sh
 uv run manage.py test apps.table
-uv run manage.py test --keepdb --parallel 12 --exclude-tag slow   # fast suite
+uv run manage.py test apps.table --keepdb --parallel 12           # reuse the test database
 ```
 
 Tests always run against the configured PostgreSQL database, with migrations; CI doesn't run
