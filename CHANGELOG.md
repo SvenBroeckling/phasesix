@@ -9,8 +9,8 @@ User-facing changes of PhaseSix, newest first. The format follows
 ## [0.5.0] - 2026-12-05
 
 ### Table
-- Dice on the table: 3D dice in every skin, a dice bag, rolling with a toss, and a dice log beside
-  the panels.
+- Dice: dozens of new dice skins, dice placed on the table from a dice bag, tossing dice and 3D
+  objects, and a dice log beside the panels.
 - Fog of war on battlemaps, snap to grid per map, GM info that players never receive, and text
   labels.
 - Many new looks: dice skins, token and image frames, table and image effects, pings, cursors,
@@ -42,8 +42,7 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ### Infrastructure
 - Site search with a command palette, background jobs (Celery), lazily loaded card lists, faster
-  pages, security fixes for visibility leaks, a health check, and the release version in the
-  footer.
+  pages, security fixes for visibility leaks, and the release version in the footer.
 
 ## [0.4.0] - 2026-10-17
 - Master plots, campaign epochs and extensions, table rulers and grid measurement, and tokens

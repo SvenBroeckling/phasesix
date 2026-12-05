@@ -9,16 +9,24 @@ A checkout without that file has no commit.
 """
 
 import functools
+import logging
 import tomllib
 from pathlib import Path
 
 from django.conf import settings
 
+logger = logging.getLogger(__name__)
+
 
 @functools.cache
 def version():
-    with open(Path(settings.BASE_DIR) / "pyproject.toml", "rb") as f:
-        return tomllib.load(f)["project"]["version"]
+    """The release, or ``"unknown"``: the footer and /healthz must never fail on it."""
+    try:
+        with open(Path(settings.BASE_DIR) / "pyproject.toml", "rb") as f:
+            return str(tomllib.load(f)["project"]["version"])
+    except Exception:
+        logger.warning("Can't read the version from pyproject.toml", exc_info=True)
+        return "unknown"
 
 
 @functools.cache

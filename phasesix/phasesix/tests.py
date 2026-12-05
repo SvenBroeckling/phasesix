@@ -1,6 +1,5 @@
 import contextlib
 import io
-import re
 import tempfile
 import tomllib
 from pathlib import Path
@@ -325,7 +324,27 @@ class VersionTests(TestCase):
         with override_settings(BASE_DIR=self.image_dir("")):
             self.assertEqual(version.commit(), "")
 
-    def test_footer_shows_the_version_on_every_brand(self):
+    def test_unreadable_pyproject_gives_unknown_and_healthz_still_answers(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        broken = Path(tmp.name) / "broken"
+        broken.mkdir()
+        (broken / "pyproject.toml").write_text("[project\n")
+        for base in (Path(tmp.name), broken):  # missing, then not TOML
+            version.version.cache_clear()
+            with (
+                self.subTest(base=base.name),
+                override_settings(BASE_DIR=base),
+                self.assertLogs("phasesix.version", "WARNING"),
+            ):
+                self.assertEqual(version.version(), "unknown")
+                response = self.client.get(
+                    "/healthz", headers={"host": "localhost:4444"}
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.content.decode(), "ok\nversion: unknown")
+
+    def test_footer_context_on_every_brand(self):
         World.objects.create(
             name_de="Tirakan",
             brand_name_de="Tirakans Reiche",
@@ -335,25 +354,24 @@ class VersionTests(TestCase):
             brand_logo="brand_logos/tirakan.png",
         )
         client = Client(raise_request_exception=False)
-        base = self.image_dir("fedcba9876543210")
-        for host in ("testserver", "tirakans-reiche.de"):
-            with (
-                self.subTest(host=host),
-                override_settings(BASE_DIR=base, ALLOWED_HOSTS=[host]),
-            ):
-                response = client.get("/no-such-page/", headers={"host": host})
-                self.assertEqual(response.status_code, 404)
-                footer = re.search(
-                    r"<footer.*?</footer>", response.content.decode(), re.S
-                ).group(0)
-                self.assertIn("Version 1.2.3 (fedcba98)", footer)
-
-    def test_footer_without_commit_shows_only_the_version(self):
-        response = Client(raise_request_exception=False).get("/no-such-page/")
-        self.assertContains(response, f"Version {version.version()}\n", status_code=404)
-        self.assertNotContains(
-            response, f"Version {version.version()} (", status_code=404
+        cases = (
+            ("fedcba9876543210", "fedcba98"),
+            ("", ""),  # a checkout without git_commit_hash.txt contents
         )
+        for commit_hash, shown in cases:
+            base = self.image_dir(commit_hash)
+            for host in ("testserver", "tirakans-reiche.de"):
+                version.version.cache_clear()
+                version.commit.cache_clear()
+                with (
+                    self.subTest(host=host, commit=shown),
+                    override_settings(BASE_DIR=base, ALLOWED_HOSTS=[host]),
+                ):
+                    response = client.get("/no-such-page/", headers={"host": host})
+                    self.assertEqual(response.status_code, 404)
+                    self.assertTemplateUsed(response, "base.html")
+                    self.assertEqual(response.context["phasesix_version"], "1.2.3")
+                    self.assertEqual(response.context["phasesix_commit"], shown)
 
 
 class MarkupHtmlTests(SimpleTestCase):
