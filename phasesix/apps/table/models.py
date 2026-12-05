@@ -866,7 +866,7 @@ class TableProp(PhaseSixModel, metaclass=TransMeta):
     light_flicker = models.BooleanField(_("light flickers"), default=False)
     ordering = models.IntegerField(_("ordering"), default=0)
     is_active = models.BooleanField(_("is active"), default=True)
-    # Credits, shown to everyone at the table (contract-props.md).
+    # Credits, shown to everyone at the table ("3D props" in README.md).
     source = models.CharField(
         _("source"), max_length=20, choices=SOURCE_CHOICES, default=SOURCE_OWN
     )
@@ -910,7 +910,7 @@ class TableProp(PhaseSixModel, metaclass=TransMeta):
             )
 
     def as_dict(self):
-        """The prop definition the table client renders (contract-props.md)."""
+        """The prop definition the table client renders ("3D props" in README.md)."""
         light = None
         if self.light_color:
             light = {

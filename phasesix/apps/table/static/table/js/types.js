@@ -479,7 +479,7 @@
  */
 
 /**
- * A 3D prop of the table's library (contract-props.md): a `.glb` model or one of the client's
+ * A 3D prop of the table's library ("3D props" in README.md): a `.glb` model or one of the client's
  * procedural meshes, `size` metres across, maybe giving light.
  * @typedef {Object} PropDef
  * @property {string} identifier

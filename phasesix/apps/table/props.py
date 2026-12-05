@@ -4,7 +4,7 @@ The library (``TableProp``) is editorial content kept in the admin; a campaign
 sees the active props of its world, epoch and extensions plus the core
 (``TablePropQuerySet.for_campaign``); a master plot's table those of the plot. A table object of kind ``prop`` names
 one by ``data.prop``; ``data.light`` (default true) switches its light off.
-See contract-props.md.
+See "3D props" in README.md.
 """
 
 from django.db.models import Q
