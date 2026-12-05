@@ -1,0 +1,58 @@
+# Changelog
+
+User-facing changes of PhaseSix, newest first. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the version numbers follow
+[Semantic Versioning](https://semver.org/) as described in [RELEASING.md](RELEASING.md).
+
+## [Unreleased]
+
+## [0.5.0] - 2026-12-05
+
+### Table
+- Dice on the table: 3D dice in every skin, a dice bag, rolling with a toss, and a dice log beside
+  the panels.
+- Fog of war on battlemaps, snap to grid per map, GM info that players never receive, and text
+  labels.
+- Many new looks: dice skins, token and image frames, table and image effects, pings, cursors,
+  movement trails, and a seafaring set; a Performance tab switches effects off per device.
+- Touch and keyboard control (gestures, a bottom-sheet inspector, arrow keys and WASD), a public
+  sandbox table to try, and read-only viewing of public campaigns and published master plots.
+
+### Characters and sheets
+- Redesigned sheet, combat and status tabs; every value opens a sidebar that lists where it comes
+  from.
+- Vehicles as a full extension with blueprints, mounts and machinery; reworked body
+  modifications, spell modifications, weapon modifications and brewing.
+- Predefined characters for master plots, archiving of your own characters and campaigns, and the
+  Sternlos civic score.
+
+### Campaigns and plots
+- Master plots with plot lore, canon, a play order per world and a table preview; a kickoff
+  wizard and a plot register for your own plots.
+- Content warnings with lines and veils, plot chronicles that read as a story, and foes with
+  roles, tiers, motives and tactics.
+
+### Worlds and brands
+- The Sternlos brand theme, brand-styled error pages and share images, a rulebook shelf of world
+  books, and the WrapUp, your year in review.
+
+### MCP
+- An MCP server for language models: read and write characters, plots, worlds, wikis, foes,
+  homebrew and tables, with image uploads and site search.
+
+### Infrastructure
+- Site search with a command palette, background jobs (Celery), lazily loaded card lists, faster
+  pages, security fixes for visibility leaks, a health check, and the release version in the
+  footer.
+
+## [0.4.0] - 2026-10-17
+- Master plots, campaign epochs and extensions, table rulers and grid measurement, and tokens
+  that move with their battlemap.
+
+## [0.3.0] - 2026-10-13
+- First tagged release.
+
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.5.0...main
+[0.5.0]: https://lorebase.eu/sven/phasesix/compare/0.4.0...0.5.0
+[0.4.0]: https://lorebase.eu/sven/phasesix/compare/0.3.0...0.4.0
+[0.3.0]: https://lorebase.eu/sven/phasesix/src/tag/0.3.0
