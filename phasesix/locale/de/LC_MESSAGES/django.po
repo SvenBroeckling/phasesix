@@ -23986,6 +23986,11 @@ msgstr "Bereiche"
 msgid "Page actions"
 msgstr "Seitenaktionen"
 
+#: apps/characters/templates/base.html
+#, python-format
+msgid "Version %(version)s"
+msgstr "Version %(version)s"
+
 #~ msgid "(equipped)"
 #~ msgstr "(ausgerüstet)"
 

@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - main
+    # Release tags without "v" (RELEASING.md); the job checks the exact form.
+    tags:
+      - "[0-9]+.[0-9]+.[0-9]+"
 
 jobs:
   publish:
@@ -15,17 +18,47 @@ jobs:
       - name: Check out the repository
         uses: https://data.forgejo.org/actions/checkout@v6
 
+      - name: Check the release tag against pyproject.toml
+        if: forgejo.ref_type == 'tag'
+        env:
+          TAG: ${{ forgejo.ref_name }}
+        run: |
+          if ! printf '%s\n' "$TAG" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "Tag $TAG is not a release tag (X.Y.Z without v)." >&2
+            exit 1
+          fi
+          version="$(sed -n 's/^version = "\(.*\)"$/\1/p' phasesix/pyproject.toml | head -n 1)"
+          if [ "$TAG" != "$version" ]; then
+            echo "Tag $TAG differs from the version in phasesix/pyproject.toml ($version)." >&2
+            exit 1
+          fi
+
       - name: Build and push the container image
         env:
           REGISTRY_USERNAME: ${{ forgejo.repository_owner }}
           REGISTRY_PASSWORD: ${{ secrets.REGISTRY_TOKEN }}
           GIT_COMMIT_HASH: ${{ forgejo.sha }}
+          REF_TYPE: ${{ forgejo.ref_type }}
+          REF_NAME: ${{ forgejo.ref_name }}
         run: |
           registry_host="${REGISTRY#https://}"
           registry_host="${registry_host#http://}"
           image="${registry_host}/${IMAGE_NAME}"
 
+          # main: :latest and :<sha>. A release tag: :X.Y.Z (main's push
+          # builds :latest for the same commit).
+          if [ "$REF_TYPE" = "tag" ]; then
+            tags="$REF_NAME"
+          else
+            tags="latest $GIT_COMMIT_HASH"
+          fi
+
           echo "$REGISTRY_PASSWORD" | docker login "$registry_host" --username "$REGISTRY_USERNAME" --password-stdin
-          docker build --build-arg "GIT_COMMIT_HASH=$GIT_COMMIT_HASH" --tag "$image:latest" --tag "$image:$GIT_COMMIT_HASH" .
-          docker push "$image:latest"
-          docker push "$image:$GIT_COMMIT_HASH"
+          tag_args=""
+          for tag in $tags; do
+            tag_args="$tag_args --tag $image:$tag"
+          done
+          docker build --build-arg "GIT_COMMIT_HASH=$GIT_COMMIT_HASH" $tag_args .
+          for tag in $tags; do
+            docker push "$image:$tag"
+          done

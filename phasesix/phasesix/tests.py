@@ -1,5 +1,8 @@
 import contextlib
 import io
+import tempfile
+import tomllib
+from pathlib import Path
 from unittest import mock
 
 from asgiref.sync import sync_to_async
@@ -32,7 +35,7 @@ from unfold.admin import InlineModelAdmin, ModelAdmin
 
 from apps.rules.models import Extension
 from apps.worlds.models import World
-from phasesix import healthcheck
+from phasesix import healthcheck, version
 from phasesix import urls as project_urls
 from phasesix.admin_dashboard import dashboard_callback
 
@@ -205,7 +208,7 @@ class HealthCheckTests(TestCase):
         with self.assertNumQueries(0):
             response = self.get_health()
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.content, b"ok")
+        self.assertEqual(response.content.decode(), f"ok\nversion: {version.version()}")
         self.assertEqual(response["Content-Type"], "text/plain")
 
         with (
@@ -244,7 +247,10 @@ class HealthCheckTests(TestCase):
                 ):
                     response = self.get_health()
                 self.assertEqual(response.status_code, 503)
-                self.assertEqual(response.content.decode(), body)
+                self.assertEqual(
+                    response.content.decode(),
+                    f"{body}\nversion: {version.version()}",
+                )
                 self.assertEqual(mail.outbox, [])
 
     def test_checks_use_their_own_short_timeouts(self):
@@ -276,6 +282,96 @@ class HealthCheckTests(TestCase):
         from_url.return_value.set.assert_called_once_with(
             healthcheck.REDIS_KEY, "ok", ex=10
         )
+
+
+class VersionTests(TestCase):
+    """The release from pyproject.toml in the footer and /healthz (RELEASING.md)."""
+
+    def setUp(self):
+        version.version.cache_clear()
+        version.commit.cache_clear()
+        self.addCleanup(version.version.cache_clear)
+        self.addCleanup(version.commit.cache_clear)
+
+    def image_dir(self, commit_hash):
+        """A BASE_DIR like the image's /app: pyproject.toml and the commit file."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        base = Path(tmp.name)
+        (base / "pyproject.toml").write_text(
+            '[project]\nname = "phasesix"\nversion = "1.2.3"\n'
+        )
+        (base / "git_commit_hash.txt").write_text(commit_hash + "\n")
+        return base
+
+    def test_version_is_semver_and_matches_the_lock_file(self):
+        self.assertRegex(version.version(), r"^[0-9]+\.[0-9]+\.[0-9]+$")
+        lock = tomllib.loads(
+            (Path(settings.BASE_DIR) / "uv.lock").read_text(encoding="utf-8")
+        )
+        locked = next(p for p in lock["package"] if p["name"] == "phasesix")
+        self.assertEqual(locked["version"], version.version())
+
+    def test_image_build_has_version_and_commit(self):
+        with override_settings(BASE_DIR=self.image_dir("0123456789abcdef" * 2)):
+            self.assertEqual(version.version(), "1.2.3")
+            self.assertEqual(version.commit(), "0123456789abcdef" * 2)
+            response = self.client.get("/healthz", headers={"host": "localhost:4444"})
+            self.assertEqual(response.content.decode(), "ok\nversion: 1.2.3 (01234567)")
+
+    def test_empty_commit_file_counts_as_no_commit(self):
+        # The image build without a GIT_COMMIT_HASH argument writes an empty line.
+        with override_settings(BASE_DIR=self.image_dir("")):
+            self.assertEqual(version.commit(), "")
+
+    def test_unreadable_pyproject_gives_unknown_and_healthz_still_answers(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        broken = Path(tmp.name) / "broken"
+        broken.mkdir()
+        (broken / "pyproject.toml").write_text("[project\n")
+        for base in (Path(tmp.name), broken):  # missing, then not TOML
+            version.version.cache_clear()
+            with (
+                self.subTest(base=base.name),
+                override_settings(BASE_DIR=base),
+                self.assertLogs("phasesix.version", "WARNING"),
+            ):
+                self.assertEqual(version.version(), "unknown")
+                response = self.client.get(
+                    "/healthz", headers={"host": "localhost:4444"}
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.content.decode(), "ok\nversion: unknown")
+
+    def test_footer_context_on_every_brand(self):
+        World.objects.create(
+            name_de="Tirakan",
+            brand_name_de="Tirakans Reiche",
+            slug="tirakan",
+            dns_domain_name="tirakans-reiche.de",
+            scss_file="theme/tirakan.scss",
+            brand_logo="brand_logos/tirakan.png",
+        )
+        client = Client(raise_request_exception=False)
+        cases = (
+            ("fedcba9876543210", "fedcba98"),
+            ("", ""),  # a checkout without git_commit_hash.txt contents
+        )
+        for commit_hash, shown in cases:
+            base = self.image_dir(commit_hash)
+            for host in ("testserver", "tirakans-reiche.de"):
+                version.version.cache_clear()
+                version.commit.cache_clear()
+                with (
+                    self.subTest(host=host, commit=shown),
+                    override_settings(BASE_DIR=base, ALLOWED_HOSTS=[host]),
+                ):
+                    response = client.get("/no-such-page/", headers={"host": host})
+                    self.assertEqual(response.status_code, 404)
+                    self.assertTemplateUsed(response, "base.html")
+                    self.assertEqual(response.context["phasesix_version"], "1.2.3")
+                    self.assertEqual(response.context["phasesix_commit"], shown)
 
 
 class MarkupHtmlTests(SimpleTestCase):

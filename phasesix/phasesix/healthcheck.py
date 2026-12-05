@@ -8,7 +8,8 @@ whatever ``ALLOWED_HOSTS`` says. It answers only requests that did not come
 through the proxy (Traefik always sets X-Forwarded-For): from outside,
 ``/healthz`` is an ordinary 404, so nobody can make the replicas open
 connections with it or learn which backend is down. It answers 200 "ok", or 503 naming the failed
-part ("db: fail, cache: ok"). It never raises, and the 503 is marked as logged
+part ("db: fail, cache: ok"). A second line names the release and the commit
+("version: 0.5.0 (1a2b3c4d)", see ``phasesix.version``). It never raises, and the 503 is marked as logged
 so django.request neither logs it nor mails the admins; the failure goes to the
 container log through the ``phasesix.healthcheck`` logger instead.
 
@@ -27,6 +28,8 @@ from django.core.cache import caches
 from django.core.cache.backends.redis import RedisCache
 from django.db import connections
 from django.http import HttpResponse
+
+from phasesix.version import commit, version
 
 HEALTH_PATH = "/healthz"
 TIMEOUT_SECONDS = 3
@@ -68,6 +71,13 @@ def check_cache(cache=None):
 CHECKS = (("db", check_db), ("cache", check_cache))
 
 
+def version_line():
+    line = f"\nversion: {version()}"
+    if commit():
+        line += f" ({commit()[:8]})"
+    return line
+
+
 def health_response():
     failed = []
     for name, check in CHECKS:
@@ -81,12 +91,14 @@ def health_response():
         body = ", ".join(
             f"{name}: {'fail' if name in failed else 'ok'}" for name, _ in CHECKS
         )
-        response = HttpResponse(body, status=503, content_type="text/plain")
+        response = HttpResponse(
+            body + version_line(), status=503, content_type="text/plain"
+        )
         # BaseHandler skips log_response() for responses already logged, so the
         # 503 reaches neither django.request nor mail_admins.
         response._has_been_logged = True
     else:
-        response = HttpResponse("ok", content_type="text/plain")
+        response = HttpResponse("ok" + version_line(), content_type="text/plain")
     response["Cache-Control"] = "no-store"
     return response
 

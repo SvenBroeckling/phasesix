@@ -187,6 +187,9 @@
           </ul>
         </div>
       </div>
+      <p class="small text-body-secondary mt-3 mb-0">
+        {% blocktranslate with version=phasesix_version %}Version {{ version }}{% endblocktranslate %}{% if phasesix_commit %} ({{ phasesix_commit }}){% endif %}
+      </p>
     </footer>
   </div>
 </div>
