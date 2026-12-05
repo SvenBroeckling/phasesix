@@ -6,6 +6,12 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-05
+
+### Worlds
+- The Sternlos world now lives at `/world/sternlos`. Old links with `projekt-2070` (world, wiki
+  pages, chronicles and the LLM paths `/worlds/projekt-2070…`) lead there permanently.
+
 ## [0.5.0] - 2026-12-05
 
 ### Table
@@ -51,7 +57,8 @@ User-facing changes of PhaseSix, newest first. The format follows
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.5.0...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.5.1...main
+[0.5.1]: https://lorebase.eu/sven/phasesix/compare/0.5.0...0.5.1
 [0.5.0]: https://lorebase.eu/sven/phasesix/compare/0.4.0...0.5.0
 [0.4.0]: https://lorebase.eu/sven/phasesix/compare/0.3.0...0.4.0
 [0.3.0]: https://lorebase.eu/sven/phasesix/src/tag/0.3.0

@@ -1,6 +1,8 @@
 import re
+from importlib import import_module
 from io import BytesIO
 
+from django.apps import apps
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.contrib.staticfiles import finders
@@ -278,7 +280,7 @@ class BrandOpenGraphImageTests(TestCase):
         for slug, host in (
             ("tirakans-reiche", "tr.test"),
             ("nexus", "nx.test"),
-            ("projekt-2070", "sl.test"),
+            ("sternlos", "sl.test"),
             ("other", "other.test"),
         ):
             World.objects.create(
@@ -1646,3 +1648,103 @@ class WorldDescriptionLinkTests(TestCase):
                 html = template.render(Context({"world": world, "user": user}))
                 self.assertEqual(html.count(link), 2 if linked else 0, html)
                 self.assertNotIn("[[", html)
+
+
+class WorldSlugRenameTests(TestCase):
+    """SL1: the Sternlos world moves from ``projekt-2070`` to ``sternlos``;
+    URLs with the old slug answer 301 with the new one."""
+
+    migration = import_module(
+        "apps.worlds.migrations.0053_rename_projekt_2070_to_sternlos"
+    )
+
+    def world(self, slug, **kwargs):
+        return World.objects.create(
+            name_de=slug, brand_name_de=slug, slug=slug, **kwargs
+        )
+
+    def test_the_migration_renames_only_projekt_2070_and_back(self):
+        sternlos = self.world("projekt-2070", dns_domain_name="sternlos.de")
+        other = self.world("nexus")
+
+        self.migration.forward(apps, None)
+        sternlos.refresh_from_db()
+        other.refresh_from_db()
+        self.assertEqual(
+            (sternlos.slug, sternlos.dns_domain_name), ("sternlos", "sternlos.de")
+        )
+        self.assertEqual(other.slug, "nexus")
+
+        self.migration.backward(apps, None)
+        sternlos.refresh_from_db()
+        self.assertEqual(sternlos.slug, "projekt-2070")
+
+    def test_the_migration_does_nothing_without_the_world(self):
+        other = self.world("nexus")
+
+        self.migration.forward(apps, None)
+        self.migration.backward(apps, None)
+
+        self.assertEqual(list(World.objects.values_list("slug", flat=True)), ["nexus"])
+        other.refresh_from_db()
+        self.assertEqual(other.slug, "nexus")
+
+    def test_the_migration_fails_when_the_new_slug_is_taken(self):
+        self.world("projekt-2070")
+        self.world("sternlos")
+
+        with self.assertRaisesMessage(RuntimeError, "another world has the slug"):
+            self.migration.forward(apps, None)
+        self.assertEqual(
+            sorted(World.objects.values_list("slug", flat=True)),
+            ["projekt-2070", "sternlos"],
+        )
+
+    def test_old_urls_answer_301_with_the_new_slug(self):
+        world = self.world("sternlos", is_core=True)
+        WikiPage.objects.create(name_de="Stadt", slug="stadt", world=world)
+        self.assertEqual(settings.WORLD_SLUG_REDIRECTS["projekt-2070"], "sternlos")
+
+        self.assertEqual(self.client.get("/world/sternlos").status_code, 200)
+        self.assertEqual(self.client.get("/world/sternlos/stadt").status_code, 200)
+        for old, new in (
+            ("/world/projekt-2070", "/world/sternlos"),
+            ("/world/projekt-2070/stadt", "/world/sternlos/stadt"),
+            (
+                "/world/projekt-2070/stadt?lang=en&x=1",
+                "/world/sternlos/stadt?lang=en&x=1",
+            ),
+            ("/world/projekt-2070/chronicles/5", "/world/sternlos/chronicles/5"),
+        ):
+            with self.subTest(old=old):
+                response = self.client.get(old)
+                self.assertEqual(response.status_code, 301)
+                self.assertEqual(response["Location"], new)
+
+    def test_unknown_slugs_and_other_methods_stay_404(self):
+        self.world("sternlos", is_core=True)
+
+        for path in ("/world/no-such-world", "/world/no-such-world/stadt"):
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(path).status_code, 404)
+        # A missing page of the renamed world is not bounced back and forth.
+        self.assertEqual(self.client.get("/world/sternlos/nowhere").status_code, 404)
+        self.client.force_login(User.objects.create_user("staff", is_staff=True))
+        self.assertEqual(
+            self.client.post("/world/projekt-2070/showcase/toggle/").status_code, 404
+        )
+
+    @override_settings(ALLOWED_HOSTS=["sternlos.de"])
+    def test_the_brand_host_still_finds_the_renamed_world(self):
+        self.world(
+            "sternlos", dns_domain_name="sternlos.de", brand_logo="brand_logos/l.png"
+        )
+
+        response = self.client.get(
+            reverse("django_registration_complete"), headers={"host": "sternlos.de"}
+        )
+
+        self.assertEqual(response.wsgi_request.world.slug, "sternlos")
+        self.assertEqual(
+            response.context["brand_og_image"], static("img/og/sternlos.jpg")
+        )
