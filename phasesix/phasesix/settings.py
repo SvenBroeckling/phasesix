@@ -122,7 +122,12 @@ MIDDLEWARE = [
     "django_htmx.middleware.HtmxMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "apps.worlds.middleware.WorldSlugRedirectMiddleware",
 ]
+
+# Renamed worlds: old slug -> new slug. URLs with the old slug answer 301 with
+# the new one (apps.worlds.middleware), the MCP reads the new documents (SL1).
+WORLD_SLUG_REDIRECTS = {"projekt-2070": "sternlos"}
 
 if DEBUG:
     INTERNAL_IPS = ["127.0.0.1"]

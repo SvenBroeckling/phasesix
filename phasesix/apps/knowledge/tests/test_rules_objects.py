@@ -327,7 +327,7 @@ class RulesObjectWriteTest(RulesObjectTestCase):
         self.assertEqual((mod.rarity, mod.activation), ("r", "a"))
 
     def test_brewing_knowledge_and_entity_alignment_are_writable(self):
-        """RB5: projekt-2070 fills a recipe's knowledge and an entity's alignment."""
+        """RB5: sternlos fills a recipe's knowledge and an entity's alignment."""
         from apps.pantheon.models import Entity, EntityCategory
         from apps.rules.models import Knowledge
 

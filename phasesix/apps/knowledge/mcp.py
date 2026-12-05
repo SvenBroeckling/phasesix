@@ -29,7 +29,12 @@ from django.core.exceptions import (
 )
 from django.core.files import File
 from django.db import transaction
-from django.http import Http404, HttpResponse, JsonResponse
+from django.http import (
+    Http404,
+    HttpResponse,
+    HttpResponsePermanentRedirect,
+    JsonResponse,
+)
 from django.http.multipartparser import MultiPartParserError
 from django.urls import Resolver404, resolve, reverse
 from django.utils import translation
@@ -65,6 +70,7 @@ from apps.knowledge.prompts import INSTRUCTIONS, PROMPTS
 from apps.portal.models import user_may_use_ai
 from apps.table.operations import max_upload_bytes
 from apps.table.uploads import remove_files_on_error
+from apps.worlds.middleware import renamed_world_slug
 
 logger = logging.getLogger(__name__)
 
@@ -289,12 +295,24 @@ def normalize(path):
     return path
 
 
+WORLD_PATH = re.compile(r"^/worlds/([^/.]+)(?=[/.]|$)")
+
+
+def current_world_path(path):
+    """``/worlds/<old slug>…`` of a renamed world as ``/worlds/<new slug>…``
+    (SL1); every other path as it is."""
+    match = WORLD_PATH.match(path)
+    new = match and renamed_world_slug(match[1])
+    return f"/worlds/{new}{path[match.end() :]}" if new else path
+
+
 def open_doc(ctx, path):
-    """The ``Doc`` at ``path``; ``/plots/12`` falls back to ``/plots/12/index.md``."""
+    """The ``Doc`` at ``path``; ``/plots/12`` falls back to ``/plots/12/index.md``.
+    The old path of a renamed world opens the document at its new path."""
     path = str(path).strip()
-    candidates = [normalize(path)]
+    candidates = [current_world_path(normalize(path))]
     if not path.endswith("/") and "." not in path.rsplit("/", 1)[-1]:
-        candidates.append(normalize(path + "/"))
+        candidates.append(current_world_path(normalize(path + "/")))
     for candidate in candidates:
         try:
             match = resolve(candidate, urlconf=PATHS_URLCONF)
@@ -348,7 +366,8 @@ def tool_search(ctx, args):
     internals as far as ``PlotView`` shows them, the homebrew of the user's
     campaigns, own unpublished pages."""
     query = _string(args, "query").strip()
-    scope = normalize(args.get("path") or "/").removesuffix(".md")
+    scope = current_world_path(normalize(args.get("path") or "/"))
+    scope = scope.removesuffix(".md")
     scope = scope.removesuffix("/index")
 
     def in_scope(entry):
@@ -756,6 +775,11 @@ class MirrorView(TokenAuthMixin, View):
         return Context(self.user, lang, self.access_token)
 
     def get(self, request, path=""):
+        moved = current_world_path("/" + path).removeprefix("/")
+        if moved != path:
+            url = reverse("knowledge:mirror", kwargs={"path": moved})
+            query = request.META.get("QUERY_STRING")
+            return HttpResponsePermanentRedirect(f"{url}?{query}" if query else url)
         try:
             text = run_tool(self.context(request), "read", {"path": path or "/"})
         except ToolError as error:

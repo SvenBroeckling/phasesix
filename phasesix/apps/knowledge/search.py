@@ -12,6 +12,7 @@ from apps.knowledge.docs import Entry, absolute_url, link
 from apps.pantheon.models import Entity
 from apps.rules.models import Foe
 from apps.search import service
+from apps.worlds.middleware import renamed_world_slug
 from apps.worlds.models import WikiPage, World
 
 # The first path segment of a ``search`` scope and the kinds found below it.
@@ -174,7 +175,8 @@ def search_json(user, lang, params):
         }, 400
     worlds = None
     if params.get("world"):
-        world = World.objects.visible_to(user).filter(slug=params["world"]).first()
+        slug = renamed_world_slug(params["world"]) or params["world"]
+        world = World.objects.visible_to(user).filter(slug=slug).first()
         if world is None:
             return {"error": f"No world '{params['world']}'"}, 404
         worlds = [world.pk]

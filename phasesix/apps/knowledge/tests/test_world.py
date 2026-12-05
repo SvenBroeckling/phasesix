@@ -1,6 +1,7 @@
 import base64
 
 from django.db import connection
+from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 from reversion.models import Version
 
@@ -590,3 +591,47 @@ class MultiWorldLinksTest(KnowledgeTestCase):
             '"/worlds/wl1-froeleikrfold/wiki/suedmeer.md"]',
             text,
         )
+
+
+@override_settings(WORLD_SLUG_REDIRECTS={"alte-welt": "welt"})
+class RenamedWorldTest(WorldTestCase):
+    """SL1: the old paths of a renamed world open its documents at the new path."""
+
+    def test_read_opens_the_new_document(self):
+        for old, new in (
+            ("/worlds/alte-welt.md", "/worlds/welt.md"),
+            ("/worlds/alte-welt", "/worlds/welt.md"),
+            ("/worlds/alte-welt/index.md", "/worlds/welt/index.md"),
+            ("/worlds/alte-welt/wiki/city.md", "/worlds/welt/wiki/city.md"),
+        ):
+            with self.subTest(old=old):
+                self.assertEqual(
+                    self.call("read", path=old), self.call("read", path=new)
+                )
+
+    def test_search_below_the_old_path_searches_the_world(self):
+        self.assertEqual(
+            self.call("search", query="Stadt", path="/worlds/alte-welt"),
+            self.call("search", query="Stadt", path="/worlds/welt"),
+        )
+
+    def test_the_mirror_redirects_to_the_new_path(self):
+        response = self.mirror("worlds/alte-welt/wiki/city.md?lang=en")
+
+        self.assertEqual(response.status_code, 301)
+        self.assertEqual(response["Location"], "/llm/worlds/welt/wiki/city.md?lang=en")
+        self.assertEqual(self.mirror("worlds/welt/wiki/city.md").status_code, 200)
+
+    def test_the_search_api_takes_the_old_slug(self):
+        def search(world):
+            response = self.client.get(
+                "/llm/search", {"q": "Stadt", "world": world}, headers=self.auth()
+            )
+            self.assertEqual(response.status_code, 200, response.content)
+            return response.json()
+
+        self.assertEqual(search("alte-welt"), search("welt"))
+
+    def test_other_paths_stay_unknown(self):
+        text = self.call("read", path="/worlds/no-such-world.md", expect_error=True)
+        self.assertIn("no-such-world", text)
