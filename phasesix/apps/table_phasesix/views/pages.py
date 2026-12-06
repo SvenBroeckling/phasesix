@@ -94,6 +94,11 @@ class TableCreateView(TableListView):
         if form.is_valid():
             try:
                 with api.remove_files_on_error(), transaction.atomic():
+                    # Locking the campaign row serializes a double submit, so the first
+                    # one creates the campaign's game and the second one finds it.
+                    Campaign.objects.select_for_update().filter(
+                        pk=self.campaign.pk
+                    ).first()
                     table = api.create_table(
                         bridge.game_for(self.campaign),
                         form.cleaned_data["name"],

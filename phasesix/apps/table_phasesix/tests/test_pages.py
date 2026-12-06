@@ -24,7 +24,7 @@ from apps.table_phasesix.tests.utils import (
     make_table,
     make_token,
 )
-from apps.table_phasesix.views.pages import TableOpenView
+from apps.table_phasesix.views.pages import TableCreateView, TableOpenView
 from apps.worlds.models import World
 
 
@@ -203,6 +203,53 @@ class TableOpenRaceTests(TransactionTestCase):
         self.assertEqual(errors, [])
         self.assertEqual(statuses, [302] * 4)
         self.assertEqual(bridge.tables_of(self.campaign).count(), 1)
+
+
+class TableCreateRaceTests(TransactionTestCase):
+    """A double submit of the create form before the campaign has a game creates one game
+    and two tables, and no error (its game link is unique)."""
+
+    def setUp(self):
+        create_table_world(self)
+        Table.objects.all().delete()
+        bridge.game_of(self.campaign).delete()
+
+    def test_concurrent_submits_share_one_game(self):
+        view = TableCreateView.as_view()
+        barrier = threading.Barrier(3)
+        statuses = []
+        errors = []
+
+        def submit(name):
+            try:
+                request = RequestFactory().post("/", {"name": name})
+                request.user = self.gm
+                request._dont_enforce_csrf_checks = True
+                barrier.wait()
+                statuses.append(
+                    view(request, campaign_slug=self.campaign.slug).status_code
+                )
+            except Exception as error:  # noqa: BLE001 - reported below
+                errors.append(error)
+            finally:
+                close_old_connections()
+
+        threads = [
+            threading.Thread(target=submit, args=(name,))
+            for name in ("Cave", "Harbour", "Tower")
+        ]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+
+        self.assertEqual(errors, [])
+        self.assertEqual(statuses, [302] * 3)
+        tables = bridge.tables_of(self.campaign)
+        self.assertEqual(
+            sorted(tables.values_list("name", flat=True)), ["Cave", "Harbour", "Tower"]
+        )
+        self.assertEqual(len({table.game_id for table in tables}), 1)
 
 
 class MasterTablePageTests(TestCase):
