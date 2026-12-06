@@ -93,6 +93,13 @@
                     </form>
                   </div>
                 </div>
+                <div class="card mb-4 profile-settings-card">
+                  <div class="card-body py-4">
+                    <h3 class="mb-2">{% trans "Log in with PhaseSix" %}</h3>
+                    <p class="text-body-secondary">{% trans "Register your Taflor instances, so people can log in there with their PhaseSix account." %}</p>
+                    <a class="btn btn-secondary" href="{% url 'oidc:client_list' %}">{% trans "Your instances" %}</a>
+                  </div>
+                </div>
               </div>
               {% include "knowledge/_profile_card.html" with profile=object %}
             </div>

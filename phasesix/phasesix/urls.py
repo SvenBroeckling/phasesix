@@ -21,6 +21,7 @@ urlpatterns = [
     path("feeds/new_admin/", LatestNewAdmin()),
     path("feeds/modified_admin/", LatestModifiedAdmin()),
     path("api/", include("apps.api.urls", namespace="api")),
+    path("", include("apps.oidc.urls")),
     path("", include("apps.characters.urls", namespace="characters")),
     path("admin/", admin.site.urls),
     path(
