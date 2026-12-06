@@ -12,7 +12,6 @@ and nothing when it has none: a copy never links another plot's item.
 from django.db import transaction
 from taflor_server import api
 
-from apps.table_links.models import ObjectLink
 from apps.table_phasesix import bridge
 
 
@@ -22,10 +21,10 @@ def _npc_id(npc_map, character_id):
     return getattr(npc, "pk", npc)
 
 
-def _copy_ids(lore_map, model, target_plot=None):
-    """``{original pk: copy pk}`` of ``lore_map``'s ``model`` copies (on ``target_plot``)."""
+def _copies(lore_map, model, target_plot=None):
+    """``{original pk: copy}`` of ``lore_map``'s ``model`` copies (on ``target_plot``)."""
     return {
-        original.pk: item.pk
+        original.pk: item
         for original, item in (lore_map or {}).items()
         if isinstance(original, model)
         and (target_plot is None or item.plot_id == target_plot.pk)
@@ -45,9 +44,15 @@ def clone_table(
 
     npc_map = npc_map or {}
     target_plot = plot or Plot.objects.filter(campaign=campaign).first()
-    foe_ids = _copy_ids(lore_map, Foe)
-    handout_ids = _copy_ids(lore_map, Handout, target_plot) if target_plot else {}
-    location_ids = _copy_ids(lore_map, Location, target_plot) if target_plot else {}
+    foe_ids = {pk: foe.pk for pk, foe in _copies(lore_map, Foe).items()}
+    item_copies = (
+        {
+            Handout: _copies(lore_map, Handout, target_plot),
+            Location: _copies(lore_map, Location, target_plot),
+        }
+        if target_plot
+        else {}
+    )
 
     def remap(ref):
         if ref.provider != bridge.PROVIDER_ID:
@@ -73,17 +78,11 @@ def clone_table(
         )
         # Kept plot items follow to the plot's copies; tokens took their (remapped)
         # ``source`` along, which is their only link.
-        for link in ObjectLink.objects.filter(table_object__table=table):
-            copy = object_map.get(link.table_object_id)
-            if copy is None:
-                continue
-            target = {}
-            if link.handout_id in handout_ids:
-                target["handout_id"] = handout_ids[link.handout_id]
-            elif link.location_id in location_ids:
-                target["location_id"] = location_ids[link.location_id]
-            if target:
-                ObjectLink.objects.create(table_object=copy, **target)
+        for pk, item in bridge.plot_items_on(table).items():
+            copy = object_map.get(pk)
+            item_copy = item_copies.get(type(item), {}).get(item.pk)
+            if copy is not None and item_copy is not None:
+                bridge.link_plot_item(copy, item_copy)
         return clone
 
 
