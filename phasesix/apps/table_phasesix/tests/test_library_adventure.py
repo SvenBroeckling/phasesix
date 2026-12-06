@@ -24,6 +24,7 @@ from apps.table_links.models import ObjectLink
 from apps.table_phasesix import bridge
 from apps.table_phasesix.host import PhaseSixHost
 from apps.table_phasesix.providers import adventure
+from apps.table_phasesix.tests.test_host import page_config
 from apps.table_phasesix.tests.utils import (
     TableObject,
     create_table_world,
@@ -614,6 +615,59 @@ class KeepAsTests(LibraryClient, TestCase):
             name="Banner",
         )
         self.assertEqual(self.keep(other, "handout").json()["kept"]["name"], "Banner")
+
+    def test_the_gms_page_names_what_was_kept_after_a_reload(self):
+        library = adventure.AdventureLibrary()
+        self.keep(self.image, "handout", "Gate")
+        cliff = api.create_file_object(
+            self.table, self.gm, ContentFile(image_bytes()), "image/png", 0, 0
+        )
+        self.keep(cliff, "location", "Cliff")
+        # A kept picture of another table of the campaign, and an object kept as nothing.
+        other_table = make_table(self.campaign, "Cellar")
+        elsewhere = api.create_file_object(
+            other_table, self.gm, ContentFile(image_bytes()), "image/png", 0, 0
+        )
+        library.keep_as(other_table, self.gm, elsewhere, "handout", "Cellar door")
+        note = api.create_object(self.table, self.gm, api.KIND_NOTE, {"x": 0, "y": 0})
+        ids = [str(obj.pk) for obj in (self.image, cliff, elsewhere, note)]
+        editor = self.plot.get_editor_url()
+        with self.assertNumQueries(1):
+            kept = library.kept(self.table, ids)
+        self.assertEqual(
+            kept,
+            {
+                str(self.image.pk): {
+                    "kind": "handout",
+                    "id": Handout.objects.get(name="Gate").pk,
+                    "name": "Gate",
+                    "url": editor,
+                },
+                str(cliff.pk): {
+                    "kind": "location",
+                    "id": Location.objects.get(name="Cliff").pk,
+                    "name": "Cliff",
+                    "url": editor,
+                },
+            },
+        )
+        # Only the ids asked for.
+        self.assertEqual(
+            list(library.kept(self.table, [str(cliff.pk)])), [str(cliff.pk)]
+        )
+        # The GM's page config carries it.
+        config = page_config(
+            self.client.get(reverse("table:detail", kwargs={"pk": self.table.pk}))
+        )
+        (entry,) = [
+            provider
+            for provider in config["host"]["library"]["providers"]
+            if provider["id"] == library.id
+        ]
+        self.assertEqual(
+            {key: value["name"] for key, value in entry["kept"].items()},
+            {str(self.image.pk): "Gate", str(cliff.pk): "Cliff"},
+        )
 
     def test_a_campaign_without_plot_gets_one(self):
         self.plot.delete()

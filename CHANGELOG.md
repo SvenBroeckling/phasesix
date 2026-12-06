@@ -6,6 +6,11 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+### Table
+- A pet's initiative roll from its sheet counts in the combat again when the pet's token is
+  in it. A second roll still replaces the first until Taflor 0.7.1.
+- After a reload, the GM's table still shows which pictures were kept as a handout or location.
+
 ## [0.6.0] - 2026-12-06
 
 ### Table

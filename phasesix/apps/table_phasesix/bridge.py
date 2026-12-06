@@ -318,13 +318,14 @@ def plot_item_of(obj):
     return link.handout if link.handout_id is not None else link.location
 
 
-def plot_items_on(table):
+def plot_items_on(table, related=()):
     """``{object pk: handout or location}`` of the objects on ``table`` kept as plot
-    items, in one query."""
+    items, in one query. ``related`` adds ``select_related`` paths, e.g.
+    ``"handout__plot"``."""
     links = (
         ObjectLink.objects.filter(table_object__table=table)
         .exclude(handout=None, location=None)
-        .select_related(*PLOT_ITEM_FIELDS)
+        .select_related(*PLOT_ITEM_FIELDS, *related)
     )
     return {
         link.table_object_id: link.handout if link.handout_id else link.location

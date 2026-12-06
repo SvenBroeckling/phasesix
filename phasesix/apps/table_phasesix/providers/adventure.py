@@ -486,6 +486,21 @@ class AdventureLibrary:
             "source": bridge.source_ref("foe", foe_pk).as_dict(),
         }
 
+    def kept(self, table, object_ids):
+        """What was kept of the table's objects ``object_ids`` (text ids), for the GM's
+        page after a reload: ``{object id: plot_item_shape}`` of the pictures kept as a
+        handout or location, as ``keep_as`` answered. Ids of another table count for
+        nothing. One query, however many pictures were kept."""
+        wanted = {str(object_id) for object_id in object_ids}
+        items = bridge.plot_items_on(
+            table, related=("handout__plot__campaign", "location__plot__campaign")
+        )
+        return {
+            str(pk): plot_item_shape(item)
+            for pk, item in items.items()
+            if str(pk) in wanted
+        }
+
     def keep_as(self, table, user, obj, kind, name):
         """Keep the picture ``obj`` as a handout or location (``kind``) named ``name``
         (the object's own name without one) in the table's plot, in no scene, and return

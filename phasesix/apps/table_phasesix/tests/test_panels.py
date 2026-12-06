@@ -4,6 +4,7 @@ vehicle panels, what they show, and what their buttons change and roll."""
 import uuid
 from unittest import mock
 
+from django.apps import apps
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
@@ -26,6 +27,8 @@ from apps.vehicles.models import Vehicle
 
 #: Where Taflor sends a table's messages; patched to see what each group got.
 GROUP_SEND = "taflor_server.protocol.group_send"
+#: Read in tests only: the host itself never reads Taflor's models.
+Combatant = apps.get_model("table", "Combatant")
 
 
 def panel_world(test):
@@ -684,13 +687,47 @@ class PetPanelTests(TestCase):
                     self.assertEqual(
                         self.rolled(send)["token_id"], str(self.pet_token.pk)
                     )
-        # Initiative: the foe's dexterity, a roll only (the combat tracker rolls a
-        # combatant's own), which leaves the character's latest initiative alone.
+        # Initiative: the foe's dexterity. Without a combat it is a roll only, which
+        # leaves the character's latest initiative alone.
         response = self.post(self.player, "table:pet_roll", mode="initiative")
         saved = Roll.objects.get(pk=response.json()["roll_id"])
         self.assertEqual((saved.roll_string, saved.character_foe), ("3d6", self.pet))
         self.character.refresh_from_db()
         self.assertFalse(self.character.latest_initiative)
+        self.assertFalse(Combatant.objects.exists())
+
+    def test_the_pets_initiative_goes_into_the_combat_its_token_fights_in(self, *_):
+        second = place(self.table, self.pet, self.gm)
+        api.add_combatant(self.table, self.foe_token.pk)
+        api.add_combatant(self.table, second.pk)
+
+        def initiatives():
+            return dict(
+                Combatant.objects.values_list("token_id", "initiative").order_by()
+            )
+
+        # The token whose panel rolled is no combatant: a roll only.
+        self.assertEqual(
+            self.post(self.player, "table:pet_roll", mode="initiative").status_code,
+            200,
+        )
+        self.assertEqual(initiatives(), {self.foe_token.pk: None, second.pk: None})
+        # Its other token is: the roll's total is its initiative.
+        for user in (self.player, self.gm):
+            with self.subTest(user=user.username):
+                response = self.post(
+                    user, "table:pet_roll", pk=second.pk, mode="initiative"
+                )
+                self.assertEqual(response.json()["status"], "ok")
+                total = Roll.objects.get(pk=response.json()["roll_id"]).get_sum()
+                # TODO(SW-host) G28-keep: with Taflor 0.7.1 the first roll's total
+                # stays.
+                self.assertEqual(
+                    initiatives(), {self.foe_token.pk: None, second.pk: total}
+                )
+        # An attribute roll changes no initiative.
+        self.post(self.player, "table:pet_roll", pk=second.pk, mode="dexterity")
+        self.assertEqual(initiatives()[second.pk], total)
 
     def test_real_dice_roll_nothing(self, send, *_):
         self.campaign.__class__.objects.filter(pk=self.campaign.pk).update(
