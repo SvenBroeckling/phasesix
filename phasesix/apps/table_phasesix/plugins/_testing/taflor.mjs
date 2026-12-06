@@ -14,15 +14,24 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 export function taflorDir() {
   const named = process.env.TAFLOR_DIR;
   if (named) {
-    if (!existsSync(join(named, "testkit", "index.js"))) throw new Error(`TAFLOR_DIR=${named} holds no testkit/index.js`);
+    if (!existsSync(join(named, "testkit", "index.js"))) {
+      throw new Error(`TAFLOR_DIR=${named} is no Taflor checkout: it has no testkit/index.js. Point it at a clone of the Taflor repository.`);
+    }
     return resolve(named);
   }
+  const looked = [];
   for (let folder = dirname(fileURLToPath(import.meta.url)); ; folder = dirname(folder)) {
     const candidate = join(folder, "taflor");
     if (existsSync(join(candidate, "testkit", "index.js"))) return candidate;
+    looked.push(candidate);
     if (dirname(folder) === folder) break;
   }
-  throw new Error("no Taflor checkout found: set TAFLOR_DIR to one");
+  throw new Error(
+    "The PhaseSix plugin tests need a Taflor checkout for @taflor/testkit, which is not published yet.\n"
+    + "Set TAFLOR_DIR to a clone of the Taflor repository (the version PhaseSix pins), e.g.\n"
+    + "  TAFLOR_DIR=/path/to/taflor node --test 'apps/table_phasesix/plugins/*/tests/test_*.mjs'\n"
+    + `or put the clone in a folder named taflor beside the PhaseSix checkout. Looked for testkit/index.js in:\n  ${looked.join("\n  ")}`,
+  );
 }
 
 /**

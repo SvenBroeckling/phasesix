@@ -94,6 +94,7 @@ export function classify(die, roll) {
  * The dice of a roll's faces, as the core groups them (`diceResult.rolledDice` of the table
  * client): a face marked `exploded` and the faces after it, up to the first one that did not
  * explode, are one die. A stored die with its own `chain` (old log entries) is kept as it is.
+ * Faces that are not whole numbers of at least 1 are dropped.
  * @param {any} roll
  * @returns {Die[]}
  */
@@ -109,7 +110,8 @@ export function rolledDice(roll) {
   };
   for (const face of faces) {
     const value = Number(face?.value);
-    if (!Number.isInteger(value)) continue;
+    // No die shows less than 1 (the frozen rolledDice dropped such values too).
+    if (!Number.isInteger(value) || value < 1) continue;
     if (Array.isArray(face.chain) && face.chain.length > 1) {
       close();
       dice.push({ value, chain: face.chain.map(Number) });
@@ -225,12 +227,15 @@ export function evaluate(plan, context, random) {
 }
 
 /**
- * How a token's source rolls initiative in the browser (`OfflineCombat` of the frozen
- * apps/table): 3W6 for characters and pets, whose players roll for them, 2W6 for everyone else.
- * Both explode.
+ * How a token's source rolls initiative in the browser: as its record says when the server sent
+ * a spec (`SourceRecord.initiative`: quickness or dexterity d6, `combat.initiative_dice`), else
+ * the rule of the frozen apps/table's `OfflineCombat`: 3W6 for characters and pets, whose players
+ * roll for them, 2W6 for everyone else. Both explode.
  * @param {any} record  the token's source, or null
- * @returns {{expression: string}}
+ * @returns {{expression: string, tiebreak?: number[]}}
  */
 export function initiative(record) {
+  const own = record?.initiative;
+  if (own && typeof own === "object" && typeof own.expression === "string") return own;
   return { expression: record?.kind === "character" || record?.kind === "pet" ? "3d6" : "2d6" };
 }
