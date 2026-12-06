@@ -7,7 +7,7 @@ register = Library()
 #: The vehicle values a machinery changes (``VehicleMachinery.<name>_modifier``), as the sheet names them.
 MODIFIER_LABELS = (
     ("handling", _("Handling")),
-    ("speed", _("Tempo")),
+    ("speed", _("Speed")),
     ("size", _("Size")),
     ("structure", pgettext_lazy("vehicle", "Structure")),
     ("sensors", _("Sensors")),

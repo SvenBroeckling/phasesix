@@ -157,17 +157,19 @@ class Vehicle(
         help_text=_("-3 to +3: dice added to or taken from rolls on Driving."),
     )
     speed = models.PositiveSmallIntegerField(
-        _("tempo"),
+        _("speed"),
         default=3,
         validators=between(1, 6),
-        help_text=_("1 to 6: a step, not a speed (bicycle 1, city car 3, jet 6)."),
+        help_text=_(
+            "1 to 6: the top speed as a level, not in km/h (bicycle 1, city car 3, jet 6)."
+        ),
     )
     size = models.PositiveSmallIntegerField(
         _("size"),
         default=2,
         validators=between(1, 5),
         help_text=_(
-            "1 to 5 (motorbike 1, car 2, van 3, truck 4, tank or ship 5): ramming and cover."
+            "1 to 5 (motorbike 1, car 2, van 3, lorry 4, tank or ship 5): ramming and cover."
         ),
     )
     structure = models.PositiveIntegerField(
@@ -556,7 +558,7 @@ class VehicleMachinery(
         _("handling modifier"), default=0, db_default=0, validators=between(-6, 6)
     )
     speed_modifier = models.SmallIntegerField(
-        _("tempo modifier"), default=0, db_default=0, validators=between(-5, 5)
+        _("speed modifier"), default=0, db_default=0, validators=between(-5, 5)
     )
     size_modifier = models.SmallIntegerField(
         _("size modifier"),

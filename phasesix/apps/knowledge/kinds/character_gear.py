@@ -617,8 +617,8 @@ class VehiclesRelation(GearRelation):
             "shields_used": f"Shields spent this round, 0 to {values.shields_max}.",
             "current_speed": (
                 f"How fast it goes now, 0 (standing) to its top speed {values.speed}; "
-                "shooting from it counts this tempo (+1 minimum roll while it moves, "
-                "+2 from tempo 4)."
+                "shooting from it counts this current speed (+1 minimum roll while it "
+                "moves, +2 from current speed 4)."
             ),
             # Only a vehicle with an engine keeps a fuel gauge (``apps.vehicles.rules``).
             **(
@@ -628,7 +628,7 @@ class VehiclesRelation(GearRelation):
             ),
             "engine_hits": (
                 "Damage results on the drive (engine, team, rowers or rigging), "
-                "0 to 6: Tempo -1 each."
+                "0 to 6: top speed -1 each."
             ),
             "steering_hits": "Damage results on the steering, 0 to 6: Handling -1 each.",
             "is_burning": "true while it burns: 1 structure per round until put out.",

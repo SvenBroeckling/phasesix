@@ -251,7 +251,9 @@ def vehicle_rolls(row, values, driving, shooting, jacked_in=False):
     # Shooting from a moving vehicle counts the tempo it goes at now, not its
     # top speed (rulebook decision 12); standing, it costs nothing.
     if values.current_speed >= 4:
-        from_vehicle = _("Shooting from the vehicle: minimum roll +2 (tempo 4 or more)")
+        from_vehicle = _(
+            "Shooting from the vehicle: minimum roll +2 (current speed 4 or more)"
+        )
     elif values.current_speed:
         from_vehicle = _("Shooting from the vehicle: minimum roll +1")
     else:
@@ -317,7 +319,7 @@ def source_labels(sources):
     readable labels: ``[(machinery, [(label, amount), ...]), ...]``."""
     labels = {
         "handling": _("Handling"),
-        "speed": _("Tempo"),
+        "speed": _("Speed"),
         "size": _("Size"),
         "structure": pgettext("vehicle", "Structure"),
         "sensors": _("Sensors"),

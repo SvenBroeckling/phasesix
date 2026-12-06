@@ -4664,7 +4664,7 @@ msgid "engine hits"
 msgstr "Treffer am Motor"
 
 #: apps/characters/models/vehicles.py:60
-msgid "Damage results on the engine: Tempo -1 each."
+msgid "Damage results on the engine: top speed -1 each."
 msgstr "Ergebnisse der Schadenstabelle am Motor, jedes senkt das Tempo um 1."
 
 #: apps/characters/models/vehicles.py:63
@@ -4677,13 +4677,13 @@ msgstr ""
 "Ergebnisse der Schadenstabelle an der Lenkung, jedes senkt das Handling um 1."
 
 #: apps/characters/models/vehicles.py:68
-msgid "current tempo"
+msgid "current speed"
 msgstr "aktuelles Tempo"
 
 #: apps/characters/models/vehicles.py:74
 msgid ""
-"How fast it goes now, 0 (standing) up to its tempo, the top speed. Shooting "
-"from it counts this tempo."
+"How fast it goes now, from 0 (standing still) up to the top speed. Shooting "
+"from it counts the current speed."
 msgstr ""
 "Wie schnell es gerade fährt, von 0 (steht) bis zu seinem Tempo, dem "
 "Höchsttempo. Wer daraus schießt, rechnet mit diesem Tempo."
@@ -5485,7 +5485,7 @@ msgstr "keine Krits"
 #: apps/characters/templates/characters/fragments/_vehicle_actions.html:59
 #, python-format
 msgid ""
-"1–2: %(drive)s, tempo −1. 3–4: %(steering)s, handling −1. 5: a machinery "
+"1–2: %(drive)s, top speed −1. 3–4: %(steering)s, handling −1. 5: a machinery "
 "fails. 6: fire, 1 structure each round until put out."
 msgstr ""
 "1–2: %(drive)s, Tempo −1. 3–4: %(steering)s, Handling −1. 5: Ein Aufbau "
@@ -5586,7 +5586,7 @@ msgid "Damage"
 msgstr "Schaden"
 
 #: apps/characters/templates/characters/fragments/_vehicle_panel.html:135
-msgid "Tempo -1 each"
+msgid "Top speed -1 each"
 msgstr "Je Treffer Tempo -1"
 
 #: apps/characters/templates/characters/fragments/_vehicle_panel.html:136
@@ -5615,12 +5615,12 @@ msgstr "In Brand setzen"
 #: apps/vehicles/templates/vehicles/_vehicle_widget.html:38
 #: apps/vehicles/templates/vehicles/vehicle_detail.html:22
 #: apps/vehicles/templatetags/vehicle_extras.py:10
-msgid "Tempo"
+msgid "Speed"
 msgstr "Tempo"
 
 #: apps/characters/templates/characters/fragments/_vehicle_panel.html:164
 #, python-format
-msgid "Tempo %(current)s of %(top)s"
+msgid "Speed %(current)s of %(top)s"
 msgstr "Tempo %(current)s von %(top)s"
 
 #: apps/characters/templates/characters/fragments/_vehicle_panel.html:170
@@ -8436,7 +8436,7 @@ msgid "Without a driver, one action per round"
 msgstr "Ohne Fahrer, eine Aktion pro Runde"
 
 #: apps/characters/vehicle_sheet.py:254
-msgid "Shooting from the vehicle: minimum roll +2 (tempo 4 or more)"
+msgid "Shooting from the vehicle: minimum roll +2 (current speed 4 or more)"
 msgstr "Schuss aus dem Fahrzeug, Mindestwurf +2 (ab Tempo 4)"
 
 #: apps/characters/vehicle_sheet.py:256
@@ -21980,18 +21980,19 @@ msgstr ""
 "-3 bis +3. So viele Würfel kommen bei Proben auf Fahren dazu oder fallen weg."
 
 #: apps/vehicles/models.py:160
-msgid "tempo"
+msgid "speed"
 msgstr "Tempo"
 
 #: apps/vehicles/models.py:163
-msgid "1 to 6: a step, not a speed (bicycle 1, city car 3, jet 6)."
+msgid ""
+"1 to 6: the top speed as a level, not in km/h (bicycle 1, city car 3, jet 6)."
 msgstr ""
 "1 bis 6, eine Stufe statt einer Geschwindigkeit (Fahrrad 1, Stadtauto 3, "
 "Düsenflugzeug 6)."
 
 #: apps/vehicles/models.py:170
 msgid ""
-"1 to 5 (motorbike 1, car 2, van 3, truck 4, tank or ship 5): ramming and "
+"1 to 5 (motorbike 1, car 2, van 3, lorry 4, tank or ship 5): ramming and "
 "cover."
 msgstr ""
 "1 bis 5 (Motorrad 1, Auto 2, Lieferwagen 3, Lastwagen 4, Panzer oder Schiff "
@@ -22265,7 +22266,7 @@ msgid "handling modifier"
 msgstr "Handlingmodifikator"
 
 #: apps/vehicles/models.py:559
-msgid "tempo modifier"
+msgid "speed modifier"
 msgstr "Tempomodifikator"
 
 #: apps/vehicles/models.py:562
@@ -22305,8 +22306,8 @@ msgid ""
 "How much the vehicle takes before it is a wreck, like a character's wounds. "
 "At half its structure or below the game master rolls once on the damage "
 "table. At 0 it is a wreck; if it is moving, it crashes, and everyone inside "
-"takes as many hits as its tempo was. A Mechanics roll repairs one structure "
-"per success, on the road at most half of what is missing."
+"takes as many hits as its current speed was. A Mechanics roll repairs one "
+"structure per success, on the road at most half of what is missing."
 msgstr ""
 "Wie viel das Fahrzeug aushält, bevor es zum Wrack wird, wie die Wunden eines "
 "Charakters. Fällt die Struktur auf die Hälfte oder darunter, so würfelt die "
@@ -22344,9 +22345,9 @@ msgstr ""
 #: apps/vehicles/rules.py:88
 msgid ""
 "Its top speed, 1 to 6, not in kilometres per hour. The sheet tracks how fast "
-"it goes now, from 0 (standing) up to the top speed; shooting from the "
-"vehicle counts that tempo. In a chase the faster vehicle rolls one die more "
-"per tempo step it has more."
+"it goes now, from 0 (standing still) up to the top speed; shooting from the "
+"vehicle counts that current speed. In a chase the vehicle with the higher "
+"current speed rolls one die more per level of difference."
 msgstr ""
 "Sein Höchsttempo, 1 bis 6, nicht in Kilometern pro Stunde. Der Bogen führt, "
 "wie schnell es gerade fährt, von 0 (steht) bis zum Höchsttempo, und ein "
@@ -22393,7 +22394,8 @@ msgstr ""
 msgid ""
 "No fuel gauge: draught animals need feed. They scare easily: after a shot, "
 "an explosion or a fire nearby the driver rolls Driving; if it fails, they "
-"bolt, tempo +1 and handling −2, until someone calms them with another roll."
+"bolt, current speed +1 and handling −2, until someone calms them with "
+"another roll."
 msgstr ""
 "Keine Treibstoffanzeige: Zugtiere brauchen Futter. Sie erschrecken leicht. "
 "Fällt in der Nähe ein Schuss, gibt es eine Explosion oder ein Feuer, so "
@@ -22403,16 +22405,16 @@ msgstr ""
 
 #: apps/vehicles/rules.py:154
 msgid ""
-"No fuel gauge: sails need wind. The game master sets its tempo to 1 to 3 by "
-"the weather."
+"No fuel gauge: sails need wind. The game master sets its top speed to 1 to 3 "
+"by the weather."
 msgstr ""
 "Keine Treibstoffanzeige: Segel brauchen Wind. Die Spielleitung legt das "
 "Tempo je nach Wetter auf 1 bis 3 fest."
 
 #: apps/vehicles/rules.py:164
 msgid ""
-"Rolled with one d6 when the structure falls to half or below: 1–2 drive, "
-"tempo −1 (the engine, the team, the rowers or the rigging); 3–4 steering, "
+"Rolled with one d6 when the structure falls to half or below: 1–2 drive, top "
+"speed −1 (the engine, the team, the rowers or the rigging); 3–4 steering, "
 "handling −1; 5 a machinery fails; 6 fire, one structure per round until "
 "someone puts it out. Results add up. A Mechanics roll with minimum roll +1 "
 "mends one."
@@ -22445,7 +22447,7 @@ msgstr ""
 msgid ""
 "Driving: the skill plus the handling. Aircraft, ships and spaceships also "
 "need the knowledge Aviation, Seafaring or Astronomy, else minimum roll +2. "
-"Shooting from a moving vehicle: minimum roll +1, from current tempo 4 +2, "
+"Shooting from a moving vehicle: minimum roll +1, from current speed 4 +2, "
 "nothing while it stands; the driver who shoots has +2 on the shot and on the "
 "next Driving roll."
 msgstr ""
@@ -24316,9 +24318,6 @@ msgstr "Version %(version)s"
 
 #~ msgid "vehicle mount points"
 #~ msgstr "Montagepunkte für Fahrzeuge"
-
-#~ msgid "speed modifier"
-#~ msgstr "Geschwindigkeitsmodifikator"
 
 #~ msgid "power modifier"
 #~ msgstr "Energiemodifikator"

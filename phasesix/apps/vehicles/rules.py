@@ -45,7 +45,7 @@ def vehicle_rules(vehicle, values, wire_pilot=False):
             _(
                 "How much the vehicle takes before it is a wreck, like a character's wounds. At half its structure "
                 "or below the game master rolls once on the damage table. At 0 it is a wreck; if it is moving, it "
-                "crashes, and everyone inside takes as many hits as its tempo was. A Mechanics roll repairs one "
+                "crashes, and everyone inside takes as many hits as its current speed was. A Mechanics roll repairs one "
                 "structure per success, on the road at most half of what is missing."
             ),
         ),
@@ -82,12 +82,12 @@ def vehicle_rules(vehicle, values, wire_pilot=False):
         ),
         Rule(
             "speed",
-            _("Tempo"),
+            _("Speed"),
             "gi gi-delapouite-speedometer",
             _(
                 "Its top speed, 1 to 6, not in kilometres per hour. The sheet tracks how fast it goes now, from "
-                "0 (standing) up to the top speed; shooting from the vehicle counts that tempo. In a chase the "
-                "faster vehicle rolls one die more per tempo step it has more."
+                "0 (standing still) up to the top speed; shooting from the vehicle counts that current speed. In a "
+                "chase the vehicle with the higher current speed rolls one die more per level of difference."
             ),
         ),
         Rule(
@@ -139,7 +139,7 @@ def vehicle_rules(vehicle, values, wire_pilot=False):
                 "gi gi-delapouite-horse-head",
                 _(
                     "No fuel gauge: draught animals need feed. They scare easily: after a shot, an explosion or a "
-                    "fire nearby the driver rolls Driving; if it fails, they bolt, tempo +1 and handling −2, until "
+                    "fire nearby the driver rolls Driving; if it fails, they bolt, current speed +1 and handling −2, until "
                     "someone calms them with another roll."
                 ),
             )
@@ -151,7 +151,7 @@ def vehicle_rules(vehicle, values, wire_pilot=False):
                 vehicle.get_drive_display(),
                 "gi gi-delapouite-sailboat",
                 _(
-                    "No fuel gauge: sails need wind. The game master sets its tempo to 1 to 3 by the weather."
+                    "No fuel gauge: sails need wind. The game master sets its top speed to 1 to 3 by the weather."
                 ),
             )
         )
@@ -161,7 +161,7 @@ def vehicle_rules(vehicle, values, wire_pilot=False):
             _("Damage table"),
             "gi gi-lorc-cog",
             _(
-                "Rolled with one d6 when the structure falls to half or below: 1–2 drive, tempo −1 (the engine, "
+                "Rolled with one d6 when the structure falls to half or below: 1–2 drive, top speed −1 (the engine, "
                 "the team, the rowers or the rigging); 3–4 steering, handling −1; 5 a machinery fails; 6 fire, one "
                 "structure per round until someone puts it out. Results add up. A Mechanics roll with minimum roll "
                 "+1 mends one."
@@ -183,7 +183,7 @@ def vehicle_rules(vehicle, values, wire_pilot=False):
             _(
                 "Driving: the skill plus the handling. Aircraft, ships and spaceships also need the knowledge "
                 "Aviation, Seafaring or Astronomy, else minimum roll +2. Shooting from a moving vehicle: minimum roll "
-                "+1, from current tempo 4 +2, nothing while it stands; the driver who shoots has +2 on the shot and on the next Driving roll."
+                "+1, from current speed 4 +2, nothing while it stands; the driver who shoots has +2 on the shot and on the next Driving roll."
             ),
         ),
     ]

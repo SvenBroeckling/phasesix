@@ -19,7 +19,7 @@
 
 {% block material_stats %}
   {% trans "Handling" as label %}{% include "shared/_material_stat.html" with label=label value=object.handling|stringformat:"+d" %}
-  {% trans "Tempo" as label %}{% include "shared/_material_stat.html" with label=label value=object.speed %}
+  {% trans "Speed" as label %}{% include "shared/_material_stat.html" with label=label value=object.speed %}
   {% trans "Size" as label %}{% include "shared/_material_stat.html" with label=label value=object.size %}
   {% translate "Structure" context "vehicle" as label %}{% include "shared/_material_stat.html" with label=label value=object.structure %}
   {% trans "Sensors" as label %}{% include "shared/_material_stat.html" with label=label value=object.sensors %}
