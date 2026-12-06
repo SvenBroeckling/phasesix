@@ -11,10 +11,8 @@ from apps.table import importmap
 from apps.table.models import (
     Combat,
     Combatant,
-    DicePreferences,
     Table,
     TableObject,
-    TablePreferences,
     TableProp,
 )
 from apps.table.prop_import import views as prop_import_views
@@ -33,10 +31,10 @@ class TableObjectInline(TabularInline):
 
 @admin.register(Table)
 class TableAdmin(ModelAdmin):
-    search_fields = ("name", "campaign__name", "plot__name")
-    list_display = ("name", "campaign", "plot", "modified_at")
-    list_select_related = ("campaign", "plot")
-    raw_id_fields = ("campaign", "plot")
+    search_fields = ("name", "game__name")
+    list_display = ("name", "game", "modified_at")
+    list_select_related = ("game",)
+    raw_id_fields = ("game",)
     inlines = (TableObjectInline,)
 
 
@@ -46,24 +44,8 @@ class TableObjectAdmin(ModelAdmin):
     list_display = ("__str__", "table", "kind", "layer", "hidden", "locked")
     list_filter = ("kind", "layer", "hidden", "locked")
     list_select_related = ("table",)
-    raw_id_fields = ("table", "character", "foe", "character_foe", "created_by")
+    raw_id_fields = ("table", "created_by")
     filter_horizontal = ("controlled_by",)
-
-
-@admin.register(DicePreferences)
-class DicePreferencesAdmin(ModelAdmin):
-    search_fields = ("user__username",)
-    list_display = ("user", "skin", "modified_at")
-    list_select_related = ("user",)
-    raw_id_fields = ("user",)
-
-
-@admin.register(TablePreferences)
-class TablePreferencesAdmin(ModelAdmin):
-    search_fields = ("user__username",)
-    list_display = ("user", "token_frame", "ping_style", "color", "modified_at")
-    list_select_related = ("user",)
-    raw_id_fields = ("user",)
 
 
 class CombatantInline(TabularInline):
@@ -92,8 +74,6 @@ class TablePropAdmin(ModelAdmin):
 
     list_display = (
         "preview_thumbnail",
-        "name_de",
-        "name_en",
         "identifier",
         "model_kind",
         "credit_line",
@@ -102,17 +82,15 @@ class TablePropAdmin(ModelAdmin):
         "ordering",
         "is_active",
     )
-    list_display_links = ("preview_thumbnail", "name_de")
+    list_display_links = ("preview_thumbnail", "identifier")
     list_editable = ("ordering", "is_active")
-    list_filter = ("is_active", "source", "license", "procedural", "extensions")
-    search_fields = ("name_de", "name_en", "identifier", "author", "source_url")
-    prepopulated_fields = {"identifier": ("name_en",)}
-    filter_horizontal = ("extensions",)
+    list_filter = ("is_active", "source", "license", "procedural")
+    search_fields = ("identifier", "author", "source_url")
     readonly_fields = ("preview_large",)
     actions = ("activate", "deactivate")
     actions_list = ("import_props",)
     fieldsets = [
-        (None, {"fields": (("name_de", "name_en"), "identifier", "extensions")}),
+        (None, {"fields": ("names", "identifier")}),
         (
             _("Model"),
             {

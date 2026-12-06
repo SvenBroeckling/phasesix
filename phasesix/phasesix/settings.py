@@ -105,6 +105,7 @@ INSTALLED_APPS = [
     "apps.potions",
     "apps.api",
     "apps.table",
+    "apps.table_links",
     "apps.knowledge",
     "apps.search",
 ]

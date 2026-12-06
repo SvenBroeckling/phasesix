@@ -10,14 +10,45 @@ from django.core.validators import (
     RegexValidator,
 )
 from django.db import models
-from django.db.models import Q
+from django.db.models import F, Func, Q
+from django.db.models.lookups import Exact
 from django.urls import reverse
+from django.utils import translation
 from django.utils.translation import gettext_lazy as _
-from transmeta import TransMeta
 
 from apps.rules.models import Extension, ExtensionSelectQuerySet, extension_q
 from apps.table.note_markup import note_html
 from phasesix.models import PhaseSixModel
+
+#: A plugin id (Taflor SPEC §7.3): what ``Game.system`` names.
+PLUGIN_ID_RE = r"^[a-z0-9][a-z0-9-]{1,31}$"
+
+
+class Game(PhaseSixModel):
+    """What tables belong to, as Taflor's ``Game`` (pass 1 of the switch, SPEC
+    §14.3). ``table_links.GameLink`` ties it to a campaign or a plot.
+
+    The fields are Taflor's ``0001_taflor_initial``, which pass 1 reaches.
+    """
+
+    key = models.SlugField(_("key"), max_length=60, unique=True)
+    name = models.CharField(_("name"), max_length=128)
+    system = models.CharField(
+        _("system"),
+        max_length=32,
+        blank=True,
+        validators=[RegexValidator(PLUGIN_ID_RE)],
+    )
+    settings = models.JSONField(_("settings"), default=dict, blank=True)
+    public_view = models.BooleanField(_("public view"), default=False)
+
+    class Meta:
+        ordering = ("name", "key")
+        verbose_name = _("game")
+        verbose_name_plural = _("games")
+
+    def __str__(self):
+        return self.name or self.key
 
 
 def table_cloth_upload_path(instance, filename):
@@ -54,20 +85,8 @@ class Table(PhaseSixModel):
     the campaign (``apps.table.cloning``).
     """
 
-    campaign = models.ForeignKey(
-        "campaigns.Campaign",
-        on_delete=models.CASCADE,
-        null=True,
-        blank=True,
-        verbose_name=_("campaign"),
-    )
-    plot = models.ForeignKey(
-        "plots.Plot",
-        on_delete=models.CASCADE,
-        null=True,
-        blank=True,
-        related_name="tables",
-        verbose_name=_("plot"),
+    game = models.ForeignKey(
+        Game, on_delete=models.CASCADE, related_name="tables", verbose_name=_("game")
     )
     name = models.CharField(_("name"), max_length=80)
     background_color = models.CharField(
@@ -90,13 +109,6 @@ class Table(PhaseSixModel):
 
     class Meta:
         ordering = ("name",)
-        constraints = (
-            models.CheckConstraint(
-                condition=Q(campaign__isnull=False, plot__isnull=True)
-                | Q(campaign__isnull=True, plot__isnull=False),
-                name="table_table_campaign_xor_plot",
-            ),
-        )
         verbose_name = _("table")
         verbose_name_plural = _("tables")
 
@@ -246,6 +258,32 @@ def plot_item_shape(item):
     }
 
 
+def _source_ref_check():
+    """Taflor's ``table_object_source_ref`` condition, copied verbatim
+    (``taflor_server.models._source_ref_check`` at 0001_taflor_initial): a
+    ``source`` with exactly ``provider``, ``kind`` and ``id``, each a non-empty
+    string. Pass 1's schema diff compares the constraint text."""
+    keys = ("provider", "kind", "id")
+    parts = [
+        f"jsonb_typeof(%(expressions)s -> '{key}') = 'string'"
+        f" AND (%(expressions)s ->> '{key}') <> ''"
+        for key in keys
+    ]
+    pairs = ", ".join(f"'{key}', %(expressions)s -> '{key}'" for key in keys)
+    parts.append(f"%(expressions)s <@ jsonb_build_object({pairs})")
+    return Exact(
+        Func(
+            F("source"),
+            template="COALESCE((" + " AND ".join(parts) + "), false)",
+            output_field=models.BooleanField(),
+        ),
+        True,
+    )
+
+
+SOURCE_REF_CHECK = _source_ref_check()
+
+
 class TableObjectQuerySet(models.QuerySet):
     def for_state(self, for_gm=False):
         """With what ``TableObject.as_dict`` reads, for a whole table's
@@ -312,7 +350,7 @@ class TableObject(PhaseSixModel):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     table = models.ForeignKey(Table, on_delete=models.CASCADE, verbose_name=_("table"))
-    kind = models.CharField(_("kind"), max_length=10, choices=KIND_CHOICES)
+    kind = models.CharField(_("kind"), max_length=80)
     name = models.CharField(_("name"), max_length=120, blank=True)
     x = models.FloatField(_("x"), default=0)
     y = models.FloatField(_("y"), default=0)
@@ -334,60 +372,10 @@ class TableObject(PhaseSixModel):
         related_name="controlled_table_objects",
         verbose_name=_("controlled by"),
     )
-    character = models.ForeignKey(
-        "characters.Character",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        verbose_name=_("character"),
-    )
-    # A foe of the campaign plot; the token keeps its own health in data.
-    foe = models.ForeignKey(
-        "rules.Foe",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        verbose_name=_("foe"),
-    )
-    # A pet of a player character; its player controls the token.
-    character_foe = models.ForeignKey(
-        "characters.CharacterFoe",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        verbose_name=_("pet"),
-    )
-    # A vehicle of one of the table's characters; its character's player
-    # controls the token (VT1a).
-    character_vehicle = models.ForeignKey(
-        "characters.CharacterVehicle",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        verbose_name=_("vehicle"),
-    )
-    # The handout or location of the table's plot made from this image
-    # (``plot_items.create_plot_item``), at most one; written by the server
-    # only. Either side is deleted and renamed on its own.
-    handout = models.ForeignKey(
-        "plots.Handout",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        editable=False,
-        related_name="table_objects",
-        verbose_name=_("handout"),
-    )
-    location = models.ForeignKey(
-        "plots.Location",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        editable=False,
-        related_name="table_objects",
-        verbose_name=_("location"),
-    )
     data = models.JSONField(_("data"), default=dict, blank=True)
+    # ``{provider, kind, id}`` of the token's source (Taflor SPEC §5.4);
+    # ``table_links.ObjectLink`` holds the same link as a foreign key.
+    source = models.JSONField(_("source"), null=True, blank=True)
     # A battlemap's explored fog of war, written by the server only (see
     # ``apps.table.fog``); empty while nothing is explored. Copies start
     # without it.
@@ -413,14 +401,22 @@ class TableObject(PhaseSixModel):
         verbose_name = _("table object")
         verbose_name_plural = _("table objects")
         constraints = (
+            # Copied verbatim from Taflor's 0001_taflor_initial (pass 1).
             models.CheckConstraint(
-                condition=Q(handout__isnull=True) | Q(location__isnull=True),
-                name="table_object_one_plot_item",
+                condition=Q(source__isnull=True) | Q(SOURCE_REF_CHECK),
+                name="table_object_source_ref",
+            ),
+        )
+        indexes = (
+            models.Index(
+                fields=["source"],
+                name="table_object_source",
+                condition=Q(source__isnull=False),
             ),
         )
 
     def __str__(self):
-        return self.name or f"{self.get_kind_display()} {self.pk}"
+        return self.name or f"{self.kind} {self.pk}"
 
     @property
     def hidden_from_players(self):
@@ -592,62 +588,6 @@ class TableObject(PhaseSixModel):
         return shape
 
 
-class DicePreferences(PhaseSixModel):
-    """How a user's own rolls look on the table: dice skin and effects.
-
-    ``effects`` maps a dice event to an effect name; ``apps.table.dice``
-    holds the registries and fills in defaults for missing events.
-    ``effect_tint`` colours the effects by event or in the user's colour.
-    """
-
-    user = models.OneToOneField(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name="dice_preferences",
-        verbose_name=_("user"),
-    )
-    skin = models.CharField(_("dice skin"), max_length=20, default="light")
-    effects = models.JSONField(_("dice effects"), default=dict, blank=True)
-    # "event": every dice event in its own colour; "player": the user's colour.
-    effect_tint = models.CharField(_("effect colour"), max_length=10, default="event")
-
-    class Meta:
-        verbose_name = _("dice preferences")
-        verbose_name_plural = _("dice preferences")
-
-    def __str__(self):
-        return str(self.user)
-
-
-class TablePreferences(PhaseSixModel):
-    """How a user's own things look on the table, for everyone: the frame of
-    the tokens they play (the GM's: of the tokens the GM controls), their
-    ping style, their colour, their cursor style and the trail behind the
-    tokens they move. ``apps.table.preferences`` holds the registries and
-    defaults.
-    """
-
-    user = models.OneToOneField(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name="table_preferences",
-        verbose_name=_("user"),
-    )
-    token_frame = models.CharField(_("token frame"), max_length=20, default="classic")
-    ping_style = models.CharField(_("ping style"), max_length=20, default="ripple")
-    # Blank: the automatic colour, derived from the user id on the client.
-    color = models.CharField(_("colour"), max_length=7, blank=True, default="")
-    cursor_style = models.CharField(_("cursor style"), max_length=20, default="arrow")
-    trail_style = models.CharField(_("trail style"), max_length=20, default="steps")
-
-    class Meta:
-        verbose_name = _("table preferences")
-        verbose_name_plural = _("table preferences")
-
-    def __str__(self):
-        return str(self.user)
-
-
 class SavedView(PhaseSixModel):
     """A named view a user saved on a table, only for themselves: the world
     point in the middle of the screen and the zoom, like ``Table.start_view``.
@@ -774,7 +714,7 @@ class TablePropQuerySet(ExtensionSelectQuerySet):
         return self.active().filter(extension_q(extensions)).distinct()
 
 
-class TableProp(PhaseSixModel, metaclass=TransMeta):
+class TableProp(PhaseSixModel):
     """A 3D object of the table's library ("props"): editorial content, not the GM's.
 
     It is either a ``.glb`` model or one of the client's procedural meshes, and
@@ -822,11 +762,13 @@ class TableProp(PhaseSixModel, metaclass=TransMeta):
 
     objects = TablePropQuerySet.as_manager()
 
-    name = models.CharField(_("name"), max_length=80)
-    identifier = models.SlugField(_("identifier"), max_length=60, unique=True)
-    extensions = models.ManyToManyField(
-        "rules.Extension", blank=True, verbose_name=_("extensions")
+    names = models.JSONField(
+        _("names"),
+        default=dict,
+        blank=True,
+        help_text=_('One name per language, like {"en": "Candle", "de": "Kerze"}.'),
     )
+    identifier = models.SlugField(_("identifier"), max_length=60, unique=True)
     model_file = models.FileField(
         _("3D model (.glb)"),
         upload_to="table_props",
@@ -884,7 +826,6 @@ class TableProp(PhaseSixModel, metaclass=TransMeta):
     )
 
     class Meta:
-        translate = ("name",)
         ordering = ("ordering", "identifier")
         verbose_name = _("table prop")
         verbose_name_plural = _("table props")
@@ -901,6 +842,18 @@ class TableProp(PhaseSixModel, metaclass=TransMeta):
 
     def __str__(self):
         return self.name
+
+    @property
+    def name(self):
+        """The name in the active language, else English, else any."""
+        language = translation.get_language() or "en"
+        names = self.names or {}
+        return (
+            names.get(language[:2])
+            or names.get("en")
+            or next(iter(names.values()), "")
+            or self.identifier
+        )
 
     def clean(self):
         super().clean()
@@ -948,3 +901,52 @@ class TableProp(PhaseSixModel, metaclass=TransMeta):
             "license": str(self.get_license_display()),
             "license_url": self.license_url,
         }
+
+
+class UserPrefs(PhaseSixModel):
+    """A user's table preferences in one scope, as Taflor's ``UserPrefs``
+    (pass 1 of the switch, SPEC §14.3 P1-i): the instance (``game`` null) or
+    one game. ``values`` maps ``<plugin>.<key>`` to JSON values."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="taflor_prefs",
+        verbose_name=_("user"),
+    )
+    game = models.ForeignKey(
+        Game,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="user_prefs",
+        verbose_name=_("game"),
+        help_text=_("Empty: the preferences for the whole instance."),
+    )
+    values = models.JSONField(_("values"), default=dict, blank=True)
+
+    class Meta:
+        verbose_name = _("user preferences")
+        verbose_name_plural = _("user preferences")
+        constraints = [
+            # Both copied verbatim from Taflor's 0001_taflor_initial (pass 1).
+            models.UniqueConstraint(
+                fields=("user", "game"),
+                nulls_distinct=False,
+                name="table_userprefs_one_per_scope",
+            ),
+            models.CheckConstraint(
+                condition=Exact(
+                    Func(
+                        F("values"),
+                        function="jsonb_typeof",
+                        output_field=models.CharField(),
+                    ),
+                    "object",
+                ),
+                name="table_userprefs_values_object",
+            ),
+        ]
+
+    def __str__(self):
+        return str(self.user)

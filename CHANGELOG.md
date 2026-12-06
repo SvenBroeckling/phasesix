@@ -6,6 +6,15 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-06
+
+### Table
+- Pass-1 image for the Taflor switch, not deployed on its own. Its migrations move the table's data
+  into the shape Taflor expects: one game per campaign and per plot with tables, links from table
+  objects to characters, foes, pets, vehicles, handouts and locations, and the dice and table
+  preferences merged into one set of preferences per user. The table itself does not work in this
+  image; the switch image that follows replaces it with Taflor.
+
 ## [0.5.1] - 2026-12-05
 
 ### Worlds
@@ -57,7 +66,8 @@ User-facing changes of PhaseSix, newest first. The format follows
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.5.1...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.5.2...main
+[0.5.2]: https://lorebase.eu/sven/phasesix/compare/0.5.1...0.5.2
 [0.5.1]: https://lorebase.eu/sven/phasesix/compare/0.5.0...0.5.1
 [0.5.0]: https://lorebase.eu/sven/phasesix/compare/0.4.0...0.5.0
 [0.4.0]: https://lorebase.eu/sven/phasesix/compare/0.3.0...0.4.0

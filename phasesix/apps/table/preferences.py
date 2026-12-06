@@ -13,12 +13,11 @@ a table carries them as ``looks`` (see ``table_looks``), and saving sends a
 
 import re
 
-from django.db import transaction
 from django.db.models import Q
 from django.utils.translation import gettext as _
 
 from apps.table import protocol
-from apps.table.models import Table, TablePreferences
+from apps.table.models import Table
 
 # The client keeps the matching registries (``tokenFrames.js``, ``Ping.js``);
 # a name that is not listed here is never stored or sent.
@@ -165,10 +164,9 @@ def cursor_style(user):
 
 def preferences(user):
     """The user's preferences (``FIELDS``), defaults filling the gaps."""
-    prefs = None
-    if user is not None and user.is_authenticated:
-        prefs = TablePreferences.objects.filter(user=user).first()
-    return _values(prefs)
+    # Pass 1 of the Taflor switch (SW1): the preferences moved to ``table.UserPrefs``, which Taflor reads after the switch:
+    # until then everyone gets the defaults.
+    return _values(None)
 
 
 def clean_preferences(data):
@@ -202,21 +200,9 @@ def clean_preferences(data):
 
 def save_preferences(user, data):
     """Apply a validated update, tell the user's open tables and return the result."""
-    cleaned = clean_preferences(data)
-    with transaction.atomic():
-        prefs, _created = TablePreferences.objects.select_for_update().get_or_create(
-            user=user
-        )
-        changed = [
-            field for field, value in cleaned.items() if getattr(prefs, field) != value
-        ]
-        for field in changed:
-            setattr(prefs, field, cleaned[field])
-        if changed:
-            prefs.save()
-        if LOOKS_FIELDS & set(changed):
-            transaction.on_commit(lambda: broadcast_looks(user))
-    return _values(prefs)
+    # Pass 1 of the Taflor switch (SW1): the preferences moved to ``table.UserPrefs``, which Taflor reads after the switch.
+    clean_preferences(data)
+    raise NotImplementedError("table preferences moved to table.UserPrefs")
 
 
 def _gm_id(table):
@@ -262,10 +248,10 @@ def table_looks(table, staff=True):
     members = Q(user_id__in=user_ids)
     if staff and table.is_master:
         members |= Q(user__is_staff=True, user__is_active=True)
-    values = {
-        prefs.user_id: _values(prefs)
-        for prefs in TablePreferences.objects.filter(members)
-    }
+    # Pass 1 of the Taflor switch (SW1): the preferences moved to ``table.UserPrefs``, which Taflor reads after the switch:
+    # until then every member has the defaults.
+    del members
+    values = {}
     frames = {user_id: value["token_frame"] for user_id, value in values.items()}
     return {
         "colors": {

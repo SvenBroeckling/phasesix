@@ -18,8 +18,7 @@ from django.utils.translation import gettext as _
 
 from apps.campaigns.models import Roll
 from apps.table import protocol
-from apps.table.models import DicePreferences, Table, TableObject, TablePreferences
-from apps.table.preferences import COLOR_RE
+from apps.table.models import Table, TableObject
 
 # The client keeps the matching registries (skins and effects); a name that
 # is not listed here is never stored or sent.
@@ -122,9 +121,9 @@ class PreferencesError(ValueError):
 def dice_preferences(user):
     """The user's skin, effects and effect colour, defaults filling whatever
     is not stored."""
+    # Pass 1 of the Taflor switch (SW1): the preferences moved to ``table.UserPrefs``, which Taflor reads after the switch:
+    # until then everyone gets the defaults.
     prefs = None
-    if user is not None and user.is_authenticated:
-        prefs = DicePreferences.objects.filter(user=user).first()
     effects = dict(DEFAULT_EFFECTS)
     skin = DEFAULT_SKIN
     effect_tint = DEFAULT_EFFECT_TINT
@@ -187,19 +186,9 @@ def clean_preferences(data):
 
 def save_preferences(user, data):
     """Apply a validated update and return the resulting preferences."""
-    cleaned = clean_preferences(data)
-    with transaction.atomic():
-        prefs, _created = DicePreferences.objects.select_for_update().get_or_create(
-            user=user, defaults={"skin": DEFAULT_SKIN}
-        )
-        if "skin" in cleaned:
-            prefs.skin = cleaned["skin"]
-        if "effect_tint" in cleaned:
-            prefs.effect_tint = cleaned["effect_tint"]
-        if "effects" in cleaned:
-            prefs.effects = {**(prefs.effects or {}), **cleaned["effects"]}
-        prefs.save()
-    return dice_preferences(user)
+    # Pass 1 of the Taflor switch (SW1): the preferences moved to ``table.UserPrefs``, which Taflor reads after the switch.
+    clean_preferences(data)
+    raise NotImplementedError("dice preferences moved to table.UserPrefs")
 
 
 def die_chain(value, sides=6):
@@ -295,14 +284,8 @@ def roll_message(roll_obj, user=None, foe_token_id=None):
 def _player_color(user):
     """The colour the user chose for the table (``#rrggbb``), or None for the
     automatic one, which every client derives from the user id."""
-    if user is None or not user.is_authenticated:
-        return None
-    color = (
-        TablePreferences.objects.filter(user=user)
-        .values_list("color", flat=True)
-        .first()
-    )
-    return color if COLOR_RE.fullmatch(color or "") else None
+    # Pass 1 of the Taflor switch (SW1): the preferences moved to ``table.UserPrefs``, which Taflor reads after the switch.
+    return None
 
 
 def _hidden_anchors(tables, field, target_id):

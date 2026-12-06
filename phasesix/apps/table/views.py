@@ -1066,6 +1066,10 @@ class DicePreferencesView(LoginRequiredMixin, View):
     http_method_names = ["get", "post"]
     raise_exception = True
 
+    def dispatch(self, request, *args, **kwargs):
+        # Pass 1 of the Taflor switch (SW1): the preferences moved to ``table.UserPrefs``, which Taflor reads after the switch.
+        raise Http404
+
     def get(self, request):
         return JsonResponse(dice.dice_preferences(request.user))
 
@@ -1092,6 +1096,10 @@ class TablePreferencesView(LoginRequiredMixin, View):
 
     http_method_names = ["get", "post"]
     raise_exception = True
+
+    def dispatch(self, request, *args, **kwargs):
+        # Pass 1 of the Taflor switch (SW1): the preferences moved to ``table.UserPrefs``, which Taflor reads after the switch.
+        raise Http404
 
     def get(self, request):
         return JsonResponse(preferences.preferences(request.user))
