@@ -2,6 +2,7 @@
 ``dice.py`` as ``RollResult`` and ``InitiativeSpec``."""
 
 from django.apps import apps
+from taflor_server import api
 from taflor_server.host import DieFace, InitiativeSpec, RollResult
 
 from apps.table_phasesix import bridge, dice
@@ -60,7 +61,8 @@ class PhaseSixDice:
         return result_of(dice.evaluate(plan, context, rng))
 
     def initiative(self, record, token):
-        source = source_record(getattr(token, "source", None))
+        ref = api.source_of(token)
+        source = source_record(None if ref is None else ref.as_dict())
         roll_on_site = self.campaign is None or self.campaign.roll_on_site
         fields = dice.initiative(source, roll_on_site=roll_on_site)
         if fields is None:
