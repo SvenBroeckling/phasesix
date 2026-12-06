@@ -164,29 +164,50 @@ class RememberedStatesTests(TestCase):
                 sources, "_initiative", wraps=sources._initiative
             ) as initiative,
         ):
+            # A record carries no start data: resolving computes no state.
+            provider.resolve(self.table, ref(self.character))
+            self.assertEqual(state.call_count, 0)
             with sources.remembered_states():
-                first = provider.resolve(self.table, ref(self.character))
-                first.data["health"]["value"] = -1
-                again = provider.resolve(second, ref(self.character))
+                first = provider.initial_data(self.table, ref(self.character))
+                first["health"]["value"] = -1
+                again = provider.initial_data(second, ref(self.character))
+                provider.resolve(second, ref(self.character))
                 self.assertEqual(state.call_count, 1)
-                self.assertEqual(initiative.call_count, 1)
-                self.assertNotEqual(again.data["health"]["value"], -1)
+                self.assertEqual(initiative.call_count, 2)
+                self.assertNotEqual(again["health"]["value"], -1)
                 with sources.remembered_states():
-                    provider.resolve(self.table, ref(self.character))
+                    provider.initial_data(self.table, ref(self.character))
                 self.assertEqual(state.call_count, 1)
-            # Outside a block every resolve computes.
-            provider.resolve(self.table, ref(self.character))
-            provider.resolve(self.table, ref(self.character))
+            # Outside a block every call computes.
+            provider.initial_data(self.table, ref(self.character))
+            provider.initial_data(self.table, ref(self.character))
         self.assertEqual(state.call_count, 3)
+
+    def test_resolve_and_initial_data_share_one_instance_in_a_block(self):
+        """So what the instance caches (the modifier ledger, which initiative and health
+        both read) is built once."""
+        provider = sources.PhaseSixTokens()
+        scope = bridge.scope_of(self.table)
+
+        def record():
+            return provider._get(scope, ref(self.character))[1]
+
+        self.assertIsNot(record(), record())
+        with sources.remembered_states():
+            first = record()
+            self.assertIs(record(), first)
+            # A save gives a new modified_at: the next read keeps the new instance.
+            first.save()
+            self.assertIsNot(record(), first)
 
     def test_a_saved_character_is_computed_again(self):
         provider = sources.PhaseSixTokens()
         with sources.remembered_states():
-            provider.resolve(self.table, ref(self.character))
+            provider.initial_data(self.table, ref(self.character))
             character = Character.objects.get(pk=self.character.pk)
             character.health = 1
             character.save()
-            data = provider.resolve(self.table, ref(self.character)).data
+            data = provider.initial_data(self.table, ref(self.character))
         self.assertEqual(data["health"]["value"], 1)
 
 

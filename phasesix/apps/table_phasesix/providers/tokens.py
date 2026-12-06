@@ -381,6 +381,10 @@ def remembered_states():
     each table's broadcast, and each of them would rebuild the health breakdown and the
     attribute values.
 
+    The block also keeps the first instance of each source it meets (``shared``), so the
+    record ``resolve`` reads and the one ``initial_data`` reads share what the instance
+    caches, the modifier ledger above all.
+
     The states are keyed by source and ``modified_at`` and live as long as the block, so
     open it only around work that reads its sources fresh at the start and changes none
     of them (``signals.tokens.sync_tokens``, seeding a table). Nested blocks share the
@@ -393,6 +397,21 @@ def remembered_states():
         yield
     finally:
         _STATES.reset(token)
+
+
+def shared(record):
+    """Within ``remembered_states``, the instance of ``record`` the block met first if it
+    has the same ``modified_at`` (else ``record``, kept from now on); outside, ``record``."""
+    states = _STATES.get()
+    if states is None:
+        return record
+    key = (
+        "record",
+        record._meta.label,
+        record.pk,
+        getattr(record, "modified_at", None),
+    )
+    return states.setdefault(key, record)
 
 
 def _remembered(what, record, compute, *args):
@@ -683,7 +702,12 @@ class PhaseSixTokens:
         )
 
     def _get(self, scope, ref):
-        """The record of ``ref`` in ``scope``, with its picker kind; LookupError without."""
+        """The record of ``ref`` in ``scope``, with its picker kind; LookupError without.
+        Read fresh, then ``shared``."""
+        picker_kind, record = self._find(scope, ref)
+        return picker_kind, shared(record)
+
+    def _find(self, scope, ref):
         if not isinstance(ref, SourceRef) or ref.provider != self.id:
             raise LookupError(ref)
         pk = number(ref.id)
@@ -722,9 +746,8 @@ class PhaseSixTokens:
     def resolve(self, table, ref):
         scope = bridge.scope_of(table)
         picker_kind, record = self._get(scope, ref)
-        # TODO(SW-host) G29 (taflor 0.7.1): resolve's data becomes {} and
-        # ``initial_data`` returns ``start_data``, so shaping skips the costly part.
-        data = start_data(picker_kind, record, scope)
+        # No ``data``: Taflor asks ``initial_data`` for it, and only when it creates or
+        # copies a token, so a table's state and its shapes skip the health breakdown.
         fields = {}
         if picker_kind in (KIND_CHARACTER, KIND_NPC):
             mirrored = values_for_table(
@@ -777,7 +800,14 @@ class PhaseSixTokens:
                 "initiative": initiative_of(record, scope),
                 "reveals_fog": False,
             }
-        return SourceRecord(ref=ref, data=data, **fields)
+        return SourceRecord(ref=ref, **fields)
+
+    def initial_data(self, table, ref):
+        """The ``data`` a new token of ``ref`` or a copy starts with (``start_data``):
+        Taflor asks for it only then (since 0.7.1). LookupError as ``resolve``."""
+        scope = bridge.scope_of(table)
+        picker_kind, record = self._get(scope, ref)
+        return start_data(picker_kind, record, scope)
 
     def image(self, table, ref, user, size):
         """The source's whole picture. The core shows it only to whoever sees the token."""
@@ -871,8 +901,8 @@ def extend_object(obj, for_gm):
     if ref is None or ref.provider != PROVIDER_ID or ref.kind != REF_FOE:
         return {}
     pk = number(ref.id)
-    # Taflor extends each object for the GM and for the players, and a table holds a
-    # foe's tokens several times: one query per foe and table instance.
+    # A table holds a foe's tokens several times, and Taflor extends each object once
+    # per role it shapes it for: one query per foe and table instance.
     foes = bridge.table_memo(obj.table, "foes")
     if pk not in foes:
         foes[pk] = Foe.objects.filter(pk=pk).values("role", "tier").first()

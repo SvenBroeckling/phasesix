@@ -97,6 +97,8 @@ class SeedDefaultTableTests(TestCase):
         )
         (pc,) = pcs
         self.assertEqual((pc.layer, pc.name), ("tokens", self.character.name))
+        # It starts with the character's health (initial_data).
+        self.assertEqual(pc.data["health"]["value"], self.character.health)
         # The player owns their character's token (through its source); NPCs and foes
         # have no owner.
         self.assertEqual(owners(pc), (self.player.pk,))
@@ -207,7 +209,7 @@ class SeedDefaultTableTests(TestCase):
             )
         after = count()
         # One api.create_objects for all tokens and notes (Taflor G24) costs the same for
-        # any count. What still grows is the provider's resolve of each source (about 8
-        # queries for a foe), which is the provider's to batch.
+        # any count. What still grows is the provider's resolve and initial_data of each
+        # source, which is the provider's to batch.
         self.assertLessEqual((after - before) / 5, 10)
         self.assertLessEqual(before, 100)

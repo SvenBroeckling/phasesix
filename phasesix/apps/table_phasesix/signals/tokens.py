@@ -157,12 +157,18 @@ def status_effect_changed(sender, instance, raw=False, **kwargs):
 def _state(model, pk):
     """The source and what its tokens mirror of it, read again; None once it's gone."""
     if model is CharacterFoe:
-        pet = CharacterFoe.objects.select_related("foe").filter(pk=pk).first()
-        return None if pet is None else (pet, sources.pet_state(pet))
+        pet = (
+            CharacterFoe.objects.select_related("foe", "character")
+            .filter(pk=pk)
+            .first()
+        )
+        return None if pet is None else (pet, sources.pet_state(sources.shared(pet)))
     character = Character.objects.select_related("lineage").filter(pk=pk).first()
-    return (
-        None if character is None else (character, sources.character_state(character))
-    )
+    if character is None:
+        return None
+    # The instance the broadcasts' resolves reuse, with its modifier ledger.
+    character = sources.shared(character)
+    return character, sources.character_state(character)
 
 
 def sync_tokens(model, pk, keys=None, dry_run=False):
@@ -177,7 +183,7 @@ def sync_tokens(model, pk, keys=None, dry_run=False):
     if not api.objects_with_source(ref).exists():
         return []
     # sync_source forgets the source's cached record, so each table's broadcast resolves
-    # it again: with the state remembered, that costs no second health breakdown.
+    # it again: with the states remembered, its initiative is computed once.
     with sources.remembered_states():
         found = _state(model, pk)
         if found is None:
