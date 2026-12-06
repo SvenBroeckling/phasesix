@@ -102,6 +102,7 @@ def prompts(user):
         "plot": {"plot": "<id>"},
         "world": {"world": "<slug>", "lang": lang},
         "data": {},
+        "table": {"scope": "/campaigns/<slug>"},
     }
     return [
         {
