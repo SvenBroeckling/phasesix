@@ -1,6 +1,7 @@
 /* The Sternlos skin of the table (skin-phasesix:sternlos), loaded with the skin. Plain CSS from the frozen
    apps/table of PhaseSix (main 9736df88): the brand layer theme/table_sternlos.scss compiled, dark, and
-   its part of table/css/brand.css.
+   its part of table/css/brand.css. Taflor marks the table's root with the skin's id (`:` as `--`,
+   SPEC §7.6), so every rule but the fonts is scoped to .table-root[data-skin="skin-phasesix--sternlos"].
    Sternlos: slanted condensed sign lettering, sharp corners and teal HUD brackets. */
 
 /* ---- Fonts: the body's Noto Sans and the brand's heading face, as the site has them ---------- */
@@ -71,7 +72,7 @@
 
 /* ---- The brand's Bootstrap variables that the table's CSS reads besides the skin tokens ------- */
 
-:root {
+.table-root[data-skin="skin-phasesix--sternlos"] {
   --bs-black: #000;
   --bs-black-rgb: 0, 0, 0;
   --bs-body-bg: #0b0a10;
@@ -99,22 +100,21 @@
   --bs-white-rgb: 255, 255, 255;
 }
 
-/* The brand's chrome. The old rules were keyed on [data-table-brand]; this stylesheet comes only
-   with its skin, so they are keyed on :root, which keeps their specificity. */
+/* The brand's chrome: the old rules were keyed on [data-table-brand], these on the skin. */
 
 /* ---- Sternlos: the advert city's chrome -------------------------------------------------------- */
 
 /* Slanted condensed sign lettering on the headings and labels, as on the site (sternlos.scss). */
-:root .table-panel__title,
-:root .table-views__head,
-:root .table-menu__heading,
-:root .table-presence__title,
-:root .table-looks__title,
-:root .table-dice-prefs__heading,
-:root .table-frame-picker__heading,
-:root .table-character-panel__title,
-:root .table-gminfo-card__title,
-:root .table-initiative__title {
+.table-root[data-skin="skin-phasesix--sternlos"] .table-panel__title,
+.table-root[data-skin="skin-phasesix--sternlos"] .table-views__head,
+.table-root[data-skin="skin-phasesix--sternlos"] .table-menu__heading,
+.table-root[data-skin="skin-phasesix--sternlos"] .table-presence__title,
+.table-root[data-skin="skin-phasesix--sternlos"] .table-looks__title,
+.table-root[data-skin="skin-phasesix--sternlos"] .table-dice-prefs__heading,
+.table-root[data-skin="skin-phasesix--sternlos"] .table-frame-picker__heading,
+.table-root[data-skin="skin-phasesix--sternlos"] .table-character-panel__title,
+.table-root[data-skin="skin-phasesix--sternlos"] .table-gminfo-card__title,
+.table-root[data-skin="skin-phasesix--sternlos"] .table-initiative__title {
   font-family: var(--table-heading-font, inherit);
   font-style: italic;
   letter-spacing: 0.05em;
@@ -123,12 +123,12 @@
 
 /* Sharp corners and teal augmented-reality brackets in the four corners of every floating panel
    (gradients over the panel's own background colour; nothing is clipped or animated). */
-:root .table-menu,
-:root .table-frame-picker__menu,
-:root .table-hud__bar,
-:root .table-toast,
-:root .table-panel,
-:root .table-gminfo-card {
+.table-root[data-skin="skin-phasesix--sternlos"] .table-menu,
+.table-root[data-skin="skin-phasesix--sternlos"] .table-frame-picker__menu,
+.table-root[data-skin="skin-phasesix--sternlos"] .table-hud__bar,
+.table-root[data-skin="skin-phasesix--sternlos"] .table-toast,
+.table-root[data-skin="skin-phasesix--sternlos"] .table-panel,
+.table-root[data-skin="skin-phasesix--sternlos"] .table-gminfo-card {
   --sternlos-hud: rgba(86, 191, 198, 0.5);
 
   border-radius: 0;
@@ -151,10 +151,10 @@
 }
 
 /* The tool bar is a quiet sign: a thin magenta frame, no glow (ST4: the brighter version overloaded the eye). */
-:root .table-hud__bar {
+.table-root[data-skin="skin-phasesix--sternlos"] .table-hud__bar {
   border-color: rgba(var(--table-accent-rgb), 0.4);
 }
 
-:root .table-gminfo-card {
+.table-root[data-skin="skin-phasesix--sternlos"] .table-gminfo-card {
   box-shadow: 0 18px 50px rgba(var(--table-black-rgb), 0.6);
 }

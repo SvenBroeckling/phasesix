@@ -162,12 +162,14 @@ restrained brand-specific overrides.
   start page. The user found the brighter version sensory overloading: no
   striped caution bands, no glowing buttons, cards or tabs, thin lines as
   separators. Nothing moves or flickers: the user found an animated rain
-  annoying and slow. Its table chrome lives in
-  `apps/table/static/table/css/brand.css`. It is dark only, like every brand.
-- A new brand also needs: its choice in `World.SCSS_FILE_CHOICES`,
-  `table_<brand>.scss` plus
-  `apps/table/brand.py`'s `TABLE_BRANDS`, its heading font in `base.html` and
-  `table/_brand_css.html`, `sandbox.BRAND_LOOKS`, `OG_STYLES`
+  annoying and slow. Its table chrome lives in its table skin,
+  `apps/table_phasesix/plugins/skin-phasesix/sternlos.css`. It is dark only, like every brand.
+- A new brand also needs: its choice in `World.SCSS_FILE_CHOICES`, its heading
+  font in `base.html`, a table skin in the host plugin
+  `apps/table_phasesix/plugins/skin-phasesix/` (`skins.json`, `<brand>.css`
+  scoped to `.table-root[data-skin="skin-phasesix--<brand>"]`, its fonts, the
+  labels) plus `apps/table_phasesix/brand.py`'s `TABLE_BRANDS`,
+  `sandbox.BRAND_LOOKS`, `OG_STYLES`
   (`apps/portal/wrapup/og_image.py`) and `EMAIL_THEMES` (`apps/portal/email.py`,
   keyed by the world's extension identifier). The character sheet PDF's look
   comes from the rulebook's sheet build (`WorldBook.character_sheet_pdf_*`);
