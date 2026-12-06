@@ -148,7 +148,7 @@ def roll_and_send(
         save_to=save_to,
         minimum_roll=minimum_roll,
         user=user,
-        foe_token_id=foe_token_id,
+        token_id=foe_token_id,
         can_crit=can_crit,
     )
     return roll_obj.get_dice_list() if roll_obj is not None else None
@@ -163,7 +163,7 @@ def send_roll(
     save_to=None,
     minimum_roll=None,
     user=None,
-    foe_token_id=None,
+    token_id=None,
     character_foe_id=None,
     can_crit=True,
 ) -> Roll | None:
@@ -171,7 +171,9 @@ def send_roll(
 
     None means nothing was rolled: the campaign rolls with real dice
     (``roll_on_site`` is off). ``character_foe_id`` is the pet a roll of its
-    owner's character is for (saved on the ``Roll``). The dice follow the
+    owner's character is for (saved on the ``Roll``). ``token_id`` is the table
+    token the dice land on: a foe token (``roll_and_send``'s ``foe_token_id``) or
+    a token of that pet (its panel), checked by ``rolls.landing_token``. The dice follow the
     ``phasesix`` rules of the tables (``table_phasesix.dice``); the campaign
     page lists them highest first, as before.
     """
@@ -207,7 +209,7 @@ def send_roll(
             ctx["character"].save()
 
         _send_to_channel(ctx, roll_obj, latest_initiative=latest_initiative)
-        broadcast_roll(roll_obj, result, user=user, foe_token_id=foe_token_id)
+        broadcast_roll(roll_obj, result, user=user, token_id=token_id)
         _send_to_discord(
             roll_obj, ctx["character_name"], ctx["character"], ctx["campaign"]
         )

@@ -605,32 +605,36 @@ class PetPanelTests(TestCase):
                 self.assertEqual(response.status_code, 404)
 
     def test_owner_and_gm_roll_the_pets_action_on_its_token(self, send, *_):
+        # Two tokens of the pet: the dice land on the one whose panel rolled, whichever
+        # has the lower id (Taflor's pick without a named token).
         second = place(self.table, self.pet, self.gm)
-        url_kwargs = {"pk": second.pk, "action_pk": self.bite.pk}
         for user in (self.player, self.gm):
-            with self.subTest(user=user.username):
-                send.reset_mock()
-                self.client.force_login(user)
-                with self.captureOnCommitCallbacks(execute=True):
-                    # Dice the client names are ignored.
-                    response = self.client.post(
-                        self.url("table:pet_action_roll", **url_kwargs),
-                        {"roll": "999d6", "character": self.other_character.pk},
+            for token in (self.pet_token, second):
+                with self.subTest(user=user.username, token=token.pk):
+                    send.reset_mock()
+                    self.client.force_login(user)
+                    url = self.url(
+                        "table:pet_action_roll", token.pk, action_pk=self.bite.pk
                     )
-                self.assertEqual(response.json()["status"], "ok")
-                saved = Roll.objects.get(pk=response.json()["roll_id"])
-                self.assertEqual(
-                    (saved.campaign, saved.character, saved.character_foe),
-                    (self.campaign, self.character, self.pet),
-                )
-                self.assertEqual(saved.roll_string, "4d6")
-                self.assertEqual(saved.header, "Rex: Biss")
-                message = self.rolled(send)
-                self.assertEqual(message["token_id"], str(second.pk))
-                self.assertEqual(message["roller"], "Rex")
-                self.assertEqual(message["actor"], api.source_of(second).as_dict())
-                self.assertEqual(saved.entry["roll_id"], message["roll_id"])
-                self.assertNotIn("initiative", message)
+                    with self.captureOnCommitCallbacks(execute=True):
+                        # Dice the client names are ignored.
+                        response = self.client.post(
+                            url, {"roll": "999d6", "character": self.other_character.pk}
+                        )
+                    self.assertEqual(response.json()["status"], "ok")
+                    saved = Roll.objects.get(pk=response.json()["roll_id"])
+                    self.assertEqual(
+                        (saved.campaign, saved.character, saved.character_foe),
+                        (self.campaign, self.character, self.pet),
+                    )
+                    self.assertEqual(saved.roll_string, "4d6")
+                    self.assertEqual(saved.header, "Rex: Biss")
+                    message = self.rolled(send)
+                    self.assertEqual(message["token_id"], str(token.pk))
+                    self.assertEqual(message["roller"], "Rex")
+                    self.assertEqual(message["actor"], api.source_of(token).as_dict())
+                    self.assertEqual(saved.entry["roll_id"], message["roll_id"])
+                    self.assertNotIn("initiative", message)
 
     def test_a_sheet_roll_carries_the_rollers_prefixed_skin_and_effects(self, send, *_):
         """No PhaseSix code picks a dice skin: the tray shows the roller's own, in the

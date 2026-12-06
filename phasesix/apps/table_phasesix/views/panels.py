@@ -440,8 +440,8 @@ class PetRollView(View):
     the dice, the client sends none.
 
     The roll is its owner's character's, for the pet (``send_roll`` with
-    ``character_foe_id``): it shows on every table of the campaign and lands on the pet's
-    token. An initiative roll is only a roll here: the combat tracker rolls a
+    ``character_foe_id``): it shows on every table of the campaign and lands on the token
+    whose panel rolled. An initiative roll is only a roll here: the combat tracker rolls a
     combatant's initiative itself (Taflor's ``initiative`` of the token source).
     ``{"status": "ok"|"manual", "roll_id"}``; ``manual`` when the campaign rolls real dice.
     """
@@ -477,6 +477,8 @@ class PetRollView(View):
             description,
             user=request.user,
             character_foe_id=pet.pk,
+            # The dice land on the token whose panel rolled.
+            token_id=str(found.token.pk),
         )
         return JsonResponse(
             {"status": "ok" if roll else "manual", "roll_id": roll.pk if roll else None}

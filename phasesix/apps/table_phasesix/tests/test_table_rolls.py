@@ -210,7 +210,7 @@ class SheetRollTests(TestCase):
             campaign_id=self.campaign.pk,
             header="Wolf: Bite",
             user=self.gm,
-            foe_token_id=str(foe_token.pk),
+            token_id=str(foe_token.pk),
         )
         sent = sent_messages(group_send)
         on_first = sent[self.table.gm_group][0]
@@ -221,15 +221,20 @@ class SheetRollTests(TestCase):
         # One roll on every table: one roll_id, the stored entry's.
         self.assertEqual(on_first["roll_id"], on_second["roll_id"])
         self.assertEqual(roll.entry["roll_id"], on_second["roll_id"])
-        # A foe token of another campaign or a malformed id lands nowhere.
+        # A foe token of another campaign, a pet's token for a roll that isn't the pet's
+        # and a malformed id land nowhere.
         group_send.reset_mock()
-        for token_id in (str(make_token(self.master_table, foe=self.foe).pk), "nope"):
+        for token_id in (
+            str(make_token(self.master_table, foe=self.foe).pk),
+            str(make_token(self.table, character_foe=self.pet).pk),
+            "nope",
+        ):
             with self.subTest(token_id=token_id):
                 self.roll(
                     character_id=None,
                     campaign_id=self.campaign.pk,
                     user=self.gm,
-                    foe_token_id=token_id,
+                    token_id=token_id,
                 )
                 for messages in sent_messages(group_send).values():
                     self.assertTrue(all("token_id" not in m for m in messages))
@@ -244,7 +249,7 @@ class SheetRollTests(TestCase):
             campaign_id=self.campaign.pk,
             header="Wolf: Bite",
             user=self.gm,
-            foe_token_id=str(hidden.pk),
+            token_id=str(hidden.pk),
         )
         sent = sent_messages(group_send)
         self.assertEqual(sent[self.table.gm_group][0]["token_id"], str(hidden.pk))
