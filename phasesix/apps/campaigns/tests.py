@@ -1756,6 +1756,15 @@ class PregenJoinTests(TestCase):
             make_token(table, "Wanderer", character=self.wanderer),
             make_token(table, "Hound", character_foe=pet),
         ]
+        # Only members of the table may control a token: "late" plays a PC there.
+        Character.objects.create(
+            name="Late",
+            created_by=self.late,
+            campaign=self.campaign,
+            pronoun=self.hero.pronoun,
+            lineage=self.hero.lineage,
+            currency_map=self.hero.currency_map,
+        )
         for token in tokens:
             # Seeded for the GM who owned it; "late" was added by hand.
             token.controlled_by.add(self.game_master, self.late)

@@ -39,7 +39,7 @@ dependencies = [
     # hiredis: the compiled reply parser, which redis-py uses when it is installed.
     "redis[hiredis]>=8.2.0",
     # The virtual table (SPEC of Taflor §12, the PhaseSix host in apps.table_phasesix).
-    "taflor-server>=0.6.0.dev0",
+    "taflor-server==0.6.0",
     "django-oauth-toolkit>=3.4.2",
 ]
 
@@ -63,11 +63,6 @@ dev = [
 
 [tool.uv.sources]
 django-transmeta = { git = "https://github.com/SvenBroeckling/django-transmeta.git" }
-# During the switch the table comes from the local Taflor checkout (editable), the protocol
-# package with it, since its 0.6.0.dev0 pin is not on PyPI. TODO(SW-release): pin the released
-# taflor-server 0.6.x and drop both path sources before the switch release.
-taflor-server = { path = "/home/sven/projects/programming/python/taflor/server", editable = true }
-taflor-protocol = { path = "/home/sven/projects/programming/python/taflor/protocol", editable = true }
 
 [tool.djlint]
 indent = 2
