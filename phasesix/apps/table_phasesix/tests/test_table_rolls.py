@@ -1,5 +1,5 @@
 """The dice at PhaseSix's tables: the host's dice system, roll log and manual rolls, and
-sheet rolls through ``api.broadcast_roll`` into the roll log."""
+sheet rolls through ``api.broadcast_game_roll`` into the roll log."""
 
 import random
 from unittest import mock
@@ -183,6 +183,23 @@ class SheetRollTests(TestCase):
         self.assertEqual(sent[self.table.gm_group][0]["roller"], "Player character")
         self.assertTrue(roll.entry["hidden"])
 
+    def test_a_visible_token_on_another_table_names_the_roller_there(
+        self, group_send, *_
+    ):
+        hidden = make_token(self.table, "PC", character=self.character)
+        hidden.hidden = True
+        hidden.save(update_fields=["hidden"])
+        second = make_table(self.campaign, "Cellar")
+        visible = make_token(second, "PC", character=self.character)
+        roll = self.roll()
+        sent = sent_messages(group_send)
+        self.assertIsNone(sent[self.table.players_group][0]["roller"])
+        there = sent[second.players_group][0]
+        self.assertEqual(there["roller"], "Player character")
+        self.assertEqual(there["token_id"], str(visible.pk))
+        # The history keeps the roller from every table's players.
+        self.assertTrue(roll.entry["hidden"])
+
     def test_every_table_gets_the_roll_and_a_foe_roll_lands_on_its_token(
         self, group_send, *_
     ):
@@ -201,7 +218,8 @@ class SheetRollTests(TestCase):
         self.assertNotIn("token_id", on_first)
         self.assertEqual(on_second["token_id"], str(foe_token.pk))
         self.assertIsNone(on_first["roller"])
-        # The stored entry is the token's table's.
+        # One roll on every table: one roll_id, the stored entry's.
+        self.assertEqual(on_first["roll_id"], on_second["roll_id"])
         self.assertEqual(roll.entry["roll_id"], on_second["roll_id"])
         # A foe token of another campaign or a malformed id lands nowhere.
         group_send.reset_mock()
