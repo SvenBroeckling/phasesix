@@ -6,6 +6,10 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+### Table
+- Creating a campaign table with many characters, NPCs and foes is faster: its starting
+  layout goes onto the table in one step.
+
 ## [0.6.0] - 2026-12-06
 
 ### Table
