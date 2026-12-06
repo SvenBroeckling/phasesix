@@ -132,7 +132,7 @@
         <ul class="vehicle-damage-results">
           {# The first result is the drive's for every vehicle: engine, team, rowers or rigging (rulebook 2026-11-29). #}
           {% translate "Drive" context "vehicle damage" as engine_label %}{% translate "Steering" context "vehicle damage" as steering_label %}
-          {% include "characters/fragments/_vehicle_damage_result.html" with name=engine_label effect=_("Tempo -1 each") count=row.engine_hits hit="engine_hit" repair="engine_repair" icon="gi-lorc-cog" %}
+          {% include "characters/fragments/_vehicle_damage_result.html" with name=engine_label effect=_("Top speed -1 each") count=row.engine_hits hit="engine_hit" repair="engine_repair" icon="gi-lorc-cog" %}
           {% include "characters/fragments/_vehicle_damage_result.html" with name=steering_label effect=_("Handling -1 each") count=row.steering_hits hit="steering_hit" repair="steering_repair" icon="gi-delapouite-steering-wheel" %}
           <li class="vehicle-damage-result{% if row.is_burning %} is-active{% endif %}">
             <i class="gi gi-carl-olsen-flame" aria-hidden="true"></i>
@@ -152,8 +152,8 @@
 
       <section class="vehicle-gauge vehicle-tempo" aria-labelledby="vehicle-tempo-{{ row.pk }}">
         <div class="vehicle-gauge-head">
-          <h4 class="vehicle-gauge-label" id="vehicle-tempo-{{ row.pk }}">{% trans "Tempo" %}</h4>
-          {% trans "Tempo" as label %}{% include "characters/fragments/_vehicle_rule_help.html" with topic="speed" %}
+          <h4 class="vehicle-gauge-label" id="vehicle-tempo-{{ row.pk }}">{% trans "Speed" %}</h4>
+          {% trans "Speed" as label %}{% include "characters/fragments/_vehicle_rule_help.html" with topic="speed" %}
           <span class="vehicle-gauge-value"><strong>{{ values.current_speed }}</strong><span class="vehicle-gauge-of">/{{ values.speed }}</span></span>
         </div>
         {% if values.speed %}
@@ -161,7 +161,7 @@
             {% for step, reached in panel.tempo_steps %}<li class="{% if reached %}is-reached{% endif %}">{{ step }}</li>{% endfor %}
           </ol>
         {% endif %}
-        <p class="visually-hidden">{% blocktrans with current=values.current_speed top=values.speed %}Tempo {{ current }} of {{ top }}{% endblocktrans %}</p>
+        <p class="visually-hidden">{% blocktrans with current=values.current_speed top=values.speed %}Speed {{ current }} of {{ top }}{% endblocktrans %}</p>
         {% if may_edit %}
           <div class="vehicle-steppers">
             <button type="button" class="btn btn-sm vehicle-step"{% if not values.current_speed %} disabled{% endif %}

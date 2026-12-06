@@ -57,7 +57,7 @@ class CharacterVehicle(models.Model):
     engine_hits = models.PositiveSmallIntegerField(
         _("engine hits"),
         default=0,
-        help_text=_("Damage results on the engine: Tempo -1 each."),
+        help_text=_("Damage results on the engine: top speed -1 each."),
     )
     steering_hits = models.PositiveSmallIntegerField(
         _("steering hits"),
@@ -65,14 +65,14 @@ class CharacterVehicle(models.Model):
         help_text=_("Damage results on the steering: Handling -1 each."),
     )
     current_speed = models.PositiveSmallIntegerField(
-        _("current tempo"),
+        _("current speed"),
         default=0,
         # Containers still running the code without the field insert rows
         # during a deploy; the database fills it in for them.
         db_default=0,
         help_text=_(
-            "How fast it goes now, 0 (standing) up to its tempo, the top speed. "
-            "Shooting from it counts this tempo."
+            "How fast it goes now, from 0 (standing still) up to the top speed. "
+            "Shooting from it counts the current speed."
         ),
     )
     is_burning = models.BooleanField(
