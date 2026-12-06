@@ -1,0 +1,225 @@
+/* The Nexus skin of the table (skin-phasesix:nexus), loaded with the skin. Plain CSS from the frozen
+   apps/table of PhaseSix (main 9736df88): the brand layer theme/table_nexus.scss compiled, dark, and
+   its part of table/css/brand.css.
+   Nexus: Oxanium headings and labels, chamfered panels with a glow on the accent edge. */
+
+/* ---- Fonts: the body's Noto Sans and the brand's heading face, as the site has them ---------- */
+
+@font-face {
+  font-display: swap;
+  font-family: "Noto Sans";
+  font-style: normal;
+  font-weight: 400;
+  src: url("fonts/noto-sans-v28-latin-regular.woff2") format("woff2");
+}
+
+@font-face {
+  font-display: swap;
+  font-family: "Noto Sans";
+  font-style: italic;
+  font-weight: 400;
+  src: url("fonts/noto-sans-v28-latin-italic.woff2") format("woff2");
+}
+
+@font-face {
+  font-display: swap;
+  font-family: "Noto Sans";
+  font-style: normal;
+  font-weight: 500;
+  src: url("fonts/noto-sans-v28-latin-500.woff2") format("woff2");
+}
+
+@font-face {
+  font-display: swap;
+  font-family: "Noto Sans";
+  font-style: normal;
+  font-weight: 600;
+  src: url("fonts/noto-sans-v28-latin-600.woff2") format("woff2");
+}
+
+@font-face {
+  font-display: swap;
+  font-family: "Noto Sans";
+  font-style: normal;
+  font-weight: 700;
+  src: url("fonts/noto-sans-v28-latin-700.woff2") format("woff2");
+}
+
+@font-face {
+  font-display: swap;
+  font-family: "Oxanium";
+  font-style: normal;
+  font-weight: 400;
+  src: url("fonts/oxanium-v14-latin-regular.woff2") format("woff2");
+}
+
+@font-face {
+  font-display: swap;
+  font-family: "Oxanium";
+  font-style: normal;
+  font-weight: 500;
+  src: url("fonts/oxanium-v14-latin-500.woff2") format("woff2");
+}
+
+@font-face {
+  font-display: swap;
+  font-family: "Oxanium";
+  font-style: normal;
+  font-weight: 600;
+  src: url("fonts/oxanium-v14-latin-600.woff2") format("woff2");
+}
+
+@font-face {
+  font-display: swap;
+  font-family: "Oxanium";
+  font-style: normal;
+  font-weight: 700;
+  src: url("fonts/oxanium-v14-latin-700.woff2") format("woff2");
+}
+
+/* ---- The brand's Bootstrap variables that the table's CSS reads besides the skin tokens ------- */
+
+:root {
+  --bs-black: #000;
+  --bs-black-rgb: 0, 0, 0;
+  --bs-body-bg: #0E1217;
+  --bs-body-bg-rgb: 14, 18, 23;
+  --bs-body-color: #dee2e6;
+  --bs-body-font-family: "Noto Sans", -apple-system, system-ui, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --bs-danger: #af5fb6;
+  --bs-danger-rgb: 175, 95, 182;
+  --bs-danger-text-emphasis: #cf9fd3;
+  --bs-font-monospace: SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --bs-info: #3db7e8;
+  --bs-info-text-emphasis: #8bd4f1;
+  --bs-primary: #267e89;
+  --bs-primary-rgb: 38, 126, 137;
+  --bs-primary-text-emphasis: #7db2b8;
+  --bs-secondary-color: rgba(222, 226, 230, 0.75);
+  --bs-secondary-text-emphasis: #a7acb1;
+  --bs-success: #6eb35a;
+  --bs-success-text-emphasis: #a8d19c;
+  --bs-tertiary-bg-rgb: 14, 17, 19;
+  --bs-warning: #ffc107;
+  --bs-warning-rgb: 255, 193, 7;
+  --bs-warning-text-emphasis: #ffda6a;
+  --bs-white: #fff;
+  --bs-white-rgb: 255, 255, 255;
+}
+
+/* The brand's chrome. The old rules were keyed on [data-table-brand]; this stylesheet comes only
+   with its skin, so they are keyed on :root, which keeps their specificity. */
+
+/* ---- Nexus: sharp, chamfered panels and a glow on the accent edge ---------------------------- */
+
+/* Oxanium stays readable in small capitals: the labels take it too. */
+:root .table-panel__title,
+:root .table-views__head,
+:root .table-menu__heading,
+:root .table-presence__title,
+:root .table-looks__title,
+:root .table-dice-prefs__heading,
+:root .table-frame-picker__heading,
+:root .table-character-panel__title {
+  font-family: var(--table-heading-font, inherit);
+  letter-spacing: 0.08em;
+}
+
+/* Two corners cut off: top left and bottom right on the HUD bar and toasts. Menus and panels
+   scroll, and their scrollbar runs down the right edge, so they lose the two left corners
+   instead and the scrollbar keeps its ends. */
+:root .table-menu,
+:root .table-frame-picker__menu,
+:root .table-hud__bar,
+:root .table-toast,
+:root .table-panel {
+  --nexus-cut: 9px;
+  --nexus-edge: rgba(var(--table-accent-rgb), 0.6);
+}
+
+/* Browsers with corner-shape (Chromium): a bevel instead of a radius. The border follows it and
+   the box shadows (the access dialog's glow) stay, since nothing is clipped. */
+@supports (corner-shape: bevel) {
+  :root .table-hud__bar,
+  :root .table-toast {
+    border-radius: var(--nexus-cut) 0;
+    corner-shape: bevel;
+  }
+
+  :root .table-menu,
+  :root .table-frame-picker__menu,
+  :root .table-panel {
+    border-radius: var(--nexus-cut) 0 0 var(--nexus-cut);
+    corner-shape: bevel;
+  }
+}
+
+/* Without it (Firefox, Safari): a clip-path. It takes the border and the box shadows along, so
+   the cut edges are drawn as gradient lines in the corners. */
+@supports not (corner-shape: bevel) {
+  :root .table-menu,
+  :root .table-frame-picker__menu,
+  :root .table-hud__bar,
+  :root .table-toast,
+  :root .table-panel {
+    border-radius: 0;
+    background-repeat: no-repeat;
+    background-size: var(--nexus-cut) var(--nexus-cut);
+    background-origin: border-box;
+  }
+
+  :root .table-hud__bar,
+  :root .table-toast {
+    clip-path: polygon(
+      var(--nexus-cut) 0,
+      100% 0,
+      100% calc(100% - var(--nexus-cut)),
+      calc(100% - var(--nexus-cut)) 100%,
+      0 100%,
+      0 var(--nexus-cut)
+    );
+    background-image:
+      linear-gradient(to bottom right, transparent 50%, var(--nexus-edge) 50%, var(--nexus-edge) 62%, transparent 62%),
+      linear-gradient(to top left, transparent 50%, var(--nexus-edge) 50%, var(--nexus-edge) 62%, transparent 62%);
+    background-position:
+      top left,
+      bottom right;
+  }
+
+  :root .table-menu,
+  :root .table-frame-picker__menu,
+  :root .table-panel {
+    clip-path: polygon(
+      var(--nexus-cut) 0,
+      100% 0,
+      100% 100%,
+      var(--nexus-cut) 100%,
+      0 calc(100% - var(--nexus-cut)),
+      0 var(--nexus-cut)
+    );
+    background-image:
+      linear-gradient(to bottom right, transparent 50%, var(--nexus-edge) 50%, var(--nexus-edge) 62%, transparent 62%),
+      linear-gradient(to top right, transparent 50%, var(--nexus-edge) 50%, var(--nexus-edge) 62%, transparent 62%);
+    background-position:
+      top left,
+      bottom left;
+  }
+}
+
+/* The GM info card keeps its corners (the beak to the pin sits outside it) and glows. */
+:root .table-gminfo-card {
+  border-radius: 2px;
+  box-shadow:
+    0 -1px 14px rgba(var(--table-accent-rgb), 0.35),
+    0 0 2.5rem rgba(var(--table-accent-rgb), 0.12),
+    0 18px 50px rgba(var(--table-black-rgb), 0.6);
+}
+
+:root .table-gminfo-card__title {
+  letter-spacing: 0.02em;
+}
+
+:root .table-gminfo-card__sigil {
+  border-radius: 3px;
+  box-shadow: 0 0 10px rgba(var(--table-accent-rgb), 0.35);
+}

@@ -1,0 +1,62 @@
+{
+  "phasesix": {
+    "label": "skin.phasesix",
+    "stylesheet": "phasesix.css",
+    "tokens": {
+      "--table-accent": "#5e86ba",
+      "--table-accent-rgb": "94, 134, 186",
+      "--table-accent-text": "#5e86ba",
+      "--table-text": "#d8e1eb",
+      "--table-muted": "#d8e1ebbf",
+      "--table-danger": "#c76572",
+      "--table-cloth": "#191c20",
+      "--table-panel-rgb": "16, 21, 27",
+      "--table-heading-font": "\"Noto Sans\", system-ui, sans-serif"
+    }
+  },
+  "nexus": {
+    "label": "skin.nexus",
+    "stylesheet": "nexus.css",
+    "tokens": {
+      "--table-accent": "#267e89",
+      "--table-accent-rgb": "38, 126, 137",
+      "--table-accent-text": "#3c8b95",
+      "--table-text": "#dee2e6",
+      "--table-muted": "#dee2e6bf",
+      "--table-danger": "#af5fb6",
+      "--table-cloth": "#1c2025",
+      "--table-panel-rgb": "14, 17, 19",
+      "--table-heading-font": "\"Oxanium\", system-ui"
+    }
+  },
+  "tirakan": {
+    "label": "skin.tirakan",
+    "stylesheet": "tirakan.css",
+    "tokens": {
+      "--table-accent": "#9f784f",
+      "--table-accent-rgb": "159, 120, 79",
+      "--table-accent-text": "#9f784f",
+      "--table-text": "#d2ccc3",
+      "--table-muted": "#d2ccc3bf",
+      "--table-danger": "#914b43",
+      "--table-cloth": "#171717",
+      "--table-panel-rgb": "16, 17, 18",
+      "--table-heading-font": "\"Morris Roman\", system-ui"
+    }
+  },
+  "sternlos": {
+    "label": "skin.sternlos",
+    "stylesheet": "sternlos.css",
+    "tokens": {
+      "--table-accent": "#c577a2",
+      "--table-accent-rgb": "197, 119, 162",
+      "--table-accent-text": "#c577a2",
+      "--table-text": "#e2dfea",
+      "--table-muted": "#aaa4b8",
+      "--table-danger": "#ff6a4d",
+      "--table-cloth": "#1a191e",
+      "--table-panel-rgb": "21, 18, 28",
+      "--table-heading-font": "\"Barlow Condensed\", \"Noto Sans\", system-ui, sans-serif"
+    }
+  }
+}

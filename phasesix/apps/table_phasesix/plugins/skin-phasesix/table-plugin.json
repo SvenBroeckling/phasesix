@@ -1,0 +1,34 @@
+{
+  "manifestVersion": 2,
+  "id": "skin-phasesix",
+  "version": "1.0.0",
+  "kind": "skin",
+  "title": {
+    "en": "PhaseSix skins",
+    "de": "PhaseSix-Skins"
+  },
+  "description": {
+    "en": "The table in the look of the site it is opened on: PhaseSix, Nexus, Tirakan and Sternlos, with their colours, fonts and panel shapes.",
+    "de": "Der Tisch im Aussehen der Seite, auf der er geöffnet wird: PhaseSix, Nexus, Tirakan und Sternlos, mit ihren Farben, Schriften und Formen der Panels."
+  },
+  "license": "GPL-3.0-only",
+  "homepage": "https://phasesix.org/",
+  "protocol": [
+    3
+  ],
+  "labels": {
+    "en": "i18n/en.json",
+    "de": "i18n/de.json"
+  },
+  "contributes": {
+    "skins": {
+      "names": [
+        "phasesix",
+        "nexus",
+        "tirakan",
+        "sternlos"
+      ],
+      "data": "skins.json"
+    }
+  }
+}

@@ -723,6 +723,10 @@ class Roll(models.Model):
     # False for an attack in a mode that cannot crit (burst fire): its 11+ dice
     # are plain successes, in the statistics and wherever the roll is shown.
     can_crit = models.BooleanField(_("can crit"), default=True, db_default=True)
+    # The roll as the table's dice log keeps it (Taflor's log entry, SPEC
+    # §8.5), stored unchanged. Rolls from before the table switch have None,
+    # and the roll log maps them to the entry shape.
+    entry = models.JSONField(_("log entry"), blank=True, null=True)
 
     # statistics
     crit_count = models.IntegerField(_("crit count"), default=0)
