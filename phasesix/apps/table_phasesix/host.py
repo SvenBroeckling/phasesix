@@ -16,6 +16,9 @@
   and the skin of the request's brand (``brand.table_skin``) for everyone; the user's own characters and the sheet and panel URLs for
   the GM and the players. The master table opens locked for its GM. ``SheetProvider`` is not
   implemented: the sheets go through ``host.sheets`` (Taflor docs/reference/host.md).
+- Libraries (§8.6): the table's plot (``providers.adventure``: plot elements, their texts,
+  pictures and scene foes, and keeping a picture as a handout or location) and its world's
+  wiki (``providers.world``), for every campaign and plot table.
 - Dice (§8.5): the ``phasesix`` dice system (``dice_system.PhaseSixDice``) at every table,
   the campaign's rolls as the roll log of its tables (``roll_log.CampaignRollLog``, and with
   it the capability ``rolls``), and every roll by hand where the campaign rolls with real
@@ -29,8 +32,6 @@ Not ported yet, each marked where it belongs:
 - TODO(SW-tokens): the token source provider (characters, NPCs, pets, vehicles, plot and world
   foes; filters, footprints, mirrored keys, pet health write-back, data-key policies) and
   ``extend_object`` (``meta.phasesix``: plot item, foe role and tier).
-- TODO(SW-library): the libraries (plot elements and scene foes, keep as handout or location;
-  wiki pages).
 - TODO(SW-defaults): ``table_created``, the default layout of a new table.
 """
 
@@ -48,6 +49,7 @@ from taflor_server.host import (
 )
 
 from apps.table_phasesix import brand, bridge, dice_system, props, roll_log
+from apps.table_phasesix.providers import adventure, world
 
 HOST_ID = bridge.PROVIDER_ID
 
@@ -209,6 +211,13 @@ class PhaseSixHost(DefaultHost):
         for extend in _extenders():
             meta.update(extend(obj, for_gm))
         return meta
+
+    # -- libraries (SW5) ------------------------------------------------------------
+
+    def library_providers(self, table):
+        if not bridge.scope_of(table).exists:
+            return []
+        return [adventure.AdventureLibrary(), world.WorldLibrary()]
 
     # -- dice (SW6) ----------------------------------------------------------------
 

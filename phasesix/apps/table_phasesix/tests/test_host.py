@@ -254,10 +254,6 @@ class NotPortedTests(TestCase):
         """Picker kinds and filters, resolve (footprints, mirrored keys, owners), private
         portraits, pet health write-back, data-key policies, plot item and foe meta."""
 
-    @skip("TODO(SW-library): the adventure and world libraries")
-    def test_libraries(self):
-        """Plot elements and scene foes, keep as handout or location, wiki pages."""
-
     @skip("TODO(SW-defaults): table_created seeds the default layout")
     def test_default_layout(self):
         """A new campaign table gets the default layout."""
