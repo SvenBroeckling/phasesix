@@ -4665,7 +4665,8 @@ msgstr "Treffer am Motor"
 
 #: apps/characters/models/vehicles.py:60
 msgid "Damage results on the engine: top speed -1 each."
-msgstr "Ergebnisse der Schadenstabelle am Motor, jedes senkt das Tempo um 1."
+msgstr ""
+"Ergebnisse der Schadenstabelle am Motor, jedes senkt das Höchsttempo um 1."
 
 #: apps/characters/models/vehicles.py:63
 msgid "steering hits"
@@ -5488,8 +5489,8 @@ msgid ""
 "1–2: %(drive)s, top speed −1. 3–4: %(steering)s, handling −1. 5: a machinery "
 "fails. 6: fire, 1 structure each round until put out."
 msgstr ""
-"1–2: %(drive)s, Tempo −1. 3–4: %(steering)s, Handling −1. 5: Ein Aufbau "
-"fällt aus. 6: Brand, jede Runde 1 Struktur, bis jemand löscht."
+"1–2: %(drive)s, Höchsttempo −1. 3–4: %(steering)s, Handling −1. 5: Ein "
+"Aufbau fällt aus. 6: Brand, jede Runde 1 Struktur, bis jemand löscht."
 
 #: apps/characters/templates/characters/fragments/_vehicle_actions.html:64
 #: apps/characters/templates/characters/fragments/_vehicle_panel.html:129
@@ -5587,7 +5588,7 @@ msgstr "Schaden"
 
 #: apps/characters/templates/characters/fragments/_vehicle_panel.html:135
 msgid "Top speed -1 each"
-msgstr "Je Treffer Tempo -1"
+msgstr "Je Treffer Höchsttempo -1"
 
 #: apps/characters/templates/characters/fragments/_vehicle_panel.html:136
 msgid "Handling -1 each"
@@ -22313,8 +22314,8 @@ msgstr ""
 "Charakters. Fällt die Struktur auf die Hälfte oder darunter, so würfelt die "
 "Spielleitung einmal auf der Schadenstabelle. Bei 0 ist das Fahrzeug ein "
 "Wrack. Ist es dabei in Fahrt, so crasht es, und alle Insassen nehmen so "
-"viele Treffer, wie das Tempo war. Eine Probe auf Mechanik repariert eine "
-"Struktur je Erfolg, unterwegs aber höchstens die Hälfte der fehlenden."
+"viele Treffer, wie das aktuelle Tempo war. Eine Probe auf Mechanik repariert "
+"eine Struktur je Erfolg, unterwegs aber höchstens die Hälfte der fehlenden."
 
 #: apps/vehicles/rules.py:57
 msgid ""
@@ -22352,7 +22353,8 @@ msgstr ""
 "Sein Höchsttempo, 1 bis 6, nicht in Kilometern pro Stunde. Der Bogen führt, "
 "wie schnell es gerade fährt, von 0 (steht) bis zum Höchsttempo, und ein "
 "Schuss aus dem Fahrzeug rechnet mit diesem Tempo. Bei einer Verfolgung "
-"würfelt das schnellere Fahrzeug pro Tempostufe Vorsprung einen Würfel mehr."
+"würfelt das Fahrzeug mit dem höheren aktuellen Tempo pro Stufe Unterschied "
+"einen Würfel mehr."
 
 #: apps/vehicles/rules.py:98
 msgid ""
@@ -22400,8 +22402,8 @@ msgstr ""
 "Keine Treibstoffanzeige: Zugtiere brauchen Futter. Sie erschrecken leicht. "
 "Fällt in der Nähe ein Schuss, gibt es eine Explosion oder ein Feuer, so "
 "würfelt der Kutscher auf Fahren. Misslingt der Wurf, so gehen die Tiere "
-"durch, das Tempo steigt um 1 und das Handling sinkt um 2, bis jemand sie mit "
-"einer weiteren Probe beruhigt."
+"durch, das aktuelle Tempo steigt um 1 und das Handling sinkt um 2, bis "
+"jemand sie mit einer weiteren Probe beruhigt."
 
 #: apps/vehicles/rules.py:154
 msgid ""
@@ -22409,7 +22411,7 @@ msgid ""
 "by the weather."
 msgstr ""
 "Keine Treibstoffanzeige: Segel brauchen Wind. Die Spielleitung legt das "
-"Tempo je nach Wetter auf 1 bis 3 fest."
+"Höchsttempo je nach Wetter auf 1 bis 3 fest."
 
 #: apps/vehicles/rules.py:164
 msgid ""
@@ -22421,8 +22423,8 @@ msgid ""
 msgstr ""
 "Fällt die Struktur auf die Hälfte oder darunter, so würfelt die Spielleitung "
 "einmal mit einem W6. Bei 1–2 trifft es den Antrieb (Motor, Zugtiere, Ruderer "
-"oder Takelage), das Tempo sinkt um 1. Bei 3–4 trifft es die Lenkung, das "
-"Handling sinkt um 1. Bei 5 fällt ein Aufbau aus, und bei 6 brennt das "
+"oder Takelage), das Höchsttempo sinkt um 1. Bei 3–4 trifft es die Lenkung, "
+"das Handling sinkt um 1. Bei 5 fällt ein Aufbau aus, und bei 6 brennt das "
 "Fahrzeug und verliert jede Runde 1 Struktur, bis jemand löscht. Die Folgen "
 "zählen zusammen. Eine Probe auf Mechanik mit Mindestwurf +1 behebt eine "
 "davon."
