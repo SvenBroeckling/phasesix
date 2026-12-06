@@ -50,7 +50,6 @@ from apps.knowledge.docs import (
 )
 from apps.knowledge.kinds import content_warnings
 from apps.knowledge.kinds.plots import PlotView, foe_tags, joined
-from apps.knowledge.kinds.tables import tables_line
 from apps.knowledge.kinds.world import image_prompt_path, page_path, readable_worlds
 from apps.plots.models import Plot
 from apps.rules.models import Foe
@@ -819,9 +818,8 @@ class CampaignDoc(Doc):
         )
         if limits_section:
             sections.append(limits_section)
-        if editable:
-            tables = link("campaign-tables", campaign=campaign.slug)
-            sections.append("## Virtual tables\n\n" + tables_line(tables))
+        # TODO(SW-mcp): the "Virtual tables" section and the "tables" link, once the
+        # tables are documents again (Taflor docs layer).
         body = "\n\n".join(sections)
         return document(
             "campaign",
@@ -845,9 +843,6 @@ class CampaignDoc(Doc):
             characters=[pc.path for pc in pcs],
             foes=link("campaign-foes", campaign=campaign.slug),
             **homebrew_list_links("campaign", campaign=campaign.slug),
-            tables=link("campaign-tables", campaign=campaign.slug)
-            if editable
-            else None,
         )
 
     def write(self, fields):

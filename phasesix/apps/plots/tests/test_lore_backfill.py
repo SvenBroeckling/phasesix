@@ -18,7 +18,7 @@ from apps.rules.models import (
     Template,
     TemplateCategory,
 )
-from apps.table.models import Table, TableObject
+from apps.table_phasesix.tests.utils import TableObject, make_table, make_token
 
 backfill = import_module("apps.plots.migrations.0032_backfill_master_foe_lore")
 
@@ -78,10 +78,8 @@ class MasterFoeLoreBackfillTests(TestCase):
         cls.npc = cls.create_character("Hermit", plot=cls.master)
         cls.element.npc.add(cls.npc)
         cls.npc.characterfoe_set.create(foe=cls.spider)
-        table = Table.objects.create(plot=cls.master, name="Cellar")
-        cls.token = TableObject.objects.create(
-            table=table, kind=TableObject.KIND_TOKEN, name="Ferret", foe=cls.ferret
-        )
+        table = make_table(cls.master, "Cellar")
+        cls.token = make_token(table, "Ferret", foe=cls.ferret)
 
     @classmethod
     def create_campaign(cls, name):
@@ -146,8 +144,9 @@ class MasterFoeLoreBackfillTests(TestCase):
         )
         self.assertEqual(set(self.element.foes.all()), {ferret, self.wolf})
         self.assertEqual(self.npc.characterfoe_set.get().foe, spider)
-        self.token.refresh_from_db()
-        self.assertEqual(self.token.foe, ferret)
+        token = TableObject.objects.get(pk=self.token.pk)
+        self.assertEqual(token.phasesix_link.foe, ferret)
+        self.assertEqual(token.source["id"], str(ferret.pk))
 
     def test_it_runs_with_translations_deactivated_as_in_migrate(self):
         with translation.override(None):

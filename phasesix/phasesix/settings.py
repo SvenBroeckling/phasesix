@@ -104,7 +104,10 @@ INSTALLED_APPS = [
     "apps.content_warnings",
     "apps.potions",
     "apps.api",
-    "apps.table",
+    # The virtual table is Taflor (label "table"); apps.table_phasesix is PhaseSix's host for it.
+    "taflor_server",
+    "apps.table_links",
+    "apps.table_phasesix",
     "apps.knowledge",
     "apps.search",
 ]
@@ -305,6 +308,8 @@ LOGGING = {
             "propagate": False,
         },
         "django.request": {"handlers": ["request_console"], "level": "WARNING"},
+        # Content Security Policy violations of the table page, in the web log.
+        "taflor_server.csp": {"handlers": ["request_console"], "level": "WARNING"},
     },
 }
 
@@ -415,6 +420,8 @@ STATICFILES_FINDERS = [
     "django.contrib.staticfiles.finders.FileSystemFinder",
     "django.contrib.staticfiles.finders.AppDirectoriesFinder",
     "compressor.finders.CompressorFinder",
+    # The table's bundled client plugins (Taflor).
+    "taflor_server.bundled.BundledPluginsFinder",
 ]
 
 COMPRESS_ENABLED = not DEBUG
@@ -426,13 +433,71 @@ MEDIA_ROOT = os.path.join(
     BASE_DIR, os.environ.get("MEDIA_ROOT_RELATIVE", "media_files")
 )
 
-# Size limit of files uploaded to a virtual table (apps.table).
+# The virtual table (Taflor): PhaseSix's host for it.
+TABLE_HOST = "apps.table_phasesix.host.PhaseSixHost"
+# The host's own table plugins (the phasesix system plugin, its skins and panels), one
+# folder per plugin, bundled and served like Taflor's (Taflor docs/how-to/host-plugins.md).
+TABLE_HOST_PLUGIN_DIRS = [os.path.join(BASE_DIR, "apps", "table_phasesix", "plugins")]
+# The table migrations of the retired apps.table, up to its pass-1 set (Taflor SPEC §14.3):
+# `manage.py taflor_adopt_tables` checks them on the switch and records Taflor's
+# 0001_taflor_initial instead.
+TABLE_ADOPTED_MIGRATIONS = [
+    "0001_initial",
+    "0002_scene_kind",
+    "0003_dice_preferences",
+    "0004_remove_scene_kind",
+    "0005_table_settings",
+    "0006_measure_kind",
+    "0007_combat",
+    "0008_pet_tokens",
+    "0009_table_props",
+    "0010_seed_table_props",
+    "0011_prop_credits",
+    "0012_tableobject_foe",
+    "0013_copy_campaign_foes",
+    "0014_remove_tableobject_campaign_foe",
+    "0015_table_start_view",
+    "0016_tableobject_path_kind",
+    "0017_table_plot",
+    "0018_cloth_pattern",
+    "0019_remove_table_cloth_mode",
+    "0020_table_preferences",
+    "0021_strip_token_border_style",
+    "0022_table_preferences_color_cursor",
+    "0023_dice_effect_tint",
+    "0024_tableobject_fog_explored",
+    "0025_tableobject_fogged",
+    "0026_savedview",
+    "0027_add_marker_kind",
+    "0028_effect_marker_size",
+    "0029_gminfo_kind",
+    "0030_convert_gm_notes",
+    "0031_table_preferences_trail_style",
+    "0032_die_kind",
+    "0033_plot_item_links",
+    "0034_tableobject_character_vehicle",
+    "0035_pass1_expand",
+    "0036_pass1_backfill",
+    "0037_pass1_contract",
+    "0038_pass1_userprefs",
+]
+# The table page's Content Security Policy stays report-only until the reports
+# (logger taflor_server.csp) are quiet for a while; then "enforce".
+TABLE_CSP = "report-only"
+# The reverse proxy in front of the app, whose X-Forwarded-For the table trusts
+# for client addresses (comma-separated addresses or networks).
+TABLE_TRUSTED_PROXIES = [
+    proxy.strip()
+    for proxy in os.environ.get("TABLE_TRUSTED_PROXIES", "").split(",")
+    if proxy.strip()
+]
+# Size limit of files uploaded to a virtual table.
 TABLE_MAX_UPLOAD_MB = 50
 # Uploaded table images are downscaled to this size on their longest side.
 TABLE_MAX_IMAGE_PX = 4096
 # Larger images are refused before decoding (decompression bombs).
 TABLE_MAX_IMAGE_PIXELS = 64_000_000
-# Importing 3D props from free sites in the admin (apps.table.prop_import).
+# Importing 3D props from free sites in the admin (taflor_server.prop_import).
 # Poly Haven needs no key; without a key the other site is not offered.
 POLY_PIZZA_API_KEY = os.environ.get("POLY_PIZZA_API_KEY", "")
 SKETCHFAB_API_TOKEN = os.environ.get("SKETCHFAB_API_TOKEN", "")

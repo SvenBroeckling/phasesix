@@ -18,10 +18,8 @@ from apps.characters.dice import roll
 from apps.characters.models import Character
 from apps.plots.models import Handout, Location
 from apps.rules.models import Foe
-from apps.table import presence, sources
-from apps.table.dice import broadcast_roll, foe_token_of
-from apps.table.models import Table
-from apps.table.protocol import show_on_campaign_tables
+from apps.table_phasesix import showcase
+from apps.table_phasesix.rolls import broadcast_roll, foe_token_of
 
 logger = logging.getLogger(__name__)
 
@@ -247,10 +245,10 @@ class DiceConsumer(WebsocketConsumer):
     }
     # What the table's image showcase calls the revealed item.
     showcase_kinds = {
-        "show_npc": sources.KIND_NPC,
-        "show_handout": sources.KIND_HANDOUT,
-        "show_location": sources.KIND_LOCATION,
-        "show_foe": sources.KIND_PLOT_FOE,
+        "show_npc": showcase.KIND_NPC,
+        "show_handout": showcase.KIND_HANDOUT,
+        "show_location": showcase.KIND_LOCATION,
+        "show_foe": showcase.KIND_PLOT_FOE,
     }
 
     def connect(self):
@@ -384,19 +382,16 @@ class DiceConsumer(WebsocketConsumer):
             self.room_name,
             {
                 "type": "plot_item_reveal",
-                "table_ids": list(
-                    Table.objects.filter(campaign_id=campaign.pk).values_list(
-                        "pk", flat=True
-                    )
-                ),
+                # Who sits at one of the campaign's tables sees it there.
+                "table_user_ids": sorted(showcase.users_at_tables(campaign)),
                 "message": {"image_url": item.image.url, "name": item.name},
             },
         )
         # The campaign's tables show it too, in their showcase; a failure there
         # must not cost the campaign page its reveal.
         try:
-            show_on_campaign_tables(
-                campaign, sources.showcase(self.showcase_kinds[message_type], item)
+            showcase.show_on_campaign_tables(
+                campaign, showcase.showcase(self.showcase_kinds[message_type], item)
             )
         except Exception:
             logger.exception("Could not show %s on the campaign's tables", item)
@@ -411,9 +406,7 @@ class DiceConsumer(WebsocketConsumer):
 
     def plot_item_reveal(self, event):
         user = self.user
-        if user.is_authenticated and presence.user_at_any_table(
-            user.pk, event["table_ids"]
-        ):
+        if user.is_authenticated and user.pk in event["table_user_ids"]:
             return
         self.send(
             text_data=json.dumps(

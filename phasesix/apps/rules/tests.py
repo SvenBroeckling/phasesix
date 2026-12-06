@@ -35,6 +35,7 @@ from apps.rules.models import (
     modifiers_for_qs,
 )
 from apps.rules.templatetags.rules_extras import object_modifiers, replace_wiki_tags
+from apps.table_phasesix.tests.utils import make_table, make_token
 from apps.worlds.models import WikiPage, WikiPageImage, World
 from phasesix.test_utils import admin_change_form_data
 
@@ -1248,8 +1249,8 @@ class FoeMergeTests(TestCase):
         cls.foe_type = foe_type
 
     def setUp(self):
+
         from apps.plots.models import PlotElementFoe, PlotFoe
-        from apps.table.models import Table, TableObject
 
         self.old = Foe.objects.create(name_de="Wolf", slug="wolf", type=self.foe_type)
         self.new = Foe.objects.create(
@@ -1270,10 +1271,8 @@ class FoeMergeTests(TestCase):
         self.character_foe = CharacterFoe.objects.create(
             character=self.character, foe=self.old, name="Fang"
         )
-        table = Table.objects.create(campaign=self.campaign, name="Lichtung")
-        self.token = TableObject.objects.create(
-            table=table, kind=TableObject.KIND_TOKEN, foe=self.old
-        )
+        table = make_table(self.campaign, "Lichtung")
+        self.token = make_token(table, "Token", foe=self.old)
         self.copy = Foe.objects.create(
             name_de="Wolf", slug="wolf-copy", type=self.foe_type, copied_from=self.old
         )
@@ -1289,7 +1288,10 @@ class FoeMergeTests(TestCase):
             ),
             "pool": sorted(PlotFoe.objects.values_list("foe__slug", flat=True)),
             "character": CharacterFoe.objects.get(pk=self.character_foe.pk).foe.slug,
-            "token": type(self.token).objects.get(pk=self.token.pk).foe.slug,
+            "token": type(self.token)
+            .objects.get(pk=self.token.pk)
+            .phasesix_link.foe.slug,
+            "source": type(self.token).objects.get(pk=self.token.pk).source["id"],
             "copy": Foe.objects.get(pk=self.copy.pk).copied_from.slug,
             "old": Foe.objects.filter(slug="wolf").exists(),
         }
@@ -1306,6 +1308,7 @@ class FoeMergeTests(TestCase):
                 "pool": ["core-wolf"],
                 "character": "core-wolf",
                 "token": "core-wolf",
+                "source": str(self.new.pk),
                 "copy": "core-wolf",
                 "old": False,
             },
@@ -1325,7 +1328,7 @@ class FoeMergeTests(TestCase):
         text = out.getvalue()
         self.assertIn("wolf -> core-wolf (dry run)", text)
         self.assertIn("plots.PlotElementFoe.foe: would repoint 1, would merge 1", text)
-        self.assertIn("table.TableObject.foe: would repoint 1", text)
+        self.assertIn("table_links.ObjectLink.foe: would repoint 1", text)
         self.assertIn("would delete wolf with 1 Foe, 1 FoeAction", text)
         # The generic command applies the foe's rules (slugs, counts, wiki page).
         generic = StringIO()

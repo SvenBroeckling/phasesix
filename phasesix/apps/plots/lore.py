@@ -246,7 +246,7 @@ def repoint(mapping, *, plot=None, npcs=None, tables=(), campaign=None):
     from apps.plots.models import PlotElementFoe, PlotFoe
     from apps.potions.models import Recipe
     from apps.rules.models import Foe, Template
-    from apps.table.models import TableObject
+    from apps.table_phasesix import bridge
 
     pairs = _pk_pairs(mapping)
     if not pairs:
@@ -278,7 +278,9 @@ def repoint(mapping, *, plot=None, npcs=None, tables=(), campaign=None):
                 _repoint_npc_relation(path, npc_ids, pairs)
             _repoint_vehicle_installations(npc_ids, pairs)
         if tables:
-            _update(TableObject.objects.filter(table__in=tables), "foe_id", foes)
+            bridge.relink(
+                bridge.object_model().objects.filter(table__in=tables), "foe", foes
+            )
         if campaign is not None:
             _update(
                 CampaignRecipe.objects.filter(campaign=campaign),
@@ -384,7 +386,7 @@ def adopt_lore(master, clone, campaign, npcs):
     so adopting it twice does not duplicate them; the rest is copied, written
     by the campaign's game master. The adopting ``clone`` of the master and
     its ``npcs`` link the copies afterwards. Tables copied later pass the
-    mapping to ``repoint`` (``apps.table.cloning.clone_table``).
+    mapping to ``repoint`` (``apps.table_phasesix.cloning.clone_table``).
     """
     lore = [obj for queryset in master.lore().values() for obj in queryset]
     mapping = copy_homebrew(
@@ -466,7 +468,7 @@ def inside_q(relation, campaign_ids, plot_ids):
     from apps.campaigns.models import Campaign, CampaignRecipe
     from apps.characters.models import CharacterVehicleMachinery
     from apps.plots.models import Plot, PlotElement, PlotElementFoe, PlotFoe
-    from apps.table.models import TableObject
+    from apps.table_links.models import ObjectLink
 
     model, name = relation.related_model, relation.field.name
     characters = Q(campaign__in=campaign_ids) | Q(plot__in=plot_ids)
@@ -487,8 +489,10 @@ def inside_q(relation, campaign_ids, plot_ids):
         (PlotElement, "foes"): Q(plot__in=plot_ids),
         (PlotFoe, "foe"): Q(plot__in=plot_ids),
         (Plot, "foes"): Q(pk__in=plot_ids),
-        (TableObject, "foe"): Q(table__campaign__in=campaign_ids)
-        | Q(table__plot__in=plot_ids),
+        (ObjectLink, "foe"): Q(
+            table_object__table__game__phasesix_scope__campaign__in=campaign_ids
+        )
+        | Q(table_object__table__game__phasesix_scope__plot__in=plot_ids),
         (CampaignRecipe, "recipe"): Q(campaign__in=campaign_ids),
         # Machinery installed on the characters' vehicles (_repoint_vehicle_installations).
         (CharacterVehicleMachinery, "machinery"): Q(
@@ -573,7 +577,7 @@ def turn_canon_into_lore(master, objects):
     visible scene link shows, both repointed to it; the game master shows the
     rest.
     """
-    from apps.table.models import Table
+    from apps.table_phasesix import bridge
 
     plan = canon_to_lore_plan(master, objects)
     with transaction.atomic():
@@ -582,7 +586,7 @@ def turn_canon_into_lore(master, objects):
             lore,
             plot=master,
             npcs=master.plot_npc_set.all(),
-            tables=list(master.tables.all()),
+            tables=list(bridge.tables_of(master)),
         )
         for plot in plan["adopters"]:
             campaign = plot.campaign
@@ -596,7 +600,7 @@ def turn_canon_into_lore(master, objects):
                 {original: copies[copy] for original, copy in lore.items()},
                 plot=plot,
                 npcs=Character.objects.filter(Q(plot=plot) | Q(campaign=campaign)),
-                tables=list(Table.objects.filter(Q(campaign=campaign) | Q(plot=plot))),
+                tables=[*bridge.tables_of(campaign), *bridge.tables_of(plot)],
                 campaign=campaign,
             )
         for entry in plan["objects"]:

@@ -18,11 +18,6 @@ from apps.knowledge.kinds import (
     recipe_objects,
     root,
     spell_objects,
-    table_files,  # noqa: F401 (registers the file creators)
-    table_notes,  # noqa: F401 (only registers table object creators)
-    table_source_creators,  # noqa: F401 (registers its creators)
-    table_sources,
-    tables,
     template_objects,
     vehicle_objects,
     world,
@@ -49,6 +44,7 @@ urlpatterns = [
     *recipe_objects.patterns,
     *entity_objects.patterns,
     *vehicle_objects.patterns,
-    *tables.patterns,
-    *table_sources.patterns,
+    # TODO(SW-mcp): the virtual tables as documents (/tables/..., /campaigns/<slug>/tables/,
+    # /plots/<id>/tables/), rebuilt on the Taflor docs layer. The kinds of the retired
+    # apps.table (kinds/tables.py, table_*.py) are in git history before the switch.
 ]

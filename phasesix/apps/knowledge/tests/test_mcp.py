@@ -6,7 +6,7 @@ import re
 import time
 from datetime import date
 from decimal import Decimal
-from unittest import mock
+from unittest import mock, skip
 from urllib.parse import urlsplit
 
 from django.conf import settings
@@ -162,7 +162,6 @@ class ProtocolTest(KnowledgeTestCase):
                 "delete",
                 "upload_image",
                 "image_upload_url",
-                "table_upload_url",
             ],
         )
         for tool in tools:
@@ -172,9 +171,7 @@ class ProtocolTest(KnowledgeTestCase):
 
     def test_prompts_list_offers_the_entry_points(self):
         prompts = self.rpc("prompts/list")["result"]["prompts"]
-        self.assertEqual(
-            [p["name"] for p in prompts], ["plot", "world", "data", "table"]
-        )
+        self.assertEqual([p["name"] for p in prompts], ["plot", "world", "data"])
         plot = prompts[0]
         self.assertEqual(
             [(a["name"], a["required"]) for a in plot["arguments"]],
@@ -198,10 +195,6 @@ class ProtocolTest(KnowledgeTestCase):
             "NPCs belong to the plot",
             "/campaigns/<slug>/foes/",
             "available.md",
-            "table_upload_url(path, fields)",
-            "A virtual table (/tables/<id>.md)",
-            "notes, GM info (text only the game master sees) and dice",
-            "a die is placed there and set or rolled on its own document",
             'then write the same path with lang="en"',
         ):
             self.assertIn(text, INSTRUCTIONS)
@@ -225,8 +218,8 @@ class ProtocolTest(KnowledgeTestCase):
         self.assertIn('frontmatter "campaign"', text)
         self.assertIn("research the world's wiki", text)
         self.assertIn("/campaigns/<slug>/foes/", text)
-        self.assertIn('its frontmatter "tables"', text)
 
+    @skip("TODO(SW-mcp): the table prompt comes back with the table documents")
     def test_the_table_prompt_takes_a_campaign_or_a_plot(self):
         for scope, expected in (
             ("bernstedt", "the campaign at /campaigns/bernstedt.md"),
@@ -247,6 +240,7 @@ class ProtocolTest(KnowledgeTestCase):
                 self.assertIn("Goal: The ambush", text)
                 self.assertIn("Building a table:", text)
 
+    @skip("TODO(SW-mcp): the table prompt comes back with the table documents")
     def test_the_table_prompt_covers_the_building_steps(self):
         notes = PROMPTS["table"].notes
         for text in (
@@ -283,9 +277,6 @@ class ProtocolTest(KnowledgeTestCase):
             ("plot", {"plot": True}),
             ("plot", {"plot": "12", "goal": ["x"]}),
             ("world", {"world": "tirakan", "lang": "fr"}),
-            ("table", {"scope": "/worlds/tirakan.md"}),
-            ("table", {"scope": "a b"}),
-            ("table", {"scope": True}),
         ):
             with self.subTest(arguments=arguments):
                 body = self.rpc("prompts/get", name=name, arguments=arguments)

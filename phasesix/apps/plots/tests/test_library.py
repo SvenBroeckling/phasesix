@@ -12,6 +12,7 @@ from apps.campaigns.models import Campaign
 from apps.plots.chronicle import Chronicle, world_chronicles
 from apps.plots.models import Location, Plot
 from apps.rules.models import Extension
+from apps.table_phasesix.tests.utils import make_table
 from apps.worlds.models import WikiPage, World
 
 WORLD_HOST = "library.example.org"
@@ -349,7 +350,6 @@ class PlotLibraryTests(TestCase):
         )
 
     def test_a_private_master_is_shown_to_its_owner_only(self):
-        from apps.table.models import Table
 
         self.client.force_login(self.stranger)
         self.assertEqual(self.client.get(self.plot_url(self.private)).status_code, 404)
@@ -361,8 +361,8 @@ class PlotLibraryTests(TestCase):
 
         # A master's tables are offered as a preview to every visitor of its
         # page, also on the world's chronicle page: a draft's to its owner and staff.
-        table = Table.objects.create(plot=self.master, name="Hafen")
-        private_table = Table.objects.create(plot=self.private, name="Gruft")
+        table = make_table(self.master, "Hafen")
+        private_table = make_table(self.private, "Gruft")
         chronicle_url = reverse(
             "world:chronicle",
             kwargs={"world_slug": "bibliothekswelt", "pk": self.master.pk},

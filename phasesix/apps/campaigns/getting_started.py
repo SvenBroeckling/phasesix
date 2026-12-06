@@ -15,6 +15,7 @@ from django.utils.translation import gettext_lazy as _
 from apps.plots.kickoff import needs_kickoff
 from apps.plots.models import Plot, PlotElementNpc
 from apps.plots.visibility import register_add_target
+from apps.table_phasesix import bridge
 
 
 @dataclass(frozen=True)
@@ -59,7 +60,9 @@ class GettingStarted:
             Step("material", _("Add a location or handout"), self._has_material()),
             *self._world_steps(),
             # Opening the table for the first time creates it.
-            Step("table", _("Open the table"), self.campaign.table_set.exists()),
+            Step(
+                "table", _("Open the table"), bridge.tables_of(self.campaign).exists()
+            ),
         ]
 
     def _world_steps(self):

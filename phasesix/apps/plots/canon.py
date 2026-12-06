@@ -26,7 +26,8 @@ from apps.characters.models import Character
 from apps.homebrew.canon import missing_english
 from apps.portal.models import user_may_use_ai
 from apps.rules.models import Foe
-from apps.table.models import TableObject
+from apps.table_links.models import ObjectLink
+from apps.table_phasesix import bridge
 
 #: What a plot's NPCs link, as lookups from ``Character``: the relations
 #: ``Character.clone`` copies whose target may be homebrew.
@@ -98,15 +99,13 @@ def _uses(plot, table):
     sources = {}
     for path in NPC_RELATIONS:
         sources.setdefault(_related_model(path), []).append(npcs.values(path))
-    tables = Q(table__plot=plot)
+    tables = Q(table_object__table__game__phasesix_scope__plot=plot)
     if table is not None:
-        tables |= Q(table=table)
+        tables |= Q(table_object__table=table)
     sources.setdefault(Foe, []).extend(
         [
             Foe.objects.filter(plots=plot).values("pk"),
-            TableObject.objects.filter(tables, character_foe__isnull=True).values(
-                "foe"
-            ),
+            ObjectLink.objects.filter(tables, foe__isnull=False).values("foe"),
         ]
     )
     return {
@@ -206,7 +205,7 @@ def mastering_preview(plot, user):
     owner.
     """
     found = plot_homebrew(plot)
-    table = plot.campaign.table_set.newest() if plot.campaign_id else None
+    table = bridge.newest_table(plot.campaign) if plot.campaign_id else None
     with_table = plot_homebrew(plot, table) if table is not None else found
     table_only = {}
     for model, objects in with_table.items():

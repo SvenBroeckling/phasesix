@@ -1,4 +1,4 @@
-{% load i18n thumbnail portal_extras rules_extras content_warnings %}
+{% load i18n thumbnail portal_extras rules_extras content_warnings table_tags %}
 {% with has_table=plot.has_table %}
 {# The creation-choice-card of /campaigns/new/, with its own actions instead of one link. #}
 <article class="creation-choice-card plot-choice-card dramaturgy-choice">
@@ -47,7 +47,7 @@
     {# Right above the actions, level across a row of cards. #}
     {% content_warning_labels plot limit=3 variant="quiet" %}
     <div class="dramaturgy-choice-actions">
-      {% if plot.scope_change or has_table and object.table_set.exists %}
+      {% if plot.scope_change or has_table and object|has_tables %}
         {# Ask first: the campaign switches to the plot's rules, or the plot's table would overwrite the campaign's. #}
         <button type="button"
                 class="btn btn-primary btn-sm"

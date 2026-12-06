@@ -66,7 +66,7 @@ from apps.portal.wrapup.og_image import (
     og_image,
     og_stats,
 )
-from apps.table.models import Table
+from apps.table_phasesix import bridge
 from apps.worlds.models import WikiPage, World, WorldLeadImage
 
 
@@ -351,8 +351,11 @@ class IndexView(TemplateView):
     @staticmethod
     def newest_table_id():
         """The pk of a campaign's most recently modified table, for ``annotate``."""
-        tables = Table.objects.filter(campaign=OuterRef("pk")).order_by(
-            "-modified_at", "-pk"
+        # TODO(SW-host): ``Table.modified_at`` is no stable read field (api.md).
+        tables = (
+            bridge.table_model()
+            .objects.filter(game__phasesix_scope__campaign=OuterRef("pk"))
+            .order_by("-modified_at", "-pk")
         )
         return Subquery(tables.values("pk")[:1])
 
@@ -398,7 +401,11 @@ class IndexView(TemplateView):
             .first()
         ) or (
             campaigns.annotate(
-                has_table=Exists(Table.objects.filter(campaign=OuterRef("pk")))
+                has_table=Exists(
+                    bridge.table_model().objects.filter(
+                        game__phasesix_scope__campaign=OuterRef("pk")
+                    )
+                )
             )
             .order_by("-has_table", "?")
             .first()

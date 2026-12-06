@@ -76,6 +76,7 @@ def _copy_foes_into_lore(ids):
     from apps.plots.lore import copy_homebrew, repoint
     from apps.plots.models import Plot
     from apps.rules.models import Foe
+    from apps.table_phasesix import bridge
 
     log, copies = [], {}
     for master in Plot.objects.filter(pk__in=ids).order_by("pk"):
@@ -95,7 +96,7 @@ def _copy_foes_into_lore(ids):
                 mapping,
                 plot=master,
                 npcs=master.plot_npc_set.all(),
-                tables=list(master.tables.all()),
+                tables=list(bridge.tables_of(master)),
             )
         copies[master.pk] = mapping
         names = ", ".join(
@@ -120,7 +121,8 @@ class Migration(migrations.Migration):
         ("characters", "0041_remove_character_npc_campaign"),
         ("plots", "0031_plot_backdrop_image"),
         ("rules", "0032_copied_from"),
-        ("table", "0025_tableobject_fogged"),
+        # Was apps.table's migration; Taflor's 0001 holds that schema now.
+        ("table", "0001_taflor_initial"),
     ]
 
     operations = [

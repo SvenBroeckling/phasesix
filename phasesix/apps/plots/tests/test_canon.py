@@ -34,8 +34,9 @@ from apps.rules.models import (
     Template,
     TemplateCategory,
 )
-from apps.table.models import Table, TableObject
-from apps.table.sources import campaign_foes
+from apps.table_phasesix import bridge
+from apps.table_phasesix.tests.utils import TableObject, make_table, make_token
+from apps.table_phasesix.tokens import campaign_foes
 from apps.worlds.models import Language, LanguageGroup
 
 TRANSLATOR = "apps.homebrew.canon.translate_to_english"
@@ -189,14 +190,10 @@ class CanonTestCase(TestCase):
         )
         cls.hero_pet_foe = cls.brew_foe("Hund")
         hero_pet = cls.hero.characterfoe_set.create(foe=cls.hero_pet_foe)
-        cls.table = Table.objects.create(campaign=cls.campaign, name="Table")
+        cls.table = make_table(cls.campaign, "Table")
         cls.token_foe = cls.brew_foe("Golem")
-        TableObject.objects.create(
-            table=cls.table, kind=TableObject.KIND_TOKEN, foe=cls.token_foe
-        )
-        TableObject.objects.create(
-            table=cls.table, kind=TableObject.KIND_TOKEN, character_foe=hero_pet
-        )
+        make_token(cls.table, "Token", foe=cls.token_foe)
+        make_token(cls.table, "Token", character_foe=hero_pet)
 
     @classmethod
     def create_campaign(cls, name, game_master):
@@ -270,11 +267,7 @@ class PlotHomebrewTests(CanonTestCase):
 
         # A master's own table counts.
         tabled = create_master("Tabled master", homebrew_campaign=self.campaign)
-        TableObject.objects.create(
-            table=Table.objects.create(plot=tabled, name="Master table"),
-            kind=TableObject.KIND_TOKEN,
-            foe=self.token_foe,
-        )
+        make_token(make_table(tabled, "Master table"), "Token", foe=self.token_foe)
         self.assertEqual(plot_homebrew(tabled), {Foe: [self.token_foe]})
 
         # A master's lore is its own, other masters' lore foreign.
@@ -301,7 +294,7 @@ class PlotHomebrewTests(CanonTestCase):
             "clones__entity",
             "clones__lineage",
             "clones__plot",
-            "tableobject__foe",
+            "table_object_links__foe",
             "vehicle_effects_applied__vehicle",
         }
 
@@ -731,8 +724,13 @@ class MasteringLoreTests(CanonTestCase):
         self.assertEqual(
             hermit.characterfoe_set.get().foe, lore[Foe].get(name_de="Rabe")
         )
-        token = TableObject.objects.get(table__plot=master, foe__isnull=False)
-        self.assertEqual(token.foe, lore[Foe].get(name_de="Golem"))
+        token = TableObject.objects.get(
+            table__game__phasesix_scope__plot=master,
+            phasesix_link__foe__isnull=False,
+        )
+        golem = lore[Foe].get(name_de="Golem")
+        self.assertEqual(token.phasesix_link.foe, golem)
+        self.assertEqual(token.source, bridge.source_ref("foe", golem.pk).as_dict())
 
         # Chosen objects become canon, the rest plot lore.
         with patch(TRANSLATOR, side_effect=echo_english):
@@ -774,10 +772,8 @@ class CanonToLoreTests(CanonTestCase):
         cls.adopter_gm = User.objects.create_user("lore-adopter")
         cls.adopter = cls.create_campaign("Adopter", cls.adopter_gm)
         cls.adopted = cls.master.clone(campaign=cls.adopter, owner=cls.adopter_gm)
-        cls.adopter_table = Table.objects.create(campaign=cls.adopter, name="Moor")
-        TableObject.objects.create(
-            table=cls.adopter_table, kind=TableObject.KIND_TOKEN, foe=cls.foe
-        )
+        cls.adopter_table = make_table(cls.adopter, "Moor")
+        make_token(cls.adopter_table, "Token", foe=cls.foe)
         # Someone else took the lantern from canon.
         cls.stranger = cls.create_campaign("Stranger", cls.player)
         Character.objects.create(
@@ -814,7 +810,10 @@ class CanonToLoreTests(CanonTestCase):
         self.assertEqual(adopter_foe.created_by, self.adopter_gm)
         self.assertIn(adopter_foe, Foe.objects.filter(plotelement__plot=self.adopted))
         self.assertEqual(
-            self.adopter_table.tableobject_set.get(foe__isnull=False).foe, adopter_foe
+            self.adopter_table.tableobject_set.get(
+                phasesix_link__foe__isnull=False
+            ).phasesix_link.foe,
+            adopter_foe,
         )
         adopted_hermit = self.adopted.plot_npc_set.get(name="Hermit")
         self.assertEqual(

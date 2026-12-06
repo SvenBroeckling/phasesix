@@ -29,6 +29,7 @@ from django.views.generic import (
     UpdateView,
 )
 from django_htmx.http import HttpResponseClientRedirect
+from taflor_server.api import remove_files_on_error
 
 from apps.campaigns import own_worlds
 from apps.campaigns.access import (
@@ -82,8 +83,8 @@ from apps.plots.visibility import (
 )
 from apps.portal.profile import render_own_profile_lists
 from apps.rules.models import Extension, Foe
-from apps.table.cloning import clone_plot_table
-from apps.table.uploads import remove_files_on_error
+from apps.table_phasesix import bridge
+from apps.table_phasesix.cloning import clone_plot_table
 from apps.worlds.models import WikiPage
 from apps.worlds.wiki_links import WikiLinks
 from phasesix.utils import archive_response
@@ -764,7 +765,7 @@ class XhrAssignCampaignPlotView(AssignCampaignPlotMixin, View):
             return JsonResponse({"status": "scope_differs"}, status=409)
         choice = request.GET.get("table")
         with_table = plot.has_table
-        if with_table and campaign.table_set.exists():
+        if with_table and bridge.tables_of(campaign).exists():
             if choice not in ("overwrite", "keep"):
                 return JsonResponse({"status": "table_exists"}, status=409)
             with_table = choice == "overwrite"
@@ -783,8 +784,9 @@ class XhrAssignCampaignPlotView(AssignCampaignPlotMixin, View):
                 campaign.adopt_plot_scope(plot)
                 campaign.sync_plot_scope()
             if with_table:
-                # Deleting the tables also deletes their files (apps.table.signals).
-                campaign.table_set.all().delete()
+                # Deleting the tables also deletes their files (Taflor's signals).
+                # TODO(SW-host): api has no operation that deletes a table; ask Taflor.
+                bridge.tables_of(campaign).delete()
                 clone_plot_table(
                     plot,
                     campaign,
@@ -809,7 +811,8 @@ class XhrAssignCampaignPlotTableView(AssignCampaignPlotMixin, View):
                 "object": campaign,
                 "plot": plot,
                 "scope_change": campaign.plot_scope_change(plot),
-                "table_conflict": plot.has_table and campaign.table_set.exists(),
+                "table_conflict": plot.has_table
+                and bridge.tables_of(campaign).exists(),
             },
         )
 
@@ -1467,7 +1470,7 @@ def delete_campaign_summary(campaign):
     summary = {
         "plot": plot,
         "homebrew_count": deleted_homebrew_count(campaign),
-        "table_count": campaign.table_set.count(),
+        "table_count": bridge.tables_of(campaign).count(),
         "roll_count": campaign.roll_set.count(),
         "player_characters": list(campaign.character_set.order_by("name")),
     }
