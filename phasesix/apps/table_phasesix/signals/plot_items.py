@@ -12,9 +12,10 @@ from apps.table_phasesix import bridge
 
 def _resend(item, using):
     # Read now (the delete takes the links along), sent once the change is committed.
+    # robust: a failing broadcast is logged instead of failing the committed request.
     pks = list(bridge.objects_of(item).values_list("pk", flat=True))
     if pks:
-        transaction.on_commit(lambda: _send(pks), using=using)
+        transaction.on_commit(lambda: _send(pks), using=using, robust=True)
 
 
 def _send(pks):
