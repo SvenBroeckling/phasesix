@@ -647,3 +647,32 @@ UNFOLD = {
         ],
     },
 }
+
+# "Log in with PhaseSix" (Taflor SPEC §12.4): an OpenID Connect issuer for every brand. Users
+# register their own public clients (apps.oidc); every client must use PKCE with S256.
+# OIDC_RSA_PRIVATE_KEY holds the PEM signing key (literal "\n" allowed for one-line env files).
+INSTALLED_APPS += ["apps.oidc", "oauth2_provider"]
+OAUTH2_PROVIDER = {
+    "OIDC_ENABLED": True,
+    "OIDC_ISS_ENDPOINT": os.environ.get("OIDC_ISSUER", "https://phasesix.org"),
+    "OIDC_RSA_PRIVATE_KEY": os.environ.get("OIDC_RSA_PRIVATE_KEY", "").replace(
+        "\\n", "\n"
+    ),
+    "OIDC_SERVER_CLASS": "apps.oidc.server.PhaseSixServer",
+    "OAUTH2_VALIDATOR_CLASS": "apps.oidc.validators.PhaseSixOAuth2Validator",
+    "SCOPES_BACKEND_CLASS": "apps.oidc.scopes.PhaseSixScopes",
+    "OIDC_RESPONSE_TYPES_SUPPORTED": ["code"],
+    "OIDC_TOKEN_ENDPOINT_AUTH_METHODS_SUPPORTED": ["none"],
+    "PKCE_REQUIRED": True,
+    "COMPLIANT_BCP_RFC9700_PKCE_METHOD": True,
+    "COMPLIANT_BCP_RFC9700_IMPLICIT_GRANT": True,
+    "COMPLIANT_BCP_RFC9700_PASSWORD_GRANT": True,
+    "COMPLIANT_BCP_RFC9700_AUTHZ_RESPONSE_ISS": True,
+    "COMPLIANT_BCP_RFC9700_ACCESS_TOKEN_TRANSPORT": True,
+    "COMPLIANT_BCP_RFC9700_TOKEN_STORAGE": True,
+    "REFRESH_TOKEN_REUSE_PROTECTION": True,
+    "REQUEST_APPROVAL_PROMPT": "auto",
+}
+# W008 warns that DOT allows http redirect URIs. http has to stay allowed for loopback test
+# instances (RFC 8252); apps.oidc.redirects refuses http on any other host, admin clients included.
+SILENCED_SYSTEM_CHECKS = ["oauth2_provider.W008"]

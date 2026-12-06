@@ -106,8 +106,8 @@ class AdminChangelistSmokeTests(AdminSmokeTestCase):
 class AdminFormSmokeTests(AdminSmokeTestCase):
     def test_every_admin_uses_unfold(self):
         for model, model_admin in admin.site._registry.items():
-            if model._meta.app_label == "table":
-                # Taflor (taflor_server) ships its own admin.
+            if model._meta.app_label in {"table", "oauth2_provider"}:
+                # Taflor and django-oauth-toolkit ship their own admins.
                 continue
             with self.subTest(model=model._meta.label):
                 self.assertIsInstance(model_admin, ModelAdmin)
