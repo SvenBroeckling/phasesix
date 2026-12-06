@@ -229,12 +229,3 @@ class NotPortedTests(TestCase):
     def test_source_sync(self):
         """Characters, pets, vehicles and foes keep their tokens in step; deleting one
         calls api.source_removed."""
-
-    @skip("TODO(SW-mcp): the virtual tables as MCP documents on the Taflor docs layer")
-    def test_mcp_table_documents(self):
-        """/tables/..., the table prompt, table_upload_url and the "Virtual tables"
-        lines of campaign and plot documents. The retired modules to recover from main
-        9736df88 (before SW2): apps/knowledge/kinds/tables.py, table_creators.py,
-        table_files.py, table_notes.py, table_placement.py, table_source_creators.py,
-        table_sources.py and their tests apps/knowledge/tests/test_tables.py,
-        test_table_files.py, test_table_source_creators.py, test_table_writes.py."""
