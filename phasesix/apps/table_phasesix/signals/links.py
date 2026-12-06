@@ -4,12 +4,14 @@ from django.dispatch import receiver
 from taflor_server import api
 
 from apps.table_links.models import ObjectLink
+from apps.table_phasesix import bridge
 
 
 @receiver(api.objects_duplicated)
 def copy_plot_item_links(sender, table, copies, **kwargs):
     """A copy of an image kept as a handout or location is that handout or location too.
-    Tokens need nothing: the core copies their ``source``."""
+    Tokens need nothing: the core copies their ``source``. ``bulk_create`` sends no
+    ``post_save``, so the table memos are dropped here (``bridge.table_records_changed``)."""
     links = {
         link.table_object_id: link
         for link in ObjectLink.objects.filter(
@@ -25,3 +27,5 @@ def copy_plot_item_links(sender, table, copies, **kwargs):
         for original, copy in copies
         if original.pk in links
     )
+    if links:
+        bridge.table_records_changed()

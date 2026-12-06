@@ -6,18 +6,20 @@ from unittest import mock
 
 from django.contrib.auth.models import AnonymousUser
 from django.test import TestCase, TransactionTestCase
+from taflor_server import api
 from taflor_server.host import ROLE_DENIED, ROLE_VIEWER
 
 from apps.campaigns.models import Campaign
 from apps.characters.models import Character
 from apps.plots.models import Handout
 from apps.rules.models import Foe
+from apps.table_links.models import ObjectLink
 from apps.table_phasesix import bridge
 from apps.table_phasesix.host import PhaseSixHost
 from apps.table_phasesix.providers import adventure
 from apps.table_phasesix.providers import tokens as sources
 from apps.table_phasesix.tests.token_fixtures import create_sources, place, ref
-from apps.table_phasesix.tests.utils import make_table, make_token
+from apps.table_phasesix.tests.utils import image_bytes, make_table, make_token
 
 
 def fresh(table):
@@ -110,6 +112,40 @@ class TableMemoTests(TestCase):
             obj for obj in objects if sources.api.source_of(obj) == ref(self.serpent)
         )
         self.assertEqual(sources.extend_object(token, True)["foe"]["role"], "boss")
+
+    def test_plot_item_changes_drop_the_memo(self):
+        """Duplicating a kept picture (its links come from ``bulk_create``, without
+        ``post_save``) and deleting a link or a handout are seen at once, with the memo
+        still warm."""
+        plot = self.campaign.get_or_create_plot()
+        letter = make_token(
+            self.table,
+            "Letter",
+            handout=Handout.objects.create(plot=plot, name="Letter"),
+        )
+        table = fresh(self.table)
+
+        def plot_item(obj):
+            obj.table = table
+            item = adventure.extend_object(obj, True).get("plot_item")
+            return item and item["name"]
+
+        self.assertEqual(plot_item(letter), "Letter")
+        with self.subTest("duplicated"):
+            copy = api.create_file_object(
+                self.table, None, image_bytes(), "image/png", 0, 0, name="Letter"
+            )
+            self.assertIsNone(plot_item(copy))
+            api.objects_duplicated.send(
+                sender=None, table=self.table, copies=[(letter, copy)], user=None
+            )
+            self.assertEqual(plot_item(copy), "Letter")
+        with self.subTest("a link deleted"):
+            ObjectLink.objects.get(table_object=copy).delete()
+            self.assertIsNone(plot_item(copy))
+        with self.subTest("the handout deleted"):
+            Handout.objects.get(name="Letter").delete()
+            self.assertIsNone(plot_item(letter))
 
 
 class RememberedStatesTests(TestCase):
