@@ -156,7 +156,7 @@ class RehearsalTests(TestCase):
             source=source_ref("foe", cls.foe.pk),
             file=ContentFile(b"wolf", name="wolf.png"),
         )
-        ObjectLink.objects.create(table_object=cls.token, foe=cls.foe)
+        # No ObjectLink: since table_links 0003 the source is the token's link.
 
     def test_snapshot_holds_the_master_tables_objects_and_every_tables_counts(self):
         snapshot = rehearsal.snapshot(connection, tables=())

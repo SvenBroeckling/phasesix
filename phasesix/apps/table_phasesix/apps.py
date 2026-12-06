@@ -13,3 +13,4 @@ class TablePhaseSixConfig(AppConfig):
         from apps.table_phasesix import docs
 
         docs.install()
+        from apps.table_phasesix.signals import links, scope  # noqa: F401

@@ -6,7 +6,6 @@ from taflor_server import api
 
 from apps.campaigns.models import Campaign
 from apps.plots.models import Plot
-from apps.table_links.models import ObjectLink
 from apps.table_phasesix import bridge
 
 #: Taflor's models by their labels, for the tests' queries.
@@ -73,19 +72,29 @@ def make_table(record, name="Table", user=None):
 
 
 def make_token(table, name="Token", **target):
-    """A token on ``table`` linked to one record, e.g. ``character=c`` or ``foe=f``
-    (``ObjectLink`` and ``TableObject.source``).
+    """A table object on ``table`` that stands for one record: a token of a character,
+    foe, pet or vehicle (``character=c``, ``foe=f``, ``character_foe=p``,
+    ``character_vehicle=v``; ``TableObject.source``), or an image kept as a handout or
+    location (``handout=h``, ``location=l``; ``ObjectLink``).
 
     TODO(SW-tokens): through ``api.create_object`` once the token source provider resolves
     the source; ``source`` and ``layer`` are no stable fields to write."""
     ((field, record),) = target.items()
     kind = bridge.SOURCE_KINDS.get(field)
-    token = TableObject.objects.create(
+    obj = TableObject.objects.create(
         table=table,
-        kind=api.KIND_TOKEN,
-        layer="tokens",
+        kind=api.KIND_TOKEN if kind else api.KIND_IMAGE,
+        layer="tokens" if kind else "objects",
         name=name,
         source=bridge.source_ref(kind, record.pk).as_dict() if kind else None,
     )
-    ObjectLink.objects.create(table_object=token, **target)
-    return token
+    if kind is None:
+        bridge.link_plot_item(obj, record)
+    return obj
+
+
+def linked_record(obj):
+    """The record a table object stands for (``bridge.record_of`` its source, or the plot
+    item it was kept as), read again from the database."""
+    obj = TableObject.objects.get(pk=obj.pk)
+    return bridge.record_of(api.source_of(obj)) or bridge.plot_item_of(obj)
