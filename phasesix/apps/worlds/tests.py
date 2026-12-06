@@ -204,6 +204,30 @@ class WikiPageBackdropTests(TestCase):
         self.assertFalse(self.child.backdrop_image)
         self.assertTrue(self.child.image)
 
+    def test_an_additional_image_is_saved_and_listed_in_the_images_sidebar(self):
+        self.client.force_login(User.objects.create_user("bd-add", is_staff=True))
+        response = self.client.post(
+            reverse(
+                "worlds:xhr_upload_image",
+                kwargs={"slug": self.child.slug, "kind": "additional_image"},
+            ),
+            {"file": png_upload("a.png"), "caption": "Harbour", "copyright": "Ada"},
+        )
+
+        self.assertRedirects(
+            response, self.child.get_absolute_url(), fetch_redirect_response=False
+        )
+        image = self.child.wikipageimage_set.get()
+        self.assertEqual((image.caption, image.image_copyright), ("Harbour", "Ada"))
+        sidebar = self.client.get(
+            reverse(
+                "worlds:xhr_sidebar",
+                kwargs={"slug": self.child.slug, "sidebar_template": "images"},
+            )
+        )
+        self.assertEqual(sidebar.status_code, 200)
+        self.assertContains(sidebar, 'alt="Harbour"')
+
     def test_an_upload_without_a_file_changes_nothing(self):
         """The sidebar comes back with a message (400): no image row, no copyright saved."""
         self.client.force_login(User.objects.create_user("bd-empty", is_staff=True))
@@ -1711,7 +1735,6 @@ class WorldSlugRenameTests(TestCase):
             "xhr_sidebar",
             "xhr_wiki_page_sort_sidebar",
             "xhr_upload_image",
-            "xhr_additional_images",
         }
         slug_urls = {
             pattern.name
