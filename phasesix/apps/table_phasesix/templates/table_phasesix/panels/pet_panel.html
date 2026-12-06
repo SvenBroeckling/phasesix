@@ -1,0 +1,89 @@
+{% extends 'base.html' %}
+{% load i18n static portal_extras rules_extras table_assets compress %}
+
+{% block title %}{{ pet }} - {{ block.super }}{% endblock %}
+{% block body_attributes %} class="character-panel-page" data-panel-stale-text="{% translate 'This sheet was out of date and has been reloaded. Please try again.' %}" data-embedded="table"{% endblock %}
+{% block opengraph %}{% endblock %}
+{% block main_nav %}{% endblock %}
+{% block header %}{% endblock %}
+{% block footer %}{% endblock %}
+
+{% block javascript %}
+  {% compress js %}
+    <script src="{% static 'js/campaign_socket.js' %}"></script>
+  {% endcompress %}
+  <script src="{% table_asset_url 'table_phasesix/panel_embed.js' %}"></script>
+  <script src="{% table_asset_url 'table_phasesix/panel_focus.js' %}"></script>
+{% endblock %}
+
+{% block content %}
+  <div class="d-none" id="room-url">{{ room_url }}</div>
+  <audio class="d-none" id="room-audio" src="{% static 'roll.mp3' %}"></audio>
+
+  {# The foe panel's layout (foe_panel.html); a pet's rolls, its attributes included, are made by the server (PetRollView). #}
+  {% with name=pet|stringformat:"s" %}
+    <div class="atmospheric-sidebar foe-panel">
+      <div class="sidebar-stack">
+        {% if pet.image or foe.image %}{% image_url pet "240x240" as pet_portrait %}{% endif %}
+        {% if pet.name %}
+          {% with kind=foe.name|add:", "|add:foe.type.name %}
+            {% include "table_phasesix/panels/_panel_identity.html" with image=pet_portrait %}
+          {% endwith %}
+        {% else %}
+          {% include "table_phasesix/panels/_panel_identity.html" with image=pet_portrait kind=foe.type.name %}
+        {% endif %}
+
+        {% url 'table:pet_health' pk=token.pk mode='wound' as wound_url %}
+        {% url 'table:pet_health' pk=token.pk mode='heal' as heal_url %}
+        {# The companion's protection, changed through its token like its health: the panel is its owner's or the GM's. #}
+        {% include "table_phasesix/panels/_panel_vitals.html" with card_id="pet-health" refresh_event="refresh-pet-health" health=pet.health max_health=pet.max_health companion=pet protection_rows_given=True protection_spend_url="table:pet_protection_spend" protection_restore_url="table:pet_protection_restore" protection_restore_all_url="table:pet_protection_restore_all" protection_owner=token.pk %}
+
+        <section class="sidebar-section panel-rolls" aria-labelledby="panel-pet-rolls">
+          <h3 class="sidebar-section-title" id="panel-pet-rolls">{% trans "Attributes" %}</h3>
+          {% include "rules/_foe_attributes.html" with pet_token=token.pk %}
+          <div class="sidebar-actions">
+            <button type="button" class="btn btn-primary sidebar-roll"
+                    data-action-trigger-url="{% url 'table:pet_roll' pk=token.pk mode='initiative' %}">
+              <i class="fas fa-dice-five fa-fw" aria-hidden="true"></i>
+              <span class="sidebar-roll-label">{% trans "Roll Initiative" %}</span>
+              <span class="sidebar-roll-dice">{{ foe.dexterity }}{% trans "d6" %}</span>
+            </button>
+          </div>
+          {% include "rules/_foe_figures.html" %}
+        </section>
+
+        {% include "rules/_foe_features.html" with section_id="panel-pet-features" %}
+
+        <section class="sidebar-section" aria-labelledby="panel-pet-actions">
+          <h3 class="sidebar-section-title" id="panel-pet-actions">{% trans "Actions" %}</h3>
+          {% if actions %}
+            <ul class="sidebar-entries panel-actions">
+              {% for action in actions %}
+                <li class="sidebar-entry">
+                  <div class="sidebar-entry-head">
+                    <h4 class="sidebar-entry-title">{{ action.name }}</h4>
+                    {# An action without dice (skill 0) is passive: nothing to roll. #}
+                    {% if action.skill > 0 %}
+                      {% blocktrans with action=action.name dice=action.skill asvar roll_label %}Roll {{ action }}, {{ dice }}d6{% endblocktrans %}
+                      <button type="button" class="btn btn-primary sidebar-roll is-compact"
+                              aria-label="{{ roll_label }}"
+                              data-action-trigger-url="{% url 'table:pet_action_roll' pk=token.pk action_pk=action.pk %}">
+                        <i class="fas fa-dice-five fa-fw" aria-hidden="true"></i>
+                        <span class="sidebar-roll-dice">{{ action.skill }}{% trans "d6" %}</span>
+                      </button>
+                    {% endif %}
+                  </div>
+                  {% if action.effect %}<div class="panel-action-effect">{{ action.effect|phasesix_markup }}</div>{% endif %}
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="sidebar-empty">{% trans "This foe has no actions." %}</p>
+          {% endif %}
+        </section>
+
+        {% include "table_phasesix/panels/_panel_about.html" %}
+      </div>
+    </div>
+  {% endwith %}
+{% endblock %}

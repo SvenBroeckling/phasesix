@@ -256,7 +256,3 @@ class NotPortedTests(TestCase):
     @skip("TODO(SW-defaults): table_created seeds the default layout")
     def test_default_layout(self):
         """A new campaign table gets the default layout."""
-
-    @skip("TODO(SW-panels): character, foe, pet and vehicle panels and their actions")
-    def test_panels(self):
-        """The sheet URLs of the page config answer 501 until the panels are ported."""

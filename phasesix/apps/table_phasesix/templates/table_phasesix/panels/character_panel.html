@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% load i18n static thumbnail table_assets compress portal_extras %}
+
+{% block title %}{{ object }} - {{ block.super }}{% endblock %}
+{% block body_attributes %} class="character-panel-page" data-panel-stale-text="{% translate 'This sheet was out of date and has been reloaded. Please try again.' %}"{% if not show_roll_toasts %} data-embedded="table"{% endif %}{% endblock %}
+{% block opengraph %}{% endblock %}
+{% block main_nav %}{% endblock %}
+{% block header %}{% endblock %}
+{% block footer %}{% endblock %}
+
+{% block javascript %}
+  {# Content-hashed URL when COMPRESS_ENABLED, so a deploy never leaves a stale copy cached. #}
+  {% compress js %}
+    <script src="{% static 'js/campaign_socket.js' %}"></script>
+  {% endcompress %}
+  <script src="{% table_asset_url 'table_phasesix/panel_embed.js' %}"></script>
+{% endblock %}
+
+{% block content %}
+  <div class="d-none" id="room-url">{{ room_url }}</div>
+  <audio class="d-none" id="room-audio" src="{% static 'roll.mp3' %}"></audio>
+
+  <div data-app="characters" class="character-sheet character-sheet-content character-panel">
+    {% include "characters/includes/character_panel_header.html" with show_name=True %}
+
+    {# At the table the combat tab opens first. #}
+    {% include 'characters/includes/character_panel_sections.html' with panel_default_tab="combat" %}
+  </div>
+{% endblock %}

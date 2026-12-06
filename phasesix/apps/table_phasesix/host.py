@@ -15,8 +15,8 @@
 - The page config (``page-config/v1.json``): the way back to the campaign or the master plot
   and the skin of the request's brand (``brand.table_skin``) for everyone; the user's own characters and the sheet and panel URLs for
   the GM and the players. The master table opens locked for its GM, with a link to its
-  preview. ``SheetProvider`` is not implemented: the sheets go through ``host.sheets``
-  (Taflor docs/reference/host.md).
+  preview. ``SheetProvider`` is not implemented: the sheets go through ``host.sheets``,
+  PhaseSix pages on the table's origin (``views.panels``; Taflor docs/reference/host.md).
 - Token sources (``providers.tokens.PhaseSixTokens``): characters, NPCs, pets, vehicles,
   adventure and world foes, with their mirrored keys and data-key policies; the tokens
   follow their sources through ``signals.tokens``.

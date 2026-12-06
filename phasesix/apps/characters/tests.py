@@ -11,7 +11,7 @@ from decimal import Decimal
 from io import BytesIO, StringIO
 from pathlib import Path
 from types import SimpleNamespace
-from unittest import skip, skipUnless
+from unittest import skipUnless
 from unittest.mock import Mock, PropertyMock, call, patch
 from urllib.parse import urlencode
 from uuid import uuid4
@@ -4373,19 +4373,11 @@ class PlotNpcSheetAccessTests(TestCase):
             "characters:xhr_sidebar",
             kwargs={"pk": self.note.pk, "sidebar_template": "note"},
         )
-        # TODO(SW-panels): the table panel too (test_the_table_panel_refuses_others).
+        urls["table_panel"] = self.panel_url(self.npc)
         for user in (self.player, self.stranger, self.staff, None):
             for name, url in urls.items():
                 with self.subTest(user=user, view=name):
                     self.assertEqual(self.get_as(user, url).status_code, 403)
-
-    @skip("TODO(SW-panels): the character panel is a 501 stub until it is ported")
-    def test_the_table_panel_refuses_others(self):
-        for user in (self.player, self.stranger, self.staff, None):
-            with self.subTest(user=user):
-                self.assertEqual(
-                    self.get_as(user, self.panel_url(self.npc)).status_code, 403
-                )
 
     def test_the_page_names_a_participants_only_campaign_only_to_participants(self):
         from django.contrib.auth.models import AnonymousUser
@@ -4565,7 +4557,6 @@ class PlotNpcSheetAccessTests(TestCase):
                 self.assertContains(response, f'hx-get="{url}"')
                 self.assertEqual(self.get_as(self.game_master, url).status_code, 200)
 
-    @skip("TODO(SW-panels): the character panel is a 501 stub until it is ported")
     def test_the_table_embeds_the_panel_page(self):
         new_tab = f'href="{self.npc.get_absolute_url()}" target="_blank" rel="noopener"'
         panel = self.get_as(self.game_master, self.panel_url(self.npc))
@@ -4604,7 +4595,7 @@ class PlotNpcSheetAccessTests(TestCase):
         self.assertEqual(tabs("magic")[0], ("combat", True))
 
         active = 'class="nav-link active"\n                id="panel-tab-{}-{}"'
-        # TODO(SW-panels): at the table on combat (test_the_table_embeds_the_panel_page).
+        # At the table it opens on combat (test_the_table_embeds_the_panel_page).
         sidebar = self.get_as(self.game_master, self.campaign_sidebar_url(self.npc))
         self.assertContains(sidebar, active.format(self.npc.pk, "sheet"))
         # Only the open tab loads with the panel; the others wait for their tab.
