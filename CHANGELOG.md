@@ -6,7 +6,12 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-07
+
+The table runs on Taflor 0.7.1.
+
 ### Table
+- A table opens faster, above all for the GM of a campaign with many characters and foes.
 - Creating a campaign table with many characters, NPCs and foes is faster: its starting
   layout goes onto the table in one step.
 - A pet's initiative roll from its sheet counts in the combat again when the pet's token is
@@ -14,6 +19,7 @@ User-facing changes of PhaseSix, newest first. The format follows
 - After a reload, the GM's table still shows which pictures were kept as a handout or location.
 - Rolls on the table go to the campaign's Discord again: dice tray rolls and initiative, as
   before the switch to Taflor. A roll for a hidden token stays off Discord.
+- No roll waits for Discord any more, on the table or on a character sheet.
 
 ## [0.6.0] - 2026-12-06
 
@@ -129,7 +135,8 @@ User-facing changes of PhaseSix, newest first. The format follows
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.6.0...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.6.1...main
+[0.6.1]: https://lorebase.eu/sven/phasesix/compare/0.6.0...0.6.1
 [0.6.0]: https://lorebase.eu/sven/phasesix/compare/0.5.2...0.6.0
 [0.5.2]: https://lorebase.eu/sven/phasesix/compare/0.5.1...0.5.2
 [0.5.1]: https://lorebase.eu/sven/phasesix/compare/0.5.0...0.5.1
