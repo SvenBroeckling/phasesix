@@ -682,17 +682,6 @@ class XhrUploadImageView(View):
         )
 
 
-class XhrAdditionalImagesView(TemplateView):
-    template_name = "worlds/sidebar/_additional_images.html"
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        context["object"] = get_object_or_404(
-            WikiPage.objects.visible_to(self.request.user), slug=self.kwargs["slug"]
-        )
-        return context
-
-
 class XhrAutoTagView(View):
     def post(self, request, *args, **kwargs):
         wiki_page = get_object_or_404(

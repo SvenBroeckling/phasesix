@@ -97,11 +97,6 @@ urlpatterns = [
         name="xhr_upload_image",
     ),
     path(
-        r"additional_images/<str:slug>/",
-        views.XhrAdditionalImagesView.as_view(),
-        name="xhr_additional_images",
-    ),
-    path(
         r"xhr_auto_tag/<int:pk>/", views.XhrAutoTagView.as_view(), name="xhr_auto_tag"
     ),
 ]
