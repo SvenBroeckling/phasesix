@@ -66,9 +66,10 @@ def image_bytes(size=(10, 10), image_format="PNG", mode="RGB", **options):
     return buffer.getvalue()
 
 
-def make_table(record, name="Table"):
-    """A table of a campaign or plot (its game created on the way)."""
-    return api.create_table(bridge.game_for(record), name)
+def make_table(record, name="Table", user=None):
+    """A table of a campaign or plot (its game created on the way). With ``user`` a
+    campaign table gets its starting layout (``defaults``), as when a GM creates it."""
+    return api.create_table(bridge.game_for(record), name, user)
 
 
 def make_token(table, name="Token", **target):

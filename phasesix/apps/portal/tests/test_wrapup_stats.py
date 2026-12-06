@@ -356,8 +356,7 @@ class CreatorCopiesTests(WrapUpFixtureMixin, TestCase):
         master.clone(campaign=adopted, owner=cls.player)
         clone_plot_table(master, adopted, created_by=cls.player)
         # A new table with its default layout, and a token placed an hour later.
-        # TODO(SW-defaults): the default layout (PhaseSixHost.table_created).
-        seeded = make_table(adopted, "Seeded")
+        seeded = make_table(adopted, "Seeded", cls.player)
 
         Plot.objects.update(created_at=when)
         Table.objects.update(created_at=when)
@@ -369,9 +368,8 @@ class CreatorCopiesTests(WrapUpFixtureMixin, TestCase):
 
     def test_fixture_has_automatic_copies(self):
         self.assertEqual(Plot.objects.filter(created_by=self.player).count(), 4)
-        # TODO(SW-defaults): more than 3 once the new table gets its default layout.
         self.assertGreater(
-            TableObject.objects.filter(created_by=self.player).count(), 2
+            TableObject.objects.filter(created_by=self.player).count(), 3
         )
         # Only the written plot and the placed object are creations.
         result = creator(self.player, START, END)

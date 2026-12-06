@@ -7,6 +7,8 @@
   campaign. A master plot's editors are its GMs; it has no players or viewers. Campaign plots
   and orphan clones of a plot (no campaign tables) give nobody a role, as before the switch.
 - Capabilities (§6.4): master tables drop ``players``, ``combat`` and ``view-pull``.
+- ``table_created``: a campaign table a user creates gets its starting layout
+  (``defaults.seed_default_table``); a master table starts empty.
 - The page config (``page-config/v1.json``): the way back to the campaign or the master plot
   and the skin of the request's brand (``brand.table_skin``) for everyone; the user's own characters and the sheet and panel URLs for
   the GM and the players. The master table opens locked for its GM. ``SheetProvider`` is not
@@ -27,7 +29,6 @@ Not ported yet, each marked where it belongs:
 - TODO(SW-library): the libraries (plot elements and scene foes, keep as handout or location;
   wiki pages).
 - TODO(SW-props): ``table_props``, the props of the scope's extensions (``PropExtension``).
-- TODO(SW-defaults): ``table_created``, the default layout of a new table.
 """
 
 from django.urls import NoReverseMatch, reverse
@@ -41,7 +42,7 @@ from taflor_server.host import (
     Member,
 )
 
-from apps.table_phasesix import brand, bridge, dice_system, roll_log
+from apps.table_phasesix import brand, bridge, defaults, dice_system, roll_log
 
 HOST_ID = bridge.PROVIDER_ID
 
@@ -190,6 +191,11 @@ class PhaseSixHost(DefaultHost):
         if campaign is not None:
             campaign.refresh_from_db(fields=["roll_on_site"])
         return dice_system.manual_rolls(campaign)
+
+    # -- lifecycle (SW11) ----------------------------------------------------------
+
+    def table_created(self, table, user):
+        defaults.seed_default_table(table, user)
 
     # -- pages -------------------------------------------------------------------
 

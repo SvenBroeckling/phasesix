@@ -213,10 +213,6 @@ class NotPortedTests(TestCase):
     def test_table_props(self):
         """A table offers the props of its world and extensions."""
 
-    @skip("TODO(SW-defaults): table_created seeds the default layout")
-    def test_default_layout(self):
-        """A new campaign table gets the default layout."""
-
     @skip("TODO(SW-pages): sandbox, table list, open/create, master table, preview")
     def test_host_pages(self):
         """The pages around the table page answer 501 until they are ported."""
