@@ -176,18 +176,22 @@ def sync_tokens(model, pk, keys=None, dry_run=False):
     ref = bridge.source_ref(kind, pk)
     if not api.objects_with_source(ref).exists():
         return []
-    found = _state(model, pk)
-    if found is None:
-        return []
-    _record, values = found
-    scopes = {}
-
-    def for_table(table, table_values):
-        if table.pk not in scopes:
-            scopes[table.pk] = bridge.scope_of(table)
-        return sources.values_for_table(table, table_values, scopes[table.pk])
-
-    return api.sync_source(ref, values, keys=keys, for_table=for_table, dry_run=dry_run)
+    # sync_source forgets the source's cached record, so each table's broadcast resolves
+    # it again: with the state remembered, that costs no second health breakdown.
+    with sources.remembered_states():
+        found = _state(model, pk)
+        if found is None:
+            return []
+        _record, values = found
+        return api.sync_source(
+            ref,
+            values,
+            keys=keys,
+            for_table=lambda table, table_values: sources.values_for_table(
+                table, table_values, bridge.scope_of(table)
+            ),
+            dry_run=dry_run,
+        )
 
 
 # -- what the tables show besides data ----------------------------------------------------
