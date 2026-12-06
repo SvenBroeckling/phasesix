@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-06 21:18+0000\n"
+"POT-Creation-Date: 2026-12-06 21:32+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -793,7 +793,7 @@ msgstr "Schablonen"
 #: apps/plots/templates/plots/library.html:5
 #: apps/plots/templates/plots/library.html:9
 #: apps/plots/templates/plots/library_plot.html:4
-#: apps/table_phasesix/host.py:278 phasesix/settings.py:553
+#: apps/table_phasesix/host.py:281 phasesix/settings.py:553
 msgid "Plots"
 msgstr "Abenteuer"
 
@@ -1740,7 +1740,7 @@ msgstr "Archivierte Kampagne"
 msgid "Archived campaigns"
 msgstr "Archivierte Kampagnen"
 
-#: apps/campaigns/models.py:711 apps/table_links/models.py:126
+#: apps/campaigns/models.py:711
 msgid "pet"
 msgstr "Begleiter"
 
@@ -4641,8 +4641,7 @@ msgstr "Reserve"
 msgid "Empty"
 msgstr "Leer"
 
-#: apps/characters/models/vehicles.py:43 apps/table_links/models.py:134
-#: apps/vehicles/models.py:219
+#: apps/characters/models/vehicles.py:43 apps/vehicles/models.py:219
 msgid "vehicle"
 msgstr "Fahrzeug"
 
@@ -11642,12 +11641,12 @@ msgstr "Spielreihenfolge"
 msgid "foes"
 msgstr "Gegner"
 
-#: apps/plots/models.py:300 apps/table_links/models.py:63
+#: apps/plots/models.py:300 apps/table_links/models.py:57
 msgid "campaign"
 msgstr "Kampagne"
 
 #: apps/plots/models.py:338 apps/plots/models.py:888 apps/plots/models.py:907
-#: apps/table_links/models.py:71
+#: apps/table_links/models.py:65
 msgid "plot"
 msgstr "Abenteuer"
 
@@ -12934,6 +12933,7 @@ msgstr ""
 
 #: apps/portal/templates/portal/index/_own_campaigns.html:24
 #: apps/portal/templates/portal/wrapup/_record_card.html:24
+#: apps/table_phasesix/defaults.py:188
 #: apps/table_phasesix/templates/table_phasesix/_table_create_card.html:9
 msgid "Game master"
 msgstr "Spielleitung"
@@ -14435,7 +14435,7 @@ msgstr ""
 msgid "Don't allow epoch languages if this is set."
 msgstr "Epochensprachen nicht erlauben, wenn dies gesetzt ist."
 
-#: apps/rules/models.py:412 apps/table_links/models.py:199
+#: apps/rules/models.py:412 apps/table_links/models.py:152
 #: apps/worlds/models.py:222
 msgid "extension"
 msgstr "Erweiterung"
@@ -14768,7 +14768,6 @@ msgstr "Für Schergen und Schwärme: wie viele Wesen ein Eintrag darstellt."
 
 #: apps/rules/models.py:1132 apps/rules/models.py:1206
 #: apps/rules/models.py:1236 apps/rules/models.py:1283
-#: apps/table_links/models.py:118
 msgid "foe"
 msgstr "Gegner"
 
@@ -15102,64 +15101,90 @@ msgstr ""
 "Prüfe die Schreibweise, nimm weniger Wörter oder versuch es mit einem "
 "kürzeren Wort."
 
-#: apps/table_links/models.py:55
+#: apps/table_links/models.py:49
 msgid "game"
 msgstr "Spiel"
 
-#: apps/table_links/models.py:75
+#: apps/table_links/models.py:69
 msgid "game link"
 msgstr "Spiel-Verknüpfung"
 
-#: apps/table_links/models.py:76
+#: apps/table_links/models.py:70
 msgid "game links"
 msgstr "Spiel-Verknüpfungen"
 
-#: apps/table_links/models.py:102
+#: apps/table_links/models.py:94
 msgid "table object"
 msgstr "Spieltisch-Objekt"
 
-#: apps/table_links/models.py:110 apps/worlds/models.py:415
-msgid "character"
-msgstr "Charakter"
-
-#: apps/table_links/models.py:142
+#: apps/table_links/models.py:102
 #: apps/table_phasesix/providers/adventure.py:394
 msgid "handout"
 msgstr "Handout"
 
-#: apps/table_links/models.py:150
+#: apps/table_links/models.py:110
 #: apps/table_phasesix/providers/adventure.py:395
 msgid "location"
 msgstr "Ort"
 
-#: apps/table_links/models.py:154
+#: apps/table_links/models.py:114
 msgid "object link"
 msgstr "Objekt-Verknüpfung"
 
-#: apps/table_links/models.py:155
+#: apps/table_links/models.py:115
 msgid "object links"
 msgstr "Objekt-Verknüpfungen"
 
-#: apps/table_links/models.py:192
+#: apps/table_links/models.py:145
 msgid "prop"
 msgstr "3D-Objekt"
 
-#: apps/table_links/models.py:205
+#: apps/table_links/models.py:158
 msgid "prop extension"
 msgstr "3D-Objekt-Erweiterung"
 
-#: apps/table_links/models.py:206
+#: apps/table_links/models.py:159
 msgid "prop extensions"
 msgstr "3D-Objekt-Erweiterungen"
 
-#: apps/table_phasesix/host.py:288
+#: apps/table_phasesix/defaults.py:171
+msgid "Welcome"
+msgstr "Willkommen"
+
+#: apps/table_phasesix/defaults.py:173
+#, python-format
+msgid ""
+"Welcome to %(campaign)s!\n"
+"\n"
+"Paste or drop images, maps, music and videos onto the table. Right-click an "
+"object for more options. The Tokens button places characters and foes."
+msgstr ""
+"Willkommen bei %(campaign)s!\n"
+"\n"
+"Füge Bilder, Karten, Musik und Videos ein oder zieh sie auf den Spieltisch. "
+"Mit einem Rechtsklick auf ein Objekt findest du weitere Optionen. Über den "
+"Knopf \"Tokens\" setzt du Charaktere und Gegner auf den Tisch."
+
+#: apps/table_phasesix/defaults.py:190
+msgid ""
+"Game master – only visible to you\n"
+"\n"
+"NPCs and foes wait here hidden. Show them via the right-click menu when they "
+"enter the scene."
+msgstr ""
+"Spielleitung – nur für dich sichtbar\n"
+"\n"
+"NSCs und Gegner warten hier verborgen. Zeig sie über das Rechtsklick-Menü, "
+"sobald sie die Szene betreten."
+
+#: apps/table_phasesix/host.py:291
 #: apps/table_phasesix/templates/table_phasesix/preview.html:9
 #: apps/table_phasesix/views/pages.py:243
 msgctxt "table"
 msgid "Preview"
 msgstr "Vorschau"
 
-#: apps/table_phasesix/host.py:322 templates/errors/500.html:114
+#: apps/table_phasesix/host.py:325 templates/errors/500.html:114
 #: templates/errors/_error_body.html:34
 msgid "To the start page"
 msgstr "Zur Startseite"
@@ -16173,6 +16198,10 @@ msgstr "PDF-Hintergrund"
 #: apps/worlds/models.py:281
 msgid "worlds"
 msgstr "Welten"
+
+#: apps/worlds/models.py:415
+msgid "character"
+msgstr "Charakter"
 
 #: apps/worlds/models.py:419
 msgid "world lead image"
@@ -17544,34 +17573,6 @@ msgstr "Seitenaktionen"
 
 #~ msgid "a note"
 #~ msgstr "eine Notiz"
-
-#~ msgid "Welcome"
-#~ msgstr "Willkommen"
-
-#, python-format
-#~ msgid ""
-#~ "Welcome to %(campaign)s!\n"
-#~ "\n"
-#~ "Paste or drop images, maps, music and videos onto the table. Right-click "
-#~ "an object for more options. The Tokens button places characters and foes."
-#~ msgstr ""
-#~ "Willkommen bei %(campaign)s!\n"
-#~ "\n"
-#~ "Füge Bilder, Karten, Musik und Videos ein oder zieh sie auf den "
-#~ "Spieltisch. Mit einem Rechtsklick auf ein Objekt findest du weitere "
-#~ "Optionen. Über den Knopf \"Tokens\" setzt du Charaktere und Gegner auf "
-#~ "den Tisch."
-
-#~ msgid ""
-#~ "Game master – only visible to you\n"
-#~ "\n"
-#~ "NPCs and foes wait here hidden. Show them via the right-click menu when "
-#~ "they enter the scene."
-#~ msgstr ""
-#~ "Spielleitung – nur für dich sichtbar\n"
-#~ "\n"
-#~ "NSCs und Gegner warten hier verborgen. Zeig sie über das Rechtsklick-"
-#~ "Menü, sobald sie die Szene betreten."
 
 #~ msgid "Expected a JSON object."
 #~ msgstr "Erwartet wurde ein JSON-Objekt."
