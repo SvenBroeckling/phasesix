@@ -93,16 +93,18 @@ MASTER_TABLE_KEYS = ("status_effects", "civic")
 PET_KEYS = ("health", "protection_used")
 
 #: Who writes and sees each key (Taflor ``DataKeyPolicy``; the first per key wins). Health:
-#: a token's controllers (the GM, a character's or pet's player). The rest only the server
-#: writes. A foe token's spent protection is the GM's to see, a pet's its player's too. The
-#: GM's switches ``hide_status`` and ``hide_civic`` hide the status effects and the civic
+#: a token's controllers (the GM, a character's or pet's player). A foe token's spent
+#: protection is its own and the GM's alone to write and see: Taflor drops a server-only key
+#: from every patch, ``api.update_object`` included, so the foe panel's spend and restore
+#: (SW10) write it as the GM. A pet's mirrors the pet, and its player sees it too. The rest
+#: only the server writes (``api.sync_source``). The GM's switches ``hide_status`` and ``hide_civic`` hide the status effects and the civic
 #: stars from players, and only the GM sees and sets them.
 POLICIES = (
     DataKeyPolicy(api.KIND_TOKEN, "health", writable_by="controller"),
     DataKeyPolicy(
         api.KIND_TOKEN,
         "protection_used",
-        writable_by="server",
+        writable_by="gm",
         visible_to="gm",
         when={"source.kind": REF_FOE},
     ),
@@ -709,17 +711,17 @@ class PhaseSixTokens:
         """A pet token's health is its pet's: written to the ``CharacterFoe`` (within 0 and
         its maximum) while the pet's character plays in the table's campaign, and the token
         takes the pet's health and spent protection. A character token's health stays on
-        the token. The keys only the server writes never come from a patch."""
+        the token. The keys only the server writes never come from a patch (Taflor drops
+        them before), except a foe token's own spent protection, which the GM writes."""
 
         data = patch.get("data")
         ref = api.source_of(token)
         if not isinstance(data, dict) or ref is None or ref.provider != self.id:
             return patch
-        kept = {
-            key: value
-            for key, value in data.items()
-            if key not in ("status_effects", "civic", "protection_used")
-        }
+        mirrored = {"status_effects", "civic"}
+        if ref.kind != REF_FOE:
+            mirrored.add("protection_used")
+        kept = {key: value for key, value in data.items() if key not in mirrored}
         if ref.kind == REF_PET and "health" in data:
             scope = bridge.scope_of(token.table)
             pet = (
@@ -771,7 +773,7 @@ def hand_tokens_over(records, previous_owner_id, user_id):
                 for member in host.members(token.table)
                 if member.role in (ROLE_GM, ROLE_PLAYER)
             }
-        current = set(token.controlled_by.values_list("pk", flat=True))
+        current = set(token.controller_ids())
         wanted = (current - {previous_owner_id}) | ({user_id} - {None})
         wanted &= members[token.table_id]
         if wanted != current:

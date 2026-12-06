@@ -285,14 +285,36 @@ class PolicyAndMetaTests(TokenSourceTestCase):
         }
         self.assertEqual(writers["health"], "controller")
         self.assertEqual(
-            {writers[key] for key in ("status_effects", "civic", "protection_used")},
+            {writers[key] for key in ("status_effects", "civic")},
             {"server"},
         )
+        # A pet's spent protection is the server's, a foe token's (first) the GM's.
+        self.assertEqual(sources.POLICIES[2].writable_by, "server")
         foe_protection = sources.POLICIES[1]
         self.assertEqual(
-            (foe_protection.key, foe_protection.visible_to, dict(foe_protection.when)),
-            ("protection_used", "gm", {"source.kind": "foe"}),
+            (
+                foe_protection.key,
+                foe_protection.writable_by,
+                foe_protection.visible_to,
+                dict(foe_protection.when),
+            ),
+            ("protection_used", "gm", "gm", {"source.kind": "foe"}),
         )
+
+    def test_a_foe_tokens_spent_protection_is_written_as_the_gm(self):
+        """The foe panel's spend and restore (SW10) go through api.update_object."""
+        foe = place(self.table, self.serpent)
+        spent = {"normal": 2}
+        api.update_object(self.table, foe.pk, {"data": {"protection_used": spent}})
+        foe.refresh_from_db()
+        self.assertEqual(foe.data["protection_used"], spent)
+
+        # A pet's mirrors the pet: a patch can't set it.
+        pet = place(self.table, self.pet)
+        before = pet.data["protection_used"]
+        api.update_object(self.table, pet.pk, {"data": {"protection_used": spent}})
+        pet.refresh_from_db()
+        self.assertEqual(pet.data["protection_used"], before)
 
     def test_a_foe_token_carries_its_role_and_tier(self):
         foe = place(self.table, self.serpent)
