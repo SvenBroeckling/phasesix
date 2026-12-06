@@ -4686,8 +4686,8 @@ msgid ""
 "How fast it goes now, from 0 (standing still) up to the top speed. Shooting "
 "from it counts the current speed."
 msgstr ""
-"Wie schnell es gerade fährt, von 0 (steht) bis zu seinem Tempo, dem "
-"Höchsttempo. Wer daraus schießt, rechnet mit diesem Tempo."
+"Wie schnell es gerade fährt, von 0 (steht) bis zum Höchsttempo. Wer daraus "
+"schießt, rechnet mit dem aktuellen Tempo."
 
 #: apps/characters/models/vehicles.py:79
 msgid "is burning"
@@ -8438,7 +8438,7 @@ msgstr "Ohne Fahrer, eine Aktion pro Runde"
 
 #: apps/characters/vehicle_sheet.py:254
 msgid "Shooting from the vehicle: minimum roll +2 (current speed 4 or more)"
-msgstr "Schuss aus dem Fahrzeug, Mindestwurf +2 (ab Tempo 4)"
+msgstr "Schuss aus dem Fahrzeug, Mindestwurf +2 (ab aktuellem Tempo 4)"
 
 #: apps/characters/vehicle_sheet.py:256
 msgid "Shooting from the vehicle: minimum roll +1"
@@ -22352,9 +22352,9 @@ msgid ""
 msgstr ""
 "Sein Höchsttempo, 1 bis 6, nicht in Kilometern pro Stunde. Der Bogen führt, "
 "wie schnell es gerade fährt, von 0 (steht) bis zum Höchsttempo, und ein "
-"Schuss aus dem Fahrzeug rechnet mit diesem Tempo. Bei einer Verfolgung "
-"würfelt das Fahrzeug mit dem höheren aktuellen Tempo pro Stufe Unterschied "
-"einen Würfel mehr."
+"Schuss aus dem Fahrzeug rechnet mit dem aktuellen Tempo. Bei einer "
+"Verfolgung würfelt das Fahrzeug mit dem höheren aktuellen Tempo pro Stufe "
+"Unterschied einen Würfel mehr."
 
 #: apps/vehicles/rules.py:98
 msgid ""
