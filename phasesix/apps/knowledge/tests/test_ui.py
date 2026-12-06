@@ -221,8 +221,12 @@ class PlotPromptTest(KnowledgeTestCase):
         # The MCP plot prompt with the connection and the campaign.
         self.assertIn(PROMPTS["plot"].render(plot=self.plot.pk), text)
         self.assertIn(f"/campaigns/{self.campaign.slug}.md", text)
-        # TODO(SW-mcp): "Its virtual tables are listed at /campaigns/<slug>/tables/index.md."
-        # TODO(SW-mcp): "... goes on a table as GM info, not as hidden notes".
+        self.assertIn(
+            f"Its virtual tables are listed at /campaigns/{self.campaign.slug}"
+            "/tables/index.md.",
+            text,
+        )
+        self.assertIn("goes on a table as GM info, not as hidden notes", text)
         self.assertIn(f"{settings.BASE_URL.rstrip('/')}/llm/mcp", text)
         self.assertIn(f"{self.user.profile.get_absolute_url()}#settings", text)
 
@@ -246,7 +250,7 @@ class PlotPromptTest(KnowledgeTestCase):
         text = self.copied_prompt(menu)
         self.assertEqual(text, plot_prompt(self.master, self.staff))
         self.assertNotIn("The plot belongs to the campaign", text)
-        # TODO(SW-mcp): the master's "/plots/<id>/tables/index.md".
+        self.assertIn(f"/plots/{self.master.pk}/tables/index.md", text)
 
         self.client.logout()  # This drops the language cookie, too.
         self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = "en"

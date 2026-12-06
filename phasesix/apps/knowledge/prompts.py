@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from django.conf import settings
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
+from taflor_server import api
 
 from apps.knowledge.docs import LANGUAGES, absolute_url, link
 from apps.knowledge.images import UPLOAD_URL_MAX_AGE
@@ -24,6 +25,8 @@ from apps.knowledge.kinds import (
     world,
 )
 from apps.knowledge.kinds.plots import plot_world
+from apps.table_phasesix.docs import PROMPT_NOTES as TABLE_PROMPT_NOTES
+from apps.table_phasesix.docs import plot_tables_path
 from apps.worlds.models import World
 
 MAX_IMAGE_MB = settings.KNOWLEDGE_MAX_IMAGE_BYTES // 1024 // 1024
@@ -54,6 +57,12 @@ list offers them; homebrew items are listed per campaign \
 (/campaigns/<slug>/items/), per character \
 (/characters/<slug>/homebrew-items/) and per master plot \
 (/plots/<id>/items/, its plot lore).
+- A virtual table (/tables/<id>.md) is where the group plays: \
+{api.docs.TABLE_HOLDS}; a battlemap's fog of war can hide what the party \
+hasn't explored yet. Only the game master reads and builds it; the \
+frontmatter "tables" of a campaign or master plot lists them. A table's \
+object list (/tables/<id>/objects/index.md) says how to add each kind; a die \
+is placed there and set or rolled on its own document.
 
 Working:
 - Start at /index.md. Files named index.md are lists of links; follow them \
@@ -65,7 +74,9 @@ your own content first, below a path if you give one; hits without a \
 document path are web pages you cannot read here. write(path, fields) \
 changes a document, and a path ending in \
 "/" or "index.md" creates a new one in that list; delete(path) removes one; \
-image_upload_url(path, slot) and upload_image(path, data) attach images.
+image_upload_url(path, slot) and upload_image(path, data) attach images; \
+table_upload_url(path, fields) puts a map, image, audio or video file on a \
+table.
 - Research before you write: read the world's concept and \
 /worlds/<slug>/index.md, search(query, path="/worlds/<slug>") for the \
 people, places and history you need, and follow the frontmatter "links". \
@@ -101,14 +112,15 @@ minutes; pass caption, copyright and copyright_url to image_upload_url. \
 Otherwise pass the image as base64 to upload_image, which suits small images \
 only. Name the artist in copyright when you know it.
 - Before you generate any image for something set in a world (a wiki page, a \
-foe, a campaign, a plot, an NPC), read that world's \
+foe, a campaign, a plot, an NPC, a map or image on a table), read that world's \
 image prompt at /worlds/<slug>/image-prompt.md (documents set in a world link \
 it as "image_prompt") and follow it. It takes precedence over these \
 instructions for the look of the images and for any image settings it names, \
 such as sizes, slots or the copyright text.
 - Make the images yourself with the image generator you know and can use, \
 such as a local ComfyUI or your own image tool, following the world's image \
-prompt and its settings, then upload the result with image_upload_url. Do not \
+prompt and its settings, then upload the result with image_upload_url (on a \
+table: table_upload_url). Do not \
 skip images or ask the user how to make them. If the image prompt names a \
 generator or workflow, use that one."""
 
@@ -194,8 +206,54 @@ def _plot_task(plot, goal=""):
         'frontmatter "campaign" leads to the players and their characters, '
         '"world" to the setting: research the world\'s wiki with '
         'search(query, path="/worlds/<slug>") before you invent people, '
-        "places or history. "
+        'places or history. For the game master, its frontmatter "tables" '
+        "lists the virtual tables to play it on. "
         + image_note("the plot", "its world's /worlds/<slug>/image-prompt.md")
+    )
+    if goal:
+        text += f"\n\nGoal: {goal}"
+    return text
+
+
+def table_scope_argument(value):
+    """``/plots/<id>`` or ``/campaigns/<slug>`` from a plot id, a campaign slug or their paths."""
+    valid = isinstance(value, (int, str)) and not isinstance(value, bool)
+    text = str(value).strip() if valid else ""
+    plot = re.fullmatch(r"(?:/?plots/)?(\d+)(?:\.md)?", text)
+    if plot:
+        return f"/plots/{plot.group(1)}"
+    campaign = re.fullmatch(r"(?:/?campaigns/)?([-a-zA-Z0-9_]+)(?:\.md)?", text)
+    if campaign:
+        return f"/campaigns/{campaign.group(1)}"
+    raise ValueError(
+        "expected a campaign slug, a plot id or a path like /campaigns/<slug>.md"
+    )
+
+
+def _table_task(scope, goal=""):
+    if scope.startswith("/plots/"):
+        plot = scope.removeprefix("/plots/")
+        text = (
+            f"Build or extend a virtual table for the plot at /plots/{plot}.md. "
+            f"A master plot has its own tables at /plots/{plot}/tables/index.md; "
+            'a campaign plot plays on its campaign\'s, linked as "tables" in '
+            "the plot's frontmatter."
+        )
+    else:
+        text = (
+            f"Build or extend a virtual table of the campaign at {scope}.md. Its "
+            f"tables are at {scope}/tables/index.md, and its frontmatter "
+            '"plot" leads to the plot the table serves.'
+        )
+    text += (
+        " Work on the table you are asked for or the one that fits; write "
+        '{"name": ...} to the list of tables to create a new one. '
+        + image_note(
+            "it (a map or an image)",
+            'the image prompt the table links as "image_prompt" (its world\'s '
+            "/worlds/<slug>/image-prompt.md)",
+            upload="table_upload_url",
+        )
     )
     if goal:
         text += f"\n\nGoal: {goal}"
@@ -277,8 +335,23 @@ PROMPTS = {
                 )
             ),
         ),
-        # TODO(SW-mcp): the "table" prompt (build a virtual table for a campaign or a
-        # plot), back with the table documents.
+        Prompt(
+            name="table",
+            title=_("Build a table"),
+            description=_("Lay out a virtual table for a campaign or a plot."),
+            arguments=(
+                Argument(
+                    "scope",
+                    "The campaign's slug or the plot's id (or /campaigns/<slug>.md, "
+                    "/plots/<id>.md).",
+                    True,
+                    table_scope_argument,
+                ),
+                Argument("goal", "What the table is for, such as a scene."),
+            ),
+            task=_table_task,
+            notes=TABLE_PROMPT_NOTES,
+        ),
     )
 }
 
@@ -394,4 +467,13 @@ def plot_prompt(plot, user):
                 "the plot.\n\n"
                 + PROMPTS["world"].notes.strip().replace("<world>", slug)
             )
+    tables_path = plot_tables_path(plot) if plot.may_edit(user) else None
+    if tables_path:
+        parts.append(
+            f"Its virtual tables are listed at {tables_path}. Before you build "
+            "on one, read the table, its sources.md and its object list's intro. "
+            "Text only the game master needs goes on a table as GM info, not as "
+            "hidden notes; a number the group tracks in play, such as a "
+            "countdown, goes on it as a die."
+        )
     return "\n\n".join(parts)
