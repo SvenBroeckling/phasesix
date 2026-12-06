@@ -13,9 +13,13 @@
 - ``extend_object`` merges the parts of ``EXTENDERS`` (the token and plot item parts of
   the providers) into ``meta.phasesix``.
 - The page config (``page-config/v1.json``): the way back to the campaign or the master plot
-  and the theme skin for everyone; the user's own characters and the sheet and panel URLs for
+  and the skin of the request's brand (``brand.table_skin``) for everyone; the user's own characters and the sheet and panel URLs for
   the GM and the players. The master table opens locked for its GM. ``SheetProvider`` is not
   implemented: the sheets go through ``host.sheets`` (Taflor docs/reference/host.md).
+- Dice (§8.5): the ``phasesix`` dice system (``dice_system.PhaseSixDice``) at every table,
+  the campaign's rolls as the roll log of its tables (``roll_log.CampaignRollLog``, and with
+  it the capability ``rolls``), and every roll by hand where the campaign rolls with real
+  dice (``manual_rolls``).
 
 The plugin lock is the core's: every bundled plugin (``sea-pack`` included) is on per table
 until Taflor M2 lets a host choose (G1).
@@ -27,11 +31,7 @@ Not ported yet, each marked where it belongs:
   ``extend_object`` (``meta.phasesix``: plot item, foe role and tier).
 - TODO(SW-library): the libraries (plot elements and scene foes, keep as handout or location;
   wiki pages).
-- TODO(SW-dice): the ``phasesix`` dice system (CRIT/MEGACRIT, d6 chains, exploding initiative).
-- TODO(SW-rolls): the roll log over ``campaigns.Roll`` (and with it the capability ``rolls``).
 - TODO(SW-defaults): ``table_created``, the default layout of a new table.
-- TODO(SW-skins): the skin by the request's brand (see ``SKIN``); the four skins are in
-  ``plugins/skin-phasesix`` (TABLE_HOST_PLUGIN_DIRS).
 """
 
 from importlib import import_module
@@ -47,7 +47,7 @@ from taflor_server.host import (
     Member,
 )
 
-from apps.table_phasesix import bridge, props
+from apps.table_phasesix import brand, bridge, dice_system, props, roll_log
 
 HOST_ID = bridge.PROVIDER_ID
 
@@ -73,13 +73,6 @@ def _extenders():
 
 #: What master tables leave out (Taflor SPEC §12.2).
 MASTER_DROPS = frozenset({"players", "combat", "view-pull"})
-
-#: The table skin (a skins registry entry, ``<plugin>:<name>``).
-#: TODO(SW-skins): one skin per brand, from ``request.world`` as the retired
-#: ``apps/table/brand.py`` did: ``World.scss_file`` "theme/phasesix.scss", "theme/nexus.scss",
-#: "theme/tirakan.scss", "theme/sternlos.scss" give phasesix, nexus, tirakan, sternlos, and a
-#: request without a world gets phasesix (worker4, SW8b). Until then every table is Nexus.
-SKIN = "skin-phasesix:nexus"
 
 #: Thumbnail sizes of the "my character" badge and the private portrait viewer.
 TOKEN_IMAGE_GEOMETRY = "256x256"
@@ -217,6 +210,22 @@ class PhaseSixHost(DefaultHost):
             meta.update(extend(obj, for_gm))
         return meta
 
+    # -- dice (SW6) ----------------------------------------------------------------
+
+    def dice_system(self, table):
+        return dice_system.PhaseSixDice(bridge.scope_of(table).campaign)
+
+    def roll_log(self, table):
+        campaign = bridge.scope_of(table).campaign
+        return None if campaign is None else roll_log.CampaignRollLog(campaign)
+
+    def manual_rolls(self, table):
+        # Read afresh (Taflor host.md): the GM may switch to real dice mid-session.
+        campaign = bridge.scope_of(table).campaign
+        if campaign is not None:
+            campaign.refresh_from_db(fields=["roll_on_site"])
+        return dice_system.manual_rolls(campaign)
+
     # -- pages -------------------------------------------------------------------
 
     def page_config(self, request, table):
@@ -235,7 +244,7 @@ class PhaseSixHost(DefaultHost):
             identity["backLabel"] = str(scope.plot)
         if scope.is_master and role == ROLE_GM:
             identity["me"] = {"locked": True}
-        host = {"theme": {"skin": SKIN}}
+        host = {"theme": {"skin": brand.table_skin(request)}}
         if role in (ROLE_GM, ROLE_PLAYER):
             # The user's characters and the sheets go to the GM and the players only
             # (Taflor docs/reference/host.md, "Page config").

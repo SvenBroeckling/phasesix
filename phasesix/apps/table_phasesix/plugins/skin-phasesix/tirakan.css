@@ -1,6 +1,7 @@
 /* The Tirakan skin of the table (skin-phasesix:tirakan), loaded with the skin. Plain CSS from the frozen
    apps/table of PhaseSix (main 9736df88): the brand layer theme/table_tirakan.scss compiled, dark, and
-   its part of table/css/brand.css.
+   its part of table/css/brand.css. Taflor marks the table's root with the skin's id (`:` as `--`,
+   SPEC §7.6), so every rule but the fonts is scoped to .table-root[data-skin="skin-phasesix--tirakan"].
    Tirakan: Morris Roman headings, soft asymmetric corners and one slim curved line. */
 
 /* ---- Fonts: the body's Noto Sans and the brand's heading face, as the site has them ---------- */
@@ -55,7 +56,7 @@
 
 /* ---- The brand's Bootstrap variables that the table's CSS reads besides the skin tokens ------- */
 
-:root {
+.table-root[data-skin="skin-phasesix--tirakan"] {
   --bs-black: #000;
   --bs-black-rgb: 0, 0, 0;
   --bs-body-bg: #080808;
@@ -83,26 +84,25 @@
   --bs-white-rgb: 255, 255, 255;
 }
 
-/* The brand's chrome. The old rules were keyed on [data-table-brand]; this stylesheet comes only
-   with its skin, so they are keyed on :root, which keeps their specificity. */
+/* The brand's chrome: the old rules were keyed on [data-table-brand], these on the skin. */
 
 /* ---- Tirakan: soft asymmetric corners and one slim curved line -------------------------------- */
 
-:root .table-menu,
-:root .table-frame-picker__menu,
-:root .table-hud__bar,
-:root .table-toast,
-:root .table-panel {
+.table-root[data-skin="skin-phasesix--tirakan"] .table-menu,
+.table-root[data-skin="skin-phasesix--tirakan"] .table-frame-picker__menu,
+.table-root[data-skin="skin-phasesix--tirakan"] .table-hud__bar,
+.table-root[data-skin="skin-phasesix--tirakan"] .table-toast,
+.table-root[data-skin="skin-phasesix--tirakan"] .table-panel {
   border-radius: 1rem 0.3rem;
 }
 
-:root .table-gminfo-card {
+.table-root[data-skin="skin-phasesix--tirakan"] .table-gminfo-card {
   border-top-width: 1px;
   border-radius: 1.4rem 0.35rem;
 }
 
 /* The ornament: a thin line curving around the card's top-left corner, from the primary colour. */
-:root .table-gminfo-card::after {
+.table-root[data-skin="skin-phasesix--tirakan"] .table-gminfo-card::after {
   content: "";
   position: absolute;
   top: 5px;
@@ -115,7 +115,7 @@
   pointer-events: none;
 }
 
-:root .table-gminfo-card__title {
+.table-root[data-skin="skin-phasesix--tirakan"] .table-gminfo-card__title {
   font-size: 19px;
   font-weight: 400;
 }

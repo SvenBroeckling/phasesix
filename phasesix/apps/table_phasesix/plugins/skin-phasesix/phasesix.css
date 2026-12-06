@@ -1,6 +1,7 @@
 /* The PhaseSix skin of the table (skin-phasesix:phasesix), loaded with the skin. Plain CSS from the frozen
    apps/table of PhaseSix (main 9736df88): the brand layer theme/table_phasesix.scss compiled, dark, and
-   its part of table/css/brand.css.
+   its part of table/css/brand.css. Taflor marks the table's root with the skin's id (`:` as `--`,
+   SPEC §7.6), so every rule but the fonts is scoped to .table-root[data-skin="skin-phasesix--phasesix"].
    PhaseSix, the neutral toolkit, keeps the table's own shapes. */
 
 /* ---- Fonts: the body's Noto Sans and the brand's heading face, as the site has them ---------- */
@@ -47,7 +48,7 @@
 
 /* ---- The brand's Bootstrap variables that the table's CSS reads besides the skin tokens ------- */
 
-:root {
+.table-root[data-skin="skin-phasesix--phasesix"] {
   --bs-black: #000;
   --bs-black-rgb: 0, 0, 0;
   --bs-body-bg: #0a0d12;

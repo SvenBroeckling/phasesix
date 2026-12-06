@@ -1977,7 +1977,7 @@ class DiceConsumerAuthorisationTests(TestCase):
             "Innkeeper", cls.game_master, plot=cls.campaign.get_or_create_plot()
         )
         cls.unowned = character("Wanderer", None)
-        # The consumer only passes the foe token on; dice.foe_token_of checks it.
+        # The consumer only passes the foe token on; rolls.foe_token checks it.
         cls.foe_token = str(uuid4())
 
     def consumer(self, user, room_name=None):

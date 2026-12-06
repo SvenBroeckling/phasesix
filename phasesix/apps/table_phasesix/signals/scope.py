@@ -25,7 +25,10 @@ def members_changed(campaign_id):
 
 
 def _game_key(campaign):
-    return (campaign.name, campaign.visibility, campaign.created_by_id)
+    """What the game and the members follow, from the loaded fields only: reading a
+    deferred one in ``post_init`` would load it and recurse."""
+    loaded = campaign.__dict__
+    return (loaded.get("name"), loaded.get("visibility"), loaded.get("created_by_id"))
 
 
 @receiver(post_init, sender=Campaign)
@@ -39,7 +42,7 @@ def campaign_saved(sender, instance, created, **kwargs):
     its plots' games, a new game master the tables' members."""
     before = getattr(instance, "_table_game_key", None)
     instance._table_game_key = after = _game_key(instance)
-    if created or before == after:
+    if created or before is None or before == after:
         return
     bridge.update_game(instance)
     for link in GameLink.objects.filter(plot__campaign=instance).select_related("plot"):
