@@ -73,23 +73,39 @@ def make_table(record, name="Table"):
 def make_token(table, name="Token", **target):
     """A table object on ``table`` that stands for one record: a token of a character,
     foe, pet or vehicle (``character=c``, ``foe=f``, ``character_foe=p``,
-    ``character_vehicle=v``; ``TableObject.source``), or an image kept as a handout or
-    location (``handout=h``, ``location=l``; ``ObjectLink``).
+    ``character_vehicle=v``), or an image kept as a handout or location (``handout=h``,
+    ``location=l``; ``ObjectLink``).
 
-    TODO(SW-tokens): through ``api.create_object`` once the token source provider resolves
-    the source; ``source`` and ``layer`` are no stable fields to write."""
+    A token whose source the table offers is placed through ``api.create_object``, as
+    the picker places it. Taflor places no token of a source the provider doesn't
+    resolve, yet tables hold such tokens (a character that left the campaign, a foe
+    out of the campaign's scope), so for those the token is written with its
+    ``source`` directly (``TableObject.source``, Taflor's private field)."""
+    from apps.table_phasesix.providers.tokens import PhaseSixTokens
+
     ((field, record),) = target.items()
     kind = bridge.SOURCE_KINDS.get(field)
-    obj = TableObject.objects.create(
-        table=table,
-        kind=api.KIND_TOKEN if kind else api.KIND_IMAGE,
-        layer="tokens" if kind else "objects",
-        name=name,
-        source=bridge.source_ref(kind, record.pk).as_dict() if kind else None,
-    )
+    values = {"x": 0, "y": 0, "name": name}
     if kind is None:
+        obj = api.create_file_object(
+            table, None, image_bytes(), "image/png", 0, 0, name=name
+        )
         bridge.link_plot_item(obj, record)
-    return obj
+        return obj
+    ref = bridge.source_ref(kind, record.pk)
+    try:
+        PhaseSixTokens().resolve(table, ref)
+    except LookupError:
+        return TableObject.objects.create(
+            table=table,
+            kind=api.KIND_TOKEN,
+            layer="tokens",
+            name=name,
+            source=ref.as_dict(),
+        )
+    return api.create_object(
+        table, None, api.KIND_TOKEN, {**values, "source": ref.as_dict()}
+    )
 
 
 def linked_record(obj):

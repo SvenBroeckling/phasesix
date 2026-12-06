@@ -96,8 +96,10 @@ Shared route names and kwargs (``link(name, **kwargs)``)::
 The ``character-<relation>`` routes live below
 ``/characters/<slug:character>/`` (``character`` kwarg; ``<relation>`` is
 e.g. ``templates``), see ``kinds/character_relations.py``.
-The ``table*`` documents are read by the table's game master only, see
-``kinds/tables.py``.
+The ``table*`` documents are read by the table's game master only. Taflor
+serves the table, its object list and its objects (``taflor_server.api.docs``);
+PhaseSix adds ``sources.md``, the table lists and the creators in
+``apps/table_phasesix/docs.py``.
 
 The homebrew lists of the rules objects (``kinds/rules_objects.py``) are
 registered per type in :data:`HOMEBREW_LISTS`, each with the routes
