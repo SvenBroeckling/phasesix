@@ -67,22 +67,22 @@ def create_map(table, user, campaign):
         _prepared, content_type, width, height = api.docs.ImageCreator().prepare(
             ContentFile(content)
         )
+        scale = MAP_SIDE / max(width, height, 1)
+        return api.create_file_object(
+            table,
+            user,
+            content,
+            content_type,
+            0,
+            0,
+            name=campaign.name[: api.docs.MAX_NAME],
+            kind=api.KIND_MAP,
+            fields={"width": width * scale, "height": height * scale, "locked": True},
+        )
     except (OSError, api.UploadError):
         # A missing or unreadable campaign image must not stop the table.
         logger.warning("Table %s: campaign image not usable as map", table.pk)
         return None
-    scale = MAP_SIDE / max(width, height, 1)
-    return api.create_file_object(
-        table,
-        user,
-        content,
-        content_type,
-        0,
-        0,
-        name=campaign.name[: api.docs.MAX_NAME],
-        kind=api.KIND_MAP,
-        fields={"width": width * scale, "height": height * scale, "locked": True},
-    )
 
 
 def has_tokens(table):
@@ -103,7 +103,11 @@ def plot_foes(campaign):
 
 def create_token(table, user, kind, pk, x, y, hidden=False):
     """A token of the PhaseSix source ``kind`` ``pk`` centred on x/y; the provider gives
-    it its name, picture, size and owners."""
+    it its name, picture, size and owners.
+
+    TODO(SW-host): one api.create_object per token, about 12 queries each; seed them in
+    one call once Taflor offers a bulk create.
+    """
     return api.create_object(
         table,
         user,
