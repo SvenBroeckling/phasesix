@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-06 21:32+0000\n"
+"POT-Creation-Date: 2026-12-06 21:57+0000\n"
 "PO-Revision-Date: 2026-06-28 16:36+0200\n"
 "Last-Translator: Sven <sven@broeckling.de>\n"
 "Language-Team: German\n"
@@ -1250,15 +1250,15 @@ msgstr "Darstellung"
 msgid "Ownership"
 msgstr "Besitz"
 
-#: apps/campaigns/consumers.py:286
+#: apps/campaigns/consumers.py:288
 msgid "You may not roll for this character."
 msgstr "Du darfst für diesen Charakter nicht würfeln."
 
-#: apps/campaigns/consumers.py:288
+#: apps/campaigns/consumers.py:290
 msgid "Only the game master may roll for the campaign."
 msgstr "Nur die Spielleitung darf für die Kampagne würfeln."
 
-#: apps/campaigns/consumers.py:358
+#: apps/campaigns/consumers.py:360
 msgid "Only the game master may show this to the players."
 msgstr "Nur die Spielleitung darf das den Spielern zeigen."
 
@@ -3225,6 +3225,8 @@ msgstr ""
 #: apps/rules/templates/rules/_foe_actions_block.html:15
 #: apps/rules/templates/rules/_foe_card_stat_block.html:97
 #: apps/rules/templates/rules/foe_detail.html:60
+#: apps/table_phasesix/templates/table_phasesix/panels/foe_panel.html:69
+#: apps/table_phasesix/templates/table_phasesix/panels/pet_panel.html:58
 #: apps/worlds/templates/worlds/_actions.html:29
 #: apps/worlds/templates/worlds/_actions.html:31
 #: apps/worlds/templates/worlds/_edit_actions.html:12
@@ -3988,12 +3990,16 @@ msgstr "Keine NSCs in diesem Abenteuer gefunden."
 #: apps/characters/templates/characters/sidebar/foe.html:13
 #: apps/characters/templates/characters/sidebar/initiative.html:13
 #: apps/characters/templates/characters/sidebar/initiative.html:24
+#: apps/table_phasesix/templates/table_phasesix/panels/foe_panel.html:51
+#: apps/table_phasesix/views/panels.py:469
 msgid "Initiative"
 msgstr "Initiative"
 
 #: apps/campaigns/templates/campaigns/sidebar/plot_foe.html:22
 #: apps/characters/templates/characters/sidebar/foe.html:13
 #: apps/table_phasesix/dice.py:215
+#: apps/table_phasesix/templates/table_phasesix/panels/foe_panel.html:51
+#: apps/table_phasesix/views/panels.py:470
 msgid "Initiative (*Dexterity*d6)"
 msgstr "Initiative (*Gewandtheit*W6)"
 
@@ -4001,6 +4007,8 @@ msgstr "Initiative (*Gewandtheit*W6)"
 #: apps/characters/templates/characters/sidebar/combat.html:28
 #: apps/characters/templates/characters/sidebar/foe.html:13
 #: apps/characters/templates/characters/sidebar/initiative.html:24
+#: apps/table_phasesix/templates/table_phasesix/panels/foe_panel.html:51
+#: apps/table_phasesix/templates/table_phasesix/panels/pet_panel.html:48
 msgid "Roll Initiative"
 msgstr "Initiative würfeln"
 
@@ -4615,7 +4623,7 @@ msgstr "Basiswert"
 #: apps/characters/models/traits.py:132
 #: apps/characters/templates/characters/sidebar/attribute.html:17
 #: apps/characters/templatetags/characters_extras.py:477
-#: apps/characters/tests.py:3103
+#: apps/characters/tests.py:3134
 msgid "Manual adjustment"
 msgstr "Manuelle Anpassung"
 
@@ -5168,6 +5176,8 @@ msgstr "Notizen"
 #: apps/characters/templates/characters/sidebar/wounds.html:18
 #: apps/characters/templates/characters/sidebar/wounds.html:99
 #: apps/curators_desk/forms.py:34
+#: apps/table_phasesix/templates/table_phasesix/panels/_panel_vitals.html:17
+#: apps/table_phasesix/templates/table_phasesix/panels/_panel_vitals.html:22
 msgid "Health"
 msgstr "Lebenspunkte"
 
@@ -5400,6 +5410,11 @@ msgstr "offline, zu wenig Energie"
 #: apps/rulebook/templates/rulebook/pdf/appendix/foes.html:100
 #: apps/rules/templates/rules/_foe_actions_block.html:21
 #: apps/rules/templates/rules/_foe_attributes.html:38
+#: apps/table_phasesix/templates/table_phasesix/panels/_vehicle_driver.html:19
+#: apps/table_phasesix/templates/table_phasesix/panels/_vehicle_driver.html:27
+#: apps/table_phasesix/templates/table_phasesix/panels/foe_panel.html:82
+#: apps/table_phasesix/templates/table_phasesix/panels/pet_panel.html:49
+#: apps/table_phasesix/templates/table_phasesix/panels/pet_panel.html:72
 msgid "d6"
 msgstr "W6"
 
@@ -5578,6 +5593,7 @@ msgstr "Struktur"
 #: apps/characters/templates/characters/sidebar/riot_gear.html:34
 #: apps/characters/templates/characters/sidebar/weapon.html:40
 #: apps/characters/templates/characters/sidebar/wounds.html:32
+#: apps/table_phasesix/templates/table_phasesix/panels/_panel_vitals.html:47
 msgid "Damage"
 msgstr "Schaden"
 
@@ -5814,6 +5830,8 @@ msgstr "Ab %(limit)s sinkt die Ausdauer um einen weiteren Punkt."
 
 #: apps/characters/templates/characters/fragments/character.html:15
 #: apps/curators_desk/views.py:261 apps/curators_desk/views.py:331
+#: apps/table_phasesix/templates/table_phasesix/panels/foe_panel.html:47
+#: apps/table_phasesix/templates/table_phasesix/panels/pet_panel.html:42
 msgid "Attributes"
 msgstr "Attribute"
 
@@ -5852,6 +5870,7 @@ msgstr "Fertigkeiten"
 #: apps/characters/templates/characters/modals/rest.html:32
 #: apps/characters/templates/characters/pdf/cards/overview/dice.html:3
 #: apps/characters/templates/characters/sidebar/initiative.html:35
+#: apps/table_phasesix/templates/table_phasesix/panels/_vehicle_driver.html:33
 msgid "Dice"
 msgstr "Würfel"
 
@@ -6852,7 +6871,7 @@ msgstr ""
 "<strong>%(template)s</strong> gehört zur Entwicklung dieses Charakters."
 
 #: apps/characters/templates/characters/modals/remove_template.html:13
-#: apps/characters/tests.py:4000
+#: apps/characters/tests.py:4031
 msgid ""
 "Characters keep their templates as they develop. Removing one is an "
 "exception, for example to correct a mistake or because the group agreed on "
@@ -7207,7 +7226,7 @@ msgstr "Bildung"
 
 #: apps/characters/templates/characters/sidebar/_breakdown_compact_row.html:19
 #: apps/characters/templates/characters/sidebar/_breakdown_fold.html:18
-#: apps/characters/tests.py:3191
+#: apps/characters/tests.py:3222
 msgid "Nothing changes this value."
 msgstr "Nichts verändert diesen Wert."
 
@@ -7225,7 +7244,7 @@ msgstr[1] "%(counter)s Quellen"
 
 #: apps/characters/templates/characters/sidebar/_breakdown_fold.html:41
 #: apps/characters/templates/characters/sidebar/_breakdown_fold.html:60
-#: apps/characters/tests.py:3102
+#: apps/characters/tests.py:3133
 msgid "Total"
 msgstr "Gesamt"
 
@@ -7693,10 +7712,12 @@ msgstr ""
 
 #: apps/characters/templates/characters/sidebar/foe.html:25
 #: apps/characters/templates/characters/sidebar/wounds.html:36
+#: apps/table_phasesix/templates/table_phasesix/panels/_panel_vitals.html:53
 msgid "Heal"
 msgstr "Heilen"
 
 #: apps/characters/templates/characters/sidebar/foe.html:54
+#: apps/table_phasesix/templates/table_phasesix/panels/_panel_about.html:22
 msgid "Go to the wiki page"
 msgstr "Gehe zur Wikiseite"
 
@@ -12933,7 +12954,7 @@ msgstr ""
 
 #: apps/portal/templates/portal/index/_own_campaigns.html:24
 #: apps/portal/templates/portal/wrapup/_record_card.html:24
-#: apps/table_phasesix/defaults.py:188
+#: apps/table_phasesix/defaults.py:189
 #: apps/table_phasesix/templates/table_phasesix/_table_create_card.html:9
 msgid "Game master"
 msgstr "Spielleitung"
@@ -14207,6 +14228,7 @@ msgstr "Stresstest"
 #: apps/rules/templates/rules/_foe_card_stat_block.html:41
 #: apps/rules/templates/rules/foe_detail.html:21
 #: apps/rules/templatetags/rules_extras.py:49
+#: apps/table_phasesix/views/panels.py:432
 msgid "Strength"
 msgstr "Stärke"
 
@@ -14214,6 +14236,7 @@ msgstr "Stärke"
 #: apps/rules/templates/rules/_foe_card_stat_block.html:45
 #: apps/rules/templates/rules/foe_detail.html:22
 #: apps/rules/templatetags/rules_extras.py:55
+#: apps/table_phasesix/views/panels.py:433
 msgid "Dexterity"
 msgstr "Gewandtheit"
 
@@ -14221,6 +14244,7 @@ msgstr "Gewandtheit"
 #: apps/rules/templates/rules/_foe_card_stat_block.html:49
 #: apps/rules/templates/rules/foe_detail.html:23
 #: apps/rules/templatetags/rules_extras.py:59
+#: apps/table_phasesix/views/panels.py:434
 msgid "Mind"
 msgstr "Geist"
 
@@ -14852,6 +14876,8 @@ msgid "Show what changes"
 msgstr "Änderungen anzeigen"
 
 #: apps/rules/templates/rules/_foe_actions_block.html:27
+#: apps/table_phasesix/templates/table_phasesix/panels/foe_panel.html:77
+#: apps/table_phasesix/templates/table_phasesix/panels/pet_panel.html:67
 #, python-format
 msgid "Roll %(action)s, %(dice)sd6"
 msgstr "%(action)s würfeln, %(dice)sW6"
@@ -14862,6 +14888,8 @@ msgid "Roll %(attribute)s, %(dice)sd6"
 msgstr "%(attribute)s würfeln, %(dice)sW6"
 
 #: apps/rules/templates/rules/_foe_attributes.html:26
+#: apps/table_phasesix/tests/test_panels.py:668
+#: apps/table_phasesix/views/panels.py:464
 #, python-format
 msgid "Attribute test (*%(attribute)s*d6)"
 msgstr "Attributsprobe (*%(attribute)s*W6)"
@@ -15147,11 +15175,11 @@ msgstr "3D-Objekt-Erweiterung"
 msgid "prop extensions"
 msgstr "3D-Objekt-Erweiterungen"
 
-#: apps/table_phasesix/defaults.py:171
+#: apps/table_phasesix/defaults.py:172
 msgid "Welcome"
 msgstr "Willkommen"
 
-#: apps/table_phasesix/defaults.py:173
+#: apps/table_phasesix/defaults.py:174
 #, python-format
 msgid ""
 "Welcome to %(campaign)s!\n"
@@ -15165,7 +15193,7 @@ msgstr ""
 "Mit einem Rechtsklick auf ein Objekt findest du weitere Optionen. Über den "
 "Knopf \"Tokens\" setzt du Charaktere und Gegner auf den Tisch."
 
-#: apps/table_phasesix/defaults.py:190
+#: apps/table_phasesix/defaults.py:191
 msgid ""
 "Game master – only visible to you\n"
 "\n"
@@ -15179,7 +15207,7 @@ msgstr ""
 
 #: apps/table_phasesix/host.py:291
 #: apps/table_phasesix/templates/table_phasesix/preview.html:9
-#: apps/table_phasesix/views/pages.py:243
+#: apps/table_phasesix/views/pages.py:248
 msgctxt "table"
 msgid "Preview"
 msgstr "Vorschau"
@@ -15237,6 +15265,7 @@ msgid "World foes"
 msgstr "Gegner der Welt"
 
 #: apps/table_phasesix/providers/tokens.py:738
+#: apps/table_phasesix/views/panels.py:143
 msgid "This companion can't be used here any more."
 msgstr "Dieser Begleiter kann hier nicht mehr genutzt werden."
 
@@ -15275,6 +15304,45 @@ msgstr "Neuer Spieltisch"
 #: apps/table_phasesix/templates/table_phasesix/_table_create_card.html:21
 msgid "Create table"
 msgstr "Spieltisch anlegen"
+
+#: apps/table_phasesix/templates/table_phasesix/panels/_panel_about.html:11
+#, python-format
+msgid "About %(name)s"
+msgstr "Über %(name)s"
+
+#: apps/table_phasesix/templates/table_phasesix/panels/_panel_vitals.html:24
+msgctxt "health, as in 17 of 30"
+msgid "of"
+msgstr "von"
+
+#: apps/table_phasesix/templates/table_phasesix/panels/_vehicle_driver.html:24
+msgid "Driver"
+msgstr "Fahrer"
+
+#: apps/table_phasesix/templates/table_phasesix/panels/_vehicle_driver.html:29
+msgid "No driver: choose the dice"
+msgstr "Ohne Fahrer: Würfel selbst wählen"
+
+#: apps/table_phasesix/templates/table_phasesix/panels/character_panel.html:5
+#: apps/table_phasesix/templates/table_phasesix/panels/foe_panel.html:5
+#: apps/table_phasesix/templates/table_phasesix/panels/pet_panel.html:5
+#: apps/table_phasesix/templates/table_phasesix/panels/vehicle_panel.html:5
+msgid "This sheet was out of date and has been reloaded. Please try again."
+msgstr ""
+"Der Bogen war veraltet und wurde neu geladen. Bitte versuche es erneut."
+
+#: apps/table_phasesix/templates/table_phasesix/panels/foe_panel.html:60
+msgid ""
+"This table belongs to a master plot, which has no campaign to roll for, so "
+"its foes roll no dice here."
+msgstr ""
+"Dieser Spieltisch gehört zu einer Abenteuervorlage ohne Kampagne, deshalb "
+"würfeln die Gegner hier nicht."
+
+#: apps/table_phasesix/templates/table_phasesix/panels/foe_panel.html:90
+#: apps/table_phasesix/templates/table_phasesix/panels/pet_panel.html:81
+msgid "This foe has no actions."
+msgstr "Dieser Gegner hat keine Aktionen."
 
 #: apps/table_phasesix/templates/table_phasesix/preview.html:30
 msgid "read-only, nothing you do is saved"
@@ -15319,9 +15387,29 @@ msgctxt "table"
 msgid "Name"
 msgstr "Name"
 
-#: apps/table_phasesix/views/pages.py:285
+#: apps/table_phasesix/views/pages.py:290
 msgid "Token not found."
 msgstr "Token nicht gefunden."
+
+#: apps/table_phasesix/views/panels.py:208
+msgid "Down"
+msgstr "Kampfunfähig"
+
+#: apps/table_phasesix/views/panels.py:210
+msgid "Unhurt"
+msgstr "Unverletzt"
+
+#: apps/table_phasesix/views/panels.py:212
+msgid "Wounded"
+msgstr "Verwundet"
+
+#: apps/table_phasesix/views/panels.py:214
+msgid "Badly wounded"
+msgstr "Schwer verwundet"
+
+#: apps/table_phasesix/views/panels.py:216
+msgid "Nearly dead"
+msgstr "Fast tot"
 
 #: apps/vehicles/admin.py:176
 msgid "What it changes on the vehicle"
@@ -22700,30 +22788,6 @@ msgstr "Seitenaktionen"
 #~ msgid "Powered by Poly Haven"
 #~ msgstr "Powered by Poly Haven"
 
-#, python-format
-#~ msgid "About %(name)s"
-#~ msgstr "Über %(name)s"
-
-#~ msgctxt "health, as in 17 of 30"
-#~ msgid "of"
-#~ msgstr "von"
-
-#~ msgid "Driver"
-#~ msgstr "Fahrer"
-
-#~ msgid "No driver: choose the dice"
-#~ msgstr "Ohne Fahrer: Würfel selbst wählen"
-
-#~ msgid ""
-#~ "This table belongs to a master plot, which has no campaign to roll for, "
-#~ "so its foes roll no dice here."
-#~ msgstr ""
-#~ "Dieser Spieltisch gehört zu einer Abenteuervorlage ohne Kampagne, deshalb "
-#~ "würfeln die Gegner hier nicht."
-
-#~ msgid "This foe has no actions."
-#~ msgstr "Dieser Gegner hat keine Aktionen."
-
 #~ msgid ""
 #~ "Move tokens, measure distances, run a combat round and roll 3D dice right "
 #~ "in your browser, no account needed. Nothing is saved."
@@ -22758,21 +22822,6 @@ msgstr "Seitenaktionen"
 #~ msgctxt "table"
 #~ msgid "To the plots"
 #~ msgstr "Zu den Abenteuern"
-
-#~ msgid "Down"
-#~ msgstr "Kampfunfähig"
-
-#~ msgid "Unhurt"
-#~ msgstr "Unverletzt"
-
-#~ msgid "Wounded"
-#~ msgstr "Verwundet"
-
-#~ msgid "Badly wounded"
-#~ msgstr "Schwer verwundet"
-
-#~ msgid "Nearly dead"
-#~ msgstr "Fast tot"
 
 #, python-format
 #~ msgid "The roll counts, but its initiative was not stored: %(reason)s"
