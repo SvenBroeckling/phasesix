@@ -9,18 +9,16 @@ Every PhaseSix roll is open to the whole campaign, as on the campaign page,
 so the GM and the players read the same history. A roll the core marks for
 fewer readers is not logged at all, so it can never reach a player's page.
 
-A roll made at a table (its dice tray, a token's initiative) goes to the campaign's Discord
-once committed, as ``campaigns.consumers.send_roll`` sends the sheet's rolls, but never one
-for a token hidden from the players (``entry["hidden"]``). The core records a roll once,
-with one of its tables, so it reaches Discord once. Rolls from outside the table never come
-through ``record`` (``send_roll`` sends them itself).
+A roll made at a table (its dice tray, a token's initiative) goes to the campaign's
+Discord in a Celery task once committed, as ``campaigns.consumers.send_roll`` sends the
+sheet's rolls, but never one for a token hidden from the players (``entry["hidden"]``).
+The core records a roll once, with one of its tables, so it reaches Discord once. Rolls
+from outside the table never come through ``record`` (``send_roll`` posts them itself).
 
 Rolls from before the switch have no entry. ``entry_of`` maps them to the
 entry shape. Whether their token was hidden is unknown, so they name no
 roller and no actor.
 """
-
-from django.db import transaction
 
 from apps.campaigns.models import Roll
 from apps.table_phasesix import dice
@@ -42,10 +40,9 @@ class CampaignRollLog:
         character, pet = rolling_character(self.campaign, actor)
         roll = record(self.campaign, entry, character=character, character_foe=pet)
         if not entry.get("hidden"):
-            transaction.on_commit(
-                lambda: send_to_discord(self.campaign, roll, character, entry),
-                robust=True,
-            )
+            from apps.campaigns.consumers import queue_discord_post
+
+            queue_discord_post(roll, discord_header(roll, character, entry))
         return roll
 
     def history(self, game, user, cursor, limit):
@@ -69,20 +66,16 @@ def rolling_character(campaign, actor):
     return character, pet
 
 
-def send_to_discord(campaign, roll, character, entry):
-    """Post ``roll`` to the campaign's Discord webhook, if it has one, as
-    ``send_roll`` posts a sheet's roll: under the rolling character's name (a pet's
-    roll under its owner's), else the campaign's, with the token's name before the
-    header for a pet or a foe, as the old table did ("Wolf: Initiative")."""
-    from apps.campaigns import consumers
-
+def discord_header(roll, character, entry):
+    """The header a table roll gets on Discord: the token's name before it for a
+    pet or a foe, as the old table posted them ("Wolf: Initiative"); None to keep
+    the roll's own."""
     roller = entry.get("roller")
     named = character is None or roll.character_foe_id is not None
-    if named and roller and not roll.header.startswith(f"{roller}:"):
-        header = f"{roller}: {roll.header}" if roll.header else roller
-        roll.header = header[: Roll._meta.get_field("header").max_length]
-    name = character.name if character is not None else campaign.name
-    consumers._send_to_discord(roll, name, character, campaign)
+    if not named or not roller or roll.header.startswith(f"{roller}:"):
+        return None
+    header = f"{roller}: {roll.header}" if roll.header else roller
+    return header[: Roll._meta.get_field("header").max_length]
 
 
 def record(campaign, entry, character=None, character_foe=None):

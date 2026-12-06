@@ -8,6 +8,7 @@ from asgiref.sync import async_to_sync
 from channels.generic.websocket import WebsocketConsumer
 from channels.layers import get_channel_layer
 from django.contrib.auth.models import AnonymousUser
+from django.db import transaction
 from django.db.models import Q
 from django.template.loader import render_to_string
 from django.utils.translation import gettext as _
@@ -91,6 +92,37 @@ def _send_to_discord(roll_obj, character_name, character=None, campaign=None):
         response.raise_for_status()
     except Exception:
         logger.exception("Error sending to Discord")
+
+
+def wants_discord(campaign):
+    """Whether ``campaign`` posts its rolls to a Discord webhook."""
+    return bool(
+        campaign is not None
+        and campaign.discord_integration
+        and campaign.discord_webhook_url
+    )
+
+
+def queue_discord_post(roll_obj, header=None):
+    """Post ``roll_obj`` to its campaign's Discord in a Celery task once committed
+    (``tasks.post_roll_to_discord``), so a slow or failing Discord never holds up
+    or breaks the roll."""
+    from apps.campaigns.tasks import post_roll_to_discord
+
+    if wants_discord(roll_obj.campaign):
+        transaction.on_commit(
+            lambda: post_roll_to_discord.delay(roll_obj.pk, header), robust=True
+        )
+
+
+def send_saved_roll_to_discord(roll_obj, header=None):
+    """Post a saved roll as a roll of its character (a pet's roll is its owner's),
+    else of its campaign; ``header`` instead of the roll's own."""
+    if header is not None:
+        roll_obj.header = header
+    character = roll_obj.character
+    name = character.name if character is not None else roll_obj.campaign.name
+    _send_to_discord(roll_obj, name, character, roll_obj.campaign)
 
 
 def _get_roll_context(character_id, campaign_id, minimum_roll):
@@ -210,9 +242,7 @@ def send_roll(
 
         _send_to_channel(ctx, roll_obj, latest_initiative=latest_initiative)
         broadcast_roll(roll_obj, result, user=user, token_id=token_id)
-        _send_to_discord(
-            roll_obj, ctx["character_name"], ctx["character"], ctx["campaign"]
-        )
+        queue_discord_post(roll_obj)
         return roll_obj
 
     if ctx["campaign"] and ctx["campaign"].tale_spire_integration:

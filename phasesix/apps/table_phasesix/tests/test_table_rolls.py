@@ -384,6 +384,23 @@ class TableRollDiscordTests(TestCase):
             roll, _result = self.table_roll(self.gm, header="Again")
         self.assertEqual(roll.header, "Again")
 
+    def test_record_queues_the_post_and_never_posts_itself(self, post, *_):
+        hound = make_token(self.table, "Hound", character_foe=self.pet)
+        with mock.patch("apps.campaigns.tasks.post_roll_to_discord.delay") as delay:
+            roll, _result = self.table_roll(
+                self.player, token=hound, header="Initiative", initiative=True
+            )
+        delay.assert_called_once_with(roll.pk, "Hound: Initiative")
+        post.assert_not_called()
+
+        # Before the commit nothing is queued at all.
+        system = PhaseSixHost().dice_system(self.table)
+        result = system.evaluate(system.parse("1d6"), {}, random.Random(1))
+        with mock.patch("apps.campaigns.tasks.post_roll_to_discord.delay") as delay:
+            api.broadcast_roll(self.table, result, self.gm, record=True)
+            delay.assert_not_called()
+        post.assert_not_called()
+
     def test_a_campaign_without_the_integration_posts_nothing(self, post, *_):
         Campaign.objects.filter(pk=self.campaign.pk).update(discord_integration=False)
         roll, _result = self.table_roll(self.gm, header="Luck")
