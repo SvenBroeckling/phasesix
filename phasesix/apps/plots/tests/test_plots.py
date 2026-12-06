@@ -4126,13 +4126,17 @@ class PregenTests(PlotNpcTestCase):
         self.assertFalse(self.pregen.is_plot_npc)
         self.assertTrue(self.pregen.is_unclaimed_pregen)
         self.assertIn(self.pregen, Character.objects.plot_characters_of(self.campaign))
+        from apps.table_phasesix import bridge
+        from apps.table_phasesix.providers import tokens as table_tokens
+
         for npcs in (
             Character.objects.npc(),
             Character.objects.npcs_of(self.campaign),
             Character.objects.pc(),
             Character.objects.without_plot_npcs(),
             self.plot.unassigned_npcs(),
-            # TODO(SW-tokens): the token picker's NPCs of the campaign.
+            # The table's token picker.
+            table_tokens.npcs(bridge.Scope(campaign=self.campaign)),
         ):
             with self.subTest(npcs=npcs.query):
                 self.assertNotIn(self.pregen, npcs)

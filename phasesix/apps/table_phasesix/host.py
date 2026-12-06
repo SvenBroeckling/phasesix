@@ -17,6 +17,9 @@
   the GM and the players. The master table opens locked for its GM, with a link to its
   preview. ``SheetProvider`` is not implemented: the sheets go through ``host.sheets``
   (Taflor docs/reference/host.md).
+- Token sources (``providers.tokens.PhaseSixTokens``): characters, NPCs, pets, vehicles,
+  adventure and world foes, with their mirrored keys and data-key policies; the tokens
+  follow their sources through ``signals.tokens``.
 - Libraries (§8.6): the table's plot (``providers.adventure``: plot elements, their texts,
   pictures and scene foes, and keeping a picture as a handout or location) and its world's
   wiki (``providers.world``), for every campaign and plot table.
@@ -37,9 +40,6 @@ until Taflor M2 lets a host choose (G1).
 
 Not ported yet, each marked where it belongs:
 
-- TODO(SW-tokens): the token source provider (characters, NPCs, pets, vehicles, plot and world
-  foes; filters, footprints, mirrored keys, pet health write-back, data-key policies) and
-  ``extend_object`` (``meta.phasesix``: plot item, foe role and tier).
 - TODO(SW-defaults): ``table_created``, the default layout of a new table.
 """
 
@@ -219,6 +219,11 @@ class PhaseSixHost(DefaultHost):
         return members
 
     # -- what a table offers ---------------------------------------------------
+
+    def token_providers(self, table):
+        from apps.table_phasesix.providers.tokens import PhaseSixTokens
+
+        return [PhaseSixTokens()]
 
     def table_capabilities(self, table):
         capabilities = set(super().table_capabilities(table))
