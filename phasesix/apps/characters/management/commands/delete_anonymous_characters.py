@@ -16,20 +16,20 @@ def anonymous_characters(older_than_hours):
     (``created_by`` cascades), so an ownerless character is otherwise a visitor's.
     """
     cutoff = timezone.now() - timedelta(hours=older_than_hours)
-    return (
-        Character.objects.filter(
-            created_by__isnull=True,
-            campaign__isnull=True,
-            plot__isnull=True,
-            plotelementnpc__isnull=True,
-            may_appear_on_start_page=False,
-            worldleadimage__isnull=True,
-            wikipageembedding__isnull=True,
-            created_at__lt=cutoff,
-        )
-        .exclude(pk__in=bridge.sourced_pks("character"))
-        .distinct()
+    candidates = Character.objects.filter(
+        created_by__isnull=True,
+        campaign__isnull=True,
+        plot__isnull=True,
+        plotelementnpc__isnull=True,
+        may_appear_on_start_page=False,
+        worldleadimage__isnull=True,
+        wikipageembedding__isnull=True,
+        created_at__lt=cutoff,
+    ).distinct()
+    on_tables = bridge.sourced_pks(
+        "character", ids=candidates.values_list("pk", flat=True)
     )
+    return candidates.exclude(pk__in=on_tables)
 
 
 class Command(BaseCommand):

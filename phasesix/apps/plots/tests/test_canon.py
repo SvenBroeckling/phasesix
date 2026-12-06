@@ -299,8 +299,6 @@ class PlotHomebrewTests(CanonTestCase):
             "clones__entity",
             "clones__lineage",
             "clones__plot",
-            # Unused since SW3: tokens link a foe by their ``source``.
-            "table_object_links__foe",
             "vehicle_effects_applied__vehicle",
         }
 

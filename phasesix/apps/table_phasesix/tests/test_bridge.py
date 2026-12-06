@@ -63,13 +63,22 @@ class BridgeTests(TestCase):
             set(bridge.objects_of_any([self.character, self.handout])),
             {self.hero, self.letter},
         )
+        self.assertEqual(bridge.sourced_pks("foe"), {self.wolf.pk})
         self.assertEqual(
-            {row["source_pk"] for row in bridge.sourced_pks("foe")}, {self.wolf.pk}
+            bridge.sourced_pks("foe", tables=[self.master_table]), {self.wolf.pk}
         )
+        self.assertEqual(bridge.sourced_pks("foe", ids=[self.bear.pk]), set())
         self.assertEqual(
-            list(bridge.sourced_pks("foe", tables=[self.master_table])),
-            [{"source_pk": self.wolf.pk}],
+            set(bridge.tokens_of_kind("foe", ids=[self.wolf.pk, self.bear.pk])),
+            {self.wolf_token, self.master_wolf},
         )
+        # A source whose id is no pk names no record, and nothing fails on it.
+        TableObject.objects.create(
+            table=self.table,
+            kind=api.KIND_TOKEN,
+            source=bridge.SourceRef("phasesix", "foe", "wolf-2").as_dict(),
+        )
+        self.assertEqual(bridge.sourced_pks("foe"), {self.wolf.pk})
         self.assertEqual(bridge.plot_item_of(self.letter), self.handout)
         self.assertIsNone(bridge.plot_item_of(self.wolf_token))
 
@@ -124,6 +133,11 @@ class BridgeTests(TestCase):
         game.refresh_from_db()
         self.assertEqual((game.name, game.public_view), ("Renamed", True))
         self.assertIs(bridge.game_of(plot).public_view, True)
+
+        # Hiding the campaign again ends public viewing.
+        self.campaign.visibility = self.campaign.Visibility.PARTICIPANTS
+        self.campaign.save()
+        self.assertIs(bridge.game_of(self.campaign).public_view, False)
 
         self.master.name = "Renamed master"
         self.master.save()
