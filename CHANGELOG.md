@@ -13,7 +13,20 @@ User-facing changes of PhaseSix, newest first. The format follows
   into the shape Taflor expects: one game per campaign and per plot with tables, links from table
   objects to characters, foes, pets, vehicles, handouts and locations, and the dice and table
   preferences merged into one set of preferences per user. The table itself does not work in this
-  image; the switch image that follows replaces it with Taflor.
+  image. The switch image that follows replaces it with Taflor.
+
+### Worlds
+- The Sternlos redirect only changes world URLs, so wiki page URLs keep their slugs.
+- The unused address `/world/additional_images/<slug>/` is gone. A world's additional images work
+  as before.
+
+### Vehicles
+- English vehicle texts say "speed" and "lorry" like the English rulebook. German keeps "Tempo".
+- German vehicle texts say "aktuelles Tempo" and "Höchsttempo" like the German rulebook.
+
+### Characters and sheets
+- The condition of gear stays a note. The Damage and Repair buttons of weapons and armour keep the
+  condition between 0 and 100, and the condition field of a weapon shows its label.
 
 ## [0.5.1] - 2026-12-05
 
