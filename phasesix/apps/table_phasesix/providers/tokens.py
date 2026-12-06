@@ -387,16 +387,18 @@ def values_for_table(table, values, scope=None):
 
 
 def initiative_of(source, scope):
-    """How a source rolls initiative (``dice.initiative``), or None: also when the
-    campaign rolls with real dice (``Campaign.roll_on_site`` off)."""
+    """How a source rolls initiative (``dice.initiative``): Taflor's fallback when the
+    dice system (``dice_system.PhaseSixDice.initiative``, the same rule) gives none.
+    ``manual`` where the campaign rolls with real dice (``Campaign.roll_on_site`` off)."""
     from apps.table_phasesix import dice
 
     roll_on_site = scope.campaign is None or scope.campaign.roll_on_site
-    spec = dice.initiative(source, roll_on_site=roll_on_site)
-    if spec is None:
+    fields = dice.initiative(source, roll_on_site=roll_on_site)
+    if fields is None:
         return None
-    expression, tiebreak = spec
-    return InitiativeSpec(expression, tuple(tiebreak))
+    if "tiebreak" in fields:
+        fields = {**fields, "tiebreak": tuple(fields["tiebreak"])}
+    return InitiativeSpec(**fields)
 
 
 def ref_of(record):

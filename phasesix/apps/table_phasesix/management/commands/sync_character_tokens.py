@@ -4,28 +4,19 @@ from django.core.management import BaseCommand
 from taflor_server import api
 
 from apps.characters.models import Character
-from apps.table_phasesix import bridge
 from apps.table_phasesix.providers import tokens as sources
 from apps.table_phasesix.signals.tokens import sync_tokens
 
 
 def character_token_counts():
-    """``{character pk: tokens}`` for the characters with a token on any table, read from
-    the tokens' sources (``api.source_of``)."""
+    """``{character pk: tokens}`` for the characters with a token on any table."""
     counts = Counter()
-    # TODO(SW-tokens): api.objects_with_sources(PROVIDER_ID, REF_CHARACTER) once G22 is
-    # on Taflor's main; until then every token's source is read here.
-    tokens = bridge.object_model().objects.filter(kind=api.KIND_TOKEN)
+    tokens = api.objects_with_sources(sources.PROVIDER_ID, sources.REF_CHARACTER)
     for token in tokens.iterator():
         ref = api.source_of(token)
-        if (
-            ref is not None
-            and ref.provider == sources.PROVIDER_ID
-            and ref.kind == sources.REF_CHARACTER
-        ):
-            pk = sources.number(ref.id)
-            if pk is not None:
-                counts[pk] += 1
+        pk = sources.number(ref.id) if ref is not None else None
+        if pk is not None:
+            counts[pk] += 1
     return counts
 
 

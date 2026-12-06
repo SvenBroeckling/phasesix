@@ -4,8 +4,6 @@ records, placing through Taflor, pet health write-back, policies and the foe met
 Ported from the retired apps/table tests test_sources, test_world_foes, test_plot_foes,
 test_vehicle_tokens and test_pets (their source and placing parts)."""
 
-from unittest import expectedFailure
-
 from django.test import TestCase
 from django.utils import translation
 from taflor_server import api
@@ -157,16 +155,16 @@ class RecordTests(TokenSourceTestCase):
         self.assertEqual(car.data["shape"], "square")
 
         foe = self.provider.resolve(self.table, ref(self.serpent))
-        # Its dexterity in exploding d6, ties on it; none where the campaign rolls with
-        # real dice.
+        # Its dexterity in exploding d6, ties on it; entered by hand where the campaign
+        # rolls with real dice.
         self.assertEqual(
             (foe.initiative.expression, foe.initiative.tiebreak),
             (f"{self.serpent.dexterity}d6", (self.serpent.dexterity,) * 2),
         )
         self.campaign.roll_on_site = False
         self.campaign.save()
-        self.assertIsNone(
-            self.provider.resolve(self.table, ref(self.serpent)).initiative
+        self.assertTrue(
+            self.provider.resolve(self.table, ref(self.serpent)).initiative.manual
         )
         self.assertEqual(foe.data["health"], {"value": 12, "max": 12})
         self.assertEqual((foe.owner_user_ids, foe.mirrored_keys), ((), ()))
@@ -301,9 +299,6 @@ class PolicyAndMetaTests(TokenSourceTestCase):
             ("protection_used", "server", "gm", {"source.kind": "foe"}),
         )
 
-    # TODO(SW-host) G25: api calls act as the server and may write server-only keys. Until
-    # G25 is on Taflor's main, Taflor drops them from api.update_object's patch too.
-    @expectedFailure
     def test_the_server_writes_a_foe_tokens_spent_protection(self):
         """The foe panel's spend and restore (SW10) go through api.update_object."""
         foe = place(self.table, self.serpent)
@@ -312,7 +307,9 @@ class PolicyAndMetaTests(TokenSourceTestCase):
         foe.refresh_from_db()
         self.assertEqual(foe.data["protection_used"], spent)
 
-        # A pet's mirrors the pet: a patch can't set it.
+    def test_a_patch_cannot_set_a_pets_spent_protection(self):
+        """A pet token's spent protection mirrors the pet."""
+        spent = {"normal": 2}
         pet = place(self.table, self.pet)
         before = pet.data["protection_used"]
         api.update_object(self.table, pet.pk, {"data": {"protection_used": spent}})
