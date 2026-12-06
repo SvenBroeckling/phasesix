@@ -2,6 +2,7 @@ import base64
 import hashlib
 import json
 import secrets
+from datetime import timedelta
 from urllib.parse import parse_qs, urlsplit
 
 from cryptography.hazmat.primitives import serialization
@@ -10,8 +11,14 @@ from django.conf import settings
 from django.contrib.auth.models import User
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 from jwcrypto import jwk, jwt
-from oauth2_provider.models import get_application_model
+from oauth2_provider.models import (
+    AccessToken,
+    Grant,
+    RefreshToken,
+    get_application_model,
+)
 
 from apps.oidc.redirects import is_allowed_redirect_uri
 
@@ -162,6 +169,7 @@ class CodeFlowTest(OidcTestCase):
         response = self.client.get(
             reverse("oauth2_provider:authorize"),
             self.authorize_params(client, challenge),
+            HTTP_ACCEPT_LANGUAGE="en",
         )
         self.assertEqual(response.context["application"], client)
         self.assertContains(response, "registered by a user, not verified")
@@ -172,6 +180,7 @@ class CodeFlowTest(OidcTestCase):
         response = self.client.get(
             reverse("oauth2_provider:authorize"),
             self.authorize_params(client, challenge),
+            HTTP_ACCEPT_LANGUAGE="en",
         )
         self.assertNotContains(response, "registered by a user, not verified")
 
@@ -311,3 +320,39 @@ class ClientPagesTest(OidcTestCase):
             f"{reverse('login')}?next={reverse('oidc:client_list')}",
             fetch_redirect_response=False,
         )
+
+
+class AdminTest(OidcTestCase):
+    def test_unfold_admins_keep_the_tokens_masked(self):
+        client = self.register_client()
+        expires = timezone.now() + timedelta(hours=1)
+        secret = secrets.token_urlsafe(32)
+        access = AccessToken.objects.create(
+            user=self.player, application=client, token=f"a{secret}", expires=expires
+        )
+        refresh = RefreshToken.objects.create(
+            user=self.player,
+            application=client,
+            token=f"r{secret}",
+            access_token=access,
+        )
+        grant = Grant.objects.create(
+            user=self.player,
+            application=client,
+            code=f"g{secret}",
+            expires=expires,
+            redirect_uri=REDIRECT_URI,
+        )
+        self.client.force_login(
+            User.objects.create_superuser("oidc-admin", "oidc-admin@example.com")
+        )
+        for obj in (access, refresh, grant):
+            name = obj._meta.model_name
+            with self.subTest(model=name):
+                for url in (
+                    reverse(f"admin:oauth2_provider_{name}_changelist"),
+                    reverse(f"admin:oauth2_provider_{name}_change", args=[obj.pk]),
+                ):
+                    response = self.client.get(url)
+                    self.assertEqual(response.status_code, 200)
+                    self.assertNotContains(response, secret)

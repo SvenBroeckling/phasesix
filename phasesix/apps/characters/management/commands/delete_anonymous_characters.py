@@ -6,6 +6,9 @@ from django.utils import timezone
 from apps.characters.models import Character
 from apps.table_phasesix import bridge
 
+#: Candidates per token lookup: each one is a jsonb literal in an ``IN`` list.
+CHUNK_SIZE = 500
+
 
 def anonymous_characters(older_than_hours):
     """Characters a visitor created without an account, ``older_than_hours`` ago.
@@ -26,9 +29,12 @@ def anonymous_characters(older_than_hours):
         wikipageembedding__isnull=True,
         created_at__lt=cutoff,
     ).distinct()
-    on_tables = bridge.sourced_pks(
-        "character", ids=candidates.values_list("pk", flat=True)
-    )
+    ids = list(candidates.values_list("pk", flat=True))
+    on_tables = set()
+    for start in range(0, len(ids), CHUNK_SIZE):
+        on_tables |= bridge.sourced_pks(
+            "character", ids=ids[start : start + CHUNK_SIZE]
+        )
     return candidates.exclude(pk__in=on_tables)
 
 
