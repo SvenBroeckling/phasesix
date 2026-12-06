@@ -25,7 +25,10 @@ The tokens mirror their source (``mirrored_keys``):
 Who may write and see each key is in ``POLICIES``.
 """
 
+import copy
 import re
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 from django.conf import settings
 from django.db.models import Q
@@ -144,6 +147,16 @@ def player_characters(scope):
     if scope.is_master:
         return scope.plot.plot_npc_set.filter(campaign__isnull=True, is_pregen=True)
     return Character.objects.none()
+
+
+def character_kind(character, scope):
+    """``KIND_CHARACTER`` for one of the scope's ``player_characters`` (a campaign's own,
+    a master plot's pregen), else ``KIND_NPC``. Only for a character of either set."""
+    if scope.campaign is not None:
+        return (
+            KIND_CHARACTER if character.campaign_id == scope.campaign.pk else KIND_NPC
+        )
+    return KIND_CHARACTER if character.is_pregen else KIND_NPC
 
 
 def npcs(scope):
@@ -357,8 +370,50 @@ def character_status_effects(character):
     return effects or None
 
 
-def character_state(character):
-    """What a character's tokens mirror of it, None where it has none (the key goes)."""
+#: The states computed in the current ``remembered_states`` block, by source.
+_STATES = ContextVar("phasesix_token_states", default=None)
+
+
+@contextmanager
+def remembered_states():
+    """Within the block, ``character_state``, ``pet_state`` and ``initiative_of`` compute
+    each source once: a character save syncs its tokens and then resolves it again for
+    each table's broadcast, and each of them would rebuild the health breakdown and the
+    attribute values.
+
+    The states are keyed by source and ``modified_at`` and live as long as the block, so
+    open it only around work that reads its sources fresh at the start and changes none
+    of them (``signals.tokens.sync_tokens``, seeding a table). Nested blocks share the
+    outer one's states."""
+    if _STATES.get() is not None:
+        yield
+        return
+    token = _STATES.set({})
+    try:
+        yield
+    finally:
+        _STATES.reset(token)
+
+
+def _remembered(what, record, compute, *args):
+    """``compute(record, *args)``, once per ``remembered_states`` block."""
+    states = _STATES.get()
+    if states is None:
+        return compute(record, *args)
+    key = (
+        what,
+        record._meta.label,
+        record.pk,
+        getattr(record, "modified_at", None),
+        *args,
+    )
+    if key not in states:
+        states[key] = compute(record, *args)
+    # Callers merge the state into token data: each gets its own copy.
+    return copy.deepcopy(states[key])
+
+
+def _character_state(character):
     return {
         "health": character_health(character),
         "status_effects": character_status_effects(character),
@@ -366,9 +421,18 @@ def character_state(character):
     }
 
 
+def character_state(character):
+    """What a character's tokens mirror of it, None where it has none (the key goes)."""
+    return _remembered("state", character, _character_state)
+
+
+def _pet_state(pet):
+    return {"health": pet_health(pet), "protection_used": pet_protection_used(pet)}
+
+
 def pet_state(pet):
     """What a pet's tokens mirror of it."""
-    return {"health": pet_health(pet), "protection_used": pet_protection_used(pet)}
+    return _remembered("state", pet, _pet_state)
 
 
 def values_for_table(table, values, scope=None):
@@ -390,9 +454,13 @@ def initiative_of(source, scope):
     """How a source rolls initiative (``dice.initiative``): Taflor's fallback when the
     dice system (``dice_system.PhaseSixDice.initiative``, the same rule) gives none.
     ``manual`` where the campaign rolls with real dice (``Campaign.roll_on_site`` off)."""
+    roll_on_site = scope.campaign is None or scope.campaign.roll_on_site
+    return _remembered("initiative", source, _initiative, roll_on_site)
+
+
+def _initiative(source, roll_on_site):
     from apps.table_phasesix import dice
 
-    roll_on_site = scope.campaign is None or scope.campaign.roll_on_site
     fields = dice.initiative(source, roll_on_site=roll_on_site)
     if fields is None:
         return None
@@ -414,6 +482,26 @@ def ref_of(record):
         if isinstance(record, model):
             return SourceRef(PROVIDER_ID, kind, str(record.pk))
     return None
+
+
+def start_data(picker_kind, record, scope):
+    """The ``data`` a new token of ``record`` (of ``picker_kind``) starts with: its frame
+    and shape, and what it mirrors of the source (health, status effects, civic score; a
+    pet's spent protection). A master table's token starts with the character's health
+    too; only its later changes stay on the table."""
+    data = {"border": border(picker_kind), "shape": "round"}
+    if picker_kind in (KIND_CHARACTER, KIND_NPC):
+        state = character_state(record)
+        if not shows_civic(scope):
+            state["civic"] = None
+        data.update({k: v for k, v in state.items() if v is not None})
+    elif picker_kind == KIND_PET:
+        data.update(pet_state(record))
+    elif picker_kind == KIND_VEHICLE:
+        data["shape"] = "square"
+    else:
+        data["health"] = foe_health(record)
+    return data
 
 
 def border(picker_kind):
@@ -602,14 +690,15 @@ class PhaseSixTokens:
         if pk is None:
             raise LookupError(ref)
         if ref.kind == REF_CHARACTER:
+            # One query for both picker kinds; the record tells which one it is.
             character = (
-                player_characters(scope).select_related("lineage").filter(pk=pk).first()
+                (player_characters(scope) | npcs(scope))
+                .select_related("lineage")
+                .filter(pk=pk)
+                .first()
             )
             if character is not None:
-                return KIND_CHARACTER, character
-            character = npcs(scope).select_related("lineage").filter(pk=pk).first()
-            if character is not None:
-                return KIND_NPC, character
+                return character_kind(character, scope), character
         elif ref.kind == REF_PET:
             pet = pets(scope).select_related("foe", "character").filter(pk=pk).first()
             if pet is not None:
@@ -633,18 +722,14 @@ class PhaseSixTokens:
     def resolve(self, table, ref):
         scope = bridge.scope_of(table)
         picker_kind, record = self._get(scope, ref)
-        data = {"border": border(picker_kind), "shape": "round"}
+        # TODO(SW-host) G29 (taflor 0.7.1): resolve's data becomes {} and
+        # ``initial_data`` returns ``start_data``, so shaping skips the costly part.
+        data = start_data(picker_kind, record, scope)
         fields = {}
         if picker_kind in (KIND_CHARACTER, KIND_NPC):
             mirrored = values_for_table(
                 table, dict.fromkeys(CHARACTER_KEYS), scope
             ).keys()
-            # A master table's token starts with the character's health too; only
-            # its later changes stay on the table.
-            state = character_state(record)
-            if not shows_civic(scope):
-                state["civic"] = None
-            data.update({k: v for k, v in state.items() if v is not None})
             owner = record.created_by_id if is_player_character(record, scope) else None
             fields = {
                 "name": record.name,
@@ -655,7 +740,6 @@ class PhaseSixTokens:
                 "initiative": initiative_of(record, scope),
             }
         elif picker_kind == KIND_PET:
-            data.update(pet_state(record))
             owner = (
                 record.character.created_by_id
                 if is_player_character(record.character, scope)
@@ -673,7 +757,6 @@ class PhaseSixTokens:
             }
         elif picker_kind == KIND_VEHICLE:
             footprint = vehicle_footprint(record)
-            data["shape"] = "square"
             owner = (
                 record.character.created_by_id
                 if is_player_character(record.character, scope)
@@ -688,7 +771,6 @@ class PhaseSixTokens:
                 "reveals_fog": False,
             }
         else:
-            data["health"] = foe_health(record)
             fields = {
                 "name": record.name,
                 "image_url": token_image_url(record),
@@ -788,7 +870,13 @@ def extend_object(obj, for_gm):
     ref = api.source_of(obj)
     if ref is None or ref.provider != PROVIDER_ID or ref.kind != REF_FOE:
         return {}
-    foe = Foe.objects.filter(pk=number(ref.id)).values("role", "tier").first()
+    pk = number(ref.id)
+    # Taflor extends each object for the GM and for the players, and a table holds a
+    # foe's tokens several times: one query per foe and table instance.
+    foes = bridge.table_memo(obj.table, "foes")
+    if pk not in foes:
+        foes[pk] = Foe.objects.filter(pk=pk).values("role", "tier").first()
+    foe = foes[pk]
     if foe is None:
         return {}
     return {"foe": {"role": foe["role"] or None, "tier": foe["tier"]}}

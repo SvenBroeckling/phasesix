@@ -183,7 +183,7 @@ def extend_object(obj, for_gm):
     (``plot_item_shape``). Nothing for players and for other objects."""
     if not for_gm or obj.kind not in KEEP_OBJECTS:
         return {}
-    item = bridge.plot_item_of(obj)
+    item = bridge.kept_plot_item(obj)
     return {} if item is None else {"plot_item": plot_item_shape(item)}
 
 

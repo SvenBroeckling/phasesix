@@ -3,6 +3,8 @@ creating them, a master plot's table and its read-only preview.
 
 Tables are created through ``api.create_table`` in the campaign's or plot's game
 (``bridge.game_for``); ``PhaseSixHost.table_created`` lays out what a new table starts with.
+The views keep the token sources' states (``remembered_states``) until the new tokens have
+been sent after the commit, which resolves each of them again.
 The table page itself is Taflor's (``table:detail``, and ``curators_desk:master_table``
 for a master plot's staff); ``PhaseSixHost.table_page_redirect`` sends a master plot's table
 there or to its preview.
@@ -28,6 +30,7 @@ from apps.table_phasesix.host import (
     may_preview,
     showcase_image_url,
 )
+from apps.table_phasesix.providers.tokens import remembered_states
 
 
 def table_url(table):
@@ -93,7 +96,11 @@ class TableCreateView(TableListView):
         form = TableForm(request.POST)
         if form.is_valid():
             try:
-                with api.remove_files_on_error(), transaction.atomic():
+                with (
+                    remembered_states(),
+                    api.remove_files_on_error(),
+                    transaction.atomic(),
+                ):
                     # Locking the campaign row serializes a double submit, so the first
                     # one creates the campaign's game and the second one finds it.
                     Campaign.objects.select_for_update().filter(
@@ -131,7 +138,7 @@ class TableOpenView(View):
             if table is None:
                 return redirect("table:list", campaign_slug=campaign.slug)
             return redirect(table_url(table))
-        with api.remove_files_on_error(), transaction.atomic():
+        with remembered_states(), api.remove_files_on_error(), transaction.atomic():
             # Locking the campaign row serializes concurrent clicks, so only the
             # first one creates a game and a table and the others open it.
             Campaign.objects.select_for_update().filter(pk=campaign.pk).first()

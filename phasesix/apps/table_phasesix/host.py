@@ -6,7 +6,8 @@
   characters are players, anyone (anonymous visitors too) watches a publicly visible
   campaign. A master plot's editors are its GMs; it has no players or viewers. Campaign plots
   and orphan clones of a plot (no campaign tables) give nobody a role, as before the switch.
-  ``recheck_role`` is ``role_for`` (the scope is read fresh); ``controls`` adds nothing.
+  ``recheck_role`` is ``role_for``, which reads the scope fresh (``bridge.scope_of``);
+  ``controls`` adds nothing.
 - Capabilities (§6.4): master tables drop ``players``, ``combat`` and ``view-pull``.
 - ``table_created``: a campaign table a user creates gets its starting layout
   (``defaults.seed_default_table``); a master table starts empty.
@@ -181,7 +182,9 @@ class PhaseSixHost(DefaultHost):
     # -- identity and roles ------------------------------------------------
 
     def role_for(self, table, user):
-        return scope_role(bridge.scope_of(table), user)
+        # Roles read the scope afresh (``bridge.scope_of``): a changed campaign takes
+        # effect at the next check, not after the table instance's scope expires.
+        return scope_role(bridge.scope_of(table, fresh=True), user)
 
     def gm_user_ids(self, table):
         """A campaign's creator; a master plot's table names none (its GMs are the

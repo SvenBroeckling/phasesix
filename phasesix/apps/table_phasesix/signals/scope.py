@@ -1,5 +1,6 @@
-"""A campaign's or plot's table game follows the record (``bridge.update_game``), and its
-tables learn when the people at them change (``api.members_changed``)."""
+"""A campaign's or plot's table game follows the record (``bridge.update_game``), its
+tables learn when the people at them change (``api.members_changed``), and what table
+instances keep (``bridge.table_memo``) is forgotten when a record it holds changes."""
 
 from django.db import transaction
 from django.db.models.signals import post_delete, post_init, post_save
@@ -8,9 +9,28 @@ from taflor_server import api
 
 from apps.campaigns.models import Campaign
 from apps.characters.models import Character
-from apps.plots.models import Plot
-from apps.table_links.models import GameLink
+from apps.plots.models import Handout, Location, Plot
+from apps.rules.models import Foe
+from apps.table_links.models import GameLink, ObjectLink
 from apps.table_phasesix import bridge
+
+
+@receiver(post_save, sender=Campaign)
+@receiver(post_delete, sender=Campaign)
+@receiver(post_save, sender=Plot)
+@receiver(post_delete, sender=Plot)
+@receiver(post_save, sender=GameLink)
+@receiver(post_delete, sender=GameLink)
+@receiver(post_save, sender=Foe)
+@receiver(post_delete, sender=Foe)
+@receiver(post_save, sender=ObjectLink)
+@receiver(post_delete, sender=ObjectLink)
+@receiver(post_save, sender=Handout)
+@receiver(post_delete, sender=Handout)
+@receiver(post_save, sender=Location)
+@receiver(post_delete, sender=Location)
+def forget_table_memos(sender, **kwargs):
+    bridge.table_records_changed()
 
 
 def members_changed(campaign_id):

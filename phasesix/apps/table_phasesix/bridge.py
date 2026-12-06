@@ -13,6 +13,7 @@ Taflor's models by their label (``table_model``, ``object_model``) and changes t
 through ``taflor_server.api``.
 """
 
+import time
 from dataclasses import dataclass
 from functools import reduce
 from operator import or_
@@ -113,18 +114,58 @@ class Scope:
         return Plot.objects.none()
 
 
-def scope_of(table):
-    """The ``Scope`` of ``table`` (an empty one for a game without a link), read fresh:
-    the core keeps a table instance as long as a connection, and ``recheck_role`` must
-    see a campaign's changes."""
-    link = (
-        GameLink.objects.select_related("campaign", "plot")
-        .filter(game_id=table.game_id)
-        .first()
-    )
-    if link is None:
-        return Scope()
-    return Scope(campaign=link.campaign, plot=link.plot)
+#: How long a table instance keeps what the host read for it (``table_memo``: its scope,
+#: foes, plot items). The core keeps a table instance for a request or a websocket
+#: message (a connection's lives longer), and one of them asks the host many times: a
+#: page load 8 times for the scope, a websocket state once per object.
+MEMO_SECONDS = 1.0
+#: The attribute of a table instance that holds ``(generation, made at, {name: dict})``.
+MEMO_ATTRIBUTE = "_phasesix_memo"
+#: Counts the saved and deleted records the memos hold of this process
+#: (``table_records_changed``), so a change made here is seen at once, not after
+#: ``MEMO_SECONDS``.
+_generation = 0
+
+
+def table_records_changed():
+    """A campaign, plot, game link, foe or plot item link was saved or deleted: forget
+    every table memo of this process (``signals.scope``). Other processes see the change
+    after ``MEMO_SECONDS``."""
+    global _generation
+    _generation += 1
+
+
+def table_memo(table, name):
+    """A dict named ``name`` that the instance ``table`` keeps for ``MEMO_SECONDS`` at
+    most, and until ``table_records_changed``: for what the host reads per table again
+    and again within one request or message. Only for records whose changes reach the
+    tables through other instances anyway (``api.object_changed`` and the syncs read the
+    tables afresh)."""
+    now = time.monotonic()
+    memos = getattr(table, MEMO_ATTRIBUTE, None)
+    if memos is None or memos[0] != _generation or now - memos[1] >= MEMO_SECONDS:
+        memos = (_generation, now, {})
+        setattr(table, MEMO_ATTRIBUTE, memos)
+    return memos[2].setdefault(name, {})
+
+
+def scope_of(table, fresh=False):
+    """The ``Scope`` of ``table`` (an empty one for a game without a link).
+
+    The table instance keeps it (``table_memo``). ``fresh`` reads it again in any case:
+    roles (``role_for``, and so ``recheck_role``) always do, so a role change takes
+    effect at the next check as before."""
+    memo = table_memo(table, "scope")
+    if fresh or "scope" not in memo:
+        link = (
+            GameLink.objects.select_related("campaign", "plot")
+            .filter(game_id=table.game_id)
+            .first()
+        )
+        memo["scope"] = (
+            Scope() if link is None else Scope(campaign=link.campaign, plot=link.plot)
+        )
+    return memo["scope"]
 
 
 def _scope_field(record):
@@ -318,13 +359,26 @@ def plot_item_of(obj):
     return link.handout if link.handout_id is not None else link.location
 
 
+def kept_plot_item(obj):
+    """``plot_item_of(obj)`` from one query for all of its table's objects (kept in the
+    ``table_memo`` of ``obj.table``): for shaping a whole table. Changes go through
+    ``plot_item_of``."""
+    memo = table_memo(obj.table, "plot_items")
+    if "items" not in memo:
+        memo["items"] = plot_items_on(obj.table)
+    return memo["items"].get(obj.pk)
+
+
 def plot_items_on(table):
     """``{object pk: handout or location}`` of the objects on ``table`` kept as plot
-    items, in one query."""
+    items, in one query (with their plots and campaigns, for ``plot_item_shape``)."""
     links = (
         ObjectLink.objects.filter(table_object__table=table)
         .exclude(handout=None, location=None)
-        .select_related(*PLOT_ITEM_FIELDS)
+        .select_related(
+            *PLOT_ITEM_FIELDS,
+            *(f"{field}__plot__campaign" for field in PLOT_ITEM_FIELDS),
+        )
     )
     return {
         link.table_object_id: link.handout if link.handout_id else link.location
