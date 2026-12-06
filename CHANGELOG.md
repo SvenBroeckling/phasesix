@@ -19,6 +19,11 @@ User-facing changes of PhaseSix, newest first. The format follows
 - Someone who may not join a table gets a way back to the start page.
 - A picture kept as a handout or location follows when the handout or location is renamed or
   deleted.
+- A new campaign table starts as before: the campaign's picture as a locked map, the player
+  characters' tokens, a welcome note, and a hidden GM note with the plot's NPCs and foes as hidden
+  tokens. Master tables start empty.
+- Adopting a master plot copies its tables with their tokens, handouts and locations. Deleting a
+  campaign or plot deletes its tables and their files.
 
 ### Accounts
 - Log in with PhaseSix: PhaseSix is an OpenID Connect issuer now. Under `/oidc/clients/` you
@@ -28,7 +33,8 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ### MCP
 - Tables are documents again under `/tables/<id>.md`, now on Taflor's documents. A table's
-  `sources.md` lists the characters, foes, pets, vehicles and library entries you can place.
+  `sources.md` lists the characters, foes, pets, vehicles, props and library entries you can
+  place. A table created through the MCP gets the same starting layout as one created on the site.
 
 ### Removed
 - The sandbox table at `/table/try/` is gone, and so are the links to it on the start page, in
@@ -39,11 +45,8 @@ User-facing changes of PhaseSix, newest first. The format follows
   `migrate`, which then applies Taflor's own migrations and PhaseSix's links to it.
 - Releases install `taflor-server` 0.6.0 from PyPI.
 
-<!-- TODO(SW15a): still in flight, the orchestrator fills these in before the release:
+<!-- TODO(SW15a): SW10 is still in flight, the orchestrator fills it in before the release:
 - SW10: sheets and panels on the table (character, foe, pet and vehicle panels).
-- SW11: new tables get their default layout, adopting a plot copies its tables, deleting a
-  campaign or plot removes its tables.
-- SW12b: MCP follow-ups (grid and spot export, props in sources.md).
 -->
 
 ## [0.5.2] - 2026-12-06
