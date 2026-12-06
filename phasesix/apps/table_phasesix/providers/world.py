@@ -32,8 +32,10 @@ WIKI_LINK_RE = re.compile(r"\[\[([^\[\]|]+)(?:\|([^\[\]]*))?\]\]")
 WIKI_IMAGE_RE = re.compile(r"\{\{[^{}]*\}\}")
 
 
-def table_world(table):
-    """The active world of the table's campaign or plot, or None."""
+def table_world(table, user=None):
+    """The active world of the table's campaign or plot, or None; also None when ``user``
+    is given and may not read the world (``World.may_view``: a world that turned
+    private, or one the GM was never invited to)."""
     from apps.worlds import resolve
 
     scope = bridge.scope_of(table)
@@ -43,7 +45,11 @@ def table_world(table):
         world = resolve.plot_world(scope.plot)
     else:
         return None
-    return world if world is not None and world.is_active else None
+    if world is None or not world.is_active:
+        return None
+    if user is not None and not world.may_view(user):
+        return None
+    return world
 
 
 def pages_of(world):
@@ -78,7 +84,7 @@ class WorldLibrary:
         return _("World")
 
     def browse(self, table, user, query, path):
-        world = table_world(table)
+        world = table_world(table, user)
         if world is None or path:
             return []
         pages = pages_of(world)
@@ -115,16 +121,18 @@ class WorldLibrary:
                         page.name,
                         "wiki_text",
                         _("Wiki text"),
-                        "text",
+                        "note",
                     )
                 )
         return entries
 
     def add(self, table, user, entry_id, at):
-        """The page's picture or text; ``user`` isn't needed. ``LookupError`` for a page
-        of another world, an inactive one and a picture or text it doesn't have."""
+        """The page's picture or text. ``LookupError`` for a page of another world, an
+        inactive one, a picture or text it doesn't have and a world ``user`` may not read.
+        Without a user (the MCP sizing an entry) the world isn't checked: the creating
+        call that follows has one."""
         what, _sep, pk = str(entry_id).partition(":")
-        world = table_world(table)
+        world = table_world(table, user)
         if world is None or what not in ("page", "page_text"):
             raise LookupError(entry_id)
         if not pk.isascii() or not pk.isdigit():
