@@ -11,8 +11,8 @@ A table a game master creates for a campaign starts with:
 Everything goes through Taflor's operations (``api.create_file_object``,
 ``api.create_object``) inside the transaction of ``api.create_table``, so a seed that fails
 leaves neither the table nor a file. A master plot's table starts empty, and so does a table
-the code creates without a user (copies, tests). The tokens come from the ``phasesix`` token
-provider; a table without it (before SW4) gets no tokens.
+the code creates without a user (copies, tests). The ``phasesix`` token provider gives the
+tokens their names, pictures, sizes and owners.
 """
 
 import logging
@@ -20,7 +20,6 @@ import logging
 from django.core.files.base import ContentFile
 from django.utils.translation import gettext as _
 from taflor_server import api
-from taflor_server.host import get_host
 
 from apps.table_phasesix import bridge
 
@@ -85,14 +84,6 @@ def create_map(table, user, campaign):
         return None
 
 
-def has_tokens(table):
-    """Whether the table's host lists PhaseSix's token sources (SW4)."""
-    return any(
-        provider.id == bridge.PROVIDER_ID
-        for provider in get_host().token_providers(table)
-    )
-
-
 def plot_foes(campaign):
     """The foes of the campaign's plot, each once: its pool, whether a scene links them
     or not."""
@@ -105,8 +96,8 @@ def create_token(table, user, kind, pk, x, y, hidden=False):
     """A token of the PhaseSix source ``kind`` ``pk`` centred on x/y; the provider gives
     it its name, picture, size and owners.
 
-    TODO(SW-host): one api.create_object per token, about 12 queries each; seed them in
-    one call once Taflor offers a bulk create.
+    TODO(SW-host): one api.create_object per token, about 20 queries each with the
+    provider's resolve; seed them in one call once Taflor offers a bulk create.
     """
     return api.create_object(
         table,
@@ -157,24 +148,21 @@ def seed_default_table(table, user):
         width, height = battlemap.width, battlemap.height
     else:
         left, top, width, height = EMPTY_AREA
-    tokens = has_tokens(table)
     step = TOKEN_SIZE + TOKEN_GAP
 
-    if tokens:
-        # TODO(SW-tokens): the tokens' size and owners come from SW4's provider.
-        characters = list(campaign.character_set.values_list("pk", flat=True))
-        row_width = len(characters) * step - TOKEN_GAP
-        for index, pk in enumerate(characters):
-            objects.append(
-                create_token(
-                    table,
-                    user,
-                    "character",
-                    pk,
-                    left + width / 2 - row_width / 2 + index * step + TOKEN_SIZE / 2,
-                    top + height / 2,
-                )
+    characters = list(campaign.character_set.values_list("pk", flat=True))
+    row_width = len(characters) * step - TOKEN_GAP
+    for index, pk in enumerate(characters):
+        objects.append(
+            create_token(
+                table,
+                user,
+                "character",
+                pk,
+                left + width / 2 - row_width / 2 + index * step + TOKEN_SIZE / 2,
+                top + height / 2,
             )
+        )
 
     objects.append(
         create_note(
@@ -208,22 +196,21 @@ def seed_default_table(table, user):
         )
     )
 
-    if tokens:
-        hidden_sources = [
-            ("character", pk)
-            for pk in Character.objects.npcs_of(campaign).values_list("pk", flat=True)
-        ] + [("foe", pk) for pk in plot_foes(campaign).values_list("pk", flat=True)]
-        for index, (kind, pk) in enumerate(hidden_sources):
-            row, column = divmod(index, GM_TOKEN_COLUMNS)
-            objects.append(
-                create_token(
-                    table,
-                    user,
-                    kind,
-                    pk,
-                    gm_left + column * step + TOKEN_SIZE / 2,
-                    top + GM_NOTE_SIZE[1] + MARGIN + row * step + TOKEN_SIZE / 2,
-                    hidden=True,
-                )
+    hidden_sources = [
+        ("character", pk)
+        for pk in Character.objects.npcs_of(campaign).values_list("pk", flat=True)
+    ] + [("foe", pk) for pk in plot_foes(campaign).values_list("pk", flat=True)]
+    for index, (kind, pk) in enumerate(hidden_sources):
+        row, column = divmod(index, GM_TOKEN_COLUMNS)
+        objects.append(
+            create_token(
+                table,
+                user,
+                kind,
+                pk,
+                gm_left + column * step + TOKEN_SIZE / 2,
+                top + GM_NOTE_SIZE[1] + MARGIN + row * step + TOKEN_SIZE / 2,
+                hidden=True,
             )
+        )
     return objects

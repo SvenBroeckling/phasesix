@@ -12,47 +12,18 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import translation
 from PIL import Image
 from taflor_server import api
-from taflor_server.host import SourceRecord
 
 from apps.characters.models import Character
 from apps.plots.models import PlotFoe
 from apps.rules.models import Foe, FoeType
 from apps.table_phasesix import bridge, defaults
 from apps.table_phasesix.defaults import MAP_SIDE
-from apps.table_phasesix.host import PhaseSixHost
+from apps.table_phasesix.providers.tokens import PhaseSixTokens
 from apps.table_phasesix.tests.utils import (
     Table,
     create_table_world,
     image_bytes,
 )
-
-
-class Sources:
-    """A stand-in for the ``phasesix`` token provider until SW4."""
-
-    id = bridge.PROVIDER_ID
-
-    def kinds(self, table):
-        return []
-
-    def list(self, table, user, query, kind, filters):
-        return []
-
-    def resolve(self, table, ref):
-        model = Character if ref.kind == "character" else Foe
-        record = model.objects.filter(pk=ref.id).first()
-        if record is None:
-            raise LookupError(ref)
-        return SourceRecord(ref, record.name)
-
-    def image(self, table, ref, user, size):
-        return None
-
-    def apply_token_patch(self, token, patch):
-        return patch
-
-    def policies(self):
-        return []
 
 
 def stored_table_files():
@@ -62,6 +33,10 @@ def stored_table_files():
         for folder, _dirs, names in os.walk(root)
         for name in names
     }
+
+
+def owners(token):
+    return PhaseSixTokens().resolve(token.table, api.source_of(token)).owner_user_ids
 
 
 def by_kind(table):
@@ -94,11 +69,6 @@ class SeedDefaultTableTests(TestCase):
             "backdrop.png", image_bytes((400, 200)), "image/png"
         )
         self.campaign.save()
-        patcher = mock.patch.object(
-            PhaseSixHost, "token_providers", lambda host, table: [Sources()]
-        )
-        patcher.start()
-        self.addCleanup(patcher.stop)
 
     def create_table(self, record=None, user=None, language="en"):
         with (
@@ -126,7 +96,10 @@ class SeedDefaultTableTests(TestCase):
             [bridge.source_ref("character", self.character.pk)],
         )
         (pc,) = pcs
-        self.assertEqual((pc.layer, pc.name), ("tokens", "Player character"))
+        self.assertEqual((pc.layer, pc.name), ("tokens", self.character.name))
+        # The player owns their character's token (through its source); NPCs and foes
+        # have no owner.
+        self.assertEqual(owners(pc), (self.player.pk,))
         # The row of player characters is centred on the map.
         self.assertAlmostEqual(pc.x + pc.width / 2, 0)
         self.assertAlmostEqual(pc.y + pc.height / 2, 0)
@@ -150,6 +123,7 @@ class SeedDefaultTableTests(TestCase):
             ],
         )
         self.assertTrue(all(t.x >= gm_note.x and t.y > gm_note.y for t in hidden))
+        self.assertEqual([owners(t) for t in hidden], [(), ()])
         self.assertEqual(
             {o.created_by_id for o in table.tableobject_set.all()}, {self.gm.pk}
         )
@@ -202,15 +176,6 @@ class SeedDefaultTableTests(TestCase):
         texts = " ".join(n.data["text"] for n in parts[api.KIND_NOTE])
         self.assertIn("Willkommen", texts)
 
-        # Without PhaseSix's token sources (before SW4) the table gets the notes only.
-        with (
-            mock.patch.object(PhaseSixHost, "token_providers", lambda h, t: []),
-            self.assertLogs("apps.table_phasesix.defaults", "WARNING"),
-        ):
-            parts = by_kind(self.create_table())
-        self.assertEqual(parts[api.KIND_TOKEN], [])
-        self.assertEqual([n.hidden for n in parts[api.KIND_NOTE]], [False, True])
-
     def test_a_failed_seed_leaves_no_table_and_no_file(self):
         before = stored_table_files()
         with (
@@ -237,6 +202,8 @@ class SeedDefaultTableTests(TestCase):
             )
         after = count()
         # TODO(SW-host): each token is one api.create_object (Taflor has no public
-        # bulk create), about a dozen queries; the rest of the seed is constant.
-        self.assertLessEqual((after - before) / 3, 15)
-        self.assertLessEqual(before, 100)
+        # bulk create), about 20 queries with the provider's resolve; the rest of the
+        # seed is constant.
+        self.assertLessEqual((after - before) / 3, 25)
+        # Three tokens (PC, NPC, foe) and the rest.
+        self.assertLessEqual(before, 150)
