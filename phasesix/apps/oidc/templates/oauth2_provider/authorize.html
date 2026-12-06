@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{% load i18n %}
+
+{% block title %}{% trans "Log in with PhaseSix" %} - {{ block.super }}{% endblock %}
+{% block in_page_title %}{% trans "Log in with PhaseSix" %}{% endblock %}
+{% block in_page_subtitle %}{% endblock %}
+
+{% block content %}
+  <div class="row mt-3">
+    <div class="col-lg-8 offset-lg-2">
+      <div class="card profile-settings-card">
+        <div class="card-body py-4">
+          {% if not error %}
+            <form id="authorizationForm" method="post">
+              {% csrf_token %}
+              {% for field in form %}
+                {% if field.is_hidden %}{{ field }}{% endif %}
+              {% endfor %}
+
+              <h3 class="mb-2">
+                {% blocktranslate with name=application.name %}Log in to {{ name }}?{% endblocktranslate %}
+              </h3>
+              {# A client with an owner was registered by a user (apps.oidc); the issuer's own clients have none (SPEC §12.4). #}
+              {% if application.user_id %}
+                <p><span class="badge text-bg-warning">{% trans "registered by a user, not verified" %}</span></p>
+              {% endif %}
+              <p class="text-body-secondary">
+                {% blocktranslate with uri=form.redirect_uri.value %}After this you return to {{ uri }}.{% endblocktranslate %}
+              </p>
+
+              <p class="mb-1">{% trans "It may:" %}</p>
+              <ul>
+                {% for scope in scopes_descriptions %}
+                  <li>{{ scope }}</li>
+                {% endfor %}
+              </ul>
+
+              {{ form.non_field_errors }}
+
+              <div class="d-flex gap-2 mt-4">
+                <button type="submit" class="btn btn-primary" name="allow" value="on">{% trans "Allow" %}</button>
+                <button type="submit" class="btn btn-secondary">{% trans "Cancel" %}</button>
+              </div>
+            </form>
+          {% else %}
+            <h3 class="mb-2">{% trans "This login does not work" %}</h3>
+            <p>{{ error.description|default:error.error }}</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

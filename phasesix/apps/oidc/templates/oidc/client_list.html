@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+{% load i18n %}
+
+{% block title %}{% trans "Log in with PhaseSix" %} - {{ block.super }}{% endblock %}
+{% block in_page_title %}{% trans "Log in with PhaseSix" %}{% endblock %}
+{% block in_page_subtitle %}{% trans "Register your Taflor instances, so people can log in there with their PhaseSix account." %}{% endblock %}
+
+{% block content %}
+  <div class="row mt-3">
+    <div class="col-lg-8 offset-lg-2">
+      <div class="card mb-4 profile-settings-card">
+        <div class="card-body py-4">
+          <h3 class="mb-2">{% trans "Your instances" %}</h3>
+          <p class="text-body-secondary">
+            {% blocktranslate %}In your instance, enter the issuer {{ issuer }} and the client ID shown here. There is no client secret.{% endblocktranslate %}
+          </p>
+          {% if clients %}
+            <ul class="list-group mb-3">
+              {% for client in clients %}
+                <li class="list-group-item d-flex justify-content-between align-items-start gap-3">
+                  <div class="text-break">
+                    <div class="fw-semibold">{{ client.name }}</div>
+                    <div><small class="text-body-secondary">{% trans "Client ID" %}:</small> <code>{{ client.client_id }}</code></div>
+                    <div><small class="text-body-secondary">{% trans "Redirect URIs" %}:</small>
+                      {% for uri in client.redirect_uris.split %}<code>{{ uri }}</code>{% if not forloop.last %}, {% endif %}{% endfor %}
+                    </div>
+                  </div>
+                  <a class="btn btn-sm btn-outline-danger" href="{% url 'oidc:client_delete' client.pk %}">{% trans "Delete" %}</a>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p>{% trans "You have not registered an instance yet." %}</p>
+          {% endif %}
+          <a class="btn btn-primary" href="{% url 'oidc:client_create' %}">{% trans "Register an instance" %}</a>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}
