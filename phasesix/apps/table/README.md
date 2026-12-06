@@ -3132,8 +3132,7 @@ Tests use the in-memory channel layer (`override_settings(CHANNEL_LAYERS=...)`),
 project test runner keeps them off Redis and the real `MEDIA_ROOT`.
 
 ```sh
-uv run manage.py test apps.table
-uv run manage.py test apps.table --keepdb --parallel 12           # reuse the test database
+uv run manage.py test apps.table    # keeps the test database and runs in parallel
 ```
 
 Tests always run against the configured PostgreSQL database, with migrations; CI doesn't run

@@ -38,10 +38,26 @@ class WorldSlugRedirectMiddleware:
     answers 301 with the new slug, rest of the path and query string kept (SL1).
 
     Only GET and HEAD, and only the world's own URL argument: ``world_slug``,
-    or ``slug`` where the URL has no ``world_slug``. The view doesn't run, so
-    pages that would render under any world slug (wiki pages) move as well.
-    Other apps that take a world slug redirect on their own (the LLM mirror).
+    or ``slug`` on the URLs in ``WORLD_SLUG_URL_NAMES`` (on the others ``slug``
+    is a wiki page's). The view doesn't run, so pages that would render under
+    any world slug (wiki pages) move as well. Other apps that take a world
+    slug redirect on their own (the LLM mirror).
     """
+
+    # The URL names of apps.worlds whose ``slug`` argument is a world's slug.
+    WORLD_SLUG_URL_NAMES = frozenset(
+        {
+            "kickoff",
+            "join",
+            "xhr_remove_member",
+            "xhr_renew_invite",
+            "xhr_promote_master_world",
+            "xhr_toggle_showcase",
+            "detail",
+            "xhr_world_sort_sidebar",
+            "xhr_world_settings",
+        }
+    )
 
     def __init__(self, get_response):
         self.get_response = get_response
@@ -55,10 +71,13 @@ class WorldSlugRedirectMiddleware:
         match = request.resolver_match
         if match is None or match.app_name != "worlds":
             return None
-        old = view_kwargs.get("world_slug", view_kwargs.get("slug"))
+        old = view_kwargs.get("world_slug")
+        if old is None and match.url_name in self.WORLD_SLUG_URL_NAMES:
+            old = view_kwargs.get("slug")
         new = renamed_world_slug(old) if isinstance(old, str) else None
         if new is None:
             return None
+        # slug/str converters pass the path segment through unchanged.
         segments = request.path.split("/")
         segments[segments.index(old)] = new
         path = "/".join(segments)
