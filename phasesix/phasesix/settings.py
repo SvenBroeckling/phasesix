@@ -672,6 +672,12 @@ OAUTH2_PROVIDER = {
     "COMPLIANT_BCP_RFC9700_TOKEN_STORAGE": True,
     "REFRESH_TOKEN_REUSE_PROTECTION": True,
     "REQUEST_APPROVAL_PROMPT": "auto",
+    # DOT's admins in unfold's look, see apps.oidc.admin.
+    "APPLICATION_ADMIN_CLASS": "apps.oidc.admin.ApplicationAdmin",
+    "ACCESS_TOKEN_ADMIN_CLASS": "apps.oidc.admin.AccessTokenAdmin",
+    "GRANT_ADMIN_CLASS": "apps.oidc.admin.GrantAdmin",
+    "ID_TOKEN_ADMIN_CLASS": "apps.oidc.admin.IDTokenAdmin",
+    "REFRESH_TOKEN_ADMIN_CLASS": "apps.oidc.admin.RefreshTokenAdmin",
 }
 # W008 warns that DOT allows http redirect URIs. http has to stay allowed for loopback test
 # instances (RFC 8252); apps.oidc.redirects refuses http on any other host, admin clients included.
