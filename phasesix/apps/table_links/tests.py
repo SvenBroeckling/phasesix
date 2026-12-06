@@ -8,6 +8,7 @@ from django.db import IntegrityError, connection, transaction
 from django.db.migrations.operations import RunPython
 from django.test import TestCase
 
+from apps.plots.models import Handout, Location
 from apps.table_links import rehearsal
 from apps.table_links.models import GameLink, ObjectLink, source_ref
 
@@ -69,8 +70,13 @@ class LinkTests(TestCase):
         build_world(cls)
         cls.game = make_game(cls, {"campaign": cls.campaign}, "campaign")
         cls.table = Table.objects.create(game=cls.game, name="Ruins")
+        cls.handout = Handout.objects.create(plot=cls.plot, name="Letter")
+        cls.location = Location.objects.create(plot=cls.plot, name="Crypt")
         cls.token = TableObject.objects.create(table=cls.table, kind="token")
-        cls.link = ObjectLink.objects.create(table_object=cls.token, character=cls.npc)
+        cls.image = TableObject.objects.create(table=cls.table, kind="image")
+        cls.link = ObjectLink.objects.create(
+            table_object=cls.image, handout=cls.handout
+        )
 
     def test_a_link_needs_exactly_one_scope_or_target(self):
         cases = {
@@ -86,9 +92,9 @@ class LinkTests(TestCase):
                 table_object=TableObject.objects.create(table=self.table, kind="note")
             ),
             "object, two targets": lambda: ObjectLink.objects.create(
-                table_object=TableObject.objects.create(table=self.table, kind="token"),
-                character=self.character,
-                foe=self.foe,
+                table_object=TableObject.objects.create(table=self.table, kind="image"),
+                handout=self.handout,
+                location=self.location,
             ),
         }
         for case, create in cases.items():
@@ -96,34 +102,21 @@ class LinkTests(TestCase):
                 with transaction.atomic():
                     create()
 
-    def test_source_names_the_token_sources_kind(self):
-        for field, kind in {
-            "character": "character",
-            "foe": "foe",
-            "character_foe": "pet",
-            "character_vehicle": "vehicle",
-            "handout": None,
-            "location": None,
-        }.items():
-            with self.subTest(field):
-                link = ObjectLink(**{f"{field}_id": 7})
-                self.assertEqual(link.target_field, field)
-                self.assertEqual(
-                    link.source(),
-                    kind and {"provider": "phasesix", "kind": kind, "id": "7"},
-                )
+    def test_a_link_names_its_plot_item(self):
+        self.assertEqual(self.link.target_field, "handout")
+        self.assertEqual(self.link.target, self.handout)
 
     def test_the_source_ref_passes_the_tables_check(self):
-        self.token.source = self.link.source()
+        self.token.source = source_ref("character", self.npc.pk)
         self.token.save()
         self.token.source = {"provider": "phasesix", "kind": "character"}
         with self.assertRaises(IntegrityError), transaction.atomic():
             self.token.save()
 
-    def test_deleting_the_target_keeps_the_token(self):
-        self.npc.delete()
+    def test_deleting_the_target_keeps_the_object(self):
+        self.handout.delete()
         self.assertFalse(ObjectLink.objects.filter(pk=self.link.pk).exists())
-        self.assertTrue(TableObject.objects.filter(pk=self.token.pk).exists())
+        self.assertTrue(TableObject.objects.filter(pk=self.image.pk).exists())
 
     def test_deleting_the_campaign_deletes_its_game_and_tables(self):
         self.campaign.delete()
@@ -156,7 +149,7 @@ class RehearsalTests(TestCase):
             source=source_ref("foe", cls.foe.pk),
             file=ContentFile(b"wolf", name="wolf.png"),
         )
-        # No ObjectLink: since table_links 0003 the source is the token's link.
+        # No ObjectLink: since table_links 0004 the source is the token's link.
 
     def test_snapshot_holds_the_master_tables_objects_and_every_tables_counts(self):
         snapshot = rehearsal.snapshot(connection, tables=())

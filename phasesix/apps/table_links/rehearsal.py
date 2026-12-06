@@ -38,7 +38,8 @@ PASS1_MIGRATIONS = (
 #: The tables that must come through object by object besides the master
 #: tables (plan-migration.md, "Must survive").
 PROTECTED_TABLES = (1, 3, 5)
-#: The old foreign keys of ``table_tableobject`` and ``ObjectLink``'s fields.
+#: The old foreign keys of ``table_tableobject``, and ``ObjectLink``'s fields until
+#: table_links 0004 (then the last two).
 LINK_FIELDS = (
     "character",
     "foe",
@@ -275,7 +276,7 @@ def snapshot(connection, tables=PROTECTED_TABLES, masters=True):
                     "SELECT id, source FROM table_tableobject WHERE source IS NOT NULL",
                 )
             }
-            # Since table_links 0003 a token's source is its only link: an object
+            # Since table_links 0004 a token's source is its only link: an object
             # without a link row counts as linked to its source's record.
             fields = {kind: field for field, kind in SOURCE_KIND_NAMES.items()}
             for object_id, source in sources.items():
@@ -346,7 +347,12 @@ def _links(cursor, old):
     else:
         if not _has_table(cursor, "table_links_objectlink"):
             return {}
-        columns = LINK_FIELDS
+        # Since table_links 0004 only the plot items' columns are left.
+        columns = [
+            field
+            for field in LINK_FIELDS
+            if _has_column(cursor, "table_links_objectlink", f"{field}_id")
+        ]
         sql = (
             "SELECT table_object_id AS id,"
             f" {', '.join(f'{f}_id' for f in columns)} FROM table_links_objectlink"
