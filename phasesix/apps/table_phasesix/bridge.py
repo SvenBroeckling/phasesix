@@ -361,24 +361,25 @@ def plot_item_of(obj):
 
 def kept_plot_item(obj):
     """``plot_item_of(obj)`` from one query for all of its table's objects (kept in the
-    ``table_memo`` of ``obj.table``): for shaping a whole table. Changes go through
-    ``plot_item_of``."""
+    ``table_memo`` of ``obj.table``, with the plots and campaigns ``plot_item_shape``
+    reads): for shaping a whole table. Changes go through ``plot_item_of``."""
     memo = table_memo(obj.table, "plot_items")
     if "items" not in memo:
-        memo["items"] = plot_items_on(obj.table)
+        memo["items"] = plot_items_on(
+            obj.table,
+            related=(f"{field}__plot__campaign" for field in PLOT_ITEM_FIELDS),
+        )
     return memo["items"].get(obj.pk)
 
 
-def plot_items_on(table):
+def plot_items_on(table, related=()):
     """``{object pk: handout or location}`` of the objects on ``table`` kept as plot
-    items, in one query (with their plots and campaigns, for ``plot_item_shape``)."""
+    items, in one query. ``related`` adds ``select_related`` paths, e.g.
+    ``"handout__plot"``."""
     links = (
         ObjectLink.objects.filter(table_object__table=table)
         .exclude(handout=None, location=None)
-        .select_related(
-            *PLOT_ITEM_FIELDS,
-            *(f"{field}__plot__campaign" for field in PLOT_ITEM_FIELDS),
-        )
+        .select_related(*PLOT_ITEM_FIELDS, *related)
     )
     return {
         link.table_object_id: link.handout if link.handout_id else link.location

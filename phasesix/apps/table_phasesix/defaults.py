@@ -93,48 +93,38 @@ def plot_foes(campaign):
     return Foe.objects.filter(plots__campaign=campaign).distinct().order_by("pk")
 
 
-def create_token(table, user, kind, pk, x, y, hidden=False):
+def token_spec(kind, pk, x, y, hidden=False):
     """A token of the PhaseSix source ``kind`` ``pk`` centred on x/y; the provider gives
-    it its name, picture, size and owners.
-
-    TODO(SW-host): one api.create_object per token, about 20 queries each with the
-    provider's resolve; seed them in one call once Taflor offers a bulk create.
-    """
-    return api.create_object(
-        table,
-        user,
-        api.KIND_TOKEN,
-        {
-            "source": bridge.source_ref(kind, pk).as_dict(),
-            "x": x,
-            "y": y,
-            "hidden": hidden,
-        },
-    )
+    it its name, picture, size and owners."""
+    return {
+        "kind": api.KIND_TOKEN,
+        "source": bridge.source_ref(kind, pk).as_dict(),
+        "x": x,
+        "y": y,
+        "hidden": hidden,
+    }
 
 
-def create_note(table, user, name, text, box, hidden=False):
+def note_spec(name, text, box, hidden=False):
     left, top, width, height = box
-    return api.create_object(
-        table,
-        user,
-        api.KIND_NOTE,
-        {
-            "name": name,
-            "x": left,
-            "y": top,
-            "width": width,
-            "height": height,
-            "hidden": hidden,
-            "data": {"text": text},
-        },
-    )
+    return {
+        "kind": api.KIND_NOTE,
+        "name": name,
+        "x": left,
+        "y": top,
+        "width": width,
+        "height": height,
+        "hidden": hidden,
+        "data": {"text": text},
+    }
 
 
 def seed_default_table(table, user):
     """Lay out the starting content of the new ``table``; the objects made, bottom to top.
 
-    Call it once, inside the transaction that created the table.
+    Call it once, inside the transaction that created the table. The map comes first,
+    so the tokens see it; everything else is one ``api.create_objects``, all or nothing,
+    whose queries don't grow with the number of tokens.
     """
     from apps.characters.models import Character
 
@@ -151,13 +141,12 @@ def seed_default_table(table, user):
         left, top, width, height = EMPTY_AREA
     step = TOKEN_SIZE + TOKEN_GAP
 
+    specs = []
     characters = list(campaign.character_set.values_list("pk", flat=True))
     row_width = len(characters) * step - TOKEN_GAP
     for index, pk in enumerate(characters):
-        objects.append(
-            create_token(
-                table,
-                user,
+        specs.append(
+            token_spec(
                 "character",
                 pk,
                 left + width / 2 - row_width / 2 + index * step + TOKEN_SIZE / 2,
@@ -165,10 +154,8 @@ def seed_default_table(table, user):
             )
         )
 
-    objects.append(
-        create_note(
-            table,
-            user,
+    specs.append(
+        note_spec(
             _("Welcome"),
             _(
                 "Welcome to %(campaign)s!\n\n"
@@ -182,10 +169,8 @@ def seed_default_table(table, user):
     )
 
     gm_left = left + width + GM_AREA_GAP
-    objects.append(
-        create_note(
-            table,
-            user,
+    specs.append(
+        note_spec(
             _("Game master"),
             _(
                 "Game master – only visible to you\n\n"
@@ -203,10 +188,8 @@ def seed_default_table(table, user):
     ] + [("foe", pk) for pk in plot_foes(campaign).values_list("pk", flat=True)]
     for index, (kind, pk) in enumerate(hidden_sources):
         row, column = divmod(index, GM_TOKEN_COLUMNS)
-        objects.append(
-            create_token(
-                table,
-                user,
+        specs.append(
+            token_spec(
                 kind,
                 pk,
                 gm_left + column * step + TOKEN_SIZE / 2,
@@ -214,4 +197,5 @@ def seed_default_table(table, user):
                 hidden=True,
             )
         )
+    objects += api.create_objects(table, specs, user=user)
     return objects

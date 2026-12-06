@@ -435,14 +435,29 @@ PET_ATTRIBUTES = {
 }
 
 
+def store_pet_initiative(token, total):
+    """Store a pet's initiative roll in its table's combat if the token whose panel
+    rolled is a combatant there, as the old table did. Outside a combat, and for a token
+    the combat doesn't hold, the roll stays a roll (``api.set_initiative`` refuses with
+    ``combat.inactive`` or ``payload.invalid``). Returns whether it was stored."""
+    try:
+        # TODO(SW-host) G28-keep: a second roll overwrites the stored initiative, so a
+        # player could roll again for a better one. The old table kept the first.
+        # With Taflor 0.7.1, pass keep_existing=True here (it returns whether it set).
+        stored = api.set_initiative(token.table, token.pk, total)
+    except api.ProtocolError:
+        return False
+    return stored is not False
+
+
 class PetRollView(View):
     """Roll a pet's foe action, attribute or initiative from its panel; the server picks
     the dice, the client sends none.
 
     The roll is its owner's character's, for the pet (``send_roll`` with
     ``character_foe_id``): it shows on every table of the campaign and lands on the token
-    whose panel rolled. An initiative roll is only a roll here: the combat tracker rolls a
-    combatant's initiative itself (Taflor's ``initiative`` of the token source).
+    whose panel rolled. An initiative roll also goes into the combat if that token is a
+    combatant (``store_pet_initiative``).
     ``{"status": "ok"|"manual", "roll_id"}``; ``manual`` when the campaign rolls real dice.
     """
 
@@ -480,6 +495,8 @@ class PetRollView(View):
             # The dice land on the token whose panel rolled.
             token_id=str(found.token.pk),
         )
+        if mode == "initiative" and roll is not None:
+            store_pet_initiative(found.token, roll.get_sum())
         return JsonResponse(
             {"status": "ok" if roll else "manual", "roll_id": roll.pk if roll else None}
         )
