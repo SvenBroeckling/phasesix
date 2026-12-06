@@ -4689,6 +4689,20 @@ class CampaignHomebrewTabTests(TestCase):
         )
         self.assertEqual(response.context["effects"], [])
 
+        from apps.rules.models import Foe
+
+        foe = Foe.objects.get(homebrew_campaign=self.campaign)
+        table = make_table(self.campaign, "Ruins")
+        make_token(table, "Brewed foe", foe=foe)
+        make_token(table, "Brewed foe 2", foe=foe)
+        response = self.client.get(
+            self.homebrew_url("xhr_delete_homebrew", foe, "foe"),
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+        self.assertIn(
+            "2 table tokens are no longer linked to it.", response.context["effects"]
+        )
+
 
 class CampaignVisibilityTests(TestCase):
     """A world viewable campaign's page is open to everyone, a participants-only

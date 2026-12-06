@@ -18,7 +18,12 @@ from apps.rules.models import (
     Template,
     TemplateCategory,
 )
-from apps.table_phasesix.tests.utils import TableObject, make_table, make_token
+from apps.table_phasesix.tests.utils import (
+    TableObject,
+    linked_record,
+    make_table,
+    make_token,
+)
 
 backfill = import_module("apps.plots.migrations.0032_backfill_master_foe_lore")
 
@@ -145,7 +150,7 @@ class MasterFoeLoreBackfillTests(TestCase):
         self.assertEqual(set(self.element.foes.all()), {ferret, self.wolf})
         self.assertEqual(self.npc.characterfoe_set.get().foe, spider)
         token = TableObject.objects.get(pk=self.token.pk)
-        self.assertEqual(token.phasesix_link.foe, ferret)
+        self.assertEqual(linked_record(token), ferret)
         self.assertEqual(token.source["id"], str(ferret.pk))
 
     def test_it_runs_with_translations_deactivated_as_in_migrate(self):

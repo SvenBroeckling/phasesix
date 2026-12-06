@@ -174,11 +174,23 @@ def _repoint(model, model_field, old, new, result, *, unique, clash):
                 row.delete()
                 result.merged[label] += 1
     result.repointed[label] += rows.update(**{column: new.pk})
-    if model._meta.label == "table_links.ObjectLink":
-        # A token's source reference follows its link.
-        from apps.table_phasesix.bridge import resync_sources
 
-        resync_sources(model_field.name, new.pk)
+
+#: The result's label of the table tokens a merge points to the new record.
+TOKENS_LABEL = "table.TableObject.source"
+
+
+def _repoint_tokens(old, new, result):
+    """Table tokens link a character, foe, pet or vehicle by their ``source``, not by a
+    foreign key, so ``references`` doesn't find them: point them to ``new``."""
+    from apps.table_phasesix import bridge
+
+    kind = bridge.kind_of(old)
+    if kind is None:
+        return
+    changed = bridge.repoint(kind, {old.pk: new.pk})
+    if changed:
+        result.repointed[TOKENS_LABEL] += changed
 
 
 def link_texts(obj):
@@ -296,6 +308,7 @@ def merge_objects(
                 _repoint(
                     other, model_field, old, new, result, unique=unique, clash=clash
                 )
+            _repoint_tokens(old, new, result)
             _rewrite_links([(a, b) for a, b in links if a != b], result)
             old.refresh_from_db()
             if before_delete is not None:

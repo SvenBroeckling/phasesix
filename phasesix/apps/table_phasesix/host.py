@@ -6,7 +6,12 @@
   characters are players, anyone (anonymous visitors too) watches a publicly visible
   campaign. A master plot's editors are its GMs; it has no players or viewers. Campaign plots
   and orphan clones of a plot (no campaign tables) give nobody a role, as before the switch.
+  ``recheck_role`` is ``role_for`` (the scope is read fresh); ``controls`` adds nothing.
 - Capabilities (§6.4): master tables drop ``players``, ``combat`` and ``view-pull``.
+- Props: those of the campaign's or plot's world, epoch, extensions and the core
+  (``props.props_for``).
+- ``extend_object`` merges the parts of ``EXTENDERS`` (the token and plot item parts of
+  the providers) into ``meta.phasesix``.
 - The page config (``page-config/v1.json``): the way back to the campaign or the master plot
   and the theme skin for everyone; the user's own characters and the sheet and panel URLs for
   the GM and the players. The master table opens locked for its GM. ``SheetProvider`` is not
@@ -24,11 +29,12 @@ Not ported yet, each marked where it belongs:
   wiki pages).
 - TODO(SW-dice): the ``phasesix`` dice system (CRIT/MEGACRIT, d6 chains, exploding initiative).
 - TODO(SW-rolls): the roll log over ``campaigns.Roll`` (and with it the capability ``rolls``).
-- TODO(SW-props): ``table_props``, the props of the scope's extensions (``PropExtension``).
 - TODO(SW-defaults): ``table_created``, the default layout of a new table.
 - TODO(SW-skins): the skin by the request's brand (see ``SKIN``); the four skins are in
   ``plugins/skin-phasesix`` (TABLE_HOST_PLUGIN_DIRS).
 """
+
+from importlib import import_module
 
 from django.urls import NoReverseMatch, reverse
 from django.utils.translation import gettext as _
@@ -41,9 +47,29 @@ from taflor_server.host import (
     Member,
 )
 
-from apps.table_phasesix import bridge
+from apps.table_phasesix import bridge, props
 
 HOST_ID = bridge.PROVIDER_ID
+
+#: The parts of ``extend_object``, as ``"module.function"`` paths, each
+#: ``(obj, for_gm) -> dict``. A module that doesn't exist yet is skipped.
+EXTENDERS = (
+    "apps.table_phasesix.providers.tokens.extend_object",
+    "apps.table_phasesix.providers.adventure.extend_object",
+)
+
+
+def _extenders():
+    found = []
+    for path in EXTENDERS:
+        module, _sep, name = path.rpartition(".")
+        try:
+            found.append(getattr(import_module(module), name))
+        except ModuleNotFoundError as error:
+            if error.name is None or not module.startswith(error.name):
+                raise
+    return found
+
 
 #: What master tables leave out (Taflor SPEC §12.2).
 MASTER_DROPS = frozenset({"players", "combat", "view-pull"})
@@ -181,6 +207,15 @@ class PhaseSixHost(DefaultHost):
         if bridge.scope_of(table).is_master:
             capabilities -= MASTER_DROPS
         return capabilities
+
+    def table_props(self, table, props_queryset):
+        return props.props_for(bridge.scope_of(table), props_queryset)
+
+    def extend_object(self, obj, for_gm):
+        meta = {}
+        for extend in _extenders():
+            meta.update(extend(obj, for_gm))
+        return meta
 
     # -- pages -------------------------------------------------------------------
 

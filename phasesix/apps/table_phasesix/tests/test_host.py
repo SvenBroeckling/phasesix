@@ -54,6 +54,29 @@ class HostTests(TestCase):
         for user in (self.stranger, AnonymousUser()):
             with self.subTest(public=str(user)):
                 self.assertEqual(self.host.role_for(self.table, user), ROLE_VIEWER)
+        # A connected viewer is asked again: the same table instance sees the change.
+        self.campaign.visibility = Visibility.PARTICIPANTS
+        self.campaign.save()
+        self.assertEqual(
+            self.host.recheck_role(self.table, self.stranger, ROLE_VIEWER), ROLE_DENIED
+        )
+
+        # A campaign's plot copy has tables nobody plays at (design-DL §6).
+        from apps.plots.models import Plot
+        from apps.table_phasesix.tests.utils import make_table
+
+        copy = Plot.objects.create(
+            name="Plot copy",
+            created_by=self.gm,
+            campaign=self.campaign,
+            cloned_from=self.master,
+            world_extension_id=self.master.world_extension_id,
+            epoch_extension_id=self.master.epoch_extension_id,
+        )
+        copy_table = make_table(copy, "Copy")
+        for user in (self.gm, self.player, self.staff, AnonymousUser()):
+            with self.subTest(copy=str(user)):
+                self.assertEqual(self.host.role_for(copy_table, user), ROLE_DENIED)
 
     def test_master_tables_drop_players_combat_and_view_pull(self):
         campaign = self.host.table_capabilities(self.table)
@@ -156,11 +179,37 @@ class HostTests(TestCase):
         taflor = {pattern.name for pattern in taflor_urls.urlpatterns}
         self.assertFalse(host & taflor)
 
+    def test_extend_object_merges_the_parts_that_exist(self):
+        from unittest.mock import patch
+
+        token = self.table.tableobject_set.model(table=self.table, kind="token")
+        parts = (
+            "apps.table_phasesix.tests.test_host.foe_part",
+            "apps.table_phasesix.tests.test_host.item_part",
+            "apps.table_phasesix.providers.not_written_yet.extend_object",
+        )
+        with patch("apps.table_phasesix.host.EXTENDERS", parts):
+            self.assertEqual(
+                self.host.extend_object(token, for_gm=True),
+                {"foe": {"tier": 2}, "plot_item": {"name": "Letter"}},
+            )
+            self.assertEqual(
+                self.host.extend_object(token, for_gm=False), {"foe": {"tier": 2}}
+            )
+
     def test_a_campaigns_tables_and_newest_table(self):
         self.assertEqual(list(bridge.tables_of(self.campaign)), [self.table])
         self.assertEqual(bridge.newest_table(self.master), self.master_table)
         self.assertEqual(bridge.game_for(self.campaign), self.table.game)
         self.assertTrue(bridge.scope_of(self.master_table).is_master)
+
+
+def foe_part(obj, for_gm):
+    return {"foe": {"tier": 2}}
+
+
+def item_part(obj, for_gm):
+    return {"plot_item": {"name": "Letter"}} if for_gm else {}
 
 
 class NotPortedTests(TestCase):
@@ -183,10 +232,6 @@ class NotPortedTests(TestCase):
     @skip("TODO(SW-rolls): the roll log over campaigns.Roll")
     def test_roll_log(self):
         """RollLog.record/history and the capability rolls of campaign tables."""
-
-    @skip("TODO(SW-props): table_props by the scope's extensions (PropExtension)")
-    def test_table_props(self):
-        """A table offers the props of its world and extensions."""
 
     @skip("TODO(SW-defaults): table_created seeds the default layout")
     def test_default_layout(self):

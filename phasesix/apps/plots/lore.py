@@ -278,9 +278,8 @@ def repoint(mapping, *, plot=None, npcs=None, tables=(), campaign=None):
                 _repoint_npc_relation(path, npc_ids, pairs)
             _repoint_vehicle_installations(npc_ids, pairs)
         if tables:
-            bridge.relink(
-                bridge.object_model().objects.filter(table__in=tables), "foe", foes
-            )
+            # Foe tokens link their foe by ``TableObject.source``.
+            bridge.repoint("foe", foes, tables=tables)
         if campaign is not None:
             _update(
                 CampaignRecipe.objects.filter(campaign=campaign),
@@ -468,7 +467,6 @@ def inside_q(relation, campaign_ids, plot_ids):
     from apps.campaigns.models import Campaign, CampaignRecipe
     from apps.characters.models import CharacterVehicleMachinery
     from apps.plots.models import Plot, PlotElement, PlotElementFoe, PlotFoe
-    from apps.table_links.models import ObjectLink
 
     model, name = relation.related_model, relation.field.name
     characters = Q(campaign__in=campaign_ids) | Q(plot__in=plot_ids)
@@ -489,10 +487,6 @@ def inside_q(relation, campaign_ids, plot_ids):
         (PlotElement, "foes"): Q(plot__in=plot_ids),
         (PlotFoe, "foe"): Q(plot__in=plot_ids),
         (Plot, "foes"): Q(pk__in=plot_ids),
-        (ObjectLink, "foe"): Q(
-            table_object__table__game__phasesix_scope__campaign__in=campaign_ids
-        )
-        | Q(table_object__table__game__phasesix_scope__plot__in=plot_ids),
         (CampaignRecipe, "recipe"): Q(campaign__in=campaign_ids),
         # Machinery installed on the characters' vehicles (_repoint_vehicle_installations).
         (CharacterVehicleMachinery, "machinery"): Q(
@@ -530,7 +524,22 @@ def used_elsewhere(obj, campaign_ids, plot_ids, selected=()):
             rows = rows.exclude(pk__in=selected_pks[related])
         if rows.exists():
             return True
-    return False
+    return _tokens_elsewhere(obj, campaign_ids, plot_ids)
+
+
+def _tokens_elsewhere(obj, campaign_ids, plot_ids):
+    """Whether tokens on tables outside the campaigns and plots link ``obj`` (a foe,
+    say). Tokens link by ``TableObject.source``, which ``related_objects`` doesn't
+    walk; ``repoint`` points the inside ones at the copies."""
+    from apps.table_phasesix import bridge
+
+    if bridge.kind_of(obj) is None:
+        return False
+    inside = bridge.table_model().objects.filter(
+        Q(game__phasesix_scope__campaign__in=campaign_ids)
+        | Q(game__phasesix_scope__plot__in=plot_ids)
+    )
+    return bridge.objects_of(obj).exclude(table__in=inside).exists()
 
 
 def canon_to_lore_plan(master, objects):

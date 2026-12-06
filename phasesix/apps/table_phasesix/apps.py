@@ -8,3 +8,6 @@ class TablePhaseSixConfig(AppConfig):
     name = "apps.table_phasesix"
     label = "table_phasesix"
     verbose_name = _("Virtual table")
+
+    def ready(self):
+        from apps.table_phasesix.signals import links, scope  # noqa: F401

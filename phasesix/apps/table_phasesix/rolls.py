@@ -33,11 +33,10 @@ def foe_token_of(campaign, token_id):
     except ValueError:
         return None
     exists = (
-        bridge.object_model()
-        .objects.filter(
+        bridge.tokens_of_kind("foe")
+        .filter(
             pk=token_id,
             kind=api.KIND_TOKEN,
-            phasesix_link__foe__isnull=False,
             table__in=bridge.tables_of(campaign),
         )
         .exists()
