@@ -9,8 +9,16 @@
 - Capabilities (§6.4): master tables drop ``players``, ``combat`` and ``view-pull``.
 - The page config (``page-config/v1.json``): the way back to the campaign or the master plot
   and the skin of the request's brand (``brand.table_skin``) for everyone; the user's own characters and the sheet and panel URLs for
-  the GM and the players. The master table opens locked for its GM. ``SheetProvider`` is not
-  implemented: the sheets go through ``host.sheets`` (Taflor docs/reference/host.md).
+  the GM and the players. The master table opens locked for its GM, with a link to its
+  preview. ``SheetProvider`` is not implemented: the sheets go through ``host.sheets``
+  (Taflor docs/reference/host.md).
+- The table page (``views.pages``): a master plot's table is not shown at ``/table/<id>/``.
+  Its staff edit it on the curators desk (``curators_desk:master_table``, the core's view
+  at a host address), whoever may read the plot's chronicle looks at its preview
+  (``table:preview``), and everyone else is denied there (``table_page_redirect``). The
+  page's head gets PhaseSix's favicon (``page_head``). A denied visitor's way back is the
+  start page, under a label that names neither the table nor its campaign or plot
+  (``denied_links``, Taflor SPEC §5.8).
 
 The plugin lock is the core's: every bundled plugin (``sea-pack`` included) is on per table
 until Taflor M2 lets a host choose (G1).
@@ -28,8 +36,10 @@ Not ported yet, each marked where it belongs:
 - TODO(SW-defaults): ``table_created``, the default layout of a new table.
 """
 
+from django.templatetags.static import static
 from django.urls import NoReverseMatch, reverse
 from django.utils.translation import gettext as _
+from django.utils.translation import pgettext
 from taflor_server.host import (
     ROLE_DENIED,
     ROLE_GM,
@@ -97,6 +107,19 @@ def master_plot_url(plot):
         return reverse("curators_desk:master_plot", kwargs={"pk": plot.pk})
     except NoReverseMatch:
         return reverse("curators_desk:dashboard")
+
+
+def master_table_url(plot, table):
+    """Where staff edit a master plot's table: its page on the curators desk
+    (``curators_desk:master_table``), so the URL says where they are."""
+    return reverse(
+        "curators_desk:master_table", kwargs={"pk": plot.pk, "table_pk": table.pk}
+    )
+
+
+def preview_url(table):
+    """The read-only preview of a master plot's table (``views.pages``)."""
+    return reverse("table:preview", kwargs={"pk": table.pk})
 
 
 def id_template(name, sample):
@@ -191,6 +214,12 @@ class PhaseSixHost(DefaultHost):
             identity["backLabel"] = str(scope.plot)
         if scope.is_master and role == ROLE_GM:
             identity["me"] = {"locked": True}
+            # The preview's way back leads to the chronicle, as for every visitor;
+            # "Open master table" there is the way back here.
+            if may_preview(scope, request.user):
+                identity["links"] = [
+                    {"url": preview_url(table), "label": pgettext("table", "Preview")}
+                ]
         host = {"theme": {"skin": brand.table_skin(request)}}
         if role in (ROLE_GM, ROLE_PLAYER):
             # The user's characters and the sheets go to the GM and the players only
@@ -205,6 +234,36 @@ class PhaseSixHost(DefaultHost):
                 "origins": [],
             }
         return {"identity": identity, "host": host}
+
+    def table_page_redirect(self, request, table, role):
+        """A master plot's table: its staff to the curators desk, whoever may read the
+        plot's chronicle to the preview. Everyone else is denied at ``/table/<id>/``, and
+        a campaign's table shows there."""
+        scope = bridge.scope_of(table)
+        if not scope.is_master:
+            return None
+        if role == ROLE_GM:
+            return master_table_url(scope.plot, table)
+        if may_preview(scope, request.user):
+            return preview_url(table)
+        return None
+
+    def denied_links(self, request, table):
+        """The way back for a visitor ``role_for`` denies: the start page, the same for
+        every table. Anyone who opens a table's address reads it, so it names nothing of
+        the table, its campaign or its plot (Taflor SPEC §5.8)."""
+        return {"backUrl": reverse("index"), "backLabel": _("To the start page")}
+
+    def page_head(self, request, table):
+        """PhaseSix's favicon on the table page."""
+        return [
+            {
+                "rel": "icon",
+                "href": static("favicon/favicon-32x32.png"),
+                "type": "image/png",
+                "sizes": "32x32",
+            }
+        ]
 
     def my_actors(self, scope, user):
         """The user's own characters of the campaign (none at a master table)."""
