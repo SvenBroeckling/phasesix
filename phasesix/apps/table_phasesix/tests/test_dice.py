@@ -4,6 +4,7 @@ from unittest import mock
 
 from django.contrib.auth.models import User
 from django.test import SimpleTestCase, TestCase
+from django.utils import translation
 
 from apps.characters.models import Character, CharacterFoe
 from apps.rules.models import Foe, FoeType
@@ -29,6 +30,9 @@ class ParseTests(SimpleTestCase):
             ("d6", dice.RollPlan(1, 6, 0)),
             (" 2 D6 - 2 ", dice.RollPlan(2, 6, -2)),
             ("4d10", dice.RollPlan(4, 10, 0)),
+            # An attribute of 0 rolls no die, as on the sheet.
+            ("0d6", dice.RollPlan(0, 6, 0)),
+            ("100d6", dice.RollPlan(100, 6, 0)),
         ):
             with self.subTest(expression=expression):
                 self.assertEqual(dice.parse(expression), plan)
@@ -36,7 +40,7 @@ class ParseTests(SimpleTestCase):
         self.assertEqual(dice.RollPlan(4, 10).expression, "4d10")
 
     def test_refuses_what_it_cannot_roll(self):
-        for expression in ("", "abc", "0d6", "31d6", "3d1", "3d6*2", None, 3):
+        for expression in ("", "abc", "101d6", "3d1", "3d6*2", None, 3):
             with self.subTest(expression=expression), self.assertRaises(ValueError):
                 dice.parse(expression)
 
@@ -81,6 +85,8 @@ class EvaluateTests(SimpleTestCase):
                 ["success"],
                 {"minimum": 5, "can_crit": True},
             ),
+            # A minimum below 1 stays "every die succeeds".
+            ({"minimum": 0}, 6, (1, 1), ["success"], {"minimum": 1, "can_crit": True}),
         )
         for context, sides, draws, classes, ext in cases:
             with self.subTest(context=context, sides=sides):
@@ -138,19 +144,34 @@ class InitiativeTests(TestCase):
         )
         cls.pet = CharacterFoe(character=cls.character, foe=cls.foe)
 
+    @translation.override("en")
     def test_characters_roll_quickness_foes_and_pets_dexterity(self):
         attributes = {"quickness": 4, "deftness": 2}
         with mock.patch.object(
             Character, "get_attribute_value", side_effect=attributes.__getitem__
         ):
-            self.assertEqual(dice.initiative(self.character), ("4d6", (4, 2)))
-        self.assertEqual(dice.initiative(self.foe), ("3d6", (3, 3)))
-        self.assertEqual(dice.initiative(self.pet), ("3d6", (3, 3)))
+            self.assertEqual(
+                dice.initiative(self.character),
+                {
+                    "expression": "4d6",
+                    "tiebreak": (4, 2),
+                    "label": "Initiative (*Quickness*d6)",
+                },
+            )
+        dexterity = {
+            "expression": "3d6",
+            "tiebreak": (3, 3),
+            "label": "Initiative (*Dexterity*d6)",
+        }
+        self.assertEqual(dice.initiative(self.foe), dexterity)
+        self.assertEqual(dice.initiative(self.pet), dexterity)
 
-    def test_entered_by_hand_without_dice_or_with_real_dice(self):
-        # The character has no attribute rows: no quickness, no dice.
-        self.assertIsNone(dice.initiative(self.character))
-        self.assertIsNone(dice.initiative(self.foe, roll_on_site=False))
-        self.assertIsNone(dice.initiative(None))
+    def test_one_die_without_the_attribute_and_by_hand_with_real_dice(self):
+        # The character has no attribute rows: one die, as the old table rolled.
+        self.assertEqual(dice.initiative(self.character)["expression"], "1d6")
         self.foe.dexterity = 0
-        self.assertIsNone(dice.initiative(self.foe))
+        self.assertEqual(dice.initiative(self.foe)["expression"], "1d6")
+        self.assertEqual(
+            dice.initiative(self.foe, roll_on_site=False), {"manual": True}
+        )
+        self.assertIsNone(dice.initiative(None))

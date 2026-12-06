@@ -29,15 +29,30 @@ class CampaignRollLog:
         self.campaign = campaign
 
     def record(self, game, table, user, actor, result, visibility, entry):
-        # TODO(SW-rolls): name the rolling character and pet from ``actor``
-        # (their SourceRef) once the token providers exist, so the roll
-        # counts in their statistics.
         if visibility != OPEN:
             return None
-        return record(self.campaign, entry)
+        character, pet = rolling_character(self.campaign, actor)
+        return record(self.campaign, entry, character=character, character_foe=pet)
 
     def history(self, game, user, cursor, limit):
         return history(self.campaign, cursor, limit)
+
+
+def rolling_character(campaign, actor):
+    """``(character, pet)`` of a roll for ``actor`` (a ``SourceRef``): the character
+    of the campaign that rolled, and the pet a pet's roll is for. ``(None, None)`` for
+    a foe, another source or a record of another campaign, so the roll counts in no
+    character's statistics."""
+    from apps.characters.models import Character, CharacterFoe
+    from apps.table_phasesix.dice_system import source_record
+
+    ref = actor.as_dict() if hasattr(actor, "as_dict") else actor
+    record_ = source_record(ref)
+    pet = record_ if isinstance(record_, CharacterFoe) else None
+    character = pet.character if pet is not None else record_
+    if not isinstance(character, Character) or character.pc_or_npc_campaign != campaign:
+        return None, None
+    return character, pet
 
 
 def record(campaign, entry, character=None, character_foe=None):
