@@ -27,6 +27,7 @@ it (``bridge.link_plot_item``). ``extend_object`` shows the GM what an object wa
 """
 
 import mimetypes
+import os
 from collections import defaultdict
 from functools import partial
 
@@ -80,17 +81,12 @@ def thumbnail_url(item):
 
 
 def library_entry(entry_id, name, kind, label, icon, **extra):
-    """A browse entry: ``kind`` machine-readable (``gm_notes``, ``location_text``, ...),
-    ``label`` what the GM reads, ``icon`` one of Taflor's library icons.
-
-    TODO(SW-library): Taflor G26 (``label`` and ``icon`` on library entries). Until it
-    lands, the picker shows ``kind`` as it is and guesses the icon from it, so ``kind``
-    carries the label: send ``kind`` itself once the table reads ``label``.
-    """
+    """A browse entry: ``kind`` the machine word (``gm_notes``, ``location_text``, ...),
+    ``label`` what the GM reads for it, ``icon`` one of Taflor's ``LIBRARY_ICONS``."""
     return {
         "id": entry_id,
         "name": name,
-        "kind": label,
+        "kind": kind,
         "label": label,
         "icon": icon,
         **extra,
@@ -243,7 +239,7 @@ class Element:
                     self.name,
                     "player_summary",
                     _("Player summary"),
-                    "text",
+                    "note",
                 )
             )
         for field, items, label, text_label in (
@@ -269,7 +265,7 @@ class Element:
                             item.name,
                             f"{field}_text",
                             text_label,
-                            "text",
+                            "note",
                         )
                     )
         for foe, count in self.foes:
@@ -530,12 +526,12 @@ class AdventureLibrary:
                 raise api.AlreadyKept(plot_item_shape(existing))
             plot = table_plot(scope, create=True)
             item = apps.get_model(label)(plot=plot, name=name, description="")
-            extension = obj.file.name.rsplit(".", 1)[-1].lower()
+            extension = os.path.splitext(obj.file.name)[1].lower()
             try:
                 with obj.file.open("rb") as source:
                     api.save_file(
                         item.image,
-                        f"{obj.pk.hex}.{extension}",
+                        f"{obj.pk.hex}{extension}",
                         File(source),
                         save=False,
                     )

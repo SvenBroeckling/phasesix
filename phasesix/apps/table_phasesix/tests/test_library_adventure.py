@@ -2,9 +2,11 @@
 pictures of the table kept as handouts and locations."""
 
 import json
+import os
 import threading
 from unittest import mock
 
+from django.conf import settings
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
@@ -12,8 +14,9 @@ from django.test import TestCase, TransactionTestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from taflor_server import api
-from taflor_server.host import SourceKind, SourceRecord
+from taflor_server.host import LIBRARY_ICONS, SourceKind, SourceRecord
 
+from apps.campaigns.deletion import delete_campaign
 from apps.campaigns.models import Campaign
 from apps.plots.models import Handout, Location, Plot, PlotElement, PlotElementFoe
 from apps.rules.models import Foe, FoeType
@@ -39,6 +42,16 @@ def make_plot(test, campaign, name="Plot"):
         created_by=test.gm,
         campaign=campaign,
     )
+
+
+def stored_files():
+    """Every file below MEDIA_ROOT, as relative paths."""
+    root = settings.MEDIA_ROOT
+    return {
+        os.path.relpath(os.path.join(folder, name), root)
+        for folder, _dirs, names in os.walk(root)
+        for name in names
+    }
 
 
 def picture(name, size=(10, 10)):
@@ -196,39 +209,68 @@ class AdventureLibraryTests(LibraryClient, TestCase):
             ["At the tavern"],
         )
         tavern = self.browse(self.tavern_path())
-        e, h, location, handout = (
-            self.tavern_element.pk,
-            self.tavern_element.pk,
-            "location",
-            "handout",
-        )
+        h = self.tavern_element.pk
         self.assertEqual(
-            [(entry["id"], entry["name"], entry["label"]) for entry in tavern],
             [
-                (f"gm_notes:{e}", "At the tavern", "GM notes"),
-                (f"player_summary:{e}", "At the tavern", "Player summary"),
-                (f"{location}:{h}:{self.tavern.pk}", "Tavern", "Location"),
-                (f"location_text:{h}:{self.tavern.pk}", "Tavern", "Location text"),
-                (f"location_text:{h}:{self.cellar.pk}", "Cellar", "Location text"),
-                (f"{handout}:{h}:{self.letter.pk}", "Letter", "Handout"),
-                (f"handout_text:{h}:{self.letter.pk}", "Letter", "Handout text"),
-                (f"{handout}:{h}:{self.map.pk}", "Map", "Handout"),
-                (f"foe:{h}:{self.wolf.pk}", "Wolf", "Foe"),
+                (
+                    entry["id"],
+                    entry["name"],
+                    entry["kind"],
+                    entry["label"],
+                    entry["icon"],
+                )
+                for entry in tavern
+            ],
+            [
+                (f"gm_notes:{h}", "At the tavern", "gm_notes", "GM notes", "text"),
+                (
+                    f"player_summary:{h}",
+                    "At the tavern",
+                    "player_summary",
+                    "Player summary",
+                    "note",
+                ),
+                (
+                    f"location:{h}:{self.tavern.pk}",
+                    "Tavern",
+                    "location",
+                    "Location",
+                    "location",
+                ),
+                (
+                    f"location_text:{h}:{self.tavern.pk}",
+                    "Tavern",
+                    "location_text",
+                    "Location text",
+                    "note",
+                ),
+                (
+                    f"location_text:{h}:{self.cellar.pk}",
+                    "Cellar",
+                    "location_text",
+                    "Location text",
+                    "note",
+                ),
+                (
+                    f"handout:{h}:{self.letter.pk}",
+                    "Letter",
+                    "handout",
+                    "Handout",
+                    "handout",
+                ),
+                (
+                    f"handout_text:{h}:{self.letter.pk}",
+                    "Letter",
+                    "handout_text",
+                    "Handout text",
+                    "note",
+                ),
+                (f"handout:{h}:{self.map.pk}", "Map", "handout", "Handout", "handout"),
+                (f"foe:{h}:{self.wolf.pk}", "Wolf", "foe", "Foe", "foe"),
             ],
         )
-        self.assertEqual(
-            [entry["icon"] for entry in tavern],
-            [
-                "text",
-                "text",
-                "location",
-                "text",
-                "text",
-                "handout",
-                "text",
-                "handout",
-                "foe",
-            ],
+        self.assertTrue(
+            all(entry["icon"] in LIBRARY_ICONS for entry in [*tavern, *self.browse()])
         )
         self.assertTrue(tavern[2]["image_url"])
         self.assertEqual(tavern[-1]["count"], 3)
@@ -240,7 +282,7 @@ class AdventureLibraryTests(LibraryClient, TestCase):
 
         self.plot.delete()
         self.assertEqual(self.browse(), [])
-        self.assertEqual(self.add(f"gm_notes:{e}").status_code, 404)
+        self.assertEqual(self.add(f"gm_notes:{h}").status_code, 404)
 
     def test_what_no_scene_links_is_in_its_own_folder(self):
         Location.objects.create(plot=self.plot, name="Harbour", description="Wet")
@@ -605,6 +647,18 @@ class KeepAsTests(LibraryClient, TestCase):
         self.assertFalse(Location.objects.filter(plot=self.plot, name="Gate").exists())
         self.assertFalse(ObjectLink.objects.exists())
 
+    def test_a_late_failure_removes_the_copied_picture(self):
+        before = stored_files()
+        with (
+            mock.patch.object(bridge, "link_plot_item", side_effect=RuntimeError("db")),
+            self.assertRaises(RuntimeError),
+        ):
+            adventure.AdventureLibrary().keep_as(
+                self.table, self.gm, self.image, "handout", "Gate"
+            )
+        self.assertEqual(stored_files(), before)
+        self.assertFalse(Handout.objects.filter(name="Gate").exists())
+
     def test_an_object_kept_before_answers_with_the_first_one(self):
         self.assertEqual(self.keep(self.image, "handout", "Gate").status_code, 200)
         response = self.keep(self.image, "location", "Gate again")
@@ -640,6 +694,18 @@ class KeepAsTests(LibraryClient, TestCase):
         location.refresh_from_db()
         self.assertTrue(location.image)
         self.assertFalse(ObjectLink.objects.exists())
+
+    def test_deleting_the_campaign_with_a_kept_picture_removes_it(self):
+        # The plot's deletion queues an update of the kept picture, and the same
+        # transaction deletes its table: the update finds nothing left to send.
+        self.assertEqual(self.keep(self.image, "handout", "Gate").status_code, 200)
+        storage, name = self.image.file.storage, self.image.file.name
+        self.assertTrue(storage.exists(name))
+        with self.captureOnCommitCallbacks(execute=True):
+            delete_campaign(self.campaign)
+        self.assertFalse(TableObject.objects.filter(pk=self.image.pk).exists())
+        self.assertFalse(Handout.objects.filter(name="Gate").exists())
+        self.assertFalse(storage.exists(name))
 
     def test_an_upload_keeps_its_image_as_a_handout_or_location(self):
         response = self.client.post(

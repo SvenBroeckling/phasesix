@@ -7,23 +7,27 @@ PhaseSix adds, at app ready (``install``):
   ``master`` (a master table has no ``player_permissions``), the owner line,
   the plot item an object is kept as, absolute URLs and the upload hint
   (the MCP tool ``table_upload_url``);
-- ``/tables/<id>/sources.md`` (``SourcesDoc``): the token sources and library
-  entries of the table, with the ids the creators below take;
-- the creators ``token`` (a source of the host's token providers),
-  ``plot_item`` and ``wiki_item`` (an entry of the adventure and world
-  libraries), and the image and map creators with ``keep_as``.
+- ``/tables/<id>/sources.md`` (``SourcesDoc``): the token sources
+  (``providers.tokens``), the entries of the adventure and world libraries
+  (``providers.adventure``, ``providers.world``) and the props of the table,
+  with the ids the creators take;
+- the creators ``token`` (a source of the host's token providers, as
+  ``"<kind> <id>"``), ``plot_item`` and ``wiki_item`` (an entry of the
+  adventure and world libraries, by the entry ids those modules document),
+  and the image and map creators with ``keep_as`` (Taflor api.md, "A host's
+  own file creator").
 
 ``patterns`` holds the campaign's and the master plot's table lists, served
 by ``apps.knowledge.paths`` next to ``api.docs.urlpatterns``. Uploads go
 through ``check_upload`` and ``upload`` here (``apps.knowledge.mcp``).
 
-TODO(SW-tokens): the token creator works with every ``TokenSourceProvider``
-the host names; PhaseSix names none until SW4.
-TODO(SW-library): the item creators work with the libraries ``ADVENTURE`` and
-``WORLD``; the host names none until SW5, which also decides the entry ids
-(and with them an element's GM notes or a handout's text) and what ``keep_as``
-answers.
+Every name the documents here write (sources, libraries, tables, campaigns,
+plots) goes on one line (``one_line``), as Taflor's documents write theirs:
+players name what they control, and a name must not add a heading or an
+entry to the game master's documents.
 """
+
+import unicodedata
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.base import ContentFile
@@ -34,20 +38,19 @@ from taflor_server import api
 from taflor_server.host import SourceRef, get_host
 
 from apps.knowledge.docs import Doc, absolute_url, link
-from apps.table_links.models import ObjectLink
 from apps.table_phasesix import bridge
+from apps.table_phasesix.providers import adventure, world
 from apps.worlds import resolve
 
 docs = api.docs
 
 #: The library providers (``LibraryProvider.id``) the item creators add from.
-#: TODO(SW-library): the ids of SW5's providers.
-ADVENTURE = "adventure"
-WORLD = "world"
+ADVENTURE = adventure.AdventureLibrary.id
+WORLD = world.WorldLibrary.id
 
 #: What an upload keeps a picture as (the adventure library's ``keep_kinds``),
 #: and the choice that keeps nothing.
-KEEP_KINDS = ("handout", "location")
+KEEP_KINDS = tuple(adventure.KEEP_MODELS)
 KEEP_NOTHING = "none"
 
 #: At most this many entries per token kind and per library in sources.md.
@@ -62,29 +65,33 @@ TOKEN_SIZE = 100
 CENTRED_KINDS = (api.KIND_TOKEN, api.KIND_PROP, api.KIND_GMINFO, api.KIND_DIE)
 
 
+def one_line(text):
+    """``text`` on one line: control characters and line breaks become spaces, runs
+    of whitespace one space (Taflor's documents write names so, api.md "Texts for
+    the host's documents")."""
+    text = "".join(
+        " " if unicodedata.category(char) in ("Cc", "Zl", "Zp") else char
+        for char in str(text or "")
+    )
+    return " ".join(text.split())
+
+
 # -- the host's frontmatter ---------------------------------------------------------
 
 
 def plot_item(obj):
     """``{kind, id, name, path}`` of the handout or location ``obj`` is kept as
-    (its ``ObjectLink``), else None."""
-    found = (
-        ObjectLink.objects.select_related("handout", "location")
-        .filter(table_object_id=obj.pk)
-        .first()
-    )
-    if found is None:
+    (``bridge.plot_item_of``), else None."""
+    item = bridge.plot_item_of(obj)
+    if item is None:
         return None
-    for kind in KEEP_KINDS:
-        item = getattr(found, kind)
-        if item is not None:
-            return {
-                "kind": kind,
-                "id": item.pk,
-                "name": item.name,
-                "path": link(kind, plot=item.plot_id, id=item.pk),
-            }
-    return None
+    kind = adventure.plot_item_shape(item)["kind"]
+    return {
+        "kind": kind,
+        "id": item.pk,
+        "name": one_line(item.name),
+        "path": link(kind, plot=item.plot_id, id=item.pk),
+    }
 
 
 def table_world(scope):
@@ -123,11 +130,11 @@ class PhaseSixDocHost(docs.DefaultDocHost):
     def table_owner(self, table):
         scope = bridge.scope_of(table)
         if scope.campaign is not None:
-            return f"campaign {scope.campaign.name}"
+            return f"campaign {one_line(scope.campaign.name)}"
         if scope.is_master:
-            return f"master plot {scope.plot.name}"
+            return f"master plot {one_line(scope.plot.name)}"
         if scope.plot is not None:
-            return f"plot {scope.plot.name}"
+            return f"plot {one_line(scope.plot.name)}"
         return super().table_owner(table)
 
     def object_frontmatter(self, obj, ctx):
@@ -170,17 +177,15 @@ class CampaignTables(Doc):
 
     def read(self):
         campaign = self.get_campaign("Only the game master may read the tables.")
+        name = one_line(campaign.name)
         intro = (
             f"The virtual tables of the campaign "
-            f"[{campaign.name}]({link('campaign', slug=campaign.slug)})."
+            f"[{name}]({link('campaign', slug=campaign.slug)})."
             + docs.TABLE_LIST_INTRO
+            + " It starts with the campaign's picture as its map and a token for "
+            "every player character."
         )
-        # TODO(SW-defaults): say what a new table starts with (the campaign's
-        # picture as its map, a token for every player character) once
-        # ``table_created`` lays it out.
-        return docs.tables_index(
-            f"Tables of {campaign.name}", bridge.tables_of(campaign), intro
-        )
+        return docs.tables_index(f"Tables of {name}", bridge.tables_of(campaign), intro)
 
     def write(self, fields):
         campaign = self.get_campaign("Only the game master may create a table.")
@@ -207,14 +212,13 @@ class PlotTables(Doc):
 
     def read(self):
         plot = self.get_plot("Only staff may read the tables of a master plot.")
+        name = one_line(plot.name)
         intro = (
             f"The virtual tables prepared for the master plot "
-            f"[{plot.name}]({link('plot', plot=plot.pk)}); a campaign adopting "
+            f"[{name}]({link('plot', plot=plot.pk)}); a campaign adopting "
             "the plot gets a copy of them." + docs.TABLE_LIST_INTRO
         )
-        return docs.tables_index(
-            f"Tables of {plot.name}", bridge.tables_of(plot), intro
-        )
+        return docs.tables_index(f"Tables of {name}", bridge.tables_of(plot), intro)
 
     def write(self, fields):
         plot = self.get_plot("Only staff may create the tables of a master plot.")
@@ -237,7 +241,7 @@ patterns = [
 def source_line(entry):
     """One token source of sources.md: its reference, name and what the picker shows."""
     details = [
-        text
+        one_line(text)
         for text in (
             entry.type,
             entry.role_display or entry.role,
@@ -247,7 +251,7 @@ def source_line(entry):
         )
         if text
     ]
-    line = f"* `{entry.ref.kind} {entry.ref.id}`: {entry.name}"
+    line = f"* `{entry.ref.kind} {entry.ref.id}`: {one_line(entry.name)}"
     return line + (f" ({', '.join(details)})" if details else "")
 
 
@@ -263,7 +267,9 @@ def token_sections(table, user):
         for kind in provider.kinds(table):
             entries = provider.list(table, user, "", kind.id, {})
             lines = limited([source_line(entry) for entry in entries])
-            sections.append(f"### {kind.label}\n\n" + ("\n".join(lines) or "None."))
+            sections.append(
+                f"### {one_line(kind.label)}\n\n" + ("\n".join(lines) or "None.")
+            )
     return sections
 
 
@@ -271,7 +277,7 @@ def library_lines(provider, table, user, path=None, trail=(), depth=0):
     """The entries of ``provider`` below ``path``, folders opened ``LIBRARY_DEPTH`` deep."""
     lines = []
     for entry in provider.browse(table, user, "", path):
-        name = entry.get("name", "")
+        name = one_line(entry.get("name", ""))
         if entry.get("kind") == "folder":
             if depth < LIBRARY_DEPTH:
                 lines += library_lines(
@@ -297,7 +303,7 @@ def library_sections(table, user):
             continue
         lines = limited(library_lines(provider, table, user))
         sections.append(
-            f"### {provider.label}\n\n"
+            f"### {one_line(provider.label)}\n\n"
             f'Add one with "kind": "{kind}" and its id.\n\n'
             + ("\n".join(lines) or "None.")
         )
@@ -311,6 +317,13 @@ class SourcesDoc(docs.Doc):
         table = docs.gm_table(self.user, self.table)
         tokens = token_sections(table, self.user)
         items = library_sections(table, self.user)
+        # After gm_table: table_props checks no role.
+        props = limited(
+            [
+                f"* `{prop['identifier']}`: {one_line(prop['name'])}"
+                for prop in docs.table_props(table)
+            ]
+        )
         body = [
             "## Tokens\n\n"
             'Add a token with "kind": "token" and "source": the reference '
@@ -318,14 +331,15 @@ class SourcesDoc(docs.Doc):
             + ("\n\n".join(tokens) or "This table has no token sources yet."),
             "## Plot and wiki items\n\n"
             + ("\n\n".join(items) or "This table has no libraries yet."),
+            "## Props\n\n"
+            'Add a prop with "kind": "prop" and "prop": its identifier.\n\n'
+            + ("\n".join(props) or "This table offers no props."),
         ]
-        # TODO(SW-props): the props of the table's library, once Taflor offers a
-        # public list of them (the prop creator takes their identifiers).
         return docs.document(
             "table sources",
-            f"What to add to {table.name}",
+            f"What to add to {one_line(table.name)}",
             "\n\n".join(body),
-            description="Token sources and library entries, with ids.",
+            description="Token sources, library entries and props, with ids.",
             resource=reverse("table:detail", kwargs={"pk": table.pk}),
             editable=False,
             fields={},
@@ -372,8 +386,7 @@ class TokenCreator(docs.Creator):
 
     def size(self, table, fields, position):
         _provider, record = token_record(table, fields.get("source"))
-        # TODO(SW-host): ``grid_under`` is not exported from ``api.docs``; ask Taflor.
-        side = docs.placement.grid_under(table, position) or TOKEN_SIZE
+        side = docs.grid_under(table, position) or TOKEN_SIZE
         across, down = record.footprint
         return side * across, side * down
 
@@ -419,7 +432,8 @@ class LibraryItemCreator(docs.Creator):
         return specs
 
     def size(self, table, fields, position):
-        # The size of the first object the entry adds; ``add`` gets no user here.
+        # The size of the first object the entry adds. The Creator API gives ``size``
+        # no user, and the adventure and world libraries' ``add`` needs none.
         spec = self.specs(table, None, fields, {"x": 0, "y": 0})[0]
         if "file" in spec:
             file = spec["file"]

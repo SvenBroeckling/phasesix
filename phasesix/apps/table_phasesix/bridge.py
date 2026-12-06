@@ -18,16 +18,13 @@ from functools import reduce
 from operator import or_
 
 from django.apps import apps
-from django.db import models, transaction
-from django.db.models.fields.json import KeyTextTransform
-from django.db.models.functions import Cast
+from django.db import transaction
 from taflor_server import api
 from taflor_server.api import SourceRef
 
 from apps.table_links.models import (
     PLOT_ITEM_FIELDS,
     PROVIDER,
-    SOURCE_KINDS,
     GameLink,
     ObjectLink,
 )
@@ -40,6 +37,14 @@ REF_MODELS = {
     "foe": "rules.Foe",
     "pet": "characters.CharacterFoe",
     "vehicle": "characters.CharacterVehicle",
+}
+#: The reference kind behind a record's field name, for callers that name the records
+#: by a field (``repoint("character_foe", ...)``; the retired ``ObjectLink`` fields).
+SOURCE_KINDS = {
+    "character": "character",
+    "foe": "foe",
+    "character_foe": "pet",
+    "character_vehicle": "vehicle",
 }
 #: ``ObjectLink`` field of the plot items, by model label.
 PLOT_ITEM_MODELS = {"plots.Handout": "handout", "plots.Location": "location"}
@@ -173,12 +178,9 @@ def update_game(record):
     game = game_of(record)
     if game is None:
         return None
-    values = game_values(record)
-    changed = {
-        key: value for key, value in values.items() if getattr(game, key) != value
-    }
-    if changed:
-        api.update_game(game, **changed)
+    # Both fields, unread: public_view isn't stable for reading (api.md), and
+    # the signals call this only when the name or the visibility changed.
+    api.update_game(game, **game_values(record))
     return game
 
 
@@ -237,31 +239,26 @@ def record_of(ref):
     return model.objects.filter(pk=int(ref.id)).first()
 
 
-def tokens_of_kind(kind):
-    """The tokens that link any record of ``kind`` (``REF_MODELS``), a ``TableObject``
-    queryset.
-
-    TODO(SW-host): reads ``TableObject.source`` by key lookups; Taflor's API only offers
-    ``objects_with_source(ref)`` for one reference. Ask Taflor for a stable bulk read.
-    """
-    return object_model().objects.filter(
-        source__provider=PROVIDER_ID, source__kind=kind
-    )
+def tokens_of_kind(kind, ids=None, tables=None):
+    """The tokens that link a record of ``kind`` (``REF_MODELS``), of the records with a
+    pk in ``ids`` and on ``tables`` (tables, pks or a queryset) only if given: a
+    ``TableObject`` queryset (``api.objects_with_sources``). Without ``ids`` and
+    ``tables`` it reads every token of the kind."""
+    if ids is not None:
+        ids = [str(pk) for pk in ids]
+    return api.objects_with_sources(PROVIDER_ID, kind, ids, tables=tables)
 
 
-def sourced_pks(kind, tables=None):
-    """The pks of the records of ``kind`` (``REF_MODELS``) that tokens link, on ``tables``
-    (tables, pks or a queryset) only if given: a ``values`` queryset for ``pk__in``."""
-    tokens = tokens_of_kind(kind)
-    if tables is not None:
-        tokens = tokens.filter(table__in=tables)
-    return (
-        tokens.annotate(
-            source_pk=Cast(KeyTextTransform("id", "source"), models.BigIntegerField())
-        )
-        .values("source_pk")
-        .distinct()
-    )
+def sourced_pks(kind, ids=None, tables=None):
+    """The pks of the records of ``kind`` that tokens link, a set; ``ids`` and ``tables``
+    as for ``tokens_of_kind``. A source whose id isn't a pk names no record and is left
+    out."""
+    pks = set()
+    for token in tokens_of_kind(kind, ids, tables).iterator():
+        ref = api.source_of(token)
+        if ref is not None and ref.id.isascii() and ref.id.isdigit():
+            pks.add(int(ref.id))
+    return pks
 
 
 # -- objects of a record -----------------------------------------------------
@@ -319,6 +316,20 @@ def plot_item_of(obj):
     if link is None:
         return None
     return link.handout if link.handout_id is not None else link.location
+
+
+def plot_items_on(table):
+    """``{object pk: handout or location}`` of the objects on ``table`` kept as plot
+    items, in one query."""
+    links = (
+        ObjectLink.objects.filter(table_object__table=table)
+        .exclude(handout=None, location=None)
+        .select_related(*PLOT_ITEM_FIELDS)
+    )
+    return {
+        link.table_object_id: link.handout if link.handout_id else link.location
+        for link in links
+    }
 
 
 # -- repointing --------------------------------------------------------------

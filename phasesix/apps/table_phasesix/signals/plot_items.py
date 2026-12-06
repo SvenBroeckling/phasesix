@@ -12,11 +12,18 @@ from apps.table_phasesix import bridge
 
 def _resend(item, using):
     # Read now (the delete takes the links along), sent once the change is committed.
-    objects = list(bridge.objects_of(item))
-    if objects:
-        transaction.on_commit(
-            lambda: [api.object_changed(obj) for obj in objects], using=using
-        )
+    # robust: a failing broadcast is logged instead of failing the committed request.
+    pks = list(bridge.objects_of(item).values_list("pk", flat=True))
+    if pks:
+        transaction.on_commit(lambda: _send(pks), using=using, robust=True)
+
+
+def _send(pks):
+    # Read again: the same transaction may have deleted the objects or their tables
+    # (``Plot.delete_with_content``, a campaign's deletion). Those need no update.
+    TableObject = bridge.object_model()
+    for obj in TableObject.objects.select_related("table").filter(pk__in=pks):
+        api.object_changed(obj)
 
 
 @receiver(post_save, sender=Handout)

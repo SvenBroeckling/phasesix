@@ -8,6 +8,8 @@
   and orphan clones of a plot (no campaign tables) give nobody a role, as before the switch.
   ``recheck_role`` is ``role_for`` (the scope is read fresh); ``controls`` adds nothing.
 - Capabilities (§6.4): master tables drop ``players``, ``combat`` and ``view-pull``.
+- ``table_created``: a campaign table a user creates gets its starting layout
+  (``defaults.seed_default_table``); a master table starts empty.
 - Props: those of the campaign's or plot's world, epoch, extensions and the core
   (``props.props_for``).
 - ``extend_object`` merges the parts of ``EXTENDERS`` (the token and plot item parts of
@@ -37,10 +39,6 @@
 
 The plugin lock is the core's: every bundled plugin (``sea-pack`` included) is on per table
 until Taflor M2 lets a host choose (G1).
-
-Not ported yet, each marked where it belongs:
-
-- TODO(SW-defaults): ``table_created``, the default layout of a new table.
 """
 
 from importlib import import_module
@@ -58,7 +56,7 @@ from taflor_server.host import (
     Member,
 )
 
-from apps.table_phasesix import brand, bridge, dice_system, props, roll_log
+from apps.table_phasesix import brand, bridge, defaults, dice_system, props, roll_log
 from apps.table_phasesix.providers import adventure, world
 
 HOST_ID = bridge.PROVIDER_ID
@@ -262,6 +260,11 @@ class PhaseSixHost(DefaultHost):
         if campaign is not None:
             campaign.refresh_from_db(fields=["roll_on_site"])
         return dice_system.manual_rolls(campaign)
+
+    # -- lifecycle (SW11) ----------------------------------------------------------
+
+    def table_created(self, table, user):
+        defaults.seed_default_table(table, user)
 
     # -- pages -------------------------------------------------------------------
 

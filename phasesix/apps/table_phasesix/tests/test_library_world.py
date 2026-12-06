@@ -25,7 +25,10 @@ class WorldLibraryTests(TestCase):
     def setUp(self):
         create_table_world(self)
         self.world = World.objects.create(
-            name_en="Tirakan", slug="tirakan", extension=self.campaign.world_extension
+            name_en="Tirakan",
+            slug="tirakan",
+            extension=self.campaign.world_extension,
+            visibility=World.Visibility.PUBLIC,
         )
         self.city = wiki_page(
             self.world, "Harbour city", "A city by the sea.", image=(800, 400)
@@ -78,12 +81,45 @@ class WorldLibraryTests(TestCase):
     def test_gm_lists_the_world_pages_that_offer_something(self):
         entries = self.browse()
         self.assertEqual(
-            [(entry["id"], entry["name"], entry["label"]) for entry in entries],
             [
-                (f"page:{self.city.pk}", "Harbour city", "Wiki image"),
-                (f"page_text:{self.city.pk}", "Harbour city", "Wiki text"),
-                (f"page_text:{self.market.pk}", "Market", "Wiki text"),
-                (f"page:{self.portrait.pk}", "Old portrait", "Wiki image"),
+                (
+                    entry["id"],
+                    entry["name"],
+                    entry["kind"],
+                    entry["label"],
+                    entry["icon"],
+                )
+                for entry in entries
+            ],
+            [
+                (
+                    f"page:{self.city.pk}",
+                    "Harbour city",
+                    "wiki_image",
+                    "Wiki image",
+                    "image",
+                ),
+                (
+                    f"page_text:{self.city.pk}",
+                    "Harbour city",
+                    "wiki_text",
+                    "Wiki text",
+                    "note",
+                ),
+                (
+                    f"page_text:{self.market.pk}",
+                    "Market",
+                    "wiki_text",
+                    "Wiki text",
+                    "note",
+                ),
+                (
+                    f"page:{self.portrait.pk}",
+                    "Old portrait",
+                    "wiki_image",
+                    "Wiki image",
+                    "image",
+                ),
             ],
         )
         self.assertTrue(entries[0]["image_url"])
@@ -110,6 +146,22 @@ class WorldLibraryTests(TestCase):
             world_library.WorldLibrary().add(
                 self.table, None, f"page_text:{self.city.pk}", {}
             )
+
+    def test_a_world_the_gm_may_not_read_lists_and_adds_nothing(self):
+        self.world.visibility = World.Visibility.PRIVATE
+        self.world.save()
+        self.assertEqual(self.browse(), [])
+        self.assertEqual(self.add(f"page_text:{self.city.pk}").status_code, 404)
+        library = world_library.WorldLibrary()
+        with self.assertRaises(LookupError):
+            library.add(self.table, self.gm, f"page_text:{self.city.pk}", {})
+        # The MCP sizes an entry without a user; the creating call has one.
+        self.assertTrue(library.add(self.table, None, f"page_text:{self.city.pk}", {}))
+        # Its author reads it again.
+        self.world.created_by = self.gm
+        self.world.save()
+        self.assertEqual(len(self.browse()), 4)
+        self.assertFalse(TableObject.objects.exists())
 
     def test_page_text_becomes_a_visible_note_without_wiki_markup(self):
         self.city.slug = "harbour-city"
