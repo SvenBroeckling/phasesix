@@ -131,6 +131,9 @@ class TableDocsTest(KnowledgeTestCase):
         for name, value in (
             ("token_providers", lambda host, table: [self.tokens]),
             ("library_providers", lambda host, table: self.libraries),
+            # New tables start empty here: the fake tokens can't seed PhaseSix's
+            # (test_defaults covers the starting layout).
+            ("table_created", lambda host, table, user: None),
         ):
             patcher = mock.patch.object(PhaseSixHost, name, value)
             patcher.start()

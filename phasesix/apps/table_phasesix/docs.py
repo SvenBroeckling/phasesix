@@ -180,11 +180,11 @@ class CampaignTables(Doc):
         name = one_line(campaign.name)
         intro = (
             f"The virtual tables of the campaign "
-            f"[{name}]({link('campaign', slug=campaign.slug)})." + docs.TABLE_LIST_INTRO
+            f"[{name}]({link('campaign', slug=campaign.slug)})."
+            + docs.TABLE_LIST_INTRO
+            + " It starts with the campaign's picture as its map and a token for "
+            "every player character."
         )
-        # TODO(SW-defaults): say what a new table starts with (the campaign's
-        # picture as its map, a token for every player character) once
-        # ``table_created`` lays it out.
         return docs.tables_index(f"Tables of {name}", bridge.tables_of(campaign), intro)
 
     def write(self, fields):
