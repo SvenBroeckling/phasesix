@@ -63,7 +63,8 @@ class HostTests(TestCase):
         master = self.host.table_capabilities(self.master_table)
         self.assertTrue(MASTER_DROPS <= campaign)
         self.assertFalse(MASTER_DROPS & master)
-        self.assertEqual(campaign - master, MASTER_DROPS)
+        # Only a campaign keeps a roll log (rolls).
+        self.assertEqual(campaign - master, MASTER_DROPS | {"rolls"})
 
     def test_members_are_the_gm_and_the_players(self):
         members = self.host.members(self.table)
@@ -207,14 +208,6 @@ class NotPortedTests(TestCase):
     @skip("TODO(SW-library): the adventure and world libraries")
     def test_libraries(self):
         """Plot elements and scene foes, keep as handout or location, wiki pages."""
-
-    @skip("TODO(SW-dice): the phasesix dice system and sheet rolls on the table")
-    def test_dice(self):
-        """CRIT/MEGACRIT, d6 chains, exploding initiative; rolls.broadcast_roll."""
-
-    @skip("TODO(SW-rolls): the roll log over campaigns.Roll")
-    def test_roll_log(self):
-        """RollLog.record/history and the capability rolls of campaign tables."""
 
     @skip("TODO(SW-props): table_props by the scope's extensions (PropExtension)")
     def test_table_props(self):

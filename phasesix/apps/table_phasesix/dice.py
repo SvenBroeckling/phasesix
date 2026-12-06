@@ -15,18 +15,18 @@ Taflor's core rolls plain ``NdS±M``. PhaseSix adds its own rules here
 - ``ext.phasesix`` carries ``{minimum, can_crit}`` for the client plugin's chips
   and its successes line.
 - Initiative: a character rolls its quickness in D6, a foe or a pet its
-  dexterity. Without dice, or where the campaign rolls with real dice, it is
+  dexterity, at least one die. Where the campaign rolls with real dice, it is
   entered by hand.
 
-The functions here work on plain data, so they need nothing from
-``taflor_server``. The ``DiceSystem`` the host returns wraps them: it turns
-``evaluate``'s dict into a ``RollResult`` (``ext`` through
-``taflor_server.dice.clean_ext``) and ``initiative`` into an
-``InitiativeSpec``.
+The functions here work on plain data and need nothing from ``taflor_server``.
+``dice_system.PhaseSixDice``, the ``DiceSystem`` the host returns, wraps them
+into ``RollResult`` and ``InitiativeSpec``.
 """
 
 import re
 from dataclasses import dataclass
+
+from django.utils.translation import gettext as _
 
 SYSTEM_ID = "phasesix"
 #: Only this die explodes, on its highest face.
@@ -35,9 +35,9 @@ CRIT = 11
 MEGACRIT = 17
 #: The minimum of a roll that names none (``campaigns.Roll.minimum_roll``).
 DEFAULT_MINIMUM = 5
-#: At most this many dice per roll: ``campaigns.Roll.results_csv`` keeps one
-#: number per die in 120 characters.
-MAX_DICE = 30
+#: At most this many dice per roll, as Taflor's core allows without a dice
+#: system (``campaigns.Roll.results_csv`` has room for them).
+MAX_DICE = 100
 #: A die explodes at most this often, and the rest of its chain is cut off.
 MAX_CHAIN = 20
 #: The classes from best to worst, the order of a roll's ``classes``.
@@ -73,14 +73,14 @@ class RollPlan:
 
 def parse(expression):
     """``"3d6+1"`` (also ``W``, ``d6`` for one die) as a ``RollPlan``.
-    ValueError for anything else, for no dice and for more than
-    ``MAX_DICE``."""
+    ValueError for anything else and for more than ``MAX_DICE``. ``0d6`` is
+    no die, as a sheet rolls an attribute of 0."""
     match = ROLL_RE.match(expression if isinstance(expression, str) else "")
     if match is None:
         raise ValueError(f"not a PhaseSix roll: {expression!r}")
     count = int(match[1] or 1)
     sides = int(match[2])
-    if not 1 <= count <= MAX_DICE or sides < 2:
+    if not 0 <= count <= MAX_DICE or sides < 2:
         raise ValueError(f"not a PhaseSix roll: {expression!r}")
     modifier = int(match[4] or 0) * (-1 if match[3] == "-" else 1)
     return RollPlan(count, sides, modifier)
@@ -165,19 +165,20 @@ def ext(minimum, crits):
 def clean_context(context):
     """The roll's minimum and whether it may crit, from the ``context`` a
     roll is evaluated with (``{"minimum": 4, "can_crit": False}``), or the
-    defaults for a table roll, whose context is empty."""
+    defaults for a table roll, whose context is empty. A minimum below 1 is
+    1: every die succeeds either way."""
     context = context if isinstance(context, dict) else {}
     minimum = context.get("minimum")
-    if isinstance(minimum, bool) or not isinstance(minimum, int) or minimum < 1:
+    if isinstance(minimum, bool) or not isinstance(minimum, int):
         minimum = DEFAULT_MINIMUM
-    return minimum, context.get("can_crit") is not False
+    return max(minimum, 1), context.get("can_crit") is not False
 
 
 def evaluate(plan, context, rng):
     """Roll ``plan`` with ``rng`` (``random`` or a ``random.Random``): the
     fields of a ``RollResult`` as a dict."""
     minimum, crits_allowed = clean_context(context)
-    throws = [throw_die(plan.sides, rng) for _ in range(plan.count)]
+    throws = [throw_die(plan.sides, rng) for _die in range(plan.count)]
     crits = can_crit(plan.sides, crits_allowed)
     values = [sum(die) for die in throws]
     return {
@@ -191,33 +192,36 @@ def evaluate(plan, context, rng):
 
 
 def initiative(source, roll_on_site=True):
-    """How ``source`` rolls initiative: ``(expression, tiebreak)``, or None
-    when it is entered by hand.
+    """How ``source`` rolls initiative, as the fields of an ``InitiativeSpec``:
+    ``{"expression", "tiebreak", "label"}``, ``{"manual": True}`` when the
+    campaign rolls with real dice (``roll_on_site`` off), or None for a source
+    PhaseSix has no rule for.
 
     A character (``characters.Character``) rolls its quickness in D6 and
     breaks a tie on quickness, then deftness. A foe (``rules.Foe``) or a pet
     (``characters.CharacterFoe``) rolls its dexterity and breaks a tie on
-    it. None for another source, for no dice and when the campaign rolls with
-    real dice (``roll_on_site`` off)."""
+    it. Without the attribute, or at 0, it rolls one die, as the old table
+    did."""
     from apps.characters.models import Character, CharacterFoe
     from apps.rules.models import Foe
 
-    if not roll_on_site:
-        return None
     if isinstance(source, Character):
         quickness = _attribute(source, "quickness")
         dice, tiebreak = quickness, (quickness, _attribute(source, "deftness"))
-    elif isinstance(source, CharacterFoe):
-        dice = source.foe.dexterity
+        label = _("Initiative (*Quickness*d6)")
+    elif isinstance(source, CharacterFoe | Foe):
+        dice = (source.foe if isinstance(source, CharacterFoe) else source).dexterity
         tiebreak = (dice, dice)
-    elif isinstance(source, Foe):
-        dice = source.dexterity
-        tiebreak = (dice, dice)
+        label = _("Initiative (*Dexterity*d6)")
     else:
         return None
-    if not dice or dice < 1:
-        return None
-    return f"{min(dice, MAX_DICE)}d{EXPLODING_SIDES}", tiebreak
+    if not roll_on_site:
+        return {"manual": True}
+    return {
+        "expression": f"{min(max(dice or 0, 1), MAX_DICE)}d{EXPLODING_SIDES}",
+        "tiebreak": tiebreak,
+        "label": label,
+    }
 
 
 def _attribute(character, identifier):
