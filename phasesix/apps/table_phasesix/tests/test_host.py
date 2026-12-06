@@ -117,10 +117,14 @@ class HostTests(TestCase):
         self.assertEqual(host["sheets"]["character"], "/table/character/{id}/")
         self.assertEqual(host["sheets"]["foe"], "/table/foe/{id}/")
 
+        # A master plot's staff edit its table on the curators desk (test_pages).
         self.client.force_login(self.staff)
         config = page_config(
             self.client.get(
-                reverse("table:detail", kwargs={"pk": self.master_table.pk})
+                reverse(
+                    "curators_desk:master_table",
+                    kwargs={"pk": self.master.pk, "table_pk": self.master_table.pk},
+                )
             )
         )
         self.assertIs(config["identity"]["me"]["locked"], True)
@@ -261,10 +265,6 @@ class NotPortedTests(TestCase):
     @skip("TODO(SW-defaults): table_created seeds the default layout")
     def test_default_layout(self):
         """A new campaign table gets the default layout."""
-
-    @skip("TODO(SW-pages): sandbox, table list, open/create, master table, preview")
-    def test_host_pages(self):
-        """The pages around the table page answer 501 until they are ported."""
 
     @skip("TODO(SW-panels): character, foe, pet and vehicle panels and their actions")
     def test_panels(self):
