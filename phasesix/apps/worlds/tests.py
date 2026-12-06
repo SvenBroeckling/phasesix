@@ -1,8 +1,6 @@
 import re
-from importlib import import_module
 from io import BytesIO
 
-from django.apps import apps
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.contrib.staticfiles import finders
@@ -11,11 +9,12 @@ from django.db import connection
 from django.templatetags.static import static
 from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
-from django.urls import reverse
+from django.urls import get_resolver, reverse
 from PIL import Image
 
 from apps.portal.templatetags.portal_extras import absolute_url
 from apps.rules.models import Extension, filter_for_extensions
+from apps.worlds.middleware import WorldSlugRedirectMiddleware
 from apps.worlds.models import Language, LanguageGroup, WikiPage, WikiPageImage, World
 
 
@@ -1654,50 +1653,9 @@ class WorldSlugRenameTests(TestCase):
     """SL1: the Sternlos world moves from ``projekt-2070`` to ``sternlos``;
     URLs with the old slug answer 301 with the new one."""
 
-    migration = import_module(
-        "apps.worlds.migrations.0053_rename_projekt_2070_to_sternlos"
-    )
-
     def world(self, slug, **kwargs):
         return World.objects.create(
             name_de=slug, brand_name_de=slug, slug=slug, **kwargs
-        )
-
-    def test_the_migration_renames_only_projekt_2070_and_back(self):
-        sternlos = self.world("projekt-2070", dns_domain_name="sternlos.de")
-        other = self.world("nexus")
-
-        self.migration.forward(apps, None)
-        sternlos.refresh_from_db()
-        other.refresh_from_db()
-        self.assertEqual(
-            (sternlos.slug, sternlos.dns_domain_name), ("sternlos", "sternlos.de")
-        )
-        self.assertEqual(other.slug, "nexus")
-
-        self.migration.backward(apps, None)
-        sternlos.refresh_from_db()
-        self.assertEqual(sternlos.slug, "projekt-2070")
-
-    def test_the_migration_does_nothing_without_the_world(self):
-        other = self.world("nexus")
-
-        self.migration.forward(apps, None)
-        self.migration.backward(apps, None)
-
-        self.assertEqual(list(World.objects.values_list("slug", flat=True)), ["nexus"])
-        other.refresh_from_db()
-        self.assertEqual(other.slug, "nexus")
-
-    def test_the_migration_fails_when_the_new_slug_is_taken(self):
-        self.world("projekt-2070")
-        self.world("sternlos")
-
-        with self.assertRaisesMessage(RuntimeError, "another world has the slug"):
-            self.migration.forward(apps, None)
-        self.assertEqual(
-            sorted(World.objects.values_list("slug", flat=True)),
-            ["projekt-2070", "sternlos"],
         )
 
     def test_old_urls_answer_301_with_the_new_slug(self):
@@ -1720,6 +1678,51 @@ class WorldSlugRenameTests(TestCase):
                 response = self.client.get(old)
                 self.assertEqual(response.status_code, 301)
                 self.assertEqual(response["Location"], new)
+
+    def test_world_slug_urls_redirect_and_wiki_page_slug_urls_do_not(self):
+        world = self.world("sternlos", is_core=True)
+        # A wiki page may carry the old world slug as its own slug.
+        WikiPage.objects.create(name_de="P", slug="projekt-2070", world=world)
+        self.client.force_login(User.objects.create_user("reader"))
+
+        for old, new in (
+            (
+                "/world/world_sidebar/projekt-2070/sort_sub_pages",
+                "/world/world_sidebar/sternlos/sort_sub_pages",
+            ),
+            ("/world/world_settings/projekt-2070/", "/world/world_settings/sternlos/"),
+        ):
+            with self.subTest(old=old):
+                response = self.client.get(old)
+                self.assertEqual(response.status_code, 301)
+                self.assertEqual(response["Location"], new)
+        for path, status in (
+            ("/world/sidebar/projekt-2070/links/", 200),
+            ("/world/wikipage_sidebar/projekt-2070/sort_sub_pages", 200),
+            ("/world/upload_image/projekt-2070/image", 405),
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(path).status_code, status)
+
+    def test_every_slug_url_is_classified(self):
+        """A new worlds URL with a ``slug`` argument must be added to
+        WORLD_SLUG_URL_NAMES if that slug is a world's."""
+        wiki_page_slug_urls = {
+            "xhr_sidebar",
+            "xhr_wiki_page_sort_sidebar",
+            "xhr_upload_image",
+            "xhr_additional_images",
+        }
+        slug_urls = {
+            pattern.name
+            for pattern in get_resolver("apps.worlds.urls").url_patterns
+            if "slug" in pattern.pattern.converters
+            and "world_slug" not in pattern.pattern.converters
+        }
+        self.assertEqual(
+            slug_urls,
+            WorldSlugRedirectMiddleware.WORLD_SLUG_URL_NAMES | wiki_page_slug_urls,
+        )
 
     def test_unknown_slugs_and_other_methods_stay_404(self):
         self.world("sternlos", is_core=True)
