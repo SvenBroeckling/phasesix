@@ -1395,6 +1395,68 @@ class CharacterItemEndpointTests(TestCase):
         self.assertEqual(self.riot_gear.is_equipped, not was_equipped)
 
 
+class GearConditionEndpointTests(TestCase):
+    """The sheet's Damage and Repair buttons of weapons and armor (CQ2)."""
+
+    def setUp(self):
+        self.owner = User.objects.create_user("owner")
+        self.character = make_character(self.owner)
+        weapon = Weapon.objects.create(
+            name_de="Messer",
+            type=WeaponType.objects.create(name_de="Klingen"),
+            weight=1,
+            price=1,
+        )
+        self.weapon = self.character.characterweapon_set.create(weapon=weapon)
+        riot_gear = RiotGear.objects.create(
+            name_de="Weste",
+            type=RiotGearType.objects.create(name_de="Westen"),
+            weight=1,
+            price=1,
+        )
+        self.armor = self.character.characterriotgear_set.create(riot_gear=riot_gear)
+        self.client.force_login(self.owner)
+
+    def change(self, row, mode):
+        if isinstance(row, CharacterRiotGear):
+            name, kwargs = "xhr_riot_gear_condition", {"riot_gear_pk": row.pk}
+        else:
+            name, kwargs = "xhr_weapon_condition", {"weapon_pk": row.pk}
+        return self.client.post(
+            reverse(
+                f"characters:{name}",
+                kwargs={"pk": self.character.pk, "mode": mode, **kwargs},
+            )
+        )
+
+    def test_damage_and_repair_step_by_10_within_0_and_100(self):
+        for row in (self.weapon, self.armor):
+            with self.subTest(row=type(row).__name__):
+                for mode, start, expected in (
+                    ("damage", 100, 90),
+                    ("repair", 90, 100),
+                    ("repair", 100, 100),
+                    ("repair", 95, 100),
+                    ("damage", 0, 0),
+                    ("damage", 5, 0),
+                    # A value from before the limit comes back into range.
+                    ("repair", -20, 0),
+                ):
+                    type(row).objects.filter(pk=row.pk).update(condition=start)
+                    response = self.change(row, mode)
+                    self.assertJSONEqual(response.content, {"status": "ok"})
+                    row.refresh_from_db()
+                    self.assertEqual(row.condition, expected, (mode, start))
+
+    def test_an_unknown_mode_is_refused(self):
+        for row in (self.weapon, self.armor):
+            with self.subTest(row=type(row).__name__):
+                type(row).objects.filter(pk=row.pk).update(condition=50)
+                self.assertEqual(self.change(row, "fix").status_code, 404)
+                row.refresh_from_db()
+                self.assertEqual(row.condition, 50)
+
+
 class CharacterEditPermissionTests(TestCase):
     def setUp(self):
         self.owner = User.objects.create_user("owner")

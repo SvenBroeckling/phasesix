@@ -134,7 +134,7 @@ class CharacterWeapon(models.Model):
     character = models.ForeignKey(Character, on_delete=models.CASCADE)
     weapon = models.ForeignKey("armory.Weapon", on_delete=models.CASCADE)
     modifications = models.ManyToManyField("armory.WeaponModification")
-    condition = models.IntegerField(default=100)
+    condition = models.IntegerField(_("condition"), default=100)
     capacity_used = models.IntegerField(_("capacity used"), default=0)
 
     class Meta:

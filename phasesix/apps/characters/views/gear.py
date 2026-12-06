@@ -89,18 +89,23 @@ class XhrRemoveWeaponModificationView(CharacterEditView):
 
 
 class ConditionView(CharacterEditView):
-    """Damage or repair a piece of the character's equipment by 10 points."""
+    """Damage or repair a piece of the character's equipment by 10 points,
+    within 0 to 100 like the MCP. The condition is a note with no rule effect."""
 
     forbidden_response = FORBIDDEN
     related_name = None
     lookup_kwarg = None
+    STEPS = {"damage": -10, "repair": 10}
 
     def edit(self, request, character, **kwargs):
+        step = self.STEPS.get(kwargs["mode"])
+        if step is None:
+            raise Http404("No such change.")
         obj = get_object_or_404(
             getattr(character, self.related_name), id=kwargs[self.lookup_kwarg]
         )
-        obj.condition += -10 if kwargs["mode"] == "damage" else 10
-        obj.save()
+        obj.condition = min(max(obj.condition + step, 0), 100)
+        obj.save(update_fields=["condition"])
         return JsonResponse(OK)
 
 
