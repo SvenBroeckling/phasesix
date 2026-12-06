@@ -62,6 +62,20 @@ test("the stylesheets load only the plugin's own fonts, all of which exist", () 
   assert.deepEqual(shipped.filter((name) => !used.has(name)), [], "no font file is shipped unused");
 });
 
+test("every rule but the fonts applies only to a table in its skin (Taflor's data-skin)", () => {
+  for (const brand of BRANDS) {
+    const scope = `.table-root[data-skin="skin-phasesix--${brand}"]`;
+    const css = readFileSync(join(dir, skins[brand].stylesheet), "utf8")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/@font-face\s*\{[^}]*\}/g, "");
+    const selectors = [...css.matchAll(/([^{};]+)\{/g)].map(([, head]) => head.trim()).filter((head) => !head.startsWith("@"));
+    assert.ok(selectors.length > 0, brand);
+    for (const selector of selectors.flatMap((head) => head.split(","))) {
+      assert.ok(selector.trim().startsWith(scope), `${brand}: ${selector.trim()}`);
+    }
+  }
+});
+
 test("every class the stylesheets style still exists in Taflor's table", () => {
   const roots = [join(taflorDir(), "server/taflor_server/static/table/css"), join(taflorDir(), "server/taflor_server/plugins")];
   const taflorCss = roots

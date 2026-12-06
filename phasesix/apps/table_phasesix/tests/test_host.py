@@ -4,16 +4,19 @@ import json
 from unittest import skip
 
 from django.contrib.auth.models import AnonymousUser
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from taflor_protocol import validator
 from taflor_server.host import ROLE_DENIED, ROLE_GM, ROLE_PLAYER, ROLE_VIEWER
 
 from apps.table_phasesix import bridge
-from apps.table_phasesix.host import MASTER_DROPS, SKIN, PhaseSixHost
+from apps.table_phasesix.host import MASTER_DROPS, PhaseSixHost
 from apps.table_phasesix.tests.utils import create_table_world
 
 PAGE_CONFIG = validator("page-config/v1.json")
+
+#: The skin of a request without a world (phasesix.org).
+SKIN = "skin-phasesix:phasesix"
 
 
 def page_config(response):
@@ -108,6 +111,35 @@ class HostTests(TestCase):
         )
         self.assertEqual(config["identity"]["myActors"], [])
         self.assertNotIn("sheets", config["host"])
+        self.assertEqual(config["host"]["theme"], {"skin": SKIN})
+
+    @override_settings(ALLOWED_HOSTS=["testserver", ".example.org"])
+    def test_the_skin_follows_the_brand_of_the_domain(self):
+        from apps.rules.models import Extension
+        from apps.worlds.models import World
+
+        self.client.force_login(self.player)
+        url = reverse("table:detail", kwargs={"pk": self.table.pk})
+        for brand in ("phasesix", "nexus", "tirakan", "sternlos"):
+            host = f"{brand}.example.org"
+            World.objects.create(
+                name_de=brand,
+                brand_name_de=brand,
+                slug=f"{brand}-world",
+                extension=Extension.objects.create(
+                    name_de=brand, identifier=f"{brand}-world", type="w"
+                ),
+                dns_domain_name=host,
+                brand_logo=f"brand_logos/{brand}.png",
+                scss_file=f"theme/{brand}.scss",
+            )
+            with self.subTest(brand=brand):
+                config = page_config(self.client.get(url, headers={"host": host}))
+                self.assertEqual(
+                    config["host"]["theme"], {"skin": f"skin-phasesix:{brand}"}
+                )
+        # No world for the domain: PhaseSix's own look.
+        config = page_config(self.client.get(url))
         self.assertEqual(config["host"]["theme"], {"skin": SKIN})
 
     def test_a_deleted_campaign_or_plot_takes_its_game_tables_and_objects(self):

@@ -8,7 +8,7 @@
   and orphan clones of a plot (no campaign tables) give nobody a role, as before the switch.
 - Capabilities (§6.4): master tables drop ``players``, ``combat`` and ``view-pull``.
 - The page config (``page-config/v1.json``): the way back to the campaign or the master plot
-  and the theme skin for everyone; the user's own characters and the sheet and panel URLs for
+  and the skin of the request's brand (``brand.table_skin``) for everyone; the user's own characters and the sheet and panel URLs for
   the GM and the players. The master table opens locked for its GM. ``SheetProvider`` is not
   implemented: the sheets go through ``host.sheets`` (Taflor docs/reference/host.md).
 
@@ -26,8 +26,6 @@ Not ported yet, each marked where it belongs:
 - TODO(SW-rolls): the roll log over ``campaigns.Roll`` (and with it the capability ``rolls``).
 - TODO(SW-props): ``table_props``, the props of the scope's extensions (``PropExtension``).
 - TODO(SW-defaults): ``table_created``, the default layout of a new table.
-- TODO(SW-skins): the skin by the request's brand (see ``SKIN``); the four skins are in
-  ``plugins/skin-phasesix`` (TABLE_HOST_PLUGIN_DIRS).
 """
 
 from django.urls import NoReverseMatch, reverse
@@ -41,19 +39,12 @@ from taflor_server.host import (
     Member,
 )
 
-from apps.table_phasesix import bridge
+from apps.table_phasesix import brand, bridge
 
 HOST_ID = bridge.PROVIDER_ID
 
 #: What master tables leave out (Taflor SPEC §12.2).
 MASTER_DROPS = frozenset({"players", "combat", "view-pull"})
-
-#: The table skin (a skins registry entry, ``<plugin>:<name>``).
-#: TODO(SW-skins): one skin per brand, from ``request.world`` as the retired
-#: ``apps/table/brand.py`` did: ``World.scss_file`` "theme/phasesix.scss", "theme/nexus.scss",
-#: "theme/tirakan.scss", "theme/sternlos.scss" give phasesix, nexus, tirakan, sternlos, and a
-#: request without a world gets phasesix (worker4, SW8b). Until then every table is Nexus.
-SKIN = "skin-phasesix:nexus"
 
 #: Thumbnail sizes of the "my character" badge and the private portrait viewer.
 TOKEN_IMAGE_GEOMETRY = "256x256"
@@ -200,7 +191,7 @@ class PhaseSixHost(DefaultHost):
             identity["backLabel"] = str(scope.plot)
         if scope.is_master and role == ROLE_GM:
             identity["me"] = {"locked": True}
-        host = {"theme": {"skin": SKIN}}
+        host = {"theme": {"skin": brand.table_skin(request)}}
         if role in (ROLE_GM, ROLE_PLAYER):
             # The user's characters and the sheets go to the GM and the players only
             # (Taflor docs/reference/host.md, "Page config").
