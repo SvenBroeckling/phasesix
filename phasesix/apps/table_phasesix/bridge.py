@@ -21,7 +21,6 @@ from django.apps import apps
 from django.db import models, transaction
 from django.db.models.fields.json import KeyTextTransform
 from django.db.models.functions import Cast
-from django.urls import reverse
 from taflor_server import api
 from taflor_server.api import SourceRef
 
@@ -197,14 +196,14 @@ def newest_table(record):
 
 
 def master_table_url(plot):
-    """The page of the master plot's newest table, or None without one.
+    """The page of the master plot's newest table on the curators desk
+    (``host.master_table_url``), or None without one."""
+    from apps.table_phasesix.host import master_table_url as desk_url
 
-    TODO(SW-pages): the curators desk's address of the master table once SW9 adds it.
-    """
     table = newest_table(plot)
     if table is None:
         return None
-    return reverse("table:detail", kwargs={"pk": table.pk})
+    return desk_url(plot, table)
 
 
 # -- token sources -----------------------------------------------------------
