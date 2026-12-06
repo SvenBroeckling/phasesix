@@ -1693,6 +1693,37 @@ class DeleteAnonymousCharactersTests(TestCase):
         )
         self.assertFalse(Character.objects.filter(pk=fresh_visitor.pk).exists())
 
+    def test_the_token_lookup_goes_in_chunks(self):
+        from datetime import timedelta
+
+        from django.core.management import call_command
+        from django.utils import timezone
+
+        from apps.characters.management.commands import delete_anonymous_characters
+        from apps.table_phasesix import bridge
+        from apps.table_phasesix.tests.utils import create_table_world, make_token
+
+        create_table_world(self)
+        visitors = [make_character(None, name=f"Visitor {i}") for i in range(5)]
+        make_token(self.table, "Visitor", character=visitors[-1])
+        Character.objects.update(created_at=timezone.now() - timedelta(hours=25))
+
+        with (
+            patch.object(delete_anonymous_characters, "CHUNK_SIZE", 2),
+            patch.object(
+                bridge, "sourced_pks", wraps=bridge.sourced_pks
+            ) as sourced_pks,
+        ):
+            call_command("delete_anonymous_characters", stdout=StringIO())
+
+        self.assertEqual(
+            [len(c.kwargs["ids"]) for c in sourced_pks.call_args_list], [2, 2, 1]
+        )
+        self.assertEqual(
+            list(Character.objects.filter(pk__in=[v.pk for v in visitors])),
+            [visitors[-1]],
+        )
+
 
 class ScheduledTasksTests(SimpleTestCase):
     """The beat schedule's tasks run their commands, eagerly and without a broker."""

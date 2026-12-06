@@ -62,15 +62,16 @@ def create_map(table, user, campaign):
     try:
         with image.open("rb") as source:
             content = source.read()
-        # The size the upload checks give it; create_file_object checks it again.
-        _prepared, content_type, width, height = api.docs.ImageCreator().prepare(
+        # The upload checks (EXIF, downscale) give the size; create_file_object gets
+        # the prepared copy, as Taflor's own creators pass it on.
+        prepared, content_type, width, height = api.docs.ImageCreator().prepare(
             ContentFile(content)
         )
         scale = MAP_SIDE / max(width, height, 1)
         return api.create_file_object(
             table,
             user,
-            content,
+            prepared,
             content_type,
             0,
             0,

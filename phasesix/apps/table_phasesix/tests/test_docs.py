@@ -9,6 +9,7 @@ import re
 from unittest import mock
 from urllib.parse import urlsplit
 
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 from taflor_server import api
 from taflor_server.host import SourceEntry, SourceKind, SourceRecord, SourceRef
@@ -22,12 +23,12 @@ from apps.knowledge.tests.utils import (
     create_user,
     image_bytes,
 )
-from apps.plots.models import Handout, PlotElement
+from apps.plots.models import Handout, PlotElement, PlotFoe
 from apps.rules.models import Extension, Foe, FoeType
 from apps.table_phasesix import bridge
 from apps.table_phasesix.host import PhaseSixHost
 from apps.table_phasesix.tests.test_props import make_prop
-from apps.table_phasesix.tests.utils import TableObject, make_table
+from apps.table_phasesix.tests.utils import Table, TableObject, make_table
 
 
 class FakeTokens:
@@ -345,6 +346,41 @@ class TableMcpSmokeTest(KnowledgeTestCase):
             answer = self.call("write", path=self.objects_path, fields=fields)
         object_id = re.search(r"/objects/([0-9a-f-]{36})\.md", answer)[1]
         return TableObject.objects.get(pk=object_id)
+
+    def test_a_table_created_through_the_mcp_gets_the_starting_layout(self):
+        self.campaign.backdrop_image = SimpleUploadedFile(
+            "backdrop.png", image_bytes(size=(40, 20)), "image/png"
+        )
+        self.campaign.save()
+        PlotFoe.objects.create(plot=self.plot, foe=self.wolf)
+        with self.captureOnCommitCallbacks(execute=True):
+            answer = self.call(
+                "write",
+                path=f"/campaigns/{self.campaign.slug}/tables/index.md",
+                fields={"name": "Cellar"},
+            )
+        table = Table.objects.get(pk=re.search(r"/tables/(\d+)\.md", answer)[1])
+        objects = list(table.tableobject_set.order_by("z"))
+
+        self.assertEqual([o.layer for o in objects if o.kind == api.KIND_MAP], ["map"])
+        (pc,) = (o for o in objects if o.kind == api.KIND_TOKEN and not o.hidden)
+        self.assertEqual(
+            api.source_of(pc), SourceRef("phasesix", "character", str(self.pc.pk))
+        )
+        shape = api.shape_objects(table, [pc], for_gm=True)[0]
+        self.assertEqual(shape["owner"]["user_ids"], [self.player.pk])
+        self.assertEqual(
+            [o.hidden for o in objects if o.kind == api.KIND_NOTE], [False, True]
+        )
+        # The plot's foe waits hidden by the GM note.
+        self.assertEqual(
+            [
+                api.source_of(o)
+                for o in objects
+                if o.kind == api.KIND_TOKEN and o.hidden
+            ],
+            [SourceRef("phasesix", "foe", str(self.wolf.pk))],
+        )
 
     def test_read_the_table_and_its_sources_and_place_from_them(self):
         text = self.call("read", path=f"/tables/{self.table.pk}.md")
