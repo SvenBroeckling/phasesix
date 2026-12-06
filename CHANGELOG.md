@@ -9,6 +9,9 @@ User-facing changes of PhaseSix, newest first. The format follows
 ### Table
 - Creating a campaign table with many characters, NPCs and foes is faster: its starting
   layout goes onto the table in one step.
+- A pet's initiative roll from its sheet counts in the combat again when the pet's token is
+  in it. A second roll still replaces the first until Taflor 0.7.1.
+- After a reload, the GM's table still shows which pictures were kept as a handout or location.
 
 ## [0.6.0] - 2026-12-06
 
