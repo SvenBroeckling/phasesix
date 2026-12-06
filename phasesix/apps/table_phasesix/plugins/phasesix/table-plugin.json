@@ -1,0 +1,30 @@
+{
+  "manifestVersion": 2,
+  "id": "phasesix",
+  "version": "1.0.0",
+  "kind": "client",
+  "title": {
+    "en": "PhaseSix dice",
+    "de": "PhaseSix-Würfel"
+  },
+  "description": {
+    "en": "PhaseSix's dice on the table and in the dice log: crit and megacrit dice at 11 and 17, the successes line against the roll's minimum, and exploding d6 rolls on pages without a server.",
+    "de": "PhaseSix-Würfel auf dem Tisch und im Würfelprotokoll: kritische und mega-kritische Würfel ab 11 und 17, die Zeile mit den Erfolgen gegen den Mindestwurf und explodierende W6 auf Seiten ohne Server."
+  },
+  "license": "GPL-3.0-only",
+  "homepage": "https://phasesix.org/",
+  "api": "^1.0",
+  "protocol": [
+    3
+  ],
+  "entry": "main.js",
+  "labels": {
+    "en": "i18n/en.json",
+    "de": "i18n/de.json"
+  },
+  "contributes": {
+    "diceSystems": [
+      "phasesix"
+    ]
+  }
+}

@@ -1,0 +1,160 @@
+/* The Sternlos skin of the table (skin-phasesix:sternlos), loaded with the skin. Plain CSS from the frozen
+   apps/table of PhaseSix (main 9736df88): the brand layer theme/table_sternlos.scss compiled, dark, and
+   its part of table/css/brand.css.
+   Sternlos: slanted condensed sign lettering, sharp corners and teal HUD brackets. */
+
+/* ---- Fonts: the body's Noto Sans and the brand's heading face, as the site has them ---------- */
+
+@font-face {
+  font-display: swap;
+  font-family: "Noto Sans";
+  font-style: normal;
+  font-weight: 400;
+  src: url("fonts/noto-sans-v28-latin-regular.woff2") format("woff2");
+}
+
+@font-face {
+  font-display: swap;
+  font-family: "Noto Sans";
+  font-style: italic;
+  font-weight: 400;
+  src: url("fonts/noto-sans-v28-latin-italic.woff2") format("woff2");
+}
+
+@font-face {
+  font-display: swap;
+  font-family: "Noto Sans";
+  font-style: normal;
+  font-weight: 500;
+  src: url("fonts/noto-sans-v28-latin-500.woff2") format("woff2");
+}
+
+@font-face {
+  font-display: swap;
+  font-family: "Noto Sans";
+  font-style: normal;
+  font-weight: 600;
+  src: url("fonts/noto-sans-v28-latin-600.woff2") format("woff2");
+}
+
+@font-face {
+  font-display: swap;
+  font-family: "Noto Sans";
+  font-style: normal;
+  font-weight: 700;
+  src: url("fonts/noto-sans-v28-latin-700.woff2") format("woff2");
+}
+
+@font-face {
+  font-display: swap;
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 600;
+  src: url("fonts/barlow-condensed-v13-latin-600.woff2") format("woff2");
+}
+
+@font-face {
+  font-display: swap;
+  font-family: "Barlow Condensed";
+  font-style: italic;
+  font-weight: 600;
+  src: url("fonts/barlow-condensed-v13-latin-600italic.woff2") format("woff2");
+}
+
+@font-face {
+  font-display: swap;
+  font-family: "Barlow Condensed";
+  font-style: italic;
+  font-weight: 700;
+  src: url("fonts/barlow-condensed-v13-latin-700italic.woff2") format("woff2");
+}
+
+/* ---- The brand's Bootstrap variables that the table's CSS reads besides the skin tokens ------- */
+
+:root {
+  --bs-black: #000;
+  --bs-black-rgb: 0, 0, 0;
+  --bs-body-bg: #0b0a10;
+  --bs-body-bg-rgb: 11, 10, 16;
+  --bs-body-color: #e2dfea;
+  --bs-body-font-family: "Noto Sans", -apple-system, system-ui, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --bs-danger: #ff6a4d;
+  --bs-danger-rgb: 255, 106, 77;
+  --bs-danger-text-emphasis: #ffa694;
+  --bs-font-monospace: SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --bs-info: #56bfc6;
+  --bs-info-text-emphasis: #9ad9dd;
+  --bs-primary: #c577a2;
+  --bs-primary-rgb: 197, 119, 162;
+  --bs-primary-text-emphasis: #dcadc7;
+  --bs-secondary-color: #aaa4b8;
+  --bs-secondary-text-emphasis: #b7c0d0;
+  --bs-success: #4fd18b;
+  --bs-success-text-emphasis: #95e3b9;
+  --bs-tertiary-bg-rgb: 21, 18, 28;
+  --bs-warning: #d7b75f;
+  --bs-warning-rgb: 215, 183, 95;
+  --bs-warning-text-emphasis: #e7d49f;
+  --bs-white: #fff;
+  --bs-white-rgb: 255, 255, 255;
+}
+
+/* The brand's chrome. The old rules were keyed on [data-table-brand]; this stylesheet comes only
+   with its skin, so they are keyed on :root, which keeps their specificity. */
+
+/* ---- Sternlos: the advert city's chrome -------------------------------------------------------- */
+
+/* Slanted condensed sign lettering on the headings and labels, as on the site (sternlos.scss). */
+:root .table-panel__title,
+:root .table-views__head,
+:root .table-menu__heading,
+:root .table-presence__title,
+:root .table-looks__title,
+:root .table-dice-prefs__heading,
+:root .table-frame-picker__heading,
+:root .table-character-panel__title,
+:root .table-gminfo-card__title,
+:root .table-initiative__title {
+  font-family: var(--table-heading-font, inherit);
+  font-style: italic;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* Sharp corners and teal augmented-reality brackets in the four corners of every floating panel
+   (gradients over the panel's own background colour; nothing is clipped or animated). */
+:root .table-menu,
+:root .table-frame-picker__menu,
+:root .table-hud__bar,
+:root .table-toast,
+:root .table-panel,
+:root .table-gminfo-card {
+  --sternlos-hud: rgba(86, 191, 198, 0.5);
+
+  border-radius: 0;
+  background-image:
+    linear-gradient(var(--sternlos-hud), var(--sternlos-hud)),
+    linear-gradient(var(--sternlos-hud), var(--sternlos-hud)),
+    linear-gradient(var(--sternlos-hud), var(--sternlos-hud)),
+    linear-gradient(var(--sternlos-hud), var(--sternlos-hud)),
+    linear-gradient(var(--sternlos-hud), var(--sternlos-hud)),
+    linear-gradient(var(--sternlos-hud), var(--sternlos-hud)),
+    linear-gradient(var(--sternlos-hud), var(--sternlos-hud)),
+    linear-gradient(var(--sternlos-hud), var(--sternlos-hud));
+  background-repeat: no-repeat;
+  background-position:
+    top left, top left, top right, top right,
+    bottom left, bottom left, bottom right, bottom right;
+  background-size:
+    10px 2px, 2px 10px, 10px 2px, 2px 10px,
+    10px 2px, 2px 10px, 10px 2px, 2px 10px;
+}
+
+/* The tool bar is a quiet sign: a thin magenta frame, no glow (ST4: the brighter version overloaded the eye). */
+:root .table-hud__bar {
+  border-color: rgba(var(--table-accent-rgb), 0.4);
+}
+
+:root .table-gminfo-card {
+  box-shadow: 0 18px 50px rgba(var(--table-black-rgb), 0.6);
+}

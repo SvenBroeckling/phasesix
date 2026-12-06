@@ -1,0 +1,76 @@
+/* The PhaseSix skin of the table (skin-phasesix:phasesix), loaded with the skin. Plain CSS from the frozen
+   apps/table of PhaseSix (main 9736df88): the brand layer theme/table_phasesix.scss compiled, dark, and
+   its part of table/css/brand.css.
+   PhaseSix, the neutral toolkit, keeps the table's own shapes. */
+
+/* ---- Fonts: the body's Noto Sans and the brand's heading face, as the site has them ---------- */
+
+@font-face {
+  font-display: swap;
+  font-family: "Noto Sans";
+  font-style: normal;
+  font-weight: 400;
+  src: url("fonts/noto-sans-v28-latin-regular.woff2") format("woff2");
+}
+
+@font-face {
+  font-display: swap;
+  font-family: "Noto Sans";
+  font-style: italic;
+  font-weight: 400;
+  src: url("fonts/noto-sans-v28-latin-italic.woff2") format("woff2");
+}
+
+@font-face {
+  font-display: swap;
+  font-family: "Noto Sans";
+  font-style: normal;
+  font-weight: 500;
+  src: url("fonts/noto-sans-v28-latin-500.woff2") format("woff2");
+}
+
+@font-face {
+  font-display: swap;
+  font-family: "Noto Sans";
+  font-style: normal;
+  font-weight: 600;
+  src: url("fonts/noto-sans-v28-latin-600.woff2") format("woff2");
+}
+
+@font-face {
+  font-display: swap;
+  font-family: "Noto Sans";
+  font-style: normal;
+  font-weight: 700;
+  src: url("fonts/noto-sans-v28-latin-700.woff2") format("woff2");
+}
+
+/* ---- The brand's Bootstrap variables that the table's CSS reads besides the skin tokens ------- */
+
+:root {
+  --bs-black: #000;
+  --bs-black-rgb: 0, 0, 0;
+  --bs-body-bg: #0a0d12;
+  --bs-body-bg-rgb: 10, 13, 18;
+  --bs-body-color: #d8e1eb;
+  --bs-body-font-family: "Noto Sans", -apple-system, system-ui, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --bs-danger: #c76572;
+  --bs-danger-rgb: 199, 101, 114;
+  --bs-danger-text-emphasis: #dda3aa;
+  --bs-font-monospace: SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --bs-info: #55a9c6;
+  --bs-info-text-emphasis: #99cbdd;
+  --bs-primary: #5e86ba;
+  --bs-primary-rgb: 94, 134, 186;
+  --bs-primary-text-emphasis: #9eb6d6;
+  --bs-secondary-color: rgba(216, 225, 235, 0.75);
+  --bs-secondary-text-emphasis: #acb6c2;
+  --bs-success: #62a978;
+  --bs-success-text-emphasis: #a1cbae;
+  --bs-tertiary-bg-rgb: 16, 21, 27;
+  --bs-warning: #d0a94b;
+  --bs-warning-rgb: 208, 169, 75;
+  --bs-warning-text-emphasis: #e3cb93;
+  --bs-white: #fff;
+  --bs-white-rgb: 255, 255, 255;
+}
