@@ -2233,7 +2233,7 @@ wheels = [
 
 [[package]]
 name = "taflor-protocol"
-source = { editable = "../../../../../taflor/protocol" }
+source = { editable = "../../taflor/protocol" }
 
 [package.optional-dependencies]
 validate = [
@@ -2280,7 +2280,7 @@ requires-dist = [
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
     { name = "redis", marker = "extra == 'redis'", specifier = ">=5" },
     { name = "requests", specifier = ">=2.32" },
-    { name = "taflor-protocol", extras = ["validate"], editable = "../../../../../taflor/protocol" },
+    { name = "taflor-protocol", extras = ["validate"], editable = "../../taflor/protocol" },
 ]
 provides-extras = ["redis"]
 
