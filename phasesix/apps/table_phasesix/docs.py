@@ -19,10 +19,9 @@ through ``check_upload`` and ``upload`` here (``apps.knowledge.mcp``).
 
 TODO(SW-tokens): the token creator works with every ``TokenSourceProvider``
 the host names; PhaseSix names none until SW4.
-TODO(SW-library): the item creators work with the libraries ``ADVENTURE`` and
-``WORLD``; the host names none until SW5, which also decides the entry ids
-(and with them an element's GM notes or a handout's text) and what ``keep_as``
-answers.
+The item creators add entries of the libraries ``ADVENTURE`` and ``WORLD``
+(``providers.adventure`` and ``providers.world``, whose docstrings list the entry
+ids), and an upload keeps its picture through the adventure library's ``keep_as``.
 """
 
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -41,7 +40,6 @@ from apps.worlds import resolve
 docs = api.docs
 
 #: The library providers (``LibraryProvider.id``) the item creators add from.
-#: TODO(SW-library): the ids of SW5's providers.
 ADVENTURE = "adventure"
 WORLD = "world"
 
