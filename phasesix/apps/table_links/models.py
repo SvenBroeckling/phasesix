@@ -188,7 +188,7 @@ class PropExtension(models.Model):
         "table.TableProp",
         on_delete=models.CASCADE,
         db_column="tableprop_id",
-        related_name="+",
+        related_name="phasesix_extensions",
         verbose_name=_("prop"),
     )
     extension = models.ForeignKey(
