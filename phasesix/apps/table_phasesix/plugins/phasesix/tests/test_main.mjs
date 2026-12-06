@@ -8,7 +8,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { CLIENT_JS, fromTaflor } from "../../_testing/taflor.mjs";
-import { classify, evaluate, initiative, MAX_CHAIN, MAX_DICE, parse } from "../dice.js";
+import { classify, evaluate, initiative, MAX_CHAIN, MAX_DICE, parse, rolledDice as ownDice, successes } from "../dice.js";
 
 const { assertOwnNamespace, assertRegisteredAsDeclared, fakeHost, manifestProblems, mountPlugin, readManifest } = await fromTaflor("testkit/index.js");
 const { diceKinds, rolledDice, rollSummary } = await fromTaflor(`${CLIENT_JS}diceResult.js`);
@@ -99,6 +99,10 @@ test("the chips match the old dice log: one class per die, by the minimum, crit 
     assert.deepEqual(kinds(gm), ["success", "fail"]);
     assert.deepEqual(kinds({ ...gm, ext: null }), ["plain", "plain"]);
     assert.deepEqual(kinds(roll([])), []);
+    // faces below 1 are no dice: neither a chip nor a success
+    const zero = roll([die(5), [{ value: 0, sides: 6, exploded: false }], [{ value: -2, sides: 6, exploded: false }]]);
+    assert.deepEqual(ownDice(zero).map((one) => one.value), [5]);
+    assert.deepEqual(successes(zero), { count: 1, minimum: 5 });
     assert.deepEqual(page.mounted.reports, []);
   } finally {
     await page.done();
@@ -209,10 +213,15 @@ test("the browser roll's classes, minimum, crit switch and modifier", () => {
   assert.equal(stuck.dice.at(-1).exploded, false);
 });
 
-test("initiative is 3d6 for characters and pets, 2d6 for everyone else", () => {
+test("initiative rolls the source's own spec, else 3d6 for characters and pets and 2d6 for everyone else", () => {
+  // the server's spec for the source (SourceRecord.initiative) comes first
+  const own = { expression: "4d6", tiebreak: [3, 2] };
+  assert.equal(initiative({ kind: "character", initiative: own }), own);
+  assert.deepEqual(initiative({ kind: "foe", initiative: { expression: "2d6" } }), { expression: "2d6" });
+  // without one, the old OfflineCombat rule
   assert.deepEqual(initiative({ kind: "character", group: "npc" }), { expression: "3d6" });
-  assert.deepEqual(initiative({ kind: "pet" }), { expression: "3d6" });
-  assert.deepEqual(initiative({ kind: "foe" }), { expression: "2d6" });
+  assert.deepEqual(initiative({ kind: "pet", initiative: null }), { expression: "3d6" });
+  assert.deepEqual(initiative({ kind: "foe", initiative: { expression: 4 } }), { expression: "2d6" });
   assert.deepEqual(initiative({ kind: "vehicle" }), { expression: "2d6" });
   assert.deepEqual(initiative(null), { expression: "2d6" });
 });
