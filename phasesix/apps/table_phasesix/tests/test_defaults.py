@@ -178,32 +178,36 @@ class SeedDefaultTableTests(TestCase):
 
     def test_a_failed_seed_leaves_no_table_and_no_file(self):
         before = stored_table_files()
+        real_spec = defaults.token_spec
+
+        def missing_foe(kind, pk, *args, **kwargs):
+            return real_spec(kind, 0 if kind == "foe" else pk, *args, **kwargs)
+
         with (
-            mock.patch.object(
-                defaults, "create_note", side_effect=RuntimeError("seed")
-            ),
-            self.assertRaises(RuntimeError),
+            mock.patch.object(defaults, "token_spec", side_effect=missing_foe),
+            self.assertRaises(api.ProtocolError) as raised,
         ):
             self.create_table()
+        # The foe's spec comes last: the PC, the two notes and the NPC before it.
+        self.assertEqual(raised.exception.index, 4)
         self.assertEqual(stored_table_files(), before)
         self.assertFalse(Table.objects.filter(name="Fresh").exists())
 
-    def test_the_queries_grow_only_by_the_tokens(self):
+    def test_the_queries_dont_grow_with_the_tokens(self):
         def count():
             with CaptureQueriesContext(connection) as queries:
                 self.create_table()
             return len(queries)
 
         before = count()
-        for index in range(3):
+        for index in range(5):
             PlotFoe.objects.create(
                 plot=self.plot,
                 foe=Foe.objects.create(name_en=f"Foe {index}", type=self.foe_type),
             )
         after = count()
-        # TODO(SW-host): each token is one api.create_object (Taflor has no public
-        # bulk create), about 20 queries with the provider's resolve; the rest of the
-        # seed is constant.
-        self.assertLessEqual((after - before) / 3, 25)
-        # Three tokens (PC, NPC, foe) and the rest.
-        self.assertLessEqual(before, 150)
+        # One api.create_objects for all tokens and notes (Taflor G24) costs the same for
+        # any count. What still grows is the provider's resolve of each source (about 8
+        # queries for a foe), which is the provider's to batch.
+        self.assertLessEqual((after - before) / 5, 10)
+        self.assertLessEqual(before, 100)
