@@ -73,7 +73,10 @@ def make_table(record, name="Table"):
 
 def make_token(table, name="Token", **target):
     """A token on ``table`` linked to one record, e.g. ``character=c`` or ``foe=f``
-    (``ObjectLink`` and ``TableObject.source``)."""
+    (``ObjectLink`` and ``TableObject.source``).
+
+    TODO(SW-tokens): through ``api.create_object`` once the token source provider resolves
+    the source; ``source`` and ``layer`` are no stable fields to write."""
     ((field, record),) = target.items()
     kind = bridge.SOURCE_KINDS.get(field)
     token = TableObject.objects.create(

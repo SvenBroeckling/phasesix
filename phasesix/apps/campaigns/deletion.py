@@ -47,6 +47,7 @@ def delete_campaign(campaign):
         if plot is not None:
             plot.delete_with_content()
         # Before the homebrew: tokens on these tables do not keep a foe.
+        # TODO(SW-host): api has no operation that deletes a table; ask Taflor.
         bridge.tables_of(campaign).delete()
         deleted = _release_homebrew(campaign)
         campaign.delete()

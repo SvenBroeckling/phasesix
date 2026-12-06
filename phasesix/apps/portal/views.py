@@ -351,6 +351,7 @@ class IndexView(TemplateView):
     @staticmethod
     def newest_table_id():
         """The pk of a campaign's most recently modified table, for ``annotate``."""
+        # TODO(SW-host): ``Table.modified_at`` is no stable read field (api.md).
         tables = (
             bridge.table_model()
             .objects.filter(game__phasesix_scope__campaign=OuterRef("pk"))

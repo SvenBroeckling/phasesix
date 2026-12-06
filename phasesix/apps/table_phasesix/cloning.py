@@ -75,7 +75,7 @@ def clone_table(
             copy = object_map.get(link.table_object_id)
             if copy is None:
                 continue
-            ref = copy.source_ref if copy.source else None
+            ref = api.source_of(copy)
             target = {}
             if link.handout_id in handout_ids:
                 target["handout_id"] = handout_ids[link.handout_id]

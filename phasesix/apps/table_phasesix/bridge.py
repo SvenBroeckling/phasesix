@@ -104,6 +104,7 @@ def game_for(record):
 
     prefix = "campaign" if isinstance(record, Campaign) else "plot"
     # Who may watch is the host's role_for (public campaigns), not Game.public_view.
+    # TODO(SW-host): the length of ``Game.name`` is not documented; ask Taflor.
     name_length = apps.get_model("table", "Game")._meta.get_field("name").max_length
     game = api.create_game(
         f"{prefix}-{record.pk}", str(record)[:name_length], system=PROVIDER_ID
@@ -121,6 +122,7 @@ def tables_of(record):
 
 def newest_table(record):
     """The most recently modified table of a campaign or plot, or None."""
+    # TODO(SW-host): ``Table.modified_at`` is no stable read field (api.md); ask Taflor.
     return tables_of(record).order_by("-modified_at", "-pk").first()
 
 

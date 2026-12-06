@@ -50,6 +50,10 @@ HOST_ID = bridge.PROVIDER_ID
 MASTER_DROPS = frozenset({"players", "combat", "view-pull"})
 
 #: The table skin (a skins registry entry, ``<plugin>:<name>``).
+#: TODO(SW-skins): one skin per brand, from ``request.world`` as the retired
+#: ``apps/table/brand.py`` did: ``World.scss_file`` "theme/phasesix.scss", "theme/nexus.scss",
+#: "theme/tirakan.scss", "theme/sternlos.scss" give phasesix, nexus, tirakan, sternlos, and a
+#: request without a world gets phasesix (worker4, SW8b). Until then every table is Nexus.
 SKIN = "skin-phasesix:nexus"
 
 #: Thumbnail sizes of the "my character" badge and the private portrait viewer.

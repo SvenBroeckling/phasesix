@@ -785,6 +785,7 @@ class XhrAssignCampaignPlotView(AssignCampaignPlotMixin, View):
                 campaign.sync_plot_scope()
             if with_table:
                 # Deleting the tables also deletes their files (Taflor's signals).
+                # TODO(SW-host): api has no operation that deletes a table; ask Taflor.
                 bridge.tables_of(campaign).delete()
                 clone_plot_table(
                     plot,

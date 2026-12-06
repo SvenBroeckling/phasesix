@@ -110,6 +110,15 @@ class HostTests(TestCase):
         self.assertNotIn("sheets", config["host"])
         self.assertEqual(config["host"]["theme"], {"skin": SKIN})
 
+    def test_the_host_urls_take_no_name_of_taflors(self):
+        from taflor_server import urls as taflor_urls
+
+        from apps.table_phasesix.urls import host_urlpatterns
+
+        host = {pattern.name for pattern in host_urlpatterns}
+        taflor = {pattern.name for pattern in taflor_urls.urlpatterns}
+        self.assertFalse(host & taflor)
+
     def test_a_campaigns_tables_and_newest_table(self):
         self.assertEqual(list(bridge.tables_of(self.campaign)), [self.table])
         self.assertEqual(bridge.newest_table(self.master), self.master_table)

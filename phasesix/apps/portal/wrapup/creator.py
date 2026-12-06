@@ -239,6 +239,8 @@ def creator(user, start, end):
         )
         .get()
     )
+    # TODO(SW-host): ``TableObject.created_by``/``created_at`` and ``Table.created_at`` are
+    # no stable read fields (api.md); ask Taflor.
     by_kind = dict(
         bridge.object_model()
         .objects.filter(
