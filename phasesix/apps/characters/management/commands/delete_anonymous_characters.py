@@ -4,6 +4,7 @@ from django.core.management import BaseCommand, CommandError
 from django.utils import timezone
 
 from apps.characters.models import Character
+from apps.table_phasesix import bridge
 
 
 def anonymous_characters(older_than_hours):
@@ -15,17 +16,20 @@ def anonymous_characters(older_than_hours):
     (``created_by`` cascades), so an ownerless character is otherwise a visitor's.
     """
     cutoff = timezone.now() - timedelta(hours=older_than_hours)
-    return Character.objects.filter(
-        created_by__isnull=True,
-        campaign__isnull=True,
-        plot__isnull=True,
-        plotelementnpc__isnull=True,
-        may_appear_on_start_page=False,
-        worldleadimage__isnull=True,
-        wikipageembedding__isnull=True,
-        table_object_links__isnull=True,
-        created_at__lt=cutoff,
-    ).distinct()
+    return (
+        Character.objects.filter(
+            created_by__isnull=True,
+            campaign__isnull=True,
+            plot__isnull=True,
+            plotelementnpc__isnull=True,
+            may_appear_on_start_page=False,
+            worldleadimage__isnull=True,
+            wikipageembedding__isnull=True,
+            created_at__lt=cutoff,
+        )
+        .exclude(pk__in=bridge.sourced_pks("character"))
+        .distinct()
+    )
 
 
 class Command(BaseCommand):

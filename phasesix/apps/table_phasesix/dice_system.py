@@ -1,18 +1,13 @@
 """The ``phasesix`` dice system for Taflor (``DiceSystem``, SPEC §8.5): the rules of
 ``dice.py`` as ``RollResult`` and ``InitiativeSpec``."""
 
-from django.apps import apps
 from taflor_server import api
-from taflor_server.host import DieFace, InitiativeSpec, RollResult
+from taflor_server.host import DieFace, InitiativeSpec, RollResult, SourceRef
 
 from apps.table_phasesix import bridge, dice
 
-#: Models of the token sources a PhaseSix rule exists for, by ``source["kind"]``.
-SOURCE_MODELS = {
-    "character": "characters.Character",
-    "foe": "rules.Foe",
-    "pet": "characters.CharacterFoe",
-}
+#: The token source kinds a PhaseSix rule exists for (``bridge.REF_MODELS`` but vehicles).
+SOURCE_MODELS = ("character", "foe", "pet")
 
 
 def result_of(fields):
@@ -32,15 +27,15 @@ def result_of(fields):
 
 def source_record(source):
     """The PhaseSix record a token's ``source`` names (a character, foe or pet),
-    None for another provider or kind and for a record that is gone."""
-    # TODO(SW-tokens): bridge.record_of(ref) once SW3 has it.
-    if not isinstance(source, dict) or source.get("provider") != bridge.PROVIDER_ID:
+    None for another provider or kind, a malformed reference and a record that is
+    gone."""
+    try:
+        ref = SourceRef.from_dict(source)
+    except ValueError:
         return None
-    label = SOURCE_MODELS.get(source.get("kind"))
-    pk = str(source.get("id") or "")
-    if label is None or not pk.isdigit():
+    if ref.kind not in SOURCE_MODELS:
         return None
-    return apps.get_model(label).objects.filter(pk=pk).first()
+    return bridge.record_of(ref)
 
 
 class PhaseSixDice:

@@ -71,19 +71,17 @@ def clone_table(
             created_by=created_by,
             object_map=object_map,
         )
+        # Kept plot items follow to the plot's copies; tokens took their (remapped)
+        # ``source`` along, which is their only link.
         for link in ObjectLink.objects.filter(table_object__table=table):
             copy = object_map.get(link.table_object_id)
             if copy is None:
                 continue
-            ref = api.source_of(copy)
             target = {}
             if link.handout_id in handout_ids:
                 target["handout_id"] = handout_ids[link.handout_id]
             elif link.location_id in location_ids:
                 target["location_id"] = location_ids[link.location_id]
-            elif ref is not None and ref.provider == bridge.PROVIDER_ID:
-                field = {v: k for k, v in bridge.SOURCE_KINDS.items()}[ref.kind]
-                target[f"{field}_id"] = int(ref.id)
             if target:
                 ObjectLink.objects.create(table_object=copy, **target)
         return clone

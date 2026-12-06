@@ -48,6 +48,13 @@ LINK_FIELDS = (
     "location",
 )
 SOURCE_FIELDS = LINK_FIELDS[:4]
+#: ``ObjectLink`` field -> the ``source["kind"]`` of its tokens.
+SOURCE_KIND_NAMES = {
+    "character": "character",
+    "foe": "foe",
+    "character_foe": "pet",
+    "character_vehicle": "vehicle",
+}
 OBJECT_COLUMNS = (
     "kind",
     "name",
@@ -268,6 +275,13 @@ def snapshot(connection, tables=PROTECTED_TABLES, masters=True):
                     "SELECT id, source FROM table_tableobject WHERE source IS NOT NULL",
                 )
             }
+            # Since table_links 0003 a token's source is its only link: an object
+            # without a link row counts as linked to its source's record.
+            fields = {kind: field for field, kind in SOURCE_KIND_NAMES.items()}
+            for object_id, source in sources.items():
+                field = fields.get((source or {}).get("kind"))
+                if field and object_id not in links and str(source["id"]).isdigit():
+                    links[object_id] = (field, int(source["id"]))
         counts = {
             str(row["table_id"]): {"objects": row["objects"]}
             for row in _rows(
@@ -554,12 +568,7 @@ def _compare_objects(table, want, have):
                 )
         lines += _file_lines(f"{label} file", before["file"], after["file"])
         if after["link"] and after["link"][0] in SOURCE_FIELDS:
-            kind = {
-                "character": "character",
-                "foe": "foe",
-                "character_foe": "pet",
-                "character_vehicle": "vehicle",
-            }[after["link"][0]]
+            kind = SOURCE_KIND_NAMES[after["link"][0]]
             expected = {
                 "provider": "phasesix",
                 "kind": kind,

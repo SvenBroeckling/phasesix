@@ -26,7 +26,6 @@ from apps.characters.models import Character
 from apps.homebrew.canon import missing_english
 from apps.portal.models import user_may_use_ai
 from apps.rules.models import Foe
-from apps.table_links.models import ObjectLink
 from apps.table_phasesix import bridge
 
 #: What a plot's NPCs link, as lookups from ``Character``: the relations
@@ -99,13 +98,15 @@ def _uses(plot, table):
     sources = {}
     for path in NPC_RELATIONS:
         sources.setdefault(_related_model(path), []).append(npcs.values(path))
-    tables = Q(table_object__table__game__phasesix_scope__plot=plot)
+    tables = Q(pk__in=bridge.tables_of(plot).values("pk"))
     if table is not None:
-        tables |= Q(table_object__table=table)
+        tables |= Q(pk=table.pk)
     sources.setdefault(Foe, []).extend(
         [
             Foe.objects.filter(plots=plot).values("pk"),
-            ObjectLink.objects.filter(tables, foe__isnull=False).values("foe"),
+            bridge.sourced_pks(
+                "foe", tables=bridge.table_model().objects.filter(tables)
+            ),
         ]
     )
     return {
