@@ -1,0 +1,121 @@
+/* The Tirakan skin of the table (skin-phasesix:tirakan), loaded with the skin. Plain CSS from the frozen
+   apps/table of PhaseSix (main 9736df88): the brand layer theme/table_tirakan.scss compiled, dark, and
+   its part of table/css/brand.css.
+   Tirakan: Morris Roman headings, soft asymmetric corners and one slim curved line. */
+
+/* ---- Fonts: the body's Noto Sans and the brand's heading face, as the site has them ---------- */
+
+@font-face {
+  font-display: swap;
+  font-family: "Noto Sans";
+  font-style: normal;
+  font-weight: 400;
+  src: url("fonts/noto-sans-v28-latin-regular.woff2") format("woff2");
+}
+
+@font-face {
+  font-display: swap;
+  font-family: "Noto Sans";
+  font-style: italic;
+  font-weight: 400;
+  src: url("fonts/noto-sans-v28-latin-italic.woff2") format("woff2");
+}
+
+@font-face {
+  font-display: swap;
+  font-family: "Noto Sans";
+  font-style: normal;
+  font-weight: 500;
+  src: url("fonts/noto-sans-v28-latin-500.woff2") format("woff2");
+}
+
+@font-face {
+  font-display: swap;
+  font-family: "Noto Sans";
+  font-style: normal;
+  font-weight: 600;
+  src: url("fonts/noto-sans-v28-latin-600.woff2") format("woff2");
+}
+
+@font-face {
+  font-display: swap;
+  font-family: "Noto Sans";
+  font-style: normal;
+  font-weight: 700;
+  src: url("fonts/noto-sans-v28-latin-700.woff2") format("woff2");
+}
+
+@font-face {
+  font-display: swap;
+  font-family: "Morris Roman";
+  font-style: normal;
+  font-weight: 900;
+  src: url("fonts/MorrisRoman-Black.woff2") format("woff2");
+}
+
+/* ---- The brand's Bootstrap variables that the table's CSS reads besides the skin tokens ------- */
+
+:root {
+  --bs-black: #000;
+  --bs-black-rgb: 0, 0, 0;
+  --bs-body-bg: #080808;
+  --bs-body-bg-rgb: 8, 8, 8;
+  --bs-body-color: #d2ccc3;
+  --bs-body-font-family: "Noto Sans", -apple-system, system-ui, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --bs-danger: #914b43;
+  --bs-danger-rgb: 145, 75, 67;
+  --bs-danger-text-emphasis: #bd938e;
+  --bs-font-monospace: SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --bs-info: #718d88;
+  --bs-info-text-emphasis: #aabbb8;
+  --bs-primary: #9f784f;
+  --bs-primary-rgb: 159, 120, 79;
+  --bs-primary-text-emphasis: #c5ae95;
+  --bs-secondary-color: rgba(210, 204, 195, 0.75);
+  --bs-secondary-text-emphasis: #a3a09d;
+  --bs-success: #71805f;
+  --bs-success-text-emphasis: #aab39f;
+  --bs-tertiary-bg-rgb: 16, 17, 18;
+  --bs-warning: #aa925d;
+  --bs-warning-rgb: 170, 146, 93;
+  --bs-warning-text-emphasis: #ccbe9e;
+  --bs-white: #fff;
+  --bs-white-rgb: 255, 255, 255;
+}
+
+/* The brand's chrome. The old rules were keyed on [data-table-brand]; this stylesheet comes only
+   with its skin, so they are keyed on :root, which keeps their specificity. */
+
+/* ---- Tirakan: soft asymmetric corners and one slim curved line -------------------------------- */
+
+:root .table-menu,
+:root .table-frame-picker__menu,
+:root .table-hud__bar,
+:root .table-toast,
+:root .table-panel {
+  border-radius: 1rem 0.3rem;
+}
+
+:root .table-gminfo-card {
+  border-top-width: 1px;
+  border-radius: 1.4rem 0.35rem;
+}
+
+/* The ornament: a thin line curving around the card's top-left corner, from the primary colour. */
+:root .table-gminfo-card::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  width: 4.5rem;
+  height: 1.5rem;
+  border-top: 1px solid rgba(var(--table-accent-rgb), 0.55);
+  border-left: 1px solid rgba(var(--table-accent-rgb), 0.3);
+  border-radius: 1.2rem 0 0;
+  pointer-events: none;
+}
+
+:root .table-gminfo-card__title {
+  font-size: 19px;
+  font-weight: 400;
+}

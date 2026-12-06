@@ -1,0 +1,4 @@
+{
+  "dice.successes": "Erfolge: {count} (ab {minimum})",
+  "dice.system": "PhaseSix-Würfel"
+}
