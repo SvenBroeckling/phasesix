@@ -18,13 +18,10 @@ def broadcast_roll(roll_obj, result, user=None, foe_token_id=None):
 
     ``result`` holds the fields ``dice.evaluate`` rolled it with (faces in throw order).
     The roll's actor is the foe of the token ``foe_token_id`` (the GM's foe panel), else
-    the rolling pet or character. On each table the core lands the dice on a token of the
-    actor, one the players see if there is one, and keeps the roller from the players of
-    a table where that token is hidden. The entry is ``hidden`` when the token is hidden
-    on any table.
-
-    A foe's roll lands on a token of that foe, not necessarily on ``foe_token_id``: a
-    game roll names no token (TODO(SW-host): ask Taflor for a token per game roll).
+    the rolling pet or character. The dice land on that foe token on its table and, on
+    every other table, on a token of the actor the core picks (one the players see if
+    there is one). The players of a table where that token is hidden don't learn who
+    rolled, and the entry is ``hidden`` when it is hidden on any table.
     """
     campaign = roll_obj.campaign
     if campaign is None:
@@ -41,6 +38,7 @@ def broadcast_roll(roll_obj, result, user=None, foe_token_id=None):
         header=roll_obj.header or "",
         description=roll_obj.description or "",
         actor=api.source_of(foe) if foe is not None else _actor(roll_obj),
+        tokens=None if foe is None else {foe.table_id: foe.pk},
     )
     Roll.objects.filter(pk=roll_obj.pk).update(entry=entry)
     roll_obj.entry = entry

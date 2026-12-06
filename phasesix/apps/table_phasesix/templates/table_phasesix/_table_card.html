@@ -1,0 +1,34 @@
+{% load i18n humanize %}
+<article class="catalog-card h-100">
+  <div class="catalog-card-visual">
+    {% if backdrop_url %}
+      <img src="{{ backdrop_url }}" alt="" loading="lazy">
+    {% else %}
+      <span class="catalog-card-sigil" aria-hidden="true">
+        <i class="gi gi-delapouite-tabletop-players"></i>
+      </span>
+    {% endif %}
+    <span class="catalog-card-shade"></span>
+    <div class="catalog-card-heading">
+      <span class="catalog-card-type">{{ campaign }}</span>
+      <h3>
+        <a class="catalog-card-title-link stretched-link" href="{{ url }}">{{ table.name }}</a>
+      </h3>
+    </div>
+  </div>
+
+  <div class="catalog-card-body">
+    <div class="catalog-card-meta mt-0">
+      <span title="{% trans 'Last change' %}">
+        <i class="fas fa-history" aria-hidden="true"></i>
+        {{ table.modified_at|naturaltime }}
+      </span>
+    </div>
+    <div class="catalog-card-action">
+      <span class="btn btn-sm btn-primary" aria-hidden="true">
+        {% trans 'Take a seat' %}
+        <i class="fas fa-long-arrow-alt-right" aria-hidden="true"></i>
+      </span>
+    </div>
+  </div>
+</article>

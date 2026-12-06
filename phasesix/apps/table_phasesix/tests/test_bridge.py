@@ -167,7 +167,8 @@ class BridgeTests(TestCase):
 
     def test_the_master_table_url_is_the_newest_tables(self):
         self.assertEqual(
-            bridge.master_table_url(self.master), f"/table/{self.master_table.pk}/"
+            bridge.master_table_url(self.master),
+            f"/curators_desk/plots/{self.master.pk}/table/{self.master_table.pk}/",
         )
         other = Plot.objects.create(
             name="Empty",

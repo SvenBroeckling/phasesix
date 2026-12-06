@@ -14,7 +14,7 @@ from django.http import (
     HttpResponseRedirect,
     JsonResponse,
 )
-from django.shortcuts import get_object_or_404, redirect, render
+from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils.text import capfirst
 from django.utils.translation import gettext_lazy as _
@@ -25,6 +25,7 @@ from django_htmx.http import (
     reswap,
     trigger_client_event,
 )
+from taflor_server.views import TableDetailView
 
 from apps.armory.models import Item, RiotGear, Weapon, WeaponModification
 from apps.campaigns.models import Roll
@@ -81,6 +82,7 @@ from apps.rules.models import (
     TemplateModifier,
 )
 from apps.table_phasesix import bridge
+from apps.table_phasesix.host import master_table_url
 from apps.worlds import resolve
 from apps.worlds.models import World
 
@@ -982,14 +984,6 @@ class GenerateHomebrewImageView(View):
         return render_review_form(request, obj, refreshed_form)
 
 
-def master_table_url(master, table):
-    """Where staff edit a master plot's table: its page on the curators desk
-    (``curators_desk:master_table``), so the URL says where they are."""
-    return reverse(
-        "curators_desk:master_table", kwargs={"pk": master.pk, "table_pk": table.pk}
-    )
-
-
 def master_table_urls(master):
     """Where to open a master's table, or create one."""
     table = bridge.tables_of(master).order_by("name", "pk").first()
@@ -998,18 +992,21 @@ def master_table_urls(master):
     return None, reverse("table:create_master_table", kwargs={"pk": master.pk})
 
 
-class MasterTableView(View):
-    """A master plot's table, where staff prepare it for adopting campaigns.
-
-    TODO(SW-pages): the table page at an address of the desk (and ``/table/<pk>/`` of a
-    master leading here for staff, to the preview for everyone else). Until then it
-    leads to the table page; the host opens it locked for the master's editors.
+class MasterTableView(TableDetailView):
+    """A master plot's table, where staff prepare it for adopting campaigns: Taflor's
+    table page at an address of the desk, so the URL says where they are. Its socket and
+    endpoints stay the core's, and it opens locked for the plot's staff
+    (``PhaseSixHost.page_config``). ``/table/<pk>/`` of a master table leads here
+    (``PhaseSixHost.table_page_redirect``), but not the other way round.
     """
 
-    def get(self, request, pk, table_pk):
-        master = get_object_or_404(Plot.objects.templates(), pk=pk)
-        table = get_object_or_404(bridge.tables_of(master), pk=table_pk)
-        return redirect(reverse("table:detail", kwargs={"pk": table.pk}))
+    table_kwarg = "table_pk"
+    host_redirect = False
+
+    def get_table(self):
+        """Only a master plot's own table lives here."""
+        master = get_object_or_404(Plot.objects.templates(), pk=self.kwargs["pk"])
+        return get_object_or_404(bridge.tables_of(master), pk=self.kwargs["table_pk"])
 
 
 class MasterPlotsView(TemplateView):
