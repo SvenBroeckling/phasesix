@@ -9,7 +9,7 @@
     `button.sidebar-token` as in characters/sidebar/protection.html: a ready one spends a point,
     a spent one (`.is-used`) restores one, then `protection_event` is sent. With `focus_id` (the
     table panels) each button gets an id by its place in the row and `data-panel-keep-focus`, so
-    the token in the same place has the focus after the card reloaded (table/js/panel_focus.js).
+    the token in the same place has the focus after the card reloaded (table_phasesix/panel_focus.js).
 {% endcomment %}
 {% for i in row.available|to_range %}{% if spend_href %}<button type="button" class="sidebar-token"{% if focus_id %} id="{{ focus_id }}-protection-{{ row.protection_type.pk }}-{{ forloop.counter }}" data-panel-keep-focus{% endif %}
   aria-label="{% trans 'Spend protection' %}: {{ row.protection_type.name }}"

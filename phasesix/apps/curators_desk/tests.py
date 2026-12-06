@@ -933,8 +933,7 @@ class MasterPlotCuratorsDeskTests(TestCase):
             response,
             f'<iframe class="character-panel-embed-frame" src="{panel_url}?toasts=1"',
         )
-        # TODO(SW-panels): the panel page itself answers 200 (a 501 stub until then,
-        # NotPortedTests.test_panels).
+        self.assertEqual(self.client.get(f"{panel_url}?toasts=1").status_code, 200)
         for fragment in ("status", "character", "combat", "gear", "notes"):
             with self.subTest(fragment=fragment):
                 url = reverse(

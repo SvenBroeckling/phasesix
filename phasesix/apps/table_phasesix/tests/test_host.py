@@ -1,7 +1,6 @@
 """``PhaseSixHost``: roles, capabilities and the table page's config."""
 
 import json
-from unittest import skip
 
 from django.contrib.auth.models import AnonymousUser
 from django.test import TestCase, override_settings
@@ -247,12 +246,3 @@ def foe_part(obj, for_gm):
 
 def item_part(obj, for_gm):
     return {"plot_item": {"name": "Letter"}} if for_gm else {}
-
-
-class NotPortedTests(TestCase):
-    """What the retired ``apps.table`` did and the host does not do yet, one test per
-    area; each names its TODO marker."""
-
-    @skip("TODO(SW-panels): character, foe, pet and vehicle panels and their actions")
-    def test_panels(self):
-        """The sheet URLs of the page config answer 501 until the panels are ported."""

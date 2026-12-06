@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% load i18n static table_assets compress %}
+
+{% block title %}{{ panel.row.display_name }} - {{ block.super }}{% endblock %}
+{% block body_attributes %} class="character-panel-page" data-panel-stale-text="{% translate 'This sheet was out of date and has been reloaded. Please try again.' %}" data-embedded="table"{% endblock %}
+{% block opengraph %}{% endblock %}
+{% block main_nav %}{% endblock %}
+{% block header %}{% endblock %}
+{% block footer %}{% endblock %}
+
+{% block javascript %}
+  {% compress js %}
+    <script src="{% static 'js/campaign_socket.js' %}"></script>
+  {% endcompress %}
+  <script src="{% table_asset_url 'table_phasesix/panel_embed.js' %}"></script>
+  <script src="{% table_asset_url 'table_phasesix/vehicle_driver.js' %}"></script>
+{% endblock %}
+
+{% block content %}
+  {# Rolls go through the character's campaign socket, as on the character panel: the table shows them in its dice log. #}
+  <div class="d-none" id="room-url">{{ room_url }}</div>
+  <audio class="d-none" id="room-audio" src="{% static 'roll.mp3' %}"></audio>
+
+  {# The sheet's vehicle panel (VH3a); a change reloads it (refresh-character-vehicles, as on the sheet). #}
+  <div class="character-sheet character-panel vehicle-token-panel"
+       hx-get="{{ request.path }}?fragment=1"
+       hx-trigger="refresh-character-vehicles from:document"
+       hx-swap="innerHTML">
+    {% include "table_phasesix/panels/_vehicle_panel_body.html" %}
+  </div>
+{% endblock %}

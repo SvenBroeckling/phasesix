@@ -132,7 +132,7 @@ class SidebarRight {
        sidebar), and action_trigger.js disabled it meanwhile, which drops the focus to the page.
        A pressed control marked `data-panel-keep-focus` (with an id) gets the focus back from its
        replacement; if that one is gone or disabled now, the first enabled marked control does.
-       The table's panels do the same (table/js/panel_focus.js). */
+       The table's panels do the same (table_phasesix/panel_focus.js). */
     #restoreFocus() {
         const id = this.pressedId;
         this.pressedId = null;
