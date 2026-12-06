@@ -14,6 +14,7 @@ from django.urls import reverse
 from taflor_server import api
 from taflor_server.host import SourceKind, SourceRecord
 
+from apps.campaigns.deletion import delete_campaign
 from apps.campaigns.models import Campaign
 from apps.plots.models import Handout, Location, Plot, PlotElement, PlotElementFoe
 from apps.rules.models import Foe, FoeType
@@ -640,6 +641,18 @@ class KeepAsTests(LibraryClient, TestCase):
         location.refresh_from_db()
         self.assertTrue(location.image)
         self.assertFalse(ObjectLink.objects.exists())
+
+    def test_deleting_the_campaign_with_a_kept_picture_removes_it(self):
+        # The plot's deletion queues an update of the kept picture, and the same
+        # transaction deletes its table: the update finds nothing left to send.
+        self.assertEqual(self.keep(self.image, "handout", "Gate").status_code, 200)
+        storage, name = self.image.file.storage, self.image.file.name
+        self.assertTrue(storage.exists(name))
+        with self.captureOnCommitCallbacks(execute=True):
+            delete_campaign(self.campaign)
+        self.assertFalse(TableObject.objects.filter(pk=self.image.pk).exists())
+        self.assertFalse(Handout.objects.filter(name="Gate").exists())
+        self.assertFalse(storage.exists(name))
 
     def test_an_upload_keeps_its_image_as_a_handout_or_location(self):
         response = self.client.post(
