@@ -167,11 +167,6 @@ class NotPortedTests(TestCase):
     """What the retired ``apps.table`` did and the host does not do yet, one test per
     area; each names its TODO marker."""
 
-    @skip("TODO(SW-tokens): the token source provider and meta.phasesix")
-    def test_token_sources(self):
-        """Picker kinds and filters, resolve (footprints, mirrored keys, owners), private
-        portraits, pet health write-back, data-key policies, plot item and foe meta."""
-
     @skip("TODO(SW-library): the adventure and world libraries")
     def test_libraries(self):
         """Plot elements and scene foes, keep as handout or location, wiki pages."""
@@ -199,11 +194,6 @@ class NotPortedTests(TestCase):
     @skip("TODO(SW-panels): character, foe, pet and vehicle panels and their actions")
     def test_panels(self):
         """The sheet URLs of the page config answer 501 until the panels are ported."""
-
-    @skip("TODO(SW-signals): signals and sync_character_tokens over api.sync_source")
-    def test_source_sync(self):
-        """Characters, pets, vehicles and foes keep their tokens in step; deleting one
-        calls api.source_removed."""
 
     @skip("TODO(SW-mcp): the virtual tables as MCP documents on the Taflor docs layer")
     def test_mcp_table_documents(self):

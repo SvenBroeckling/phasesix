@@ -17,9 +17,9 @@ until Taflor M2 lets a host choose (G1).
 
 Not ported yet, each marked where it belongs:
 
-- TODO(SW-tokens): the token source provider (characters, NPCs, pets, vehicles, plot and world
-  foes; filters, footprints, mirrored keys, pet health write-back, data-key policies) and
-  ``extend_object`` (``meta.phasesix``: plot item, foe role and tier).
+- Token sources: ``providers.tokens.PhaseSixTokens`` (characters, NPCs, pets, vehicles, plot and
+  world foes). Its ``extend_object`` (a foe token's role and tier) joins ``meta.phasesix`` with
+  SW3's ``extend_object``.
 - TODO(SW-library): the libraries (plot elements and scene foes, keep as handout or location;
   wiki pages).
 - TODO(SW-dice): the ``phasesix`` dice system (CRIT/MEGACRIT, d6 chains, exploding initiative).
@@ -175,6 +175,11 @@ class PhaseSixHost(DefaultHost):
         return members
 
     # -- what a table offers ---------------------------------------------------
+
+    def token_providers(self, table):
+        from apps.table_phasesix.providers.tokens import PhaseSixTokens
+
+        return [PhaseSixTokens()]
 
     def table_capabilities(self, table):
         capabilities = set(super().table_capabilities(table))

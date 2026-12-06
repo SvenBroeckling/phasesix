@@ -847,7 +847,6 @@ class Character(
             raise ValueError("Only predefined characters go back to the plot.")
         previous_owner_id = self.created_by_id
         with transaction.atomic():
-            self._hand_tokens_over(previous_owner_id, user)
             # The previous owner's archive is not the new one's.
             self.archived_at = None
             if user is None:
@@ -864,36 +863,21 @@ class Character(
                 self.campaign = campaign
                 self.created_by = user
             self.save()
+            # After the save: the new player is a member of the tables only now.
+            self._hand_tokens_over(previous_owner_id, user)
 
     def _hand_tokens_over(self, previous_owner_id, user):
         """The table tokens of this character and of its pets: the previous
         owner no longer controls them, ``user`` (a new player; None when the
         character goes back to the plot) does. Controllers the game master
-        added by hand stay."""
-        from apps.table_phasesix import bridge
+        added by hand stay. Call it after the save that changes the owner."""
+        from apps.table_phasesix.providers.tokens import hand_tokens_over
 
-        # TODO(SW-tokens): ``controlled_by`` is no stable field of Taflor's API; the
-        # host's members and the token sources' owners decide control there.
-        TableObject = bridge.object_model()
-        tokens = TableObject.objects.filter(
-            models.Q(phasesix_link__character=self)
-            | models.Q(phasesix_link__character_foe__character=self)
-        ).values_list("pk", flat=True)
-        controllers = TableObject.controlled_by.through.objects
-        if previous_owner_id is not None:
-            controllers.filter(
-                tableobject_id__in=tokens, user_id=previous_owner_id
-            ).delete()
-        if user is not None:
-            controllers.bulk_create(
-                (
-                    TableObject.controlled_by.through(
-                        tableobject_id=token, user_id=user.pk
-                    )
-                    for token in tokens
-                ),
-                ignore_conflicts=True,
-            )
+        hand_tokens_over(
+            [self, *self.characterfoe_set.all()],
+            previous_owner_id,
+            user.pk if user is not None else None,
+        )
 
     def remove_from_campaign(self):
         """A PC leaves its campaign; an NPC leaves the campaign plot.
@@ -904,11 +888,12 @@ class Character(
         """
         with transaction.atomic():
             if self.campaign is not None:
-                self._hand_tokens_over(self.created_by_id, None)
                 self.campaign = None
+                self.save()
+                self._hand_tokens_over(self.created_by_id, None)
             else:
                 self._leave_plot()
-            self.save()
+                self.save()
 
     @property
     def pc_or_npc_campaign(self):
