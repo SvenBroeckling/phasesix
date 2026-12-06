@@ -6,12 +6,21 @@
   characters are players, anyone (anonymous visitors too) watches a publicly visible
   campaign. A master plot's editors are its GMs; it has no players or viewers. Campaign plots
   and orphan clones of a plot (no campaign tables) give nobody a role, as before the switch.
+  ``recheck_role`` is ``role_for`` (the scope is read fresh); ``controls`` adds nothing.
 - Capabilities (§6.4): master tables drop ``players``, ``combat`` and ``view-pull``.
+- Props: those of the campaign's or plot's world, epoch, extensions and the core
+  (``props.props_for``).
+- ``extend_object`` merges the parts of ``EXTENDERS`` (the token and plot item parts of
+  the providers) into ``meta.phasesix``.
 - The page config (``page-config/v1.json``): the way back to the campaign or the master plot
   and the skin of the request's brand (``brand.table_skin``) for everyone; the user's own characters and the sheet and panel URLs for
   the GM and the players. The master table opens locked for its GM, with a link to its
   preview. ``SheetProvider`` is not implemented: the sheets go through ``host.sheets``
   (Taflor docs/reference/host.md).
+- Dice (§8.5): the ``phasesix`` dice system (``dice_system.PhaseSixDice``) at every table,
+  the campaign's rolls as the roll log of its tables (``roll_log.CampaignRollLog``, and with
+  it the capability ``rolls``), and every roll by hand where the campaign rolls with real
+  dice (``manual_rolls``).
 - The table page (``views.pages``): a master plot's table is not shown at ``/table/<id>/``.
   Its staff edit it on the curators desk (``curators_desk:master_table``, the core's view
   at a host address), whoever may read the plot's chronicle looks at its preview
@@ -30,11 +39,10 @@ Not ported yet, each marked where it belongs:
   ``extend_object`` (``meta.phasesix``: plot item, foe role and tier).
 - TODO(SW-library): the libraries (plot elements and scene foes, keep as handout or location;
   wiki pages).
-- TODO(SW-dice): the ``phasesix`` dice system (CRIT/MEGACRIT, d6 chains, exploding initiative).
-- TODO(SW-rolls): the roll log over ``campaigns.Roll`` (and with it the capability ``rolls``).
-- TODO(SW-props): ``table_props``, the props of the scope's extensions (``PropExtension``).
 - TODO(SW-defaults): ``table_created``, the default layout of a new table.
 """
+
+from importlib import import_module
 
 from django.templatetags.static import static
 from django.urls import NoReverseMatch, reverse
@@ -49,9 +57,29 @@ from taflor_server.host import (
     Member,
 )
 
-from apps.table_phasesix import brand, bridge
+from apps.table_phasesix import brand, bridge, dice_system, props, roll_log
 
 HOST_ID = bridge.PROVIDER_ID
+
+#: The parts of ``extend_object``, as ``"module.function"`` paths, each
+#: ``(obj, for_gm) -> dict``. A module that doesn't exist yet is skipped.
+EXTENDERS = (
+    "apps.table_phasesix.providers.tokens.extend_object",
+    "apps.table_phasesix.providers.adventure.extend_object",
+)
+
+
+def _extenders():
+    found = []
+    for path in EXTENDERS:
+        module, _sep, name = path.rpartition(".")
+        try:
+            found.append(getattr(import_module(module), name))
+        except ModuleNotFoundError as error:
+            if error.name is None or not module.startswith(error.name):
+                raise
+    return found
+
 
 #: What master tables leave out (Taflor SPEC §12.2).
 MASTER_DROPS = frozenset({"players", "combat", "view-pull"})
@@ -195,6 +223,31 @@ class PhaseSixHost(DefaultHost):
         if bridge.scope_of(table).is_master:
             capabilities -= MASTER_DROPS
         return capabilities
+
+    def table_props(self, table, props_queryset):
+        return props.props_for(bridge.scope_of(table), props_queryset)
+
+    def extend_object(self, obj, for_gm):
+        meta = {}
+        for extend in _extenders():
+            meta.update(extend(obj, for_gm))
+        return meta
+
+    # -- dice (SW6) ----------------------------------------------------------------
+
+    def dice_system(self, table):
+        return dice_system.PhaseSixDice(bridge.scope_of(table).campaign)
+
+    def roll_log(self, table):
+        campaign = bridge.scope_of(table).campaign
+        return None if campaign is None else roll_log.CampaignRollLog(campaign)
+
+    def manual_rolls(self, table):
+        # Read afresh (Taflor host.md): the GM may switch to real dice mid-session.
+        campaign = bridge.scope_of(table).campaign
+        if campaign is not None:
+            campaign.refresh_from_db(fields=["roll_on_site"])
+        return dice_system.manual_rolls(campaign)
 
     # -- pages -------------------------------------------------------------------
 

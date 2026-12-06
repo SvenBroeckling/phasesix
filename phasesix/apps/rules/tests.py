@@ -35,7 +35,7 @@ from apps.rules.models import (
     modifiers_for_qs,
 )
 from apps.rules.templatetags.rules_extras import object_modifiers, replace_wiki_tags
-from apps.table_phasesix.tests.utils import make_table, make_token
+from apps.table_phasesix.tests.utils import linked_record, make_table, make_token
 from apps.worlds.models import WikiPage, WikiPageImage, World
 from phasesix.test_utils import admin_change_form_data
 
@@ -1288,9 +1288,7 @@ class FoeMergeTests(TestCase):
             ),
             "pool": sorted(PlotFoe.objects.values_list("foe__slug", flat=True)),
             "character": CharacterFoe.objects.get(pk=self.character_foe.pk).foe.slug,
-            "token": type(self.token)
-            .objects.get(pk=self.token.pk)
-            .phasesix_link.foe.slug,
+            "token": linked_record(self.token).slug,
             "source": type(self.token).objects.get(pk=self.token.pk).source["id"],
             "copy": Foe.objects.get(pk=self.copy.pk).copied_from.slug,
             "old": Foe.objects.filter(slug="wolf").exists(),
@@ -1328,7 +1326,7 @@ class FoeMergeTests(TestCase):
         text = out.getvalue()
         self.assertIn("wolf -> core-wolf (dry run)", text)
         self.assertIn("plots.PlotElementFoe.foe: would repoint 1, would merge 1", text)
-        self.assertIn("table_links.ObjectLink.foe: would repoint 1", text)
+        self.assertIn("table.TableObject.source: would repoint 1", text)
         self.assertIn("would delete wolf with 1 Foe, 1 FoeAction", text)
         # The generic command applies the foe's rules (slugs, counts, wiki page).
         generic = StringIO()

@@ -875,9 +875,8 @@ class Character(
         # TODO(SW-tokens): ``controlled_by`` is no stable field of Taflor's API; the
         # host's members and the token sources' owners decide control there.
         TableObject = bridge.object_model()
-        tokens = TableObject.objects.filter(
-            models.Q(phasesix_link__character=self)
-            | models.Q(phasesix_link__character_foe__character=self)
+        tokens = bridge.objects_of_any(
+            [self, *self.characterfoe_set.all()]
         ).values_list("pk", flat=True)
         controllers = TableObject.controlled_by.through.objects
         if previous_owner_id is not None:
