@@ -15,17 +15,10 @@ from django.apps import apps
 from taflor_server import api
 from taflor_server.api import SourceRef
 
-from apps.table_links.models import GameLink, ObjectLink
+from apps.table_links.models import PROVIDER, SOURCE_KINDS, GameLink, ObjectLink
 
 #: The token source provider's id, and the host id (``meta.phasesix``).
-PROVIDER_ID = "phasesix"
-#: The source kinds, by the ``ObjectLink`` field that holds the record.
-SOURCE_KINDS = {
-    "character": "character",
-    "foe": "foe",
-    "character_foe": "pet",
-    "character_vehicle": "vehicle",
-}
+PROVIDER_ID = PROVIDER
 
 
 def table_model():

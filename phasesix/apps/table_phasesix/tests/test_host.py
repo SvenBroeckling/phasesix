@@ -110,6 +110,43 @@ class HostTests(TestCase):
         self.assertNotIn("sheets", config["host"])
         self.assertEqual(config["host"]["theme"], {"skin": SKIN})
 
+    def test_a_deleted_campaign_or_plot_takes_its_game_tables_and_objects(self):
+        from apps.campaigns.deletion import delete_campaign
+        from apps.campaigns.models import Campaign
+        from apps.table_phasesix.tests.utils import (
+            Table,
+            TableObject,
+            make_table,
+            make_token,
+        )
+
+        Game = bridge.table_model()._meta.get_field("game").related_model
+        token = make_token(self.table, "Hero", character=self.character)
+        games = {
+            "campaign": self.table.game_id,
+            "master": self.master_table.game_id,
+        }
+        # A bulk delete of a campaign's tables keeps its game for the next table.
+        bridge.tables_of(self.campaign).delete()
+        self.assertFalse(TableObject.objects.filter(pk=token.pk).exists())
+        self.assertEqual(make_table(self.campaign).game_id, games["campaign"])
+
+        delete_campaign(self.campaign)
+        self.master.delete_with_content()
+        other = Campaign.objects.create(
+            name="Other",
+            created_by=self.gm,
+            world_extension_id=self.campaign.world_extension_id,
+            epoch_extension_id=self.campaign.epoch_extension_id,
+            currency_map_id=self.campaign.currency_map_id,
+        )
+        games["bulk"] = make_table(other).game_id
+        Campaign.objects.filter(pk=other.pk).delete()
+        for scope, game_id in games.items():
+            with self.subTest(scope=scope):
+                self.assertFalse(Game.objects.filter(pk=game_id).exists())
+                self.assertFalse(Table.objects.filter(game_id=game_id).exists())
+
     def test_the_host_urls_take_no_name_of_taflors(self):
         from taflor_server import urls as taflor_urls
 
