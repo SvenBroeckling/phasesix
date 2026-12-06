@@ -9,7 +9,9 @@ from django.utils import translation
 from taflor_server import api
 from taflor_server.host import SourceRef
 from taflor_server.operations import TOKEN_SIZE
+from taflor_server.testing.sockets import TableSocketTestMixin, receive_until
 
+from apps.characters.models import Character
 from apps.table_phasesix.host import PhaseSixHost
 from apps.table_phasesix.providers import tokens as sources
 from apps.table_phasesix.providers.tokens import PhaseSixTokens, extend_object
@@ -18,6 +20,7 @@ from apps.table_phasesix.tests.token_fixtures import (
     place,
     ref,
 )
+from apps.table_phasesix.tests.utils import TableObject
 
 
 class TokenSourceTestCase(TestCase):
@@ -125,25 +128,31 @@ class PickerTests(TokenSourceTestCase):
 
 
 class RecordTests(TokenSourceTestCase):
+    def data(self, source, table=None):
+        """What a new token of ``source`` starts with (``initial_data``)."""
+        return self.provider.initial_data(table or self.table, ref(source))
+
     def test_records_by_kind(self):
         character = self.provider.resolve(self.table, ref(self.character))
+        # The start data comes only from initial_data, not with every record.
+        self.assertEqual(character.data, {})
         self.assertEqual(character.owner_user_ids, (self.player.pk,))
         self.assertEqual(character.frame_user_id, self.player.pk)
         self.assertEqual(
             set(character.mirrored_keys), {"health", "status_effects", "civic"}
         )
         self.assertTrue(character.reveals_fog)
-        self.assertEqual(character.data["border"]["color"], "#3d8bfd")
-        self.assertIn("health", character.data)
+        self.assertEqual(self.data(self.character)["border"]["color"], "#3d8bfd")
+        self.assertIn("health", self.data(self.character))
 
         npc = self.provider.resolve(self.table, ref(self.npc))
         self.assertEqual((npc.owner_user_ids, npc.frame_user_id), ((), None))
-        self.assertEqual(npc.data["border"]["color"], "#adb5bd")
+        self.assertEqual(self.data(self.npc)["border"]["color"], "#adb5bd")
 
         pet = self.provider.resolve(self.table, ref(self.pet))
         self.assertEqual(pet.owner_user_ids, (self.player.pk,))
-        self.assertEqual(pet.data["health"], {"value": 3, "max": 5})
-        self.assertIn("protection_used", pet.data)
+        self.assertEqual(self.data(self.pet)["health"], {"value": 3, "max": 5})
+        self.assertIn("protection_used", self.data(self.pet))
         self.assertEqual(set(pet.mirrored_keys), {"health", "protection_used"})
 
         car = self.provider.resolve(self.table, ref(self.car))
@@ -152,7 +161,7 @@ class RecordTests(TokenSourceTestCase):
         self.assertEqual(car.owner_user_ids, (self.player.pk,))
         # An NPC's vehicle is the GM's to move, as the NPC.
         self.assertEqual(truck.owner_user_ids, ())
-        self.assertEqual(car.data["shape"], "square")
+        self.assertEqual(self.data(self.car)["shape"], "square")
 
         foe = self.provider.resolve(self.table, ref(self.serpent))
         # Its dexterity in exploding d6, ties on it; entered by hand where the campaign
@@ -166,7 +175,7 @@ class RecordTests(TokenSourceTestCase):
         self.assertTrue(
             self.provider.resolve(self.table, ref(self.serpent)).initiative.manual
         )
-        self.assertEqual(foe.data["health"], {"value": 12, "max": 12})
+        self.assertEqual(self.data(self.serpent)["health"], {"value": 12, "max": 12})
         self.assertEqual((foe.owner_user_ids, foe.mirrored_keys), ((), ()))
 
         # Only characters reveal fog (user decision): pets, vehicles and foes don't.
@@ -180,7 +189,7 @@ class RecordTests(TokenSourceTestCase):
         self.assertEqual(pregen.owner_user_ids, ())
         self.assertEqual(set(pregen.mirrored_keys), {"status_effects", "civic"})
         # Its health is only the starting value.
-        self.assertIn("health", pregen.data)
+        self.assertIn("health", self.data(self.pregen, self.master_table))
 
     def test_sources_outside_the_table_are_unknown(self):
         refused = {
@@ -202,6 +211,8 @@ class RecordTests(TokenSourceTestCase):
                 )
                 with self.assertRaises(LookupError):
                     self.provider.resolve(table, source)
+                with self.assertRaises(LookupError):
+                    self.provider.initial_data(table, source)
         with self.subTest("a pet at the master table"):
             with self.assertRaises(LookupError):
                 self.provider.resolve(self.master_table, ref(self.pet))
@@ -213,6 +224,34 @@ class RecordTests(TokenSourceTestCase):
         self.assertIsNone(
             self.provider.image(self.table, ref(self.wyvern), self.gm, 1024)
         )
+
+
+class CopyTests(TableSocketTestMixin, TokenSourceTestCase):
+    def test_a_copy_takes_the_sources_mirrored_keys_as_they_are_now(self):
+        """Taflor copies a token with ``initial_data``'s mirrored keys, not the cached
+        record's (which carries no data since 0.7.1)."""
+        token = place(self.table, self.character)
+        # Not synced (no signals), so only a fresh initial_data knows it.
+        Character.objects.filter(pk=self.character.pk).update(health=1)
+        gm = self.join(self.gm)
+        gm.send_json_to(
+            {
+                "type": "object.duplicate",
+                "ids": [str(token.pk)],
+                "x": 0,
+                "y": 0,
+                "request": "copy",
+            }
+        )
+        messages = receive_until(
+            gm, lambda got: any(m["type"] == "object.duplicated" for m in got)
+        )
+        (reply,) = [m for m in messages if m["type"] == "object.duplicated"]
+        copy = TableObject.objects.get(pk=reply["ids"][0])
+        self.assertEqual(copy.data["health"]["value"], 1)
+        self.assertEqual(copy.data["border"], token.data["border"])
+        token.refresh_from_db()
+        self.assertEqual(token.data["health"]["value"], self.character.health)
 
 
 class PlacingTests(TokenSourceTestCase):
