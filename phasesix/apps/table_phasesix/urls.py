@@ -5,31 +5,14 @@ working."""
 from django.urls import path
 from taflor_server import urls as taflor_urls
 
+from apps.table_phasesix import urls_pages
 from apps.table_phasesix.views import not_ported
 
 app_name = "table"
 
-# TODO(SW-pages): the sandbox, the campaign's table list, creating and opening tables, the
-# master table and the master table's preview.
 # TODO(SW-panels): the character, foe, pet and vehicle panels and their actions.
 host_urlpatterns = [
-    path("try/", not_ported("SW-pages"), name="sandbox"),
-    path("campaign/<slug:campaign_slug>/", not_ported("SW-pages"), name="list"),
-    path(
-        "campaign/<slug:campaign_slug>/create/", not_ported("SW-pages"), name="create"
-    ),
-    path("campaign/<slug:campaign_slug>/open/", not_ported("SW-pages"), name="open"),
-    path(
-        "master/<int:pk>/create/",
-        not_ported("SW-pages"),
-        name="create_master_table",
-    ),
-    path("<int:pk>/preview/", not_ported("SW-pages"), name="preview"),
-    path(
-        "<int:pk>/preview/portrait/<uuid:object_id>/",
-        not_ported("SW-pages"),
-        name="preview_portrait",
-    ),
+    *urls_pages.urlpatterns,
     path("character/<int:pk>/", not_ported("SW-panels"), name="character_panel"),
     path("foe/<uuid:pk>/", not_ported("SW-panels"), name="foe_panel"),
     path("pet/<uuid:pk>/", not_ported("SW-panels"), name="pet_panel"),
