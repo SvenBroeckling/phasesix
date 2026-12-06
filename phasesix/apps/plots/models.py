@@ -521,7 +521,7 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         of the master's plot lore, and the copy and its NPCs link them
         (``apps.plots.lore.adopt_lore``). ``lore_map`` receives
         ``{original: copy}`` of what the table copied after it must point
-        at (``apps.table.cloning.clone_table``): that plot lore, and the
+        at (``apps.table_phasesix.cloning.clone_table``): that plot lore, and the
         copies of every handout and location.
         """
         npc_map = {} if npc_map is None else npc_map
@@ -756,7 +756,7 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         (``is_homebrew=True``) on the curators desk; then only its owner and
         staff see it. ``homebrew_campaign`` records the source.
         ``with_table`` also copies the campaign's newest table onto the master,
-        with the master's NPCs on its tokens (see ``apps.table.cloning``).
+        with the master's NPCs on its tokens (see ``apps.table_phasesix.cloning``).
         A plot without an image or backdrop passes the campaign's on to the master.
 
         The homebrew the plot may give away (``apps.plots.canon.plot_homebrew``)
@@ -767,15 +767,17 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
         English texts first, outside the transaction. ``master.canon`` is the
         ``CanonReport``, ``master.lore_copies`` maps originals to lore.
         """
+        from taflor_server.api import remove_files_on_error
+
         from apps.homebrew.canon import english_translations, promote
         from apps.plots.canon import canon_extensions, flatten, plot_homebrew
         from apps.plots.lore import copy_homebrew, repoint
-        from apps.table.cloning import clone_table
-        from apps.table.uploads import remove_files_on_error
+        from apps.table_phasesix import bridge
+        from apps.table_phasesix.cloning import clone_table
 
         table = None
         if with_table and self.campaign:
-            table = self.campaign.table_set.newest()
+            table = bridge.newest_table(self.campaign)
         homebrew = flatten(plot_homebrew(self, table))
         canon = set(canon)
         to_canon = [obj for obj in homebrew if obj in canon]
@@ -824,7 +826,7 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
                 master.lore_copies,
                 plot=master,
                 npcs=master.plot_npc_set.all(),
-                tables=list(master.tables.all()),
+                tables=list(bridge.tables_of(master)),
             )
             master.canon = promote(
                 to_canon,
@@ -861,7 +863,9 @@ class Plot(HomebrewModel, ModelWithImage, PhaseSixModel, metaclass=TransMeta):
     @property
     def has_table(self):
         """Whether the plot carries a table that adopting campaigns get a copy of."""
-        return self.tables.exists()
+        from apps.table_phasesix import bridge
+
+        return bridge.tables_of(self).exists()
 
     def delete_with_content(self):
         """Delete the plot with its NPCs, handouts, locations, foe pool and table.

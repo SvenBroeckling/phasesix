@@ -728,7 +728,7 @@ class PlotMasterTests(TestCase):
     def set_image(self, obj, name, focal=(50, 50), field="image"):
         from django.core.files.base import ContentFile
 
-        from apps.table.tests.utils import image_bytes
+        from apps.table_phasesix.tests.utils import image_bytes
 
         getattr(obj, field).save(name, ContentFile(image_bytes((16, 9))), save=False)
         setattr(obj, f"{field}_focal_x", focal[0])
@@ -3390,7 +3390,7 @@ class PlotInlineFieldTests(TestCase):
     def test_staff_upload_and_remove_master_image(self):
         from django.core.files.uploadedfile import SimpleUploadedFile
 
-        from apps.table.tests.utils import image_bytes
+        from apps.table_phasesix.tests.utils import image_bytes
 
         self.client.force_login(self.staff)
         image = SimpleUploadedFile("cover.png", image_bytes((64, 36)), "image/png")
@@ -4109,7 +4109,6 @@ class PregenTests(PlotNpcTestCase):
     def test_pregens_are_listed_apart_from_npcs(self):
         from apps.plots.chronicle import Chronicle
         from apps.plots.visibility import PlotContent
-        from apps.table.sources import npcs as table_npcs
 
         Character = self.Character
         self.assertEqual(list(Character.objects.pregens()), [self.pregen])
@@ -4133,7 +4132,7 @@ class PregenTests(PlotNpcTestCase):
             Character.objects.pc(),
             Character.objects.without_plot_npcs(),
             self.plot.unassigned_npcs(),
-            table_npcs(self.campaign),
+            # TODO(SW-tokens): the token picker's NPCs of the campaign.
         ):
             with self.subTest(npcs=npcs.query):
                 self.assertNotIn(self.pregen, npcs)

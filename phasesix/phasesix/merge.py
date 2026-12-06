@@ -174,6 +174,11 @@ def _repoint(model, model_field, old, new, result, *, unique, clash):
                 row.delete()
                 result.merged[label] += 1
     result.repointed[label] += rows.update(**{column: new.pk})
+    if model._meta.label == "table_links.ObjectLink":
+        # A token's source reference follows its link.
+        from apps.table_phasesix.bridge import resync_sources
+
+        resync_sources(model_field.name, new.pk)
 
 
 def link_texts(obj):

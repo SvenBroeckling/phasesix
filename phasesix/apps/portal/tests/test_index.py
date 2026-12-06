@@ -17,7 +17,7 @@ from apps.plots.models import Location, Plot, PlotElement
 from apps.portal.templatetags.portal_extras import absolute_url
 from apps.portal.views import IndexView
 from apps.rules.models import Extension, Lineage
-from apps.table.models import Table
+from apps.table_phasesix.tests.utils import make_table
 from apps.worlds.models import World, WorldLeadImage
 
 BRAND_HOST = "brand.example"
@@ -73,9 +73,7 @@ class IndexTestData(TestCase):
         cls.public_campaign = cls.campaign(
             "Public moor", cls.gm, may_appear_on_start_page=True
         )
-        cls.public_table = Table.objects.create(
-            campaign=cls.public_campaign, name="Manor"
-        )
+        cls.public_table = make_table(cls.public_campaign, "Manor")
         cls.private_campaign = cls.campaign(
             "Hidden moor",
             cls.gm,
@@ -231,7 +229,7 @@ class AnonymousIndexTests(IndexTestData):
         response = self.get_index()
         self.assertEqual(response.context["showcase_campaign"], told)
         self.assertIsNone(response.context["showcase_campaign"].newest_table_id)
-        table = Table.objects.create(campaign=told, name="Inn")
+        table = make_table(told, "Inn")
         response = self.get_index()
         self.assertEqual(
             response.context["showcase_campaign"].newest_table_id, table.pk

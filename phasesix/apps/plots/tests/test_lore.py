@@ -23,7 +23,8 @@ from apps.rules.models import (
     Template,
     TemplateCategory,
 )
-from apps.table.models import Table, TableObject
+from apps.table_phasesix import bridge
+from apps.table_phasesix.tests.utils import make_table, make_token
 from apps.worlds.models import World
 
 
@@ -138,13 +139,9 @@ class PlotLoreTestCase(TestCase):
         cls.npc.contact_set.create(name="Ferryman", occupation=cls.template)
         cls.npc.characterrecipe_set.create(recipe=cls.recipe)
 
-        table = Table.objects.create(plot=cls.master, name="Moor")
-        TableObject.objects.create(
-            table=table, kind=TableObject.KIND_TOKEN, name="Ghost", foe=cls.foe
-        )
-        TableObject.objects.create(
-            table=table, kind=TableObject.KIND_TOKEN, name="Wolf", foe=cls.canon_foe
-        )
+        table = make_table(cls.master, "Moor")
+        make_token(table, "Ghost", foe=cls.foe)
+        make_token(table, "Wolf", foe=cls.canon_foe)
 
     @classmethod
     def create_npc(cls, name, **fields):
@@ -205,9 +202,10 @@ class PlotLoreTestCase(TestCase):
         )
         self.assertEqual(npc.contact_set.get().occupation, template)
         self.assertEqual(npc.characterrecipe_set.get().recipe, recipe)
-        tokens = campaign.table_set.get().tableobject_set
-        self.assertEqual(tokens.get(name="Ghost").foe, foe)
-        self.assertEqual(tokens.get(name="Wolf").foe, self.canon_foe)
+        tokens = bridge.tables_of(campaign).get().tableobject_set
+        self.assertEqual(tokens.get(name="Ghost").phasesix_link.foe, foe)
+        self.assertEqual(tokens.get(name="Ghost").source["id"], str(foe.pk))
+        self.assertEqual(tokens.get(name="Wolf").phasesix_link.foe, self.canon_foe)
 
 
 class AdoptLoreTests(PlotLoreTestCase):
@@ -324,7 +322,10 @@ class AdoptLoreTests(PlotLoreTestCase):
         self.assertEqual(npc.characterfoe_set.count(), 1)
         self.assertEqual(Foe.objects.filter(plotelement__plot=plot).count(), 2)
         self.assertIsNotNone(
-            campaign.table_set.get().tableobject_set.get(name="Ghost").foe
+            bridge.tables_of(campaign)
+            .get()
+            .tableobject_set.get(name="Ghost")
+            .phasesix_link.foe
         )
 
     def test_a_new_campaign_from_the_master_gets_its_own_copies(self):

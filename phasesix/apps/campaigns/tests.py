@@ -22,6 +22,7 @@ from django.utils.translation import gettext, ngettext
 from apps.campaigns.models import Campaign, Roll
 from apps.campaigns.views import CreateCampaignDataView
 from apps.characters.models import Character
+from apps.table_phasesix.tests.utils import make_table, make_token
 from apps.worlds.models import World
 
 
@@ -345,7 +346,7 @@ class CampaignDramaturgyFragmentTests(TestCase):
         return self.client.get(url, params)
 
     def test_game_master_rolls_foe_actions_as_campaign_rolls(self):
-        from apps.table.tests.test_foe_panel import FoeBlocks, equip_foe
+        from apps.table_phasesix.tests.foe_blocks import FoeBlocks, equip_foe
 
         equip_foe(self.foe)
         response = self.foe_sidebar(self.game_master)
@@ -382,7 +383,7 @@ class CampaignDramaturgyFragmentTests(TestCase):
     def test_players_and_the_player_preview_get_no_roll_buttons(self):
         from apps.plots.models import Plot
         from apps.rules.models import Foe
-        from apps.table.tests.test_foe_panel import FoeBlocks, equip_foe
+        from apps.table_phasesix.tests.foe_blocks import FoeBlocks, equip_foe
 
         equip_foe(self.foe)
         for user, params in (
@@ -745,7 +746,7 @@ class CampaignPermissionTests(TestCase):
         from apps.characters.models import Character
         from apps.content_warnings.limits import VEIL, add_topic_limit
         from apps.content_warnings.models import Limit
-        from apps.table.models import Table, TableObject
+        from apps.table_phasesix.tests.utils import TableObject
 
         pc = self.player_character
 
@@ -764,13 +765,7 @@ class CampaignPermissionTests(TestCase):
         pc.campaign = self.campaign
         pc.save()
         add_topic_limit(self.campaign, self.player, "Wasps", VEIL)
-        token = TableObject.objects.create(
-            table=Table.objects.create(campaign=self.campaign, name="Harbour"),
-            kind=TableObject.KIND_TOKEN,
-            layer="tokens",
-            name=pc.name,
-            character=pc,
-        )
+        token = make_token(make_table(self.campaign, "Harbour"), pc.name, character=pc)
         token.controlled_by.add(self.player, self.game_master)
         stranger = User.objects.create_user("remove-stranger")
         for user in (None, pc.created_by, stranger):
@@ -1749,26 +1744,17 @@ class PregenJoinTests(TestCase):
 
     def test_table_tokens_change_hands_with_the_character(self):
         from apps.rules.models import Foe, FoeType
-        from apps.table.models import Table, TableObject
+        from apps.table_phasesix.tests.utils import TableObject
 
-        table = Table.objects.create(campaign=self.campaign, name="Harbour")
+        table = make_table(self.campaign, "Harbour")
         pet = self.wanderer.characterfoe_set.create(
             foe=Foe.objects.create(
                 name_de="Hound", type=FoeType.objects.create(name_de="Beasts")
             )
         )
         tokens = [
-            TableObject.objects.create(
-                table=table,
-                kind=TableObject.KIND_TOKEN,
-                layer="tokens",
-                name=name,
-                **fields,
-            )
-            for name, fields in (
-                ("Wanderer", {"character": self.wanderer}),
-                ("Hound", {"character_foe": pet}),
-            )
+            make_token(table, "Wanderer", character=self.wanderer),
+            make_token(table, "Hound", character_foe=pet),
         ]
         for token in tokens:
             # Seeded for the GM who owned it; "late" was added by hand.
@@ -2689,7 +2675,6 @@ class CampaignDeletionTests(TestCase):
             Template,
             TemplateCategory,
         )
-        from apps.table.models import Table
 
         cls.game_master = User.objects.create_user("delete-gm")
         cls.player = User.objects.create_user("delete-player")
@@ -2816,7 +2801,7 @@ class CampaignDeletionTests(TestCase):
         )
         master_element.foes.add(cls.linked_foe)
 
-        cls.table = Table.objects.create(campaign=cls.campaign, name="Ruins")
+        cls.table = make_table(cls.campaign, "Ruins")
         Roll.objects.create(campaign=cls.campaign, character=cls.pc, results_csv="6")
         cls.url = reverse(
             "campaigns:xhr_delete_campaign", kwargs={"pk": cls.campaign.pk}
@@ -2878,7 +2863,7 @@ class CampaignDeletionTests(TestCase):
         from apps.armory.models import Item
         from apps.plots.models import Handout, Location, Plot, PlotElement
         from apps.rules.models import Foe, FoeAction, Lineage, Template
-        from apps.table.models import Table
+        from apps.table_phasesix.tests.utils import Table
 
         self.client.force_login(self.game_master)
         modal = self.client.get(self.url)
@@ -3085,7 +3070,7 @@ class CampaignDataPageTests(TestCase):
         from django.core.files.base import ContentFile
 
         from apps.rules.models import Extension
-        from apps.table.tests.utils import image_bytes
+        from apps.table_phasesix.tests.utils import image_bytes
 
         other = Extension.objects.create(
             name_de="Steam", identifier="data-steam", type="x"
@@ -5008,7 +4993,7 @@ class PlotRegisterGettingStartedTests(TestCase):
         self.assertEqual(done(), {"invite", "chapter", "npc", "material"})
         self.assertTrue(GettingStarted(self.campaign).is_shown)
 
-        self.campaign.table_set.create(name="Table")
+        make_table(self.campaign, "Table")
 
         self.assertFalse(GettingStarted(self.campaign).is_shown)
         response = self.dramaturgy(self.gm)
@@ -5243,10 +5228,9 @@ class PlotMasterScopeTests(TestCase):
         self.assertNotContains(response, "?table=")
 
     def test_question_combines_scope_and_table(self):
-        from apps.table.models import Table
 
-        Table.objects.create(plot=self.antique_master, name="Master table")
-        Table.objects.create(campaign=self.campaign, name="Own table")
+        make_table(self.antique_master, "Master table")
+        make_table(self.campaign, "Own table")
 
         response = self.question(self.antique_master)
 

@@ -1,0 +1,230 @@
+"""``PhaseSixHost``: PhaseSix as the host of the Taflor table (Taflor SPEC §5.8, §12.2).
+
+``TABLE_HOST`` names it. What it answers so far:
+
+- Roles (§4.3): a campaign's GM (``may_edit``) is the table's GM, owners of its player
+  characters are players, anyone (anonymous visitors too) watches a publicly visible
+  campaign. A master plot's editors are its GMs; it has no players or viewers. Campaign plots
+  and orphan clones of a plot (no campaign tables) give nobody a role, as before the switch.
+- Capabilities (§6.4): master tables drop ``players``, ``combat`` and ``view-pull``.
+- The page config (``page-config/v1.json``): the way back to the campaign or the master plot
+  and the theme skin for everyone; the user's own characters and the sheet and panel URLs for
+  the GM and the players. The master table opens locked for its GM. ``SheetProvider`` is not
+  implemented: the sheets go through ``host.sheets`` (Taflor docs/reference/host.md).
+
+The plugin lock is the core's: every bundled plugin (``sea-pack`` included) is on per table
+until Taflor M2 lets a host choose (G1).
+
+Not ported yet, each marked where it belongs:
+
+- TODO(SW-tokens): the token source provider (characters, NPCs, pets, vehicles, plot and world
+  foes; filters, footprints, mirrored keys, pet health write-back, data-key policies) and
+  ``extend_object`` (``meta.phasesix``: plot item, foe role and tier).
+- TODO(SW-library): the libraries (plot elements and scene foes, keep as handout or location;
+  wiki pages).
+- TODO(SW-dice): the ``phasesix`` dice system (CRIT/MEGACRIT, d6 chains, exploding initiative).
+- TODO(SW-rolls): the roll log over ``campaigns.Roll`` (and with it the capability ``rolls``).
+- TODO(SW-props): ``table_props``, the props of the scope's extensions (``PropExtension``).
+- TODO(SW-defaults): ``table_created``, the default layout of a new table.
+- TODO(SW-skins): the skin ``skin-phasesix:nexus`` ships with the host's client plugins in
+  ``plugins/`` (TABLE_HOST_PLUGIN_DIRS, G1);
+  until then the client falls back to its own look.
+"""
+
+from django.urls import NoReverseMatch, reverse
+from django.utils.translation import gettext as _
+from taflor_server.host import (
+    ROLE_DENIED,
+    ROLE_GM,
+    ROLE_PLAYER,
+    ROLE_VIEWER,
+    DefaultHost,
+    Member,
+)
+
+from apps.table_phasesix import bridge
+
+HOST_ID = bridge.PROVIDER_ID
+
+#: What master tables leave out (Taflor SPEC §12.2).
+MASTER_DROPS = frozenset({"players", "combat", "view-pull"})
+
+#: The table skin (a skins registry entry, ``<plugin>:<name>``).
+SKIN = "skin-phasesix:nexus"
+
+#: Thumbnail sizes of the "my character" badge and the private portrait viewer.
+TOKEN_IMAGE_GEOMETRY = "256x256"
+SHOWCASE_IMAGE_GEOMETRY = "1600x1600"
+
+#: A sample token id for the URL templates of the panels that take one.
+ANY_UUID = "00000000-0000-0000-0000-000000000000"
+
+
+def _authenticated(user):
+    return user is not None and user.is_authenticated
+
+
+def scope_role(scope, user):
+    """The role of ``user`` at a table of ``scope`` (a ``bridge.Scope``)."""
+    campaign = scope.campaign
+    if campaign is not None:
+        if _authenticated(user) and campaign.may_edit(user):
+            return ROLE_GM
+        if campaign.is_player(user):
+            return ROLE_PLAYER
+        if campaign.visibility == campaign.Visibility.PUBLIC:
+            return ROLE_VIEWER
+        return ROLE_DENIED
+    if scope.is_master and _authenticated(user) and scope.plot.may_edit(user):
+        return ROLE_GM
+    return ROLE_DENIED
+
+
+def may_preview(scope, user):
+    """Whether ``user`` may look at a master plot's table in the read-only preview: whoever
+    may read the plot's chronicle (``Plot.objects.available_to``). Campaign tables have no
+    preview."""
+    from django.contrib.auth.models import AnonymousUser
+
+    from apps.plots.models import Plot
+
+    if not scope.is_master:
+        return False
+    return (
+        Plot.objects.available_to(user or AnonymousUser())
+        .filter(pk=scope.plot.pk)
+        .exists()
+    )
+
+
+def master_plot_url(plot):
+    """The master plot's editor on the curators desk, else the desk itself."""
+    try:
+        return reverse("curators_desk:master_plot", kwargs={"pk": plot.pk})
+    except NoReverseMatch:
+        return reverse("curators_desk:dashboard")
+
+
+def id_template(name, sample):
+    """The URL of ``name`` with ``{id}`` for its ``pk``, for the page config's sheets."""
+    return reverse(f"table:{name}", kwargs={"pk": sample}).replace(
+        f"/{sample}/", "/{id}/"
+    )
+
+
+def token_image_url(obj):
+    """Thumbnail URL of the record's own image, or None without one."""
+    if not obj.image:
+        return None
+    return obj.get_image_url(geometry=TOKEN_IMAGE_GEOMETRY)
+
+
+def showcase_image_url(obj):
+    """URL of the record's whole image (uncropped, at most 1600 px), or None."""
+    from sorl.thumbnail import get_thumbnail
+
+    if not obj.image:
+        return None
+    return get_thumbnail(
+        obj.image, SHOWCASE_IMAGE_GEOMETRY, upscale=False, quality=90
+    ).url
+
+
+class PhaseSixHost(DefaultHost):
+    id = HOST_ID
+
+    # -- identity and roles ------------------------------------------------
+
+    def role_for(self, table, user):
+        return scope_role(bridge.scope_of(table), user)
+
+    def gm_user_ids(self, table):
+        """A campaign's creator; a master plot's table names none (its GMs are the
+        plot's staff), as before the switch."""
+        campaign = bridge.scope_of(table).campaign
+        if campaign is not None and campaign.created_by_id:
+            return [campaign.created_by_id]
+        return []
+
+    def members(self, table):
+        """The GM and the owners of the campaign's player characters, named
+        ``user (character, ...)`` for ``controlled_by``."""
+        campaign = bridge.scope_of(table).campaign
+        if campaign is None:
+            return []
+        members = []
+        if campaign.created_by is not None:
+            gm = campaign.created_by
+            members.append(Member(gm.pk, gm.get_username(), ROLE_GM))
+        characters = (
+            campaign.character_set.exclude(created_by=None)
+            .exclude(created_by_id=campaign.created_by_id)
+            .select_related("created_by")
+            .order_by("created_by__username", "name")
+        )
+        players = {}
+        for character in characters:
+            user = character.created_by
+            players.setdefault(user.pk, (user, []))[1].append(character.name)
+        for user_id, (user, names) in players.items():
+            name = f"{user.get_username()} ({', '.join(names)})"
+            members.append(Member(user_id, name, ROLE_PLAYER))
+        return members
+
+    # -- what a table offers ---------------------------------------------------
+
+    def table_capabilities(self, table):
+        capabilities = set(super().table_capabilities(table))
+        if bridge.scope_of(table).is_master:
+            capabilities -= MASTER_DROPS
+        return capabilities
+
+    # -- pages -------------------------------------------------------------------
+
+    def page_config(self, request, table):
+        scope = bridge.scope_of(table)
+        role = scope_role(scope, request.user)
+        identity = {}
+        if scope.campaign is not None:
+            identity["backUrl"] = scope.campaign.get_absolute_url()
+            identity["backLabel"] = str(scope.campaign)
+        elif role == ROLE_DENIED or scope.plot is None:
+            # Someone denied a master plot's table learns nothing about the plot.
+            identity["backUrl"] = reverse("plots:library")
+            identity["backLabel"] = _("Plots")
+        else:
+            identity["backUrl"] = master_plot_url(scope.plot)
+            identity["backLabel"] = str(scope.plot)
+        if scope.is_master and role == ROLE_GM:
+            identity["me"] = {"locked": True}
+        host = {"theme": {"skin": SKIN}}
+        if role in (ROLE_GM, ROLE_PLAYER):
+            # The user's characters and the sheets go to the GM and the players only
+            # (Taflor docs/reference/host.md, "Page config").
+            identity["myActors"] = self.my_actors(scope, request.user)
+            host["sheets"] = {
+                "character": id_template("character_panel", 1),
+                "foe": id_template("foe_panel", ANY_UUID),
+                "pet": id_template("pet_panel", ANY_UUID),
+                "vehicle": id_template("vehicle_panel", ANY_UUID),
+                # The panels are PhaseSix pages on the table's own origin.
+                "origins": [],
+            }
+        return {"identity": identity, "host": host}
+
+    def my_actors(self, scope, user):
+        """The user's own characters of the campaign (none at a master table)."""
+        if scope.campaign is None:
+            return []
+        characters = scope.campaign.character_set.filter(created_by=user).order_by(
+            "name"
+        )
+        return [
+            {
+                "id": character.pk,
+                "name": character.name,
+                "image_url": token_image_url(character),
+                "full_image_url": showcase_image_url(character),
+            }
+            for character in characters
+        ]

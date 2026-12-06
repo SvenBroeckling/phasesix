@@ -30,7 +30,6 @@ IMAGE_FORMATS = {
 NOT_AN_IMAGE = "The file is not a JPEG, PNG, WebP or GIF image."
 TOO_LARGE = "too_large"
 UPLOAD_URL_SALT = "apps.knowledge.upload-url"
-TABLE_UPLOAD_URL_SALT = "apps.knowledge.table-upload-url"
 UPLOAD_URL_MAX_AGE = 15 * 60
 
 

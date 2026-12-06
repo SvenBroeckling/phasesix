@@ -4,7 +4,7 @@
 
 - the campaign's plot copy with its chapters, scenes, NPCs and the handouts
   and locations only it uses (``Plot.delete_with_content``),
-- the campaign's virtual tables with their files (``apps.table.signals``),
+- the campaign's virtual tables with their files (its Taflor game, ``table_links``),
 - the campaign's homebrew that nothing outside the campaign uses,
 - the dice and game log (``Roll`` cascades) and the campaign itself.
 
@@ -26,6 +26,7 @@ from django.db.models import Case, IntegerField, Value, When
 
 from apps.homebrew.models import HomebrewModel, has_lore
 from apps.plots.lore import CHILD_ROWS, child_models
+from apps.table_phasesix import bridge
 
 
 def delete_campaign(campaign):
@@ -46,7 +47,7 @@ def delete_campaign(campaign):
         if plot is not None:
             plot.delete_with_content()
         # Before the homebrew: tokens on these tables do not keep a foe.
-        campaign.table_set.all().delete()
+        bridge.tables_of(campaign).delete()
         deleted = _release_homebrew(campaign)
         campaign.delete()
     return deleted

@@ -8,7 +8,8 @@ class Migration(migrations.Migration):
         ("campaigns", "0035_remove_scene_and_handout"),
         # Both read CampaignFoe rows (forwards or backwards).
         ("plots", "0027_campaign_npcs_and_foes_into_plots"),
-        ("table", "0014_remove_tableobject_campaign_foe"),
+        # Was apps.table's migration; Taflor's 0001 holds that schema now.
+        ("table", "0001_taflor_initial"),
     ]
 
     operations = [

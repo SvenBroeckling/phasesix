@@ -47,7 +47,7 @@ urlpatterns = [
         "content-warnings/",
         include("apps.content_warnings.urls", namespace="content_warnings"),
     ),
-    path("table/", include("apps.table.urls", namespace="table")),
+    path("table/", include("apps.table_phasesix.urls", namespace="table")),
     path("llm/", include("apps.knowledge.urls", namespace="knowledge")),
     path("search/", include("apps.search.urls", namespace="search")),
     path(

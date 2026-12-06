@@ -1,0 +1,87 @@
+import io
+
+from django.contrib.auth.models import User
+from PIL import Image
+from taflor_server import api
+
+from apps.campaigns.models import Campaign
+from apps.plots.models import Plot
+from apps.table_links.models import ObjectLink
+from apps.table_phasesix import bridge
+
+#: Taflor's models by their labels, for the tests' queries.
+Table = bridge.table_model()
+TableObject = bridge.object_model()
+
+
+def create_table_world(test):
+    """A campaign (only participants see it) with a GM, a player (one PC), a stranger and one
+    table, and a master plot with a staff editor and one table."""
+    from apps.armory.models import CurrencyMap
+    from apps.characters.models import Character, Pronoun
+    from apps.rules.models import Extension, Lineage
+
+    test.gm = User.objects.create_user("table-gm")
+    test.player = User.objects.create_user("table-player")
+    test.stranger = User.objects.create_user("table-stranger")
+    test.staff = User.objects.create_user("table-staff", is_staff=True)
+    currency = CurrencyMap.objects.create(name="Coins")
+    world = Extension.objects.create(name_de="World", identifier="world", type="w")
+    epoch = Extension.objects.create(name_de="Epoch", identifier="epoch", type="e")
+    test.campaign = Campaign.objects.create(
+        name="Table campaign",
+        created_by=test.gm,
+        world_extension=world,
+        epoch_extension=epoch,
+        currency_map=currency,
+        visibility=Campaign.Visibility.PARTICIPANTS,
+    )
+    pronoun = Pronoun.objects.create(
+        nominative_de="they",
+        dative_de="them",
+        possessive_de="their",
+        copula_verb_de="are",
+    )
+    test.character = Character.objects.create(
+        name="Player character",
+        created_by=test.player,
+        campaign=test.campaign,
+        lineage=Lineage.objects.create(name_de="Human"),
+        pronoun=pronoun,
+        currency_map=currency,
+    )
+    test.table = make_table(test.campaign, "Ruins")
+    test.master = Plot.objects.create(
+        name="Master plot",
+        created_by=test.staff,
+        world_extension=world,
+        epoch_extension=epoch,
+    )
+    test.master_table = make_table(test.master, "Manor")
+
+
+def image_bytes(size=(10, 10), image_format="PNG", mode="RGB", **options):
+    buffer = io.BytesIO()
+    Image.new(mode, size, "red").save(buffer, format=image_format, **options)
+    return buffer.getvalue()
+
+
+def make_table(record, name="Table"):
+    """A table of a campaign or plot (its game created on the way)."""
+    return api.create_table(bridge.game_for(record), name)
+
+
+def make_token(table, name="Token", **target):
+    """A token on ``table`` linked to one record, e.g. ``character=c`` or ``foe=f``
+    (``ObjectLink`` and ``TableObject.source``)."""
+    ((field, record),) = target.items()
+    kind = bridge.SOURCE_KINDS.get(field)
+    token = TableObject.objects.create(
+        table=table,
+        kind=api.KIND_TOKEN,
+        layer="tokens",
+        name=name,
+        source=bridge.source_ref(kind, record.pk).as_dict() if kind else None,
+    )
+    ObjectLink.objects.create(table_object=token, **target)
+    return token

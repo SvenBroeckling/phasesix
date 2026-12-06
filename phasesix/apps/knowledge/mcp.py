@@ -5,8 +5,7 @@ session, so CSRF does not apply. Every POST gets one ``application/json``
 answer; notifications get 202 and GET on the MCP endpoint 405. The mirror
 answers GET with Markdown and takes image uploads with PUT or POST.
 
-The upload URLs of the ``image_upload_url`` and ``table_upload_url`` tools
-stand in for the bearer token: their signature names the user and token, and
+The upload URLs of the ``image_upload_url`` tool stand in for the bearer token: their signature names the user and token, and
 they work only once.
 """
 
@@ -43,6 +42,7 @@ from django.utils.translation.trans_real import parse_accept_lang_header
 from django.views import View
 from django.views.decorators.csrf import csrf_exempt
 from django_ratelimit.core import is_ratelimited
+from taflor_server.api import remove_files_on_error
 
 from apps.knowledge import docs
 from apps.knowledge import search as site_search
@@ -55,7 +55,6 @@ from apps.knowledge.docs import (
     read_frontmatter,
 )
 from apps.knowledge.images import (
-    TABLE_UPLOAD_URL_SALT,
     TOO_LARGE,
     UPLOAD_URL_MAX_AGE,
     UPLOAD_URL_SALT,
@@ -64,12 +63,9 @@ from apps.knowledge.images import (
     too_large,
     unsign_upload,
 )
-from apps.knowledge.kinds import table_files
 from apps.knowledge.models import AccessToken
 from apps.knowledge.prompts import INSTRUCTIONS, PROMPTS
 from apps.portal.models import user_may_use_ai
-from apps.table.operations import max_upload_bytes
-from apps.table.uploads import remove_files_on_error
 from apps.worlds.middleware import renamed_world_slug
 
 logger = logging.getLogger(__name__)
@@ -236,38 +232,8 @@ TOOLS = [
         },
         "annotations": {"destructiveHint": False},
     },
-    {
-        "name": "table_upload_url",
-        "description": (
-            "Get a URL to put a map, image, audio or video file on a virtual "
-            "table, if you can run shell commands: path is the table's object "
-            "list (/tables/<id>/objects/index.md), fields are the fields its "
-            "intro lists for the kind (kind, name, position, hidden, ...; "
-            'columns and grid for a map). curl -T map.jpg "<url>" or curl -F '
-            'file=@map.jpg "<url>" uploads the file without an Authorization '
-            "header and creates the object; the answer is JSON with its path. "
-            "An image is also kept as a handout of the table's plot and a map "
-            'as a location, unless keep_as is "none" or it has no name (the '
-            "name field or the uploaded file's name); the answer's kept_as "
-            "says what was kept. "
-            "The URL works for one upload and expires after "
-            f"{UPLOAD_URL_MAX_AGE // 60} minutes. Generate maps and images as "
-            "the image prompt of the campaign's world "
-            "(/worlds/<slug>/image-prompt.md) describes."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "path": PATH_PROPERTY,
-                "fields": {
-                    "type": "object",
-                    "description": 'Field values, e.g. {"kind": "map", "columns": 30}.',
-                },
-            },
-            "required": ["path", "fields"],
-        },
-        "annotations": {"destructiveHint": False},
-    },
+    # TODO(SW-mcp): the table_upload_url tool (a map, image, audio or video file onto a
+    # table, through the Taflor docs layer).
 ]
 
 
@@ -501,23 +467,6 @@ def tool_image_upload_url(ctx, args):
     )
 
 
-def tool_table_upload_url(ctx, args):
-    doc = open_doc(ctx, _string(args, "path"))
-    fields = args.get("fields")
-    table = table_files.check_upload(doc, fields)
-    signed = sign_upload(ctx.access_token, doc.path, fields, salt=TABLE_UPLOAD_URL_SALT)
-    url = absolute_url(reverse("knowledge:table-upload", args=[signed]))
-    return (
-        f"Upload URL for a {fields['kind']} on the table {table.name}, for one "
-        f"upload within {UPLOAD_URL_MAX_AGE // 60} minutes:\n\n{url}\n\n"
-        f'Upload the file with curl -T map.jpg "{url}" or curl -F '
-        f'file=@map.jpg "{url}", without an Authorization header, at most '
-        f"{settings.TABLE_MAX_UPLOAD_MB} MB. The answer is JSON with the "
-        "object's path; the object is placed when the file arrives. A failed "
-        "upload leaves the URL usable; after a successful one, get a new URL."
-    )
-
-
 TOOL_FUNCTIONS = {
     "read": tool_read,
     "search": tool_search,
@@ -525,7 +474,6 @@ TOOL_FUNCTIONS = {
     "delete": tool_delete,
     "upload_image": tool_upload_image,
     "image_upload_url": tool_image_upload_url,
-    "table_upload_url": tool_table_upload_url,
 }
 
 
@@ -907,44 +855,9 @@ class UploadUrlView(View):
         return {"path": mirror_path(path), "image": url}
 
 
-class TableUploadUrlView(UploadUrlView):
-    """``PUT`` or ``POST /llm/table-upload/<signed>``: a ``table_upload_url`` upload.
-
-    The file comes as the raw body or the multipart field ``file``, up to
-    ``TABLE_MAX_UPLOAD_MB``; ``table_files.upload`` makes the object from
-    the signed fields. Answers 201 with the object's path and, for an image
-    or map, what it was kept as in the plot (``table_files.kept_answer``).
-    """
-
-    salt = TABLE_UPLOAD_URL_SALT
-    tool = "table_upload_url"
-    status = 201
-
-    def upload(self, ctx, request, payload):
-        file, filename, _ = receive_file(request, max_upload_bytes(), table_too_large)
-        doc = open_doc(ctx, payload["path"])
-        with remove_files_on_error(), transaction.atomic():
-            obj = table_files.upload(doc, payload["options"], file, filename)
-        path = docs.link("table-object", table=obj.table_id, id=obj.pk)
-        return {
-            "path": mirror_path(path),
-            "id": str(obj.pk),
-            "kind": obj.kind,
-            "file": absolute_url(obj.file.url),
-            **table_files.kept_answer(obj, payload["options"]),
-        }
-
-
 def mirror_path(path):
     """The mirror's URL path of the document at ``path``."""
     return reverse("knowledge:mirror-root") + path.lstrip("/")
-
-
-def table_too_large(size=None):
-    """The ``ValidationError`` (413) for a table file above ``TABLE_MAX_UPLOAD_MB``."""
-    return ValidationError(
-        f"The file is larger than {settings.TABLE_MAX_UPLOAD_MB} MB.", code=TOO_LARGE
-    )
 
 
 def upload_url_error(message, status):

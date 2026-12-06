@@ -106,6 +106,9 @@ class AdminChangelistSmokeTests(AdminSmokeTestCase):
 class AdminFormSmokeTests(AdminSmokeTestCase):
     def test_every_admin_uses_unfold(self):
         for model, model_admin in admin.site._registry.items():
+            if model._meta.app_label == "table":
+                # Taflor (taflor_server) ships its own admin.
+                continue
             with self.subTest(model=model._meta.label):
                 self.assertIsInstance(model_admin, ModelAdmin)
                 for inline in model_admin.inlines:

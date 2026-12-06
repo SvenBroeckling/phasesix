@@ -53,7 +53,6 @@ from apps.knowledge.docs import (
     searcher,
 )
 from apps.knowledge.kinds import content_warnings
-from apps.knowledge.kinds.tables import plot_tables_path, tables_line
 from apps.knowledge.kinds.world import (
     image_prompt_path,
     readable_extensions,
@@ -79,7 +78,7 @@ from apps.plots.npcs import (
 )
 from apps.plots.visibility import campaign_plot_context
 from apps.rules.models import Extension, Foe
-from apps.table.sources import campaign_foes
+from apps.table_phasesix.tokens import campaign_foes
 from apps.worlds import resolve
 
 PROMPT_NOTES = """\
@@ -772,9 +771,8 @@ class PlotConcept(PlotDoc):
                     + "\n".join(f"- {line}" for line in unassigned)
                 )
         warnings, limits_values = self.content_warning_parts(body)
-        tables = plot_tables_path(plot) if view.is_gm else None
-        if tables:
-            body.append("## Virtual tables\n\n" + tables_line(tables))
+        # TODO(SW-mcp): the "Virtual tables" section and the "tables" link, once the
+        # tables are documents again (Taflor docs layer).
         body.append(f"Everything in this plot: {link('plot-index', plot=plot.pk)}")
         world = plot_world(plot, self.user)
         fields = PLOT_FIELDS
@@ -810,7 +808,6 @@ class PlotConcept(PlotDoc):
             content_warning_catalogue=content_warnings.catalogue_path(),
             **limits_values,
             pregens=link("pregens", plot=plot.pk),
-            tables=tables,
             **view.lore_lists(),
             **view.image(plot),
         )

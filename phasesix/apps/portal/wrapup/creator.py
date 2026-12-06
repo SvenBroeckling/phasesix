@@ -9,6 +9,7 @@ from django.db.models import Count, F, Q, Subquery
 from django.db.models.functions import Coalesce
 from django.utils.formats import number_format
 from django.utils.translation import ngettext_lazy
+from taflor_server import api
 
 from apps.armory.models import Item, RiotGear, Weapon
 from apps.body_modifications.models import BodyModification
@@ -18,7 +19,7 @@ from apps.pantheon.models import Entity
 from apps.plots.models import STUB_PLOT_MARKER, Plot
 from apps.potions.models import Recipe
 from apps.rules.models import Foe, Lineage, Template
-from apps.table.models import TableObject
+from apps.table_phasesix import bridge
 from apps.worlds.models import WikiPage, WikiPageImage
 
 #: Counted models by line key, in display order. Accepted homebrew (no longer
@@ -55,20 +56,20 @@ CREATOR_EXCLUDES = {
 }
 
 #: Table objects created this soon after their table came with it: the default
-#: layout (``seed_default_table``) or a copy of a plot's table
+#: layout (``PhaseSixHost.table_created``) or a copy of a plot's table
 #: (``clone_table``), not placed by the user.
 TABLE_SEED_WINDOW = timedelta(seconds=60)
 
 #: Table object kinds worth a line, in display order (measurements are not creations).
 TABLE_OBJECT_KINDS = (
-    TableObject.KIND_MAP,
-    TableObject.KIND_TOKEN,
-    TableObject.KIND_IMAGE,
-    TableObject.KIND_PROP,
-    TableObject.KIND_PATH,
-    TableObject.KIND_NOTE,
-    TableObject.KIND_AUDIO,
-    TableObject.KIND_VIDEO,
+    api.KIND_MAP,
+    api.KIND_TOKEN,
+    api.KIND_IMAGE,
+    api.KIND_PROP,
+    api.KIND_PATH,
+    api.KIND_NOTE,
+    api.KIND_AUDIO,
+    api.KIND_VIDEO,
 )
 
 #: Keys whose count makes the user a Worldbuilder.
@@ -126,42 +127,42 @@ CREATOR_TEXTS = {
     "forum_post": ngettext_lazy(
         "%(count)s forum post", "%(count)s forum posts", "number"
     ),
-    f"table_object:{TableObject.KIND_MAP}": ngettext_lazy(
+    f"table_object:{api.KIND_MAP}": ngettext_lazy(
         "%(count)s map laid out on the table",
         "%(count)s maps laid out on the table",
         "number",
     ),
-    f"table_object:{TableObject.KIND_TOKEN}": ngettext_lazy(
+    f"table_object:{api.KIND_TOKEN}": ngettext_lazy(
         "%(count)s token placed on the table",
         "%(count)s tokens placed on the table",
         "number",
     ),
-    f"table_object:{TableObject.KIND_IMAGE}": ngettext_lazy(
+    f"table_object:{api.KIND_IMAGE}": ngettext_lazy(
         "%(count)s image shown on the table",
         "%(count)s images shown on the table",
         "number",
     ),
-    f"table_object:{TableObject.KIND_PROP}": ngettext_lazy(
+    f"table_object:{api.KIND_PROP}": ngettext_lazy(
         "%(count)s prop placed on the table",
         "%(count)s props placed on the table",
         "number",
     ),
-    f"table_object:{TableObject.KIND_PATH}": ngettext_lazy(
+    f"table_object:{api.KIND_PATH}": ngettext_lazy(
         "%(count)s path drawn on the table",
         "%(count)s paths drawn on the table",
         "number",
     ),
-    f"table_object:{TableObject.KIND_NOTE}": ngettext_lazy(
+    f"table_object:{api.KIND_NOTE}": ngettext_lazy(
         "%(count)s note pinned to the table",
         "%(count)s notes pinned to the table",
         "number",
     ),
-    f"table_object:{TableObject.KIND_AUDIO}": ngettext_lazy(
+    f"table_object:{api.KIND_AUDIO}": ngettext_lazy(
         "%(count)s sound played at the table",
         "%(count)s sounds played at the table",
         "number",
     ),
-    f"table_object:{TableObject.KIND_VIDEO}": ngettext_lazy(
+    f"table_object:{api.KIND_VIDEO}": ngettext_lazy(
         "%(count)s video shown on the table",
         "%(count)s videos shown on the table",
         "number",
@@ -239,7 +240,8 @@ def creator(user, start, end):
         .get()
     )
     by_kind = dict(
-        TableObject.objects.filter(
+        bridge.object_model()
+        .objects.filter(
             created_by=user,
             created_at__gte=start,
             created_at__lt=end,

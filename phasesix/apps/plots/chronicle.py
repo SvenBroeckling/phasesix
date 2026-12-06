@@ -127,7 +127,7 @@ def chronicle_context(plot, user, world, page_url):
     Each predefined character gets ``sheet_url``, the read-only sheet if
     ``user`` may open it (``Character.may_view_sheet``), else None. ``tables``
     are the plot's virtual tables ``user`` may look at in the read-only
-    preview (``Table.may_preview``: whoever may read this chronicle), each
+    preview (``table_phasesix.host.may_preview``: whoever may read this chronicle), each
     with ``preview_url``, which leads back to ``page_url``.
     ``content_warnings`` are the plot's, all of them, in the author's order;
     ``content_warnings_described`` tells whether one has a description (the
@@ -138,11 +138,11 @@ def chronicle_context(plot, user, world, page_url):
         pregen.sheet_url = (
             pregen.get_absolute_url() if pregen.may_view_sheet(user) else None
         )
-    tables = [
-        table
-        for table in plot.tables.select_related("plot").order_by("name", "pk")
-        if table.may_preview(user)
-    ]
+    from apps.table_phasesix import bridge
+    from apps.table_phasesix.host import may_preview
+
+    previewable = may_preview(bridge.Scope(plot=plot), user)
+    tables = list(bridge.tables_of(plot).order_by("name", "pk")) if previewable else []
     for table in tables:
         preview_url = reverse("table:preview", kwargs={"pk": table.pk})
         table.preview_url = f"{preview_url}?{urlencode({'back': page_url})}"

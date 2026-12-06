@@ -14,7 +14,7 @@ from django.http import (
     HttpResponseRedirect,
     JsonResponse,
 )
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.text import capfirst
 from django.utils.translation import gettext_lazy as _
@@ -80,8 +80,7 @@ from apps.rules.models import (
     Template,
     TemplateModifier,
 )
-from apps.table.models import Table
-from apps.table.views import TableDetailView, master_table_url
+from apps.table_phasesix import bridge
 from apps.worlds import resolve
 from apps.worlds.models import World
 
@@ -983,32 +982,34 @@ class GenerateHomebrewImageView(View):
         return render_review_form(request, obj, refreshed_form)
 
 
+def master_table_url(master, table):
+    """Where staff edit a master plot's table: its page on the curators desk
+    (``curators_desk:master_table``), so the URL says where they are."""
+    return reverse(
+        "curators_desk:master_table", kwargs={"pk": master.pk, "table_pk": table.pk}
+    )
+
+
 def master_table_urls(master):
-    """Where to open a master's table, or create one (``apps.table``)."""
-    # ``tables`` is prefetched for the list, so take the first one from it.
-    tables = master.tables.all()
-    if tables:
-        return master_table_url(tables[0]), None
+    """Where to open a master's table, or create one."""
+    table = bridge.tables_of(master).order_by("name", "pk").first()
+    if table is not None:
+        return master_table_url(master, table), None
     return None, reverse("table:create_master_table", kwargs={"pk": master.pk})
 
 
-class MasterTableView(TableDetailView):
+class MasterTableView(View):
     """A master plot's table, where staff prepare it for adopting campaigns.
 
-    The table page itself, at an address of the desk: ``/table/<pk>/`` of a
-    master only leads here (staff) or to the preview (everyone else). Its
-    socket and endpoints stay the table app's.
+    TODO(SW-pages): the table page at an address of the desk (and ``/table/<pk>/`` of a
+    master leading here for staff, to the preview for everyone else). Until then it
+    leads to the table page; the host opens it locked for the master's editors.
     """
 
-    def get_table(self):
-        return get_object_or_404(
-            Table.objects.select_related("campaign", "plot"),
-            pk=self.kwargs["table_pk"],
-            plot__in=Plot.objects.templates().filter(pk=self.kwargs["pk"]),
-        )
-
-    def elsewhere(self):
-        return None
+    def get(self, request, pk, table_pk):
+        master = get_object_or_404(Plot.objects.templates(), pk=pk)
+        table = get_object_or_404(bridge.tables_of(master), pk=table_pk)
+        return redirect(reverse("table:detail", kwargs={"pk": table.pk}))
 
 
 class MasterPlotsView(TemplateView):
@@ -1024,7 +1025,7 @@ class MasterPlotsView(TemplateView):
             .select_related(
                 "world_extension", "epoch_extension", "homebrew_campaign", "created_by"
             )
-            .prefetch_related("extensions", "tables")
+            .prefetch_related("extensions")
             .annotate(adoption_count=Count("plot", distinct=True))
             .with_has_pregens()
         )
@@ -1155,7 +1156,7 @@ def master_plot_queryset():
     return (
         Plot.objects.templates()
         .select_related("homebrew_campaign", "world_extension", "epoch_extension")
-        .prefetch_related("extensions", "tables")
+        .prefetch_related("extensions")
     )
 
 

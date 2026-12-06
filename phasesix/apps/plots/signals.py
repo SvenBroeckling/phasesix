@@ -52,7 +52,7 @@ def pool_created_link(sender, instance, created, raw=False, **kwargs):
 def remove_deleted_image(sender, instance, using, **kwargs):
     """Delete the image of a deleted handout or location once committed.
 
-    Copies (``Plot.clone``, ``apps.table.plot_items.create_plot_item``) get
+    Copies (``Plot.clone``, keeping a table image as a handout or location) get
     files of their own, but older rows may share one: a file another
     handout or location names stays.
     """

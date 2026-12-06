@@ -870,10 +870,14 @@ class Character(
         owner no longer controls them, ``user`` (a new player; None when the
         character goes back to the plot) does. Controllers the game master
         added by hand stay."""
-        from apps.table.models import TableObject
+        from apps.table_phasesix import bridge
 
+        # TODO(SW-tokens): ``controlled_by`` is no stable field of Taflor's API; the
+        # host's members and the token sources' owners decide control there.
+        TableObject = bridge.object_model()
         tokens = TableObject.objects.filter(
-            models.Q(character=self) | models.Q(character_foe__character=self)
+            models.Q(phasesix_link__character=self)
+            | models.Q(phasesix_link__character_foe__character=self)
         ).values_list("pk", flat=True)
         controllers = TableObject.controlled_by.through.objects
         if previous_owner_id is not None:

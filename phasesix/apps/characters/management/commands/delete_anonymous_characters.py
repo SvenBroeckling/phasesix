@@ -23,7 +23,7 @@ def anonymous_characters(older_than_hours):
         may_appear_on_start_page=False,
         worldleadimage__isnull=True,
         wikipageembedding__isnull=True,
-        tableobject__isnull=True,
+        table_object_links__isnull=True,
         created_at__lt=cutoff,
     ).distinct()
 

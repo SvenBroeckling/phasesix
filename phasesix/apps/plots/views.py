@@ -1067,7 +1067,9 @@ class XhrMasterPlotView(CampaignPlotMasterMixin, FormView):
         return self.preview
 
     def get_form_kwargs(self):
-        has_table = self.plot.campaign.table_set.exists()
+        from apps.table_phasesix import bridge
+
+        has_table = bridge.tables_of(self.plot.campaign).exists()
         return {
             **super().get_form_kwargs(),
             "has_table": has_table,
