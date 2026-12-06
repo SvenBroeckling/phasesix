@@ -608,3 +608,6 @@ OAUTH2_PROVIDER = {
     "REFRESH_TOKEN_REUSE_PROTECTION": True,
     "REQUEST_APPROVAL_PROMPT": "auto",
 }
+# W008 warns that DOT allows http redirect URIs. http has to stay allowed for loopback test
+# instances (RFC 8252); apps.oidc.redirects refuses http on any other host, admin clients included.
+SILENCED_SYSTEM_CHECKS = ["oauth2_provider.W008"]

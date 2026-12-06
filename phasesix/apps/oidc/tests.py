@@ -150,6 +150,7 @@ class CodeFlowTest(OidcTestCase):
                     "preferred_username": "Player",
                     "name": "Player",
                     "email": "player@example.com",
+                    "email_verified": False,
                 },
             )
         self.assertEqual(subs, [str(self.player.pk)] * 2)
@@ -211,6 +212,8 @@ class CodeFlowTest(OidcTestCase):
         refused_redirects = {
             "unregistered redirect": (client, "https://evil.example/callback"),
             "non-https redirect": (http_client, "http://taflor.example/callback"),
+            # Without redirect_uri the client's first URI would be used unchecked.
+            "non-https default redirect": (http_client, None),
         }
         for label, (app, redirect_uri) in refused_redirects.items():
             with self.subTest(label):
