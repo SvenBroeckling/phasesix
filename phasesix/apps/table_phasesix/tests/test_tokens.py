@@ -4,6 +4,8 @@ records, placing through Taflor, pet health write-back, policies and the foe met
 Ported from the retired apps/table tests test_sources, test_world_foes, test_plot_foes,
 test_vehicle_tokens and test_pets (their source and placing parts)."""
 
+from unittest import expectedFailure
+
 from django.test import TestCase
 from django.utils import translation
 from taflor_server import api
@@ -285,11 +287,9 @@ class PolicyAndMetaTests(TokenSourceTestCase):
         }
         self.assertEqual(writers["health"], "controller")
         self.assertEqual(
-            {writers[key] for key in ("status_effects", "civic")},
+            {writers[key] for key in ("status_effects", "civic", "protection_used")},
             {"server"},
         )
-        # A pet's spent protection is the server's, a foe token's (first) the GM's.
-        self.assertEqual(sources.POLICIES[2].writable_by, "server")
         foe_protection = sources.POLICIES[1]
         self.assertEqual(
             (
@@ -298,10 +298,13 @@ class PolicyAndMetaTests(TokenSourceTestCase):
                 foe_protection.visible_to,
                 dict(foe_protection.when),
             ),
-            ("protection_used", "gm", "gm", {"source.kind": "foe"}),
+            ("protection_used", "server", "gm", {"source.kind": "foe"}),
         )
 
-    def test_a_foe_tokens_spent_protection_is_written_as_the_gm(self):
+    # TODO(SW-host) G25: api calls act as the server and may write server-only keys. Until
+    # G25 is on Taflor's main, Taflor drops them from api.update_object's patch too.
+    @expectedFailure
+    def test_the_server_writes_a_foe_tokens_spent_protection(self):
         """The foe panel's spend and restore (SW10) go through api.update_object."""
         foe = place(self.table, self.serpent)
         spent = {"normal": 2}

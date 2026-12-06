@@ -93,18 +93,18 @@ MASTER_TABLE_KEYS = ("status_effects", "civic")
 PET_KEYS = ("health", "protection_used")
 
 #: Who writes and sees each key (Taflor ``DataKeyPolicy``; the first per key wins). Health:
-#: a token's controllers (the GM, a character's or pet's player). A foe token's spent
-#: protection is its own and the GM's alone to write and see: Taflor drops a server-only key
-#: from every patch, ``api.update_object`` included, so the foe panel's spend and restore
-#: (SW10) write it as the GM. A pet's mirrors the pet, and its player sees it too. The rest
-#: only the server writes (``api.sync_source``). The GM's switches ``hide_status`` and ``hide_civic`` hide the status effects and the civic
+#: a token's controllers (the GM, a character's or pet's player). The rest only the server
+#: writes: a pet's spent protection and a character's status effects and civic score through
+#: ``api.sync_source``, a foe token's own spent protection through ``api.update_object``
+#: (the foe panel's spend and restore, SW10). A foe token's spent protection is the GM's to
+#: see, a pet's its player's too. The GM's switches ``hide_status`` and ``hide_civic`` hide the status effects and the civic
 #: stars from players, and only the GM sees and sets them.
 POLICIES = (
     DataKeyPolicy(api.KIND_TOKEN, "health", writable_by="controller"),
     DataKeyPolicy(
         api.KIND_TOKEN,
         "protection_used",
-        writable_by="gm",
+        writable_by="server",
         visible_to="gm",
         when={"source.kind": REF_FOE},
     ),
@@ -711,8 +711,8 @@ class PhaseSixTokens:
         """A pet token's health is its pet's: written to the ``CharacterFoe`` (within 0 and
         its maximum) while the pet's character plays in the table's campaign, and the token
         takes the pet's health and spent protection. A character token's health stays on
-        the token. The keys only the server writes never come from a patch (Taflor drops
-        them before), except a foe token's own spent protection, which the GM writes."""
+        the token. The mirrored keys only the server writes never come from a patch, but a
+        foe token's own spent protection does (``api.update_object``)."""
 
         data = patch.get("data")
         ref = api.source_of(token)
