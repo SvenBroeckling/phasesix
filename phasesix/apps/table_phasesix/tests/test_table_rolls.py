@@ -283,3 +283,116 @@ class SheetRollTests(TestCase):
         self.assertIsNone(self.roll())
         self.assertFalse(Roll.objects.exists())
         group_send.assert_not_called()
+
+
+@mock.patch("apps.campaigns.consumers._send_to_channel")
+@mock.patch("taflor_server.protocol.group_send")
+@mock.patch("apps.campaigns.consumers.requests.post")
+class TableRollDiscordTests(TestCase):
+    """Rolls made at a table reach the campaign's Discord as the sheet's rolls do."""
+
+    @classmethod
+    def setUpTestData(cls):
+        HostDiceTests.setUpTestData.__func__(cls)
+        Campaign.objects.filter(pk=cls.campaign.pk).update(
+            discord_integration=True,
+            discord_webhook_url="https://discord.example/api/webhooks/1/token",
+        )
+        cls.campaign.refresh_from_db()
+
+    def table_roll(self, user, token=None, actor=None, header="", initiative=False):
+        system = PhaseSixHost().dice_system(self.table)
+        result = system.evaluate(system.parse("3d6+1"), {}, random.Random(3))
+        with self.captureOnCommitCallbacks(execute=True):
+            api.broadcast_roll(
+                self.table,
+                result,
+                user,
+                name=token.name if token is not None else None,
+                header=header,
+                token=token,
+                actor=actor,
+                record=True,
+                initiative=initiative,
+            )
+        return Roll.objects.latest("pk"), result
+
+    def posted(self, post):
+        (call,) = post.call_args_list
+        return call.kwargs["json"]
+
+    def test_a_tray_roll_for_a_character_goes_to_discord(self, post, *_):
+        actor = bridge.source_ref("character", self.character.pk)
+        roll, result = self.table_roll(self.player, actor=actor, header="Shooting")
+
+        self.assertEqual(roll.character, self.character)
+        sent = self.posted(post)
+        self.assertEqual(post.call_args.args[0], self.campaign.discord_webhook_url)
+        self.assertEqual(sent["username"], self.character.name)
+        dice_list = ", ".join(str(v) for v in roll.get_dice_list())
+        self.assertEqual(
+            sent["content"], f"**Shooting** {dice_list}+1 = {result.total}"
+        )
+        self.assertIn("avatar_url", sent)
+
+    @translation.override("en")
+    def test_initiative_rolls_of_a_foe_and_a_pet_name_their_token(self, post, *_):
+        wolf = make_token(self.table, "Wolf", foe=self.foe)
+        self.table_roll(self.gm, token=wolf, header="Initiative", initiative=True)
+        sent = self.posted(post)
+        self.assertEqual(sent["username"], self.campaign.name)
+        self.assertTrue(sent["content"].startswith("**Wolf: Initiative** "))
+
+        post.reset_mock()
+        hound = make_token(self.table, "Hound", character_foe=self.pet)
+        roll, _result = self.table_roll(
+            self.player, token=hound, header="Initiative", initiative=True
+        )
+        self.assertEqual(roll.character_foe, self.pet)
+        sent = self.posted(post)
+        self.assertEqual(sent["username"], self.character.name)
+        self.assertTrue(sent["content"].startswith("**Hound: Initiative** "))
+        # The stored roll keeps the table's header.
+        roll.refresh_from_db()
+        self.assertEqual(roll.header, "Initiative")
+
+    def test_a_roll_for_a_hidden_token_stays_off_discord(self, post, *_):
+        wolf = make_token(self.table, "Wolf", foe=self.foe)
+        api.update_object(self.table, wolf.pk, {"hidden": True})
+        wolf.refresh_from_db()
+        roll, _result = self.table_roll(
+            self.gm, token=wolf, header="Initiative", initiative=True
+        )
+        self.assertTrue(roll.entry["hidden"])
+        post.assert_not_called()
+
+    def test_a_discord_failure_keeps_the_roll(self, post, *_):
+        post.side_effect = ConnectionError("Discord is down")
+        with self.assertLogs("apps.campaigns.consumers", "ERROR"):
+            roll, _result = self.table_roll(self.gm, header="Luck")
+        self.assertEqual(roll.header, "Luck")
+        self.assertTrue(Roll.objects.filter(pk=roll.pk).exists())
+        # Not even an error of the sender itself breaks the roll.
+        with (
+            mock.patch(
+                "apps.campaigns.consumers._send_to_discord",
+                side_effect=RuntimeError("broken"),
+            ),
+            # A robust on-commit callback: Django logs the error.
+            self.assertLogs("django", "ERROR"),
+        ):
+            roll, _result = self.table_roll(self.gm, header="Again")
+        self.assertEqual(roll.header, "Again")
+
+    def test_a_campaign_without_the_integration_posts_nothing(self, post, *_):
+        Campaign.objects.filter(pk=self.campaign.pk).update(discord_integration=False)
+        roll, _result = self.table_roll(self.gm, header="Luck")
+        self.assertEqual(roll.header, "Luck")
+        post.assert_not_called()
+
+    def test_a_sheet_roll_on_two_tables_goes_to_discord_once(self, post, *_):
+        make_table(self.campaign, "Second table")
+        with self.captureOnCommitCallbacks(execute=True):
+            send_roll(self.character.pk, "3d6", "Shooting", "")
+        self.assertEqual(post.call_count, 1)
+        self.assertEqual(self.posted(post)["username"], self.character.name)

@@ -12,6 +12,8 @@ User-facing changes of PhaseSix, newest first. The format follows
 - A pet's initiative roll from its sheet counts in the combat again when the pet's token is
   in it. Only the first roll counts, as before the switch to Taflor.
 - After a reload, the GM's table still shows which pictures were kept as a handout or location.
+- Rolls on the table go to the campaign's Discord again: dice tray rolls and initiative, as
+  before the switch to Taflor. A roll for a hidden token stays off Discord.
 
 ## [0.6.0] - 2026-12-06
 
