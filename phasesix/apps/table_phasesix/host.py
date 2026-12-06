@@ -26,9 +26,8 @@ Not ported yet, each marked where it belongs:
 - TODO(SW-rolls): the roll log over ``campaigns.Roll`` (and with it the capability ``rolls``).
 - TODO(SW-props): ``table_props``, the props of the scope's extensions (``PropExtension``).
 - TODO(SW-defaults): ``table_created``, the default layout of a new table.
-- TODO(SW-skins): the skin ``skin-phasesix:nexus`` ships with the host's client plugins in
-  ``plugins/`` (TABLE_HOST_PLUGIN_DIRS, G1);
-  until then the client falls back to its own look.
+- TODO(SW-skins): the skin by the request's brand (see ``SKIN``); the four skins are in
+  ``plugins/skin-phasesix`` (TABLE_HOST_PLUGIN_DIRS).
 """
 
 from django.urls import NoReverseMatch, reverse
