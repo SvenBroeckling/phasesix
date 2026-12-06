@@ -1,6 +1,8 @@
 """PhaseSix's part of the table documents (``apps.table_phasesix.docs``) through the MCP.
 
-The token and library providers are stand-ins until SW4 and SW5 port PhaseSix's.
+``TableDocsTest`` puts stand-in token and library providers in, so it tests the documents
+and creators apart from PhaseSix's providers. ``TableMcpSmokeTest`` runs them with the
+real ones (``providers.tokens``, ``providers.adventure``, ``providers.world``).
 """
 
 import re
@@ -20,9 +22,11 @@ from apps.knowledge.tests.utils import (
     create_user,
     image_bytes,
 )
-from apps.plots.models import Handout
-from apps.table_links.models import ObjectLink
+from apps.plots.models import Handout, PlotElement
+from apps.rules.models import Extension, Foe, FoeType
+from apps.table_phasesix import bridge
 from apps.table_phasesix.host import PhaseSixHost
+from apps.table_phasesix.tests.test_props import make_prop
 from apps.table_phasesix.tests.utils import TableObject, make_table
 
 
@@ -34,7 +38,11 @@ class FakeTokens:
 
     def list(self, table, user, query, kind, filters):
         ref = SourceRef(self.id, "character", "7")
-        return [SourceEntry(ref, "Ayla", detail="PC", health=(3, 5))]
+        return [
+            SourceEntry(ref, "Ayla", detail="PC", health=(3, 5)),
+            # A player renamed what they control: a name stays on its line.
+            SourceEntry(SourceRef(self.id, "character", "8"), "Bo\n# Hacked"),
+        ]
 
     def resolve(self, table, ref):
         if (ref.kind, ref.id) != ("character", "7"):
@@ -123,6 +131,9 @@ class TableDocsTest(KnowledgeTestCase):
         for name, value in (
             ("token_providers", lambda host, table: [self.tokens]),
             ("library_providers", lambda host, table: self.libraries),
+            # New tables start empty here: the fake tokens can't seed PhaseSix's
+            # (test_defaults covers the starting layout).
+            ("table_created", lambda host, table, user: None),
         ):
             patcher = mock.patch.object(PhaseSixHost, name, value)
             patcher.start()
@@ -163,7 +174,7 @@ class TableDocsTest(KnowledgeTestCase):
         # A handout an object is kept as.
         handout = Handout.objects.create(plot=self.plot, name="Letter")
         obj = api.create_object(self.table, self.user, api.KIND_NOTE, {"x": 0, "y": 0})
-        ObjectLink.objects.create(table_object=obj, handout=handout)
+        bridge.link_plot_item(obj, handout)
         values, _text = self.read(f"/tables/{self.table.pk}/objects/{obj.pk}.md")
         self.assertEqual(
             values["plot_item"],
@@ -208,6 +219,8 @@ class TableDocsTest(KnowledgeTestCase):
         values, text = self.read(path)
         self.assertEqual(values["objects"], self.objects_path)
         self.assertIn("* `character 7`: Ayla (health 3/5, PC)", text)
+        self.assertIn("* `character 8`: Bo # Hacked", text)
+        self.assertNotIn("\n# Hacked", text)
         self.assertIn("* `handout 3`: Letter (note, in Chapter 1)", text)
         self.assertIn("* `wiki 5`: Harbour (image)", text)
 
@@ -216,6 +229,7 @@ class TableDocsTest(KnowledgeTestCase):
             _values, text = self.read(path)
         self.assertIn("no token sources yet", text)
         self.assertIn("no libraries yet", text)
+        self.assertIn("This table offers no props.", text)
         text = self.call("read", token=self.player_token, path=path, expect_error=True)
         self.assertIn("Only the game master", text)
 
@@ -299,3 +313,63 @@ class TableDocsTest(KnowledgeTestCase):
             expect_error=True,
         )
         self.assertIn("keep_as: one of handout, location, none", text)
+
+
+class TableMcpSmokeTest(KnowledgeTestCase):
+    """The table documents with PhaseSix's own providers: read the table and sources.md,
+    place a character's and a foe's token, a prop and a plot element's GM notes."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.player = create_user("player")
+        cls.campaign = create_campaign("Bernstedt", cls.user, players=[cls.player])
+        cls.pc = cls.campaign.character_set.get()
+        cls.plot = create_plot("Heist", cls.user, campaign=cls.campaign)
+        cls.element = PlotElement.objects.create(
+            plot=cls.plot, name="Vault", gm_notes="The guard sleeps."
+        )
+        cls.wolf = Foe.objects.create(
+            name_en="Wolf", type=FoeType.objects.create(name_en="Beasts")
+        )
+        cls.wolf.extensions.set([cls.campaign.world_extension])
+        core = Extension.objects.create(
+            name_de="Core", identifier="core", type="x", is_mandatory=True
+        )
+        make_prop("lantern", core)
+        cls.table = make_table(cls.campaign, "Ruins")
+        cls.objects_path = f"/tables/{cls.table.pk}/objects/index.md"
+
+    def write(self, fields):
+        with self.captureOnCommitCallbacks(execute=True):
+            answer = self.call("write", path=self.objects_path, fields=fields)
+        object_id = re.search(r"/objects/([0-9a-f-]{36})\.md", answer)[1]
+        return TableObject.objects.get(pk=object_id)
+
+    def test_read_the_table_and_its_sources_and_place_from_them(self):
+        text = self.call("read", path=f"/tables/{self.table.pk}.md")
+        self.assertIn("Virtual table of the campaign Bernstedt", text)
+
+        text = self.call("read", path=f"/tables/{self.table.pk}/sources.md")
+        for line in (
+            f"* `character {self.pc.pk}`: {self.pc.name}",
+            f"* `foe {self.wolf.pk}`: Wolf",
+            "* `lantern`: Lantern",
+            f"* `gm_notes:{self.element.pk}`: Vault",
+        ):
+            with self.subTest(line=line):
+                self.assertIn(line, text)
+
+        pc = self.write({"kind": "token", "source": f"character {self.pc.pk}"})
+        self.assertEqual(
+            api.source_of(pc), SourceRef("phasesix", "character", str(self.pc.pk))
+        )
+        # Its player controls it, as the record's owner.
+        shape = api.shape_objects(self.table, [pc], for_gm=True)[0]
+        self.assertEqual(shape["owner"]["user_ids"], [self.player.pk])
+        wolf = self.write({"kind": "token", "source": f"foe {self.wolf.pk}"})
+        self.assertEqual((wolf.name, wolf.data["health"]["value"]), ("Wolf", 6))
+        prop = self.write({"kind": "prop", "prop": "lantern"})
+        self.assertEqual((prop.kind, prop.data["prop"]), (api.KIND_PROP, "lantern"))
+        notes = self.write({"kind": "plot_item", "item": f"gm_notes:{self.element.pk}"})
+        self.assertEqual((notes.kind, notes.name), (api.KIND_GMINFO, "Vault"))

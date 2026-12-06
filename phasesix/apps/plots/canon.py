@@ -105,7 +105,7 @@ def _uses(plot, table):
         [
             Foe.objects.filter(plots=plot).values("pk"),
             bridge.sourced_pks(
-                "foe", tables=bridge.table_model().objects.filter(tables)
+                "foe", tables=bridge.table_model().objects.filter(tables).values("pk")
             ),
         ]
     )
