@@ -2,13 +2,15 @@
 server accepts, the ones every table needs are on, and collectstatic serves their files.
 
 Their client code has node tests of its own (``plugins/<id>/tests``, run with
-``node --test 'apps/table_phasesix/plugins/*/tests/test_*.mjs'`` from this folder)."""
+``node --test 'apps/table_phasesix/plugins/*/tests/test_*.mjs'`` from this folder). A code
+plugin's ``_bundle/`` is built with Taflor's bundler (RELEASING.md, "The table plugin bundle")."""
 
 from pathlib import Path
 
 from django.conf import settings
 from django.contrib.staticfiles import finders
-from django.test import SimpleTestCase
+from django.core import checks
+from django.test import SimpleTestCase, override_settings
 from taflor_server import bundled
 
 from apps.table_phasesix import brand
@@ -78,3 +80,13 @@ class HostPluginTests(SimpleTestCase):
             [path for path in listed if "/tests/" in path or "/_testing/" in path]
         )
         self.assertFalse(finders.find("table/plugins/phasesix/tests/test_main.mjs"))
+
+    @override_settings(DEBUG=False, TAFLOR_PLUGIN_BUNDLES="auto")
+    def test_the_code_plugins_run_their_bundles(self):
+        """A release runs each code plugin's ``_bundle/``. A source changed since the last
+        build makes it stale, and the table loads the source modules (``taflor_server.W001``):
+        rebuild it as RELEASING.md says."""
+        found = checks.run_checks(tags=[checks.Tags.staticfiles])
+        self.assertEqual(
+            [message.msg for message in found if message.id == "taflor_server.W001"], []
+        )

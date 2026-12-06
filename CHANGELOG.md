@@ -6,6 +6,49 @@ User-facing changes of PhaseSix, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-08
+
+### Table
+- The virtual table runs on Taflor 0.6.0, the table that was split off from PhaseSix as a VTT of
+  its own. Campaign tables and master tables keep their maps, tokens, notes, dice and fog of war.
+  Tokens still follow their characters, foes, pets and vehicles.
+- Each brand domain opens the table in its own skin: PhaseSix, Nexus, Tirakan and Sternlos.
+- A roll from a character sheet shows up once in the dice log of every table of the campaign.
+- Staff open a master plot's table on the curators desk. The read-only preview of a master table
+  is only for those who may read its chronicle.
+- Someone who may not join a table gets a way back to the start page.
+- A picture kept as a handout or location follows when the handout or location is renamed or
+  deleted.
+- A new campaign table starts as before: the campaign's picture as a locked map, the player
+  characters' tokens, a welcome note, and a hidden GM note with the plot's NPCs and foes as hidden
+  tokens. Master tables start empty.
+- Adopting a master plot copies its tables with their tokens, handouts and locations. Deleting a
+  campaign or plot deletes its tables and their files.
+
+### Accounts
+- Log in with PhaseSix: PhaseSix is an OpenID Connect issuer now. Under `/oidc/clients/` you
+  register your own Taflor instances, and people log in there with their PhaseSix account. The
+  login page names the instance and says that a user registered it and PhaseSix has not verified
+  it.
+
+### MCP
+- Tables are documents again under `/tables/<id>.md`, now on Taflor's documents. A table's
+  `sources.md` lists the characters, foes, pets, vehicles, props and library entries you can
+  place. A table created through the MCP gets the same starting layout as one created on the site.
+
+### Removed
+- The sandbox table at `/table/try/` is gone, and so are the links to it on the start page, in
+  the footer and on the activation page.
+
+### Operations
+- The upgrade needs 0.5.2 (pass 1) first. `migrate.sh` runs `taflor_adopt_tables` before
+  `migrate`, which then applies Taflor's own migrations and PhaseSix's links to it.
+- Releases install `taflor-server` 0.6.0 from PyPI.
+
+<!-- TODO(SW15a): SW10 is still in flight, the orchestrator fills it in before the release:
+- SW10: sheets and panels on the table (character, foe, pet and vehicle panels).
+-->
+
 ## [0.5.2] - 2026-12-06
 
 ### Table
@@ -79,7 +122,8 @@ User-facing changes of PhaseSix, newest first. The format follows
 ## [0.3.0] - 2026-10-13
 - First tagged release.
 
-[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.5.2...main
+[Unreleased]: https://lorebase.eu/sven/phasesix/compare/0.6.0...main
+[0.6.0]: https://lorebase.eu/sven/phasesix/compare/0.5.2...0.6.0
 [0.5.2]: https://lorebase.eu/sven/phasesix/compare/0.5.1...0.5.2
 [0.5.1]: https://lorebase.eu/sven/phasesix/compare/0.5.0...0.5.1
 [0.5.0]: https://lorebase.eu/sven/phasesix/compare/0.4.0...0.5.0

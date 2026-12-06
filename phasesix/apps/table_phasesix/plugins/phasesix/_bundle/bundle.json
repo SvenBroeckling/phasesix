@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "plugin": "phasesix",
+  "entry": "main.js",
+  "sources": "94577485d60836d1c0cd8723d4c17a5a2138e0cd2b77591923b4d648e84a69fe",
+  "bundler": "esbuild@0.28.2",
+  "files": [
+    "main.js",
+    "main.js.map"
+  ]
+}

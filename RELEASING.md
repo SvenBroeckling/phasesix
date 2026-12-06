@@ -13,8 +13,10 @@ PhaseSix is a website, not a library, so the numbers describe what changes for u
 
 - **patch** (`0.5.1`): fixes only; no new features, no schema migrations.
 - **minor** (`0.6.0`): new features, or migrations that keep existing data and links working.
-- **major** (`1.0.0`): breaking changes for users or data. Examples are removed features, data that
-  is converted with downtime, or the switch of the virtual table to Taflor.
+  The switch of the virtual table to Taflor was 0.6.0: tables, tokens and links came over, and
+  only the sandbox table went.
+- **major** (`1.0.0`): breaking changes for users or data, such as removing a feature people rely
+  on, or converting data with downtime that a rollback can't undo.
 
 ## Steps
 
@@ -34,6 +36,24 @@ PhaseSix is a website, not a library, so the numbers describe what changes for u
 8. Deploy on the production host with `deploy.sh` and check the footer or `/healthz` for the new
    version.
 9. Report the release (number, date and 2-3 lines) to the coordinator.
+
+## The table plugin bundle
+
+PhaseSix's code plugin for the table (`apps/table_phasesix/plugins/phasesix/`) runs from its
+`_bundle/` in production. When its sources change, the bundle is stale, the table loads the
+source modules (slower) and `test_the_code_plugins_run_their_bundles` fails. Rebuild it with the
+bundler of the Taflor version in `uv.lock`, from a Taflor checkout at that tag, and commit
+`_bundle/` with the change:
+
+```sh
+cd <taflor checkout at the pinned tag>
+npm ci --ignore-scripts --prefix scripts/bundle
+node scripts/bundle/bundle-plugins.mjs --plugins <phasesix>/phasesix/apps/table_phasesix/plugins
+node scripts/bundle/bundle-plugins.mjs --plugins <phasesix>/phasesix/apps/table_phasesix/plugins --check
+```
+
+Skins (`skin-phasesix`) have no code and need no bundle. Rebuild the bundle as well when the
+Taflor pin changes, because the bundler belongs to the Taflor version.
 
 ## Pinning a release on the server
 
