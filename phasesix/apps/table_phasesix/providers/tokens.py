@@ -388,7 +388,12 @@ def remembered_states():
     The states are keyed by source and ``modified_at`` and live as long as the block, so
     open it only around work that reads its sources fresh at the start and changes none
     of them (``signals.tokens.sync_tokens``, seeding a table). Nested blocks share the
-    outer one's states."""
+    outer one's states.
+
+    Inside a block a source's state changes only with its ``modified_at``. These
+    changes are not seen there: a save that doesn't touch ``modified_at``
+    (``update_fields`` without it), a queryset ``update()``, and a change of a related
+    row (an attribute, an item, a status effect) that doesn't save the source."""
     if _STATES.get() is not None:
         yield
         return

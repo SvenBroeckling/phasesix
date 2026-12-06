@@ -20,8 +20,14 @@ entry shape. Whether their token was hidden is unknown, so they name no
 roller and no actor.
 """
 
+import logging
+
+from django.db import transaction
+
 from apps.campaigns.models import Roll
 from apps.table_phasesix import dice
+
+logger = logging.getLogger(__name__)
 
 #: The ``visibility`` of a roll everyone at the table sees.
 OPEN = "all"
@@ -35,14 +41,30 @@ class CampaignRollLog:
         self.campaign = campaign
 
     def record(self, game, table, user, actor, result, visibility, entry):
+        """Store the roll; None when it isn't logged. It never raises: an error here
+        would stop the roll in Taflor (no broadcast, and the later tokens of an
+        initiative request don't roll), so a roll that can't be stored still shows
+        and is only missing from the log. Taflor's tray rolls are always ``"all"``
+        and never ``hidden``; a token's initiative may be hidden."""
         if visibility != OPEN:
             return None
-        character, pet = rolling_character(self.campaign, actor)
-        roll = record(self.campaign, entry, character=character, character_foe=pet)
-        if not entry.get("hidden"):
-            from apps.campaigns.consumers import queue_discord_post
+        try:
+            # A savepoint, in case a caller has a transaction open (socket paths
+            # run in autocommit).
+            with transaction.atomic():
+                character, pet = rolling_character(self.campaign, actor)
+                roll = record(
+                    self.campaign, entry, character=character, character_foe=pet
+                )
+                if not entry.get("hidden"):
+                    from apps.campaigns.consumers import queue_discord_post
 
-            queue_discord_post(roll, discord_header(roll, character, entry))
+                    queue_discord_post(roll, discord_header(roll, character, entry))
+        except Exception:
+            logger.exception(
+                "Campaign %s: a table roll could not be logged", self.campaign.pk
+            )
+            return None
         return roll
 
     def history(self, game, user, cursor, limit):

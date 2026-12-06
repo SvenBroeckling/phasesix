@@ -4,8 +4,10 @@ sheet rolls through ``api.broadcast_game_roll`` into the roll log."""
 import random
 from unittest import mock
 
+from django.db import DatabaseError
 from django.test import TestCase
 from django.utils import translation
+from kombu.exceptions import OperationalError
 from taflor_server import api
 from taflor_server.host import InitiativeSpec, RollResult
 
@@ -300,9 +302,12 @@ class TableRollDiscordTests(TestCase):
         )
         cls.campaign.refresh_from_db()
 
-    def table_roll(self, user, token=None, actor=None, header="", initiative=False):
+    def evaluate(self):
         system = PhaseSixHost().dice_system(self.table)
-        result = system.evaluate(system.parse("3d6+1"), {}, random.Random(3))
+        return system.evaluate(system.parse("3d6+1"), {}, random.Random(3))
+
+    def table_roll(self, user, token=None, actor=None, header="", initiative=False):
+        result = self.evaluate()
         with self.captureOnCommitCallbacks(execute=True):
             api.broadcast_roll(
                 self.table,
@@ -386,19 +391,58 @@ class TableRollDiscordTests(TestCase):
 
     def test_record_queues_the_post_and_never_posts_itself(self, post, *_):
         hound = make_token(self.table, "Hound", character_foe=self.pet)
-        with mock.patch("apps.campaigns.tasks.post_roll_to_discord.delay") as delay:
+        with mock.patch(
+            "apps.campaigns.tasks.post_roll_to_discord.apply_async"
+        ) as queue:
             roll, _result = self.table_roll(
                 self.player, token=hound, header="Initiative", initiative=True
             )
-        delay.assert_called_once_with(roll.pk, "Hound: Initiative")
+        # Without retries: a dead broker must not hold up each roll.
+        queue.assert_called_once_with((roll.pk, "Hound: Initiative"), retry=False)
         post.assert_not_called()
 
         # Before the commit nothing is queued at all.
-        system = PhaseSixHost().dice_system(self.table)
-        result = system.evaluate(system.parse("1d6"), {}, random.Random(1))
-        with mock.patch("apps.campaigns.tasks.post_roll_to_discord.delay") as delay:
+        result = self.evaluate()
+        with mock.patch(
+            "apps.campaigns.tasks.post_roll_to_discord.apply_async"
+        ) as queue:
             api.broadcast_roll(self.table, result, self.gm, record=True)
-            delay.assert_not_called()
+            queue.assert_not_called()
+        post.assert_not_called()
+
+    def test_a_broker_error_is_swallowed(self, post, *_):
+        with (
+            mock.patch(
+                "apps.campaigns.tasks.post_roll_to_discord.apply_async",
+                side_effect=OperationalError("no broker"),
+            ),
+            # A robust on-commit callback: Django logs the error.
+            self.assertLogs("django", "ERROR"),
+        ):
+            roll, _result = self.table_roll(self.gm, header="Luck")
+        self.assertTrue(Roll.objects.filter(pk=roll.pk, header="Luck").exists())
+        post.assert_not_called()
+
+    def test_a_roll_that_cannot_be_logged_still_shows(self, post, group_send, *_):
+        before = Roll.objects.count()
+        with (
+            mock.patch.object(
+                Roll.objects, "create", side_effect=DatabaseError("disk full")
+            ),
+            self.assertLogs("apps.table_phasesix.roll_log", "ERROR"),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            api.broadcast_roll(
+                self.table, self.evaluate(), self.gm, header="Luck", record=True
+            )
+        self.assertEqual(Roll.objects.count(), before)
+        # Taflor broadcast the dice all the same.
+        rolled = [
+            message
+            for message in sent_messages(group_send).get(self.table.gm_group, [])
+            if message["type"] == "dice.rolled"
+        ]
+        self.assertEqual([message["header"] for message in rolled], ["Luck"])
         post.assert_not_called()
 
     def test_a_campaign_without_the_integration_posts_nothing(self, post, *_):

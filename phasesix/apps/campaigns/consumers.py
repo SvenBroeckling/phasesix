@@ -106,12 +106,16 @@ def wants_discord(campaign):
 def queue_discord_post(roll_obj, header=None):
     """Post ``roll_obj`` to its campaign's Discord in a Celery task once committed
     (``tasks.post_roll_to_discord``), so a slow or failing Discord never holds up
-    or breaks the roll."""
+    or breaks the roll. Without a broker the post is dropped at once and logged
+    (no retries that would hold up each roll)."""
     from apps.campaigns.tasks import post_roll_to_discord
 
     if wants_discord(roll_obj.campaign):
         transaction.on_commit(
-            lambda: post_roll_to_discord.delay(roll_obj.pk, header), robust=True
+            lambda: post_roll_to_discord.apply_async(
+                (roll_obj.pk, header), retry=False
+            ),
+            robust=True,
         )
 
 
