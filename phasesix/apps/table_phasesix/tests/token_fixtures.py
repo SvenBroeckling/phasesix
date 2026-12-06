@@ -174,5 +174,9 @@ def ref(record):
 def sent_tokens():
     """Collect the tokens Taflor sends to their tables (after the commit)."""
     sent = []
-    with mock.patch("taflor_server.api._broadcast_upserted", side_effect=sent.append):
+    # Taflor 0.7.1 passes the controllers along (G30): only the object counts here.
+    with mock.patch(
+        "taflor_server.api._broadcast_upserted",
+        side_effect=lambda obj, *args, **kwargs: sent.append(obj),
+    ):
         yield sent
