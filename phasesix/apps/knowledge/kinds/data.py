@@ -15,6 +15,7 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.urls import path
 from django.utils.text import Truncator
+from taflor_server import api
 
 from apps.campaigns.models import Campaign
 from apps.characters.models import (
@@ -818,8 +819,9 @@ class CampaignDoc(Doc):
         )
         if limits_section:
             sections.append(limits_section)
-        # TODO(SW-mcp): the "Virtual tables" section and the "tables" link, once the
-        # tables are documents again (Taflor docs layer).
+        if editable:
+            tables = link("campaign-tables", campaign=campaign.slug)
+            sections.append("## Virtual tables\n\n" + api.docs.tables_line(tables))
         body = "\n\n".join(sections)
         return document(
             "campaign",
@@ -843,6 +845,9 @@ class CampaignDoc(Doc):
             characters=[pc.path for pc in pcs],
             foes=link("campaign-foes", campaign=campaign.slug),
             **homebrew_list_links("campaign", campaign=campaign.slug),
+            tables=link("campaign-tables", campaign=campaign.slug)
+            if editable
+            else None,
         )
 
     def write(self, fields):

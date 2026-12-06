@@ -10,4 +10,7 @@ class TablePhaseSixConfig(AppConfig):
     verbose_name = _("Virtual table")
 
     def ready(self):
-        from apps.table_phasesix.signals import tokens  # noqa: F401
+        from apps.table_phasesix import docs
+
+        docs.install()
+        from apps.table_phasesix.signals import links, scope, tokens  # noqa: F401

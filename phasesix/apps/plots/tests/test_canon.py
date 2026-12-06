@@ -35,7 +35,12 @@ from apps.rules.models import (
     TemplateCategory,
 )
 from apps.table_phasesix import bridge
-from apps.table_phasesix.tests.utils import TableObject, make_table, make_token
+from apps.table_phasesix.tests.utils import (
+    TableObject,
+    linked_record,
+    make_table,
+    make_token,
+)
 from apps.table_phasesix.tokens import campaign_foes
 from apps.worlds.models import Language, LanguageGroup
 
@@ -294,6 +299,7 @@ class PlotHomebrewTests(CanonTestCase):
             "clones__entity",
             "clones__lineage",
             "clones__plot",
+            # Unused since SW3: tokens link a foe by their ``source``.
             "table_object_links__foe",
             "vehicle_effects_applied__vehicle",
         }
@@ -725,11 +731,10 @@ class MasteringLoreTests(CanonTestCase):
             hermit.characterfoe_set.get().foe, lore[Foe].get(name_de="Rabe")
         )
         token = TableObject.objects.get(
-            table__game__phasesix_scope__plot=master,
-            phasesix_link__foe__isnull=False,
+            table__game__phasesix_scope__plot=master, source__kind="foe"
         )
         golem = lore[Foe].get(name_de="Golem")
-        self.assertEqual(token.phasesix_link.foe, golem)
+        self.assertEqual(linked_record(token), golem)
         self.assertEqual(token.source, bridge.source_ref("foe", golem.pk).as_dict())
 
         # Chosen objects become canon, the rest plot lore.
@@ -783,6 +788,11 @@ class CanonToLoreTests(CanonTestCase):
             **cls.character_fields,
         ).characteritem_set.create(item=cls.item)
 
+    def test_a_foe_token_on_another_campaigns_table_keeps_the_foe_canon(self):
+        make_token(make_table(self.stranger, "Elsewhere"), "Token", foe=self.foe)
+        plan = canon_to_lore_plan(self.master, [self.foe])
+        self.assertTrue(plan["objects"][0]["stays_canon"])
+
     def test_turning_canon_into_lore(self):
         # The master lists canon from its source campaign.
         found = canon_from_plot(self.master)
@@ -810,9 +820,7 @@ class CanonToLoreTests(CanonTestCase):
         self.assertEqual(adopter_foe.created_by, self.adopter_gm)
         self.assertIn(adopter_foe, Foe.objects.filter(plotelement__plot=self.adopted))
         self.assertEqual(
-            self.adopter_table.tableobject_set.get(
-                phasesix_link__foe__isnull=False
-            ).phasesix_link.foe,
+            linked_record(self.adopter_table.tableobject_set.get(source__kind="foe")),
             adopter_foe,
         )
         adopted_hermit = self.adopted.plot_npc_set.get(name="Hermit")

@@ -1,24 +1,49 @@
-"""Between PhaseSix's records and Taflor's tables, through the links of ``apps.table_links``.
+"""Between PhaseSix's records and Taflor's tables (design: .claude-herdr/design-SW3-bridge.md).
 
-A campaign or a plot that owns tables is linked to one Taflor ``Game`` (``GameLink``); a table
-object that stands for a character, foe, pet, vehicle, handout or location has an
-``ObjectLink``. The token sources also sit in ``TableObject.source`` as
-``{"provider": "phasesix", "kind": ..., "id": str(pk)}``.
+- A campaign or a plot that owns tables has one Taflor ``Game`` (``table_links.GameLink``).
+- A token that stands for a character, foe, pet or vehicle carries the reference in
+  ``TableObject.source`` (``{"provider": "phasesix", "kind": ..., "id": str(pk)}``), and that
+  is its only link: the core creates tokens (picker, library, paste, clone) without telling
+  the host, so PhaseSix keeps no rows of its own for them.
+- An image kept as a handout or location has an ``ObjectLink`` row.
 
-Everything outside the table that asks "which tables does this campaign have" or "which tokens
-stand for this character" asks here, not the Taflor models directly.
+Everything outside the table that asks "which tables does this campaign have" or "which
+tokens stand for this character" asks here, not the Taflor models directly. PhaseSix reads
+Taflor's models by their label (``table_model``, ``object_model``) and changes tables only
+through ``taflor_server.api``.
 """
 
 from dataclasses import dataclass
+from functools import reduce
+from operator import or_
 
 from django.apps import apps
+from django.db import models, transaction
+from django.db.models.fields.json import KeyTextTransform
+from django.db.models.functions import Cast
+from django.urls import reverse
 from taflor_server import api
 from taflor_server.api import SourceRef
 
-from apps.table_links.models import PROVIDER, SOURCE_KINDS, GameLink, ObjectLink
+from apps.table_links.models import (
+    PLOT_ITEM_FIELDS,
+    PROVIDER,
+    SOURCE_KINDS,
+    GameLink,
+    ObjectLink,
+)
 
 #: The token source provider's id, and the host id (``meta.phasesix``).
 PROVIDER_ID = PROVIDER
+#: The records each reference kind names, by model label.
+REF_MODELS = {
+    "character": "characters.Character",
+    "foe": "rules.Foe",
+    "pet": "characters.CharacterFoe",
+    "vehicle": "characters.CharacterVehicle",
+}
+#: ``ObjectLink`` field of the plot items, by model label.
+PLOT_ITEM_MODELS = {"plots.Handout": "handout", "plots.Location": "location"}
 
 
 def table_model():
@@ -30,6 +55,9 @@ def table_model():
 def object_model():
     """Taflor's ``table.TableObject``, by its label (see ``table_model``)."""
     return apps.get_model("table", "TableObject")
+
+
+# -- scopes and games --------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -58,9 +86,33 @@ class Scope:
             and plot.cloned_from_id is None
         )
 
+    @property
+    def is_campaign_plot(self):
+        """A plot's game that is no master's: a campaign's plot copy or an orphan
+        clone. Nobody plays at its tables (role ``denied``)."""
+        return self.plot is not None and not self.is_master
+
+    @property
+    def world_extension(self):
+        """The campaign's or the plot's world (an ``Extension``), or None."""
+        record = self.record
+        return None if record is None else record.world_extension
+
+    def plots(self):
+        """The campaign's plots, or the plot itself, as a queryset."""
+        from apps.plots.models import Plot
+
+        if self.campaign is not None:
+            return Plot.objects.filter(campaign=self.campaign)
+        if self.plot is not None:
+            return Plot.objects.filter(pk=self.plot.pk)
+        return Plot.objects.none()
+
 
 def scope_of(table):
-    """The ``Scope`` of ``table`` (an empty one for a game without a link)."""
+    """The ``Scope`` of ``table`` (an empty one for a game without a link), read fresh:
+    the core keeps a table instance as long as a connection, and ``recheck_role`` must
+    see a campaign's changes."""
     link = (
         GameLink.objects.select_related("campaign", "plot")
         .filter(game_id=table.game_id)
@@ -71,21 +123,30 @@ def scope_of(table):
     return Scope(campaign=link.campaign, plot=link.plot)
 
 
-def _scope_filter(record, prefix="game__phasesix_scope__"):
+def _scope_field(record):
     from apps.campaigns.models import Campaign
 
-    field = "campaign" if isinstance(record, Campaign) else "plot"
-    return {f"{prefix}{field}": record}
+    return "campaign" if isinstance(record, Campaign) else "plot"
 
 
 def game_of(record):
     """The ``Game`` of a campaign or plot, or None if it has no tables yet."""
     link = (
         GameLink.objects.select_related("game")
-        .filter(**_scope_filter(record, ""))
+        .filter(**{_scope_field(record): record})
         .first()
     )
     return None if link is None else link.game
+
+
+def game_values(record):
+    """The ``Game`` fields that follow ``record``: its name, and whether anyone may watch
+    (a public campaign; a plot copy follows its campaign, a master plot never)."""
+    from apps.campaigns.models import Campaign
+
+    campaign = record if isinstance(record, Campaign) else record.campaign
+    public = campaign is not None and campaign.visibility == Campaign.Visibility.PUBLIC
+    return {"name": str(record)[: api.GAME_NAME_MAX_LENGTH], "public_view": public}
 
 
 def game_for(record):
@@ -93,84 +154,222 @@ def game_for(record):
     game = game_of(record)
     if game is not None:
         return game
-    from apps.campaigns.models import Campaign
+    field = _scope_field(record)
+    values = game_values(record)
+    with transaction.atomic():
+        game = api.create_game(
+            f"{field}-{record.pk}", values["name"], system=PROVIDER_ID
+        )
+        GameLink.objects.create(game=game, **{field: record})
+        if values["public_view"]:
+            api.update_game(game, public_view=True)
+    return game
 
-    prefix = "campaign" if isinstance(record, Campaign) else "plot"
-    # Who may watch is the host's role_for (public campaigns), not Game.public_view.
-    # TODO(SW-host): the length of ``Game.name`` is not documented; ask Taflor.
-    name_length = apps.get_model("table", "Game")._meta.get_field("name").max_length
-    game = api.create_game(
-        f"{prefix}-{record.pk}", str(record)[:name_length], system=PROVIDER_ID
-    )
-    GameLink.objects.create(game=game, **{prefix: record})
+
+def update_game(record):
+    """Bring the game of a campaign or plot (if it has one) in step with it: its name and
+    ``public_view`` (``api.update_game``). Who may watch is ``PhaseSixHost.role_for``,
+    which doesn't read ``public_view``; the core rereads it at every role check, so it
+    stays in step. Returns the game, or None."""
+    game = game_of(record)
+    if game is None:
+        return None
+    values = game_values(record)
+    changed = {
+        key: value for key, value in values.items() if getattr(game, key) != value
+    }
+    if changed:
+        api.update_game(game, **changed)
     return game
 
 
 def tables_of(record):
-    """The tables of a campaign or plot, as a queryset."""
+    """The tables of a campaign or plot, as a queryset ordered by name."""
     return api.tables(
-        GameLink.objects.filter(**_scope_filter(record, "")).values("game")
+        GameLink.objects.filter(**{_scope_field(record): record}).values("game")
     )
 
 
 def newest_table(record):
-    """The most recently modified table of a campaign or plot, or None."""
-    # TODO(SW-host): ``Table.modified_at`` is no stable read field (api.md); ask Taflor.
+    """The most recently saved table of a campaign or plot, or None (``modified_at`` is
+    stable for reading since Taflor G15: the last ``save()``, not the last activity)."""
     return tables_of(record).order_by("-modified_at", "-pk").first()
 
 
+def master_table_url(plot):
+    """The page of the master plot's newest table, or None without one.
+
+    TODO(SW-pages): the curators desk's address of the master table once SW9 adds it.
+    """
+    table = newest_table(plot)
+    if table is None:
+        return None
+    return reverse("table:detail", kwargs={"pk": table.pk})
+
+
+# -- token sources -----------------------------------------------------------
+
+
 def source_ref(kind, pk):
-    """The ``SourceRef`` of a PhaseSix record: ``kind`` one of ``SOURCE_KINDS``' values."""
+    """The ``SourceRef`` of a PhaseSix record: ``kind`` one of ``REF_MODELS``."""
     return SourceRef(PROVIDER_ID, kind, str(pk))
 
 
-def objects_linked_to(**target):
-    """The table objects linked to a record, e.g. ``objects_linked_to(character=c)``."""
+def kind_of(record):
+    """The reference kind of a character, foe, pet or vehicle; None for anything else."""
+    label = record._meta.label
+    return next((kind for kind, name in REF_MODELS.items() if name == label), None)
+
+
+def ref_of(record):
+    """The ``SourceRef`` of a character, foe, pet or vehicle; None for anything else."""
+    kind = kind_of(record)
+    return None if kind is None or record.pk is None else source_ref(kind, record.pk)
+
+
+def record_of(ref):
+    """The record a PhaseSix reference names (no scope check), or None for another
+    provider, an unknown kind, a malformed id or a record that is gone."""
+    if ref is None or ref.provider != PROVIDER_ID or ref.kind not in REF_MODELS:
+        return None
+    if not ref.id.isascii() or not ref.id.isdigit():
+        return None
+    model = apps.get_model(REF_MODELS[ref.kind])
+    return model.objects.filter(pk=int(ref.id)).first()
+
+
+def tokens_of_kind(kind):
+    """The tokens that link any record of ``kind`` (``REF_MODELS``), a ``TableObject``
+    queryset.
+
+    TODO(SW-host): reads ``TableObject.source`` by key lookups; Taflor's API only offers
+    ``objects_with_source(ref)`` for one reference. Ask Taflor for a stable bulk read.
+    """
     return object_model().objects.filter(
-        pk__in=ObjectLink.objects.filter(**target).values("table_object")
+        source__provider=PROVIDER_ID, source__kind=kind
     )
+
+
+def sourced_pks(kind, tables=None):
+    """The pks of the records of ``kind`` (``REF_MODELS``) that tokens link, on ``tables``
+    (tables, pks or a queryset) only if given: a ``values`` queryset for ``pk__in``."""
+    tokens = tokens_of_kind(kind)
+    if tables is not None:
+        tokens = tokens.filter(table__in=tables)
+    return (
+        tokens.annotate(
+            source_pk=Cast(KeyTextTransform("id", "source"), models.BigIntegerField())
+        )
+        .values("source_pk")
+        .distinct()
+    )
+
+
+# -- objects of a record -----------------------------------------------------
+
+
+def objects_of(record, tables=None):
+    """The table objects that stand for ``record``: the tokens of a character, foe, pet or
+    vehicle (``TableObject.source``), the kept images of a handout or location
+    (``ObjectLink``). On ``tables`` (tables, pks or a queryset) only if given. A
+    ``TableObject`` queryset, empty for any other record."""
+    TableObject = object_model()
+    ref = ref_of(record)
+    if ref is not None:
+        objects = api.objects_with_source(ref)
+    else:
+        field = PLOT_ITEM_MODELS.get(record._meta.label)
+        if field is None or record.pk is None:
+            return TableObject.objects.none()
+        objects = TableObject.objects.filter(
+            pk__in=ObjectLink.objects.filter(**{field: record}).values("table_object")
+        )
+    if tables is not None:
+        objects = objects.filter(table__in=tables)
+    return objects
+
+
+def objects_of_any(records, tables=None):
+    """``objects_of`` for several records at once (one queryset)."""
+    querysets = [objects_of(record, tables) for record in records]
+    if not querysets:
+        return object_model().objects.none()
+    return reduce(or_, querysets)
+
+
+def objects_linked_to(**target):
+    """``objects_of`` by keyword, e.g. ``objects_linked_to(character=c)`` (SW2's callers)."""
+    ((_field, record),) = target.items()
+    return objects_of(record)
+
+
+def link_plot_item(obj, item):
+    """Record that the table object ``obj`` was kept as the handout or location ``item``.
+    Returns the ``ObjectLink``."""
+    field = PLOT_ITEM_MODELS[item._meta.label]
+    return ObjectLink.objects.create(table_object=obj, **{field: item})
+
+
+def plot_item_of(obj):
+    """The handout or location ``obj`` was kept as, or None."""
+    link = (
+        ObjectLink.objects.filter(table_object_id=obj.pk)
+        .select_related(*PLOT_ITEM_FIELDS)
+        .first()
+    )
+    if link is None:
+        return None
+    return link.handout if link.handout_id is not None else link.location
+
+
+# -- repointing --------------------------------------------------------------
+
+
+def _ref_kind(kind_or_field):
+    return SOURCE_KINDS.get(kind_or_field, kind_or_field)
+
+
+def repoint(kind_or_field, pairs, tables=None):
+    """Point the objects that stand for one record to another, ``pairs`` being
+    ``{old pk: new pk or None}`` of records of ``kind_or_field``: a reference kind
+    (``character``, ``foe``, ``pet``, ``vehicle``), an ``ObjectLink`` field
+    (``character_foe``, ...) or a plot item field (``handout``, ``location``).
+
+    Tokens change their ``source`` (``api.repoint_sources``; None unlinks them and they
+    keep their data), kept images their ``ObjectLink`` (None deletes it). On ``tables``
+    only if given. One transaction; returns how many objects changed."""
+    pairs = {old: new for old, new in pairs.items() if old != new}
+    if not pairs:
+        return 0
+    if kind_or_field in PLOT_ITEM_FIELDS:
+        with transaction.atomic():
+            links = ObjectLink.objects.filter(
+                **{f"{kind_or_field}_id__in": list(pairs)}
+            )
+            if tables is not None:
+                links = links.filter(table_object__table__in=tables)
+            changed = 0
+            for link in links.select_for_update():
+                new = pairs[getattr(link, f"{kind_or_field}_id")]
+                if new is None:
+                    link.delete()
+                else:
+                    setattr(link, f"{kind_or_field}_id", new)
+                    link.save(update_fields=[kind_or_field])
+                changed += 1
+        return changed
+    kind = _ref_kind(kind_or_field)
+    if kind not in REF_MODELS:
+        raise ValueError(f"No source kind or plot item field: {kind_or_field!r}")
+    mapping = {
+        source_ref(kind, old): None if new is None else source_ref(kind, new)
+        for old, new in pairs.items()
+    }
+    return len(api.repoint_sources(mapping, tables=tables))
 
 
 def relink(objects, field, pairs):
-    """Point the links of ``objects`` (table objects) in ``field`` (an ``ObjectLink`` field,
-    e.g. ``"foe"``) from the old pks of ``pairs`` to the new ones; a token source's
-    ``TableObject.source`` follows its link (OQ-3). Returns the number of links changed."""
-    if not pairs:
-        return 0
-    links = list(
-        ObjectLink.objects.filter(
-            table_object__in=objects, **{f"{field}_id__in": list(pairs)}
-        ).select_related("table_object")
-    )
-    kind = SOURCE_KINDS.get(field)
-    # TODO(SW-tokens): writes ``TableObject.source``, no stable field; ask Taflor for an
-    # operation that relinks a token (G2/G3).
-    for link in links:
-        new = pairs[getattr(link, f"{field}_id")]
-        setattr(link, f"{field}_id", new)
-        link.save(update_fields=[field])
-        if kind is not None:
-            obj = link.table_object
-            obj.source = source_ref(kind, new).as_dict()
-            obj.save(update_fields=["source"])
-    return len(links)
-
-
-def resync_sources(field, pk):
-    """Write ``TableObject.source`` again for the objects whose link's ``field`` (an
-    ``ObjectLink`` field) is ``pk``, after the link was repointed without ``relink`` (a
-    generic merge, ``phasesix.merge``)."""
-    kind = SOURCE_KINDS.get(field)
-    if kind is None:
-        return 0
-    # TODO(SW-tokens): ``source`` is no stable field; ask Taflor for an operation that
-    # relinks a token (G2/G3), as for ``relink``.
-    return (
-        object_model()
-        .objects.filter(
-            pk__in=ObjectLink.objects.filter(**{f"{field}_id": pk}).values(
-                "table_object"
-            )
-        )
-        .update(source=source_ref(kind, pk).as_dict())
-    )
+    """``repoint`` on the tables of ``objects`` (a ``TableObject`` queryset), SW2's
+    signature (plots.lore)."""
+    tables = objects.values("table_id").distinct()
+    return repoint(field, pairs, tables=tables)

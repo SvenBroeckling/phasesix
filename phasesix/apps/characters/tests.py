@@ -73,6 +73,7 @@ from apps.potions.models import (
 )
 from apps.rulebook.models import Book, WorldBook
 from apps.rules.models import Attribute, Extension, Lineage, Template, TemplateCategory
+from apps.table_phasesix.tests.utils import make_table, make_token
 from apps.worlds.models import World, WorldLeadImage
 
 
@@ -1653,7 +1654,13 @@ class DeleteAnonymousCharactersTests(TestCase):
                 None, name="Showcase", may_appear_on_start_page=True
             ),
             "wiki embedding": make_character(None, name="Embedded"),
+            "table token": make_character(None, name="Token"),
         }
+        make_token(
+            make_table(campaign, "Cleanup table"),
+            "Token",
+            character=kept["table token"],
+        )
         WikiPageEmbedding.objects.create(
             wiki_page=WikiPage.objects.create(
                 name_de="Page",

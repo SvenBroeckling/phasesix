@@ -332,11 +332,6 @@ DELETE_EFFECTS = {
         "It is taken out of %(count)s plots.",
         "count",
     ),
-    ("table_links.ObjectLink", "foe"): ngettext_lazy(
-        "%(count)s table token is no longer linked to it.",
-        "%(count)s table tokens are no longer linked to it.",
-        "count",
-    ),
     ("potions.RecipeIngredient", "ingredient"): ngettext_lazy(
         "%(count)s recipe loses it as an ingredient.",
         "%(count)s recipes lose it as an ingredient.",
@@ -365,6 +360,16 @@ DELETE_EFFECTS = {
 }
 
 
+#: What the delete modal says about the table tokens of a deleted foe (or character,
+#: pet, vehicle). They link it by ``TableObject.source``, no foreign key, so
+#: ``DELETE_EFFECTS`` can't find them.
+TOKEN_EFFECT = ngettext_lazy(
+    "%(count)s table token is no longer linked to it.",
+    "%(count)s table tokens are no longer linked to it.",
+    "count",
+)
+
+
 def delete_effects(obj):
     """What deleting ``obj`` changes elsewhere, as sentences for the modal.
 
@@ -380,4 +385,10 @@ def delete_effects(obj):
         count = model.objects.filter(**{relation.field.name: obj}).count()
         if count:
             effects.append(text % {"count": count})
+    from apps.table_phasesix import bridge
+
+    if bridge.kind_of(obj) is not None:
+        count = bridge.objects_of(obj).count()
+        if count:
+            effects.append(TOKEN_EFFECT % {"count": count})
     return effects

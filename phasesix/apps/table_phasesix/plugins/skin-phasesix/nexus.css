@@ -1,6 +1,7 @@
 /* The Nexus skin of the table (skin-phasesix:nexus), loaded with the skin. Plain CSS from the frozen
    apps/table of PhaseSix (main 9736df88): the brand layer theme/table_nexus.scss compiled, dark, and
-   its part of table/css/brand.css.
+   its part of table/css/brand.css. Taflor marks the table's root with the skin's id (`:` as `--`,
+   SPEC §7.6), so every rule but the fonts is scoped to .table-root[data-skin="skin-phasesix--nexus"].
    Nexus: Oxanium headings and labels, chamfered panels with a glow on the accent edge. */
 
 /* ---- Fonts: the body's Noto Sans and the brand's heading face, as the site has them ---------- */
@@ -79,7 +80,7 @@
 
 /* ---- The brand's Bootstrap variables that the table's CSS reads besides the skin tokens ------- */
 
-:root {
+.table-root[data-skin="skin-phasesix--nexus"] {
   --bs-black: #000;
   --bs-black-rgb: 0, 0, 0;
   --bs-body-bg: #0E1217;
@@ -107,20 +108,19 @@
   --bs-white-rgb: 255, 255, 255;
 }
 
-/* The brand's chrome. The old rules were keyed on [data-table-brand]; this stylesheet comes only
-   with its skin, so they are keyed on :root, which keeps their specificity. */
+/* The brand's chrome: the old rules were keyed on [data-table-brand], these on the skin. */
 
 /* ---- Nexus: sharp, chamfered panels and a glow on the accent edge ---------------------------- */
 
 /* Oxanium stays readable in small capitals: the labels take it too. */
-:root .table-panel__title,
-:root .table-views__head,
-:root .table-menu__heading,
-:root .table-presence__title,
-:root .table-looks__title,
-:root .table-dice-prefs__heading,
-:root .table-frame-picker__heading,
-:root .table-character-panel__title {
+.table-root[data-skin="skin-phasesix--nexus"] .table-panel__title,
+.table-root[data-skin="skin-phasesix--nexus"] .table-views__head,
+.table-root[data-skin="skin-phasesix--nexus"] .table-menu__heading,
+.table-root[data-skin="skin-phasesix--nexus"] .table-presence__title,
+.table-root[data-skin="skin-phasesix--nexus"] .table-looks__title,
+.table-root[data-skin="skin-phasesix--nexus"] .table-dice-prefs__heading,
+.table-root[data-skin="skin-phasesix--nexus"] .table-frame-picker__heading,
+.table-root[data-skin="skin-phasesix--nexus"] .table-character-panel__title {
   font-family: var(--table-heading-font, inherit);
   letter-spacing: 0.08em;
 }
@@ -128,11 +128,11 @@
 /* Two corners cut off: top left and bottom right on the HUD bar and toasts. Menus and panels
    scroll, and their scrollbar runs down the right edge, so they lose the two left corners
    instead and the scrollbar keeps its ends. */
-:root .table-menu,
-:root .table-frame-picker__menu,
-:root .table-hud__bar,
-:root .table-toast,
-:root .table-panel {
+.table-root[data-skin="skin-phasesix--nexus"] .table-menu,
+.table-root[data-skin="skin-phasesix--nexus"] .table-frame-picker__menu,
+.table-root[data-skin="skin-phasesix--nexus"] .table-hud__bar,
+.table-root[data-skin="skin-phasesix--nexus"] .table-toast,
+.table-root[data-skin="skin-phasesix--nexus"] .table-panel {
   --nexus-cut: 9px;
   --nexus-edge: rgba(var(--table-accent-rgb), 0.6);
 }
@@ -140,15 +140,15 @@
 /* Browsers with corner-shape (Chromium): a bevel instead of a radius. The border follows it and
    the box shadows (the access dialog's glow) stay, since nothing is clipped. */
 @supports (corner-shape: bevel) {
-  :root .table-hud__bar,
-  :root .table-toast {
+  .table-root[data-skin="skin-phasesix--nexus"] .table-hud__bar,
+  .table-root[data-skin="skin-phasesix--nexus"] .table-toast {
     border-radius: var(--nexus-cut) 0;
     corner-shape: bevel;
   }
 
-  :root .table-menu,
-  :root .table-frame-picker__menu,
-  :root .table-panel {
+  .table-root[data-skin="skin-phasesix--nexus"] .table-menu,
+  .table-root[data-skin="skin-phasesix--nexus"] .table-frame-picker__menu,
+  .table-root[data-skin="skin-phasesix--nexus"] .table-panel {
     border-radius: var(--nexus-cut) 0 0 var(--nexus-cut);
     corner-shape: bevel;
   }
@@ -157,19 +157,19 @@
 /* Without it (Firefox, Safari): a clip-path. It takes the border and the box shadows along, so
    the cut edges are drawn as gradient lines in the corners. */
 @supports not (corner-shape: bevel) {
-  :root .table-menu,
-  :root .table-frame-picker__menu,
-  :root .table-hud__bar,
-  :root .table-toast,
-  :root .table-panel {
+  .table-root[data-skin="skin-phasesix--nexus"] .table-menu,
+  .table-root[data-skin="skin-phasesix--nexus"] .table-frame-picker__menu,
+  .table-root[data-skin="skin-phasesix--nexus"] .table-hud__bar,
+  .table-root[data-skin="skin-phasesix--nexus"] .table-toast,
+  .table-root[data-skin="skin-phasesix--nexus"] .table-panel {
     border-radius: 0;
     background-repeat: no-repeat;
     background-size: var(--nexus-cut) var(--nexus-cut);
     background-origin: border-box;
   }
 
-  :root .table-hud__bar,
-  :root .table-toast {
+  .table-root[data-skin="skin-phasesix--nexus"] .table-hud__bar,
+  .table-root[data-skin="skin-phasesix--nexus"] .table-toast {
     clip-path: polygon(
       var(--nexus-cut) 0,
       100% 0,
@@ -186,9 +186,9 @@
       bottom right;
   }
 
-  :root .table-menu,
-  :root .table-frame-picker__menu,
-  :root .table-panel {
+  .table-root[data-skin="skin-phasesix--nexus"] .table-menu,
+  .table-root[data-skin="skin-phasesix--nexus"] .table-frame-picker__menu,
+  .table-root[data-skin="skin-phasesix--nexus"] .table-panel {
     clip-path: polygon(
       var(--nexus-cut) 0,
       100% 0,
@@ -207,7 +207,7 @@
 }
 
 /* The GM info card keeps its corners (the beak to the pin sits outside it) and glows. */
-:root .table-gminfo-card {
+.table-root[data-skin="skin-phasesix--nexus"] .table-gminfo-card {
   border-radius: 2px;
   box-shadow:
     0 -1px 14px rgba(var(--table-accent-rgb), 0.35),
@@ -215,11 +215,11 @@
     0 18px 50px rgba(var(--table-black-rgb), 0.6);
 }
 
-:root .table-gminfo-card__title {
+.table-root[data-skin="skin-phasesix--nexus"] .table-gminfo-card__title {
   letter-spacing: 0.02em;
 }
 
-:root .table-gminfo-card__sigil {
+.table-root[data-skin="skin-phasesix--nexus"] .table-gminfo-card__sigil {
   border-radius: 3px;
   box-shadow: 0 0 10px rgba(var(--table-accent-rgb), 0.35);
 }

@@ -716,7 +716,9 @@ class Roll(models.Model):
     roll_string = models.CharField(
         _("roll string"), max_length=20, blank=True, null=True
     )
-    results_csv = models.CharField(_("results_csv"), max_length=120)
+    # One number per die: up to 100 dice of a table roll
+    # (``table_phasesix.dice.MAX_DICE``).
+    results_csv = models.CharField(_("results_csv"), max_length=600)
 
     modifier = models.IntegerField(_("modifier"), default=0)
     minimum_roll = models.IntegerField(_("minimum roll"), default=5)

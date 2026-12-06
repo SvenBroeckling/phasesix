@@ -1,0 +1,80 @@
+"""PhaseSix's own table plugins (``TABLE_HOST_PLUGIN_DIRS``): every folder is a plugin the
+server accepts, the ones every table needs are on, and collectstatic serves their files.
+
+Their client code has node tests of its own (``plugins/<id>/tests``, run with
+``node --test 'apps/table_phasesix/plugins/*/tests/test_*.mjs'`` from this folder)."""
+
+from pathlib import Path
+
+from django.conf import settings
+from django.contrib.staticfiles import finders
+from django.test import SimpleTestCase
+from taflor_server import bundled
+
+from apps.table_phasesix import brand
+
+#: The plugins every PhaseSix table needs: its dice, its brand skins and the sea pack, whose ids
+#: the production tables use (plan-migration.md, D18). Until Taflor's game locks (M2) every
+#: bundled and host plugin is on for every table, so being loaded is being on.
+REQUIRED = ("phasesix", "skin-phasesix", "sea-pack")
+
+
+def host_plugin_folders():
+    """The plugin folders of ``TABLE_HOST_PLUGIN_DIRS``, as ``bundled.discover`` reads them."""
+    return sorted(
+        folder
+        for directory in settings.TABLE_HOST_PLUGIN_DIRS
+        for folder in Path(directory).iterdir()
+        if folder.is_dir() and not folder.name.startswith(("_", "."))
+    )
+
+
+class HostPluginTests(SimpleTestCase):
+    def test_every_plugin_folder_passes_the_servers_checks(self):
+        folders = host_plugin_folders()
+        self.assertEqual(
+            [folder.name for folder in folders], ["phasesix", "skin-phasesix"]
+        )
+        # The checks the server runs when it starts (manifest schema, files, ids, order),
+        # with Taflor's bundled plugins, so a clash of ids shows too.
+        found = bundled.discover(bundled.PLUGINS_DIR, *settings.TABLE_HOST_PLUGIN_DIRS)
+        ids = [plugin.id for plugin in found.plugins]
+        for folder in folders:
+            with self.subTest(plugin=folder.name):
+                self.assertIn(folder.name, ids)
+                self.assertIn(folder.name, bundled.plugin_ids())
+
+    def test_every_table_gets_the_dice_the_brand_skins_and_the_sea_pack(self):
+        for plugin in REQUIRED:
+            with self.subTest(plugin=plugin):
+                self.assertIn(plugin, bundled.plugin_ids())
+                self.assertIn(plugin, [entry["id"] for entry in bundled.lock()])
+        self.assertIn("phasesix:phasesix", bundled.ids("diceSystems"))
+        for name in brand.TABLE_BRANDS.values():
+            with self.subTest(skin=name):
+                self.assertIn(f"{brand.SKIN_PLUGIN}:{name}", bundled.ids("skins"))
+
+    def test_collectstatic_copies_the_plugins_but_not_their_tests(self):
+        listed = {
+            path
+            for finder in finders.get_finders()
+            for path, _storage in finder.list([])
+            if path.startswith("table/plugins/phasesix/")
+            or path.startswith("table/plugins/skin-phasesix/")
+        }
+        for path in (
+            "table/plugins/phasesix/table-plugin.json",
+            "table/plugins/phasesix/main.js",
+            "table/plugins/phasesix/dice.js",
+            "table/plugins/phasesix/i18n/de.json",
+            "table/plugins/skin-phasesix/skins.json",
+            "table/plugins/skin-phasesix/sternlos.css",
+            "table/plugins/skin-phasesix/fonts/oxanium-v14-latin-500.woff2",
+        ):
+            with self.subTest(path=path):
+                self.assertIn(path, listed)
+                self.assertTrue(finders.find(path))
+        self.assertFalse(
+            [path for path in listed if "/tests/" in path or "/_testing/" in path]
+        )
+        self.assertFalse(finders.find("table/plugins/phasesix/tests/test_main.mjs"))

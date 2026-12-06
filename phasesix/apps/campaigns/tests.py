@@ -1986,7 +1986,7 @@ class DiceConsumerAuthorisationTests(TestCase):
             "Innkeeper", cls.game_master, plot=cls.campaign.get_or_create_plot()
         )
         cls.unowned = character("Wanderer", None)
-        # The consumer only passes the foe token on; dice.foe_token_of checks it.
+        # The consumer only passes the foe token on; rolls.foe_token checks it.
         cls.foe_token = str(uuid4())
 
     def consumer(self, user, room_name=None):
@@ -4697,6 +4697,20 @@ class CampaignHomebrewTabTests(TestCase):
             self.homebrew_url("xhr_delete_homebrew", item, "item")
         )
         self.assertEqual(response.context["effects"], [])
+
+        from apps.rules.models import Foe
+
+        foe = Foe.objects.get(homebrew_campaign=self.campaign)
+        table = make_table(self.campaign, "Ruins")
+        make_token(table, "Brewed foe", foe=foe)
+        make_token(table, "Brewed foe 2", foe=foe)
+        response = self.client.get(
+            self.homebrew_url("xhr_delete_homebrew", foe, "foe"),
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+        self.assertIn(
+            "2 table tokens are no longer linked to it.", response.context["effects"]
+        )
 
 
 class CampaignVisibilityTests(TestCase):

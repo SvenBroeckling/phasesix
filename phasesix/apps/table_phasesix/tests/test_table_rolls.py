@@ -1,0 +1,242 @@
+"""The dice at PhaseSix's tables: the host's dice system, roll log and manual rolls, and
+sheet rolls through ``api.broadcast_game_roll`` into the roll log."""
+
+import random
+from unittest import mock
+
+from django.test import TestCase
+from django.utils import translation
+from taflor_server import api
+from taflor_server.host import InitiativeSpec, RollResult
+
+from apps.campaigns.consumers import send_roll
+from apps.campaigns.models import Roll
+from apps.characters.models import Character, CharacterFoe
+from apps.rules.models import Foe, FoeType
+from apps.table_phasesix import bridge, dice_system, roll_log
+from apps.table_phasesix.host import PhaseSixHost
+from apps.table_phasesix.tests.utils import create_table_world, make_table, make_token
+
+
+def sent_messages(group_send):
+    """``{group: [message, ...]}`` of a patched ``protocol.group_send``."""
+    sent = {}
+    for call in group_send.call_args_list:
+        group, message = call.args[:2]
+        sent.setdefault(group, []).append(message)
+    return sent
+
+
+class HostDiceTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        create_table_world(cls)
+        cls.foe = Foe.objects.create(
+            name_en="Wolf", type=FoeType.objects.create(name_en="Beast"), dexterity=3
+        )
+        cls.pet = CharacterFoe.objects.create(
+            character=cls.character, foe=cls.foe, name="Hound"
+        )
+
+    def setUp(self):
+        self.host = PhaseSixHost()
+
+    def test_campaign_tables_log_rolls_and_master_tables_only_roll(self):
+        self.assertIsInstance(
+            self.host.dice_system(self.table), dice_system.PhaseSixDice
+        )
+        self.assertIsInstance(
+            self.host.dice_system(self.master_table), dice_system.PhaseSixDice
+        )
+        log = self.host.roll_log(self.table)
+        self.assertIsInstance(log, roll_log.CampaignRollLog)
+        self.assertEqual(log.campaign, self.campaign)
+        self.assertIsNone(self.host.roll_log(self.master_table))
+        self.assertIn("rolls", self.host.table_capabilities(self.table))
+        self.assertNotIn("rolls", self.host.table_capabilities(self.master_table))
+
+    def test_real_dice_make_every_roll_manual_read_afresh(self):
+        self.assertEqual(self.host.manual_rolls(self.table), "none")
+        self.campaign.__class__.objects.filter(pk=self.campaign.pk).update(
+            roll_on_site=False
+        )
+        self.assertEqual(self.host.manual_rolls(self.table), "all")
+        self.assertEqual(self.host.manual_rolls(self.master_table), "none")
+
+    def test_evaluate_gives_a_roll_result_the_core_can_send(self):
+        system = self.host.dice_system(self.table)
+        rng = random.Random(4)
+        result = system.evaluate(system.parse("4d6+1"), {"minimum": 4}, rng)
+        self.assertIsInstance(result, RollResult)
+        self.assertEqual(result.ext, {"phasesix": {"minimum": 4, "can_crit": True}})
+        self.assertEqual(sum(face.value for face in result.dice) + 1, result.total)
+        with mock.patch("taflor_server.protocol.group_send"):
+            message = api.broadcast_roll(self.table, result, self.gm)
+        self.assertEqual(message["ext"], result.ext)
+        self.assertEqual(message["classes"], result.classes)
+
+    @translation.override("en")
+    def test_initiative_by_the_tokens_source(self):
+        system = self.host.dice_system(self.table)
+        foe_token = make_token(self.table, "Wolf", foe=self.foe)
+        pet_token = make_token(self.table, "Hound", character_foe=self.pet)
+        character_token = make_token(self.table, "PC", character=self.character)
+        loose = api.create_object(self.table, self.gm, api.KIND_NOTE, {"x": 0, "y": 0})
+        dexterity = InitiativeSpec("3d6", (3, 3), label="Initiative (*Dexterity*d6)")
+        self.assertEqual(system.initiative(None, foe_token), dexterity)
+        self.assertEqual(system.initiative(None, pet_token), dexterity)
+        # No quickness row: one die.
+        self.assertEqual(system.initiative(None, character_token).expression, "1d6")
+        self.assertIsNone(system.initiative(None, loose))
+        self.campaign.roll_on_site = False
+        system = dice_system.PhaseSixDice(self.campaign)
+        self.assertEqual(
+            system.initiative(None, foe_token), InitiativeSpec(manual=True)
+        )
+
+    def test_a_table_roll_counts_for_the_campaigns_character_and_pet(self):
+        log = self.host.roll_log(self.table)
+        entry = {"roll_id": "r1", "at": 1, "dice": [], "ext": {}}
+        for actor, character, pet in (
+            (bridge.source_ref("character", self.character.pk), self.character, None),
+            (bridge.source_ref("pet", self.pet.pk), self.character, self.pet),
+            (bridge.source_ref("foe", self.foe.pk), None, None),
+            (None, None, None),
+        ):
+            with self.subTest(actor=actor):
+                roll = log.record(None, self.table, self.gm, actor, None, "all", entry)
+                self.assertEqual((roll.character, roll.character_foe), (character, pet))
+        stranger = Character.objects.create(
+            name="Elsewhere",
+            created_by=self.stranger,
+            lineage=self.character.lineage,
+            pronoun=self.character.pronoun,
+            currency_map=self.character.currency_map,
+        )
+        roll = log.record(
+            None,
+            self.table,
+            self.gm,
+            bridge.source_ref("character", stranger.pk),
+            None,
+            "all",
+            entry,
+        )
+        self.assertIsNone(roll.character)
+
+
+@mock.patch("apps.campaigns.consumers._send_to_discord")
+@mock.patch("apps.campaigns.consumers._send_to_channel")
+@mock.patch("taflor_server.protocol.group_send")
+class SheetRollTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        HostDiceTests.setUpTestData.__func__(cls)
+
+    def roll(self, **kwargs):
+        with self.captureOnCommitCallbacks(execute=True):
+            return send_roll(
+                kwargs.pop("character_id", self.character.pk),
+                kwargs.pop("roll_string", "3d6"),
+                kwargs.pop("header", "Shooting"),
+                "",
+                user=kwargs.pop("user", self.player),
+                **kwargs,
+            )
+
+    def test_a_sheet_roll_lands_on_the_characters_token_and_is_logged_once(
+        self, group_send, *_
+    ):
+        token = make_token(self.table, "PC", character=self.character)
+        roll = self.roll(minimum_roll=4, can_crit=False)
+        roll.refresh_from_db()
+        sent = sent_messages(group_send)
+        gm_message = sent[self.table.gm_group][0]
+        self.assertEqual(gm_message["token_id"], str(token.pk))
+        self.assertEqual(gm_message["roller"], "Player character")
+        self.assertEqual(gm_message["actor"], token.source)
+        self.assertEqual(
+            gm_message["ext"], {"phasesix": {"minimum": 4, "can_crit": False}}
+        )
+        self.assertEqual(roll.entry["roll_id"], gm_message["roll_id"])
+        self.assertNotIn("hidden", roll.entry)
+        # The campaign page keeps the dice highest first; the table has them in throw order.
+        values = roll.get_dice_list()
+        self.assertEqual(values, sorted(values, reverse=True))
+        self.assertEqual(
+            sorted(roll_log.dice.die_values(roll.entry["dice"]), reverse=True), values
+        )
+        self.assertEqual(roll.entry["total"], roll.get_sum())
+        # The history gives the stored entry, not a second one.
+        page = roll_log.history(self.campaign, None, 10)
+        self.assertEqual(page["records"], [roll.entry])
+
+    def test_a_hidden_tokens_roll_names_nobody_to_players(self, group_send, *_):
+        token = make_token(self.table, "PC", character=self.character)
+        token.hidden = True
+        token.save(update_fields=["hidden"])
+        roll = self.roll()
+        sent = sent_messages(group_send)
+        players = sent[self.table.players_group][0]
+        self.assertIsNone(players["roller"])
+        self.assertIsNone(players["actor"])
+        self.assertEqual(sent[self.table.gm_group][0]["roller"], "Player character")
+        self.assertTrue(roll.entry["hidden"])
+
+    def test_a_visible_token_on_another_table_names_the_roller_there(
+        self, group_send, *_
+    ):
+        hidden = make_token(self.table, "PC", character=self.character)
+        hidden.hidden = True
+        hidden.save(update_fields=["hidden"])
+        second = make_table(self.campaign, "Cellar")
+        visible = make_token(second, "PC", character=self.character)
+        roll = self.roll()
+        sent = sent_messages(group_send)
+        self.assertIsNone(sent[self.table.players_group][0]["roller"])
+        there = sent[second.players_group][0]
+        self.assertEqual(there["roller"], "Player character")
+        self.assertEqual(there["token_id"], str(visible.pk))
+        # The history keeps the roller from every table's players.
+        self.assertTrue(roll.entry["hidden"])
+
+    def test_every_table_gets_the_roll_and_a_foe_roll_lands_on_its_token(
+        self, group_send, *_
+    ):
+        second = make_table(self.campaign, "Cellar")
+        foe_token = make_token(second, "Wolf", foe=self.foe)
+        roll = self.roll(
+            character_id=None,
+            campaign_id=self.campaign.pk,
+            header="Wolf: Bite",
+            user=self.gm,
+            foe_token_id=str(foe_token.pk),
+        )
+        sent = sent_messages(group_send)
+        on_first = sent[self.table.gm_group][0]
+        on_second = sent[second.gm_group][0]
+        self.assertNotIn("token_id", on_first)
+        self.assertEqual(on_second["token_id"], str(foe_token.pk))
+        self.assertIsNone(on_first["roller"])
+        # One roll on every table: one roll_id, the stored entry's.
+        self.assertEqual(on_first["roll_id"], on_second["roll_id"])
+        self.assertEqual(roll.entry["roll_id"], on_second["roll_id"])
+        # A foe token of another campaign or a malformed id lands nowhere.
+        group_send.reset_mock()
+        for token_id in (str(make_token(self.master_table, foe=self.foe).pk), "nope"):
+            with self.subTest(token_id=token_id):
+                self.roll(
+                    character_id=None,
+                    campaign_id=self.campaign.pk,
+                    user=self.gm,
+                    foe_token_id=token_id,
+                )
+                for messages in sent_messages(group_send).values():
+                    self.assertTrue(all("token_id" not in m for m in messages))
+
+    def test_real_dice_roll_nothing(self, group_send, *_):
+        self.campaign.roll_on_site = False
+        self.campaign.save(update_fields=["roll_on_site"])
+        self.assertIsNone(self.roll())
+        self.assertFalse(Roll.objects.exists())
+        group_send.assert_not_called()

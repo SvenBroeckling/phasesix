@@ -4,16 +4,19 @@ import json
 from unittest import skip
 
 from django.contrib.auth.models import AnonymousUser
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from taflor_protocol import validator
 from taflor_server.host import ROLE_DENIED, ROLE_GM, ROLE_PLAYER, ROLE_VIEWER
 
 from apps.table_phasesix import bridge
-from apps.table_phasesix.host import MASTER_DROPS, SKIN, PhaseSixHost
+from apps.table_phasesix.host import MASTER_DROPS, PhaseSixHost
 from apps.table_phasesix.tests.utils import create_table_world
 
 PAGE_CONFIG = validator("page-config/v1.json")
+
+#: The skin of a request without a world (phasesix.org).
+SKIN = "skin-phasesix:phasesix"
 
 
 def page_config(response):
@@ -54,13 +57,37 @@ class HostTests(TestCase):
         for user in (self.stranger, AnonymousUser()):
             with self.subTest(public=str(user)):
                 self.assertEqual(self.host.role_for(self.table, user), ROLE_VIEWER)
+        # A connected viewer is asked again: the same table instance sees the change.
+        self.campaign.visibility = Visibility.PARTICIPANTS
+        self.campaign.save()
+        self.assertEqual(
+            self.host.recheck_role(self.table, self.stranger, ROLE_VIEWER), ROLE_DENIED
+        )
+
+        # A campaign's plot copy has tables nobody plays at (design-DL §6).
+        from apps.plots.models import Plot
+        from apps.table_phasesix.tests.utils import make_table
+
+        copy = Plot.objects.create(
+            name="Plot copy",
+            created_by=self.gm,
+            campaign=self.campaign,
+            cloned_from=self.master,
+            world_extension_id=self.master.world_extension_id,
+            epoch_extension_id=self.master.epoch_extension_id,
+        )
+        copy_table = make_table(copy, "Copy")
+        for user in (self.gm, self.player, self.staff, AnonymousUser()):
+            with self.subTest(copy=str(user)):
+                self.assertEqual(self.host.role_for(copy_table, user), ROLE_DENIED)
 
     def test_master_tables_drop_players_combat_and_view_pull(self):
         campaign = self.host.table_capabilities(self.table)
         master = self.host.table_capabilities(self.master_table)
         self.assertTrue(MASTER_DROPS <= campaign)
         self.assertFalse(MASTER_DROPS & master)
-        self.assertEqual(campaign - master, MASTER_DROPS)
+        # Only a campaign keeps a roll log (rolls).
+        self.assertEqual(campaign - master, MASTER_DROPS | {"rolls"})
 
     def test_members_are_the_gm_and_the_players(self):
         members = self.host.members(self.table)
@@ -110,6 +137,35 @@ class HostTests(TestCase):
         self.assertNotIn("sheets", config["host"])
         self.assertEqual(config["host"]["theme"], {"skin": SKIN})
 
+    @override_settings(ALLOWED_HOSTS=["testserver", ".example.org"])
+    def test_the_skin_follows_the_brand_of_the_domain(self):
+        from apps.rules.models import Extension
+        from apps.worlds.models import World
+
+        self.client.force_login(self.player)
+        url = reverse("table:detail", kwargs={"pk": self.table.pk})
+        for brand in ("phasesix", "nexus", "tirakan", "sternlos"):
+            host = f"{brand}.example.org"
+            World.objects.create(
+                name_de=brand,
+                brand_name_de=brand,
+                slug=f"{brand}-world",
+                extension=Extension.objects.create(
+                    name_de=brand, identifier=f"{brand}-world", type="w"
+                ),
+                dns_domain_name=host,
+                brand_logo=f"brand_logos/{brand}.png",
+                scss_file=f"theme/{brand}.scss",
+            )
+            with self.subTest(brand=brand):
+                config = page_config(self.client.get(url, headers={"host": host}))
+                self.assertEqual(
+                    config["host"]["theme"], {"skin": f"skin-phasesix:{brand}"}
+                )
+        # No world for the domain: PhaseSix's own look.
+        config = page_config(self.client.get(url))
+        self.assertEqual(config["host"]["theme"], {"skin": SKIN})
+
     def test_a_deleted_campaign_or_plot_takes_its_game_tables_and_objects(self):
         from apps.campaigns.deletion import delete_campaign
         from apps.campaigns.models import Campaign
@@ -156,11 +212,37 @@ class HostTests(TestCase):
         taflor = {pattern.name for pattern in taflor_urls.urlpatterns}
         self.assertFalse(host & taflor)
 
+    def test_extend_object_merges_the_parts_that_exist(self):
+        from unittest.mock import patch
+
+        token = self.table.tableobject_set.model(table=self.table, kind="token")
+        parts = (
+            "apps.table_phasesix.tests.test_host.foe_part",
+            "apps.table_phasesix.tests.test_host.item_part",
+            "apps.table_phasesix.providers.not_written_yet.extend_object",
+        )
+        with patch("apps.table_phasesix.host.EXTENDERS", parts):
+            self.assertEqual(
+                self.host.extend_object(token, for_gm=True),
+                {"foe": {"tier": 2}, "plot_item": {"name": "Letter"}},
+            )
+            self.assertEqual(
+                self.host.extend_object(token, for_gm=False), {"foe": {"tier": 2}}
+            )
+
     def test_a_campaigns_tables_and_newest_table(self):
         self.assertEqual(list(bridge.tables_of(self.campaign)), [self.table])
         self.assertEqual(bridge.newest_table(self.master), self.master_table)
         self.assertEqual(bridge.game_for(self.campaign), self.table.game)
         self.assertTrue(bridge.scope_of(self.master_table).is_master)
+
+
+def foe_part(obj, for_gm):
+    return {"foe": {"tier": 2}}
+
+
+def item_part(obj, for_gm):
+    return {"plot_item": {"name": "Letter"}} if for_gm else {}
 
 
 class NotPortedTests(TestCase):
@@ -170,18 +252,6 @@ class NotPortedTests(TestCase):
     @skip("TODO(SW-library): the adventure and world libraries")
     def test_libraries(self):
         """Plot elements and scene foes, keep as handout or location, wiki pages."""
-
-    @skip("TODO(SW-dice): the phasesix dice system and sheet rolls on the table")
-    def test_dice(self):
-        """CRIT/MEGACRIT, d6 chains, exploding initiative; rolls.broadcast_roll."""
-
-    @skip("TODO(SW-rolls): the roll log over campaigns.Roll")
-    def test_roll_log(self):
-        """RollLog.record/history and the capability rolls of campaign tables."""
-
-    @skip("TODO(SW-props): table_props by the scope's extensions (PropExtension)")
-    def test_table_props(self):
-        """A table offers the props of its world and extensions."""
 
     @skip("TODO(SW-defaults): table_created seeds the default layout")
     def test_default_layout(self):
@@ -194,12 +264,3 @@ class NotPortedTests(TestCase):
     @skip("TODO(SW-panels): character, foe, pet and vehicle panels and their actions")
     def test_panels(self):
         """The sheet URLs of the page config answer 501 until the panels are ported."""
-
-    @skip("TODO(SW-mcp): the virtual tables as MCP documents on the Taflor docs layer")
-    def test_mcp_table_documents(self):
-        """/tables/..., the table prompt, table_upload_url and the "Virtual tables"
-        lines of campaign and plot documents. The retired modules to recover from main
-        9736df88 (before SW2): apps/knowledge/kinds/tables.py, table_creators.py,
-        table_files.py, table_notes.py, table_placement.py, table_source_creators.py,
-        table_sources.py and their tests apps/knowledge/tests/test_tables.py,
-        test_table_files.py, test_table_source_creators.py, test_table_writes.py."""

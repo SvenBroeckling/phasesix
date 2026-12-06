@@ -1,5 +1,7 @@
 """The document paths, resolved with ``urlconf=PATHS_URLCONF`` only."""
 
+from taflor_server import api
+
 from apps.knowledge.kinds import (
     armory_objects,
     body_modification_objects,
@@ -22,6 +24,7 @@ from apps.knowledge.kinds import (
     vehicle_objects,
     world,
 )
+from apps.table_phasesix import docs as table_docs
 
 urlpatterns = [
     *root.patterns,
@@ -44,7 +47,8 @@ urlpatterns = [
     *recipe_objects.patterns,
     *entity_objects.patterns,
     *vehicle_objects.patterns,
-    # TODO(SW-mcp): the virtual tables as documents (/tables/..., /campaigns/<slug>/tables/,
-    # /plots/<id>/tables/), rebuilt on the Taflor docs layer. The kinds of the retired
-    # apps.table (kinds/tables.py, table_*.py) are in git history before the switch.
+    # The virtual tables: the lists of campaigns and master plots, then Taflor's table
+    # documents with the ones PhaseSix registers (sources.md, table_phasesix.docs.install).
+    *table_docs.patterns,
+    *api.docs.urlpatterns,
 ]

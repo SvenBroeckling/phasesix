@@ -1,5 +1,6 @@
 import json
 import logging
+import random
 from functools import cached_property
 
 import requests
@@ -14,12 +15,11 @@ from django.utils.translation import gettext as _
 from apps.campaigns.models import Campaign, Roll
 from apps.campaigns.templatetags.campaign_extras import int_with_sign
 from apps.campaigns.ws_rooms import is_valid_room_name
-from apps.characters.dice import roll
 from apps.characters.models import Character
 from apps.plots.models import Handout, Location
 from apps.rules.models import Foe
-from apps.table_phasesix import showcase
-from apps.table_phasesix.rolls import broadcast_roll, foe_token_of
+from apps.table_phasesix import dice, showcase
+from apps.table_phasesix.rolls import broadcast_roll
 
 logger = logging.getLogger(__name__)
 
@@ -164,27 +164,26 @@ def send_roll(
     minimum_roll=None,
     user=None,
     foe_token_id=None,
-    token=None,
     character_foe_id=None,
-    batch=None,
-    initiative=True,
     can_crit=True,
 ) -> Roll | None:
     """``roll_and_send``, returning the saved ``Roll``.
 
     None means nothing was rolled: the campaign rolls with real dice
-    (``roll_on_site`` is off). ``token`` is the table token an initiative
-    roll is for; the table's dice tray anchors on it. Pet actions pass
-    ``initiative=False`` so their token anchor has no initiative flag.
-    ``character_foe_id`` is the pet a roll of its owner's character is for
-    (saved on the ``Roll``),
-    ``batch`` an id shared by the rolls of one request (the tray sums them up
-    in one card).
+    (``roll_on_site`` is off). ``character_foe_id`` is the pet a roll of its
+    owner's character is for (saved on the ``Roll``). The dice follow the
+    ``phasesix`` rules of the tables (``table_phasesix.dice``); the campaign
+    page lists them highest first, as before.
     """
     ctx = _get_roll_context(character_id, campaign_id, minimum_roll)
 
     if not ctx["campaign"] or ctx["campaign"].roll_on_site:
-        result = roll(roll_string)
+        result = dice.evaluate(
+            dice.parse(roll_string),
+            {"minimum": ctx["minimum_roll"], "can_crit": can_crit},
+            random,
+        )
+        values = sorted(dice.die_values(result["dice"]), reverse=True)
         roll_obj = Roll.objects.create(
             campaign=ctx["campaign"],
             character=ctx["character"],
@@ -194,8 +193,8 @@ def send_roll(
             else header,
             description=description,
             roll_string=roll_string,
-            results_csv=",".join(str(i) for i in result["list"]),
-            modifier=result["modifier"],
+            results_csv=",".join(str(value) for value in values),
+            modifier=result["detail"]["modifier"],
             minimum_roll=ctx["minimum_roll"],
             can_crit=can_crit,
             character_foe_id=character_foe_id,
@@ -208,14 +207,7 @@ def send_roll(
             ctx["character"].save()
 
         _send_to_channel(ctx, roll_obj, latest_initiative=latest_initiative)
-        broadcast_roll(
-            roll_obj,
-            user=user,
-            foe_token_id=foe_token_of(ctx["campaign"], foe_token_id),
-            token=token,
-            batch=batch,
-            initiative=initiative,
-        )
+        broadcast_roll(roll_obj, result, user=user, foe_token_id=foe_token_id)
         _send_to_discord(
             roll_obj, ctx["character_name"], ctx["character"], ctx["campaign"]
         )
