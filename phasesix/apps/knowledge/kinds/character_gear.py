@@ -617,7 +617,7 @@ class VehiclesRelation(GearRelation):
             "shields_used": f"Shields spent this round, 0 to {values.shields_max}.",
             "current_speed": (
                 f"How fast it goes now, 0 (standing) to its top speed {values.speed}; "
-                "shooting from it counts this current speed (+1 minimum roll while it "
+                "shooting from it counts the current speed (+1 minimum roll while it "
                 "moves, +2 from current speed 4)."
             ),
             # Only a vehicle with an engine keeps a fuel gauge (``apps.vehicles.rules``).
