@@ -11,6 +11,11 @@ class TablePhaseSixConfig(AppConfig):
 
     def ready(self):
         from apps.table_phasesix import docs
+        from apps.table_phasesix.signals import (  # noqa: F401
+            links,
+            plot_items,
+            scope,
+            tokens,
+        )
 
         docs.install()
-        from apps.table_phasesix.signals import links, scope, tokens  # noqa: F401

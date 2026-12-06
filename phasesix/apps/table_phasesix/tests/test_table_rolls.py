@@ -10,7 +10,7 @@ from taflor_server import api
 from taflor_server.host import InitiativeSpec, RollResult
 
 from apps.campaigns.consumers import send_roll
-from apps.campaigns.models import Roll
+from apps.campaigns.models import Campaign, Roll
 from apps.characters.models import Character, CharacterFoe
 from apps.rules.models import Foe, FoeType
 from apps.table_phasesix import bridge, dice_system, roll_log
@@ -233,6 +233,44 @@ class SheetRollTests(TestCase):
                 )
                 for messages in sent_messages(group_send).values():
                     self.assertTrue(all("token_id" not in m for m in messages))
+
+    def test_a_hidden_wolfs_panel_rolls_on_that_wolf(self, group_send, *_):
+        hidden = make_token(self.table, "Wolf 1", foe=self.foe)
+        hidden.hidden = True
+        hidden.save(update_fields=["hidden"])
+        make_token(self.table, "Wolf 2", foe=self.foe)
+        roll = self.roll(
+            character_id=None,
+            campaign_id=self.campaign.pk,
+            header="Wolf: Bite",
+            user=self.gm,
+            foe_token_id=str(hidden.pk),
+        )
+        sent = sent_messages(group_send)
+        self.assertEqual(sent[self.table.gm_group][0]["token_id"], str(hidden.pk))
+        players = sent[self.table.players_group][0]
+        self.assertIsNone(players["token_id"])
+        self.assertIsNone(players["actor"])
+        self.assertTrue(roll.entry["hidden"])
+
+    def test_a_campaign_without_tables_keeps_its_roll_off_the_tables(
+        self, group_send, *_
+    ):
+        other = Campaign.objects.create(
+            name="No tables",
+            created_by=self.gm,
+            world_extension=self.campaign.world_extension,
+            epoch_extension=self.campaign.epoch_extension,
+            currency_map=self.campaign.currency_map,
+        )
+        # No game at all: no entry.
+        roll = self.roll(character_id=None, campaign_id=other.pk, user=self.gm)
+        self.assertIsNone(Roll.objects.get(pk=roll.pk).entry)
+        # A game without tables: the entry is kept, nothing is sent.
+        bridge.game_for(other)
+        roll = self.roll(character_id=None, campaign_id=other.pk, user=self.gm)
+        self.assertEqual(Roll.objects.get(pk=roll.pk).entry["total"], roll.get_sum())
+        group_send.assert_not_called()
 
     def test_real_dice_roll_nothing(self, group_send, *_):
         self.campaign.roll_on_site = False

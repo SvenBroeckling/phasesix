@@ -168,8 +168,8 @@ restrained brand-specific overrides.
   font in `base.html`, a table skin in the host plugin
   `apps/table_phasesix/plugins/skin-phasesix/` (`skins.json`, `<brand>.css`
   scoped to `.table-root[data-skin="skin-phasesix--<brand>"]`, its fonts, the
-  labels) plus `apps/table_phasesix/brand.py`'s `TABLE_BRANDS`,
-  `sandbox.BRAND_LOOKS`, `OG_STYLES`
+  labels) plus `apps/table_phasesix/brand.py`'s `TABLE_BRANDS`, the sandbox's
+  brand looks once it is back (TODO(SW-pages)), `OG_STYLES`
   (`apps/portal/wrapup/og_image.py`) and `EMAIL_THEMES` (`apps/portal/email.py`,
   keyed by the world's extension identifier). The character sheet PDF's look
   comes from the rulebook's sheet build (`WorldBook.character_sheet_pdf_*`);
