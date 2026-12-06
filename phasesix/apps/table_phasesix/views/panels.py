@@ -439,15 +439,12 @@ def store_pet_initiative(token, total):
     """Store a pet's initiative roll in its table's combat if the token whose panel
     rolled is a combatant there, as the old table did. Outside a combat, and for a token
     the combat doesn't hold, the roll stays a roll (``api.set_initiative`` refuses with
-    ``combat.inactive`` or ``payload.invalid``). Returns whether it was stored."""
+    ``combat.inactive`` or ``payload.invalid``). A combatant keeps the initiative it has,
+    so a second roll can't replace the first. Returns whether it was stored."""
     try:
-        # TODO(SW-host) G28-keep: a second roll overwrites the stored initiative, so a
-        # player could roll again for a better one. The old table kept the first.
-        # With Taflor 0.7.1, pass keep_existing=True here (it returns whether it set).
-        stored = api.set_initiative(token.table, token.pk, total)
+        return api.set_initiative(token.table, token.pk, total, keep_existing=True)
     except api.ProtocolError:
         return False
-    return stored is not False
 
 
 class PetRollView(View):

@@ -193,7 +193,7 @@ class SeedDefaultTableTests(TestCase):
         self.assertEqual(stored_table_files(), before)
         self.assertFalse(Table.objects.filter(name="Fresh").exists())
 
-    def test_the_queries_dont_grow_with_the_tokens(self):
+    def test_each_token_adds_only_its_sources_queries(self):
         def count():
             with CaptureQueriesContext(connection) as queries:
                 self.create_table()

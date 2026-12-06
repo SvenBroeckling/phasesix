@@ -123,8 +123,9 @@ def seed_default_table(table, user):
     """Lay out the starting content of the new ``table``; the objects made, bottom to top.
 
     Call it once, inside the transaction that created the table. The map comes first,
-    so the tokens see it; everything else is one ``api.create_objects``, all or nothing,
-    whose queries don't grow with the number of tokens.
+    so the tokens see it; everything else is one ``api.create_objects``, all or nothing.
+    Taflor's share of its queries stays the same however many tokens it creates. The
+    provider's resolve of each token's source still adds a few per token.
     """
     from apps.characters.models import Character
 

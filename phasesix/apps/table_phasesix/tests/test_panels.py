@@ -639,6 +639,26 @@ class PetPanelTests(TestCase):
                     self.assertEqual(saved.entry["roll_id"], message["roll_id"])
                     self.assertNotIn("initiative", message)
 
+    def test_a_hidden_tokens_roll_names_nobody_to_the_players(self, send, *_):
+        TableObject.objects.filter(pk=self.pet_token.pk).update(hidden=True)
+        response = self.post(self.gm, "table:pet_action_roll", action_pk=self.bite.pk)
+        self.assertEqual(response.json()["status"], "ok")
+        sent = sent_messages(send)
+        gm = self.rolled(send)
+        self.assertEqual(
+            (gm["roller"], gm["token_id"]), ("Rex", str(self.pet_token.pk))
+        )
+        (players,) = [
+            m for m in sent[self.table.players_group] if m["type"] == "dice.rolled"
+        ]
+        self.assertEqual(players["roll_id"], gm["roll_id"])
+        self.assertEqual(
+            (players["roller"], players["actor"], players["token_id"]),
+            (None, None, None),
+        )
+        roll = Roll.objects.get(pk=response.json()["roll_id"])
+        self.assertTrue(roll.entry["hidden"])
+
     def test_a_sheet_roll_carries_the_rollers_prefixed_skin_and_effects(self, send, *_):
         """No PhaseSix code picks a dice skin: the tray shows the roller's own, in the
         plugin-prefixed ids of Taflor's dice (``plugin:id``, or ``none`` for no effect)."""
@@ -713,21 +733,25 @@ class PetPanelTests(TestCase):
         )
         self.assertEqual(initiatives(), {self.foe_token.pk: None, second.pk: None})
         # Its other token is: the roll's total is its initiative.
+        response = self.post(
+            self.player, "table:pet_roll", pk=second.pk, mode="initiative"
+        )
+        self.assertEqual(response.json()["status"], "ok")
+        total = Roll.objects.get(pk=response.json()["roll_id"]).get_sum()
+        self.assertEqual(initiatives(), {self.foe_token.pk: None, second.pk: total})
+        # A second roll, the owner's or the GM's, keeps what is stored: here a value no
+        # roll gives, so an equal total can't hide an overwrite.
+        api.set_initiative(self.table, second.pk, -99)
         for user in (self.player, self.gm):
             with self.subTest(user=user.username):
                 response = self.post(
                     user, "table:pet_roll", pk=second.pk, mode="initiative"
                 )
                 self.assertEqual(response.json()["status"], "ok")
-                total = Roll.objects.get(pk=response.json()["roll_id"]).get_sum()
-                # TODO(SW-host) G28-keep: with Taflor 0.7.1 the first roll's total
-                # stays.
-                self.assertEqual(
-                    initiatives(), {self.foe_token.pk: None, second.pk: total}
-                )
+                self.assertEqual(initiatives()[second.pk], -99)
         # An attribute roll changes no initiative.
         self.post(self.player, "table:pet_roll", pk=second.pk, mode="dexterity")
-        self.assertEqual(initiatives()[second.pk], total)
+        self.assertEqual(initiatives()[second.pk], -99)
 
     def test_real_dice_roll_nothing(self, send, *_):
         self.campaign.__class__.objects.filter(pk=self.campaign.pk).update(
