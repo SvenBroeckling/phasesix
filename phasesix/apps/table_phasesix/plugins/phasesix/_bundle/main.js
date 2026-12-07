@@ -232,7 +232,7 @@ __name(renderStatus, "renderStatus");
 function registerOverlays(ctx) {
   const t = ctx.plugin.t;
   ctx.registry.tokenOverlays.register("status", {
-    label: t("overlay.statusEffects"),
+    label: "overlay.statusEffects",
     slot: "right",
     key: "status_effects",
     hiddenBy: "hide_status",
@@ -240,7 +240,7 @@ function registerOverlays(ctx) {
     render: /* @__PURE__ */ __name((token, element) => renderStatus(readStatusEffects(token.data), element, t), "render")
   });
   ctx.registry.tokenOverlays.register("civic", {
-    label: t("overlay.civicStars"),
+    label: "overlay.civicStars",
     slot: "above",
     key: "civic",
     hiddenBy: "hide_civic",
