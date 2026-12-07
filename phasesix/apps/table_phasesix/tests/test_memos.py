@@ -164,16 +164,18 @@ class RememberedStatesTests(TestCase):
                 sources, "_initiative", wraps=sources._initiative
             ) as initiative,
         ):
-            # A record carries no start data: resolving computes no state.
+            # A record carries no start data and no initiative: resolving computes
+            # neither.
             provider.resolve(self.table, ref(self.character))
-            self.assertEqual(state.call_count, 0)
+            self.assertEqual((state.call_count, initiative.call_count), (0, 0))
             with sources.remembered_states():
                 first = provider.initial_data(self.table, ref(self.character))
                 first["health"]["value"] = -1
                 again = provider.initial_data(second, ref(self.character))
-                provider.resolve(second, ref(self.character))
+                provider.initiative(self.table, ref(self.character))
+                provider.initiative(second, ref(self.character))
                 self.assertEqual(state.call_count, 1)
-                self.assertEqual(initiative.call_count, 2)
+                self.assertEqual(initiative.call_count, 1)
                 self.assertNotEqual(again["health"]["value"], -1)
                 with sources.remembered_states():
                     provider.initial_data(self.table, ref(self.character))
@@ -213,7 +215,8 @@ class RememberedStatesTests(TestCase):
 
 class SyncOnceTests(TransactionTestCase):
     """A character save syncs its tokens on two tables and sends them: the health
-    breakdown and the initiative are computed once, not once per table again."""
+    breakdown is computed once, not once per table again, and the initiative not at all
+    (only the combat asks for it)."""
 
     def setUp(self):
         create_sources(self)
@@ -242,5 +245,5 @@ class SyncOnceTests(TransactionTestCase):
         # Each table's broadcast resolved the character again (sync_source forgets it).
         self.assertEqual(resolve.call_count, 2)
         self.assertEqual(state.call_count, 1)
-        self.assertEqual(initiative.call_count, 1)
+        self.assertEqual(initiative.call_count, 0)
         self.assertTrue(sent.called)
